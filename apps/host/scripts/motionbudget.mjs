@@ -4,15 +4,16 @@
  *
  *   node scripts/motionbudget.mjs
  *
- * The plans ask for one thing about the scroll-driven effects that a static
- * audit cannot answer: what do they cost while you actually scroll? Six rules
- * are bound to the transcript's scroll timeline, and "it looks smooth" is not a
- * measurement.
+ * What do the scroll-driven effects cost while you scroll? This scrolls a real
+ * transcript twice — once as shipped, once with the animations switched off —
+ * and compares the compositor's own draw of each frame. The budget is 1.2x,
+ * taken from plan 15. A ratio rather than an absolute figure because absolute
+ * times depend on the machine running the check.
  *
- * So this scrolls a real transcript twice — once as shipped, once with the
- * scroll-driven animations switched off — and compares compositor work. The
- * budget is 1.2x, taken from plan 15. A ratio rather than an absolute figure
- * because absolute times depend on the machine running the check.
+ * Earlier metrics saturated and are not coming back: p95 frame deltas sit at
+ * the 60fps cap, summing rAF deltas is wall clock under the same cap (it read
+ * 0.996x against a deliberately expensive effect), and main-thread counters do
+ * not see the cost either. apps/host/docs/BACKLOG.md keeps those numbers.
  *
  * Requires the dev server and a loaded model: with no model the chat shows its
  * start screen, there is nothing to scroll and nothing to measure.
@@ -24,47 +25,19 @@ import { envVar } from '../server/env-compat.mjs';
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 const BUDGET = 1.2;
 
-/**
- * Two earlier metrics are gone, both for the same reason: they saturated.
- *
- * The first compared p95 frame deltas. p95 sits at the 60fps cap in both runs,
- * so any cost that fits inside a frame read as free: it reported 1.000 between
- * the shipped page and a deliberately expensive effect.
- *
- * The second summed every rAF delta of a fixed scroll, which is wall clock
- * under the same cap (3.93 to 4.00 s on every run here). Measured on
- * 27 November 2026, with four messages on screen and the expensive probe
- * verifiably applied (`animationName: probe-expensive`, `timeline: --probe`),
- * it still read 0.996x: it can only move when frames are dropped.
- *
- * Main-thread counters do not see the cost either, measured the same day over
- * the same scroll through CDP Performance: Task 0.881x, Script 0.865x,
- * Layout 0.973x, RecalcStyle 1.027x. Blur and saturation are compositor work.
- *
- * What does see it is the compositor's own draw of each frame, from a CDP
- * trace: Display::DrawAndSwap measured 447.8 ms as shipped against 1301.2 ms
- * with the expensive probe on the same 239 frames, 2.905x. The frame count is
- * identical on both sides, so the total is work per frame rather than frames
- * per second.
- *
- * Tracing a shorter scroll was noisier than that: the same probe read 1.482x
- * on a 240-frame pass, because a per-pass total swings with whatever else the
- * process is doing. So every figure below is the median of three interleaved
- * passes of 480 frames, and each pass is printed.
- */
+// The compositor drawing one frame, in a software-composited run. A run that
+// does not emit it reports NOT MEASURED rather than switching to an event this
+// check has never validated.
+const DRAW_EVENT = 'Display::DrawAndSwap';
 const TRACE_CATEGORIES = 'devtools.timeline,disabled-by-default-devtools.timeline,cc,gpu,viz,blink';
-
-// Whichever of these the browser actually emits: a software-composited run
-// draws through the display, a GPU-composited one swaps a surface.
-const DRAW_EVENTS = ['Display::DrawAndSwap', 'DirectRenderer::DrawFrame', 'SkiaOutputSurfaceImplOnGpu::SwapBuffers', 'SkiaOutputSurfaceImpl::SwapBuffers'];
 
 // Long enough to average out a slow frame, short enough to run in a minute.
 const FRAMES = 480;
 const PASSES = 3;
 
 // The probe has to be visible in the metric before the metric may report a
-// number. It measured 2.905x over 239 frames here; the floor leaves room for a
-// slower machine while still being far above the noise the median smooths.
+// number. It measured 1.741x to 1.797x here; the floor leaves room for a slower
+// machine while staying far above the noise the median smooths.
 const PROBE_FLOOR = 1.5;
 
 const PROBE_CSS = `@keyframes probe-expensive { from { filter: blur(0px); } to { filter: blur(24px) saturate(3); } }
@@ -72,14 +45,7 @@ const PROBE_CSS = `@keyframes probe-expensive { from { filter: blur(0px); } to {
 
 const NO_EFFECTS_CSS = `*, *::before, *::after { animation-timeline: none !important; animation-name: none !important; }`;
 
-const executablePath = requireChromium();
-
-if (!executablePath) {
-  console.error('No cached Chromium found. Run `npm run shot -- x.png <url>` once to confirm the harness.');
-  process.exit(2);
-}
-
-const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+const browser = await chromium.launch({ executablePath: requireChromium(), args: ['--no-sandbox'] });
 
 const median = (xs) => {
   const sorted = [...xs].sort((a, b) => a - b);
@@ -92,7 +58,7 @@ const median = (xs) => {
  * Deliberately drives the scroll from inside the page on rAF: driving it over
  * the protocol would measure the round-trip rather than the rendering.
  */
-async function scrollProfile(page, frames) {
+async function scrollProfile(page) {
   return page.evaluate(
     (count) =>
       new Promise((resolve) => {
@@ -115,7 +81,7 @@ async function scrollProfile(page, frames) {
         };
         requestAnimationFrame(step);
       }),
-    frames,
+    FRAMES,
   );
 }
 
@@ -123,8 +89,7 @@ async function scrollProfile(page, frames) {
  * One scroll pass with the compositor traced, reduced to the draw total.
  *
  * The events are collected per pass and thrown away, so a pass is independent
- * of the one before it. Returns the total for the first draw event the browser
- * emits, its frame count, and the rAF side of the same pass for context.
+ * of the one before it. The rAF side of the same pass is kept for context.
  */
 async function traceScroll(page, cdp) {
   const events = [];
@@ -132,25 +97,21 @@ async function traceScroll(page, cdp) {
   cdp.on('Tracing.dataCollected', collect);
   const complete = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve));
   await cdp.send('Tracing.start', { categories: TRACE_CATEGORIES, transferMode: 'ReportEvents' });
-  const pass = await scrollProfile(page, FRAMES);
+  const pass = await scrollProfile(page);
   await cdp.send('Tracing.end');
   await complete;
   cdp.off('Tracing.dataCollected', collect);
 
-  const totals = new Map();
+  let draw = 0;
+  let drawFrames = 0;
   for (const e of events) {
-    if (e.ph !== 'X' || typeof e.dur !== 'number') continue;
-    const cur = totals.get(e.name) ?? { us: 0, n: 0 };
-    cur.us += e.dur;
-    cur.n += 1;
-    totals.set(e.name, cur);
+    if (e.name !== DRAW_EVENT || e.ph !== 'X' || typeof e.dur !== 'number') continue;
+    draw += e.dur;
+    drawFrames += 1;
   }
-  const name = DRAW_EVENTS.find((candidate) => (totals.get(candidate)?.n ?? 0) > 0) ?? null;
-  const draw = name ? totals.get(name) : { us: 0, n: 0 };
   return {
-    name,
-    draw: draw.us / 1000,
-    drawFrames: draw.n,
+    draw: draw / 1000,
+    drawFrames,
     frames: pass?.frames.length ?? 0,
     wall: pass?.frames.reduce((a, b) => a + b, 0) ?? 0,
   };
@@ -158,73 +119,40 @@ async function traceScroll(page, cdp) {
 
 /**
  * Two sides, measured alternately so a machine that slows down halfway affects
- * both, and each pass has its own stylesheet so the probe or the switch-off is
- * in place for that pass alone.
+ * both, each pass with its own stylesheet so the probe or the switch-off is in
+ * place for that pass alone.
+ *
+ * The first round is thrown away: it pays for a layer and a trace the later
+ * ones get free, and it read 1815ms against 1020ms for the same side here.
  */
-async function measureSides(page, cdp, sides) {
-  const results = sides.map(() => []);
-  // Round 0 is thrown away: the first pass of each side pays for a layer and a
-  // trace that the later ones get free, and it read 1815ms against 1020ms for
-  // the same side here.
+async function compareSides(page, cdp, sides) {
+  const runs = sides.map(() => []);
+  const discarded = sides.map(() => 0);
   for (let round = 0; round <= PASSES; round++) {
-    for (const side of sides) {
-      let handle = null;
-      if (side.css) {
-        handle = await page.addStyleTag({ content: side.css });
-        await page.waitForTimeout(150);
-      }
+    for (let i = 0; i < sides.length; i++) {
+      const handle = sides[i].css ? await page.addStyleTag({ content: sides[i].css }) : null;
+      if (handle) await page.waitForTimeout(150);
       const run = await traceScroll(page, cdp);
-      if (round === 0) side.discarded = run.draw;
-      else results[sides.indexOf(side)].push(run);
+      if (round === 0) discarded[i] = run.draw;
+      else runs[i].push(run);
       if (handle) await handle.evaluate((el) => el.remove());
     }
   }
-  return sides.map((side, i) => ({ ...side, runs: results[i], median: median(results[i].map((r) => r.draw)) }));
+  return sides.map((side, i) => ({ ...side, runs: runs[i], discarded: discarded[i], median: median(runs[i].map((r) => r.draw)) }));
 }
 
 const report = (side) =>
-  `${side.label.padEnd(7)}: ${side.runs.map((r) => `${r.draw.toFixed(0)}ms`).join(', ')} over ${side.runs.map((r) => r.drawFrames).join('/')} frames -> median ${side.median.toFixed(0)}ms (discarded first pass ${side.discarded?.toFixed(0)}ms)`;
+  `${side.label.padEnd(7)}: ${side.runs.map((r) => `${r.draw.toFixed(0)}ms`).join(', ')} over ${side.runs.map((r) => r.drawFrames).join('/')} frames -> median ${side.median.toFixed(0)}ms (discarded first pass ${side.discarded.toFixed(0)}ms)`;
 
-/**
- * Confirms the harness can see a cost at all, before trusting it to report one.
- *
- * This was written after the check passed while a deliberately expensive
- * effect — blur, saturation and scale bound to every message's scroll timeline
- * — was on the page, and the old metric did not move. A budget check that
- * cannot detect an effect it was handed is worse than no check: it reports
- * "within budget" with confidence it has not earned.
- */
-async function canDiscriminate() {
+/** A chat page with a transcript, and the session its passes are traced on. */
+async function openChat(messages) {
   const page = await browser.newPage({ viewport: { width: 1512, height: 700 } });
   const cdp = await page.context().newCDPSession(page);
   await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1500);
   await page.click('button.nav-new');
   await page.waitForTimeout(400);
-  for (const m of ['write a paragraph about tides', 'and another about the moon']) {
-    await page.fill('textarea', m);
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(8000);
-    await page.keyboard.press('Enter').catch(() => {});
-    await page.waitForTimeout(3500);
-  }
-  await traceScroll(page, cdp); // warm up
-  const sides = await measureSides(page, cdp, [
-    { label: 'base', css: null },
-    { label: 'probe', css: PROBE_CSS },
-  ]);
-  await page.close();
-  return { base: sides[0], probe: sides[1] };
-}
-
-async function makeTranscript() {
-  const page = await browser.newPage({ viewport: { width: 1512, height: 700 } });
-  const cdp = await page.context().newCDPSession(page);
-  await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1500);
-  await page.click('button.nav-new');
-  await page.waitForTimeout(400);
-  for (const m of ['write a paragraph about tides', 'and another about the moon', 'and one about the wind']) {
+  for (const m of messages) {
     await page.fill('textarea', m);
     await page.keyboard.press('Enter');
     await page.waitForTimeout(8000);
@@ -236,23 +164,29 @@ async function makeTranscript() {
 
 /* ---- run ---------------------------------------------------------------- */
 
-// First: can this harness see a cost at all? Without this the check would
-// report "within budget" whether or not it was measuring anything.
-const probe = await canDiscriminate();
+// First: can this harness see a cost at all? It was written after the check
+// passed while a deliberately expensive effect was on the page and the old
+// metric did not move. A check that cannot detect an effect it was handed
+// reports "within budget" with confidence it has not earned.
+const probe = await openChat(['write a paragraph about tides', 'and another about the moon']);
+const [base, expensive] = await compareSides(probe.page, probe.cdp, [
+  { label: 'base', css: null },
+  { label: 'probe', css: PROBE_CSS },
+]);
+await probe.page.close();
 
-if (!probe.base.runs[0]?.name) {
-  console.log('compositor draw: the trace carried none of the draw events this check reads');
-  console.log(`  (${DRAW_EVENTS.join(', ')}), so there is no compositor work to compare.`);
+if (base.runs[0].drawFrames === 0) {
+  console.log(`compositor draw: the trace carried no ${DRAW_EVENT}, so there is no compositor work to compare.`);
   console.log('\nmotion budget: NOT MEASURED - no compositor draw events in the trace');
   await browser.close();
   process.exit(3);
 }
 
-const probeRatio = probe.base.median > 0 ? probe.probe.median / probe.base.median : 0;
+const probeRatio = base.median > 0 ? expensive.median / base.median : 0;
 
-console.log(`self-check: known-expensive effect (${probe.base.runs[0].name}, ${FRAMES} frames per pass)`);
-console.log(`  ${report(probe.base)}`);
-console.log(`  ${report(probe.probe)} (${probeRatio.toFixed(3)}x)`);
+console.log(`self-check: known-expensive effect (${DRAW_EVENT}, ${FRAMES} frames per pass)`);
+console.log(`  ${report(base)}`);
+console.log(`  ${report(expensive)} (${probeRatio.toFixed(3)}x)`);
 
 if (probeRatio < PROBE_FLOOR) {
   console.log(`  the harness cannot see an effect that should cost ${PROBE_FLOOR}x or more, so it cannot`);
@@ -263,7 +197,7 @@ if (probeRatio < PROBE_FLOOR) {
 }
 console.log('  detected, so the measurement below is meaningful\n');
 
-const { page, cdp } = await makeTranscript();
+const { page, cdp } = await openChat(['write a paragraph about tides', 'and another about the moon', 'and one about the wind']);
 const room = await page.evaluate(() => {
   const el = document.querySelector('.main__body.chat');
   return el ? el.scrollHeight - el.clientHeight : 0;
@@ -275,20 +209,15 @@ if (room < 200) {
   process.exit(0);
 }
 
-// warm up so the first pass is not paying for layout the later ones get free
-await traceScroll(page, cdp);
-const sides = await measureSides(page, cdp, [
+const [shipped, without] = await compareSides(page, cdp, [
   { label: 'shipped', css: null },
   { label: 'without', css: NO_EFFECTS_CSS },
 ]);
-const [shipped, without] = sides;
-
 await browser.close();
 
 const ratio = without.median > 0 ? shipped.median / without.median : 0;
 
 console.log(`scroll room           : ${Math.round(room)}px`);
-console.log(`event measured        : ${shipped.runs[0].name}`);
 console.log(`frames                : ${shipped.runs[0].frames} rAF (${Math.round(shipped.runs[0].wall)}ms as shipped), ${without.runs[0].frames} rAF (${Math.round(without.runs[0].wall)}ms without)`);
 console.log(`compositor draw       : ${report(shipped)}`);
 console.log(`                      : ${report(without)}`);
