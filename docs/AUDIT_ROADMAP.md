@@ -26,13 +26,13 @@ that turns the signing flag off has to be the file the row blames.
 `--json` is the way to compare two runs. Worktrees of git checked out inside the repository (`.worktree-0161` and the
 like) are skipped now, so the rows are no longer doubled (T1).
 
-## State on 26 November 2026
+## State on 27 November 2026
 
-> **Measured on:** a Windows machine, Python 3.15.2, this checkout with `tools/audit_pending.py` as changed on
+> **Measured on:** a Windows machine, Python 3.15.2, this checkout at commit `1a6dc782` (`nostroma-journal-order`) on 27 November 2026, with `tools/audit_pending.py` as changed on
 > 26 November 2026, no GPU and no network install involved. The extraction rows also measured the interpreter, not
 > the app.
 
-**26 checks: 22 OK, 0 FALLA, 2 AVISO, 2 INFO. Exit code 0.** The two avisos are the SYCL toolboxes that declare why
+**26 checks: 22 OK, 0 FALLA, 2 AVISO, 2 INFO. Exit code 0.** The scan's own last line reads `resumen: 26 comprobaciones, 0 FALLA, 2 AVISO`. The two avisos are the SYCL toolboxes that declare why
 they run as root (A4) — by design, so the row stays visible; the informational ones are the WebSocket row (no `WebSocketServer` in the host) and the Python floor, which now declares 3.10 (A5).
 
 What is already fine, so it is not re-litigated: `tauri-plugin-updater` 2.14.0 is outside the affected range
