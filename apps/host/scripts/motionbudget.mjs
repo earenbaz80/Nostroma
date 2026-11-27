@@ -31,6 +31,10 @@ const BUDGET = 1.2;
 const DRAW_EVENT = 'Display::DrawAndSwap';
 const TRACE_CATEGORIES = 'devtools.timeline,disabled-by-default-devtools.timeline,cc,gpu,viz,blink';
 
+// When the expected event is missing, what else in the trace could be the frame
+// draw. Only used to print a shortlist, never to measure.
+const DRAW_LIKE = /draw|swap|present|composit|paint|raster/i;
+
 // Long enough to average out a slow frame, short enough to run in a minute.
 const FRAMES = 480;
 const PASSES = 3;
@@ -43,7 +47,20 @@ const PROBE_FLOOR = 1.5;
 const PROBE_CSS = `@keyframes probe-expensive { from { filter: blur(0px); } to { filter: blur(24px) saturate(3); } }
   .st-msg, .st-bubble { scroll-timeline: --probe block; animation: probe-expensive linear both; animation-timeline: --probe; }`;
 
-const NO_EFFECTS_CSS = `*, *::before, *::after { animation-timeline: none !important; animation-name: none !important; }`;
+// The check switches these off by name, so a scroll rule added later would run
+// on both sides and hide its own cost. unlistedScrollAnimations fails loudly
+// instead; keep the two lists together.
+const SCROLL_ANIMATIONS = ['st-headline', 'st-subtitle', 'st-reading', 'st-title-compact', 'st-title-large'];
+
+// Only the scroll-driven animations, which is what the budget is about. This
+// used to switch every animation off, and then the ratio measured the brand
+// LED's animated drop-shadow instead: attributing the four scroll rules one by
+// one on 27 November 2026 gave 508ms against 510ms with every animation off,
+// while the LED alone cost 874ms against the same 510ms.
+const NO_EFFECTS_CSS = `.main__head::after, .main__sub, .chat__progress span, .main__title--compact, .main__title--large {
+  animation-timeline: none !important;
+  animation-name: none !important;
+}`;
 
 const browser = await chromium.launch({ executablePath: requireChromium(), args: ['--no-sandbox'] });
 
@@ -109,9 +126,31 @@ async function traceScroll(page, cdp) {
     draw += e.dur;
     drawFrames += 1;
   }
+
+  // A browser that composites on the GPU may draw through an event this check
+  // does not read. The pass is then thrown away, but its events are still here,
+  // so list the ones that could be the frame draw instead of leaving the reader
+  // with a name that was not in the trace at all.
+  let candidates = [];
+  if (drawFrames === 0) {
+    const totals = new Map();
+    for (const e of events) {
+      if (e.ph !== 'X' || typeof e.dur !== 'number' || !DRAW_LIKE.test(e.name)) continue;
+      const cur = totals.get(e.name) ?? { n: 0, us: 0 };
+      cur.n += 1;
+      cur.us += e.dur;
+      totals.set(e.name, cur);
+    }
+    candidates = [...totals]
+      .map(([name, v]) => ({ name, n: v.n, ms: v.us / 1000 }))
+      .sort((a, b) => b.ms - a.ms)
+      .slice(0, 12);
+  }
+
   return {
     draw: draw / 1000,
     drawFrames,
+    candidates,
     frames: pass?.frames.length ?? 0,
     wall: pass?.frames.reduce((a, b) => a + b, 0) ?? 0,
   };
@@ -177,6 +216,15 @@ await probe.page.close();
 
 if (base.runs[0].drawFrames === 0) {
   console.log(`compositor draw: the trace carried no ${DRAW_EVENT}, so there is no compositor work to compare.`);
+  const candidates = base.runs[0].candidates;
+  if (candidates.length) {
+    console.log('\ndraw-like events in that pass, by total time:');
+    for (const e of candidates) console.log(`  ${e.name} - ${e.n} events, ${e.ms.toFixed(1)}ms`);
+    console.log(`\nIf one of these draws the frame, set DRAW_EVENT to it and check the probe still`);
+    console.log(`costs ${PROBE_FLOOR}x or more before trusting any number it reports.`);
+  } else {
+    console.log('\nno event in that pass had draw, swap, present, compositor, paint or raster in its name.');
+  }
   console.log('\nmotion budget: NOT MEASURED - no compositor draw events in the trace');
   await browser.close();
   process.exit(3);
@@ -207,6 +255,41 @@ if (room < 200) {
   console.log(`motion budget: not enough transcript to scroll (${room}px) - skipped`);
   await browser.close();
   process.exit(0);
+}
+
+// What is actually animating on scroll here. The switch-off names selectors, so
+// an effect that is absent, renamed or added later leaves both sides identical
+// and this check reports 1.0x over pages that differ in nothing. On 27 November
+// 2026 the transcript view mounted none of them, and the 1.0x it printed was
+// exactly that: nothing on either side.
+const mounted = await page.evaluate((known) => {
+  const found = new Set();
+  const head = document.querySelector('.main__head');
+  if (head) found.add(getComputedStyle(head, '::after').animationName.trim());
+  for (const el of document.querySelectorAll('body *')) {
+    const style = getComputedStyle(el);
+    if (style.animationName === 'none') continue;
+    const timeline = style.animationTimeline;
+    if (timeline === 'auto' || timeline === 'none') continue;
+    for (const name of style.animationName.split(',')) found.add(name.trim());
+  }
+  found.delete('none');
+  return { found: [...found], unlisted: [...found].filter((name) => !known.includes(name)) };
+}, SCROLL_ANIMATIONS);
+
+if (!mounted.found.length) {
+  console.log(`no scroll-driven effect is mounted on this page (${SCROLL_ANIMATIONS.join(', ')}),`);
+  console.log('so scrolling it with and without them would compare two identical pages.');
+  console.log('\nmotion budget: NOT MEASURED - nothing to measure');
+  await browser.close();
+  process.exit(3);
+}
+
+if (mounted.unlisted.length) {
+  console.log(`scroll-driven animations this check cannot switch off: ${mounted.unlisted.join(', ')}`);
+  console.log('\nmotion budget: NOT MEASURED - add them to NO_EFFECTS_CSS and SCROLL_ANIMATIONS');
+  await browser.close();
+  process.exit(3);
 }
 
 const [shipped, without] = await compareSides(page, cdp, [
