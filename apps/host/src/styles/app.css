@@ -247,7 +247,11 @@
    Both effects are pure CSS scroll timelines: no scroll listener, no layout
    read on the main thread. `timeline-scope` hoists the timeline from the
    scroller up to .main so the header — a *sibling* of the scroller — can
-   reference it, which is exactly what the property exists for. */
+   reference it, which is exactly what the property exists for.
+
+   The reading-progress hairline and the collapsing title that used to live
+   here were removed on 27 November 2026: neither had markup in any screen, so
+   their animations could not run. */
 .main {
   timeline-scope: --transcript;
 }
@@ -295,40 +299,9 @@
   }
 }
 
-/* Reading position through a long conversation. Sticky inside the scroller so
-   it stays put while the transcript moves under it. */
-.chat__progress {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  height: 2px;
-  margin: 0 0 -2px;
-  pointer-events: none;
-}
-.chat__progress span {
-  display: block;
-  height: 100%;
-  background: var(--st-accent);
-  transform-origin: 0 50%;
-  opacity: 0.55;
-  animation-name: st-reading;
-  animation-duration: auto;
-  animation-timing-function: linear;
-  animation-fill-mode: both;
-  animation-timeline: --transcript;
-}
-@keyframes st-reading {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .main__head::after,
-  .main__sub,
-  .chat__progress span {
+  .main__sub {
     animation: none;
   }
   /* The subtitle still retires, it just does not travel. */
@@ -1015,56 +988,9 @@ button {
   min-width: 0;
   flex: 1;
 }
-/* The two title copies stack in one grid cell: the large one sets the height,
-   the compact one overlays it. Scroll drives their opacities in opposite
-   directions, so the title collapses rather than jumping. */
 .main__titles {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-}
-.main__title--large,
-.main__title--compact {
-  grid-area: 1 / 1;
-  min-width: 0;
-}
-.main__title--compact {
-  font-size: 17px;
-  font-weight: 700;
-  align-self: center;
-  opacity: 0;
-  animation-name: st-title-compact;
-  animation-duration: auto;
-  animation-timing-function: linear;
-  animation-fill-mode: both;
-  animation-timeline: --transcript;
-  animation-range: 0 64px;
-}
-.main__title--large {
-  animation-name: st-title-large;
-  animation-duration: auto;
-  animation-timing-function: linear;
-  animation-fill-mode: both;
-  animation-timeline: --transcript;
-  animation-range: 0 64px;
-}
-@keyframes st-title-compact {
-  to {
-    opacity: 1;
-  }
-}
-@keyframes st-title-large {
-  to {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .main__title--compact,
-  .main__title--large {
-    animation: none;
-  }
-  .main__title--compact {
-    display: none;
-  }
 }
 
 .main__title {
@@ -5910,7 +5836,6 @@ textarea.config-editor.st-input {
 :root { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
 .chat-toolbar { height: var(--st-header-h); min-height: var(--st-header-h); border-bottom: 1px solid var(--st-line); background: var(--st-surface); }
-.chat__progress { display: none; }
 .sampling-field { display: flex; flex-direction: column; gap: 12px; }
 .sampling-field .st-input { width: 100%; }
 .st-slider { appearance: none; -webkit-appearance: none; height: 24px; background: transparent; cursor: pointer; }
