@@ -47,20 +47,36 @@ const PROBE_FLOOR = 1.5;
 const PROBE_CSS = `@keyframes probe-expensive { from { filter: blur(0px); } to { filter: blur(24px) saturate(3); } }
   .st-msg, .st-bubble { scroll-timeline: --probe block; animation: probe-expensive linear both; animation-timeline: --probe; }`;
 
-// The check switches these off by name, so a scroll rule added later would run
-// on both sides and hide its own cost. unlistedScrollAnimations fails loudly
-// instead; keep the two lists together.
-const SCROLL_ANIMATIONS = ['st-headline', 'st-subtitle', 'st-reading', 'st-title-compact', 'st-title-large'];
+/**
+ * Marks every element and pseudo-element bound to a scroll timeline, and says
+ * which animations they carry.
+ *
+ * Read from the DOM rather than listed here, so the switch-off below and the
+ * "is there anything to measure" check are the same fact read once, and a rule
+ * added later is measured instead of silently running on both sides.
+ */
+const markScrollAnimations = () => {
+  const marked = [];
+  for (const el of document.querySelectorAll('body *')) {
+    for (const pseudo of ['self', 'before', 'after']) {
+      const style = pseudo === 'self' ? getComputedStyle(el) : getComputedStyle(el, `::${pseudo}`);
+      const timeline = style.animationTimeline;
+      if (!timeline || timeline === 'auto' || timeline === 'none') continue;
+      const name = style.animationName.trim();
+      if (name === 'none') continue;
+      el.setAttribute(`data-mb-${pseudo}`, '');
+      marked.push(name);
+    }
+  }
+  return marked;
+};
 
 // Only the scroll-driven animations, which is what the budget is about. This
 // used to switch every animation off, and then the ratio measured the brand
 // LED's animated drop-shadow instead: attributing the four scroll rules one by
 // one on 27 November 2026 gave 508ms against 510ms with every animation off,
 // while the LED alone cost 874ms against the same 510ms.
-const NO_EFFECTS_CSS = `.main__head::after, .main__sub, .chat__progress span, .main__title--compact, .main__title--large {
-  animation-timeline: none !important;
-  animation-name: none !important;
-}`;
+const NO_EFFECTS_CSS = `[data-mb-self], [data-mb-before]::before, [data-mb-after]::after { animation: none !important; }`;
 
 const browser = await chromium.launch({ executablePath: requireChromium(), args: ['--no-sandbox'] });
 
@@ -257,40 +273,19 @@ if (room < 200) {
   process.exit(0);
 }
 
-// What is actually animating on scroll here. The switch-off names selectors, so
-// an effect that is absent, renamed or added later leaves both sides identical
-// and this check reports 1.0x over pages that differ in nothing. On 27 November
-// 2026 the transcript view mounted none of them, and the 1.0x it printed was
-// exactly that: nothing on either side.
-const mounted = await page.evaluate((known) => {
-  const found = new Set();
-  const head = document.querySelector('.main__head');
-  if (head) found.add(getComputedStyle(head, '::after').animationName.trim());
-  for (const el of document.querySelectorAll('body *')) {
-    const style = getComputedStyle(el);
-    if (style.animationName === 'none') continue;
-    const timeline = style.animationTimeline;
-    if (timeline === 'auto' || timeline === 'none') continue;
-    for (const name of style.animationName.split(',')) found.add(name.trim());
-  }
-  found.delete('none');
-  return { found: [...found], unlisted: [...found].filter((name) => !known.includes(name)) };
-}, SCROLL_ANIMATIONS);
+// Without this the two sides can be the same page, and the ratio reads 1.0 with
+// confidence it has not earned: on 27 November 2026 the transcript view mounted
+// none of the scroll effects and the 1.0x it printed was exactly that.
+const marked = await page.evaluate(markScrollAnimations);
 
-if (!mounted.found.length) {
-  console.log(`no scroll-driven effect is mounted on this page (${SCROLL_ANIMATIONS.join(', ')}),`);
-  console.log('so scrolling it with and without them would compare two identical pages.');
+if (!marked.length) {
+  console.log('no scroll-driven effect is mounted on this page, so scrolling it with and');
+  console.log('without them would compare two identical pages.');
   console.log('\nmotion budget: NOT MEASURED - nothing to measure');
   await browser.close();
   process.exit(3);
 }
-
-if (mounted.unlisted.length) {
-  console.log(`scroll-driven animations this check cannot switch off: ${mounted.unlisted.join(', ')}`);
-  console.log('\nmotion budget: NOT MEASURED - add them to NO_EFFECTS_CSS and SCROLL_ANIMATIONS');
-  await browser.close();
-  process.exit(3);
-}
+console.log(`scroll-driven effects compared: ${[...new Set(marked)].join(', ')}\n`);
 
 const [shipped, without] = await compareSides(page, cdp, [
   { label: 'shipped', css: null },
