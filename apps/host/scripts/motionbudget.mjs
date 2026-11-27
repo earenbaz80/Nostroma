@@ -4,19 +4,21 @@
  *
  *   node scripts/motionbudget.mjs
  *
- * What do the scroll-driven effects cost while you scroll? This scrolls a real
- * transcript twice — once as shipped, once with the animations switched off —
- * and compares the compositor's own draw of each frame. The budget is 1.2x,
- * taken from plan 15. A ratio rather than an absolute figure because absolute
- * times depend on the machine running the check.
+ * What do the scroll-driven effects cost while you scroll? This scrolls one
+ * screen twice — once as shipped, once with those animations switched off — and
+ * compares the compositor's own draw of each frame. The budget is 1.2x, taken
+ * from plan 15. A ratio rather than an absolute figure because absolute times
+ * depend on the machine running the check.
  *
  * Earlier metrics saturated and are not coming back: p95 frame deltas sit at
  * the 60fps cap, summing rAF deltas is wall clock under the same cap (it read
  * 0.996x against a deliberately expensive effect), and main-thread counters do
  * not see the cost either. apps/host/docs/BACKLOG.md keeps those numbers.
  *
- * Requires the dev server and a loaded model: with no model the chat shows its
- * start screen, there is nothing to scroll and nothing to measure.
+ * Measures the screen that mounts the header hairline, which is the only
+ * scroll-driven effect left in the app. Set MOTION_ROUTE to measure another
+ * hash route. Requires the dev server; the screen must scroll, and the check
+ * says so rather than reporting a ratio over a page that does not move.
  */
 import { chromium } from 'playwright-core';
 import { requireChromium } from './browser.mjs';
@@ -24,6 +26,10 @@ import { envVar } from '../server/env-compat.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 const BUDGET = 1.2;
+
+// The monitor screen mounts the header hairline and scrolls 745px at 1512x700;
+// the conversation view mounts no scroll-driven effect at all.
+const ROUTE = envVar('MOTION_ROUTE') ?? '#/monitor';
 
 // The compositor drawing one frame, in a software-composited run. A run that
 // does not emit it reports NOT MEASURED rather than switching to an event this
@@ -45,7 +51,7 @@ const PASSES = 3;
 const PROBE_FLOOR = 1.5;
 
 const PROBE_CSS = `@keyframes probe-expensive { from { filter: blur(0px); } to { filter: blur(24px) saturate(3); } }
-  .st-msg, .st-bubble { scroll-timeline: --probe block; animation: probe-expensive linear both; animation-timeline: --probe; }`;
+  .main__body > * { animation: probe-expensive linear both; animation-timeline: --transcript; }`;
 
 /**
  * Marks every element and pseudo-element bound to a scroll timeline, and says
@@ -86,7 +92,7 @@ const median = (xs) => {
 };
 
 /**
- * Scrolls the transcript and returns the frame deltas.
+ * Scrolls the screen's body and returns the frame deltas.
  *
  * Deliberately drives the scroll from inside the page on rAF: driving it over
  * the protocol would measure the round-trip rather than the rendering.
@@ -95,7 +101,7 @@ async function scrollProfile(page) {
   return page.evaluate(
     (count) =>
       new Promise((resolve) => {
-        const el = document.querySelector('.main__body.chat');
+        const el = document.querySelector('.main__body');
         if (!el) return resolve(null);
         const deltas = [];
         let last = performance.now();
@@ -199,21 +205,12 @@ async function compareSides(page, cdp, sides) {
 const report = (side) =>
   `${side.label.padEnd(7)}: ${side.runs.map((r) => `${r.draw.toFixed(0)}ms`).join(', ')} over ${side.runs.map((r) => r.drawFrames).join('/')} frames -> median ${side.median.toFixed(0)}ms (discarded first pass ${side.discarded.toFixed(0)}ms)`;
 
-/** A chat page with a transcript, and the session its passes are traced on. */
-async function openChat(messages) {
+/** The screen this check measures, and the session its passes are traced on. */
+async function openScreen() {
   const page = await browser.newPage({ viewport: { width: 1512, height: 700 } });
   const cdp = await page.context().newCDPSession(page);
-  await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1500);
-  await page.click('button.nav-new');
-  await page.waitForTimeout(400);
-  for (const m of messages) {
-    await page.fill('textarea', m);
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(8000);
-    await page.keyboard.press('Enter').catch(() => {});
-    await page.waitForTimeout(3500);
-  }
+  await page.goto(`${BASE}/${ROUTE}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(2500);
   return { page, cdp };
 }
 
@@ -223,7 +220,7 @@ async function openChat(messages) {
 // passed while a deliberately expensive effect was on the page and the old
 // metric did not move. A check that cannot detect an effect it was handed
 // reports "within budget" with confidence it has not earned.
-const probe = await openChat(['write a paragraph about tides', 'and another about the moon']);
+const probe = await openScreen();
 const [base, expensive] = await compareSides(probe.page, probe.cdp, [
   { label: 'base', css: null },
   { label: 'probe', css: PROBE_CSS },
@@ -261,14 +258,22 @@ if (probeRatio < PROBE_FLOOR) {
 }
 console.log('  detected, so the measurement below is meaningful\n');
 
-const { page, cdp } = await openChat(['write a paragraph about tides', 'and another about the moon', 'and one about the wind']);
-const room = await page.evaluate(() => {
-  const el = document.querySelector('.main__body.chat');
-  return el ? el.scrollHeight - el.clientHeight : 0;
-});
+const { page, cdp } = await openScreen();
+// Screens that fill from the host's data can be a viewport tall for a moment
+// after load, so the room is given ten seconds to appear before giving up.
+const spare = () =>
+  page.evaluate(() => {
+    const el = document.querySelector('.main__body');
+    return el ? el.scrollHeight - el.clientHeight : 0;
+  });
+let room = 0;
+for (let i = 0; i < 40 && room < 200; i++) {
+  room = await spare();
+  if (room < 200) await page.waitForTimeout(250);
+}
 
 if (room < 200) {
-  console.log(`motion budget: not enough transcript to scroll (${room}px) - skipped`);
+  console.log(`motion budget: not enough to scroll on ${ROUTE} (${room}px) - skipped`);
   await browser.close();
   process.exit(0);
 }
