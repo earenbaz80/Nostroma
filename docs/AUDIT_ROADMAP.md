@@ -12,28 +12,39 @@ campaign** is a separate list of interface requirements from October 2026, kept 
 
 ```sh
 python tools/audit_pending.py                  # the scan; exit 1 when any check is FALLA
-python tools/audit_pending.py --selftest       # the scan's own test; 15/15 on Windows, see T3
+python tools/audit_pending.py --selftest       # the scan's own test; 16/16 on Windows, see T3
 python tools/audit_pending.py --json audit.json  # the same rows, to compare two runs
 ```
 
-The scan's own test, `--selftest`, builds a fake project and checks the verdicts. It reports **15 of 15** on this
-Windows machine since 26 November 2026: two sub-checks compared `devimg/Dockerfile` and `docker/Dockerfile` against
+The scan's own test, `--selftest`, builds a fake project and checks the verdicts. It reports **16 of 16** on this
+Windows machine since 28 November 2026: two sub-checks compared `devimg/Dockerfile` and `docker/Dockerfile` against
 the `devimg\Dockerfile` that `rel()` prints here, so the development-image row and the unpinned `ARG BASE=ubuntu` were
 never found. The controls normalise separators before comparing now (T3); what they assert is unchanged, so a
 published image carrying the same `# audit: root-ok` line is still a FALLA. The fifteenth control is T2's: an overlay
-that turns the signing flag off has to be the file the row blames.
+that turns the signing flag off has to be the file the row blames. The sixteenth is the dynamic pass's own probe: a
+member named `../../x` has to land outside the destination and be named by the row, which the probe could not see
+while it listed fixed names under `base/` (the destination sat in `base/run/d1/d2`).
 
 `--json` is the way to compare two runs. Worktrees of git checked out inside the repository (`.worktree-0161` and the
 like) are skipped now, so the rows are no longer doubled (T1).
 
 ## State on 28 November 2026
 
-> **Measured on:** a Windows machine, Python 3.15.2, this checkout at commit `51e43660` (`nostroma-journal-order`, 17 commits after `1a6dc782`) on 28 November 2026, with `tools/audit_pending.py` as changed on
-> 26 November 2026, no GPU and no network install involved. The extraction rows also measured the interpreter, not
-> the app.
+> **Measured on:** a Windows machine, this checkout at commit `c64a170d` (`nostroma-journal-order`, 20 commits after
+> `1a6dc782`) on 28 November 2026, with `tools/audit_pending.py` as it stands in the working tree (uncommitted), no
+> GPU and no network install involved. Two interpreters were measured apart, because the extraction rows judge the
+> interpreter, not the app: **Python 3.15.2** (the `python` on the PATH here) and **Python 3.12.15**, the one the app
+> carries under `apps/desktop/src-tauri/resources/control/python/`.
 
-**26 checks: 22 OK, 0 FALLA, 2 AVISO, 2 INFO. Exit code 0.** The scan's own last line reads `resumen: 26 comprobaciones, 0 FALLA, 2 AVISO`. The two avisos are the SYCL toolboxes that declare why
-they run as root (A4) — by design, so the row stays visible; the informational ones are the WebSocket row (no `WebSocketServer` in the host) and the Python floor, which now declares 3.10 (A5).
+**On 3.15.2: 26 checks — 22 OK, 0 FALLA, 2 AVISO, 2 INFO. Exit code 0**, and `--selftest` 16/16. **On the shipped
+3.12.15: 26 checks — 21 OK, 0 FALLA, 3 AVISO, 2 INFO. Exit code 0**, and `--selftest` 16/16. Each run's own last
+line reads `resumen: 26 comprobaciones, 0 FALLA, 2 AVISO` and `resumen: 26 comprobaciones, 0 FALLA, 3 AVISO`
+respectively. The third aviso is the one that matters: on 3.12 the row `dyn: tar sin filter` reads
+`excepción=-; escapó: run/evil-traversal.txt`, so a member named `../../x` leaves the destination on the runtime the
+app carries; on 3.15 the same row reads `OutsideDestinationError; escapó: ninguno`. The two avisos both runs share
+are the SYCL toolboxes that declare why they run as root (A4) — by design, so the row stays visible; the
+informational ones are the WebSocket row (no `WebSocketServer` in the host) and the Python floor, which now declares
+3.10 (A5).
 
 What is already fine, so it is not re-litigated: `tauri-plugin-updater` 2.14.0 is outside the affected range
 (2.0.0–2.12.0), `minisign-verify` 0.3.0 rejects non-canonical signatures, update endpoints are HTTPS-only, the
@@ -116,12 +127,13 @@ Both files the scan flags ship inside the app's bundled Python 3.12
 - `pygments/lexers/_php_builtins.py:3304` is a **maintainer script** that downloads the PHP manual to regenerate a
   table, and falls back to a bare `extractall()` only when the interpreter has no `filter`.
 
-The dynamic rows ("dyn: …") measured Python 3.15, which refuses traversal by default. The **shipped** runtime is
-3.12, where that default does not exist, so those rows do not clear the app.
+The dynamic rows ("dyn: …") were measured on both interpreters on 28 November 2026: 3.15 refuses traversal by
+default (`OutsideDestinationError`), and the **shipped** 3.12 has no such default, so the same probe escapes there
+(`escapó: run/evil-traversal.txt`) and the row is an AVISO. Those rows on 3.15 do not clear the app.
 
 - Done when: the scan recognises an `extraction_filter` assignment (and the project's `safe_extract`) and the audit
   exits 0, or the bundled `site-packages` is excluded with the reason recorded in the tool.
-- Verify: `python tools/audit_pending.py` exit 0; `python tools/audit_pending.py --selftest` no worse than the 15/15
+- Verify: `python tools/audit_pending.py` exit 0; `python tools/audit_pending.py --selftest` no worse than the 16/16
   in T3.
 - **Done 26 November 2026.** The scan now counts a tar call as protected when the object has `extraction_filter`
   assigned before the call (distlib) or when the `hasattr(..., 'extraction_filter')` guard sits within the seven lines
@@ -182,13 +194,13 @@ string nothing reads.
   (`nostroma_control/feed.py:310`) or inside `except ValueError`. That part is static analysis.
 - **The same floor on real interpreters, 26 November 2026.** On CPython 3.10.11 (python.org embeddable) and 3.10.15
   (python-build-standalone `20241016`, the same kind of build this repository pins for the terminal archive; the
-  latest release no longer carries 3.10) `setup.py`'s body imports the whole project, `--selftest` reports 15/15,
+  latest release no longer carries 3.10) `setup.py`'s body imports the whole project, `--selftest` reported 15/15 then (16/16 now, T3),
   `tools/test_setup_choices.py` passes its 59 tests, and the full scan exits 0 with 26 checks and 0 FALLA. On CPython
   3.9.13 the same file prints the refusal and exits 1 with no traceback, so the guarded branch is measured too. What
   stays simulated is the unit test itself: `tools/test_setup_python_floor.py` fakes `sys.version_info` (a named
   tuple, as CPython's is) so any interpreter can exercise that branch in CI. Two things only 3.10 showed: the scan's
   selftest died on `→` because a Windows console is not UTF-8 before 3.15, fixed 26 November 2026 by reconfiguring the
-  streams with `errors="replace"` and measured again on 3.10.11 without `PYTHONUTF8=1` (15/15, the arrow printed as
+  streams with `errors="replace"` and measured again on 3.10.11 without `PYTHONUTF8=1` (15/15 then, 16/16 now, the arrow printed as
   `?`); and `tarfile`'s `filter=` raises `TypeError` up to 3.10.11, since it arrived in 3.10.12 — which is why the code
   asks `hasattr(tarfile, "data_filter")` first.
 
@@ -242,7 +254,7 @@ walk order. The updater settings, if they move, will live in `tauri.release.conf
   `overlays en desacuerdo` row, because there no single file decides. With more than one `src-tauri` directory it
   walks each of them, labels the rows with the directory (`require_signed_version (apps/b/src-tauri)`) and the
   `varios tauri.conf.json` row lists exactly the directories it went through, instead of claiming to read all of them
-  while using the first. `--selftest` covers both sides (15/15).
+  while using the first. `--selftest` covers both sides (16/16).
 
 ### T3 — the self-test assumes POSIX paths (low, done)
 
