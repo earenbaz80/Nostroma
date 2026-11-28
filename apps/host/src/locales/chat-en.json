@@ -43,5 +43,10 @@
   "chat44": "{0} · not found",
   "chat45": "Project folder set",
   "chat46": "Using the default folder",
-  "chat47": "Add files from a folder…"
+  "chat47": "Add files from a folder…",
+  "chat48": "That reply failed. Ask again?",
+  "chat49": "You are above the latest reply. Go back to the end?",
+  "chat50": "That answer is long. Copy it?",
+  "chat51": "Copied. Anything else?",
+  "chat53": "Copy"
 }

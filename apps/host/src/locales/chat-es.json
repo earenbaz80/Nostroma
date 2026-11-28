@@ -43,5 +43,10 @@
   "chat44": "{0} · no encontrada",
   "chat45": "Carpeta del proyecto establecida",
   "chat46": "Usando la carpeta predeterminada",
-  "chat47": "Agregar archivos de una carpeta…"
+  "chat47": "Agregar archivos de una carpeta…",
+  "chat48": "Esa respuesta fallo. ¿La pido de nuevo?",
+  "chat49": "Estas por encima de la ultima respuesta. ¿Vuelvo al final?",
+  "chat50": "Esa respuesta es larga. ¿La copio?",
+  "chat51": "Copiado. ¿Algo mas?",
+  "chat53": "Copiar"
 }

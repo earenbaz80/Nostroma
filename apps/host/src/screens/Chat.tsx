@@ -7,7 +7,7 @@ import { lazyScreen } from '../lib/lazy-screen';
 import { measureFrame } from '../lib/overlay-place';
 import { timeSkipPrompt, timeSkipTabId, type TimeSkipRun } from '../lib/time-skip';
 import { ChatToolbar } from '../components/ChatToolbar';
-import { Nono } from '../components/Nono';
+import { Nono, type CueAction } from '../components/Nono';
 import { GeneralAudit } from '../components/GeneralAudit';
 import { ChatModelPicker } from '../components/ChatModelPicker';
 import { ChatTelemetry } from '../components/TelemetryPopover';
@@ -315,6 +315,16 @@ export function ChatScreen() {
         el.scrollTo({ top: el.scrollHeight, behavior: smooth ? scrollBehavior() : 'auto' });
         setAwayFromBottom(false);
     }, []);
+    /** What Nono asks for: the conversation lives here, so Chat runs the action. */
+    const nonoAction = useCallback((action: CueAction) => {
+        const last = session?.messages.at(-1);
+        if (action === 'retry' && last)
+            void retryLast(last.id);
+        else if (action === 'jump')
+            scrollToLatest();
+        else if (action === 'copy' && last)
+            void navigator.clipboard?.writeText(last.content);
+    }, [session?.messages, scrollToLatest]);
     /**
      * Keeps a pinned transcript pinned.
      *
@@ -520,7 +530,7 @@ export function ChatScreen() {
             </div>
           </div>
           <div className="chatfoot">
-            <Nono streaming={streaming}/>
+            <Nono streaming={streaming} away={awayFromBottom} onCue={nonoAction}/>
             <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}/>
           </div>
          </DropZone>
@@ -569,7 +579,7 @@ export function ChatScreen() {
           <div className="jumplatest-row">{tr(awayFromBottom ? (<button type="button" className="jumplatest" data-finished={justFinished || undefined} aria-label={tr("Scroll to the latest message")} title={tr("Scroll to the latest message")} onClick={() => scrollToLatest()}>
                 <Icon name="chevron" size={18}/></button>) : null)}</div>
           <div className="chatfoot">
-            <Nono streaming={streaming} problem={!!session?.messages.at(-1)?.error}/>
+            <Nono streaming={streaming} problem={!!session?.messages.at(-1)?.error} away={awayFromBottom} onCue={nonoAction}/>
             <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}/>
           </div>
         </DropZone>
