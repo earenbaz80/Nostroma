@@ -208,7 +208,14 @@ class RecipeTests(unittest.TestCase):
         path.unlink()
         outside = self.root / "outside.json"
         outside.write_bytes(original)
-        path.symlink_to(outside)
+        try:
+            path.symlink_to(outside)
+        except OSError as exc:
+            # Windows only lets an account create a symlink with administrator or Developer
+            # Mode; without it the fixture cannot exist, so there is nothing to refuse.
+            if getattr(exc, "winerror", None) == 1314:
+                self.skipTest("creating a symlink needs a privilege this account does not hold")
+            raise
         with self.assertRaisesRegex(profiles.ProfileError, "regular file"):
             recipes.load("local", "restart")
 

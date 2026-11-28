@@ -175,7 +175,20 @@ class CombinedFigure(unittest.TestCase):
         reader = folder / "mmproj-F16.gguf"
         for path, size in ((model, 22_853_663_008), (reader if reader_done else reader.with_name(reader.name + ".part"), 899_283_584)):
             with open(path, "wb") as f:
-                f.truncate(size)
+                import os
+                if os.name != "nt":
+                    f.truncate(size)
+                    continue
+                # On Windows truncate() writes the zeroes even for a sparse file, so this
+                # fixture wanted 24 GB of free disk. Marked sparse and given its last byte,
+                # the file is just as long and holds nothing.
+                import ctypes
+                import msvcrt
+                returned = ctypes.c_uint32(0)
+                ctypes.windll.kernel32.DeviceIoControl(
+                    msvcrt.get_osfhandle(f.fileno()), 0x000900C4, None, 0, None, 0, ctypes.byref(returned), None)
+                f.seek(size - 1)
+                f.write(b"\0")
         return [{"path": str(model), "bytes": 22_853_663_008, "role": "model"},
                 {"path": str(reader), "bytes": 899_283_584, "role": "vision"}]
 
