@@ -68,16 +68,20 @@ def _sources():
 
 class ImportGraphTests(unittest.TestCase):
     def test_start_and_serve_modules_do_not_load_installer_code(self):
+        # What matters is the code a start loads from the checkout. A virtualenv made inside the checkout (./.venv) puts
+        # its site-packages under it, so the interpreter's own package directories are left out of the count.
         script = (
-            "import sys, os, json\n"
+            "import sys, os, json, sysconfig\n"
             "sys.path.insert(0, os.getcwd())\n"
             "import nostroma_cli.cli as c\n"
             "import serve.server\n"
             "from nostroma_control import runtime\n"
             "c.parser()\n"
             "root = os.getcwd()\n"
+            "own = tuple(os.path.abspath(p) for p in sysconfig.get_paths().values())\n"
             "mods = {n: os.path.relpath(m.__file__, root).replace(os.sep, '/') for n, m in list(sys.modules.items())\n"
-            "        if getattr(m, '__file__', None) and os.path.abspath(m.__file__).startswith(root)}\n"
+            "        if getattr(m, '__file__', None) and os.path.abspath(m.__file__).startswith(root)\n"
+            "        and not os.path.abspath(m.__file__).startswith(own)}\n"
             "print(json.dumps({'mods': mods, 'names': sorted(sys.modules)}))\n")
         r = subprocess.run([sys.executable, "-c", script], cwd=ROOT, capture_output=True, text=True, timeout=120)
         self.assertEqual(r.returncode, 0, r.stderr[-1000:])
