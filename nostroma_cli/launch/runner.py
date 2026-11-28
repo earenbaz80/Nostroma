@@ -474,6 +474,7 @@ def derive_config(base: dict, s: S.LaunchSettings, *, bool_flags: frozenset[str]
     cfg = json.loads(json.dumps(base))
     cfg["host"] = acc.host_for(s.access)
     cfg["port"] = int(s.port)
+    cfg["access"] = s.access                                 # what `--status` says afterwards, instead of reading it back from host
     if s.api_key:
         cfg["api_key"] = s.api_key
     elif s.no_key and s.access != "local":

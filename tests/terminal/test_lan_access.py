@@ -36,6 +36,19 @@ from serve.server import ByteTokenizer, MockEngine, Service, serve  # noqa: E402
 LAN = access.lan_ips()
 
 
+def status_access(row, tunnel=None):
+    """The `access` block `--status --output json` prints for this row, with the tunnel mocked when one is given."""
+    from nostroma_cli.launch import cmd as launch_cmd
+    out = io.StringIO()
+    with mock.patch.object(launch_cmd, "running_launches", lambda: [dict(row)]), \
+            mock.patch.object(access, "tunnel_info", lambda name: ({"url": tunnel} if tunnel else None)):
+        with contextlib.redirect_stdout(out):
+            code = cli.main(["launch", "--status", "--output", "json"])
+    if code != 0:
+        raise AssertionError(out.getvalue())
+    return json.loads(out.getvalue())["running"][0]["access"]
+
+
 class BindNote(unittest.TestCase):
     """What the plan adds to the access line, and what it leaves out."""
 
@@ -91,14 +104,7 @@ class TheStatusSaysWhereAPeerConnects(unittest.TestCase):
         return str(path)
 
     def status(self, row, tunnel=None):
-        from nostroma_cli.launch import cmd as launch_cmd
-        out = io.StringIO()
-        with mock.patch.object(launch_cmd, "running_launches", lambda: [dict(row)]), \
-                mock.patch.object(access, "tunnel_info", lambda name: ({"url": tunnel} if tunnel else None)):
-            with contextlib.redirect_stdout(out):
-                code = cli.main(["launch", "--status", "--output", "json"])
-        self.assertEqual(code, 0, out.getvalue())
-        return json.loads(out.getvalue())["running"][0]["access"]
+        return status_access(row, tunnel)
 
     def test_a_live_tunnel_shows_its_public_address_instead_of_null(self):
         row = {**self.ROW, "config": self.config("sk-status")}
@@ -106,6 +112,25 @@ class TheStatusSaysWhereAPeerConnects(unittest.TestCase):
         self.assertEqual((acc["kind"], acc["peer_url"], acc["host"]),
                          ("cloudflare", "https://quiet-pine.trycloudflare.com", "127.0.0.1"))
         self.assertEqual((acc["local_url"], acc["api_key"]), ("http://127.0.0.1:8099", True))
+
+    def text(self, row, tunnel=None):
+        from nostroma_cli.launch import cmd as launch_cmd
+        out = io.StringIO()
+        with mock.patch.object(launch_cmd, "running_launches", lambda: [dict(row)]), \
+                mock.patch.object(access, "tunnel_info", lambda name: ({"url": tunnel} if tunnel else None)):
+            with contextlib.redirect_stdout(out):
+                code = cli.main(["launch", "--status"])
+        self.assertEqual(code, 0, out.getvalue())
+        return out.getvalue().strip()
+
+    def test_the_text_line_names_the_address_a_peer_uses(self):
+        self.assertEqual(self.text({**self.ROW, "config": self.config("sk-status")},
+                                   tunnel="https://quiet-pine.trycloudflare.com"),
+                         "demo: ready at http://127.0.0.1:8099; others use https://quiet-pine.trycloudflare.com")
+
+    def test_the_text_line_says_nothing_extra_when_only_this_computer_can_reach_it(self):
+        self.assertEqual(self.text({**self.ROW, "config": self.config("none")}),
+                         "demo: ready at http://127.0.0.1:8099")
 
     def test_a_key_turned_off_is_not_reported_as_one(self):
         acc = self.status({**self.ROW, "config": self.config("none")})
@@ -116,6 +141,43 @@ class TheStatusSaysWhereAPeerConnects(unittest.TestCase):
         acc = self.status({**self.ROW, "host": "0.0.0.0"})
         self.assertEqual(acc["peer_url"], f"http://{LAN[0]}:8099")
         self.assertIn(acc["kind"], ("lan", "tailscale"))
+
+
+class TheStatusRepeatsTheFlagThatLaunched(unittest.TestCase):
+    """`--status` says the access the launch was started with, from its run config, not a guess from the host."""
+
+    ROW = {"name": "demo", "profile": "launch-demo", "state": "ready", "port": 8099,
+           "url": "http://127.0.0.1:8099", "config": "/no/such/config.json"}
+
+    def run_config(self, kind):
+        from nostroma_cli.launch.runner import derive_config
+        from nostroma_control import tune_knobs
+        cfg = derive_config({}, S.LaunchSettings(access=kind, port=8099), bool_flags=tune_knobs.BOOL_FLAGS)
+        path = Path(tempfile.mkdtemp(prefix="nostroma-flag-")) / "config.json"
+        path.write_text(json.dumps(cfg), encoding="utf-8")
+        return cfg, str(path)
+
+    def status(self, row, tunnel=None):
+        return status_access(row, tunnel)
+
+    def test_each_access_flag_is_the_one_status_reports(self):
+        for kind in ("local", "lan", "cloudflare", "tailscale"):
+            cfg, path = self.run_config(kind)
+            self.assertEqual(cfg["access"], kind)
+            host = "127.0.0.1" if kind in ("local", "cloudflare") else "0.0.0.0"
+            acc = self.status({**self.ROW, "host": host, "config": path})
+            self.assertEqual((acc["kind"], acc["host"]), (kind, host), f"{kind}: {acc}")
+
+    def test_tailscale_is_not_reported_as_the_local_network(self):
+        # this computer has a private address, so inferring from the host would have said "lan" here
+        _cfg, path = self.run_config("tailscale")
+        self.assertTrue(LAN)
+        self.assertEqual(self.status({**self.ROW, "host": "0.0.0.0", "config": path})["kind"], "tailscale")
+
+    def test_a_run_config_without_the_flag_still_answers_from_the_host(self):
+        path = Path(tempfile.mkdtemp(prefix="nostroma-old-")) / "config.json"
+        path.write_text(json.dumps({"host": "127.0.0.1", "port": 8099}), encoding="utf-8")
+        self.assertEqual(self.status({**self.ROW, "config": str(path)})["kind"], "local")
 
 
 @unittest.skipUnless(LAN, "this computer has no private IPv4 address")

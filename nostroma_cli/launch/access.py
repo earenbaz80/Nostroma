@@ -299,9 +299,9 @@ def urls_for(s: LaunchSettings, *, tunnel_url: str | None = None) -> list[str]:
 def block_for(*, kind: str, port: int, api_key: bool = False, tunnel_url: str | None = None) -> dict:
     """The `access` block `--plan` and `--status` print: where the server listens, the loopback URL and the address a peer uses.
 
-    `--plan` passes the choices the person is about to accept, so `kind` is the access asked for. `--status` passes what is
-    serving now, so there `kind` is the network its `peer_url` uses (a live tunnel, otherwise the host the server was started
-    with): `lan` and `tailscale` both open every interface, so it is not a claim about the flag that launch was given.
+    `--plan` passes the choices the person is about to accept, so `kind` is the access asked for. `--status` passes the
+    access the launch wrote into its run config (`cfg["access"]`), so `kind` is the flag that launch was given; a run config
+    from before that line existed falls back to the host the server was started with.
     """
     urls = urls_for(LaunchSettings(access=kind, port=int(port)), tunnel_url=tunnel_url)
     local = next((u for u in urls if u.startswith("http://127.0.0.1")), urls[0])   # the tunnel comes first when there is one
