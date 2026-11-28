@@ -1255,12 +1255,17 @@ def run_selftest() -> int:
                 failures += 1
 
         # control: una raíz que no es un checkout se rechaza (raíz del sistema, carpeta cualquiera) y la del fixture pasa
-        root_ok = (root_problem(Path("/").resolve()) is not None
-                   and root_problem(Path(tempfile.mkdtemp(prefix="nostroma-no-checkout-"))) is not None
-                   and root_problem(base) is None)
-        print(f"  {'ok    ' if root_ok else 'FALLO '}[5] raíz: se niega fuera de un checkout de Nostroma y acepta el del fixture")
-        if not root_ok:
-            failures += 1
+        try:
+            root_ok = (root_problem(Path("/").resolve()) is not None
+                       and root_problem(Path(tempfile.mkdtemp(prefix="nostroma-no-checkout-"))) is not None
+                       and root_problem(base) is None)
+        except Exception as exc:  # noqa: BLE001
+            print(f"  FALLO  [5] raíz: excepción {type(exc).__name__}: {exc}")
+            failures += 1                                     # la raíz: el único control que este bloque salta
+        else:
+            print(f"  {'ok    ' if root_ok else 'FALLO '}[5] raíz: se niega fuera de un checkout de Nostroma y acepta el del fixture")
+            if not root_ok:
+                failures += 1
 
         # control: la excepción declarada es AVISO con su motivo, y no vale para la imagen publicada
         try:
