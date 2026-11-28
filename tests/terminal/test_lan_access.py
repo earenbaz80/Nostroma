@@ -15,6 +15,7 @@ from __future__ import annotations
 import contextlib
 import http.client
 import io
+import json
 import os
 import sys
 import unittest
@@ -59,6 +60,22 @@ class ThePlanSaysWhereItListens(unittest.TestCase):
         self.assertIn("on 0.0.0.0", text)
         self.assertIn(f"http://{LAN[0]}:8099", text)
         self.assertIn("Nothing was changed.", text)
+
+    def test_the_json_plan_carries_the_same_bind_and_peer_url(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cli.main(["launch", "--plan", "--access", "lan", "--family", "qwen", "--model", "q2_0",
+                             "--port", "8099", "--output", "json"])
+        self.assertEqual(code, 0, out.getvalue())
+        plan = json.loads(out.getvalue())["plan"]
+        acc = plan["access"]
+        self.assertEqual((acc["kind"], acc["word"], acc["host"], acc["port"]), ("lan", "My local network", "0.0.0.0", 8099))
+        self.assertEqual(acc["local_url"], "http://127.0.0.1:8099")
+        self.assertEqual(acc["peer_url"], f"http://{LAN[0]}:8099")
+        self.assertEqual(acc["api_key"], True)                    # --access lan makes one
+        self.assertEqual(plan["settings"]["api_key"], "set")      # and the key itself is never in the plan
+        # the old key is untouched: everything a reader of `settings` had is still there
+        self.assertEqual((plan["settings"]["access"], plan["settings"]["port"]), ("lan", 8099))
 
 
 @unittest.skipUnless(LAN, "this computer has no private IPv4 address")
