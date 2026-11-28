@@ -671,12 +671,18 @@ def dynamic_extraction():
         with zipfile.ZipFile(zevil, "w") as z:
             z.writestr("../../evil-zip.txt", "pwned")
 
+        # `filter=` llegó en 3.10.12: en un intérprete anterior llamarlo es un TypeError, no una medición, así que esas dos
+        # filas dicen que no se intentó en vez de informar un OK vacío (la extracción nunca ocurrió) o un control roto.
+        filters = hasattr(tarfile, "data_filter")
         cases = [
-            ("tar sin filter (default del intérprete)", None),
-            ("tar filter='data'", "data"),
-            ("tar filter='fully_trusted' (control)", "fully_trusted"),
+            ("tar sin filter (default del intérprete)", None, True),
+            ("tar filter='data'", "data", filters),
+            ("tar filter='fully_trusted' (control)", "fully_trusted", filters),
         ]
-        for label, filt in cases:
+        for label, filt, can_run in cases:
+            if not can_run:
+                out.append((label, "no se intentó", "no se intentó"))
+                continue
             dest = base / "run" / "d1" / "d2"
             shutil.rmtree(base / "run", ignore_errors=True)
             dest.mkdir(parents=True)
@@ -900,6 +906,10 @@ def check_extraction(root: Path, dynamic: bool):
 
     if dynamic:
         for label, err, escaped in dynamic_extraction():
+            if err == "no se intentó":                       # the interpreter has no `filter=`: nothing was measured, and that is not a pass
+                rows.append(("4", f"dyn: {label[:30]}", INFO,
+                             "no se intentó: tarfile.data_filter no existe en este intérprete (llegó en 3.10.12)"))
+                continue
             bad = escaped != "ninguno"
             if "fully_trusted" in label:
                 # Control negativo: con fully_trusted escapar es lo correcto, así que un control que NO escapa no dice
@@ -1071,6 +1081,7 @@ def run_selftest() -> int:
         ("4", "extracción sin filter", lambda: check_extraction(base, False)),
     ]
     failures = 0
+    filters = hasattr(tarfile, "data_filter")               # `filter=` arrived in 3.10.12: before it the control cannot run
     try:
         build_fixture(base)
         print(f"\nSELFTEST — proyecto falso en {base}\n")
@@ -1095,16 +1106,20 @@ def run_selftest() -> int:
             rows = check_extraction(base, True)
         except Exception as exc:  # noqa: BLE001
             print(f"  FALLO  [4] controles de extracción: excepción {type(exc).__name__}: {exc}")
-            failures += 2                                     # fully_trusted y el mínimo: los dos que este bloque salta
-            extras = 12                                       # la sonda de escape corre en su propio try y cuenta la suya
+            failures += 2 if filters else 1                   # fully_trusted y el mínimo: los dos que este bloque salta
+            extras = 12 if filters else 11                    # la sonda de escape corre en su propio try y cuenta la suya
         else:
-            extras = 12
-            ctl = [r for r in rows if "fully_trusted" in r[1]]
-            ctl_ok = bool(ctl) and str(ctl[0][2]).startswith(OK)
-            print(f"  {'ok    ' if ctl_ok else 'FALLO '}[4] control fully_trusted no cuenta como FALLA"
-                  f" → {ctl[0][2]!r}" if ctl else "  FALLO [4] control fully_trusted: fila ausente")
-            if not ctl_ok:
-                failures += 1
+            extras = 12 if filters else 11
+            if not filters:
+                print(f"  n/d    [4] control fully_trusted: no está disponible en {sys.version.split()[0]} "
+                      "(tarfile.data_filter llegó en 3.10.12), no se cuenta")
+            else:
+                ctl = [r for r in rows if "fully_trusted" in r[1]]
+                ctl_ok = bool(ctl) and str(ctl[0][2]).startswith(OK)
+                print(f"  {'ok    ' if ctl_ok else 'FALLO '}[4] control fully_trusted no cuenta como FALLA"
+                      f" → {ctl[0][2]!r}" if ctl else "  FALLO [4] control fully_trusted: fila ausente")
+                if not ctl_ok:
+                    failures += 1
 
             pf = [r for r in rows if r[1] == "mínimo de Python"]
             det = pf[0][3] if pf else ""
