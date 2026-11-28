@@ -23,6 +23,18 @@ def curl_fetch_line() -> str:
     return m.group(0).strip()
 
 
+#: Directories the repo walk does not enter: what this machine built or downloaded (build/ is in .gitignore),
+#: the local virtualenvs, and git's own data. build/harness-src alone is a vendored repository (108k files,
+#: 15k of them with text in them), and walking it took this test past 25 minutes on a checkout that had a
+#: build/ directory. None of these is something a user installs, so none can hold a line a user reads.
+PRUNED = {"build", "node_modules", ".git", ".venv", ".venv-build", ".terminal-venv", ".terminal-test-venv"}
+
+
+def _pruned(name: str) -> bool:
+    """A directory the walk skips: build output (build-0161, build-nostroma, ...), or one of PRUNED."""
+    return name in PRUNED or name.startswith("build-")
+
+
 @unittest.skipIf(os.name == "nt" or not (shutil.which("sh") and shutil.which("curl")), "needs POSIX sh and curl")
 class InstallFetch(unittest.TestCase):
     def fetch(self, url, timeout=120):
@@ -78,15 +90,18 @@ class DocumentedLines(unittest.TestCase):
            "irm https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex")
 
     def files(self):
-        for p in ROOT.rglob("*"):
-            rel = p.relative_to(ROOT).as_posix()
-            if p.suffix.lower() not in (".md", ".ps1", ".sh", ".txt", ".json", ".ts", ".tsx", ".mjs", ".py", ".html") or not p.is_file():
-                continue
-            if rel.startswith(("node_modules/", ".git/", "history/")) or "/node_modules/" in rel or "release-notes-" in p.name:
-                continue
-            if p.resolve() == Path(__file__).resolve():
-                continue
-            yield rel, p
+        """Every text file of the checkout, with the built and downloaded trees left out."""
+        me = Path(__file__).resolve()
+        for dirpath, dirnames, filenames in os.walk(ROOT):
+            at_root = Path(dirpath) == ROOT
+            dirnames[:] = [d for d in dirnames if not _pruned(d) and not (at_root and d == "history")]
+            for name in filenames:
+                p = Path(dirpath) / name
+                if p.suffix.lower() not in (".md", ".ps1", ".sh", ".txt", ".json", ".ts", ".tsx", ".mjs", ".py", ".html"):
+                    continue
+                if "release-notes-" in name or p.resolve() == me:
+                    continue
+                yield p.relative_to(ROOT).as_posix(), p
 
     def test_no_old_line_is_left(self):
         left = []
