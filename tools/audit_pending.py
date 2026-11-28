@@ -626,6 +626,25 @@ def check_host(root: Path):
 # 4. extracción tar/zip
 # --------------------------------------------------------------------------
 
+def escaped_outside(base: Path, dest: Path, keep=("evil.tar", "evil.zip")):
+    """Archivos que este caso creó FUERA de `dest`, relativos a `base`.
+
+    Un miembro llamado `../../evil` no aterriza en `base`: con el destino en `base/run/d1/d2` cae un nivel arriba del
+    destino, en `base/run/evil`, y un enlace que apunta afuera escribe donde apunte. Por eso se recorre el árbol entero
+    en vez de buscar un nombre fijo en `base`, que es lo que la fila hacía y la dejaba leer OK con el 3.12 embarcado.
+    Los directorios que arma el propio caso (`base/run`, `base/run/d1`) no son escapes, ni el tar y el zip de prueba.
+    """
+    out = []
+    for p in sorted(base.rglob("*")):
+        if p.is_dir() and not p.is_symlink():
+            continue
+        rel = p.relative_to(base).as_posix()
+        if dest in p.parents or rel in keep:
+            continue
+        out.append(rel)
+    return out
+
+
 def dynamic_extraction():
     """Mide el comportamiento del INTÉRPRETE, no del proyecto."""
     out = []
@@ -661,20 +680,22 @@ def dynamic_extraction():
             dest = base / "run" / "d1" / "d2"
             shutil.rmtree(base / "run", ignore_errors=True)
             dest.mkdir(parents=True)
-            for leftover in ("evil-traversal.txt", "evil-symlink.txt"):
-                p = base / leftover
-                if p.exists() or p.is_symlink():
-                    p.unlink(missing_ok=True)
+            for leftover in escaped_outside(base, dest):
+                (base / leftover).unlink(missing_ok=True)
             err = "-"
             try:
                 with tarfile.open(evil) as tf:
                     tf.extractall(dest, filter=filt) if filt else tf.extractall(dest)
             except Exception as exc:  # noqa: BLE001
                 err = type(exc).__name__
-            escaped = [n for n in ("evil-traversal.txt", "evil-symlink.txt")
-                       if (base / n).exists() or (base / n).is_symlink()]
+            escaped = escaped_outside(base, dest)
             out.append((label, err, ", ".join(escaped) or "ninguno"))
+            for leftover in escaped:
+                (base / leftover).unlink(missing_ok=True)
 
+        # La sonda del zip recorre todo `base`, así que el árbol del caso del tar se borra antes: sus enlaces dentro
+        # del destino del tar quedan fuera del destino del zip y se leerían como un escape que el zip no hizo.
+        shutil.rmtree(base / "run", ignore_errors=True)
         dest = base / "zrun" / "d1" / "d2"
         dest.mkdir(parents=True)
         err = "-"
@@ -683,8 +704,7 @@ def dynamic_extraction():
                 z.extractall(dest)
         except Exception as exc:  # noqa: BLE001
             err = type(exc).__name__
-        escaped = "evil-zip.txt" if (base / "evil-zip.txt").exists() else "ninguno"
-        out.append(("zip extractall (control)", err, escaped))
+        out.append(("zip extractall (control)", err, ", ".join(escaped_outside(base, dest)) or "ninguno"))
     finally:
         shutil.rmtree(base, ignore_errors=True)
     return out
@@ -882,9 +902,11 @@ def check_extraction(root: Path, dynamic: bool):
         for label, err, escaped in dynamic_extraction():
             bad = escaped != "ninguno"
             if "fully_trusted" in label:
-                # control negativo: con fully_trusted escapar es lo correcto
-                verdict = OK
-                note = "control: escapó como se esperaba" if bad else "control: no escapó"
+                # Control negativo: con fully_trusted escapar es lo correcto, así que un control que NO escapa no dice
+                # que el intérprete sea seguro: dice que la sonda no está viendo el archivo. Es el defecto que tenía
+                # esta fila cuando buscaba en `base/` con el destino en `base/run/d1/d2`.
+                verdict = OK if bad else f"{WARN} · media"
+                note = "control: escapó como se esperaba" if bad else "control: no escapó — la sonda no ve el escape"
             elif bad:
                 verdict = f"{WARN} · media"
                 note = "el intérprete no contiene la extracción"
@@ -1073,10 +1095,10 @@ def run_selftest() -> int:
             rows = check_extraction(base, True)
         except Exception as exc:  # noqa: BLE001
             print(f"  FALLO  [4] controles de extracción: excepción {type(exc).__name__}: {exc}")
-            failures += 2
-            extras = 11
+            failures += 2                                     # fully_trusted y el mínimo: los dos que este bloque salta
+            extras = 12                                       # la sonda de escape corre en su propio try y cuenta la suya
         else:
-            extras = 11
+            extras = 12
             ctl = [r for r in rows if "fully_trusted" in r[1]]
             ctl_ok = bool(ctl) and str(ctl[0][2]).startswith(OK)
             print(f"  {'ok    ' if ctl_ok else 'FALLO '}[4] control fully_trusted no cuenta como FALLA"
@@ -1089,6 +1111,29 @@ def run_selftest() -> int:
             pf_ok = det.startswith("declarado: no declarado (n/d);")
             print(f"  {'ok    ' if pf_ok else 'FALLO '}[4] formato del mínimo de Python → {det!r}")
             if not pf_ok:
+                failures += 1
+
+        # control: la sonda del escape mira arriba del destino, no un nombre fijo en base/. Un miembro `../../x`
+        # desde base/run/d1/d2 aterriza en base/run/x, que es justo lo que la fila no veía.
+        try:
+            probe = Path(tempfile.mkdtemp(prefix="nostroma-dyn-"))
+            try:
+                dest = probe / "run" / "d1" / "d2"
+                dest.mkdir(parents=True)
+                (dest / "inside.txt").write_text("x", encoding="utf-8")
+                (probe / "run" / "evil-traversal.txt").write_text("x", encoding="utf-8")
+                (probe / "evil-symlink.txt").write_text("x", encoding="utf-8")
+                found = escaped_outside(probe, dest)
+            finally:
+                shutil.rmtree(probe, ignore_errors=True)
+        except Exception as exc:  # noqa: BLE001
+            print(f"  FALLO  [4] sonda de escape: excepción {type(exc).__name__}: {exc}")
+            failures += 1
+        else:
+            probe_ok = found == ["evil-symlink.txt", "run/evil-traversal.txt"]
+            print(f"  {'ok    ' if probe_ok else 'FALLO '}[4] sonda de escape: ve lo de arriba del destino y no lo de "
+                  f"adentro → {found!r}")
+            if not probe_ok:
                 failures += 1
 
         # control: se leen el base y TODOS los overlays, y la fila nombra el archivo que decide el flag
