@@ -1267,7 +1267,7 @@ def run_selftest() -> int:
             rows = check_docker(base)
         except Exception as exc:  # noqa: BLE001
             print(f"  FALLO  [2] root declarado: excepción {type(exc).__name__}: {exc}")
-            failures += 1
+            failures += 2                                     # root declarado y ARG de imagen: los dos que este bloque salta
         else:
             priv = [(str(r[3]), str(r[2])) for r in rows if r[1] == "privilegios"]
             dev = next(((d, v) for d, v in priv if "devimg/Dockerfile" in posix(d)), ("", ""))
