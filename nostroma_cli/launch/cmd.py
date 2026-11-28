@@ -669,6 +669,40 @@ def _cfg_context(cfg: dict) -> int | None:
     return None
 
 
+def _serving_key(row: dict) -> bool:
+    """Is this launch serving with an API key? The run config has it, and "none" there means it was turned off on purpose."""
+    cfg_path = row.get("config")
+    if not cfg_path:
+        return False
+    try:
+        cfg = json.loads(Path(cfg_path).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return False
+    key = str(cfg.get("api_key") or "").strip() if isinstance(cfg, dict) else ""
+    return bool(key) and key.lower() != "none"
+
+
+def _serving_access(row: dict) -> dict:
+    """The `access` block of a launch that is serving: a quick tunnel's real address when one is up, else the network's.
+
+    The tunnel is read from its own state file, so it gives the address peers are using now rather than a placeholder; the host
+    the server was started with says whether anything beyond this computer can connect at all.
+    """
+    from nostroma_cli.launch import access
+    port = int(row.get("port") or S.DEFAULT_PORT)
+    host = str(row.get("host") or "127.0.0.1")
+    tunnel = (access.tunnel_info(str(row.get("profile") or "")) or {}).get("url") if row.get("profile") else None
+    if tunnel:
+        kind = "cloudflare"
+    elif host in ("127.0.0.1", "localhost", "::1"):
+        kind = "local"
+    elif access.tailscale_status().get("running") and not access.lan_ips():
+        kind = "tailscale"                       # nothing on the local network: the tailnet is the only way in
+    else:
+        kind = "lan"
+    return access.block_for(kind=kind, port=port, api_key=_serving_key(row), tunnel_url=tunnel)
+
+
 def launch_info(name: str | None = None) -> dict | None:
     """Address, key and model name of a launch that is running (or the named preset), for `connect` and the monitor's Connect view."""
     from nostroma_cli.launch import store
@@ -755,11 +789,13 @@ def run_launch(a: argparse.Namespace) -> int:
         if a.status:
             rows = running_launches()
             if machine:
-                print(json.dumps({"schema_version": 1, "ok": True, "running": rows}))
+                print(json.dumps({"schema_version": 1, "ok": True,
+                                  "running": [{**r, "access": _serving_access(r)} for r in rows]}))
             elif not rows:
                 _say("Nothing from `nostroma launch` is running.")
-            for r in rows:
-                _say(f"{r['name']}: {r['state']} at {r['url']}")
+            else:                                            # text only: a line after the JSON made `--output json` unreadable
+                for r in rows:
+                    _say(f"{r['name']}: {r['state']} at {r['url']}")
             return 0
         if a.show_key:
             info = launch_info(a.preset)

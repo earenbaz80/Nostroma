@@ -19,7 +19,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from nostroma_cli.launch.settings import LaunchSettings
+from nostroma_cli.launch.settings import ACCESS_WORDS, LaunchSettings
 
 TUNNEL_URL = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
 WINDOWS = os.name == "nt"
@@ -294,6 +294,20 @@ def urls_for(s: LaunchSettings, *, tunnel_url: str | None = None) -> list[str]:
         if ts["running"]:
             base += [f"http://{ts['name'] or ts['ip']}:{s.port}"] + ([f"http://{ts['ip']}:{s.port}"] if ts["name"] else [])
     return base
+
+
+def block_for(*, kind: str, port: int, api_key: bool = False, tunnel_url: str | None = None) -> dict:
+    """The `access` block `--plan` and `--status` print: where the server listens, the loopback URL and the address a peer uses.
+
+    `--plan` passes the choices the person is about to accept, so `kind` is the access asked for. `--status` passes what is
+    serving now, so there `kind` is the network its `peer_url` uses (a live tunnel, otherwise the host the server was started
+    with): `lan` and `tailscale` both open every interface, so it is not a claim about the flag that launch was given.
+    """
+    urls = urls_for(LaunchSettings(access=kind, port=int(port)), tunnel_url=tunnel_url)
+    local = next((u for u in urls if u.startswith("http://127.0.0.1")), urls[0])   # the tunnel comes first when there is one
+    peer = next((u for u in urls if not u.startswith("http://127.0.0.1")), None)
+    return {"kind": kind, "word": ACCESS_WORDS[kind], "host": host_for(kind), "port": int(port),
+            "local_url": local, "peer_url": peer, "api_key": bool(api_key)}
 
 
 def bind_note(s: LaunchSettings) -> str:

@@ -2420,12 +2420,10 @@ class Runner:
         title = row.title if row is not None else (f"{s.family} {s.model}" if s.model else None)
         model = {"title": title, "family": s.family, "model": s.model, "model_gb": row.download_gb if row is not None else None,
                  "own_files": bool(s.model_path), "folder": s.model_path}
-        urls = acc.urls_for(s)                               # loopback first, then the address a peer would type
         # `settings` keeps every field it had; the listener's address and the peer's URL are said here as well, as the text
         # plan says them, so a reader of the JSON sees the same before saying yes to `--access lan`.
         out = {"profile": self.profile, "settings": s.to_dict(with_key=False), "warnings": warns,
-               "access": {"kind": s.access, "word": S.ACCESS_WORDS[s.access], "host": acc.host_for(s.access), "port": s.port,
-                          "local_url": urls[0], "peer_url": urls[1] if len(urls) > 1 else None, "api_key": bool(s.api_key)},
+               "access": acc.block_for(kind=s.access, port=s.port, api_key=bool(s.api_key)),
                "flags": S.flags_text(s), "steps": list(STAGES), "model": model, "download": download, "drafting": self.drafting_plan_line()}
         return out
 
