@@ -124,6 +124,41 @@
 
 .nono__tip > span { min-width: 0; flex: 1; }
 
+/* The bubble also holds the one thing Nono asks for: the line keeps the whole
+   width, and the button sits on its own row so the sentence is not squeezed
+   into the space the button leaves. */
+.nono__tip { flex-wrap: wrap; }
+
+.nono__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nono__foot.is-action { flex: 1 0 100%; }
+
+.nono__act {
+  flex: none;
+  margin-inline-end: auto;
+  padding: 3px 8px;
+  border: 1px solid var(--st-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--st-ink);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.nono__act:hover { border-color: var(--st-ink-muted); }
+.nono__act:focus-visible { outline: 2px solid var(--st-focus); outline-offset: 2px; }
+
+/* Nono has something to say about the conversation: the eyes carry the offer,
+   because the bubble itself stays shut until it is asked for. */
+.nono[data-offer] .nono__eye {
+  box-shadow: 0 0 6px 1px var(--nono-eye, var(--st-white));
+}
+
 .nono__close {
   display: grid;
   place-items: center;

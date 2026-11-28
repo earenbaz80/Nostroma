@@ -28,6 +28,43 @@ const tips = () => [
   tr('Drag the Workbench edge to widen it, or press Home on it to reset.'),
 ];
 
+/**
+ * What Nono has to say about the conversation itself, in the order it matters: a
+ * reply that failed, being above the latest reply, a long answer, and a copy that
+ * just happened. When none of those is true it falls back to the six general tips,
+ * so the button never answers with nothing.
+ */
+export type CueId = 'problem' | 'away' | 'long' | 'copied';
+export type CueAction = 'retry' | 'jump' | 'copy';
+export type Cue = { id: CueId; action?: CueAction };
+
+export function cueFor(state: { problem: boolean; away: boolean; long: boolean; copied: boolean }): Cue | null {
+  if (state.problem) return { id: 'problem', action: 'retry' };
+  if (state.away) return { id: 'away', action: 'jump' };
+  if (state.long) return { id: 'long', action: 'copy' };
+  if (state.copied) return { id: 'copied' };
+  return null;
+}
+
+/* The line each cue says and the one thing it asks for. English is the key of
+   every string (src/lib/i18n.ts), so these are written once and translated in
+   the catalogue. */
+const CUE_TEXT: Record<CueId, string> = {
+  problem: 'That reply failed. Ask again?',
+  away: 'You are above the latest reply. Go back to the end?',
+  long: 'That answer is long. Copy it?',
+  copied: 'Copied. Anything else?',
+};
+
+const ACTION_TEXT: Record<CueAction, string> = {
+  retry: 'Ask again',
+  jump: 'Scroll to the latest message',
+  copy: 'Copy',
+};
+
+/** What the bubble is showing: a cue about the conversation, or one of the tips. */
+type Speech = { kind: 'cue' } | { kind: 'tip'; index: number };
+
 /** Where the pupils sit inside their sockets for a gaze from (0,0) towards (dx,dy). */
 export function gaze(dx: number, dy: number, maxX = 3, maxY = 5) {
   const length = Math.hypot(dx, dy);
@@ -143,8 +180,17 @@ type Drag = {
   next: { x: number; y: number };
 };
 
-export function Nono({ streaming = false, problem = false }: { streaming?: boolean; problem?: boolean }) {
-  const [tip, setTip] = useState<number | null>(null);
+export function Nono({ streaming = false, problem = false, away = false, onCue }: {
+  streaming?: boolean;
+  problem?: boolean;
+  /* The reader is above the newest message, which the chat already knows. */
+  away?: boolean;
+  /* Runs the one thing the cue asked for: the parent owns the conversation, so it
+     is the one that can ask again, quote or go back to the end. */
+  onCue?: (action: CueAction) => void;
+}) {
+  const [speech, setSpeech] = useState<Speech | null>(null);
+  const [cue, setCue] = useState<Cue | null>(null);
   const [blink, setBlink] = useState(false);
   const [wink, setWink] = useState(false);
   const [near, setNear] = useState(false);
@@ -179,6 +225,20 @@ export function Nono({ streaming = false, problem = false }: { streaming?: boole
   const seenMessage = useRef(lastMessage);
   const seenWorkspace = useRef(workspace);
   const wasStreaming = useRef(streaming);
+
+  /* What the conversation is doing, read from the page instead of passed down:
+     picked text, a scroll away from the end, a copy, and a long answer. */
+  const problemNow = useRef(problem);
+  problemNow.current = problem;
+  const awayNow = useRef(away);
+  awayNow.current = away;
+  const signals = useRef({ long: false, copied: false });
+  const syncCue = () =>
+    setCue(cueFor({ problem: problemNow.current, away: awayNow.current, ...signals.current }));
+  const lastAnswer = useStore((s) => {
+    const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
+    return last?.role === 'assistant' ? last.content.length : 0;
+  });
 
   const still = () =>
     matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduced';
@@ -263,6 +323,51 @@ export function Nono({ streaming = false, problem = false }: { streaming?: boole
   }, []);
 
   useEffect(() => () => { if (hide.current) window.clearTimeout(hide.current); }, []);
+
+  /* The signals the cue is drawn from. They are listeners rather than props:
+     the selection and the scroll are the page's, not the chat's state. */
+  useEffect(() => {
+    /* Words picked in the transcript: the eyes go there and the pair shows
+       curiosity, the way it does at a new message. */
+    const onSelect = () => {
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || selection.toString().trim().length < 4) return;
+      const box = selection.getRangeAt(0).getBoundingClientRect();
+      if (!box.width && !box.height) return;
+      curiousFor(900);
+      aimAt.current(box.left + box.width / 2, box.top + box.height / 2);
+    };
+    const onCopy = () => {
+      signals.current.copied = true;
+      syncCue();
+      winkOnce();
+      later(() => { signals.current.copied = false; syncCue(); }, 4000);
+    };
+    document.addEventListener('selectionchange', onSelect);
+    document.addEventListener('copy', onCopy);
+    return () => {
+      document.removeEventListener('selectionchange', onSelect);
+      document.removeEventListener('copy', onCopy);
+    };
+  }, []);
+
+  useEffect(() => { syncCue(); }, [problem, away]);
+
+  /* A long answer only matters while it is the last thing said. */
+  useEffect(() => {
+    const long = lastAnswer > 700;
+    if (long === signals.current.long) return;
+    signals.current.long = long;
+    syncCue();
+  }, [lastAnswer]);
+
+  /* A reply fails: this is the one thing Nono says without being asked. */
+  useEffect(() => {
+    if (!problem || !live.current) return;
+    setSpeech({ kind: 'cue' });
+    if (hide.current) window.clearTimeout(hide.current);
+    hide.current = window.setTimeout(() => { if (live.current) setSpeech(null); }, 12000);
+  }, [problem]);
 
   /* Nothing is asking for the eyes, so they wander: up, down or to a side, a
      glance now and then, coming back to the middle in between, rather than a
@@ -411,14 +516,18 @@ export function Nono({ streaming = false, problem = false }: { streaming?: boole
     else blinkTwice();
   }, [streaming]);
 
-  function showTip() {
+  /* A cue about the conversation when there is one, a general tip otherwise. */
+  function speak() {
     if (!live.current) return;
-    const list = tips();
-    setTip(next.current % list.length);
-    next.current += 1;
+    if (cue) setSpeech({ kind: 'cue' });
+    else {
+      const list = tips();
+      setSpeech({ kind: 'tip', index: next.current % list.length });
+      next.current += 1;
+    }
     winkOnce();
     if (hide.current) window.clearTimeout(hide.current);
-    hide.current = window.setTimeout(() => { if (live.current) setTip(null); }, 9000);
+    hide.current = window.setTimeout(() => { if (live.current) setSpeech(null); }, 9000);
   }
 
   function startDrag(event: React.PointerEvent<HTMLButtonElement>) {
@@ -461,12 +570,18 @@ export function Nono({ streaming = false, problem = false }: { streaming?: boole
 
   const mood = problem ? 'oops' : streaming ? 'thinking' : typingActive || curious ? 'curious' : near ? 'happy' : 'idle';
   const list = tips();
+  /* A cue that went away while its bubble was open shows nothing rather than an
+     empty box. */
+  const shown = speech?.kind === 'tip' || (speech?.kind === 'cue' && cue) ? speech : null;
+  const line = shown?.kind === 'tip' ? list[shown.index] : cue && shown ? tr(CUE_TEXT[cue.id]) : '';
+  const ask = shown?.kind === 'cue' && cue?.action ? cue.action : null;
 
   return <div
     className="nono"
     data-mood={mood}
     data-blink={blink || undefined}
     data-wink={wink || undefined}
+    data-offer={!shown && cue?.action ? true : undefined}
     ref={root}
     style={{ transform: `translate(${shift.x}px, calc(-50% + ${shift.y}px))` } as CSSProperties}
   >
@@ -475,12 +590,12 @@ export function Nono({ streaming = false, problem = false }: { streaming?: boole
       ref={face}
       className="nono__face"
       aria-label={tr('Nono, the assistant')}
-      aria-expanded={tip !== null}
-      aria-controls={tip !== null ? 'nono-tip' : undefined}
+      aria-expanded={shown !== null}
+      aria-controls={shown !== null ? 'nono-tip' : undefined}
       title={tr('Nono, the assistant')}
       onClick={() => {
         if (dragged.current) { dragged.current = false; return; }
-        showTip();
+        speak();
       }}
       onPointerDown={startDrag}
       onPointerMove={moveDrag}
@@ -495,9 +610,16 @@ export function Nono({ streaming = false, problem = false }: { streaming?: boole
         <span className="nono__eye" />
       </span>
     </button>
-    {tip !== null ? <div className="nono__tip" id="nono-tip" role="status">
-      <span>{list[tip]}</span>
-      <button type="button" className="nono__close" aria-label={tr('Close tip')} title={tr('Close tip')} onClick={() => setTip(null)}><Icon name="x" size={12} /></button>
+    {shown !== null ? <div className="nono__tip" id="nono-tip" role="status">
+      <span>{line}</span>
+      <div className={ask ? 'nono__foot is-action' : 'nono__foot'}>
+        {ask ? <button
+          type="button"
+          className="nono__act"
+          onClick={() => { setSpeech(null); onCue?.(ask); }}
+        >{tr(ACTION_TEXT[ask])}</button> : null}
+        <button type="button" className="nono__close" aria-label={tr('Close tip')} title={tr('Close tip')} onClick={() => setSpeech(null)}><Icon name="x" size={12} /></button>
+      </div>
     </div> : null}
   </div>;
 }

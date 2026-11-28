@@ -21,7 +21,7 @@ globalThis.navigator ??= { language: 'en' };
 const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, idleGlance, nextBlinkDelay, blinkPattern, projectAnchor, trackTimeout, gazePriority, scheduleLater } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, idleGlance, nextBlinkDelay, blinkPattern, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
   "export const toolbar = () => renderToStaticMarkup(React.createElement(ChatToolbar, { session: null, items: [], selected: null, onSelect() {}, onClose() {}, onCloseTab() {}, inline: false, expanded: false, onExpand() {} }));",
@@ -34,6 +34,7 @@ const entry = [
   "export const track = trackTimeout;",
   "export const schedule = scheduleLater;",
   "export const priority = gazePriority;",
+  "export const cue = cueFor;",
 ].join('\n');
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
    here, so its neighbours are stubbed; ChatToolbar itself is the real one. */
@@ -61,7 +62,7 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { page, toolbar, look, shift, glance, blink, doubleBlink, anchor, track, schedule, priority } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, glance, blink, doubleBlink, anchor, track, schedule, priority, cue } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -201,4 +202,18 @@ test('a streaming reply narrows the eyes', () => {
 
 test('a failed reply wins over a mood, and turns the eyes to the danger colour', () => {
   assert.match(page({ problem: true, streaming: true }), /data-mood="oops"/);
+});
+
+test('a failed reply is the first thing Nono says, and it offers the retry', () => {
+  assert.deepEqual(cue({ problem: true, away: true, long: true, copied: true }), { id: 'problem', action: 'retry' });
+});
+
+test('an idle conversation has nothing to say about itself', () => {
+  assert.equal(cue({ problem: false, away: false, long: false, copied: false }), null);
+});
+
+test('the way back to the end comes before a long answer, which comes before a copy', () => {
+  assert.deepEqual(cue({ problem: false, away: true, long: true, copied: true }), { id: 'away', action: 'jump' });
+  assert.deepEqual(cue({ problem: false, away: false, long: true, copied: true }), { id: 'long', action: 'copy' });
+  assert.deepEqual(cue({ problem: false, away: false, long: false, copied: true }), { id: 'copied' });
 });
