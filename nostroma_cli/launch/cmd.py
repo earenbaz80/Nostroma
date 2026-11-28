@@ -669,38 +669,42 @@ def _cfg_context(cfg: dict) -> int | None:
     return None
 
 
-def _serving_key(row: dict) -> bool:
-    """Is this launch serving with an API key? The run config has it, and "none" there means it was turned off on purpose."""
+def _serving_config(row: dict) -> dict:
+    """The run config of a launch that is serving, or {} when there is none to read (a hand-made row, a damaged file)."""
     cfg_path = row.get("config")
     if not cfg_path:
-        return False
+        return {}
     try:
         cfg = json.loads(Path(cfg_path).read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
-        return False
-    key = str(cfg.get("api_key") or "").strip() if isinstance(cfg, dict) else ""
-    return bool(key) and key.lower() != "none"
+        return {}
+    return cfg if isinstance(cfg, dict) else {}
 
 
 def _serving_access(row: dict) -> dict:
-    """The `access` block of a launch that is serving: a quick tunnel's real address when one is up, else the network's.
+    """The `access` block of a launch that is serving: the access it was started with, and the address peers use now.
 
-    The tunnel is read from its own state file, so it gives the address peers are using now rather than a placeholder; the host
-    the server was started with says whether anything beyond this computer can connect at all.
+    The access is the one the launch wrote into its run config (`cfg["access"]`), so a Tailscale launch is not reported as
+    `lan` just because both open every interface; only a launch from before that line was written falls back to the host.
+    The tunnel comes from its own state file, so it gives the address peers are using rather than a placeholder.
     """
     from nostroma_cli.launch import access
     port = int(row.get("port") or S.DEFAULT_PORT)
     host = str(row.get("host") or "127.0.0.1")
+    cfg = _serving_config(row)
     tunnel = (access.tunnel_info(str(row.get("profile") or "")) or {}).get("url") if row.get("profile") else None
-    if tunnel:
-        kind = "cloudflare"
-    elif host in ("127.0.0.1", "localhost", "::1"):
-        kind = "local"
-    elif access.tailscale_status().get("running") and not access.lan_ips():
-        kind = "tailscale"                       # nothing on the local network: the tailnet is the only way in
-    else:
-        kind = "lan"
-    return access.block_for(kind=kind, port=port, api_key=_serving_key(row), tunnel_url=tunnel)
+    kind = str(cfg.get("access") or "")
+    if kind not in S.ACCESS_WORDS:                            # a launch from before the run config carried it
+        if tunnel:
+            kind = "cloudflare"
+        elif host in ("127.0.0.1", "localhost", "::1"):
+            kind = "local"
+        elif access.tailscale_status().get("running") and not access.lan_ips():
+            kind = "tailscale"                       # nothing on the local network: the tailnet is the only way in
+        else:
+            kind = "lan"
+    key = str(cfg.get("api_key") or "").strip()
+    return access.block_for(kind=kind, port=port, api_key=bool(key) and key.lower() != "none", tunnel_url=tunnel)
 
 
 def launch_info(name: str | None = None) -> dict | None:
@@ -795,7 +799,8 @@ def run_launch(a: argparse.Namespace) -> int:
                 _say("Nothing from `nostroma launch` is running.")
             else:                                            # text only: a line after the JSON made `--output json` unreadable
                 for r in rows:
-                    _say(f"{r['name']}: {r['state']} at {r['url']}")
+                    peer = _serving_access(r)["peer_url"]   # the same answer the JSON gives, so both lines agree
+                    _say(f"{r['name']}: {r['state']} at {r['url']}" + (f"; others use {peer}" if peer else ""))
             return 0
         if a.show_key:
             info = launch_info(a.preset)
