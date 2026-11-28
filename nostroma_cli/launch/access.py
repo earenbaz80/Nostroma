@@ -296,6 +296,19 @@ def urls_for(s: LaunchSettings, *, tunnel_url: str | None = None) -> list[str]:
     return base
 
 
+def bind_note(s: LaunchSettings) -> str:
+    """What the plan says about the listener beyond this computer, or "" when it stays on loopback.
+
+    The address matters as much as the port: `--access lan` opens the server on every interface, so a person reading the
+    plan has to see that, and the address a peer would type, before saying yes.
+    """
+    host = host_for(s.access)
+    if host == "127.0.0.1":
+        return ""
+    urls = urls_for(s)[1:]
+    return f" on {host}" + (f" ({urls[0]})" if urls else "")
+
+
 def firewall_note(kind: str) -> str | None:
     """Windows asks the first time a program listens for other computers: say so before it happens, in plain words."""
     if WINDOWS and kind in ("lan", "tailscale"):
