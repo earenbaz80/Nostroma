@@ -194,15 +194,19 @@ string nothing reads.
   (`nostroma_control/feed.py:310`) or inside `except ValueError`. That part is static analysis.
 - **The same floor on real interpreters, 26 November 2026.** On CPython 3.10.11 (python.org embeddable) and 3.10.15
   (python-build-standalone `20241016`, the same kind of build this repository pins for the terminal archive; the
-  latest release no longer carries 3.10) `setup.py`'s body imports the whole project, `--selftest` reported 15/15 then (16/16 now, T3),
-  `tools/test_setup_choices.py` passes its 59 tests, and the full scan exits 0 with 26 checks and 0 FALLA. On CPython
-  3.9.13 the same file prints the refusal and exits 1 with no traceback, so the guarded branch is measured too. What
-  stays simulated is the unit test itself: `tools/test_setup_python_floor.py` fakes `sys.version_info` (a named
-  tuple, as CPython's is) so any interpreter can exercise that branch in CI. Two things only 3.10 showed: the scan's
-  selftest died on `→` because a Windows console is not UTF-8 before 3.15, fixed 26 November 2026 by reconfiguring the
-  streams with `errors="replace"` and measured again on 3.10.11 without `PYTHONUTF8=1` (15/15 then, 16/16 now, the arrow printed as
-  `?`); and `tarfile`'s `filter=` raises `TypeError` up to 3.10.11, since it arrived in 3.10.12 — which is why the code
-  asks `hasattr(tarfile, "data_filter")` first.
+  latest release no longer carries 3.10) `setup.py`'s body imports the whole project, `--selftest` reported 15/15 then
+  (15 controls), `tools/test_setup_choices.py` passes its 59 tests, and the full scan exits 0 with 26 checks and
+  0 FALLA. Both were measured again on 28 November 2026: 3.10.15 reports 16/16 and 26 checks with 3 AVISO, the same
+  as the shipped 3.12.15; 3.10.11 reports 15/16 with exit 1 and 4 AVISO, because `tarfile`'s `filter=` arrived in
+  3.10.12, so the `fully_trusted` control raises `TypeError` and cannot escape (`control: no escapó`) and the
+  `filter='data'` row is an empty OK with nothing extracted. On CPython 3.9.13 the same file prints the refusal and
+  exits 1 with no traceback, so the guarded branch is measured too. What stays simulated is the unit test itself:
+  `tools/test_setup_python_floor.py` fakes `sys.version_info` (a named tuple, as CPython's is) so any interpreter can
+  exercise that branch in CI. Two things only 3.10 showed: the scan's selftest died on `→` because a Windows console
+  is not UTF-8 before 3.15, fixed 26 November 2026 by reconfiguring the streams with `errors="replace"` and measured
+  again on 3.10.11 without `PYTHONUTF8=1` (15/15 then — 16/16 on 3.10.15 and 15/16 on 3.10.11 today, the arrow
+  printed as `?`); and `tarfile`'s `filter=` raises `TypeError` up to 3.10.11, since it arrived in 3.10.12 — which is
+  why the code asks `hasattr(tarfile, "data_filter")` first.
 
 ### A6 — the skill page links to files that are not here (low, done)
 
