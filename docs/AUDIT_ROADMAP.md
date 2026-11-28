@@ -26,9 +26,9 @@ that turns the signing flag off has to be the file the row blames.
 `--json` is the way to compare two runs. Worktrees of git checked out inside the repository (`.worktree-0161` and the
 like) are skipped now, so the rows are no longer doubled (T1).
 
-## State on 27 November 2026
+## State on 28 November 2026
 
-> **Measured on:** a Windows machine, Python 3.15.2, this checkout at commit `1a6dc782` (`nostroma-journal-order`) on 27 November 2026, with `tools/audit_pending.py` as changed on
+> **Measured on:** a Windows machine, Python 3.15.2, this checkout at commit `51e43660` (`nostroma-journal-order`, 17 commits after `1a6dc782`) on 28 November 2026, with `tools/audit_pending.py` as changed on
 > 26 November 2026, no GPU and no network install involved. The extraction rows also measured the interpreter, not
 > the app.
 
