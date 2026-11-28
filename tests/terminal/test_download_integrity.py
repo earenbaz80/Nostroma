@@ -17,14 +17,16 @@ import json
 import random
 import re
 import shutil
+import socket
 import tempfile
 import threading
 import unittest
+import urllib.request
 from pathlib import Path
 from unittest import mock
 
 import setup
-from nostroma_control import transfer
+from nostroma_control import netpolicy, transfer
 
 PIECE = 64 << 10
 SIZE = 40 * PIECE + 12345            # 41 pieces, the last one short
@@ -438,6 +440,74 @@ class UpdateTransfer(unittest.TestCase):
         got = transfer.download(f"http://127.0.0.1:{srv.server_address[1]}/a", part, size=len(data),
                                 sha256=hashlib.sha256(data).hexdigest())
         self.assertEqual(got.read_bytes(), data)
+
+
+class ResumedTransfer(unittest.TestCase):
+    """The update path's download across two runs: a server that cuts, a body that ends before its Content-Length, and a name that
+    does not resolve leave the .part where it stopped; the next run asks for the rest only and ends with the pinned SHA-256."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="dlint"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        for p in (mock.patch.object(netpolicy, "CONNECT_LIMITS", (0.4, 0.8)),
+                  mock.patch.object(netpolicy, "RETRY_GAP_S", 0.0),
+                  mock.patch.object(netpolicy, "WAIT_LINE_AFTER_S", 0.2),
+                  mock.patch.object(netpolicy, "HOSTS", netpolicy.HostMemory()),
+                  mock.patch.object(transfer, "_opener",
+                                    netpolicy.build_opener(urllib.request.ProxyHandler({}), transfer._PolicyRedirects))):
+            p.start()
+            self.addCleanup(p.stop)
+        self.part = self.tmp / "a.part"
+
+    def serve(self, beh):
+        srv = Server(("127.0.0.1", 0), Handler)
+        srv.beh = beh
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        self.beh = beh
+        return f"http://127.0.0.1:{srv.server_address[1]}/a.tar.gz"
+
+    def again(self, url):
+        """The next run, against the same address now answering properly: the SHA-256 is checked by download(), and the ranges of
+        that run are returned, so a test can say it asked for the rest only."""
+        self.beh.served.clear()
+        self.beh.plan = lambda n, s, e: {}
+        got = transfer.download(url, self.part, size=SIZE, sha256=SHA)
+        self.assertEqual(hashlib.sha256(got.read_bytes()).hexdigest(), SHA)
+        return self.beh.served
+
+    def test_a_connection_cut_at_half_keeps_the_half_and_the_next_run_asks_only_for_the_rest(self):
+        beh = Behavior(lambda n, s, e: {"cut": SIZE // 2} if n == 1 else {"status": 503})
+        url = self.serve(beh)
+        with self.assertRaises(transfer.TransferError) as cm:                # the run ends; 503 is the server giving up
+            transfer.download(url, self.part, size=SIZE, sha256=SHA)
+        self.assertIn("503", str(cm.exception))
+        kept = self.part.stat().st_size
+        self.assertEqual(kept, SIZE // 2, "the half that arrived before the cut is on disk")
+        self.assertEqual(self.part.read_bytes(), DATA[:kept], "and it is the file's own bytes, not a prefix of something else")
+        self.assertEqual(self.again(url), [(kept, SIZE - 1)], "one request from the byte the cut reached: the file is not taken again")
+
+    def test_a_body_that_ends_before_its_content_length_keeps_what_arrived(self):
+        beh = Behavior(lambda n, s, e: {"cut": max(1, (e - s + 1) // 3)} if n == 1 else {"status": 503})
+        url = self.serve(beh)
+        with self.assertRaises(transfer.TransferError):
+            transfer.download(url, self.part, size=SIZE, sha256=SHA)
+        kept = self.part.stat().st_size
+        self.assertGreater(kept, 0, "the run stopped after bytes came, and they were written")
+        self.assertLess(kept, SIZE)
+        self.assertEqual(self.part.read_bytes(), DATA[:kept])
+        self.assertEqual(self.again(url), [(kept, SIZE - 1)])
+
+    def test_a_name_that_does_not_resolve_keeps_the_part_and_the_next_run_finishes_it(self):
+        self.part.write_bytes(DATA[:SIZE // 2])                              # what the run before left
+        with mock.patch.object(netpolicy.socket, "getaddrinfo",
+                               side_effect=socket.gaierror(-3, "Temporary failure in name resolution")):
+            with self.assertRaises(transfer.Unreachable) as cm:
+                transfer.download("https://nostroma-resume.invalid/a.tar.gz", self.part, size=SIZE, sha256=SHA)
+        self.assertEqual(cm.exception.failure.kind, "offline")
+        self.assertEqual(self.part.read_bytes(), DATA[:SIZE // 2], "a name that does not resolve does not touch the .part")
+        self.assertEqual(self.again(self.serve(Behavior())), [(SIZE // 2, SIZE - 1)])
 
 
 if __name__ == "__main__":
