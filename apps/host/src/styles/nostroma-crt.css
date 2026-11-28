@@ -356,6 +356,32 @@ button:not(:disabled):active {
   translate: 0 1px;
   filter: drop-shadow(0 2px 3px var(--st-btn-lift));
 }
+/* The sidebar's rows are links, not buttons, so the element selector above
+   never reached them: Skills, Monitor, Models and Settings answered the pointer
+   with a wash and stayed flat, next to a Workbench button that lifted. Both
+   links ride the same lift, on the same token, so reduced motion snaps them up
+   instead of travelling; `.navsession` is here so the chats and tasks do not
+   stay flat beside the destinations that do move. */
+a.navitem,
+a.navsession {
+  transition:
+    background-color var(--st-t-control) var(--st-ease-standard),
+    color var(--st-t-control) var(--st-ease-standard),
+    box-shadow var(--st-t-control) var(--st-ease-standard),
+    var(--st-key-lift);
+}
+a.navitem:hover,
+a.navsession:hover {
+  translate: 0 -2px;
+  filter:
+    drop-shadow(0 6px 8px var(--st-btn-lift))
+    drop-shadow(0 0 6px var(--st-btn-lift-glow));
+}
+a.navitem:active,
+a.navsession:active {
+  translate: 0 1px;
+  filter: drop-shadow(0 2px 3px var(--st-btn-lift));
+}
 /* These two sidebar actions are centred with `translate: 0 -50%`; their lift
    has to keep that offset or it would jump to the top of the row. */
 .ws__row > .st-btn--icon:not(:disabled):hover,
