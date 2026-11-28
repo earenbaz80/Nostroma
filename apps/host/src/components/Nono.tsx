@@ -12,8 +12,8 @@ import { Icon } from './ui';
  * while the pair leans towards the pointer and towards the conversation while
  * someone types. It shows curiosity, thinking, a
  * happy squint, an "oops" or a wink as things happen. The button is the help:
- * each click moves to the next tip. The blink is irregular (and sometimes
- * double) rather than a metronome, and a double has its own pace every time. It
+ * each click moves to the next tip. The blink is irregular and always double
+ * rather than a metronome, and each double has its own pace. It
  * can be dragged off its corner, and the
  * place it is left is remembered. The idle blink stops when motion is reduced;
  * the brief blinks that answer an event and the wink stay, because they carry
@@ -105,14 +105,17 @@ export function nextBlinkDelay(random: () => number = Math.random) {
 
 /**
  * The two blinks of a double, in milliseconds: the first lid, the pause with the
- * eyes open again, then the second lid. The ranges keep the pair readable (a
- * pause too short reads as one long blink) and are drawn again for every double,
- * so no two look the same; `random` is injectable for the test.
+ * eyes open again, then the second lid. A lid opens in the time its own blink was
+ * given, so the pause is measured from the first blink's length, never from a
+ * range of its own: a pause shorter than that lid would catch it half open and
+ * read as one long blink. The pair is drawn again for every double, so no two
+ * look the same; `random` is injectable for the test.
  */
 export function blinkPattern(random: () => number = Math.random) {
+  const first = Math.round(80 + random() * 70);
   return {
-    first: Math.round(80 + random() * 70),
-    gap: Math.round(110 + random() * 120),
+    first,
+    gap: first + Math.round(30 + random() * 50),
     second: Math.round(90 + random() * 60),
   };
 }
@@ -306,11 +309,11 @@ export function Nono({ streaming = false, problem = false, away = false, onCue }
     const schedule = () => {
       pending = later(() => {
         if (stopped) return;
-        if (Math.random() < 0.18) {
-          const pattern = blinkPattern();
-          blinkOnce(pattern.first);
-          later(() => { if (!stopped) blinkOnce(pattern.second); }, pattern.first + pattern.gap);
-        } else blinkOnce(90 + Math.random() * 70);
+        /* Every idle blink is a double. Its two lids and the pause between them
+           are drawn again on each one, so the rhythm stays irregular. */
+        const pattern = blinkPattern();
+        blinkOnce(pattern.first);
+        later(() => { if (!stopped) blinkOnce(pattern.second); }, pattern.first + pattern.gap);
         schedule();
       }, nextBlinkDelay());
     };
