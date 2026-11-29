@@ -18,6 +18,7 @@ import { ApprovalNotifySetting, DoneSoundSetting, PortSetting, TraySetting, useS
 import { LANGUAGES } from '../lib/i18n';
 import { setLanguage, setWhileBusy, type Theme } from '../lib/store';
 import { CONTENT_FONT_RANGE, setContentFontSize, setDensity, setFocus, setMotion, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection } from '../lib/store';
+import { setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 const PANELS = [{ name: 'Appearance', icon: 'sun', sections: ['General', 'Reading & focus'] }, { name: 'Models', icon: 'models', sections: [] }, { name: 'Tools', icon: 'tool', sections: [] }, { name: 'GitHub', icon: 'branch', sections: [] }, { name: 'Storage', icon: 'disk', sections: ['Storage'] }, { name: 'Engine', icon: 'engine', sections: [] }, { name: 'Server', icon: 'link', sections: [] }, { name: 'About', icon: 'info', sections: ['About', 'Update', 'Privacy'] }] as const;
 const THEME_OPTIONS: { value: Theme; label: string }[] = [
     { value: 'system', label: 'System' },
@@ -59,6 +60,8 @@ export function SettingsScreen() {
         { section: 'Reading & focus', label: 'Motion', hint: 'Reduced motion also disables smooth scrolling.', aliases: 'animation system full reduced', control: <Select value={prefs.motion} ariaLabel={tr("Motion")} options={[{ value: 'system', label: 'Follow system' }, { value: 'full', label: 'Full' }, { value: 'reduced', label: 'Reduced' }]} onChange={setMotion}/> },
         { section: 'Reading & focus', label: 'Transparency', hint: 'Translucent controls or solid surfaces. Text stays opaque.', aliases: 'blur glass liquid opaque translucent', control: <Select value={prefs.transparency} ariaLabel={tr("Transparency")} options={[{ value: 'translucent', label: 'Translucent' }, { value: 'opaque', label: 'Opaque' }]} onChange={setTransparency}/> },
         { section: 'Reading & focus', label: 'Focus reading', hint: 'Hides navigation in chat. Settings stays open above the conversation.', aliases: 'distraction quiet', control: <button className="st-toggle" role="switch" aria-checked={prefs.focus} aria-label={tr("Focus reading")} onClick={() => setFocus(!prefs.focus)}/> },
+        { section: 'Reading & focus', label: 'Show Nono', hint: 'The assistant beside the composer, with two eyes that follow the work and hand over one tip at a time.', aliases: 'nono assistant eyes hide show mascot avatar companion', control: <ShowNonoSetting /> },
+        { section: 'Reading & focus', label: 'Quiet Nono', hint: 'Nono stays still — no blinking, no looking around, and no breathing while an answer arrives.', aliases: 'nono still motion blink wander animation quiet resting', control: <QuietNonoSetting /> },
     ];
     function activate(name: typeof PANELS[number]['name']) {
         setSettingsSection(name);
@@ -93,4 +96,18 @@ export function SettingsScreen() {
       </div>))}
     </div>
   </div>;
+}
+
+/** Whether Nono is on the screen at all. Stored in the browser, like the corner it was dragged to. */
+function ShowNonoSetting() {
+    const prefs = useNonoPrefs();
+    return <button className="st-toggle" role="switch" aria-checked={!prefs.hidden} aria-label={tr("Show Nono")}
+        onClick={() => setNonoPrefs({ hidden: !prefs.hidden })}/>;
+}
+
+/** Whether Nono may move: no blinking, no looking around, no breathing. */
+function QuietNonoSetting() {
+    const prefs = useNonoPrefs();
+    return <button className="st-toggle" role="switch" aria-checked={prefs.quiet} aria-label={tr("Quiet Nono")}
+        onClick={() => setNonoPrefs({ quiet: !prefs.quiet })}/>;
 }

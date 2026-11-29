@@ -24,6 +24,7 @@ const entry = [
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
   "import { Nono, gaze, eyeShift, idleGlance, nextBlinkDelay, blinkPattern, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, whatIsLeft, tipWait } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
+  "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
   "export const toolbar = () => renderToStaticMarkup(React.createElement(ChatToolbar, { session: null, items: [], selected: null, onSelect() {}, onClose() {}, onCloseTab() {}, inline: false, expanded: false, onExpand() {} }));",
   "export const look = gaze;",
@@ -45,6 +46,9 @@ const entry = [
   "export const closes = closesItself;",
   "export const tipLife = TIP_LIFETIME;",
   "export const toolBad = toolWentWrong;",
+  "export const readNono = readNonoPrefs;",
+  "export const nonoDefaults = NONO_DEFAULTS;",
+  "export const nonoKey = NONO_PREFS_KEY;",
   "export const leftOf = whatIsLeft;",
   "export const waits = tipWait;",
 ].join('\n');
@@ -74,7 +78,7 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { page, toolbar, look, shift, glance, blink, doubleBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, leftOf, waits } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, glance, blink, doubleBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, leftOf, waits } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -204,6 +208,16 @@ test('a tip closes itself; a cue waits for the person to close it', () => {
   assert.equal(closes('tip'), true);
   assert.equal(closes('cue'), false, 'a failed reply or a question is not on a clock');
   assert.equal(tipLife, 9000);
+});
+
+test('Nono is visible and moving unless the person said otherwise, and only the two flags count', () => {
+  assert.deepEqual(readNono({ getItem: () => null }), { hidden: false, quiet: false }, 'nothing saved: the assistant as it always was');
+  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: true, quiet: true }) }), { hidden: true, quiet: true });
+  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: 'yes', quiet: 1 }) }), { hidden: false, quiet: false }, 'only booleans count');
+  assert.deepEqual(readNono({ getItem: () => '{not json' }), { hidden: false, quiet: false });
+  assert.deepEqual(readNono(null), { hidden: false, quiet: false }, 'private mode, or no browser at all');
+  assert.deepEqual(nonoDefaults, { hidden: false, quiet: false }, 'the default path is the one that already shipped');
+  assert.equal(nonoKey, 'nostroma.nono.prefs.v1', 'the key is the one the browser keeps');
 });
 
 test('the tip clock only ever loses time, and a long read lands it on zero', () => {
