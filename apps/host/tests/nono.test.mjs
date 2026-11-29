@@ -279,6 +279,7 @@ test('a downloading model, a sandbox error and a waiting message each have a cue
   assert.deepEqual(cue({ problem: false, away: true, long: false, copied: false, model: true }), { id: 'model' }, 'the model comes first: nothing else can run yet');
   assert.deepEqual(cue({ problem: false, away: true, long: false, copied: false, console: true }), { id: 'console', action: 'explain' });
   assert.deepEqual(cue({ problem: false, away: false, long: false, copied: true, queued: true }), { id: 'queued', action: 'jump' });
+  assert.deepEqual(cue({ problem: false, away: true, long: true, copied: false, queued: true }), { id: 'queued', action: 'jump' }, 'a message waiting outranks being scrolled away: queueing moves the end, so away would take the turn every time');
   assert.deepEqual(cue({ problem: false, away: false, long: false, copied: false, console: true, queued: true }), { id: 'console', action: 'explain' }, 'an error outranks a queue');
 });
 

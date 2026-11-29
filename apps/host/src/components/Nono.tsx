@@ -65,10 +65,15 @@ export function cueFor(state: CueSignals): Cue | null {
   /* An error in the sandbox is a fault the person can act on, so it comes before
      being scrolled away from the end: that one can wait for the next scroll. */
   if (state.console) return { id: 'console', action: 'explain' };
+  /* A message of theirs is waiting, and that outranks being scrolled away from
+     the end: queueing adds to the conversation, so the end moves out from under
+     the reader and the away cue would take the turn every time, leaving the
+     queue — the one thing they cannot see — unsaid. The scroll position is
+     already on screen; the queue is not. */
+  if (state.queued) return { id: 'queued', action: 'jump' };
   if (state.away) return { id: 'away', action: 'jump' };
   if (state.long) return { id: 'long', action: 'copy' };
   if (state.finished) return { id: 'finished' };
-  if (state.queued) return { id: 'queued', action: 'jump' };
   if (state.copied) return { id: 'copied', action: 'ask' };
   return null;
 }
