@@ -20,8 +20,9 @@ globalThis.navigator ??= { language: 'en' };
 
 const root = resolve(import.meta.dirname, '..');
 const entry = [
+  "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, idleGlance, nextBlinkDelay, blinkPattern, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, idleGlance, nextBlinkDelay, blinkPattern, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
   "export const toolbar = () => renderToStaticMarkup(React.createElement(ChatToolbar, { session: null, items: [], selected: null, onSelect() {}, onClose() {}, onCloseTab() {}, inline: false, expanded: false, onExpand() {} }));",
@@ -35,6 +36,12 @@ const entry = [
   "export const schedule = scheduleLater;",
   "export const priority = gazePriority;",
   "export const cue = cueFor;",
+  "export const mood = moodFor;",
+  "export const tip = nextTipIndex;",
+  "export const readTips = readTipState;",
+  "export const saveTips = writeTipState;",
+  "export const longEnough = isLongReply;",
+  "export const longScreens = LONG_SCREENS;",
 ].join('\n');
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
    here, so its neighbours are stubbed; ChatToolbar itself is the real one. */
@@ -62,7 +69,7 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { page, toolbar, look, shift, glance, blink, doubleBlink, anchor, track, schedule, priority, cue } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, glance, blink, doubleBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -71,6 +78,7 @@ test('idle Nono has two eyes and no tip open', () => {
   assert.doesNotMatch(html, /nono__pupil/, 'the eyes are solid rectangles, with no pupils');
   assert.doesNotMatch(html, /nono__tip/);
   assert.match(html, /aria-label="Nono, the assistant"/);
+  assert.match(html, /title="Nono, the assistant: click for a tip, drag to move"/, 'the corner says it can be picked up');
 });
 
 test('the eyes look towards the pointer, up to the edge of their sockets', () => {
@@ -215,5 +223,65 @@ test('an idle conversation has nothing to say about itself', () => {
 test('the way back to the end comes before a long answer, which comes before a copy', () => {
   assert.deepEqual(cue({ problem: false, away: true, long: true, copied: true }), { id: 'away', action: 'jump' });
   assert.deepEqual(cue({ problem: false, away: false, long: true, copied: true }), { id: 'long', action: 'copy' });
-  assert.deepEqual(cue({ problem: false, away: false, long: false, copied: true }), { id: 'copied' });
+  assert.deepEqual(cue({ problem: false, away: false, long: false, copied: true }), { id: 'copied', action: 'ask' }, 'a copy is answered by writing the next message');
+});
+
+test('the face follows one order: fault, question, finished answer, reply, attention, squint', () => {
+  const off = { problem: false, waiting: false, done: false, streaming: false, attentive: false, content: false };
+  assert.equal(mood(off), 'idle');
+  assert.equal(mood({ ...off, content: true }), 'happy');
+  assert.equal(mood({ ...off, attentive: true, content: true }), 'curious');
+  assert.equal(mood({ ...off, streaming: true, attentive: true }), 'thinking');
+  assert.equal(mood({ ...off, done: true, streaming: true }), 'done');
+  assert.equal(mood({ ...off, waiting: true, done: true }), 'waiting');
+  assert.equal(mood({ ...off, problem: true, waiting: true }), 'oops', 'a failure still comes first');
+});
+
+test('a cue for what needs the person comes before being away, and a copy offers a reply', () => {
+  assert.deepEqual(cue({ problem: false, waiting: true, away: true, long: true, copied: false }), { id: 'waiting', action: 'jump' });
+  assert.deepEqual(cue({ problem: false, away: true, long: true, copied: false }), { id: 'away', action: 'jump' });
+  assert.deepEqual(cue({ problem: false, away: false, long: true, copied: false }), { id: 'long', action: 'copy' });
+  assert.deepEqual(cue({ problem: false, away: false, long: false, copied: false, finished: true }), { id: 'finished' });
+  assert.deepEqual(cue({ problem: false, away: false, long: false, copied: true }), { id: 'copied', action: 'ask' });
+  assert.equal(cue({ problem: false, away: false, long: false, copied: false }), null);
+});
+
+test('a downloading model, a sandbox error and a waiting message each have a cue', () => {
+  assert.deepEqual(cue({ problem: false, away: true, long: false, copied: false, model: true }), { id: 'model' }, 'the model comes first: nothing else can run yet');
+  assert.deepEqual(cue({ problem: false, away: true, long: false, copied: false, console: true }), { id: 'console', action: 'explain' });
+  assert.deepEqual(cue({ problem: false, away: false, long: false, copied: true, queued: true }), { id: 'queued', action: 'jump' });
+  assert.deepEqual(cue({ problem: false, away: false, long: false, copied: false, console: true, queued: true }), { id: 'console', action: 'explain' }, 'an error outranks a queue');
+});
+
+test('the tips go through the unseen ones first, never repeat the one on screen, and keep going', () => {
+  let state = { last: -1, seen: [] };
+  const order = [];
+  for (let i = 0; i < 6; i += 1) {
+    const step = tip(6, state, () => 0);
+    state = step.state;
+    order.push(step.index);
+  }
+  assert.deepEqual(order, [0, 1, 2, 3, 4, 5], 'every tip is shown once before any comes back');
+  const again = tip(6, state, () => 0);
+  assert.notEqual(again.index, 5, 'the tip on screen is never the next one');
+  assert.ok(again.index >= 0 && again.index < 6);
+  assert.deepEqual(tip(1, { last: 0, seen: [0] }, () => 0.9), { index: 0, state: { last: 0, seen: [0] } }, 'one tip only repeats itself');
+});
+
+test('the tip state survives a reload in the browser store and ignores junk', () => {
+  const memory = new Map();
+  const store = { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); } };
+  assert.deepEqual(readTips(store), { last: -1, seen: [] });
+  saveTips({ last: 3, seen: [1, 3] }, store);
+  assert.deepEqual(readTips(store), { last: 3, seen: [1, 3] });
+  store.setItem('nostroma.nono.tips.v1', '{"last":"x","seen":[1,"a"]}');
+  assert.deepEqual(readTips(store), { last: -1, seen: [1] }, 'junk is dropped, what still makes sense is kept');
+});
+
+test('a long answer is measured in screens, not characters', () => {
+  assert.equal(longScreens, 1.5);
+  assert.equal(longEnough({ scrollHeight: 700 }, 800), false);
+  assert.equal(longEnough({ scrollHeight: 1201 }, 800), true);
+  assert.equal(longEnough(null, 800), false);
+  assert.equal(longEnough({ scrollHeight: 5000 }, 0), false, 'no viewport, no claim');
 });

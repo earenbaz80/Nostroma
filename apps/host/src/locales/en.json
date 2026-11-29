@@ -3599,5 +3599,6 @@
   "s9262": "Keep this model loaded when preparing files",
   "s9263": "Preparing another model never stops this one. If the memory is needed, the Prepare stops and says which model to unload.",
   "s9264": "Previous background",
-  "s9265": "Next background"
+  "s9265": "Next background",
+  "s9266": "Nono, the assistant: click for a tip, drag to move"
 }

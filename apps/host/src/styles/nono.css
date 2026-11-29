@@ -63,7 +63,10 @@
      light theme's cream, where white on white would all but disappear; on the
      dark theme it only darkens the very edge. */
   background: var(--nono-eye, var(--st-white));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-ink) 18%, transparent);
+  /* 50% ink is the least mix that clears 3:1 against --st-bg (#f9fafb, 3.11:1)
+     for the edge of a UI shape; at 18% it was 1.39:1, and white on cream could
+     all but disappear. */
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-ink) 50%, transparent);
   scale: 1 1;
   /* The look: the component writes a length for each axis, and the eye travels
      there. The reach is a little over half its own width and a quarter of its
@@ -86,18 +89,47 @@
 .nono[data-mood='curious'] .nono__eye:first-child { scale: 1 1.1; }
 .nono[data-mood='curious'] .nono__eye:last-child { scale: 1 .88; }
 
-/* A reply is streaming: the lids come down, one more than the other. */
+/* A reply is streaming: the lids come down, one more than the other, and the
+   pair breathes slowly, so a long answer reads as working rather than as paused.
+   Opacity, not scale: a blink and a wink own `scale` and must still win. */
 .nono[data-mood='thinking'] .nono__eye:first-child { scale: 1 .55; }
 .nono[data-mood='thinking'] .nono__eye:last-child { scale: 1 .4; }
+.nono[data-mood='thinking'] .nono__eyes { animation: nono-think 1.9s var(--st-ease) infinite; }
+
+@keyframes nono-think {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .72; }
+}
 
 /* The pointer is on it, or the tip is open: a squint that reads as a smile. */
 .nono[data-mood='happy'] .nono__eye { scale: 1 .62; }
 
+/* Something waits for the person: the pair tilts like a question mark, one eye
+   up and one down, and holds still. */
+.nono[data-mood='waiting'] .nono__eyes { gap: 8px; rotate: calc(var(--nono-tilt, 0deg) - 6deg); }
+.nono[data-mood='waiting'] .nono__eye:first-child { scale: 1 1.15; }
+.nono[data-mood='waiting'] .nono__eye:last-child { scale: 1 .45; }
+
+/* A Mission finished: both eyes open wide and close together, one bright look. */
+.nono[data-mood='done'] .nono__eyes { gap: 5px; }
+.nono[data-mood='done'] .nono__eye { scale: 1 1.06; }
+
 /* The last reply failed: the eyes go red and tilt, the one expression that is
-   not made of the accent colour. */
+   not made of the accent colour. The red arrives with two quick blinks and then
+   stays, so it says "that one failed" rather than pulsing for as long as the
+   error sits in the transcript. */
 .nono[data-mood='oops'] .nono__eye { background: var(--st-danger); }
 .nono[data-mood='oops'] .nono__eye:first-child { rotate: -8deg; }
 .nono[data-mood='oops'] .nono__eye:last-child { rotate: 8deg; }
+.nono[data-mood='oops'] .nono__eyes { animation: nono-oops 620ms ease-out 1; }
+
+@keyframes nono-oops {
+  0% { opacity: 1; }
+  30% { opacity: .45; }
+  45% { opacity: 1; }
+  62% { opacity: .7; }
+  100% { opacity: 1; }
+}
 
 .nono[data-blink] .nono__eye { scale: 1 .08; }
 
@@ -156,7 +188,12 @@
 /* Nono has something to say about the conversation: the eyes carry the offer,
    because the bubble itself stays shut until it is asked for. */
 .nono[data-offer] .nono__eye {
-  box-shadow: 0 0 6px 1px var(--nono-eye, var(--st-white));
+  /* The glow is added to the rim, never in place of it: on its own the eye is
+     white on white in the light theme, which is exactly when it has something
+     to offer. */
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--st-ink) 50%, transparent),
+    0 0 6px 1px var(--nono-eye, var(--st-white));
 }
 
 .nono__close {
@@ -175,18 +212,20 @@
 
 .nono__close:hover { background: var(--st-surface-2); color: var(--st-ink); }
 
-/* Reading mode exists to remove everything but the conversation, and a phone's
-   composer needs the corner. */
+/* Reading mode exists to remove everything but the conversation. A phone keeps
+   Nono, because the assistant is the same help there: it moves in from the corner
+   and the bubble keeps to the width the screen has. */
 .app[data-focus='true'] .nono { display: none; }
 
 @media (max-width: 640px) {
-  .nono { display: none; }
+  .nono { inset-inline-end: 12px; }
+  .nono__tip { width: min(264px, calc(100vw - 24px)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .nono__eyes,
-  .nono__eye { transition: none; }
+  .nono__eye { transition: none; animation: none; }
 }
 
 [data-motion='reduced'] .nono__eyes,
-[data-motion='reduced'] .nono__eye { transition: none; }
+[data-motion='reduced'] .nono__eye { transition: none; animation: none; }

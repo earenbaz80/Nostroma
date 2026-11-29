@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { tr } from '../lib/i18n';
 import { useStore } from '../lib/store';
+import { useSandboxAlert } from '../lib/sandbox-alerts';
+import { useQueue } from '../lib/plan';
 import { Icon } from './ui';
 
 /**
@@ -34,25 +36,54 @@ const tips = () => [
  * just happened. When none of those is true it falls back to the six general tips,
  * so the button never answers with nothing.
  */
-export type CueId = 'problem' | 'away' | 'long' | 'copied';
-export type CueAction = 'retry' | 'jump' | 'copy';
+export type CueId = 'problem' | 'waiting' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied';
+export type CueAction = 'retry' | 'jump' | 'copy' | 'ask' | 'explain';
 export type Cue = { id: CueId; action?: CueAction };
 
-export function cueFor(state: { problem: boolean; away: boolean; long: boolean; copied: boolean }): Cue | null {
+/** Everything a cue can be drawn from, in one object so it can be kept in one ref. */
+export type CueSignals = {
+  problem: boolean;
+  /* Something waits for the person: an approval or a question. */
+  waiting: boolean;
+  /* The engine is downloading a model, or loading one. */
+  model: boolean;
+  /* The sandbox under the Workbench's preview logged an error. */
+  console: boolean;
+  away: boolean;
+  long: boolean;
+  /* The last answer just ended. */
+  finished: boolean;
+  /* Messages are waiting behind the assistant's answer. */
+  queued: boolean;
+  copied: boolean;
+};
+
+export function cueFor(state: CueSignals): Cue | null {
   if (state.problem) return { id: 'problem', action: 'retry' };
+  if (state.waiting) return { id: 'waiting', action: 'jump' };
+  if (state.model) return { id: 'model' };
+  /* An error in the sandbox is a fault the person can act on, so it comes before
+     being scrolled away from the end: that one can wait for the next scroll. */
+  if (state.console) return { id: 'console', action: 'explain' };
   if (state.away) return { id: 'away', action: 'jump' };
   if (state.long) return { id: 'long', action: 'copy' };
-  if (state.copied) return { id: 'copied' };
+  if (state.finished) return { id: 'finished' };
+  if (state.queued) return { id: 'queued', action: 'jump' };
+  if (state.copied) return { id: 'copied', action: 'ask' };
   return null;
 }
 
 /* The line each cue says and the one thing it asks for. English is the key of
    every string (src/lib/i18n.ts), so these are written once and translated in
    the catalogue. */
-const CUE_TEXT: Record<CueId, string> = {
+const CUE_TEXT: Record<Exclude<CueId, 'model'>, string> = {
   problem: 'That reply failed. Ask again?',
+  waiting: 'Nostroma needs your answer',
   away: 'You are above the latest reply. Go back to the end?',
   long: 'That answer is long. Copy it?',
+  finished: 'Done',
+  console: 'The console under a preview says why a page is blank.',
+  queued: 'The assistant is still answering',
   copied: 'Copied. Anything else?',
 };
 
@@ -60,7 +91,35 @@ const ACTION_TEXT: Record<CueAction, string> = {
   retry: 'Ask again',
   jump: 'Scroll to the latest message',
   copy: 'Copy',
+  ask: 'Answer',
+  explain: 'Sandbox',
 };
+
+/** The face, in the order it matters. Pure, so the order is testable on its own. */
+export type Mood = 'oops' | 'waiting' | 'done' | 'thinking' | 'curious' | 'happy' | 'idle';
+
+export function moodFor(state: {
+  /* A reply failed. */
+  problem: boolean;
+  /* Something waits for the person. */
+  waiting: boolean;
+  /* The last answer just ended. */
+  done: boolean;
+  /* A reply is arriving. */
+  streaming: boolean;
+  /* Typing, or a new message: the pair leans in. */
+  attentive: boolean;
+  /* The pointer is on it, or the bubble is open. */
+  content: boolean;
+}): Mood {
+  if (state.problem) return 'oops';
+  if (state.waiting) return 'waiting';
+  if (state.done) return 'done';
+  if (state.streaming) return 'thinking';
+  if (state.attentive) return 'curious';
+  if (state.content) return 'happy';
+  return 'idle';
+}
 
 /** What the bubble is showing: a cue about the conversation, or one of the tips. */
 type Speech = { kind: 'cue' } | { kind: 'tip'; index: number };
@@ -136,6 +195,52 @@ export function projectAnchor(doc: Pick<Document, 'querySelector'> = document): 
 }
 
 const SHIFT_KEY = 'nostroma.nono.shift.v1';
+const TIPS_KEY = 'nostroma.nono.tips.v1';
+
+/** A reply is long when it takes more than this many screens, whatever its length in characters. */
+export const LONG_SCREENS = 1.5;
+
+/**
+ * Whether the reply is long, read from the page rather than from its character
+ * count: 700 characters of code and 700 of prose fill very different amounts of
+ * the screen. `viewport` is the height the reader has, in pixels.
+ */
+export function isLongReply(element: Pick<Element, 'scrollHeight'> | null, viewport: number): boolean {
+  return !!element && viewport > 0 && element.scrollHeight > viewport * LONG_SCREENS;
+}
+
+/** Which tip was shown last and which ones were already seen; it survives a reload. */
+export type TipState = { last: number; seen: number[] };
+
+export function readTipState(store: Pick<Storage, 'getItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): TipState {
+  try {
+    const value = JSON.parse(store?.getItem(TIPS_KEY) ?? 'null');
+    const seen = Array.isArray(value?.seen) ? value.seen.filter((i: unknown) => Number.isInteger(i)) : [];
+    const last = Number.isInteger(value?.last) ? value.last : -1;
+    return { last, seen };
+  } catch { /* Private mode, or a value someone edited by hand. */ }
+  return { last: -1, seen: [] };
+}
+
+/** Write the tip state, and say nothing when the browser will not keep it. */
+export function writeTipState(state: TipState, store: Pick<Storage, 'setItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): void {
+  try { store?.setItem(TIPS_KEY, JSON.stringify(state)); } catch { /* Private mode: the tips still rotate, they just start over next time. */ }
+}
+
+/**
+ * The next tip: one never shown yet, and never the one on screen. Once every tip
+ * has been seen the pool is all of them but the last, so it stays a shuffle
+ * rather than going back to the same order. `random` is injectable for the test.
+ */
+export function nextTipIndex(total: number, state: TipState, random: () => number = Math.random): { index: number; state: TipState } {
+  const seen = state.seen.filter(i => i >= 0 && i < total);
+  const usable = Array.from({ length: total }, (_, i) => i).filter(i => i !== state.last);
+  const unseen = usable.filter(i => !seen.includes(i));
+  const pool = unseen.length ? unseen : usable;
+  const index = pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] ?? 0;
+  const nextSeen = seen.includes(index) ? seen : [...seen, index].slice(-total);
+  return { index, state: { last: index, seen: nextSeen } };
+}
 
 /** Add a timeout to the set and take its id out when it fires, so the set holds only timers still waiting. */
 export function trackTimeout(timers: Set<number>, fn: () => void, ms: number,
@@ -183,9 +288,16 @@ type Drag = {
   next: { x: number; y: number };
 };
 
-export function Nono({ streaming = false, problem = false, away = false, onCue }: {
+export function Nono({ streaming = false, problem = false, away = false, done = false, modelNotice = null, onCue }: {
   streaming?: boolean;
   problem?: boolean;
+  /* The engine's own sentence while a model downloads or loads, or null. It is a
+     prop because `useNative` is client-only (a fetch to the host, no server
+     snapshot), and the chat already holds that state. */
+  modelNotice?: string | null;
+  /* The last answer just ended. The chat knows when that was; the transcript
+     alone cannot tell a reply that finished a second ago from an old one. */
+  done?: boolean;
   /* The reader is above the newest message, which the chat already knows. */
   away?: boolean;
   /* Runs the one thing the cue asked for: the parent owns the conversation, so it
@@ -204,7 +316,7 @@ export function Nono({ streaming = false, problem = false, away = false, onCue }
   const face = useRef<HTMLButtonElement>(null);
   const drag = useRef<Drag | null>(null);
   const dragged = useRef(false);
-  const next = useRef(0);
+  const tipState = useRef<TipState>(readTipState());
   const hide = useRef<number | null>(null);
   const curiousTimer = useRef<number | null>(null);
   const timers = useRef(new Set<number>());
@@ -229,15 +341,28 @@ export function Nono({ streaming = false, problem = false, away = false, onCue }
   const seenWorkspace = useRef(workspace);
   const wasStreaming = useRef(streaming);
 
-  /* What the conversation is doing, read from the page instead of passed down:
-     picked text, a scroll away from the end, a copy, and a long answer. */
-  const problemNow = useRef(problem);
-  problemNow.current = problem;
-  const awayNow = useRef(away);
-  awayNow.current = away;
-  const signals = useRef({ long: false, copied: false });
-  const syncCue = () =>
-    setCue(cueFor({ problem: problemNow.current, away: awayNow.current, ...signals.current }));
+  /* Everything a cue is drawn from, read where it lives: the store for the
+     conversation, the queue and the engine, the sandbox bridge for the Workbench
+     console, and the page itself for the picked text and the scroll. The ref
+     holds all of it so `syncCue` can be called from listeners that outlive the
+     render that set them; the derived flags are rewritten on every render. */
+  const activeSession = useStore((s) => s.activeSession);
+  const waiting = useStore((s) => {
+    const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
+    return !!last?.tools?.some((t) => t.state === 'proposed');
+  });
+  const queued = useQueue(activeSession).length > 0;
+  const sandbox = useSandboxAlert();
+
+  const signals = useRef<CueSignals>({
+    problem: false, waiting: false, model: false, console: false,
+    away: false, long: false, finished: false, queued: false, copied: false,
+  });
+  signals.current = {
+    ...signals.current,
+    problem, waiting, model: !!modelNotice, console: !!sandbox, away, finished: done, queued,
+  };
+  const syncCue = () => setCue(cueFor(signals.current));
   const lastAnswer = useStore((s) => {
     const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
     return last?.role === 'assistant' ? last.content.length : 0;
@@ -354,15 +479,16 @@ export function Nono({ streaming = false, problem = false, away = false, onCue }
     };
   }, []);
 
-  useEffect(() => { syncCue(); }, [problem, away]);
+  useEffect(() => { syncCue(); }, [problem, away, waiting, done, modelNotice, queued, sandbox?.errors]);
 
-  /* A long answer only matters while it is the last thing said. */
+  /* A long answer only matters while it is the last thing said, and "long" is
+     measured on the page: more than a screen and a half, whatever it holds. */
   useEffect(() => {
-    const long = lastAnswer > 700;
+    const long = isLongReply(document.querySelector('.chat__inner')?.lastElementChild ?? null, window.innerHeight);
     if (long === signals.current.long) return;
     signals.current.long = long;
     syncCue();
-  }, [lastAnswer]);
+  }, [lastAnswer, lastMessage]);
 
   /* A reply fails: this is the one thing Nono says without being asked. */
   useEffect(() => {
@@ -524,9 +650,10 @@ export function Nono({ streaming = false, problem = false, away = false, onCue }
     if (!live.current) return;
     if (cue) setSpeech({ kind: 'cue' });
     else {
-      const list = tips();
-      setSpeech({ kind: 'tip', index: next.current % list.length });
-      next.current += 1;
+      const step = nextTipIndex(tips().length, tipState.current);
+      tipState.current = step.state;
+      writeTipState(step.state);
+      setSpeech({ kind: 'tip', index: step.index });
     }
     winkOnce();
     if (hide.current) window.clearTimeout(hide.current);
@@ -571,12 +698,33 @@ export function Nono({ streaming = false, problem = false, away = false, onCue }
     try { localStorage.setItem(SHIFT_KEY, JSON.stringify(current.next)); } catch { /* Private mode: it still moves, it just is not remembered. */ }
   }
 
-  const mood = problem ? 'oops' : streaming ? 'thinking' : typingActive || curious ? 'curious' : near ? 'happy' : 'idle';
   const list = tips();
   /* A cue that went away while its bubble was open shows nothing rather than an
      empty box. */
   const shown = speech?.kind === 'tip' || (speech?.kind === 'cue' && cue) ? speech : null;
-  const line = shown?.kind === 'tip' ? list[shown.index] : cue && shown ? tr(CUE_TEXT[cue.id]) : '';
+  const open = shown !== null;
+
+  /* Esc, or a click anywhere else, puts the bubble away the way every other
+     panel closes: the X and the nine seconds are no longer the only ways out. */
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setSpeech(null); };
+    const onDown = (event: PointerEvent) => {
+      const el = root.current;
+      if (el && event.target instanceof Node && el.contains(event.target)) return;
+      setSpeech(null);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onDown, true);
+    };
+  }, [open]);
+
+  const mood = moodFor({ problem, waiting, done, streaming, attentive: typingActive || curious, content: open || near });
+  const line = shown?.kind === 'tip' ? list[shown.index]
+    : cue && shown ? tr(cue.id === 'model' ? modelNotice || 'A model is downloading' : CUE_TEXT[cue.id]) : '';
   const ask = shown?.kind === 'cue' && cue?.action ? cue.action : null;
 
   return <div
@@ -592,10 +740,10 @@ export function Nono({ streaming = false, problem = false, away = false, onCue }
       type="button"
       ref={face}
       className="nono__face"
-      aria-label={tr('Nono, the assistant')}
+      aria-label={!open && cue?.action ? `${tr('Nono, the assistant')} · ${tr('Needs attention')}` : tr('Nono, the assistant')}
       aria-expanded={shown !== null}
       aria-controls={shown !== null ? 'nono-tip' : undefined}
-      title={tr('Nono, the assistant')}
+      title={tr('Nono, the assistant: click for a tip, drag to move')}
       onClick={() => {
         if (dragged.current) { dragged.current = false; return; }
         speak();
