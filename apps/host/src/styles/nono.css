@@ -99,7 +99,12 @@
    Opacity, not scale: a blink and a wink own `scale` and must still win. */
 .nono[data-mood='thinking'] .nono__eye:first-child { scale: 1 .55; }
 .nono[data-mood='thinking'] .nono__eye:last-child { scale: 1 .4; }
-.nono[data-mood='thinking'] .nono__eyes { animation: nono-think 1.9s var(--st-ease) infinite; }
+/* The easing is its own: the app's curve (cubic-bezier(.2, .7, .2, 1)) has a
+   long tail into each keyframe, so the pair sat a good while at the bottom of
+   the breath and the pause read as a stall. This one is symmetric — its two
+   control points mirror each other — and crosses the middle without a plateau,
+   so the eyes spend their time travelling rather than resting at either end. */
+.nono[data-mood='thinking'] .nono__eyes { animation: nono-think 1.9s cubic-bezier(.4, 0, .6, 1) infinite; }
 
 @keyframes nono-think {
   0%, 100% { opacity: 1; }
