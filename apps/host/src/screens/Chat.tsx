@@ -35,6 +35,7 @@ import { PlanCard, PlanPanel, QueuedMessages } from '../components/PlanCard';
 import { DropZone, DROP_EVENT, pastedFiles } from '../components/DropZone';
 import { ActivityLine, DraftLines, EditedFiles, FileCard, FilesSummary, SkillsUsed } from '../components/Deliverables';
 import { queueMessage, usePlan, usePlanQuiet } from '../lib/plan';
+import { openSandboxConsole } from '../lib/sandbox-alerts';
 import { plainFailureText } from '../lib/plain-errors';
 import { contextRecovery } from '../lib/context-recovery';
 import { useLiveStatus } from '../lib/live-status';
@@ -324,6 +325,10 @@ export function ChatScreen() {
             scrollToLatest();
         else if (action === 'copy' && last)
             void navigator.clipboard?.writeText(last.content);
+        else if (action === 'ask')
+            textarea.current?.focus();
+        else if (action === 'explain')
+            openSandboxConsole();
     }, [session?.messages, scrollToLatest]);
     /**
      * Keeps a pinned transcript pinned.
@@ -468,6 +473,13 @@ export function ChatScreen() {
         return () => window.removeEventListener('keydown', onKey);
     }, [focusMode]);
     const chatNative = useNative(), queuedPhotos = useChatPhotos(session?.id);
+    /* The engine's own words while a model downloads or loads; "no model is
+       loaded" is not something Nono has to say, the toast and Models already do. */
+    const modelNotice = (() => {
+        if (loaded) return null;
+        const why = noModelNotice(chatNative ?? null);
+        return why && why.title !== 'No model is loaded' ? why.message : null;
+    })();
     const readyForChat = !!loaded || !!chatNative?.instances.some(i => i.status === 'ready');
     useEffect(() => {
         if (setupVisible || !readyForChat || messageCount)
@@ -530,7 +542,7 @@ export function ChatScreen() {
             </div>
           </div>
           <div className="chatfoot">
-            <Nono streaming={streaming} away={awayFromBottom} onCue={nonoAction}/>
+            <Nono streaming={streaming} away={awayFromBottom} modelNotice={modelNotice} onCue={nonoAction}/>
             <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}/>
           </div>
          </DropZone>
@@ -579,7 +591,7 @@ export function ChatScreen() {
           <div className="jumplatest-row">{tr(awayFromBottom ? (<button type="button" className="jumplatest" data-finished={justFinished || undefined} aria-label={tr("Scroll to the latest message")} title={tr("Scroll to the latest message")} onClick={() => scrollToLatest()}>
                 <Icon name="chevron" size={18}/></button>) : null)}</div>
           <div className="chatfoot">
-            <Nono streaming={streaming} problem={!!session?.messages.at(-1)?.error} away={awayFromBottom} onCue={nonoAction}/>
+            <Nono streaming={streaming} problem={!!session?.messages.at(-1)?.error} away={awayFromBottom} done={justFinished} modelNotice={modelNotice} onCue={nonoAction}/>
             <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}/>
           </div>
         </DropZone>
