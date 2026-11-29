@@ -36,7 +36,7 @@ const tips = () => [
  * just happened. When none of those is true it falls back to the six general tips,
  * so the button never answers with nothing.
  */
-export type CueId = 'problem' | 'waiting' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied';
+export type CueId = 'problem' | 'waiting' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied';
 export type CueAction = 'retry' | 'jump' | 'copy' | 'ask' | 'explain';
 export type Cue = { id: CueId; action?: CueAction };
 
@@ -45,6 +45,9 @@ export type CueSignals = {
   problem: boolean;
   /* Something waits for the person: an approval or a question. */
   waiting: boolean;
+  /* A tool in the last message failed or was refused. The reply itself carried
+     on, so its own error says nothing about it. */
+  tool: boolean;
   /* The engine is downloading a model, or loading one. */
   model: boolean;
   /* The sandbox under the Workbench's preview logged an error. */
@@ -61,6 +64,9 @@ export type CueSignals = {
 export function cueFor(state: CueSignals): Cue | null {
   if (state.problem) return { id: 'problem', action: 'retry' };
   if (state.waiting) return { id: 'waiting', action: 'jump' };
+  /* A step that failed or was refused is worth saying, but not above a question
+     the person has to answer right now. */
+  if (state.tool) return { id: 'tool', action: 'jump' };
   if (state.model) return { id: 'model' };
   /* An error in the sandbox is a fault the person can act on, so it comes before
      being scrolled away from the end: that one can wait for the next scroll. */
@@ -84,6 +90,7 @@ export function cueFor(state: CueSignals): Cue | null {
 const CUE_TEXT: Record<Exclude<CueId, 'model'>, string> = {
   problem: 'That reply failed. Ask again?',
   waiting: 'Nostroma needs your answer',
+  tool: 'A step failed or was refused. Go back to it?',
   away: 'You are above the latest reply. Go back to the end?',
   long: 'That answer is long. Copy it?',
   finished: 'Done',
@@ -243,6 +250,15 @@ export function gazePriority(state: { typing: boolean; message: boolean; project
   if (state.project) return 'project';
   if (state.pointer) return 'pointer';
   return null;
+}
+
+/**
+ * Whether a message holds a tool that failed or was refused. The reply's own
+ * error says nothing about it: the assistant can carry on after one step goes
+ * wrong, and a refusal is a decision, not a failure.
+ */
+export function toolWentWrong(message: { tools?: { state: string }[] } | undefined | null): boolean {
+  return !!message?.tools?.some((tool) => tool.state === 'error' || tool.state === 'denied');
 }
 
 /** The active workspace row, or the Workbench button when the sidebar is collapsed (that row is not rendered then). */
@@ -413,16 +429,19 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
     return !!last?.tools?.some((t) => t.state === 'proposed');
   });
+  /* A tool that failed or was refused, read from the message's own tools because
+     the reply has no error of its own when only one step went wrong. */
+  const toolFault = useStore((s) => toolWentWrong(s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)));
   const queued = useQueue(activeSession).length > 0;
   const sandbox = useSandboxAlert();
 
   const signals = useRef<CueSignals>({
-    problem: false, waiting: false, model: false, console: false,
+    problem: false, waiting: false, tool: false, model: false, console: false,
     away: false, long: false, finished: false, queued: false, copied: false,
   });
   signals.current = {
     ...signals.current,
-    problem, waiting, model: !!modelNotice, console: !!sandbox, away, finished: done, queued,
+    problem, waiting, tool: toolFault, model: !!modelNotice, console: !!sandbox, away, finished: done, queued,
   };
   const syncCue = () => setCue(cueFor(signals.current));
   const lastAnswer = useStore((s) => {
@@ -541,7 +560,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     };
   }, []);
 
-  useEffect(() => { syncCue(); }, [problem, away, waiting, done, modelNotice, queued, sandbox?.errors]);
+  useEffect(() => { syncCue(); }, [problem, away, waiting, toolFault, done, modelNotice, queued, sandbox?.errors]);
 
   /* A long answer only matters while it is the last thing said, and "long" is
      measured on the page: more than a screen and a half, whatever it holds. */
