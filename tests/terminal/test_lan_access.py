@@ -163,7 +163,10 @@ class TheStatusRepeatsTheFlagThatLaunched(unittest.TestCase):
     def test_each_access_flag_is_the_one_status_reports(self):
         for kind in ("local", "lan", "cloudflare", "tailscale"):
             cfg, path = self.run_config(kind)
-            self.assertEqual(cfg["access"], kind)
+            if kind == "local":                             # the default is not written: the run config stays byte-identical
+                self.assertNotIn("access", cfg)
+            else:
+                self.assertEqual(cfg["access"], kind)
             host = "127.0.0.1" if kind in ("local", "cloudflare") else "0.0.0.0"
             acc = self.status({**self.ROW, "host": host, "config": path})
             self.assertEqual((acc["kind"], acc["host"]), (kind, host), f"{kind}: {acc}")
