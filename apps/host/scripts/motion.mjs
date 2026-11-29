@@ -23,6 +23,7 @@ import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { envVar } from '../server/env-compat.mjs';
+import { NONO_THEMES, openNonoStage, shootNonoStage } from './nono-states.mjs';
 
 const run = promisify(execFile);
 const BASE = envVar('URL') ?? 'http://localhost:5199';
@@ -170,6 +171,29 @@ for (const [name, script] of Object.entries(clips)) {
   }
 }
 
+/* ------------------------------------------------------- Nono's states ---- */
+
+/**
+ * The eight faces as a contact sheet, one per theme, so the rim and the halo can
+ * be looked at without anyone taking a screenshot by hand. The stage is opened
+ * with motion reduced: a still face is what a reader compares, and a sheet caught
+ * mid-blink would show half-height eyes and invite the wrong conclusion.
+ *
+ * The breathing itself is asserted below, where the reduced-motion behaviour is
+ * checked against the same page.
+ */
+console.log('\nNono states\n');
+for (const theme of NONO_THEMES) {
+  try {
+    const page = await openNonoStage(browser, BASE, theme, { reducedMotion: true });
+    const file = await shootNonoStage(page, ROOT, theme);
+    await page.close();
+    console.log(`  ${theme}: 8 states -> ${file}`);
+  } catch (error) {
+    failures.push(`nono states (${theme}): ${error instanceof Error ? error.message.split('\n')[0] : error}`);
+  }
+}
+
 /* ---------------------------------------------------- interruptibility ---- */
 
 /**
@@ -216,6 +240,22 @@ try {
         return !!el && !el.matches('[data-open="true"]') && getComputedStyle(el).visibility === 'hidden';
       }),
   );
+
+  /* The breathing while a reply streams, and the pulse when one fails, carry
+     state rather than decoration: they run, and they stop when motion is
+     reduced. Nothing else on Nono loops. */
+  async function nonoMotion() {
+    const moving = await openNonoStage(browser, BASE, 'light');
+    const running = await moving.evaluate(() => getComputedStyle(document.querySelector('[data-nono-state="thinking"] .nono__eyes')).animationName);
+    await moving.close();
+    const still = await openNonoStage(browser, BASE, 'light', { reducedMotion: true });
+    const stopped = await still.evaluate(() => getComputedStyle(document.querySelector('[data-nono-state="thinking"] .nono__eyes')).animationName);
+    await still.close();
+    console.log(`  Nono: breathing "${running}" while it streams, "${stopped}" with motion reduced`);
+    if (running === 'none') failures.push('nono: the breathing does not run while a reply streams');
+    if (stopped !== 'none') failures.push('nono: the breathing still runs when motion is reduced');
+  }
+  await nonoMotion();
 
   /**
    * One loop per region.
