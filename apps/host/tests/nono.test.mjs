@@ -3,7 +3,7 @@
 // while it is idle or hide a failed reply.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, idleGlance, nextBlinkDelay, blinkPattern, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, whatIsLeft, tipWait } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
@@ -32,6 +32,7 @@ const entry = [
   "export const glance = idleGlance;",
   "export const blink = nextBlinkDelay;",
   "export const doubleBlink = blinkPattern;",
+  "export const oneBlink = idleBlink;",
   "export const anchor = projectAnchor;",
   "export const track = trackTimeout;",
   "export const schedule = scheduleLater;",
@@ -44,13 +45,14 @@ const entry = [
   "export const longEnough = isLongReply;",
   "export const longScreens = LONG_SCREENS;",
   "export const closes = closesItself;",
-  "export const tipLife = TIP_LIFETIME;",
   "export const toolBad = toolWentWrong;",
+  "export const reasonEnded = cueEnded;",
+  "export const leftOf = whatIsLeft;",
+  "export const waits = tipWait;",
   "export const readNono = readNonoPrefs;",
   "export const nonoDefaults = NONO_DEFAULTS;",
   "export const nonoKey = NONO_PREFS_KEY;",
-  "export const leftOf = whatIsLeft;",
-  "export const waits = tipWait;",
+  "export const tipLife = TIP_LIFETIME;",
 ].join('\n');
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
    here, so its neighbours are stubbed; ChatToolbar itself is the real one. */
@@ -78,7 +80,7 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { page, toolbar, look, shift, glance, blink, doubleBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, leftOf, waits } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -197,27 +199,28 @@ test('a callback already queued when Nono unmounts does not update state or sche
   assert.equal(queue.length, 0);
 });
 
-test('the blink waits between 3 and 7.5 seconds, and is not a metronome', () => {
-  assert.equal(blink(() => 0), 3000);
-  assert.equal(blink(() => 0.5), 5250);
-  assert.equal(blink(() => 1), 7500);
+test('the blink waits short most of the time, longer sometimes, and rests now and then', () => {
+  const at = (draw, length) => blink((() => { let first = true; return () => (first ? ((first = false), draw) : length); })());
+  assert.equal(at(0, 0), 2200, 'the shortest wait');
+  assert.equal(at(0.5, 0.5), 3500, 'inside the common band');
+  assert.equal(at(0.8, 0.5), 6500, 'the occasional longer wait');
+  assert.equal(at(0.95, 0.5), 11750, 'the rest');
+  assert.ok(2200 + 2600 < 5000 && 5000 + 3000 < 9000, 'the three bands do not overlap, so a long pause cannot come out short');
   assert.notEqual(blink(() => 0.1), blink(() => 0.2));
 });
 
-test('a tip closes itself; a cue waits for the person to close it', () => {
-  assert.equal(closes('tip'), true);
-  assert.equal(closes('cue'), false, 'a failed reply or a question is not on a clock');
-  assert.equal(tipLife, 9000);
-});
-
-test('Nono is visible and moving unless the person said otherwise, and only the two flags count', () => {
-  assert.deepEqual(readNono({ getItem: () => null }), { hidden: false, quiet: false }, 'nothing saved: the assistant as it always was');
-  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: true, quiet: true }) }), { hidden: true, quiet: true });
-  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: 'yes', quiet: 1 }) }), { hidden: false, quiet: false }, 'only booleans count');
-  assert.deepEqual(readNono({ getItem: () => '{not json' }), { hidden: false, quiet: false });
-  assert.deepEqual(readNono(null), { hidden: false, quiet: false }, 'private mode, or no browser at all');
-  assert.deepEqual(nonoDefaults, { hidden: false, quiet: false }, 'the default path is the one that already shipped');
-  assert.equal(nonoKey, 'nostroma.nono.prefs.v1', 'the key is the one the browser keeps');
+test('an idle blink is mostly one lid, sometimes a pair, and one in ten is slow', () => {
+  const single = oneBlink(() => 0.1);
+  assert.equal(single.lids, 1, 'most blinks close one lid');
+  assert.ok(single.first >= 85 && single.first <= 140);
+  const pair = oneBlink(() => 0.7);
+  assert.equal(pair.lids, 2, 'some come as a pair');
+  assert.ok(pair.gap > pair.first, 'the pause clears the first lid, as in a double');
+  assert.ok(pair.second >= 90 && pair.second <= 140);
+  const slow = oneBlink(() => 0.95);
+  assert.equal(slow.lids, 1);
+  assert.ok(slow.first >= 170 && slow.first <= 230, 'a heavy lid, not a machine tick');
+  assert.notDeepEqual(oneBlink(() => 0.2), oneBlink(() => 0.45), 'no two idle blinks are drawn alike');
 });
 
 test('the tip clock only ever loses time, and a long read lands it on zero', () => {
@@ -237,6 +240,16 @@ test('a tip is on the clock only while nobody is reading it, and a cue is never 
   assert.equal(waits(null, false, 5000), null, 'no tip on screen arms nothing; a cue is never on this clock');
   assert.equal(waits(2, false, -10), 0, 'a countdown that already ran out closes at once, not at a negative wait');
   assert.equal(closes('cue'), false, 'the cue is still closed by its reason, never by a clock');
+});
+
+test('the blink survives reduced motion as a fade; only Quiet stops it', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*:root:not\(\[data-motion='reduced'\]\) \.nono\[data-blink\] \.nono__eye \{ scale: 1 \.08; \}/,
+    'the squash belongs to the case where motion is allowed');
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.nono\[data-blink\] \.nono__eye \{\s*opacity: \.32;/, 'with the system asking for less motion the lid fades instead');
+  assert.match(css, /:root\[data-motion='reduced'\] \.nono\[data-blink\] \.nono__eye \{\s*opacity: \.32;/, "the app's own Motion setting does the same");
+  const source = readFileSync(resolve(import.meta.dirname, '..', 'src', 'components', 'Nono.tsx'), 'utf8');
+  assert.match(source, /useEffect\(\(\) => \{\s*if \(quiet\) return;[\s\S]{0,400}?const episode = idleBlink\(\);/, 'the idle blink is stopped by the Quiet switch and not by the motion gate');
 });
 
 test('a double blink draws its own two lids and pause each time', () => {
@@ -290,6 +303,26 @@ test('a cue for what needs the person comes before being away, and a copy offers
   assert.equal(cue({ problem: false, away: false, long: false, copied: false }), null);
 });
 
+test('Nono is visible and moving unless the person said otherwise, and only the two flags count', () => {
+  assert.deepEqual(readNono({ getItem: () => null }), { hidden: false, quiet: false }, 'nothing saved: the assistant as it always was');
+  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: true, quiet: true }) }), { hidden: true, quiet: true });
+  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: 'yes', quiet: 1 }) }), { hidden: false, quiet: false }, 'only booleans count');
+  assert.deepEqual(readNono({ getItem: () => '{not json' }), { hidden: false, quiet: false });
+  assert.deepEqual(readNono(null), { hidden: false, quiet: false }, 'private mode, or no browser at all');
+  assert.deepEqual(nonoDefaults, { hidden: false, quiet: false }, 'the default path is the one that already shipped');
+  assert.equal(nonoKey, 'nostroma.nono.prefs.v1', 'the key is the one the browser keeps');
+});
+
+test('a cue bubble closes when its reason ends or another takes its turn, never on a clock', () => {
+  assert.equal(reasonEnded('problem', 'problem'), false, 'the reason still stands, so the bubble stays');
+  assert.equal(reasonEnded('problem', null), true, 'the reply was retried and worked: nothing left to say');
+  assert.equal(reasonEnded('problem', 'waiting'), true, 'another cue took the turn');
+  assert.equal(reasonEnded('tool', 'problem'), true);
+  assert.equal(reasonEnded(null, 'problem'), false, 'a tip is not about a reason, so this rule never closes it');
+  assert.equal(reasonEnded(null, null), false);
+  assert.equal(closes('cue'), false, 'a cue still has no lifetime of its own');
+});
+
 test('a tool that failed or was refused is noticed, and a finished one is not', () => {
   assert.equal(toolBad({ tools: [{ state: 'error' }] }), true, 'a failed step counts');
   assert.equal(toolBad({ tools: [{ state: 'done' }, { state: 'denied' }] }), true, 'a refused step counts beside a finished one');
@@ -337,6 +370,12 @@ test('the tip state survives a reload in the browser store and ignores junk', ()
   assert.deepEqual(readTips(store), { last: 3, seen: [1, 3] });
   store.setItem('nostroma.nono.tips.v1', '{"last":"x","seen":[1,"a"]}');
   assert.deepEqual(readTips(store), { last: -1, seen: [1] }, 'junk is dropped, what still makes sense is kept');
+});
+
+test('a tip closes itself; a cue waits for the person to close it', () => {
+  assert.equal(tipLife, 9000, 'a tip stays nine seconds');
+  assert.equal(closes('tip'), true, 'a tip goes on its own');
+  assert.equal(closes('cue'), false, 'a cue about the conversation never takes itself away');
 });
 
 test('a long answer is measured in screens, not characters', () => {
