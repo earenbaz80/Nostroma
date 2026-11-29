@@ -8,6 +8,7 @@ import type { WorkspaceFile } from '../lib/types';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { OPEN_IN_FILES, OPEN_IN_SANDBOX, RUN_IN_TERMINAL, locateInWorkspaces, openInFiles, sandboxDocument, type FilesOpen, type SandboxOpen, type TerminalRun } from '../lib/workbench-bridge';
 import { withSandboxConsole } from '../lib/sandbox-console';
+import { publishSandboxAlert, setSandboxOpener } from '../lib/sandbox-alerts';
 import { publishColumnWidth, storedColumnWidth, WORKBENCH_COLUMN } from '../lib/column-width';
 import { SandboxConsole, useSandboxLogs } from './SandboxConsole';
 
@@ -128,8 +129,17 @@ export function Workbench() {
   const [pendingRun, setPendingRun] = useState<{ command: string; id: number } | null>(null);
   const [pendingFile, setPendingFile] = useState<{ path: string; cwd?: string; id: number } | null>(null);
   const [pendingSandbox, setPendingSandbox] = useState<(SandboxOpen & { id: number }) | null>(null);
+  /* Bumped when the conversation asks for the sandbox console: the dock opens on
+     the live tab here, and the pane unfolds its preview below. */
+  const [reveal, setReveal] = useState(0);
   const rail = useRef<HTMLElement>(null);
   const drag = useRef<{ id: number; right: number } | null>(null);
+
+  useEffect(() => setSandboxOpener(() => {
+    setOpen(true);
+    setTab('live');
+    setReveal(value => value + 1);
+  }), []);
   const focus = useStore(s => s.focus);
   const setup = useStore(s => s.setup);
   const setupOpen = useStore(s => s.setupOpen);
@@ -304,7 +314,7 @@ export function Workbench() {
     </div>
 
     <div className="workbench__body">
-      <LivePane active={tab === 'live'} pending={pendingSandbox} onOpened={() => setPendingSandbox(null)} />
+      <LivePane active={tab === 'live'} pending={pendingSandbox} reveal={reveal} onOpened={() => setPendingSandbox(null)} />
       <TerminalPane active={tab === 'terminal'} pending={pendingRun} onRan={() => setPendingRun(null)} />
       <BrowserPane active={tab === 'browser'} />
       <FilesPane active={tab === 'files'} pending={pendingFile} onOpened={() => setPendingFile(null)} />
@@ -350,7 +360,7 @@ function readLive(): Required<LiveSaved> {
  * from the project itself and read again whenever it changes on disk, so the
  * work in progress can be watched instead of copied in.
  */
-function LivePane({ active, pending, onOpened }: { active: boolean; pending: (SandboxOpen & { id: number }) | null; onOpened: () => void }) {
+function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pending: (SandboxOpen & { id: number }) | null; reveal: number; onOpened: () => void }) {
   const [saved] = useState(readLive);
   const [code, setCode] = useState(storedCode);
   const [running, setRunning] = useState(code);
@@ -373,6 +383,15 @@ function LivePane({ active, pending, onOpened }: { active: boolean; pending: (Sa
   const root = (workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0])?.id ?? '';
   /* A run is a new document: what the last one logged says nothing about it. */
   const { messages, clear } = useSandboxLogs(frame, revision);
+
+  /* The conversation cannot see inside the frame, so the errors are published
+     where Nono and the chat can read them, and the strip can be brought into
+     view from a cue instead of being found by hand. */
+  useEffect(() => { publishSandboxAlert(messages); }, [messages]);
+
+  /* The dock was asked to show the console: the preview half is where it lives,
+     so it unfolds rather than staying folded with the cue pointing at nothing. */
+  useEffect(() => { if (reveal) setPreviewFolded(false); }, [reveal]);
 
   useEffect(() => {
     try { localStorage.setItem(LIVE_KEY, JSON.stringify({ split, code: codeFolded, preview: previewFolded, follow })); } catch { /* storage is optional */ }
