@@ -135,9 +135,9 @@
 
 @keyframes nono-oops {
   0% { opacity: 1; }
-  30% { opacity: .45; }
+  30% { opacity: .55; }
   45% { opacity: 1; }
-  62% { opacity: .7; }
+  62% { opacity: .75; }
   100% { opacity: 1; }
 }
 
