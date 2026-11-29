@@ -141,6 +141,13 @@
 /* A click is answered with a wink: one eye, not both. */
 .nono[data-wink] .nono__eye:last-child { scale: 1 .1; }
 
+/* Quiet: the person asked Nono to stay still (Settings → Reading & focus). The
+   face keeps the shape of the state it is in, but nothing travels, blinks or
+   breathes; the tip's countdown, the cues and the drag work exactly as before. */
+.nono[data-quiet] .nono__eyes,
+.nono[data-quiet] .nono__eye { transition: none; }
+.nono[data-quiet][data-mood] .nono__eyes { animation: none; }
+
 .nono__tip {
   position: absolute;
   inset-block-end: calc(100% + 10px);

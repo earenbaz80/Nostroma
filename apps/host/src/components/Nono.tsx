@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { tr } from '../lib/i18n';
 import { useStore } from '../lib/store';
 import { useSandboxAlert } from '../lib/sandbox-alerts';
+import { useNonoPrefs } from '../lib/nono-prefs';
 import { useQueue } from '../lib/plan';
 import { Icon } from './ui';
 
@@ -411,6 +412,10 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const aimAt = useRef<(x: number, y: number) => void>(() => { });
   const lookAt = useRef<(element: Element | null, ms?: number, kind?: 'message' | 'project') => void>(() => { });
 
+  /* Whether the person wants Nono at all, and whether it may move. Both default
+     to what the assistant always was: visible, blinking, following the work. */
+  const { hidden, quiet } = useNonoPrefs();
+
   /* The chat and the project are read here rather than passed down: Nono is the
      companion of the whole conversation, not of the composer alone. */
   const lastMessage = useStore((s) => s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)?.id ?? null);
@@ -449,8 +454,10 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     return last?.role === 'assistant' ? last.content.length : 0;
   });
 
+  /* Still means three things say so: the person's own quiet switch, the system's
+     reduced motion, and the app's Motion setting. */
   const still = () =>
-    matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduced';
+    quiet || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduced';
 
   const later = (fn: () => void, ms: number) =>
     scheduleLater(() => live.current, timers.current, fn, ms);
@@ -529,7 +536,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       window.clearTimeout(pending);
       timers.current.delete(pending);
     };
-  }, []);
+  }, [quiet]);
 
   useEffect(() => () => { if (hide.current) window.clearTimeout(hide.current); }, []);
 
@@ -607,7 +614,16 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       window.clearTimeout(pending);
       timers.current.delete(pending);
     };
-  }, []);
+  }, [quiet]);
+
+  /* Quiet was just asked for: the eyes come back to the middle, and the guards in
+     the gaze effect below keep them there. */
+  useEffect(() => {
+    if (!quiet) return;
+    setLook(0, 0);
+    root.current?.style.setProperty('--nono-tilt', '0deg');
+    root.current?.style.setProperty('--nono-rise', '0px');
+  }, [quiet]);
 
   /* The gaze, in priority order: the composer while someone types, a held
      target (a new message, the project), then the pointer. A hold expires on its
@@ -615,7 +631,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   useEffect(() => {
     const aim = (x: number, y: number) => {
       const el = face.current;
-      if (!el) return;
+      if (!el || quiet) return;
       const box = el.getBoundingClientRect();
       const look = gaze(x - (box.left + box.width / 2), y - (box.top + box.height / 2));
       /* The eye is its own pupil: it travels inside the place it holds, and the
@@ -695,7 +711,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       held.current = null;
       holdPoint.current = null;
     };
-  }, []);
+  }, [quiet]);
 
   /* A message lands: look at it. The conversation is the thing being discussed,
      so the eyes go there before they go back to the pointer. */
@@ -845,6 +861,10 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     };
   }, [open]);
 
+  /* Hidden: the person asked for the corner back. Nothing is drawn, and with it
+     no bubble, no cue and no drag target; the switches in Settings bring it back. */
+  if (hidden) return null;
+
   const mood = moodFor({ problem, waiting, done, streaming, attentive: typingActive || curious, content: open || near });
   const line = shown?.kind === 'tip' ? list[shown.index] : shown?.text ?? '';
   const ask = shown?.kind === 'cue' ? shown.action : null;
@@ -852,6 +872,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   return <div
     className="nono"
     data-mood={mood}
+    data-quiet={quiet || undefined}
     data-blink={blink || undefined}
     data-wink={wink || undefined}
     data-offer={!shown && cue?.action ? true : undefined}
