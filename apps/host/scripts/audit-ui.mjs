@@ -69,6 +69,7 @@ const KIT_SCALES = {
 const LOOP_DURATION_OK = new Set([
   '1s', '720ms', '1.1s', '1.15s', '1.4s', '1.6s', '1.8s',
   '420ms', '560ms', '260ms', // spring pops and the step marker
+  '1.9s', '620ms', // Nono: the breath while a reply streams, and the pulse when one fails
 ]);
 
 /** The only infinite animations allowed, and why. */
@@ -423,6 +424,76 @@ for (const name of referenced) {
     }
   }
   notes.push(`tokens: every var(--st-*) resolves to a declaration`);
+}
+
+/* ------------------------------------------------------------------- nono -- */
+
+/**
+ * Nono's faces are painted by attribute, so a mood with no rule falls back to
+ * the resting face and looks deliberate. The component's own union is the list of
+ * states: every one must be painted, and no rule may outlive its mood.
+ *
+ * The offer is the eighth state and the one that broke: its halo has to be added
+ * to the rim, never in place of it. The eye is white, so a halo alone leaves it
+ * white on white in the light theme — exactly when Nono has something to say.
+ * The rendered pair is measured in scripts/contrast.mjs and photographed in
+ * scripts/motion.mjs; this is the rule that keeps the two declarations there.
+ */
+{
+  const component = readFileSync(join(ROOT, 'src/components/Nono.tsx'), 'utf8');
+  const nono = readFileSync(join(ROOT, 'src/styles/nono.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const union = component.match(/export type Mood = ([^;]+);/)?.[1] ?? '';
+  const moods = [...union.matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
+  if (moods.length < 7) {
+    fail('src/components/Nono.tsx', 0, `could not read the Mood union (found ${moods.length}) — every state would go unchecked`);
+  }
+  /* The resting face is the base rule, without a mood selector: `moodFor` falls
+     back to it. Every other mood needs a rule of its own, or it paints the
+     resting face and looks deliberate. */
+  const RESTING = 'idle';
+  if (!component.includes(`return '${RESTING}';`)) {
+    fail('src/components/Nono.tsx', 0, `no fallback to the resting mood "${RESTING}" — the state this check assumes is gone`);
+  }
+  for (const mood of moods.filter((m) => m !== RESTING)) {
+    if (!nono.includes(`.nono[data-mood='${mood}']`)) {
+      fail('src/components/Nono.tsx', 0, `mood "${mood}" has no rule in nono.css — that face paints nothing`);
+    }
+  }
+  for (const mood of new Set([...nono.matchAll(/\.nono\[data-mood='([a-z]+)'\]/g)].map((m) => m[1]))) {
+    if (!moods.includes(mood)) fail('src/styles/nono.css', 0, `a rule paints mood "${mood}", which the component no longer has`);
+  }
+  const offer = nono.match(/\.nono\[data-offer\] \.nono__eye\s*\{([^}]*)\}/)?.[1] ?? '';
+  const halo = offer.match(/box-shadow:\s*([^;]+);/)?.[1] ?? '';
+  if (!/\binset\b/.test(halo)) {
+    fail('src/styles/nono.css', 0, "the offer's halo replaced the eye's rim — keep both: the eye is white on white in the light theme");
+  }
+  if (!/(^|,)\s*0 0 [1-9]/.test(halo)) {
+    fail('src/styles/nono.css', 0, "the offer has no halo: its box-shadow is only the rim");
+  }
+  notes.push(`nono: ${moods.length} states — ${moods.length - 1} moods painted beside the resting face, and the offer adds its halo to the rim`);
+}
+
+/**
+ * The app and the dev stage must load one list of stylesheets, not two copies.
+ * The stage measures the cascade, so a sheet added for the app and not for it
+ * would leave every audit looking at a cascade the app does not paint — with no
+ * sign that it happened. Both entry points import src/styles/sheets.ts, and
+ * neither names a sheet of src/styles/ by hand.
+ */
+{
+  const entries = ['src/main.tsx', 'src/dev/nono-stage.tsx'];
+  const byHand = /import\s+['"][^'"]*\/styles\/[^'"]+\.css['"]/g;
+  for (const entry of entries) {
+    let source = '';
+    try { source = readFileSync(join(ROOT, entry), 'utf8'); } catch { fail(entry, 0, 'the entry point could not be read, so its stylesheets went unchecked'); continue; }
+    if (!/import\s+['"][^'"]*\/styles\/sheets['"]/.test(source)) {
+      fail(entry, 0, 'does not import src/styles/sheets — its stylesheets would be a list of its own');
+    }
+    for (const [line] of source.matchAll(byHand)) {
+      fail(entry, 0, `imports ${line.match(/\/styles\/[^'"]+/)[0]} by hand — add it to src/styles/sheets.ts, or the stage and the app drift apart`);
+    }
+  }
+  notes.push('stylesheets: the app and the dev stage load one list, src/styles/sheets.ts');
 }
 
 const tokens = new Set([...css.matchAll(/--st-t-[a-z]+:/g)].map((m) => m[0].slice(0, -1)));

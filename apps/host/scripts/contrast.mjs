@@ -21,6 +21,8 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { envVar } from '../server/env-compat.mjs';
+import { installColour } from './colour.mjs';
+import { NONO_THEMES, measureNono, openNonoStage } from './nono-states.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 
@@ -33,32 +35,9 @@ if (!executablePath) {
 
 /** Runs in the page. Kept as a string so it can be injected verbatim. */
 const PROBE = () => {
-  // Chrome serialises color-mix() results as `color(srgb r g b)` with 0–1
-  // components. Reading those as 0–255 made a tinted fill look almost black,
-  // which silently defeated both the contrast and luminance measurements.
-  const parse = (c) => {
-    const s = String(c);
-    const srgb = s.match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\)/);
-    if (srgb) {
-      return { r: +srgb[1] * 255, g: +srgb[2] * 255, b: +srgb[3] * 255, a: srgb[4] === undefined ? 1 : +srgb[4] };
-    }
-    const n = s.match(/[\d.]+/g);
-    if (!n) return null;
-    return { r: +n[0], g: +n[1], b: +n[2], a: n[3] === undefined ? 1 : +n[3] };
-  };
-  const over = (f, bg) => ({
-    r: f.r * f.a + bg.r * (1 - f.a),
-    g: f.g * f.a + bg.g * (1 - f.a),
-    b: f.b * f.a + bg.b * (1 - f.a),
-    a: 1,
-  });
-  const lum = ({ r, g, b }) => {
-    const f = (v) => {
-      v /= 255;
-      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    };
-    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-  };
+  /* The colour maths is installed by scripts/colour.mjs (installColour), so
+     this probe cannot carry a second, drifting copy of it. */
+  const { parse, over, ratio } = window.nostromaColour;
   const bgOf = (el) => {
     const stack = [];
     let n = el;
@@ -72,10 +51,6 @@ const PROBE = () => {
     let acc = stack[stack.length - 1];
     for (let i = stack.length - 2; i >= 0; i -= 1) acc = over(stack[i], acc);
     return acc;
-  };
-  const ratio = (a, b) => {
-    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
-    return Number(((hi + 0.05) / (lo + 0.05)).toFixed(2));
   };
   const probe = (label, sel, size) => {
     const el = document.querySelector(sel);
@@ -103,10 +78,9 @@ const PROBE = () => {
     probe('table header', '.st-table th', 11),
     probe('mono code', '.mono', 13),
     probe('file preview', '.filepreview__body', 13),
-    // The accent-filled surfaces. In dark mode these are a tinted material
-    // rather than a solid fill, so the label and the fill both need checking.
-    probe('accent fill label', '.st-btn--primary'),
-    probe('user bubble (tinted)', '.st-msg--user .st-bubble'),
+    /* The accent-filled surfaces in dark mode are the same two elements as
+       `primary button` and `user bubble` above: probing them again under another
+       label printed the same number twice. */
   ].filter(Boolean);
 };
 
@@ -156,23 +130,9 @@ async function nonText(theme) {
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     await page.waitForTimeout(250);
+    await installColour(page);
     const { results, info } = await page.evaluate(() => {
-      const lum = ({ r, g, b }) => {
-        const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-      };
-      const parse = (c) => {
-        const s = String(c);
-        const srgb = s.match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\)/);
-        if (srgb) return { r: +srgb[1] * 255, g: +srgb[2] * 255, b: +srgb[3] * 255, a: srgb[4] === undefined ? 1 : +srgb[4] };
-        const n = s.match(/[\d.]+/g);
-        if (!n || n.length < 3) return null;
-        return { r: +n[0], g: +n[1], b: +n[2], a: n[3] === undefined ? 1 : +n[3] };
-      };
-      const ratio = (a, b) => {
-        const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
-        return (hi + 0.05) / (lo + 0.05);
-      };
+      const { parse, ratio } = window.nostromaColour;
       const under = (el) => {
         let n = el?.parentElement;
         while (n) {
@@ -259,6 +219,7 @@ async function measure(theme, hoverSelector, view) {
     await page.mouse.move(760, 980); // park away from controls so nothing is hovered
     await page.waitForTimeout(250);
   }
+  await installColour(page);
   const results = await page.evaluate(PROBE);
   await page.close();
   return { results, errors };
@@ -322,20 +283,9 @@ async function fillVsPage(theme) {
     await page.click('button[title="Switch to dark mode"]');
     await page.waitForTimeout(500);
   }
+  await installColour(page);
   const out = await page.evaluate(() => {
-    const lum = ({ r, g, b }) => {
-      const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-    };
-    const parse = (c) => {
-      const s = String(c);
-      const srgb = s.match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\)/);
-      if (srgb) {
-        return { r: +srgb[1] * 255, g: +srgb[2] * 255, b: +srgb[3] * 255, a: srgb[4] === undefined ? 1 : +srgb[4] };
-      }
-      const n = s.match(/[\d.]+/g);
-      return n ? { r: +n[0], g: +n[1], b: +n[2], a: n[3] === undefined ? 1 : +n[3] } : null;
-    };
+    const { parse, over, lum, ratio } = window.nostromaColour;
     const btn = document.querySelector('.st-btn--primary');
     if (!btn) return null;
     const fill = parse(getComputedStyle(btn).backgroundColor);
@@ -344,25 +294,18 @@ async function fillVsPage(theme) {
     if (!pageBg || (pageBg.r === 0 && pageBg.g === 0 && pageBg.b === 0)) {
       pageBg = parse(getComputedStyle(document.body).backgroundColor);
     }
-    const [hi, lo] = [lum(fill), lum(pageBg)].sort((a, b) => b - a);
     const cs = getComputedStyle(btn);
     const bw = parseFloat(cs.borderTopWidth) || 0;
     const declared = parse(cs.borderTopColor);
     // Composite the border over the page before comparing. A declared-but-faint
     // border (say 2% alpha) differs wildly from the page as a raw value while
     // being invisible on screen, which would make this check meaningless.
-    const border = declared
-      ? {
-          r: declared.r * (declared.a ?? 1) + pageBg.r * (1 - (declared.a ?? 1)),
-          g: declared.g * (declared.a ?? 1) + pageBg.g * (1 - (declared.a ?? 1)),
-          b: declared.b * (declared.a ?? 1) + pageBg.b * (1 - (declared.a ?? 1)),
-        }
-      : null;
+    const border = declared ? over(declared, pageBg) : null;
     const borderDelta = border
       ? Math.max(Math.abs(border.r - pageBg.r), Math.abs(border.g - pageBg.g), Math.abs(border.b - pageBg.b))
       : 0;
     return {
-      ratio: Number(((hi + 0.05) / (lo + 0.05)).toFixed(2)),
+      ratio: ratio(fill, pageBg),
       luminance: Number(lum(fill).toFixed(3)),
       borderWidth: bw,
       borderDelta: Math.round(borderDelta),
@@ -395,6 +338,37 @@ const { results: hovered } = await measure('light', '.nav__rail-hide', 'chrome')
 const primary = hovered.find((r) => r.label === 'primary button');
 if (primary && !primary.pass) failures += 1;
 console.log(`\nlight · primary button hovered\n  ${String(primary?.ratio).padStart(6)}  need ${primary?.need}  ${primary?.pass ? 'PASS' : 'FAIL'}  primary button (hover)`);
+
+/* ----------------------------------------------------------------- Nono ---- */
+/**
+ * The eyes and the offer, in the eight states Nono can paint.
+ *
+ * Two things are enforced here. The rim: the eye is white, so on the light
+ * theme the hairline around it is the only thing that makes the shape visible,
+ * and it is held at 3:1 against the page (WCAG 1.4.11). The offer: a cue's halo
+ * has to be *added* to that rim — the rule that replaced it left the eyes white
+ * on white exactly when Nono had something to say.
+ */
+for (const theme of NONO_THEMES) {
+  const page = await openNonoStage(browser, BASE, theme);
+  const rows = await measureNono(page);
+  await page.close();
+  console.log(`\n${theme} · Nono's eight states (rim at 3:1 against the page)`);
+  for (const r of rows) {
+    const rimOk = r.rim !== null && r.rim >= 3;
+    if (!rimOk) failures += 1;
+    console.log(`  ${String(r.rim ?? '—').padStart(6)}  need 3.0  ${rimOk ? 'PASS' : 'FAIL'}  ${r.state}: rim (the eye itself is ${r.fill}:1 on ${r.page})`);
+    if (!r.rimKept) {
+      failures += 1;
+      console.log('  —                     FAIL  ' + r.state + ': the eye has no rim');
+    }
+    if (r.offer && !r.halo) {
+      failures += 1;
+      console.log('  —                     FAIL  ' + r.state + ': the offer has no halo');
+    }
+    if (r.offer) console.log(`  ${String(r.haloSeen ?? '—').padStart(6)}  (info)     ${r.state}: the halo over the page`);
+  }
+}
 
 await browser.close();
 

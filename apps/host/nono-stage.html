@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nono · the eight states</title>
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // The theme comes from the URL: the audits open this page once per theme
+      // and must not depend on what the browser saved for another origin.
+      const theme = new URLSearchParams(location.search).get('theme');
+      document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/dev/nono-stage.tsx"></script>
+  </body>
+</html>

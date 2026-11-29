@@ -63,10 +63,15 @@
      light theme's cream, where white on white would all but disappear; on the
      dark theme it only darkens the very edge. */
   background: var(--nono-eye, var(--st-white));
-  /* 50% ink is the least mix that clears 3:1 against --st-bg (#f9fafb, 3.11:1)
-     for the edge of a UI shape; at 18% it was 1.39:1, and white on cream could
-     all but disappear. */
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-ink) 50%, transparent);
+  /* 58% of the ink, measured: 3.37:1 over #f3e8d2 — the light theme's page, the
+     `--st-bg` declared at :root in src/styles/nostroma-crt.css ("light: amber
+     paper"), against `--st-ink` #2b1e0a from the same palette. The eyes are
+     Nono's button, and white alone is 1.21:1 on that page, so this hairline is
+     the only thing that paints its edge: 3:1 is the WCAG 1.4.11 floor for a
+     control's boundary and the reason 58% stays. At 50% it measured 2.65:1, so
+     scripts/contrast.mjs keeps failing below 3:1 instead of reporting it as a
+     note. The offer below repeats this exact mix. */
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-ink) 58%, transparent);
   scale: 1 1;
   /* The look: the component writes a length for each axis, and the eye travels
      there. The reach is a little over half its own width and a quarter of its
@@ -190,9 +195,10 @@
 .nono[data-offer] .nono__eye {
   /* The glow is added to the rim, never in place of it: on its own the eye is
      white on white in the light theme, which is exactly when it has something
-     to offer. */
+     to offer. The rim repeats the measured mix above (58% ink, 3.37:1 over the
+     light page); a change to one is a change to the other. */
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--st-ink) 50%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--st-ink) 58%, transparent),
     0 0 6px 1px var(--nono-eye, var(--st-white));
 }
 
@@ -222,10 +228,15 @@
   .nono__tip { width: min(264px, calc(100vw - 24px)); }
 }
 
+/* The gate has to weigh as much as the mood rules and come after them: a mood
+   selector is three class-level parts, so plain `.nono__eyes` here lost and the
+   breathing kept running with motion reduced (scripts/motion.mjs measures both
+   directions now). `[data-mood]` restores the weight on the element this
+   stylesheet always renders. */
 @media (prefers-reduced-motion: reduce) {
-  .nono__eyes,
-  .nono__eye { transition: none; animation: none; }
+  .nono[data-mood] .nono__eyes,
+  .nono[data-mood] .nono__eye { transition: none; animation: none; }
 }
 
-[data-motion='reduced'] .nono__eyes,
-[data-motion='reduced'] .nono__eye { transition: none; animation: none; }
+[data-motion='reduced'] .nono[data-mood] .nono__eyes,
+[data-motion='reduced'] .nono[data-mood] .nono__eye { transition: none; animation: none; }

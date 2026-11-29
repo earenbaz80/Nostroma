@@ -1,0 +1,92 @@
+/**
+ * Nono's eight states, opened and measured the same way by contrast.mjs and
+ * motion.mjs.
+ *
+ * The page is src/dev/nono-stage.tsx, served by the dev server at
+ * /nono-stage.html. It mounts the real component once per state, so both scripts
+ * look at what the app draws rather than at a copy of the stylesheet.
+ *
+ * What is measured here is the pair of things that can quietly disappear:
+ *
+ *  - **The rim.** The eye is white, which is 1.05:1 against the light theme's
+ *    page; the hairline of ink around it is the only thing that makes the shape
+ *    visible, so it is held at 3:1 (WCAG 1.4.11) against what is behind it.
+ *  - **The halo.** A cue's offer adds a glow — and must add it, not replace the
+ *    rim, which is what happened when the rule was written as the glow alone:
+ *    exactly the light theme where the offer matters most.
+ */
+import { join } from 'node:path';
+import { installColour } from './colour.mjs';
+
+export const NONO_THEMES = ['light', 'dark'];
+
+export const nonoStageUrl = (base, theme) => `${base}/nono-stage.html?theme=${theme}`;
+
+/**
+ * Open the stage for one theme. `reducedMotion` stops the idle blink and the
+ * breathing, which is what the contact sheet wants: a still face, so a reader
+ * compares rim and halo rather than catching one of them mid-blink.
+ */
+export async function openNonoStage(browser, base, theme, { reducedMotion = false } = {}) {
+  const page = await browser.newPage({
+    viewport: { width: 1180, height: 720 },
+    reducedMotion: reducedMotion ? 'reduce' : 'no-preference',
+  });
+  await page.goto(nonoStageUrl(base, theme), { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-nono-state] .nono__eye', { timeout: 20000 });
+  /* The page sets the theme from the URL before CSS; if it did not take, every
+     ratio below would be measured in the other theme and still look plausible. */
+  const taken = await page.evaluate(() => document.documentElement.dataset.theme);
+  if (taken !== theme) throw new Error(`the stage opened in ${taken ?? 'no'} theme, not ${theme}`);
+  await installColour(page);
+  await page.waitForTimeout(250);
+  return page;
+}
+
+/**
+ * The rim and the halo of every tile, read from the browser's own computed
+ * style. Colours are composited before they are compared: the rim is half ink,
+ * which only has a ratio once it is laid over the eye it sits inside.
+ */
+export function measureNono(page) {
+  return page.evaluate(() => {
+    const { parse, over, ratio, shadows, shadowsOf } = window.nostromaColour;
+    const under = parse(getComputedStyle(document.body).backgroundColor);
+
+    return [...document.querySelectorAll('[data-nono-state]')].flatMap((tile) => {
+      const eye = tile.querySelector('.nono__eye');
+      if (!eye) return [];
+      const style = getComputedStyle(eye);
+      const fill = parse(style.backgroundColor);
+      const parts = shadows(style.boxShadow);
+      /* The rim is the inset ring: no blur, a pixel of spread. The halo is the
+         part that is not inset. */
+      const rimPart = parts.find((part) => /\binset\b/.test(part) && shadowsOf(part)[2] === 0 && shadowsOf(part)[3] > 0);
+      const glowPart = parts.find((part) => !/\binset\b/.test(part) && shadowsOf(part)[2] > 0);
+      const colour = (part) => parse(part?.match(/rgba?\([^)]*\)|color\(srgb[^)]*\)/)?.[0] ?? '');
+      const rim = colour(rimPart);
+      const glow = colour(glowPart);
+      return [{
+        state: tile.dataset.nonoState,
+        offer: tile.querySelector('.nono')?.dataset.offer === 'true',
+        page: under && `rgb(${Math.round(under.r)}, ${Math.round(under.g)}, ${Math.round(under.b)})`,
+        /* The eye's own fill, for context: white on the light page is 1.05:1 by
+           design, which is why the rim is the thing that carries the shape. */
+        fill: fill && ratio(fill, under),
+        rim: rim && fill ? ratio(over(rim, fill), under) : null,
+        rimKept: !!rimPart,
+        halo: !!glowPart,
+        /* Reported, not enforced: a white glow on the cream page cannot reach
+           any ratio, and it is not the thing that identifies the shape. */
+        haloSeen: glow && under ? ratio(over(glow, under), under) : null,
+      }];
+    });
+  });
+}
+
+/** Save the stage as a contact sheet and say where it went. */
+export async function shootNonoStage(page, dir, theme) {
+  const path = join(dir, `nono-states-${theme}.png`);
+  await page.screenshot({ path });
+  return path;
+}
