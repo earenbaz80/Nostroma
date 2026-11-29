@@ -1,8 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import './styles/kit/tokens.css';
-import './styles/kit/components.css';
-import './styles/app.css';
+// Every stylesheet the app loads, in cascade order: one list, shared with the
+// dev stages, so a sheet added for one reaches the other.
+import './styles/sheets';
 import { App } from './app/App';
 import { installDropGuard } from './components/DropZone';
 import { startRecovery } from './lib/recovery';
@@ -42,29 +42,3 @@ void translationsReady().then(() => {
     </StrictMode>,
   );
 });
-
-import './styles/annotation-fixes.css';
-import './styles/monitor.css';
-import './styles/time-skip.css';
-
-import './styles/model-run.css';
-
-import './styles/onboarding.css';
-
-import './styles/board.css';
-
-import './styles/gpu-roles.css';
-
-import './styles/engine-tab.css';
-
-// Loaded last: the shared depth, material and interaction treatment. See the
-// header of the file for the order of the layers and why it sits here.
-import './styles/liquid.css';
-
-// Nostroma's skin: amber-phosphor palette and square corners, over everything.
-import './styles/nostroma-crt.css';
-
-// The right-side local tools dock, last so its layout rules see every screen.
-import './styles/workbench.css';
-import './styles/nono.css';
-import './styles/start.css';

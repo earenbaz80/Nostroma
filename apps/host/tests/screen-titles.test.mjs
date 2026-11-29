@@ -12,7 +12,11 @@ test('every screen header title uses the chat title step, from one rule', () => 
   assert.ok(rule, 'the chat title and the screen titles share one rule');
   assert.match(rule[1], /font-size:\s*var\(--st-fs-md\)/);
   assert.match(liquid, /\.main__head \.main__title \{ font-weight: 600; \}/);
-  const imports = [...read('src/main.tsx').matchAll(/import '\.\/styles\/([^']+)'/g)].map(m => m[1]);
+  /* The app loads one list of sheets (src/styles/sheets.ts), shared with the dev
+     stages; the order below is that list's order, which is the cascade the app
+     paints. */
+  assert.match(read('src/main.tsx'), /import '\.\/styles\/sheets';/, 'main.tsx still loads the one list of stylesheets');
+  const imports = [...read('src/styles/sheets.ts').matchAll(/import '\.\/([^']+\.css)'/g)].map(m => m[1]);
   /* The Nostroma skin is imported after liquid.css and only sets colours, corners and the
      screen texture; no sheet loaded after it may set a type size, or it would resize these titles. */
   const skin = imports.indexOf('nostroma-crt.css');
