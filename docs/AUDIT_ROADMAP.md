@@ -220,9 +220,10 @@ string nothing reads.
   3.10 patches (3.10.20 to 3.10.22), where `3.10.11` would not resolve; 24.04's manifest has 3.10 builds from
   3.10.4 up, so both legs resolve there. Times measured here: `--selftest` takes 0.21 s on 3.10.11, 0.26 s on
   3.12.15 and 0.23 s on 3.15.2, and in CI the `Audit selftest` step of the 3.12 jobs spends under a second on
-  Linux and 1 s on Windows (per-second step timestamps). Limits: the commit that adds the job is not pushed yet,
-  so neither 3.10 leg has run on a GitHub runner and no runner time is measured for them; the job runs
-  `--selftest` only, not the full scan.
+  Linux and 1 s on Windows (per-second step timestamps). Both legs have since run on a GitHub runner: run
+  46235540008 (29 November 2026) finished `/ 3.10` in 15 s and `/ 3.10.11` in 17 s, the 3.10.11 log reads
+  `selftest: 15/15 correctas` with the `fully_trusted` control reported as OK, and the unpinned leg resolved
+  to 3.10.22 and reads 16/16. Limits: the job runs `--selftest` only, not the full scan.
 
 ### A6 — the skill page links to files that are not here (low, done)
 
