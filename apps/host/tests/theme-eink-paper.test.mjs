@@ -71,11 +71,13 @@ test('the skin loads after the sheets it overrides, and nothing later re-declare
      translucent sidebar and the map at :root, and nostroma-crt.css has to come
      after it. Moving this sheet up, or adding a later sheet that re-declares the
      same tokens, would undo every assertion above without changing any of them. */
-  const main = read('main.tsx');
-  const imported = [...main.matchAll(/import\s+'\.\/styles\/([\w./-]+\.css)'/g)].map(m => m[1]);
+  /* The list lives in styles/sheets.ts and main.tsx imports it, so the order read
+     here is the order the app paints. */
+  assert.match(read('main.tsx'), /import\s+'\.\/styles\/sheets';?/, 'main.tsx loads the one list of stylesheets');
+  const imported = [...read('styles/sheets.ts').matchAll(/import\s+'\.\/([\w./-]+\.css)'/g)].map(m => m[1]);
   const skin = imported.indexOf('nostroma-crt.css');
   const liquid = imported.indexOf('liquid.css');
-  assert.ok(skin >= 0 && liquid >= 0, 'both sheets are imported from main.tsx');
+  assert.ok(skin >= 0 && liquid >= 0, 'both sheets are imported from the shared list');
   assert.ok(skin > liquid, `nostroma-crt.css must load after liquid.css, got ${liquid} and ${skin}`);
 
   for (const after of imported.slice(skin + 1)) {

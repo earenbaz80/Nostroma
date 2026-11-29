@@ -1,0 +1,41 @@
+/* Every stylesheet the app loads, in cascade order — one list, imported by
+   main.tsx and by the dev stages (src/dev/nono-stage.tsx). A sheet added here
+   reaches both, so an audit cannot end up measuring a cascade the app does not
+   have. Never import a sheet from src/styles/ anywhere else: audit-ui fails on
+   a hand-written copy, because that is exactly how the two lists drifted apart
+   before.
+
+   Order matters, and the comments say why:
+   - the kit's tokens and components first, then the app's own rules;
+   - the skin over everything;
+   - workbench last of the layout rules, the assistant after it. */
+
+import './kit/tokens.css';
+import './kit/components.css';
+import './app.css';
+
+import './annotation-fixes.css';
+import './monitor.css';
+import './time-skip.css';
+
+import './model-run.css';
+
+import './onboarding.css';
+
+import './board.css';
+
+import './gpu-roles.css';
+
+import './engine-tab.css';
+
+// Loaded last: the shared depth, material and interaction treatment. See the
+// header of that file for the order of the layers and why it sits here.
+import './liquid.css';
+
+// Nostroma's skin: amber-phosphor palette and square corners, over everything.
+import './nostroma-crt.css';
+
+// The right-side local tools dock, last so its layout rules see every screen.
+import './workbench.css';
+import './nono.css';
+import './start.css';
