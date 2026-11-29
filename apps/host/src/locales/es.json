@@ -3600,5 +3600,10 @@
   "s9263": "Preparar otro modelo nunca detiene este. Si hace falta la memoria, la preparación se detiene y dice qué modelo descargar.",
   "s9264": "Fondo anterior",
   "s9265": "Fondo siguiente",
-  "s9266": "Nono, el asistente: clic para un consejo, arrastrá para moverlo"
+  "s9266": "Nono, el asistente: clic para un consejo, arrastrá para moverlo",
+  "s9267": "Un paso falló o se rechazó. ¿Volver a él?",
+  "s9268": "Mostrar a Nono",
+  "s9269": "El asistente junto al compositor, con dos ojos que siguen el trabajo y dan un consejo a la vez.",
+  "s9270": "Nono en reposo",
+  "s9271": "Nono se queda quieto: sin parpadeos, sin mirar alrededor y sin respirar mientras llega una respuesta."
 }

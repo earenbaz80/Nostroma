@@ -3600,5 +3600,10 @@
   "s9263": "La préparation d’un autre modèle n’arrête jamais celui-ci. Si la mémoire manque, la préparation s’arrête et indique quel modèle décharger.",
   "s9264": "Arrière-plan précédent",
   "s9265": "Arrière-plan suivant",
-  "s9266": "Nono, l’assistant : cliquez pour un conseil, faites glisser pour déplacer"
+  "s9266": "Nono, l’assistant : cliquez pour un conseil, faites glisser pour déplacer",
+  "s9267": "Une étape a échoué ou a été refusée. Y revenir ?",
+  "s9268": "Afficher Nono",
+  "s9269": "L’assistant à côté du champ de saisie, avec deux yeux qui suivent le travail et donnent un conseil à la fois.",
+  "s9270": "Nono au repos",
+  "s9271": "Nono reste immobile — sans clignements, sans regards autour et sans respiration pendant qu’une réponse arrive."
 }

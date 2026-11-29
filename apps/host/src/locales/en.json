@@ -3600,5 +3600,10 @@
   "s9263": "Preparing another model never stops this one. If the memory is needed, the Prepare stops and says which model to unload.",
   "s9264": "Previous background",
   "s9265": "Next background",
-  "s9266": "Nono, the assistant: click for a tip, drag to move"
+  "s9266": "Nono, the assistant: click for a tip, drag to move",
+  "s9267": "A step failed or was refused. Go back to it?",
+  "s9268": "Show Nono",
+  "s9269": "The assistant beside the composer, with two eyes that follow the work and hand over one tip at a time.",
+  "s9270": "Quiet Nono",
+  "s9271": "Nono stays still — no blinking, no looking around, and no breathing while an answer arrives."
 }
