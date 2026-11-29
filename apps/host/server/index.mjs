@@ -8,6 +8,7 @@ import { openArtifact } from './artifacts.mjs';
 import { saveSnapshot } from './snapshot.mjs';
 import { resolvePython, shellPrefix } from './python-resolver.mjs';
 import { chooseFolder, chooserUnavailable, typedFolder } from './folder-dialog.mjs';
+import { previewRequest } from './preview-route.mjs';
 import { createLocalShare } from './local-share.mjs';
 import { createTaskService, validateTask } from './tasks.mjs';
 import { createAgentTaskRunner } from './agent/task-run.mjs';
@@ -1112,8 +1113,15 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (path.startsWith('/api/') && req.headers.origin) {
-      const origin = new URL(req.headers.origin);
-      if (!['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname)) return error(res, 403, 'Open the local Nostroma app to use host controls.');
+      // A preview frame has no address of its own — it runs with sandbox="allow-scripts" —
+      // so its own requests arrive as `Origin: null`. It may read the project's files,
+      // which is what those requests are for, and nothing else.
+      const opaqueFrame = req.headers.origin === 'null' && path.startsWith('/api/preview/');
+      if (!opaqueFrame) {
+        let host = '';
+        try { host = new URL(req.headers.origin).hostname; } catch { /* not an address at all */ }
+        if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) return error(res, 403, 'Open the local Nostroma app to use host controls.');
+      }
     }
     if (path.startsWith('/api/')) {
       const modelOperation = !['GET', 'OPTIONS'].includes(method) && /^\/api\/(models|local-models|runtime|image-models|engine|native)(\/|$)/.test(path) && !['/api/runtime/plan', '/api/engine/validate', '/api/local-models/inspect'].includes(path);
@@ -2067,6 +2075,18 @@ async function api(req, res, path, method, url) {
   if (path === '/api/workspace/source') {
     const found = workspaces.find((w) => w.id === url.searchParams.get('root'));
     return json(res, 200, previewSource(found?.path ?? WORKSPACE));
+  }
+
+  // The project's own files, for the preview frame. The frame gets a real
+  // address instead of an HTML string, so a page can use its stylesheet, its
+  // images and its scripts; an HTML answer leaves here with the console bridge
+  // already in its head, because the frame has no same-origin right.
+  if (path.startsWith('/api/preview/')) {
+    return previewRequest(req, res, {
+      pathname: path,
+      rootFor: (id) => workspaces.find((w) => w.id === id)?.path ?? WORKSPACE,
+      send: (response, status, message) => error(response, status, message),
+    });
   }
 
   // --- workspaces ---------------------------------------------------------

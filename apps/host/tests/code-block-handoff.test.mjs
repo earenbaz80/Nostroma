@@ -4,7 +4,7 @@
 // logs and throws reach the sandbox console instead of a blank frame).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -63,6 +63,15 @@ test('a block the sandbox cannot run offers neither', () => {
   assert.equal(opensInSandbox('python'), false);
   assert.equal(opensInSandbox('ts'), false);
   assert.equal(opensInSandbox('HTML'), true);
+});
+
+test('a followed project runs at the preview address; only a code block keeps srcDoc', () => {
+  const source = readFileSync(join(root, 'src', 'components', 'Workbench.tsx'), 'utf8');
+  assert.match(source, /const previewSrc = following && page\s*\? `\/api\/preview\/\$\{encodeURIComponent\(root \|\| '-'\)\}\/\$\{page\.path\.split\('\/'\)\.map\(encodeURIComponent\)\.join\('\/'\)\}\?v=\$\{Math\.round\(page\.mtimeMs\)\}`/,
+    'el iframe del follow apunta a la ruta, con el sello del archivo en la query');
+  assert.match(source, /src=\{previewSrc\}/, 'y pide esa direccion');
+  assert.match(source, /srcDoc=\{withSandboxConsole\(running\)\}/, 'el bloque de codigo sigue con srcDoc, ahora sin el ternario del follow');
+  assert.doesNotMatch(source, /srcDoc=\{withSandboxConsole\(following/, 'el follow ya no pasa su texto por srcDoc');
 });
 
 test('a page is handed over untouched', () => {
