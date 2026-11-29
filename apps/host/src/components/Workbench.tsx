@@ -497,6 +497,12 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   useEffect(() => endSplit, []);
 
   const following = follow;
+  /* The address the frame follows. The host serves the project's own folder, so a
+     relative stylesheet, image or script resolves there, and the stamp in the
+     query is what makes the next edit read the file again. */
+  const previewSrc = following && page
+    ? `/api/preview/${encodeURIComponent(root || '-')}/${page.path.split('/').map(encodeURIComponent).join('/')}?v=${Math.round(page.mtimeMs)}`
+    : null;
   const source = following ? (page?.path ?? '') : 'sandbox.html';
   return <Pane id="live" active={active}>
     <div className="workbench__bar">
@@ -570,7 +576,21 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
           <button type="button" className="live__fold" aria-expanded={!previewFolded} aria-label={tr(previewFolded ? 'Show the preview' : 'Hide the preview')} title={tr(previewFolded ? 'Show the preview' : 'Hide the preview')} onClick={() => setPreviewFolded(value => !value)}><Icon name="chevron" size={13} className={previewFolded ? 'live__chev' : undefined} /></button>
         </header>
         {previewFolded ? null : <div className="live__body">
-          {following && !pageText ? <div className="workbench__empty workbench__empty--compact">
+          {previewSrc ? <div className="sandbox__output">
+            {/* Following a project runs its page from the host, at an address of
+                its own: a stylesheet, an image or a script the page names
+                relatively resolves to the same route and is served from the
+                folder as it is on disk. A code block has no folder, so it keeps
+                the document in srcDoc. */}
+            <iframe
+              key={`${revision}-${Math.round(page?.mtimeMs ?? 0)}`}
+              ref={frame}
+              title={tr('Sandbox preview')}
+              sandbox="allow-scripts"
+              src={previewSrc}
+            />
+            <SandboxConsole messages={messages} onClear={clear} label={tr('Sandbox console')} />
+          </div> : following && !pageText ? <div className="workbench__empty workbench__empty--compact">
             <Icon name="play" size={24} />
             <strong>{tr('Nothing to run yet')}</strong>
             <p>{tr(pageError || 'Ask for a page, or add an index.html to this project, and it appears here while it is being written.')}</p>
@@ -580,7 +600,7 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
               ref={frame}
               title={tr('Sandbox preview')}
               sandbox="allow-scripts"
-              srcDoc={withSandboxConsole(following ? pageText : running)}
+              srcDoc={withSandboxConsole(running)}
             />
             {/* A blank preview is the usual symptom of an error: the strip underneath
                 is where the page says what happened. */}
