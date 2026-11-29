@@ -210,6 +210,20 @@ string nothing reads.
   why `setup.py` and the audit's probe ask `hasattr(tarfile, "data_filter")` first, and why the probe reports
   those two `filter=` rows as not attempted instead of an empty OK.
 
+- **CI now runs that self-test on a real 3.10, 28 November 2026.** The `floor` job in `.github/workflows/check.yml`
+  runs `python tools/audit_pending.py --selftest` on two legs, `runs-on: ubuntu-24.04`, matrix
+  `['3.10', '3.10.11']`, `timeout-minutes: 15` and `fail-fast: false`, with no `pip` step because the self-test
+  imports the standard library only. The pinned leg is 3.10.11 and not the newest 3.10: it is the last build
+  before `tarfile`'s `filter=` (3.10.12), which is the build the `hasattr` gate exists for, so the job holds the
+  case that was untested until now (15/15 there, 16/16 on 3.10.15). `ubuntu-24.04` rather than `ubuntu-latest`
+  because `ubuntu-latest` is 26.04 now and its `actions/python-versions` manifest carries only the newest three
+  3.10 patches (3.10.20 to 3.10.22), where `3.10.11` would not resolve; 24.04's manifest has 3.10 builds from
+  3.10.4 up, so both legs resolve there. Times measured here: `--selftest` takes 0.21 s on 3.10.11, 0.26 s on
+  3.12.15 and 0.23 s on 3.15.2, and in CI the `Audit selftest` step of the 3.12 jobs spends under a second on
+  Linux and 1 s on Windows (per-second step timestamps). Limits: the commit that adds the job is not pushed yet,
+  so neither 3.10 leg has run on a GitHub runner and no runner time is measured for them; the job runs
+  `--selftest` only, not the full scan.
+
 ### A6 — the skill page links to files that are not here (low, done)
 
 `apps/host/src/assets/skills/reverse-engineer-anything.md` is the only file under `apps/host/src/assets/skills/`, and
