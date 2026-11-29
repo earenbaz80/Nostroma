@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, idleGlance, nextBlinkDelay, blinkPattern, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, whatIsLeft, tipWait } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, idleGlance, nextBlinkDelay, blinkPattern, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, whatIsLeft, tipWait } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
   "export const toolbar = () => renderToStaticMarkup(React.createElement(ChatToolbar, { session: null, items: [], selected: null, onSelect() {}, onClose() {}, onCloseTab() {}, inline: false, expanded: false, onExpand() {} }));",
@@ -44,6 +44,7 @@ const entry = [
   "export const longScreens = LONG_SCREENS;",
   "export const closes = closesItself;",
   "export const tipLife = TIP_LIFETIME;",
+  "export const toolBad = toolWentWrong;",
   "export const leftOf = whatIsLeft;",
   "export const waits = tipWait;",
 ].join('\n');
@@ -73,7 +74,7 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { page, toolbar, look, shift, glance, blink, doubleBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, leftOf, waits } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, glance, blink, doubleBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, leftOf, waits } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -273,6 +274,22 @@ test('a cue for what needs the person comes before being away, and a copy offers
   assert.deepEqual(cue({ problem: false, away: false, long: false, copied: false, finished: true }), { id: 'finished' });
   assert.deepEqual(cue({ problem: false, away: false, long: false, copied: true }), { id: 'copied', action: 'ask' });
   assert.equal(cue({ problem: false, away: false, long: false, copied: false }), null);
+});
+
+test('a tool that failed or was refused is noticed, and a finished one is not', () => {
+  assert.equal(toolBad({ tools: [{ state: 'error' }] }), true, 'a failed step counts');
+  assert.equal(toolBad({ tools: [{ state: 'done' }, { state: 'denied' }] }), true, 'a refused step counts beside a finished one');
+  assert.equal(toolBad({ tools: [{ state: 'done' }, { state: 'running' }] }), false, 'steps that finished or are running say nothing');
+  assert.equal(toolBad({}), false, 'a reply with no steps says nothing');
+  assert.equal(toolBad(undefined), false);
+});
+
+test('a tool that failed or was refused has its own cue, under a question and a failed reply', () => {
+  assert.deepEqual(cue({ problem: false, waiting: false, away: true, long: true, copied: true, tool: true }), { id: 'tool', action: 'jump' }, 'a step that went wrong outranks being scrolled away');
+  assert.deepEqual(cue({ problem: false, waiting: true, tool: true }), { id: 'waiting', action: 'jump' }, 'a question the person has to answer now comes first');
+  assert.deepEqual(cue({ problem: true, tool: true }), { id: 'problem', action: 'retry' }, 'the reply failing is still the first thing said');
+  assert.deepEqual(cue({ problem: false, waiting: false, away: false, long: false, copied: false, tool: true, model: true }), { id: 'tool', action: 'jump' }, 'a step that went wrong comes before a download');
+  assert.equal(cue({ problem: false, away: false, long: false, copied: false, tool: false }), null);
 });
 
 test('a downloading model, a sandbox error and a waiting message each have a cue', () => {
