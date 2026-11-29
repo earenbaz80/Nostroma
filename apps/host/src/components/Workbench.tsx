@@ -10,6 +10,7 @@ import { OPEN_IN_FILES, OPEN_IN_SANDBOX, RUN_IN_TERMINAL, locateInWorkspaces, op
 import { withSandboxConsole } from '../lib/sandbox-console';
 import { publishSandboxAlert, setSandboxOpener } from '../lib/sandbox-alerts';
 import { publishColumnWidth, storedColumnWidth, WORKBENCH_COLUMN } from '../lib/column-width';
+import { firstLook, followsProject, LIVE_KEY, watchPage, type PageWatch } from '../lib/live-open';
 import { SandboxConsole, useSandboxLogs } from './SandboxConsole';
 
 /**
@@ -143,6 +144,15 @@ export function Workbench() {
   const focus = useStore(s => s.focus);
   const setup = useStore(s => s.setup);
   const setupOpen = useStore(s => s.setupOpen);
+  const workspaces = useStore(s => s.workspaces);
+  const activeWorkspace = useStore(s => s.activeWorkspace);
+  const root = (workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0])?.id ?? '';
+  /* Nothing of the dock belongs on screen during focus mode or setup, and a dock
+     that opened itself there would be waiting when they end. */
+  const hidden = focus || setupOpen || (!!setup && !setup.complete && !setup.dismissed);
+  /* The pages this session has already opened the dock for, kept across the dock
+     closing and the project being looked at again. */
+  const watched = useRef<PageWatch>(firstLook);
   const clamp = (value: number) => Math.max(MIN_WIDTH, Math.min(widest(), value));
   /* offsetWidth, not getBoundingClientRect: the whole surface is scaled, and the
      separator must report the same pixels the drag sets and min/max are written
@@ -183,6 +193,36 @@ export function Workbench() {
     window.addEventListener(OPEN_EVENT, show);
     return () => window.removeEventListener(OPEN_EVENT, show);
   }, []);
+
+  /* The project's page can appear while the dock is shut: the conversation writes
+     it, or another program does. The folder is looked at every couple of seconds
+     only while the dock is closed and the project is followed, so the moment a
+     page shows up the dock opens itself on Live. It takes no focus — nothing here
+     is focused — a page that was already there when the app started is not an
+     appearance, and a page it already knows is left alone however often it is
+     written. */
+  useEffect(() => {
+    if (open || hidden || !followsProject()) return;
+    let stopped = false;
+    let beat = 0;
+    const look = async () => {
+      try {
+        const source = await api.get<{ path: string | null }>(`/api/workspace/source?root=${encodeURIComponent(root)}`);
+        if (stopped) return;
+        const next = watchPage(watched.current, source.path ?? null);
+        watched.current = next.watch;
+        if (next.open) {
+          /* Opening mounts the pane, which reads the page itself: this look ends here. */
+          setTab('live');
+          setOpen(true);
+          return;
+        }
+      } catch { /* the host may be restarting: the next beat tries again */ }
+      if (!stopped) beat = window.setTimeout(look, 2500);
+    };
+    void look();
+    return () => { stopped = true; if (beat) window.clearTimeout(beat); };
+  }, [open, hidden, root]);
 
   /* Observed rather than measured once: the edge moves on the first paint, on a
      reset back to the stylesheet's clamp, and through the transition that
@@ -230,7 +270,6 @@ export function Workbench() {
     };
   }, []);
 
-  const hidden = focus || setupOpen || (!!setup && !setup.complete && !setup.dismissed);
   if (!open || hidden) return null;
 
   return <aside className="workbench" aria-label={tr('Workbench')} id="workbench" ref={rail}>
@@ -333,7 +372,6 @@ function Pane({ id, active, children }: { id: Tab; active: boolean; children: Re
 }
 
 type LiveSaved = { split?: number; code?: boolean; preview?: boolean; follow?: boolean };
-const LIVE_KEY = 'nostroma.workbench.live.v1';
 const SPLIT_DEFAULT = 43;
 const SPLIT_FLOOR = 18;
 const SPLIT_CEILING = 82;
