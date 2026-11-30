@@ -693,6 +693,15 @@ a.navsession:active {
   --st-accent-surface-ink: #101010;
 }
 
+/* Those three skins are dark-bodied in both themes, so the light theme's brown
+   button ink (deepened for amber paper) reads at 1.5:1 on them. Their button
+   ink is their own ink: 9:1 or better on the tinted fill in each. */
+:root[data-skin='matrix']:not([data-theme='dark']),
+:root[data-skin='solarized']:not([data-theme='dark']),
+:root[data-skin='commander']:not([data-theme='dark']) {
+  --st-accent-surface-ink: var(--st-ink);
+}
+
 /* Code keeps the skin's palette instead of the amber theme's syntax colours. */
 [data-skin='matrix'] .syntax-code,
 [data-skin='matrix'] .st-code .syntax-code {
