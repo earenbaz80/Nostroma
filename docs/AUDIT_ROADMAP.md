@@ -28,13 +28,14 @@ while it listed fixed names under `base/` (the destination sat in `base/run/d1/d
 `--json` is the way to compare two runs. Worktrees of git checked out inside the repository (`.worktree-0161` and the
 like) are skipped now, so the rows are no longer doubled (T1).
 
-## State on 28 November 2026
+## State on 30 November 2026
 
-> **Measured on:** a Windows machine, this checkout at commit `c64a170d` (`nostroma-journal-order`, 20 commits after
-> `1a6dc782`) on 28 November 2026, with `tools/audit_pending.py` as it stands in the working tree (uncommitted), no
-> GPU and no network install involved. Two interpreters were measured apart, because the extraction rows judge the
-> interpreter, not the app: **Python 3.15.2** (the `python` on the PATH here) and **Python 3.12.15**, the one the app
-> carries under `apps/desktop/src-tauri/resources/control/python/`.
+> **Measured on:** a Windows machine, this checkout at commit `2f6c2535` (`nostroma-journal-order`, clean working tree)
+> on 30 November 2026, with `tools/audit_pending.py` as committed there, no GPU and no network install involved:
+> 26 checks — 22 OK, **0 FALLA**, 2 AVISO, 2 INFO, exit code 0, and `--selftest` 16/16. Two interpreters were
+> measured apart, because the extraction rows judge the interpreter, not the app: **Python 3.15.2** (the `python` on
+> the PATH here), the one this re-run used, and **Python 3.12.15**, the one the app carries under
+> `apps/desktop/src-tauri/resources/control/python/`, last measured on 28 November.
 
 **On 3.15.2: 26 checks — 22 OK, 0 FALLA, 2 AVISO, 2 INFO. Exit code 0**, and `--selftest` 16/16. **On the shipped
 3.12.15: 26 checks — 21 OK, 0 FALLA, 3 AVISO, 2 INFO. Exit code 0**, and `--selftest` 16/16. Each run's own last
