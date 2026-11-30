@@ -6,6 +6,7 @@ import { FloatingMenu } from './FloatingMenu';
 import { Icon, IconBtn } from './ui';
 import { SamplingDrawer } from '../app/SamplingDrawer';
 import { downloadSessionLog } from '../lib/session-log';
+import { useLiveConsole } from '../lib/sandbox-console';
 import { closeTab, go, selectSession, setTheme, themeScheme, useStore } from '../lib/store';
 import { useMedia } from '../lib/responsive';
 import type { Session } from '../lib/types';
@@ -24,6 +25,9 @@ export function ChatToolbar({ session, items, selected, onSelect, onClose, onClo
     onExpand: () => void;
 }) {
     const remote = useStore(s => s.remoteModel);
+    /* Errors the Live page logged that nobody has looked at: the Workbench button
+       is where they are visible while the dock is closed. */
+    const { unseen } = useLiveConsole();
     const storedTabs = useStore(s => s.tabs);
     const all = useStore(s => s.sessions);
     /* A tab for a chat that no longer exists has nothing to show: it is dropped here, not deleted from the list. */
@@ -105,7 +109,7 @@ export function ChatToolbar({ session, items, selected, onSelect, onClose, onClo
             {strip.over ? <button ref={listRef} type="button" className="chat-tabs__all" aria-haspopup="menu" aria-expanded={list} aria-label={tr('All open chats')} title={tr('All open chats')} onClick={() => setList(v => !v)}>{tabs.length}<Icon name="chevron" size={11}/></button> : null}
         </div>
         : <h1 title={title}>{title}</h1>}
-    <span className="spacer"/><button type="button" className="chat-workbench-toggle" title={tr("Open workbench")} aria-label={tr("Open workbench")} onClick={() => window.dispatchEvent(new Event('nostroma:open-workbench'))}><Icon name="layers" size={17}/><span>{tr("Workbench")}</span></button><button className="st-btn st-btn--icon theme-switch" aria-label={tr(dark ? 'Switch to light mode' : 'Switch to dark mode')} title={tr(dark ? 'Switch to light mode' : 'Switch to dark mode')} onClick={() => setTheme(dark ? 'light' : 'dark')}><span key={String(dark)} className="theme-switch__icon"><Icon name={dark ? 'sun' : 'moon'} size={19}/></span></button><button ref={menuRef} className="st-btn st-btn--icon" title={tr("Chat options")} aria-label={tr("Chat options")} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(v => !v)}><Icon name="ellipsis"/></button>{tr(!selected && (items.length || extraTabs.length) ? <IconBtn name="panel" title={tr("Open previews")} onClick={() => onSelect(extraTabs.at(-1)?.id ?? items[0].id)}/> : null)}</div>
+    <span className="spacer"/><button type="button" className="chat-workbench-toggle" title={tr("Open workbench")} aria-label={tr("Open workbench")} onClick={() => window.dispatchEvent(new Event('nostroma:open-workbench'))}><Icon name="layers" size={17}/><span>{tr("Workbench")}</span>{unseen > 0 ? <b className="chat-workbench-toggle__alert" title={tr('The page stopped with errors.')}>{unseen}</b> : null}</button><button className="st-btn st-btn--icon theme-switch" aria-label={tr(dark ? 'Switch to light mode' : 'Switch to dark mode')} title={tr(dark ? 'Switch to light mode' : 'Switch to dark mode')} onClick={() => setTheme(dark ? 'light' : 'dark')}><span key={String(dark)} className="theme-switch__icon"><Icon name={dark ? 'sun' : 'moon'} size={19}/></span></button><button ref={menuRef} className="st-btn st-btn--icon" title={tr("Chat options")} aria-label={tr("Chat options")} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(v => !v)}><Icon name="ellipsis"/></button>{tr(!selected && (items.length || extraTabs.length) ? <IconBtn name="panel" title={tr("Open previews")} onClick={() => onSelect(extraTabs.at(-1)?.id ?? items[0].id)}/> : null)}</div>
     {tr(previews ? <div className="chat-toolbar__previews"><ArtifactTabs extraTabs={extraTabs} onCloseTab={onCloseTab} items={items} selected={selected} onSelect={onSelect}/><div className="preview-window-actions"><div id="preview-file-actions" className="preview-file-actions"/><IconBtn name={expanded ? 'contract' : 'expand'} title={tr(expanded ? 'Exit full screen preview' : 'Full screen preview')} onClick={onExpand}/><IconBtn name="panel" title={tr("Collapse preview sidebar")} onClick={onClose}/></div></div> : null)}
     
     {tr(list ? <FloatingMenu anchor={listRef.current} title={tr('All open chats')} onClose={() => setList(false)} width={288}>

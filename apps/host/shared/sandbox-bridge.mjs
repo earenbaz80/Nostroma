@@ -50,6 +50,12 @@ export const SANDBOX_BRIDGE = `(function () {
       parent.postMessage({ source: 'nostroma-sandbox', level: level, text: String(text).slice(0, ${LIMIT}) }, '*');
     } catch (error) { /* a closed frame has nowhere to report */ }
   }
+  /* A new document is a new run: the strip keeps the one before it above a
+     separator instead of losing it on every reload. It goes first, so the
+     first line of a page that throws still lands under this run. */
+  try {
+    parent.postMessage({ source: 'nostroma-sandbox', kind: 'run', page: location.pathname, at: Date.now() }, '*');
+  } catch (error) { /* a frame with no parent has nowhere to report */ }
   ['log', 'info', 'warn', 'error'].forEach(function (level) {
     var original = console[level];
     console[level] = function () {

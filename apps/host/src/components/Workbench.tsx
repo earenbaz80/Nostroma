@@ -7,12 +7,12 @@ import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from './ui';
 import type { WorkspaceFile } from '../lib/types';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { OPEN_IN_FILES, OPEN_IN_SANDBOX, RUN_IN_TERMINAL, locateInWorkspaces, openInFiles, sandboxDocument, type FilesOpen, type SandboxOpen, type TerminalRun } from '../lib/workbench-bridge';
-import { withSandboxConsole } from '../lib/sandbox-console';
+import { markConsoleSeen, useLiveConsole, withSandboxConsole } from '../lib/sandbox-console';
 import { isLiveAnswer, isLivePlace, liveState, previewAddress, projectPath, sameDocument, type LiveState } from '../lib/live-frame';
 import { publishSandboxAlert, setSandboxOpener } from '../lib/sandbox-alerts';
 import { publishColumnWidth, storedColumnWidth, WORKBENCH_COLUMN } from '../lib/column-width';
 import { firstLook, followsProject, LIVE_KEY, watchPage, type PageWatch } from '../lib/live-open';
-import { SandboxConsole, useSandboxLogs } from './SandboxConsole';
+import { SandboxConsole, useLiveLogs } from './SandboxConsole';
 
 /**
  * The Workbench: a right-side dock with the small local tools that are useful
@@ -118,6 +118,8 @@ function widest(): number {
 export function Workbench() {
   const [saved] = useState(readSaved);
   const [open, setOpen] = useState(saved.open);
+  /* The page's errors nobody has looked at yet, from the Live strip. */
+  const { unseen } = useLiveConsole();
   const [tab, setTab] = useState<Tab>(saved.tab ?? 'live');
   /* null means "the width the stylesheet gives", so a window that was never
      resized keeps its responsive clamp. */
@@ -324,6 +326,14 @@ export function Workbench() {
         <span className="workbench__sub">{tr('Local tools')}</span>
       </div>
       <span className="spacer" />
+      {/* Errors the person has not looked at: they were logged while the dock was
+          closed, or while another tool or the source half had the screen. */}
+      {unseen > 0 ? <button
+        type="button"
+        className="workbench__notice"
+        title={tr('The page stopped with errors.')}
+        onClick={() => { setTab('live'); setReveal(value => value + 1); markConsoleSeen(); }}
+      ><Icon name="warning" size={13} /><span>{tr('Console')}</span><b>{unseen}</b></button> : null}
       <IconBtn name="x" title={tr('Close workbench')} onClick={() => setOpen(false)} />
     </header>
 
@@ -350,6 +360,7 @@ export function Workbench() {
       >
         <Icon name={item.icon} size={15} />
         <span>{tr(item.label)}</span>
+        {item.id === 'live' && unseen > 0 ? <span className="workbench__dot" aria-hidden="true" /> : null}
       </button>)}
     </div>
 
@@ -432,13 +443,14 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   const workspaces = useStore(s => s.workspaces);
   const activeWorkspace = useStore(s => s.activeWorkspace);
   const root = (workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0])?.id ?? '';
-  /* A run is a new document: what the last one logged says nothing about it. */
-  const { messages, clear } = useSandboxLogs(frame, revision);
+  /* The strip keeps what each run of the page logged, under a separator for
+     every reload; while it is in front of the person, its errors count as seen. */
+  const { entries, clear } = useLiveLogs(frame, active && !previewFolded);
 
   /* The conversation cannot see inside the frame, so the errors are published
      where Nono and the chat can read them, and the strip can be brought into
      view from a cue instead of being found by hand. */
-  useEffect(() => { publishSandboxAlert(messages); }, [messages]);
+  useEffect(() => { publishSandboxAlert(entries.filter(entry => entry.kind === 'line')); }, [entries]);
 
   /* The dock was asked to show the console: the preview half is where it lives,
      so it unfolds rather than staying folded with the cue pointing at nothing. */
@@ -731,7 +743,7 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
               src={frameSrc ?? undefined}
               onLoad={placeBack}
             />
-            <SandboxConsole messages={messages} onClear={clear} label={tr('Sandbox console')} />
+            <SandboxConsole entries={entries} onClear={clear} label={tr('Sandbox console')} />
           </div> : following ? <div className="workbench__empty workbench__empty--compact">
             <Icon name="play" size={24} />
             <strong>{tr('Nothing to run yet')}</strong>
@@ -746,7 +758,7 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
             />
             {/* A blank preview is the usual symptom of an error: the strip underneath
                 is where the page says what happened. */}
-            <SandboxConsole messages={messages} onClear={clear} label={tr('Sandbox console')} />
+            <SandboxConsole entries={entries} onClear={clear} label={tr('Sandbox console')} />
           </div>}
         </div>}
       </section>
