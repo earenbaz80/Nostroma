@@ -6,7 +6,7 @@
 </p>
 
 <h3 align="center">Qwen3.8-Flash-Next na jednej karcie graficznej, którą już masz.</h3>
-<p align="center">Model mieszaniny ekspertów, którego wagi potrzebują 37,6 GB — dla aplikacji i Twoich narzędzi do kodu.</p>
+<p align="center">Model mieszaniny ekspertów, którego wagi potrzebują łącznie 37,6 GB RAM i VRAM — dla aplikacji i Twoich narzędzi do kodu.</p>
 
 <p align="center">
   <a href="#what-it-is">Co to jest</a> · <a href="#models">Modele</a> · <a href="#install"><b>Instalacja</b></a> ·
@@ -38,9 +38,9 @@ Model to mieszanina ekspertów: nad jednym tokenem pracuje tylko kilku ekspertó
 
 ## Modele
 
-Dwa modele, jeden silnik. Oba to Qwen, a pierwszy jest bohaterem tej strony.
+Dwa modele, jeden silnik. Oba to Qwen, a pierwszy jest tym, o którym jest ta strona.
 
-<img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.8-Flash-Next** jest głównym modelem. Liczby to wagi w RAM plus VRAM; zostaw pamięć dla systemu i innych programów.
+<img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.8-Flash-Next** jest głównym modelem. Liczby obejmują wagi w RAM i VRAM razem; zostaw pamięć dla systemu i innych programów.
 
 | Rozmiar | RAM + VRAM | Szybkość | Jakość |
 | --- | ---: | --- | --- |
@@ -76,12 +76,12 @@ Zainstaluj aplikację, wybierz model i zacznij rozmawiać. Instalator nie zawier
 
 <p align="center">
   <img src="docs/media/app-chat.png" width="900" alt="Aplikacja Nostroma po instalacji: lista rozmów po lewej, nowa rozmowa z pierwszymi krokami pośrodku i pole wiadomości na dole">
-  <br><sub>Aplikacja przy pierwszym uruchomieniu, przed wybraniem modelu.</sub>
+  <br><sub>Aplikacja przed wybraniem modelu.</sub>
 </p>
 
 ### Aplikacja terminalowa
 
-Wolisz terminal? Zainstaluj Nostromę i uruchom **`nostroma launch`**. **`nostroma launch --plan`** pokazuje, co by zrobił, i niczego nie zmienia.
+Wolisz terminal? Zainstaluj Terminal i uruchom **`nostroma launch`**. **`nostroma launch --plan`** pokazuje, co by zrobił, i niczego nie zmienia.
 
 **Linux**
 
@@ -99,7 +99,7 @@ irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/downl
 nostroma launch
 ```
 
-Postępuj według podpowiedzi, aby pobrać i uruchomić model. Z **`--yes --no-tui`** nic nie pyta, uruchamia serwer, wypisuje adres i wraca. [Przewodnik po terminalu](docs/TERMINAL_LAUNCH.md)
+Postępuj według instrukcji na ekranie, aby pobrać i uruchomić model. Z opcją **`--yes --no-tui`** nic nie pyta, uruchamia serwer, wypisuje adres i wraca. [Przewodnik po terminalu](docs/TERMINAL_LAUNCH.md)
 
 [Zbuduj ze źródeł](docs/SOURCE_INSTALL.md) · [Docker](docs/DOCKER.md) · [Pełny przewodnik instalacji](docs/INSTALL.md)
 
@@ -108,22 +108,22 @@ Postępuj według podpowiedzi, aby pobrać i uruchomić model. Z **`--yes --no-t
 
 ## Sprzęt
 
-Instalator pobiera silnik dla karty, którą znajdzie. Każdy przewodnik mówi, czego potrzebuje dany backend.
+Aplikacja pobiera silnik przy pierwszym uruchomieniu, a `nostroma launch` robi to samo dla Terminala: w obu przypadkach jest on dobierany do znalezionej karty. Każdy przewodnik mówi, czego potrzebuje dany backend.
 
 | Obsługiwany sprzęt | Przewodnik |
 | --- | --- |
 | **NVIDIA GeForce RTX seria 20 / 30 / 40 / 50** | [Konfiguracja NVIDIA](docs/INSTALL.md#what-you-need) |
-| **AMD Radeon RX 7700 / 7800 / 7900, RX 9060 / 9070, AI PRO R9700** | [Konfiguracja AMD](docs/AMD_HIP.md) |
-| **AMD Radeon RX 6800 / 6900 · eksperymentalnie** | [Konfiguracja RX 6000](docs/AMD_HIP.md#rdna2-gfx1030) |
+| **AMD Radeon RX 7700 XT / 7800 XT / 7900 XT · XTX, RX 9060 XT, RX 9070 / 9070 XT, AI PRO R9700** | [Konfiguracja AMD](docs/AMD_HIP.md) |
+| **AMD Radeon RX 6700 XT / 6800 / 6900 · eksperymentalnie** | [Konfiguracja RX 6000](docs/AMD_HIP.md#rdna2-gfx1030) |
 | **Intel Arc · Linux** | [Konfiguracja Intel](docs/INTEL_ARC.md) |
 | **AMD Ryzen AI Max · Strix Halo** | [Konfiguracja Strix Halo](docs/STRIX_HALO.md) |
-| **NVIDIA DGX Spark · Linux** | [Konfiguracja DGX Spark](docs/DGX_SPARK_LINUX.md) |
+| **NVIDIA DGX Spark · Linux · Terminal** | [Konfiguracja DGX Spark](docs/DGX_SPARK_LINUX.md) |
 
 <a id="after-it-starts"></a>
 
 ## Po starcie
 
-Serwer odpowiada na `http://127.0.0.1:8080/v1` przez API OpenAI i Anthropic, więc program, którego już używasz, może wskazać na niego z dowolnym kluczem API.
+Serwer udostępnia API OpenAI i Anthropic pod `http://127.0.0.1:8080/v1`, więc program, którego już używasz, może wskazać na niego z dowolnym kluczem API.
 
 - **`nostroma launch --status`** mówi, co teraz obsługuje żądania.
 - **`nostroma launch --stop`** zatrzymuje to, co uruchomił `launch`.
@@ -136,7 +136,7 @@ Serwer odpowiada na `http://127.0.0.1:8080/v1` przez API OpenAI i Anthropic, wi�
 
 **Claude Code · Codex CLI · OpenCode · oh-my-pi · pi.dev · Hermes Agent · OpenClaw** oraz każdy inny program mówiący API OpenAI lub Anthropic.
 
-Uruchom **`nostroma connect`**, aby zobaczyć konfigurację dla swojego narzędzia. **`nostroma connect <app> --check`** wysyła jeden prompt i jedno wywołanie narzędzia tak, jak robi to dana aplikacja. [Przewodnik po połączeniu](docs/TERMINAL_LAUNCH.md#connect-your-apps-nostroma-connect)
+Uruchom **`nostroma connect`**, aby zobaczyć konfigurację dla swojego narzędzia. **`nostroma connect <app> --check`** wysyła jedno zapytanie i jedno wywołanie narzędzia tak, jak robi to dana aplikacja. [Przewodnik po połączeniu](docs/TERMINAL_LAUNCH.md#connect-your-apps-nostroma-connect)
 
 <a id="how-does-it-work"></a>
 <a id="help"></a>
@@ -145,7 +145,7 @@ Uruchom **`nostroma connect`**, aby zobaczyć konfigurację dla swojego narzędz
 
 **Coś nie działa:** [Rozwiązywanie problemów](docs/TROUBLESHOOTING.md) · [Zgłoś błąd](https://github.com/earenbaz80/Nostroma/issues/new/choose)
 
-**Liczby:** [zmierzona szybkość](docs/DETAILS.md#speed-measured) · [testy społeczności](docs/COMMUNITY_BENCHMARKS.md) · [jak to działa](docs/HOW_IT_WORKS.md)
+**Liczby:** [zmierzona szybkość](docs/DETAILS.md#speed-measured) · [benchmarki społeczności](docs/COMMUNITY_BENCHMARKS.md) · [jak to działa](docs/HOW_IT_WORKS.md)
 
 **Współtworzenie:** [CONTRIBUTING.md](CONTRIBUTING.md) · [podziękowania i licencje modeli](docs/HOW_IT_WORKS.md#credits) · [prywatność](docs/SAFETY.md) · [licencja MIT](LICENSE)
 
