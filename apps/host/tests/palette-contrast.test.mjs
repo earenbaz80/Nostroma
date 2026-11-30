@@ -1,10 +1,11 @@
 // The controls that take the skin's accent are only readable if their pair of
 // colours is: the switch knob on its track, the label on a primary button, the
-// status dots, the focus ring on what it is drawn over, and the four badges
-// (generating, reading, queued, error), which are text on a tint in the same
-// way. Each is measured in every palette the app ships (the amber default and
-// the four data-skin palettes, light and dark) at the threshold for its kind:
-// 4.5:1 for text, 3:1 for a control's non-text indicator.
+// status dots, the focus ring on what it is drawn over, the four badges
+// (generating, reading, queued, error) and the five status pills (plain,
+// accent, info, warn, danger), which are text on a tint in the same way. Each
+// is measured in every palette the app ships (the amber default and the four
+// data-skin palettes, light and dark) at the threshold for its kind: 4.5:1 for
+// text, 3:1 for a control's non-text indicator.
 //
 // The button and badge colours come from their own winning rules, not from a
 // guessed token, so changing what those controls paint changes what is measured
@@ -150,6 +151,11 @@ const CONTROLS = [
   { name: 'reading badge label', selector: '.st-badge--reading', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
   { name: 'queued badge label', selector: '.st-badge--queued', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
   { name: 'error badge label', selector: '.st-badge--error', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
+  { name: 'status pill label', selector: '.st-pill', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
+  { name: 'accent pill label', selector: '.st-pill--accent', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
+  { name: 'info pill label', selector: '.st-pill--info', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
+  { name: 'warn pill label', selector: '.st-pill--warn', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
+  { name: 'danger pill label', selector: '.st-pill--danger', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
   { name: 'status dot on a card', fg: '--st-accent', bg: '--st-surface', min: 3 },
   { name: 'focus ring on a card', fg: '--st-focus', bg: '--st-surface', min: 3 },
   { name: 'focus ring on the page', fg: '--st-focus', bg: '--st-bg', min: 3 },
