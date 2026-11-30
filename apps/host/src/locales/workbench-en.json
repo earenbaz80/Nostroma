@@ -47,5 +47,7 @@
   "wb49": "Stopped.",
   "wb50": "Stopped after the time limit.",
   "wb51": "Output cut after 200,000 characters.",
-  "wb52": "The page stopped with errors."
+  "wb52": "The page stopped with errors.",
+  "wb53": "Page to run",
+  "wb54": "Newest page"
 }

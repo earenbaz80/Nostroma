@@ -12,6 +12,10 @@
  *     new page.
  *   - a different page is news again. Closing the dock is the answer for the page
  *     that was showing, and the record above keeps that one shut.
+ *
+ * It also keeps the page each project's pane was told to run, per workspace: a
+ * project with several pages opens on the one the person picked, and on the
+ * newest only when nothing was picked.
  */
 
 export const LIVE_KEY = 'nostroma.workbench.live.v1';
@@ -29,6 +33,36 @@ export function followsProject(): boolean {
   } catch {
     return true;
   }
+}
+
+/** The page a project's Live pane runs: one entry per workspace, absent while the newest is what runs. */
+export const PAGE_KEY = 'nostroma.workbench.live.page.v1';
+
+function savedPages(): Record<string, unknown> {
+  try {
+    const all = JSON.parse(localStorage.getItem(PAGE_KEY) ?? '{}');
+    return all && typeof all === 'object' ? all as Record<string, unknown> : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The page this project's pane was told to run, or '' for the newest. */
+export function savedPage(root: string): string {
+  if (!root) return '';
+  const value = savedPages()[root];
+  return typeof value === 'string' ? value : '';
+}
+
+/** Remember the page this project shows; '' forgets the choice and goes back to the newest. */
+export function rememberPage(root: string, path: string): void {
+  if (!root) return;
+  try {
+    const all = savedPages();
+    if (path) all[root] = path;
+    else delete all[root];
+    localStorage.setItem(PAGE_KEY, JSON.stringify(all));
+  } catch { /* storage is optional */ }
 }
 
 /**

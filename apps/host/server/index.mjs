@@ -628,11 +628,10 @@ function cloneRepository(repo, token) {
 const SKIP_DIRS = new Set(['node_modules', '.git', '.npm-cache', '.nostroma', '.shots', 'dist', '.vite', '__pycache__', '.cache']);
 
 /**
- * The page the Live view should run: `index.html` at the root of the folder when
- * there is one, otherwise the newest HTML page in it. A workspace with no page
- * says so with a null path instead of inventing one.
+ * The HTML pages of a project the Live view can run, `index.html` at the root of
+ * the folder first and then whatever was written last.
  */
-function previewSource(root = WORKSPACE) {
+function previewPages(root = WORKSPACE) {
   const pages = [];
   const walk = (dir, prefix = '', depth = 0) => {
     if (depth > 3 || pages.length > 200) return;
@@ -664,8 +663,33 @@ function previewSource(root = WORKSPACE) {
   };
   walk(root);
   pages.sort((a, b) => Number(b.main) - Number(a.main) || b.mtimeMs - a.mtimeMs);
-  const best = pages[0];
-  return best ? { path: best.path, mtimeMs: best.mtimeMs, sizeKb: best.sizeKb } : { path: null };
+  return pages;
+}
+
+/** How many pages the answer names: enough to choose from, short enough to send on every look at the folder. */
+const PAGE_LIST = 60;
+
+/**
+ * The page the Live view should run: the one the person picked when the folder
+ * still has it, `index.html` at the root of the folder when there is one, and
+ * otherwise the newest HTML page in it. A workspace with no page says so with a
+ * null path instead of inventing one. The answer carries the pages too, so the
+ * pane's selector lists what the folder has now instead of a memory of it.
+ */
+function previewSource(root = WORKSPACE, wanted = '') {
+  const pages = previewPages(root);
+  const page = pages.find((item) => item.path === wanted) ?? pages[0];
+  if (!page) return { path: null, pages: [] };
+  const listed = pages.slice(0, PAGE_LIST);
+  /* The page in use is always in the list, even when it sorts past the last one
+     named: the selector has to be able to show what it is running. */
+  if (!listed.includes(page)) listed.splice(listed.length - 1, 1, page);
+  return {
+    path: page.path,
+    mtimeMs: page.mtimeMs,
+    sizeKb: page.sizeKb,
+    pages: listed.map((item) => ({ path: item.path, mtimeMs: item.mtimeMs })),
+  };
 }
 
 function workspaceListing(root = WORKSPACE) {
@@ -2102,7 +2126,8 @@ async function api(req, res, path, method, url) {
   // route, and only when the stamp says it changed.
   if (path === '/api/workspace/source') {
     const found = workspaces.find((w) => w.id === url.searchParams.get('root'));
-    return json(res, 200, previewSource(found?.path ?? WORKSPACE));
+    const wanted = url.searchParams.get('page') ?? '';
+    return json(res, 200, previewSource(found?.path ?? WORKSPACE, wanted));
   }
 
   // The project's own files, for the preview frame. The frame gets a real
