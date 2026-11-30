@@ -112,11 +112,11 @@ nostroma launch
 
 | 対応ハードウェア | ガイド |
 | --- | --- |
-| **NVIDIA GeForce RTX 20 / 30 / 40 / 50 シリーズ** | [NVIDIA の設定](docs/INSTALL.md#what-you-need) |
-| **AMD Radeon RX 7700 / 7800 / 7900、RX 9060 / 9070、AI PRO R9700** | [AMD の設定](docs/AMD_HIP.md) |
-| **AMD Radeon RX 6800 / 6900 · 実験的** | [RX 6000 の設定](docs/AMD_HIP.md#rdna2-gfx1030) |
-| **Intel Arc · Linux** | [Intel の設定](docs/INTEL_ARC.md) |
-| **AMD Ryzen AI Max · Strix Halo** | [Strix Halo の設定](docs/STRIX_HALO.md) |
+| **NVIDIA GeForce RTX 20 / 30 / 40 / 50 シリーズ** | [NVIDIA の設定](docs/INSTALL.md#what-you-need) |
+| **AMD Radeon RX 7700 / 7800 / 7900、RX 9060 / 9070、AI PRO R9700** | [AMD の設定](docs/AMD_HIP.md) |
+| **AMD Radeon RX 6800 / 6900 · 実験的** | [RX 6000 の設定](docs/AMD_HIP.md#rdna2-gfx1030) |
+| **Intel Arc · Linux** | [Intel の設定](docs/INTEL_ARC.md) |
+| **AMD Ryzen AI Max · Strix Halo** | [Strix Halo の設定](docs/STRIX_HALO.md) |
 | **NVIDIA DGX Spark · Linux** | [DGX Spark の設定](docs/DGX_SPARK_LINUX.md) |
 
 <a id="after-it-starts"></a>

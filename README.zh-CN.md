@@ -112,11 +112,11 @@ nostroma launch
 
 | 支持的硬件 | 指南 |
 | --- | --- |
-| **NVIDIA GeForce RTX 20 / 30 / 40 / 50 系列** | [NVIDIA 设置](docs/INSTALL.md#what-you-need) |
-| **AMD Radeon RX 7700 / 7800 / 7900、RX 9060 / 9070、AI PRO R9700** | [AMD 设置](docs/AMD_HIP.md) |
-| **AMD Radeon RX 6800 / 6900 · 实验性** | [RX 6000 设置](docs/AMD_HIP.md#rdna2-gfx1030) |
-| **Intel Arc · Linux** | [Intel 设置](docs/INTEL_ARC.md) |
-| **AMD Ryzen AI Max · Strix Halo** | [Strix Halo 设置](docs/STRIX_HALO.md) |
+| **NVIDIA GeForce RTX 20 / 30 / 40 / 50 系列** | [NVIDIA 设置](docs/INSTALL.md#what-you-need) |
+| **AMD Radeon RX 7700 / 7800 / 7900、RX 9060 / 9070、AI PRO R9700** | [AMD 设置](docs/AMD_HIP.md) |
+| **AMD Radeon RX 6800 / 6900 · 实验性** | [RX 6000 设置](docs/AMD_HIP.md#rdna2-gfx1030) |
+| **Intel Arc · Linux** | [Intel 设置](docs/INTEL_ARC.md) |
+| **AMD Ryzen AI Max · Strix Halo** | [Strix Halo 设置](docs/STRIX_HALO.md) |
 | **NVIDIA DGX Spark · Linux** | [DGX Spark 设置](docs/DGX_SPARK_LINUX.md) |
 
 <a id="after-it-starts"></a>
