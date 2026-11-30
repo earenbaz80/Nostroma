@@ -6,7 +6,7 @@
 </p>
 
 <h3 align="center">Qwen3.8-Flash-Next sur une carte graphique que vous possédez déjà.</h3>
-<p align="center">Un modèle à mélange d'experts dont les poids demandent 37,6 Go, au service de l'app et de vos outils de code.</p>
+<p align="center">Un modèle à mélange d'experts dont les poids demandent 37,6 Go de RAM et de VRAM au total, au service de l'app et de vos outils de code.</p>
 
 <p align="center">
   <a href="#what-it-is">Présentation</a> · <a href="#models">Modèles</a> · <a href="#install"><b>Installation</b></a> ·
@@ -40,7 +40,7 @@ Le modèle est un mélange d'experts : seuls quelques experts travaillent sur un
 
 Deux modèles, un seul moteur. Tous deux sont Qwen, et le premier est celui dont parle cette page.
 
-<img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.8-Flash-Next** est le principal. Les chiffres sont les poids en RAM plus VRAM ; laissez de la mémoire au système et aux autres programmes.
+<img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.8-Flash-Next** est le principal. Les chiffres comptent les poids en RAM et en VRAM ; laissez de la mémoire au système et aux autres programmes.
 
 | Taille | RAM + VRAM | Vitesse | Qualité |
 | --- | ---: | --- | --- |
@@ -72,16 +72,16 @@ Deux modèles, un seul moteur. Tous deux sont Qwen, et le premier est celui dont
 
 <sub>`Nostroma-0.2.16-windows-x64-setup.exe` · `Nostroma-0.2.16-linux-x86_64.AppImage`</sub>
 
-Installez l'app, choisissez un modèle, discutez. L'installateur n'embarque pas de moteur : au premier démarrage, l'app télécharge celui de votre carte graphique. [Aide pour l'installateur](docs/INSTALL.md#the-app)
+Installez l'app, choisissez un modèle, commencez à discuter. L'installateur n'embarque pas de moteur : au premier démarrage, l'app télécharge celui de votre carte graphique. [Aide pour l'installateur](docs/INSTALL.md#the-app)
 
 <p align="center">
   <img src="docs/media/app-chat.png" width="900" alt="L'application Nostroma après l'installation : la liste des conversations à gauche, une nouvelle conversation avec ses premières étapes au centre, la zone de message en bas">
-  <br><sub>L'application au premier démarrage, avant de choisir un modèle.</sub>
+  <br><sub>L'application avant de choisir un modèle.</sub>
 </p>
 
-### Application Terminal
+### Application en terminal
 
-Vous préférez un terminal ? Installez Nostroma, puis lancez **`nostroma launch`**. **`nostroma launch --plan`** affiche ce qu'il ferait et ne change rien.
+Vous préférez un terminal ? Installez le Terminal, puis lancez **`nostroma launch`**. **`nostroma launch --plan`** affiche ce qu'il ferait et ne change rien.
 
 **Linux**
 
@@ -99,7 +99,7 @@ irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/downl
 nostroma launch
 ```
 
-Suivez les invites pour télécharger et démarrer un modèle. Avec **`--yes --no-tui`**, il ne demande rien, démarre le serveur, affiche l'adresse et rend la main. [Guide du Terminal](docs/TERMINAL_LAUNCH.md)
+Suivez les instructions affichées pour télécharger et démarrer un modèle. Avec **`--yes --no-tui`**, il ne pose aucune question, démarre le serveur, affiche l'adresse et rend la main. [Guide du Terminal](docs/TERMINAL_LAUNCH.md)
 
 [Compiler depuis les sources](docs/SOURCE_INSTALL.md) · [Docker](docs/DOCKER.md) · [Guide d'installation complet](docs/INSTALL.md)
 
@@ -108,22 +108,22 @@ Suivez les invites pour télécharger et démarrer un modèle. Avec **`--yes --n
 
 ## Matériel
 
-L'installateur télécharge le moteur de la carte qu'il trouve. Chaque guide dit ce que ce backend demande.
+L'app télécharge le moteur au premier démarrage, et `nostroma launch` fait de même pour le Terminal : dans les deux cas, il est choisi pour la carte qu'il trouve. Chaque guide dit ce que ce backend demande.
 
 | Matériel pris en charge | Guide |
 | --- | --- |
 | **NVIDIA GeForce RTX série 20 / 30 / 40 / 50** | [Installation NVIDIA](docs/INSTALL.md#what-you-need) |
-| **AMD Radeon RX 7700 / 7800 / 7900, RX 9060 / 9070, AI PRO R9700** | [Installation AMD](docs/AMD_HIP.md) |
-| **AMD Radeon RX 6800 / 6900 · expérimental** | [Installation RX 6000](docs/AMD_HIP.md#rdna2-gfx1030) |
+| **AMD Radeon RX 7700 XT / 7800 XT / 7900 XT · XTX, RX 9060 XT, RX 9070 / 9070 XT, AI PRO R9700** | [Installation AMD](docs/AMD_HIP.md) |
+| **AMD Radeon RX 6700 XT / 6800 / 6900 · expérimental** | [Installation RX 6000](docs/AMD_HIP.md#rdna2-gfx1030) |
 | **Intel Arc · Linux** | [Installation Intel](docs/INTEL_ARC.md) |
 | **AMD Ryzen AI Max · Strix Halo** | [Installation Strix Halo](docs/STRIX_HALO.md) |
-| **NVIDIA DGX Spark · Linux** | [Installation DGX Spark](docs/DGX_SPARK_LINUX.md) |
+| **NVIDIA DGX Spark · Linux · Terminal** | [Installation DGX Spark](docs/DGX_SPARK_LINUX.md) |
 
 <a id="after-it-starts"></a>
 
 ## Après le démarrage
 
-Le serveur répond sur `http://127.0.0.1:8080/v1` avec les API OpenAI et Anthropic : un programme que vous utilisez déjà peut pointer dessus avec n'importe quelle clé d'API.
+Le serveur répond sur `http://127.0.0.1:8080/v1` avec les API OpenAI et Anthropic : un programme que vous utilisez déjà peut s'y connecter avec n'importe quelle clé d'API.
 
 - **`nostroma launch --status`** dit ce qui sert en ce moment.
 - **`nostroma launch --stop`** arrête ce que `launch` a démarré.
