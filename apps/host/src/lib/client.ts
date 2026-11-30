@@ -3,6 +3,27 @@ import { userError } from './format';
 
 const BASE = (globalThis as { __NOSTROMA_HOST__?: string }).__NOSTROMA_HOST__ ?? '';
 
+/**
+ * What a failed answer says. The body's own `error` wins. A 502 or 503 with none
+ * is what one proxy or another says when the process behind it is not running —
+ * `npm run dev:web` without `npm run dev:host` is the everyday case — so that
+ * one is named with the command that starts it.
+ */
+export const HOST_DOWN = 'The Node host is not running. Start it with npm run dev:host.';
+
+function failure(status: number, statusText: string, data: unknown): string {
+  const said = (data as { error?: string } | undefined)?.error;
+  if (said) return said;
+  if (status === 502 || status === 503) return HOST_DOWN;
+  return `Request failed (${status} ${statusText})`;
+}
+
+/** A body that is not JSON (an HTML error page, an empty answer) reads as no body. */
+function readBody(text: string): unknown {
+  if (!text) return undefined;
+  try { return JSON.parse(text) as unknown; } catch { return undefined; }
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -22,12 +43,8 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
-  const data = text ? (JSON.parse(text) as unknown) : undefined;
-  if (!res.ok) {
-    const message =
-      (data as { error?: string } | undefined)?.error ?? `Request failed (${res.status} ${res.statusText})`;
-    throw new ApiError(message, res.status, data);
-  }
+  const data = readBody(text);
+  if (!res.ok) throw new ApiError(failure(res.status, res.statusText, data), res.status, data);
   return data as T;
 }
 
@@ -49,12 +66,8 @@ export async function postStream(
     body: JSON.stringify(body),
   });
   if (!res.ok) {
-    const text = await res.text();
-    let data: unknown;
-    try { data = text ? JSON.parse(text) : undefined; } catch { data = undefined; }
-    const message =
-      (data as { error?: string } | undefined)?.error ?? `Request failed (${res.status} ${res.statusText})`;
-    throw new ApiError(message, res.status, data);
+    const data = readBody(await res.text());
+    throw new ApiError(failure(res.status, res.statusText, data), res.status, data);
   }
   if (!res.body) throw new ApiError('The answer could not be read.', res.status, undefined);
   const reader = res.body.getReader();
@@ -94,12 +107,8 @@ export const api = {
       headers: { 'content-type': body.type || 'application/octet-stream' },
       body,
     });
-    const text = await res.text();
-    const data = text ? (JSON.parse(text) as unknown) : undefined;
-    if (!res.ok) {
-      const message = (data as { error?: string } | undefined)?.error ?? `Request failed (${res.status} ${res.statusText})`;
-      throw new ApiError(message, res.status, data);
-    }
+    const data = readBody(await res.text());
+    if (!res.ok) throw new ApiError(failure(res.status, res.statusText, data), res.status, data);
     return data as T;
   },
 };
@@ -158,8 +167,8 @@ export async function streamPost(
     signal,
   });
   if (!res.ok || !res.body) {
-    const text = await res.text().catch(() => '');
-    throw new ApiError(text || `Stream failed (${res.status})`, res.status);
+    const data = readBody(await res.text().catch(() => ''));
+    throw new ApiError(failure(res.status, res.statusText, data), res.status, data);
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
