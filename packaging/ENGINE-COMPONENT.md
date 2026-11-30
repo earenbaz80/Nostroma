@@ -5,8 +5,9 @@ Windows CUDA 13 and 12, Windows HIP, Linux CUDA, Linux HIP and Linux SYCL. Contr
 `packaging/package_engine.py` writes it. A package you make locally is unsigned and loads. A package in the release feed is signed with the
 feed key (an Ed25519 key the owner keeps offline), and `nostroma update` / "Update engine" install it only when that signature verifies
 ([UPDATES.md](UPDATES.md)). The release installer carries none — one installer serves every card and the engine comes from the feed —
-but a per-card variant installer carries one signed package ([README.md](README.md#an-installer-that-carries-the-engine-per-card)), so
-that install needs no download to start a model.
+but a per-card variant installer carries one or more signed packages ([README.md](README.md#an-installer-that-carries-the-engine-per-card);
+a set of them covers several cards, and the first start installs the ones that fit), so that install needs no download to
+start a model.
 
 ## Folder
 

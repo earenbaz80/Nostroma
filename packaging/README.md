@@ -73,23 +73,32 @@ The release installer carries no engine: one installer serves every graphics car
 installer is one per card instead, so that install starts a model with nothing downloaded:
 
 ```sh
-python apps/desktop/scripts/stage-engine-bundle.py stage --engine <package folder>
+python apps/desktop/scripts/stage-engine-bundle.py stage --engine <package folder> [--engine <package folder> ...]
 cargo tauri build --bundles nsis                     # the default config: tauri.update.conf.json maps no engine-bundle
 python apps/desktop/scripts/stage-engine-bundle.py check
 python apps/desktop/scripts/stage-engine-bundle.py finish --artifact src-tauri/target/release/bundle/nsis/Nostroma_<version>_x64-setup.exe
 ```
 
-`stage` verifies every file of the package, requires its signature (`--allow-unsigned` only for a locally built engine), and refuses
-one built for another platform or a model shape's engine. It replaces whatever was staged before: an installer carries exactly one
-engine. `check` repeats those checks on the staged tree and prints the installer names
-(`Nostroma-<product version>-windows-x64-cuda13-setup.exe`); `finish` copies the built installer to that name and writes
-`<name>.engine.json` with the installer's and the engine's digests, for the release notes. `clean` puts the tree back, so the next
-build is the normal one.
+One installer can carry a **set** of packages, for a PC whose card cannot be known in advance: `cuda13` and `cuda12` (the driver
+decides which one runs: the two CUDA builds LM Studio shows), or one package per make of card (`--engine cuda13 --engine hip`).
+The first start unpacks the ones that fit and skips the rest. `--max-size` (default `8G`, `0` for no cap) is the room the set may
+take inside the installer; `stage` and `check` refuse a set over it, and `check` takes the same flag when it was raised.
 
-The installer does not unpack the engine; the app's first start does (`apps/host/server/bundled-engine.mjs`): it checks the copy
-against its manifest, puts it in the components folder, and removes the left-over copy once that same engine is complete in the
-store. A PC whose card does not fit the build is told so in plain words, with the right download named. App updates stay
-engine-less and one size for every card.
+`stage` verifies every file of every package, requires its signature (`--allow-unsigned` only for a locally built engine), and
+refuses one built for another platform, a model shape's engine, or two packages the first start cannot tell apart (the same
+platform, backend and driver floor: it would install the newest and the other would be dead weight). It replaces whatever was
+staged before: the staged set is exactly what this installer carries. `check` repeats those checks on the staged tree and prints
+the installer names (`Nostroma-<product version>-windows-x64-cuda12+cuda13-setup.exe`: the packages' tags joined with `+`, or
+`--tag`). `finish` copies the built installer to that name and writes `<name>.engine.json` with the installer's digests and one
+entry per engine (schema 2; `engine` repeats the first entry, so a one-engine reader still works), for the release notes. `clean`
+puts the tree back, so the next build is the normal one.
+
+The installer does not unpack the engines; the app's first start does (`apps/host/server/bundled-engine.mjs`): it checks each
+copy against its manifest, unpacks only what fits this PC (one package per platform, backend and driver floor; a package for
+another make of card is left alone and the PC is told which download to get), puts it in the components folder, and removes the
+left-over copies once those same engines are complete in the store. Settings > Engine (`nostroma_control/engine_library.py`)
+then lists what was installed and switches between them, with no new download. App updates stay engine-less and one size for
+every card.
 
 ## Nostroma Control and the engine in the installed app
 
