@@ -3609,5 +3609,8 @@
   "s9272": "Recent",
   "s9273": "The model files go into that folder on this computer; nothing is uploaded.",
   "s9274": "{0} saved settings differ from the recommended ones.",
-  "s9276": "Motion & materials"
+  "s9276": "Motion & materials",
+  "s9277": "Reset all settings",
+  "s9278": "Reset every setting?",
+  "s9279": "Language, appearance, reading, sound, notifications, tray, port, electricity price and keyboard shortcuts go back to their shipped values. Chats, models and API keys are not touched, and your privacy choice is kept."
 }

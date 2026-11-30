@@ -1,13 +1,13 @@
 // Plan 08, items 4 and 6: Reading & focus is grouped into labelled blocks, the fields away from their shipped value
-// are marked, and the section offers one reset. General's host-owned rows (sound, tray, port, price) are outside it,
-// which is why only Reading & focus offers the control.
+// are marked, Reading & focus and General each offer one reset, and Settings offers a global one that says what it
+// restores and what it leaves alone.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const src = name => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
-test('the blocks, the marks and the section reset', () => {
+test('the blocks, the marks and the section resets', () => {
   const page = src('screens/Settings.tsx');
   assert.match(page, /const FIELD_GROUPS: Record<string, string> = \{/);
   for (const group of ['Reading', 'Appearance', 'Motion & materials']) assert.ok(page.includes(`: '${group}'`), group);
@@ -15,21 +15,55 @@ test('the blocks, the marks and the section reset', () => {
   assert.match(page, /<h3 className="h4 settings-subgroup">\{tr\(group\)\}<\/h3>/);
   assert.match(page, /const isChanged = \(label: string\) =>/);
   assert.match(page, /label=\{isChanged\(f\.label\) \? <>\{tr\(f\.label\)\} <span className="xs muted">\{tr\("Changed"\)\}<\/span><\/> : tr\(f\.label\)\}/);
-  assert.match(page, /section === 'Reading & focus' && fields\.some\(f => f\.section === section && isChanged\(f\.label\)\)/, 'the reset appears only when something would change');
-  assert.match(page, /onClick=\{\(\) => \{ resetAppearance\(\); setFocus\(false\); \}\}/);
-  assert.match(page, /import \{ resetAppearance \} from '\.\.\/lib\/store';/);
+  assert.match(page, /section === 'General' && fields\.some\(f => f\.section === section && isChanged\(f\.label\)\) \? <Btn size="sm" onClick=\{\(\) => void resetGeneral\(\)\}/);
+  assert.match(page, /section === 'Reading & focus' && fields\.some\(f => f\.section === section && isChanged\(f\.label\)\) \? <Btn size="sm" onClick=\{\(\) => \{ resetAppearance\(\); setFocus\(false\); \}\}/);
   const css = src('styles/app.css');
   assert.match(css, /\.settings-subgroup \{ padding: 16px 18px 0;/);
 });
 
-test('the two words exist in every language, translated', () => {
+test('General resets every row it shows, shell rows included, and says when one could not be saved', () => {
+  const page = src('screens/Settings.tsx');
+  for (const call of ["setLanguage('en')", "setWhileBusy('wait')", "setDoneSound(false)", "setApprovalNotify(false)", "setElectricity(0, '')", 'resetBindings()', 'saveShell({ tray: false, port: null })'])
+    assert.ok(page.includes(call), call);
+  assert.match(page, /if \(problem\)\n\s+setResetProblem\(problem\);/);
+  assert.match(page, /section === 'General' && resetProblem \? <p className="xs" role="alert">\{tr\(resetProblem\)\}<\/p>/);
+});
+
+test('the General rows are marked when they differ, too', () => {
+  const page = src('screens/Settings.tsx');
+  for (const clause of [
+    "label === 'Sound when work finishes' ? prefs.doneSound",
+    "label === 'Notify me when Nostroma needs an answer' ? prefs.approvalNotify",
+    "label === 'Minimise to tray' ? !!shell?.minimizeToTray",
+    "label === 'App port' ? !!shell?.pinnedPort",
+    "label === 'Electricity price' ? prefs.electricityPrice > 0 || !!prefs.electricityCurrency",
+    "label === 'Keyboard shortcuts' ? Object.keys(bindings).length > 0",
+  ]) assert.ok(page.includes(clause), clause);
+});
+
+test('the global reset runs both halves and says what it leaves alone', () => {
+  const page = src('screens/Settings.tsx');
+  assert.match(page, /async function resetAll\(\) \{\n        resetAppearance\(\);\n        setFocus\(false\);\n        await resetGeneral\(\);/);
+  assert.match(page, /onClick=\{\(\) => setResetAllOpen\(true\)\}>\{tr\("Reset all settings"\)\}/);
+  assert.match(page, /title=\{tr\("Reset every setting\?"\)\}/);
+  assert.ok(page.includes('Chats, models and API keys are not touched, and your privacy choice is kept.'));
+});
+
+test('the words exist in every language, translated', () => {
   const read = language => JSON.parse(readFileSync(new URL(`../src/locales/${language}.json`, import.meta.url), 'utf8'));
+  const words = { s9276: 'Motion & materials', s9277: 'Reset all settings', s9278: 'Reset every setting?' };
   for (const language of ['en', 'zh', 'ja', 'de', 'es', 'ru', 'pt', 'ko', 'fr']) {
-    const text = read(language).s9276;
-    assert.equal(typeof text, 'string', language);
-    assert.ok(text.trim(), `${language} is empty`);
-    if (language === 'en') assert.equal(text, 'Motion & materials');
-    else assert.notEqual(text, 'Motion & materials', `${language} is still English`);
+    const catalog = read(language);
+    for (const [id, english] of Object.entries(words)) {
+      const text = catalog[id];
+      assert.equal(typeof text, 'string', `${language}:${id}`);
+      assert.ok(text.trim(), `${language}:${id} is empty`);
+      if (language === 'en') assert.equal(text, english);
+      else assert.notEqual(text, english, `${language}:${id} is still English`);
+    }
+    const body = catalog.s9279;
+    assert.ok(body?.includes(language === 'en' ? 'Chats, models and API keys' : body.slice(0)), `${language}:s9279 exists`);
+    if (language !== 'en') assert.notEqual(body, read('en').s9279, `${language}:s9279 is still English`);
     // "Changed" already lives in the fix catalog (fx27), which is why this screen reuses it instead of a second id.
     const changed = JSON.parse(readFileSync(new URL(`../src/locales/fix-${language}.json`, import.meta.url), 'utf8')).fx27;
     assert.ok(changed?.trim(), `${language} has no word for Changed`);

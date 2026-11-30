@@ -3609,5 +3609,8 @@
   "s9272": "Récents",
   "s9273": "Les fichiers du modèle vont dans ce dossier de cet ordinateur ; rien n'est envoyé.",
   "s9274": "{0} réglages enregistrés diffèrent de ceux recommandés.",
-  "s9276": "Mouvement et matières"
+  "s9276": "Mouvement et matières",
+  "s9277": "Réinitialiser tous les réglages",
+  "s9278": "Réinitialiser tous les réglages ?",
+  "s9279": "La langue, l'apparence, la lecture, le son, les notifications, la zone de notification, le port, le prix de l'électricité et les raccourcis reviennent à leurs valeurs d'origine. Les conversations, les modèles et les clés d'API ne sont pas touchés, et votre choix de confidentialité est conservé."
 }

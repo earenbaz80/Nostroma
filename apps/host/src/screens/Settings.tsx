@@ -1,7 +1,7 @@
 import { tr } from '../lib/i18n';
 /** Settings panels share the existing preference controls. */
-import { useRef, type ReactNode } from 'react';
-import { Btn, Field, Icon, Select, type IconName } from '../components/ui';
+import { useRef, useState, type ReactNode } from 'react';
+import { Btn, Dialog, Field, Icon, Select, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
 import { SettingsModels } from '../components/SettingsModels';
 import { SettingsTools } from '../components/SettingsTools';
@@ -17,7 +17,8 @@ import { ElectricityPrice } from '../components/ElectricityPrice';
 import { ApprovalNotifySetting, DoneSoundSetting, PortSetting, TraySetting, useShellState } from '../components/ShellSettings';
 import { LANGUAGES } from '../lib/i18n';
 import { setLanguage, setWhileBusy, type Theme } from '../lib/store';
-import { resetAppearance } from '../lib/store';
+import { resetAppearance, setApprovalNotify, setDoneSound, setElectricity } from '../lib/store';
+import { resetBindings, useBindings } from '../lib/shortcut-bindings';
 import { DEFAULT_CONTENT_FS, DEFAULT_UI_SCALE } from '../lib/default-sizes';
 import { CONTENT_FONT_RANGE, setContentFontSize, setDensity, setFocus, setMotion, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection } from '../lib/store';
 import { setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
@@ -51,6 +52,9 @@ const FIELD_GROUPS: Record<string, string> = {
 export function SettingsScreen() {
     const prefs = useStore(s => s);
     const [shell, saveShell] = useShellState();
+    const bindings = useBindings();
+    const [resetProblem, setResetProblem] = useState('');
+    const [resetAllOpen, setResetAllOpen] = useState(false);
     const active = prefs.settingsSection;
     const scrollRef = useRef<HTMLDivElement>(null);
     const fields: {
@@ -92,7 +96,37 @@ export function SettingsScreen() {
         : label === 'Motion' ? prefs.motion !== 'system'
         : label === 'Transparency' ? prefs.transparency !== 'translucent'
         : label === 'Focus reading' ? prefs.focus
+        : label === 'Sound when work finishes' ? prefs.doneSound
+        : label === 'Notify me when Nostroma needs an answer' ? prefs.approvalNotify
+        : label === 'Minimise to tray' ? !!shell?.minimizeToTray
+        : label === 'App port' ? !!shell?.pinnedPort
+        : label === 'Electricity price' ? prefs.electricityPrice > 0 || !!prefs.electricityCurrency
+        : label === 'Keyboard shortcuts' ? Object.keys(bindings).length > 0
         : false;
+    /** Every row General shows, back to its shipped value. Tray and port belong to the desktop shell, so they go
+     *  through the host, and a failure is said rather than swallowed. */
+    async function resetGeneral() {
+        setResetProblem('');
+        setLanguage('en');
+        setWhileBusy('wait');
+        setDoneSound(false);
+        setApprovalNotify(false);
+        setElectricity(0, '');
+        resetBindings();
+        if (shell) {
+            const problem = await saveShell({ tray: false, port: null });
+            if (problem)
+                setResetProblem(problem);
+        }
+    }
+    /** The whole of Settings (plan 08, item 6): appearance and reading, then General. A privacy choice is not a
+     *  preference, so telemetry is left where the person put it. */
+    async function resetAll() {
+        resetAppearance();
+        setFocus(false);
+        await resetGeneral();
+        setResetAllOpen(false);
+    }
     function activate(name: typeof PANELS[number]['name']) {
         setSettingsSection(name);
         scrollRef.current?.scrollTo({ top: 0 });
@@ -110,10 +144,11 @@ export function SettingsScreen() {
       {tr(PANELS.map(panel => <button key={panel.name} role="tab" id={`settings-tab-${panel.name}`} aria-controls={`settings-panel-${panel.name}`} aria-selected={active === panel.name} tabIndex={active === panel.name ? 0 : -1} className="settingsindex__item" onClick={() => activate(panel.name)}><Icon name={panel.icon as IconName} size={17}/>{tr(panel.name)}</button>))}
     </nav>
     <div className="settings-pane" ref={scrollRef}>
+      <div className="section-toolbar"><span/><Btn size="sm" onClick={() => setResetAllOpen(true)}>{tr("Reset all settings")}</Btn></div>
       {tr(PANELS.map(panel => <div key={panel.name} role="tabpanel" tabIndex={0} id={`settings-panel-${panel.name}`} aria-labelledby={`settings-tab-${panel.name}`} hidden={active !== panel.name}>
         {tr(panel.name === 'Models' ? <SettingsModels /> : panel.name === 'Tools' ? (active === panel.name ? <SettingsTools /> : null) : panel.name === 'GitHub' ? <SettingsGithub /> : panel.name === 'Server' ? (active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Server")}</h2><ServerPanel/></section></div> : null) : panel.name === 'Engine' && active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Engine")}</h2><NativeOperations /></section></div> : active === panel.name ? <div className="stack stack--lg settings-body">
           {tr(panel.sections.map(section => <section className="settings-section" key={section}>
-            <div className="section-toolbar"><h2 className="h3" style={{ marginBottom: 14 }}>{tr(section)}</h2>{tr(section === 'Reading & focus' && fields.some(f => f.section === section && isChanged(f.label)) ? <Btn size="sm" onClick={() => { resetAppearance(); setFocus(false); }}>{tr("Reset defaults")}</Btn> : null)}</div>
+            <div className="section-toolbar"><h2 className="h3" style={{ marginBottom: 14 }}>{tr(section)}</h2>{tr(section === 'General' && fields.some(f => f.section === section && isChanged(f.label)) ? <Btn size="sm" onClick={() => void resetGeneral()}>{tr("Reset defaults")}</Btn> : section === 'Reading & focus' && fields.some(f => f.section === section && isChanged(f.label)) ? <Btn size="sm" onClick={() => { resetAppearance(); setFocus(false); }}>{tr("Reset defaults")}</Btn> : null)}</div>
             <div className="st-card st-card--flush">
               {tr(section === 'About' ? <div className="settings-about-brand"><Brand variant="lockup" height={28}/><AboutVersions/></div> : null)}
               {tr(section === 'Storage' ? <SettingsStorage /> : null)}
@@ -124,9 +159,11 @@ export function SettingsScreen() {
                 {tr(fields.filter(f => f.section === section && (FIELD_GROUPS[f.label] ?? '') === group).map(f => <Field key={f.label} label={isChanged(f.label) ? <>{tr(f.label)} <span className="xs muted">{tr("Changed")}</span></> : tr(f.label)} hint={tr(f.hint)} wide={f.wide}>{tr(f.control)}</Field>))}
               </div>))}
             </div>
+            {tr(section === 'General' && resetProblem ? <p className="xs" role="alert">{tr(resetProblem)}</p> : null)}
           </section>))}
         </div> : null)}
       </div>))}
+      <Dialog open={resetAllOpen} compact title={tr("Reset every setting?")} onClose={() => setResetAllOpen(false)} actions={<><Btn onClick={() => setResetAllOpen(false)}>{tr("Cancel")}</Btn><Btn variant="danger" onClick={() => void resetAll()}>{tr("Reset")}</Btn></>}><p>{tr("Language, appearance, reading, sound, notifications, tray, port, electricity price and keyboard shortcuts go back to their shipped values. Chats, models and API keys are not touched, and your privacy choice is kept.")}</p></Dialog>
     </div>
   </div>;
 }
