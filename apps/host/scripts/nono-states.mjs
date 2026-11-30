@@ -63,7 +63,11 @@ export function measureNono(page) {
          part that is not inset. */
       const rimPart = parts.find((part) => /\binset\b/.test(part) && shadowsOf(part)[2] === 0 && shadowsOf(part)[3] > 0);
       const glowPart = parts.find((part) => !/\binset\b/.test(part) && shadowsOf(part)[2] > 0);
-      const colour = (part) => parse(part?.match(/rgba?\([^)]*\)|color\(srgb[^)]*\)/)?.[0] ?? '');
+      /* The colour comes first in the serialisation, and parse() (scripts/colour.mjs)
+         reads every form Chrome prints for it: rgb, color(srgb ...) and the oklab
+         an animated color-mix computes to, which is the light theme's breathing
+         rim while a reply streams. */
+      const colour = (part) => parse(part ?? '');
       const rim = colour(rimPart);
       const glow = colour(glowPart);
       return [{

@@ -460,6 +460,26 @@ test('a streaming reply narrows the eyes', () => {
   assert.match(page({ streaming: true }), /data-mood="thinking"/);
 });
 
+test('the breath keeps its own symmetric curve, on both things that carry it', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  /* The app's curve reaches each keyframe with a long tail, and the pair sat at
+     the bottom of the breath long enough to read as a stall. The measured
+     replacement is symmetric, so the eyes travel instead of resting; this pins
+     the curve to the pair and to the light theme's ring. */
+  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__eyes \{ animation: nono-think 1\.9s cubic-bezier\(\.4, 0, \.6, 1\) infinite; \}/, 'the fade eases both ways with the symmetric curve');
+  assert.match(css, /\[data-theme='light'\] \.nono\[data-mood='thinking'\] \.nono__eye \{\s*animation: nono-think-ring 1\.9s cubic-bezier\(\.4, 0, \.6, 1\) infinite;/, "the light theme's ring keeps the same curve, or the two carriers drift apart");
+  assert.equal((css.match(/cubic-bezier\(\.4, 0, \.6, 1\)/g) ?? []).length, 2, 'one curve, named by the two carriers of the breath and nowhere else');
+});
+
+test('a failed reply dips twice, to .55 and then to .75, not to one depth', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  /* Two wells of different depths read as a stumble; one depth reads as a blink
+     the mood colours only. The second is shallower and comes after the recovery,
+     which is the order that makes it a stumble. */
+  assert.match(css, /@keyframes nono-oops \{\s*0% \{ opacity: 1; \}\s*30% \{ opacity: \.55; \}\s*45% \{ opacity: 1; \}\s*62% \{ opacity: \.75; \}\s*100% \{ opacity: 1; \}\s*\}/, 'the .55 well, the recovery, then the shallower .75 well');
+  assert.equal((css.match(/opacity: \.55;|opacity: \.75;/g) ?? []).length, 2, 'and no third depth crept in');
+});
+
 test('a failed reply wins over a mood, and turns the eyes to the danger colour', () => {
   assert.match(page({ problem: true, streaming: true }), /data-mood="oops"/);
 });
