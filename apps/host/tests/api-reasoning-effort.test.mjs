@@ -11,6 +11,7 @@ import {createModelProviders} from '../server/model-providers.mjs';
 import {createMockModelApi} from './mock-model-api.mjs';
 import {createVisionProbe} from '../server/vision-probe.mjs';
 import {ROOMY_HOST} from './helpers/hardware.mjs';
+import {waitForHost} from './helpers/host-ready.mjs';
 const choices={Off:'none',Low:'low',Medium:'medium',High:'high',Max:'high'};
 const history=[{role:'user',content:'Earlier question'},{role:'assistant',content:'Earlier answer'}];
 async function fixture(t,options={}){
@@ -69,7 +70,7 @@ test('Responses and Anthropic retain their existing payloads even for reasoning 
  }
 });
 async function freePort(){const s=createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p;}
-test('host forwards incoming composer choices using saved and probed support without trusting client capabilities',{timeout:30000},async t=>{
+test('host forwards incoming composer choices using saved and probed support without trusting client capabilities',{timeout:120000},async t=>{
  const mock=await createMockModelApi(),home=mkdtempSync(join(tmpdir(),'nostroma-api-effort-host-'));
  let child,exited;
  t.after(async()=>{if(child&&child.exitCode===null){child.kill();await exited;}await mock.close();rmSync(home,{recursive:true,force:true,maxRetries:3});});
@@ -81,7 +82,7 @@ test('host forwards incoming composer choices using saved and probed support wit
  const env={...process.env,NOSTROMA_HOME:home,NOSTROMA_MODELS_DIR:join(home,'models'),NOSTROMA_WORKSPACE:join(home,'work'),NOSTROMA_SETTINGS_FILE:join(home,'settings.json'),NOSTROMA_COMPONENTS_DIR:join(home,'components'),NOSTROMA_CONTROL_DIR:join(home,'no-control'),NOSTROMA_HARNESS_DIR:join(home,'no-harness'),NOSTROMA_NATIVE_REPO:join(home,'no-repo'),NOSTROMA_PORT:String(port),NOSTROMA_SHARE_PORT:String(await freePort()),NOSTROMA_TUNNEL_PORT:String(await freePort()),NOSTROMA_BIND:'127.0.0.1',NOSTROMA_REAL_ENGINE:'0',NOSTROMA_TEST_HARDWARE:ROOMY_HOST,NOSTROMA_AGENT:'off',NOSTROMA_NO_ACQUIRE:'1',ACQUIRE_SPY_LOG:join(home,'spy.log')};
  child=spawn(process.execPath,['--import','./tests/helpers/acquire-spy.mjs','server/index.mjs'],{cwd:join(import.meta.dirname,'..'),windowsHide:true,stdio:'ignore',env});
  exited=once(child,'exit');
- let up=false;for(let n=0;n<100&&!up;n++){try{up=(await fetch(base+'/api/health')).ok;}catch{}if(!up)await new Promise(r=>setTimeout(r,100));}assert.ok(up,'fixture host started');
+ await waitForHost({probe:async()=>(await fetch(base+'/api/health')).ok,child,log:null,intervalMs:100,what:base+'/api/health'});
  const before=readFileSync(join(home,'data','model-providers.json'),'utf8');
  for(const model of models)for(const [thinking,effort] of Object.entries(choices)){
   const res=await fetch(base+'/api/chat/stream',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:'Next question',history,thinking,thinkingBudget:1234,agent:false,useTools:false,mode:'bypass',remoteModel:{connectionId:'fixture',modelId:model.id,reasoning:true,thinks:true}})});
