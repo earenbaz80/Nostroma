@@ -17,6 +17,23 @@ const hasPython = spawnSync(PYTHON, ['--version'], { windowsHide: true }).status
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
+/* Windows can keep a folder locked for a moment after the last process writing
+   in it lets go, and here the detached job's copies and state live under the
+   test's own temp folder, so rmSync answers EPERM on a folder that is about to
+   be free. Wait it out a bounded number of times - 50 ms, 100 ms, ... up to
+   about three seconds in all - and only give up on an error that stays, or on
+   one that waiting cannot fix. */
+async function removeTempDir(dir) {
+  for (let attempt = 1; ; attempt += 1) {
+    try { rmSync(dir, { recursive: true, force: true }); return; }
+    catch (err) {
+      const held = ['EPERM', 'EACCES', 'EBUSY', 'ENOTEMPTY'].includes(err?.code);
+      if (!held || attempt >= 12) throw err;
+      await sleep(50 * attempt);
+    }
+  }
+}
+
 test('the revision request tells the assistant to stay in the copy and to say what it did', () => {
   const text = timeskipRevisionMessage('make a launch plan');
   assert.match(text, /current folder is that copy/);
@@ -81,7 +98,7 @@ test('a run starts without the caller waiting, shows its changed files, and appl
     const restored = await ts.apply({ id, restore: true });
     assert.ok(restored.ok, JSON.stringify(restored));
     assert.equal(readFileSync(join(workspace, 'plan.md'), 'utf8'), 'first draft\n');
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { await removeTempDir(dir); }
 });
 
 test('a run whose host is gone reads as interrupted, not as still working', { skip: !hasPython && 'no python on this machine', timeout: 60000 }, async () => {
