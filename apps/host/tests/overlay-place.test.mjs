@@ -185,7 +185,7 @@ test('the scale is measured from the page itself, and a failed measure is 1', ()
 test('every anchored panel uses the scale-aware numbers', () => {
   const read = f => readFileSync(resolve(root, 'src', f), 'utf8');
   assert.match(read('components/FloatingMenu.tsx'), /placeAnchored\(/);
-  for (const f of ['components/FloatingMenu.tsx', 'components/Popover.tsx', 'components/ui.tsx', 'components/VersionMemoryTooltip.tsx', 'app/Sidebar.tsx', 'screens/Chat.tsx']) {
+  for (const f of ['components/FloatingMenu.tsx', 'components/Popover.tsx', 'components/ui.tsx', 'app/Sidebar.tsx', 'screens/Chat.tsx']) {
     assert.match(read(f), /measureFrame\(\)/, f);
     // the window's size comes from the same measure as the rectangles (WebView2 122 counts them differently: QAGUI-STRIX 11-09)
     assert.doesNotMatch(read(f), /window\.inner(Width|Height) - /, f);
