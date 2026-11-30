@@ -112,11 +112,11 @@ El instalador descarga el motor de la tarjeta que encuentra. Cada guía dice qu�
 
 | Hardware compatible | Guía |
 | --- | --- |
-| **NVIDIA GeForce RTX serie 20 / 30 / 40 / 50** | [Instalación NVIDIA](docs/INSTALL.md#what-you-need) |
-| **AMD Radeon RX 7700 / 7800 / 7900, RX 9060 / 9070, AI PRO R9700** | [Instalación AMD](docs/AMD_HIP.md) |
-| **AMD Radeon RX 6800 / 6900 · experimental** | [Instalación RX 6000](docs/AMD_HIP.md#rdna2-gfx1030) |
-| **Intel Arc · Linux** | [Instalación Intel](docs/INTEL_ARC.md) |
-| **AMD Ryzen AI Max · Strix Halo** | [Instalación Strix Halo](docs/STRIX_HALO.md) |
+| **NVIDIA GeForce RTX serie 20 / 30 / 40 / 50** | [Instalación NVIDIA](docs/INSTALL.md#what-you-need) |
+| **AMD Radeon RX 7700 / 7800 / 7900, RX 9060 / 9070, AI PRO R9700** | [Instalación AMD](docs/AMD_HIP.md) |
+| **AMD Radeon RX 6800 / 6900 · experimental** | [Instalación RX 6000](docs/AMD_HIP.md#rdna2-gfx1030) |
+| **Intel Arc · Linux** | [Instalación Intel](docs/INTEL_ARC.md) |
+| **AMD Ryzen AI Max · Strix Halo** | [Instalación Strix Halo](docs/STRIX_HALO.md) |
 | **NVIDIA DGX Spark · Linux** | [Instalación DGX Spark](docs/DGX_SPARK_LINUX.md) |
 
 <a id="after-it-starts"></a>

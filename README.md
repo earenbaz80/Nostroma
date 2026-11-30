@@ -6,7 +6,7 @@
 </p>
 
 <h3 align="center">Qwen3.8-Flash-Next on one graphics card you already own.</h3>
-<p align="center">A mixture-of-experts model whose weights need 37.6 GB, served to the app and to your coding tools.</p>
+<p align="center">A mixture-of-experts model whose weights need 37.6 GB of RAM and VRAM together, served to the app and to your coding tools.</p>
 
 <p align="center">
   <a href="#what-it-is">What it is</a> · <a href="#models">Models</a> · <a href="#install"><b>Install</b></a> ·
@@ -41,7 +41,8 @@ the same machine.
 Two models, one engine. Both are Qwen, and the first is the one this page is about.
 
 <img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.8-Flash-Next** is the main one. The
-figures are the weights in RAM plus VRAM; leave memory for the system and for other programs.
+figures count the weights in RAM and VRAM together; leave memory for the system and for other
+programs.
 
 | Size | RAM + VRAM | Speed | Quality |
 | --- | ---: | --- | --- |
@@ -78,12 +79,12 @@ for your graphics card. [Help with the installer](docs/INSTALL.md#the-app)
 
 <p align="center">
   <img src="docs/media/app-chat.png" width="900" alt="Nostroma app after installing: the chat list on the left, a new conversation with its first steps in the middle, and the message box at the bottom">
-  <br><sub>The app on first start, before a model is chosen.</sub>
+  <br><sub>The app before a model is chosen.</sub>
 </p>
 
 ### Terminal app
 
-Prefer a terminal? Install Nostroma, then run **`nostroma launch`**. **`nostroma launch --plan`** prints what it would do
+Prefer a terminal? Install the Terminal, then run **`nostroma launch`**. **`nostroma launch --plan`** prints what it would do
 and changes nothing.
 
 **Linux**
@@ -111,16 +112,16 @@ address and returns. [Terminal guide](docs/TERMINAL_LAUNCH.md)
 
 ## Hardware
 
-The installer downloads the engine for the card it finds. Each guide says what that backend needs.
+The app downloads the engine on first start, and `nostroma launch` does the same for the Terminal; either way it is chosen for the card it finds. Each guide says what that backend needs.
 
 | Supported hardware | Guide |
 | --- | --- |
 | **NVIDIA GeForce RTX 20 / 30 / 40 / 50 series** | [NVIDIA setup](docs/INSTALL.md#what-you-need) |
-| **AMD Radeon RX 7700 / 7800 / 7900, RX 9060 / 9070, AI PRO R9700** | [AMD setup](docs/AMD_HIP.md) |
-| **AMD Radeon RX 6800 / 6900 · experimental** | [RX 6000 setup](docs/AMD_HIP.md#rdna2-gfx1030) |
+| **AMD Radeon RX 7700 XT / 7800 XT / 7900 XT · XTX, RX 9060 XT, RX 9070 / 9070 XT, AI PRO R9700** | [AMD setup](docs/AMD_HIP.md) |
+| **AMD Radeon RX 6700 XT / 6800 / 6900 · experimental** | [RX 6000 setup](docs/AMD_HIP.md#rdna2-gfx1030) |
 | **Intel Arc · Linux** | [Intel setup](docs/INTEL_ARC.md) |
 | **AMD Ryzen AI Max · Strix Halo** | [Strix Halo setup](docs/STRIX_HALO.md) |
-| **NVIDIA DGX Spark · Linux** | [DGX Spark setup](docs/DGX_SPARK_LINUX.md) |
+| **NVIDIA DGX Spark · Linux · Terminal** | [DGX Spark setup](docs/DGX_SPARK_LINUX.md) |
 
 ## After it starts
 
