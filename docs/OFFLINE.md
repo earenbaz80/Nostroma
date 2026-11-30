@@ -78,6 +78,11 @@ That adds the package's own `engine-component.json` to the check: the manifest p
 with its size and hash, the package holds nothing its manifest does not list, and the entrypoint is executable. It
 prints `bundle verified` and the package it found.
 
+Without Python on the target computer neither check can run. That does not make the copy unsafe, and it is not a reason
+to leave the engine out: Nostroma checks the engine package again at **every start** — every file's size and SHA-256 against
+its `engine-component.json`, and an `EngineIntegrityError` with nothing started when one differs. The bundle check only
+catches a copy that was cut short earlier, before that folder goes into the components folder.
+
 Run a check on the computer that will use the bundle, before the install.
 
 The bundle manifest is a **corruption check, not a signature**: anyone who can rewrite the files can rewrite the
