@@ -26,6 +26,10 @@ const entry = [
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
+  "import { act } from 'react'; import { createRoot } from 'react-dom/client';",
+  "export const node = (props) => React.createElement(Nono, props);",
+  "export const flush = act;",
+  "export const mount = (el) => createRoot(el);",
   "export const toolbar = () => renderToStaticMarkup(React.createElement(ChatToolbar, { session: null, items: [], selected: null, onSelect() {}, onClose() {}, onCloseTab() {}, inline: false, expanded: false, onExpand() {} }));",
   "export const look = gaze;",
   "export const shift = eyeShift;",
@@ -80,7 +84,7 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { page, toolbar, look, shift, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, node, mount, flush } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -384,4 +388,147 @@ test('a long answer is measured in screens, not characters', () => {
   assert.equal(longEnough({ scrollHeight: 1201 }, 800), true);
   assert.equal(longEnough(null, 800), false);
   assert.equal(longEnough({ scrollHeight: 5000 }, 0), false, 'no viewport, no claim');
+});
+
+/* The tip's clock is wiring, not arithmetic: tipWait, whatIsLeft and closesItself
+   are covered above, pure. What no test had was the effect that uses them — that
+   a tip arms a setTimeout, that the pointer or the keyboard inside the bubble
+   holds the countdown where it is and that leaving re-arms what was left, and
+   that a second tip takes the clock over. That needs a DOM and a clock someone
+   else drives, so this mounts the real component in jsdom and runs it on a fake
+   setTimeout. Nothing in the component changes for it. */
+test('the tip arms its own clock, holds it while it is being read, and hands it to the next tip', async () => {
+  const jsdom = await import('jsdom');
+  const { JSDOM } = jsdom.default ?? jsdom;
+  const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost/' });
+  const w = dom.window;
+
+  /* The clock: only the component's timers, so `advance` is the only thing that
+     moves time and Date.now answers from the same place. */
+  let at = 0;
+  let seq = 0;
+  const pending = new Map();
+  w.setTimeout = (fn, ms = 0) => { const id = ++seq; pending.set(id, { at: at + (Number(ms) || 0), fn }); return id; };
+  w.clearTimeout = (id) => { pending.delete(id); };
+  const realNow = Date.now;
+  Date.now = () => 1_700_000_000_000 + at;
+  /* A timer due now still costs a millisecond, the way a browser brings a zero
+     delay up to about 4 ms once the nesting is deep: without that a loop that
+     re-arms itself at 0 would keep running in place and `advance` would never
+     return. */
+  const advance = async (ms) => {
+    const target = at + ms;
+    for (;;) {
+      const due = [...pending.entries()].filter(([, t]) => t.at <= target).sort((a, b) => a[1].at - b[1].at)[0];
+      if (!due) break;
+      pending.delete(due[0]);
+      at = Math.max(at + 1, due[1].at);
+      await flush(() => due[1].fn());
+    }
+    at = target;
+  };
+
+  /* act() opens a MessageChannel for every call and the open ports keep the
+     process alive, so the harness closes the ones it saw on the way out. */
+  const ports = [];
+  const realNodeChannel = globalThis.MessageChannel;
+  globalThis.MessageChannel = class TrackedChannel extends realNodeChannel { constructor(...args) { super(...args); ports.push(this.port1, this.port2); } };
+  const realWindowChannel = w.MessageChannel;
+  if (realWindowChannel) w.MessageChannel = class TrackedWindowChannel extends realWindowChannel { constructor(...args) { super(...args); ports.push(this.port1, this.port2); } };
+
+  /* React's event plugins and the component's own listeners reach for these by
+     bare name, and in a Node process they only live on the jsdom window. */
+  const domNames = ['Element', 'Node', 'HTMLElement', 'Event', 'UIEvent', 'MouseEvent', 'FocusEvent', 'KeyboardEvent', 'getComputedStyle'];
+  const had = { window: globalThis.window, document: globalThis.document, actEnv: globalThis.IS_REACT_ACT_ENVIRONMENT };
+  const hadDom = {};
+  for (const name of domNames) {
+    hadDom[name] = Object.prototype.hasOwnProperty.call(globalThis, name) ? globalThis[name] : undefined;
+    if (w[name] !== undefined) globalThis[name] = w[name];
+  }
+  globalThis.window = w;
+  globalThis.document = w.document;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  w.matchMedia = globalThis.matchMedia;
+  try {
+    const root = mount(w.document.getElementById('root'));
+    try {
+      await flush(async () => { root.render(node({})); });
+
+      const tip = () => w.document.querySelector('.nono__tip');
+      const face = () => w.document.querySelector('.nono__face');
+      const clickFace = () => flush(() => { face().dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+      const pointer = (type) => flush(() => { tip().dispatchEvent(new w.MouseEvent(type, { bubbles: true, relatedTarget: null })); });
+      const focus = (type) => flush(() => { tip().dispatchEvent(new w.FocusEvent(type, { bubbles: true, relatedTarget: null })); });
+
+      assert.equal(tip(), null, 'nothing is open before the first click');
+
+      /* 1. It arms: the click opens a tip and it goes on its own clock at 9 s. */
+      await clickFace();
+      assert.ok(tip(), 'the click opens a tip');
+      assert.equal(face().getAttribute('aria-expanded'), 'true');
+      await advance(tipLife - 100);
+      assert.ok(tip(), 'the tip is still there 100 ms before its lifetime');
+      await advance(200);
+      assert.equal(tip(), null, 'the tip closes itself once its lifetime is up');
+
+      /* 2. The pointer inside the bubble holds it: 60 s with the pointer there
+         and it is still open, then it closes with the second that was left. */
+      await clickFace();
+      const first = tip().textContent;
+      await advance(8000);
+      await pointer('pointerover');
+      await advance(60000);
+      assert.ok(tip(), 'a tip the pointer rests on does not close');
+      assert.equal(tip().textContent, first, 'holding the countdown does not swap the tip');
+      await pointer('pointerout');
+      await advance(500);
+      assert.ok(tip(), 'leaving does not finish the countdown at once');
+      await advance(700);
+      assert.equal(tip(), null, 'it closes with what was left, about a second');
+
+      /* 3. The keyboard inside the bubble holds it the same way. */
+      await clickFace();
+      await advance(4000);
+      await focus('focusin');
+      await advance(60000);
+      assert.ok(tip(), 'a tip the keyboard is inside does not close');
+      await focus('focusout');
+      await advance(4500);
+      assert.ok(tip(), 'focus leaving does not finish the countdown at once');
+      await advance(700);
+      assert.equal(tip(), null, 'it closes with what was left, about five seconds');
+
+      /* 4. The next tip takes the clock over. The click shows the next tip, the
+         timer the first one armed never fires into it, and what it inherits is
+         what was left of the one before: a full lifetime would keep it nine
+         seconds, this one closes about a second later. That is what this wiring
+         does today — speak() resets the countdown and then the effect's cleanup
+         writes the remainder over it — so the test pins it rather than claiming
+         a fresh lifetime. */
+      await clickFace();
+      const before = tip().textContent;
+      await advance(8000);
+      await clickFace();
+      assert.notEqual(tip().textContent, before, 'the second click shows the next tip');
+      await advance(500);
+      assert.ok(tip(), 'the hand-over does not cut the countdown to nothing');
+      await advance(1200);
+      assert.equal(tip(), null, 'it closes on what was left of the first tip, not a fresh lifetime');
+    } finally {
+      try { await flush(async () => { root.unmount(); }); } catch { /* already gone */ }
+      await new Promise((done) => setTimeout(done, 0));
+      for (const port of ports) { try { port.close(); } catch { /* already closed */ } }
+    }
+  } finally {
+    globalThis.MessageChannel = realNodeChannel;
+    if (realWindowChannel) w.MessageChannel = realWindowChannel;
+    for (const name of domNames) {
+      if (hadDom[name] === undefined) delete globalThis[name]; else globalThis[name] = hadDom[name];
+    }
+    Date.now = realNow;
+    globalThis.window = had.window;
+    globalThis.document = had.document;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = had.actEnv;
+    w.close();
+  }
 });
