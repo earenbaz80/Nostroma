@@ -63,6 +63,7 @@ import type {
   ToolDraft,
 } from './types';
 import { navigate, type Route } from './router';
+import { noteRecent } from './palette-recents';
 import { estimate, execution, contextTokens } from './experience';
 
 export interface Toast {
@@ -2561,6 +2562,7 @@ export function resolveTool(messageId: string, toolId: string, approved: boolean
 /* ------------------------------------------------------------------- routes */
 
 export function go(route: Route, param?: string) {
+  noteRecent(route);
   navigate(route, param);
   // Focus mode is a reading mode for the conversation. Leaving it to work on
   // something else leaves the mode, rather than stranding a bare shell.

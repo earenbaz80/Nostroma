@@ -9,6 +9,7 @@ import { go, selectSession, setActiveWorkspace, setPalette, useStore } from '../
 import { highlight, parseScope, rank } from '../lib/fuzzy';
 import { Icon, type IconName } from '../components/ui';
 import { getCommands, runCommand, MOD } from '../lib/commands';
+import { useRecents } from '../lib/palette-recents';
 interface Command {
     id: string;
     label: string;
@@ -24,7 +25,7 @@ interface Command {
     /** Extra words that should find this entry. The label stays human; aliases
      *  cover what people actually type. */
     keywords?: string;
-    group: 'Go to' | 'Session' | 'Engine' | 'Model' | 'Navigation' | 'Chat';
+    group: 'Recent' | 'Go to' | 'Session' | 'Engine' | 'Model' | 'Navigation' | 'Chat';
     run: () => void;
 }
 export function CommandPalette({ open }: {
@@ -55,6 +56,7 @@ export function CommandPalette({ open }: {
     const commands = useMemo<Command[]>(() => getCommands()
         .filter(c => c.palette !== false && (!c.available || c.available()))
         .map(c => ({ ...c, label: tr(c.label), hint: tr(c.hint), scope: 'command', keys: c.binding ? bindingKeys(c.binding, MOD) : undefined, run: () => runCommand(c) })), [library, theme, loaded, activeId, sessionList, bindings, language]);
+    const recents = useRecents();
     const sessions = useStore((s) => s.sessions);
     const workspaces = useStore((s) => s.workspaces);
     // Conversations and workspaces are reachable from here so the palette is a
@@ -88,10 +90,16 @@ export function CommandPalette({ open }: {
         return rows;
     }, [sessions, workspaces, language]);
     const all = useMemo(() => [...commands, ...extras], [commands, extras]);
+    // Where people actually go, not the first screen in the list: the plan asks
+    // for it at the top, and only while nothing is typed.
+    const recentCommands = useMemo<Command[]>(() => {
+        const byId = new Map(commands.map(c => [c.id, c]));
+        return recents.map(route => byId.get(`go:${route}`)).filter((c): c is Command => !!c).slice(0, 4).map(c => ({ ...c, group: 'Recent' as const }));
+    }, [recents, commands]);
     /** Ranked, scoped and explained: the match indices drive the highlighting. */
     const filtered = useMemo(() => {
         const { scope, term } = parseScope(query);
-        const pool = !query.trim() ? [...commands.filter(c => ['new', 'go:models', 'go:monitor', 'go:tasks'].includes(c.id)), ...extras.filter(c => c.scope === 'session').slice(0, 4)] : scope === 'all' ? all : all.filter((c) => c.scope === scope);
+        const pool = !query.trim() ? [...new Map([...recentCommands, ...commands.filter(c => ['new', 'go:models', 'go:monitor', 'go:tasks'].includes(c.id)), ...extras.filter(c => c.scope === 'session').slice(0, 4)].map(c => [c.id, c])).values()] : scope === 'all' ? all : all.filter((c) => c.scope === scope);
         return rank(term, pool, (c) => [c.label, c.keywords ?? '', c.hint ?? '']).map(({ item, indices }) => ({
             ...item,
             indices,
