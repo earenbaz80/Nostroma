@@ -87,6 +87,7 @@ UTF-8). It contains every file hash, so one signature covers the whole package. 
         --out <components>/engine --arch sm_86 --arch compute_89 --min-driver nvidia=580.65 \
         [--build-id <id>] [--variant cuda13] [--platform linux-x86_64] [--include 'rocm/**' --include nostroma-vision.exe | --tree]
     python packaging/package_engine.py --verify <package folder>       # full hash check
+    python packaging/offline_bundle.py verify <bundle folder>          # a bundle made from one of these (docs/OFFLINE.md)
 
 Without `--include`/`--tree` it takes the entrypoint, the libraries beside it, `BUILD.json`, `LICENSE*`, the picture reader
 `nostroma-vision` when the build has one.
@@ -95,6 +96,16 @@ manifest's `id` and `name` are `nostroma-q4-lite` and it has `"shape": "q4_lite"
 `<components>/shapes/q4_lite/engine/`, beside `<components>/engine/` (`nostroma_control/shape_engine.py`, packaging/UPDATES.md). `--verify` reads either kind. The build id
 defaults to the checkout's commit (`-dirty` when the tree has changes). It prints the size, file count and the SHA-256 of
 the manifest file (which holds every file's hash), used as the package's digest in notes.
+
+## Carrying a package to a computer with no internet
+
+A package folder is portable: copy it whole, with every file, and it runs on a PC of the same platform and backend that
+has the driver. `packaging/offline_bundle.py` does that in one step, together with a model, and adds a manifest of its own
+(`nostroma-offline-bundle.json`): every file's SHA-256 and size, the package's manifest hash, and one digest over the
+manifest itself. `verify` recomputes all of it and then checks the package the way a start does; `install` copies the
+package into `<components>/engine/` (or `<components>/shapes/<shape>/engine/` for a shape engine), checks the copy, and
+leaves the model where it is. The bundle manifest is a transfer check only: the signature policy stays the one below, in
+the package's own manifest. Commands, checks and the paths are in [docs/OFFLINE.md](../docs/OFFLINE.md).
 
 ## What each target's package holds
 

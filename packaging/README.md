@@ -13,6 +13,7 @@ qualify every GPU, model or feature on its platform.
 | --- | --- |
 | Build the desktop app | [Desktop app](#desktop-app) |
 | Build an engine package | [ENGINE-COMPONENT.md](ENGINE-COMPONENT.md#building-a-package) |
+| Carry an engine and a model to a PC with no internet | [docs/OFFLINE.md](../docs/OFFLINE.md) |
 | Build the Terminal archive | [The Terminal archive](#the-terminal-archive) |
 | Sign and publish a release | [UPDATES.md](UPDATES.md#releasing) |
 | Test an update against a local feed | [UPDATES.md](UPDATES.md#testing-locally) |
@@ -98,7 +99,9 @@ file's size and SHA-256 and puts the package folder first on the library path. A
 When no package matches, `nostroma serve` ends with exit 5 and "No engine for this PC was found". It never fetches. Before that point
 everything is a warning: `nostroma launch` says it could not find an engine, asks whether to go on, downloads the model and ends with
 the next step (exit 0, nothing started). The app shows the same warning with an "Update engine" button in Settings.
-`packaging/package_engine.py` makes a local package from a build folder.
+`packaging/package_engine.py` makes a local package from a build folder. `packaging/offline_bundle.py` puts one package
+and one model into a folder, checks every file of both, and installs the package where Control reads it; that is the path
+for a computer with no internet ([docs/OFFLINE.md](../docs/OFFLINE.md)).
 
 **No acquisition at run time.** `NOSTROMA_NO_ACQUIRE=1` (set by the Tauri shell for the host, and by the host for Control) makes
 `nostroma_control/acquisition.py` refuse pip, downloads and compiles. On the host side `server/acquisition.mjs` refuses the llama.cpp
