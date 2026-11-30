@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, idleGlance, nextBlinkDelay, blinkPattern, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, idleGlance, nextBlinkDelay, blinkPattern, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, whatIsLeft, tipWait } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
   "export const toolbar = () => renderToStaticMarkup(React.createElement(ChatToolbar, { session: null, items: [], selected: null, onSelect() {}, onClose() {}, onCloseTab() {}, inline: false, expanded: false, onExpand() {} }));",
@@ -42,6 +42,10 @@ const entry = [
   "export const saveTips = writeTipState;",
   "export const longEnough = isLongReply;",
   "export const longScreens = LONG_SCREENS;",
+  "export const closes = closesItself;",
+  "export const tipLife = TIP_LIFETIME;",
+  "export const leftOf = whatIsLeft;",
+  "export const waits = tipWait;",
 ].join('\n');
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
    here, so its neighbours are stubbed; ChatToolbar itself is the real one. */
@@ -69,7 +73,7 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { page, toolbar, look, shift, glance, blink, doubleBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, glance, blink, doubleBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, leftOf, waits } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -193,6 +197,31 @@ test('the blink waits between 3 and 7.5 seconds, and is not a metronome', () => 
   assert.equal(blink(() => 0.5), 5250);
   assert.equal(blink(() => 1), 7500);
   assert.notEqual(blink(() => 0.1), blink(() => 0.2));
+});
+
+test('a tip closes itself; a cue waits for the person to close it', () => {
+  assert.equal(closes('tip'), true);
+  assert.equal(closes('cue'), false, 'a failed reply or a question is not on a clock');
+  assert.equal(tipLife, 9000);
+});
+
+test('the tip clock only ever loses time, and a long read lands it on zero', () => {
+  assert.equal(leftOf(tipLife, 0), tipLife);
+  assert.equal(leftOf(tipLife, 3200), tipLife - 3200);
+  assert.equal(leftOf(tipLife, tipLife), 0);
+  assert.equal(leftOf(tipLife, 30000), 0, 'a read longer than the tip does not go negative');
+  assert.equal(leftOf(tipLife, -500), tipLife, 'a clock that stepped backwards gives nothing away');
+  let left = tipLife;
+  for (const read of [1500, 4000, 900]) left = leftOf(left, read);
+  assert.equal(left, tipLife - 6400, 'three pauses add up to what one long pause would cost');
+});
+
+test('a tip is on the clock only while nobody is reading it, and a cue is never on it', () => {
+  assert.equal(waits(2, false, 5000), 5000, 'the time that was left, when the person has left it alone');
+  assert.equal(waits(2, true, 5000), null, 'the countdown holds while the pointer or the keyboard is on it');
+  assert.equal(waits(null, false, 5000), null, 'no tip on screen arms nothing; a cue is never on this clock');
+  assert.equal(waits(2, false, -10), 0, 'a countdown that already ran out closes at once, not at a negative wait');
+  assert.equal(closes('cue'), false, 'the cue is still closed by its reason, never by a clock');
 });
 
 test('a double blink draws its own two lids and pause each time', () => {
