@@ -129,6 +129,21 @@ export function EngineFirstRun({ onDone }: { onDone: () => void }) {
        github.com that will not answer) can never hold the interface. */
     const escape = <button type="button" className="firstrun__quiet" disabled={busy || running} onClick={onDone}>{tr('Skip for now')}</button>;
 
+    /* A computer that is never online: the folder is made where the files are and copied over. Words only, no button -
+       this card still downloads nothing and leaves the two ways above it as they are. */
+    const offline = info && !finished && !running && info.status !== 'installed' ? <div className="firstrun__notice" data-onboard="offline-bundle">
+        <details className="firstrun__offline">
+            <summary>{tr('No internet on this computer?')}</summary>
+            <p>{tr('A prepared offline bundle can bring this engine and a model’s files here. It is made on a computer that has them, with packaging/offline_bundle.py in Nostroma’s source, and copied over as one folder. Nothing is downloaded here.')}</p>
+            <ol>
+                <li>{tr('1. Check the folder on the computer that will use it: run verify_bundle.py from the bundle (Python 3.8 or newer). It ends with “bundle verified” when every file arrived whole.')}</li>
+                <li>{tr('2. Copy the bundle’s engine/<package> folder into %LOCALAPPDATA%\\Nostroma\\components\\engine on Windows, or ~/.local/share/nostroma/components/engine on Linux. Nostroma uses it at the next start.')}</li>
+                <li>{tr('3. The model stays in the bundle: in Models, choose “Use a local GGUF…” and pick the bundle’s model/<name> folder. Nothing is copied.')}</li>
+            </ol>
+            <p className="small muted">{tr('More in docs/OFFLINE.md, in Nostroma’s source.')}</p>
+        </details>
+    </div> : null;
+
     const card = cards[0] ?? info?.gpus?.[0];
     const engineFact = !info ? tr('Looking…')
         : info.status === 'installed' ? tr('Installed')
@@ -198,6 +213,7 @@ export function EngineFirstRun({ onDone }: { onDone: () => void }) {
             {job?.details ? <details className="error-detail"><summary className="small">{tr('Details')}</summary><pre className="small muted">{job.details}</pre></details> : null}
             <p className="small muted">{percent >= 100 ? tr('The file was downloaded. Continue tries the install again.') : tr('The download stopped. Continue picks it up where it stopped.')}</p></div> : null}
         {problem ? <div className="firstrun__notice"><p role="alert" className="small inline-error">{problem}</p></div> : null}
+        {offline}
         {actions ? <footer className="firstrun__actions">{actions}</footer> : null}
     </div>;
 }

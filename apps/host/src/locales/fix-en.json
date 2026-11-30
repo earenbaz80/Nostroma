@@ -251,5 +251,11 @@
  "fxpr1": "Picture reader",
  "fxpr2": "Nostroma's own (recommended)",
  "fxpr3": "llama.cpp's",
- "fxpr4": "Which program turns pictures into something the model can read. Nostroma's own is faster on most computers and reads very large pictures correctly; on a few graphics cards where it is still slower, Nostroma uses llama.cpp's by itself. Choose llama.cpp's if pictures look misread."
+ "fxpr4": "Which program turns pictures into something the model can read. Nostroma's own is faster on most computers and reads very large pictures correctly; on a few graphics cards where it is still slower, Nostroma uses llama.cpp's by itself. Choose llama.cpp's if pictures look misread.",
+ "fxof1": "No internet on this computer?",
+ "fxof2": "A prepared offline bundle can bring this engine and a model’s files here. It is made on a computer that has them, with packaging/offline_bundle.py in Nostroma’s source, and copied over as one folder. Nothing is downloaded here.",
+ "fxof3": "1. Check the folder on the computer that will use it: run verify_bundle.py from the bundle (Python 3.8 or newer). It ends with “bundle verified” when every file arrived whole.",
+ "fxof4": "2. Copy the bundle’s engine/<package> folder into %LOCALAPPDATA%\\Nostroma\\components\\engine on Windows, or ~/.local/share/nostroma/components/engine on Linux. Nostroma uses it at the next start.",
+ "fxof5": "3. The model stays in the bundle: in Models, choose “Use a local GGUF…” and pick the bundle’s model/<name> folder. Nothing is copied.",
+ "fxof6": "More in docs/OFFLINE.md, in Nostroma’s source."
 }
