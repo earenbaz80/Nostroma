@@ -12,7 +12,7 @@ const ENTRY = join(SRC, 'app', 'App.tsx');
 /** Screens that are not reached from the router. Each one says why, and the list has to match the tree exactly: deleting
  *  or routing the file fails this test until the line goes with it. */
 const KNOWN_UNROUTED = {
-  'screens/Tuning.tsx': 'the Engine screen was folded into the Model screen on 14 October 2026 (history/apps/host/docs/plans/09-multiple-models.md); nothing imports this file',
+  // Empty: the dead Engine screen (folded into the Model screen on 14 October 2026) was removed on 30 November 2026.
 };
 
 const key = file => relative(SRC, file).split(sep).join('/');
