@@ -1,5 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import type { ServerResponse } from 'node:http';
+
+/**
+ * A dead proxy target used to reach the app as a bare `500` with no body, and the
+ * app could only say "Request failed (500)". The host being off is the one failure
+ * in development that a sentence can fix, so the proxy names it and the command.
+ */
+const HOST_DOWN = 'The Node host is not running. Start it with npm run dev:host.';
 
 /**
  * Nostroma web shell.
@@ -30,6 +38,18 @@ export default defineConfig({
         target: process.env.NOSTROMA_HOST ?? 'http://127.0.0.1:8791',
         changeOrigin: true,
         ws: true,
+        /** Answer a connection the target refused as this sentence, in the shape
+         *  the client already reads (`{ error }`). A WebSocket upgrade has no
+         *  response to write to, so it is left to close on its own. */
+        configure(proxy) {
+          proxy.on('error', (_error, _request, response) => {
+            const res = response as ServerResponse | undefined;
+            if (!res || typeof res.writeHead !== 'function') return;
+            if (res.headersSent || res.writableEnded) return;
+            res.writeHead(503, { 'content-type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ error: HOST_DOWN, code: 'host-down' }));
+          });
+        },
       },
     },
   },
