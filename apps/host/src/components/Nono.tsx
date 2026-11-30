@@ -15,12 +15,13 @@ import { Icon } from './ui';
  * while the pair leans towards the pointer and towards the conversation while
  * someone types. It shows curiosity, thinking, a
  * happy squint, an "oops" or a wink as things happen. The button is the help:
- * each click moves to the next tip. The blink is irregular and always double
- * rather than a metronome, and each double has its own pace. It
+ * each click moves to the next tip. The blink is irregular rather than a
+ * metronome: one lid most of the time, a pair now and then, a slow one once in a
+ * while, and the wait between them drifting from short to long. It
  * can be dragged off its corner, and the
- * place it is left is remembered. The idle blink stops when motion is reduced;
- * the brief blinks that answer an event and the wink stay, because they carry
- * state, not motion.
+ * place it is left is remembered. With motion reduced the eyes stop travelling
+ * and the lid blinks as a fade instead of a squash — a face that never blinks
+ * reads as broken — and only the person's own Quiet switch stops the blink.
  */
 const tips = () => [
   tr('Run a shell block from an answer in the Workbench terminal, instead of copying it.'),
@@ -221,9 +222,36 @@ export function idleGlance(random: () => number = Math.random) {
   return { x: Number((dx * 5 * reach).toFixed(2)), y: Number((dy * 6.2 * reach).toFixed(2)) };
 }
 
-/** A blink arrives every 3 to 7.5 seconds; `random` is injectable for the test. */
+/**
+ * How long the eyes wait before an idle blink: short most of the time, medium
+ * now and then, and a longer rest once in a while. An even band between one low
+ * and one high value ticks like a metronome; a pause that sometimes runs long is
+ * what makes the next blink read as a person rather than as a timer. `random` is
+ * injectable for the test.
+ */
 export function nextBlinkDelay(random: () => number = Math.random) {
-  return Math.round(3000 + random() * 4500);
+  const draw = random();
+  if (draw < 0.7) return Math.round(2200 + random() * 2600);
+  if (draw < 0.9) return Math.round(5000 + random() * 3000);
+  return Math.round(9000 + random() * 5500);
+}
+
+/** One idle blink: how many lids it closes, how long each one takes, the pause between them. */
+export type IdleBlink = { lids: 1 | 2; first: number; second: number; gap: number };
+
+/**
+ * An idle blink, drawn whole. Most are a single lid; about one in three comes as
+ * a pair, with the pause measured from the first lid the way `blinkPattern` does
+ * it; and one in ten is slow, the half-lidded one that reads as tired. `random`
+ * is injectable for the test.
+ */
+export function idleBlink(random: () => number = Math.random): IdleBlink {
+  const kind = random();
+  const slow = kind > 0.9;
+  const pair = !slow && kind > 0.62;
+  const first = slow ? Math.round(170 + random() * 60) : Math.round(85 + random() * 55);
+  const second = Math.round(90 + random() * 50);
+  return { lids: pair ? 2 : 1, first, second, gap: first + Math.round(35 + random() * 55) };
 }
 
 /**
@@ -390,6 +418,10 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const [curious, setCurious] = useState(false);
   const [shift, setShift] = useState(readShift);
   const root = useRef<HTMLDivElement>(null);
+  /* The idle blink's own wait, reachable from the event blinks: a double blink
+     for an event restarts it, so the two rhythms never land on top of each
+     other. */
+  const restartIdle = useRef<(() => void) | null>(null);
   const face = useRef<HTMLButtonElement>(null);
   const drag = useRef<Drag | null>(null);
   const dragged = useRef(false);
@@ -497,6 +529,11 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     const pattern = blinkPattern();
     blinkOnce(pattern.first);
     later(() => blinkOnce(pattern.second), pattern.first + pattern.gap);
+    /* The event's pair takes the turn. Starting the idle wait again from here is
+       what keeps a blink of its own off the heels of the second lid: without it
+       the idle timer kept running through the pair and a blink could land a few
+       hundred milliseconds later, which reads as four lids in a row. */
+    restartIdle.current?.();
   }
 
   function winkOnce() {
@@ -515,24 +552,38 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     };
   }, []);
 
+  /* The blink keeps going when the system asks for less motion: the lid still
+     comes down, as a fade in the stylesheet instead of a squash, so the eyes go
+     on saying they are awake without anything travelling. Only the person's own
+     Quiet switch stops it, because that one is about Nono, not about motion. */
   useEffect(() => {
-    if (still()) return;
+    if (quiet) return;
     let stopped = false;
     let pending = 0;
     const schedule = () => {
       pending = later(() => {
         if (stopped) return;
-        /* Every idle blink is a double. Its two lids and the pause between them
-           are drawn again on each one, so the rhythm stays irregular. */
-        const pattern = blinkPattern();
-        blinkOnce(pattern.first);
-        later(() => { if (!stopped) blinkOnce(pattern.second); }, pattern.first + pattern.gap);
+        /* One blink, drawn whole: a single lid most of the time, a pair now and
+           then, a slow one once in a while. Nothing about it repeats, so the
+           rhythm never settles into a tick. */
+        const episode = idleBlink();
+        blinkOnce(episode.first);
+        if (episode.lids === 2) later(() => { if (!stopped) blinkOnce(episode.second); }, episode.first + episode.gap);
         schedule();
       }, nextBlinkDelay());
+    };
+    /* The wait, from now: an event double blink calls this so its pair is not
+       followed straight away by the idle one. */
+    restartIdle.current = () => {
+      if (stopped) return;
+      window.clearTimeout(pending);
+      timers.current.delete(pending);
+      schedule();
     };
     schedule();
     return () => {
       stopped = true;
+      restartIdle.current = null;
       window.clearTimeout(pending);
       timers.current.delete(pending);
     };
