@@ -16,9 +16,9 @@
  * Requires the dev server. Exits non-zero if anything falls below WCAG AA.
  */
 import { chromium } from 'playwright-core';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { envVar } from '../server/env-compat.mjs';
 import { installColour } from './colour.mjs';
@@ -77,7 +77,10 @@ const PROBE = () => {
     probe('accent badge', '.st-pill--accent, .st-badge--generating', 13),
     probe('table header', '.st-table th', 11),
     probe('mono code', '.mono', 13),
-    probe('file preview', '.filepreview__body', 13),
+    /* The file preview is the dock's Files pane: `.filepreview__body` belonged to
+       the workspace detail panel, which no component renders any more, so this
+       row was always null and the filter below dropped it in silence. */
+    probe('file preview', '.files__text', 11),
     /* The accent-filled surfaces in dark mode are the same two elements as
        `primary button` and `user bubble` above: probing them again under another
        label printed the same number twice. */
@@ -182,6 +185,25 @@ async function nonText(theme) {
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 let failures = 0;
 
+/* The folder the file preview opens. The app's own can be empty - a fresh
+   install's is - so the probe brings one with a file, registers it with the host
+   the way the app does, and takes it away again after the last theme. */
+const madeDir = mkdtempSync(join(tmpdir(), 'contrast-file-'));
+writeFileSync(
+  join(madeDir, 'notes.md'),
+  `# Notes\n\n${['A line long enough to have to wrap:', ...Array(14).fill('word')].join(' ')}\n\ndef greet(name):\n    return f"hello, {name}"\n`,
+);
+const madeAnswer = await fetch(`${BASE}/api/workspaces`, {
+  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: madeDir }),
+});
+const madeSaved = await madeAnswer.json().catch(() => null);
+const FILE_WORKSPACE = madeSaved?.id ? madeSaved.name : '';
+const dropMade = async () => {
+  if (madeSaved?.id) await fetch(`${BASE}/api/workspaces/${encodeURIComponent(madeSaved.id)}`, { method: 'DELETE' }).catch(() => { });
+  rmSync(madeDir, { recursive: true, force: true });
+};
+if (!FILE_WORKSPACE) console.log(`\nthe host would not take a workspace for the file preview: ${madeSaved?.error ?? madeAnswer.status}`);
+
 async function measure(theme, hoverSelector, view) {
   const page = await browser.newPage({ viewport: { width: 1512, height: 1110 } });
   const errors = [];
@@ -199,18 +221,28 @@ async function measure(theme, hoverSelector, view) {
     await page.keyboard.press('Enter');
     await page.waitForTimeout(6200);
   }
-  if (view === 'workspace') {
-    /* The file preview renders on the kit's dark code surface. It inherited
-       that background but overrode the text colour with the light theme's ink,
-       giving #303030 on #1b1f23 — a ratio of 1.26, where body text needs 4.5.
-       Nothing measured it, because the probe only ever visited Chat. */
-    await page.goto(`${BASE}/#/workspace`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(1600);
-    await page.evaluate(() => {
-      const file = [...document.querySelectorAll('.treerow')].find((r) => r.dataset.kind === 'file');
-      file?.click();
-    });
-    await page.waitForTimeout(1200);
+  if (view === 'files') {
+    /* The dock's Files pane, on the folder made above, is the only place a file
+       is read today. It opens through its own store, so the page is reloaded with
+       that store set, and the file is clicked the way a person opens one. */
+    await page.evaluate(() => localStorage.setItem('nostroma.workbench.v1', JSON.stringify({ open: true, tab: 'files' })));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(900);
+    await page.locator('#workbench-tab-files').click();
+    await page.waitForSelector('#workbench-pane-files .files__split', { state: 'visible', timeout: 15000 });
+    const trigger = page.locator('#workbench-pane-files [aria-label="Workspace"]');
+    if (await trigger.count() && FILE_WORKSPACE) {
+      await trigger.click();
+      await page.waitForTimeout(300);
+      const option = page.locator(`[role="option"]:has-text("${FILE_WORKSPACE}")`).first();
+      if (await option.count()) { await option.click(); await page.waitForTimeout(800); }
+    }
+    const row = page.locator('#workbench-pane-files .files__row:not(.files__row--dir)').first();
+    if (await row.count()) {
+      await row.click();
+      await page.waitForSelector('#workbench-pane-files .files__text', { timeout: 8000 });
+      await page.waitForTimeout(200);
+    }
   }
   if (hoverSelector) {
     await page.hover(hoverSelector);
@@ -249,7 +281,7 @@ for (const theme of ['light', 'dark']) {
     console.log(`  page errors: ${nt.errors.join('; ')}`);
   }
 
-  for (const view of ['chrome', 'conversation', 'workspace']) {
+  for (const view of ['chrome', 'conversation', 'files']) {
     const { results, errors } = await measure(theme, null, view);
     console.log(`\n${theme} · ${view}`);
     for (const r of results) {
@@ -262,6 +294,8 @@ for (const theme of ['light', 'dark']) {
     }
   }
 }
+
+await dropMade();
 
 // Hover is where the kit's primary button used to fail.
 /**
