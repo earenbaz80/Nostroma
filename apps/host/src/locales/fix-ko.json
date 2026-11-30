@@ -251,5 +251,11 @@
  "fxpr1": "이미지 읽기",
  "fxpr2": "Nostroma 자체 리더 (권장)",
  "fxpr3": "llama.cpp의 리더",
- "fxpr4": "이미지를 모델이 읽을 수 있는 형태로 바꾸는 프로그램을 고릅니다. Nostroma 자체 리더는 대부분의 컴퓨터에서 더 빠르고 아주 큰 이미지도 정확하게 읽습니다. 아직 더 느린 일부 그래픽 카드에서는 Nostroma가 알아서 llama.cpp의 리더를 사용합니다. 이미지를 잘못 읽는 것 같으면 llama.cpp의 리더를 선택하세요."
+ "fxpr4": "이미지를 모델이 읽을 수 있는 형태로 바꾸는 프로그램을 고릅니다. Nostroma 자체 리더는 대부분의 컴퓨터에서 더 빠르고 아주 큰 이미지도 정확하게 읽습니다. 아직 더 느린 일부 그래픽 카드에서는 Nostroma가 알아서 llama.cpp의 리더를 사용합니다. 이미지를 잘못 읽는 것 같으면 llama.cpp의 리더를 선택하세요.",
+ "fxof1": "이 컴퓨터에 인터넷이 없나요?",
+ "fxof2": "미리 준비한 오프라인 번들이 이 엔진과 모델 파일을 여기로 가져올 수 있습니다. 파일이 있는 컴퓨터에서 Nostroma 소스의 packaging/offline_bundle.py 로 만들고, 하나의 폴더로 복사합니다. 여기서는 아무것도 내려받지 않습니다.",
+ "fxof3": "1. 사용할 컴퓨터에서 폴더를 확인하세요. 번들 안의 verify_bundle.py 를 실행합니다(Python 3.8 이상). 모든 파일이 온전히 도착하면 “bundle verified”로 끝납니다.",
+ "fxof4": "2. 번들의 engine/<package> 폴더를 Windows에서는 %LOCALAPPDATA%\\Nostroma\\components\\engine, Linux에서는 ~/.local/share/nostroma/components/engine 으로 복사하세요. Nostroma가 다음 시작 때 사용합니다.",
+ "fxof5": "3. 모델은 번들에 그대로 둡니다. Models에서 “Use a local GGUF…”를 선택하고 번들의 model/<name> 폴더를 고르세요. 아무것도 복사되지 않습니다.",
+ "fxof6": "자세한 내용은 Nostroma 소스의 docs/OFFLINE.md 에 있습니다."
 }

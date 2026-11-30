@@ -251,5 +251,11 @@
  "fxpr1": "图片读取器",
  "fxpr2": "Nostroma 自带（推荐）",
  "fxpr3": "llama.cpp 的读取器",
- "fxpr4": "决定由哪个程序把图片转换成模型能读懂的内容。Nostroma 自带的读取器在大多数电脑上更快，并能正确读取非常大的图片；在少数它仍然较慢的显卡上，Nostroma 会自动改用 llama.cpp 的读取器。如果图片内容被读错，请选择 llama.cpp 的读取器。"
+ "fxpr4": "决定由哪个程序把图片转换成模型能读懂的内容。Nostroma 自带的读取器在大多数电脑上更快，并能正确读取非常大的图片；在少数它仍然较慢的显卡上，Nostroma 会自动改用 llama.cpp 的读取器。如果图片内容被读错，请选择 llama.cpp 的读取器。",
+ "fxof1": "这台电脑没有网络？",
+ "fxof2": "预先准备好的离线包可以把这个引擎和模型的文件带到这里。它在已经有这些文件的电脑上用 Nostroma 源码里的 packaging/offline_bundle.py 制作，然后作为一个文件夹复制过来。这里不会下载任何东西。",
+ "fxof3": "1. 在使用它的电脑上检查这个文件夹：运行离线包里的 verify_bundle.py（需要 Python 3.8 或更新版本）。每个文件都完整到达时，它会以“bundle verified”结束。",
+ "fxof4": "2. 把离线包里的 engine/<package> 文件夹复制到 Windows 的 %LOCALAPPDATA%\\Nostroma\\components\\engine，或 Linux 的 ~/.local/share/nostroma/components/engine。Nostroma 会在下次启动时使用它。",
+ "fxof5": "3. 模型留在离线包里：在 Models 中选择“Use a local GGUF…”，再选择离线包里的 model/<name> 文件夹。不会复制任何东西。",
+ "fxof6": "更多内容见 Nostroma 源码中的 docs/OFFLINE.md。"
 }

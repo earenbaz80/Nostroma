@@ -115,6 +115,11 @@ someone built themselves: Control checks its files at every start, so a changed 
    - **The Terminal:** `nostroma launch --model-path "<bundle>/model/<name>"`.
    - **Docker:** `-e MODEL_PATH=/models -v "<bundle>/model/<name>":/models:ro` ([DOCKER.md](DOCKER.md#files-you-already-have)).
 
+When the app starts on a computer with no engine, that same card offers this path too: a **No internet on this
+computer?** line (under the sheet) with these three steps — run the bundle's `verify_bundle.py`, copy `engine/<package>`
+into the components folder, and pick the bundle's `model/<name>` in Models. It only reads; nothing there downloads or
+starts a job, and the Download and **I already have the file…** buttons stay where they are.
+
 The new engine is used at the next start of the app or the Terminal. With several engines installed, Settings → Engine
 (or `nostroma components use`) picks one.
 

@@ -251,5 +251,11 @@
  "fxpr1": "画像読み取り",
  "fxpr2": "Nostroma 独自（推奨）",
  "fxpr3": "llama.cpp のもの",
- "fxpr4": "画像をモデルが読める形に変換するプログラムを選びます。Nostroma 独自のものはほとんどのコンピューターで速く、非常に大きな画像も正しく読み取ります。まだ遅い一部のグラフィックカードでは、Nostroma が自動的に llama.cpp のものを使います。画像の読み違いがある場合は llama.cpp のものを選んでください。"
+ "fxpr4": "画像をモデルが読める形に変換するプログラムを選びます。Nostroma 独自のものはほとんどのコンピューターで速く、非常に大きな画像も正しく読み取ります。まだ遅い一部のグラフィックカードでは、Nostroma が自動的に llama.cpp のものを使います。画像の読み違いがある場合は llama.cpp のものを選んでください。",
+ "fxof1": "このコンピューターにインターネットがない場合",
+ "fxof2": "準備済みのオフラインバンドルで、このエンジンとモデルのファイルをここへ運べます。ファイルがあるコンピューターで、Nostroma のソースにある packaging/offline_bundle.py を使って作り、1 つのフォルダーとしてコピーします。ここでは何もダウンロードしません。",
+ "fxof3": "1. 使うコンピューターでフォルダーを確認します。バンドル内の verify_bundle.py を実行します（Python 3.8 以降）。すべてのファイルが完全に届いていれば「bundle verified」で終わります。",
+ "fxof4": "2. バンドルの engine/<package> フォルダーを、Windows では %LOCALAPPDATA%\\Nostroma\\components\\engine、Linux では ~/.local/share/nostroma/components/engine にコピーします。Nostroma は次回の起動でそれを使います。",
+ "fxof5": "3. モデルはバンドルに残ります。Models で「Use a local GGUF…」を選び、バンドルの model/<name> フォルダーを指定します。何もコピーされません。",
+ "fxof6": "詳しくは Nostroma のソースにある docs/OFFLINE.md をご覧ください。"
 }

@@ -251,5 +251,11 @@
  "fxpr1": "Lector de imágenes",
  "fxpr2": "El de Nostroma (recomendado)",
  "fxpr3": "El de llama.cpp",
- "fxpr4": "Qué programa convierte las imágenes en algo que el modelo puede leer. El de Nostroma es más rápido en la mayoría de los ordenadores y lee bien imágenes muy grandes; en algunas tarjetas gráficas donde todavía es más lento, Nostroma usa por sí solo el de llama.cpp. Elija el de llama.cpp si las imágenes se leen mal."
+ "fxpr4": "Qué programa convierte las imágenes en algo que el modelo puede leer. El de Nostroma es más rápido en la mayoría de los ordenadores y lee bien imágenes muy grandes; en algunas tarjetas gráficas donde todavía es más lento, Nostroma usa por sí solo el de llama.cpp. Elija el de llama.cpp si las imágenes se leen mal.",
+ "fxof1": "¿Sin internet en este equipo?",
+ "fxof2": "Un paquete sin conexión preparado puede traer este motor y los archivos de un modelo hasta aquí. Se arma en un equipo que ya los tiene, con packaging/offline_bundle.py en el código fuente de Nostroma, y se copia como una sola carpeta. Aquí no se descarga nada.",
+ "fxof3": "1. Revisa la carpeta en el equipo que la va a usar: ejecuta verify_bundle.py desde el paquete (Python 3.8 o posterior). Termina con «bundle verified» cuando cada archivo llegó completo.",
+ "fxof4": "2. Copia la carpeta engine/<package> del paquete en %LOCALAPPDATA%\\Nostroma\\components\\engine en Windows, o en ~/.local/share/nostroma/components/engine en Linux. Nostroma la usa en el próximo arranque.",
+ "fxof5": "3. El modelo se queda en el paquete: en Models, elige «Use a local GGUF…» y selecciona la carpeta model/<name> del paquete. No se copia nada.",
+ "fxof6": "Más detalles en docs/OFFLINE.md, en el código fuente de Nostroma."
 }
