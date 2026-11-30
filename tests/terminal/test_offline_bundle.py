@@ -201,9 +201,10 @@ class OfflineBundleTests(unittest.TestCase):
         self.assertFalse(list((archive_bundle / "engine").glob("*.entry.json")))
         offline_bundle.verify(archive_bundle, say=self.quiet)
 
-    def test_the_bundle_carries_a_check_that_needs_only_python(self):
+    def test_the_bundle_carries_the_packaging_verifier_byte_for_byte(self):
         verifier = self.bundle / offline_bundle.PORTABLE
         self.assertTrue(verifier.is_file())
+        self.assertEqual(verifier.read_bytes(), (ROOT / "packaging" / offline_bundle.PORTABLE).read_bytes())
         done = subprocess.run([sys.executable, str(verifier)], capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr or done.stdout)
         self.assertIn("bundle verified", done.stdout)
