@@ -245,10 +245,17 @@ The evidence for this document is the running app, not the source:
 - `npm run typecheck` and `npm run build` both clean.
 - Every tour run reports **no console errors**.
 
-Two checks are scripted rather than eyeballed, so they can be re-run after any
+Three checks are scripted rather than eyeballed, so they can be re-run after any
 change: an off-scale audit over `app.css` (radii, type sizes, shadows, literal
-colours, gradients) and a contrast probe that composites translucent tints and
-measures each interactive state separately. Both are described in §2 and §4.
+colours, gradients), a contrast probe that composites translucent tints and
+measures each interactive state separately, and `tests/palette-contrast.test.mjs`
+(`node --test tests/palette-contrast.test.mjs`), which reads the stylesheets in
+cascade order and holds every control pair to its threshold: 4.5:1 for the
+primary button and the four status badges, 3:1 for the switch knob, the status
+dot and the focus ring — in the amber default and the four `data-skin` palettes,
+light and dark. The first two are described in §2 and §4; the third runs with
+`npm test` and prints one line per pairing, so a palette change shows both
+whether it passed and by how much.
 
 ## 5. Detail pass
 
