@@ -1,6 +1,6 @@
 # Set up Nostroma for a user
 
-Use this guide when a user asks an AI agent to install Nostroma (version 0.2.16). There are two release routes. Pick
+Use this guide when a user asks an AI agent to install Nostroma (version 0.2.16). There are three release routes. Pick
 one; do not start from a source checkout.
 
 - **The Terminal and `nostroma launch`** (below). This is the route for an agent that has a shell.
@@ -9,6 +9,8 @@ one; do not start from a source checkout.
   [latest release](https://github.com/earenbaz80/Nostroma/releases/latest). The installers carry no
   engine: on first start the app shows the engine for the user's graphics card and downloads it, or installs a file the
   user already has ("I already have the file"). Details: [INSTALL.md](INSTALL.md).
+- **A computer with no internet.** One folder can carry the engine package and the model's files, checked and
+  installed from there ([OFFLINE.md](OFFLINE.md)). The other two routes download, so neither finishes on that machine.
 
 Model availability, provider preference and API details are in [AI_REFERENCE.md](AI_REFERENCE.md).
 
@@ -23,6 +25,28 @@ Model availability, provider preference and API details are in [AI_REFERENCE.md]
   beyond localhost and explain any deliberate use of `--no-api-key`.
 - Explain substantial downloads and follow the user's existing authorization and network/storage constraints.
   Do not install drivers or system build tools as an unannounced side effect of a normal Terminal install.
+
+## No internet on the target computer: use an offline bundle
+
+The other two routes download the engine and the model, so neither finishes on a machine that is never online. Prepare an
+**offline bundle** where the files already are, then copy one folder over: the engine package for the target machine's
+graphics card, one model's GGUF files, a manifest with every file's SHA-256, and a check that needs only Python. Making a
+bundle needs a source checkout; the target computer does not.
+
+```sh
+python packaging/offline_bundle.py build --engine <components>/engine/<package> --model <the model folder> --out <bundle>
+python packaging/offline_bundle.py verify <bundle>     # also reads the engine package's own manifest
+python packaging/offline_bundle.py install <bundle>    # or copy <bundle>/engine/<package> into <components>/engine/
+```
+
+On the target computer, run `<bundle>/verify_bundle.py` first (Python 3.8 or newer, nothing else), then install the engine
+and point Nostroma at `<bundle>/model/<name>`: **Models → "Use a local GGUF…"** in the app, or
+`nostroma launch --model-path` in the Terminal. Nothing is downloaded, and the model files stay in the bundle.
+
+Say these limits plainly: a bundle carries **one engine package (one card) and one model**; it installs no graphics
+driver; and its manifest is a transfer check, not a signature. The signature that the app's "I already have the file"
+button and `nostroma update` require is the one inside the engine package's `engine-component.json`, which Control also
+checks at every start. Full flow, paths and the Docker form: [OFFLINE.md](OFFLINE.md).
 
 ## 2. Install the Terminal
 
