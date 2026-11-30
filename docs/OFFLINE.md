@@ -20,7 +20,7 @@ second model is a second bundle (or the same folder with `model/<name>` copied i
     <bundle>/
         nostroma-offline-bundle.json      the bundle manifest: every file's SHA-256 and size, and one digest
         README.txt                        what to do with the folder, printed for the person who gets it
-        verify_bundle.py                  the check below, for a computer with Python and nothing else
+        verify_bundle.py                  a copy of packaging/verify_bundle.py: the check below, Python only
         engine/<package>/                 the engine package as it was built
             engine-component.json        its own manifest (packaging/ENGINE-COMPONENT.md)
         engine/<package>.tar.gz          only with --archive: the same package as the release asset
@@ -56,7 +56,8 @@ the folder if it travels: both checks report it when the manifest changed.
 
 ## Checking a bundle where it is used
 
-The bundle carries its own check. It needs Python 3.8 or newer and nothing else — no checkout, no Nostroma files:
+The bundle carries its own check, copied byte for byte from `packaging/verify_bundle.py`. It needs Python 3.8 or newer and
+nothing else — no checkout, no Nostroma files:
 
 ```sh
 python "/path/to/nostroma-offline-0.1.62-cuda13/verify_bundle.py"

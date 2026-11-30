@@ -12,6 +12,7 @@ What a bundle holds (one engine package and one model, for one computer's graphi
 
     <bundle>/nostroma-offline-bundle.json      the bundle manifest: every file's SHA-256 and size, and one digest
     <bundle>/README.txt                        what to do with the folder, in plain words
+    <bundle>/verify_bundle.py                  a copy of packaging/verify_bundle.py: the transfer check, Python only
     <bundle>/engine/<package>/                 the engine package exactly as package_engine.py wrote it
         engine-component.json                  its own manifest (see packaging/ENGINE-COMPONENT.md)
     <bundle>/engine/<package>.tar.gz           only with --archive: the same package as the release asset, for the app's
@@ -91,81 +92,15 @@ def _digest(body: dict) -> str:
     return hashlib.sha256(_canonical(body)).hexdigest()
 
 
-#: The check that travels in the bundle: the receiving computer may have no checkout and no Nostroma Control on its
-#: PATH, so this one needs Python and nothing else. It covers the transfer (the manifest's digest and every file's
-#: size and SHA-256). The engine package's own manifest is checked by Control at every start.
-_PORTABLE_SOURCE = '''#!/usr/bin/env python3
-"""Check this folder against nostroma-offline-bundle.json. Python 3.8 or newer, nothing else.
-
-    python verify_bundle.py [the bundle folder]
-
-It recomputes the manifest's digest and hashes every file it lists, so a file that was cut short, changed or left behind
-by the copy is named. It does not replace the engine package's own check: Nostroma checks every file of the package
-against engine-component.json when the engine starts.
-"""
-import hashlib
-import json
-import sys
-from pathlib import Path
-
-MANIFEST = "nostroma-offline-bundle.json"
-BLOCK = 1 << 20
-
-
-def sha256(path):
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(BLOCK), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def main(argv=None):
-    root = Path(argv[0]) if argv else Path(__file__).resolve().parent
-    try:
-        manifest = json.loads((root / MANIFEST).read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError) as exc:
-        print("error: %s cannot be read (%s)" % (root / MANIFEST, type(exc).__name__))
-        return 1
-    body = {key: value for key, value in manifest.items() if key != "digest"}
-    digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
-    if manifest.get("digest") != digest:
-        print("error: the bundle manifest itself changed (its digest is %s)" % digest[:12])
-        return 1
-    listed = {item["path"]: item for item in manifest.get("files") or []}
-    here = set()
-    for path in root.rglob("*"):
-        if path.is_file() and not path.is_symlink():
-            rel = path.relative_to(root).as_posix()
-            if rel == MANIFEST or any(part.startswith(".") for part in rel.split("/")):
-                continue
-            here.add(rel)
-    for rel in sorted(listed):
-        path = root / rel
-        if rel not in here:
-            print("error: %s is missing" % rel)
-            return 1
-        size = path.stat().st_size
-        if size != listed[rel].get("bytes"):
-            print("error: %s is %d bytes, the manifest says %s" % (rel, size, listed[rel].get("bytes")))
-            return 1
-        if sha256(path) != listed[rel].get("sha256"):
-            print("error: %s does not match its recorded SHA-256" % rel)
-            return 1
-    extra = sorted(here - set(listed))
-    if extra:
-        print("error: %s is in the folder and not in the manifest" % extra[0])
-        return 1
-    engine = manifest.get("engine") or {}
-    model = manifest.get("model") or {}
-    print("bundle verified: engine %s %s, model %s (%s files)"
-          % (engine.get("component"), engine.get("version"), model.get("name"), model.get("files")))
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
-'''
+def _portable_source() -> Path:
+    """`packaging/verify_bundle.py`, the check that travels in the bundle: the receiving computer may have no
+    checkout and no Nostroma Control on its PATH, so that file needs Python and nothing else. It covers the
+    transfer (the manifest's digest and every file's size and SHA-256); the engine package's own manifest is
+    checked by Control at every start."""
+    path = Path(__file__).with_name(PORTABLE)
+    if not path.is_file():
+        raise BundleProblem(f"{path} is missing; a bundle carries it for the computer that has no checkout")
+    return path
 
 
 # ----------------------------------------------------------------------------------------------- files on disk
@@ -292,7 +227,7 @@ def build(engine: Path, model: Path, out: Path, *, name: str | None = None, arch
         "model": {"name": model_name, "directory": model_rel, "files": len(model_files),
                   "bytes": sum(path.stat().st_size for path in model_files)},
     }
-    (out / PORTABLE).write_text(_PORTABLE_SOURCE, encoding="utf-8", newline="\n")
+    shutil.copy2(_portable_source(), out / PORTABLE)   # byte for byte: the bundle runs the file read and checked here
     (out / README).write_text(_readme(out, manifest_body), encoding="utf-8", newline="\n")
     files = _walk(out)
     manifest_body["files"] = [files[rel] for rel in sorted(files)]
