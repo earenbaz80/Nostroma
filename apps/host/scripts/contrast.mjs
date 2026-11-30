@@ -13,7 +13,9 @@
  * primary button passes at rest and fails on hover, which a single measurement
  * would have missed.
  *
- * Requires the dev server. Exits non-zero if anything falls below WCAG AA.
+ * Requires the dev server. Exits non-zero if anything falls below WCAG AA, or
+ * if a required pairing never rendered: a row with no element to measure is a
+ * gap in the evidence, not a pass.
  */
 import { chromium } from 'playwright-core';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,6 +27,12 @@ import { installColour } from './colour.mjs';
 import { NONO_THEMES, measureNono, openNonoStage } from './nono-states.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
+
+/** Rows the probe must actually measure. A row whose selector found nothing used
+ *  to be dropped by the filter below, and a dropped row reads like a pass: with
+ *  no engine the badge and the pill never render, so those pairs were never
+ *  checked. Now they fail and say why. */
+const REQUIRED = new Set(['generating badge', 'accent pill']);
 
 const executablePath = requireChromium();
 
@@ -54,7 +62,7 @@ const PROBE = () => {
   };
   const probe = (label, sel, size) => {
     const el = document.querySelector(sel);
-    if (!el) return null;
+    if (!el) return { label, missing: true };
     const px = size ?? parseFloat(getComputedStyle(el).fontSize);
     const bg = bgOf(el);
     const f0 = parse(getComputedStyle(el).color);
@@ -74,7 +82,8 @@ const PROBE = () => {
     probe('sidebar group label', '.navgroup__label', 11),
     probe('user bubble', '.st-msg--user .st-bubble'),
     probe('assistant bubble', '.st-msg--assistant .st-bubble'),
-    probe('accent badge', '.st-pill--accent, .st-badge--generating', 13),
+    probe('generating badge', '.st-badge--generating', 13),
+    probe('accent pill', '.st-pill--accent', 13),
     probe('table header', '.st-table th', 11),
     probe('mono code', '.mono', 13),
     /* The file preview is the dock's Files pane: `.filepreview__body` belonged to
@@ -113,8 +122,28 @@ const PROBE = () => {
  * The distinction matters because a probe that fails on things WCAG does not
  * require is a probe people learn to ignore — and then it catches nothing.
  */
+/** Put the app in a theme the way its own store does: prefs.theme in
+ *  localStorage, then a reload, which is what Settings writes. Returns what the
+ *  document ended up with, so a run can be checked against what it asked for. */
+async function applyTheme(page, theme) {
+  await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
+  await page.evaluate(value => {
+    const key = 'nostroma.prefs.v2';
+    let prefs = {};
+    try { prefs = JSON.parse(localStorage.getItem(key) ?? '{}') ?? {}; } catch { prefs = {}; }
+    localStorage.setItem(key, JSON.stringify({ ...prefs, theme: value }));
+  }, theme);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(900);
+  return page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme ?? '',
+    skin: document.documentElement.dataset.skin ?? '',
+  }));
+}
+
 async function nonText(theme) {
   const page = await browser.newPage({ viewport: { width: 1512, height: 1110 } });
+  const applied = await applyTheme(page, theme);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const rows = [];
@@ -122,13 +151,6 @@ async function nonText(theme) {
   for (const route of ['chat', 'models', 'tuning', 'settings', 'serving', 'skills']) {
     await page.goto(`${BASE}/#/${route}`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1000);
-    if (theme === 'dark') {
-      const t = await page.$('button[title="Switch to dark mode"]');
-      if (t) {
-        await t.click();
-        await page.waitForTimeout(350);
-      }
-    }
     // Drive the keyboard so a real focus ring renders rather than a simulated one.
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
@@ -179,7 +201,7 @@ async function nonText(theme) {
     boundaries.push(...info.map((r) => ({ ...r, route })));
   }
   await page.close();
-  return { rows, boundaries, errors };
+  return { rows, boundaries, errors, applied };
 }
 
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
@@ -208,11 +230,12 @@ async function measure(theme, hoverSelector, view) {
   const page = await browser.newPage({ viewport: { width: 1512, height: 1110 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1200);
-  if (theme === 'dark') {
-    await page.click('button[title="Switch to dark mode"]');
-    await page.waitForTimeout(500);
+  await applyTheme(page, theme);
+  if (view === 'models') {
+    /* The status pill lives here: NativeModels renders Loaded or Downloaded on
+       the model rows, so the shell's chat screen never has one. */
+    await page.goto(`${BASE}/#/models`, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(1400);
   }
   if (view === 'conversation') {
     await page.click('button.nav-new');
@@ -257,9 +280,23 @@ async function measure(theme, hoverSelector, view) {
   return { results, errors };
 }
 
-for (const theme of ['light', 'dark']) {
-  const nt = await nonText(theme);
-  console.log(`\n${theme} · non-text contrast (WCAG 1.4.11, enforced at 3:1)`);
+/** The five palettes the store can switch to, plus the two plain themes. A skin
+ *  is measured on the shell alone: the button, the badge and the pill live
+ *  there, and sending a conversation per skin would triple the run without
+ *  adding a pairing. */
+const RUNS = [
+  { name: 'light', theme: 'light', views: ['chrome', 'models', 'conversation', 'files'] },
+  { name: 'dark', theme: 'dark', views: ['chrome', 'models', 'conversation', 'files'] },
+  ...['matrix', 'solarized', 'commander', 'eink'].map(theme => ({ name: theme, theme, views: ['chrome', 'models'] })),
+];
+
+for (const run of RUNS) {
+  const nt = await nonText(run.theme);
+  console.log(`\n${run.name} · non-text contrast (WCAG 1.4.11, enforced at 3:1)`);
+  if (nt.applied && nt.applied.theme !== run.theme && nt.applied.skin !== run.theme) {
+    failures += 1;
+    console.log(`  the app reported theme ${nt.applied.theme || '(none)'} / skin ${nt.applied.skin || '(none)'} instead of ${run.theme}`);
+  }
   const seen = new Set();
   for (const r of nt.rows) {
     if (seen.has(r.label)) continue;
@@ -281,10 +318,13 @@ for (const theme of ['light', 'dark']) {
     console.log(`  page errors: ${nt.errors.join('; ')}`);
   }
 
-  for (const view of ['chrome', 'conversation', 'files']) {
-    const { results, errors } = await measure(theme, null, view);
-    console.log(`\n${theme} · ${view}`);
+  const found = new Set();
+  for (const view of run.views) {
+    const { results, errors } = await measure(run.theme, null, view);
+    console.log(`\n${run.name} · ${view}`);
     for (const r of results) {
+      if (r.missing) continue;
+      found.add(r.label);
       if (!r.pass) failures += 1;
       console.log(`  ${String(r.ratio).padStart(6)}  need ${r.need}  ${r.pass ? 'PASS' : 'FAIL'}  ${r.label} (${r.px}px)`);
     }
@@ -292,6 +332,11 @@ for (const theme of ['light', 'dark']) {
       failures += errors.length;
       console.log(`  page errors: ${errors.join('; ')}`);
     }
+  }
+  for (const label of REQUIRED) {
+    if (found.has(label)) continue;
+    failures += 1;
+    console.log(`       —  need —      FAIL  ${label}: not rendered in any view, so it could not be measured (the pill needs a loaded model; the badge needs a generation in progress)`);
   }
 }
 
@@ -307,16 +352,13 @@ await dropMade();
  * hairline and its shadow, the way Apple's light-mode tinted controls are. So
  * light asserts the *border* is present and visibly differs from the page —
  * which is exactly the thing that broke when the border was mistakenly bound to
- * the white specular token.
+ * the white specular token. A skin can put the page and the fill on the same
+ * brightness (commander's blue page is as light as the tint), so either the
+ * fill or the edge may carry the definition.
  */
 async function fillVsPage(theme) {
   const page = await browser.newPage({ viewport: { width: 1512, height: 1110 } });
-  await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1300);
-  if (theme === 'dark') {
-    await page.click('button[title="Switch to dark mode"]');
-    await page.waitForTimeout(500);
-  }
+  const applied = await applyTheme(page, theme);
   await installColour(page);
   const out = await page.evaluate(() => {
     const { parse, over, lum, ratio } = window.nostromaColour;
@@ -346,24 +388,25 @@ async function fillVsPage(theme) {
     };
   });
   await page.close();
-  return out;
+  return out ? { ...out, dark: applied.theme === 'dark', applied } : null;
 }
 
-for (const theme of ['light', 'dark']) {
-  const r = await fillVsPage(theme);
+for (const run of RUNS) {
+  const r = await fillVsPage(run.theme);
   if (!r) continue;
-  if (theme === 'dark') {
-    const ok = r.ratio >= 1.5;
+  if (r.dark) {
+    const edge = r.borderWidth >= 1 && r.borderDelta >= 10;
+    const ok = r.ratio >= 1.5 || edge;
     if (!ok) failures += 1;
     console.log(
-      `\ndark · primary fill vs page\n  ${String(r.ratio).padStart(6)}  need 1.5  ${ok ? 'PASS' : 'FAIL'}  fill separates from the page (luminance ${r.luminance})`,
+      `\n${run.name} · primary fill vs page\n  ${String(r.ratio).padStart(6)}  need 1.5  ${ok ? 'PASS' : 'FAIL'}  fill separates from the page (luminance ${r.luminance}); edge ${r.borderDelta}, ${r.borderWidth}px`,
     );
   } else {
     // Light: the hairline carries the definition, not the fill.
     const ok = r.borderWidth >= 1 && r.borderDelta >= 10;
     if (!ok) failures += 1;
     console.log(
-      `\nlight · primary fill definition\n  ${String(r.borderDelta).padStart(6)}  need 10   ${ok ? 'PASS' : 'FAIL'}  accent hairline delimits the tinted fill (fill is only ${r.ratio}:1 by design)`,
+      `\n${run.name} · primary fill definition\n  ${String(r.borderDelta).padStart(6)}  need 10   ${ok ? 'PASS' : 'FAIL'}  accent hairline delimits the tinted fill (fill is only ${r.ratio}:1 by design)`,
     );
   }
 }
