@@ -45,3 +45,49 @@ export async function waitForHost({ probe, child = null, log = null, timeoutMs =
   }
   throw new Error(`the host did not answer ${what} within ${timeoutMs / 1000} s. Its log:\n${logLine()}`);
 }
+
+/**
+ * Waiting for something a test cannot hurry along, and saying what it saw.
+ *
+ * The caller takes a snapshot each turn instead of a bare boolean
+ * (`{ pid, alive }`), so a wait that runs out reports the state it ended on
+ * rather than `false`:
+ *
+ *   await waitFor({
+ *     probe: () => ({ pid, alive: alive(pid) }),
+ *     done: (seen) => !seen.alive,
+ *     what: `the host ${pid} to leave its killed shell`,
+ *     timeoutMs: 20_000,
+ *   });
+ *
+ * `done` defaults to "the snapshot is truthy"; a probe that throws counts as a
+ * turn and keeps waiting.
+ */
+export async function waitFor({ probe, done = Boolean, what = 'the condition', timeoutMs = HOST_READY_MS, intervalMs = 100 }) {
+  const deadline = Date.now() + timeoutMs;
+  let last;
+  for (;;) {
+    try {
+      last = await probe();
+    } catch (error) {
+      last = { error: error?.message ?? String(error) };
+    }
+    if (done(last)) return last;
+    if (Date.now() >= deadline) {
+      throw new Error(`${what} did not happen within ${timeoutMs / 1000} s. Last it saw: ${seen(last)}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+}
+
+/** A snapshot as one short line, for a failure message. */
+function seen(value) {
+  let text;
+  try {
+    text = typeof value === 'string' ? value : JSON.stringify(value);
+  } catch {
+    text = String(value);
+  }
+  if (text === undefined) text = String(value);
+  return text.length > 400 ? `${text.slice(0, 400)}...` : text;
+}

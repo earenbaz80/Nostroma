@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { createControl } from '../server/control-runtime.mjs';
+import { waitFor, waitForHost } from './helpers/host-ready.mjs';
 
 /**
  * The host's side of "closing always ends what this app started":
@@ -19,7 +20,6 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const delay = ms => new Promise(r => setTimeout(r, ms));
 async function freePort() { const s = createServer(); await new Promise(r => s.listen(0, '127.0.0.1', r)); const p = s.address().port; await new Promise(r => s.close(r)); return p; }
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
-async function until(fn, ms = 15000) { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await delay(100); } return false; }
 
 test('start asks Control to end the engine with this host; cleanup asks it to end what a lost owner left', async () => {
   const seen = [];
@@ -42,13 +42,12 @@ test('start asks Control to end the engine with this host; cleanup asks it to en
 async function startHost(extraEnv = {}, spawnOptions = {}) {
   const home = await mkdtemp(join(tmpdir(), 'nostroma-host-life-'));
   const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
   const host = spawn(process.execPath, ['server/index.mjs'], {
     cwd: root, stdio: 'ignore', ...spawnOptions,
     env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_MODELS_DIR: join(home, 'models'), NOSTROMA_PORT: String(port), NOSTROMA_SHARE_PORT: String(await freePort()), NOSTROMA_TUNNEL_PORT: String(await freePort()), NOSTROMA_REAL_ENGINE: '1', ...extraEnv },
   });
-  let up = false;
-  for (let i = 0; i < 120 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
-  assert.ok(up, 'host started');
+  await waitForHost({ probe: async () => (await fetch(`${base}/api/health`)).ok, child: host, log: null, intervalMs: 100, what: `${base}/api/health` });
   return { host, port, home, done: () => rm(home, { recursive: true, force: true }) };
 }
 
@@ -69,6 +68,7 @@ test('Started by the shell (NOSTROMA_EXIT_WITH_PARENT=1), the host leaves when i
   const home = await mkdtemp(join(tmpdir(), 'nostroma-host-parent-'));
   t.after(() => rm(home, { recursive: true, force: true }));
   const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
   const shell = spawn(process.execPath, ['-e', `
     const {spawn}=require('node:child_process');
     const h=spawn(process.execPath,['server/index.mjs'],{cwd:${JSON.stringify(root)},stdio:'ignore',env:{...process.env,NOSTROMA_EXIT_WITH_PARENT:'1',NOSTROMA_HOME:${JSON.stringify(home)},NOSTROMA_MODELS_DIR:${JSON.stringify(join(home, 'models'))},NOSTROMA_PORT:'${port}',NOSTROMA_SHARE_PORT:'${await freePort()}',NOSTROMA_TUNNEL_PORT:'${await freePort()}',NOSTROMA_REAL_ENGINE:'1'}});
@@ -77,12 +77,19 @@ test('Started by the shell (NOSTROMA_EXIT_WITH_PARENT=1), the host leaves when i
   `], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
   const hostPid = await new Promise(r => shell.stdout.once('data', c => r(Number(String(c).trim()))));
   t.after(() => { try { process.kill(hostPid, 'SIGKILL'); } catch { /* gone */ } shell.kill('SIGKILL'); });
-  let up = false;
-  for (let i = 0; i < 120 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
-  assert.ok(up, 'host started');
+  await waitFor({
+    probe: async () => {
+      let answered = false;
+      try { answered = (await fetch(`${base}/api/health`)).ok; } catch { /* not up yet */ }
+      return { answered, hostPid, hostAlive: alive(hostPid), shellExit: shell.exitCode };
+    },
+    done: seen => seen.answered,
+    what: `${base}/api/health from the host the shell started`,
+    intervalMs: 100,
+  });
   assert.ok(alive(hostPid));
   shell.kill('SIGKILL');                         // TerminateProcess on Windows: nothing is announced
-  assert.ok(await until(() => !alive(hostPid), 20000), 'the host outlived its killed shell');
+  await waitFor({ probe: () => ({ hostPid, alive: alive(hostPid) }), done: seen => !seen.alive, what: `the host ${hostPid} to leave its killed shell`, timeoutMs: 20000 });
   let reachable = true;
   try { await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(1500) }); } catch { reachable = false; }
   assert.equal(reachable, false, 'the port is free again');
