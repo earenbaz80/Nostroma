@@ -257,5 +257,6 @@
  "fxof3": "1. Revisa la carpeta en el equipo que la va a usar: ejecuta verify_bundle.py desde el paquete (Python 3.8 o posterior). Termina con «bundle verified» cuando cada archivo llegó completo.",
  "fxof4": "2. Copia la carpeta engine/<package> del paquete en %LOCALAPPDATA%\\Nostroma\\components\\engine en Windows, o en ~/.local/share/nostroma/components/engine en Linux. Nostroma la usa en el próximo arranque.",
  "fxof5": "3. El modelo se queda en el paquete: en Models, elige «Use a local GGUF…» y selecciona la carpeta model/<name> del paquete. No se copia nada.",
- "fxof6": "Más detalles en docs/OFFLINE.md, en el código fuente de Nostroma."
+ "fxof6": "Más detalles en docs/OFFLINE.md, en el código fuente de Nostroma.",
+ "fxof7": "¿Sin Python en este equipo? Entonces el paso 1 no puede ejecutarse. Copia el motor igual: Nostroma revisa cada archivo del paquete del motor en cada arranque y rechaza un paquete modificado o incompleto."
 }

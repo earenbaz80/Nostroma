@@ -257,5 +257,6 @@
  "fxof3": "1. 在使用它的电脑上检查这个文件夹：运行离线包里的 verify_bundle.py（需要 Python 3.8 或更新版本）。每个文件都完整到达时，它会以“bundle verified”结束。",
  "fxof4": "2. 把离线包里的 engine/<package> 文件夹复制到 Windows 的 %LOCALAPPDATA%\\Nostroma\\components\\engine，或 Linux 的 ~/.local/share/nostroma/components/engine。Nostroma 会在下次启动时使用它。",
  "fxof5": "3. 模型留在离线包里：在 Models 中选择“Use a local GGUF…”，再选择离线包里的 model/<name> 文件夹。不会复制任何东西。",
- "fxof6": "更多内容见 Nostroma 源码中的 docs/OFFLINE.md。"
+ "fxof6": "更多内容见 Nostroma 源码中的 docs/OFFLINE.md。",
+ "fxof7": "这台电脑没有 Python？那么第 1 步无法运行。仍然把引擎复制过去：Nostroma 会在启动时检查引擎包的每个文件，并拒绝已更改或不完整的包。"
 }
