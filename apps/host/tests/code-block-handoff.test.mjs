@@ -67,11 +67,14 @@ test('a block the sandbox cannot run offers neither', () => {
 
 test('a followed project runs at the preview address; only a code block keeps srcDoc', () => {
   const source = readFileSync(join(root, 'src', 'components', 'Workbench.tsx'), 'utf8');
-  assert.match(source, /const previewSrc = following && page\s*\? `\/api\/preview\/\$\{encodeURIComponent\(root \|\| '-'\)\}\/\$\{page\.path\.split\('\/'\)\.map\(encodeURIComponent\)\.join\('\/'\)\}\?v=\$\{Math\.round\(page\.mtimeMs\)\}`/,
-    'el iframe del follow apunta a la ruta, con el sello del archivo en la query');
-  assert.match(source, /src=\{previewSrc\}/, 'y pide esa direccion');
-  assert.match(source, /srcDoc=\{withSandboxConsole\(running\)\}/, 'el bloque de codigo sigue con srcDoc, ahora sin el ternario del follow');
-  assert.doesNotMatch(source, /srcDoc=\{withSandboxConsole\(following/, 'el follow ya no pasa su texto por srcDoc');
+  assert.match(source, /const frameSrc = src;/, 'la direccion que el frame esta mostrando manda sobre la de entrada');
+  assert.match(source, /\/api\/preview\/origin\?root=/, 'el origen del proyecto se le pide al host');
+  assert.match(source, /setSrc\(previewAddress\(origin, page\.path, page\.mtimeMs\)\)/, 'el iframe apunta al origen del proyecto, con el sello del archivo');
+  assert.match(source, /sandbox="allow-scripts allow-same-origin"/, 'el preview corre en su propio origen: la pagina tiene storage y no toca el de la app');
+  assert.match(source, /src=\{frameSrc \?\? undefined\}/, 'y pide esa direccion');
+  assert.match(source, /key="live-follow"/, 'una reescritura no re-monta el frame: navega y se le devuelve su estado');
+  assert.match(source, /onLoad=\{placeBack\}/, 'al cargar el documento nuevo se le pone de vuelta lo que tenia');
+  assert.doesNotMatch(source, /key=\{`\$\{revision\}-\$\{Math\.round\(page\?\.mtimeMs/);
 });
 
 test('a page is handed over untouched', () => {
