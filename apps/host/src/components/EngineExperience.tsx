@@ -1,11 +1,9 @@
 import {localeTag} from '../lib/i18n';
 import { tr } from '../lib/i18n';
-import { useEffect, useId, useRef, useState } from 'react';
-import type { PointerEvent } from 'react';
-import { closestStop, dialAngle, dialIndex, unwrapAngle } from '../lib/tuning-controls';
+import { useEffect, useRef, useState } from 'react';
 import { Btn, Dialog, Icon, Select } from './ui';
-import { DEFAULT_EXECUTION, FIT_TEXT, OUTPUT_TOKENS, PROFILES, WORKLOADS, RECOMMENDED_CONTEXT_TOKENS, durationText, speedText } from '../lib/experience';
-import type { Execution, Experience, Profile, Workload } from '../lib/experience';
+import { FIT_TEXT, OUTPUT_TOKENS, PROFILES, WORKLOADS, durationText, speedText } from '../lib/experience';
+import type { Experience, Profile, Workload } from '../lib/experience';
 export function ProfileChoice({ value, onChange }: {
     value: Profile;
     onChange: (profile: Profile) => void;
@@ -18,127 +16,6 @@ export function ProfileChoice({ value, onChange }: {
                 onChange(PROFILES[at].id);
                 (e.currentTarget.parentElement?.children[at] as HTMLElement)?.focus();
             }}><Icon name={p.icon} size={22}/><strong>{tr(p.label)}</strong><span>{tr(p.purpose)}</span>{tr(value === p.id ? <Icon name="check" size={16}/> : null)}</button>))}</div>;
-}
-function point(angle: number, r = 78) { const a = angle * Math.PI / 180; return { x: 110 + r * Math.sin(a), y: 110 - r * Math.cos(a) }; }
-function angleAt(index: number, count: number) { return -135 + 270 * index / Math.max(1, count - 1); }
-export function Dial({ label, hint, values, value, saved, recommended, onChange, onReset, tone = 'accent', gestureHint = true, exactEntry = true }: {
-    label: string;
-    hint: string;
-    values: {
-        value: number;
-        label: string;
-    }[];
-    value: number;
-    saved: number;
-    recommended: number;
-    onChange: (v: number) => void;
-    onReset?: () => void;
-    tone?: 'accent' | 'info';
-    gestureHint?: boolean;
-    exactEntry?: boolean;
-}) {
-    const id = useId();
-    const drag = useRef<{
-        angle: number;
-    } | null>(null);
-    const index = Math.max(0, values.findIndex(v => v.value === value));
-    const [dragIndex, setDragIndex] = useState<number | null>(null);
-    const [entry, setEntry] = useState(String(value));
-    const [entryError, setEntryError] = useState('');
-    useEffect(() => { setEntry(String(value)); setEntryError(''); }, [value]);
-    const shown = dragIndex ?? index;
-    function select(i: number) { onChange(values[Math.max(0, Math.min(values.length - 1, Math.round(i)))].value); }
-    function track(e: PointerEvent<HTMLDivElement>, initial = false) {
-        const r = e.currentTarget.getBoundingClientRect();
-        const x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
-        if (Math.hypot(x, y) < r.width * .12)
-            return;
-        const raw = dialAngle(x, y);
-        const angle = initial || !drag.current ? raw : unwrapAngle(raw, drag.current.angle);
-        drag.current = { angle };
-        const next = dialIndex(angle, values.length);
-        setDragIndex(next);
-        select(next);
-    }
-    function finish(e: PointerEvent<HTMLDivElement>) {
-        if (!drag.current)
-            return;
-        track(e);
-        drag.current = null;
-        setDragIndex(null);
-        if (e.currentTarget.hasPointerCapture(e.pointerId))
-            e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-    function commitEntry() {
-        const n = Number(entry);
-        if (!Number.isFinite(n) || n <= 0) {
-            setEntryError('Enter a positive number.');
-            return;
-        }
-        const snapped = closestStop(n, values.map(v => v.value));
-        onChange(snapped);
-        setEntry(String(snapped));
-        setEntryError('');
-    }
-    const pointer = angleAt(shown, values.length);
-    const known = values.some(v => v.value === value);
-    return <section className="tactile-control" data-tone={tone}>
-    <div className="row row--between"><h3 className="h4" id={id}>{tr(label)}</h3><button type="button" className="dial-reset" onClick={() => onReset ? onReset() : onChange(recommended)} disabled={value === recommended}>{tr("Reset")}</button></div>
-    <div className="dial" role="slider" aria-labelledby={id} aria-describedby={`${id}-hint`} aria-valuemin={values[0]?.value} aria-valuemax={values.at(-1)?.value} aria-valuenow={known ? value : undefined} aria-valuetext={values.find(v => v.value === value)?.label ?? `${value} custom`} tabIndex={0} data-custom={!known || undefined} data-dragging={dragIndex !== null} onPointerDown={e => {
-            if (e.button !== 0)
-                return;
-            e.preventDefault();
-            e.currentTarget.focus();
-            e.currentTarget.setPointerCapture(e.pointerId);
-            drag.current = { angle: angleAt(index, values.length) };
-            track(e, true);
-        }} onPointerMove={e => {
-            if (drag.current)
-                track(e);
-        }} onPointerUp={finish} onPointerCancel={() => { drag.current = null; setDragIndex(null); }} onKeyDown={e => {
-            if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key))
-                return;
-            e.preventDefault();
-            select(e.key === 'Home' ? 0 : e.key === 'End' ? values.length - 1 : index + (['ArrowUp', 'ArrowRight', 'PageUp'].includes(e.key) ? 1 : -1));
-        }}>
-      <svg viewBox="0 0 220 220" aria-hidden="true">
-        <circle className="dial-track" cx="110" cy="110" r="78" pathLength="360" strokeDasharray="270 90" transform="rotate(135 110 110)"/>
-        <circle className="dial-fill" cx="110" cy="110" r="78" pathLength="360" strokeDasharray={`${270 * shown / Math.max(1, values.length - 1)} 360`} transform="rotate(135 110 110)"/>
-        {tr(values.map((v, i) => { const p = point(angleAt(i, values.length), 96); const q = point(angleAt(i, values.length), v.value === recommended ? 87 : 91); return <line key={v.value} x1={p.x} y1={p.y} x2={q.x} y2={q.y} className={v.value === recommended ? 'dial-detent dial-detent--recommended' : 'dial-detent'}/>; }))}
-        {tr(values.some(v => v.value === saved) ? <circle className="dial-saved" {...{ cx: point(angleAt(values.findIndex(v => v.value === saved), values.length)).x, cy: point(angleAt(values.findIndex(v => v.value === saved), values.length)).y }} r="5"/> : null)}
-        <circle className="dial-face" cx="110" cy="110" r="62"/>
-        <g className="dial-pointer" style={{ transform: `rotate(${pointer}deg)` }}><line x1="110" y1="53" x2="110" y2="66"/></g>
-      </svg>
-      <div className="dial-value"><strong>{tr(dragIndex !== null ? values[Math.round(dragIndex)].label : known ? values[index].label : value.toLocaleString(localeTag()))}</strong><span>{tr(value === recommended ? 'Recommended' : known ? 'Custom' : 'Expert value')}</span></div>
-    </div>
-    <div className="dial-stops" aria-hidden="true">{tr(values.map(v => <span key={v.value}>{tr(v.label)}</span>))}</div>{tr(gestureHint ? <p className="dial-caption">{tr("Turn the dial \u00B7 or use arrow keys")}</p> : null)}
-    {tr(exactEntry ? <label className="dial-entry"><span>{tr("Exact value")}</span><input className="st-input" aria-label={tr("{0} exact value", [label])} aria-invalid={!!entryError} inputMode="numeric" value={entry} onChange={e => setEntry(e.target.value)} onBlur={commitEntry} onKeyDown={e => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    commitEntry();
-                }
-            }}/></label> : null)}
-    {tr(entryError ? <p className="inline-error xs" role="alert">{tr(entryError)}</p> : null)}<p className="small muted" id={`${id}-hint`}>{tr(hint)}</p>
-  </section>;
-}
-export function TuningDials({ config, saved = config, contextMax, batchSupported, batchAuto, onBatchAuto, onChange, showContext = true, showBatch = true, exactEntry = true }: {
-    config: Execution;
-    saved?: Execution;
-    contextMax: number;
-    batchSupported: boolean;
-    batchAuto: boolean;
-    onBatchAuto: (v: boolean) => void;
-    onChange: (patch: Partial<Execution>) => void;
-    showContext?: boolean;
-    showBatch?: boolean;
-    exactEntry?: boolean;
-}) {
-    const contexts = [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576].filter(v => v <= contextMax).map(value => ({ value, label: `${value / 1024}K` }));
-    const recommended = Math.min(RECOMMENDED_CONTEXT_TOKENS, contexts.at(-1)?.value ?? 4096);
-    return <div className="tuning-dials">
-    {tr(showContext ? contexts.length ? <Dial exactEntry={exactEntry} label={tr("Context")} hint={tr("More text uses more memory.")} values={contexts} value={config.context} saved={saved.context} recommended={recommended} onChange={context => onChange({ context })}/> : <p>{tr("No supported context length.")}</p> : null)}
-    {tr(showBatch ? batchSupported ? <details className="disclosure batch-disclosure"><summary>{tr("Prompt batch \u00B7 ")}{tr(batchAuto ? 'Automatic' : `Custom: ${config.batch.toLocaleString(localeTag())}`)} <span className="accent">{tr("Adjust")}</span></summary><div><Dial gestureHint={false} label={tr("Prompt batch")} hint={tr("Larger batches can use more memory; they are not always faster.")} tone="info" values={[256, 512, 1024, 2048, 4096].map(value => ({ value, label: value.toLocaleString(localeTag()) }))} value={config.batch} saved={saved.batch} recommended={DEFAULT_EXECUTION.batch} onReset={() => onBatchAuto(true)} onChange={batch => { onBatchAuto(false); onChange({ batch }); }}/><label className="check-label batch-auto"><input type="checkbox" checked={batchAuto} onChange={e => { onBatchAuto(e.target.checked); }}/>{tr("Automatic \u00B7 recommended 2,048")}</label></div></details> : <div className="tactile-control"><h3 className="h4">{tr("Prompt batch")}</h3><p className="muted">{tr("This adapter cannot apply prompt batch settings.")}</p></div> : null)}
-  </div>;
 }
 export function WorkloadChoice({ value, context, onChange }: {
     value: Workload;
