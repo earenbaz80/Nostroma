@@ -1,7 +1,7 @@
-"""A variant installer carries the engine: apps/desktop/scripts/stage-engine-bundle.py puts one signed package where
-`tauri build` picks it up (apps/desktop/src-tauri/resources/engine-bundle), checks it again on the built tree, names the
-installer per card and writes the receipt the release carries. Exercised through its command line, on real packages made by
-packaging/package_engine.py, in a temporary resources folder."""
+"""A variant installer carries the engine: apps/desktop/scripts/stage-engine-bundle.py puts one or more signed packages
+where `tauri build` picks them up (apps/desktop/src-tauri/resources/engine-bundle), checks them again on the built tree,
+names the installer per card (or per set of cards) and writes the receipt the release carries. Exercised through its
+command line, on real packages made by packaging/package_engine.py, in a temporary resources folder."""
 
 import hashlib
 import json
@@ -23,25 +23,30 @@ EXE = "nostroma.exe"
 
 import feed_tool  # noqa: E402
 import package_engine  # noqa: E402
-from nostroma_control import engine_component as ec, signing  # noqa: E402
+from nostroma_control import engine_component as ec, hipblaslt_tuning, signing  # noqa: E402
 
 
 def app_version() -> str:
     return re.search(r'^version\s*=\s*"([^"]+)"', (ROOT / "apps" / "desktop" / "src-tauri" / "Cargo.toml").read_text(encoding="utf-8"), re.M).group(1)
 
 
-def make_package(root: Path, *, variant="cuda13", version="0.1.62", platform=PLATFORM, key=None) -> Path:
-    src = root / f"src-{version}-{variant}-{platform}"
+def make_package(root: Path, *, variant="cuda13", version="0.1.62", platform=PLATFORM, key=None, backend="cuda") -> Path:
+    src = root / f"src-{version}-{variant}-{platform}-{backend}"
     src.mkdir(parents=True)
     (src / EXE).write_bytes(b"engine binary " * 200)
     (src / "cudart64_13.dll").write_bytes(b"a runtime library " * 200)
     (src / "BUILD.json").write_text(json.dumps({"version": version}), encoding="utf-8")
     out = root / "packages"
     out.mkdir(exist_ok=True)
-    archs = ("sm_60", "sm_86") if variant == "cuda12" else ("sm_86",)     # the CUDA 12 build is the Pascal/Volta one
-    with mock.patch.object(package_engine, "_bundle_missing_libraries", return_value=[]):
-        folder = package_engine.build(src, "cuda", version, platform, out, entry=EXE, archs=archs,
-                                      min_driver={"nvidia": "580.65"}, build_id=f"{variant}-1", variant=variant)
+    if backend == "hip":
+        archs, driver = ("gfx1200",), {}
+    else:
+        archs = ("sm_60", "sm_86") if variant == "cuda12" else ("sm_86",)   # the CUDA 12 build is the Pascal/Volta one
+        driver = {"nvidia": "575.51" if variant == "cuda12" else "580.65"}
+    with mock.patch.object(package_engine, "_bundle_missing_libraries", return_value=[]), \
+            mock.patch.object(hipblaslt_tuning, "check_stage", return_value=[]):
+        folder = package_engine.build(src, backend, version, platform, out, entry=EXE, archs=archs,
+                                      min_driver=driver, build_id=f"{variant}-1", variant=variant)
     if key is not None:
         feed_tool.sign_package(folder, key)
     return folder
@@ -167,6 +172,100 @@ class Checks(Base):
         missing = self.run_cli("finish", "--artifact", str(self.root / "nope.exe"), "--allow-unsigned")
         self.assertNotEqual(missing.returncode, 0)
         self.assertIn("no built installer", missing.stderr)
+
+
+class Sets(Base):
+    """One installer, several engines: the first start unpacks the ones that fit this PC and Settings > Engine switches
+    between the installed ones (apps/host/server/bundled-engine.mjs, nostroma_control/engine_library.py)."""
+
+    def test_two_cuda_builds_stage_together_and_the_name_lists_both(self):
+        new = make_package(self.root, variant="cuda13")
+        old = make_package(self.root, variant="cuda12")
+        done = self.run_cli("stage", "--engine", str(new), "--engine", str(old), "--allow-unsigned")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.staged_names(), sorted([new.name, old.name]))
+        self.assertIn("2 engines staged", done.stdout)
+        self.assertIn(f"Nostroma-{app_version()}-windows-x64-cuda12+cuda13-setup.exe", done.stdout)
+        checked = self.run_cli("check", "--allow-unsigned")
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+        self.assertIn(f"Nostroma-{app_version()}-windows-x64-cuda12+cuda13.AppImage", checked.stdout)
+
+    def test_a_set_for_two_makes_of_card_is_allowed(self):
+        nvidia = make_package(self.root, variant="cuda13")
+        amd = make_package(self.root, variant="", backend="hip")
+        done = self.run_cli("stage", "--engine", str(nvidia), "--engine", str(amd), "--allow-unsigned")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.staged_names(), sorted([nvidia.name, amd.name]))
+        self.assertIn(f"Nostroma-{app_version()}-windows-x64-cuda13+hip-setup.exe", done.stdout)
+        self.assertIn("gfx1200", done.stdout, "each package is listed with its own archs")
+
+    def test_two_packages_the_first_start_cannot_tell_apart_are_refused(self):
+        first = make_package(self.root, variant="cuda13", version="0.1.60")
+        second = make_package(self.root, variant="cuda13", version="0.1.62")
+        refused = self.run_cli("stage", "--engine", str(first), "--engine", str(second), "--allow-unsigned")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("are the same engine to the first start", refused.stderr)
+        self.assertIn("dead weight", refused.stderr)
+        self.assertEqual(self.staged_names(), [])
+
+    def test_a_set_over_the_size_cap_is_refused_and_nothing_is_staged(self):
+        first = make_package(self.root, variant="cuda13")
+        second = make_package(self.root, variant="cuda12")
+        refused = self.run_cli("stage", "--engine", str(first), "--engine", str(second),
+                               "--allow-unsigned", "--max-size", "1K")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("the cap is 1.0 KiB", refused.stderr)
+        self.assertEqual(self.staged_names(), [])
+        raised = self.run_cli("stage", "--engine", str(first), "--engine", str(second),
+                              "--allow-unsigned", "--max-size", "4M")
+        self.assertEqual(raised.returncode, 0, raised.stderr)
+        self.assertEqual(self.staged_names(), sorted([first.name, second.name]))
+        self.assertNotEqual(self.run_cli("check", "--max-size", "1K").returncode, 0,
+                            "check holds the same cap, so a release build cannot slip past it")
+
+    def test_staging_a_set_replaces_the_whole_previous_set(self):
+        first = make_package(self.root, variant="cuda13")
+        second = make_package(self.root, variant="cuda12")
+        amd = make_package(self.root, variant="", backend="hip")
+        self.assertEqual(self.run_cli("stage", "--engine", str(first), "--allow-unsigned").returncode, 0)
+        pair = self.run_cli("stage", "--engine", str(first), "--engine", str(second), "--allow-unsigned")
+        self.assertEqual(pair.returncode, 0, pair.stderr)
+        self.assertEqual(self.staged_names(), sorted([first.name, second.name]))
+        alone = self.run_cli("stage", "--engine", str(amd), "--allow-unsigned")
+        self.assertEqual(alone.returncode, 0, alone.stderr)
+        self.assertEqual(self.staged_names(), [amd.name])
+
+    def test_check_names_the_package_that_no_longer_verifies(self):
+        first = make_package(self.root, variant="cuda13")
+        second = make_package(self.root, variant="cuda12")
+        self.assertEqual(self.run_cli("stage", "--engine", str(first), "--engine", str(second), "--allow-unsigned").returncode, 0)
+        damaged = self.resources / second.name
+        (damaged / EXE).write_bytes(b"tampered " * (damaged / EXE).stat().st_size)
+        failed = self.run_cli("check", "--allow-unsigned")
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn(second.name, failed.stderr)
+        self.assertIn("does not match its engine-component.json", failed.stderr)
+
+    def test_finish_writes_every_engine_and_keeps_the_first_where_schema_1_readers_look(self):
+        first = make_package(self.root, variant="cuda13")
+        second = make_package(self.root, variant="cuda12")
+        self.assertEqual(self.run_cli("stage", "--engine", str(first), "--engine", str(second), "--allow-unsigned").returncode, 0)
+        built = self.root / "built"
+        built.mkdir()
+        artifact = built / f"Nostroma_{app_version()}_x64-setup.exe"
+        artifact.write_bytes(b"an installer " * 5000)
+        done = self.run_cli("finish", "--artifact", str(artifact), "--allow-unsigned")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        named = built / f"Nostroma-{app_version()}-windows-x64-cuda12+cuda13-setup.exe"
+        self.assertTrue(named.is_file())
+        receipt = json.loads((built / (named.name + ".engine.json")).read_text(encoding="utf-8"))
+        self.assertEqual(receipt["schema_version"], 2)
+        self.assertEqual([engine["folder"] for engine in receipt["engines"]], sorted([first.name, second.name]))
+        self.assertEqual([engine["variant"] for engine in receipt["engines"]], ["cuda12", "cuda13"])
+        self.assertEqual(receipt["engine"], receipt["engines"][0], "a schema 1 reader still finds one engine")
+        self.assertEqual(receipt["engines_bytes"], sum(engine["bytes"] for engine in receipt["engines"]))
+        self.assertEqual(receipt["engine"]["manifest_sha256"],
+                         hashlib.sha256((self.resources / receipt["engine"]["folder"] / ec.MANIFEST).read_bytes()).hexdigest())
 
 
 if __name__ == "__main__":
