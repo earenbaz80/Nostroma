@@ -1,6 +1,8 @@
 // A screen that nothing renders is invisible work: the Engine safety cue was written into src/screens/Tuning.tsx, whose
 // route (#/tuning) renders the Model screen instead, and every test passed. This walks the import graph from the router
-// and fails when a screen file is not reached, so a feature cannot land on a screen nobody sees again.
+// and fails when a screen or component file is not reached, so a feature cannot land on a screen nobody sees again.
+// The walk only sees imports: a file imported by a dead branch still looks reached, which is why the branch itself has
+// to go when it stops being mounted (the legacy Model screen branch was removed on 30 November 2026 for this reason).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -9,10 +11,10 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 const SRC = resolve(import.meta.dirname, '..', 'src');
 const ENTRY = join(SRC, 'app', 'App.tsx');
 
-/** Screens that are not reached from the router. Each one says why, and the list has to match the tree exactly: deleting
- *  or routing the file fails this test until the line goes with it. */
-const KNOWN_UNROUTED = {
-  // Empty: the dead Engine screen (folded into the Model screen on 14 October 2026) was removed on 30 November 2026.
+/** Files that nothing in the router's graph imports. Each one says why, and the list has to match the tree exactly:
+ *  deleting one or wiring it up fails this test until the line goes with it. */
+const KNOWN_UNREACHED = {
+  'components/NativeMonitor.tsx': 'Nothing imports it in this build (found 30 November 2026, when this walk was widened to components/). Not part of the Model branch this test was written for.',
 };
 
 const key = file => relative(SRC, file).split(sep).join('/');
@@ -50,23 +52,33 @@ function reachableFrom(entry) {
 }
 
 const reached = reachableFrom(ENTRY);
-const screens = readdirSync(join(SRC, 'screens')).filter(name => name.endsWith('.tsx')).map(name => `screens/${name}`);
-const unrouted = screens.filter(screen => !reached.has(join(SRC, screen))).sort();
+const owners = ['screens', 'components'];
+const owned = owners.flatMap(folder => readdirSync(join(SRC, folder), { recursive: true })
+  .filter(name => ['.ts', '.tsx'].includes(extname(name)))
+  .map(name => `${folder}/${String(name).split(sep).join('/')}`)).sort();
+const unreached = owned.filter(file => !reached.has(join(SRC, file)));
 
 test('the walk reaches the router and the screens it mounts', () => {
   assert.ok(reached.has(ENTRY), 'the entry file exists');
-  for (const screen of ['screens/Chat.tsx', 'screens/ModelRun.tsx', 'screens/Monitor.tsx', 'screens/Settings.tsx', 'screens/Setup.tsx', 'screens/Skills.tsx', 'screens/Tasks.tsx', 'screens/Models.tsx', 'screens/Serving.tsx'])
+  for (const screen of ['screens/Chat.tsx', 'screens/ModelRun.tsx', 'screens/Monitor.tsx', 'screens/Settings.tsx', 'screens/Setup.tsx', 'screens/Skills.tsx', 'screens/Tasks.tsx', 'screens/Serving.tsx'])
     assert.ok(reached.has(join(SRC, screen)), `${screen} is reached from App.tsx`);
   assert.ok(reached.size > 100, `the walk followed the imports (${reached.size} files)`);
 });
 
-test('no screen file is left without a route', () => {
-  assert.deepEqual(unrouted, Object.keys(KNOWN_UNROUTED).sort());
+test('no screen or component file is left without an importer', () => {
+  assert.deepEqual(unreached, Object.keys(KNOWN_UNREACHED).sort());
 });
 
-test('every known-unrouted screen still exists, so the list cannot outlive it', () => {
-  for (const [screen, reason] of Object.entries(KNOWN_UNROUTED)) {
-    assert.ok(existsSync(join(SRC, screen)), `${screen} is gone: remove its line`);
-    assert.ok(reason.trim(), `${screen} says why it is not routed`);
+test('every known-unreached file still exists, so the list cannot outlive it', () => {
+  for (const [file, reason] of Object.entries(KNOWN_UNREACHED)) {
+    assert.ok(existsSync(join(SRC, file)), `${file} is gone: remove its line`);
+    assert.ok(reason.trim(), `${file} says why nothing imports it`);
   }
+});
+
+test('the Model page mounts only the native screens', () => {
+  const page = readFileSync(join(SRC, 'screens/ModelRun.tsx'), 'utf8');
+  assert.match(page, /<NativeModels /, 'the native models page');
+  assert.match(page, /<NativeLocalModel /, 'the local GGUF page');
+  assert.doesNotMatch(page, /LegacyModelRunScreen|RunPreview|RunExpertEditor/, 'the removed legacy screen stays out');
 });
