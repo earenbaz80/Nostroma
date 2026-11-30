@@ -3609,5 +3609,8 @@
   "s9272": "Recientes",
   "s9273": "Los archivos del modelo van a esa carpeta de este equipo; no se sube nada.",
   "s9274": "{0} ajustes guardados difieren de los recomendados.",
-  "s9276": "Movimiento y materiales"
+  "s9276": "Movimiento y materiales",
+  "s9277": "Restablecer todos los ajustes",
+  "s9278": "¿Restablecer todos los ajustes?",
+  "s9279": "El idioma, la apariencia, la lectura, el sonido, las notificaciones, la bandeja, el puerto, el precio de la luz y los atajos vuelven a sus valores de fábrica. Los chats, los modelos y las claves de API no se tocan, y tu elección de privacidad se mantiene."
 }

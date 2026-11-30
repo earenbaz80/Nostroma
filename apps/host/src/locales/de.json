@@ -3609,5 +3609,8 @@
   "s9272": "Zuletzt",
   "s9273": "Die Modelldateien landen in diesem Ordner auf diesem Computer; nichts wird hochgeladen.",
   "s9274": "{0} gespeicherte Einstellungen weichen von den empfohlenen ab.",
-  "s9276": "Bewegung und Materialien"
+  "s9276": "Bewegung und Materialien",
+  "s9277": "Alle Einstellungen zurücksetzen",
+  "s9278": "Alle Einstellungen zurücksetzen?",
+  "s9279": "Sprache, Darstellung, Lesen, Ton, Benachrichtigungen, Infobereich, Port, Strompreis und Tastenkürzel kehren zu ihren Standardwerten zurück. Chats, Modelle und API-Schlüssel bleiben unberührt, und deine Datenschutzwahl bleibt erhalten."
 }
