@@ -6,7 +6,7 @@
 </p>
 
 <h3 align="center">手持ちのグラフィックカード1枚で動く Qwen3.8-Flash-Next。</h3>
-<p align="center">重みに 37.6 GB を必要とする Mixture-of-Experts モデルを、アプリとコーディングツールに。</p>
+<p align="center">重みに RAM と VRAM を合わせて 37.6 GB を必要とする Mixture-of-Experts モデルを、アプリとコーディングツールに。</p>
 
 <p align="center">
   <a href="#what-it-is">概要</a> · <a href="#models">モデル</a> · <a href="#install"><b>インストール</b></a> ·
@@ -40,7 +40,7 @@ Nostroma は大きな Qwen モデルを自分のパソコンで動かします�
 
 モデルは2つ、エンジンは1つ。どちらも Qwen で、このページの主役は1つ目です。
 
-<img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.8-Flash-Next** が主役です。表の数値はメモリと VRAM に載る重みです。システムと他のプログラム用にメモリを残してください。
+<img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.8-Flash-Next** が主役です。表の数値は RAM と VRAM に載る重みの合計です。システムと他のプログラム用にメモリを残してください。
 
 | サイズ | メモリ + VRAM | 速度 | 品質 |
 | --- | ---: | --- | --- |
@@ -76,12 +76,12 @@ Nostroma は大きな Qwen モデルを自分のパソコンで動かします�
 
 <p align="center">
   <img src="docs/media/app-chat.png" width="900" alt="インストール後の Nostroma アプリ：左がチャット一覧、中央が最初の手順を表示した新しい会話、下がメッセージ入力欄">
-  <br><sub>初回起動時のアプリ。モデルはまだ選ばれていない。</sub>
+  <br><sub>モデルを選ぶ前のアプリ。</sub>
 </p>
 
 ### ターミナルアプリ
 
-ターミナルのほうが好みですか。Nostroma を入れて **`nostroma launch`** を実行します。**`nostroma launch --plan`** は何をするかだけを表示し、何も変更しません。
+ターミナルのほうが好みですか。ターミナルを入れて **`nostroma launch`** を実行します。**`nostroma launch --plan`** は何をするかだけを表示し、何も変更しません。
 
 **Linux**
 
@@ -108,16 +108,16 @@ nostroma launch
 
 ## ハードウェア
 
-インストーラーは見つけたカード用のエンジンをダウンロードします。必要なものは各ガイドに書かれています。
+アプリは初回起動時にエンジンをダウンロードし、ターミナルでは `nostroma launch` が同じことをします。どちらも見つけたカードに合うものを選びます。必要なものは各ガイドに書かれています。
 
 | 対応ハードウェア | ガイド |
 | --- | --- |
 | **NVIDIA GeForce RTX 20 / 30 / 40 / 50 シリーズ** | [NVIDIA の設定](docs/INSTALL.md#what-you-need) |
-| **AMD Radeon RX 7700 / 7800 / 7900、RX 9060 / 9070、AI PRO R9700** | [AMD の設定](docs/AMD_HIP.md) |
-| **AMD Radeon RX 6800 / 6900 · 実験的** | [RX 6000 の設定](docs/AMD_HIP.md#rdna2-gfx1030) |
+| **AMD Radeon RX 7700 XT / 7800 XT / 7900 XT · XTX、RX 9060 XT、RX 9070 / 9070 XT、AI PRO R9700** | [AMD の設定](docs/AMD_HIP.md) |
+| **AMD Radeon RX 6700 XT / 6800 / 6900 · 実験的** | [RX 6000 の設定](docs/AMD_HIP.md#rdna2-gfx1030) |
 | **Intel Arc · Linux** | [Intel の設定](docs/INTEL_ARC.md) |
 | **AMD Ryzen AI Max · Strix Halo** | [Strix Halo の設定](docs/STRIX_HALO.md) |
-| **NVIDIA DGX Spark · Linux** | [DGX Spark の設定](docs/DGX_SPARK_LINUX.md) |
+| **NVIDIA DGX Spark · Linux · ターミナル** | [DGX Spark の設定](docs/DGX_SPARK_LINUX.md) |
 
 <a id="after-it-starts"></a>
 

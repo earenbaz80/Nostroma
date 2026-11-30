@@ -6,7 +6,7 @@
 </p>
 
 <h3 align="center">Qwen3.8-Flash-Next en una tarjeta gráfica que ya tienes.</h3>
-<p align="center">Un modelo de mezcla de expertos cuyos pesos necesitan 37,6 GB, al servicio de la app y de tus herramientas de código.</p>
+<p align="center">Un modelo de mezcla de expertos cuyos pesos necesitan 37,6 GB de RAM y VRAM juntos, al servicio de la app y de tus herramientas de código.</p>
 
 <p align="center">
   <a href="#what-it-is">Qué es</a> · <a href="#models">Modelos</a> · <a href="#install"><b>Instalación</b></a> ·
@@ -40,7 +40,7 @@ El modelo es una mezcla de expertos: en cada token trabajan unos pocos expertos.
 
 Dos modelos, un motor. Los dos son Qwen, y el primero es el de esta página.
 
-<img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.8-Flash-Next** es el principal. Las cifras son los pesos en RAM más VRAM; deja memoria para el sistema y para otros programas.
+<img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.8-Flash-Next** es el principal. Las cifras cuentan los pesos en RAM y VRAM juntos; deja memoria para el sistema y para otros programas.
 
 | Tamaño | RAM + VRAM | Velocidad | Calidad |
 | --- | ---: | --- | --- |
@@ -76,12 +76,12 @@ Instala la app, elige un modelo y empieza a chatear. El instalador no trae motor
 
 <p align="center">
   <img src="docs/media/app-chat.png" width="900" alt="La app de Nostroma después de instalar: la lista de chats a la izquierda, una conversación nueva con sus primeros pasos en el medio y el cuadro de mensaje abajo">
-  <br><sub>La app en el primer arranque, antes de elegir un modelo.</sub>
+  <br><sub>La app antes de elegir un modelo.</sub>
 </p>
 
 ### Aplicación de Terminal
 
-¿Prefieres una terminal? Instala Nostroma y ejecuta **`nostroma launch`**. **`nostroma launch --plan`** muestra lo que haría y no cambia nada.
+¿Prefieres una terminal? Instala el Terminal y ejecuta **`nostroma launch`**. **`nostroma launch --plan`** muestra lo que haría y no cambia nada.
 
 **Linux**
 
@@ -108,16 +108,16 @@ Sigue las indicaciones para descargar y arrancar un modelo. Con **`--yes --no-tu
 
 ## Hardware
 
-El instalador descarga el motor de la tarjeta que encuentra. Cada guía dice qué necesita ese backend.
+La app descarga el motor en el primer arranque, y `nostroma launch` hace lo mismo para el Terminal: en ambos casos se elige según la tarjeta que encuentra. Cada guía dice qué necesita ese backend.
 
 | Hardware compatible | Guía |
 | --- | --- |
 | **NVIDIA GeForce RTX serie 20 / 30 / 40 / 50** | [Instalación NVIDIA](docs/INSTALL.md#what-you-need) |
-| **AMD Radeon RX 7700 / 7800 / 7900, RX 9060 / 9070, AI PRO R9700** | [Instalación AMD](docs/AMD_HIP.md) |
-| **AMD Radeon RX 6800 / 6900 · experimental** | [Instalación RX 6000](docs/AMD_HIP.md#rdna2-gfx1030) |
+| **AMD Radeon RX 7700 XT / 7800 XT / 7900 XT · XTX, RX 9060 XT, RX 9070 / 9070 XT, AI PRO R9700** | [Instalación AMD](docs/AMD_HIP.md) |
+| **AMD Radeon RX 6700 XT / 6800 / 6900 · experimental** | [Instalación RX 6000](docs/AMD_HIP.md#rdna2-gfx1030) |
 | **Intel Arc · Linux** | [Instalación Intel](docs/INTEL_ARC.md) |
 | **AMD Ryzen AI Max · Strix Halo** | [Instalación Strix Halo](docs/STRIX_HALO.md) |
-| **NVIDIA DGX Spark · Linux** | [Instalación DGX Spark](docs/DGX_SPARK_LINUX.md) |
+| **NVIDIA DGX Spark · Linux · Terminal** | [Instalación DGX Spark](docs/DGX_SPARK_LINUX.md) |
 
 <a id="after-it-starts"></a>
 
