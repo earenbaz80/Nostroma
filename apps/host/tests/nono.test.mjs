@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
@@ -61,6 +61,8 @@ const entry = [
   "export const sleepSlow = SLEEP_SLOW;",
   "export const sleeps = sleepsAt;",
   "export const sleepy = sleepyDelay;",
+  "export const settle = PAIR_SETTLE;",
+  "export const settles = pairSettles;",
 ].join('\n');
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
    here, so its neighbours are stubbed; ChatToolbar itself is the real one. */
@@ -88,7 +90,7 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { page, toolbar, look, shift, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, node, mount, flush } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, node, mount, flush } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -290,6 +292,168 @@ test('a double blink draws its own two lids and pause each time', () => {
   assert.ok(high.first <= 150 && high.gap <= 230 && high.second <= 150);
   assert.ok(high.first > low.first && high.gap > low.gap, 'the pause and the lids vary, not only the arrival');
   assert.notDeepEqual(doubleBlink(() => 0.2), doubleBlink(() => 0.7));
+});
+
+/* The blink's clock is wiring, not arithmetic. The line that keeps a double from
+   stuttering is inside the event's own blink: the idle wait starts over from the
+   pair, so the autonomous blink does not land on the second lid's heels and read
+   as four lids in a row. Nothing pure can say that, so this mounts the real
+   component in jsdom on a clock someone else drives, the way the tip's harness
+   below does, and watches `data-blink` on the face. Every draw is the low one,
+   so both the waits and the lids are the shortest they get: the window where a
+   stutter would show is then the tightest one. */
+async function mountBlinkingNono(run) {
+  const jsdom = await import('jsdom');
+  const { JSDOM } = jsdom.default ?? jsdom;
+  const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost/' });
+  const w = dom.window;
+
+  let at = 0;
+  let seq = 0;
+  const pending = new Map();
+  w.setTimeout = (fn, ms = 0) => { const id = ++seq; pending.set(id, { at: at + (Number(ms) || 0), fn }); return id; };
+  w.clearTimeout = (id) => { pending.delete(id); };
+  const realNow = Date.now;
+  Date.now = () => 1_700_000_000_000 + at;
+
+  const ports = [];
+  const realNodeChannel = globalThis.MessageChannel;
+  globalThis.MessageChannel = class TrackedChannel extends realNodeChannel { constructor(...args) { super(...args); ports.push(this.port1, this.port2); } };
+  const realWindowChannel = w.MessageChannel;
+  if (realWindowChannel) w.MessageChannel = class TrackedWindowChannel extends realWindowChannel { constructor(...args) { super(...args); ports.push(this.port1, this.port2); } };
+
+  const domNames = ['Element', 'Node', 'HTMLElement', 'Event', 'UIEvent', 'MouseEvent', 'FocusEvent', 'KeyboardEvent', 'getComputedStyle'];
+  const had = { window: globalThis.window, document: globalThis.document, actEnv: globalThis.IS_REACT_ACT_ENVIRONMENT, random: Math.random };
+  const hadDom = {};
+  for (const name of domNames) {
+    hadDom[name] = Object.prototype.hasOwnProperty.call(globalThis, name) ? globalThis[name] : undefined;
+    if (w[name] !== undefined) globalThis[name] = w[name];
+  }
+  globalThis.window = w;
+  globalThis.document = w.document;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  w.matchMedia = globalThis.matchMedia;
+
+  /* A timer due now still costs a millisecond, so a loop that re-arms itself at
+     zero keeps running in place and `advance` still returns. */
+  const advance = async (ms) => {
+    const target = at + ms;
+    for (;;) {
+      const due = [...pending.entries()].filter(([, t]) => t.at <= target).sort((a, b) => a[1].at - b[1].at)[0];
+      if (!due) break;
+      pending.delete(due[0]);
+      at = Math.max(at + 1, due[1].at);
+      await flush(() => due[1].fn());
+    }
+    at = target;
+  };
+
+  Math.random = () => 0;
+  let root = null;
+  try {
+    root = mount(w.document.getElementById('root'));
+    const face = () => w.document.querySelector('.nono');
+    const blinking = () => face()?.hasAttribute('data-blink') ?? false;
+    const render = (props) => flush(async () => { root.render(node(props)); });
+    await run({ w, advance, render, blinking, face });
+  } finally {
+    if (root) { try { await flush(async () => { root.unmount(); }); } catch { /* already gone */ } }
+    await new Promise((done) => setTimeout(done, 0));
+    for (const port of ports) { try { port.close(); } catch { /* already closed */ } }
+    globalThis.MessageChannel = realNodeChannel;
+    if (realWindowChannel) w.MessageChannel = realWindowChannel;
+    for (const name of domNames) {
+      if (hadDom[name] === undefined) delete globalThis[name]; else globalThis[name] = hadDom[name];
+    }
+    Date.now = realNow;
+    Math.random = had.random;
+    globalThis.window = had.window;
+    globalThis.document = had.document;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = had.actEnv;
+    w.close();
+  }
+}
+
+test('a double blink starts the idle wait over, so no autonomous blink lands right after its pair', async () => {
+  await mountBlinkingNono(async ({ advance, render, blinking }) => {
+    /* Shortest draws all round: the idle wait is 2.2 s from the mount, a single
+       autonomous lid lasts 85 ms, and the event's pair is 80 + 110 + 90 ms. The
+       reply ends at 1.9 s, early on purpose: the pair is over at 2.18 s and the
+       idle blink due at 2.2 s lands just after it, where a stutter shows as a
+       lid of its own. (Fired any later, it would overlap the pair's second lid
+       and the two would end together, which a lid that is on or off cannot
+       tell apart.) */
+    await render({ streaming: true });
+    await advance(1900);
+    assert.equal(blinking(), false, 'the idle blink is not due yet');
+
+    /* The reply ends and the face answers with its own pair. */
+    await render({ streaming: false });
+    assert.equal(blinking(), true, 'the first lid of the pair comes down at once');
+    await advance(80);
+    assert.equal(blinking(), false, 'the first lid lifts');
+    await advance(110);
+    assert.equal(blinking(), true, 'the second lid comes down after the pause');
+    await advance(90);
+    assert.equal(blinking(), false, 'and lifts at 2.18 s, 280 ms after the pair began');
+
+    /* From here to 2.3 s the face stays still. Without the restart, the idle
+       blink fires at 2.2 s and its lid is a third and fourth one, right after
+       the pair: this is the stutter, and it is what has to stay gone. */
+    for (let step = 1; step <= 24; step += 1) {
+      await advance(5);
+      assert.equal(blinking(), false, `no autonomous lid after the pair: the face blinked at ${2180 + step * 5} ms`);
+    }
+
+    /* Not just pushed aside: the wait is a whole one, counted from the pair. The
+       clock sits at 2.3 s, so 2.2 s after 1.9 s is 4.1 s. */
+    await advance(4099 - 2300);
+    assert.equal(blinking(), false, 'the new wait is not what was left of the old one');
+    await advance(1);
+    assert.equal(blinking(), true, 'the autonomous blink comes back on its own clock, 2.2 s after the pair');
+    await advance(85);
+    assert.equal(blinking(), false, 'and it is one lid, not a run of them');
+  });
+});
+
+test('an event pair gives way to a blink of its own that just happened', () => {
+  /* The window is the longest the face draws itself, plus a breath: a slow lid
+     is 230 ms and a pair of its own about 370. */
+  assert.equal(settle, 500);
+  assert.equal(settles(0, 10_000), false, 'nothing has blinked yet, so there is nothing to give way to');
+  assert.equal(settles(1000, 1000), true, 'the event lands on the lid itself');
+  assert.equal(settles(1000, 1370), true, 'a whole pair of its own has just gone by');
+  assert.equal(settles(1000, 1500), false, 'half a second later the event speaks for itself');
+  assert.equal(settles(1000, 900), false, 'a clock that stepped backwards does not swallow a pair');
+});
+
+test('a blink of its own right before an event keeps the event from drawing a pair on top', async () => {
+  await mountBlinkingNono(async ({ advance, render, blinking }) => {
+    /* The face blinks on its own at 2.2 s. The reply ends at 2.3 s, while that lid
+       has just lifted: the event's pair here is the stutter, and the blink that
+       just happened has to cover it. */
+    await render({ streaming: true });
+    await advance(2200);
+    assert.equal(blinking(), true, 'the autonomous blink is due at 2.2 s');
+    await advance(85);
+    assert.equal(blinking(), false, 'and it is a single lid, over at 2.285 s');
+    await advance(15);
+
+    await render({ streaming: false });
+    for (let step = 1; step <= 120; step += 1) {
+      await advance(10);
+      assert.equal(blinking(), false, `the event drew nothing of its own: the face blinked at ${2300 + step * 10} ms`);
+    }
+
+    /* Dropped, not deferred for ever: the wait starts over from the event, so the
+       face is still blinking on its own clock two and a bit seconds later. */
+    await advance(4500 - 3500 - 1);
+    assert.equal(blinking(), false);
+    await advance(1);
+    assert.equal(blinking(), true, 'the next autonomous blink is a full wait after the event');
+    await advance(85);
+    assert.equal(blinking(), false);
+  });
 });
 
 test('a streaming reply narrows the eyes', () => {
