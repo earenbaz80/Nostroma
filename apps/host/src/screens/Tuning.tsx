@@ -58,6 +58,9 @@ export function TuningScreen() {
     const doc = parsed.doc;
     const params = useMemo(() => engine && doc ? draftParams(engine, doc) : [], [engine, doc]);
     const changed = useMemo(() => params.filter(p => p.value !== saved?.expert[p.id]), [params, saved]);
+    // What was saved that is not the recommendation: the plan asks for a cue before someone runs on overrides
+    // they did not choose on purpose. It reads the saved values, not the draft.
+    const offDefaults = useMemo(() => params.filter(p => !!p.applies && !p.applies.startsWith('Preserved') && (saved?.expert[p.id] ?? p.recommended) !== p.recommended), [params, saved]);
     const dirty = rawDraft !== null && (!doc || JSON.stringify(doc) !== JSON.stringify(saved));
     const groups = [...new Set(params.map(p => p.group))];
     const rows = params.filter(p => p.id !== 'server.host' && (unsupported || !!p.applies && !p.applies.startsWith('Preserved'))).filter(p => (group === 'all' || p.group === group) && (!changedOnly || p.value !== saved?.expert[p.id]) && `${p.id} ${p.label} ${p.effect} ${p.group}`.toLowerCase().includes(query.toLowerCase()));
@@ -175,6 +178,7 @@ export function TuningScreen() {
     return <Screen plainHeader title={tr("Engine")} actions={<><button className="st-btn st-btn--secondary" aria-pressed={mode === 'expert'} onClick={() => setMode(mode === 'expert' ? 'beginner' : 'expert')}>{tr(mode === 'expert' ? 'Easy mode' : 'Expert mode')}</button><Btn disabled={!doc} onClick={resetDraft}>{tr("Reset to recommended")}</Btn><Btn disabled={!doc} onClick={() => setTestOpen(true)}>{tr("Run speed test")}</Btn></>}>
     <div className="stack stack--lg tuning" data-mode={mode}>
       <ActionError />
+      {tr(offDefaults.length ? <div className="engine-warning" role="status" data-engine-defaults="changed"><Icon name="warning" size={16}/><span>{tr("{0} saved settings differ from the recommended ones.", [offDefaults.length])}</span><Btn size="sm" onClick={resetDraft}>{tr("Reset to recommended")}</Btn></div> : null)}
       {tr(mode === 'beginner' && doc ? <div className="instrument-layout">
         <section className="instrument-controls simple-engine"><div className="auto-tune-card"><Icon name="gauge" size={28}/><h2 className="h3">{tr("Make the most of this computer")}</h2><p className="small muted">{tr("Find a starting point for your hardware, then review before saving.")}</p><Btn variant="primary" disabled={!hardware || !current} onClick={() => setTuneOpen(true)}>{tr("Auto-tune for my PC")}</Btn>
           <label className="input-field"><span>{tr("Conversation context \u00B7 ")}{tr(cfg.context / 1024)}{tr("K")}</span>
