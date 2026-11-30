@@ -11,7 +11,7 @@ import { markConsoleSeen, useLiveConsole, withSandboxConsole } from '../lib/sand
 import { isLiveAnswer, isLivePlace, liveState, previewAddress, projectPath, sameDocument, type LiveState } from '../lib/live-frame';
 import { publishSandboxAlert, setSandboxOpener } from '../lib/sandbox-alerts';
 import { publishColumnWidth, storedColumnWidth, WORKBENCH_COLUMN } from '../lib/column-width';
-import { firstLook, followsProject, LIVE_KEY, watchPage, type PageWatch } from '../lib/live-open';
+import { firstLook, followsProject, LIVE_KEY, rememberPage, savedPage, watchPage, type PageWatch } from '../lib/live-open';
 import { SandboxConsole, useLiveLogs } from './SandboxConsole';
 
 /**
@@ -443,6 +443,14 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   const workspaces = useStore(s => s.workspaces);
   const activeWorkspace = useStore(s => s.activeWorkspace);
   const root = (workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0])?.id ?? '';
+  /* Which of the project's pages this pane runs: '' is the newest, the way it
+     always was; a path is the page the person picked, remembered per project. */
+  const [pick, setPick] = useState(() => savedPage(root));
+  /* The pages the folder has, listed by the host beside the source it chose, so
+     the selector never offers a page that was renamed or deleted. */
+  const [pages, setPages] = useState<{ path: string; mtimeMs: number }[]>([]);
+  /* Another project is another choice: its own page comes back, or the newest. */
+  useEffect(() => { setPick(savedPage(root)); }, [root]);
   /* The strip keeps what each run of the page logged, under a separator for
      every reload; while it is in front of the person, its errors count as seen. */
   const { entries, clear } = useLiveLogs(frame, active && !previewFolded);
@@ -491,8 +499,15 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
     let beat = 0;
     const load = async (force: boolean) => {
       try {
-        const source = await api.get<{ path: string | null; mtimeMs?: number }>(`/api/workspace/source?root=${encodeURIComponent(root)}`);
+        const source = await api.get<{ path: string | null; mtimeMs?: number; pages?: { path: string; mtimeMs?: number }[] }>(
+          `/api/workspace/source?root=${encodeURIComponent(root)}${pick ? `&page=${encodeURIComponent(pick)}` : ''}`);
         if (stopped) return;
+        if (Array.isArray(source.pages)) {
+          setPages(source.pages.filter(item => !!item && typeof item.path === 'string').map(item => ({ path: item.path, mtimeMs: Number(item.mtimeMs) || 0 })));
+          /* The page the person picked is no longer in the folder: the newest runs
+             again, and the choice is forgotten so the selector says so. */
+          if (pick && !source.pages.some(item => item.path === pick)) { setPick(''); rememberPage(root, ''); }
+        }
         if (!source.path) {
           shown.current = null;
           setPage(null);
@@ -501,8 +516,11 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
           return;
         }
         const current = shown.current;
-        const rewritten = !!current && current.path === source.path && current.mtimeMs !== source.mtimeMs;
-        if (!force && current && !rewritten) return;
+        const samePage = !!current && current.path === source.path;
+        /* Another page is another document: it is read even though the last one
+           is already here, which is what a pick in the selector asks for. */
+        if (!force && samePage && current?.mtimeMs === source.mtimeMs) return;
+        const rewritten = samePage && current?.mtimeMs !== source.mtimeMs;
         const file = await api.get<{ text?: string; tooLarge?: boolean; binary?: boolean }>(`/api/workspace/file?root=${encodeURIComponent(root)}&path=${encodeURIComponent(source.path)}`);
         if (stopped) return;
         shown.current = { path: source.path, mtimeMs: source.mtimeMs ?? 0 };
@@ -534,7 +552,7 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
       window.clearTimeout(beat);
       reloadPage.current = () => { };
     };
-  }, [active, follow, root]);
+  }, [active, follow, root, pick]);
 
   /* The frame navigates on its own and the pane cannot read where it went, so the
      bridge says it; an answer to a capture is taken only from the frame that was
@@ -655,6 +673,16 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   return <Pane id="live" active={active}>
     <div className="workbench__bar">
       <span className="workbench__file" title={source || undefined}><Icon name="file" size={14} /><span className="workbench__file-text">{source || tr('No page yet')}</span></span>
+      {/* A project with several pages picks which one runs, per project; "the
+          newest" is the rule the pane has always followed. */}
+      {following && pages.length > 1 ? <Select
+        ariaLabel={tr('Page to run')}
+        translateLabels={false}
+        value={pick}
+        menuMinWidth={220}
+        options={[{ value: '', label: tr('Newest page') }, ...pages.map(item => ({ value: item.path, label: item.path }))]}
+        onChange={value => { setPick(value); rememberPage(root, value); }}
+      /> : null}
       <button type="button" className="workbench__link live__follow" aria-pressed={follow} title={tr('Runs the page in this project, and again whenever it changes')} onClick={() => setFollow(value => !value)}><span className="workbench__link-text">{tr(follow ? 'Following project' : 'Follow project')}</span></button>
       <button type="button" className="workbench__run" onClick={run}><Icon name="play" size={14} /><span className="workbench__link-text">{tr('Run')}</span></button>
     </div>
