@@ -130,6 +130,29 @@
   50% { opacity: .72; }
 }
 
+/* The light theme's page is cream and the eye is white, so the fade above only
+   takes the eye from 255 to 241 of 255 (5.5 %): white over near-white reads as a
+   pause. The dark theme has the room for it (255 to 125, 50.9 %). So in the
+   light theme the rim carries the breath instead: the hairline ring tightens
+   from its measured 58% ink to full ink as the pair fades, which moves that
+   edge from 53 to 28 of 255 (47.6 %) while the fill barely moves. Both readings
+   come from sampling the same animated opacity and compositing over the page:
+   the pair's opacity, the fill and the rim taken from the computed style, laid
+   over the page and read in luminance of 255. Only the light theme is scoped;
+   the dark theme keeps the fade it always had.
+
+   The glow of a cue's offer rides along in the keyframes through
+   `--nono-glow`, which is transparent unless the offer sets it: animating
+   `box-shadow` here would otherwise take the glow away for as long as the reply
+   streams, which is the one moment the light theme cannot afford to lose it. */
+@keyframes nono-think-ring {
+  0%, 100% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-ink) 58%, transparent), 0 0 6px 1px var(--nono-glow, transparent); }
+  50% { box-shadow: inset 0 0 0 1px var(--st-ink), 0 0 6px 1px var(--nono-glow, transparent); }
+}
+[data-theme='light'] .nono[data-mood='thinking'] .nono__eye {
+  animation: nono-think-ring 1.9s cubic-bezier(.4, 0, .6, 1) infinite;
+}
+
 /* The pointer is on it, or the tip is open: a squint that reads as a smile. */
 .nono[data-mood='happy'] .nono__eye { scale: 1 .62; }
 
@@ -170,7 +193,10 @@
    to keep it that way). */
 @media (prefers-reduced-motion: reduce) {
   .nono[data-mood] .nono__eyes,
-  .nono[data-mood] .nono__eye { transition: none; animation: none; }
+  .nono[data-mood] .nono__eye,
+  /* The light theme's ring weighs one more part than the two above, so it is
+     named here too: the gate has to be the later word on every door. */
+  [data-theme='light'] .nono[data-mood] .nono__eye { transition: none; animation: none; }
 }
 
 [data-motion='reduced'] .nono[data-mood] .nono__eyes,
@@ -217,6 +243,9 @@
 .nono[data-quiet] .nono__eyes,
 .nono[data-quiet] .nono__eye { transition: none; }
 .nono[data-quiet][data-mood] .nono__eyes { animation: none; }
+/* The light theme's breathing ring lives on the eye, one part heavier than the
+   rule above, so quiet has to name it as well. */
+[data-theme='light'] .nono[data-quiet][data-mood] .nono__eye { animation: none; }
 
 .nono__tip {
   position: absolute;
@@ -274,6 +303,10 @@
      white on white in the light theme, which is exactly when it has something
      to offer. The rim repeats the measured mix above (58% ink, 3.37:1 over the
      light page); a change to one is a change to the other. */
+  /* The light theme's breathing ring animates `box-shadow` while a reply
+     streams; it reads the glow from here so an offer keeps it (see
+     nono-think-ring). */
+  --nono-glow: var(--nono-eye, var(--st-white));
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--st-ink) 58%, transparent),
     0 0 6px 1px var(--nono-eye, var(--st-white));
