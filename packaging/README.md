@@ -67,6 +67,30 @@ sessions live outside the install directory (`~/.nostroma` and the platform stat
 Build boxes build without a signing key: the default `tauri.conf.json` has `createUpdaterArtifacts: false`. Signing happens on the
 release PC ([UPDATES.md](UPDATES.md#releasing)).
 
+### An installer that carries the engine (per card)
+
+The release installer carries no engine: one installer serves every graphics card, and the engine comes from the feed. A *variant*
+installer is one per card instead, so that install starts a model with nothing downloaded:
+
+```sh
+python apps/desktop/scripts/stage-engine-bundle.py stage --engine <package folder>
+cargo tauri build --bundles nsis                     # the default config: tauri.update.conf.json maps no engine-bundle
+python apps/desktop/scripts/stage-engine-bundle.py check
+python apps/desktop/scripts/stage-engine-bundle.py finish --artifact src-tauri/target/release/bundle/nsis/Nostroma_<version>_x64-setup.exe
+```
+
+`stage` verifies every file of the package, requires its signature (`--allow-unsigned` only for a locally built engine), and refuses
+one built for another platform or a model shape's engine. It replaces whatever was staged before: an installer carries exactly one
+engine. `check` repeats those checks on the staged tree and prints the installer names
+(`Nostroma-<product version>-windows-x64-cuda13-setup.exe`); `finish` copies the built installer to that name and writes
+`<name>.engine.json` with the installer's and the engine's digests, for the release notes. `clean` puts the tree back, so the next
+build is the normal one.
+
+The installer does not unpack the engine; the app's first start does (`apps/host/server/bundled-engine.mjs`): it checks the copy
+against its manifest, puts it in the components folder, and removes the left-over copy once that same engine is complete in the
+store. A PC whose card does not fit the build is told so in plain words, with the right download named. App updates stay
+engine-less and one size for every card.
+
 ## Nostroma Control and the engine in the installed app
 
 The installer carries Control. It does not fetch anything when it runs.
