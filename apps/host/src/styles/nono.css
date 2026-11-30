@@ -91,14 +91,20 @@
 /* Asleep: nothing said, answered or touched for over a minute, so the lids rest
    a little over half way down and stay there. The blink still comes, slower (the
    component stretches its wait). A blink and a mood own `scale`, so this rule
-   sits before theirs. */
+   sits before theirs. The rest is the base: where motion is allowed the lids
+   travel down to it, and where it is not they are simply there. */
 .nono[data-asleep] .nono__eye {
   scale: 1 .52;
-  transition:
-    scale 900ms var(--st-ease),
-    translate var(--st-t-control) var(--st-ease),
-    rotate var(--st-t-micro) var(--st-ease),
-    background var(--st-t-control) var(--st-ease);
+  transition: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .nono[data-asleep] .nono__eye {
+    transition:
+      scale 900ms var(--st-ease),
+      translate var(--st-t-control) var(--st-ease),
+      rotate var(--st-t-micro) var(--st-ease),
+      background var(--st-t-control) var(--st-ease);
+  }
 }
 
 /* Curious: the pair leans (from the gaze) and the eyes disagree a little, one
@@ -154,24 +160,31 @@
   100% { opacity: 1; }
 }
 
-/* The lid comes down for the length the blink was given. When the system asks for
-   less motion, or the app's Motion setting does, the squash becomes a fade: the
-   eyes still blink — a face that never blinks reads as broken — but nothing
-   travels and nothing changes size. */
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion='reduced']) .nono[data-blink] .nono__eye { scale: 1 .08; }
-}
+/* The gate has to weigh as much as the mood rules and come after them: a mood
+   selector is three class-level parts, so plain `.nono__eyes` here lost and the
+   breathing kept running with motion reduced (scripts/motion.mjs measures both
+   directions now). `[data-mood]` restores the weight on the element this
+   stylesheet always renders. It comes before the blink on purpose: this rule
+   turns every transition off, and the blink's fade needs its own, so the blink
+   has to be the later word (a probe reads `transition-property` during a blink
+   to keep it that way). */
 @media (prefers-reduced-motion: reduce) {
-  .nono[data-blink] .nono__eye {
-    opacity: .32;
-    transition:
-      opacity var(--nono-blink, var(--st-t-micro)) var(--st-ease),
-      translate var(--st-t-control) var(--st-ease),
-      rotate var(--st-t-micro) var(--st-ease),
-      background var(--st-t-control) var(--st-ease);
-  }
+  .nono[data-mood] .nono__eyes,
+  .nono[data-mood] .nono__eye { transition: none; animation: none; }
 }
-:root[data-motion='reduced'] .nono[data-blink] .nono__eye {
+
+[data-motion='reduced'] .nono[data-mood] .nono__eyes,
+[data-motion='reduced'] .nono[data-mood] .nono__eye { transition: none; animation: none; }
+
+/* The lid comes down for the length the blink was given. The fade is the base
+   rule because it is what both ways of asking for less motion get: the system's
+   setting and the app's Motion switch are two doors to one room, so neither gets
+   a block of its own. The eyes still blink — a face that never blinks reads as
+   broken — but nothing travels and nothing changes size. */
+/* `:root` is the weight: the gate that turns transitions off weighs three
+   class-level parts, so the lids take the same and sit after it, which is what
+   lets the fade keep its own transition on either door. */
+:root .nono[data-blink] .nono__eye {
   opacity: .32;
   transition:
     opacity var(--nono-blink, var(--st-t-micro)) var(--st-ease),
@@ -180,12 +193,20 @@
     background var(--st-t-control) var(--st-ease);
 }
 
-/* The lids rest where they are when the system asks for less motion: the shape
-   stays, nothing travels to it. */
-@media (prefers-reduced-motion: reduce) {
-  .nono[data-asleep] .nono__eye { transition: none; }
+/* Where motion is allowed — the system does not ask for less AND the app's switch
+   is not reduced — the fade becomes the squash. Those two negations are one
+   selector, which is why one rule answers both doors. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .nono[data-blink] .nono__eye {
+    scale: 1 .08;
+    opacity: 1;
+    transition:
+      scale var(--nono-blink, var(--st-t-micro)) var(--st-ease),
+      translate var(--st-t-control) var(--st-ease),
+      rotate var(--st-t-micro) var(--st-ease),
+      background var(--st-t-control) var(--st-ease);
+  }
 }
-:root[data-motion='reduced'] .nono[data-asleep] .nono__eye { transition: none; }
 
 /* A click is answered with a wink: one eye, not both. */
 .nono[data-wink] .nono__eye:last-child { scale: 1 .1; }
@@ -284,15 +305,3 @@
   .nono__tip { width: min(264px, calc(100vw - 24px)); }
 }
 
-/* The gate has to weigh as much as the mood rules and come after them: a mood
-   selector is three class-level parts, so plain `.nono__eyes` here lost and the
-   breathing kept running with motion reduced (scripts/motion.mjs measures both
-   directions now). `[data-mood]` restores the weight on the element this
-   stylesheet always renders. */
-@media (prefers-reduced-motion: reduce) {
-  .nono[data-mood] .nono__eyes,
-  .nono[data-mood] .nono__eye { transition: none; animation: none; }
-}
-
-[data-motion='reduced'] .nono[data-mood] .nono__eyes,
-[data-motion='reduced'] .nono[data-mood] .nono__eye { transition: none; animation: none; }
