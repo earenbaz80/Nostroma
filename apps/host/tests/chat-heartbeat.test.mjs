@@ -17,6 +17,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { startScriptedWorker } from './helpers/scripted-worker.mjs';
+import { waitForHost } from './helpers/host-ready.mjs';
 import { BEAT_MS, beatInterval, keepStreamAlive } from '../server/stream-beat.mjs';
 
 /** A response stand-in: records writes, emits finish/close like http.ServerResponse. */
@@ -126,11 +127,9 @@ async function setup(t, beatMs) {
     await worker.close(); cleanup(home);
   });
   const base = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 100; i++) {
-    try { if ((await fetch(`${base}/api/health`)).ok) break; } catch { /* not up yet */ }
-    if (child.exitCode !== null) throw new Error(`the host exited: ${log.slice(-500)}`);
-    await sleep(100);
-  }
+  /* Boots in a second or two on an idle machine, later while the rest of the suite
+     runs; the helper gives it 30 s and fails with its log, not with ECONNREFUSED. */
+  await waitForHost({ probe: async () => (await fetch(`${base}/api/health`)).ok, child, log: () => log, what: `${base}/api/health` });
   const saved = await fetch(`${base}/api/model-providers`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'custom', name: 'Scripted API', baseUrl: worker.url, protocol: 'openai-chat', apiKey: 'sk-host-test-0123456789', models: [{ id: 'cloud-model', name: 'Cloud model', contextMax: 64000 }] }) });
   assert.equal(saved.status, 200);
   const connectionId = (await saved.json()).connections[0].id;

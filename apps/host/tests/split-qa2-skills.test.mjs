@@ -7,6 +7,8 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { waitForHost } from './helpers/host-ready.mjs';
+
 const root = resolve(import.meta.dirname, '..');
 
 async function startHost(home) {
@@ -18,7 +20,7 @@ async function startHost(home) {
     const response = await fetch(base + path, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
     return { status: response.status, data: await response.json() };
   };
-  for (let i = 0; i < 100; i++) { try { if ((await call('/api/skills')).status === 200) break; } catch { /* not up yet */ } await new Promise(r => setTimeout(r, 100)); }
+  await waitForHost({ probe: async () => (await call('/api/skills')).status === 200, child, what: `${base}/api/skills` });
   const stopped = new Promise(r => child.once('exit', r));
   return { call, stop: async () => { child.kill(); await stopped; } };
 }

@@ -6,9 +6,9 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitForHost } from './helpers/host-ready.mjs';
 
 const cwd = fileURLToPath(new URL('..', import.meta.url));
-const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const freePort = () => new Promise(done => {
   const server = createServer();
   server.listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => done(port)); });
@@ -32,11 +32,7 @@ test('the GitHub routes say what is saved, refuse an empty token, and refuse any
     });
     return { status: res.status, body: await res.json() };
   };
-  let ready = false;
-  for (let i = 0; i < 100 && !ready; i++) {
-    try { ready = (await call('GET', '/api/github')).status === 200; } catch { await pause(100); }
-  }
-  assert.ok(ready, 'the host started');
+  await waitForHost({ probe: async () => (await call('GET', '/api/github')).status === 200, child: host, what: `${base}/api/github` });
 
   assert.deepEqual((await call('GET', '/api/github')).body, { connected: false, login: '' }, 'no token is the starting point');
 

@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { waitForHost } from './helpers/host-ready.mjs';
 import { AcquisitionRefused, forbidden, require as requireAcquisition } from '../server/acquisition.mjs';
 import * as engineInstall from '../server/engine-install.mjs';
 import { createConnectorInstaller } from '../server/cloudflared-install.mjs';
@@ -75,9 +76,7 @@ async function runHost({ env, calls }) {
     return { status: response.status, body: await response.json().catch(() => null) };
   };
   try {
-    let up = false;
-    for (let i = 0; i < 100 && !up; i++) { try { up = (await call('/api/health')).status === 200; } catch { await delay(100); } }
-    assert.ok(up, 'host started');
+    await waitForHost({ probe: async () => (await call('/api/health')).status === 200, child: host, what: `${base}/api/health` });
     const results = await calls(call);
     await delay(300);
     const lines = (await readFile(log, 'utf8')).split('\n').filter(Boolean).map(l => JSON.parse(l));
