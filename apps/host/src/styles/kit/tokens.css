@@ -43,6 +43,20 @@
   --st-accent-text:#0c8a60;      /* accent used as text on light */
   --st-focus:#405de6;
 
+  /* accent washes (derived): the accent at a fixed opacity, so a skin that sets
+     its own --st-accent carries every tint with it. These were hardcoded as
+     #10b981 at these opacities in onboarding.css, which kept them green after
+     the CRT skin turned the accent amber. The percentages are those literals
+     to the tenth (0x15 = 8.2%, 0x16 = 8.6%, 0x18 = 9.4%, 0x24 = 14.1%,
+     0x25 = 14.5%, 0x40 = 25.1%, 0x50 = 31.4%). */
+  --st-accent-a082:color-mix(in srgb,var(--st-accent) 8.2%,transparent);
+  --st-accent-a086:color-mix(in srgb,var(--st-accent) 8.6%,transparent);
+  --st-accent-a094:color-mix(in srgb,var(--st-accent) 9.4%,transparent);
+  --st-accent-a141:color-mix(in srgb,var(--st-accent) 14.1%,transparent);
+  --st-accent-a145:color-mix(in srgb,var(--st-accent) 14.5%,transparent);
+  --st-accent-a251:color-mix(in srgb,var(--st-accent) 25.1%,transparent);
+  --st-accent-a314:color-mix(in srgb,var(--st-accent) 31.4%,transparent);
+
   --st-info:#0f97ff;     --st-info-tint:#e8f4ff;    --st-info-text:#0668c2;
   --st-warn:#e39b0b;     --st-warn-tint:#fff6e0;    --st-warn-text:#8a5a00;   /* (derived) */
   --st-danger:#e0283f;   --st-danger-tint:#fdecee;  --st-danger-text:#b01a2e; /* (derived) */
