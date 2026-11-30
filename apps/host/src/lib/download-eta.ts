@@ -21,6 +21,34 @@ export function etaLabel(minutes: number | null): string {
   return tr('About {0} min left', [minutes]);
 }
 
+/** Minutes left from samples of a percentage, for a download that reports no sizes: the same rule as etaMinutes, over
+ *  what is left of the hundred. Null until ten seconds of movement, or when nothing is moving. */
+export function percentEtaMinutes(samples: { at: number; pct: number }[]): number | null {
+  if (samples.length < 2) return null;
+  const first = samples[0], last = samples[samples.length - 1];
+  const seconds = (last.at - first.at) / 1000, gained = last.pct - first.pct;
+  if (seconds < 10 || gained <= 0) return null;
+  const left = Math.max(0, 100 - last.pct) / (gained / seconds);
+  return Math.max(1, Math.ceil(left / 60));
+}
+
+/** The label of a percentage-based estimate: "About 2 min left", the same words the size-based one uses. */
+export function usePercentEta(pct: number | undefined, key: string | undefined): string {
+  const samples = useRef<{ at: number; pct: number }[]>([]);
+  const owner = useRef<string | undefined>(undefined);
+  const [label, setLabel] = useState('');
+  useEffect(() => {
+    if (owner.current !== key) { owner.current = key; samples.current = []; }
+    if (!Number.isFinite(pct)) { setLabel(''); return; }
+    const now = Date.now();
+    const list = samples.current;
+    if (!list.length || list[list.length - 1].pct !== pct) list.push({ at: now, pct: pct! });
+    while (list.length > 2 && now - list[0].at > 90_000) list.shift();
+    setLabel(etaLabel(percentEtaMinutes(list)));
+  }, [pct, key]);
+  return label;
+}
+
 /** The stages of a model load, in the order the host reports them. */
 export const LOAD_STAGE_TEXT: Record<string, string> = {
   preparing: 'Preparing your model…',
