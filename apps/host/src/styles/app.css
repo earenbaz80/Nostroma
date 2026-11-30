@@ -7944,3 +7944,6 @@ html[data-motion='reduced'] .native-progress__bar[data-indeterminate] > i { anim
 [data-overflow-x][data-gliding] {
   text-overflow: clip;
 }
+
+/* Settings: a labelled block inside a section (plan 08, item 4). */
+.settings-subgroup { padding: 16px 18px 0; color: var(--st-ink-muted); }

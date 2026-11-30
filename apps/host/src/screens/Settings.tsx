@@ -17,6 +17,8 @@ import { ElectricityPrice } from '../components/ElectricityPrice';
 import { ApprovalNotifySetting, DoneSoundSetting, PortSetting, TraySetting, useShellState } from '../components/ShellSettings';
 import { LANGUAGES } from '../lib/i18n';
 import { setLanguage, setWhileBusy, type Theme } from '../lib/store';
+import { resetAppearance } from '../lib/store';
+import { DEFAULT_CONTENT_FS, DEFAULT_UI_SCALE } from '../lib/default-sizes';
 import { CONTENT_FONT_RANGE, setContentFontSize, setDensity, setFocus, setMotion, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection } from '../lib/store';
 import { setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 const PANELS = [{ name: 'Appearance', icon: 'sun', sections: ['General', 'Reading & focus'] }, { name: 'Models', icon: 'models', sections: [] }, { name: 'Tools', icon: 'tool', sections: [] }, { name: 'GitHub', icon: 'branch', sections: [] }, { name: 'Storage', icon: 'disk', sections: ['Storage'] }, { name: 'Engine', icon: 'engine', sections: [] }, { name: 'Server', icon: 'link', sections: [] }, { name: 'About', icon: 'info', sections: ['About', 'Update', 'Privacy'] }] as const;
@@ -29,6 +31,22 @@ const THEME_OPTIONS: { value: Theme; label: string }[] = [
     { value: 'commander', label: 'Norton Commander' },
     { value: 'eink', label: 'E-ink' },
 ];
+
+/** The labelled blocks inside Reading & focus (plan 08, item 4): the settings that decide how text reads, and the
+ *  ones that decide how the app looks and moves. The labels are the fields' English text, the same key they use. */
+const FIELD_GROUPS: Record<string, string> = {
+    Font: 'Reading',
+    'Reading size': 'Reading',
+    'Interface size': 'Reading',
+    Spacing: 'Reading',
+    Appearance: 'Appearance',
+    Background: 'Appearance',
+    Motion: 'Motion & materials',
+    Transparency: 'Motion & materials',
+    'Focus reading': 'Motion & materials',
+    'Show Nono': 'Motion & materials',
+    'Quiet Nono': 'Motion & materials',
+};
 
 export function SettingsScreen() {
     const prefs = useStore(s => s);
@@ -63,6 +81,18 @@ export function SettingsScreen() {
         { section: 'Reading & focus', label: 'Show Nono', hint: 'The assistant beside the composer, with two eyes that follow the work and hand over one tip at a time.', aliases: 'nono assistant eyes hide show mascot avatar companion', control: <ShowNonoSetting /> },
         { section: 'Reading & focus', label: 'Quiet Nono', hint: 'Nono stays still — no blinking, no looking around, and no breathing while an answer arrives.', aliases: 'nono still motion blink wander animation quiet resting', control: <QuietNonoSetting /> },
     ];
+    const groupedFields = (section: string) => [...new Set(fields.filter(f => f.section === section).map(f => FIELD_GROUPS[f.label] ?? ''))];
+    /** Whether a field is away from its shipped value: the mark beside it, and when the section's reset is offered. */
+    const isChanged = (label: string) => label === 'Language' ? prefs.language !== 'en'
+        : label === 'While an answer is being written' ? prefs.whileBusy !== 'wait'
+        : label === 'Appearance' ? prefs.theme !== 'system'
+        : label === 'Reading size' ? prefs.contentFontSize !== DEFAULT_CONTENT_FS
+        : label === 'Interface size' ? prefs.uiScale !== DEFAULT_UI_SCALE
+        : label === 'Spacing' ? prefs.density !== 'comfortable'
+        : label === 'Motion' ? prefs.motion !== 'system'
+        : label === 'Transparency' ? prefs.transparency !== 'translucent'
+        : label === 'Focus reading' ? prefs.focus
+        : false;
     function activate(name: typeof PANELS[number]['name']) {
         setSettingsSection(name);
         scrollRef.current?.scrollTo({ top: 0 });
@@ -83,13 +113,16 @@ export function SettingsScreen() {
       {tr(PANELS.map(panel => <div key={panel.name} role="tabpanel" tabIndex={0} id={`settings-panel-${panel.name}`} aria-labelledby={`settings-tab-${panel.name}`} hidden={active !== panel.name}>
         {tr(panel.name === 'Models' ? <SettingsModels /> : panel.name === 'Tools' ? (active === panel.name ? <SettingsTools /> : null) : panel.name === 'GitHub' ? <SettingsGithub /> : panel.name === 'Server' ? (active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Server")}</h2><ServerPanel/></section></div> : null) : panel.name === 'Engine' && active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Engine")}</h2><NativeOperations /></section></div> : active === panel.name ? <div className="stack stack--lg settings-body">
           {tr(panel.sections.map(section => <section className="settings-section" key={section}>
-            <h2 className="h3" style={{ marginBottom: 14 }}>{tr(section)}</h2>
+            <div className="section-toolbar"><h2 className="h3" style={{ marginBottom: 14 }}>{tr(section)}</h2>{tr(section === 'Reading & focus' && fields.some(f => f.section === section && isChanged(f.label)) ? <Btn size="sm" onClick={() => { resetAppearance(); setFocus(false); }}>{tr("Reset defaults")}</Btn> : null)}</div>
             <div className="st-card st-card--flush">
               {tr(section === 'About' ? <div className="settings-about-brand"><Brand variant="lockup" height={28}/><AboutVersions/></div> : null)}
               {tr(section === 'Storage' ? <SettingsStorage /> : null)}
               {tr(section === 'Privacy' ? <PrivacyNotes /> : null)}
               {tr(section === 'Update' ? <SettingsUpdates /> : null)}
-              {tr(fields.filter(f => f.section === section).map(f => <Field key={f.label} label={tr(f.label)} hint={tr(f.hint)} wide={f.wide}>{tr(f.control)}</Field>))}
+              {tr(groupedFields(section).map(group => <div key={group || section}>
+                {tr(group ? <h3 className="h4 settings-subgroup">{tr(group)}</h3> : null)}
+                {tr(fields.filter(f => f.section === section && (FIELD_GROUPS[f.label] ?? '') === group).map(f => <Field key={f.label} label={isChanged(f.label) ? <>{tr(f.label)} <span className="xs muted">{tr("Changed")}</span></> : tr(f.label)} hint={tr(f.hint)} wide={f.wide}>{tr(f.control)}</Field>))}
+              </div>))}
             </div>
           </section>))}
         </div> : null)}
