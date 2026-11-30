@@ -6453,13 +6453,15 @@ button.menu__item:disabled { opacity: .5; cursor: default; }
   .timeskip-stream__label, .timeskip-seed, .timeskip-footer button { min-height: 44px; }
 }
 
-/* Audit palette: button ink meets AA on the requested brand green. */
+/* Audit palette: the buttons and the timeskip checkpoints take the skin's accent,
+   so these surfaces follow the CRT layer instead of staying on the green they
+   were written against. The dark theme darkens the accent enough for white ink. */
 :root {
- --st-audit-primary: #10b981;
-  --st-audit-primary-dark: #087654;
-  --st-audit-primary-dark-hover: #087654;
+ --st-audit-primary: var(--st-accent);
+  --st-audit-primary-dark: color-mix(in srgb, var(--st-accent) 55%, #000);
+  --st-audit-primary-dark-hover: color-mix(in srgb, var(--st-accent) 58%, #000);
  --st-audit-primary-ink: #ffffff;
- --st-audit-primary-hover: #22ce95;
+ --st-audit-primary-hover: color-mix(in srgb, var(--st-accent) 88%, #fff);
  --st-audit-white: #ffffff;
  --st-audit-scrim: rgb(0 0 0 / .36);
  --st-audit-scrim-dark: rgb(0 0 0 / .55);
