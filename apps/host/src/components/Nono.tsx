@@ -236,6 +236,26 @@ export function nextBlinkDelay(random: () => number = Math.random) {
   return Math.round(9000 + random() * 5500);
 }
 
+/**
+ * How long Nono waits with no message, no answer and no pointer before the lids
+ * rest: a face that keeps looking and blinking as if someone were there, with
+ * nobody there, is a face that lies about the room.
+ */
+export const SLEEP_AFTER = 75_000;
+
+/** How much slower the idle blink runs while asleep: the same drawn blink, stretched. */
+export const SLEEP_SLOW = 2.5;
+
+/** Whether the quiet since `lastTouch` is long enough to let the lids down. */
+export function sleepsAt(lastTouch: number, at: number, after = SLEEP_AFTER) {
+  return at - lastTouch >= after;
+}
+
+/** The idle wait, stretched while asleep; awake, it is the drawn one untouched. */
+export function sleepyDelay(delay: number, asleep: boolean) {
+  return asleep ? Math.round(delay * SLEEP_SLOW) : delay;
+}
+
 /** One idle blink: how many lids it closes, how long each one takes, the pause between them. */
 export type IdleBlink = { lids: 1 | 2; first: number; second: number; gap: number };
 
@@ -416,6 +436,9 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const [focused, setFocused] = useState(false);
   const [typingActive, setTypingActive] = useState(false);
   const [curious, setCurious] = useState(false);
+  /* Nothing has happened for a while: the lids rest and the blink slows until
+     the first gesture or the next message. */
+  const [asleep, setAsleep] = useState(false);
   const [shift, setShift] = useState(readShift);
   const root = useRef<HTMLDivElement>(null);
   /* The idle blink's own wait, reachable from the event blinks: a double blink
@@ -438,6 +461,9 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const held = useRef<'message' | 'project' | null>(null);
   const holdPoint = useRef<{ x: number; y: number } | null>(null);
   const lastPointerAt = useRef(0);
+  /* The last time the person was here, in any way: a gesture, a message, an answer. */
+  const lastTouch = useRef(Date.now());
+  const asleepNow = useRef(false);
   /* Bumped whenever something aims the eyes, so a glance that is over does not
      pull them back to the middle after a pointer took them somewhere else. */
   const aimToken = useRef(0);
@@ -493,6 +519,16 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
 
   const later = (fn: () => void, ms: number) =>
     scheduleLater(() => live.current, timers.current, fn, ms);
+
+  /* The person is here again: the lids come up and the idle wait starts over from
+     now, so a pause drawn while asleep does not keep it dozing. */
+  const wake = () => {
+    lastTouch.current = Date.now();
+    if (!asleepNow.current) return;
+    asleepNow.current = false;
+    setAsleep(false);
+    restartIdle.current?.();
+  };
 
   /* The eyes move by writing two lengths; the stylesheet does the travelling. */
   const setLook = (x: number, y: number) => {
@@ -570,7 +606,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
         blinkOnce(episode.first);
         if (episode.lids === 2) later(() => { if (!stopped) blinkOnce(episode.second); }, episode.first + episode.gap);
         schedule();
-      }, nextBlinkDelay());
+      }, sleepyDelay(nextBlinkDelay(), asleepNow.current));
     };
     /* The wait, from now: an event double blink calls this so its pair is not
        followed straight away by the idle one. */
@@ -586,6 +622,39 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       restartIdle.current = null;
       window.clearTimeout(pending);
       timers.current.delete(pending);
+    };
+  }, [quiet]);
+
+  /* Sleep: after SLEEP_AFTER with no message, no answer and no gesture, the lids
+     rest half way down and the idle blink stretches. Any gesture wakes it, and so
+     does the conversation. The watch is a chain of ticks on the component's own
+     timers, so it goes with them and never outlives the face. */
+  useEffect(() => {
+    if (quiet) {
+      asleepNow.current = false;
+      setAsleep(false);
+      return;
+    }
+    let stopped = false;
+    const gestures: (keyof WindowEventMap)[] = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'];
+    const here = () => wake();
+    for (const name of gestures) window.addEventListener(name, here, { passive: true });
+    const watch = () => {
+      if (stopped || !live.current) return;
+      const sleep = sleepsAt(lastTouch.current, Date.now());
+      if (sleep !== asleepNow.current) {
+        asleepNow.current = sleep;
+        setAsleep(sleep);
+        restartIdle.current?.();
+        /* The lid comes down slowly as it goes and lifts again as it wakes. */
+        blinkOnce(sleep ? 260 : 160);
+      }
+      later(watch, 1000);
+    };
+    watch();
+    return () => {
+      stopped = true;
+      for (const name of gestures) window.removeEventListener(name, here);
     };
   }, [quiet]);
 
@@ -624,6 +693,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      measured on the page: more than a screen and a half, whatever it holds. */
   useEffect(() => {
     const long = isLongReply(document.querySelector('.chat__inner')?.lastElementChild ?? null, window.innerHeight);
+    wake();
     if (long === signals.current.long) return;
     signals.current.long = long;
     syncCue();
@@ -769,6 +839,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   useEffect(() => {
     if (!lastMessage || lastMessage === seenMessage.current) return;
     seenMessage.current = lastMessage;
+    wake();
     curiousFor();
     lookAt.current(document.querySelector('.chat__inner')?.lastElementChild ?? null, 1100);
   }, [lastMessage]);
@@ -777,6 +848,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   useEffect(() => {
     if (workspace === seenWorkspace.current) return;
     seenWorkspace.current = workspace;
+    wake();
     const row = projectAnchor();
     curiousFor();
     lookAt.current(row, 1200, 'project');
@@ -787,6 +859,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   useEffect(() => {
     if (streaming === wasStreaming.current) return;
     wasStreaming.current = streaming;
+    wake();
     const last = document.querySelector('.chat__inner')?.lastElementChild ?? document.querySelector('.chat');
     if (streaming) lookAt.current(last, 1500);
     else blinkTwice();
@@ -925,6 +998,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     data-mood={mood}
     data-quiet={quiet || undefined}
     data-blink={blink || undefined}
+    data-asleep={asleep || undefined}
     data-wink={wink || undefined}
     data-offer={!shown && cue?.action ? true : undefined}
     ref={root}

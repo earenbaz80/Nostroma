@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
@@ -57,6 +57,10 @@ const entry = [
   "export const nonoDefaults = NONO_DEFAULTS;",
   "export const nonoKey = NONO_PREFS_KEY;",
   "export const tipLife = TIP_LIFETIME;",
+  "export const sleepAfter = SLEEP_AFTER;",
+  "export const sleepSlow = SLEEP_SLOW;",
+  "export const sleeps = sleepsAt;",
+  "export const sleepy = sleepyDelay;",
 ].join('\n');
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
    here, so its neighbours are stubbed; ChatToolbar itself is the real one. */
@@ -84,7 +88,7 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { page, toolbar, look, shift, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, node, mount, flush } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, node, mount, flush } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -254,6 +258,23 @@ test('the blink survives reduced motion as a fade; only Quiet stops it', () => {
   assert.match(css, /:root\[data-motion='reduced'\] \.nono\[data-blink\] \.nono__eye \{\s*opacity: \.32;/, "the app's own Motion setting does the same");
   const source = readFileSync(resolve(import.meta.dirname, '..', 'src', 'components', 'Nono.tsx'), 'utf8');
   assert.match(source, /useEffect\(\(\) => \{\s*if \(quiet\) return;[\s\S]{0,400}?const episode = idleBlink\(\);/, 'the idle blink is stopped by the Quiet switch and not by the motion gate');
+});
+
+test('with no message, answer or pointer for 75 s the lids rest, and a touch starts the clock over', () => {
+  assert.equal(sleepAfter, 75_000, 'the wait the person asked for');
+  assert.equal(sleeps(0, 74_999), false, 'one millisecond short is still awake');
+  assert.equal(sleeps(0, 75_000), true, 'at the wait, asleep');
+  assert.equal(sleeps(1000, 76_000), true, 'measured from the last touch');
+  assert.equal(sleeps(1000, 1000), false, 'the clock starts over on every touch');
+  assert.equal(sleeps(0, 60_000, 30_000), true, 'the wait is a parameter');
+});
+
+test('asleep, the same drawn blink comes stretched; awake, it is the drawn one untouched', () => {
+  for (const drawn of [2200, 5000, 9000, 19_499]) assert.equal(sleepy(drawn, false), drawn);
+  assert.equal(sleepSlow, 2.5);
+  assert.equal(sleepy(2200, true), 5500, 'the shortest drawn wait is 5.5 s asleep');
+  assert.equal(sleepy(9000, true), 22500);
+  assert.equal(sleepy(0, true), 0, 'a zero wait stays zero');
 });
 
 test('a double blink draws its own two lids and pause each time', () => {
@@ -514,6 +535,107 @@ test('the tip arms its own clock, holds it while it is being read, and hands it 
       assert.ok(tip(), 'the hand-over does not cut the countdown to nothing');
       await advance(1200);
       assert.equal(tip(), null, 'it closes on what was left of the first tip, not a fresh lifetime');
+    } finally {
+      try { await flush(async () => { root.unmount(); }); } catch { /* already gone */ }
+      await new Promise((done) => setTimeout(done, 0));
+      for (const port of ports) { try { port.close(); } catch { /* already closed */ } }
+    }
+  } finally {
+    globalThis.MessageChannel = realNodeChannel;
+    if (realWindowChannel) w.MessageChannel = realWindowChannel;
+    for (const name of domNames) {
+      if (hadDom[name] === undefined) delete globalThis[name]; else globalThis[name] = hadDom[name];
+    }
+    Date.now = realNow;
+    globalThis.window = had.window;
+    globalThis.document = had.document;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = had.actEnv;
+    w.close();
+  }
+});
+
+/* The sleep is wiring, not arithmetic: a clock that says 75 s have gone by, no
+   message, no answer and no pointer, and the lids rest; then one gesture and they
+   are up. It mounts the real component on a fake clock, the way the tip's test
+   does, and waits in 200 ms steps so a blink cannot slip between two samples. */
+test('the lids rest after 75 s of nothing, blink slowly while asleep, and lift on the first gesture', async () => {
+  const jsdom = await import('jsdom');
+  const { JSDOM } = jsdom.default ?? jsdom;
+  const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost/' });
+  const w = dom.window;
+
+  let at = 0;
+  let seq = 0;
+  const pending = new Map();
+  w.setTimeout = (fn, ms = 0) => { const id = ++seq; pending.set(id, { at: at + (Number(ms) || 0), fn }); return id; };
+  w.clearTimeout = (id) => { pending.delete(id); };
+  const realNow = Date.now;
+  Date.now = () => 1_700_000_000_000 + at;
+  const advance = async (ms) => {
+    const target = at + ms;
+    for (;;) {
+      const due = [...pending.entries()].filter(([, t]) => t.at <= target).sort((a, b) => a[1].at - b[1].at)[0];
+      if (!due) break;
+      pending.delete(due[0]);
+      at = Math.max(at + 1, due[1].at);
+      await flush(() => due[1].fn());
+    }
+    at = target;
+  };
+
+  const ports = [];
+  const realNodeChannel = globalThis.MessageChannel;
+  globalThis.MessageChannel = class TrackedChannel extends realNodeChannel { constructor(...args) { super(...args); ports.push(this.port1, this.port2); } };
+  const realWindowChannel = w.MessageChannel;
+  if (realWindowChannel) w.MessageChannel = class TrackedWindowChannel extends realWindowChannel { constructor(...args) { super(...args); ports.push(this.port1, this.port2); } };
+
+  const domNames = ['Element', 'Node', 'HTMLElement', 'Event', 'UIEvent', 'MouseEvent', 'FocusEvent', 'KeyboardEvent', 'getComputedStyle', 'PointerEvent'];
+  const had = { window: globalThis.window, document: globalThis.document, actEnv: globalThis.IS_REACT_ACT_ENVIRONMENT };
+  const hadDom = {};
+  for (const name of domNames) {
+    hadDom[name] = Object.prototype.hasOwnProperty.call(globalThis, name) ? globalThis[name] : undefined;
+    if (w[name] !== undefined) globalThis[name] = w[name];
+  }
+  globalThis.window = w;
+  globalThis.document = w.document;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  w.matchMedia = globalThis.matchMedia;
+  try {
+    const root = mount(w.document.getElementById('root'));
+    try {
+      await flush(async () => { root.render(node({})); });
+      const face = () => w.document.querySelector('.nono');
+      const asleep = () => face().hasAttribute('data-asleep');
+      /* A blink lasts under 240 ms, so the window is walked in 200 ms steps and
+         every lid that starts is counted. */
+      const blinksIn = async (ms) => {
+        let lids = 0;
+        let was = face().hasAttribute('data-blink');
+        for (let spent = 0; spent < ms; spent += 200) {
+          await advance(200);
+          const now = face().hasAttribute('data-blink');
+          if (now && !was) lids += 1;
+          was = now;
+        }
+        return lids;
+      };
+
+      assert.equal(asleep(), false, 'awake on mount');
+      await advance(74_000);
+      assert.equal(asleep(), false, 'still awake one second before the wait is up');
+      await advance(2_000);
+      assert.equal(asleep(), true, 'the lids rest after 75 s of nothing');
+
+      /* Awake the shortest wait is 2.2 s; asleep the shortest is 5.5 s, so a
+         blink-free stretch longer than that says the rhythm really slowed. Settle
+         the lid the sleep itself brought down before counting. */
+      await advance(1_000);
+      assert.equal(await blinksIn(5_400), 0, 'asleep, no lid comes inside the shortest awake wait');
+
+      await flush(() => { w.dispatchEvent(new w.Event('pointermove')); });
+      assert.equal(asleep(), false, 'the first gesture lifts the lids');
+      await advance(5_000);
+      assert.equal(asleep(), false, 'and the clock starts over from that gesture');
     } finally {
       try { await flush(async () => { root.unmount(); }); } catch { /* already gone */ }
       await new Promise((done) => setTimeout(done, 0));

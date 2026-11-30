@@ -88,6 +88,19 @@
     background var(--st-t-control) var(--st-ease);
 }
 
+/* Asleep: nothing said, answered or touched for over a minute, so the lids rest
+   a little over half way down and stay there. The blink still comes, slower (the
+   component stretches its wait). A blink and a mood own `scale`, so this rule
+   sits before theirs. */
+.nono[data-asleep] .nono__eye {
+  scale: 1 .52;
+  transition:
+    scale 900ms var(--st-ease),
+    translate var(--st-t-control) var(--st-ease),
+    rotate var(--st-t-micro) var(--st-ease),
+    background var(--st-t-control) var(--st-ease);
+}
+
 /* Curious: the pair leans (from the gaze) and the eyes disagree a little, one
    taller than the other, the way attention looks before it settles. */
 .nono[data-mood='curious'] .nono__eyes { gap: 9px; }
@@ -166,6 +179,13 @@
     rotate var(--st-t-micro) var(--st-ease),
     background var(--st-t-control) var(--st-ease);
 }
+
+/* The lids rest where they are when the system asks for less motion: the shape
+   stays, nothing travels to it. */
+@media (prefers-reduced-motion: reduce) {
+  .nono[data-asleep] .nono__eye { transition: none; }
+}
+:root[data-motion='reduced'] .nono[data-asleep] .nono__eye { transition: none; }
 
 /* A click is answered with a wink: one eye, not both. */
 .nono[data-wink] .nono__eye:last-child { scale: 1 .1; }
