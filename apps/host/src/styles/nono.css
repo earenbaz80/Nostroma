@@ -136,7 +136,31 @@
   100% { opacity: 1; }
 }
 
-.nono[data-blink] .nono__eye { scale: 1 .08; }
+/* The lid comes down for the length the blink was given. When the system asks for
+   less motion, or the app's Motion setting does, the squash becomes a fade: the
+   eyes still blink — a face that never blinks reads as broken — but nothing
+   travels and nothing changes size. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .nono[data-blink] .nono__eye { scale: 1 .08; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nono[data-blink] .nono__eye {
+    opacity: .32;
+    transition:
+      opacity var(--nono-blink, var(--st-t-micro)) var(--st-ease),
+      translate var(--st-t-control) var(--st-ease),
+      rotate var(--st-t-micro) var(--st-ease),
+      background var(--st-t-control) var(--st-ease);
+  }
+}
+:root[data-motion='reduced'] .nono[data-blink] .nono__eye {
+  opacity: .32;
+  transition:
+    opacity var(--nono-blink, var(--st-t-micro)) var(--st-ease),
+    translate var(--st-t-control) var(--st-ease),
+    rotate var(--st-t-micro) var(--st-ease),
+    background var(--st-t-control) var(--st-ease);
+}
 
 /* A click is answered with a wink: one eye, not both. */
 .nono[data-wink] .nono__eye:last-child { scale: 1 .1; }
