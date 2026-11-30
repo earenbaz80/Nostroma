@@ -16,6 +16,8 @@ import { join, resolve } from 'node:path';
 import { startScriptedWorker } from './helpers/scripted-worker.mjs';
 import { resolveHarness } from '../server/agent/harness-runtime.mjs';
 
+import { waitForHost } from './helpers/host-ready.mjs';
+
 const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
 const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
 const HOST = resolve(import.meta.dirname, '..', 'server', 'index.mjs');
@@ -39,11 +41,7 @@ async function startHost(t, { home, ws, harness = HARNESS } = {}) {
   };
   t.after(stop);
   const base = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 100; i++) {
-    try { if ((await fetch(`${base}/api/agent/status`)).ok) break; } catch { /* not up yet */ }
-    if (child.exitCode !== null) throw new Error(`the host exited: ${log.slice(-500)}`);
-    await sleep(200);
-  }
+  await waitForHost({ probe: async () => (await fetch(`${base}/api/agent/status`)).ok, child, log: () => log, intervalMs: 200, what: `${base}/api/agent/status` });
   const post = async (path, body) => { const res = await fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { status: res.status, body: await res.json().catch(() => null) }; };
   /** Stream one chat turn; `onFrame` may react while it runs. Resolves with every frame. */
   const chat = async (body, onFrame = () => {}) => {

@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { waitForHost } from './helpers/host-ready.mjs';
 /**
  * The tuning and Time-skip client routes.
  *
@@ -24,7 +25,6 @@ import { join } from 'node:path';
 const HOST = fileURLToPath(new URL('../server/index.mjs',import.meta.url));
 const REPO = fileURLToPath(new URL('../../..',import.meta.url));
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function listenFree() {
   const net = await import('node:net');
@@ -54,15 +54,13 @@ async function startHost({ python } = {}) {
     stdio: 'ignore',
   });
   const base = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 100; i++) {
-    try {
-      const res = await fetch(`${base}/api/health`);
-      if (res.ok) return { child, base, home };
-    } catch { /* not up yet */ }
-    await wait(100);
+  try {
+    await waitForHost({ probe: async () => (await fetch(`${base}/api/health`)).ok, child, what: `${base}/api/health` });
+  } catch (error) {
+    child.kill('SIGKILL');
+    throw error;
   }
-  child.kill('SIGKILL');
-  throw new Error('the host did not become healthy');
+  return { child, base, home };
 }
 
 test('an unconfigured engine is reported as unavailable rather than guessed at', { timeout: 30000 }, async () => {

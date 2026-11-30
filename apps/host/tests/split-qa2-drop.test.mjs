@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { transform } from 'esbuild';
 import { createNativeDrops, typeOfName, MAX_FILES } from '../server/native-drop.mjs';
+import { waitForHost } from './helpers/host-ready.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 async function loadTs(path) {
@@ -47,7 +48,7 @@ test('only the app shell can hand files over; the page fetches each file once', 
   const child = spawn(process.execPath, ['server/index.mjs'], { cwd: root, env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_MODELS_DIR: join(home, 'models'), NOSTROMA_PORT: String(port), NOSTROMA_REAL_ENGINE: '0', NOSTROMA_WORKSPACE: join(home, 'work'), NOSTROMA_SHUTDOWN_TOKEN: secret }, stdio: 'ignore', windowsHide: true });
   const base = `http://127.0.0.1:${port}`;
   try {
-    for (let i = 0; i < 100; i++) { try { if ((await fetch(base + '/api/skills')).ok) break; } catch { /* not up */ } await new Promise(r => setTimeout(r, 100)); }
+    await waitForHost({ probe: async () => (await fetch(base + '/api/skills')).ok, child, what: `${base}/api/skills` });
     const picture = join(home, 'qa.png'); await writeFile(picture, Buffer.from([137, 80, 78, 71]));
     const post = (headers) => fetch(base + '/api/app/drop', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ paths: [picture] }) });
     assert.equal((await post({})).status, 403, 'a page cannot hand over paths');
