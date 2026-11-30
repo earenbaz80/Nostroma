@@ -121,8 +121,59 @@ export function moodFor(state: {
   return 'idle';
 }
 
-/** What the bubble is showing: a cue about the conversation, or one of the tips. */
-type Speech = { kind: 'cue' } | { kind: 'tip'; index: number };
+/**
+ * What the bubble is showing: a cue about the conversation, or one of the tips.
+ * A cue keeps the sentence it opened with — a line that rewrites itself under
+ * the reader is worse than one that stays — but it also remembers which cue it
+ * is, because a bubble about a reason has to close when that reason is gone
+ * (someone retried and it worked) or when another takes its turn.
+ */
+type Speech =
+  | { kind: 'cue'; cueId: CueId; text: string; action?: CueAction }
+  | { kind: 'tip'; index: number };
+
+/**
+ * Whether the bubble's reason is over: the cue it was opened for is gone, or a
+ * different one now has the turn. A tip has no reason of this kind and is never
+ * on this rule, and the closing is never a clock — see `closesItself`.
+ */
+export function cueEnded(shown: CueId | null, current: CueId | null): boolean {
+  return shown !== null && shown !== current;
+}
+
+/** How long a tip stays on screen before it closes itself. */
+export const TIP_LIFETIME = 9000;
+
+/**
+ * A tip says itself and goes. A cue is about the conversation — a failed reply, a
+ * model still downloading, an error in the sandbox — and its reason outlives any
+ * countdown, so it waits for the person to close it (Esc, a click elsewhere, or
+ * the X).
+ */
+export function closesItself(kind: Speech['kind']): boolean {
+  return kind === 'tip';
+}
+
+/**
+ * How much of a tip's countdown is left after it was held for `elapsed` ms. The
+ * clock only ever loses time: an elapsed that is longer than what was left lands
+ * on zero instead of going negative, and one that is negative — a system clock
+ * stepped backwards — gives the time back rather than taking it away. Pure, so
+ * the arithmetic of pausing and resuming is testable on its own.
+ */
+export function whatIsLeft(left: number, elapsed: number): number {
+  return Math.max(0, left - Math.max(0, elapsed));
+}
+
+/**
+ * How long the tip on screen waits before closing itself, or null when nothing is
+ * on the clock: no tip at all (a cue is never on this clock), or somebody is
+ * reading it, which holds the countdown where it is until they leave.
+ */
+export function tipWait(tipShown: number | null, reading: boolean, left: number): number | null {
+  if (tipShown === null || reading) return null;
+  return Math.max(0, left);
+}
 
 /** Where the pupils sit inside their sockets for a gaze from (0,0) towards (dx,dy). */
 export function gaze(dx: number, dy: number, maxX = 3, maxY = 5) {
@@ -309,6 +360,10 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const [blink, setBlink] = useState(false);
   const [wink, setWink] = useState(false);
   const [near, setNear] = useState(false);
+  /* The pointer is on the bubble and the keyboard is on the face or in the bubble:
+     while either is true the tip's countdown holds, because the person is reading. */
+  const [over, setOver] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [typingActive, setTypingActive] = useState(false);
   const [curious, setCurious] = useState(false);
   const [shift, setShift] = useState(readShift);
@@ -318,6 +373,8 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const dragged = useRef(false);
   const tipState = useRef<TipState>(readTipState());
   const hide = useRef<number | null>(null);
+  /* What the tip has left to live; a pause takes the running time out of it. */
+  const left = useRef(TIP_LIFETIME);
   const curiousTimer = useRef<number | null>(null);
   const timers = useRef(new Set<number>());
   const live = useRef(true);
@@ -490,12 +547,11 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     syncCue();
   }, [lastAnswer, lastMessage]);
 
-  /* A reply fails: this is the one thing Nono says without being asked. */
+  /* A reply fails: this is the one thing Nono says without being asked. The cue
+     stays until the person closes it; only tips close themselves. */
   useEffect(() => {
     if (!problem || !live.current) return;
-    setSpeech({ kind: 'cue' });
-    if (hide.current) window.clearTimeout(hide.current);
-    hide.current = window.setTimeout(() => { if (live.current) setSpeech(null); }, 12000);
+    setSpeech({ kind: 'cue', cueId: 'problem', text: tr(CUE_TEXT.problem), action: 'retry' });
   }, [problem]);
 
   /* Nothing is asking for the eyes, so they wander: up, down or to a side, a
@@ -645,10 +701,15 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     else blinkTwice();
   }, [streaming]);
 
+  /* The sentence a cue says: the engine's own words for a model, the catalogue's
+     for the rest, so the bubble can hold on to it once it is open. */
+  const cueText = (id: CueId) => tr(id === 'model' ? modelNotice || 'A model is downloading' : CUE_TEXT[id]);
+
   /* A cue about the conversation when there is one, a general tip otherwise. */
   function speak() {
     if (!live.current) return;
-    if (cue) setSpeech({ kind: 'cue' });
+    left.current = TIP_LIFETIME;
+    if (cue) setSpeech({ kind: 'cue', cueId: cue.id, text: cueText(cue.id), action: cue.action });
     else {
       const step = nextTipIndex(tips().length, tipState.current);
       tipState.current = step.state;
@@ -656,8 +717,6 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       setSpeech({ kind: 'tip', index: step.index });
     }
     winkOnce();
-    if (hide.current) window.clearTimeout(hide.current);
-    hide.current = window.setTimeout(() => { if (live.current) setSpeech(null); }, 9000);
   }
 
   function startDrag(event: React.PointerEvent<HTMLButtonElement>) {
@@ -699,13 +758,53 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   }
 
   const list = tips();
-  /* A cue that went away while its bubble was open shows nothing rather than an
-     empty box. */
-  const shown = speech?.kind === 'tip' || (speech?.kind === 'cue' && cue) ? speech : null;
+  const shown = speech;
   const open = shown !== null;
 
+  /* The reason the bubble was opened for. When it ends — the reply is retried
+     and succeeds, the download finishes, the sandbox error is dismissed — or
+     when another cue takes its turn, the bubble closes: a tip says itself and
+     goes on its own clock, but a cue is about a state, and a stale one is a lie.
+     This is the only thing that closes a cue; there is no lifetime for it. */
+  const reason = shown?.kind === 'cue' ? shown.cueId : null;
+  useEffect(() => {
+    if (cueEnded(reason, cue?.id ?? null)) setSpeech(null);
+  }, [reason, cue?.id]);
+
+  /* A tip closes itself only while nobody is reading it: the countdown holds
+     while the pointer is on the bubble (or on the face it sits on) and while the
+     keyboard is inside, and picks up what was left when they leave. A cue is
+     never on this clock — it goes away when the person says so. */
+  /* Focus counts inside the bubble only: the face keeps the keyboard after a click
+     (or an Enter), and pausing on that would hold every tip forever. */
+  const reading = over || focused;
+  /* The tip on screen, by index: a cue gives null here and so never gets a clock. */
+  const tipShown = shown?.kind === 'tip' && closesItself(shown.kind) ? shown.index : null;
+  /* The wait is decided in one pure place; this effect only arms and disarms it.
+     Coming back from a pause re-arms what the last one left behind. */
+  const wait = tipWait(tipShown, reading, left.current);
+  useEffect(() => {
+    if (wait === null) return;
+    const started = Date.now();
+    hide.current = window.setTimeout(() => setSpeech(null), wait);
+    return () => {
+      if (hide.current !== null) window.clearTimeout(hide.current);
+      hide.current = null;
+      left.current = whatIsLeft(wait, Date.now() - started);
+    };
+  }, [wait, reading, tipShown]);
+
+  /* The bubble went away: the pointer and the keyboard flags belonged to it, and
+     a bubble that unmounts under them leaves no event to clear them. */
+  useEffect(() => {
+    if (!open) {
+      setOver(false);
+      setFocused(false);
+    }
+  }, [open]);
+
   /* Esc, or a click anywhere else, puts the bubble away the way every other
-     panel closes: the X and the nine seconds are no longer the only ways out. */
+     panel closes: the X is no longer the only way out. */
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setSpeech(null); };
@@ -723,9 +822,8 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   }, [open]);
 
   const mood = moodFor({ problem, waiting, done, streaming, attentive: typingActive || curious, content: open || near });
-  const line = shown?.kind === 'tip' ? list[shown.index]
-    : cue && shown ? tr(cue.id === 'model' ? modelNotice || 'A model is downloading' : CUE_TEXT[cue.id]) : '';
-  const ask = shown?.kind === 'cue' && cue?.action ? cue.action : null;
+  const line = shown?.kind === 'tip' ? list[shown.index] : shown?.text ?? '';
+  const ask = shown?.kind === 'cue' ? shown.action : null;
 
   return <div
     className="nono"
@@ -761,7 +859,15 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
         <span className="nono__eye" />
       </span>
     </button>
-    {shown !== null ? <div className="nono__tip" id="nono-tip" role="status">
+    {shown !== null ? <div
+      className="nono__tip"
+      id="nono-tip"
+      role="status"
+      onPointerEnter={() => setOver(true)}
+      onPointerLeave={() => setOver(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}
+    >
       <span>{line}</span>
       <div className={ask ? 'nono__foot is-action' : 'nono__foot'}>
         {ask ? <button
