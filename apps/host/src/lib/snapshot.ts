@@ -24,6 +24,6 @@ export async function monitorPng(element: HTMLElement) {
   }
   document.body.appendChild(clone);
   try {
-    return await toPng(clone, { pixelRatio: 2, backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--st-surface').trim(), style: { position: 'static', left: 'auto', top: 'auto', margin: '0' } });
+    return await toPng(clone, { pixelRatio: 2, backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--ns-surface').trim(), style: { position: 'static', left: 'auto', top: 'auto', margin: '0' } });
   } finally { clone.remove(); }
 }

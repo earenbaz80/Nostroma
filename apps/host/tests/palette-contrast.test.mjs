@@ -9,7 +9,7 @@
 //
 // The button and badge colours come from their own winning rules, not from a
 // guessed token, so changing what those controls paint changes what is measured
-// (the primary button is --st-accent-surface, a color-mix, not a solid fill).
+// (the primary button is --ns-accent-surface, a color-mix, not a solid fill).
 //
 // 30 Nov 2026: the switch knob was the surface colour and read 1.52:1 on the
 // shipped dark theme's amber (1.00:1 on eink dark, where it matched the track).
@@ -147,18 +147,18 @@ const STATES = [null, 'matrix', 'solarized', 'commander', 'eink']
  *  its kind carries. A fill with an alpha is composited over `under` first. */
 const CONTROLS = [
   { name: 'primary button label', selector: '.st-btn--primary', fgProp: 'color', bgProp: 'background', min: 4.5 },
-  { name: 'generating badge label', selector: '.st-badge--generating', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
-  { name: 'reading badge label', selector: '.st-badge--reading', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
-  { name: 'queued badge label', selector: '.st-badge--queued', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
-  { name: 'error badge label', selector: '.st-badge--error', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
-  { name: 'status pill label', selector: '.st-pill', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
-  { name: 'accent pill label', selector: '.st-pill--accent', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
-  { name: 'info pill label', selector: '.st-pill--info', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
-  { name: 'warn pill label', selector: '.st-pill--warn', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
-  { name: 'danger pill label', selector: '.st-pill--danger', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--st-surface' },
-  { name: 'status dot on a card', fg: '--st-accent', bg: '--st-surface', min: 3 },
-  { name: 'focus ring on a card', fg: '--st-focus', bg: '--st-surface', min: 3 },
-  { name: 'focus ring on the page', fg: '--st-focus', bg: '--st-bg', min: 3 },
+  { name: 'generating badge label', selector: '.st-badge--generating', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'reading badge label', selector: '.st-badge--reading', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'queued badge label', selector: '.st-badge--queued', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'error badge label', selector: '.st-badge--error', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'status pill label', selector: '.st-pill', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'accent pill label', selector: '.st-pill--accent', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'info pill label', selector: '.st-pill--info', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'warn pill label', selector: '.st-pill--warn', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'danger pill label', selector: '.st-pill--danger', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'status dot on a card', fg: '--ns-accent', bg: '--ns-surface', min: 3 },
+  { name: 'focus ring on a card', fg: '--ns-focus', bg: '--ns-surface', min: 3 },
+  { name: 'focus ring on the page', fg: '--ns-focus', bg: '--ns-bg', min: 3 },
 ];
 
 function measure(control, state) {
@@ -196,9 +196,9 @@ test('the on switch knob clears 3:1 against its track in every palette and theme
   const failures = [];
   const lines = [];
   for (const state of STATES) {
-    const accentText = token(state, '--st-accent');
+    const accentText = token(state, '--ns-accent');
     const knobText = knob(state);
-    assert.ok(accentText, `${state.name}: --st-accent is defined`);
+    assert.ok(accentText, `${state.name}: --ns-accent is defined`);
     assert.ok(knobText, `${state.name}: a rule paints the on knob`);
     const ratio = contrast(color(knobText, state).slice(0, 3), color(accentText, state).slice(0, 3));
     lines.push(`${state.name.padEnd(20)} knob ${knobText} on ${accentText}: ${ratio.toFixed(2)}:1`);
@@ -209,8 +209,8 @@ test('the on switch knob clears 3:1 against its track in every palette and theme
 
 test('the on switch uses the accent ink for its knob, and the dark override skips the on state', () => {
   const liquid = readFileSync(resolve(SRC, 'styles/liquid.css'), 'utf8');
-  assert.match(liquid, /\.st-toggle\[aria-checked='true'\]::after\s*\{[^}]*background:\s*var\(--st-accent-ink\)/,
-    'the on knob takes --st-accent-ink');
+  assert.match(liquid, /\.st-toggle\[aria-checked='true'\]::after\s*\{[^}]*background:\s*var\(--ns-accent-ink\)/,
+    'the on knob takes --ns-accent-ink');
   assert.match(liquid, /\[data-theme='dark'\]\s*\.st-toggle:not\(\[aria-checked='true'\]\)::after/,
     'the dark knob override stays on the off state');
 });
@@ -218,9 +218,9 @@ test('the on switch uses the accent ink for its knob, and the dark override skip
 test('the focus outline and the status dot are painted from their accent tokens', () => {
   for (const file of ['styles/app.css', 'styles/nostroma-crt.css']) {
     const css = readFileSync(resolve(SRC, file), 'utf8');
-    assert.match(css, /:focus-visible\s*\{[^}]*outline: 2px solid var\(--st-focus\)/, `${file} paints focus from --st-focus`);
+    assert.match(css, /:focus-visible\s*\{[^}]*outline: 2px solid var\(--ns-focus\)/, `${file} paints focus from --ns-focus`);
   }
   const kit = readFileSync(resolve(SRC, 'styles/kit/components.css'), 'utf8');
-  assert.match(kit, /\.st-pill\[data-state="generating"\] \.st-pill__dot\{background:var\(--st-accent\)/,
-    'the generating dot takes --st-accent');
+  assert.match(kit, /\.st-pill\[data-state="generating"\] \.st-pill__dot\{background:var\(--ns-accent\)/,
+    'the generating dot takes --ns-accent');
 });

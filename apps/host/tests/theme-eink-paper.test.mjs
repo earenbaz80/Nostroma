@@ -32,38 +32,38 @@ const eink = declarations(crt, EINK);
 
 test('the E-ink block exists and owns the skin tokens', () => {
   assert.ok(eink.size > 10, `expected the palette block, got ${eink.size} declarations`);
-  assert.equal(eink.get('st-bg'), '#f4f4ef');
+  assert.equal(eink.get('ns-bg'), '#f4f4ef');
 });
 
 test('E-ink turns the CRT texture off instead of tinting it', () => {
-  /* body::after paints a repeating scanline from --st-crt-line and a falloff
-     from --st-crt-vignette. Transparent is what switches both off for this skin;
+  /* body::after paints a repeating scanline from --ns-crt-line and a falloff
+     from --ns-crt-vignette. Transparent is what switches both off for this skin;
      a colour of any alpha, however faint, puts the phosphor back on paper. */
-  assert.equal(eink.get('st-crt-line'), 'transparent');
-  assert.equal(eink.get('st-crt-vignette'), 'transparent');
+  assert.equal(eink.get('ns-crt-line'), 'transparent');
+  assert.equal(eink.get('ns-crt-vignette'), 'transparent');
 });
 
 test('the sidebar is paper, not a pane of glass', () => {
-  /* liquid.css gives .nav a 68% tint of --st-surface over a backdrop blur. The
+  /* liquid.css gives .nav a 68% tint of --ns-surface over a backdrop blur. The
      app's own "opaque" switch flattens the page behind it but leaves this token
      alone, so the skin has to name the surface itself. */
-  assert.equal(eink.get('st-nav-material'), 'var(--st-surface)');
+  assert.equal(eink.get('ns-nav-material'), 'var(--ns-surface)');
 });
 
 test('the materials that blur and tint elsewhere are flat here', () => {
-  for (const blur of ['st-material-thin', 'st-material-regular', 'st-material-thick']) {
+  for (const blur of ['ns-material-thin', 'ns-material-regular', 'ns-material-thick']) {
     assert.equal(eink.get(blur), 'none', `${blur} still blurs`);
   }
-  assert.equal(eink.get('st-material-tint'), 'var(--st-surface)');
-  assert.equal(eink.get('st-material-tint-strong'), 'var(--st-surface)');
-  assert.equal(eink.get('st-specular'), 'transparent');
+  assert.equal(eink.get('ns-material-tint'), 'var(--ns-surface)');
+  assert.equal(eink.get('ns-material-tint-strong'), 'var(--ns-surface)');
+  assert.equal(eink.get('ns-specular'), 'transparent');
 });
 
 test('no map is drawn under the page', () => {
-  /* body paints --st-map-image behind a veil mixed from --st-bg, so both have to
+  /* body paints --ns-map-image behind a veil mixed from --ns-bg, so both have to
      go: the image to none and the veil to transparent. */
-  assert.equal(eink.get('st-map-image'), 'none');
-  assert.equal(eink.get('st-map-veil'), 'transparent');
+  assert.equal(eink.get('ns-map-image'), 'none');
+  assert.equal(eink.get('ns-map-veil'), 'transparent');
 });
 
 test('the skin loads after the sheets it overrides, and nothing later re-declares these tokens', () => {
@@ -82,7 +82,7 @@ test('the skin loads after the sheets it overrides, and nothing later re-declare
 
   for (const after of imported.slice(skin + 1)) {
     const sheet = read(`styles/${after}`);
-    for (const token of ['st-crt-line', 'st-crt-vignette', 'st-nav-material', 'st-map-image', 'st-map-veil', 'st-material-thin', 'st-material-tint']) {
+    for (const token of ['ns-crt-line', 'ns-crt-vignette', 'ns-nav-material', 'ns-map-image', 'ns-map-veil', 'ns-material-thin', 'ns-material-tint']) {
       assert.ok(!new RegExp(`--${token}\\s*:`).test(sheet), `${after} loads after nostroma-crt.css and re-declares --${token}`);
     }
   }

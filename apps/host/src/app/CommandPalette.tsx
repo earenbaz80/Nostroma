@@ -140,7 +140,7 @@ export function CommandPalette({ open }: {
       <div className="scrim" data-open={open} onClick={() => setPalette(false)} aria-hidden="true"/>
       <div ref={modalRef} className="modal" data-open={open} role="dialog" aria-modal="true" aria-label={tr("Command palette")} inert={!open}>
         <div className="modal__head">
-          <Icon name="chat" size={18} style={{ color: 'var(--st-ink-muted)' }}/>
+          <Icon name="chat" size={18} style={{ color: 'var(--ns-ink-muted)' }}/>
           <input ref={inputRef} className="st-input st-input--bare" style={{ flex: 1 }} placeholder={tr("Search chats, screens or actions…")} aria-label={tr("Search commands")} aria-activedescendant={flat[cursor] ? `command-${flat[cursor].id}` : undefined} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKeyDown}/>
           <kbd className="kbd">{tr("esc")}</kbd>
         </div>
@@ -155,8 +155,8 @@ export function CommandPalette({ open }: {
                 const i = index;
                 return (<button key={c.id} id={`command-${c.id}`} type="button" className={cx('navitem', 'palette__row')} data-danger={c.danger || undefined} aria-selected={active} style={{
                         height: 42,
-                        background: active ? 'var(--st-surface-2)' : undefined,
-                        boxShadow: active ? 'inset 0 0 0 1px var(--st-line)' : undefined,
+                        background: active ? 'var(--ns-surface-2)' : undefined,
+                        boxShadow: active ? 'inset 0 0 0 1px var(--ns-line)' : undefined,
                     }} onMouseEnter={() => setCursor(i)} onClick={() => {
                         setPalette(false);
                         c.run();

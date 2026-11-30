@@ -139,7 +139,7 @@ function FocusBar() {
     const state = ['error', 'unavailable'].includes(phase) ? 'idle' : phase === 'generating' || phase === 'reading' || phase === 'thinking' ? 'busy' : model || nativeCurrent ? 'ready' : 'idle';
     return (<div className="focusbar" data-state={state}>
       <span className="focusbar__dot"/>
-      <span className="strong" style={{ color: 'var(--st-ink)' }}>
+      <span className="strong" style={{ color: 'var(--ns-ink)' }}>
         {tr(nativeCurrent?.label ?? model?.label ?? 'No model loaded')}
       </span>
       <span>

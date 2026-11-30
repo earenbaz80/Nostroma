@@ -10,7 +10,7 @@ const liquid = read('src/styles/liquid.css');
 test('every screen header title uses the chat title step, from one rule', () => {
   const rule = liquid.match(/\.chat-toolbar__conversation h1,\s*\.main__head \.main__title \{([^}]*)\}/);
   assert.ok(rule, 'the chat title and the screen titles share one rule');
-  assert.match(rule[1], /font-size:\s*var\(--st-fs-md\)/);
+  assert.match(rule[1], /font-size:\s*var\(--ns-fs-md\)/);
   assert.match(liquid, /\.main__head \.main__title \{ font-weight: 600; \}/);
   /* The app loads one list of sheets (src/styles/sheets.ts), shared with the dev
      stages; the order below is that list's order, which is the cascade the app
@@ -30,8 +30,8 @@ test('every screen header title uses the chat title step, from one rule', () => 
 
 test('the chat title and the screen titles are the same size', () => {
   const app = read('src/styles/app.css');
-  const chat = app.match(/\.chat-toolbar__conversation h1 \{[^}]*font-size:\s*var\(--st-fs-sm\)/);
-  assert.ok(chat, 'app.css still sets the chat title; liquid.css raises it to --st-fs-md for chat and screens together');
+  const chat = app.match(/\.chat-toolbar__conversation h1 \{[^}]*font-size:\s*var\(--ns-fs-sm\)/);
+  assert.ok(chat, 'app.css still sets the chat title; liquid.css raises it to --ns-fs-md for chat and screens together');
 });
 
 test('the Tasks header has no subtitle under it', () => {

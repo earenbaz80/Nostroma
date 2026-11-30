@@ -485,7 +485,7 @@ await scenario('tune', { installed: true, env: { FAKE_TOKEN_DELAY: '0.02', FAKE_
     const box = await slider.first().boundingBox();
     await page.mouse.click(box.x + box.width * 0.9, box.y + box.height / 2);
     await delay(400);
-    const dragged = await page.evaluate(() => [getComputedStyle(document.querySelector('.st-msg--assistant .st-bubble') ?? document.body).fontSize, getComputedStyle(document.documentElement).getPropertyValue('--st-content-fs'), JSON.parse(localStorage.getItem('nostroma.prefs.v2') || '{}').contentFontSize]);
+    const dragged = await page.evaluate(() => [getComputedStyle(document.querySelector('.st-msg--assistant .st-bubble') ?? document.body).fontSize, getComputedStyle(document.documentElement).getPropertyValue('--ns-content-fs'), JSON.parse(localStorage.getItem('nostroma.prefs.v2') || '{}').contentFontSize]);
     check(parseFloat(dragged[0]) >= 20 && parseFloat(dragged[2]) >= 20, 'clicking the slider with the mouse changes it too, and it is saved', dragged.join(' '));
   } else console.log('info  the settings slider was not reachable by hash here; the stored size was checked above');
   check(page.problems.length === 0, 'no page error', page.problems.join('; '));

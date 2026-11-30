@@ -17,13 +17,13 @@
    ========================================================================== */
 
 /* ------------------------------------------------------------ the typeface */
-/* Exo 2 replaces the kit's GT Walsheim everywhere the app sets --st-font, and
+/* Exo 2 replaces the kit's GT Walsheim everywhere the app sets --ns-font, and
    it is the only latin face in the stack, so no word ever changes face halfway.
    One variable file covers 400-900 and every letter the nine shipped languages
    use: latin, latin-ext (ą ł ż ś ć), cyrillic and its punctuation. It has no
    arrows (→ ↗), which fall to the system list, and no CJK, so Japanese,
    Korean and Chinese text is set by the system fonts as a whole.
-   --st-font-mono points at the same face, so code, paths and counters are set
+   --ns-font-mono points at the same face, so code, paths and counters are set
    in it too; only the fallbacks behind it are monospaced. */
 /* IBM Plex Mono carries the interface: a monospaced machine face with enough
    weight range to keep labels, paths and counters legible. VT323 is the display
@@ -95,100 +95,100 @@
 }
 
 :root {
-  --st-font: "IBM Plex Mono", "Exo 2", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --st-font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
-  --st-display: "VT323", "IBM Plex Mono", ui-monospace, monospace;
+  --ns-font: "IBM Plex Mono", "Exo 2", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ns-font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+  --ns-display: "VT323", "IBM Plex Mono", ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }
 
 /* ------------------------------------------------------- light: amber paper */
 :root {
-  --st-bg: #f3e8d2;
-  --st-surface: #fbf4e3;
-  --st-surface-2: #eee0c1;
-  --st-line: #d7c39b;
-  --st-line-soft: #e6d7b4;
-  --st-ink: #2b1e0a;
-  --st-ink-soft: #48351a;
-  --st-ink-muted: #6b5228; /* 6.1:1 on the page, so muted copy still clears AA */
-  --st-icon: #4a3618;
+  --ns-bg: #f3e8d2;
+  --ns-surface: #fbf4e3;
+  --ns-surface-2: #eee0c1;
+  --ns-line: #d7c39b;
+  --ns-line-soft: #e6d7b4;
+  --ns-ink: #2b1e0a;
+  --ns-ink-soft: #48351a;
+  --ns-ink-muted: #6b5228; /* 6.1:1 on the page, so muted copy still clears AA */
+  --ns-icon: #4a3618;
 
-  --st-accent: #8f5200;         /* amber, deepened so white ink on it clears AA */
-  --st-accent-hover: #6d3e00;
-  --st-accent-ink: #fff6e2;
-  --st-accent-tint: #f6e4bd;
-  --st-accent-text: #7a4400;
-  --st-focus: #0a5563;          /* teal, the old terminal's cursor */
+  --ns-accent: #8f5200;         /* amber, deepened so white ink on it clears AA */
+  --ns-accent-hover: #6d3e00;
+  --ns-accent-ink: #fff6e2;
+  --ns-accent-tint: #f6e4bd;
+  --ns-accent-text: #7a4400;
+  --ns-focus: #0a5563;          /* teal, the old terminal's cursor */
 
-  --st-info: #0a5b6b;   --st-info-tint: #d9ecef;   --st-info-text: #084a57;
-  --st-warn: #7a5200;   --st-warn-tint: #f7e7c3;   --st-warn-text: #6b4600;
-  --st-danger: #9c2230; --st-danger-tint: #f7dcd9; --st-danger-text: #871c28;
+  --ns-info: #0a5b6b;   --ns-info-tint: #d9ecef;   --ns-info-text: #084a57;
+  --ns-warn: #7a5200;   --ns-warn-tint: #f7e7c3;   --ns-warn-text: #6b4600;
+  --ns-danger: #9c2230; --ns-danger-tint: #f7dcd9; --ns-danger-text: #871c28;
 
-  --st-code-bg: #14100a;  --st-code-ink: #ffcf8f;
+  --ns-code-bg: #14100a;  --ns-code-ink: #ffcf8f;
 
   /* The older blocks in app.css still read these; they must follow the theme
      or an audit dialog and the on/off switch stay green. */
-  --st-audit-primary: #8f5200;
-  --st-audit-primary-dark: #6d3e00;
-  --st-audit-primary-dark-hover: #5a3300;
-  --st-audit-primary-ink: #fff6e2;
-  --st-audit-primary-hover: #6d3e00;
-  --st-audit-amber: #7a4400;
-  --st-audit-amber-dark: #ffb000;
+  --ns-audit-primary: #8f5200;
+  --ns-audit-primary-dark: #6d3e00;
+  --ns-audit-primary-dark-hover: #5a3300;
+  --ns-audit-primary-ink: #fff6e2;
+  --ns-audit-primary-hover: #6d3e00;
+  --ns-audit-amber: #7a4400;
+  --ns-audit-amber-dark: #ffb000;
 
   /* CRT texture: a hairline every third pixel plus a vignette at the edges. */
-  --st-crt-line: rgba(43, 30, 10, 0.14);
-  --st-crt-vignette: rgba(43, 30, 10, 0.16);
+  --ns-crt-line: rgba(43, 30, 10, 0.14);
+  --ns-crt-vignette: rgba(43, 30, 10, 0.16);
 }
 
 /* A later block in app.css deepens the light accent with a higher-specificity
    selector, so the light-only overrides need the same one to win. */
 :root:not([data-theme='dark']) {
-  --st-accent-ink: #fff6e2;
-  --st-accent-hover: #6d3e00;
-  --st-accent-text: #7a4400;
-  --st-accent-surface-ink: #7a4400;
+  --ns-accent-ink: #fff6e2;
+  --ns-accent-hover: #6d3e00;
+  --ns-accent-text: #7a4400;
+  --ns-accent-surface-ink: #7a4400;
 }
 
 /* ------------------------------------------------ dark: amber phosphor CRT */
 [data-theme='dark'] {
-  --st-bg: #0b0803;
-  --st-surface: #14100a;
-  --st-surface-2: #1d1710;
-  --st-line: #3d2f19;
-  --st-line-soft: #261e12;
-  --st-ink: #ffe7c2;
-  --st-ink-soft: #f2cf9c;
-  --st-ink-muted: #bf9555; /* 7.9:1 on the page */
-  --st-icon: #e6c193;
+  --ns-bg: #0b0803;
+  --ns-surface: #14100a;
+  --ns-surface-2: #1d1710;
+  --ns-line: #3d2f19;
+  --ns-line-soft: #261e12;
+  --ns-ink: #ffe7c2;
+  --ns-ink-soft: #f2cf9c;
+  --ns-ink-muted: #bf9555; /* 7.9:1 on the page */
+  --ns-icon: #e6c193;
 
-  --st-accent: #ffb000;         /* P3 amber phosphor */
-  --st-accent-hover: #ffc338;
-  --st-accent-ink: #1a1200;
-  --st-accent-tint: rgba(255, 176, 0, 0.13);
-  --st-accent-text: #ffc34d;
-  --st-focus: #6fe9ff;
+  --ns-accent: #ffb000;         /* P3 amber phosphor */
+  --ns-accent-hover: #ffc338;
+  --ns-accent-ink: #1a1200;
+  --ns-accent-tint: rgba(255, 176, 0, 0.13);
+  --ns-accent-text: #ffc34d;
+  --ns-focus: #6fe9ff;
 
-  --st-info: #5ad7ff;   --st-info-tint: rgba(90, 215, 255, 0.13);  --st-info-text: #9ae9ff;
-  --st-warn: #ffe14d;   --st-warn-tint: rgba(255, 225, 77, 0.13);  --st-warn-text: #ffe98f;
-  --st-danger: #ff5a5a; --st-danger-tint: rgba(255, 90, 90, 0.13); --st-danger-text: #ff9a9a;
+  --ns-info: #5ad7ff;   --ns-info-tint: rgba(90, 215, 255, 0.13);  --ns-info-text: #9ae9ff;
+  --ns-warn: #ffe14d;   --ns-warn-tint: rgba(255, 225, 77, 0.13);  --ns-warn-text: #ffe98f;
+  --ns-danger: #ff5a5a; --ns-danger-tint: rgba(255, 90, 90, 0.13); --ns-danger-text: #ff9a9a;
 
-  --st-code-bg: #060402;  --st-code-ink: #ffcf8f;
+  --ns-code-bg: #060402;  --ns-code-ink: #ffcf8f;
 
-  --st-audit-primary: #ffb000;
+  --ns-audit-primary: #ffb000;
   /* app.css paints the primary button in dark mode with these two, so they are
      a deep amber, not the phosphor itself: a solid #ffb000 fill measured 0.523
      luminance, over the 0.15 ceiling `npm run luminance` enforces. */
-  --st-audit-primary-dark: #4a3200;        /* luminance 0.037 */
-  --st-audit-primary-dark-hover: #5e3f00;  /* luminance 0.056 */
-  --st-audit-primary-ink: #1a1200;
-  --st-audit-primary-hover: #ffc338;
-  --st-audit-white: #ffe7c2;               /* the button label in dark */
-  --st-audit-amber: #ffc34d;
-  --st-audit-amber-dark: #ffe14d;
+  --ns-audit-primary-dark: #4a3200;        /* luminance 0.037 */
+  --ns-audit-primary-dark-hover: #5e3f00;  /* luminance 0.056 */
+  --ns-audit-primary-ink: #1a1200;
+  --ns-audit-primary-hover: #ffc338;
+  --ns-audit-white: #ffe7c2;               /* the button label in dark */
+  --ns-audit-amber: #ffc34d;
+  --ns-audit-amber-dark: #ffe14d;
 
-  --st-crt-line: rgba(0, 0, 0, 0.42);
-  --st-crt-vignette: rgba(0, 0, 0, 0.55);
+  --ns-crt-line: rgba(0, 0, 0, 0.42);
+  --ns-crt-vignette: rgba(0, 0, 0, 0.55);
 }
 
 /* -------------------------------------------------------------- no corners */
@@ -197,13 +197,13 @@
    its CSS carry. This is the one thing the skin is allowed to be !important
    about: "no rounded corners" means none, including circles. */
 :root {
-  --st-r-sm: 0px;
-  --st-r-md: 0px;
-  --st-r-lg: 0px;
-  --st-r-xl: 0px;
-  --st-r-pill: 0px;
-  --st-r-nested: 0px;
-  --st-r-nested-sm: 0px;
+  --ns-r-sm: 0px;
+  --ns-r-md: 0px;
+  --ns-r-lg: 0px;
+  --ns-r-xl: 0px;
+  --ns-r-pill: 0px;
+  --ns-r-nested: 0px;
+  --ns-r-nested-sm: 0px;
 }
 *,
 *::before,
@@ -216,13 +216,13 @@
 /* Selection is the phosphor itself; focus is the same light as an outline with
    a short glow, the one place a glow reads as a screen and not as decoration. */
 ::selection {
-  background: var(--st-accent);
-  color: var(--st-accent-ink);
+  background: var(--ns-accent);
+  color: var(--ns-accent-ink);
 }
 :focus-visible {
-  outline: 2px solid var(--st-focus);
+  outline: 2px solid var(--ns-focus);
   outline-offset: 2px;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--st-focus) 55%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ns-focus) 55%, transparent);
 }
 
 /* Scanlines and vignette, painted by the page itself so they cover every
@@ -235,8 +235,8 @@ body::after {
   z-index: 2147483000;
   pointer-events: none;
   background-image:
-    repeating-linear-gradient(180deg, var(--st-crt-line) 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at center, transparent 58%, var(--st-crt-vignette) 100%);
+    repeating-linear-gradient(180deg, var(--ns-crt-line) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 58%, var(--ns-crt-vignette) 100%);
 }
 @media (prefers-reduced-transparency: reduce) {
   /* Not a transparency effect in the material sense, but the same audience:
@@ -288,7 +288,7 @@ body::after {
 /* The wordmark is set in the display face; its size stays in app.css, the one
    place that sizes it from the mark, so every lockup keeps its proportion. */
 .brand__word {
-  font-family: var(--st-display);
+  font-family: var(--ns-display);
   font-weight: 400;
   letter-spacing: .06em;
   text-transform: uppercase;
@@ -319,15 +319,15 @@ body::after {
    adds to a variant's own box-shadow (the primary button keeps its inset
    highlight) instead of replacing it. */
 :root {
-  --st-btn-lift: rgba(43, 30, 10, .3);
-  --st-btn-lift-glow: rgba(143, 82, 0, .1);
+  --ns-btn-lift: rgba(43, 30, 10, .3);
+  --ns-btn-lift-glow: rgba(143, 82, 0, .1);
 }
 [data-theme='dark'] {
-  --st-btn-lift: rgba(0, 0, 0, .55);
-  --st-btn-lift-glow: rgba(255, 176, 0, .14);
+  --ns-btn-lift: rgba(0, 0, 0, .55);
+  --ns-btn-lift-glow: rgba(255, 176, 0, .14);
 }
 /* The lift fades like the rest of the motion, and no list is copied to get it:
-   `--st-key-lift` is a whole transition list, appended to the declaration that
+   `--ns-key-lift` is a whole transition list, appended to the declaration that
    already owns one (the app's `.st-btn` in liquid.css, the chips, the sidebar
    keys) and given to every button that declares none. A class with its own
    transition still beats the element selector below, so it keeps fading its
@@ -335,26 +335,26 @@ body::after {
    reduced motion takes it to 1ms: the key still rises under the pointer, it
    just does not travel. */
 :root {
-  --st-key-dur: var(--st-dur);
-  --st-key-lift: translate var(--st-key-dur) var(--st-ease), filter var(--st-key-dur) var(--st-ease);
+  --ns-key-dur: var(--ns-dur);
+  --ns-key-lift: translate var(--ns-key-dur) var(--ns-ease), filter var(--ns-key-dur) var(--ns-ease);
 }
 @media (prefers-reduced-motion: reduce) {
-  :root { --st-key-dur: 1ms; }
+  :root { --ns-key-dur: 1ms; }
 }
-:root[data-motion='reduced'] { --st-key-dur: 1ms; }
+:root[data-motion='reduced'] { --ns-key-dur: 1ms; }
 /* Element specificity on purpose: a button whose class already lists a transition
    keeps that list (and appends the token where it lives), so the colours it fades
    do not stop fading because of the lift. */
-button { transition: var(--st-key-lift); }
+button { transition: var(--ns-key-lift); }
 button:not(:disabled):hover {
   translate: 0 -2px;
   filter:
-    drop-shadow(0 6px 8px var(--st-btn-lift))
-    drop-shadow(0 0 6px var(--st-btn-lift-glow));
+    drop-shadow(0 6px 8px var(--ns-btn-lift))
+    drop-shadow(0 0 6px var(--ns-btn-lift-glow));
 }
 button:not(:disabled):active {
   translate: 0 1px;
-  filter: drop-shadow(0 2px 3px var(--st-btn-lift));
+  filter: drop-shadow(0 2px 3px var(--ns-btn-lift));
 }
 /* The sidebar's rows are links, not buttons, so the element selector above
    never reached them: Skills, Monitor, Models and Settings answered the pointer
@@ -365,22 +365,22 @@ button:not(:disabled):active {
 a.navitem,
 a.navsession {
   transition:
-    background-color var(--st-t-control) var(--st-ease-standard),
-    color var(--st-t-control) var(--st-ease-standard),
-    box-shadow var(--st-t-control) var(--st-ease-standard),
-    var(--st-key-lift);
+    background-color var(--ns-t-control) var(--ns-ease-standard),
+    color var(--ns-t-control) var(--ns-ease-standard),
+    box-shadow var(--ns-t-control) var(--ns-ease-standard),
+    var(--ns-key-lift);
 }
 a.navitem:hover,
 a.navsession:hover {
   translate: 0 -2px;
   filter:
-    drop-shadow(0 6px 8px var(--st-btn-lift))
-    drop-shadow(0 0 6px var(--st-btn-lift-glow));
+    drop-shadow(0 6px 8px var(--ns-btn-lift))
+    drop-shadow(0 0 6px var(--ns-btn-lift-glow));
 }
 a.navitem:active,
 a.navsession:active {
   translate: 0 1px;
-  filter: drop-shadow(0 2px 3px var(--st-btn-lift));
+  filter: drop-shadow(0 2px 3px var(--ns-btn-lift));
 }
 /* These two sidebar actions are centred with `translate: 0 -50%`; their lift
    has to keep that offset or it would jump to the top of the row. */
@@ -393,7 +393,7 @@ a.navsession:active {
   translate: 0 calc(-50% + 1px);
 }
 /* Reduced motion keeps the lift as well as the shadow. It no longer zeroes the
-   offset: in that mode --st-t-micro is 1ms, so the key snaps up instead of
+   offset: in that mode --ns-t-micro is 1ms, so the key snaps up instead of
    travelling, and the pointer still lands on something raised. Zeroing it left
    every button looking dead under the pointer, which is the one state change a
    key cannot lose. The two centred sidebar actions keep their -50% through the
@@ -410,162 +410,162 @@ a.navsession:active {
    light/dark choices above are untouched.
    ========================================================================== */
 [data-skin='matrix'] {
-  --st-bg: #000600;
-  --st-surface: #020b03;
-  --st-surface-2: #061407;
-  --st-line: #1a4d20;
-  --st-line-soft: #0f2e13;
-  --st-ink: #b9ffb0;
-  --st-ink-soft: #8be083;
-  --st-ink-muted: #4f9a52;
-  --st-icon: #8be083;
+  --ns-bg: #000600;
+  --ns-surface: #020b03;
+  --ns-surface-2: #061407;
+  --ns-line: #1a4d20;
+  --ns-line-soft: #0f2e13;
+  --ns-ink: #b9ffb0;
+  --ns-ink-soft: #8be083;
+  --ns-ink-muted: #4f9a52;
+  --ns-icon: #8be083;
 
-  --st-accent: #39ff14;
-  --st-accent-hover: #7cff5e;
-  --st-accent-ink: #001a00;
-  --st-accent-tint: rgba(57, 255, 20, 0.12);
-  --st-accent-text: #7dff6a;
-  --st-focus: #39ff14;
+  --ns-accent: #39ff14;
+  --ns-accent-hover: #7cff5e;
+  --ns-accent-ink: #001a00;
+  --ns-accent-tint: rgba(57, 255, 20, 0.12);
+  --ns-accent-text: #7dff6a;
+  --ns-focus: #39ff14;
 
-  --st-info: #5ad7ff;
-  --st-info-tint: rgba(90, 215, 255, 0.12);
-  --st-info-text: #9ae9ff;
-  --st-warn: #eaff4d;
-  --st-warn-tint: rgba(234, 255, 77, 0.12);
-  --st-warn-text: #f2ff8f;
-  --st-danger: #ff5a5a;
-  --st-danger-tint: rgba(255, 90, 90, 0.12);
-  --st-danger-text: #ff9a9a;
+  --ns-info: #5ad7ff;
+  --ns-info-tint: rgba(90, 215, 255, 0.12);
+  --ns-info-text: #9ae9ff;
+  --ns-warn: #eaff4d;
+  --ns-warn-tint: rgba(234, 255, 77, 0.12);
+  --ns-warn-text: #f2ff8f;
+  --ns-danger: #ff5a5a;
+  --ns-danger-tint: rgba(255, 90, 90, 0.12);
+  --ns-danger-text: #ff9a9a;
 
-  --st-code-bg: #000600;
-  --st-code-ink: #b9ffb0;
+  --ns-code-bg: #000600;
+  --ns-code-ink: #b9ffb0;
 
-  --st-audit-primary: #39ff14;
-  --st-audit-primary-dark: #0b3a08;
-  --st-audit-primary-dark-hover: #10540b;
-  --st-audit-primary-ink: #001a00;
-  --st-audit-primary-hover: #7cff5e;
-  --st-audit-white: #b9ffb0;
-  --st-audit-amber: #7dff6a;
-  --st-audit-amber-dark: #eaff4d;
+  --ns-audit-primary: #39ff14;
+  --ns-audit-primary-dark: #0b3a08;
+  --ns-audit-primary-dark-hover: #10540b;
+  --ns-audit-primary-ink: #001a00;
+  --ns-audit-primary-hover: #7cff5e;
+  --ns-audit-white: #b9ffb0;
+  --ns-audit-amber: #7dff6a;
+  --ns-audit-amber-dark: #eaff4d;
 
-  --st-chart-decode: #39ff14;
-  --st-chart-prefill: #1c7a22;
+  --ns-chart-decode: #39ff14;
+  --ns-chart-prefill: #1c7a22;
 
-  --st-crt-line: rgba(0, 0, 0, 0.42);
-  --st-crt-vignette: rgba(0, 0, 0, 0.55);
+  --ns-crt-line: rgba(0, 0, 0, 0.42);
+  --ns-crt-vignette: rgba(0, 0, 0, 0.55);
   --nostroma-led-halo: rgba(57, 255, 20, 0.45);
   --nostroma-led-core: rgba(185, 255, 176, 0.9);
-  --st-btn-lift: rgba(0, 0, 0, 0.55);
-  --st-btn-lift-glow: rgba(57, 255, 20, 0.14);
+  --ns-btn-lift: rgba(0, 0, 0, 0.55);
+  --ns-btn-lift-glow: rgba(57, 255, 20, 0.14);
 }
 
 [data-skin='solarized'] {
-  --st-bg: #002b36;
-  --st-surface: #073642;
-  --st-surface-2: #0a3f4c;
-  --st-line: #586e75;
-  --st-line-soft: #0f4a57;
+  --ns-bg: #002b36;
+  --ns-surface: #073642;
+  --ns-surface-2: #0a3f4c;
+  --ns-line: #586e75;
+  --ns-line-soft: #0f4a57;
   /* Base1 (#93a1a1) is 4.30:1 on surface-2 and base0 is 3.63:1, so neither can
      carry body text there. Base2 is the lightest Solarized neutral that clears
      4.5:1 on both teal surfaces (9.37:1 on surface-2); base3 keeps the primary
      a step brighter. */
-  --st-ink: #fdf6e3;
-  --st-ink-soft: #eee8d5;
-  --st-ink-muted: #eee8d5;
-  --st-icon: #eee8d5;
+  --ns-ink: #fdf6e3;
+  --ns-ink-soft: #eee8d5;
+  --ns-ink-muted: #eee8d5;
+  --ns-icon: #eee8d5;
 
-  --st-accent: #268bd2;
-  --st-accent-hover: #2aa198;
-  --st-accent-ink: #001f27;
-  --st-accent-tint: rgba(38, 139, 210, 0.14);
-  --st-accent-text: #6fc3f0;
-  --st-focus: #2aa198;
+  --ns-accent: #268bd2;
+  --ns-accent-hover: #2aa198;
+  --ns-accent-ink: #001f27;
+  --ns-accent-tint: rgba(38, 139, 210, 0.14);
+  --ns-accent-text: #6fc3f0;
+  --ns-focus: #2aa198;
 
-  --st-info: #2aa198;
-  --st-info-tint: rgba(42, 161, 152, 0.14);
-  --st-info-text: #6fd6cc;
-  --st-warn: #b58900;
-  --st-warn-tint: rgba(181, 137, 0, 0.14);
-  --st-warn-text: #e0b93a;
-  --st-danger: #dc322f;
-  --st-danger-tint: rgba(220, 50, 47, 0.14);
+  --ns-info: #2aa198;
+  --ns-info-tint: rgba(42, 161, 152, 0.14);
+  --ns-info-text: #6fd6cc;
+  --ns-warn: #b58900;
+  --ns-warn-tint: rgba(181, 137, 0, 0.14);
+  --ns-warn-text: #e0b93a;
+  --ns-danger: #dc322f;
+  --ns-danger-tint: rgba(220, 50, 47, 0.14);
   /* #ff7a75 cleared the badge at 5.00:1, the thinnest margin in the palette;
      a step lighter reads 7.43:1 and is still the Solarized red. */
-  --st-danger-text: #ffb3b0;
+  --ns-danger-text: #ffb3b0;
 
-  --st-code-bg: #00212b;
-  --st-code-ink: #93a1a1;
+  --ns-code-bg: #00212b;
+  --ns-code-ink: #93a1a1;
 
-  --st-audit-primary: #268bd2;
-  --st-audit-primary-dark: #0a3f4c;
-  --st-audit-primary-dark-hover: #0e4f5e;
-  --st-audit-primary-ink: #001f27;
-  --st-audit-primary-hover: #2aa198;
-  --st-audit-white: #eee8d5;
-  --st-audit-amber: #b58900;
-  --st-audit-amber-dark: #e0b93a;
+  --ns-audit-primary: #268bd2;
+  --ns-audit-primary-dark: #0a3f4c;
+  --ns-audit-primary-dark-hover: #0e4f5e;
+  --ns-audit-primary-ink: #001f27;
+  --ns-audit-primary-hover: #2aa198;
+  --ns-audit-white: #eee8d5;
+  --ns-audit-amber: #b58900;
+  --ns-audit-amber-dark: #e0b93a;
 
-  --st-chart-decode: #2aa198;
-  --st-chart-prefill: #268bd2;
+  --ns-chart-decode: #2aa198;
+  --ns-chart-prefill: #268bd2;
 
-  --st-crt-line: rgba(0, 0, 0, 0.28);
-  --st-crt-vignette: rgba(0, 0, 0, 0.4);
+  --ns-crt-line: rgba(0, 0, 0, 0.28);
+  --ns-crt-vignette: rgba(0, 0, 0, 0.4);
   --nostroma-led-halo: rgba(38, 139, 210, 0.4);
   --nostroma-led-core: rgba(147, 161, 161, 0.85);
-  --st-btn-lift: rgba(0, 0, 0, 0.45);
-  --st-btn-lift-glow: rgba(38, 139, 210, 0.14);
+  --ns-btn-lift: rgba(0, 0, 0, 0.45);
+  --ns-btn-lift-glow: rgba(38, 139, 210, 0.14);
 }
 
 [data-skin='commander'] {
-  --st-bg: #0000aa;
-  --st-surface: #000088;
-  --st-surface-2: #000066;
-  --st-line: #55ffff;
-  --st-line-soft: #0000cc;
-  --st-ink: #f2f2f2;
-  --st-ink-soft: #d8d8d8;
-  --st-ink-muted: #a8a8a8;
-  --st-icon: #ffff55;
+  --ns-bg: #0000aa;
+  --ns-surface: #000088;
+  --ns-surface-2: #000066;
+  --ns-line: #55ffff;
+  --ns-line-soft: #0000cc;
+  --ns-ink: #f2f2f2;
+  --ns-ink-soft: #d8d8d8;
+  --ns-ink-muted: #a8a8a8;
+  --ns-icon: #ffff55;
 
-  --st-accent: #ffff55;
-  --st-accent-hover: #ffffaa;
-  --st-accent-ink: #0000aa;
-  --st-accent-tint: rgba(255, 255, 85, 0.14);
-  --st-accent-text: #ffff88;
-  --st-focus: #55ffff;
+  --ns-accent: #ffff55;
+  --ns-accent-hover: #ffffaa;
+  --ns-accent-ink: #0000aa;
+  --ns-accent-tint: rgba(255, 255, 85, 0.14);
+  --ns-accent-text: #ffff88;
+  --ns-focus: #55ffff;
 
-  --st-info: #55ffff;
-  --st-info-tint: rgba(85, 255, 255, 0.14);
-  --st-info-text: #aaffff;
-  --st-warn: #ffff55;
-  --st-warn-tint: rgba(255, 255, 85, 0.14);
-  --st-warn-text: #ffffaa;
-  --st-danger: #ff5555;
-  --st-danger-tint: rgba(255, 85, 85, 0.16);
-  --st-danger-text: #ffaaaa;
+  --ns-info: #55ffff;
+  --ns-info-tint: rgba(85, 255, 255, 0.14);
+  --ns-info-text: #aaffff;
+  --ns-warn: #ffff55;
+  --ns-warn-tint: rgba(255, 255, 85, 0.14);
+  --ns-warn-text: #ffffaa;
+  --ns-danger: #ff5555;
+  --ns-danger-tint: rgba(255, 85, 85, 0.16);
+  --ns-danger-text: #ffaaaa;
 
-  --st-code-bg: #000066;
-  --st-code-ink: #ffff55;
+  --ns-code-bg: #000066;
+  --ns-code-ink: #ffff55;
 
-  --st-audit-primary: #ffff55;
-  --st-audit-primary-dark: #000066;
-  --st-audit-primary-dark-hover: #000088;
-  --st-audit-primary-ink: #0000aa;
-  --st-audit-primary-hover: #ffffaa;
-  --st-audit-white: #f2f2f2;
-  --st-audit-amber: #ffff55;
-  --st-audit-amber-dark: #ffff88;
+  --ns-audit-primary: #ffff55;
+  --ns-audit-primary-dark: #000066;
+  --ns-audit-primary-dark-hover: #000088;
+  --ns-audit-primary-ink: #0000aa;
+  --ns-audit-primary-hover: #ffffaa;
+  --ns-audit-white: #f2f2f2;
+  --ns-audit-amber: #ffff55;
+  --ns-audit-amber-dark: #ffff88;
 
-  --st-chart-decode: #55ffff;
-  --st-chart-prefill: #ffff55;
+  --ns-chart-decode: #55ffff;
+  --ns-chart-prefill: #ffff55;
 
-  --st-crt-line: rgba(0, 0, 0, 0.3);
-  --st-crt-vignette: rgba(0, 0, 0, 0.35);
+  --ns-crt-line: rgba(0, 0, 0, 0.3);
+  --ns-crt-vignette: rgba(0, 0, 0, 0.35);
   --nostroma-led-halo: rgba(255, 255, 85, 0.4);
   --nostroma-led-core: rgba(242, 242, 242, 0.9);
-  --st-btn-lift: rgba(0, 0, 0, 0.45);
-  --st-btn-lift-glow: rgba(255, 255, 85, 0.14);
+  --ns-btn-lift: rgba(0, 0, 0, 0.45);
+  --ns-btn-lift-glow: rgba(255, 255, 85, 0.14);
 }
 
 /* E-ink prints the interface as a page of electronic paper: paper white, black
@@ -575,74 +575,74 @@ a.navsession:active {
    status colours stay apart by weight, and the icon and the words beside a
    status carry what a hue carries in the other skins. */
 [data-skin='eink'] {
-  --st-bg: #f4f4ef;
-  --st-surface: #fbfbf7;
-  --st-surface-2: #ebebe4;
-  --st-line: #b9b9b0;
-  --st-line-soft: #d9d9d1;
-  --st-ink: #101010;        /* 17.4:1 on the page */
-  --st-ink-soft: #2b2b2b;
-  --st-ink-muted: #4d4d4d;  /* 7.4:1 on the page */
-  --st-icon: #1a1a1a;
+  --ns-bg: #f4f4ef;
+  --ns-surface: #fbfbf7;
+  --ns-surface-2: #ebebe4;
+  --ns-line: #b9b9b0;
+  --ns-line-soft: #d9d9d1;
+  --ns-ink: #101010;        /* 17.4:1 on the page */
+  --ns-ink-soft: #2b2b2b;
+  --ns-ink-muted: #4d4d4d;  /* 7.4:1 on the page */
+  --ns-icon: #1a1a1a;
 
   /* The accent is the ink itself: a filled button is black type on paper, an
      outline is a hairline of the same black. */
-  --st-accent: #101010;
-  --st-accent-hover: #2e2e2e;
-  --st-accent-ink: #fbfbf7;
-  --st-accent-tint: rgba(16, 16, 16, 0.07);
-  --st-accent-text: #101010;
-  --st-focus: #101010;
+  --ns-accent: #101010;
+  --ns-accent-hover: #2e2e2e;
+  --ns-accent-ink: #fbfbf7;
+  --ns-accent-tint: rgba(16, 16, 16, 0.07);
+  --ns-accent-text: #101010;
+  --ns-focus: #101010;
 
-  --st-info: #6e6e6e;   --st-info-tint: rgba(16, 16, 16, 0.05);   --st-info-text: #4d4d4d;
-  --st-warn: #4a4a4a;   --st-warn-tint: rgba(16, 16, 16, 0.08);   --st-warn-text: #333333;
-  --st-danger: #000000; --st-danger-tint: rgba(16, 16, 16, 0.12); --st-danger-text: #000000;
+  --ns-info: #6e6e6e;   --ns-info-tint: rgba(16, 16, 16, 0.05);   --ns-info-text: #4d4d4d;
+  --ns-warn: #4a4a4a;   --ns-warn-tint: rgba(16, 16, 16, 0.08);   --ns-warn-text: #333333;
+  --ns-danger: #000000; --ns-danger-tint: rgba(16, 16, 16, 0.12); --ns-danger-text: #000000;
 
-  --st-code-bg: #e9e9e2;  --st-code-ink: #101010;
+  --ns-code-bg: #e9e9e2;  --ns-code-ink: #101010;
 
-  --st-audit-primary: #101010;
-  --st-audit-primary-dark: #262626;
-  --st-audit-primary-dark-hover: #3a3a3a;
-  --st-audit-primary-ink: #fbfbf7;
-  --st-audit-primary-hover: #2e2e2e;
-  --st-audit-white: #101010;
-  --st-audit-amber: #101010;
-  --st-audit-amber-dark: #4a4a4a;
+  --ns-audit-primary: #101010;
+  --ns-audit-primary-dark: #262626;
+  --ns-audit-primary-dark-hover: #3a3a3a;
+  --ns-audit-primary-ink: #fbfbf7;
+  --ns-audit-primary-hover: #2e2e2e;
+  --ns-audit-white: #101010;
+  --ns-audit-amber: #101010;
+  --ns-audit-amber-dark: #4a4a4a;
 
-  --st-chart-decode: #101010;
-  --st-chart-prefill: #8a8a8a;
+  --ns-chart-decode: #101010;
+  --ns-chart-prefill: #8a8a8a;
 
   /* E-paper has no glass. The materials that blur and tint in the other themes
      become flat paper here, with the same tokens the manual "opaque" switch
      sets, so the layout is unchanged and nothing is left to the compositor. */
-  --st-material-thin: none;
-  --st-material-regular: none;
-  --st-material-thick: none;
-  --st-material-tint: var(--st-surface);
-  --st-material-tint-strong: var(--st-surface);
-  --st-specular: transparent;
-  --st-specular-soft: transparent;
+  --ns-material-thin: none;
+  --ns-material-regular: none;
+  --ns-material-thick: none;
+  --ns-material-tint: var(--ns-surface);
+  --ns-material-tint-strong: var(--ns-surface);
+  --ns-specular: transparent;
+  --ns-specular-soft: transparent;
   /* The sidebar keeps its hairline and loses its pane of glass: the app's own
      "opaque" switch flattens the page behind it but leaves this tint at 68%, so
      on paper the pane would still be a wash over a wash. */
-  --st-nav-material: var(--st-surface);
+  --ns-nav-material: var(--ns-surface);
   /* No corner light on paper: the two ambient gradients go, and with them a
      fixed background attachment the compositor was keeping alive. */
-  --st-ambient-warm: transparent;
-  --st-ambient-cool: transparent;
+  --ns-ambient-warm: transparent;
+  --ns-ambient-cool: transparent;
   /* And the map: the drawing and the veil that makes its lines a surface both
      go, leaving the flat colour of the page. */
-  --st-map-image: none;
-  --st-map-veil: transparent;
+  --ns-map-image: none;
+  --ns-map-veil: transparent;
 
   /* E-paper has no scanline and no corner falloff: the same overlay stays in the
      page, painted with nothing. */
-  --st-crt-line: transparent;
-  --st-crt-vignette: transparent;
+  --ns-crt-line: transparent;
+  --ns-crt-vignette: transparent;
   --nostroma-led-halo: rgba(16, 16, 16, 0.06);
   --nostroma-led-core: rgba(16, 16, 16, 0.85);
-  --st-btn-lift: rgba(16, 16, 16, 0.08);
-  --st-btn-lift-glow: transparent;
+  --ns-btn-lift: rgba(16, 16, 16, 0.08);
+  --ns-btn-lift-glow: transparent;
 }
 
 /* The two colours that come from data rather than from the palette keep their
@@ -661,7 +661,7 @@ a.navsession:active {
 /* The heatmap's five steps are fixed blues in annotation-fixes.css and are used
    in more than one card, so they are repainted here rather than filtered: on
    paper the scale runs from the page to the ink, and a busier day is a darker
-   cell instead of a lighter blue. Level 0 already reads --st-surface-2. */
+   cell instead of a lighter blue. Level 0 already reads --ns-surface-2. */
 [data-skin='eink'] .usage-heatmap [data-level='1'],
 [data-skin='eink'] .usage-heatmap__legend [data-level='1'] { background: rgba(16, 16, 16, 0.14); }
 [data-skin='eink'] .usage-heatmap [data-level='2'],
@@ -683,16 +683,16 @@ a.navsession:active {
 /* The kit's popover shadow is the one shadow mixed from a colour (slate
    rgb(15, 23, 42), made for the light palette). A shadow on paper is ink. */
 [data-skin='eink'] {
-  --st-sh-pop: 0 10px 40px rgba(16, 16, 16, 0.10), 0 1px 3px rgba(16, 16, 16, 0.07);
+  --ns-sh-pop: 0 10px 40px rgba(16, 16, 16, 0.10), 0 1px 3px rgba(16, 16, 16, 0.07);
 }
 
 /* The light base deepens four accent tokens for its amber; on e-ink they are the
    ink and the paper, so they need the higher-specificity selector to win. */
 :root[data-skin='eink']:not([data-theme='dark']) {
-  --st-accent-ink: #fbfbf7;
-  --st-accent-hover: #2e2e2e;
-  --st-accent-text: #101010;
-  --st-accent-surface-ink: #101010;
+  --ns-accent-ink: #fbfbf7;
+  --ns-accent-hover: #2e2e2e;
+  --ns-accent-text: #101010;
+  --ns-accent-surface-ink: #101010;
 }
 
 /* Those three skins are dark-bodied in both themes, so the light theme's brown
@@ -701,14 +701,14 @@ a.navsession:active {
 :root[data-skin='matrix']:not([data-theme='dark']),
 :root[data-skin='solarized']:not([data-theme='dark']),
 :root[data-skin='commander']:not([data-theme='dark']) {
-  --st-accent-surface-ink: var(--st-ink);
+  --ns-accent-surface-ink: var(--ns-ink);
 }
 
-/* In dark, the tinted fill would otherwise take --st-accent-text (#6fc3f0),
+/* In dark, the tinted fill would otherwise take --ns-accent-text (#6fc3f0),
    which reads 4.77:1 on it. The button ink is a step lighter instead (#b8e6ff,
-   7.02:1), and --st-accent-text stays as it is so links do not change. */
+   7.02:1), and --ns-accent-text stays as it is so links do not change. */
 :root[data-skin='solarized'][data-theme='dark'] {
-  --st-accent-surface-ink: #b8e6ff;
+  --ns-accent-surface-ink: #b8e6ff;
 }
 
 /* Code keeps the skin's palette instead of the amber theme's syntax colours. */
@@ -755,4 +755,4 @@ a.navsession:active {
 [data-skin='matrix'] .document-markdown .md-code,
 [data-skin='solarized'] .document-markdown .md-code,
 [data-skin='commander'] .document-markdown .md-code,
-[data-skin='eink'] .document-markdown .md-code { color: var(--st-accent-text); }
+[data-skin='eink'] .document-markdown .md-code { color: var(--ns-accent-text); }

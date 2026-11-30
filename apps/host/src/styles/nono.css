@@ -25,7 +25,7 @@
   gap: 6px;
   padding: 6px;
   border: 0;
-  border-radius: var(--st-r-sm);
+  border-radius: var(--ns-r-sm);
   background: transparent;
   cursor: grab;
   pointer-events: auto;
@@ -35,7 +35,7 @@
 .nono__face:active { cursor: grabbing; }
 
 .nono__face:focus-visible {
-  outline: 2px solid var(--st-focus);
+  outline: 2px solid var(--ns-focus);
   outline-offset: 3px;
 }
 
@@ -48,9 +48,9 @@
   rotate: var(--nono-tilt, 0deg);
   translate: 0 var(--nono-rise, 0px);
   transition:
-    rotate var(--st-t-control) var(--st-ease),
-    translate var(--st-t-control) var(--st-ease),
-    gap var(--st-t-control) var(--st-ease);
+    rotate var(--ns-t-control) var(--ns-ease),
+    translate var(--ns-t-control) var(--ns-ease),
+    gap var(--ns-t-control) var(--ns-ease);
 }
 
 .nono__eye {
@@ -62,16 +62,16 @@
   /* White is the default. A hairline dark rim keeps the white readable on the
      light theme's cream, where white on white would all but disappear; on the
      dark theme it only darkens the very edge. */
-  background: var(--nono-eye, var(--st-white));
+  background: var(--nono-eye, var(--ns-white));
   /* 58% of the ink, measured: 3.37:1 over #f3e8d2 — the light theme's page, the
-     `--st-bg` declared at :root in src/styles/nostroma-crt.css ("light: amber
-     paper"), against `--st-ink` #2b1e0a from the same palette. The eyes are
+     `--ns-bg` declared at :root in src/styles/nostroma-crt.css ("light: amber
+     paper"), against `--ns-ink` #2b1e0a from the same palette. The eyes are
      Nono's button, and white alone is 1.21:1 on that page, so this hairline is
      the only thing that paints its edge: 3:1 is the WCAG 1.4.11 floor for a
      control's boundary and the reason 58% stays. At 50% it measured 2.65:1, so
      scripts/contrast.mjs keeps failing below 3:1 instead of reporting it as a
      note. The offer below repeats this exact mix. */
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-ink) 58%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ns-ink) 58%, transparent);
   scale: 1 1;
   /* The look: the component writes a length for each axis, and the eye travels
      there. The reach is a little over half its own width and a quarter of its
@@ -82,10 +82,10 @@
   /* A blink carries its own length (set by the component); everything else on
      the eyes keeps the interface's micro timing. */
   transition:
-    scale var(--nono-blink, var(--st-t-micro)) var(--st-ease),
-    translate var(--st-t-control) var(--st-ease),
-    rotate var(--st-t-micro) var(--st-ease),
-    background var(--st-t-control) var(--st-ease);
+    scale var(--nono-blink, var(--ns-t-micro)) var(--ns-ease),
+    translate var(--ns-t-control) var(--ns-ease),
+    rotate var(--ns-t-micro) var(--ns-ease),
+    background var(--ns-t-control) var(--ns-ease);
 }
 
 /* Asleep: nothing said, answered or touched for over a minute, so the lids rest
@@ -100,10 +100,10 @@
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion='reduced']) .nono[data-asleep] .nono__eye {
     transition:
-      scale 900ms var(--st-ease),
-      translate var(--st-t-control) var(--st-ease),
-      rotate var(--st-t-micro) var(--st-ease),
-      background var(--st-t-control) var(--st-ease);
+      scale 900ms var(--ns-ease),
+      translate var(--ns-t-control) var(--ns-ease),
+      rotate var(--ns-t-micro) var(--ns-ease),
+      background var(--ns-t-control) var(--ns-ease);
   }
 }
 
@@ -146,8 +146,8 @@
    `box-shadow` here would otherwise take the glow away for as long as the reply
    streams, which is the one moment the light theme cannot afford to lose it. */
 @keyframes nono-think-ring {
-  0%, 100% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-ink) 58%, transparent), 0 0 6px 1px var(--nono-glow, transparent); }
-  50% { box-shadow: inset 0 0 0 1px var(--st-ink), 0 0 6px 1px var(--nono-glow, transparent); }
+  0%, 100% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ns-ink) 58%, transparent), 0 0 6px 1px var(--nono-glow, transparent); }
+  50% { box-shadow: inset 0 0 0 1px var(--ns-ink), 0 0 6px 1px var(--nono-glow, transparent); }
 }
 [data-theme='light'] .nono[data-mood='thinking'] .nono__eye {
   animation: nono-think-ring 1.9s cubic-bezier(.4, 0, .6, 1) infinite;
@@ -170,7 +170,7 @@
    not made of the accent colour. The red arrives with two quick blinks and then
    stays, so it says "that one failed" rather than pulsing for as long as the
    error sits in the transcript. */
-.nono[data-mood='oops'] .nono__eye { background: var(--st-danger); }
+.nono[data-mood='oops'] .nono__eye { background: var(--ns-danger); }
 .nono[data-mood='oops'] .nono__eye:first-child { rotate: -8deg; }
 .nono[data-mood='oops'] .nono__eye:last-child { rotate: 8deg; }
 .nono[data-mood='oops'] .nono__eyes { animation: nono-oops 620ms ease-out 1; }
@@ -213,10 +213,10 @@
 :root .nono[data-blink] .nono__eye {
   opacity: .32;
   transition:
-    opacity var(--nono-blink, var(--st-t-micro)) var(--st-ease),
-    translate var(--st-t-control) var(--st-ease),
-    rotate var(--st-t-micro) var(--st-ease),
-    background var(--st-t-control) var(--st-ease);
+    opacity var(--nono-blink, var(--ns-t-micro)) var(--ns-ease),
+    translate var(--ns-t-control) var(--ns-ease),
+    rotate var(--ns-t-micro) var(--ns-ease),
+    background var(--ns-t-control) var(--ns-ease);
 }
 
 /* Where motion is allowed — the system does not ask for less AND the app's switch
@@ -227,10 +227,10 @@
     scale: 1 .08;
     opacity: 1;
     transition:
-      scale var(--nono-blink, var(--st-t-micro)) var(--st-ease),
-      translate var(--st-t-control) var(--st-ease),
-      rotate var(--st-t-micro) var(--st-ease),
-      background var(--st-t-control) var(--st-ease);
+      scale var(--nono-blink, var(--ns-t-micro)) var(--ns-ease),
+      translate var(--ns-t-control) var(--ns-ease),
+      rotate var(--ns-t-micro) var(--ns-ease),
+      background var(--ns-t-control) var(--ns-ease);
   }
 }
 
@@ -256,10 +256,10 @@
   gap: 8px;
   width: 264px;
   padding: 10px 10px 10px 12px;
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-r-md);
-  background: var(--st-surface);
-  color: var(--st-ink);
+  border: 1px solid var(--ns-line);
+  border-radius: var(--ns-r-md);
+  background: var(--ns-surface);
+  color: var(--ns-ink);
   font-size: 11px;
   line-height: 1.55;
   pointer-events: auto;
@@ -284,17 +284,17 @@
   flex: none;
   margin-inline-end: auto;
   padding: 3px 8px;
-  border: 1px solid var(--st-line);
+  border: 1px solid var(--ns-line);
   border-radius: 6px;
   background: transparent;
-  color: var(--st-ink);
+  color: var(--ns-ink);
   font: inherit;
   font-size: 11px;
   cursor: pointer;
 }
 
-.nono__act:hover { border-color: var(--st-ink-muted); }
-.nono__act:focus-visible { outline: 2px solid var(--st-focus); outline-offset: 2px; }
+.nono__act:hover { border-color: var(--ns-ink-muted); }
+.nono__act:focus-visible { outline: 2px solid var(--ns-focus); outline-offset: 2px; }
 
 /* Nono has something to say about the conversation: the eyes carry the offer,
    because the bubble itself stays shut until it is asked for. */
@@ -306,10 +306,10 @@
   /* The light theme's breathing ring animates `box-shadow` while a reply
      streams; it reads the glow from here so an offer keeps it (see
      nono-think-ring). */
-  --nono-glow: var(--nono-eye, var(--st-white));
+  --nono-glow: var(--nono-eye, var(--ns-white));
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--st-ink) 58%, transparent),
-    0 0 6px 1px var(--nono-eye, var(--st-white));
+    inset 0 0 0 1px color-mix(in srgb, var(--ns-ink) 58%, transparent),
+    0 0 6px 1px var(--nono-eye, var(--ns-white));
 }
 
 .nono__close {
@@ -322,11 +322,11 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--st-ink-muted);
+  color: var(--ns-ink-muted);
   cursor: pointer;
 }
 
-.nono__close:hover { background: var(--st-surface-2); color: var(--st-ink); }
+.nono__close:hover { background: var(--ns-surface-2); color: var(--ns-ink); }
 
 /* Reading mode exists to remove everything but the conversation. A phone keeps
    Nono, because the assistant is the same help there: it moves in from the corner

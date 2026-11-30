@@ -1221,7 +1221,7 @@ if (flow === 'settingsreset') {
   await page.waitForTimeout(2200);
   const read = () => page.evaluate(() => ({
     theme: document.documentElement.dataset.theme ?? '(none)',
-    scale: getComputedStyle(document.documentElement).getPropertyValue('--st-ui-scale').trim(),
+    scale: getComputedStyle(document.documentElement).getPropertyValue('--ns-ui-scale').trim(),
     rail: JSON.parse(localStorage.getItem('nostroma.prefs.v2') ?? '{}').rail,
   }));
   console.log('seeded       :', JSON.stringify(await read()));

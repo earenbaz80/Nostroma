@@ -13,7 +13,7 @@ test('the defaults are a 12 px reading size and a 90 percent interface', () => {
   assert.match(store, /contentFontSize: DEFAULT_CONTENT_FS,/);
   assert.match(store, /uiScale: DEFAULT_UI_SCALE,/);
   assert.match(store, /contentFontSize: PREFS_DEFAULTS\.contentFontSize,[\s\S]*uiScale: PREFS_DEFAULTS\.uiScale,/, 'Reset appearance returns to the defaults, whatever they are');
-  assert.doesNotMatch(src('src/styles/app.css'), /--st-content-fs, 14px/, 'the stylesheet fallbacks follow the new default');
+  assert.doesNotMatch(src('src/styles/app.css'), /--ns-content-fs, 14px/, 'the stylesheet fallbacks follow the new default');
 });
 
 test('nothing saved gives the defaults; a size the person chose stays', () => {
@@ -38,8 +38,8 @@ test('a damaged save falls back to the defaults and the reading size stays insid
 
 test('code keeps its 12 px floor, so at the default it is the size of the prose and stays apart by its font, bar and background', () => {
   const css = src('src/styles/app.css');
-  assert.match(css, /--st-fs-read-sm: max\(12px, calc\(var\(--st-content-fs, 12px\) \* \.8125\)\);/);
-  assert.match(css, /\.st-bubble \.st-code pre, \.st-bubble \.st-code pre code, \.st-bubble \.st-code \.syntax-text \{ font-size: var\(--st-fs-read-sm\); \}/);
+  assert.match(css, /--ns-fs-read-sm: max\(12px, calc\(var\(--ns-content-fs, 12px\) \* \.8125\)\);/);
+  assert.match(css, /\.st-bubble \.st-code pre, \.st-bubble \.st-code pre code, \.st-bubble \.st-code \.syntax-text \{ font-size: var\(--ns-fs-read-sm\); \}/);
 });
 
 test('the Settings controls show the stored values as they are, with no second default of their own', () => {

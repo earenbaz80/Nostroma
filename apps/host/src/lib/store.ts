@@ -583,15 +583,15 @@ function applyPrefs() {
   const root = document.documentElement;
   void setTranslationLanguage(state.language);
   root.lang = state.language === 'zh' ? 'zh-CN' : state.language;
-  if(state.fontFamily)root.style.setProperty('--st-font',`${JSON.stringify(state.fontFamily)},system-ui,-apple-system,"Segoe UI",sans-serif`);
-  else root.style.removeProperty('--st-font');
+  if(state.fontFamily)root.style.setProperty('--ns-font',`${JSON.stringify(state.fontFamily)},system-ui,-apple-system,"Segoe UI",sans-serif`);
+  else root.style.removeProperty('--ns-font');
   if (state.wallpaper && state.wallpaper !== 'default') {
     const host = (globalThis as { __NOSTROMA_HOST__?: string }).__NOSTROMA_HOST__ ?? '';
     root.dataset.wallpaper = 'image';
-    root.style.setProperty('--st-wallpaper-image', `url(${JSON.stringify(`${host}/api/appearance/wallpapers/${encodeURIComponent(state.wallpaper)}`)})`);
+    root.style.setProperty('--ns-wallpaper-image', `url(${JSON.stringify(`${host}/api/appearance/wallpapers/${encodeURIComponent(state.wallpaper)}`)})`);
   } else {
     delete root.dataset.wallpaper;
-    root.style.removeProperty('--st-wallpaper-image');
+    root.style.removeProperty('--ns-wallpaper-image');
   }
   const scheme = themeScheme(state.theme, matchMedia('(prefers-color-scheme: dark)').matches);
   const skin = themeSkin(state.theme);
@@ -602,11 +602,11 @@ function applyPrefs() {
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', themeColor);
   root.dataset.contrast = state.contrast;
   root.dataset.density = state.density;
-  root.style.setProperty('--st-content-fs', `${state.contentFontSize}px`);
+  root.style.setProperty('--ns-content-fs', `${state.contentFontSize}px`);
   // The interface size (#3970): the whole page is scaled, so every text, button, menu and dialog follows, not only the parts that were
   // written with the scale token. The token stays at 1 so nothing is scaled twice. The reading size stays separate: someone who needs
   // larger prose does not necessarily want larger buttons.
-  root.style.setProperty('--st-ui-scale', '1');
+  root.style.setProperty('--ns-ui-scale', '1');
   root.style.setProperty('zoom', state.uiScale === 1 ? '' : String(state.uiScale));
 
   // "system" means the OS decides, so the attribute is absent rather than set

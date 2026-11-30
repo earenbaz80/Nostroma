@@ -22,11 +22,11 @@ idle loops.
 
 | Band | Token | Travel | Used for |
 | --- | --- | --- | --- |
-| micro | `--st-t-micro` 100 ms | ≤ 4 px | hover, press, colour and opacity on controls |
-| control | `--st-t-control` 160 ms | ≤ 16 px | menus, rows appearing, small transforms |
-| local | `--st-t-local` 240 ms | ≤ 24 px | drawers, sheets, disclosure |
-| surface | `--st-t-surface` 320 ms | — | a whole panel or screen |
-| choreographed | `--st-t-choreo` 460 ms | — | multi-element sequences, first paint only |
+| micro | `--ns-t-micro` 100 ms | ≤ 4 px | hover, press, colour and opacity on controls |
+| control | `--ns-t-control` 160 ms | ≤ 16 px | menus, rows appearing, small transforms |
+| local | `--ns-t-local` 240 ms | ≤ 24 px | drawers, sheets, disclosure |
+| surface | `--ns-t-surface` 320 ms | — | a whole panel or screen |
+| choreographed | `--ns-t-choreo` 460 ms | — | multi-element sequences, first paint only |
 
 No raw millisecond value may appear in a `transition` or `animation` outside the
 loop allowlist. If a duration is not on this scale, the scale is wrong — change
@@ -34,12 +34,12 @@ the scale, not the rule.
 
 ## 3. One easing family
 
-- `--st-ease-standard` — `cubic-bezier(.4, 0, .2, 1)`, the default for everything
-- `--st-ease-enter` — decelerate in
-- `--st-ease-exit` — accelerate out
-- `--st-ease-spring` — direct manipulation only (a toggle, a drag release). Never
+- `--ns-ease-standard` — `cubic-bezier(.4, 0, .2, 1)`, the default for everything
+- `--ns-ease-enter` — decelerate in
+- `--ns-ease-exit` — accelerate out
+- `--ns-ease-spring` — direct manipulation only (a toggle, a drag release). Never
   on an entrance.
-- `--st-ease-in-out` — loops only
+- `--ns-ease-in-out` — loops only
 
 ## 4. One moving thing at a time
 
@@ -127,7 +127,7 @@ material is ever found inside another material.
   stays a rounded rectangle. Capsule-on-a-surface reads as a chip floating in a
   box. `npm run audit` fails if a control is not a capsule.
 - **Concentric corners.** A rounded element inside a padded rounded parent takes
-  the parent's radius minus the gap, floored at zero (`--st-r-nested`), so the
+  the parent's radius minus the gap, floored at zero (`--ns-r-nested`), so the
   two curves share a centre instead of merely nesting.
 - **Press compresses the control** (`scale(0.97)`) rather than nudging it. Under
   reduced motion the scale is dropped; nothing else about the press changes.
@@ -180,7 +180,7 @@ Every material pairs its blur with `saturate(180%)` — without it blurred conte
 goes grey — and a **specular edge**, a 1px inset highlight that reads as light
 catching the surface. A hairline, not a gradient.
 
-The blur value must be a `--st-material-*` token, and the audit enforces it: the
+The blur value must be a `--ns-material-*` token, and the audit enforces it: the
 token is what collapses to `none` under reduced transparency, so gating cannot be
 forgotten. `prefers-reduced-transparency` and the manual override in Settings
 both produce a flat surface with **identical geometry**.

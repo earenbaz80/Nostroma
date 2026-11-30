@@ -3,7 +3,7 @@
 How the app maps onto the Nostroma UI kit (`../ui`), plus the places where the kit
 and the app still disagree. Measurements here are computed, not eyeballed —
 contrast ratios use the WCAG 2.1 relative-luminance formula, with translucent
-tints composited over `--st-surface` first.
+tints composited over `--ns-surface` first.
 
 ## 1. How the app consumes the kit
 
@@ -44,7 +44,7 @@ one button size) and `.st-progress--sm` / `--lg` / `--indeterminate`.
 
 ### 2.1 Light-mode primary colour fails contrast — `blocker` — **corrected in the app layer**
 
-`--st-accent-ink` on `--st-accent` is the pairing behind **every primary button
+`--ns-accent-ink` on `--ns-accent` is the pairing behind **every primary button
 and the user's own chat bubble**.
 
 | Theme | Pair | Idle | Hover | AA (4.5:1) |
@@ -61,14 +61,14 @@ uses (dark ink on the accent fill):
 
 ```css
 :root:not([data-theme='dark']) {
-  --st-accent-ink: #05261b;      /* idle  6.37:1 */
-  --st-accent-hover: #12c68e;    /* hover 7.31:1 */
+  --ns-accent-ink: #05261b;      /* idle  6.37:1 */
+  --ns-accent-hover: #12c68e;    /* hover 7.31:1 */
 }
 ```
 
 The hover had to move too: with a dark ink, darkening the fill on hover drops the
 ratio to 3.71:1, so the fill lifts instead. Blast radius is three surfaces
-(primary buttons, user bubble, brand mark) plus one hover rule; `--st-accent`
+(primary buttons, user bubble, brand mark) plus one hover rule; `--ns-accent`
 itself is untouched, so progress bars, gauges, toggles, sparklines and pills look
 exactly as before. Delete that block to return to the kit verbatim.
 
@@ -76,8 +76,8 @@ exactly as before. Delete that block to return to the kit verbatim.
 
 ```css
 :root:not([data-theme='dark']) {
-  --st-accent: #0a7a55;          /* idle  5.35:1 */
-  --st-accent-hover: #086a4a;    /* hover 6.62:1 */
+  --ns-accent: #0a7a55;          /* idle  5.35:1 */
+  --ns-accent-hover: #086a4a;    /* hover 6.62:1 */
 }
 ```
 
@@ -87,7 +87,7 @@ the app is built on and changes the label; B keeps white labels and deepens ever
 green surface in the app. A is what is currently in place, because it changes the
 fewest things; B is two lines away.
 
-### 2.2 `--st-accent-text` on `--st-accent-tint` is marginally under AA — `minor`
+### 2.2 `--ns-accent-text` on `--ns-accent-tint` is marginally under AA — `minor`
 
 `#0c8a60` on `#ecfdf5` = **4.14:1**, used by accent pills and badges at 12–13px.
 Every other tint pairing clears AA comfortably:
@@ -101,7 +101,7 @@ Every other tint pairing clears AA comfortably:
 | ink-muted on surface | 5.02 | 5.90 |
 | ink-muted on surface-2 | 4.69 | 5.41 |
 
-Lowering `--st-accent-text` from `#0c8a60` to about `#0a7a55` clears 4.5:1.
+Lowering `--ns-accent-text` from `#0c8a60` to about `#0a7a55` clears 4.5:1.
 
 ### 2.3 The icon set has no file or folder glyph — `minor`
 
@@ -132,7 +132,7 @@ The kit supplies the surface; DSH supplies the shape of the product:
 The interaction layer added on top of the kit — see
 [`interaction-guidelines.md`](interaction-guidelines.md) for the rules themselves.
 
-- **One motion scale**, fusing the kit's single pair (`--st-ease` / `--st-dur`,
+- **One motion scale**, fusing the kit's single pair (`--ns-ease` / `--ns-dur`,
   left untouched so the kit's own classes keep their timing) with DSH's .1/.2/.3s
   vocabulary: five duration tokens and five easings. Twenty-three bespoke
   keyframes collapsed onto two shared recipes (`st-enter`, `st-exit`) whose
@@ -140,7 +140,7 @@ The interaction layer added on top of the kit — see
 - **Reduced motion substitutes opacity for movement** instead of the previous
   blanket `0.01ms`, which had also removed state feedback. The distance
   properties are zeroed on the elements themselves — a value set on `:root` is
-  only inherited, so a rule declaring its own `--st-from-x` would have won over
+  only inherited, so a rule declaring its own `--ns-from-x` would have won over
   it. There is a manual override in Settings for people who want stillness
   without changing an OS setting.
 - **Interruptible overlays**: drawers, palettes and dialogs stay mounted and are
@@ -177,11 +177,11 @@ The interaction layer added on top of the kit — see
 ## 3d. Liquid Glass geometry
 
 - **Capsules for controls, the kit's scale for surfaces.** Seven control classes
-  take `--st-r-pill`; cards, drawers, modals and toasts keep 8/14/20/24. The kit
+  take `--ns-r-pill`; cards, drawers, modals and toasts keep 8/14/20/24. The kit
   itself is untouched and still sync-checked, so this is an app-layer override —
   all departures now live in one `6. system overrides` section at the end of
   `app.css`, because an override of an app-layer class has to come after it.
-- **Concentric corners** via `--st-r-nested` (outer − gap, floored at zero).
+- **Concentric corners** via `--ns-r-nested` (outer − gap, floored at zero).
 - **Press compresses** (`scale(0.97)`), and the header title collapses on scroll
   by cross-fading two stacked copies rather than animating `font-size`, which
   would reflow every frame.
@@ -203,7 +203,7 @@ The interaction layer added on top of the kit — see
   tint with an accent hairline, a specular top edge and a *neutral* shadow;
   `#086a4a` on that fill measures **5.48:1**. The glow is deleted in both themes.
 - **The toggle was missed by that same fix** — a pure-white knob with a hard
-  shadow sitting on the loud solid accent. It now shares `--st-accent-surface`
+  shadow sitting on the loud solid accent. It now shares `--ns-accent-surface`
   with the buttons, carries a hairline, and presses with a knob scale.
 - **The accent border was bound to the white specular token**, which is an
   invisible border on a near-white page. Border and specular highlight are now
@@ -266,8 +266,8 @@ things that only show at real size:
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Metric rows lost their rhythm — one card's value wrapped to two lines and pushed its caption out of line with its neighbours | the kit's `.st-metric__value` is the 32px *stat* size, used for names like "Apple M4 (8-core GPU)" | `Metric compact` renders text values at `--st-fs-lg`, so names stay on one line and captions align |
-| The composer's context meter was invisible — just a hairline on white | `.st-progress` uses `--st-surface-2` for its track, which disappears on the white composer | the composer swaps the track to `--st-line`, the token meant for visible rules |
+| Metric rows lost their rhythm — one card's value wrapped to two lines and pushed its caption out of line with its neighbours | the kit's `.st-metric__value` is the 32px *stat* size, used for names like "Apple M4 (8-core GPU)" | `Metric compact` renders text values at `--ns-fs-lg`, so names stay on one line and captions align |
+| The composer's context meter was invisible — just a hairline on white | `.st-progress` uses `--ns-surface-2` for its track, which disappears on the white composer | the composer swaps the track to `--ns-line`, the token meant for visible rules |
 | The engine chip repeated itself: "Loaded and ready · engine idle" | title and subtitle both described load state | title carries the model, subtitle carries readiness — the engine process itself belongs on Monitor |
 | Two values sat off the type scale (12.5px) | hand-written sizes | moved to the kit's 13px mono step |
 | Modal search fields drew a focus ring around an invisible box | the global `:focus-visible` outline, on a borderless autofocused input | `.st-input--bare`: the field loses its border and marks focus with a rule underneath |

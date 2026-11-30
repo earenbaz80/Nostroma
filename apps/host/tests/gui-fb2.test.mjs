@@ -29,9 +29,9 @@ test('1: Read pictures is a plain checkmark: no explanation, no download button;
 
 test('2: the tick of a checkbox is white in light mode and keeps the dark ink in dark mode', () => {
   const css = src('src/styles/liquid.css');
-  assert.match(css, /:root \{ --st-check-ink: #ffffff; \}/);
-  assert.match(css, /\[data-theme='dark'\] \{ --st-check-ink: var\(--st-accent-ink\); \}/);
-  assert.match(css, /input\[type='checkbox'\]:checked::after,\s*\.native-image-reading input\[type='checkbox'\]::after,\s*\.native-gpu-options input\[type='checkbox'\]::after \{\s*border-color: var\(--st-check-ink\);/);
+  assert.match(css, /:root \{ --ns-check-ink: #ffffff; \}/);
+  assert.match(css, /\[data-theme='dark'\] \{ --ns-check-ink: var\(--ns-accent-ink\); \}/);
+  assert.match(css, /input\[type='checkbox'\]:checked::after,\s*\.native-image-reading input\[type='checkbox'\]::after,\s*\.native-gpu-options input\[type='checkbox'\]::after \{\s*border-color: var\(--ns-check-ink\);/);
 });
 
 test('3: the progress card names the step and nothing else', () => {

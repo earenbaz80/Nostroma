@@ -121,7 +121,7 @@ MARK_SHAPES = (
 )
 
 # ink, accent and the background each theme is drawn for: the app's own page
-# colour (--st-bg in nostroma-crt.css), so the contrast figures mean something
+# colour (--ns-bg in nostroma-crt.css), so the contrast figures mean something
 THEMES = {
     "light": {"ink": "#2b1e0a", "accent": "#8f5200", "bg": "#f3e8d2", "line": "#d7c39b"},
     "dark": {"ink": "#ffe7c2", "accent": "#ffb000", "bg": "#0b0803", "line": "#3d2f19"},
