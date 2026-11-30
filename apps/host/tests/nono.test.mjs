@@ -294,20 +294,25 @@ test('a double blink draws its own two lids and pause each time', () => {
   assert.notDeepEqual(doubleBlink(() => 0.2), doubleBlink(() => 0.7));
 });
 
-/* The blink's clock is wiring, not arithmetic. The line that keeps a double from
-   stuttering is inside the event's own blink: the idle wait starts over from the
-   pair, so the autonomous blink does not land on the second lid's heels and read
-   as four lids in a row. Nothing pure can say that, so this mounts the real
-   component in jsdom on a clock someone else drives, the way the tip's harness
-   below does, and watches `data-blink` on the face. Every draw is the low one,
-   so both the waits and the lids are the shortest they get: the window where a
-   stutter would show is then the tightest one. */
-async function mountBlinkingNono(run) {
+/**
+ * Mounts the real component in jsdom on a clock someone else drives: `advance`
+ * is the only thing that moves time, and Date.now answers from the same place.
+ * The tip's clock, the sleep and the blink all need it, so it lives once.
+ *
+ * `random` fixes the draws for the tests that measure the shortest lids; without
+ * it the component draws the way it does in the app. The run gets the window,
+ * the clock, `render(props)` and the `.nono` element. The harness unmounts,
+ * closes the channels act() opens, restores every global it touched and closes
+ * the window, whatever the run does.
+ */
+async function withLiveNono(run, { random } = {}) {
   const jsdom = await import('jsdom');
   const { JSDOM } = jsdom.default ?? jsdom;
   const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost/' });
   const w = dom.window;
 
+  /* The clock: only the component's timers, so `advance` is the only thing that
+     moves time and Date.now answers from the same place. */
   let at = 0;
   let seq = 0;
   const pending = new Map();
@@ -315,27 +320,10 @@ async function mountBlinkingNono(run) {
   w.clearTimeout = (id) => { pending.delete(id); };
   const realNow = Date.now;
   Date.now = () => 1_700_000_000_000 + at;
-
-  const ports = [];
-  const realNodeChannel = globalThis.MessageChannel;
-  globalThis.MessageChannel = class TrackedChannel extends realNodeChannel { constructor(...args) { super(...args); ports.push(this.port1, this.port2); } };
-  const realWindowChannel = w.MessageChannel;
-  if (realWindowChannel) w.MessageChannel = class TrackedWindowChannel extends realWindowChannel { constructor(...args) { super(...args); ports.push(this.port1, this.port2); } };
-
-  const domNames = ['Element', 'Node', 'HTMLElement', 'Event', 'UIEvent', 'MouseEvent', 'FocusEvent', 'KeyboardEvent', 'getComputedStyle'];
-  const had = { window: globalThis.window, document: globalThis.document, actEnv: globalThis.IS_REACT_ACT_ENVIRONMENT, random: Math.random };
-  const hadDom = {};
-  for (const name of domNames) {
-    hadDom[name] = Object.prototype.hasOwnProperty.call(globalThis, name) ? globalThis[name] : undefined;
-    if (w[name] !== undefined) globalThis[name] = w[name];
-  }
-  globalThis.window = w;
-  globalThis.document = w.document;
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  w.matchMedia = globalThis.matchMedia;
-
-  /* A timer due now still costs a millisecond, so a loop that re-arms itself at
-     zero keeps running in place and `advance` still returns. */
+  /* A timer due now still costs a millisecond, the way a browser brings a zero
+     delay up to about 4 ms once the nesting is deep: without that a loop that
+     re-arms itself at 0 would keep running in place and `advance` would never
+     return. */
   const advance = async (ms) => {
     const target = at + ms;
     for (;;) {
@@ -348,14 +336,35 @@ async function mountBlinkingNono(run) {
     at = target;
   };
 
-  Math.random = () => 0;
+  /* act() opens a MessageChannel for every call and the open ports keep the
+     process alive, so the harness closes the ones it saw on the way out. */
+  const ports = [];
+  const realNodeChannel = globalThis.MessageChannel;
+  globalThis.MessageChannel = class TrackedChannel extends realNodeChannel { constructor(...args) { super(...args); ports.push(this.port1, this.port2); } };
+  const realWindowChannel = w.MessageChannel;
+  if (realWindowChannel) w.MessageChannel = class TrackedWindowChannel extends realWindowChannel { constructor(...args) { super(...args); ports.push(this.port1, this.port2); } };
+
+  /* React's event plugins and the component's own listeners reach for these by
+     bare name, and in a Node process they only live on the jsdom window. */
+  const domNames = ['Element', 'Node', 'HTMLElement', 'Event', 'UIEvent', 'MouseEvent', 'FocusEvent', 'KeyboardEvent', 'PointerEvent', 'getComputedStyle'];
+  const had = { window: globalThis.window, document: globalThis.document, actEnv: globalThis.IS_REACT_ACT_ENVIRONMENT, random: Math.random };
+  const hadDom = {};
+  for (const name of domNames) {
+    hadDom[name] = Object.prototype.hasOwnProperty.call(globalThis, name) ? globalThis[name] : undefined;
+    if (w[name] !== undefined) globalThis[name] = w[name];
+  }
+  globalThis.window = w;
+  globalThis.document = w.document;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  w.matchMedia = globalThis.matchMedia;
+  if (random !== undefined) Math.random = () => random;
+
   let root = null;
   try {
     root = mount(w.document.getElementById('root'));
     const face = () => w.document.querySelector('.nono');
-    const blinking = () => face()?.hasAttribute('data-blink') ?? false;
     const render = (props) => flush(async () => { root.render(node(props)); });
-    await run({ w, advance, render, blinking, face });
+    await run({ w, advance, render, face });
   } finally {
     if (root) { try { await flush(async () => { root.unmount(); }); } catch { /* already gone */ } }
     await new Promise((done) => setTimeout(done, 0));
@@ -375,7 +384,9 @@ async function mountBlinkingNono(run) {
 }
 
 test('a double blink starts the idle wait over, so no autonomous blink lands right after its pair', async () => {
-  await mountBlinkingNono(async ({ advance, render, blinking }) => {
+  await withLiveNono(async ({ advance, render, face }) => {
+    const blinking = () => face().hasAttribute('data-blink');
+
     /* Shortest draws all round: the idle wait is 2.2 s from the mount, a single
        autonomous lid lasts 85 ms, and the event's pair is 80 + 110 + 90 ms. The
        reply ends at 1.9 s, early on purpose: the pair is over at 2.18 s and the
@@ -413,7 +424,7 @@ test('a double blink starts the idle wait over, so no autonomous blink lands rig
     assert.equal(blinking(), true, 'the autonomous blink comes back on its own clock, 2.2 s after the pair');
     await advance(85);
     assert.equal(blinking(), false, 'and it is one lid, not a run of them');
-  });
+  }, { random: 0 });
 });
 
 test('an event pair gives way to a blink of its own that just happened', () => {
@@ -428,7 +439,9 @@ test('an event pair gives way to a blink of its own that just happened', () => {
 });
 
 test('a blink of its own right before an event keeps the event from drawing a pair on top', async () => {
-  await mountBlinkingNono(async ({ advance, render, blinking }) => {
+  await withLiveNono(async ({ advance, render, face }) => {
+    const blinking = () => face().hasAttribute('data-blink');
+
     /* The face blinks on its own at 2.2 s. The reply ends at 2.3 s, while that lid
        has just lifted: the event's pair here is the stutter, and the blink that
        just happened has to cover it. */
@@ -453,7 +466,7 @@ test('a blink of its own right before an event keeps the event from drawing a pa
     assert.equal(blinking(), true, 'the next autonomous blink is a full wait after the event');
     await advance(85);
     assert.equal(blinking(), false);
-  });
+  }, { random: 0 });
 });
 
 test('a streaming reply narrows the eyes', () => {
@@ -602,247 +615,118 @@ test('a long answer is measured in screens, not characters', () => {
 });
 
 /* The tip's clock is wiring, not arithmetic: tipWait, whatIsLeft and closesItself
-   are covered above, pure. What no test had was the effect that uses them — that
+   are covered above, pure. What no test had was the effect that uses them: that
    a tip arms a setTimeout, that the pointer or the keyboard inside the bubble
    holds the countdown where it is and that leaving re-arms what was left, and
    that a second tip takes the clock over. That needs a DOM and a clock someone
-   else drives, so this mounts the real component in jsdom and runs it on a fake
-   setTimeout. Nothing in the component changes for it. */
+   else drives, which is withLiveNono above. */
 test('the tip arms its own clock, holds it while it is being read, and hands it to the next tip', async () => {
-  const jsdom = await import('jsdom');
-  const { JSDOM } = jsdom.default ?? jsdom;
-  const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost/' });
-  const w = dom.window;
+  await withLiveNono(async ({ w, advance, render }) => {
+    await render({});
 
-  /* The clock: only the component's timers, so `advance` is the only thing that
-     moves time and Date.now answers from the same place. */
-  let at = 0;
-  let seq = 0;
-  const pending = new Map();
-  w.setTimeout = (fn, ms = 0) => { const id = ++seq; pending.set(id, { at: at + (Number(ms) || 0), fn }); return id; };
-  w.clearTimeout = (id) => { pending.delete(id); };
-  const realNow = Date.now;
-  Date.now = () => 1_700_000_000_000 + at;
-  /* A timer due now still costs a millisecond, the way a browser brings a zero
-     delay up to about 4 ms once the nesting is deep: without that a loop that
-     re-arms itself at 0 would keep running in place and `advance` would never
-     return. */
-  const advance = async (ms) => {
-    const target = at + ms;
-    for (;;) {
-      const due = [...pending.entries()].filter(([, t]) => t.at <= target).sort((a, b) => a[1].at - b[1].at)[0];
-      if (!due) break;
-      pending.delete(due[0]);
-      at = Math.max(at + 1, due[1].at);
-      await flush(() => due[1].fn());
-    }
-    at = target;
-  };
+    const tip = () => w.document.querySelector('.nono__tip');
+    const button = () => w.document.querySelector('.nono__face');
+    const clickFace = () => flush(() => { button().dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    const pointer = (type) => flush(() => { tip().dispatchEvent(new w.MouseEvent(type, { bubbles: true, relatedTarget: null })); });
+    const focus = (type) => flush(() => { tip().dispatchEvent(new w.FocusEvent(type, { bubbles: true, relatedTarget: null })); });
 
-  /* act() opens a MessageChannel for every call and the open ports keep the
-     process alive, so the harness closes the ones it saw on the way out. */
-  const ports = [];
-  const realNodeChannel = globalThis.MessageChannel;
-  globalThis.MessageChannel = class TrackedChannel extends realNodeChannel { constructor(...args) { super(...args); ports.push(this.port1, this.port2); } };
-  const realWindowChannel = w.MessageChannel;
-  if (realWindowChannel) w.MessageChannel = class TrackedWindowChannel extends realWindowChannel { constructor(...args) { super(...args); ports.push(this.port1, this.port2); } };
+    assert.equal(tip(), null, 'nothing is open before the first click');
 
-  /* React's event plugins and the component's own listeners reach for these by
-     bare name, and in a Node process they only live on the jsdom window. */
-  const domNames = ['Element', 'Node', 'HTMLElement', 'Event', 'UIEvent', 'MouseEvent', 'FocusEvent', 'KeyboardEvent', 'getComputedStyle'];
-  const had = { window: globalThis.window, document: globalThis.document, actEnv: globalThis.IS_REACT_ACT_ENVIRONMENT };
-  const hadDom = {};
-  for (const name of domNames) {
-    hadDom[name] = Object.prototype.hasOwnProperty.call(globalThis, name) ? globalThis[name] : undefined;
-    if (w[name] !== undefined) globalThis[name] = w[name];
-  }
-  globalThis.window = w;
-  globalThis.document = w.document;
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  w.matchMedia = globalThis.matchMedia;
-  try {
-    const root = mount(w.document.getElementById('root'));
-    try {
-      await flush(async () => { root.render(node({})); });
+    /* 1. It arms: the click opens a tip and it goes on its own clock at 9 s. */
+    await clickFace();
+    assert.ok(tip(), 'the click opens a tip');
+    assert.equal(button().getAttribute('aria-expanded'), 'true');
+    await advance(tipLife - 100);
+    assert.ok(tip(), 'the tip is still there 100 ms before its lifetime');
+    await advance(200);
+    assert.equal(tip(), null, 'the tip closes itself once its lifetime is up');
 
-      const tip = () => w.document.querySelector('.nono__tip');
-      const face = () => w.document.querySelector('.nono__face');
-      const clickFace = () => flush(() => { face().dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
-      const pointer = (type) => flush(() => { tip().dispatchEvent(new w.MouseEvent(type, { bubbles: true, relatedTarget: null })); });
-      const focus = (type) => flush(() => { tip().dispatchEvent(new w.FocusEvent(type, { bubbles: true, relatedTarget: null })); });
+    /* 2. The pointer inside the bubble holds it: 60 s with the pointer there
+       and it is still open, then it closes with the second that was left. */
+    await clickFace();
+    const first = tip().textContent;
+    await advance(8000);
+    await pointer('pointerover');
+    await advance(60000);
+    assert.ok(tip(), 'a tip the pointer rests on does not close');
+    assert.equal(tip().textContent, first, 'holding the countdown does not swap the tip');
+    await pointer('pointerout');
+    await advance(500);
+    assert.ok(tip(), 'leaving does not finish the countdown at once');
+    await advance(700);
+    assert.equal(tip(), null, 'it closes with what was left, about a second');
 
-      assert.equal(tip(), null, 'nothing is open before the first click');
+    /* 3. The keyboard inside the bubble holds it the same way. */
+    await clickFace();
+    await advance(4000);
+    await focus('focusin');
+    await advance(60000);
+    assert.ok(tip(), 'a tip the keyboard is inside does not close');
+    await focus('focusout');
+    await advance(4500);
+    assert.ok(tip(), 'focus leaving does not finish the countdown at once');
+    await advance(700);
+    assert.equal(tip(), null, 'it closes with what was left, about five seconds');
 
-      /* 1. It arms: the click opens a tip and it goes on its own clock at 9 s. */
-      await clickFace();
-      assert.ok(tip(), 'the click opens a tip');
-      assert.equal(face().getAttribute('aria-expanded'), 'true');
-      await advance(tipLife - 100);
-      assert.ok(tip(), 'the tip is still there 100 ms before its lifetime');
-      await advance(200);
-      assert.equal(tip(), null, 'the tip closes itself once its lifetime is up');
-
-      /* 2. The pointer inside the bubble holds it: 60 s with the pointer there
-         and it is still open, then it closes with the second that was left. */
-      await clickFace();
-      const first = tip().textContent;
-      await advance(8000);
-      await pointer('pointerover');
-      await advance(60000);
-      assert.ok(tip(), 'a tip the pointer rests on does not close');
-      assert.equal(tip().textContent, first, 'holding the countdown does not swap the tip');
-      await pointer('pointerout');
-      await advance(500);
-      assert.ok(tip(), 'leaving does not finish the countdown at once');
-      await advance(700);
-      assert.equal(tip(), null, 'it closes with what was left, about a second');
-
-      /* 3. The keyboard inside the bubble holds it the same way. */
-      await clickFace();
-      await advance(4000);
-      await focus('focusin');
-      await advance(60000);
-      assert.ok(tip(), 'a tip the keyboard is inside does not close');
-      await focus('focusout');
-      await advance(4500);
-      assert.ok(tip(), 'focus leaving does not finish the countdown at once');
-      await advance(700);
-      assert.equal(tip(), null, 'it closes with what was left, about five seconds');
-
-      /* 4. The next tip takes the clock over. The click shows the next tip, the
-         timer the first one armed never fires into it, and what it inherits is
-         what was left of the one before: a full lifetime would keep it nine
-         seconds, this one closes about a second later. That is what this wiring
-         does today — speak() resets the countdown and then the effect's cleanup
-         writes the remainder over it — so the test pins it rather than claiming
-         a fresh lifetime. */
-      await clickFace();
-      const before = tip().textContent;
-      await advance(8000);
-      await clickFace();
-      assert.notEqual(tip().textContent, before, 'the second click shows the next tip');
-      await advance(500);
-      assert.ok(tip(), 'the hand-over does not cut the countdown to nothing');
-      await advance(1200);
-      assert.equal(tip(), null, 'it closes on what was left of the first tip, not a fresh lifetime');
-    } finally {
-      try { await flush(async () => { root.unmount(); }); } catch { /* already gone */ }
-      await new Promise((done) => setTimeout(done, 0));
-      for (const port of ports) { try { port.close(); } catch { /* already closed */ } }
-    }
-  } finally {
-    globalThis.MessageChannel = realNodeChannel;
-    if (realWindowChannel) w.MessageChannel = realWindowChannel;
-    for (const name of domNames) {
-      if (hadDom[name] === undefined) delete globalThis[name]; else globalThis[name] = hadDom[name];
-    }
-    Date.now = realNow;
-    globalThis.window = had.window;
-    globalThis.document = had.document;
-    globalThis.IS_REACT_ACT_ENVIRONMENT = had.actEnv;
-    w.close();
-  }
+    /* 4. The next tip takes the clock over. The click shows the next tip, the
+       timer the first one armed never fires into it, and what it inherits is
+       what was left of the one before: a full lifetime would keep it nine
+       seconds, this one closes about a second later. That is what this wiring
+       does today -- speak() resets the countdown and then the effect's cleanup
+       writes the remainder over it -- so the test pins it rather than claiming
+       a fresh lifetime. */
+    await clickFace();
+    const before = tip().textContent;
+    await advance(8000);
+    await clickFace();
+    assert.notEqual(tip().textContent, before, 'the second click shows the next tip');
+    await advance(500);
+    assert.ok(tip(), 'the hand-over does not cut the countdown to nothing');
+    await advance(1200);
+    assert.equal(tip(), null, 'it closes on what was left of the first tip, not a fresh lifetime');
+  });
 });
 
 /* The sleep is wiring, not arithmetic: a clock that says 75 s have gone by, no
    message, no answer and no pointer, and the lids rest; then one gesture and they
-   are up. It mounts the real component on a fake clock, the way the tip's test
-   does, and waits in 200 ms steps so a blink cannot slip between two samples. */
+   are up. It mounts the real component on the fake clock of withLiveNono above,
+   and waits in 50 ms steps so a blink cannot slip between two samples. */
 test('the lids rest after 75 s of nothing, blink slowly while asleep, and lift on the first gesture', async () => {
-  const jsdom = await import('jsdom');
-  const { JSDOM } = jsdom.default ?? jsdom;
-  const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost/' });
-  const w = dom.window;
+  await withLiveNono(async ({ w, advance, render, face }) => {
+    await render({});
 
-  let at = 0;
-  let seq = 0;
-  const pending = new Map();
-  w.setTimeout = (fn, ms = 0) => { const id = ++seq; pending.set(id, { at: at + (Number(ms) || 0), fn }); return id; };
-  w.clearTimeout = (id) => { pending.delete(id); };
-  const realNow = Date.now;
-  Date.now = () => 1_700_000_000_000 + at;
-  const advance = async (ms) => {
-    const target = at + ms;
-    for (;;) {
-      const due = [...pending.entries()].filter(([, t]) => t.at <= target).sort((a, b) => a[1].at - b[1].at)[0];
-      if (!due) break;
-      pending.delete(due[0]);
-      at = Math.max(at + 1, due[1].at);
-      await flush(() => due[1].fn());
+    const asleep = () => face().hasAttribute('data-asleep');
+
+    assert.equal(asleep(), false, 'awake on mount');
+    await advance(74_000);
+    assert.equal(asleep(), false, 'still awake one second before the wait is up');
+    await advance(2_000);
+    assert.equal(asleep(), true, 'the lids rest after 75 s of nothing');
+
+    /* Awake the wait can be as short as 2.2 s; asleep 5.5 s is the shortest it
+       can be. The blink already armed while awake still fires on its own clock,
+       so a quiet stretch proves nothing - what the rhythm guarantees is the gap
+       between one blink and the next, which is drawn asleep. Walk 80 s in 50 ms
+       steps (a lid lasts at least 85 ms, so no lid falls between samples) and
+       keep where every blink starts; a pair's second lid follows within a few
+       hundred ms of the first, so the two count as one blink. 80 s holds two
+       blinks whatever is drawn: the longest asleep wait is 36.25 s. */
+    const starts = [];
+    let blinking = face().hasAttribute('data-blink');
+    for (let spent = 0; spent < 80_000; spent += 50) {
+      await advance(50);
+      const now = face().hasAttribute('data-blink');
+      if (now && !blinking) starts.push(spent);
+      blinking = now;
     }
-    at = target;
-  };
+    const blinks = starts.filter((at, index) => index === 0 || at - starts[index - 1] >= 1_000);
+    assert.ok(blinks.length >= 2, 'asleep the lids still come, only slower');
+    const waits = blinks.slice(1).map((at, index) => at - blinks[index]);
+    assert.ok(waits.every(wait => wait >= 5_400), `asleep every wait is the slowed one, not the awake 2.2 s: ${waits.join(', ')}`);
 
-  const ports = [];
-  const realNodeChannel = globalThis.MessageChannel;
-  globalThis.MessageChannel = class TrackedChannel extends realNodeChannel { constructor(...args) { super(...args); ports.push(this.port1, this.port2); } };
-  const realWindowChannel = w.MessageChannel;
-  if (realWindowChannel) w.MessageChannel = class TrackedWindowChannel extends realWindowChannel { constructor(...args) { super(...args); ports.push(this.port1, this.port2); } };
-
-  const domNames = ['Element', 'Node', 'HTMLElement', 'Event', 'UIEvent', 'MouseEvent', 'FocusEvent', 'KeyboardEvent', 'getComputedStyle', 'PointerEvent'];
-  const had = { window: globalThis.window, document: globalThis.document, actEnv: globalThis.IS_REACT_ACT_ENVIRONMENT };
-  const hadDom = {};
-  for (const name of domNames) {
-    hadDom[name] = Object.prototype.hasOwnProperty.call(globalThis, name) ? globalThis[name] : undefined;
-    if (w[name] !== undefined) globalThis[name] = w[name];
-  }
-  globalThis.window = w;
-  globalThis.document = w.document;
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  w.matchMedia = globalThis.matchMedia;
-  try {
-    const root = mount(w.document.getElementById('root'));
-    try {
-      await flush(async () => { root.render(node({})); });
-      const face = () => w.document.querySelector('.nono');
-      const asleep = () => face().hasAttribute('data-asleep');
-
-      assert.equal(asleep(), false, 'awake on mount');
-      await advance(74_000);
-      assert.equal(asleep(), false, 'still awake one second before the wait is up');
-      await advance(2_000);
-      assert.equal(asleep(), true, 'the lids rest after 75 s of nothing');
-
-      /* Awake the wait can be as short as 2.2 s; asleep 5.5 s is the shortest it
-         can be. The blink already armed while awake still fires on its own clock,
-         so a quiet stretch proves nothing - what the rhythm guarantees is the gap
-         between one blink and the next, which is drawn asleep. Walk 80 s in 50 ms
-         steps (a lid lasts at least 85 ms, so no lid falls between samples) and
-         keep where every blink starts; a pair's second lid follows within a few
-         hundred ms of the first, so the two count as one blink. 80 s holds two
-         blinks whatever is drawn: the longest asleep wait is 36.25 s. */
-      const starts = [];
-      let blinking = face().hasAttribute('data-blink');
-      for (let spent = 0; spent < 80_000; spent += 50) {
-        await advance(50);
-        const now = face().hasAttribute('data-blink');
-        if (now && !blinking) starts.push(spent);
-        blinking = now;
-      }
-      const blinks = starts.filter((at, index) => index === 0 || at - starts[index - 1] >= 1_000);
-      assert.ok(blinks.length >= 2, 'asleep the lids still come, only slower');
-      const waits = blinks.slice(1).map((at, index) => at - blinks[index]);
-      assert.ok(waits.every(wait => wait >= 5_400), `asleep every wait is the slowed one, not the awake 2.2 s: ${waits.join(', ')}`);
-
-      await flush(() => { w.dispatchEvent(new w.Event('pointermove')); });
-      assert.equal(asleep(), false, 'the first gesture lifts the lids');
-      await advance(5_000);
-      assert.equal(asleep(), false, 'and the clock starts over from that gesture');
-    } finally {
-      try { await flush(async () => { root.unmount(); }); } catch { /* already gone */ }
-      await new Promise((done) => setTimeout(done, 0));
-      for (const port of ports) { try { port.close(); } catch { /* already closed */ } }
-    }
-  } finally {
-    globalThis.MessageChannel = realNodeChannel;
-    if (realWindowChannel) w.MessageChannel = realWindowChannel;
-    for (const name of domNames) {
-      if (hadDom[name] === undefined) delete globalThis[name]; else globalThis[name] = hadDom[name];
-    }
-    Date.now = realNow;
-    globalThis.window = had.window;
-    globalThis.document = had.document;
-    globalThis.IS_REACT_ACT_ENVIRONMENT = had.actEnv;
-    w.close();
-  }
+    await flush(() => { w.dispatchEvent(new w.Event('pointermove')); });
+    assert.equal(asleep(), false, 'the first gesture lifts the lids');
+    await advance(5_000);
+    assert.equal(asleep(), false, 'and the clock starts over from that gesture');
+  });
 });
