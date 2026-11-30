@@ -252,10 +252,16 @@ test('a tip is on the clock only while nobody is reading it, and a cue is never 
 
 test('the blink survives reduced motion as a fade; only Quiet stops it', () => {
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
-  assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*:root:not\(\[data-motion='reduced'\]\) \.nono\[data-blink\] \.nono__eye \{ scale: 1 \.08; \}/,
-    'the squash belongs to the case where motion is allowed');
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.nono\[data-blink\] \.nono__eye \{\s*opacity: \.32;/, 'with the system asking for less motion the lid fades instead');
-  assert.match(css, /:root\[data-motion='reduced'\] \.nono\[data-blink\] \.nono__eye \{\s*opacity: \.32;/, "the app's own Motion setting does the same");
+  /* Both doors to less motion — the system's setting and the app's switch — open
+     into one room: the fade is the base rule, and a single override, whose
+     selector is the two negations at once, gives the squash where motion is
+     allowed. A copied block per door would be the thing this pins against. */
+  assert.match(css, /\.nono\[data-blink\] \.nono__eye \{\s*opacity: \.32;/, 'the lid fades unless something allows motion');
+  assert.equal((css.match(/\.nono\[data-blink\] \.nono__eye \{/g) ?? []).length, 2, 'a base rule and one override, nothing repeated');
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*:root:not\(\[data-motion='reduced'\]\) \.nono\[data-blink\] \.nono__eye \{[\s\S]*?scale: 1 \.08;/, 'the squash belongs to the one case where motion is allowed');
+  assert.doesNotMatch(css, /:root\[data-motion='reduced'\] \.nono\[data-blink\]/, "the app's switch is answered by that same override, not a copy");
+  assert.doesNotMatch(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.nono\[data-blink\]/, 'and the reduce side needs no block at all');
+  assert.ok(css.indexOf('\.nono[data-mood] .nono__eyes,') < css.indexOf('\.nono[data-blink] .nono__eye {'), 'the gate that turns transitions off comes before the blink, or it snaps the fade');
   const source = readFileSync(resolve(import.meta.dirname, '..', 'src', 'components', 'Nono.tsx'), 'utf8');
   assert.match(source, /useEffect\(\(\) => \{\s*if \(quiet\) return;[\s\S]{0,400}?const episode = idleBlink\(\);/, 'the idle blink is stopped by the Quiet switch and not by the motion gate');
 });
