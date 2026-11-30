@@ -255,7 +255,9 @@ primary button and the four status badges, 3:1 for the switch knob, the status
 dot and the focus ring — in the amber default and the four `data-skin` palettes,
 light and dark. The first two are described in §2 and §4; the third runs with
 `npm test` and prints one line per pairing, so a palette change shows both
-whether it passed and by how much.
+whether it passed and by how much. It measures the cascade of the stylesheets,
+not the rendered app; `npm run contrast` is the check for what the browser
+paints.
 
 ## 5. Detail pass
 
