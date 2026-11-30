@@ -41,7 +41,8 @@ hardware drivers. Models and updates need an internet connection to download.
      downloaded file with `--appimage-extract-and-run`. [Linux help](TROUBLESHOOTING.md).
 3. The installer has no engine inside. On first start the app shows the engine for your graphics card with its size
    and one **Download** button, with progress and resume. If you already downloaded the engine file, choose **I
-   already have the file** and it installs without internet.
+   already have the file** and it installs without internet. A computer with no internet can also take a prepared
+   folder with the engine and the model ([offline install](OFFLINE.md)).
 4. Choose a model and its storage folder, let it download, then chat.
 
 The `nostroma-engine-…` and `nostroma-control-…` archives on the release page are components, not installers. The
@@ -142,6 +143,7 @@ See [model discovery](TERMINAL_LAUNCH.md#models-you-already-have).
 ## More options
 
 - [Docker](DOCKER.md)
+- [Offline install: the engine and the model in one folder](OFFLINE.md)
 - [Build or run from a source checkout](SOURCE_INSTALL.md)
 - [Multiple GPUs](MULTI_GPU.md)
 - [Troubleshooting and logs](TROUBLESHOOTING.md)

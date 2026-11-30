@@ -14,7 +14,8 @@ holds the technical context behind the short [README](../README.md). Use [AI_SET
   `Nostroma-0.2.16-linux-x86_64.AppImage`). The installers carry no engine: the app downloads the engine for the
   graphics card on first start, or installs a file the user already has.
   The Terminal's `nostroma launch` downloads the appropriate engine and model.
-  See [installation](INSTALL.md) and [Terminal launch](TERMINAL_LAUNCH.md).
+  See [installation](INSTALL.md) and [Terminal launch](TERMINAL_LAUNCH.md). For a computer with no internet, one folder
+  can carry the engine package and the model's files, checked and installed from there ([offline install](OFFLINE.md)).
 - Nostroma's code is MIT licensed. Model weights and third-party components have separate licenses.
   See [LICENSE](../LICENSE) and [component/model licensing](HOW_IT_WORKS.md#license).
 - Local inference does not mean every feature is offline. Downloads, updates, remote tools and user-enabled
