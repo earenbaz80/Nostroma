@@ -257,5 +257,6 @@
  "fxof3": "1. 사용할 컴퓨터에서 폴더를 확인하세요. 번들 안의 verify_bundle.py 를 실행합니다(Python 3.8 이상). 모든 파일이 온전히 도착하면 “bundle verified”로 끝납니다.",
  "fxof4": "2. 번들의 engine/<package> 폴더를 Windows에서는 %LOCALAPPDATA%\\Nostroma\\components\\engine, Linux에서는 ~/.local/share/nostroma/components/engine 으로 복사하세요. Nostroma가 다음 시작 때 사용합니다.",
  "fxof5": "3. 모델은 번들에 그대로 둡니다. Models에서 “Use a local GGUF…”를 선택하고 번들의 model/<name> 폴더를 고르세요. 아무것도 복사되지 않습니다.",
- "fxof6": "자세한 내용은 Nostroma 소스의 docs/OFFLINE.md 에 있습니다."
+ "fxof6": "자세한 내용은 Nostroma 소스의 docs/OFFLINE.md 에 있습니다.",
+ "fxof7": "이 컴퓨터에 Python이 없나요? 그러면 1단계를 실행할 수 없습니다. 그래도 엔진을 복사하세요. Nostroma는 시작할 때마다 엔진 패키지의 모든 파일을 확인하고, 변경되었거나 불완전한 패키지는 거부합니다."
 }

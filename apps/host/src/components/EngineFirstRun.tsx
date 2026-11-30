@@ -140,6 +140,7 @@ export function EngineFirstRun({ onDone }: { onDone: () => void }) {
                 <li>{tr('2. Copy the bundle’s engine/<package> folder into %LOCALAPPDATA%\\Nostroma\\components\\engine on Windows, or ~/.local/share/nostroma/components/engine on Linux. Nostroma uses it at the next start.')}</li>
                 <li>{tr('3. The model stays in the bundle: in Models, choose “Use a local GGUF…” and pick the bundle’s model/<name> folder. Nothing is copied.')}</li>
             </ol>
+            <p>{tr('No Python on this computer? Then step 1 cannot run. Copy the engine anyway: Nostroma checks every file of the engine package when it starts, and refuses a package that changed or is incomplete.')}</p>
             <p className="small muted">{tr('More in docs/OFFLINE.md, in Nostroma’s source.')}</p>
         </details>
     </div> : null;
