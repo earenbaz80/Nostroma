@@ -14,7 +14,7 @@ The security scan and its own pending items live in the [audit roadmap](../../..
 | Decide the model card metrics (B08: reading speed, answer speed and task quality) and the profile names (B13: keep Agentic / Balanced / Performance, or rename) with real participants. The shipped choices were provisional. | docs/persona-review-2026-10-05/decision-report.md, Unresolved choices |
 | Platform checks never run: a normal-browser export download, launch from the installed manifest, favicon fallbacks, OS appearance changes, forced-colors mode, a deliberate image failure, native icon packaging. | docs/design-improvements-2026-10-05.md, Remaining boundaries 2 |
 | A safety cue when the engine settings leave their defaults. | docs/plans/03-engine-tuning.md |
-| "Copy as cURL" in the Serving request drawer. | docs/plans/05-serving.md |
+| "Copy as cURL" in the Serving request drawer. **Done 30 Nov 2026:** the Request details drawer now carries the block and its copy button, built by `src/lib/request-curl.ts` from that request's own endpoint and model (`src/screens/Serving.tsx`), with the key header only when the server asks for one; the connection guide builds its template with the same function. `tests/serving-request-curl.test.mjs` covers the three body shapes, the key header and both call sites. Limits: the prompt is not kept, so the copied body is a placeholder, and this was checked at source and test level, not driven in a browser. | docs/plans/05-serving.md |
 | Settings: grouping and per-section resets. | docs/plans/08-settings.md |
 | First run: a confirmation about local data. | docs/plans/09-first-run.md |
 | Command palette: a Recents group. | docs/plans/11-command-palette.md |
