@@ -612,19 +612,6 @@ test('the lids rest after 75 s of nothing, blink slowly while asleep, and lift o
       await flush(async () => { root.render(node({})); });
       const face = () => w.document.querySelector('.nono');
       const asleep = () => face().hasAttribute('data-asleep');
-      /* A blink lasts under 240 ms, so the window is walked in 200 ms steps and
-         every lid that starts is counted. */
-      const blinksIn = async (ms) => {
-        let lids = 0;
-        let was = face().hasAttribute('data-blink');
-        for (let spent = 0; spent < ms; spent += 200) {
-          await advance(200);
-          const now = face().hasAttribute('data-blink');
-          if (now && !was) lids += 1;
-          was = now;
-        }
-        return lids;
-      };
 
       assert.equal(asleep(), false, 'awake on mount');
       await advance(74_000);
@@ -632,11 +619,26 @@ test('the lids rest after 75 s of nothing, blink slowly while asleep, and lift o
       await advance(2_000);
       assert.equal(asleep(), true, 'the lids rest after 75 s of nothing');
 
-      /* Awake the shortest wait is 2.2 s; asleep the shortest is 5.5 s, so a
-         blink-free stretch longer than that says the rhythm really slowed. Settle
-         the lid the sleep itself brought down before counting. */
-      await advance(1_000);
-      assert.equal(await blinksIn(5_400), 0, 'asleep, no lid comes inside the shortest awake wait');
+      /* Awake the wait can be as short as 2.2 s; asleep 5.5 s is the shortest it
+         can be. The blink already armed while awake still fires on its own clock,
+         so a quiet stretch proves nothing - what the rhythm guarantees is the gap
+         between one blink and the next, which is drawn asleep. Walk 80 s in 50 ms
+         steps (a lid lasts at least 85 ms, so no lid falls between samples) and
+         keep where every blink starts; a pair's second lid follows within a few
+         hundred ms of the first, so the two count as one blink. 80 s holds two
+         blinks whatever is drawn: the longest asleep wait is 36.25 s. */
+      const starts = [];
+      let blinking = face().hasAttribute('data-blink');
+      for (let spent = 0; spent < 80_000; spent += 50) {
+        await advance(50);
+        const now = face().hasAttribute('data-blink');
+        if (now && !blinking) starts.push(spent);
+        blinking = now;
+      }
+      const blinks = starts.filter((at, index) => index === 0 || at - starts[index - 1] >= 1_000);
+      assert.ok(blinks.length >= 2, 'asleep the lids still come, only slower');
+      const waits = blinks.slice(1).map((at, index) => at - blinks[index]);
+      assert.ok(waits.every(wait => wait >= 5_400), `asleep every wait is the slowed one, not the awake 2.2 s: ${waits.join(', ')}`);
 
       await flush(() => { w.dispatchEvent(new w.Event('pointermove')); });
       assert.equal(asleep(), false, 'the first gesture lifts the lids');
