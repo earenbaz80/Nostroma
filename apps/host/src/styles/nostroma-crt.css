@@ -491,7 +491,7 @@ a.navsession:active {
   --st-danger: #dc322f;
   --st-danger-tint: rgba(220, 50, 47, 0.14);
   /* #ff7a75 cleared the badge at 5.00:1, the thinnest margin in the palette;
-     a step lighter reads 7.3:1 and is still the Solarized red. */
+     a step lighter reads 7.43:1 and is still the Solarized red. */
   --st-danger-text: #ffb3b0;
 
   --st-code-bg: #00212b;
@@ -704,9 +704,9 @@ a.navsession:active {
   --st-accent-surface-ink: var(--st-ink);
 }
 
-/* In dark, the tinted fill takes --st-accent-text (#6fc3f0), which reads
-   4.77:1 on it. A step lighter keeps the blue and clears 7:1, without touching
-   the link colour the rest of the skin uses. */
+/* In dark, the tinted fill would otherwise take --st-accent-text (#6fc3f0),
+   which reads 4.77:1 on it. The button ink is a step lighter instead (#b8e6ff,
+   7.02:1), and --st-accent-text stays as it is so links do not change. */
 :root[data-skin='solarized'][data-theme='dark'] {
   --st-accent-surface-ink: #b8e6ff;
 }
