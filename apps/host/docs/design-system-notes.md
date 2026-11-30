@@ -251,13 +251,13 @@ colours, gradients), a contrast probe that composites translucent tints and
 measures each interactive state separately, and `tests/palette-contrast.test.mjs`
 (`node --test tests/palette-contrast.test.mjs`), which reads the stylesheets in
 cascade order and holds every control pair to its threshold: 4.5:1 for the
-primary button and the four status badges, 3:1 for the switch knob, the status
-dot and the focus ring — in the amber default and the four `data-skin` palettes,
-light and dark. The first two are described in §2 and §4; the third runs with
-`npm test` and prints one line per pairing, so a palette change shows both
-whether it passed and by how much. It measures the cascade of the stylesheets,
-not the rendered app; `npm run contrast` is the check for what the browser
-paints.
+primary button, the four status badges and the five status pills, 3:1 for the
+switch knob, the status dot and the focus ring — in the amber default and the
+four `data-skin` palettes, light and dark. The first two are described in §2
+and §4; the third runs with `npm test` and prints one line per pairing, so a
+palette change shows both whether it passed and by how much. It measures the
+cascade of the stylesheets, not the rendered app; `npm run contrast` is the
+check for what the browser paints.
 
 ## 5. Detail pass
 
