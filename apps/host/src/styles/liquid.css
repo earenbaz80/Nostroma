@@ -469,10 +469,16 @@ body {
    with a near-white disc — belonged to a different design language than every
    other control on the screen.
 
-   The knob is now the surface (and the ink in dark mode, where the surface is
+   The knob is the surface (and the ink in dark mode, where the surface is
    darker than the track it sits on), with the same soft elevation the rest of
    the control layer uses. The track keeps the full accent when on: a switch is
-   a small fill, well under the area that makes the accent glare. */
+   a small fill, well under the area that makes the accent glare.
+
+   Once the track took var(--st-accent) in every theme, a surface knob read
+   1.52:1 on the shipped dark theme's amber and 1.69:1 on the kit's dark green,
+   so a switch that is on uses the accent's own ink for its knob: the one colour
+   chosen to be read on that fill (10.14:1 and 7.70:1). The off state keeps the
+   surface/ink knob, whose track is a neutral tint. */
 .st-toggle {
   border: 1px solid var(--st-hairline-strong);
   background: color-mix(in srgb, var(--st-ink) 10%, var(--st-surface));
@@ -487,10 +493,9 @@ body {
   border-color: color-mix(in srgb, var(--st-accent) 72%, var(--st-ink));
 }
 .st-toggle[aria-checked='true']::after {
-  background: var(--st-surface);
+  background: var(--st-accent-ink);
 }
-[data-theme='dark'] .st-toggle::after,
-[data-theme='dark'] .st-toggle[aria-checked='true']::after {
+[data-theme='dark'] .st-toggle:not([aria-checked='true'])::after {
   background: var(--st-ink);
 }
 
