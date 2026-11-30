@@ -422,6 +422,41 @@
 .sandbox__console-line span { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sandbox__console-line[data-level='warn'] span { color: var(--st-warn-text); }
 .sandbox__console-line[data-level='error'] span { color: var(--st-danger-text); }
+/** A reload is a new run: the one before stays above it, under a dashed rule. */
+.sandbox__console-run {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 6px 0 4px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--st-line);
+  color: var(--st-ink-muted);
+  font-size: 10px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.sandbox__console-run:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.sandbox__console-run-page {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.sandbox__console-run-at { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
+/* A line the page repeats is one line with ×N, so a loop cannot hide the rest. */
+.sandbox__console-times {
+  flex: none;
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: var(--st-r-pill);
+  background: var(--st-surface-2);
+  color: var(--st-ink-muted);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
 .sandbox__console-line[data-level='empty'] span { color: var(--st-ink-muted); opacity: .8; }
 
 /* ------------------------------------------------------------------ terminal */
@@ -669,6 +704,41 @@ button.terminal__path:focus-visible { outline: 1px solid var(--st-focus); outlin
   cursor: pointer;
 }
 .chat-workbench-toggle:hover { border-color: var(--st-accent); color: var(--st-accent-text); }
+/* Errors nobody has looked at: a way back to the strip, not a second console. */
+.workbench__notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--st-danger) 40%, transparent);
+  border-radius: var(--st-r-pill);
+  background: transparent;
+  color: var(--st-danger-text);
+  font: 600 10px/1 var(--st-font-mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.workbench__notice:hover { border-color: var(--st-danger); }
+.workbench__notice b { font-variant-numeric: tabular-nums; }
+.workbench__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--st-danger);
+}
+/* Below 1100px the toggle loses its word but keeps its count. */
+.chat-workbench-toggle__alert {
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: var(--st-r-pill);
+  background: var(--st-danger);
+  color: var(--st-surface);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
 .nav-workbench {
   width: 100%;
   border: 0;
