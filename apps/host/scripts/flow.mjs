@@ -4,9 +4,9 @@
  *   node scripts/flow.mjs chat|expert|setup|serving|light
  */
 import { chromium } from 'playwright-core';
-import { existsSync, mkdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { homedir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
+import { homedir, tmpdir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { installColour } from './colour.mjs';
 import { anchors } from './ui-anchors.mjs';
@@ -202,47 +202,135 @@ if (flow === 'addskill') {
   await shot('570-add-from-folder');
 }
 
+/* The file preview in the workspace: the dock's Files pane, which is where a
+   file is read today. The old target, `.filepreview__body`, belonged to the
+   workspace detail panel: no component in this tree renders it, so the flow
+   reached nothing and died reading a null ratio. The pane lists whatever folder
+   the app has, and a fresh install's folder is empty, so this flow brings its
+   own: a temporary folder with one file, added to the host, opened in the pane,
+   and removed again however the run ends. NOSTROMA_FLOW_WORKSPACE points it at a
+   workspace that already exists instead (the prefix is the one every other
+   variable here uses), and then nothing is created or removed. */
 if (flow === 'filepreview') {
-  await page.goto(`${BASE}/#/workspace`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1800);
-  await installColour(page);
-  await page.evaluate(() => {
-    const file = [...document.querySelectorAll('.treerow')].find((r) => r.dataset.kind === 'file');
-    file?.click();
-  });
-  await page.waitForTimeout(1300);
+  const wanted = envVar('FLOW_WORKSPACE') ?? '';
+  const pane = '#workbench-pane-files';
+  let made = null;
+  const removeMade = async () => {
+    if (!made) return;
+    const gone = made;
+    made = null;
+    await fetch(`${BASE}/api/workspaces/${encodeURIComponent(gone.id)}`, { method: 'DELETE' }).catch(() => { });
+    rmSync(gone.dir, { recursive: true, force: true });
+  };
+  /** A folder with one file of known shape, in the host's workspace list, so the pane has something real to open. */
+  const addMade = async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'flow-filepreview-'));
+    const long = `A line long enough to have to wrap: ${Array(14).fill('word').join(' ')}`;
+    writeFileSync(join(dir, 'notes.md'), `# Notes\n\n${long}\n\ndef greet(name):\n    return f"hello, {name}"\n`);
+    const answer = await fetch(`${BASE}/api/workspaces`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: dir }),
+    });
+    const saved = await answer.json().catch(() => null);
+    if (!answer.ok || !saved?.id) {
+      rmSync(dir, { recursive: true, force: true });
+      throw new Error(`the host would not take a workspace: ${saved?.error ?? answer.status}`);
+    }
+    made = { id: saved.id, dir };
+    return saved.name;
+  };
+  const target = wanted || await addMade();
+  console.log('workspace         :', target, wanted ? '(yours, left as it was)' : '(made for this run, removed after it)');
 
-  const read = () => page.evaluate(() => {
-    const el = document.querySelector('.filepreview__body');
+  /* Its own page, from nothing: a visit to the launcher in this run closes the
+     dock (`open: false` ends up in its store), and the dock would then never
+     mount no matter what the flow asked for. */
+  let view = null;
+  try {
+    view = await browser.newPage({ viewport: { width: 1512, height: 1110 } });
+    view.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+    await view.addInitScript(() => localStorage.setItem('nostroma.workbench.v1', JSON.stringify({ open: true, tab: 'files' })));
+    await view.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
+    /* The dock opens on the tab it last showed, and a pane that is not in front
+       stays mounted but hidden: the Files tab is clicked, not assumed. */
+    const filesTab = view.locator('#workbench-tab-files');
+    await filesTab.waitFor({ state: 'visible', timeout: 20000 });
+    await filesTab.click();
+    await view.waitForSelector(`${pane} .files__split`, { state: 'visible', timeout: 20000 });
+    await view.waitForTimeout(600);
+
+  if (target) {
+    /* The pane reads the workspaces the boot fetch brings back, which can land
+       after the pane itself: the switch only exists once there are two, so it
+       is waited for instead of read once. */
+    const trigger = view.locator(`${pane} [aria-label="Workspace"]`);
+    const appeared = await trigger.waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false);
+    if (!appeared) console.log(`the workspace chooser never showed, so "${target}" was not picked: it is either the only workspace or not in the list`);
+    else {
+      await trigger.click();
+      await view.waitForTimeout(250);
+      /* The menu's items carry `role=option`; the label text is also in the
+         sidebar, and clicking that would open a chat instead of the folder. */
+      const option = view.locator(`[role="option"]:has-text("${target}")`).first();
+      if (!await option.count()) {
+        console.log(`the workspace chooser has no "${target}": add that folder first, or run without NOSTROMA_FLOW_WORKSPACE and the flow makes its own`);
+        process.exitCode = 1;
+      } else {
+        await option.click({ timeout: 5000 });
+        await view.waitForTimeout(900);
+      }
+    }
+  }
+
+  await installColour(view);
+  /* A workspace with no file is said plainly, not waited out: the click would
+     sit for thirty seconds against a row that is not there. */
+  const fileRows = view.locator(`${pane} .files__row:not(.files__row--dir)`);
+  const rowCount = await fileRows.count();
+  if (rowCount > 0) {
+    await fileRows.first().click();
+    await view.waitForSelector(`${pane} .files__text`, { timeout: 10000 });
+    await view.waitForTimeout(200);
+  }
+
+  const read = () => view.evaluate(() => {
+    const el = document.querySelector('#workbench-pane-files .files__text');
     if (!el) return null;
     // Installed by scripts/colour.mjs: the same parse/lum/ratio the contrast
     // probe uses, so this ratio and that one cannot drift apart.
     const { parse, ratio } = window.nostromaColour;
     const cs = getComputedStyle(el);
-    let bg = null;
-    let n = el;
-    while (n) { const c = parse(getComputedStyle(n).backgroundColor); if (c && c.a > 0.9) { bg = c; break; } n = n.parentElement; }
+    const bg = parse(cs.backgroundColor);
     return {
       ratio: ratio(parse(cs.color), bg),
-      overflowX: cs.overflowX,
+      bgRaw: cs.backgroundColor,
+      colorRaw: cs.color,
+      whiteSpace: cs.whiteSpace,
       clipped: el.scrollWidth - el.clientWidth,
-      scrollable: el.scrollWidth > el.clientWidth && cs.overflowX !== 'hidden',
       lines: el.textContent.split('\n').length,
       longest: Math.max(...el.textContent.split('\n').map((l) => l.length)),
     };
   });
 
   const before = await read();
-  console.log('contrast          :', before.ratio, '(needs 4.5) <- it was #303030 on #1b1f23, a ratio of 1.26');
-  console.log('lines / longest   :', before.lines, '/', before.longest, 'chars');
-  console.log('overflows by      :', before.clipped + 'px');
-  console.log('can be reached    :', before.scrollable, '<- overflow was hidden, so the rest of every long line was unreachable');
-
-  await page.evaluate(() => { document.querySelector('.filepreview__body').scrollLeft = 300; });
-  await page.waitForTimeout(300);
-  const scrolled = await page.evaluate(() => document.querySelector('.filepreview__body').scrollLeft);
-  console.log('scrolls           :', scrolled > 0, `(scrollLeft ${scrolled})`);
-  await shot('560-file-preview');
+  if (!before) {
+    console.log(rowCount > 0
+      ? 'the preview did not open: the editor is not in the pane after the file row was clicked'
+      : 'no file to preview: the Files pane has no row to open. Point the host at a workspace with a file (NOSTROMA_FLOW_WORKSPACE names it), and run again.');
+    process.exitCode = 1;
+  } else {
+    console.log('contrast          :', before.ratio, '(needs 4.5, the code surface\'s own ink: it stays dark in both themes)');
+    console.log('background        :', before.bgRaw, '/ ink', before.colorRaw);
+    console.log('lines / longest   :', before.lines, '/', before.longest, 'chars');
+    console.log('clipped by        :', before.clipped + 'px', `(white-space: ${before.whiteSpace})`,
+      '<- overflow was hidden, so the rest of every long line was unreachable');
+      const file = join(shots, '560-file-preview.png');
+      await view.screenshot({ path: file });
+      console.log(file);
+    }
+  } finally {
+    if (view) await view.close().catch(() => { });
+    await removeMade();
+  }
 }
 
 if (flow === 'endpoints') {
