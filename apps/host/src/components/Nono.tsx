@@ -291,6 +291,25 @@ export function blinkPattern(random: () => number = Math.random) {
   };
 }
 
+/**
+ * How long an event's pair gives way to a blink the face drew on its own: longer
+ * than the longest one it draws (a slow lid of 230 ms, a pair of about 370), so
+ * an event right after one never lands as a third and fourth lid on top of two.
+ */
+export const PAIR_SETTLE = 500;
+
+/**
+ * Whether an event's pair should give way to the autonomous blink that started at
+ * `lastIdleAt`: the lids have just come down and a pair now reads as a stutter,
+ * so the event lets the one that happened speak for it.
+ */
+export function pairSettles(lastIdleAt: number, at: number, settle = PAIR_SETTLE) {
+  const since = at - lastIdleAt;
+  /* A clock that stepped backwards says nothing about a blink having just
+     happened, so the event draws its own pair rather than lose the word. */
+  return lastIdleAt > 0 && since >= 0 && since < settle;
+}
+
 /** What Nono looks at, in order: the composer while typing, a new message, the project, then the pointer. */
 export type GazeTarget = 'typing' | 'message' | 'project' | 'pointer' | null;
 export function gazePriority(state: { typing: boolean; message: boolean; project: boolean; pointer: boolean }): GazeTarget {
@@ -445,6 +464,8 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      for an event restarts it, so the two rhythms never land on top of each
      other. */
   const restartIdle = useRef<(() => void) | null>(null);
+  /* When the face last blinked on its own, so an event's pair can give way to it. */
+  const lastIdleAt = useRef(0);
   const face = useRef<HTMLButtonElement>(null);
   const drag = useRef<Drag | null>(null);
   const dragged = useRef(false);
@@ -562,6 +583,14 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   }
 
   function blinkTwice() {
+    /* The face blinked on its own a moment ago: its pair covers the event too, and
+       a pair of its own now would read as three and four lids in a row. The idle
+       wait starts over, so the next blink of its own is a full wait away rather
+       than standing in for the acknowledgement. */
+    if (pairSettles(lastIdleAt.current, Date.now())) {
+      restartIdle.current?.();
+      return;
+    }
     const pattern = blinkPattern();
     blinkOnce(pattern.first);
     later(() => blinkOnce(pattern.second), pattern.first + pattern.gap);
@@ -603,6 +632,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
            then, a slow one once in a while. Nothing about it repeats, so the
            rhythm never settles into a tick. */
         const episode = idleBlink();
+        lastIdleAt.current = Date.now();
         blinkOnce(episode.first);
         if (episode.lids === 2) later(() => { if (!stopped) blinkOnce(episode.second); }, episode.first + episode.gap);
         schedule();
