@@ -1,12 +1,19 @@
 /**
- * The console bridge the preview injects ahead of a page's own scripts.
+ * The bridge the preview injects ahead of a page's own scripts.
  *
  * One text for two readers: the app builds a page in memory for the sandbox (a
  * code block, a stored artifact) and the host injects the same script into the
  * HTML it serves for a followed project. The frame runs with `sandbox=
  * "allow-scripts"` and no same-origin right, so nothing outside it can read its
- * console; the bridge wraps `console`, listens for uncaught errors and rejected
- * promises, and posts each one to the parent, which is the only reader it has.
+ * console or its address; the bridge wraps `console`, listens for uncaught errors
+ * and rejected promises, and posts each one to the parent, which is the only
+ * reader it has.
+ *
+ * It also answers two questions the parent cannot ask itself: which document the
+ * frame is showing (a link inside the page moves it, while the pane's own address
+ * still says the entry page), and what the person had in that document — where it
+ * was scrolled, what was typed, what was ticked — so a rewrite can hand the page
+ * back as it was instead of handing over a fresh one.
  */
 
 /* One entry is one line in a small strip: a runaway log should not carry a
@@ -69,6 +76,83 @@ export const SANDBOX_BRIDGE = `(function () {
   window.addEventListener('unhandledrejection', function (event) {
     send('error', 'Uncaught (in promise) ' + describe(event.reason));
   });
+
+  /* Which document this is. The parent cannot read it: the frame has no
+     same-origin right. */
+  function place() {
+    try {
+      parent.postMessage({ source: 'nostroma-sandbox', kind: 'place', path: location.pathname + location.search }, '*');
+    } catch (error) { /* a closed frame has nowhere to report */ }
+  }
+  function alive(value) { return value !== null && value !== undefined; }
+  function capture() {
+    var nodes = document.querySelectorAll('input, textarea, select');
+    var fields = [];
+    for (var index = 0; index < nodes.length; index++) {
+      var el = nodes[index];
+      var tick = el.type === 'checkbox' || el.type === 'radio';
+      fields.push({
+        key: (el.id || el.name || el.tagName.toLowerCase()) + ':' + index,
+        tag: el.tagName.toLowerCase(),
+        id: el.id || '',
+        name: el.name || '',
+        type: el.type || '',
+        value: tick ? '' : String(alive(el.value) ? el.value : ''),
+        checked: tick ? !!el.checked : undefined
+      });
+    }
+    return { path: location.pathname + location.search, scrollX: window.scrollX || 0, scrollY: window.scrollY || 0, fields: fields };
+  }
+  /* A field is found again by its id, then by its name, and only then by where it
+     sits, so a page that grew a field in the middle does not shift every answer. */
+  function find(el, i, remembered) {
+    var tag = el.tagName.toLowerCase();
+    var j, f;
+    for (j = 0; j < remembered.length; j++) {
+      f = remembered[j];
+      if (f && f.id && el.id === f.id && f.tag === tag) return f;
+    }
+    for (j = 0; j < remembered.length; j++) {
+      f = remembered[j];
+      if (f && !f.id && f.name && el.name === f.name && f.tag === tag) return f;
+    }
+    var at = remembered[i];
+    return at && !at.id && !at.name && at.tag === tag ? at : null;
+  }
+  function restore(state) {
+    if (!state) return;
+    try {
+      var remembered = state.fields || [];
+      var nodes = document.querySelectorAll('input, textarea, select');
+      for (var index = 0; index < nodes.length; index++) {
+        var el = nodes[index];
+        var hit = find(el, index, remembered);
+        if (!hit) continue;
+        if (hit.type === 'checkbox' || hit.type === 'radio') el.checked = !!hit.checked;
+        else if (el.type !== 'file') el.value = hit.value == null ? '' : hit.value;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      window.scrollTo(state.scrollX || 0, state.scrollY || 0);
+    } catch (error) { /* a page that refuses its own state is not the parent's problem */ }
+  }
+  window.addEventListener('message', function (event) {
+    var data = event.data;
+    if (!data || data.source !== 'nostroma-live') return;
+    if (data.ask === 'capture') {
+      try {
+        parent.postMessage({ source: 'nostroma-sandbox', kind: 'state', token: data.token, state: capture() }, '*');
+      } catch (error) { /* the pane closed while it was asking */ }
+    } else if (data.ask === 'restore') {
+      restore(data.state);
+      place();
+    }
+  });
+  window.addEventListener('load', place);
+  window.addEventListener('popstate', place);
+  window.addEventListener('hashchange', place);
+  if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', place);
+  else place();
 })();`;
 
 const SCRIPT = `<script>${SANDBOX_BRIDGE}</script>`;

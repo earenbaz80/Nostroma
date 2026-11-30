@@ -87,6 +87,8 @@ import { nativeGateway } from './native-gateway.mjs';
 import { proxyCompletion } from './inference.mjs';
 import { apiPath } from './api-paths.mjs';
 import { findFreePort, listenProblem } from './ports.mjs';
+import { allowedOrigins, isAppOrigin } from './app-origin.mjs';
+import { listenPreview } from './preview-origin.mjs';
 import { validateChatImages } from './chat-images.mjs';
 import { createTimeSkip, measureFolder, timeskipRevisionMessage, imageTypeOf } from './timeskip.mjs';
 import { childEnv, envVar } from './env-compat.mjs';
@@ -112,6 +114,10 @@ const DIST = envVar('DIST')
     ? resolve(argv[distFlag + 1] ?? join(ROOT, 'dist'))
     : join(ROOT, 'dist');
 const PORT = Number(envVar('PORT') ?? 8791);
+/* Origins other than this app's own that may call the API. The dev server's
+   Vite origin is the one that is always needed (it proxies /api); anything else
+   has to be named on purpose. */
+const API_ORIGINS = allowedOrigins(envVar('ALLOWED_ORIGINS'));
 const HOST = envVar('BIND') ?? '127.0.0.1';
 /** The Workbench terminal is for the person at this computer, not for a browser on the network. */
 const isLocalRequest = req => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(String(req.socket?.remoteAddress ?? ''));
@@ -1089,6 +1095,28 @@ const connector = createConnectorInstaller({ directory: join(store.HOME, 'engine
 const cloudflare = createCloudflare({ origin: tunnelOrigin, originUrl: `http://127.0.0.1:${tunnelPort}`, hasKey: () => !!store.get().serving?.apiKey, changed: serving.setTunnel, locate: connector.locate, prepareConnector: connector.ensure, connectorInfo: connector.connector, findRunning: findRunningConnector });
 await cloudflare.inspect();
 
+/* The preview's own origins: a small static server per project on its own
+   loopback port, so a page's absolute paths resolve against the project and
+   its storage belongs to itself. Nothing of the app is served there, and the
+   API guard below refuses that origin by host and port. */
+const previewOrigins = new Map();
+async function previewOriginFor(rootPath) {
+  const known = previewOrigins.get(rootPath);
+  if (known) return known;
+  const port = await findFreePort(PORT + 3 + previewOrigins.size, '127.0.0.1', { skip: [PORT, sharePort, tunnelPort] });
+  let entry;
+  try {
+    entry = await listenPreview(rootPath, port);
+  } catch {
+    /* The probe let the port go for a moment and something took it: any port
+       will do, the app asks for the origin rather than building it. */
+    entry = await listenPreview(rootPath, 0);
+  }
+  previewOrigins.set(rootPath, entry);
+  console.log(`nostroma preview  ·  ${entry.origin}  ·  ${rootPath}`);
+  return entry;
+}
+
 /* --------------------------------------------------------------- routing --- */
 
 const server = http.createServer(async (req, res) => {
@@ -1113,14 +1141,14 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (path.startsWith('/api/') && req.headers.origin) {
-      // A preview frame has no address of its own — it runs with sandbox="allow-scripts" —
-      // so its own requests arrive as `Origin: null`. It may read the project's files,
-      // which is what those requests are for, and nothing else.
+      // A sandboxed frame with no address of its own (an artifact's page) arrives as
+      // `Origin: null`; it may read the project's files and nothing else.
       const opaqueFrame = req.headers.origin === 'null' && path.startsWith('/api/preview/');
-      if (!opaqueFrame) {
-        let host = '';
-        try { host = new URL(req.headers.origin).hostname; } catch { /* not an address at all */ }
-        if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) return error(res, 403, 'Open the local Nostroma app to use host controls.');
+      // Everything else has to come from this app's own origin, judged on host AND port:
+      // the preview runs on its own port, and a matching hostname there is not the app.
+      // The dev server's Vite origin is the listed exception (NOSTROMA_ALLOWED_ORIGINS).
+      if (!opaqueFrame && !isAppOrigin(req.headers.origin, req.headers.host, API_ORIGINS)) {
+        return error(res, 403, 'Open the local Nostroma app to use host controls.');
       }
     }
     if (path.startsWith('/api/')) {
@@ -2081,6 +2109,14 @@ async function api(req, res, path, method, url) {
   // address instead of an HTML string, so a page can use its stylesheet, its
   // images and its scripts; an HTML answer leaves here with the console bridge
   // already in its head, because the frame has no same-origin right.
+  // The origin the Live pane points its frame at: the project's own, so an absolute
+  // /style.css is the project's file and localStorage has somewhere to live.
+  if (path === '/api/preview/origin' && method === 'GET') {
+    const found = workspaces.find((w) => w.id === url.searchParams.get('root'));
+    const entry = await previewOriginFor(found?.path ?? WORKSPACE);
+    return json(res, 200, { origin: entry.origin });
+  }
+
   if (path.startsWith('/api/preview/')) {
     return previewRequest(req, res, {
       pathname: path,

@@ -8,6 +8,7 @@ import type { WorkspaceFile } from '../lib/types';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { OPEN_IN_FILES, OPEN_IN_SANDBOX, RUN_IN_TERMINAL, locateInWorkspaces, openInFiles, sandboxDocument, type FilesOpen, type SandboxOpen, type TerminalRun } from '../lib/workbench-bridge';
 import { withSandboxConsole } from '../lib/sandbox-console';
+import { isLiveAnswer, isLivePlace, liveState, previewAddress, projectPath, sameDocument, type LiveState } from '../lib/live-frame';
 import { publishSandboxAlert, setSandboxOpener } from '../lib/sandbox-alerts';
 import { publishColumnWidth, storedColumnWidth, WORKBENCH_COLUMN } from '../lib/column-width';
 import { firstLook, followsProject, LIVE_KEY, watchPage, type PageWatch } from '../lib/live-open';
@@ -408,6 +409,12 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   const [previewFolded, setPreviewFolded] = useState(saved.preview);
   const [follow, setFollow] = useState(saved.follow);
   const [page, setPage] = useState<{ path: string; mtimeMs: number } | null>(null);
+  /* The address the frame is on, which is not always the entry page: a link
+     inside the page moves it, and the bridge is the only one that knows. */
+  const [src, setSrc] = useState<string | null>(null);
+  /* The project's own origin: the page runs there, so its absolute paths and its
+     storage are its own instead of the app's. */
+  const [origin, setOrigin] = useState<string | null>(null);
   const [pageText, setPageText] = useState('');
   const [pageError, setPageError] = useState('');
   const timer = useRef<number | null>(null);
@@ -416,6 +423,12 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   const splitDrag = useRef<{ id: number; y: number; height: number; start: number } | null>(null);
   const shown = useRef<{ path: string; mtimeMs: number } | null>(null);
   const reloadPage = useRef<() => void>(() => { });
+  /* The document the frame says it is showing, the state it had when the pane
+     last asked, and the one question in flight. */
+  const here = useRef<string | null>(null);
+  const restore = useRef<LiveState | null>(null);
+  const question = useRef<{ token: number; settle: (state: LiveState | null) => void } | null>(null);
+  const asked = useRef(0);
   const workspaces = useStore(s => s.workspaces);
   const activeWorkspace = useStore(s => s.activeWorkspace);
   const root = (workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0])?.id ?? '';
@@ -476,7 +489,8 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
           return;
         }
         const current = shown.current;
-        if (!force && current && current.path === source.path && current.mtimeMs === source.mtimeMs) return;
+        const rewritten = !!current && current.path === source.path && current.mtimeMs !== source.mtimeMs;
+        if (!force && current && !rewritten) return;
         const file = await api.get<{ text?: string; tooLarge?: boolean; binary?: boolean }>(`/api/workspace/file?root=${encodeURIComponent(root)}&path=${encodeURIComponent(source.path)}`);
         if (stopped) return;
         shown.current = { path: source.path, mtimeMs: source.mtimeMs ?? 0 };
@@ -489,6 +503,11 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
         setPageError('');
         setPageText(file.text);
         setRevision(value => value + 1);
+        /* A rewrite reloads the document the frame is really on, with what the
+           person had in it; a page that appeared is a new document, so it starts
+           at its own address with nothing put back into it. */
+        if (rewritten) void keepFrame();
+        else if (!current || current.path !== source.path) setSrc(previewAddress(root, source.path, source.mtimeMs ?? 0));
       } catch (cause) {
         if (!stopped) setPageError(cause instanceof Error ? cause.message : String(cause));
       }
@@ -505,8 +524,89 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
     };
   }, [active, follow, root]);
 
+  /* The frame navigates on its own and the pane cannot read where it went, so the
+     bridge says it; an answer to a capture is taken only from the frame that was
+     asked and only for the question in flight. */
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== frame.current?.contentWindow) return;
+      if (isLivePlace(event.data)) { here.current = projectPath(event.data.path); return; }
+      const waiting = question.current;
+      if (!waiting || !isLiveAnswer(event.data, waiting.token)) return;
+      question.current = null;
+      waiting.settle(liveState(event.data.state));
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  /* The origin the host gives this project, asked once per project and follow. */
+  useEffect(() => {
+    if (!follow || !root) { setOrigin(null); return; }
+    let stopped = false;
+    api.get<{ origin?: string }>(`/api/preview/origin?root=${encodeURIComponent(root)}`)
+      .then((answer) => { if (!stopped) setOrigin(typeof answer.origin === 'string' ? answer.origin : null); })
+      .catch(() => { if (!stopped) setOrigin(null); });
+    return () => { stopped = true; };
+  }, [follow, root]);
+
+  /* A different page, or another project, is a new document: it starts where the
+     project says, and nothing from the last one is carried into it. */
+  useEffect(() => {
+    if (!follow || !page || !origin) { setSrc(null); here.current = null; restore.current = null; return; }
+    setSrc(previewAddress(origin, page.path, page.mtimeMs));
+    here.current = null;
+    restore.current = null;
+  }, [follow, origin, page?.path]);
+
+  /* What the page has in it right now, asked of the bridge. The wait is short: a
+     rewrite is already happening, and a frame that does not answer must not hold
+     the pane. */
+  function askFrame(): Promise<LiveState | null> {
+    const win = frame.current?.contentWindow;
+    if (!win) return Promise.resolve(null);
+    return new Promise((settle) => {
+      const token = ++asked.current;
+      const timer = window.setTimeout(() => {
+        if (question.current?.token !== token) return;
+        question.current = null;
+        settle(null);
+      }, 250);
+      question.current = { token, settle: (state) => { window.clearTimeout(timer); settle(state); } };
+      try {
+        win.postMessage({ source: 'nostroma-live', ask: 'capture', token }, '*');
+      } catch {
+        question.current = null;
+        window.clearTimeout(timer);
+        settle(null);
+      }
+    });
+  }
+
+  /* A rewrite reloads the document the frame is really showing — not the entry
+     page it started on — and puts the scroll and the typed words back into it.
+     Only into the same document: a rewrite of another page must not type the last
+     page's words into this one. */
+  async function keepFrame() {
+    if (!origin) return;
+    const state = await askFrame();
+    const target = (state ? projectPath(state.path) : null) ?? here.current ?? shown.current?.path ?? '';
+    if (!target) return;
+    restore.current = state && sameDocument(projectPath(state.path), target) ? state : null;
+    setSrc(previewAddress(origin, target, Date.now()));
+  }
+
+  function placeBack() {
+    const state = restore.current;
+    if (!state) return;
+    restore.current = null;
+    try {
+      frame.current?.contentWindow?.postMessage({ source: 'nostroma-live', ask: 'restore', state }, '*');
+    } catch { /* the frame went away with the rewrite */ }
+  }
+
   function run() {
-    if (follow) { reloadPage.current(); return; }
+    if (follow) { reloadPage.current(); void keepFrame(); return; }
     if (timer.current) window.clearTimeout(timer.current);
     setRunning(code);
     setRevision(value => value + 1);
@@ -538,9 +638,7 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   /* The address the frame follows. The host serves the project's own folder, so a
      relative stylesheet, image or script resolves there, and the stamp in the
      query is what makes the next edit read the file again. */
-  const previewSrc = following && page
-    ? `/api/preview/${encodeURIComponent(root || '-')}/${page.path.split('/').map(encodeURIComponent).join('/')}?v=${Math.round(page.mtimeMs)}`
-    : null;
+  const frameSrc = src;
   const source = following ? (page?.path ?? '') : 'sandbox.html';
   return <Pane id="live" active={active}>
     <div className="workbench__bar">
@@ -614,21 +712,27 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
           <button type="button" className="live__fold" aria-expanded={!previewFolded} aria-label={tr(previewFolded ? 'Show the preview' : 'Hide the preview')} title={tr(previewFolded ? 'Show the preview' : 'Hide the preview')} onClick={() => setPreviewFolded(value => !value)}><Icon name="chevron" size={13} className={previewFolded ? 'live__chev' : undefined} /></button>
         </header>
         {previewFolded ? null : <div className="live__body">
-          {previewSrc ? <div className="sandbox__output">
+          {frameSrc ? <div className="sandbox__output">
             {/* Following a project runs its page from the host, at an address of
                 its own: a stylesheet, an image or a script the page names
                 relatively resolves to the same route and is served from the
                 folder as it is on disk. A code block has no folder, so it keeps
                 the document in srcDoc. */}
+            {/* The key stays put across a rewrite: the frame is not rebuilt, it
+                navigates, so what was on screen can be put back. */}
             <iframe
-              key={`${revision}-${Math.round(page?.mtimeMs ?? 0)}`}
+              key="live-follow"
               ref={frame}
               title={tr('Sandbox preview')}
-              sandbox="allow-scripts"
-              src={previewSrc}
+              /* `allow-same-origin` is safe here and nowhere else: the page runs on
+                 the project's own origin, not the app's, so it reaches its own
+                 storage and no cookie or API of the host. */
+              sandbox="allow-scripts allow-same-origin"
+              src={frameSrc ?? undefined}
+              onLoad={placeBack}
             />
             <SandboxConsole messages={messages} onClear={clear} label={tr('Sandbox console')} />
-          </div> : following && !pageText ? <div className="workbench__empty workbench__empty--compact">
+          </div> : following ? <div className="workbench__empty workbench__empty--compact">
             <Icon name="play" size={24} />
             <strong>{tr('Nothing to run yet')}</strong>
             <p>{tr(pageError || 'Ask for a page, or add an index.html to this project, and it appears here while it is being written.')}</p>

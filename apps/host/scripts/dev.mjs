@@ -61,7 +61,12 @@ process.on('SIGTERM', () => shutdown(0));
 
 console.log(`${palette.dim}nostroma dev · host :${HOST_PORT} · web :5199${palette.off}`);
 // --watch restarts the host on server edits without taking the web server down.
-run('host', process.execPath, ['--watch', join(ROOT, 'server', 'index.mjs')], { NOSTROMA_PORT: HOST_PORT });
+// The UI is served by Vite on another port and proxies /api here, so this origin
+// is named to the API guard: everything else on loopback is refused by host and port.
+run('host', process.execPath, ['--watch', join(ROOT, 'server', 'index.mjs')], {
+  NOSTROMA_PORT: HOST_PORT,
+  NOSTROMA_ALLOWED_ORIGINS: 'http://127.0.0.1:5199,http://localhost:5199',
+});
 run('web', process.execPath, [join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js')], {
   NOSTROMA_HOST: `http://127.0.0.1:${HOST_PORT}`,
 });
