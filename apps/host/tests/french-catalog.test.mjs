@@ -57,7 +57,7 @@ test('short labels stay short in French (buttons, tabs, chips)', async () => {
 });
 
 /**
- * Each string as the window draws it: the app's own stylesheet in Chromium, so the @font-face files and the --st-font
+ * Each string as the window draws it: the app's own stylesheet in Chromium, so the @font-face files and the --ns-font
  * stack are the ones the product ships, at the 13px/600 a sidebar row, a menu item and a chip set a label in.  Each
  * language's text is loaded before it is measured: the face is split by unicode-range, so asking for 'A' leaves every
  * non-Latin row in a fallback.
@@ -79,7 +79,7 @@ async function measureWidths(shown) {
     await page.setContent(`<base href="http://nostroma.test/"><style>${css}</style>`);
     return await page.evaluate(async ({ shown }) => {
       const FACE = '600 13px "IBM Plex Mono"';
-      const stack = getComputedStyle(document.documentElement).getPropertyValue('--st-font').trim();
+      const stack = getComputedStyle(document.documentElement).getPropertyValue('--ns-font').trim();
       const ctx = document.createElement('canvas').getContext('2d');
       ctx.font = `600 13px ${stack}`;
       const widths = {};

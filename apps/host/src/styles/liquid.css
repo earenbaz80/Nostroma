@@ -39,20 +39,20 @@
    Both accessibility gates remove it, because without the glass it has no job:
    reduced transparency and the app's own "opaque" preference. */
 :root {
-  --st-ambient-warm: color-mix(in srgb, var(--st-accent) 6%, transparent);
-  --st-ambient-cool: color-mix(in srgb, var(--st-info) 2.5%, transparent);
-  --st-hairline: color-mix(in srgb, var(--st-line) 70%, transparent);
-  --st-hairline-strong: color-mix(in srgb, var(--st-line) 92%, transparent);
-  --st-nav-material: color-mix(in srgb, var(--st-surface) 68%, transparent);
-  --st-fill-hover: color-mix(in srgb, var(--st-ink) 5%, transparent);
-  --st-fill-press: color-mix(in srgb, var(--st-ink) 9%, transparent);
+  --ns-ambient-warm: color-mix(in srgb, var(--ns-accent) 6%, transparent);
+  --ns-ambient-cool: color-mix(in srgb, var(--ns-info) 2.5%, transparent);
+  --ns-hairline: color-mix(in srgb, var(--ns-line) 70%, transparent);
+  --ns-hairline-strong: color-mix(in srgb, var(--ns-line) 92%, transparent);
+  --ns-nav-material: color-mix(in srgb, var(--ns-surface) 68%, transparent);
+  --ns-fill-hover: color-mix(in srgb, var(--ns-ink) 5%, transparent);
+  --ns-fill-press: color-mix(in srgb, var(--ns-ink) 9%, transparent);
 }
 
 body {
-  background-color: var(--st-bg);
+  background-color: var(--ns-bg);
   background-image:
-    radial-gradient(130% 100% at 0% 0%, var(--st-ambient-warm), transparent 55%),
-    radial-gradient(80% 60% at 100% 100%, var(--st-ambient-cool), transparent 50%);
+    radial-gradient(130% 100% at 0% 0%, var(--ns-ambient-warm), transparent 55%),
+    radial-gradient(80% 60% at 100% 100%, var(--ns-ambient-cool), transparent 50%);
   background-repeat: no-repeat;
   background-attachment: fixed;
 }
@@ -75,29 +75,29 @@ body {
 
    The drawing is dark ink on light paper, so each theme gets its own file: the
    dark one is the same drawing with its paper set to the dark page colour and
-   its ink to light. The veil is mixed from --st-bg too, so switching the theme
+   its ink to light. The veil is mixed from --ns-bg too, so switching the theme
    changes the colour of the map with the rest of the interface.
    ------------------------------------------------------------------------- */
 :root {
-  --st-map-image: url("/world-network.webp");
+  --ns-map-image: url("/world-network.webp");
   /* The drawing is dark ink on light paper, so on this theme its lines carry the
      most contrast: the veil is heavier than the dark theme's, enough that a line
      passing behind a paragraph is a surface rather than a second text. */
-  --st-map-veil: color-mix(in srgb, var(--st-bg) 70%, transparent);
+  --ns-map-veil: color-mix(in srgb, var(--ns-bg) 70%, transparent);
 }
 
 [data-theme='dark'] {
-  --st-map-image: url("/world-network-dark.webp");
-  --st-map-veil: color-mix(in srgb, var(--st-bg) 56%, transparent);
+  --ns-map-image: url("/world-network-dark.webp");
+  --ns-map-veil: color-mix(in srgb, var(--ns-bg) 56%, transparent);
 }
 
 body {
-  background-color: var(--st-bg);
+  background-color: var(--ns-bg);
   background-image:
-    linear-gradient(var(--st-map-veil), var(--st-map-veil)),
-    var(--st-map-image),
-    radial-gradient(130% 100% at 0% 0%, var(--st-ambient-warm), transparent 55%),
-    radial-gradient(80% 60% at 100% 100%, var(--st-ambient-cool), transparent 50%);
+    linear-gradient(var(--ns-map-veil), var(--ns-map-veil)),
+    var(--ns-map-image),
+    radial-gradient(130% 100% at 0% 0%, var(--ns-ambient-warm), transparent 55%),
+    radial-gradient(80% 60% at 100% 100%, var(--ns-ambient-cool), transparent 50%);
   background-repeat: no-repeat;
   background-size: auto, cover, auto, auto;
   background-position: 0 0, center 40%, 0 0, 100% 100%;
@@ -114,7 +114,7 @@ body {
    The sidebar is the navigation layer, which is precisely what Liquid Glass is
    for: it is chrome over the working surface, it holds no content of its own, and
    it is the one region of the shell that is always present. It used to be painted
-   flat `--st-surface` with a hard right border, which read as a separate window
+   flat `--ns-surface` with a hard right border, which read as a separate window
    glued to the side of the app.
 
    Now it samples the ambient layer through the thick material, carries a hairline
@@ -124,17 +124,17 @@ body {
    The material token is what collapses the blur under reduced transparency, so
    the geometry is identical when the effect is off. */
 .nav {
-  background: var(--st-nav-material);
-  -webkit-backdrop-filter: var(--st-material-thick);
-  backdrop-filter: var(--st-material-thick);
-  border-right: 1px solid var(--st-hairline);
+  background: var(--ns-nav-material);
+  -webkit-backdrop-filter: var(--ns-material-thick);
+  backdrop-filter: var(--ns-material-thick);
+  border-right: 1px solid var(--ns-hairline);
 }
 .nav__top {
-  border-bottom: 1px solid var(--st-hairline);
+  border-bottom: 1px solid var(--ns-hairline);
 }
 .nav__foot {
   background: transparent;
-  border-top: 1px solid var(--st-hairline);
+  border-top: 1px solid var(--ns-hairline);
 }
 
 /* The brand row is a window control, not a header: it keeps the height of the
@@ -153,28 +153,28 @@ body {
 .ws__name,
 .enginechip {
   transition:
-    background-color var(--st-t-control) var(--st-ease-standard),
-    color var(--st-t-control) var(--st-ease-standard),
-    box-shadow var(--st-t-control) var(--st-ease-standard);
+    background-color var(--ns-t-control) var(--ns-ease-standard),
+    color var(--ns-t-control) var(--ns-ease-standard),
+    box-shadow var(--ns-t-control) var(--ns-ease-standard);
 }
 .navitem:hover,
 .navsession:hover,
 .ws__name:hover {
-  background: var(--st-fill-hover);
+  background: var(--ns-fill-hover);
 }
 .navitem:active,
 .navsession:active {
-  background: var(--st-fill-press);
+  background: var(--ns-fill-press);
 }
 .navitem[aria-current='page'] {
-  background: color-mix(in srgb, var(--st-accent) 10%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-accent) 16%, transparent);
-  color: var(--st-ink);
+  background: color-mix(in srgb, var(--ns-accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ns-accent) 16%, transparent);
+  color: var(--ns-ink);
 }
 .navsession[aria-current='page'],
 .navsession[aria-current='true'] {
-  background: color-mix(in srgb, var(--st-accent) 8%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-accent) 14%, transparent);
+  background: color-mix(in srgb, var(--ns-accent) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ns-accent) 14%, transparent);
 }
 
 /* A navigational row is already marked by its hover surface; the browser's
@@ -198,11 +198,11 @@ body {
 /* The engine chip is the one row in the footer that carries state, so it keeps a
    surface of its own — but a hairline one, so the dot does the talking. */
 .enginechip {
-  background: color-mix(in srgb, var(--st-ink) 4%, transparent);
-  box-shadow: inset 0 0 0 1px var(--st-hairline);
+  background: color-mix(in srgb, var(--ns-ink) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--ns-hairline);
 }
 .enginechip:hover {
-  background: color-mix(in srgb, var(--st-ink) 7%, transparent);
+  background: color-mix(in srgb, var(--ns-ink) 7%, transparent);
 }
 
 /* --------------------------------------------- 4. sidebar typography ------
@@ -215,10 +215,10 @@ body {
    stands in for, instead of hanging 16px to their left. */
 .ws__head .navgroup__label,
 .task-tree .navgroup__label {
-  font-size: var(--st-fs-xs);
+  font-size: var(--ns-fs-xs);
   font-weight: 600;
   letter-spacing: 0.01em;
-  color: var(--st-ink-muted);
+  color: var(--ns-ink-muted);
 }
 .task-tree .navsessions .ws__empty,
 .ws .navsessions .ws__empty {
@@ -234,7 +234,7 @@ body {
   height: 36px;
 }
 .nav__top .nav__collapse {
-  border-radius: var(--st-r-pill);
+  border-radius: var(--ns-r-pill);
 }
 
 /* --------------------------------------------------- 5. sheets over glass --
@@ -247,18 +247,18 @@ body {
    The scrim is the one place a material is deliberately heavy: it covers a whole
    screen, and it is removed entirely under reduced transparency. */
 .dialog-scrim {
-  -webkit-backdrop-filter: var(--st-material-thin);
-  backdrop-filter: var(--st-material-thin);
+  -webkit-backdrop-filter: var(--ns-material-thin);
+  backdrop-filter: var(--ns-material-thin);
 }
 .dialog-surface {
-  box-shadow: var(--st-sh-pop), inset 0 1px 0 var(--st-specular);
-  animation: st-enter var(--st-t-local) var(--st-ease-enter);
+  box-shadow: var(--ns-sh-pop), inset 0 1px 0 var(--ns-specular);
+  animation: st-enter var(--ns-t-local) var(--ns-ease-enter);
 }
 .dialog-head {
-  border-bottom: 1px solid var(--st-hairline);
+  border-bottom: 1px solid var(--ns-hairline);
 }
 .dialog-actions {
-  border-top: 1px solid var(--st-hairline);
+  border-top: 1px solid var(--ns-hairline);
 }
 
 /* ---------------------------------------------- 6. the settings value column --
@@ -284,15 +284,15 @@ body {
    selected row in the sidebar, so it takes the same treatment (accent tint and
    a hairline ring), not a flat grey fill. */
 .settings-dialog .settingsindex__item[aria-selected='true'] {
-  background: color-mix(in srgb, var(--st-accent) 9%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-accent) 15%, transparent);
-  color: var(--st-ink);
+  background: color-mix(in srgb, var(--ns-accent) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ns-accent) 15%, transparent);
+  color: var(--ns-ink);
 }
 .settings-dialog .settingsindex__item {
   transition:
-    background-color var(--st-t-control) var(--st-ease-standard),
-    color var(--st-t-control) var(--st-ease-standard),
-    box-shadow var(--st-t-control) var(--st-ease-standard);
+    background-color var(--ns-t-control) var(--ns-ease-standard),
+    color var(--ns-t-control) var(--ns-ease-standard),
+    box-shadow var(--ns-t-control) var(--ns-ease-standard);
 }
 
 /* --------------------------------------------------- 7. failures, quietly ---
@@ -301,46 +301,46 @@ body {
    about. It takes the danger tint and a danger hairline instead, so it reads as
    a flagged area rather than an alarm, and keeps the 14px surface radius. */
 .error-notice {
-  background: color-mix(in srgb, var(--st-danger) 4%, var(--st-surface));
-  border-color: color-mix(in srgb, var(--st-danger) 26%, transparent);
-  border-radius: var(--st-r-md);
+  background: color-mix(in srgb, var(--ns-danger) 4%, var(--ns-surface));
+  border-color: color-mix(in srgb, var(--ns-danger) 26%, transparent);
+  border-radius: var(--ns-r-md);
 }
 .error-notice > svg {
-  color: var(--st-danger-text);
+  color: var(--ns-danger-text);
 }
 .error-notice details > summary {
-  color: var(--st-ink-muted);
+  color: var(--ns-ink-muted);
 }
 
 /* ------------------------------------------------- 8. seams and scrollbars --
-   The working bar met the page with a full-strength `--st-line` rule in some
+   The working bar met the page with a full-strength `--ns-line` rule in some
    screens and a fade in others. One hairline now, so the bar reads as the top of
    the same pane rather than as a separate strip.
 
-   Scrollbars: the thumb was `--st-line`, which on a white page is almost the
+   Scrollbars: the thumb was `--ns-line`, which on a white page is almost the
    colour of the page. It is the ink at 14% instead — visible when you look for
    it, never before. */
 .chat-toolbar,
 .main__head {
-  border-bottom-color: var(--st-hairline);
+  border-bottom-color: var(--ns-hairline);
 }
 *::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--st-ink) 14%, transparent);
+  background-color: color-mix(in srgb, var(--ns-ink) 14%, transparent);
   border: 3px solid transparent;
   background-clip: padding-box;
   border-radius: 12px;
 }
 *::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in srgb, var(--st-ink) 26%, transparent);
+  background-color: color-mix(in srgb, var(--ns-ink) 26%, transparent);
 }
 * {
-  scrollbar-color: color-mix(in srgb, var(--st-ink) 20%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--ns-ink) 20%, transparent) transparent;
 }
 [data-theme='dark'] *::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--st-ink) 16%, transparent);
+  background-color: color-mix(in srgb, var(--ns-ink) 16%, transparent);
 }
 [data-theme='dark'] * {
-  scrollbar-color: color-mix(in srgb, var(--st-ink) 22%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--ns-ink) 22%, transparent) transparent;
 }
 
 /* ------------------------------------------------ 9. selection controls ----
@@ -362,27 +362,27 @@ body {
     margin: 0;
     display: inline-grid;
     place-items: center;
-    border: 1.5px solid color-mix(in srgb, var(--st-ink) 22%, var(--st-line));
+    border: 1.5px solid color-mix(in srgb, var(--ns-ink) 22%, var(--ns-line));
     border-radius: 6px;
-    background: var(--st-surface);
+    background: var(--ns-surface);
     cursor: pointer;
     transition:
-      background-color var(--st-t-micro) var(--st-ease-standard),
-      border-color var(--st-t-micro) var(--st-ease-standard);
+      background-color var(--ns-t-micro) var(--ns-ease-standard),
+      border-color var(--ns-t-micro) var(--ns-ease-standard);
   }
   input[type='checkbox']:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--st-ink) 26%, var(--st-line));
+    border-color: color-mix(in srgb, var(--ns-ink) 26%, var(--ns-line));
   }
   input[type='checkbox']:checked {
-    background: var(--st-accent);
-    border-color: var(--st-accent);
+    background: var(--ns-accent);
+    border-color: var(--ns-accent);
   }
   input[type='checkbox']:checked::after {
     content: '';
     width: 9px;
     height: 5px;
     margin-top: -2px;
-    border: 2px solid var(--st-accent-ink);
+    border: 2px solid var(--ns-accent-ink);
     border-top: 0;
     border-right: 0;
     transform: rotate(-45deg);
@@ -425,31 +425,31 @@ body {
    Both carry the specular top edge, so the control is lit the same way as every
    other surface in the shell. */
 .nav-new.st-btn--primary {
-  background: var(--st-accent-surface);
-  border: 1px solid var(--st-accent-surface-edge);
-  color: var(--st-accent-surface-ink);
+  background: var(--ns-accent-surface);
+  border: 1px solid var(--ns-accent-surface-edge);
+  color: var(--ns-accent-surface-ink);
   box-shadow:
-    inset 0 1px 0 var(--st-specular),
-    var(--st-sh-card);
+    inset 0 1px 0 var(--ns-specular),
+    var(--ns-sh-card);
   transition:
-    background-color var(--st-t-control) var(--st-ease-standard),
-    box-shadow var(--st-t-control) var(--st-ease-standard),
-    var(--st-key-lift);
+    background-color var(--ns-t-control) var(--ns-ease-standard),
+    box-shadow var(--ns-t-control) var(--ns-ease-standard),
+    var(--ns-key-lift);
 }
 .nav-new.st-btn--primary:hover:not(:disabled) {
-  background: var(--st-accent-surface-hover);
+  background: var(--ns-accent-surface-hover);
 }
 .nav-new.st-btn--primary:active:not(:disabled) {
-  background: color-mix(in srgb, var(--st-accent) 36%, var(--st-surface));
+  background: color-mix(in srgb, var(--ns-accent) 36%, var(--ns-surface));
 }
 [data-theme='dark'] .nav-new.st-btn--primary {
-  background: color-mix(in srgb, var(--st-accent) 22%, var(--st-surface));
-  border-color: color-mix(in srgb, var(--st-accent) 30%, transparent);
-  color: var(--st-accent-surface-ink);
-  box-shadow: inset 0 1px 0 var(--st-specular-soft);
+  background: color-mix(in srgb, var(--ns-accent) 22%, var(--ns-surface));
+  border-color: color-mix(in srgb, var(--ns-accent) 30%, transparent);
+  color: var(--ns-accent-surface-ink);
+  box-shadow: inset 0 1px 0 var(--ns-specular-soft);
 }
 [data-theme='dark'] .nav-new.st-btn--primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--st-accent) 30%, var(--st-surface));
+  background: color-mix(in srgb, var(--ns-accent) 30%, var(--ns-surface));
 }
 
 /* -------------------------------------------- 11. the first place you type ---
@@ -458,13 +458,13 @@ body {
    has done anything. The ring is now the accent at reading strength with a soft
    halo outside the border, so the field reads as lit rather than outlined. */
 .chatcol:has(.first-chat-start) .st-composer:focus-within {
-  border-color: color-mix(in srgb, var(--st-accent) 42%, var(--st-line));
-  outline: 4px solid color-mix(in srgb, var(--st-accent) 9%, transparent);
+  border-color: color-mix(in srgb, var(--ns-accent) 42%, var(--ns-line));
+  outline: 4px solid color-mix(in srgb, var(--ns-accent) 9%, transparent);
   outline-offset: 1px;
 }
 
 /* ------------------------------------------------------- 12. the switch ---
-   The switch's knob was `--st-ink-muted`: a grey disc on a grey track, so the
+   The switch's knob was `--ns-ink-muted`: a grey disc on a grey track, so the
    off state read as a disabled control, and the on state — a solid green track
    with a near-white disc — belonged to a different design language than every
    other control on the screen.
@@ -474,29 +474,29 @@ body {
    the control layer uses. The track keeps the full accent when on: a switch is
    a small fill, well under the area that makes the accent glare.
 
-   Once the track took var(--st-accent) in every theme, a surface knob read
+   Once the track took var(--ns-accent) in every theme, a surface knob read
    1.52:1 on the shipped dark theme's amber and 1.69:1 on the kit's dark green,
    so a switch that is on uses the accent's own ink for its knob: the one colour
    chosen to be read on that fill (10.14:1 and 7.70:1). The off state keeps the
    surface/ink knob, whose track is a neutral tint. */
 .st-toggle {
-  border: 1px solid var(--st-hairline-strong);
-  background: color-mix(in srgb, var(--st-ink) 10%, var(--st-surface));
+  border: 1px solid var(--ns-hairline-strong);
+  background: color-mix(in srgb, var(--ns-ink) 10%, var(--ns-surface));
 }
 .st-toggle::after {
-  background: var(--st-surface);
-  border: 1px solid var(--st-hairline);
-  box-shadow: var(--st-sh-card);
+  background: var(--ns-surface);
+  border: 1px solid var(--ns-hairline);
+  box-shadow: var(--ns-sh-card);
 }
 .st-toggle[aria-checked='true'] {
-  background: var(--st-accent);
-  border-color: color-mix(in srgb, var(--st-accent) 72%, var(--st-ink));
+  background: var(--ns-accent);
+  border-color: color-mix(in srgb, var(--ns-accent) 72%, var(--ns-ink));
 }
 .st-toggle[aria-checked='true']::after {
-  background: var(--st-accent-ink);
+  background: var(--ns-accent-ink);
 }
 [data-theme='dark'] .st-toggle:not([aria-checked='true'])::after {
-  background: var(--st-ink);
+  background: var(--ns-ink);
 }
 
 /* ------------------------------------------------ 13. empty states, one voice --
@@ -515,10 +515,10 @@ body {
 .empty__icon {
   width: 56px;
   height: 56px;
-  border-radius: var(--st-r-lg);
-  border: 1px solid color-mix(in srgb, var(--st-accent) 18%, transparent);
-  background: color-mix(in srgb, var(--st-accent) 7%, var(--st-surface));
-  color: var(--st-accent-text);
+  border-radius: var(--ns-r-lg);
+  border: 1px solid color-mix(in srgb, var(--ns-accent) 18%, transparent);
+  background: color-mix(in srgb, var(--ns-accent) 7%, var(--ns-surface));
+  color: var(--ns-accent-text);
 }
 .section-toolbar > .st-input:not(.tasks-search) {
   width: 236px;
@@ -541,17 +541,17 @@ body {
   width: 64px;
   height: 64px;
   margin-bottom: 2px;
-  border-radius: var(--st-r-lg);
-  border: 1px solid color-mix(in srgb, var(--st-accent) 18%, transparent);
-  background: color-mix(in srgb, var(--st-accent) 7%, var(--st-surface));
-  color: var(--st-accent-text);
+  border-radius: var(--ns-r-lg);
+  border: 1px solid color-mix(in srgb, var(--ns-accent) 18%, transparent);
+  background: color-mix(in srgb, var(--ns-accent) 7%, var(--ns-surface));
+  color: var(--ns-accent-text);
 }
 .tasks-empty h2,
 .tasks-empty p {
   margin: 0;
 }
 .tasks-empty p {
-  font-size: var(--st-fs-sm);
+  font-size: var(--ns-fs-sm);
 }
 .tasks-empty .st-btn {
   margin-top: 6px;
@@ -573,10 +573,10 @@ body {
   margin-top: 10px;
 }
 .st-code {
-  border: 1px solid color-mix(in srgb, var(--st-code-ink) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ns-code-ink) 12%, transparent);
 }
 [data-theme='dark'] {
-  --st-code-bg: color-mix(in srgb, var(--st-surface) 78%, var(--st-bg));
+  --ns-code-bg: color-mix(in srgb, var(--ns-surface) 78%, var(--ns-bg));
 }
 .st-code__head {
   min-height: 40px;
@@ -596,7 +596,7 @@ body {
   padding-left: 0;
 }
 .rz[open] {
-  border-left: 2px solid var(--st-hairline);
+  border-left: 2px solid var(--ns-hairline);
   padding-left: 12px;
 }
 
@@ -608,34 +608,34 @@ body {
    border left to the hover state so the chrome stays behind the conversation. */
 .chat-toolbar__conversation h1,
 .main__head .main__title {
-  font-size: var(--st-fs-md);
+  font-size: var(--ns-fs-md);
   letter-spacing: -0.01em;
 }
 /* One title step for the chat's "New conversation" and every screen header
-   (Tasks, Skills, Monitor, Serving, Model, Engine): --st-fs-md, 600. */
+   (Tasks, Skills, Monitor, Serving, Model, Engine): --ns-fs-md, 600. */
 .main__head .main__title { font-weight: 600; }
 .chat-model-badge.chat-model-picker,
 .chat-agents {
   height: 30px;
   padding: 0 8px;
   border: 1px solid transparent;
-  border-radius: var(--st-r-pill);
+  border-radius: var(--ns-r-pill);
   background: transparent;
-  font-size: var(--st-fs-sm);
-  color: var(--st-ink-muted);
+  font-size: var(--ns-fs-sm);
+  color: var(--ns-ink-muted);
   transition:
-    background-color var(--st-t-micro) var(--st-ease-standard),
-    border-color var(--st-t-micro) var(--st-ease-standard),
-    color var(--st-t-micro) var(--st-ease-standard),
-    var(--st-key-lift);
+    background-color var(--ns-t-micro) var(--ns-ease-standard),
+    border-color var(--ns-t-micro) var(--ns-ease-standard),
+    color var(--ns-t-micro) var(--ns-ease-standard),
+    var(--ns-key-lift);
 }
 .chat-model-badge.chat-model-picker:hover,
 .chat-model-badge.chat-model-picker[aria-expanded='true'],
 .chat-agents:hover,
 .chat-agents[aria-expanded='true'] {
-  background: var(--st-fill-hover);
-  border-color: var(--st-hairline);
-  color: var(--st-ink);
+  background: var(--ns-fill-hover);
+  border-color: var(--ns-hairline);
+  color: var(--ns-ink);
 }
 
 /* ----------------------------------------------------- 17. the composer ----
@@ -644,46 +644,46 @@ body {
    now, and the three text controls are capsules like every other control in the
    app, so "Manual" and "Medium" read as settings rather than as captions. */
 .composer-choice {
-  height: calc(36px * var(--st-ui-scale));
+  height: calc(36px * var(--ns-ui-scale));
   padding: 6px 9px;
-  border-radius: var(--st-r-pill);
-  font-size: var(--st-fs-sm);
+  border-radius: var(--ns-r-pill);
+  font-size: var(--ns-fs-sm);
   transition:
-    background-color var(--st-t-micro) var(--st-ease-standard),
-    color var(--st-t-micro) var(--st-ease-standard),
-    var(--st-key-lift);
+    background-color var(--ns-t-micro) var(--ns-ease-standard),
+    color var(--ns-t-micro) var(--ns-ease-standard),
+    var(--ns-key-lift);
 }
 .composer-add {
-  width: calc(36px * var(--st-ui-scale));
-  height: calc(36px * var(--st-ui-scale));
+  width: calc(36px * var(--ns-ui-scale));
+  height: calc(36px * var(--ns-ui-scale));
 }
 /* Attach and dictate are peers in the same bar: the add button had a filled
    circle and the microphone was a bare glyph, so one looked like a tool and the
    other like an ornament. Both are 36px circles now. */
 .composer .st-composer__bar > .st-btn--icon {
-  width: calc(36px * var(--st-ui-scale));
-  height: calc(36px * var(--st-ui-scale));
-  background: var(--st-surface-2);
+  width: calc(36px * var(--ns-ui-scale));
+  height: calc(36px * var(--ns-ui-scale));
+  background: var(--ns-surface-2);
 }
 .composer .st-composer__bar > .st-btn--icon:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--st-ink) 8%, var(--st-surface));
-  color: var(--st-ink);
+  background: color-mix(in srgb, var(--ns-ink) 8%, var(--ns-surface));
+  color: var(--ns-ink);
 }
 .composer-mic {
-  width: calc(36px * var(--st-ui-scale));
-  height: calc(36px * var(--st-ui-scale));
-  border-radius: var(--st-r-pill);
-  background: var(--st-surface-2);
+  width: calc(36px * var(--ns-ui-scale));
+  height: calc(36px * var(--ns-ui-scale));
+  border-radius: var(--ns-r-pill);
+  background: var(--ns-surface-2);
 }
 .composer-mic:hover,
 .composer-mic[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--st-ink) 8%, var(--st-surface));
+  background: color-mix(in srgb, var(--ns-ink) 8%, var(--ns-surface));
 }
 .composer-mic[aria-pressed='true'] {
-  color: var(--st-accent-text);
+  color: var(--ns-accent-text);
 }
 .composer__inner .st-btn--primary {
-  height: calc(36px * var(--st-ui-scale));
+  height: calc(36px * var(--ns-ui-scale));
 }
 
 /* ------------------------------------------- 18. the conversation list -----
@@ -707,10 +707,10 @@ body {
   background: transparent;
 }
 .ws__row.is-active .ws__name {
-  color: var(--st-ink);
+  color: var(--ns-ink);
 }
 .ws__row.is-active .ws__name .st-icon {
-  color: var(--st-accent-text);
+  color: var(--ns-accent-text);
 }
 .ws__row > .st-btn--icon {
   position: absolute;
@@ -721,7 +721,7 @@ body {
   translate: 0 -50%;
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--st-t-micro) var(--st-ease-standard), var(--st-key-lift);
+  transition: opacity var(--ns-t-micro) var(--ns-ease-standard), var(--ns-key-lift);
 }
 .ws__row > .st-btn--icon:nth-last-child(2) {
   right: 30px;
@@ -745,7 +745,7 @@ body {
   margin-left: auto;
   padding-left: 8px;
   white-space: nowrap;
-  transition: opacity var(--st-t-micro) var(--st-ease-standard);
+  transition: opacity var(--ns-t-micro) var(--ns-ease-standard);
 }
 /* The unread dot takes a gutter of its own at the right edge, so every
    timestamp ends on the same line whether or not its chat is unread. */
@@ -755,7 +755,7 @@ body {
   right: 8px;
   margin: 0;
   translate: 0 -50%;
-  transition: opacity var(--st-t-micro) var(--st-ease-standard);
+  transition: opacity var(--ns-t-micro) var(--ns-ease-standard);
 }
 /* A chat that has a turn running: a small ring turns BEFORE the chat's name (GUI feedback 2, item 6). It is an SVG circle, not a bordered box: a border-radius
    on a 12px box at 90% interface size lands on fractional pixels and the turning corners looked square; a stroked circle with round caps stays round at
@@ -767,7 +767,7 @@ body {
   place-items: center;
   width: 16px;
   height: 16px;
-  color: var(--st-info);
+  color: var(--ns-info);
 }
 /* A soft halo behind the ring, breathing once every two seconds: at 14 px the ring alone was hard to find in a long tree, and a glow that grows and fades
    reads as "something is happening here" from further away than a 2 px stroke does. Nothing else on the row moves. */
@@ -776,8 +776,8 @@ body {
   position: absolute;
   inset: -4px;
   border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--st-info) 34%, transparent) 0%, transparent 68%);
-  animation: st-breathe 1.9s var(--st-ease-standard) infinite;
+  background: radial-gradient(circle, color-mix(in srgb, var(--ns-info) 34%, transparent) 0%, transparent 68%);
+  animation: st-breathe 1.9s var(--ns-ease-standard) infinite;
   pointer-events: none;
 }
 @keyframes st-breathe {
@@ -797,7 +797,7 @@ body {
   height: 100%;
   overflow: visible;
   shape-rendering: geometricPrecision;
-  filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--st-info) 50%, transparent));
+  filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--ns-info) 50%, transparent));
   animation: st-spin 1.1s linear infinite;
   will-change: transform;
 }
@@ -811,8 +811,8 @@ body {
   bottom: 8px;
   width: 2px;
   border-radius: 2px;
-  background: var(--st-info);
-  animation: st-breathe 1.9s var(--st-ease-standard) infinite;
+  background: var(--ns-info);
+  animation: st-breathe 1.9s var(--ns-ease-standard) infinite;
   pointer-events: none;
 }
 .navsession__track,
@@ -821,7 +821,7 @@ body {
   stroke-width: 2.4;
 }
 .navsession__track {
-  stroke: color-mix(in srgb, var(--st-info) 22%, transparent);
+  stroke: color-mix(in srgb, var(--ns-info) 22%, transparent);
 }
 .navsession__arc {
   stroke: currentColor;
@@ -829,7 +829,7 @@ body {
   stroke-dasharray: 32 68;
 }
 .navsession[data-working] .navsession__title {
-  color: var(--st-ink);
+  color: var(--ns-ink);
 }
 @media (prefers-reduced-motion: reduce) {
   .ws__session .navsession__working svg {
@@ -864,7 +864,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   translate: 0 -50%;
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--st-t-micro) var(--st-ease-standard);
+  transition: opacity var(--ns-t-micro) var(--ns-ease-standard);
 }
 .ws__session:hover .session-overflow,
 .ws__session:focus-within .session-overflow {
@@ -883,8 +883,8 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    backdrop, beside dialogs that frost. Same frost, same gate: the token falls
    back to `none` under reduced transparency. */
 .scrim[data-open='true'] {
-  -webkit-backdrop-filter: var(--st-material-thin) !important;
-  backdrop-filter: var(--st-material-thin) !important;
+  -webkit-backdrop-filter: var(--ns-material-thin) !important;
+  backdrop-filter: var(--ns-material-thin) !important;
 }
 
 
@@ -905,9 +905,9 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   align-items: center;
   gap: 10px;
   padding: 8px 16px;
-  border-top: 1px solid var(--st-hairline);
-  color: var(--st-ink-muted);
-  font-size: var(--st-fs-xs);
+  border-top: 1px solid var(--ns-hairline);
+  color: var(--ns-ink-muted);
+  font-size: var(--ns-fs-xs);
 }
 .palette__hint {
   display: inline-flex;
@@ -915,7 +915,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   gap: 6px;
 }
 .modal__head {
-  border-bottom-color: var(--st-hairline);
+  border-bottom-color: var(--ns-hairline);
 }
 
 
@@ -945,7 +945,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    Header actions take the height of that picker; the 2px is small, but a header
    is the one row where every edge is read at a glance. */
 .main__actions .st-btn {
-  height: calc(40px * var(--st-ui-scale));
+  height: calc(40px * var(--ns-ui-scale));
 }
 
 
@@ -954,7 +954,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    reads as a stack of boxes. The row is still separated, but by the same
    hairline the rest of the shell uses. */
 .field {
-  border-top-color: var(--st-hairline);
+  border-top-color: var(--ns-hairline);
 }
 
 
@@ -968,24 +968,24 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   width: 18px;
   height: 18px;
   margin: 0;
-  border: 1.5px solid color-mix(in srgb, var(--st-ink) 22%, var(--st-line));
+  border: 1.5px solid color-mix(in srgb, var(--ns-ink) 22%, var(--ns-line));
   border-radius: 6px;
-  background: var(--st-surface);
+  background: var(--ns-surface);
 }
 .native-image-reading input[type='checkbox']::after,
 .native-gpu-options input[type='checkbox']::after {
   width: 9px;
   height: 5px;
   margin-top: -2px;
-  border: 2px solid var(--st-accent-ink);
+  border: 2px solid var(--ns-accent-ink);
   border-top: 0;
   border-right: 0;
   transform: rotate(-45deg);
 }
 .native-image-reading input[type='checkbox']:checked,
 .native-gpu-options input[type='checkbox']:checked {
-  background: var(--st-accent);
-  border-color: var(--st-accent);
+  background: var(--ns-accent);
+  border-color: var(--ns-accent);
 }
 
 
@@ -995,7 +995,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    small step (13px). The "Read pictures" hint beside it ran the full card width
    (~105 characters); it is capped at the reading measure so it wraps. */
 .native-toggle small {
-  font-size: var(--st-fs-sm);
+  font-size: var(--ns-fs-sm);
   line-height: 1.5;
 }
 .native-image-reading label > span > small {
@@ -1013,12 +1013,12 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 .storage-directory__heading .st-btn {
   background: transparent;
   border-color: transparent;
-  color: var(--st-ink-muted);
+  color: var(--ns-ink-muted);
 }
 .storage-directory__heading .st-btn:hover:not(:disabled) {
-  background: var(--st-fill-hover);
+  background: var(--ns-fill-hover);
   border-color: transparent;
-  color: var(--st-ink);
+  color: var(--ns-ink);
 }
 
 
@@ -1034,7 +1034,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   max-width: 68ch;
 }
 .settings-tools .settings-section > h2 {
-  font-size: var(--st-fs-lg);
+  font-size: var(--ns-fs-lg);
 }
 
 
@@ -1045,14 +1045,14 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    control takes capsule ends like every other control in the app. */
 .fcard__type {
   border-color: transparent;
-  background: color-mix(in srgb, var(--st-ink) 6%, var(--st-surface));
-  color: var(--st-ink-soft);
+  background: color-mix(in srgb, var(--ns-ink) 6%, var(--ns-surface));
+  color: var(--ns-ink-soft);
 }
 .fcard__open {
-  border-radius: var(--st-r-pill) 0 0 var(--st-r-pill);
+  border-radius: var(--ns-r-pill) 0 0 var(--ns-r-pill);
 }
 .fcard__more {
-  border-radius: 0 var(--st-r-pill) var(--st-r-pill) 0;
+  border-radius: 0 var(--ns-r-pill) var(--ns-r-pill) 0;
 }
 
 
@@ -1062,7 +1062,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    the full transcript width. */
 .act__line:hover:not(:disabled),
 .act__line:hover:not(:disabled) .act__chev {
-  color: var(--st-ink);
+  color: var(--ns-ink);
 }
 
 
@@ -1075,23 +1075,23 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   box-sizing: content-box;
   padding: 15px;
   margin-bottom: 4px;
-  border: 1px solid color-mix(in srgb, var(--st-accent) 18%, transparent);
-  border-radius: var(--st-r-lg);
-  background: color-mix(in srgb, var(--st-accent) 7%, var(--st-surface));
-  color: var(--st-accent-text);
+  border: 1px solid color-mix(in srgb, var(--ns-accent) 18%, transparent);
+  border-radius: var(--ns-r-lg);
+  background: color-mix(in srgb, var(--ns-accent) 7%, var(--ns-surface));
+  color: var(--ns-accent-text);
 }
 
 
 /* ------------------------------------------- 30. two hover fills, one wash --
    The edited-files rows and the Monitor tables hovered to an opaque grey
-   (--st-surface-2) while every other row in the app answers with a translucent
+   (--ns-surface-2) while every other row in the app answers with a translucent
    ink wash. On a card whose surface is not pure white the opaque fill reads as a
    different material; the same wash is used here. */
 .edited__row:hover:not(:disabled) {
-  background: var(--st-fill-hover);
+  background: var(--ns-fill-hover);
 }
 .st-table tbody tr:hover td {
-  background: var(--st-fill-hover);
+  background: var(--ns-fill-hover);
 }
 
 
@@ -1099,7 +1099,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    surface. Selection is a wash here too: 7% ink, so it darkens whatever the
    menu is sitting on and stays quieter than the accent icon. */
 .slashmenu__item[data-active='true'] {
-  background: color-mix(in srgb, var(--st-ink) 7%, transparent);
+  background: color-mix(in srgb, var(--ns-ink) 7%, transparent);
 }
 
 
@@ -1111,8 +1111,8 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 .fcard__more,
 .edited__row {
   transition:
-    background-color var(--st-t-micro) var(--st-ease-standard),
-    color var(--st-t-micro) var(--st-ease-standard);
+    background-color var(--ns-t-micro) var(--ns-ease-standard),
+    color var(--ns-t-micro) var(--ns-ease-standard);
 }
 @media (prefers-reduced-motion: reduce) {
   .fcard__open,
@@ -1131,8 +1131,8 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 .palette__row,
 .st-table tbody td {
   transition:
-    background-color var(--st-t-micro) var(--st-ease-standard),
-    color var(--st-t-micro) var(--st-ease-standard);
+    background-color var(--ns-t-micro) var(--ns-ease-standard),
+    color var(--ns-t-micro) var(--ns-ease-standard);
 }
 @media (prefers-reduced-motion: reduce) {
   .menu__item,
@@ -1151,8 +1151,8 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 .menu__item > span > small {
   display: block;
   margin-top: 2px;
-  color: var(--st-ink-muted);
-  font-size: var(--st-fs-xs);
+  color: var(--ns-ink-muted);
+  font-size: var(--ns-fs-xs);
   font-weight: 400;
 }
 
@@ -1162,7 +1162,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 .menu__check {
   margin-left: auto;
   flex: none;
-  color: var(--st-accent-text);
+  color: var(--ns-accent-text);
 }
 
 
@@ -1174,7 +1174,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   font-weight: 500;
   letter-spacing: .06em;
   text-transform: uppercase;
-  color: var(--st-ink-muted);
+  color: var(--ns-ink-muted);
 }
 
 
@@ -1185,8 +1185,8 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   box-sizing: content-box;
   padding: 8px;
   border-radius: 12px;
-  background: var(--st-surface-2);
-  color: var(--st-ink-soft);
+  background: var(--ns-surface-2);
+  color: var(--ns-ink-soft);
 }
 
 
@@ -1223,23 +1223,23 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    extra on a weak GPU while a heavy model is running beside the app. The
    reduced-motion gate zeroes the durations (tokens) and the distances below. */
 :root {
-  --st-press-scale: 0.97;
-  --st-panel-shift: 28px;
+  --ns-press-scale: 0.97;
+  --ns-panel-shift: 28px;
 }
 .st-btn {
   transition:
-    background-color var(--st-t-control) var(--st-ease-standard),
-    border-color var(--st-t-control) var(--st-ease-standard),
-    color var(--st-t-control) var(--st-ease-standard),
-    box-shadow var(--st-t-control) var(--st-ease-standard),
-    transform var(--st-t-micro) var(--st-ease-standard),
-    var(--st-key-lift);
+    background-color var(--ns-t-control) var(--ns-ease-standard),
+    border-color var(--ns-t-control) var(--ns-ease-standard),
+    color var(--ns-t-control) var(--ns-ease-standard),
+    box-shadow var(--ns-t-control) var(--ns-ease-standard),
+    transform var(--ns-t-micro) var(--ns-ease-standard),
+    var(--ns-key-lift);
 }
 .st-btn:not(:disabled):active {
-  transform: scale(var(--st-press-scale));
+  transform: scale(var(--ns-press-scale));
 }
 @media (prefers-reduced-motion: reduce) {
-  :root { --st-press-scale: 1; --st-panel-shift: 0px; }
+  :root { --ns-press-scale: 1; --ns-panel-shift: 0px; }
 }
 
 /* Reasoning ("Thought for 38s"): the summary is a control (hover wash, press),
@@ -1251,23 +1251,23 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   max-width: 100%;
   margin-left: -8px;
   padding: 2px 8px;
-  border-radius: var(--st-r-pill);
+  border-radius: var(--ns-r-pill);
   transition:
-    background-color var(--st-t-control) var(--st-ease-standard),
-    transform var(--st-t-micro) var(--st-ease-standard);
+    background-color var(--ns-t-control) var(--ns-ease-standard),
+    transform var(--ns-t-micro) var(--ns-ease-standard);
 }
 .rz > summary:hover {
-  background: var(--st-fill-hover);
+  background: var(--ns-fill-hover);
 }
 .rz > summary:active {
-  background: var(--st-fill-press);
-  transform: scale(var(--st-press-scale));
+  background: var(--ns-fill-press);
+  transform: scale(var(--ns-press-scale));
 }
 .rz > summary:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--st-ink-muted);
+  box-shadow: inset 0 0 0 1px var(--ns-ink-muted);
 }
 .rz__chev {
-  transition: transform var(--st-t-local) var(--st-ease-standard);
+  transition: transform var(--ns-t-local) var(--ns-ease-standard);
 }
 .rz[open] {
   border-left: 0;
@@ -1276,7 +1276,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 .rz__body {
   margin-left: 2px;
   padding-left: 12px;
-  border-left: 2px solid var(--st-hairline);
+  border-left: 2px solid var(--ns-hairline);
 }
 @supports (interpolate-size: allow-keywords) {
   .rz::details-content {
@@ -1284,9 +1284,9 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
     opacity: 0;
     overflow: hidden;
     transition:
-      content-visibility var(--st-t-surface) allow-discrete,
-      block-size var(--st-t-surface) var(--st-ease-standard),
-      opacity var(--st-t-local) var(--st-ease-standard);
+      content-visibility var(--ns-t-surface) allow-discrete,
+      block-size var(--ns-t-surface) var(--ns-ease-standard),
+      opacity var(--ns-t-local) var(--ns-ease-standard);
   }
   .rz[open]::details-content {
     block-size: auto;
@@ -1320,20 +1320,20 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   height: 28px;
 }
 .st-code .st-btn--icon[data-open] {
-  color: var(--st-accent);
-  background: color-mix(in srgb, var(--st-code-ink) 10%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-accent) 45%, transparent);
+  color: var(--ns-accent);
+  background: color-mix(in srgb, var(--ns-code-ink) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ns-accent) 45%, transparent);
 }
 
 /* The sidebar preview arrives from the right with a rise and fade, the
    chosen file's content crossfades when you switch tabs, and a closed panel
    leaves the same way (a bare shell over the column it vacated; the page itself
    is already gone, so nothing heavy is animated). Both take the 460 ms step of
-   the motion scale (`--st-t-choreo`), slower than a menu or a drawer so the
+   the motion scale (`--ns-t-choreo`), slower than a menu or a drawer so the
    panel arrives and leaves calmly, with the same easings as before; reduced
    motion makes the step 1 ms. */
 .chatsplit .artifact-panel {
-  animation: st-panel-in var(--st-t-choreo) var(--st-ease-enter) both;
+  animation: st-panel-in var(--ns-t-choreo) var(--ns-ease-enter) both;
 }
 .chatsplit .artifact-panel[data-leaving] {
   position: absolute;
@@ -1341,16 +1341,16 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   width: min(48%, 640px);
   z-index: 3;
   pointer-events: none;
-  animation: st-panel-out var(--st-t-choreo) var(--st-ease-exit) both;
+  animation: st-panel-out var(--ns-t-choreo) var(--ns-ease-exit) both;
 }
 .artifact-content {
-  animation: st-enter var(--st-t-control) var(--st-ease-enter) both;
-  --st-from-y: 4px;
+  animation: st-enter var(--ns-t-control) var(--ns-ease-enter) both;
+  --ns-from-y: 4px;
 }
 @keyframes st-panel-in {
   from {
     opacity: 0;
-    transform: translateX(var(--st-panel-shift));
+    transform: translateX(var(--ns-panel-shift));
   }
   to {
     opacity: 1;
@@ -1364,7 +1364,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   }
   to {
     opacity: 0;
-    transform: translateX(var(--st-panel-shift));
+    transform: translateX(var(--ns-panel-shift));
   }
 }
 .st-code__actions {
@@ -1380,9 +1380,9 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    model does not fit in memory. */
 .pc-label {
   margin: 0;
-  font-size: var(--st-fs-xs);
+  font-size: var(--ns-fs-xs);
   font-weight: 600;
-  color: var(--st-ink-muted);
+  color: var(--ns-ink-muted);
 }
 .pc-free {
   display: flex;
@@ -1392,23 +1392,23 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 .pc-free .pc-meter__track i {
   width: 100%;
   transform-origin: left center;
-  transition: transform var(--st-t-surface) var(--st-ease-standard);
+  transition: transform var(--ns-t-surface) var(--ns-ease-standard);
 }
 .pc-meter[data-low] .pc-meter__track i {
-  background: var(--st-warn);
+  background: var(--ns-warn);
 }
 
 
 /* -------------------------------------------- 27. GUI feedback 2 (11-02) ----
    Item 2: a checkbox's tick is white on the accent fill in light mode (it was the dark ink: a black tick on green); dark mode keeps the dark ink on its
    lighter green. Item 4: a checkbox that is locked while a load runs keeps its tick at nearly full strength, so a locked "on" still reads as on. */
-:root { --st-check-ink: #ffffff; }
-[data-theme='dark'] { --st-check-ink: var(--st-accent-ink); }
+:root { --ns-check-ink: #ffffff; }
+[data-theme='dark'] { --ns-check-ink: var(--ns-accent-ink); }
 @media not (forced-colors: active) {
   input[type='checkbox']:checked::after,
   .native-image-reading input[type='checkbox']::after,
   .native-gpu-options input[type='checkbox']::after {
-    border-color: var(--st-check-ink);
+    border-color: var(--ns-check-ink);
   }
   input[type='checkbox']:disabled:checked,
   .native-image-reading input[type='checkbox']:disabled:checked {
@@ -1420,9 +1420,9 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    "Edited files" block it stands in for; the list scrolls inside the block so a long run never pushes the chat down. */
 .fsum {
   margin: 10px 0;
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-r-md);
-  background: var(--st-surface);
+  border: 1px solid var(--ns-line);
+  border-radius: var(--ns-r-md);
+  background: var(--ns-surface);
   overflow: hidden;
 }
 .fsum__places {
@@ -1436,18 +1436,18 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   gap: 10px;
   min-width: 0;
   padding: 10px 12px 10px 16px;
-  font-size: var(--st-fs-sm);
+  font-size: var(--ns-fs-sm);
 }
 .fsum__places li + li {
-  border-top: 1px solid var(--st-line-soft);
+  border-top: 1px solid var(--ns-line-soft);
 }
 .fsum__places .st-icon {
   flex: none;
-  color: var(--st-icon);
+  color: var(--ns-icon);
 }
 .fsum__label {
   flex: none;
-  color: var(--st-ink-muted);
+  color: var(--ns-ink-muted);
 }
 .fsum__name {
   flex: 1 1 auto;
@@ -1456,22 +1456,22 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 600;
-  color: var(--st-ink);
+  color: var(--ns-ink);
 }
 .fsum__open {
   flex: none;
   height: 28px;
   padding: 0 12px;
-  border: 1px solid var(--st-line);
+  border: 1px solid var(--ns-line);
   border-radius: 8px;
-  background: var(--st-surface);
-  color: var(--st-ink);
-  font: 600 var(--st-fs-sm) var(--st-font);
+  background: var(--ns-surface);
+  color: var(--ns-ink);
+  font: 600 var(--ns-fs-sm) var(--ns-font);
   cursor: pointer;
-  transition: background-color var(--st-t-micro) var(--st-ease-standard);
+  transition: background-color var(--ns-t-micro) var(--ns-ease-standard);
 }
 .fsum__open:hover {
-  background: var(--st-fill-hover);
+  background: var(--ns-fill-hover);
 }
 .fsum__toggle {
   display: flex;
@@ -1480,20 +1480,20 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   width: 100%;
   padding: 10px 16px;
   border: 0;
-  border-top: 1px solid var(--st-line-soft);
+  border-top: 1px solid var(--ns-line-soft);
   background: transparent;
-  color: var(--st-ink-soft);
+  color: var(--ns-ink-soft);
   font: inherit;
-  font-size: var(--st-fs-sm);
+  font-size: var(--ns-fs-sm);
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--st-t-micro) var(--st-ease-standard);
+  transition: background-color var(--ns-t-micro) var(--ns-ease-standard);
 }
 .fsum__toggle:first-child {
   border-top: 0;
 }
 .fsum__toggle:hover {
-  background: var(--st-fill-hover);
+  background: var(--ns-fill-hover);
 }
 .fsum__toggle > span:not(.pm) {
   font-variant-numeric: tabular-nums;
@@ -1503,9 +1503,9 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 .fsum__chev {
   flex: none;
-  color: var(--st-icon);
+  color: var(--ns-icon);
   transform: rotate(-90deg);
-  transition: transform var(--st-t-local) var(--st-ease-standard);
+  transition: transform var(--ns-t-local) var(--ns-ease-standard);
 }
 .fsum__toggle[aria-expanded='true'] .fsum__chev {
   transform: none;
@@ -1513,7 +1513,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 .fsum__open:focus-visible,
 .fsum__toggle:focus-visible,
 .fsum__file:focus-visible {
-  outline: 2px solid var(--st-accent);
+  outline: 2px solid var(--ns-accent);
   outline-offset: -2px;
 }
 .fsum__list {
@@ -1523,7 +1523,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   max-height: min(320px, 50vh);
   overflow: auto;
   overscroll-behavior: contain;
-  border-top: 1px solid var(--st-line-soft);
+  border-top: 1px solid var(--ns-line-soft);
 }
 .fsum__file {
   display: flex;
@@ -1534,20 +1534,20 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   padding: 6px 16px;
   border: 0;
   background: transparent;
-  color: var(--st-ink);
+  color: var(--ns-ink);
   font: inherit;
-  font-size: var(--st-fs-sm);
+  font-size: var(--ns-fs-sm);
   text-align: left;
   cursor: pointer;
 }
 .fsum__file:hover {
-  background: var(--st-fill-hover);
+  background: var(--ns-fill-hover);
 }
 .fsum__type {
   flex: none;
   min-width: 34px;
-  color: var(--st-ink-muted);
-  font-size: var(--st-fs-xs);
+  color: var(--ns-ink-muted);
+  font-size: var(--ns-fs-xs);
   font-weight: 700;
 }
 .fsum__fname {
@@ -1563,14 +1563,14 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--st-ink-muted);
-  font-size: var(--st-fs-xs);
+  color: var(--ns-ink-muted);
+  font-size: var(--ns-fs-xs);
 }
 .fsum__size {
   flex: none;
   margin-left: auto;
-  color: var(--st-ink-muted);
-  font-size: var(--st-fs-xs);
+  color: var(--ns-ink-muted);
+  font-size: var(--ns-fs-xs);
   font-variant-numeric: tabular-nums;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1589,16 +1589,16 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    opaque preference and the reduced-transparency reset, because a wallpaper is a
    backdrop, not a material. */
 :root {
-  --st-wallpaper-veil: color-mix(in srgb, var(--st-bg) 58%, transparent);
+  --ns-wallpaper-veil: color-mix(in srgb, var(--ns-bg) 58%, transparent);
 }
 [data-theme='dark'] {
-  --st-wallpaper-veil: color-mix(in srgb, var(--st-bg) 64%, transparent);
+  --ns-wallpaper-veil: color-mix(in srgb, var(--ns-bg) 64%, transparent);
 }
 html[data-wallpaper='image'] body {
-  background-color: var(--st-bg);
+  background-color: var(--ns-bg);
   background-image:
-    linear-gradient(var(--st-wallpaper-veil), var(--st-wallpaper-veil)),
-    var(--st-wallpaper-image);
+    linear-gradient(var(--ns-wallpaper-veil), var(--ns-wallpaper-veil)),
+    var(--ns-wallpaper-image);
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -1607,7 +1607,7 @@ html[data-wallpaper='image'] body {
 
 .wallpaper-setting { display: grid; gap: 8px; width: 100%; min-width: 0; }
 .wallpaper-setting__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
-.wallpaper-setting__preview { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--st-line); border-radius: 8px; background: linear-gradient(135deg, var(--st-surface-2), var(--st-surface)); }
+.wallpaper-setting__preview { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--ns-line); border-radius: 8px; background: linear-gradient(135deg, var(--ns-surface-2), var(--ns-surface)); }
 .wallpaper-setting__preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* The strip under the preview: everything wallpapers/ holds, scrolled sideways, with the arrows stepping through it.
    The chevron in the sprite points down, so each button turns it to its own side. */
@@ -1616,6 +1616,6 @@ html[data-wallpaper='image'] body {
 .wallpaper-setting__step--back .st-icon { transform: rotate(90deg); }
 .wallpaper-setting__step--next .st-icon { transform: rotate(-90deg); }
 .wallpaper-setting__strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scroll-snap-type: x proximity; scrollbar-width: thin; }
-.wallpaper-thumb { flex: 0 0 104px; width: 104px; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border: 1px solid var(--st-line); border-radius: 6px; background: linear-gradient(135deg, var(--st-surface-2), var(--st-surface)); cursor: pointer; scroll-snap-align: start; }
+.wallpaper-thumb { flex: 0 0 104px; width: 104px; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border: 1px solid var(--ns-line); border-radius: 6px; background: linear-gradient(135deg, var(--ns-surface-2), var(--ns-surface)); cursor: pointer; scroll-snap-align: start; }
 .wallpaper-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.wallpaper-thumb[data-active='true'] { outline: 2px solid var(--st-accent); outline-offset: 1px; }
+.wallpaper-thumb[data-active='true'] { outline: 2px solid var(--ns-accent); outline-offset: 1px; }

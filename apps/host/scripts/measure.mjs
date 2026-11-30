@@ -9,7 +9,7 @@
  * font size the settings offer, in both normal and focus mode — the property
  * most likely to silently regress when a width or a padding changes.
  *
- * Note: `--st-measure` is expressed in `ch`, but `ch` is the width of the "0"
+ * Note: `--ns-measure` is expressed in `ch`, but `ch` is the width of the "0"
  * glyph, which is narrower than average running text in GT Walsheim. Measured
  * characters therefore run ~1.2× the ch value, which is why the assertion is on
  * the rendered result rather than on the token.
@@ -47,7 +47,7 @@ const measure = async () => {
     if (!para) return null;
     const fs = getComputedStyle(para).fontSize;
     const span = document.createElement('span');
-    span.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:400 ${fs} var(--st-font)`;
+    span.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:400 ${fs} var(--ns-font)`;
     span.textContent = 'abcdefghijklmnopqrstuvwxyz'.repeat(8);
     document.body.appendChild(span);
     const avg = span.getBoundingClientRect().width / 208;
@@ -70,10 +70,10 @@ async function setSize(px) {
   await page.waitForTimeout(250);
   // Confirm the setting actually took, so this check can never pass vacuously.
   const applied = await page.evaluate(() =>
-    getComputedStyle(document.documentElement).getPropertyValue('--st-content-fs').trim(),
+    getComputedStyle(document.documentElement).getPropertyValue('--ns-content-fs').trim(),
   );
   if (applied !== `${px}px`) {
-    throw new Error(`text size did not apply: asked for ${px}px, --st-content-fs is "${applied}"`);
+    throw new Error(`text size did not apply: asked for ${px}px, --ns-content-fs is "${applied}"`);
   }
 }
 

@@ -17,7 +17,7 @@ export interface ColumnWidth {
 }
 
 /** The sidebar: room for a chat title, and no more than leaves the chat its floor. */
-export const NAV_COLUMN: ColumnWidth = { key: 'nostroma.nav.width.v1', variable: '--st-nav-w', min: 220, max: 420 };
+export const NAV_COLUMN: ColumnWidth = { key: 'nostroma.nav.width.v1', variable: '--ns-nav-w', min: 220, max: 420 };
 /** The Workbench dock. */
 export const WORKBENCH_COLUMN: ColumnWidth = { key: 'nostroma.workbench.width.v1', variable: '--workbench-w', min: 320, max: 760 };
 

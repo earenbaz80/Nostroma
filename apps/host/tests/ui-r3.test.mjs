@@ -144,13 +144,13 @@ test('10 (visual): the reply stays still while it streams, one live cue per step
   assert.equal(readGroup({ id: 'g', closed: false, line: 'Ran a command' }).live, undefined, 'without data it draws as before');
   const deliver = read('src/components/Deliverables.tsx');
   assert.match(deliver, /live && group\.live\?\.output \? <p className="act__output"/);
-  assert.match(app, /\.act\[data-live\] \.act__line \{ color: var\(--st-ink\); \}/);
+  assert.match(app, /\.act\[data-live\] \.act__line \{ color: var\(--ns-ink\); \}/);
   // The sidebar preview opens and closes in 460 ms (the motion scale's own step, existing easings); reduced motion makes it 1 ms.
-  assert.match(liquid, /animation: st-panel-in var\(--st-t-choreo\) var\(--st-ease-enter\) both;/);
-  assert.match(liquid, /animation: st-panel-out var\(--st-t-choreo\) var\(--st-ease-exit\) both;/);
-  assert.match(app, /--st-t-choreo: 460ms;/);
-  assert.match(app, /@media \(prefers-reduced-motion: reduce\) \{\s*:root \{[^}]*--st-t-choreo: 1ms;/);
-  assert.match(app, /\[data-motion='reduced'\] \{[^}]*--st-t-choreo: 1ms;/);
+  assert.match(liquid, /animation: st-panel-in var\(--ns-t-choreo\) var\(--ns-ease-enter\) both;/);
+  assert.match(liquid, /animation: st-panel-out var\(--ns-t-choreo\) var\(--ns-ease-exit\) both;/);
+  assert.match(app, /--ns-t-choreo: 460ms;/);
+  assert.match(app, /@media \(prefers-reduced-motion: reduce\) \{\s*:root \{[^}]*--ns-t-choreo: 1ms;/);
+  assert.match(app, /\[data-motion='reduced'\] \{[^}]*--ns-t-choreo: 1ms;/);
   assert.match(read('src/components/ArtifactPanel.tsx'), /setTimeout\(\(\) => setLeaving\(false\), 520\)/, 'the leaving shell stays for the whole 460 ms');
 });
 
@@ -220,6 +220,6 @@ test('10 (live file write): message.drafts is drawn through the open activity li
   assert.match(chat, /m\.streaming && m\.drafts\?\.length && !planCard \? <DraftLines drafts=\{m\.drafts\}/);
   assert.match(chat, /\|\| !!m\.drafts\?\.length\) \? <div className="st-bubble">/, 'the reply shows before any text, as soon as a file starts');
   assert.match(chat, /!m\.drafts\?\.length && \(!grouped/, 'no caret while a file is being written');
-  assert.match(app, /\.act__tail \{[^}]*height: calc\(3 \* 1\.45 \* var\(--st-fs-xs\) \+ 16px\);[^}]*overflow: hidden;/, 'a box that is always three lines high');
+  assert.match(app, /\.act__tail \{[^}]*height: calc\(3 \* 1\.45 \* var\(--ns-fs-xs\) \+ 16px\);[^}]*overflow: hidden;/, 'a box that is always three lines high');
   assert.ok(!/animation|transition/.test(app.slice(app.indexOf('.act__meta {'), app.indexOf('.act__output {'))), 'nothing in the write line animates, so reduced motion has nothing to hold still');
 });

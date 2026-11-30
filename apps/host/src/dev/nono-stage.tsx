@@ -57,12 +57,12 @@ function Tile({ tile }: { tile: Tile }) {
   return <figure ref={box} data-nono-state={tile.id} style={{ width: 200, margin: 0 }}>
     {/* A hairline stands in for the composer's top edge, so the eyes rest on a
         line the way they do in the app instead of floating in the tile. */}
-    <div style={{ position: 'relative', height: 40, borderTop: '1px solid var(--st-line)' }}>
+    <div style={{ position: 'relative', height: 40, borderTop: '1px solid var(--ns-line)' }}>
       <Nono />
     </div>
-    <figcaption style={{ paddingTop: 14, fontSize: 12, color: 'var(--st-ink)' }}>
+    <figcaption style={{ paddingTop: 14, fontSize: 12, color: 'var(--ns-ink)' }}>
       <strong>{tile.id}</strong>
-      <span style={{ display: 'block', color: 'var(--st-ink-muted)' }}>{tile.line}</span>
+      <span style={{ display: 'block', color: 'var(--ns-ink-muted)' }}>{tile.line}</span>
     </figcaption>
   </figure>;
 }
@@ -70,8 +70,8 @@ function Tile({ tile }: { tile: Tile }) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <main style={{ maxWidth: 1120, margin: '0 auto', padding: '40px 28px 24px' }}>
-      <h1 style={{ margin: '0 0 4px', fontSize: 17, color: 'var(--st-ink)' }}>Nono · the eight states</h1>
-      <p style={{ margin: '0 0 28px', fontSize: 12, color: 'var(--st-ink-muted)' }}>
+      <h1 style={{ margin: '0 0 4px', fontSize: 17, color: 'var(--ns-ink)' }}>Nono · the eight states</h1>
+      <p style={{ margin: '0 0 28px', fontSize: 12, color: 'var(--ns-ink-muted)' }}>
         The real component and the real stylesheet. Each tile sets the paint state; the eyes sit on the tile’s top edge, as they do on the composer’s.
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 200px)', columnGap: 32, rowGap: 40 }}>

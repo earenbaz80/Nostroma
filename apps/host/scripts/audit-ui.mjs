@@ -57,11 +57,11 @@ const KIT_SCALES = {
   radius: new Set(['8px', '14px', '20px', '24px', '9999px', '999px', '50%', '6px', '10px', '12px', '15px', '16px', '2px', '1.5px', 'inherit', '0']),
   fontSize: new Set(['11px', '12px', '13px', '14px', '15px', '16px', '17px', '18px', '19px', '22px', '24px', '30px', '32px', '40px', 'inherit']),
   shadow: [
-    /^var\(--st-sh-(card|bar|pop)\)/, // the kit's three elevation tokens
-    /^var\(--st-accent-surface-shadow\)/, // the accent-filled surfaces' own elevation
+    /^var\(--ns-sh-(card|bar|pop)\)/, // the kit's three elevation tokens
+    /^var\(--ns-accent-surface-shadow\)/, // the accent-filled surfaces' own elevation
     /^none$/,
     /^inset/, // specular edges and focus rings
-    /^0 0 0 \d+px var\(--st-/, // halo rings
+    /^0 0 0 \d+px var\(--ns-/, // halo rings
   ],
 };
 
@@ -246,23 +246,23 @@ function scanStylesheet(file, css) {
 
     // --- motion rules ----------------------------------------------------
     // --- materials ------------------------------------------------------
-    // Values must be a --st-material-* token: that is what collapses the blur
+    // Values must be a --ns-material-* token: that is what collapses the blur
     // under reduced transparency, so gating cannot be forgotten.
     if (prop === 'backdrop-filter' || prop === '-webkit-backdrop-filter') {
-      if (!/^var\(--st-material-(thin|regular|thick)\)( !important)?$/.test(value) && !(selector === '.scrim' && value === 'none !important')) {
-        fail(file, n, `blur must use a --st-material-* token (it carries the gating): "${value}"`);
+      if (!/^var\(--ns-material-(thin|regular|thick)\)( !important)?$/.test(value) && !(selector === '.scrim' && value === 'none !important')) {
+        fail(file, n, `blur must use a --ns-material-* token (it carries the gating): "${value}"`);
       }
       if (!BLUR_ALLOWED.has(selectorForLine)) {
         fail(file, n, `material on "${selectorForLine}", which is not an approved surface — it does not overlay moving content`);
       }
     }
-    if (prop === 'box-shadow' && /var\(--st-sh-(card|bar|pop)\)/.test(value) && !ELEVATION_ALLOWED.has(selectorForLine)) {
+    if (prop === 'box-shadow' && /var\(--ns-sh-(card|bar|pop)\)/.test(value) && !ELEVATION_ALLOWED.has(selectorForLine)) {
       fail(file, n, `elevation shadow on "${selectorForLine}" — shadows are reserved for surfaces that overlap content`);
     }
 
     if (prop === 'transition') {
       if (/^\d/.test(value) || /(^|[\s,])\d+m?s\b/.test(value)) {
-        fail(file, n, `raw duration in transition — use a --st-t-* token: "${value}"`);
+        fail(file, n, `raw duration in transition — use a --ns-t-* token: "${value}"`);
       }
       for (const part of value.split(',')) {
         const prop0 = part.trim().split(/\s+/)[0];
@@ -284,7 +284,7 @@ function scanStylesheet(file, css) {
       }
       const duration = value.match(/\b(\d+(?:\.\d+)?m?s)\b/)?.[1];
       if (duration && !LOOP_DURATION_OK.has(duration)) {
-        fail(file, n, `raw animation duration "${duration}" in ${selectorForLine} — use a --st-t-* token`);
+        fail(file, n, `raw animation duration "${duration}" in ${selectorForLine} — use a --ns-t-* token`);
       }
     }
     if (prop === 'animation-duration' && /^\d/.test(value) && !LOOP_DURATION_OK.has(value)) {
@@ -312,7 +312,7 @@ const capsuled = new Set();
 {
   const rules = allAppCss.replace(/\/\*[\s\S]*?\*\//g, '');
   for (const [, sel, body] of rules.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (!/border-radius:\s*var\(--st-r-pill\)/.test(body)) continue;
+    if (!/border-radius:\s*var\(--ns-r-pill\)/.test(body)) continue;
     for (const part of sel.split(',')) capsuled.add(part.trim());
   }
 }
@@ -390,8 +390,8 @@ for (const name of referenced) {
 
 /* ------------------------------------------------------- undefined tokens -- */
 
-// A `var(--st-…)` with no definition is not an error the browser reports: the
-// declaration is simply dropped. `--st-accent-line` sat in a reduced-motion
+// A `var(--ns-…)` with no definition is not an error the browser reports: the
+// declaration is simply dropped. `--ns-accent-line` sat in a reduced-motion
 // rule for several rounds, so the border it set never applied and the rule
 // looked deliberate. Only kit-prefixed tokens are checked, since app-local
 // custom properties are defined and consumed in the same file.
@@ -405,17 +405,17 @@ for (const name of referenced) {
     .map((f) => readFileSync(join(ROOT, 'src/styles/kit', f), 'utf8'))
     .join('\n');
   const all = `${appCss}\n${kitCss}`.replace(/\/\*[\s\S]*?\*\//g, '');
-  const declared = new Set([...all.matchAll(/(--st-[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
+  const declared = new Set([...all.matchAll(/(--ns-[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
   /* Some tokens are set at runtime rather than written in a stylesheet —
-     `--st-content-fs` follows the reading-size preference. Without this the
+     `--ns-content-fs` follows the reading-size preference. Without this the
      rule reports a legitimate token, which is how a check earns being ignored. */
   for (const file of [...readdirSync(join(ROOT, 'src'), { recursive: true })].filter((f) => /\.tsx?$/.test(String(f)))) {
     const full = join(ROOT, 'src', String(file));
     if (!statSync(full).isFile()) continue;
-    for (const m of readFileSync(full, 'utf8').matchAll(/setProperty\(\s*['"`](--st-[a-z0-9-]+)/g)) declared.add(m[1]);
+    for (const m of readFileSync(full, 'utf8').matchAll(/setProperty\(\s*['"`](--ns-[a-z0-9-]+)/g)) declared.add(m[1]);
   }
   const used = new Map();
-  for (const m of all.matchAll(/var\((--st-[a-z0-9-]+)/g)) {
+  for (const m of all.matchAll(/var\((--ns-[a-z0-9-]+)/g)) {
     if (!used.has(m[1])) used.set(m[1], true);
   }
   for (const name of used.keys()) {
@@ -423,7 +423,7 @@ for (const name of referenced) {
       fail('src/styles/app.css', 0, `var(${name}) has no definition — the declaration using it is silently dropped`);
     }
   }
-  notes.push(`tokens: every var(--st-*) resolves to a declaration`);
+  notes.push(`tokens: every var(--ns-*) resolves to a declaration`);
 }
 
 /* ------------------------------------------------------------------- nono -- */
@@ -496,12 +496,12 @@ for (const name of referenced) {
   notes.push('stylesheets: the app and the dev stage load one list, src/styles/sheets.ts');
 }
 
-const tokens = new Set([...css.matchAll(/--st-t-[a-z]+:/g)].map((m) => m[0].slice(0, -1)));
-const used = new Set([...css.matchAll(/var\((--st-t-[a-z]+)\)/g)].map((m) => m[1]));
+const tokens = new Set([...css.matchAll(/--ns-t-[a-z]+:/g)].map((m) => m[0].slice(0, -1)));
+const used = new Set([...css.matchAll(/var\((--ns-t-[a-z]+)\)/g)].map((m) => m[1]));
 for (const u of used) {
   if (!tokens.has(u)) fail('app.css', 0, `uses ${u}, which is not declared in the motion scale`);
 }
-const SCALE = ['--st-t-micro', '--st-t-control', '--st-t-local', '--st-t-surface', '--st-t-choreo'];
+const SCALE = ['--ns-t-micro', '--ns-t-control', '--ns-t-local', '--ns-t-surface', '--ns-t-choreo'];
 notes.push(`motion scale: ${SCALE.filter((t) => tokens.has(t)).length}/5 tokens declared, ${used.size} in use`);
 notes.push(`kit copy: in sync with ../ui`);
 
@@ -510,7 +510,7 @@ notes.push(`kit copy: in sync with ../ui`);
 const keyframes = (css.match(/@keyframes/g) ?? []).length;
 notes.push(`keyframes: ${keyframes} across ${APP_SHEETS.length} sheets`);
 notes.push(`materials: ${BLUR_ALLOWED.size} approved surfaces, all token-gated`);
-notes.push(`elevation: ${ELEVATION_ALLOWED.size} floating surfaces, ${(css.match(/var\(--st-sh-(card|bar|pop)\)/g) ?? []).length} shadow uses`);
+notes.push(`elevation: ${ELEVATION_ALLOWED.size} floating surfaces, ${(css.match(/var\(--ns-sh-(card|bar|pop)\)/g) ?? []).length} shadow uses`);
 notes.push(`capsules: ${CAPSULE_CONTROLS.length}/${CAPSULE_CONTROLS.length} controls, surfaces untouched`);
 notes.push(`icons: ${referenced.size} referenced, all present in a ${symbols.size}-symbol sprite`);
 notes.push(`dropdowns: no native <select> in src/`);

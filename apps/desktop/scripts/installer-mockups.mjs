@@ -46,11 +46,11 @@ const screens = {
 
 const page = (name, theme) => `<!doctype html><html data-theme="${theme}"><head><meta charset="utf-8"><style>${css}
 body{background:${theme === 'dark' ? '#0b0d0e' : '#e9edef'};margin:0;display:grid;place-items:center;min-height:100vh}
-.mock-window{width:720px;border-radius:14px;overflow:hidden;background:var(--st-surface,#fff);border:1px solid var(--st-line,#dde);box-shadow:0 30px 80px #0003}
-.mock-titlebar{height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:12px;color:var(--st-ink-muted);background:var(--st-surface-2,#f3f5f6);border-bottom:1px solid var(--st-line-soft,#e6e9eb)}
+.mock-window{width:720px;border-radius:14px;overflow:hidden;background:var(--ns-surface,#fff);border:1px solid var(--ns-line,#dde);box-shadow:0 30px 80px #0003}
+.mock-titlebar{height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:12px;color:var(--ns-ink-muted);background:var(--ns-surface-2,#f3f5f6);border-bottom:1px solid var(--ns-line-soft,#e6e9eb)}
 .mock-logo svg{height:22px;width:auto;display:block}
-.mock-body{padding:8px 36px 28px}.mock-title{font-size:28px;margin:16px 0 8px}.mock-sub{color:var(--st-ink-muted);margin:0 0 22px;line-height:1.6}
-.mock-note{color:var(--st-ink-muted);font-size:12px;margin-top:16px;line-height:1.6}.mock-hint{font-size:12px;color:var(--st-ink-muted)}
+.mock-body{padding:8px 36px 28px}.mock-title{font-size:28px;margin:16px 0 8px}.mock-sub{color:var(--ns-ink-muted);margin:0 0 22px;line-height:1.6}
+.mock-note{color:var(--ns-ink-muted);font-size:12px;margin-top:16px;line-height:1.6}.mock-hint{font-size:12px;color:var(--ns-ink-muted)}
 .onboard-progress progress{width:100%}
 .guided-onboarding{min-height:430px;display:flex;flex-direction:column}.onboard-footer{margin-top:auto}
 </style></head><body><div class="mock-window"><div class="mock-titlebar"><span>Nostroma setup</span><span>–  ☐  ✕</span></div>

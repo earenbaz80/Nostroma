@@ -41,8 +41,8 @@ test('the code block has an icon preview button left of Copy, with an open state
 test('reasoning opens by growing and fading, the line above never moves, and it has hover and press feedback', () => {
   assert.match(liquid, /\.rz::details-content \{[^}]*block-size: 0;[^}]*opacity: 0;/);
   assert.match(liquid, /\.rz\[open\]::details-content \{[^}]*block-size: auto;[^}]*opacity: 1;/);
-  assert.match(liquid, /\.rz > summary:hover \{[^}]*--st-fill-hover/);
-  assert.match(liquid, /\.rz > summary:active \{[^}]*--st-fill-press/);
+  assert.match(liquid, /\.rz > summary:hover \{[^}]*--ns-fill-hover/);
+  assert.match(liquid, /\.rz > summary:active \{[^}]*--ns-fill-press/);
   assert.match(liquid, /\.rz__body \{[^}]*border-left: 2px solid/);
 });
 
@@ -50,13 +50,13 @@ test('code blocks have room after them and are lighter than the text; the 12px f
   assert.match(liquid, /\.st-bubble \.st-code \{\s*margin: 16px 0 20px;/);
   assert.match(liquid, /\.st-code__head \{\s*min-height: 34px;/);
   const app = await read('src/styles/app.css');
-  assert.match(app, /--st-fs-read-sm: max\(12px, calc\(var\(--st-content-fs, 12px\) \* \.8125\)\);/);
+  assert.match(app, /--ns-fs-read-sm: max\(12px, calc\(var\(--ns-content-fs, 12px\) \* \.8125\)\);/);
 });
 
 test('the sidebar preview comes in and goes out with motion, from the one motion scale, and the reduced-motion gate zeroes the distance', () => {
-  assert.match(liquid, /\.chatsplit \.artifact-panel \{\s*animation: st-panel-in var\(--st-t-choreo\) var\(--st-ease-enter\) both;/);
-  assert.match(liquid, /\[data-leaving\] \{[^}]*animation: st-panel-out var\(--st-t-choreo\) var\(--st-ease-exit\) both;/);
-  assert.match(liquid, /@media \(prefers-reduced-motion: reduce\) \{\s*:root \{ --st-press-scale: 1; --st-panel-shift: 0px; \}/);
+  assert.match(liquid, /\.chatsplit \.artifact-panel \{\s*animation: st-panel-in var\(--ns-t-choreo\) var\(--ns-ease-enter\) both;/);
+  assert.match(liquid, /\[data-leaving\] \{[^}]*animation: st-panel-out var\(--ns-t-choreo\) var\(--ns-ease-exit\) both;/);
+  assert.match(liquid, /@media \(prefers-reduced-motion: reduce\) \{\s*:root \{ --ns-press-scale: 1; --ns-panel-shift: 0px; \}/);
 });
 
 test('only the layer-safe properties move: no transition on width, height or margin in the motion section', () => {

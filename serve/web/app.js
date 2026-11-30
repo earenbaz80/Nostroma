@@ -710,7 +710,7 @@ function inline(s) {
 // resets if the answer is rebuilt. A page (html) can also be run WITH scripts, after a warning, one block at a time.
 function pageTheme() {
   const root = document.documentElement;
-  return {dark: root.dataset.theme === "dark", ink: getComputedStyle(root).getPropertyValue("--st-ink").trim()};
+  return {dark: root.dataset.theme === "dark", ink: getComputedStyle(root).getPropertyValue("--ns-ink").trim()};
 }
 function fillPreview(fr, scripts, blank) {
   const box = fr.closest(".st-code");

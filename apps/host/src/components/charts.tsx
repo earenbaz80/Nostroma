@@ -2,7 +2,7 @@ import { tr } from '../lib/i18n';
 import { useState } from 'react';
 import { referencePaths } from '../lib/monitor-chart';
 /** Original Monitor chart geometry, including the separate prefill line and sensor gaps. */
-export function ReferenceSpark({ data, maximum, tone = 'var(--st-accent)', secondary, label, unit, timestamps }: {
+export function ReferenceSpark({ data, maximum, tone = 'var(--ns-accent)', secondary, label, unit, timestamps }: {
     data: (number | null | undefined)[];
     maximum?: number;
     tone?: string;
@@ -32,7 +32,7 @@ export function ReferenceSpark({ data, maximum, tone = 'var(--st-accent)', secon
             setHover(current => event.key === 'Home' ? 0 : event.key === 'End' ? data.length - 1 : Math.max(0, Math.min(data.length - 1, (current ?? data.length - 1) + (event.key === 'ArrowLeft' ? -1 : 1))));
         }}>
     <svg viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label={tr("{0}, last 60 seconds", [label])}>
- {tr(empty ? <path d="M0,28 L100,28" fill="none" stroke="var(--st-line)" strokeDasharray="3 3" strokeWidth="1" vectorEffect="non-scaling-stroke"/> : null)}
+ {tr(empty ? <path d="M0,28 L100,28" fill="none" stroke="var(--ns-line)" strokeDasharray="3 3" strokeWidth="1" vectorEffect="non-scaling-stroke"/> : null)}
       {tr(line(primary.paths, tone))}{tr(other && secondary ? line(other.paths, secondary.tone) : null)}
       {tr(hover !== null && data.length > 1 ? <line x1={hover / (data.length - 1) * 100} x2={hover / (data.length - 1) * 100} y1="2" y2="32" stroke={tone} strokeWidth="1" opacity=".45" vectorEffect="non-scaling-stroke"/> : null)}
     </svg>
@@ -46,7 +46,7 @@ export function ReferenceSpark({ data, maximum, tone = 'var(--st-accent)', secon
  * `Gauge` is the reference 270° arc: r=50, stroke 10, dasharray 235.6 / 314.2,
  * rotated 135°, solid accent stroke — no gradients.
  */
-export function Spark({ data, height = 28, tone = 'var(--st-accent)', domain, axisLabel, unit, timestamps, reference = false, }: {
+export function Spark({ data, height = 28, tone = 'var(--ns-accent)', domain, axisLabel, unit, timestamps, reference = false, }: {
     data: number[];
     height?: number;
     tone?: string;
@@ -129,7 +129,7 @@ export function Spark({ data, height = 28, tone = 'var(--st-accent)', domain, ax
 }
 const ARC = 235.6; // 270° of a r=50 circle
 const CIRC = 314.2;
-export function Gauge({ value, size = 150, label, sub, tone = 'var(--st-accent)', }: {
+export function Gauge({ value, size = 150, label, sub, tone = 'var(--ns-accent)', }: {
     value: number; // 0..100
     size?: number;
     label?: string;
@@ -141,13 +141,13 @@ export function Gauge({ value, size = 150, label, sub, tone = 'var(--st-accent)'
     return (<div className="st-gauge" style={{ width: size, height: size }}>
       <svg viewBox="0 0 120 120" width={size} height={size} role="img" aria-label={tr(label ?? `${Math.round(clamped)}%`)}>
         <circle className="st-gauge__track" cx="60" cy="60" r="50" fill="none" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${ARC} ${CIRC}`} transform="rotate(135 60 60)"/>
-        <circle className="st-gauge__fill" cx="60" cy="60" r="50" fill="none" stroke={tone} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${dash} ${CIRC}`} transform="rotate(135 60 60)" style={{ transition: 'stroke-dasharray 400ms var(--st-ease)', opacity: dash >= 3 ? 1 : 0 }}/>
+        <circle className="st-gauge__fill" cx="60" cy="60" r="50" fill="none" stroke={tone} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${dash} ${CIRC}`} transform="rotate(135 60 60)" style={{ transition: 'stroke-dasharray 400ms var(--ns-ease)', opacity: dash >= 3 ? 1 : 0 }}/>
       </svg>
       <div className="gauge__readout">
         <span style={{ fontSize: size * 0.2, fontWeight: 900, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
           {tr(label ?? `${Math.round(clamped)}%`)}
         </span>
-        {tr(sub ? <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--st-ink-muted)' }}>{tr(sub)}</span> : null)}
+        {tr(sub ? <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--ns-ink-muted)' }}>{tr(sub)}</span> : null)}
       </div>
     </div>);
 }
