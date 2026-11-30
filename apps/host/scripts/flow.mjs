@@ -8,6 +8,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { requireChromium } from './browser.mjs';
+import { installColour } from './colour.mjs';
 import { anchors } from './ui-anchors.mjs';
 import { envVar } from '../server/env-compat.mjs';
 
@@ -204,6 +205,7 @@ if (flow === 'addskill') {
 if (flow === 'filepreview') {
   await page.goto(`${BASE}/#/workspace`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1800);
+  await installColour(page);
   await page.evaluate(() => {
     const file = [...document.querySelectorAll('.treerow')].find((r) => r.dataset.kind === 'file');
     file?.click();
@@ -213,9 +215,9 @@ if (flow === 'filepreview') {
   const read = () => page.evaluate(() => {
     const el = document.querySelector('.filepreview__body');
     if (!el) return null;
-    const parse = (c) => { const n = String(c).match(/[\d.]+/g); return n ? { r: +n[0], g: +n[1], b: +n[2], a: n[3] === undefined ? 1 : +n[3] } : null; };
-    const lum = ({ r, g, b }) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
-    const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return Number(((hi + 0.05) / (lo + 0.05)).toFixed(2)); };
+    // Installed by scripts/colour.mjs: the same parse/lum/ratio the contrast
+    // probe uses, so this ratio and that one cannot drift apart.
+    const { parse, ratio } = window.nostromaColour;
     const cs = getComputedStyle(el);
     let bg = null;
     let n = el;
