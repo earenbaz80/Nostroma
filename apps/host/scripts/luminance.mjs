@@ -26,6 +26,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { requireChromium } from './browser.mjs';
+import { installColour } from './colour.mjs';
 import { envVar } from '../server/env-compat.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
@@ -62,26 +63,12 @@ page.on('pageerror', (e) => errors.push(e.message));
  * the large bright ones. Runs in the page.
  */
 const SURVEY = ({ largeArea, minThickness, ceiling }) => {
-  // Chrome serialises color-mix() results as `color(srgb r g b)` with 0–1
-  // components. Reading those as 0–255 made a tinted fill look almost black,
-  // which silently defeated both the contrast and luminance measurements.
-  const parse = (c) => {
-    const s = String(c);
-    const srgb = s.match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\)/);
-    if (srgb) {
-      return { r: +srgb[1] * 255, g: +srgb[2] * 255, b: +srgb[3] * 255, a: srgb[4] === undefined ? 1 : +srgb[4] };
-    }
-    const n = s.match(/[\d.]+/g);
-    if (!n) return null;
-    return { r: +n[0], g: +n[1], b: +n[2], a: n[3] === undefined ? 1 : +n[3] };
-  };
-  const lum = ({ r, g, b }) => {
-    const f = (v) => {
-      v /= 255;
-      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    };
-    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-  };
+  // The colour maths is installed by scripts/colour.mjs (installColour): one
+  // definition of parse/lum/over, so this budget cannot drift from the contrast
+  // numbers. `parse` reads `color(srgb r g b)`'s 0-1 components as such; the
+  // copy that used to live here read them as 0-255 and made a tinted fill look
+  // almost black.
+  const { parse, lum, over } = window.nostromaColour;
   const bgOf = (el) => {
     const stack = [];
     let n = el;
@@ -93,15 +80,7 @@ const SURVEY = ({ largeArea, minThickness, ceiling }) => {
     }
     if (!stack.length || stack.at(-1).a < 1) stack.push({ r: 14, g: 17, b: 19, a: 1 });
     let acc = stack.at(-1);
-    for (let i = stack.length - 2; i >= 0; i -= 1) {
-      const f = stack[i];
-      acc = {
-        r: f.r * f.a + acc.r * (1 - f.a),
-        g: f.g * f.a + acc.g * (1 - f.a),
-        b: f.b * f.a + acc.b * (1 - f.a),
-        a: 1,
-      };
-    }
+    for (let i = stack.length - 2; i >= 0; i -= 1) acc = over(stack[i], acc);
     return acc;
   };
 
@@ -170,6 +149,7 @@ for (const route of routes) {
     await page.click('button[title="Switch to dark mode"]');
     await page.waitForTimeout(450);
   }
+  await installColour(page);
   const { bright, nested } = await page.evaluate(SURVEY, {
     largeArea: LARGE_AREA,
     minThickness: MIN_THICKNESS,
