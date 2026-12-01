@@ -58,5 +58,22 @@
  "ui57": "{0} wurde hinzugefügt.",
  "ui58": "Nostroma startet beim nächsten Öffnen als {0}. Schließe es und öffne es erneut.",
  "ui59": "Leer lassen: dann genügt ein Klick. Ab sechs Zeichen fragt jedes Starten danach.",
- "ui60": "Dieses Profil hinzufügen"
+ "ui62": "Gemeinschaft",
+ "ui63": "Community-Skills",
+ "ui64": "Kopiert einen Ordner von GitHub in deinen Skill-Ordner. Ein Skill sind Anweisungen, die das Modell liest; hier läuft nichts von selbst.",
+ "ui65": "Community-Skills durchsuchen",
+ "ui66": "GitHub durchsuchen",
+ "ui67": "GitHub wird durchsucht…",
+ "ui68": "Von GitHub",
+ "ui69": "Installiert jeden Ordner des Repositorys mit einer SKILL.md, mit den Dateien von heute.",
+ "ui70": "Keine Beschreibung.",
+ "ui71": "Kein Repository passt.",
+ "ui72": "Kein Skill passt.",
+ "ui73": "Installieren",
+ "ui74": "Wird installiert…",
+ "ui75": "Erweiterung",
+ "ui76": "Erweiterungen",
+ "ui77": "Skill installiert",
+ "ui78": "{0} steht jetzt in der Skill-Liste.",
+ "ui79": "Geprüfte Liste von"
 }

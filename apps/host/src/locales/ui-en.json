@@ -58,5 +58,22 @@
  "ui57": "{0} was added.",
  "ui58": "Nostroma will start as {0} the next time it opens. Close it and open it again.",
  "ui59": "Leave it empty to open with a click; six characters or more asks for it at every start.",
- "ui60": "Add this profile"
+ "ui62": "Community",
+ "ui63": "Community skills",
+ "ui64": "Copies a folder from GitHub into your skills folder. A skill is instructions the model reads; nothing here runs by itself.",
+ "ui65": "Search community skills",
+ "ui66": "Search GitHub",
+ "ui67": "Searching GitHub…",
+ "ui68": "From GitHub",
+ "ui69": "Installs every folder in the repository that holds a SKILL.md, newest files as they are today.",
+ "ui70": "No description.",
+ "ui71": "No repository matched.",
+ "ui72": "No skill matched.",
+ "ui73": "Install",
+ "ui74": "Installing…",
+ "ui75": "Plugin",
+ "ui76": "Plugins",
+ "ui77": "Skill installed",
+ "ui78": "{0} is in the Skills list.",
+ "ui79": "Checked list from"
 }

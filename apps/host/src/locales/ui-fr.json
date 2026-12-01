@@ -58,5 +58,22 @@
  "ui57": "{0} a été ajouté.",
  "ui58": "Nostroma démarrera en tant que {0} à la prochaine ouverture. Fermez-la et rouvrez-la.",
  "ui59": "Laissez-la vide pour ouvrir d’un clic ; à partir de six caractères, elle est demandée à chaque démarrage.",
- "ui60": "Ajouter ce profil"
+ "ui62": "Communauté",
+ "ui63": "Skills de la communauté",
+ "ui64": "Copie un dossier de GitHub dans votre dossier de skills. Une skill est un texte d’instructions que le modèle lit ; rien ici ne s’exécute tout seul.",
+ "ui65": "Rechercher des skills de la communauté",
+ "ui66": "Chercher sur GitHub",
+ "ui67": "Recherche sur GitHub…",
+ "ui68": "Depuis GitHub",
+ "ui69": "Installe chaque dossier du dépôt qui contient un SKILL.md, avec les fichiers tels qu’ils sont aujourd’hui.",
+ "ui70": "Pas de description.",
+ "ui71": "Aucun dépôt ne correspond.",
+ "ui72": "Aucune skill ne correspond.",
+ "ui73": "Installer",
+ "ui74": "Installation…",
+ "ui75": "Extension",
+ "ui76": "Extensions",
+ "ui77": "Skill installée",
+ "ui78": "{0} est dans la liste des skills.",
+ "ui79": "Liste vérifiée :"
 }
