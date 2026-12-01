@@ -317,7 +317,16 @@
   </symbol>
   <symbol id="i-skills" viewBox="0 0 24 24" fill="none">
     <g stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
-      <path d="M2 5h4V1h8v4h6v6h3v8h-3v2H2V5Z"/>
+      <path d="M12 2 14.2 9.8 22 12 14.2 14.2 12 22 9.8 14.2 2 12 9.8 9.8Z"/>
+    </g>
+  </symbol>
+  <!-- 16 px optical variant of the same sparkle: at 16 px the 24-unit outline's
+       waist closes into a dark cross that reads as a hole, so the waist is drawn
+       wider and the stroke heavier. The 24 px original above stays untouched, and
+       Icon picks this one for the sizes up to 18. -->
+  <symbol id="i-skills-16" viewBox="0 0 16 16" fill="none">
+    <g stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M8 1 9.07 6.93 15 8 9.07 9.07 8 15 6.93 9.07 1 8 6.93 6.93Z"/>
     </g>
   </symbol>
   <symbol id="i-family-qwen" viewBox="0 0 24 24" fill="none">
