@@ -2264,15 +2264,23 @@ textarea.st-input {
   position: relative;
   flex: none;
 }
-/* The readings row, and the audit at its right end: the last item of the line
-   that carries Subagents and Context, so it is read as one more reading of what
-   the numbers above describe. The group stays centred as a whole and wraps on a
-   narrow window instead of pushing past the column. */
+/* The readings row, and its own end: the numbers and the audit start at the
+   left, the audit closing the readings above them, and the vitals finish at the
+   composer's right edge. On a narrow window the row wraps instead of pushing
+   past the column. */
 .composer__foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.composer__tail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: auto;
 }
 .chat-audit {
   display: inline-flex;

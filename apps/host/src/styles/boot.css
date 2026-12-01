@@ -1,0 +1,117 @@
+/* ============================================================================
+   Boot — the start's own window
+   ----------------------------------------------------------------------------
+   A full window over the shell while the host answers: the name resolving out of
+   noise, a line of what it is doing, and the way out of it. It is the CRT at its
+   dimmest, drawn flat from the palette — a frame around the mark, not a picture
+   behind it — and its only motion is the fade out, so it neither loops nor
+   animates a layout while it waits.
+   ========================================================================== */
+
+.boot {
+  position: fixed;
+  inset: 0;
+  /* Under the first-run dialog (80), which it must never cover: someone who has
+     not finished setting up is looking at that, not at the start. */
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--ns-bg);
+  color: var(--ns-accent);
+  font-family: var(--ns-font-mono);
+  opacity: 1;
+  transition: opacity var(--ns-t-choreo) var(--ns-ease);
+}
+.boot[data-leaving='true'] { opacity: 0; }
+
+/* The mark sits in a hairline frame, the way the app's own panels do: the frame
+   is the screen, and it is drawn rather than imaged. */
+.boot__mark {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  padding: 28px 40px;
+  text-align: center;
+}
+.boot__mark::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--ns-line);
+  border-radius: var(--ns-r-sm);
+  pointer-events: none;
+}
+
+/* The noise is text, so it is set in the same face and spaced the same frame to
+   frame: a name that changes width would shake the line under it. */
+.boot__name {
+  color: var(--ns-accent);
+  font: 700 clamp(24px, 5vw, 44px) / 1 var(--ns-font-mono);
+  letter-spacing: .18em;
+  text-shadow: 0 0 18px rgba(255, 176, 0, .45);
+  font-variant-ligatures: none;
+}
+.boot__said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.boot__step {
+  color: var(--ns-ink-muted);
+  font-size: var(--ns-fs-xs);
+  letter-spacing: .06em;
+  text-transform: lowercase;
+}
+
+/* The bar is one element scaled, not one element grown: a width the compositor
+   would have to lay out again on every frame is what the system forbids. */
+.boot__track {
+  position: relative;
+  display: block;
+  width: min(320px, 60vw);
+  height: 2px;
+  overflow: hidden;
+  background: var(--ns-line);
+}
+.boot__track > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--ns-accent);
+  transform-origin: left center;
+  transition: transform var(--ns-t-local) var(--ns-ease);
+}
+
+.boot__foot {
+  position: absolute;
+  inset: auto 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--ns-ink-muted);
+  font-size: var(--ns-fs-xs);
+}
+.boot__version { letter-spacing: .16em; }
+.boot__way {
+  padding: 4px 10px;
+  border: 1px solid var(--ns-line);
+  border-radius: var(--ns-r-sm);
+  background: transparent;
+  color: var(--ns-ink-muted);
+  font: 500 var(--ns-fs-xs) var(--ns-font);
+  cursor: pointer;
+}
+.boot__way:hover,
+.boot__way:focus-visible { color: var(--ns-ink); border-color: var(--ns-accent); }
+.boot__way:focus-visible { outline: 2px solid var(--ns-focus); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .boot { transition: none; }
+  .boot__track > span { transition: none; }
+}

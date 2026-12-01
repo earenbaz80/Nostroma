@@ -48,5 +48,20 @@
   "chat49": "You are above the latest reply. Go back to the end?",
   "chat50": "That answer is long. Copy it?",
   "chat51": "Copied. Anything else?",
-  "chat53": "Copy"
+  "chat53": "Copy",
+  "chat54": "Show the readings",
+  "chat55": "Fold the readings",
+  "chat56": "Vitals",
+  "chat57": "{0}% now",
+  "chat58": "{0}% on average",
+  "chat59": "{0} / {1} GB",
+  "chat60": "{0}% in use",
+  "chat61": "Skills that are on",
+  "chat62": "{0} is on",
+  "chat63": "Nostroma is starting",
+  "chat64": "reading your profile",
+  "chat65": "reaching the local engine",
+  "chat66": "opening the project",
+  "chat67": "nearly there",
+  "chat68": "Go to the chat anyway"
 }

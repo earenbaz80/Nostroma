@@ -1,0 +1,124 @@
+/* ============================================================================
+   Vitals — the readings strip at the right of the composer's foot
+   ----------------------------------------------------------------------------
+   What this computer is doing while the conversation goes on, and one glyph per
+   skill that is on. The strip ends at the composer's right edge, folds down to
+   one chip, and stays quiet: it is a reading, not a control to be noticed.
+   ========================================================================== */
+
+.vitals {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-left: auto;
+  color: var(--ns-ink-muted);
+  font: 500 var(--ns-fs-xs) var(--ns-font-mono);
+}
+
+/* The fold's own edge, at the strip's left: the row above the reading. */
+.vitals__fold {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ns-r-sm);
+  background: transparent;
+  color: var(--ns-ink-muted);
+  cursor: pointer;
+}
+.vitals__fold:hover {
+  background: var(--ns-surface-2);
+  color: var(--ns-ink);
+}
+.vitals__fold .st-icon {
+  transform: rotate(180deg);
+  transition: transform var(--ns-t-micro) var(--ns-ease);
+}
+.vitals[data-folded='true'] .vitals__fold .st-icon { transform: none; }
+
+.vitals__reading {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.vitals__value {
+  color: var(--ns-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The bar is the same number drawn twice: the text says it exactly, and the
+   filled part says it at a glance without being read. It is one element
+   scaled, not one element grown: a width would be laid out again on every
+   reading the host writes. */
+.vitals__bar {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 26px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--ns-surface-2);
+}
+.vitals__bar > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--ns-accent);
+  transform-origin: left center;
+  transition: transform var(--ns-t-micro) var(--ns-ease);
+}
+.vitals__reading[data-reading='cpu'] .vitals__bar > span { background: var(--ns-ink-muted); }
+
+.vitals__skills {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.vitals__skill {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ns-r-sm);
+  background: transparent;
+  color: var(--ns-accent);
+  cursor: pointer;
+}
+.vitals__skill:hover,
+.vitals__skill:focus-visible {
+  background: var(--ns-surface-2);
+  color: var(--ns-accent-text);
+}
+.vitals__skill:focus-visible { outline: 2px solid var(--ns-focus); outline-offset: 1px; }
+
+/* Folded: the way back and a word for where the readings went. A dot says a
+   skill is on without naming it, and the fold says the rest is still there. */
+.vitals[data-folded='true'] {
+  gap: 4px;
+}
+.vitals__folded { color: var(--ns-ink-muted); }
+.vitals__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ns-accent);
+}
+
+/* The strip ends where the composer's writing area ends: on a window too narrow
+   for four readings the row wraps rather than pushing past the edge. */
+@media (max-width: 767px) {
+  .vitals__bar { display: none; }
+  .vitals[data-folded='true'] .vitals__folded { display: none; }
+}

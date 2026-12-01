@@ -39,3 +39,7 @@ import './nostroma-crt.css';
 import './workbench.css';
 import './nono.css';
 import './start.css';
+
+// The readings beside the composer, and the start's own window, over the shell.
+import './vitals.css';
+import './boot.css';

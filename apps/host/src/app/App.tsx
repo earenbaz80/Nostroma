@@ -14,6 +14,7 @@ import { useMedia } from '../lib/responsive';
 import { Btn, Dialog, IconBtn, Toasts } from '../components/ui';
 import { Brand } from '../components/Brand';
 import { Workbench } from '../components/Workbench';
+import { BootScreen } from '../components/BootScreen';
 import { ChatScreen } from '../screens/Chat';
 import { lazyScreen, useLoadedModule } from '../lib/lazy-screen';
 // The start screen is Chat. Every other screen loads the first time it is opened (7.1), so the first start reads and runs less code.
@@ -68,6 +69,7 @@ function AppShell() {
     const routeShown = useDeferredValue(location.route);
     return (<div className="app" data-rail={mobile ? !navOpen : rail} data-layout={mobile ? 'mobile' : undefined} data-nav-open={navOpen || undefined} data-focus={focus && location.route === 'chat' || undefined}>
       <Sidebar containerRef={navRef}/>
+      <BootScreen ready={ready}/>
       {tr(navOpen && mobile ? <button className="nav-scrim" tabIndex={-1} aria-hidden="true" aria-label={tr("Close navigation")} onClick={() => setNavOpen(false)}/> : null)}
       <main className="main">
         <div className="mobile-bar">
