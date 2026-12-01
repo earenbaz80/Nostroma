@@ -13,15 +13,19 @@ drafter packs. A page that offers a Linux, AMD, Intel Arc or ARM64 download for 
 
 Where this release stands today:
 
-- **Built and signed:** `Nostroma-0.2.16-windows-x64-setup.exe` (112,064,846 bytes) and its `.sig`, and
+- **Built and signed, the app and the Terminal:** `Nostroma-0.2.16-windows-x64-setup.exe` (112,064,846 bytes) and its `.sig`, and
   `nostroma-control-0.1.62-windows-x86_64.zip` (72,499,229 bytes). `RELEASE/tauri-latest.json` carries the Windows
   entry and `set-app-platform` printed `signature verified`.
-- **Not built:** the two Windows CUDA engine packages. They need Visual Studio 2022 Build Tools (for `cl.exe`), CMake,
-  Ninja, Python 3.10+, and the CUDA 13.0 and 12.9 toolkits installed in full. Measured on this box: `find_cuda` refuses
-  CUDA 13.5, because it compares the `nvcc` release string against `13.0`; and a 13.0 installed from a short subpackage
-  list leaves out the `nvvm` subpackage (`nvvm\bin\cicc.exe`), so `nvcc` stops at the first compile with `The system
-  cannot find the path specified`. A plain `-s` install of 13.0 adds it, and a test kernel then compiles. Nothing else
-  on this list is missing for a pre-release.
+- **Built and signed:** the two Windows CUDA engine packages, `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz`
+  (578,117,979 bytes, sha256 `9354192974ba41291c4e27fabc1f932489edc1aefe52de465f69f19001ef3fa1`) and
+  `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` (847,894,648 bytes, sha256
+  `44021492077cdfe9a5a318c8c673d9f0f99f51a0e2a6db7aa9dc3d7564107ba8`), both in `RELEASE/engine/`. Each passed
+  `package_engine.py --verify` and `binary_deps.py`, and `verify-feed` reads the feed built from them as `ok: sequence
+  1, channel stable, signed by b8b0027a10da6fb6, 2 engine packages, control 1, app yes`. Neither package was started
+  on a card.
+- **Assembled:** `RELEASE/upload/` holds the nine files of this release plus `SHA256SUMS.txt`; `check_assets.py`
+  prints 25 missing, which is the Linux, AMD, Intel Arc, ARM64 and drafter list of 0.2.17, and 0 extra. Nothing is
+  missing for this pre-release.
 - **Not carried:** the frozen `dsv41` packages. This is the first release, so there is no earlier feed to carry them
   from: build with `--no-dsv41-carry`.
 
@@ -34,7 +38,9 @@ Where this release stands today:
 - **The build box for this release.** One Windows x86_64 machine for the CUDA engines, with Visual Studio 2022 Build
   Tools (the C++ workload), CMake and Ninja, Python 3.10 or newer, and the CUDA 13.0 and CUDA 12.9 toolkits, installed in
   full: the script reads `CUDA_PATH_V13_0` / `CUDA_PATH_V12_9` and accepts only those releases, so a 13.5 toolkit on the
-  PATH does not stand in for 13.0. `packaging/build_cuda_windows.py` builds both variants from the same box. 0.2.17 adds the Linux x86_64 box (CUDA, one HIP package per card family,
+  PATH does not stand in for 13.0. An install made from a short subpackage list can leave out the `nvvm`
+  subpackage (`nvvm\bin\cicc.exe`), and `nvcc` then stops at the first compile with `The system cannot find the path
+  specified`; a plain `-s` install of 13.0 adds it, and a test kernel then compiles. `packaging/build_cuda_windows.py` builds both variants from the same box. 0.2.17 adds the Linux x86_64 box (CUDA, one HIP package per card family,
   SYCL), the Linux aarch64 box (DGX Spark) and the Windows HIP box; a Control package is built on its target OS too.
 - **The release notes.** `docs/release-notes-0.2.16.md` is written for this scope; the release page copies it.
 

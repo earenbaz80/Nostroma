@@ -44,6 +44,10 @@ offer (about two minutes); no preset is opened or changed by the update.
   `be622dc025c7ac5e5eaf92eeeb341b9ae0d7bd9382dd27983933a7c8ca94533e`, from a folder `stage-control.py --check`
   accepted.
 - `python tools/release_manifest.py --check` prints `ok (0.2.16, engine 0.1.62)`.
+- Both Windows CUDA engine packages of 0.1.62, built and signed on this box: CUDA 13 is 578,117,979 bytes, sha256
+  `9354192974ba41291c4e27fabc1f932489edc1aefe52de465f69f19001ef3fa1`; CUDA 12 is 847,894,648 bytes, sha256
+  `44021492077cdfe9a5a318c8c673d9f0f99f51a0e2a6db7aa9dc3d7564107ba8`. `package_engine.py --verify` printed `ok` on
+  each one and `binary_deps.py` found every imported library either bundled or part of the OS or the driver.
 - The engine's own tests on the Windows CUDA build of that tree: 4/4, the arch defaults, the NUMA pool, the pool tasks
   and KVA, plus the parity binaries. That build reports engine **0.1.61**.
 - The C++20 settings probe on MSVC: 6/6. `NOSTROMA_*` is read and the previous prefix is rejected.
@@ -53,9 +57,10 @@ offer (about two minutes); no preset is opened or changed by the update.
 
 ## What was not measured
 
-- **No 0.1.62 engine package exists yet.** The two Windows CUDA packages are built on the release PC before this
-  pre-release is published; this page gets their sizes and hashes then. Everything measured above ran on a 0.1.61
-  build of the same tree.
+- **Nothing has run on a graphics card from these two packages.** Both were built from this tree, and each was
+  checked against its own manifest (every file's SHA-256 and size) and against the libraries its programs import.
+  Neither was started on a card, so the claim here is a build and a package check, not a run. Everything measured
+  above ran on a 0.1.61 build of the same tree.
 - **Nothing ran on Linux, AMD, Intel Arc or ARM64.** No package for those systems is in this release, so there is
   nothing to measure for them here; they are built for 0.2.17.
 - **No install from the published page.** The installer was built and signed on disk, not downloaded back from the
