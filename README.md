@@ -99,6 +99,9 @@ curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/earenbaz80/Nos
 irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex
 ```
 
+0.2.16 is a pre-release, so `releases/latest` does not resolve it yet: replace `latest` with `download/v0.2.16` in
+both commands until 0.2.17 is published as the latest release.
+
 ```sh
 nostroma launch
 ```
