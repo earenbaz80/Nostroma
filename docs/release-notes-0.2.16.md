@@ -57,10 +57,13 @@ offer (about two minutes); no preset is opened or changed by the update.
 
 ## What was not measured
 
-- **Nothing has run on a graphics card from these two packages.** Both were built from this tree, and each was
-  checked against its own manifest (every file's SHA-256 and size) and against the libraries its programs import.
-  Neither was started on a card, so the claim here is a build and a package check, not a run. Everything measured
-  above ran on a 0.1.61 build of the same tree.
+- **The CUDA 12 package has not started on a card.** The CUDA 13 one has: on an RTX 5060 Ti (16,311 MiB) with
+  driver 621.24 it loaded the IQ3_XXS pack and wrote 32 tokens at 20.67 tokens a second and 128 tokens at 36.57,
+  and it wrote 128 tokens from the IQ3_S pack in three runs at 32.13, 32.71 and 29.74 tokens a second. The packs
+  were read from an SSD, so the first token took about 20 seconds. The CUDA 12 package was built from the same tree
+  and checked against its own manifest (every file's SHA-256 and size) and against the libraries its programs
+  import, but it has not been started. The engine tests, the settings probe and the HIP build above come from
+  0.1.61 builds of the same tree.
 - **Nothing ran on Linux, AMD, Intel Arc or ARM64.** No package for those systems is in this release, so there is
   nothing to measure for them here; they are built for 0.2.17.
 - **No install from the published page.** The installer was built and signed on disk, not downloaded back from the
