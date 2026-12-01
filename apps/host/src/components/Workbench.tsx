@@ -5,12 +5,13 @@ import { openExternal } from '../lib/open-external';
 import { Brand } from './Brand';
 import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from './ui';
 import type { WorkspaceFile } from '../lib/types';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { OPEN_IN_FILES, OPEN_IN_SANDBOX, RUN_IN_TERMINAL, locateInWorkspaces, openInFiles, sandboxDocument, type FilesOpen, type SandboxOpen, type TerminalRun } from '../lib/workbench-bridge';
 import { markConsoleSeen, useLiveConsole, withSandboxConsole } from '../lib/sandbox-console';
 import { isLiveAnswer, isLivePlace, liveState, previewAddress, projectPath, sameDocument, type LiveState } from '../lib/live-frame';
 import { publishSandboxAlert, setSandboxOpener } from '../lib/sandbox-alerts';
-import { publishColumnWidth, storedColumnWidth, WORKBENCH_COLUMN } from '../lib/column-width';
+import { publishColumnWidth, storedColumnWidth, workbenchCeiling, WORKBENCH_COLUMN } from '../lib/column-width';
+import { measureFrame } from '../lib/overlay-place';
 import { firstLook, followsProject, LIVE_KEY, rememberPage, savedPage, watchPage, type PageWatch } from '../lib/live-open';
 import { SandboxConsole, useLiveLogs } from './SandboxConsole';
 
@@ -27,9 +28,15 @@ const TERM_KEY = 'nostroma.workbench.terminal.v1';
 const MIN_WIDTH = WORKBENCH_COLUMN.min;
 const MAX_WIDTH = WORKBENCH_COLUMN.max;
 const WIDTH_STEP = 24;
-/* The chat needs room to stay readable: past this the dock stops growing, however
-   wide the window is. */
-const CHAT_FLOOR = 760;
+/* The conversation keeps this much of the window when the dock is dragged all the
+   way: Freebuff's own panel stops at `100vw - 48px`, and this is the same strip,
+   measured from where the conversation starts rather than from the window. */
+const CHAT_STRIP = 48;
+/* Below this the conversation is no longer a column: the composer alone asks for about 320 CSS pixels, and squeezed
+   its parts painted over each other. The stylesheet empties the strip while this attribute is on `.app`.
+   In the page's own pixels, not the screen's: "Interface size" changes what a pixel is worth, and at 125% a strip
+   measured on the screen hid the chat at the dock's default width, where it is narrow but readable. */
+const STRIP_FLOOR = 200;
 
 type Tab = 'live' | 'terminal' | 'browser' | 'files';
 type Saved = { open?: boolean; tab?: Tab };
@@ -111,9 +118,15 @@ function sizeText(kb?: number): string {
   return kb < 1024 ? `${kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB` : `${(kb / 1024).toFixed(1)} MB`;
 }
 
-/** The widest the dock may get on this window, leaving the chat its floor. */
+/** The widest the dock may get on this window: the window's own width less where
+ *  the conversation begins and the strip it keeps. The dock is a column, so the
+ *  sidebar is counted here too; a fixed ceiling stopped at 760px on a wide screen.
+ *  The room is screen pixels and the width is a CSS length, so it is divided by
+ *  the interface scale (workbenchCeiling). */
 function widest(): number {
-  return Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, window.innerWidth - CHAT_FLOOR));
+  const start = document.querySelector('.main')?.getBoundingClientRect().left ?? 0;
+  const { scale, viewport } = measureFrame();
+  return workbenchCeiling({ viewportWidth: viewport.width, start, scale, strip: CHAT_STRIP, min: MIN_WIDTH, max: MAX_WIDTH });
 }
 
 export function Workbench() {
@@ -184,13 +197,68 @@ export function Workbench() {
   /* A window that gets narrower re-clamps the dragged width, so the chat keeps its
      floor instead of being squeezed by a width chosen on a wider screen. One
      listener for the whole life of the dock: the width is read through the state
-     updater, so it does not need re-binding on every pixel of a drag. */
+     updater, so it does not need re-binding on every pixel of a drag.
+     "Interface size" counts too: it is a `zoom` on <html>, so the same 816px is
+     1.25 times wider on the screen, and a width chosen at 90% ran 232px past the
+     window at 125% (the ceiling had been measured before the zoom was applied).
+     The zoom is a style on the root; only a change of it re-clamps, which keeps
+     the drag's own writes to --workbench-w out of it. */
   useEffect(() => {
     const fit = () => setWidth(current => (current === null ? current : clamp(current)));
     fit();
+    /* The first paint can happen before the saved zoom is written: measure once more afterwards. */
+    const frame = requestAnimationFrame(fit);
+    let zoomed = document.documentElement.style.zoom;
+    const watch = new MutationObserver(() => {
+      if (document.documentElement.style.zoom === zoomed)
+        return;
+      zoomed = document.documentElement.style.zoom;
+      fit();
+    });
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
     window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+      window.removeEventListener('resize', fit);
+    };
   }, []);
+
+  /* At the dock's floor the conversation keeps a 48px strip. Nothing in the chat fits there — the composer alone asks
+     for about 320px — and squeezed its parts painted over each other and past the dock's edge. The stylesheet empties
+     the column while it is this narrow, and the strip keeps its background.
+     Measured straight from the page instead of watched with a ResizeObserver: that one only answers at the end of a
+     painting frame, and a window in the background (or behind another one) never gets one. The width of the dock, the
+     sidebar and the interface zoom are all written on <html> as a style, and a window resize is its own event, so
+     those three cover every way the column changes. */
+  const markStrip = useCallback(() => {
+    const main = document.querySelector<HTMLElement>('.app > .main');
+    const app = main?.parentElement;
+    const dock = rail.current?.offsetWidth ?? 0;
+    if (!main || !app || !dock)
+      return;
+    const { scale, viewport } = measureFrame();
+    const chat = (viewport.width - main.getBoundingClientRect().left - dock * scale) / scale;
+    /* A value, not an empty attribute: the stylesheet matches `[data-chat-strip='true']`, like the drag one. */
+    if (chat < STRIP_FLOOR)
+      app.setAttribute('data-chat-strip', 'true');
+    else
+      app.removeAttribute('data-chat-strip');
+  }, []);
+  useEffect(() => {
+    if (!open || hidden)
+      return;
+    const app = document.querySelector<HTMLElement>('.app');
+    markStrip();
+    const watch = new MutationObserver(markStrip);
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+    window.addEventListener('resize', markStrip);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener('resize', markStrip);
+      app?.removeAttribute('data-chat-strip');
+    };
+  }, [open, hidden, markStrip]);
 
   useEffect(() => {
     const show = () => setOpen(true);
