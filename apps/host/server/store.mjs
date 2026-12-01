@@ -6,6 +6,7 @@ import { dirname, isAbsolute, join, parse, relative, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { defaultModelDirectory } from './model-directory-default.mjs';
 import { envVar } from './env-compat.mjs';
+import { createProfiles } from './profiles.mjs';
 
 /**
  * Prefer ~/.nostroma, the way the packaged app stores its data. NOSTROMA_HOME names another folder, and sandboxes or
@@ -29,7 +30,11 @@ function resolveHome() {
   throw new Error('No writable data directory found — set NOSTROMA_HOME to a writable path');
 }
 
-export const HOME = resolveHome();
+/** The install's own folder: a profile may live under it. */
+const HOME_ROOT = resolveHome();
+/** Who is working: the active profile's folder holds the chats, the spaces, the settings and the models. */
+export const PROFILES = createProfiles({ root: HOME_ROOT });
+export const HOME = PROFILES.home();
 export const DATA_DIR = join(HOME, 'data');
 const STATE_FILE = join(DATA_DIR, 'state.json');
 
@@ -60,7 +65,9 @@ function read() {
 }
 
 let state = read();
-const DEFAULT_MODELS_DIRECTORY=defaultModelDirectory();
+/* The default profile keeps the library this install already uses (Documents/Nostroma/Models); any other profile gets
+   its own folder, so one person's downloads stay theirs. */
+const DEFAULT_MODELS_DIRECTORY=PROFILES.describe().id==='default'?defaultModelDirectory():join(HOME,'models');
 /**
  * The model folder for a new install: the saved one, an existing library inside NOSTROMA_HOME, else Documents/Nostroma/Models. A Documents folder
  * that cannot be made (Controlled folder access, a disconnected share, an offline OneDrive known folder) must not stop the host from starting:
