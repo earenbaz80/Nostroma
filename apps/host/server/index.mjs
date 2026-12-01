@@ -24,6 +24,7 @@ import { createAgentTools } from './agent/tools-settings.mjs';
 import { withPlainStatus } from './agent/status.mjs';
 import { findBrowser, findPlaywrightMcp } from './agent/browser-probe.mjs';
 import { parseRepo, cloneArgs, tokenEnv, cloneFailure } from './github-repo.mjs';
+import { COMMUNITY_SKILLS, COMMUNITY_PLUGINS, COMMUNITY_SOURCE, COMMUNITY_LICENSE, COMMUNITY_REPO, communityInstallPlan, findSkillFolders, installCommunitySkill, searchSkillRepos } from './community.mjs';
 /**
  * Nostroma engine host.
  *
@@ -2417,6 +2418,38 @@ async function api(req, res, path, method, url) {
       return json(res, 200, { added: base });
     } catch (e) {
       // Dismissing the dialog is { cancelled: true } above; anything thrown here is a real problem.
+      return error(res, 400, e.message);
+    }
+  }
+
+  /* --- community skills ----------------------------------------------------
+     The catalog is short and checked; the search is GitHub's own; an install copies folders into the app's skills
+     directory, which the next scan lists. A download never runs anything: a skill is a SKILL.md and the files beside it. */
+  if (path === '/api/community/skills' && method === 'GET') {
+    return json(res, 200, { skills: COMMUNITY_SKILLS, plugins: COMMUNITY_PLUGINS, repo: COMMUNITY_REPO, source: COMMUNITY_SOURCE, license: COMMUNITY_LICENSE });
+  }
+  if (path === '/api/community/skills/search' && method === 'GET') {
+    try {
+      return json(res, 200, { repos: await searchSkillRepos({ query: url.searchParams.get('q') ?? '', token: store.get().github?.token ?? '' }) });
+    } catch (e) {
+      return error(res, 502, e.message);
+    }
+  }
+  if (path === '/api/community/skills/install' && method === 'POST') {
+    const body = await readBody(req);
+    try {
+      const token = store.get().github?.token ?? '';
+      const plan = body.id
+        ? communityInstallPlan(String(body.id))
+        : { repo: String(body.repo ?? ''), paths: body.path ? [String(body.path)] : await findSkillFolders({ repo: String(body.repo ?? ''), token }) };
+      if (!plan || !plan.repo) return error(res, 400, 'That skill is not in the list. Search again, or give its repository address.');
+      if (!plan.paths.length) return error(res, 400, 'That repository has no folder with a SKILL.md in it. A skill is a folder holding one.');
+      if (plan.paths.length > 12) return error(res, 400, `That repository holds ${plan.paths.length} skills. Install them one folder at a time.`);
+      const installed = [];
+      for (const folder of plan.paths)
+        installed.push((await installCommunitySkill({ repo: plan.repo, path: folder, destination: CREATED_SKILLS, token })).installed);
+      return json(res, 200, { installed });
+    } catch (e) {
       return error(res, 400, e.message);
     }
   }
