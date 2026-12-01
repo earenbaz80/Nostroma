@@ -113,6 +113,11 @@ py -3 packaging\toolchain_windows.py --check --tools D:\cuda-installers\tools --
 py -3 packaging\toolchain_windows.py --install --installers D:\cuda-installers     # administrator for VS and CUDA
 ```
 
+The engine build runs the same check itself before it configures anything, and stops with the fixes when
+something is missing. It also uses the `vcvars64.bat` of the instance the check chose, and the portable CMake
+and Ninja it finds. `NOSTROMA_TOOLCHAIN_CHECK=off` skips that preflight, for a machine that is set up some other
+way.
+
 What it reads, and the four things it was written for:
 
 - **Visual Studio.** `vswhere.exe` is asked for every instance with

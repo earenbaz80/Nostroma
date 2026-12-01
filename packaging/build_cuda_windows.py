@@ -21,8 +21,9 @@ Settings (environment, all optional):
   COMMIT              the source commit for the build id (default: git rev-parse HEAD; required in a tree without .git)
   NOSTROMA_GGML_DIR     a llama.cpp checkout to take ggml (and the reader's sources) from instead (an override, kept for two releases)
   NOSTROMA_TOOLCHAIN_CHECK  set to off to skip the toolchain preflight (packaging/toolchain_windows.py), for a machine
-                      that is set up some other way; the preflight is what turns a missing nvvm subpackage or a CMake
-                      nobody put on PATH into one line instead of a configure error twenty minutes in
+                      that is set up some other way; the preflight names the fix for a missing nvvm subpackage or a
+                      CMake nobody put on PATH, instead of leaving the error those produce (`The system cannot find
+                      the path specified` from nvcc, `cmake not found` from this script)
 """
 from __future__ import annotations
 
