@@ -17,7 +17,11 @@ Where this release stands today:
   `nostroma-control-0.1.62-windows-x86_64.zip` (72,499,229 bytes). `RELEASE/tauri-latest.json` carries the Windows
   entry and `set-app-platform` printed `signature verified`.
 - **Not built:** the two Windows CUDA engine packages. They need Visual Studio 2022 Build Tools (for `cl.exe`), CMake,
-  Ninja, Python 3.10+ and both CUDA toolkits on the Windows box. Nothing else on this list is missing for a pre-release.
+  Ninja, Python 3.10+, and the CUDA 13.0 and 12.9 toolkits installed in full. Measured on this box: `find_cuda` refuses
+  CUDA 13.5, because it compares the `nvcc` release string against `13.0`; and a 13.0 installed from a short subpackage
+  list leaves out the `nvvm` subpackage (`nvvm\bin\cicc.exe`), so `nvcc` stops at the first compile with `The system
+  cannot find the path specified`. A plain `-s` install of 13.0 adds it, and a test kernel then compiles. Nothing else
+  on this list is missing for a pre-release.
 - **Not carried:** the frozen `dsv41` packages. This is the first release, so there is no earlier feed to carry them
   from: build with `--no-dsv41-carry`.
 
@@ -28,8 +32,9 @@ Where this release stands today:
   `nostroma_control/update_keys.json` (key id `b8b0027a10da6fb6`) and `apps/desktop/src-tauri/tauri.conf.json`. No key
   belongs in this repository.
 - **The build box for this release.** One Windows x86_64 machine for the CUDA engines, with Visual Studio 2022 Build
-  Tools, CMake and Ninja, Python 3.10 or newer, and the CUDA 13 and CUDA 12.9 toolkits. `packaging/build_cuda_windows.py`
-  builds both variants from the same box. 0.2.17 adds the Linux x86_64 box (CUDA, one HIP package per card family,
+  Tools (the C++ workload), CMake and Ninja, Python 3.10 or newer, and the CUDA 13.0 and CUDA 12.9 toolkits, installed in
+  full: the script reads `CUDA_PATH_V13_0` / `CUDA_PATH_V12_9` and accepts only those releases, so a 13.5 toolkit on the
+  PATH does not stand in for 13.0. `packaging/build_cuda_windows.py` builds both variants from the same box. 0.2.17 adds the Linux x86_64 box (CUDA, one HIP package per card family,
   SYCL), the Linux aarch64 box (DGX Spark) and the Windows HIP box; a Control package is built on its target OS too.
 - **The release notes.** `docs/release-notes-0.2.16.md` is written for this scope; the release page copies it.
 
@@ -89,19 +94,29 @@ publishes it.
    py -3 packaging/build_cuda_windows.py cuda12
    ```
 
-   Then package and sign each staged folder:
+   Each run configures, builds, builds the picture reader, and then runs `package_engine.py --verify` and
+   `binary_deps.py` itself, so the package folder is made and checked when the script prints `built:`. They are
+   `out-engine-win-cuda13/0.1.62-windows-x86_64-cuda-cuda13` and
+   `out-engine-win-cuda12/0.1.62-windows-x86_64-cuda-cuda12`. Sign and pack those two folders; `package_engine.py` has
+   already run on them:
 
    ```sh
-   python packaging/package_engine.py --src <stage> --backend cuda --version 0.1.62 --out <package>
-   python packaging/feed_tool.py sign-package <package> --key feed-key.json
-   python packaging/feed_tool.py pack-engine <package> --out RELEASE/engine --url-prefix=
+   python packaging/feed_tool.py sign-package out-engine-win-cuda13/0.1.62-windows-x86_64-cuda-cuda13 --key feed-key.json
+   python packaging/feed_tool.py pack-engine out-engine-win-cuda13/0.1.62-windows-x86_64-cuda-cuda13 --out RELEASE/engine --url-prefix=
+   python packaging/feed_tool.py sign-package out-engine-win-cuda12/0.1.62-windows-x86_64-cuda-cuda12 --key feed-key.json
+   python packaging/feed_tool.py pack-engine out-engine-win-cuda12/0.1.62-windows-x86_64-cuda-cuda12 --out RELEASE/engine --url-prefix=
    ```
+
+   For a folder assembled by hand, which is what the other boxes do in 0.2.17, `package_engine.py` is the first step:
+   `python packaging/package_engine.py --src <stage> --backend cuda --version 0.1.62 --out <package>`, and then those
+   two commands on `<package>`.
 
    `--url-prefix=` (not `--url-prefix ""`): PowerShell 5.1 drops an empty argument. Both must be in `RELEASE/engine`
    before the feed is built: an NVIDIA card on Windows with no package in the feed gets
    `No engine for this PC was found` (exit 5) and nothing runs.
 
-2. **Control, for `windows-x86_64`.** Stage the folder on Windows, check it, then pack it; keep the `.entry.json`:
+2. **Control, for `windows-x86_64`.** It is packed in `RELEASE/control/` already, with its `.entry.json`; rerun this
+   only if Control changed. Stage the folder on Windows, check it, then pack it:
 
    ```sh
    python apps/desktop/scripts/stage-control.py            # writes apps/desktop/src-tauri/resources/control
@@ -137,7 +152,9 @@ publishes it.
    This release packs `windows-x86_64` only. 0.2.17 packs all three platforms, and every Control package in one feed
    must carry the same version.
 
-3. **The installer.** Build it, sign it on the release PC, and add it to the app JSON with the tag-pinned address:
+3. **The installer.** It is built and signed in `RELEASE/upload/` already, so start at `set-app-platform` and rerun
+   the build only if the app changed. Build it, sign it on the release PC, and add it to the app JSON with the
+   tag-pinned address:
 
    ```sh
    npx tauri signer sign -f tauri-updater.key --app-version 0.2.16 Nostroma-0.2.16-windows-x64-setup.exe
@@ -206,8 +223,8 @@ publishes it.
    Create the release as a **draft**, tick **Set as a pre-release**, upload the files, then download them again and
    check them with `sha256sum -c SHA256SUMS.txt`.
 
-9. **Publish as a pre-release.** The feed and its signature go last, then the release is published with **pre-release**
-   still ticked; do not mark it Latest. GitHub resolves `latest` to the newest release that is not a pre-release, so
+9. **Publish as a pre-release.** When uploading, the feed and its signature go last. Then the release is published
+   with **pre-release** still ticked; do not mark it Latest. GitHub resolves `latest` to the newest release that is not a pre-release, so
    while 0.2.16 is the only release, these addresses answer 404 by design:
 
    ```sh
@@ -233,7 +250,8 @@ publishes it.
   can be signed.
 - **The binaries.** The engine packages, the Control packages, the installers and the two drafter files are built on
   their own systems, and none of them is in the repository.
-- **The two Windows CUDA engine packages** for 0.2.16: they need Visual Studio 2022 Build Tools on the Windows box.
+- **The two Windows CUDA engine packages** for 0.2.16: they need Visual Studio 2022 Build Tools and the CUDA 13.0 and
+  12.9 toolkits on the Windows box (see "Before you start").
 - **The assembly and upload scripts** that `packaging/make_model_release.py` names (`check_sums_rc1.py`,
   `check_feeds_rc1.py`, `phaseA-tests/rel0211/…`). Nothing in this tree uploads an asset.
 

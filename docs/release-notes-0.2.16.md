@@ -27,8 +27,7 @@ packages are rebuilt at 0.1.62 because the names the engine reads for its own se
 
 ## Who this pre-release is for
 
-Windows 10 or 11, 64-bit, with an NVIDIA card whose driver runs CUDA 12 or CUDA 13, and about 2 GB of free disk for the
-engine. It is a pre-release: it is not the latest release, and its files sit under their tag, not under
+Windows 10 or 11, 64-bit, with an NVIDIA card whose driver runs CUDA 12 or CUDA 13. It is a pre-release: it is not the latest release, and its files sit under their tag, not under
 `releases/latest/download` (see [Updating](#updating)).
 
 ## What stays the same
@@ -83,13 +82,13 @@ offer (about two minutes); no preset is opened or changed by the update.
 
 ## What this pre-release contains
 
-- **The app and the Terminal for Windows x86_64:** `Nostroma-0.2.16-windows-x64-setup.exe` and its `.sig`. There is
-  no Linux x86_64 AppImage in this release.
-- **Control 0.1.62 for `windows-x86_64`** (`nostroma-control-0.1.62-windows-x86_64.zip`). There is no Control package
-  for Linux x86_64 or Linux ARM64 in this release.
+- **The app for Windows x86_64:** `Nostroma-0.2.16-windows-x64-setup.exe` and its `.sig`. The installer carries no
+  engine. There is no Linux x86_64 AppImage in this release.
+- **The Terminal for Windows x86_64:** Control 0.1.62, as `nostroma-control-0.1.62-windows-x86_64.zip`, the package
+  `install.ps1` unpacks as `nostroma`. There is no Control package for Linux x86_64 or Linux ARM64 in this release.
 - **Two engine packages at 0.1.62:** Windows x86_64 CUDA 13 and Windows x86_64 CUDA 12.
 - **The feed:** `nostroma-feed.json` and its `.sig`, plus `install-manifest.txt`, `install.ps1` and `SHA256SUMS.txt`.
 - **Not in this release:** the Linux, AMD, Intel Arc and ARM64 engines, the Linux installers, the Linux Control
-  packages, the two DFlash2 drafter packs (they are built again for 0.2.17), and the five frozen `dsv41` packages.
+  packages, the two DFlash2 drafter packs (they are built for 0.2.17), and the five frozen `dsv41` packages.
   This is the first release, so there is no earlier feed and nothing to carry: the feed is built with
   `--no-dsv41-carry`.
