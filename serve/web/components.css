@@ -97,7 +97,7 @@ a{color:var(--ns-accent-text);text-decoration:none} a:hover{text-decoration:unde
 /* buttons */
 .st-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:42px;padding:0 18px;border-radius:var(--ns-r-md);border:0;font:700 var(--ns-fs-md)/1 var(--ns-font);cursor:pointer;transition:background var(--ns-dur),transform 120ms}
 .st-btn:active{transform:translateY(1px)}
-.st-btn--primary{background:var(--ns-accent);color:var(--ns-accent-ink);box-shadow:0 6px 16px rgba(16,185,129,.24),inset 0 1px 0 rgba(255,255,255,.18)}
+.st-btn--primary{background:var(--ns-accent);color:var(--ns-accent-ink);box-shadow:0 6px 16px color-mix(in srgb,var(--ns-accent) 24%,transparent),inset 0 1px 0 rgba(255,255,255,.18)}
 .st-btn--primary:hover{background:var(--ns-accent-hover)}
 .st-btn--secondary{background:transparent;color:var(--ns-ink);border:1.5px solid var(--ns-line)}
 .st-btn--secondary:hover{background:var(--ns-surface-2)}
