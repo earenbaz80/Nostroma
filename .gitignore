@@ -126,3 +126,9 @@ node_modules/
 feed-key*.json
 tauri-updater*
 nostroma-keys/
+
+# Build and release output: RELEASE/ holds the signed installers and engine archives, out-* the staged
+# packages they were packed from. Neither is source.
+/RELEASE/
+/out-engine-*/
+/out-repack-*/
