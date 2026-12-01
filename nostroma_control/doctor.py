@@ -251,8 +251,14 @@ def inspect(config_path: Path | None, *, profile_id: str | None = None, live: bo
                        "reason": "device/driver compatibility needs a live probe on the target host"})
     for item in components:
         if item["status"] in ("missing", "invalid") and item["required"]:
-            report["issues"].append({"code": "COMPONENT_" + item["status"].upper(), "severity": "error",
-                                     "component": item["name"], "message": item.get("reason") or "required component unavailable"})
+            issue = {"code": "COMPONENT_" + item["status"].upper(), "severity": "error",
+                     "component": item["name"], "message": item.get("reason") or "required component unavailable"}
+            if item.get("path"):
+                issue["path"] = item["path"]
+                issue["kind"] = item.get("kind")
+                if item.get("reason"):
+                    issue["reason"] = item["reason"]
+            report["issues"].append(issue)
     access = _device_access_issue(cfg.get("backend"))
     if access:
         report["issues"].append(access)

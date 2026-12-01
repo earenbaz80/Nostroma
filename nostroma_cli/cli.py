@@ -603,11 +603,29 @@ def _models(a: argparse.Namespace) -> int:
         return _success(result, machine=a.output == "json", human="\n".join(lines))
     result = models.inspect(a.model_id, a.install_dir)
     item = result["model"]
-    return _success(result, machine=a.output == "json",
-                    human=f"{item['id']}: {item['component_status']}; engine compatibility unverified\n"
-                    f"Config: {item['source_config']}\n"
-                    f"Components: {len(result['components']['components'])}, "
-                    f"issues: {len(result['components']['issues'])}")
+    lines = [f"{item['id']}: {item['component_status']}; engine compatibility unverified",
+             f"Config: {item['source_config']}",
+             f"Components: {len(result['components']['components'])}, "
+             f"issues: {len(result['components']['issues'])}"]
+    lines.extend(_inspect_issue_lines(result["components"]))
+    return _success(result, machine=a.output == "json", human="\n".join(lines))
+
+
+def _inspect_issue_lines(report: dict) -> list[str]:
+    """One line per issue: the part, the path it asks for and why it cannot be used.
+
+    The counts alone said a run config was broken and not which path was: after the models folder was renamed from
+    `Strata Models` to `Nostroma Models`, the config kept the old name and every line of `models inspect` still
+    agreed the model was fine."""
+    lines = []
+    for issue in report.get("issues") or []:
+        name, path = issue.get("component"), issue.get("path")
+        if name and path:
+            what = "file" if str(issue.get("kind") or "").startswith("file") else "folder"
+            lines.append(f"  {name}  {path}  ({issue.get('reason') or what + ' not found'})")
+        elif issue.get("message"):
+            lines.append(f"  {str(name) + ': ' if name else ''}{issue['message']}")
+    return lines
 
 
 def _import_problem(plan: dict) -> str:
