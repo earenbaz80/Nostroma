@@ -20,6 +20,7 @@ import { SandboxConsole, useLiveLogs } from './SandboxConsole';
  * and every pane works against the host (the sandbox is an isolated frame).
  */
 const OPEN_EVENT = 'nostroma:open-workbench';
+const TOGGLE_EVENT = 'nostroma:toggle-workbench';
 const STORE_KEY = 'nostroma.workbench.v1';
 const SANDBOX_KEY = 'nostroma.workbench.sandbox.v1';
 const TERM_KEY = 'nostroma.workbench.terminal.v1';
@@ -197,6 +198,14 @@ export function Workbench() {
     return () => window.removeEventListener(OPEN_EVENT, show);
   }, []);
 
+  /* The same button twice: the first press opens the dock, the second puts it
+     away and leaves the conversation with the room it had. */
+  useEffect(() => {
+    const flip = () => setOpen(value => !value);
+    window.addEventListener(TOGGLE_EVENT, flip);
+    return () => window.removeEventListener(TOGGLE_EVENT, flip);
+  }, []);
+
   /* The project's page can appear while the dock is shut: the conversation writes
      it, or another program does. The folder is looked at every couple of seconds
      only while the dock is closed and the project is followed, so the moment a
@@ -276,8 +285,8 @@ export function Workbench() {
   if (!open || hidden) return null;
 
   return <aside className="workbench" aria-label={tr('Workbench')} id="workbench" ref={rail}>
-    {/* The dock's own edge: dragging it left widens the panel. Hidden by the
-        stylesheet below 1200px, where the panel is a full-height drawer. */}
+    {    /* The dock's own edge: dragging it left widens the panel. Hidden by the
+        stylesheet below 1024px, where the panel is a full-height drawer. */}
     <div
       className="workbench__resize"
       role="separator"

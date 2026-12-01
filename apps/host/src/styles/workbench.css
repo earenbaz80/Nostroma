@@ -17,7 +17,7 @@
    does. That is why a saved width (or the first drag) looked ignored until
    `transition: none` was forced. The dock's column is dragged, not animated, so
    with the dock on the rail snaps and the width lands where it was set. */
-@media (min-width: 1200px) {
+@media (min-width: 1024px) {
   .app:has(> .workbench) {
     grid-template-columns: var(--ns-nav-w) minmax(0, 1fr) var(--workbench-w, clamp(360px, 26vw, 460px));
     transition: none;
@@ -76,9 +76,10 @@
 [data-workbench-resizing='true'] * { cursor: col-resize !important; user-select: none !important; }
 [data-workbench-resizing='true'] .workbench iframe { pointer-events: none; }
 
-@media (max-width: 1199px) {
+@media (max-width: 1023px) {
   /* A drawer, not a column: its width is the window's, so there is no edge to
-     drag. */
+     drag. It never covers the conversation on a desktop window: below 1024px the
+     chat would have no floor left beside the sidebar. */
   .workbench {
     position: fixed;
     z-index: 40;
