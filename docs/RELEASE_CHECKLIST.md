@@ -96,10 +96,17 @@ then package and sign the folder:
    leaves out are not counted. Measured on 0.2.16, before this: one extra byte in the staged `serve/web/tokens.css` still
    printed `installer ok` and exited 0.
 
-   `nostroma.py`, `nostroma_control` and `nostroma_cli` are not compared yet: they land in the bundle as they are in the
-   source (0 of 88, 38 and 1 files differ on this machine), so the same comparison would work, but `tools/` is filtered to
-   the installer's list (28 of 509 files) and the check has to take that list from `packaging/package_terminal.py` rather
-   than walk the source. Until then, `npm test` in `apps/host` and `git status serve nostroma_control` are the eyes on them.
+   The rest of what the bundle copies is compared the same way: `serve/` (the page included), `nostroma_control/`,
+   `nostroma_cli/`, `nostroma.py`, `data/`, `setup.py`, `ref/load.py` and `third_party/nostroma-gguf-py`. The lists come
+   from `packaging/package_terminal.py` (`INSTALLER_DATA`, `INSTALLER_FILES`, `INSTALLER_THIRD_PARTY`), so a file added to
+   one of them is followed without editing the check.
+
+   `tools/` is not walked (500+ files) and neither is `metal/tools`: the check asks `packaging/package_terminal.py` for the
+   modules staging copies (`TOOLS_SUBSET`, `INSTALLER_TOOLS`, `INSTALLER_SCRIPTS`, `INSTALLER_METAL_TOOLS` and `setup.py`'s
+   own imports, transitively, 28 tools files on 0.2.16), and a module the list dropped and the bundle kept fails as left
+   behind.
+
+   Not compared: the bundled interpreter and the wheels, which are pinned and lock-hashed when they are fetched.
 
    Use `--format zip` for `windows-x86_64`. Every Control package in one feed must carry the same version; this release
    builds 0.1.62 for all three platforms, including `linux-aarch64`.
