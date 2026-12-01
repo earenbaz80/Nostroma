@@ -3,9 +3,9 @@
   "keys": [
     {
       "alg": "ed25519",
-      "key_id": "5d1bc23abbeffd0d",
-      "public": "KjnXZB0T1r3dmBNot8h+c4rTicRtllg1LH9fUlTw4ZY="
+      "key_id": "b8b0027a10da6fb6",
+      "public": "pVYRAOqJvujv1Thpuj7a+R/I1EIOgUszvG37seHo5FM="
     }
   ],
-  "app_minisign_public": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI2QjA5OTk5MDU1MjFGNUUKUldSZUgxSUZtWm13dHNGRU40N2xOUjdZZGpvcGl0NTB2WGxnS3VTc2RlakpSbnBxUkxndHNFY0oK"
+  "app_minisign_public": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdCQjM5NUVFNjhFOUZDMTUKUldRVi9PbG83cFd6ZXp4ZWZYcXlFL2hBVTB4RDh4Mm1NckY0MjV6THNsYXNGM1FCR1h3bXIzNWIK"
 }
