@@ -211,6 +211,10 @@ publishes it.
    `verify-feed` reads the feed the way a client does: signature, channel, expiry, sequence, and that Control keeps every
    model entry. It exits 3 when Control would drop one.
 
+   Check that the app entry points at the tag: `grep -o '"url": "[^"]*"' RELEASE/app/latest.json` must show
+   `/releases/download/v0.2.16/`. An entry written without `--url` carries `/releases/latest/download/` instead, and
+   that address does not resolve while 0.2.16 is a pre-release, so the app would never see the update.
+
 8. **Assemble and upload.** Copy `packaging/install.ps1` into the folder (leave `install.sh` out this time), add the
    engine packages, the Control zip, the installer, the `.sig` files, the feed and `install-manifest.txt` — leave
    `RELEASE/app/latest.json` out — then check the folder against the manifest and write the sums:
