@@ -54,6 +54,28 @@ class InspectNamesTheMissingPaths(unittest.TestCase):
                          [("pack", str(self.pack)), ("native", str(self.shard)), ("ple-gguf", str(self.ple))])
         self.assertEqual([issue["kind"] for issue in issues], ["directory", "file", "file"])
 
+    def test_a_scaled_path_names_the_file_without_its_scale(self):
+        from nostroma_control import models
+        vector = self.old / "vectors" / "tone.bin"
+        config = json.loads(self.config.read_text(encoding="utf-8"))
+        config["args"] += ["--control-vector-scaled", f"{vector}:1.5"]
+        self.config.write_text(json.dumps(config), encoding="utf-8")
+        issues = models.inspect("iq3_s", str(self.install))["components"]["issues"]
+        self.assertEqual([(i["component"], i["path"], i["kind"], i["reason"])
+                          for i in issues if i["component"] == "control-vector-scaled"],
+                         [("control-vector-scaled", str(vector), "file", "file not found")])
+
+    def test_an_empty_engine_file_says_it_is_empty(self):
+        from nostroma_cli import cli
+        self.engine.write_bytes(b"")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cli.main(["models", "inspect", "iq3_s", "--install-dir", str(self.install)])
+        text = out.getvalue()
+        self.assertEqual(code, 0, text)
+        self.assertIn(f"engine  {self.engine}  (file is empty)", text)
+        self.assertNotIn(f"engine  {self.engine}  (folder not found)", text)
+
     def test_the_human_output_names_the_stale_folder(self):
         from nostroma_cli import cli
         out = io.StringIO()
