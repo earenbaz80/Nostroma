@@ -20,7 +20,7 @@ import { setLanguage, setWhileBusy, type Theme } from '../lib/store';
 import { resetAppearance, setApprovalNotify, setDoneSound, setElectricity } from '../lib/store';
 import { resetBindings, useBindings } from '../lib/shortcut-bindings';
 import { DEFAULT_CONTENT_FS, DEFAULT_UI_SCALE } from '../lib/default-sizes';
-import { CONTENT_FONT_RANGE, setContentFontSize, setDensity, setFocus, setMotion, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection } from '../lib/store';
+import { CONTENT_FONT_RANGE, setContentFontSize, setCrt, setDensity, setFocus, setMotion, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection } from '../lib/store';
 import { setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 const PANELS = [{ name: 'Appearance', icon: 'sun', sections: ['General', 'Reading & focus'] }, { name: 'Models', icon: 'models', sections: [] }, { name: 'Tools', icon: 'tool', sections: [] }, { name: 'GitHub', icon: 'branch', sections: [] }, { name: 'Storage', icon: 'disk', sections: ['Storage'] }, { name: 'Engine', icon: 'engine', sections: [] }, { name: 'Server', icon: 'link', sections: [] }, { name: 'About', icon: 'info', sections: ['About', 'Update', 'Privacy'] }] as const;
 const THEME_OPTIONS: { value: Theme; label: string }[] = [
@@ -81,6 +81,7 @@ export function SettingsScreen() {
         { section: 'Reading & focus', label: 'Spacing', hint: 'Comfortable spacing by default.', aliases: 'density comfortable compact', control: <Select value={prefs.density} ariaLabel={tr("Interface spacing")} options={[{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]} onChange={setDensity}/> },
         { section: 'Reading & focus', label: 'Motion', hint: 'Reduced motion also disables smooth scrolling.', aliases: 'animation system full reduced', control: <Select value={prefs.motion} ariaLabel={tr("Motion")} options={[{ value: 'system', label: 'Follow system' }, { value: 'full', label: 'Full' }, { value: 'reduced', label: 'Reduced' }]} onChange={setMotion}/> },
         { section: 'Reading & focus', label: 'Transparency', hint: 'Translucent controls or solid surfaces. Text stays opaque.', aliases: 'blur glass liquid opaque translucent', control: <Select value={prefs.transparency} ariaLabel={tr("Transparency")} options={[{ value: 'translucent', label: 'Translucent' }, { value: 'opaque', label: 'Opaque' }]} onChange={setTransparency}/> },
+        { section: 'Reading & focus', label: 'CRT effect', hint: 'Scanlines and a soft vignette over the whole window, in every theme. On by default.', aliases: 'crt scanlines vignette retro monitor texture phosphor noise', control: <button className="st-toggle" role="switch" aria-checked={prefs.crt} aria-label={tr("CRT effect")} onClick={() => setCrt(!prefs.crt)}/> },
         { section: 'Reading & focus', label: 'Focus reading', hint: 'Hides navigation in chat. Settings stays open above the conversation.', aliases: 'distraction quiet', control: <button className="st-toggle" role="switch" aria-checked={prefs.focus} aria-label={tr("Focus reading")} onClick={() => setFocus(!prefs.focus)}/> },
         { section: 'Reading & focus', label: 'Show Nono', hint: 'The assistant beside the composer, with two eyes that follow the work and hand over one tip at a time.', aliases: 'nono assistant eyes hide show mascot avatar companion', control: <ShowNonoSetting /> },
         { section: 'Reading & focus', label: 'Quiet Nono', hint: 'Nono stays still — no blinking, no looking around, and no breathing while an answer arrives.', aliases: 'nono still motion blink wander animation quiet resting', control: <QuietNonoSetting /> },
@@ -95,6 +96,7 @@ export function SettingsScreen() {
         : label === 'Spacing' ? prefs.density !== 'comfortable'
         : label === 'Motion' ? prefs.motion !== 'system'
         : label === 'Transparency' ? prefs.transparency !== 'translucent'
+        : label === 'CRT effect' ? !prefs.crt
         : label === 'Focus reading' ? prefs.focus
         : label === 'Sound when work finishes' ? prefs.doneSound
         : label === 'Notify me when Nostroma needs an answer' ? prefs.approvalNotify

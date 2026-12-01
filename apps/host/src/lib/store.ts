@@ -99,6 +99,8 @@ export interface AppState {
   motion: 'system' | 'full' | 'reduced';
   /** Translucent materials, or flat surfaces for anyone who prefers them. */
   transparency: 'translucent' | 'opaque';
+  /** The CRT texture over the whole window (scanlines and a vignette): on unless turned off in Settings. */
+  crt: boolean;
   /** Chrome scale, independent of the conversation's reading size. */
   uiScale: number;
   /** Price of one kWh for the Monitor's cost line (0 = not set) and the currency the person picked instead of the detected one ('' = automatic) (#3628). */
@@ -186,6 +188,7 @@ export interface Prefs {
   density: 'comfortable' | 'compact';
   motion: 'system' | 'full' | 'reduced';
   transparency: 'translucent' | 'opaque';
+  crt: boolean;
   uiScale: number;
   electricityPrice: number;
   electricityCurrency: string;
@@ -210,6 +213,7 @@ const PREFS_DEFAULTS: Prefs = {
   density: 'comfortable',
   motion: 'system',
   transparency: 'translucent',
+  crt: true,
   uiScale: DEFAULT_UI_SCALE,
   electricityPrice: 0,
   electricityCurrency: '',
@@ -296,6 +300,8 @@ function loadPrefs(): Prefs {
         electricityCurrency: typeof parsed.electricityCurrency === 'string' && /^[A-Za-z]{3}$/.test(parsed.electricityCurrency) ? parsed.electricityCurrency.toUpperCase() : '',
         doneSound: parsed.doneSound === true,
         approvalNotify: parsed.approvalNotify === true,
+        /* On by default, and on for a blob written before this setting existed: only an explicit false turns it off. */
+        crt: parsed.crt !== false,
         whileBusy: validWhileBusy(parsed.whileBusy) ? parsed.whileBusy : 'wait',
       };
     } catch {
@@ -343,6 +349,7 @@ let state: AppState = {
   density: prefs.density,
   motion: prefs.motion,
   transparency: prefs.transparency,
+  crt: prefs.crt,
   uiScale: prefs.uiScale,
   electricityPrice: prefs.electricityPrice,
   electricityCurrency: prefs.electricityCurrency,
@@ -620,6 +627,10 @@ function applyPrefs() {
   // "translucent" is the default, so the attribute only appears when it is off.
   if (state.transparency === 'opaque') root.dataset.transparency = 'opaque';
   else delete root.dataset.transparency;
+
+  // The CRT texture is on by default, so only its absence is written.
+  if (state.crt) delete root.dataset.crt;
+  else root.dataset.crt = 'off';
 }
 
 function savePrefs() {
@@ -636,6 +647,7 @@ function savePrefs() {
     density: state.density,
     motion: state.motion,
     transparency: state.transparency,
+    crt: state.crt,
     uiScale: state.uiScale,
     electricityPrice: state.electricityPrice,
     electricityCurrency: state.electricityCurrency,
@@ -720,6 +732,7 @@ export function resetAppearance() {
     density: PREFS_DEFAULTS.density,
     motion: PREFS_DEFAULTS.motion,
     transparency: PREFS_DEFAULTS.transparency,
+    crt: PREFS_DEFAULTS.crt,
     uiScale: PREFS_DEFAULTS.uiScale,
   });
   savePrefs();
@@ -756,6 +769,12 @@ export function setMotion(motion: 'system' | 'full' | 'reduced') {
 
 export function setTransparency(transparency: 'translucent' | 'opaque') {
   set({ transparency });
+  savePrefs();
+}
+
+/** The CRT texture over the window: scanlines and a vignette, on by default. */
+export function setCrt(crt: boolean) {
+  set({ crt });
   savePrefs();
 }
 

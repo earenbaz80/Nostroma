@@ -3613,5 +3613,7 @@
   "s9276": "Bewegung und Materialien",
   "s9277": "Alle Einstellungen zurücksetzen",
   "s9278": "Alle Einstellungen zurücksetzen?",
-  "s9279": "Sprache, Darstellung, Lesen, Ton, Benachrichtigungen, Infobereich, Port, Strompreis und Tastenkürzel kehren zu ihren Standardwerten zurück. Chats, Modelle und API-Schlüssel bleiben unberührt, und deine Datenschutzwahl bleibt erhalten."
+  "s9279": "Sprache, Darstellung, Lesen, Ton, Benachrichtigungen, Infobereich, Port, Strompreis und Tastenkürzel kehren zu ihren Standardwerten zurück. Chats, Modelle und API-Schlüssel bleiben unberührt, und deine Datenschutzwahl bleibt erhalten.",
+  "s9280": "CRT-Effekt",
+  "s9281": "Scanlinien und eine weiche Vignette über das ganze Fenster, in jedem Thema. Standardmäßig an."
 }

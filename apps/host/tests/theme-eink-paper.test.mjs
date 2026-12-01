@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-/* The skin's promise, as CSS: e-ink is paper. No scanline or vignette, no pane
-   of glass, no map under the page. Each of those is a token the rest of the app
-   reads, so a refactor that puts a value back here brings the texture back
-   everywhere at once and nothing else in the suite would notice.
+/* The skin's promise, as CSS: e-ink is paper. The CRT texture is the one every
+   theme carries, drawn here in ink; no pane of glass, no map under the page.
+   Each of those is a token the rest of the app reads, so a refactor that puts a
+   value back here changes the skin everywhere at once and nothing else in the
+   suite would notice.
 
    Written against the sheet rather than the browser: these are token
    declarations, and a headless pass would need a browser for three values. */
@@ -35,12 +36,13 @@ test('the E-ink block exists and owns the skin tokens', () => {
   assert.equal(eink.get('ns-bg'), '#f4f4ef');
 });
 
-test('E-ink turns the CRT texture off instead of tinting it', () => {
+test('E-ink keeps the CRT texture, in ink instead of phosphor', () => {
   /* body::after paints a repeating scanline from --ns-crt-line and a falloff
-     from --ns-crt-vignette. Transparent is what switches both off for this skin;
-     a colour of any alpha, however faint, puts the phosphor back on paper. */
-  assert.equal(eink.get('ns-crt-line'), 'transparent');
-  assert.equal(eink.get('ns-crt-vignette'), 'transparent');
+     from --ns-crt-vignette. Every theme carries the texture; paper draws it in
+     the page's own ink at a low alpha rather than switching it off. Transparent
+     here would make e-ink the one theme without the skin's texture. */
+  assert.equal(eink.get('ns-crt-line'), 'rgba(16, 16, 16, 0.06)');
+  assert.equal(eink.get('ns-crt-vignette'), 'rgba(16, 16, 16, 0.10)');
 });
 
 test('the sidebar is paper, not a pane of glass', () => {

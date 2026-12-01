@@ -3613,5 +3613,7 @@
   "s9276": "Movimento e materiais",
   "s9277": "Repor todas as definições",
   "s9278": "Repor todas as definições?",
-  "s9279": "O idioma, a aparência, a leitura, o som, as notificações, a bandeja, a porta, o preço da eletricidade e os atalhos voltam aos valores de origem. Os chats, os modelos e as chaves de API não são alterados, e a sua escolha de privacidade mantém-se."
+  "s9279": "O idioma, a aparência, a leitura, o som, as notificações, a bandeja, a porta, o preço da eletricidade e os atalhos voltam aos valores de origem. Os chats, os modelos e as chaves de API não são alterados, e a sua escolha de privacidade mantém-se.",
+  "s9280": "Efeito CRT",
+  "s9281": "Linhas de varredura e uma vinheta suave sobre toda a janela, em todos os temas. Ativado por padrão."
 }
