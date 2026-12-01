@@ -8,7 +8,7 @@ uploads anything by itself.
 
 - **The two private keys**, on the release PC only: `feed-key.json` (ed25519, for the update feed and the engine
   packages) and `tauri-updater.key` (minisign, for the app updater). Their public halves are already in the tree:
-  `nostroma_control/update_keys.json` (key id `5d1bc23abbeffd0d`) and `apps/desktop/src-tauri/tauri.conf.json`. No key
+  `nostroma_control/update_keys.json` (key id `b8b0027a10da6fb6`) and `apps/desktop/src-tauri/tauri.conf.json`. No key
   belongs in this repository.
 - **The build boxes.** An engine package is built on the system it runs on: Linux x86_64 (CUDA 12 and 13, one HIP
   package per card family, SYCL), Linux aarch64 (DGX Spark), and Windows x86_64 (CUDA and HIP).
@@ -24,7 +24,7 @@ uploads anything by itself.
 | `install.sh` | `install-manifest.txt`; the line for `linux-x86_64` or `linux-aarch64`; that Control package; `nostroma-feed.json` and its `.sig` | "this release has no Terminal for <platform>", or the signature check refuses the release |
 | `install.ps1` | The same for `windows-x86_64`, unpacked with `Expand-Archive` (a `.zip`) | The same |
 | `nostroma update` | `nostroma-feed.json` and its `.sig` (`nostroma-feed-linux-aarch64.json` on Linux ARM64) | A 404, or a feed that does not verify |
-| The app | Nothing: its own updater is off in this build (no endpoint and no key in `tauri.conf.json`) | The app never checks |
+| The app | Nothing: its own updater is off in this build (no endpoint in `tauri.conf.json`; the `pubkey` is there, the check is not) | The app never checks |
 | `UPDATE.bat`, `update.sh` | Nothing of their own: they run `git pull` and `setup.py --update`, which asks the signed feed for this PC's engine (`engine_from_feed`) | Since 0.2 there are no flat `nostroma-windows-x64.zip` assets; these two need the signed feed |
 
 ## The assets
