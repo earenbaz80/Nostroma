@@ -204,12 +204,14 @@ publishes it.
 7. **Verify.** Before uploading anything:
 
    ```sh
-   python packaging/feed_tool.py verify-feed RELEASE --pub feed-key.pub.json
+   python packaging/feed_tool.py verify-feed RELEASE --pub nostroma_control/update_keys.json
    python tools/release_manifest.py --check
    ```
 
    `verify-feed` reads the feed the way a client does: signature, channel, expiry, sequence, and that Control keeps every
-   model entry. It exits 3 when Control would drop one.
+   model entry. It exits 3 when Control would drop one. The key it takes is the public half the repository carries,
+   `nostroma_control/update_keys.json`; the `feed-key.pub.json` that `keygen` writes sits next to the private key,
+   offline, and is not in the repository.
 
    Check that the app entry points at the tag: `grep -o '"url": "[^"]*"' RELEASE/app/latest.json` must show
    `/releases/download/v0.2.16/`. An entry written without `--url` carries `/releases/latest/download/` instead, and
