@@ -4,6 +4,7 @@ import { skillDescription as descriptionOf, skillName as nameOf, skillRows } fro
 import { useState } from 'react';
 import { Btn, Dialog, Empty, Icon, IconBtn, Select, ErrorNotice } from '../components/ui';
 import { SkillHelp } from '../components/SkillHelp';
+import { CommunitySkills } from '../components/CommunitySkills';
 import { Screen } from '../components/layout';
 import { api } from '../lib/client';
 import { pageIsOnThisComputer, postWithFolderFallback } from '../lib/folder-pick';
@@ -18,6 +19,7 @@ export function SkillsScreen() {
     const [pending, setPending] = useState<string | null>(null);
     const [error, setError] = useState('');
     const [tab, setTab] = useState<'details' | 'instructions'>('details');
+    const [community, setCommunity] = useState(false);
     const [editing, setEditing] = useState<Skill | null>(null);
     const [triggers, setTriggers] = useState('');
     const { visible, visibleRecommended, searching, hasResults } = skillRows(skills, query);
@@ -74,7 +76,8 @@ export function SkillsScreen() {
         await editSkill(editing.id, { name: editing.name.trim(), description: editing.description.trim(), body: editing.body, triggers: triggers.split(',').map(t => t.trim()).filter(Boolean), enabled: editing.enabled, onlyIn: editing.onlyIn ?? null });
         setEditing(null);
     }
-    return <Screen title={tr("Skills")} titleDetail={tr("Manage your skills library")} actions={<><Btn icon="plus" variant="primary" disabled={!!pending} onClick={openNew}>{tr("New skill")}</Btn><Btn icon="folder-plus" disabled={!!pending} onClick={() => void action('add', add)}>{tr("Add skill")}</Btn><input className="st-input skills-header-search" type="search" aria-label={tr("Search skills")} placeholder={tr("Search skills…")} value={query} onChange={e => setQuery(e.target.value)}/><IconBtn name="refresh" title={tr("Refresh skills")} disabled={!!pending} onClick={() => void action('refresh', loadSkills)}/></>}>
+    return <Screen title={tr("Skills")} titleDetail={tr("Manage your skills library")} actions={<><Btn icon="plus" variant="primary" disabled={!!pending} onClick={openNew}>{tr("New skill")}</Btn><Btn icon="download" disabled={!!pending} onClick={() => setCommunity(true)}>{tr("Community")}</Btn><Btn icon="folder-plus" disabled={!!pending} onClick={() => void action('add', add)}>{tr("Add skill")}</Btn><input className="st-input skills-header-search" type="search" aria-label={tr("Search skills")} placeholder={tr("Search skills…")} value={query} onChange={e => setQuery(e.target.value)}/><IconBtn name="refresh" title={tr("Refresh skills")} disabled={!!pending} onClick={() => void action('refresh', loadSkills)}/></>}>
+    <CommunitySkills open={community} onClose={() => setCommunity(false)}/>
     <div className="skills-page">{tr(error && !editing ? <ErrorNotice message={error} action={tr("Retry")} onRetry={() => void action('refresh', loadSkills)}/> : null)}
       {visibleRecommended.length > 0 ? <section className="skill-group" aria-label={tr("Recommended skills")}>
         <h3 className="h4">{tr("Recommended skills")}</h3>

@@ -330,6 +330,59 @@ add(en="Add this profile",
     ru="Добавить этот профиль", pt="Adicionar este perfil", ko="이 프로필 추가", fr="Ajouter ce profil")
 
 
+
+add(en="Community", zh="社区", ja="コミュニティ", de="Gemeinschaft", es="Comunidad",
+    ru="Сообщество", pt="Comunidade", ko="커뮤니티", fr="Communauté")
+add(en="Community skills", zh="社区技能", ja="コミュニティのスキル", de="Community-Skills", es="Skills de la comunidad",
+    ru="Навыки сообщества", pt="Skills da comunidade", ko="커뮤니티 스킬", fr="Skills de la communauté")
+add(en="Copies a folder from GitHub into your skills folder. A skill is instructions the model reads; nothing here runs by itself.",
+    zh="从 GitHub 复制一个文件夹到你的技能文件夹。技能是模型阅读的说明；这里不会自行运行任何东西。",
+    ja="GitHub からフォルダーをスキルのフォルダーにコピーします。スキルはモデルが読む指示です。ここで何かが自動で実行されることはありません。",
+    de="Kopiert einen Ordner von GitHub in deinen Skill-Ordner. Ein Skill sind Anweisungen, die das Modell liest; hier läuft nichts von selbst.",
+    es="Copia una carpeta de GitHub a tu carpeta de skills. Una skill son instrucciones que el modelo lee; aquí nada se ejecuta solo.",
+    ru="Копирует папку с GitHub в папку навыков. Навык — это инструкции, которые читает модель; ничего здесь само не запускается.",
+    pt="Copia uma pasta do GitHub para a sua pasta de skills. Uma skill são instruções que o modelo lê; nada aqui é executado sozinho.",
+    ko="GitHub에서 폴더를 스킬 폴더로 복사합니다. 스킬은 모델이 읽는 지시문이며, 여기서 무엇도 저절로 실행되지 않습니다.",
+    fr="Copie un dossier de GitHub dans votre dossier de skills. Une skill est un texte d'instructions que le modèle lit ; rien ici ne s'exécute tout seul.")
+add(en="Search community skills", zh="搜索社区技能", ja="コミュニティのスキルを検索", de="Community-Skills durchsuchen", es="Buscar skills de la comunidad",
+    ru="Поиск навыков сообщества", pt="Buscar skills da comunidade", ko="커뮤니티 스킬 검색", fr="Rechercher des skills de la communauté")
+add(en="Search GitHub", zh="搜索 GitHub", ja="GitHub を検索", de="GitHub durchsuchen", es="Buscar en GitHub",
+    ru="Поиск на GitHub", pt="Buscar no GitHub", ko="GitHub 검색", fr="Chercher sur GitHub")
+add(en="Searching GitHub…", zh="正在搜索 GitHub…", ja="GitHub を検索中…", de="GitHub wird durchsucht…", es="Buscando en GitHub…",
+    ru="Ищу на GitHub…", pt="Buscando no GitHub…", ko="GitHub 검색 중…", fr="Recherche sur GitHub…")
+add(en="From GitHub", zh="来自 GitHub", ja="GitHub から", de="Von GitHub", es="Desde GitHub",
+    ru="С GitHub", pt="Do GitHub", ko="GitHub에서", fr="Depuis GitHub")
+add(en="Installs every folder in the repository that holds a SKILL.md, newest files as they are today.",
+    zh="安装仓库中每个含 SKILL.md 的文件夹，文件按今天的最新内容获取。",
+    ja="リポジトリ内の SKILL.md を含むフォルダーをすべてインストールします。ファイルは今日の最新の内容です。",
+    de="Installiert jeden Ordner des Repositorys mit einer SKILL.md, mit den Dateien von heute.",
+    es="Instala cada carpeta del repositorio que tenga un SKILL.md, con los archivos tal como están hoy.",
+    ru="Устанавливает каждую папку репозитория с SKILL.md — файлы в том виде, в каком они сегодня.",
+    pt="Instala cada pasta do repositório que tenha um SKILL.md, com os arquivos como estão hoje.",
+    ko="저장소에서 SKILL.md가 있는 모든 폴더를 오늘 기준 파일로 설치합니다.",
+    fr="Installe chaque dossier du dépôt qui contient un SKILL.md, avec les fichiers tels qu'ils sont aujourd'hui.")
+add(en="No description.", zh="没有描述。", ja="説明はありません。", de="Keine Beschreibung.", es="Sin descripción.",
+    ru="Без описания.", pt="Sem descrição.", ko="설명 없음.", fr="Pas de description.")
+add(en="No repository matched.", zh="没有匹配的仓库。", ja="一致するリポジトリはありません。", de="Kein Repository passt.", es="Ningún repositorio coincide.",
+    ru="Ни один репозиторий не подошёл.", pt="Nenhum repositório corresponde.", ko="일치하는 저장소가 없습니다.", fr="Aucun dépôt ne correspond.")
+add(en="No skill matched.", zh="没有匹配的技能。", ja="一致するスキルはありません。", de="Kein Skill passt.", es="Ninguna skill coincide.",
+    ru="Ни один навык не подошёл.", pt="Nenhuma skill corresponde.", ko="일치하는 스킬이 없습니다.", fr="Aucune skill ne correspond.")
+add(en="Install", zh="安装", ja="インストール", de="Installieren", es="Instalar",
+    ru="Установить", pt="Instalar", ko="설치", fr="Installer")
+add(en="Installing…", zh="正在安装…", ja="インストール中…", de="Wird installiert…", es="Instalando…",
+    ru="Устанавливаю…", pt="Instalando…", ko="설치 중…", fr="Installation…")
+add(en="Plugin", zh="插件", ja="プラグイン", de="Erweiterung", es="Complemento",
+    ru="Плагин", pt="Complemento", ko="플러그인", fr="Extension")
+add(en="Plugins", zh="插件", ja="プラグイン", de="Erweiterungen", es="Complementos",
+    ru="Плагины", pt="Complementos", ko="플러그인", fr="Extensions")
+add(en="Skill installed", zh="技能已安装", ja="スキルをインストールしました", de="Skill installiert", es="Skill instalada",
+    ru="Навык установлен", pt="Skill instalada", ko="스킬 설치됨", fr="Skill installée")
+add(en="{0} is in the Skills list.", zh="{0} 已在技能列表中。", ja="{0} がスキル一覧にあります。", de="{0} steht jetzt in der Skill-Liste.", es="{0} está en la lista de skills.",
+    ru="{0} теперь в списке навыков.", pt="{0} está na lista de skills.", ko="{0}이(가) 스킬 목록에 있습니다.", fr="{0} est dans la liste des skills.")
+add(en="Checked list from", zh="清单来自", ja="確認済みリスト:", de="Geprüfte Liste von", es="Lista revisada de",
+    ru="Проверенный список:", pt="Lista revisada de", ko="검증된 목록:", fr="Liste vérifiée :")
+
+
 def only_once(texts):
     """Stops, writing nothing, if a new English string already lives in another English set: that would be the same sentence under a second id, and the
     two then drift apart (that is how s1150/fx157 and s3273/fxpr1 happened). Texts this file already carries are its own and are not checked."""
