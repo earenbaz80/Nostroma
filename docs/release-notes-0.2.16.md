@@ -54,6 +54,13 @@ offer (about two minutes); no preset is opened or changed by the update.
   and the IQ3_S pack wrote 128 tokens at 28.95, first token in 4.9 seconds after reading 46.84 GiB from the SSD.
   Both runs read weights the earlier tree run had already left in the file cache, so their first token came sooner
   than a cold start does.
+- **The CUDA 12 package ran on a card too.** The `nostroma.exe` inside
+  `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` generated on the same RTX 5060 Ti (compute capability
+  12.0) and exited 0 on each run: the IQ3_XXS pack wrote 128 tokens at 30.17 tokens a second after reading 39.97 GiB
+  at 3.02 GiB/s, and IQ3_S wrote 128 tokens at 22.92 after 46.84 GiB at 2.97 GiB/s; the first token came 20.3 and
+  20.2 seconds in, from a cold file cache. That package's `BUILD.json` lists archs 60 to 89 and PTX, so it carries
+  no sm_120 code. The CUDA 13 runs drafted windows of up to 4 tokens and the CUDA 12 runs up to 8, so the two sets
+  of numbers are not a like-for-like comparison.
 - An earlier run used the tree build, not the package. `engine/nostroma.exe`, 48,905,216 bytes, sha256
   `2bf700d3d0dd0fc2e185a27dcac78c24b3d3fdeec1b44303831f6b252f69ff89`, also reports engine 0.1.62 and wrote on the same
   card: IQ3_XXS 32 tokens at 20.67 tokens a second and 128 at 36.57, IQ3_S 128 at 32.13, with the first token 21.4
@@ -67,9 +74,10 @@ offer (about two minutes); no preset is opened or changed by the update.
 
 ## What was not measured
 
-- **The CUDA 12 package has not started on a card.** It was built from this tree, and it was checked against its own
-  manifest (every file's SHA-256 and size) and against the libraries its programs import, but it was not started. The
-  engine tests, the settings probe and the HIP build listed above come from 0.1.61 builds of the same tree.
+- **The CUDA 12 package ran twice, on one card.** One greedy run of 128 tokens per pack with `--spec 6`, on an RTX
+  5060 Ti (compute capability 12.0): no card from the archs its `BUILD.json` lists (60 to 89) ran it, it was not
+  started a second time, and no quality check was made. The engine tests, the settings probe and the HIP build listed
+  above come from 0.1.61 builds of the same tree.
 - **Nothing ran on Linux, AMD, Intel Arc or ARM64.** No package for those systems is in this release, so there is
   nothing to measure for them here; they are built for 0.2.17.
 - **No install from the published page.** The installer was built and signed on disk, not downloaded back from the
