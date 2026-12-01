@@ -13,6 +13,7 @@ qualify every GPU, model or feature on its platform.
 | --- | --- |
 | Build the desktop app | [Desktop app](#desktop-app) |
 | Build an engine package | [ENGINE-COMPONENT.md](ENGINE-COMPONENT.md#building-a-package) |
+| Check the Windows build toolchain (Visual Studio, CUDA, CMake, Ninja) | [The Windows build toolchain](#the-windows-build-toolchain) |
 | Carry an engine and a model to a PC with no internet | [docs/OFFLINE.md](../docs/OFFLINE.md) |
 | Build the Terminal archive | [The Terminal archive](#the-terminal-archive) |
 | Sign and publish a release | [UPDATES.md](UPDATES.md#releasing) |
@@ -100,6 +101,40 @@ another make of card is left alone and the PC is told which download to get), pu
 left-over copies once those same engines are complete in the store. Settings > Engine (`nostroma_control/engine_library.py`)
 then lists what was installed and switches between them, with no new download. App updates stay engine-less and one size for
 every card.
+
+## The Windows build toolchain
+
+An engine build on Windows needs Visual Studio with the C++ x64 tools, the CUDA toolkit of each variant, CMake 3.24 or
+newer and Ninja. `packaging/toolchain_windows.py` answers whether this machine has them, and installs the ones it can:
+
+```sh
+py -3 packaging\toolchain_windows.py --check
+py -3 packaging\toolchain_windows.py --check --tools D:\cuda-installers\tools --output json
+py -3 packaging\toolchain_windows.py --install --installers D:\cuda-installers     # administrator for VS and CUDA
+```
+
+What it reads, and the four things it was written for:
+
+- **Visual Studio.** `vswhere.exe` is asked for every instance with
+  `Microsoft.VisualStudio.Component.VC.Tools.x86.x64`, and each one is confirmed on disk
+  (`VC\Auxiliary\Build\vcvars64.bat` and `VC\Tools\MSVC\*\bin\Hostx64\x64\cl.exe`). It does not take `-latest`: on
+  the 0.2.16 box that answered the Visual Studio 2026 Build Tools while the release's toolchain is 2022
+  (`C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools`, 17.14.37906.3). The 2022 instance is preferred,
+  another usable one is accepted with a note, and `--require-2022` refuses it.
+- **CUDA, one line per version** (default: the versions `build_cuda_windows.py` builds). Only a toolkit whose
+  `nvcc --version` names that release passes, so a 13.5 on `CUDA_PATH` does not stand in for 13.0. An `nvcc` without
+  `nvvm\bin\cicc.exe` fails with the subpackage named: CUDA 13 ships the compiler's back end as `nvvm_13.0`, and a build
+  that installed only `nvcc_13.0` stopped at the first compile with `The system cannot find the path specified`.
+- **CMake and Ninja** from `PATH`, then a portable folder (`--tools`, `%NOSTROMA_TOOLCHAIN_DIR%`,
+  `%LOCALAPPDATA%\Nostroma\toolchain`). CMake must be 3.24 or newer, which is the floor in `CMakeLists.txt`.
+- **`--install`** runs `vs_BuildTools.exe` and the version's CUDA installer from `--installers`, and unpacks a
+  `cmake*.zip` or `ninja*.zip` into the portable folder (the two zips need no administrator). A CUDA 13.x is installed
+  in full; a 12.x from a component list without `Display.Driver`, so an installed driver is never replaced. When a
+  bundle refuses to start (measured: exit `0xE0E00064`, an empty log), it extracts the bundle with 7-Zip and runs the
+  inner `setup.exe`.
+
+The exit code is 0 when every check passes, 1 when something is missing, 3 when an install ran and something is still
+missing, and 4 when the step needs administrator.
 
 ## Nostroma Control and the engine in the installed app
 
