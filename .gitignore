@@ -119,3 +119,10 @@ node_modules/
 
 # The pictures a person puts behind the app: the app fills this folder.
 /wallpapers/
+
+# The private half of the release keys: the feed (ed25519) and the app updater
+# (minisign). Their public halves live in nostroma_control/update_keys.json and
+# apps/desktop/src-tauri/tauri.conf.json; nothing private belongs in this tree.
+feed-key*.json
+tauri-updater*
+nostroma-keys/
