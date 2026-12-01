@@ -17,12 +17,13 @@ Where this release stands today:
   `nostroma-control-0.1.62-windows-x86_64.zip` (72,499,229 bytes). `RELEASE/tauri-latest.json` carries the Windows
   entry and `set-app-platform` printed `signature verified`.
 - **Built and signed:** the two Windows CUDA engine packages, `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz`
-  (578,117,979 bytes, sha256 `9354192974ba41291c4e27fabc1f932489edc1aefe52de465f69f19001ef3fa1`) and
-  `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` (847,894,648 bytes, sha256
-  `44021492077cdfe9a5a318c8c673d9f0f99f51a0e2a6db7aa9dc3d7564107ba8`), both in `RELEASE/engine/`. Each passed
+  (578,117,981 bytes, sha256 `ac3237d6a4704797d519871f41260eb86bc1d1ca16352b7f9291de67e65e725b`) and
+  `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` (847,894,950 bytes, sha256
+  `e646087202694c608642796119cc2d5b9675c5f2b791802ecfdeec59c6c099aa`), both in `RELEASE/engine/`. Each passed
   `package_engine.py --verify` and `binary_deps.py`, and `verify-feed` reads the feed built from them as `ok: sequence
-  1, channel stable, signed by b8b0027a10da6fb6, 2 engine packages, control 1, app yes`. Neither package was started
-  on a card.
+  1, channel stable, signed by b8b0027a10da6fb6, 2 engine packages, control 1, app yes`. Both name build id
+  `8153ce5ef476` with `+cuda13.0` and `+cuda12.9`, the tree they were packaged from, and neither package was
+  started on a card.
 - **Assembled:** `RELEASE/upload/` holds the nine files of this release plus `SHA256SUMS.txt`; `check_assets.py`
   prints 25 missing, which is the Linux, AMD, Intel Arc, ARM64 and drafter list of 0.2.17, and 0 extra. Nothing is
   missing for this pre-release.
