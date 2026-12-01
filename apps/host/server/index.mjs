@@ -1735,6 +1735,28 @@ async function api(req, res, path, method, url) {
     res.writeHead(200, { 'content-type': file.type, 'content-length': file.bytes.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(file.bytes); return undefined;
   }
 
+  /* Who is working: the profile this host started as, the others in this install, and the lock a protected profile
+     starts with. The password is checked here, so the lock is not only a screen the page draws. */
+  if (path === '/api/profile' && method === 'GET') return json(res, 200, store.PROFILES.describe());
+  if (path === '/api/profile/unlock' && method === 'POST') {
+    const body = await readBody(req);
+    if (store.PROFILES.unlock(String(body.password ?? ''))) return json(res, 200, store.PROFILES.describe());
+    return error(res, 401, 'That password does not open this profile.');
+  }
+  if (path === '/api/profiles' && method === 'POST') {
+    const body = await readBody(req);
+    try { const profile = store.PROFILES.create({ name: body.name, password: body.password }); return json(res, 200, { profile, ...store.PROFILES.describe() }); }
+    catch (e) { return error(res, 400, e.message); }
+  }
+  if (path === '/api/profile/choose' && method === 'POST') {
+    const body = await readBody(req);
+    try {
+      const chosen = store.PROFILES.choose(String(body.id ?? ''), String(body.password ?? ''));
+      if (!chosen.ok) return error(res, 401, 'That password does not open that profile.');
+      return json(res, 200, { ...chosen, ...store.PROFILES.describe(), next: true });
+    } catch (e) { return error(res, 400, e.message); }
+  }
+
   if (path === '/api/setup' && method === 'GET') return json(res, 200, setupState());
   if (path === '/api/engine/first-run' && method === 'GET') {
     if (!control?.updateCheck) return json(res, 200, { status: 'unavailable', gpus: [] });
