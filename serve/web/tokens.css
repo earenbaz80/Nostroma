@@ -19,8 +19,8 @@
   --ns-s-1:4px; --ns-s-2:8px; --ns-s-3:12px; --ns-s-4:16px; --ns-s-5:20px;
   --ns-s-6:24px; --ns-s-8:32px; --ns-s-10:40px; --ns-s-12:48px; --ns-s-16:64px;
 
-  /* radius */
-  --ns-r-sm:8px; --ns-r-md:14px; --ns-r-lg:20px; --ns-r-xl:24px; --ns-r-pill:9999px;
+  /* radius — the app's CRT layer squares every corner (nostroma-crt.css sets the same 0s), so this page does too */
+  --ns-r-sm:0px; --ns-r-md:0px; --ns-r-lg:0px; --ns-r-xl:0px; --ns-r-pill:0px;
 
   /* motion (derived) */
   --ns-ease:cubic-bezier(.2,.7,.2,1); --ns-dur:160ms;
@@ -36,12 +36,14 @@
   --ns-ink-muted:#6f6f6f;        /* Gainsty #7a7a7a darkened slightly for 4.5:1 on white */
   --ns-icon:#2F384C;             /* Anron default */
 
-  --ns-accent:#10b981;
-  --ns-accent-hover:#0c8a60;
-  --ns-accent-ink:#ffffff;
-  --ns-accent-tint:#ecfdf5;
-  --ns-accent-text:#0c8a60;      /* accent used as text on light */
-  --ns-focus:#405de6;
+  /* amber, the app's light-theme accent (nostroma-crt.css): the kit's green was the last
+     place this page disagreed with the app it serves. */
+  --ns-accent:#8f5200;
+  --ns-accent-hover:#6d3e00;
+  --ns-accent-ink:#fff6e2;
+  --ns-accent-tint:#f6e4bd;
+  --ns-accent-text:#7a4400;      /* accent used as text on light */
+  --ns-focus:#0a5563;          /* teal, the app's focus colour (nostroma-crt.css) */
 
   --ns-info:#0f97ff;     --ns-info-tint:#e8f4ff;    --ns-info-text:#0668c2;
   --ns-warn:#e39b0b;     --ns-warn-tint:#fff6e0;    --ns-warn-text:#8a5a00;   /* (derived) */
@@ -67,12 +69,12 @@
   --ns-ink-muted:#8e979f;
   --ns-icon:#c7cdd3;
 
-  --ns-accent:#34d399;
-  --ns-accent-hover:#4ade80;
-  --ns-accent-ink:#052e20;
-  --ns-accent-tint:rgba(52,211,153,.12);
-  --ns-accent-text:#4ade80;
-  --ns-focus:#7b93ff;
+  --ns-accent:#ffb000;
+  --ns-accent-hover:#ffc338;
+  --ns-accent-ink:#1a1200;
+  --ns-accent-tint:rgba(255,176,0,.13);
+  --ns-accent-text:#ffc34d;
+  --ns-focus:#6fe9ff;
 
   --ns-info:#3aa9ff;     --ns-info-tint:rgba(58,169,255,.12);  --ns-info-text:#7cc4ff;
   --ns-warn:#f5b53d;     --ns-warn-tint:rgba(245,181,61,.12);  --ns-warn-text:#f8c96a;

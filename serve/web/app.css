@@ -236,7 +236,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .img-results{display:flex;flex-direction:column;gap:12px}
 .img-results figure{margin:0}
 .img-results img{max-width:100%;border-radius:var(--ns-r-lg);display:block}
-.img-results figcaption{font-size:var(--ns-fs-sm, 13px);color:var(--ns-ink-2, inherit);margin-top:4px}
+.img-results figcaption{font-size:var(--ns-fs-sm, 13px);color:var(--ns-ink-muted);margin-top:4px}
 
 /* Raster MCP results remain visible outside the collapsed tool details. */
 .tool-image { margin: 16px 0; max-width: 100%; }
@@ -341,3 +341,14 @@ main { flex: 1; min-height: 0; display: flex; }
 /* a message may use the room a wide window gives the chat column (#3176 widened the column; the kit's 720px kept the messages narrow in it) */
 .st-msg { max-width: min(100%, 900px); }
 .st-toast .st-btn { white-space: nowrap; }
+
+/* ------------------------------------------------------------- no corners */
+/* The app's CRT skin (nostroma-crt.css) squares every corner: the token values,
+   plus one blanket rule for the literal radii (10px, 50%, pills) the sheets carry.
+   This page follows the same rule, so keep the two blocks identical. */
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+  corner-shape: round !important; /* square corners stay square, never superellipse */
+}
