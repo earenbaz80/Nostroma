@@ -452,7 +452,7 @@ class StageControlEmptyTests(unittest.TestCase):
             path = out / need
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("", encoding="utf-8")
-        shutil.copytree(ROOT / "serve" / "web", out / "serve" / "web")            # a bundle carries the page as the source has it
+        self.copy_the_source(out)                                                   # a bundle carries the code as the source has it
         bindir = out / "python" / "bin"
         bindir.mkdir(parents=True)
         only_versioned = bindir / "python3.12"
@@ -493,6 +493,72 @@ class StageControlEmptyTests(unittest.TestCase):
             self.assertEqual(self.stage.check(out), 1, "a bundle with no interpreter is still reported")
         pinned = out / self.stage.pt.PYTHON_PINS[self.stage.pt.host_target()]["python"]
         self.assertIn(str(pinned), said.getvalue(), "and the message still names the pinned interpreter")
+
+    def copy_the_source(self, out):
+        """The parts `--check` compares with the source, copied the way staging copies them, plus the files it asks only that
+        the bundle has (BUNDLE.json, setup.py, data/draft_vocab.bin: staging writes or copies those from lists it does not read)."""
+        pt = self.stage.pt
+        for where in ("serve", "nostroma_control", "nostroma_cli", pt.INSTALLER_DATA, *pt.INSTALLER_THIRD_PARTY):
+            shutil.copytree(ROOT / where, out / where, dirs_exist_ok=True)
+        for rel in ("nostroma.py", *pt.INSTALLER_FILES):
+            (out / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / rel, out / rel)
+        (out / "tools").mkdir(exist_ok=True)
+        for name in self.stage.bundle_tools():
+            shutil.copyfile(ROOT / "tools" / f"{name}.py", out / "tools" / f"{name}.py")
+        (out / "metal" / "tools").mkdir(parents=True, exist_ok=True)
+        for name in pt.INSTALLER_METAL_TOOLS:
+            shutil.copyfile(ROOT / "metal" / "tools" / f"{name}.py", out / "metal" / "tools" / f"{name}.py")
+        (out / "BUNDLE.json").write_text("", encoding="utf-8")
+
+    def test_check_compares_the_copied_code_with_the_source(self):
+        """serve/, nostroma_control/, nostroma_cli/, nostroma.py, data/, setup.py, ref/load.py, third_party/nostroma-gguf-py
+        and the installer's tools/ ship as the source has them, so `--check` compares them too: measured on 0.2.16, a
+        nostroma_control/ module edited after the last staging still printed "installer ok" and exited 0. tools/ and
+        metal/tools are asked for by name (28 of the source's 500+ tools files ship), so a module the installer's list
+        dropped is reported as left behind."""
+        out = Path(self.tmp.name) / "control"
+        out.mkdir()
+        self.copy_the_source(out)
+        exe = out / "python" / "bin" / "python3"
+        exe.parent.mkdir(parents=True)
+        exe.write_bytes(b"#!")
+        done = subprocess.CompletedProcess([], 0, "nostroma 0.2.16" + chr(10), "")
+
+        def says(code, words):
+            said = io.StringIO()
+            with mock.patch.object(self.stage, "bundle_python", lambda folder, windows=None: exe), \
+                    mock.patch.object(self.stage.subprocess, "run", return_value=done), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(said):
+                self.assertEqual(self.stage.check(out), code)
+            for word in words:
+                self.assertIn(word, said.getvalue())
+            return said.getvalue()
+
+        says(0, [])
+        for rel in ("nostroma_control/__init__.py", "nostroma.py", "tools/nostroma_mcp.py", "setup.py", "ref/load.py",
+                    "data/draft_vocab.bin", "metal/tools/metal_repack.py", "third_party/nostroma-gguf-py/pyproject.toml"):
+            path = out / rel
+            whole = path.read_bytes()
+            path.write_bytes(whole + chr(10).encode() + b"# edited after the last stage")
+            says(1, ["stale", rel])
+            path.write_bytes(whole)
+        (out / "nostroma_cli" / "retired.py").write_text("x", encoding="utf-8")
+        says(1, ["nostroma_cli/retired.py", "is not in the source any more"])
+        (out / "nostroma_cli" / "retired.py").unlink()
+        (out / "data" / "retired.json").write_text("{}", encoding="utf-8")
+        says(1, ["data/retired.json", "is not in the source any more"])
+        (out / "data" / "retired.json").unlink()
+        (out / "tools" / "retired.py").write_text("x", encoding="utf-8")
+        says(1, ["tools/retired.py", "not in the installer's list any more"])
+        (out / "tools" / "retired.py").unlink()
+        (out / "metal" / "tools" / "retired.py").write_text("x", encoding="utf-8")
+        says(1, ["metal/tools/retired.py", "not in the installer's list any more"])
+        (out / "metal" / "tools" / "retired.py").unlink()
+        (out / "nostroma.py").unlink()
+        says(1, ["missing"])
+        shutil.copyfile(ROOT / "nostroma.py", out / "nostroma.py")
+        says(0, [])
 
     def test_a_running_interpreter_stops_it_before_anything_moves(self):
         """The old bundle stays whole: the probe runs before the first child is renamed aside."""

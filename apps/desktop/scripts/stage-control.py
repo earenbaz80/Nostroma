@@ -149,34 +149,88 @@ def shipped(name: str) -> bool:
     return name not in ("__pycache__", ".DS_Store") and not name.endswith((".pyc", ".pyo"))
 
 
-def page_drift(folder: Path) -> list[str]:
-    """The bundled page against its source (serve/web), file by file, both ways.
+#: What the bundle carries as the source has it: (path in the repo, path in the bundle). `serve` holds the page under serve/web.
+#: Besides the application's own folders, the lists staging copies by `shutil.copytree` or `copy2` come from
+#: packaging/package_terminal.py, so a file added to data/ or to the installer's files is followed without editing this.
+MIRRORED = (("serve", "serve"), ("nostroma_control", "nostroma_control"), ("nostroma_cli", "nostroma_cli"),
+            ("nostroma.py", "nostroma.py"), (pt.INSTALLER_DATA, pt.INSTALLER_DATA),
+            *((rel, rel) for rel in (*pt.INSTALLER_FILES, *pt.INSTALLER_THIRD_PARTY)))
 
-    The page is copied into the bundle as it is, so a staged copy that differs from the source ships an old page: tokens.css
-    staged before a repaint, a file added to the source after the last stage, a file removed from it and left behind. Nothing
-    else here sees that: the structural list asks only that the folder exists, and the interpreter probe never reads the page.
-    Measured on 0.2.16: one extra byte in the staged serve/web/tokens.css passed --check, and `npm test` in apps/host caught it.
-    """
-    source, staged = ROOT / "serve" / "web", folder / "serve" / "web"
-    if not source.is_dir():
+
+def digests(base: Path) -> dict[str, str]:
+    """sha256 per file under `base`, by relative posix path, without the names the copy leaves out."""
+    return {p.relative_to(base).as_posix(): sha256(p) for p in base.rglob("*")
+            if p.is_file() and all(shipped(part) for part in p.relative_to(base).parts)}
+
+
+def compare_tree(source: Path, staged: Path, where: str) -> list[str]:
+    """One file or one folder of the source against the bundle, both ways."""
+    if not source.exists():
+        return []
+    if source.is_file():
+        if not staged.is_file():
+            return [f"missing {staged}"]
+        if sha256(staged) != sha256(source):
+            return [f"stale {staged} ({where} in the source differs; run stage-control.py again)"]
         return []
     if not staged.is_dir():
-        return [f"missing {staged} (the bundled page is not there; run stage-control.py)"]
+        return [f"missing {staged} (the bundle has no {where}; run stage-control.py again)"]
+    want, have = digests(source), digests(staged)
+    problems = []
+    for rel in sorted(want):
+        if rel not in have:
+            problems.append(f"missing {staged / rel}")
+        elif have[rel] != want[rel]:
+            problems.append(f"stale {staged / rel} ({where}/{rel} in the source differs; run stage-control.py again)")
+    for rel in sorted(set(have) - set(want)):
+        problems.append(f"stale {staged / rel} ({where}/{rel} is not in the source any more)")
+    return problems
+
+
+def bundle_tools() -> list[str]:
+    """The `tools/*.py` modules the bundle carries, asked for by name (staging's own entry points, transitively).
+
+    Walking the source's tools/ would compare its 500+ files against the 28 that ship. The entry points are what
+    packaging/package_terminal.py copies: the terminal payload's TOOLS_SUBSET, and the installer's INSTALLER_TOOLS,
+    INSTALLER_SCRIPTS and setup.py's own imports. Measured on 0.2.16: exactly the 28 names in the staged tools/.
+    """
+    entry = tuple(sorted({p.removesuffix(".py") for p in (*pt.TOOLS_SUBSET, *pt.INSTALLER_TOOLS, *pt.INSTALLER_SCRIPTS)}
+                         | set(pt.setup_tool_imports(ROOT))))
+    return pt.local_imports(ROOT, entry)
+
+
+def tree_drift(folder: Path) -> list[str]:
+    """The code the bundle copies against its source, file by file, both ways.
+
+    The bundle holds serve/, nostroma_control/, nostroma_cli/, nostroma.py, data/, setup.py, ref/load.py,
+    third_party/nostroma-gguf-py and the installer's tools/ exactly as the source has them, so a staged copy that differs
+    ships old code: a page staged before a repaint, a module edited since, a file the source gained and the bundle never
+    got, one the source dropped and the bundle kept. Nothing else here sees that: the structural list asks only that the
+    folders exist, and the interpreter probe reads none of it. Measured on 0.2.16: one extra byte in the staged
+    serve/web/tokens.css passed --check, and `npm test` in apps/host caught it.
+
+    Not compared: the interpreter and the wheels, which are pinned and lock-hashed when they are fetched.
+    """
     problems: list[str] = []
-    for path in sorted(source.rglob("*")):
-        if not path.is_file() or not all(shipped(part) for part in path.relative_to(source).parts):
-            continue
-        mirror = staged / path.relative_to(source)
-        name = path.relative_to(source).as_posix()
-        if not mirror.is_file():
-            problems.append(f"missing {mirror}")
-        elif sha256(mirror) != sha256(path):
-            problems.append(f"stale {mirror} (serve/web/{name} in the source differs; run stage-control.py again)")
-    for mirror in sorted(staged.rglob("*")):
-        if not mirror.is_file() or not all(shipped(part) for part in mirror.relative_to(staged).parts):
-            continue
-        if not (source / mirror.relative_to(staged)).exists():
-            problems.append(f"stale {mirror} (serve/web/{mirror.relative_to(staged).as_posix()} is not in the source any more)")
+    for where, bundled in MIRRORED:
+        problems += compare_tree(ROOT / where, folder / bundled, where)
+    source, staged = ROOT / "tools", folder / "tools"
+    if source.is_dir():
+        wanted = {f"{name}.py" for name in bundle_tools()}
+        for name in sorted(wanted):
+            problems += compare_tree(source / name, staged / name, f"tools/{name}")
+        if staged.is_dir():
+            for path in sorted(staged.glob("*.py")):
+                if path.name not in wanted:
+                    problems.append(f"stale {path} (tools/{path.name} is not in the installer's list any more)")
+    metal, bundled = ROOT / "metal" / "tools", folder / "metal" / "tools"     # the Mac install's tools, by path
+    wanted_metal = {f"{name}.py" for name in pt.INSTALLER_METAL_TOOLS}
+    for name in sorted(wanted_metal):
+        problems += compare_tree(metal / name, bundled / name, f"metal/tools/{name}")
+    if bundled.is_dir():
+        for path in sorted(bundled.glob("*.py")):
+            if path.name not in wanted_metal:
+                problems.append(f"stale {path} (metal/tools/{path.name} is not in the installer's list any more)")
     return problems
 
 
@@ -193,7 +247,7 @@ def check(folder: Path) -> int:
                  folder / "setup.py", folder / "tools" / "nostroma_mcp.py", folder / "tools" / "iq_pack.py", folder / "data" / "draft_vocab.bin"):
         if not need.exists():
             problems.append(f"missing {need}")
-    problems += page_drift(folder)
+    problems += tree_drift(folder)
     if problems:
         print("\n".join(problems), file=sys.stderr)
         return 1
