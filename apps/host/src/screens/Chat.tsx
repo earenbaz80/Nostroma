@@ -9,6 +9,7 @@ import { timeSkipPrompt, timeSkipTabId, type TimeSkipRun } from '../lib/time-ski
 import { ChatToolbar } from '../components/ChatToolbar';
 import { Nono, type CueAction } from '../components/Nono';
 import { GeneralAudit } from '../components/GeneralAudit';
+import { Vitals } from '../components/Vitals';
 import { ChatModelPicker } from '../components/ChatModelPicker';
 import { ChatTelemetry } from '../components/TelemetryPopover';
 import { ArtifactCard } from '../components/ArtifactCard';
@@ -768,7 +769,7 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
             rather than on a line of its own under the composer. */}
         {tr(<div className="composer__foot">
           <ChatTelemetry session={session}/>
-          <button type="button" className="chat-audit" onClick={onAudit}><Icon name="shield" size={13}/>{tr("General audit")}</button>
+          <div className="composer__tail"><button type="button" className="chat-audit" onClick={onAudit}><Icon name="shield" size={13}/>{tr("General audit")}</button><Vitals/></div>
         </div>)}
         </div>
       </div>
