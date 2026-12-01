@@ -206,7 +206,7 @@ export function Sidebar({ containerRef }: {
           <NavLink route="skills" label={tr("Skills")} icon="skills" current={location.route}/>
           <NavLink route="monitor" label={tr("Monitor")} icon="activity" current={location.route}/>
           <NavLink route="models" label={tr("Models")} icon="models" current={location.route === 'tuning' ? 'models' : location.route}/>
-          <button type="button" className="navitem nav-workbench" title={tr("Workbench")} aria-label={tr("Workbench")} onClick={() => window.dispatchEvent(new Event('nostroma:open-workbench'))}><Icon name="layers"/><span className="navitem__text">{tr("Workbench")}</span></button>
+          <button type="button" className="navitem nav-workbench" title={tr("Workbench")} aria-label={tr("Workbench")} onClick={() => window.dispatchEvent(new Event('nostroma:toggle-workbench'))}><Icon name="layers"/><span className="navitem__text">{tr("Workbench")}</span></button>
           <NavExtra current={location.route}/>
         </div>
       </div>
@@ -362,7 +362,17 @@ function NavLink({ route, label, icon, current, meta }: {
     current: string;
     meta?: string;
 }) {
-    return <a className="navitem" href={href(route)} aria-current={current === route ? 'page' : undefined} title={tr(label)} aria-label={tr(label)}><Icon name={icon}/><span className="navitem__text">{tr(label)}</span>{tr(meta ? <span className="navitem__meta">{tr(meta)}</span> : null)}</a>;
+    /* A second press on the page already in front of you goes back to the chat
+       with the project in hand: these destinations are where you go, not where you
+       stay, and leaving a page you are already on should not be a dead click. */
+    const activeSession = useStore(s => s.activeSession);
+    const here = current === route;
+    return <a className="navitem" href={href(route)} aria-current={here ? 'page' : undefined} title={tr(label)} aria-label={tr(label)} onClick={event => {
+        if (!here)
+            return;
+        event.preventDefault();
+        go('chat', activeSession ?? undefined);
+    }}><Icon name={icon}/><span className="navitem__text">{tr(label)}</span>{tr(meta ? <span className="navitem__meta">{tr(meta)}</span> : null)}</a>;
 }
 /* The rows the "More" menu held: they are ordinary navigation and belong in the
    column, where they can be scrolled to. */
