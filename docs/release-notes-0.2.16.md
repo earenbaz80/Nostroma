@@ -44,9 +44,9 @@ offer (about two minutes); no preset is opened or changed by the update.
   `be622dc025c7ac5e5eaf92eeeb341b9ae0d7bd9382dd27983933a7c8ca94533e`, from a folder `stage-control.py --check`
   accepted.
 - `python tools/release_manifest.py --check` prints `ok (0.2.16, engine 0.1.62)`.
-- Both Windows CUDA engine packages of 0.1.62, built and signed on this box: CUDA 13 is 578,117,979 bytes, sha256
-  `9354192974ba41291c4e27fabc1f932489edc1aefe52de465f69f19001ef3fa1`; CUDA 12 is 847,894,648 bytes, sha256
-  `44021492077cdfe9a5a318c8c673d9f0f99f51a0e2a6db7aa9dc3d7564107ba8`. `package_engine.py --verify` printed `ok` on
+- Both Windows CUDA engine packages of 0.1.62, built and signed on this box: CUDA 13 is 578,117,981 bytes, sha256
+  `ac3237d6a4704797d519871f41260eb86bc1d1ca16352b7f9291de67e65e725b`; CUDA 12 is 847,894,950 bytes, sha256
+  `e646087202694c608642796119cc2d5b9675c5f2b791802ecfdeec59c6c099aa`. `package_engine.py --verify` printed `ok` on
   each one and `binary_deps.py` found every imported library either bundled or part of the OS or the driver.
 - The engine's own tests on the Windows CUDA build of that tree: 4/4, the arch defaults, the NUMA pool, the pool tasks
   and KVA, plus the parity binaries. That build reports engine **0.1.61**.
