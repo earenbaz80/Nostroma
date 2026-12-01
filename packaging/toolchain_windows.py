@@ -404,8 +404,17 @@ def seven_zip() -> Path | None:
     return None
 
 
+def cuda_installer_pattern(version: str) -> str:
+    """The installer's file name for a version: `cuda_13.0.0_windows.exe` for 13.0.
+
+    Not escaped: `installers_for` hands this to `Path.glob`, and `re.escape("13.0")` gives `13\\.0`, which no file is
+    named. The version has three parts in CUDA_PATH and four in the file name, so the rest is a wildcard.
+    """
+    return "cuda_%s*_windows.exe" % version
+
+
 def install_cuda(folder: Path, version: str) -> tuple[bool, str]:
-    pattern = "cuda_%s*_windows.exe" % re.escape(version)
+    pattern = cuda_installer_pattern(version)
     installer = next(iter(installers_for(folder, pattern)), None)
     if installer is None:
         return False, "no %s installer in %s" % (pattern, folder)
