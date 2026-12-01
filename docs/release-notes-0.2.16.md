@@ -1,9 +1,14 @@
 # Nostroma 0.2.16: every name is Nostroma
 
-These notes describe 0.2.16 before publication. The app and the Terminal are 0.2.16, Control is 0.1.62 and the engine
-version is 0.1.62. All 13 Linux/Windows engine packages will be rebuilt at 0.1.62 — the first release since 0.2.14 that rebuilds
-engine packages — because the names the engine reads for its own settings changed. The packages, the installers and
-the feeds will be built and signed on their own boxes before the release is published.
+This is a **pre-release for Windows x86_64 on an NVIDIA card**. It carries the app, the Terminal and the two Windows
+CUDA engine packages (CUDA 13 and CUDA 12), and nothing else.
+
+Linux, AMD (HIP), Intel Arc (SYCL) and ARM64 (DGX Spark) are **not** in this release. They come in **0.2.17**, built and
+signed on their own boxes. Until then the feed in this release names no package for those systems, so a Linux, AMD,
+Intel Arc or ARM64 machine gets nothing from 0.2.16: no installer, no Terminal, no engine.
+
+The app and the Terminal are 0.2.16. Control is 0.1.62 and the engine version is 0.1.62. The two Windows CUDA engine
+packages are rebuilt at 0.1.62 because the names the engine reads for its own settings changed.
 
 ## What you will notice
 
@@ -14,11 +19,17 @@ the feeds will be built and signed on their own boxes before the release is publ
 - **Nothing else changes.** Defaults, output names, model and pack files, the API and the compile-time switches
   (`NOSTROMA_METAL`, `NOSTROMA_USE_HIP`, …) are untouched. This rename changes names, not behaviour, and no speed or
   quality claim is made for it.
-- **A fresh 0.2.16 install will start with Control 0.1.62 on every supported platform**, including Linux ARM64, which was still
-  on 0.1.59 before this release. The engine for the card comes from the signed feed on first start.
+- **A fresh 0.2.16 install on Windows starts with Control 0.1.62.** The engine for the card comes from the signed feed
+  on first start.
 - **The Windows HIP build script works from a path with spaces.** `tools/hip/build_windows.bat` no longer passes
   `--rocm-path`, which TheRock's SDK rejected there; the tree that carries the rename built and packaged end to end
-  with it.
+  with it. That is a build-script fix in the tree, not a HIP package in this release.
+
+## Who this pre-release is for
+
+Windows 10 or 11, 64-bit, with an NVIDIA card whose driver runs CUDA 12 or CUDA 13, and about 2 GB of free disk for the
+engine. It is a pre-release: it is not the latest release, and its files sit under their tag, not under
+`releases/latest/download` (see [Updating](#updating)).
 
 ## What stays the same
 
@@ -27,11 +38,15 @@ offer (about two minutes); no preset is opened or changed by the update.
 
 ## What was measured
 
-All of this ran on the tree that carries the rename, whose engine reports **0.1.61**. No 0.1.62 package has been
-built yet.
-
-- The engine's own tests on the Windows CUDA build: 4/4, the arch defaults, the NUMA pool, the pool tasks and KVA,
-  plus the parity binaries.
+- The Windows installer built from the tree that carries the rename: 112,064,846 bytes, sha256
+  `b58b908859a4cc7b612cdf79bd865ac989a0cc97a9baab2292de168b8e0db644`. Signing it wrote a 452-byte `.sig`, and the
+  release tool checked that signature against the key in `tauri.conf.json` and printed `signature verified`.
+- The Windows Control package at 0.1.62: 72,499,229 bytes, sha256
+  `be622dc025c7ac5e5eaf92eeeb341b9ae0d7bd9382dd27983933a7c8ca94533e`, from a folder `stage-control.py --check`
+  accepted.
+- `python tools/release_manifest.py --check` prints `ok (0.2.16, engine 0.1.62)`.
+- The engine's own tests on the Windows CUDA build of that tree: 4/4, the arch defaults, the NUMA pool, the pool tasks
+  and KVA, plus the parity binaries. That build reports engine **0.1.61**.
 - The C++20 settings probe on MSVC: 6/6. `NOSTROMA_*` is read and the previous prefix is rejected.
 - The Windows HIP build of that tree compiles, links, packages, and the engine in the archive reports 0.1.61.
 - The Terminal reaches the engine: presets load, and a launch passes the `NOSTROMA_*` value.
@@ -39,26 +54,42 @@ built yet.
 
 ## What was not measured
 
-- **No 0.1.62 package has been built or tested.** All 13 Linux/Windows packages will be built on their own boxes before publication, and
-  the release page will report those results.
-- Linux CUDA 12 and 13, Linux HIP, SYCL and Linux ARM64 were not built on the machine that prepared this
-  release; none of those backends ran here.
-- Inference on AMD, Intel Arc and ARM64, and speed and answer quality: no engine behaviour changed, so
-  there is nothing new to measure for the rename.
+- **No 0.1.62 engine package exists yet.** The two Windows CUDA packages are built on the release PC before this
+  pre-release is published; this page gets their sizes and hashes then. Everything measured above ran on a 0.1.61
+  build of the same tree.
+- **Nothing ran on Linux, AMD, Intel Arc or ARM64.** No package for those systems is in this release, so there is
+  nothing to measure for them here; they are built for 0.2.17.
+- **No install from the published page.** The installer was built and signed on disk, not downloaded back from the
+  pre-release and run.
+- Inference speed and answer quality: no engine behaviour changed, so there is nothing new to measure for the rename.
 
 ## Updating
 
+- **This is a pre-release, so `releases/latest/download` does not see it.** GitHub resolves `latest` to the newest
+  release that is not a pre-release, so the addresses built into `install.ps1` and `nostroma update` would answer 404.
+  Point both at the tag once:
+
+  ```powershell
+  $env:NOSTROMA_FEED = 'https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16'
+  irm -TimeoutSec 120 "$env:NOSTROMA_FEED/install.ps1" | iex
+  ```
+
+  and for the Terminal's own updater, `$env:NOSTROMA_UPDATE_FEED` takes the full address of the feed file
+  (`…/v0.2.16/nostroma-feed.json`). The plain addresses start working when 0.2.17 is published as Latest.
 - **Terminal and app:** `nostroma update` will download the engine package for the card. `nostroma components
   rollback` returns to the engine that was installed before.
 - **Older scripts:** update them to the `NOSTROMA_*` names; no alias is read any more.
-- **Pinned versions:** if a script pins an engine or Control version, move it to engine 0.1.62 and Control 0.1.62 once
-  the release exists.
+- **Pinned versions:** if a script pins an engine or Control version, move it to engine 0.1.62 and Control 0.1.62.
 
-## What the release will contain
+## What this pre-release contains
 
-- **App and Terminal 0.2.16:** `Nostroma-0.2.16-windows-x64-setup.exe` and `Nostroma-0.2.16-linux-x86_64.AppImage`.
-- **Control 0.1.62** for `windows-x86_64`, `linux-x86_64` and `linux-aarch64`.
-- **13 engine packages at 0.1.62:** Windows CUDA 13 and 12, Windows HIP `rx9070`/`rdna3`/`rdna2`, Linux CUDA 13 and
-  12, Linux HIP `rx9070`/`rx7900`/`rx6000`/`halo`, Linux SYCL and Linux ARM64 CUDA 13.
-- **The two DFlash2 drafter packs** are unchanged, and the five frozen `dsv41` engine packages stay at 0.1.59 for
-  0.2.13 and earlier clients.
+- **The app and the Terminal for Windows x86_64:** `Nostroma-0.2.16-windows-x64-setup.exe` and its `.sig`. There is
+  no Linux x86_64 AppImage in this release.
+- **Control 0.1.62 for `windows-x86_64`** (`nostroma-control-0.1.62-windows-x86_64.zip`). There is no Control package
+  for Linux x86_64 or Linux ARM64 in this release.
+- **Two engine packages at 0.1.62:** Windows x86_64 CUDA 13 and Windows x86_64 CUDA 12.
+- **The feed:** `nostroma-feed.json` and its `.sig`, plus `install-manifest.txt`, `install.ps1` and `SHA256SUMS.txt`.
+- **Not in this release:** the Linux, AMD, Intel Arc and ARM64 engines, the Linux installers, the Linux Control
+  packages, the two DFlash2 drafter packs (they are built again for 0.2.17), and the five frozen `dsv41` packages.
+  This is the first release, so there is no earlier feed and nothing to carry: the feed is built with
+  `--no-dsv41-carry`.
