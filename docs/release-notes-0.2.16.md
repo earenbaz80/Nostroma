@@ -48,11 +48,16 @@ offer (about two minutes); no preset is opened or changed by the update.
   `ac3237d6a4704797d519871f41260eb86bc1d1ca16352b7f9291de67e65e725b`; CUDA 12 is 847,894,950 bytes, sha256
   `e646087202694c608642796119cc2d5b9675c5f2b791802ecfdeec59c6c099aa`. `package_engine.py --verify` printed `ok` on
   each one and `binary_deps.py` found every imported library either bundled or part of the OS or the driver.
-- A local CUDA 13 build of this tree ran on a card. `engine/nostroma.exe`, 48,905,216 bytes, sha256
-  `2bf700d3d0dd0fc2e185a27dcac78c24b3d3fdeec1b44303831f6b252f69ff89`, reports engine 0.1.62 and wrote tokens on an
-  RTX 5060 Ti (compute capability 12.0): the IQ3_XXS pack wrote 32 tokens at 20.67 tokens a second and 128 tokens at
-  36.57, and the IQ3_S pack wrote 128 tokens at 32.13. The first token took 21.4 and 20.6 seconds, because the run
-  reads 39.97 GiB and 46.84 GiB of weights from the SSD. This is the tree build, not one of the two packages.
+- **The CUDA 13 package ran on a card.** The `nostroma.exe` inside
+  `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` generated on an RTX 5060 Ti (compute capability 12.0)
+  and exited 0 on each run: the IQ3_XXS pack wrote 128 tokens at 37.89 tokens a second, first token in 3.4 seconds,
+  and the IQ3_S pack wrote 128 tokens at 28.95, first token in 4.9 seconds after reading 46.84 GiB from the SSD.
+  Both runs read weights the earlier tree run had already left in the file cache, so their first token came sooner
+  than a cold start does.
+- An earlier run used the tree build, not the package. `engine/nostroma.exe`, 48,905,216 bytes, sha256
+  `2bf700d3d0dd0fc2e185a27dcac78c24b3d3fdeec1b44303831f6b252f69ff89`, also reports engine 0.1.62 and wrote on the same
+  card: IQ3_XXS 32 tokens at 20.67 tokens a second and 128 at 36.57, IQ3_S 128 at 32.13, with the first token 21.4
+  seconds into the 32-token run and 20.6 seconds into the IQ3_S run.
 - The engine's own tests on the Windows CUDA build of that tree: 4/4, the arch defaults, the NUMA pool, the pool tasks
   and KVA, plus the parity binaries. That build reports engine **0.1.61**.
 - The C++20 settings probe on MSVC: 6/6. `NOSTROMA_*` is read and the previous prefix is rejected.
@@ -62,11 +67,9 @@ offer (about two minutes); no preset is opened or changed by the update.
 
 ## What was not measured
 
-- **Neither engine package has started on a card.** Both were built from this tree, and each was checked against its
-  own manifest (every file's SHA-256 and size) and against the libraries its programs import. The program inside the
-  CUDA 13 package is a different file, 170,663,424 bytes, from the one that ran above at 48,905,216 bytes, so that run
-  says nothing about the download; the CUDA 12 package has not been started at all. The engine tests, the settings
-  probe and the HIP build listed above come from 0.1.61 builds of the same tree.
+- **The CUDA 12 package has not started on a card.** It was built from this tree, and it was checked against its own
+  manifest (every file's SHA-256 and size) and against the libraries its programs import, but it was not started. The
+  engine tests, the settings probe and the HIP build listed above come from 0.1.61 builds of the same tree.
 - **Nothing ran on Linux, AMD, Intel Arc or ARM64.** No package for those systems is in this release, so there is
   nothing to measure for them here; they are built for 0.2.17.
 - **No install from the published page.** The installer was built and signed on disk, not downloaded back from the
