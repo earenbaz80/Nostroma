@@ -226,8 +226,9 @@
 }
 
 /* Scanlines and vignette, painted by the page itself so they cover every
-   surface — transcript, sidebar, dialogs — without touching layout. The layer
-   never takes a click. */
+   surface — transcript, sidebar, dialogs, the sandbox — without touching
+   layout. The layer never takes a click, and Settings > Appearance > CRT effect
+   turns it off (attribute set by the store, not a second copy of the texture). */
 body::after {
   content: '';
   position: fixed;
@@ -237,6 +238,9 @@ body::after {
   background-image:
     repeating-linear-gradient(180deg, var(--ns-crt-line) 0 1px, transparent 1px 3px),
     radial-gradient(ellipse at center, transparent 58%, var(--ns-crt-vignette) 100%);
+}
+:root[data-crt='off'] body::after {
+  background-image: none;
 }
 @media (prefers-reduced-transparency: reduce) {
   /* Not a transparency effect in the material sense, but the same audience:
@@ -569,11 +573,12 @@ a.navsession:active {
 }
 
 /* E-ink prints the interface as a page of electronic paper: paper white, black
-   ink, no phosphor anywhere. It sits on the light base, so it overrides the
-   light tokens rather than the dark ones, and the CRT texture is set to
-   transparent instead of tinted. Every colour is a grey of the same ink; the
-   status colours stay apart by weight, and the icon and the words beside a
-   status carry what a hue carries in the other skins. */
+   ink, no hue anywhere. It sits on the light base, so it overrides the light
+   tokens rather than the dark ones. The CRT texture is the same one every theme
+   carries; on paper the phosphor is the page's own ink, so the hairline and the
+   edge falloff are greys instead of amber. Every colour is a grey of the same
+   ink; the status colours stay apart by weight, and the icon and the words
+   beside a status carry what a hue carries in the other skins. */
 [data-skin='eink'] {
   --ns-bg: #f4f4ef;
   --ns-surface: #fbfbf7;
@@ -635,10 +640,10 @@ a.navsession:active {
   --ns-map-image: none;
   --ns-map-veil: transparent;
 
-  /* E-paper has no scanline and no corner falloff: the same overlay stays in the
-     page, painted with nothing. */
-  --ns-crt-line: transparent;
-  --ns-crt-vignette: transparent;
+  /* The texture, drawn in ink: faint enough to keep paper white, present in
+     every other theme and so present here too. */
+  --ns-crt-line: rgba(16, 16, 16, 0.06);
+  --ns-crt-vignette: rgba(16, 16, 16, 0.10);
   --nostroma-led-halo: rgba(16, 16, 16, 0.06);
   --nostroma-led-core: rgba(16, 16, 16, 0.85);
   --ns-btn-lift: rgba(16, 16, 16, 0.08);

@@ -3613,5 +3613,7 @@
   "s9276": "Motion & materials",
   "s9277": "Reset all settings",
   "s9278": "Reset every setting?",
-  "s9279": "Language, appearance, reading, sound, notifications, tray, port, electricity price and keyboard shortcuts go back to their shipped values. Chats, models and API keys are not touched, and your privacy choice is kept."
+  "s9279": "Language, appearance, reading, sound, notifications, tray, port, electricity price and keyboard shortcuts go back to their shipped values. Chats, models and API keys are not touched, and your privacy choice is kept.",
+  "s9280": "CRT effect",
+  "s9281": "Scanlines and a soft vignette over the whole window, in every theme. On by default."
 }
