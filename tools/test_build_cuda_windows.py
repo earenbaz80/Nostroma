@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packaging"))
@@ -100,6 +101,51 @@ class Targets(unittest.TestCase):
             (src / "CMakeLists.txt").write_text(text, encoding="utf-8")
             subprocess.run(["cmake", "-G", "Ninja", "-S", str(src), "-B", str(build)], check=True, capture_output=True, timeout=600)
             self.assertEqual(B.engine_targets("cmake", build), ["nostroma", "nostroma_kq"] if with_kq else ["nostroma"])
+
+
+class Preflight(unittest.TestCase):
+    """It stops before a build when packaging/toolchain_windows.py has a failure, and says how to fix it."""
+
+    def test_a_missing_piece_stops_the_build_with_the_fix(self):
+        bad = [B.toolchain_windows.Finding("CUDA 13.0", False, "has nvcc but no cicc", "install nvvm_13.0",
+                                           install="cuda:13.0")]
+        with mock.patch.object(B.toolchain_windows, "check_all", return_value=bad):
+            with self.assertRaises(SystemExit) as caught:
+                B.preflight("cuda13", "13.0")
+        message = str(caught.exception.code)
+        self.assertIn("cuda13", message)
+        self.assertIn("toolchain_windows.py", message)
+
+    def test_every_check_passing_lets_the_build_start(self):
+        good = [B.toolchain_windows.Finding("CUDA 13.0", True, "fine")]
+        with mock.patch.object(B.toolchain_windows, "check_all", return_value=good) as asked:
+            self.assertIsNone(B.preflight("cuda13", "13.0"))
+        asked.assert_called_once_with(("13.0",), [], require_2022=False)
+
+    def test_the_environment_variable_skips_it(self):
+        with mock.patch.dict(os.environ, {"NOSTROMA_TOOLCHAIN_CHECK": "off"}):
+            with mock.patch.object(B.toolchain_windows, "check_all",
+                                   side_effect=AssertionError("the preflight must not run")):
+                self.assertIsNone(B.preflight("cuda13", "13.0"))
+
+
+class PortableTools(unittest.TestCase):
+    """CMake and Ninja a portable copy provides go first on PATH, without being added twice."""
+
+    def test_a_portable_tool_is_put_first(self):
+        def found(names, tools):
+            return Path("D:/tools") / ("cmake.exe" if names[0].startswith("cmake") else "ninja.exe")
+
+        with mock.patch.object(B.toolchain_windows, "find_tool", side_effect=found):
+            env = B.with_portable_tools({"PATH": r"C:\Windows"})
+        self.assertTrue(env["PATH"].startswith(str(Path("D:/tools")) + os.pathsep))
+        self.assertTrue(env["PATH"].endswith(r"C:\Windows"))
+        self.assertEqual(len(env["PATH"].split(os.pathsep)), 2)      # one folder, added once, for both tools
+
+    def test_a_tool_already_on_path_is_left_alone(self):
+        with mock.patch.object(B.toolchain_windows, "find_tool", return_value=Path("C:/Windows/cmake.exe")):
+            env = B.with_portable_tools({"PATH": "C:" + os.sep + "Windows"})
+        self.assertEqual(env["PATH"], "C:" + os.sep + "Windows")
 
 
 if __name__ == "__main__":

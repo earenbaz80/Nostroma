@@ -20,6 +20,9 @@ Settings (environment, all optional):
   BUILD_JOBS          compile jobs (default 6: the CUDA compiler takes several GB of RAM per job)
   COMMIT              the source commit for the build id (default: git rev-parse HEAD; required in a tree without .git)
   NOSTROMA_GGML_DIR     a llama.cpp checkout to take ggml (and the reader's sources) from instead (an override, kept for two releases)
+  NOSTROMA_TOOLCHAIN_CHECK  set to off to skip the toolchain preflight (packaging/toolchain_windows.py), for a machine
+                      that is set up some other way; the preflight is what turns a missing nvvm subpackage or a CMake
+                      nobody put on PATH into one line instead of a configure error twenty minutes in
 """
 from __future__ import annotations
 
@@ -31,6 +34,9 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import toolchain_windows  # noqa: E402  (the same folder: the preflight, one file away)
 
 REPO = Path(__file__).resolve().parents[1]
 VARIANTS = {
@@ -93,16 +99,45 @@ def engine_targets(cmake: str, build: Path, env=None) -> list[str]:
 
 
 def find_cuda(variant: str) -> Path:
+    """The toolkit of the variant, the same way `packaging/toolchain_windows.py` finds it: CUDA_PATH_V13_0, CUDA_PATH
+    whose nvcc names that release, or the default install folder (`C:\\Program Files\\NVIDIA GPU Computing Toolkit\\
+    CUDA\\v13.0`), which a fresh shell may have and the versioned variable may not."""
     cu = VARIANTS[variant][0]
-    for var in ("CUDA_PATH_V" + cu.replace(".", "_"), "CUDA_PATH"):
-        root = os.environ.get(var)
-        if root and (Path(root) / "bin" / "nvcc.exe").is_file():
-            out = subprocess.run([str(Path(root) / "bin" / "nvcc.exe"), "--version"], capture_output=True, text=True).stdout
-            m = re.search(r"release (\d+\.\d+)", out)
-            if m and m.group(1) == cu:
-                return Path(root)
-    fail("%s needs the CUDA %s toolkit (CUDA_PATH_V%s or CUDA_PATH)" % (variant, cu, cu.replace(".", "_")))
-    return Path()
+    root = toolchain_windows.cuda_root(cu)
+    if root is None:
+        fail("%s needs the CUDA %s toolkit (CUDA_PATH_V%s, CUDA_PATH, or %%ProgramFiles%%\\NVIDIA GPU Computing "
+             "Toolkit\\CUDA\\v%s)" % (variant, cu, cu.replace(".", "_"), cu))
+    return root
+
+
+def preflight(variant: str, cu: str) -> None:
+    """Refuse to start a forty-minute compile on a machine that cannot finish it.
+
+    `packaging/toolchain_windows.py` answers the four things that stopped the 0.2.16 build, with the fix on the same
+    line. NOSTROMA_TOOLCHAIN_CHECK=off skips it.
+    """
+    if (os.environ.get("NOSTROMA_TOOLCHAIN_CHECK") or "").strip().lower() in ("off", "0", "no", "skip"):
+        return
+    missing = [finding for finding in toolchain_windows.check_all((cu,), [], require_2022=False) if not finding.ok]
+    if not missing:
+        return
+    for finding in missing:
+        sys.stderr.write("toolchain: %s: %s\n" % (finding.name, finding.detail))
+        if finding.fix:
+            sys.stderr.write("           fix: %s\n" % finding.fix)
+    fail("the toolchain for %s is not ready (see above); install it with `py -3 packaging\\toolchain_windows.py "
+         "--install --installers <folder>`, or set NOSTROMA_TOOLCHAIN_CHECK=off" % variant)
+
+
+def with_portable_tools(env: dict) -> dict:
+    """Put CMake and Ninja on PATH when they are a portable copy this machine does not add (find_tool looks in --tools,
+    NOSTROMA_TOOLCHAIN_DIR and %LOCALAPPDATA%\\Nostroma\\toolchain too); Ninja's folder matters, `cmake -G Ninja`
+    looks for it there."""
+    for names in (("cmake.exe", "cmake"), ("ninja.exe", "ninja")):
+        path = toolchain_windows.find_tool(names, [])
+        if path is not None and str(path.parent) not in env.get("PATH", "").split(os.pathsep):
+            env["PATH"] = str(path.parent) + os.pathsep + env.get("PATH", "")
+    return env
 
 
 def msvc_env() -> dict:
@@ -110,8 +145,9 @@ def msvc_env() -> dict:
     env = {k.upper(): v for k, v in os.environ.items()}      # Windows names are case-insensitive: one key each (PATH, not Path and PATH)
     if shutil.which("cl", path=env.get("PATH")):
         return env
-    for vs in VCVARS:
-        bat = vs / r"VC\Auxiliary\Build\vcvars64.bat"
+    chosen = toolchain_windows.usable_vs()                    # the instance the preflight checked, wherever it is
+    bats = ([chosen[2][0]] if chosen else []) + [vs / r"VC\Auxiliary\Build\vcvars64.bat" for vs in VCVARS]
+    for bat in bats:
         if bat.is_file():
             r = subprocess.run('cmd /d /s /c ""%s" >nul && set"' % bat, capture_output=True, text=True, errors="replace")
             for line in r.stdout.splitlines():
@@ -177,8 +213,9 @@ def main(argv: list[str]) -> int:
     jobs = os.environ.get("BUILD_JOBS") or "6"
     extra = (os.environ.get("NOSTROMA_CMAKE_EXTRA") or "").split()
     version, commit = project_version(src), source_commit(src)
+    preflight(variant, cu)
     cuda = find_cuda(variant)
-    env = msvc_env()
+    env = with_portable_tools(msvc_env())
     env["CUDA_PATH"] = str(cuda)                         # package_engine.py copies the DLLs nostroma.exe imports from here
     env["PATH"] = str(cuda / "bin") + os.pathsep + env.get("PATH", "")
     cmake = shutil.which("cmake", path=env["PATH"]) or fail("cmake not found")

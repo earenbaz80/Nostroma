@@ -42,8 +42,11 @@ What `--install` does, only for what failed:
   `zipfile`, no 7-Zip needed). Needs no administrator.
 
 Every installed item is checked again afterwards; the exit code is 0 when everything passes, 1 when something is
-missing, 3 when an install ran and something is still missing, 4 when the step needs administrator. Nothing here edits
-`build_cuda_windows.py`: run the check first, then the build.
+missing, 3 when an install ran and something is still missing, 4 when the step needs administrator.
+
+`packaging/build_cuda_windows.py` runs these checks itself before it configures anything, and uses the `vcvars64.bat`
+of the instance chosen here and the portable CMake and Ninja it finds. `NOSTROMA_TOOLCHAIN_CHECK=off` skips that
+preflight for a machine that is set up some other way.
 """
 from __future__ import annotations
 
@@ -164,24 +167,41 @@ def vs_tools(root: Path) -> tuple[Path, Path] | None:
     return vcvars, compilers[-1]
 
 
+def split_instances() -> tuple[list[tuple[dict, Path, tuple[Path, Path]]], list[dict]]:
+    """(usable, unusable) from vswhere, the 2022 instance first among the usable ones."""
+    usable, unusable = [], []
+    for instance in vs_instances():
+        path = instance.get("installationPath") or ""
+        tools = vs_tools(Path(path)) if path else None
+        if tools:
+            usable.append((instance, Path(path), tools))
+        else:
+            unusable.append(instance)
+    usable.sort(key=lambda item: (not str(item[0].get("installationVersion", "")).startswith("17."),
+                                  str(item[0].get("displayName", ""))))
+    return usable, unusable
+
+
+def usable_vs() -> tuple[dict, Path, tuple[Path, Path]] | None:
+    """The instance a build should use: (vswhere record, folder, (vcvars64.bat, cl.exe)), or None.
+
+    `packaging/build_cuda_windows.py` asks for this so it runs the `vcvars64.bat` of the instance that was checked,
+    instead of looking only in the two folders a 2022 install normally uses."""
+    usable, _unusable = split_instances()
+    return usable[0] if usable else None
+
+
 def check_visual_studio(require_2022: bool) -> Finding:
     name = "Visual Studio (C++ x64 tools)"
     fix = ("install the 2022 Build Tools with the C++ workload: vs_BuildTools.exe --quiet --wait --norestart "
            "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended  (or run --install)")
-    instances = vs_instances()
-    if not instances:
+    if not vs_instances():
         return Finding(name, False, "vswhere.exe found no instance with the C++ x64 tools", fix, install="vs")
-    usable, unusable = [], []
-    for instance in instances:
-        root = Path(instance.get("installationPath", ""))
-        tools = vs_tools(root) if instance.get("installationPath") else None
-        (usable if tools else unusable).append((instance, root, tools))
+    usable, unusable = split_instances()
     if not usable:
-        named = ", ".join("%s (%s)" % (i.get("displayName", "?"), i.get("installationVersion", "?")) for i, _r, _t in unusable)
+        named = ", ".join("%s (%s)" % (i.get("displayName", "?"), i.get("installationVersion", "?")) for i in unusable)
         return Finding(name, False, "instances reported by vswhere cannot build x64: " + (named or "none"),
                        fix, install="vs")
-    usable.sort(key=lambda item: (not str(item[0].get("installationVersion", "")).startswith("17."),
-                                  str(item[0].get("displayName", ""))))
     instance, root, (vcvars, cl) = usable[0]
     label = "%s %s at %s, cl.exe %s" % (instance.get("displayName", "Visual Studio"),
                                         instance.get("installationVersion", "?"), root, exe_version(cl))
@@ -192,7 +212,7 @@ def check_visual_studio(require_2022: bool) -> Finding:
         note = "not 2022: the release was built with 17.14; a build here would use this compiler instead"
     if unusable:
         note = (note + "; " if note else "") + "ignored: " + ", ".join(
-            "%s (%s)" % (i.get("displayName", "?"), i.get("installationVersion", "?")) for i, _r, _t in unusable)
+            "%s (%s)" % (i.get("displayName", "?"), i.get("installationVersion", "?")) for i in unusable)
     return Finding(name, True, label + " [vcvars64: %s]" % vcvars, note=note)
 
 
