@@ -15,6 +15,7 @@ import { Btn, Dialog, IconBtn, Toasts } from '../components/ui';
 import { Brand } from '../components/Brand';
 import { Workbench } from '../components/Workbench';
 import { BootScreen } from '../components/BootScreen';
+import { ProfileGate, ProfilesDialog } from '../components/Profiles';
 import { ChatScreen } from '../screens/Chat';
 import { lazyScreen, useLoadedModule } from '../lib/lazy-screen';
 // The start screen is Chat. Every other screen loads the first time it is opened (7.1), so the first start reads and runs less code.
@@ -34,6 +35,13 @@ function AppShell() {
     const focus = useStore((s) => s.focus);
     const firstRunOpen = useStore((s) => s.setupOpen);
     const setupRef = useRef<HTMLDivElement>(null);
+    /* Who is working: the list opens from the sidebar, and it is the same panel the lock shows at start. */
+    const [profilesOpen, setProfilesOpen] = useState(false);
+    useEffect(() => {
+        const open = () => setProfilesOpen(true);
+        window.addEventListener('nostroma:open-profiles', open);
+        return () => window.removeEventListener('nostroma:open-profiles', open);
+    }, []);
     useEffect(() => {
         bootOnce();
     }, []);
@@ -85,6 +93,7 @@ function AppShell() {
       <Workbench />
       <CommandPalette open={paletteOpen}/>
       <Dialog open={settingsWanted && !!settingsCode} title={tr("Settings")} className="settings-dialog" onClose={closeSettings}>{settingsCode ? <settingsCode.SettingsScreen /> : null}</Dialog>
+      <ProfilesDialog open={profilesOpen} onClose={() => setProfilesOpen(false)}/>
       <ShortcutsDialog />
       <FolderPathDialog />
       {tr(setupShown ? (<div className="setupmodal" role="dialog" aria-modal="true" aria-label={tr("Set up Nostroma")}>
@@ -221,4 +230,5 @@ class AppBoundary extends Component<{
         return <div className="app-recovery"><h1 className="h2">{tr("Nostroma couldn\u2019t show this screen")}</h1><p>{tr("Your saved conversations and settings are still available.")}</p><Btn variant="primary" onClick={() => { void bootstrap().then(() => this.setState({ failed: false })); }}>{tr("Retry")}</Btn></div>;
     }
 }
-export function App() { return <AppBoundary><AppShell /></AppBoundary>; }
+/* A protected profile is asked for before the shell exists: nothing of the app is mounted while it is locked. */
+export function App() { return <AppBoundary><ProfileGate><AppShell /></ProfileGate></AppBoundary>; }

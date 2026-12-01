@@ -264,6 +264,71 @@ def french(text):
     text = re.sub(r"(?<=[\d}]) %", NBSP + "%", text)
     return text
 
+# Profiles: several people in one install, each with its own folder and an optional password
+add(en="Profiles",
+    zh="用户", ja="プロフィール", de="Profile", es="Perfiles",
+    ru="Профили", pt="Perfis", ko="프로필", fr="Profils")
+add(en="Password",
+    zh="密码", ja="パスワード", de="Passwort", es="Contraseña",
+    ru="Пароль", pt="Senha", ko="비밀번호", fr="Mot de passe")
+add(en="This profile is locked",
+    zh="这个用户已锁定", ja="このプロフィールはロックされています", de="Dieses Profil ist gesperrt", es="Este perfil está bloqueado",
+    ru="Этот профиль заблокирован", pt="Este perfil está bloqueado", ko="이 프로필은 잠겨 있습니다", fr="Ce profil est verrouillé")
+add(en="Enter the password for {0} to open its chats, spaces and settings.",
+    zh="输入 {0} 的密码，打开其聊天、空间和设置。",
+    ja="{0} のパスワードを入力すると、このプロフィールのチャット、スペース、設定が開きます。",
+    de="Gib das Passwort für {0} ein, um die Chats, Bereiche und Einstellungen dieses Profils zu öffnen.",
+    es="Escribe la contraseña de {0} para abrir sus chats, espacios y ajustes.",
+    ru="Введите пароль для {0}, чтобы открыть его чаты, пространства и настройки.",
+    pt="Digite a senha de {0} para abrir seus chats, espaços e ajustes.",
+    ko="{0}의 비밀번호를 입력하면 이 프로필의 채팅, 공간, 설정이 열립니다.",
+    fr="Saisissez le mot de passe de {0} pour ouvrir ses conversations, ses espaces et ses réglages.")
+add(en="Opening your profile…",
+    zh="正在打开你的用户…", ja="プロフィールを開いています…", de="Dein Profil wird geöffnet…", es="Abriendo tu perfil…",
+    ru="Открываем ваш профиль…", pt="Abrindo o seu perfil…", ko="프로필을 여는 중…", fr="Ouverture de votre profil…")
+add(en="Opening…",
+    zh="正在打开…", ja="開いています…", de="Wird geöffnet…", es="Abriendo…",
+    ru="Открываем…", pt="Abrindo…", ko="여는 중…", fr="Ouverture…")
+add(en="Each profile keeps its own chats, spaces, models and settings. The lock stops someone at this keyboard, not someone who opens the folder.",
+    zh="每个用户都有自己的聊天、空间、模型和设置。锁定只能阻止坐在这个键盘前的人，无法阻止直接打开文件夹的人。",
+    ja="プロフィールごとにチャット、スペース、モデル、設定が分かれます。ロックはこのキーボードの前の人を止めるだけで、フォルダーを直接開く人までは止められません。",
+    de="Jedes Profil hat seine eigenen Chats, Bereiche, Modelle und Einstellungen. Die Sperre hält jemanden an dieser Tastatur auf, nicht jemanden, der den Ordner öffnet.",
+    es="Cada perfil tiene sus propios chats, espacios, modelos y ajustes. El bloqueo detiene a quien está en este teclado, no a quien abre la carpeta.",
+    ru="У каждого профиля свои чаты, пространства, модели и настройки. Замок останавливает человека за этой клавиатурой, но не того, кто открывает папку.",
+    pt="Cada perfil tem seus próprios chats, espaços, modelos e ajustes. O bloqueio impede quem está neste teclado, não quem abre a pasta.",
+    ko="프로필마다 채팅, 공간, 모델, 설정이 따로 있습니다. 잠금은 이 키보드 앞에 있는 사람을 막을 뿐, 폴더를 직접 여는 사람까지 막지는 못합니다.",
+    fr="Chaque profil a ses propres conversations, espaces, modèles et réglages. Le verrou arrête la personne devant ce clavier, pas celle qui ouvre le dossier.")
+add(en="Working now",
+    zh="正在使用", ja="使用中", de="Wird jetzt verwendet", es="En uso",
+    ru="Используется сейчас", pt="Em uso agora", ko="사용 중", fr="Utilisé maintenant")
+add(en="Start as this one",
+    zh="以此用户开始", ja="このプロフィールで開始", de="Mit diesem Profil starten", es="Empezar con este perfil",
+    ru="Начать с этим профилем", pt="Começar com este perfil", ko="이 프로필로 시작", fr="Démarrer avec ce profil")
+add(en="{0} was added.",
+    zh="已添加 {0}。", ja="{0} を追加しました。", de="{0} wurde hinzugefügt.", es="Se agregó {0}.",
+    ru="Профиль {0} добавлен.", pt="{0} foi adicionado.", ko="{0}을(를) 추가했습니다.", fr="{0} a été ajouté.")
+add(en="Nostroma will start as {0} the next time it opens. Close it and open it again.",
+    zh="Nostroma 下次打开时会以 {0} 启动。请关闭后重新打开。",
+    ja="Nostroma は次に開くときに {0} として起動します。閉じてからもう一度開いてください。",
+    de="Nostroma startet beim nächsten Öffnen als {0}. Schließe es und öffne es erneut.",
+    es="Nostroma se iniciará como {0} la próxima vez que se abra. Ciérralo y ábrelo de nuevo.",
+    ru="Nostroma запустится как {0} при следующем открытии. Закройте её и откройте снова.",
+    pt="O Nostroma vai iniciar como {0} na próxima vez que abrir. Feche e abra de novo.",
+    ko="Nostroma는 다음에 열 때 {0}(으)로 시작합니다. 닫았다가 다시 여세요.",
+    fr="Nostroma démarrera en tant que {0} à la prochaine ouverture. Fermez-la et rouvrez-la.")
+add(en="Leave it empty to open with a click; six characters or more asks for it at every start.",
+    zh="留空则点一下即可打开；六个字符或更多时，每次启动都会询问。",
+    ja="空のままならクリックだけで開きます。6文字以上にすると、起動のたびに尋ねます。",
+    de="Leer lassen: dann genügt ein Klick. Ab sechs Zeichen fragt jedes Starten danach.",
+    es="Déjala vacía y el perfil se abre con un clic; con seis caracteres o más, la pide en cada inicio.",
+    ru="Оставьте пустым — профиль открывается одним щелчком; от шести символов пароль спрашивается при каждом запуске.",
+    pt="Deixe em branco para abrir com um clique; com seis caracteres ou mais, ela é pedida a cada início.",
+    ko="비워 두면 클릭 한 번으로 열립니다. 여섯 자 이상이면 시작할 때마다 물어봅니다.",
+    fr="Laissez-la vide pour ouvrir d'un clic ; à partir de six caractères, elle est demandée à chaque démarrage.")
+add(en="Add this profile",
+    zh="添加此用户", ja="このプロフィールを追加", de="Dieses Profil hinzufügen", es="Agregar este perfil",
+    ru="Добавить этот профиль", pt="Adicionar este perfil", ko="이 프로필 추가", fr="Ajouter ce profil")
+
 
 def only_once(texts):
     """Stops, writing nothing, if a new English string already lives in another English set: that would be the same sentence under a second id, and the

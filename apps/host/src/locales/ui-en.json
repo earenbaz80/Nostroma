@@ -45,5 +45,18 @@
  "ui44": "Filling the GPU's expert cache…",
  "ui45": "Waiting for the server…",
  "ui46": "The speed test did not finish.",
- "ui47": "Estimating time…"
+ "ui47": "Estimating time…",
+ "ui48": "Profiles",
+ "ui49": "Password",
+ "ui50": "This profile is locked",
+ "ui51": "Enter the password for {0} to open its chats, spaces and settings.",
+ "ui52": "Opening your profile…",
+ "ui53": "Opening…",
+ "ui54": "Each profile keeps its own chats, spaces, models and settings. The lock stops someone at this keyboard, not someone who opens the folder.",
+ "ui55": "Working now",
+ "ui56": "Start as this one",
+ "ui57": "{0} was added.",
+ "ui58": "Nostroma will start as {0} the next time it opens. Close it and open it again.",
+ "ui59": "Leave it empty to open with a click; six characters or more asks for it at every start.",
+ "ui60": "Add this profile"
 }

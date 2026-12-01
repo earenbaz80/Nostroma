@@ -45,5 +45,18 @@
  "ui44": "Der Experten-Cache der GPU wird gefüllt…",
  "ui45": "Warten auf den Server…",
  "ui46": "Der Geschwindigkeitstest wurde nicht abgeschlossen.",
- "ui47": "Zeit wird geschätzt…"
+ "ui47": "Zeit wird geschätzt…",
+ "ui48": "Profile",
+ "ui49": "Passwort",
+ "ui50": "Dieses Profil ist gesperrt",
+ "ui51": "Gib das Passwort für {0} ein, um die Chats, Bereiche und Einstellungen dieses Profils zu öffnen.",
+ "ui52": "Dein Profil wird geöffnet…",
+ "ui53": "Wird geöffnet…",
+ "ui54": "Jedes Profil hat seine eigenen Chats, Bereiche, Modelle und Einstellungen. Die Sperre hält jemanden an dieser Tastatur auf, nicht jemanden, der den Ordner öffnet.",
+ "ui55": "Wird jetzt verwendet",
+ "ui56": "Mit diesem Profil starten",
+ "ui57": "{0} wurde hinzugefügt.",
+ "ui58": "Nostroma startet beim nächsten Öffnen als {0}. Schließe es und öffne es erneut.",
+ "ui59": "Leer lassen: dann genügt ein Klick. Ab sechs Zeichen fragt jedes Starten danach.",
+ "ui60": "Dieses Profil hinzufügen"
 }
