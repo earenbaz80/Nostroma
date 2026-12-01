@@ -45,5 +45,18 @@
  "ui44": "Remplissage du cache d’experts du GPU…",
  "ui45": "En attente du serveur…",
  "ui46": "Le test de vitesse ne s’est pas terminé.",
- "ui47": "Estimation du temps…"
+ "ui47": "Estimation du temps…",
+ "ui48": "Profils",
+ "ui49": "Mot de passe",
+ "ui50": "Ce profil est verrouillé",
+ "ui51": "Saisissez le mot de passe de {0} pour ouvrir ses conversations, ses espaces et ses réglages.",
+ "ui52": "Ouverture de votre profil…",
+ "ui53": "Ouverture…",
+ "ui54": "Chaque profil a ses propres conversations, espaces, modèles et réglages. Le verrou arrête la personne devant ce clavier, pas celle qui ouvre le dossier.",
+ "ui55": "Utilisé maintenant",
+ "ui56": "Démarrer avec ce profil",
+ "ui57": "{0} a été ajouté.",
+ "ui58": "Nostroma démarrera en tant que {0} à la prochaine ouverture. Fermez-la et rouvrez-la.",
+ "ui59": "Laissez-la vide pour ouvrir d’un clic ; à partir de six caractères, elle est demandée à chaque démarrage.",
+ "ui60": "Ajouter ce profil"
 }

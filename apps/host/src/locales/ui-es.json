@@ -45,5 +45,18 @@
  "ui44": "Llenando la caché de expertos de la GPU…",
  "ui45": "Esperando al servidor…",
  "ui46": "La prueba de velocidad no terminó.",
- "ui47": "Estimando el tiempo…"
+ "ui47": "Estimando el tiempo…",
+ "ui48": "Perfiles",
+ "ui49": "Contraseña",
+ "ui50": "Este perfil está bloqueado",
+ "ui51": "Escribe la contraseña de {0} para abrir sus chats, espacios y ajustes.",
+ "ui52": "Abriendo tu perfil…",
+ "ui53": "Abriendo…",
+ "ui54": "Cada perfil tiene sus propios chats, espacios, modelos y ajustes. El bloqueo detiene a quien está en este teclado, no a quien abre la carpeta.",
+ "ui55": "En uso",
+ "ui56": "Empezar con este perfil",
+ "ui57": "Se agregó {0}.",
+ "ui58": "Nostroma se iniciará como {0} la próxima vez que se abra. Ciérralo y ábrelo de nuevo.",
+ "ui59": "Déjala vacía y el perfil se abre con un clic; con seis caracteres o más, la pide en cada inicio.",
+ "ui60": "Agregar este perfil"
 }

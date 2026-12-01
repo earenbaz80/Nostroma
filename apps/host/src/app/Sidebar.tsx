@@ -382,6 +382,7 @@ function NavExtra({ current }: {
     const [quitOpen, setQuitOpen] = useState(false);
     const appMode = useAppMode();
     return <><NavLink route="settings" label={tr("Settings")} icon="settings" current={current}/>
+    <button type="button" className="navitem" onClick={() => { setNavOpen(false); window.dispatchEvent(new Event('nostroma:open-profiles')); }}><Icon name="experts"/><span className="navitem__text">{tr("Profiles")}</span></button>
     {appMode.canQuit ? <button type="button" className="navitem" onClick={() => { setNavOpen(false); setQuitOpen(true); }}><Icon name="x"/><span className="navitem__text">{tr("Quit Nostroma")}</span></button> : null}
     <QuitNostromaDialog open={quitOpen} onClose={() => setQuitOpen(false)}/></>;
 }
