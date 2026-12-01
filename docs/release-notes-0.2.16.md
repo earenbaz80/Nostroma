@@ -48,6 +48,11 @@ offer (about two minutes); no preset is opened or changed by the update.
   `ac3237d6a4704797d519871f41260eb86bc1d1ca16352b7f9291de67e65e725b`; CUDA 12 is 847,894,950 bytes, sha256
   `e646087202694c608642796119cc2d5b9675c5f2b791802ecfdeec59c6c099aa`. `package_engine.py --verify` printed `ok` on
   each one and `binary_deps.py` found every imported library either bundled or part of the OS or the driver.
+- A local CUDA 13 build of this tree ran on a card. `engine/nostroma.exe`, 48,905,216 bytes, sha256
+  `2bf700d3d0dd0fc2e185a27dcac78c24b3d3fdeec1b44303831f6b252f69ff89`, reports engine 0.1.62 and wrote tokens on an
+  RTX 5060 Ti (compute capability 12.0): the IQ3_XXS pack wrote 32 tokens at 20.67 tokens a second and 128 tokens at
+  36.57, and the IQ3_S pack wrote 128 tokens at 32.13. The first token took 21.4 and 20.6 seconds, because the run
+  reads 39.97 GiB and 46.84 GiB of weights from the SSD. This is the tree build, not one of the two packages.
 - The engine's own tests on the Windows CUDA build of that tree: 4/4, the arch defaults, the NUMA pool, the pool tasks
   and KVA, plus the parity binaries. That build reports engine **0.1.61**.
 - The C++20 settings probe on MSVC: 6/6. `NOSTROMA_*` is read and the previous prefix is rejected.
@@ -57,18 +62,17 @@ offer (about two minutes); no preset is opened or changed by the update.
 
 ## What was not measured
 
-- **The CUDA 12 package has not started on a card.** The CUDA 13 one has: on an RTX 5060 Ti (16,311 MiB) with
-  driver 621.24 it loaded the IQ3_XXS pack and wrote 32 tokens at 20.67 tokens a second and 128 tokens at 36.57,
-  and it wrote 128 tokens from the IQ3_S pack in three runs at 32.13, 32.71 and 29.74 tokens a second. The packs
-  were read from an SSD, so the first token took about 20 seconds. The CUDA 12 package was built from the same tree
-  and checked against its own manifest (every file's SHA-256 and size) and against the libraries its programs
-  import, but it has not been started. The engine tests, the settings probe and the HIP build above come from
-  0.1.61 builds of the same tree.
+- **Neither engine package has started on a card.** Both were built from this tree, and each was checked against its
+  own manifest (every file's SHA-256 and size) and against the libraries its programs import. The program inside the
+  CUDA 13 package is a different file, 170,663,424 bytes, from the one that ran above at 48,905,216 bytes, so that run
+  says nothing about the download; the CUDA 12 package has not been started at all. The engine tests, the settings
+  probe and the HIP build listed above come from 0.1.61 builds of the same tree.
 - **Nothing ran on Linux, AMD, Intel Arc or ARM64.** No package for those systems is in this release, so there is
   nothing to measure for them here; they are built for 0.2.17.
 - **No install from the published page.** The installer was built and signed on disk, not downloaded back from the
   pre-release and run.
-- Inference speed and answer quality: no engine behaviour changed, so there is nothing new to measure for the rename.
+- Answer quality: the rename changes no engine behaviour, so no quality comparison was made. The run above reports
+  tokens a second, not whether an answer is better.
 
 ## Updating
 
