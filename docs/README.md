@@ -40,6 +40,8 @@ Use the guide for your GPU and operating system. Model and feature support can d
 - [App development](../apps/host/README.md) and [packaging](../packaging/README.md)
 - [Audit roadmap](AUDIT_ROADMAP.md): what the security scan and the UI backlog still have open, and the command that
   proves each item
+- [Roadmap after 0.2.16](ROADMAP.md): the twelve ideas that follow this release, in the order they were proposed,
+  with what is true today and what done looks like
 - [Releasing a version](RELEASE_CHECKLIST.md): the assets, the script that builds each one and the order
 
 ## AI tools and media
