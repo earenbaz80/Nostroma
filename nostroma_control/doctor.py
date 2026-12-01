@@ -68,15 +68,26 @@ def _drafter_needs_mtp(cfg: dict) -> bool:
 
 
 def _item(name: str, path: Path, kind: str, *, required: bool = True) -> dict:
+    """One path a run config asks for, with the reason it cannot be used.
+
+    The reason is decided here, where the file is in hand: `models inspect` printed "folder not found" for every kind
+    it did not recognise, and an engine file of 0 bytes read as a missing folder."""
+    found = empty = False
     try:
         if kind == "file":
-            valid = path.is_file() and path.stat().st_size > 0
+            found = path.is_file()
+            empty = found and path.stat().st_size == 0
         else:
-            valid = path.is_dir()
+            found = path.is_dir()
     except OSError:
-        valid = False
-    return {"name": name, "status": "ok" if valid else ("missing" if required else "optional_missing"),
+        found = False
+    valid = found and not empty
+    item = {"name": name, "status": "ok" if valid else ("missing" if required else "optional_missing"),
             "path": str(path), "kind": kind, "required": required}
+    if not valid:
+        item["reason"] = ("file is empty" if empty else
+                          "file not found" if kind == "file" else "folder not found")
+    return item
 
 
 def _selected_indices(value: object) -> list[int] | None:

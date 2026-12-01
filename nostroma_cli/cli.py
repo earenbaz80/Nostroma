@@ -621,8 +621,8 @@ def _inspect_issue_lines(report: dict) -> list[str]:
     for issue in report.get("issues") or []:
         name, path = issue.get("component"), issue.get("path")
         if name and path:
-            what = "file" if str(issue.get("kind") or "").startswith("file") else "folder"
-            lines.append(f"  {name}  {path}  ({issue.get('reason') or what + ' not found'})")
+            reason = issue.get("reason")
+            lines.append(f"  {name}  {path}  ({reason})" if reason else f"  {name}  {path}")
         elif issue.get("message"):
             lines.append(f"  {str(name) + ': ' if name else ''}{issue['message']}")
     return lines
