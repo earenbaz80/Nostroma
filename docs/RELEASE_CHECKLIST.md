@@ -22,8 +22,9 @@ Where this release stands today:
   `e646087202694c608642796119cc2d5b9675c5f2b791802ecfdeec59c6c099aa`), both in `RELEASE/engine/`. Each passed
   `package_engine.py --verify` and `binary_deps.py`, and `verify-feed` reads the feed built from them as `ok: sequence
   1, channel stable, signed by b8b0027a10da6fb6, 2 engine packages, control 1, app yes`. Both name build id
-  `8153ce5ef476` with `+cuda13.0` and `+cuda12.9`, the tree they were packaged from, and neither package was
-  started on a card.
+  `8153ce5ef476` with `+cuda13.0` and `+cuda12.9`, the tree they were packaged from. Both started on an RTX 5060 Ti
+  and exited 0: CUDA 13 wrote 128 tokens at 37.89 (IQ3_XXS) and 28.95 (IQ3_S) tokens a second, CUDA 12 at 30.17 and
+  22.92. The notes carry the flags and what is still not measured.
 - **Assembled:** `RELEASE/upload/` holds the nine files of this release plus `SHA256SUMS.txt`; `check_assets.py`
   prints 25 missing, which is the Linux, AMD, Intel Arc, ARM64 and drafter list of 0.2.17, and 0 extra. Nothing is
   missing for this pre-release.
