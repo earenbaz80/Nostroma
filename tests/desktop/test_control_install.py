@@ -12,6 +12,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -451,6 +452,7 @@ class StageControlEmptyTests(unittest.TestCase):
             path = out / need
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("", encoding="utf-8")
+        shutil.copytree(ROOT / "serve" / "web", out / "serve" / "web")            # a bundle carries the page as the source has it
         bindir = out / "python" / "bin"
         bindir.mkdir(parents=True)
         only_versioned = bindir / "python3.12"
@@ -463,6 +465,28 @@ class StageControlEmptyTests(unittest.TestCase):
             self.assertEqual(self.stage.check(out), 0, "the versioned interpreter is the one the bundle carries, so nothing is missing")
             self.assertEqual([call.args[0][0] for call in runner.call_args_list], [str(only_versioned)] * 2,
                              "the versioned name is what runs, in both the --version and the installer check")
+        # the page is compared with its source: one byte more in a staged file is not the source any more
+        page = out / "serve" / "web" / "tokens.css"
+        whole = page.read_bytes()
+        page.write_bytes(whole + b"/* stale */" + chr(10).encode())
+        said = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(said):
+            self.assertEqual(self.stage.check(out), 1, "a page that is not the source is reported")
+        self.assertIn("stale", said.getvalue())
+        self.assertIn("tokens.css", said.getvalue())
+        (out / "serve" / "web" / "old.css").write_text("x", encoding="utf-8")
+        page.write_bytes(whole)
+        said = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(said):
+            self.assertEqual(self.stage.check(out), 1, "a file the source no longer has is reported too")
+        self.assertIn("old.css", said.getvalue())
+        (out / "serve" / "web" / "old.css").unlink()
+        (out / "serve" / "web" / "app.css").unlink()
+        said = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(said):
+            self.assertEqual(self.stage.check(out), 1, "a page file the bundle lacks is reported")
+        self.assertIn("missing", said.getvalue())
+        shutil.copyfile(ROOT / "serve" / "web" / "app.css", out / "serve" / "web" / "app.css")
         only_versioned.unlink()
         said = io.StringIO()
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(said):

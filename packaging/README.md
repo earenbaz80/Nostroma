@@ -57,6 +57,7 @@ The script refuses an archive whose SHA-256 differs from the digest recorded for
 cd apps/desktop
 ./scripts/fetch-node.sh                                                      # the sidecar (once)
 npm install --prefix ../host && npm --prefix ../host run build                # the UI
+python scripts/stage-control.py --check                                      # the staged Control folder, before the installer
 cargo tauri build --bundles nsis                                             # Windows, on Windows: per-user NSIS installer
 cargo tauri build --bundles appimage deb                                     # Linux, on Linux
 ```
