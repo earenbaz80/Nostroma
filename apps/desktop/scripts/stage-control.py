@@ -143,6 +143,43 @@ def write_bundle_record(folder: Path, archive: Path) -> dict:
     return record
 
 
+#: Names the copy into the bundle leaves out (packaging/package_terminal.py `ignore`): a cache folder or a stray file there is
+#: not drift, so the page comparison skips them too.
+def shipped(name: str) -> bool:
+    return name not in ("__pycache__", ".DS_Store") and not name.endswith((".pyc", ".pyo"))
+
+
+def page_drift(folder: Path) -> list[str]:
+    """The bundled page against its source (serve/web), file by file, both ways.
+
+    The page is copied into the bundle as it is, so a staged copy that differs from the source ships an old page: tokens.css
+    staged before a repaint, a file added to the source after the last stage, a file removed from it and left behind. Nothing
+    else here sees that: the structural list asks only that the folder exists, and the interpreter probe never reads the page.
+    Measured on 0.2.16: one extra byte in the staged serve/web/tokens.css passed --check, and `npm test` in apps/host caught it.
+    """
+    source, staged = ROOT / "serve" / "web", folder / "serve" / "web"
+    if not source.is_dir():
+        return []
+    if not staged.is_dir():
+        return [f"missing {staged} (the bundled page is not there; run stage-control.py)"]
+    problems: list[str] = []
+    for path in sorted(source.rglob("*")):
+        if not path.is_file() or not all(shipped(part) for part in path.relative_to(source).parts):
+            continue
+        mirror = staged / path.relative_to(source)
+        name = path.relative_to(source).as_posix()
+        if not mirror.is_file():
+            problems.append(f"missing {mirror}")
+        elif sha256(mirror) != sha256(path):
+            problems.append(f"stale {mirror} (serve/web/{name} in the source differs; run stage-control.py again)")
+    for mirror in sorted(staged.rglob("*")):
+        if not mirror.is_file() or not all(shipped(part) for part in mirror.relative_to(staged).parts):
+            continue
+        if not (source / mirror.relative_to(staged)).exists():
+            problems.append(f"stale {mirror} (serve/web/{mirror.relative_to(staged).as_posix()} is not in the source any more)")
+    return problems
+
+
 def check(folder: Path) -> int:
     target = pt.host_target()
     # The interpreter is looked up by the names the bundle really carries (bundle_python, the same lookup the probe uses), not by the
@@ -156,6 +193,7 @@ def check(folder: Path) -> int:
                  folder / "setup.py", folder / "tools" / "nostroma_mcp.py", folder / "tools" / "iq_pack.py", folder / "data" / "draft_vocab.bin"):
         if not need.exists():
             problems.append(f"missing {need}")
+    problems += page_drift(folder)
     if problems:
         print("\n".join(problems), file=sys.stderr)
         return 1

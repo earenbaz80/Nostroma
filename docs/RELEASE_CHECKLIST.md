@@ -75,14 +75,31 @@ then package and sign the folder:
 
    `--url-prefix=` (not `--url-prefix ""`): PowerShell 5.1 drops an empty argument.
 
-2. **Control.** On each OS, stage the Control folder, then pack it on the release PC and keep the `.entry.json` files
+2. **Control.** On each OS, stage the Control folder, check it, then pack it on the release PC and keep the `.entry.json` files
    together:
 
    ```sh
    python apps/desktop/scripts/stage-control.py            # writes apps/desktop/src-tauri/resources/control
+   python apps/desktop/scripts/stage-control.py --check    # structure, bundled interpreter, installer imports
    python packaging/feed_tool.py pack-control apps/desktop/src-tauri/resources/control --version <control version> \
      --platform <platform> --out RELEASE/control --url-prefix=
    ```
+
+   `--check` runs before the pack and before any installer of step 3. It fails with `missing <path>` when the folder lacks
+   a file the app reads, and with the interpreter's own error when `nostroma.py --version` or the installer's imports do not
+   run on the bundled Python; it prints `installer ok: <models> models, <families> families` when they do.
+
+   It also compares the bundled page (`serve/web`) with the source, file by file in both directions: a page staged before a
+   repaint fails with `stale <path> (serve/web/<file> in the source differs; run stage-control.py again)`, a file added to
+   the source after the last staging fails with `missing <path>`, and one deleted from the source and left in the bundle
+   fails with `stale <path> (… is not in the source any more)`. The `__pycache__`, `.DS_Store` and `.pyc` files the copy
+   leaves out are not counted. Measured on 0.2.16, before this: one extra byte in the staged `serve/web/tokens.css` still
+   printed `installer ok` and exited 0.
+
+   `nostroma.py`, `nostroma_control` and `nostroma_cli` are not compared yet: they land in the bundle as they are in the
+   source (0 of 88, 38 and 1 files differ on this machine), so the same comparison would work, but `tools/` is filtered to
+   the installer's list (28 of 509 files) and the check has to take that list from `packaging/package_terminal.py` rather
+   than walk the source. Until then, `npm test` in `apps/host` and `git status serve nostroma_control` are the eyes on them.
 
    Use `--format zip` for `windows-x86_64`. Every Control package in one feed must carry the same version; this release
    builds 0.1.62 for all three platforms, including `linux-aarch64`.
