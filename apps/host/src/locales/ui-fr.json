@@ -58,6 +58,7 @@
  "ui57": "{0} a été ajouté.",
  "ui58": "Nostroma démarrera en tant que {0} à la prochaine ouverture. Fermez-la et rouvrez-la.",
  "ui59": "Laissez-la vide pour ouvrir d’un clic ; à partir de six caractères, elle est demandée à chaque démarrage.",
+ "ui60": "Ajouter ce profil",
  "ui62": "Communauté",
  "ui63": "Skills de la communauté",
  "ui64": "Copie un dossier de GitHub dans votre dossier de skills. Une skill est un texte d’instructions que le modèle lit ; rien ici ne s’exécute tout seul.",

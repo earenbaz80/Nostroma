@@ -58,6 +58,7 @@
  "ui57": "{0} wurde hinzugefügt.",
  "ui58": "Nostroma startet beim nächsten Öffnen als {0}. Schließe es und öffne es erneut.",
  "ui59": "Leer lassen: dann genügt ein Klick. Ab sechs Zeichen fragt jedes Starten danach.",
+ "ui60": "Dieses Profil hinzufügen",
  "ui62": "Gemeinschaft",
  "ui63": "Community-Skills",
  "ui64": "Kopiert einen Ordner von GitHub in deinen Skill-Ordner. Ein Skill sind Anweisungen, die das Modell liest; hier läuft nichts von selbst.",
