@@ -31,6 +31,27 @@ Where this release stands today:
 - **Not carried:** the frozen `dsv41` packages. This is the first release, so there is no earlier feed to carry them
   from: build with `--no-dsv41-carry`.
 
+## What the upload holds
+
+Sizes and SHA-256 of the files the upload holds are written from the release's own files by
+`python tools/release_page.py --write` (`RELEASE/upload/SHA256SUMS.txt` and the signed feed); `--check` fails
+when this table, the asset table's last column and the release disagree.
+
+<!-- release:files -->
+| Asset | Bytes | SHA-256 |
+| --- | --- | --- |
+| `Nostroma-0.2.16-windows-x64-setup.exe` | 112,064,846 | `b58b908859a4cc7b612cdf79bd865ac989a0cc97a9baab2292de168b8e0db644` |
+| `Nostroma-0.2.16-windows-x64-setup.exe.sig` | 452 | `4c4a0259c7268e626ce176636b5a537b3551f574e5d4dbd4ff5df017a5876ad3` |
+| `SHA256SUMS.txt` | 906 | `c1eca01d41b7cbe85a7bd62b7c07d844e73eb4a232f6f50b93e1e60635975b97` |
+| `install-manifest.txt` | 139 | `628d1ee12db5af51adbfb7f623ec1b1281117a4e7c92f3218f5451f2ad24e05d` |
+| `install.ps1` | 14,651 | `039dbbb3a0425a9e6e73e30bce6d786528986f94a0b4eabf2dffdd31eeb2ed0a` |
+| `nostroma-control-0.1.62-windows-x86_64.zip` | 72,499,229 | `be622dc025c7ac5e5eaf92eeeb341b9ae0d7bd9382dd27983933a7c8ca94533e` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` | 847,894,950 | `e646087202694c608642796119cc2d5b9675c5f2b791802ecfdeec59c6c099aa` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | 578,117,981 | `ac3237d6a4704797d519871f41260eb86bc1d1ca16352b7f9291de67e65e725b` |
+| `nostroma-feed.json` | 2,760 | `b7f575736667b76f0803a8da438ae619453ff61e5143958ec30781d589d0fe85` |
+| `nostroma-feed.json.sig` | 151 | `a9b6ebe9cc9af647f585e0ac6ec9b40200f303b260d06a13302e731812a1d561` |
+<!-- /release:files -->
+
 ## Before you start
 
 - **The two private keys**, on the release PC only: `feed-key.json` (ed25519, for the update feed and the engine
@@ -58,23 +79,24 @@ Where this release stands today:
 
 ## The assets
 
-Every name below is flat in the release: GitHub release assets have no folders. The last column is whether 0.2.16
-publishes it.
+Every name below is flat in the release: GitHub release assets have no folders. The last column is written from the
+release itself by `python tools/release_page.py --write`: `yes` (with the names, when a row stands for several) for
+what it publishes, `no` for what it does not.
 
 | Asset | Made by | Notes | In 0.2.16 |
 | --- | --- | --- | --- |
 | `nostroma-feed.json`, `nostroma-feed.json.sig` | `packaging/feed_tool.py build-feed` | The signed feed every client reads | yes |
-| `nostroma-feed-linux-aarch64.json`, `.sig` | A second `build-feed` with only the `linux-aarch64` entries | Its own `sequence`, which must never go down | no: 0.2.17 |
-| `install-manifest.txt` | `build-feed`, from `RELEASE/control/*.entry.json` | One line per Control package: `platform version url sha256 size` | yes, one line |
-| `install.sh`, `install.ps1` | Copies of `packaging/install.sh` and `packaging/install.ps1`, unchanged | Their built-in address is the release folder | `install.ps1` only |
-| `nostroma-control-<control version>-<platform>.tar.gz` | `apps/desktop/scripts/stage-control.py` stages the folder, `feed_tool.py pack-control` packs it | `--format zip` for `windows-x86_64`; the archive must hold `bin/nostroma`. The folder is the same bundle `packaging/package_terminal.py` writes as `nostroma-terminal-<version>-<platform>.tar.gz`, which is not uploaded | `windows-x86_64` as `.zip` |
-| `nostroma-engine-<engine version>-<platform>-<backend>[-<variant>].tar.gz` | The build script for the box, then `packaging/package_engine.py`, `feed_tool.py sign-package`, `feed_tool.py pack-engine --url-prefix=` | See the per-platform list below. The settings rename is an engine change, so 0.2.16 ships engines at 0.1.62 | the two Windows CUDA ones |
-| `Nostroma-<product version>-windows-x64-setup.exe` (+ `.sig`) | `npx tauri build --bundles nsis --config src-tauri/tauri.update.conf.json`, then `npx tauri signer sign --app-version <product version>` | No engine inside; the version must be in the signature (see below) | yes, built and signed |
-| `Nostroma-<product version>-linux-x86_64.AppImage` (+ `.sig`) | `npx tauri build --bundles appimage --config src-tauri/tauri.update.conf.json`, then `npx tauri signer sign --app-version <product version>` | No engine inside; the version must be in the signature (see below) | no: 0.2.17 |
+| `nostroma-feed-linux-aarch64.json`, `.sig` | A second `build-feed` with only the `linux-aarch64` entries | Its own `sequence`, which must never go down | no |
+| `install-manifest.txt` | `build-feed`, from `RELEASE/control/*.entry.json` | One line per Control package: `platform version url sha256 size` | yes |
+| `install.sh`, `install.ps1` | Copies of `packaging/install.sh` and `packaging/install.ps1`, unchanged | Their built-in address is the release folder | yes: `install.ps1` |
+| `nostroma-control-<control version>-<platform>.tar.gz` | `apps/desktop/scripts/stage-control.py` stages the folder, `feed_tool.py pack-control` packs it | `--format zip` for `windows-x86_64`; the archive must hold `bin/nostroma`. The folder is the same bundle `packaging/package_terminal.py` writes as `nostroma-terminal-<version>-<platform>.tar.gz`, which is not uploaded | yes |
+| `nostroma-engine-<engine version>-<platform>-<backend>[-<variant>].tar.gz` | The build script for the box, then `packaging/package_engine.py`, `feed_tool.py sign-package`, `feed_tool.py pack-engine --url-prefix=` | See the per-platform list below. The settings rename is an engine change, so 0.2.16 ships engines at 0.1.62 | yes |
+| `Nostroma-<product version>-windows-x64-setup.exe` (+ `.sig`) | `npx tauri build --bundles nsis --config src-tauri/tauri.update.conf.json`, then `npx tauri signer sign --app-version <product version>` | No engine inside; the version must be in the signature (see below) | yes |
+| `Nostroma-<product version>-linux-x86_64.AppImage` (+ `.sig`) | `npx tauri build --bundles appimage --config src-tauri/tauri.update.conf.json`, then `npx tauri signer sign --app-version <product version>` | No engine inside; the version must be in the signature (see below) | no |
 | `Nostroma-<product version>-windows-x64-<engine tags>-setup.exe` (+ `.engine.json`), optional, per card or per set | `apps/desktop/scripts/stage-engine-bundle.py stage --engine … [--engine …] [--max-size …]`, `npx tauri build --bundles nsis` (the default `tauri.conf.json`, never `tauri.update.conf.json`), `check`, `finish` | Carries one or more signed engines (tags joined with `+`, e.g. `cuda12+cuda13`); the app's first start installs the ones that fit this card and removes the copies once the store has them. Not an updater artifact: do not sign it for `latest.json` ([README](../packaging/README.md#an-installer-that-carries-the-engine-per-card)) | no |
-| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` | `tools/dflash2_pack.py --q4_0 --q4_0-selector`, then `feed_tool.py pack-drafter` | 339,694,592 bytes; `--backends metal,cuda,hip` | no: 0.2.17 |
-| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` | `tools/dflash2_pack.py --q4_0`, then `pack-drafter` | 522,458,112 bytes; `--backends sycl` | no: 0.2.17 |
-| `nostroma-dsv41-<version>-<platform>-<backend>[-<variant>].tar.gz` | Nothing: `build-feed --carry-dsv41 <previous feed> --carry-dsv41-base <URL of the release that holds them>` | Only for 0.2.13 and earlier clients | no: nothing to carry |
+| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` | `tools/dflash2_pack.py --q4_0 --q4_0-selector`, then `feed_tool.py pack-drafter` | 339,694,592 bytes; `--backends metal,cuda,hip` | no |
+| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` | `tools/dflash2_pack.py --q4_0`, then `pack-drafter` | 522,458,112 bytes; `--backends sycl` | no |
+| `nostroma-dsv41-<version>-<platform>-<backend>[-<variant>].tar.gz` | Nothing: `build-feed --carry-dsv41 <previous feed> --carry-dsv41-base <URL of the release that holds them>` | Only for 0.2.13 and earlier clients | no |
 | `SHA256SUMS.txt` | `packaging/sha256sums.py` | Run it last: it lists every file in the folder | yes |
 
 `build-feed` also writes `RELEASE/app/latest.json`. It is not an asset: the feed carries it as its `app` member, which
@@ -226,6 +248,10 @@ publishes it.
    python packaging/check_assets.py <upload folder>
    python packaging/sha256sums.py <upload folder>
    ```
+
+   Then write the pages from that folder: `python tools/release_page.py --write` puts its files, their sizes and
+   their SHA-256 into the notes and into "What the upload holds" above; `--check` exits 1 when a page and the
+   folder disagree.
 
    `check_assets.py` compares the folder with `docs/data/release.json`, which still lists the whole release: the Linux,
    AMD, Intel Arc and ARM64 packages and the two drafter packs are in it for 0.2.17. For this pre-release it therefore

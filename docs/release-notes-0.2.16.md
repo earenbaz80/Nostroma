@@ -115,3 +115,21 @@ offer (about two minutes); no preset is opened or changed by the update.
   packages, the two DFlash2 drafter packs (they are built for 0.2.17), and the five frozen `dsv41` packages.
   This is the first release, so there is no earlier feed and nothing to carry: the feed is built with
   `--no-dsv41-carry`.
+
+Sizes and SHA-256 are written from the release's own files by `python tools/release_page.py --write`
+(`RELEASE/upload/SHA256SUMS.txt` and the signed feed); `--check` fails when this table and the release disagree.
+
+<!-- release:files -->
+| Asset | Bytes | SHA-256 |
+| --- | --- | --- |
+| `Nostroma-0.2.16-windows-x64-setup.exe` | 112,064,846 | `b58b908859a4cc7b612cdf79bd865ac989a0cc97a9baab2292de168b8e0db644` |
+| `Nostroma-0.2.16-windows-x64-setup.exe.sig` | 452 | `4c4a0259c7268e626ce176636b5a537b3551f574e5d4dbd4ff5df017a5876ad3` |
+| `SHA256SUMS.txt` | 906 | `c1eca01d41b7cbe85a7bd62b7c07d844e73eb4a232f6f50b93e1e60635975b97` |
+| `install-manifest.txt` | 139 | `628d1ee12db5af51adbfb7f623ec1b1281117a4e7c92f3218f5451f2ad24e05d` |
+| `install.ps1` | 14,651 | `039dbbb3a0425a9e6e73e30bce6d786528986f94a0b4eabf2dffdd31eeb2ed0a` |
+| `nostroma-control-0.1.62-windows-x86_64.zip` | 72,499,229 | `be622dc025c7ac5e5eaf92eeeb341b9ae0d7bd9382dd27983933a7c8ca94533e` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` | 847,894,950 | `e646087202694c608642796119cc2d5b9675c5f2b791802ecfdeec59c6c099aa` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | 578,117,981 | `ac3237d6a4704797d519871f41260eb86bc1d1ca16352b7f9291de67e65e725b` |
+| `nostroma-feed.json` | 2,760 | `b7f575736667b76f0803a8da438ae619453ff61e5143958ec30781d589d0fe85` |
+| `nostroma-feed.json.sig` | 151 | `a9b6ebe9cc9af647f585e0ac6ec9b40200f303b260d06a13302e731812a1d561` |
+<!-- /release:files -->
