@@ -34,6 +34,13 @@ class Text(unittest.TestCase):
         self.assertIn("DefaultNetworkCredentials", self.ps1)
         self.assertIn("$($_.Exception.Message)", self.ps1)
 
+    def test_a_version_can_be_named_and_the_default_is_still_the_latest_release(self):
+        self.assertIn("param([string]$Version = '')", self.ps1)
+        self.assertIn("$env:NOSTROMA_VERSION", self.ps1)              # the pipe into iex takes no parameter
+        self.assertIn("releases/latest/download' }", self.ps1)         # unset: the latest release, as before
+        self.assertIn("'latest/download$'", self.ps1)                  # a version rewrites only that folder
+        self.assertIn("the version is named twice", self.ps1)
+
     def test_long_paths_junction_and_running_version(self):
         self.assertIn("tar.exe", self.ps1)
         self.assertIn("NOSTROMA_DATA_DIR to a short folder", self.ps1)
