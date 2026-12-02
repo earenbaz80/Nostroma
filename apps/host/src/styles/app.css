@@ -2333,6 +2333,31 @@ textarea.st-input {
   min-width: 0;
 }
 .audit-summary { margin-top: 12px; font-weight: 600; }
+/* The changes a save offers: a tick per file, its kind, and the diff behind its own summary. */
+.audit-changes {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  max-height: 280px;
+  overflow: auto;
+}
+.audit-changes__list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.audit-changes__pick { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
+.audit-changes__path { font: var(--ns-fs-sm) var(--ns-font-mono); overflow-wrap: anywhere; }
+.audit-changes__diff summary { cursor: pointer; color: var(--ns-ink-muted); }
+.audit-changes__text {
+  max-height: 220px;
+  margin: 4px 0 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--ns-line);
+  border-radius: 8px;
+  background: var(--ns-surface-2);
+  font: var(--ns-fs-sm) var(--ns-font-mono);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .contextpanel {
   width: 100%;
   min-width: 0;

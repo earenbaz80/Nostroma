@@ -107,5 +107,18 @@
  "ui106": "Demasiadas contraseñas incorrectas. Prueba de nuevo en {0} minuto.",
  "ui107": "Demasiadas contraseñas incorrectas. Prueba de nuevo en {0} minutos.",
  "ui108": "Esa contraseña no abre este perfil.",
- "ui109": "El reinicio no llegó al host. Cierra Nostroma y ábrelo de nuevo."
+ "ui109": "El reinicio no llegó al host. Cierra Nostroma y ábrelo de nuevo.",
+ "ui110": "Comprobando los cambios…",
+ "ui111": "No se pudieron leer los cambios",
+ "ui112": "Guardar {0}",
+ "ui113": "Archivo binario: su contenido no se muestra.",
+ "ui114": "Mostrar el cambio",
+ "ui115": "Este cambio es más largo de lo que muestra el panel.",
+ "ui116": "No hay nada esperando para guardarse.",
+ "ui117": "Solo se muestran los primeros 60 archivos modificados.",
+ "ui118": "añadido",
+ "ui119": "eliminado",
+ "ui120": "renombrado",
+ "ui121": "copiado",
+ "ui122": "conflicto"
 }

@@ -107,5 +107,18 @@
  "ui106": "Zu viele falsche Passwörter. Versuch es in {0} Minute noch einmal.",
  "ui107": "Zu viele falsche Passwörter. Versuch es in {0} Minuten noch einmal.",
  "ui108": "Dieses Passwort öffnet dieses Profil nicht.",
- "ui109": "Der Neustart hat den Host nicht erreicht. Schließe Nostroma und öffne es erneut."
+ "ui109": "Der Neustart hat den Host nicht erreicht. Schließe Nostroma und öffne es erneut.",
+ "ui110": "Änderungen werden geprüft…",
+ "ui111": "Die Änderungen konnten nicht gelesen werden",
+ "ui112": "{0} speichern",
+ "ui113": "Binärdatei: Der Inhalt wird nicht angezeigt.",
+ "ui114": "Änderung anzeigen",
+ "ui115": "Diese Änderung ist länger, als das Fenster zeigt.",
+ "ui116": "Nichts wartet auf das Speichern.",
+ "ui117": "Es werden nur die ersten 60 geänderten Dateien aufgeführt.",
+ "ui118": "hinzugefügt",
+ "ui119": "gelöscht",
+ "ui120": "umbenannt",
+ "ui121": "kopiert",
+ "ui122": "Konflikt"
 }

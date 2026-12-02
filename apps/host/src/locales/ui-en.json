@@ -107,5 +107,18 @@
  "ui106": "Too many wrong passwords. Try again in {0} minute.",
  "ui107": "Too many wrong passwords. Try again in {0} minutes.",
  "ui108": "That password does not open this profile.",
- "ui109": "The restart did not reach the host. Close Nostroma and open it again."
+ "ui109": "The restart did not reach the host. Close Nostroma and open it again.",
+ "ui110": "Looking at the changes…",
+ "ui111": "Couldn't read the changes",
+ "ui112": "Save {0}",
+ "ui113": "Binary file: its contents are not shown.",
+ "ui114": "Show the change",
+ "ui115": "This change is longer than the panel shows.",
+ "ui116": "Nothing is waiting to be saved.",
+ "ui117": "Only the first 60 changed files are listed.",
+ "ui118": "added",
+ "ui119": "deleted",
+ "ui120": "renamed",
+ "ui121": "copied",
+ "ui122": "conflict"
 }
