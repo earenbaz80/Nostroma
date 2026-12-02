@@ -565,6 +565,22 @@ class ExpertCacheTest(unittest.TestCase):
         self.assertEqual(r.settings["args"], {})
         self.assertEqual(r.outcome, "default_confirmed")
 
+    def test_the_cache_candidate_is_planned_before_the_class_walk(self):
+        ctx = make_ctx(allow_placement=True)
+        ids = [p.arm.id for p in tune_knobs.plan_arms(ctx, mode="quick")[0]]
+        self.assertEqual(ids[0], "expert_cache_room")        # class A's spec3 would otherwise go first
+        self.assertIn("spec3", ids)
+        plain = [p.arm.id for p in tune_knobs.plan_arms(make_ctx(), mode="quick")[0]]
+        self.assertNotIn("expert_cache_room", plain)
+
+    def test_the_twenty_minute_budget_tries_the_cache_before_leaving_it_out(self):
+        ctx = make_ctx(allow_placement=True)
+        model = speed_with({("--expert-cache", "2625"): 1.06})
+        _, _, r = run_tuner(model, ctx=ctx, opts=autotune.Options(budget_s=700))
+        self.assertEqual(r.arms[0]["id"], "expert_cache_room")        # the first planned is the one the budget buys
+        self.assertEqual(r.arms[0]["status"], "tested")
+        self.assertTrue(any("left out to stay inside the time you chose" in (s["reason"] or "") for s in r.skipped), r.skipped)
+        self.assertEqual(r.settings["args"], {"--expert-cache": 2625})
 
 if __name__ == "__main__":
     unittest.main()
