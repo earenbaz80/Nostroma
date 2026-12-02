@@ -89,6 +89,9 @@ const folder = active => {
     profiles: everyone.map(p => ({ ...p, active: p.id === active })),
   };
 };
+/* The state the host answers with before anything is clicked: a profile chosen elsewhere for the next start, while
+   this host still opened as the default one. */
+let openingActive = 'default';
 const sent = [];
 const answer = body => ({ ok: true, status: 200, statusText: 'OK', text: async () => JSON.stringify(body) });
 globalThis.fetch = async (url, init = {}) => {
@@ -96,7 +99,7 @@ globalThis.fetch = async (url, init = {}) => {
   const body = init.body ? JSON.parse(init.body) : {};
   sent.push({ path, body });
   if (path === '/api/app/mode') return answer({ mode: 'browser', reason: null, canQuit: true, appUpdate: 'unavailable', restart: true });
-  if (path === '/api/profile') return answer(folder('default'));
+  if (path === '/api/profile') return answer(folder(openingActive));
   if (path === '/api/profile/choose') return answer({ ok: true, next: true, ...folder(body.id) });
   if (path === '/api/profile/rename' && refusedRename) {
     return { ok: false, status: 400, statusText: 'Bad Request', text: async () => JSON.stringify({ error: refusedRename }) };
@@ -339,6 +342,46 @@ test("another person's password asks for the one it has, and both travel togethe
     assert.match(note(), /^The password was removed\./);
   } finally {
     await panel.close();
+  }
+});
+
+test('a profile chosen for the next start still asks for its password, since this run opened as another', async () => {
+  addedElsewhere = [];
+  openingActive = BETO.id;
+  const panel = await open();
+  try {
+    assert.match(rowOf('Default').textContent, /Working now/, 'the default profile is the one this run opened as');
+    assert.doesNotMatch(rowOf('Beto').textContent, /Working now/, 'the chosen one is not working yet');
+
+    const beto = rowOf('Beto');
+    const edit = buttonsIn(beto).find(button => button.getAttribute('aria-label') === 'Edit Beto');
+    await flush(async () => { edit.click(); await new Promise(r => setTimeout(r, 0)); });
+
+    /* The form holds two things in order: the name first, then the password. */
+    const passwords = beto.querySelectorAll('form')[1];
+    const fields = [...passwords.querySelectorAll('input')];
+    const current = fields.find(input => input.getAttribute('aria-label') === 'Current password');
+    const wanted = fields.find(input => input.getAttribute('aria-label') === 'Password');
+    assert.ok(current, "a profile chosen for the next start still asks for the password it already has");
+    assert.ok(wanted, 'and for the new one');
+
+    const setter = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
+    const type = (input, text) => flush(async () => {
+      setter.call(input, text);
+      input.dispatchEvent(new w.Event('input', { bubbles: true }));
+    });
+    await type(current, 'secreto1');
+    await type(wanted, 'otra cosa');
+    await flush(async () => {
+      passwords.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+      await new Promise(r => setTimeout(r, 0));
+    });
+    const sentPassword = sent.filter(call => call.path === '/api/profile/password').at(-1);
+    assert.deepEqual(sentPassword.body, { id: BETO.id, password: 'otra cosa', current: 'secreto1' },
+      'the password it has goes with the new one, as the host asks');
+  } finally {
+    await panel.close();
+    openingActive = 'default';
   }
 });
 
