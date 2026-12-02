@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createProfiles, hashPassword, LEAST_PASSWORD, matchesPassword } from '../server/profiles.mjs';
+import { createProfiles, hashPassword, LEAST_PASSWORD, matchesPassword, waitWords } from '../server/profiles.mjs';
 
 const scratch = () => mkdtempSync(join(tmpdir(), 'nostroma-profiles-'));
 
@@ -58,9 +58,9 @@ test('unlocking opens the active profile for this run, and a start locks it agai
   profiles.choose(profiles.list().find(p => p.name === 'Anna').id, 'correct horse');
   const next = createProfiles({ root });
   assert.equal(next.describe().locked, true);
-  assert.equal(next.unlock('wrong horse'), false);
+  assert.equal(next.unlock('wrong horse').ok, false);
   assert.equal(next.locked(), true, 'a wrong password leaves it locked');
-  assert.equal(next.unlock('correct horse'), true);
+  assert.equal(next.unlock('correct horse').ok, true);
   assert.equal(next.locked(), false);
   assert.equal(createProfiles({ root }).locked(), true, 'unlocking is not saved to the file');
 });
@@ -70,7 +70,7 @@ test('a profile with no password opens without one', () => {
   const profiles = createProfiles({ root });
   const anna = profiles.create({ name: 'Anna' });
   assert.equal(profiles.choose(anna.id).ok, true);
-  assert.equal(profiles.unlock(''), true);
+  assert.equal(profiles.unlock('').ok, true);
   assert.equal(profiles.describe().locked, false);
 });
 
@@ -112,4 +112,39 @@ test('a saved list without the default profile gets it back', () => {
   const described = profiles.describe();
   assert.equal(described.id, 'default', 'an active profile that is not in the list falls back to the default');
   assert.deepEqual(described.profiles.map(p => p.name), ['Default', 'Anna']);
+});
+
+test('wrong passwords start costing time, and the count survives a restart', () => {
+  const root = scratch();
+  let clock = 1_700_000_000_000;
+  const time = () => clock;
+  const profiles = createProfiles({ root, time });
+  profiles.create({ name: 'Anna', password: 'correct horse' });
+  profiles.choose(profiles.list().find(p => p.name === 'Anna').id, 'correct horse');
+  /* A new instance is a restart: the lock, the count and the wait are read back from the file. */
+  const afterRestart = () => createProfiles({ root, time });
+
+  const next = afterRestart();
+  for (let i = 1; i <= 5; i += 1) assert.equal(next.unlock('wrong horse').waitMs, 0, `try ${i} still answers at once`);
+  const sixth = next.unlock('wrong horse');
+  assert.equal(sixth.ok, false);
+  assert.equal(sixth.waitMs, 30_000, 'the sixth wrong password costs 30 seconds');
+  assert.equal(next.locked(), true);
+
+  const restarted = afterRestart();
+  const early = restarted.unlock('correct horse');
+  assert.equal(early.ok, false, 'during the wait even the right password is refused');
+  assert.equal(early.waitMs, 30_000, 'and the wait is the one the file remembers');
+  clock += 30_001;
+  assert.equal(restarted.unlock('correct horse').ok, true, 'after the wait the right password opens it');
+
+  /* The success clears the count: this file now has its five tries again, and then doubles. */
+  const again = afterRestart();
+  for (let i = 1; i <= 5; i += 1) assert.equal(again.unlock('wrong horse').waitMs, 0, 'a success forgets the misses');
+  assert.equal(again.unlock('wrong horse').waitMs, 30_000);
+  clock += 30_001;
+  const seventh = again.unlock('wrong horse');
+  assert.equal(seventh.waitMs, 60_000, 'the next wrong one costs a minute');
+  assert.equal(waitWords(seventh.waitMs), '1 minute');
+  assert.equal(waitWords(30_000), '30 seconds');
 });
