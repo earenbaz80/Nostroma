@@ -103,7 +103,12 @@ class OperatorProfileTests(unittest.TestCase):
                                     "--output", "jsonl")
         self.assertEqual(code, 2)
         self.assertEqual(stream["event"], "failed")
-        code, harness = self.command("code", "sessions", "list", "--json")
+        # `nostroma code` starts the app's agent now (roadmap 17); with no component it keeps the app's sentence and
+        # exit 5, and the JSON alias still answers one machine document.
+        clean = {**os.environ, "NOSTROMA_HARNESS_DIR": "", "NOSTROMA_COMPONENTS_DIR": "",
+                 "NOSTROMA_CODE_DEV_HARNESS": "0"}
+        with mock.patch.dict(os.environ, clean, clear=False):
+            code, harness = self.command("code", ".", "--plan", "--json")
         self.assertEqual(code, 5)
         self.assertEqual(harness["error"]["code"], 5)
 
