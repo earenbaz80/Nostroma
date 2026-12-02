@@ -20,6 +20,10 @@ import { waitForHost } from './helpers/host-ready.mjs';
 
 const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
 const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
+// A desktop build stages the pruned Harness under apps/desktop/src-tauri/resources/harness (ignored,
+// .gitignore:87) and resolveHarness finds it, so on that machine "without the component" cannot be built.
+const noHarness = resolveHarness({ env: {} }).ok
+  ? 'a Harness is installed on this machine, so the host without the component cannot be built here' : false;
 const HOST = resolve(import.meta.dirname, '..', 'server', 'index.mjs');
 
 const freePort = () => new Promise(r => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -194,7 +198,7 @@ test('/goal over HTTP: shown, set with rounds that stream into the chat, and ref
   assert.equal((await s.host.status()).activeTurns, 0);
 });
 
-test('without the agent component the chat says so and still uses the model the user chose', async t => {
+test('without the agent component the chat says so and still uses the model the user chose', { skip: noHarness }, async t => {
   const s = await setup(t, { harness: null });
   const status = await s.host.status();
   assert.equal(status.state, 'unavailable'); assert.match(status.reason, /coding assistant/i);
