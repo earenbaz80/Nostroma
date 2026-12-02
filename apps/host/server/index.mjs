@@ -1756,6 +1756,7 @@ async function api(req, res, path, method, url) {
     const body = await readBody(req);
     try {
       const chosen = store.PROFILES.choose(String(body.id ?? ''), String(body.password ?? ''));
+      if (!chosen.ok && chosen.waitMs) return error(res, 429, `Too many wrong passwords. Try again in ${waitWords(chosen.waitMs)}.`);
       if (!chosen.ok) return error(res, 401, 'That password does not open that profile.');
       return json(res, 200, { ...chosen, ...store.PROFILES.describe(), next: true });
     } catch (e) { return error(res, 400, e.message); }
@@ -1769,6 +1770,7 @@ async function api(req, res, path, method, url) {
     const body = await readBody(req);
     try {
       const changed = store.PROFILES.setPassword(String(body.id ?? ''), { password: body.password, current: body.current });
+      if (!changed.ok && changed.waitMs) return error(res, 429, `Too many wrong passwords. Try again in ${waitWords(changed.waitMs)}.`);
       if (!changed.ok) return error(res, 401, 'That password does not open that profile.');
       return json(res, 200, { ...changed, ...store.PROFILES.describe() });
     } catch (e) { return error(res, 400, e.message); }
