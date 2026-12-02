@@ -37,6 +37,11 @@ Every row in **Profiles** has **Edit**, which opens three things for that profil
 - **Delete this profile**: shows **Delete Ana and its folder?** with the profile's own name, and deletes only on the
   second click (**Delete**). The profile goes with its folder: chats, spaces and models go with it.
 
+In a short window the editor scrolls inside itself: the profile's name row and **Cancel** stay above the block, and
+its foot (the password button and **Delete this profile**) stays inside the dialog instead of falling past its edge.
+The block takes what is left of the dialog's height, so a taller window leaves it as it is: at 431 px wide, a 560 px
+dialog shows the whole block and a 240 px one scrolls it in 43 px.
+
 The default profile can wear a password like any other (**Edit** on its row), and it is the one profile that is never
 deleted. Neither is a profile in use: the one this run opened as (marked **Working now**), and the one chosen for
 the next start, which is not in use until the host starts again. To delete the one you are using, choose another
