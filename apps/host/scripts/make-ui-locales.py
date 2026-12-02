@@ -439,6 +439,62 @@ add(en="Nostroma will start as {0}.",
     ru="Nostroma запустится как {0}.", pt="O Nostroma iniciará como {0}.", ko="Nostroma가 {0}(으)로 시작합니다.", fr="Nostroma démarrera en tant que {0}.")
 
 
+
+
+# The words the host sends to the Profiles panel, so a reader of any language gets them translated:
+# the server writes them (server/profiles.mjs, server/index.mjs) and the panel looks them up with knownTranslation().
+add(en='That password does not open that profile.',
+    zh='该密码打不开这个用户。', ja='そのパスワードではこのプロフィールを開けません。', de='Dieses Passwort öffnet dieses Profil nicht.', es='Esa contraseña no abre ese perfil.',
+    ru='Этот пароль не открывает этот профиль.', pt='Essa senha não abre esse perfil.', ko='그 비밀번호로는 이 프로필을 열 수 없습니다.', fr='Ce mot de passe n’ouvre pas ce profil.')
+add(en='Another profile already has that name.',
+    zh='另一个用户已经用了这个名字。', ja='その名前は別のプロフィールが使っています。', de='Ein anderes Profil hat diesen Namen schon.', es='Otro perfil ya tiene ese nombre.',
+    ru='У другого профиля уже есть это имя.', pt='Outro perfil já tem esse nome.', ko='다른 프로필이 이미 그 이름을 쓰고 있습니다.', fr='Un autre profil porte déjà ce nom.')
+add(en='Give the profile a name.',
+    zh='给这个用户起个名字。', ja='プロフィールに名前を付けてください。', de='Gib dem Profil einen Namen.', es='Ponle un nombre al perfil.',
+    ru='Дайте профилю имя.', pt='Dê um nome ao perfil.', ko='프로필에 이름을 지정하세요.', fr='Donnez un nom au profil.')
+add(en='Keep the name under {0} characters.',
+    zh='名字最多 {0} 个字符。', ja='名前は{0}文字までです。', de='Der Name darf höchstens {0} Zeichen haben.', es='El nombre no puede pasar de {0} caracteres.',
+    ru='Имя не длиннее {0} символов.', pt='O nome não pode passar de {0} caracteres.', ko='이름은 {0}자까지입니다.', fr='Le nom ne doit pas dépasser {0} caractères.')
+add(en='Use at least {0} characters, or leave the password empty.',
+    zh='密码至少 {0} 个字符，或者留空。', ja='パスワードは{0}文字以上にするか、空のままにしてください。', de='Nimm mindestens {0} Zeichen, oder lass das Passwort leer.', es='Usa al menos {0} caracteres, o deja la contraseña vacía.',
+    ru='Нужно не меньше {0} символов или пустой пароль.', pt='Use pelo menos {0} caracteres, ou deixe a senha vazia.', ko='비밀번호는 {0}자 이상으로 하거나 비워 두세요.', fr='Utilisez au moins {0} caractères, ou laissez le mot de passe vide.')
+add(en='That profile is not in this install.',
+    zh='这个安装里没有该用户。', ja='このインストールにそのプロフィールはありません。', de='Dieses Profil gibt es in dieser Installation nicht.', es='Ese perfil no está en esta instalación.',
+    ru='В этой установке нет такого профиля.', pt='Esse perfil não está nesta instalação.', ko='이 설치에 그 프로필이 없습니다.', fr='Ce profil n’existe pas dans cette installation.')
+add(en='The default profile stays.',
+    zh='默认用户不能删除。', ja='既定のプロフィールは削除できません。', de='Das Standardprofil bleibt.', es='El perfil por defecto se queda.',
+    ru='Профиль по умолчанию остаётся.', pt='O perfil padrão fica.', ko='기본 프로필은 그대로 둡니다.', fr='Le profil par défaut reste.')
+add(en='Choose another profile before deleting this one.',
+    zh='请先选择另一个用户，再删除这个。', ja='このプロフィールを削除する前に、別のプロフィールを選んでください。', de='Wähle ein anderes Profil, bevor du dieses löschst.', es='Elige otro perfil antes de borrar este.',
+    ru='Сначала выберите другой профиль, потом удаляйте этот.', pt='Escolha outro perfil antes de excluir este.', ko='이 프로필을 삭제하려면 먼저 다른 프로필을 선택하세요.', fr='Choisissez un autre profil avant de supprimer celui-ci.')
+add(en='Close Nostroma and open it as another profile before deleting this one.',
+    zh='请先关闭 Nostroma，以其他用户打开，再删除这个。', ja='Nostroma を閉じ、別のプロフィールで開いてから、これを削除してください。', de='Schließe Nostroma, öffne es als anderes Profil und lösche dann dieses.', es='Cierra Nostroma, ábrelo como otro perfil y después borra este.',
+    ru='Закройте Nostroma, откройте его как другой профиль, затем удаляйте этот.', pt='Feche o Nostroma, abra-o como outro perfil e depois exclua este.', ko='Nostroma를 닫고 다른 프로필로 연 다음 삭제하세요.', fr='Fermez Nostroma, rouvrez-le en tant qu’autre profil, puis supprimez celui-ci.')
+add(en='That profile has no folder of its own to delete.',
+    zh='该用户没有自己的文件夹可删除。', ja='そのプロフィールには削除する独自のフォルダーがありません。', de='Dieses Profil hat keinen eigenen Ordner zum Löschen.', es='Ese perfil no tiene carpeta propia que borrar.',
+    ru='У этого профиля нет своей папки, которую можно удалить.', pt='Esse perfil não tem pasta própria para excluir.', ko='그 프로필에는 삭제할 자체 폴더가 없습니다.', fr='Ce profil n’a pas de dossier propre à supprimer.')
+add(en='Close and open Nostroma to start as that profile.',
+    zh='请关闭并重新打开 Nostroma，以该用户启动。', ja='そのプロフィールで始めるには、Nostroma を閉じて開き直してください。', de='Schließe und öffne Nostroma, um als dieses Profil zu starten.', es='Cierra y abre Nostroma para iniciar como ese perfil.',
+    ru='Закройте и откройте Nostroma, чтобы запуститься как этот профиль.', pt='Feche e abra o Nostroma para iniciar como esse perfil.', ko='그 프로필로 시작하려면 Nostroma를 닫았다가 다시 여세요.', fr='Fermez et rouvrez Nostroma pour démarrer en tant que ce profil.')
+add(en='Too many wrong passwords. Try again in {0} second.',
+    zh='密码错误次数太多。请在 {0} 秒后重试。', ja='パスワードの間違いが多すぎます。{0}秒後にもう一度お試しください。', de='Zu viele falsche Passwörter. Versuch es in {0} Sekunde noch einmal.', es='Demasiadas contraseñas incorrectas. Prueba de nuevo en {0} segundo.',
+    ru='Слишком много неверных паролей. Повторите через {0} секунду.', pt='Senhas erradas demais. Tente de novo em {0} segundo.', ko='잘못된 비밀번호가 너무 많습니다. {0}초 후에 다시 시도하세요.', fr='Trop de mots de passe erronés. Réessayez dans {0} seconde.')
+add(en='Too many wrong passwords. Try again in {0} seconds.',
+    zh='密码错误次数太多。请在 {0} 秒后重试。', ja='パスワードの間違いが多すぎます。{0}秒後にもう一度お試しください。', de='Zu viele falsche Passwörter. Versuch es in {0} Sekunden noch einmal.', es='Demasiadas contraseñas incorrectas. Prueba de nuevo en {0} segundos.',
+    ru='Слишком много неверных паролей. Повторите через {0} секунд.', pt='Senhas erradas demais. Tente de novo em {0} segundos.', ko='잘못된 비밀번호가 너무 많습니다. {0}초 후에 다시 시도하세요.', fr='Trop de mots de passe erronés. Réessayez dans {0} secondes.')
+add(en='Too many wrong passwords. Try again in {0} minute.',
+    zh='密码错误次数太多。请在 {0} 分钟后重试。', ja='パスワードの間違いが多すぎます。{0}分後にもう一度お試しください。', de='Zu viele falsche Passwörter. Versuch es in {0} Minute noch einmal.', es='Demasiadas contraseñas incorrectas. Prueba de nuevo en {0} minuto.',
+    ru='Слишком много неверных паролей. Повторите через {0} минуту.', pt='Senhas erradas demais. Tente de novo em {0} minuto.', ko='잘못된 비밀번호가 너무 많습니다. {0}분 후에 다시 시도하세요.', fr='Trop de mots de passe erronés. Réessayez dans {0} minute.')
+add(en='Too many wrong passwords. Try again in {0} minutes.',
+    zh='密码错误次数太多。请在 {0} 分钟后重试。', ja='パスワードの間違いが多すぎます。{0}分後にもう一度お試しください。', de='Zu viele falsche Passwörter. Versuch es in {0} Minuten noch einmal.', es='Demasiadas contraseñas incorrectas. Prueba de nuevo en {0} minutos.',
+    ru='Слишком много неверных паролей. Повторите через {0} минут.', pt='Senhas erradas demais. Tente de novo em {0} minutos.', ko='잘못된 비밀번호가 너무 많습니다. {0}분 후에 다시 시도하세요.', fr='Trop de mots de passe erronés. Réessayez dans {0} minutes.')
+
+add(en='That password does not open this profile.',
+    zh='该密码打不开当前用户。', ja='そのパスワードではこのプロフィールを開けません。', de='Dieses Passwort öffnet dieses Profil nicht.',
+    es='Esa contraseña no abre este perfil.', ru='Этот пароль не открывает этот профиль.', pt='Essa senha não abre este perfil.',
+    ko='그 비밀번호로는 이 프로필을 열 수 없습니다.', fr='Ce mot de passe n’ouvre pas ce profil.')
+
+
 def only_once(texts):
     """Stops, writing nothing, if a new English string already lives in another English set: that would be the same sentence under a second id, and the
     two then drift apart (that is how s1150/fx157 and s3273/fxpr1 happened). Texts this file already carries are its own and are not checked."""

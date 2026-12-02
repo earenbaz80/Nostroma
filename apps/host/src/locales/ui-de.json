@@ -90,5 +90,21 @@
  "ui89": "Jetzt neu starten",
  "ui90": "Startet als {0}…",
  "ui91": "Der Host ist nicht zurückgekommen. Schließe Nostroma und öffne es erneut.",
- "ui92": "Nostroma startet als {0}."
+ "ui92": "Nostroma startet als {0}.",
+ "ui93": "Dieses Passwort öffnet dieses Profil nicht.",
+ "ui94": "Ein anderes Profil hat diesen Namen schon.",
+ "ui95": "Gib dem Profil einen Namen.",
+ "ui96": "Der Name darf höchstens {0} Zeichen haben.",
+ "ui97": "Nimm mindestens {0} Zeichen, oder lass das Passwort leer.",
+ "ui98": "Dieses Profil gibt es in dieser Installation nicht.",
+ "ui99": "Das Standardprofil bleibt.",
+ "ui100": "Wähle ein anderes Profil, bevor du dieses löschst.",
+ "ui101": "Schließe Nostroma, öffne es als anderes Profil und lösche dann dieses.",
+ "ui102": "Dieses Profil hat keinen eigenen Ordner zum Löschen.",
+ "ui103": "Schließe und öffne Nostroma, um als dieses Profil zu starten.",
+ "ui104": "Zu viele falsche Passwörter. Versuch es in {0} Sekunde noch einmal.",
+ "ui105": "Zu viele falsche Passwörter. Versuch es in {0} Sekunden noch einmal.",
+ "ui106": "Zu viele falsche Passwörter. Versuch es in {0} Minute noch einmal.",
+ "ui107": "Zu viele falsche Passwörter. Versuch es in {0} Minuten noch einmal.",
+ "ui108": "Dieses Passwort öffnet dieses Profil nicht."
 }

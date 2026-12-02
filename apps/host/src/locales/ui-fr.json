@@ -90,5 +90,21 @@
  "ui89": "Redémarrer maintenant",
  "ui90": "Démarrage en tant que {0}…",
  "ui91": "L’hôte n’est pas revenu. Fermez Nostroma et rouvrez-le.",
- "ui92": "Nostroma démarrera en tant que {0}."
+ "ui92": "Nostroma démarrera en tant que {0}.",
+ "ui93": "Ce mot de passe n’ouvre pas ce profil.",
+ "ui94": "Un autre profil porte déjà ce nom.",
+ "ui95": "Donnez un nom au profil.",
+ "ui96": "Le nom ne doit pas dépasser {0} caractères.",
+ "ui97": "Utilisez au moins {0} caractères, ou laissez le mot de passe vide.",
+ "ui98": "Ce profil n’existe pas dans cette installation.",
+ "ui99": "Le profil par défaut reste.",
+ "ui100": "Choisissez un autre profil avant de supprimer celui-ci.",
+ "ui101": "Fermez Nostroma, rouvrez-le en tant qu’autre profil, puis supprimez celui-ci.",
+ "ui102": "Ce profil n’a pas de dossier propre à supprimer.",
+ "ui103": "Fermez et rouvrez Nostroma pour démarrer en tant que ce profil.",
+ "ui104": "Trop de mots de passe erronés. Réessayez dans {0} seconde.",
+ "ui105": "Trop de mots de passe erronés. Réessayez dans {0} secondes.",
+ "ui106": "Trop de mots de passe erronés. Réessayez dans {0} minute.",
+ "ui107": "Trop de mots de passe erronés. Réessayez dans {0} minutes.",
+ "ui108": "Ce mot de passe n’ouvre pas ce profil."
 }

@@ -90,5 +90,21 @@
  "ui89": "Reiniciar ahora",
  "ui90": "Iniciando como {0}…",
  "ui91": "El host no volvió. Cierra Nostroma y ábrelo de nuevo.",
- "ui92": "Nostroma se iniciará como {0}."
+ "ui92": "Nostroma se iniciará como {0}.",
+ "ui93": "Esa contraseña no abre ese perfil.",
+ "ui94": "Otro perfil ya tiene ese nombre.",
+ "ui95": "Ponle un nombre al perfil.",
+ "ui96": "El nombre no puede pasar de {0} caracteres.",
+ "ui97": "Usa al menos {0} caracteres, o deja la contraseña vacía.",
+ "ui98": "Ese perfil no está en esta instalación.",
+ "ui99": "El perfil por defecto se queda.",
+ "ui100": "Elige otro perfil antes de borrar este.",
+ "ui101": "Cierra Nostroma, ábrelo como otro perfil y después borra este.",
+ "ui102": "Ese perfil no tiene carpeta propia que borrar.",
+ "ui103": "Cierra y abre Nostroma para iniciar como ese perfil.",
+ "ui104": "Demasiadas contraseñas incorrectas. Prueba de nuevo en {0} segundo.",
+ "ui105": "Demasiadas contraseñas incorrectas. Prueba de nuevo en {0} segundos.",
+ "ui106": "Demasiadas contraseñas incorrectas. Prueba de nuevo en {0} minuto.",
+ "ui107": "Demasiadas contraseñas incorrectas. Prueba de nuevo en {0} minutos.",
+ "ui108": "Esa contraseña no abre este perfil."
 }

@@ -57,6 +57,8 @@ const entry = [
   "export const element = props => React.createElement(ProfilesPanel, props);",
   "export const mount = el => createRoot(el);",
   "export const flush = act;",
+  "export { setTranslationLanguage } from './src/lib/i18n';",
+  "export { knownTranslation } from './src/lib/i18n';"
 ].join('\n');
 const bundle = await build({
   stdin: { contents: entry, resolveDir: root, loader: 'ts' },
@@ -69,17 +71,20 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-profiles-panel-'));
 const file = join(dir, 'panel.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { element, mount, flush } = createRequire(import.meta.url)(file);
+const { element, mount, flush, setTranslationLanguage, knownTranslation } = createRequire(import.meta.url)(file);
 
 /* The host's three answers, and the bodies the panel sends back. */
 const ANA = { id: 'ana-id', name: 'Ana', protected: false, active: false };
 const BETO = { id: 'beto-id', name: 'Beto', protected: true, active: false };
 /* Profiles added while the panel is closed, the way another window or a hand edit of profiles.json adds them. */
 let addedElsewhere = [];
+/* A name the host refuses, when a test sets it. */
+let refusedRename = null;
+/* `active` is the profile the next start uses; `running` is the one this host opened as, which no test restarts. */
 const folder = active => {
   const everyone = [{ id: 'default', name: 'Default', protected: false }, ANA, BETO, ...addedElsewhere];
   return {
-    id: active, name: everyone.find(p => p.id === active)?.name ?? 'Default',
+    id: active, running: 'default', name: everyone.find(p => p.id === active)?.name ?? 'Default',
     protected: active === 'beto-id', locked: active === 'beto-id',
     profiles: everyone.map(p => ({ ...p, active: p.id === active })),
   };
@@ -93,6 +98,9 @@ globalThis.fetch = async (url, init = {}) => {
   if (path === '/api/app/mode') return answer({ mode: 'browser', reason: null, canQuit: true, appUpdate: 'unavailable', restart: true });
   if (path === '/api/profile') return answer(folder('default'));
   if (path === '/api/profile/choose') return answer({ ok: true, next: true, ...folder(body.id) });
+  if (path === '/api/profile/rename' && refusedRename) {
+    return { ok: false, status: 400, statusText: 'Bad Request', text: async () => JSON.stringify({ error: refusedRename }) };
+  }
   if (path === '/api/profile/rename') {
     const everyone = folder('default');
     everyone.profiles = everyone.profiles.map(p => p.id === body.id ? { ...p, name: body.name } : p);
@@ -112,6 +120,7 @@ const rowOf = name => rows().find(li => (li.querySelector('.strong')?.textConten
 const buttonsIn = row => [...row.querySelectorAll('button')];
 const label = button => button.textContent.trim();
 const note = () => globalThis.document.querySelector('[role="status"]')?.textContent?.trim() ?? '';
+const alert = () => globalThis.document.querySelector('[role="alert"]')?.textContent?.trim() ?? '';
 
 /** Renders the panel and lets the host's answer arrive; `render` draws it again with other props. */
 async function open(props = { open: true }) {
@@ -154,7 +163,9 @@ test('a profile without a password offers a button, and one click switches to it
     assert.ok(!buttonsIn(rowOf('Ana')).some(button => label(button) === 'Use'), 'the chosen profile is no longer an option to switch to');
     assert.ok(buttonsIn(rowOf('Ana')).some(button => label(button) === 'Restart now'), 'and the restart is offered beside it');
     assert.equal(rowOf('Default').querySelector('[role="status"]'), null, 'no answer is left beside a profile it does not concern');
-    assert.match(rowOf('Ana').textContent, /Working now/);
+    assert.match(rowOf('Default').textContent, /Working now/, 'the chip stays on the profile this run opened as');
+    assert.doesNotMatch(rowOf('Ana').textContent, /Working now/,
+      'the chosen profile is not working yet: the host starts again before its folder is the one in use');
   } finally {
     await panel.close();
   }
@@ -282,5 +293,111 @@ test('editing a profile renames it, changes its password and deletes it after as
     assert.equal(rowOf('Ana María'), undefined, 'the deleted profile leaves the list');
   } finally {
     await panel.close();
+  }
+});
+
+test("another person's password asks for the one it has, and both travel together", async () => {
+  addedElsewhere = [];
+  const panel = await open();
+  try {
+    const beto = rowOf('Beto');
+    const edit = buttonsIn(beto).find(button => button.getAttribute('aria-label') === 'Edit Beto');
+    assert.ok(edit, 'a protected profile can be edited too');
+    await flush(async () => { edit.click(); await new Promise(r => setTimeout(r, 0)); });
+
+    /* The form holds two things in order: the name first, then the password. */
+    const passwords = beto.querySelectorAll('form')[1];
+    const fields = [...passwords.querySelectorAll('input')];
+    const current = fields.find(input => input.getAttribute('aria-label') === 'Current password');
+    const wanted = fields.find(input => input.getAttribute('aria-label') === 'Password');
+    assert.ok(current, "another person's profile asks for the password it already has");
+    assert.ok(wanted, 'and for the new one');
+
+    const setter = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
+    const type = (input, text) => flush(async () => {
+      setter.call(input, text);
+      input.dispatchEvent(new w.Event('input', { bubbles: true }));
+    });
+    const save = () => flush(async () => {
+      passwords.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+      await new Promise(r => setTimeout(r, 0));
+    });
+    const lastPasswordCall = () => sent.filter(call => call.path === '/api/profile/password').at(-1);
+
+    await type(current, 'secreto1');
+    await type(wanted, 'otra cosa');
+    await save();
+    assert.deepEqual(lastPasswordCall().body, { id: BETO.id, password: 'otra cosa', current: 'secreto1' },
+      'the password it has goes with the new one');
+    assert.match(note(), /^The password was changed\./);
+
+    /* A save clears both fields, so an empty new one is the way to remove the lock. */
+    await type(current, 'otra cosa');
+    await save();
+    assert.deepEqual(lastPasswordCall().body, { id: BETO.id, password: '', current: 'otra cosa' },
+      'an empty field is sent as an empty password, not left out');
+    assert.match(note(), /^The password was removed\./);
+  } finally {
+    await panel.close();
+  }
+});
+
+test("the host's words reach a reader in their own language", async () => {
+  addedElsewhere = [];
+  refusedRename = 'Another profile already has that name.';
+  await setTranslationLanguage('es');
+  const panel = await open();
+  try {
+    const ana = rowOf('Ana');
+    const edit = buttonsIn(ana).find(button => (button.getAttribute('aria-label') ?? '').startsWith('Editar'));
+    assert.ok(edit, 'the row offers its edit in Spanish too');
+    await flush(async () => { edit.click(); await new Promise(r => setTimeout(r, 0)); });
+
+    const field = ana.querySelector('form input.st-input');
+    const setter = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
+    await flush(async () => {
+      setter.call(field, 'Beto');
+      field.dispatchEvent(new w.Event('input', { bubbles: true }));
+    });
+    await flush(async () => {
+      ana.querySelector('form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+      await new Promise(r => setTimeout(r, 0));
+    });
+
+    assert.equal(alert(), 'Otro perfil ya tiene ese nombre.', "the host's English line is read in the panel's language");
+  } finally {
+    await panel.close();
+    refusedRename = null;
+    await setTranslationLanguage('en');
+  }
+});
+
+test("every line the host sends to this panel has a catalogue line", async () => {
+  /* The sentences the profiles routes and the gate can put in front of a reader (server/profiles.mjs,
+     server/index.mjs), with the numbers the host fills in. A new one without its line fails here. */
+  const said = [
+    'That password does not open this profile.',
+    'Another profile already has that name.',
+    'Give the profile a name.',
+    'Keep the name under 40 characters.',
+    'Use at least 6 characters, or leave the password empty.',
+    'That profile is not in this install.',
+    'The default profile stays.',
+    'Choose another profile before deleting this one.',
+    'Close Nostroma and open it as another profile before deleting this one.',
+    'That profile has no folder of its own to delete.',
+    'Close and open Nostroma to start as that profile.',
+    'Too many wrong passwords. Try again in 30 seconds.',
+    'Too many wrong passwords. Try again in 30 minutes.',
+  ];
+  await setTranslationLanguage('es');
+  try {
+    for (const line of said) {
+      const read = knownTranslation(line);
+      assert.ok(read && read !== line, 'a Spanish line for ' + JSON.stringify(line));
+    }
+    assert.equal(knownTranslation('That password does not open this profile.'), 'Esa contraseña no abre este perfil.');
+  } finally {
+    await setTranslationLanguage('en');
   }
 });
