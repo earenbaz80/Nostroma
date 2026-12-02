@@ -17,7 +17,7 @@ import { measureFrame, placeAnchored } from '../lib/overlay-place';
 /* -------------------------------------------------------------------- icon */
 export type IconName = 'pause' | 'play' | 'activity' | 'plus' | 'shield' | 'computer'
 // Authored for the shell: see docs/design-system-notes.md.
- | 'panel' | 'search' | 'sliders' | 'folder' | 'folder-plus' | 'file' | 'ellipsis' | 'pencil' | 'pin' | 'x' | 'attach' | 'bolt' | 'branch' | 'chat' | 'check' | 'chevron' | 'clock' | 'copy' | 'cpu' | 'disk' | 'download' | 'error' | 'experts' | 'gauge' | 'gpu' | 'image' | 'info' | 'expand' | 'contract' | 'layers' | 'models' | 'skills' | 'engine' | 'family-qwen' | 'family-qwen-14' | 'model-file' | 'link' | 'memory' | 'mic' | 'moon' | 'new-chat' | 'refresh' | 'send' | 'settings' | 'stop' | 'sun' | 'thermometer' | 'thinking' | 'tool' | 'trash' | 'warning';
+ | 'panel' | 'search' | 'sliders' | 'folder' | 'folder-plus' | 'file' | 'ellipsis' | 'pencil' | 'pin' | 'x' | 'attach' | 'bolt' | 'branch' | 'chat' | 'check' | 'chevron' | 'clock' | 'copy' | 'cpu' | 'disk' | 'download' | 'error' | 'experts' | 'gauge' | 'gpu' | 'image' | 'info' | 'expand' | 'contract' | 'layers' | 'models' | 'skills' | 'settings-cog' | 'engine' | 'family-qwen' | 'family-qwen-14' | 'model-file' | 'link' | 'memory' | 'mic' | 'moon' | 'new-chat' | 'refresh' | 'send' | 'settings' | 'stop' | 'sun' | 'thermometer' | 'thinking' | 'tool' | 'trash' | 'warning';
 export function Icon({ name, size, className, style, }: {
     name: IconName;
     size?: number;
@@ -33,7 +33,10 @@ export function Icon({ name, size, className, style, }: {
     /* The variant asks for the sprite through a URL of its own: the app serves the
        sprite with an hour of cache, and a browser still holding the sprite from
        before this symbol existed paints nothing where it is asked for. */
-    const href = small ? '/icons/sprite.svg?v=skills-16#i-skills-16' : `/icons/sprite.svg#i-${name}`;
+    /* The cog asks for the sprite through a URL of its own: the app serves the
+       sprite with an hour of cache, and a browser still holding the sprite from
+       before this symbol existed paints nothing where it is asked for. */
+    const href = small ? '/icons/sprite.svg?v=skills-16#i-skills-16' : `/icons/sprite.svg${name === 'settings-cog' ? '?v=sidebar-5' : ''}#i-${name}`;
     return (<svg className={cx('st-icon', className)} style={{ width: size, height: size, ...style }} aria-hidden="true" focusable="false">
       <use href={href}/>
     </svg>);

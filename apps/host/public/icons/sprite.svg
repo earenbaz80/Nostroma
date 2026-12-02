@@ -211,6 +211,15 @@
       <path d="M10.5 13.5 21 3"/>
     </g>
   </symbol>
+  <!-- Settings, as a cog: a ring with six stubs and an open hub. It keeps its
+       shape at the sidebar's 19 px, where the block gear reads as a square. -->
+  <symbol id="i-settings-cog" viewBox="0 0 24 24" fill="none">
+    <g stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
+      <circle cx="12" cy="12" r="6.1"/>
+      <path d="M12 6V4M16.94 9.05 18.93 7.9M16.94 14.95 18.93 16.1M12 18V20M7.06 14.95 5.07 16.1M7.06 9.05 5.07 7.9"/>
+      <circle cx="12" cy="12" r="2.4"/>
+    </g>
+  </symbol>
   <symbol id="i-settings" viewBox="0 0 24 24" fill="none">
     <g stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
       <path d="M9 3h6v3h3v3h3v6h-3v3h-3v3H9v-3H6v-3H3V9h3V6h3V3Z"/>
