@@ -616,7 +616,8 @@ function insideFolder(folder, value) {
   return rel.split(sep).join('/');
 }
 
-/** `git status --porcelain -z` as entries; a rename names its old path as the next NUL-separated value, which is skipped. */
+/** `git status --porcelain -z` as entries; a rename or copy names its old path as the next NUL-separated value, which
+ *  is kept as `from` and is not a second entry of its own. */
 function statusEntries(raw) {
   const parts = String(raw ?? '').split('\0').filter(Boolean);
   const out = [];
@@ -624,8 +625,9 @@ function statusEntries(raw) {
     const entry = parts[at];
     const code = entry.slice(0, 2).trim();
     const file = entry.slice(3);
-    if (/[RC]/.test(entry[0] ?? '') && at + 1 < parts.length) at++;
-    out.push({ code, path: file });
+    let from;
+    if (/[RC]/.test(entry[0] ?? '') && at + 1 < parts.length) { from = parts[at + 1]; at++; }
+    out.push(from ? { code, path: file, from } : { code, path: file });
   }
   return out;
 }
@@ -1710,8 +1712,10 @@ async function api(req, res, path, method, url) {
           if (bytes.includes(0)) binary = true; else text = bytes.toString('utf8');
         } catch { /* it went away between the listing and the read */ }
       } else {
-        /* `HEAD` so a change that was staged counts the same as one that was not. */
-        const diff = await askGit(folder, ['diff', 'HEAD', '--no-color', '--', entry.path]);
+        /* `HEAD` so a change that was staged counts the same as one that was not. A rename gets both of its paths:
+           with only the new one, git sees a file that appeared and loses the rename. */
+        const paths = entry.from ? [entry.from, entry.path] : [entry.path];
+        const diff = await askGit(folder, ['diff', 'HEAD', '--no-color', '--', ...paths]);
         text = diff.ok ? diff.out : '';
         binary = /^Binary files .* differ$/m.test(text) || /^GIT binary patch$/m.test(text);
         if (binary) text = '';
@@ -1719,7 +1723,7 @@ async function api(req, res, path, method, url) {
       const cut = text.length > left;
       if (cut) { text = text.slice(0, left); truncated = true; }
       left -= text.length;
-      files.push({ path: entry.path, status: entry.code, binary, text, truncated: cut });
+      files.push({ path: entry.path, status: entry.code, ...(entry.from ? { from: entry.from } : {}), binary, text, truncated: cut });
     }
     return json(res, 200, { files, truncated });
   }
