@@ -102,3 +102,56 @@ test('Without NOSTROMA_EXIT_WITH_PARENT a host started from a source checkout do
   await delay(2500);
   assert.equal(alive(h.host.pid), true);
 });
+
+test('a restart inside the app hands the successor the app\u2019s pid, and it stays while the host that started it ends', async t => {
+  // A stand-in app: it starts the host (NOSTROMA_EXIT_WITH_PARENT=1) and says which pid it got and how it ended.
+  const home = await mkdtemp(join(tmpdir(), 'nostroma-host-restart-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  const healthy = async () => {
+    try { return (await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(1500) })).ok; }
+    catch { return false; }
+  };
+  let log = '';
+  const shell = spawn(process.execPath, ['-e', `
+    const {spawn}=require('node:child_process');
+    const h=spawn(process.execPath,['server/index.mjs'],{cwd:${JSON.stringify(root)},stdio:'ignore',env:{...process.env,NOSTROMA_EXIT_WITH_PARENT:'1',NOSTROMA_HOME:${JSON.stringify(home)},NOSTROMA_MODELS_DIR:${JSON.stringify(join(home, 'models'))},NOSTROMA_PORT:'${port}',NOSTROMA_SHARE_PORT:'${await freePort()}',NOSTROMA_TUNNEL_PORT:'${await freePort()}',NOSTROMA_REAL_ENGINE:'1'}});
+    console.log('pid ' + h.pid);
+    h.on('exit', code => console.log('exit ' + code));
+    setInterval(()=>{},1000);
+  `], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
+  shell.stdout.on('data', chunk => { log += chunk; });
+  const said = pattern => {
+    for (const line of log.split('\n')) {
+      const match = pattern.exec(line.trim());
+      if (match) return Number(match[1]);
+    }
+    return null;
+  };
+  t.after(() => { try { shell.kill('SIGKILL'); } catch { /* gone */ } });
+
+  await waitFor({ probe: async () => ({ up: await healthy() }), done: seen => seen.up, what: `${base}/api/health from the host the app started`, intervalMs: 100 });
+  const first = said(/^pid (\d+)$/);
+  assert.ok(first, 'the app says which pid it started');
+
+  const asked = await fetch(`${base}/api/app/restart`, { method: 'POST', headers: { 'x-nostroma-client': 'ui' } });
+  assert.equal(asked.status, 202, 'the host takes the request');
+
+  await waitFor({
+    probe: () => ({ pid: said(/^pid (\d+)$/), gone: !alive(first) }),
+    done: seen => seen.gone && seen.pid !== null,
+    what: `the host ${first} to end`, timeoutMs: 20000,
+  });
+  assert.equal(said(/^exit (\d+)$/), 75, 'the app reads it as a restart and starts it again');
+
+  await waitFor({ probe: async () => ({ up: await healthy() }), done: seen => seen.up, what: `the successor on ${base}`, intervalMs: 100, timeoutMs: 60000 });
+  /* The host that started it has ended and the app is alive. The successor follows the app (the pid it was handed), so
+     it stays; before that it inherited "my parent" and left with the host that had just ended, taking the new profile
+     down with it. */
+  await delay(3000);
+  assert.equal(await healthy(), true, 'the successor stays while the app is alive, though the host that started it ended');
+
+  shell.kill('SIGKILL');   // TerminateProcess on Windows: nothing is announced
+  await waitFor({ probe: async () => ({ up: await healthy() }), done: seen => !seen.up, what: 'the successor to leave with the app', intervalMs: 100, timeoutMs: 20000 });
+});
