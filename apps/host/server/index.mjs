@@ -21,6 +21,7 @@ import { tuningDir } from './platform-paths.mjs';
 import { createAgentBridge, plainTurnFailure } from './agent/agent-bridge.mjs';
 import { mcpSkippedNotices } from './agent/profile.mjs';
 import { createAgentTools } from './agent/tools-settings.mjs';
+import { lookup as lookupMcpServer } from './mcp-directory.mjs';
 import { withPlainStatus } from './agent/status.mjs';
 import { findBrowser, findPlaywrightMcp } from './agent/browser-probe.mjs';
 import { parseRepo, cloneArgs, tokenEnv, cloneFailure } from './github-repo.mjs';
@@ -2599,6 +2600,10 @@ async function api(req, res, path, method, url) {
     const body = await readBody(req);
     try { return json(res, 200, agent.cancelQueued({ chatId: String(body.sessionId ?? ''), id: String(body.id ?? '') })); }
     catch (e) { return error(res, e.code === 'queue-gone' ? 409 : 400, e.message); }
+  }
+  if (path === '/api/mcp/directory' && method === 'GET') {
+    try { return json(res, 200, await lookupMcpServer(url.searchParams.get('url') ?? '')); }
+    catch (error) { return json(res, 400, { error: error.message }); }
   }
   if (path === '/api/agent/tools' && method === 'GET') return json(res, 200, agentTools.view());
   if (path === '/api/agent/tools' && method === 'PUT') {
