@@ -128,9 +128,18 @@ export function ProfilesPanel() {
                     {profile.active ? <span className="small">{tr('Working now')}</span> : null}
                     {profile.protected ? <span className="small">{tr('Password')}</span> : null}
                     <span className="spacer"/>
-                    {!profile.active ? (asking === profile.id || !profile.protected
-                        ? (profile.protected ? <Btn size="sm" variant="primary" disabled={busy || !asked} onClick={() => use(profile.id)}>{tr('Start as this one')}</Btn> : null)
-                        : <Btn size="sm" disabled={busy} onClick={() => { if (profile.protected) { setAsking(profile.id); setAsked(''); setError(''); setNote(''); } else use(profile.id); }}>{tr('Use')}</Btn>) : null}
+                    {/* One button for every profile: without a password it switches right away, with one it opens the
+                        password form below, which holds the only "Start as this one". */}
+                    {!profile.active && asking !== profile.id ? <Btn size="sm" disabled={busy} onClick={() => {
+                        if (profile.protected) {
+                            setAsking(profile.id);
+                            setAsked('');
+                            setError('');
+                            setNote('');
+                        }
+                        else
+                            use(profile.id);
+                    }}>{tr('Use')}</Btn> : null}
                 </div>
                 {asking === profile.id ? <form className="stack" onSubmit={event => { event.preventDefault(); use(profile.id); }}>
                     <label className="input-field"><span>{tr('Password')}</span>
