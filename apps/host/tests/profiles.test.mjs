@@ -174,6 +174,11 @@ test("another person's password changes with it, and an empty one removes it", (
   profiles.create({ name: 'Beto', password: 'secreto' });
   const beto = profiles.list().find(p => p.name === 'Beto');
   assert.equal(profiles.setPassword(beto.id, { password: 'otra cosa', current: 'mal' }).ok, false, 'the password it has is needed');
+  /* The current password is asked before the new one is measured: a wrong one is a 401, and a short new password
+     with the right one is still a 400. */
+  const shortAndWrong = profiles.setPassword(beto.id, { password: 'mal', current: 'mal' });
+  assert.equal(shortAndWrong.ok, false, 'a wrong current password refuses before the new one is measured');
+  assert.throws(() => profiles.setPassword(beto.id, { password: 'mal', current: 'secreto' }), /at least/, 'with the right current, a short new password is still refused');
   assert.equal(profiles.setPassword(beto.id, { password: 'otra cosa', current: 'secreto' }).ok, true);
   const restarted = createProfiles({ root });
   assert.equal(restarted.choose(beto.id, 'secreto').ok, false, 'the password it had no longer opens it');

@@ -220,13 +220,17 @@ export function createProfiles({ root, now = () => new Date().toISOString(), tim
    */
   function setPassword(id, { password = '', current: given = '' } = {}) {
     const profile = one(id);
-    const password_ = String(password ?? '');
-    if (password_ && password_.length < LEAST_PASSWORD) throw new Error(`Use at least ${LEAST_PASSWORD} characters, or leave the password empty.`);
-    const workingNow = profile.id === state.active && !locked();
+    /* The profile this run opened as, not the one chosen for the next start: a choice only writes where the host
+       starts next, so its password is still someone else's until the host starts again. */
+    const workingNow = profile.id === running && !locked();
+    /* The current password is asked first: a wrong one is a 401 even when the new one is also too short, so nobody
+       learns whether a new password would have been accepted. */
     if (profile.secret && !workingNow) {
       const attempt = attemptWith(profile, String(given ?? ''));
       if (!attempt.ok) return attempt;
     }
+    const password_ = String(password ?? '');
+    if (password_ && password_.length < LEAST_PASSWORD) throw new Error(`Use at least ${LEAST_PASSWORD} characters, or leave the password empty.`);
     if (password_) profile.secret = hashPassword(password_);
     else delete profile.secret;
     /* The run someone is in stays open: they just typed this password, and the next start is the one that asks. */
