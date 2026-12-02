@@ -15,7 +15,7 @@ was measured, the item says so.
 
 | # | Item | Status |
 | --- | --- | --- |
-| 1 | Check the published page with a script | open |
+| 1 | Check the published page with a script | done |
 | 2 | Release notes and the checklist from the release's own files | open |
 | 3 | Measure the two CUDA packages alike, and build CUDA 12 for sm_120 | open |
 | 4 | `install.ps1 -Version` | open |

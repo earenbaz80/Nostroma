@@ -255,6 +255,9 @@ publishes it.
    https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16/Nostroma-0.2.16-windows-x64-setup.exe
    ```
 
+   Or check all of them at once: `python tools/check_release_urls.py` fetches every address this checklist names and
+   exits 1 when one is missing or its size does not match the release; `--plan` prints the list without fetching.
+
    0.2.17 is the release that goes out as Latest, with Linux, AMD, Intel Arc and ARM64, and from then on the plain
    `latest/download` addresses resolve again.
 
