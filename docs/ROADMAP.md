@@ -18,7 +18,7 @@ was measured, the item says so.
 | 1 | Check the published page with a script | done |
 | 2 | Release notes and the checklist from the release's own files | done |
 | 3 | Measure the two CUDA packages alike, and build CUDA 12 for sm_120 | open |
-| 4 | `install.ps1 -Version` | open |
+| 4 | `install.ps1 -Version` | done |
 | 5 | The audit to zero | done |
 | 6 | Old setting names, and the keys the host ignores | done |
 | 7 | Preheat the first prompt | open |

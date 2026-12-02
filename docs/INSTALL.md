@@ -74,6 +74,11 @@ irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/downl
 0.2.16 is a pre-release, so `releases/latest` does not resolve it yet: replace `latest` with `download/v0.2.16` in
 both commands until 0.2.17 is published as the latest release.
 
+To install a named release later (an older one that worked), keep `install.ps1` and run `.\install.ps1 -Version 0.2.16`;
+with the pipe, which cannot pass a parameter, set `$env:NOSTROMA_VERSION = '0.2.16'` before the line. The Terminal and
+the engine come from that release's folder, and `nostroma launch` keeps using it. On Linux, point `NOSTROMA_FEED` at
+the release folder, as above.
+
 On Windows, open a **new terminal** afterwards. On Linux, if `nostroma` is not found, use the full path printed
 by the installer (normally `~/.local/bin/nostroma`) or add that folder to your shell's PATH.
 
