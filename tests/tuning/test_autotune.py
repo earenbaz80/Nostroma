@@ -573,14 +573,34 @@ class ExpertCacheTest(unittest.TestCase):
         plain = [p.arm.id for p in tune_knobs.plan_arms(make_ctx(), mode="quick")[0]]
         self.assertNotIn("expert_cache_room", plain)
 
-    def test_the_twenty_minute_budget_tries_the_cache_before_leaving_it_out(self):
+    def test_a_tight_budget_still_measures_the_cache_candidate(self):
         ctx = make_ctx(allow_placement=True)
         model = speed_with({("--expert-cache", "2625"): 1.06})
         _, _, r = run_tuner(model, ctx=ctx, opts=autotune.Options(budget_s=700))
-        self.assertEqual(r.arms[0]["id"], "expert_cache_room")        # the first planned is the one the budget buys
-        self.assertEqual(r.arms[0]["status"], "tested")
-        self.assertTrue(any("left out to stay inside the time you chose" in (s["reason"] or "") for s in r.skipped), r.skipped)
-        self.assertEqual(r.settings["args"], {"--expert-cache": 2625})
+        arm = next(a for a in r.arms if a["id"] == "expert_cache_room")
+        self.assertIn(arm["status"], ("tested", "dropped"))
+        self.assertGreaterEqual(arm["pairs"], 1)
+
+    def test_a_quick_plan_uses_the_times_it_measures_not_the_cold_load(self):
+        # the real quick tune: the first engine start also loads 46.8 GB from a cold disk (250 s), every later one
+        # finds the pages warm (70 s). An estimate from the base alone planned one candidate and used 9.2 of 20 min.
+        ctx = make_ctx(allow_placement=True)
+        clock = FakeClock()
+        sess = StubSession(model=lambda a, e, tune=None: 60.0, clock=clock, noise=0.001)
+        sess.run_s = 250.0
+        def model(a, e, tune=None):
+            sess.run_s = 70.0
+            return 60.0
+        sess.model = model
+        t = autotune.Tuner(sess, BASE, {}, ctx, autotune.Options(budget_s=1200), clock=clock, sleep=clock.sleep,
+                           system=sess.system, total_ram_mib=64000, total_vram_mib=12000, quiet=lambda: None)
+        r = t.run()
+        tested = [a for a in r.arms if a["status"] in ("tested", "dropped")]
+        self.assertGreaterEqual(len(tested), 3, r.arms)
+        self.assertLessEqual(clock.t, 1200)                 # the time you chose still holds
+        self.assertTrue(any('ran out' in n for n in r.notes) or len(tested) == len(r.arms), r.notes)
+
+
     def test_flags_the_engine_accepts_but_does_not_document_are_planned(self):
         # 0.1.62 parses --adapt-every, --adapt-decay and --adapt-swaps (src/program/generate.cpp:3875-3878, 4003)
         # but its --help names them only inside other options, so the help-only inventory left both arms out
