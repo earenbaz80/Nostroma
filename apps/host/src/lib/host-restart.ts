@@ -17,9 +17,21 @@
  */
 const COME_BACK_LIMIT = 60_000;
 
+/**
+ * The request never reached the host: it had stopped already, or the page lost it. The browser's own words for that
+ * are "Failed to fetch" (or "NetworkError" in another browser), English and naming nothing a person can do, so the
+ * panel says this sentence instead, translated like the rest.
+ */
+export const RESTART_UNREACHED = 'The restart did not reach the host. Close Nostroma and open it again.';
+
 /** Asks the host to start again; a host that cannot (an older shell, the app window) answers 409 and the panel says so. */
 export async function restartHost(): Promise<void> {
-    const answer = await fetch('/api/app/restart', { method: 'POST', headers: { 'x-nostroma-client': 'ui' } });
+    let answer: Response;
+    try {
+        answer = await fetch('/api/app/restart', { method: 'POST', headers: { 'x-nostroma-client': 'ui' } });
+    } catch {
+        throw new Error(RESTART_UNREACHED);
+    }
     if (answer.ok)
         return;
     const body = await answer.text().catch(() => '');
