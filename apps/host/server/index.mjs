@@ -1699,7 +1699,7 @@ async function api(req, res, path, method, url) {
     return token.length >= 32 && sameSecret(req.headers['x-nostroma-shutdown'], token);
   };
   /** Whether the host can start again right here: the shell has to say it will, or nobody is waiting on this process. */
-  const canRestart = () => envVar('NOSTROMA_HOST_RESTART') === '1' || appUi.state().mode !== 'window';
+  const canRestart = () => envVar('HOST_RESTART') === '1' || appUi.state().mode !== 'window';
   // Which window the person is using: the page shows "Quit Nostroma" in browser mode only.
   if (path === '/api/app/mode' && method === 'GET') return json(res, 200, { ...appUi.state(), restart: canRestart() });
   // Starting again on the profile just chosen: the stores are built once from a folder, so the new profile is a new
@@ -2957,30 +2957,28 @@ async function staticFile(req, res, path) {
 
 /* ------------------------------------------------------------------ start --- */
 
+/*
+ * The port, with one error handler: a handler of its own per attempt would come after this one and never be reached.
+ * A successor started by the host that just left (NOSTROMA_RELAUNCHED) waits for the port its predecessor still holds;
+ * the predecessor has its own deadline of 45 seconds to leave, so the wait is longer than that. Anything else, or a port
+ * still taken after it: one plain sentence instead of a stack trace.
+ */
+const MOST_PORT_TRIES = 300;
+let portTries = 0;
+const listen = () => server.listen(PORT, HOST, () => {
+  if (process.send) process.send({ type: 'nostroma-ready', port: PORT });
+  // Engines a lost owner left behind (an earlier crash, an older version): ended after a PID + start time + command-line check.
+  if (control && envVar('PACKAGED') === '1') control.cleanup().catch(() => {});
+});
 server.on('error', error => {
   if (server.listening) { console.error(`[nostroma] ${error.message}`); return; }
-  // a taken or Windows-reserved port: one plain sentence instead of a stack trace
+  if (error.code === 'EADDRINUSE' && envVar('RELAUNCHED') === '1' && ++portTries <= MOST_PORT_TRIES) {
+    setTimeout(listen, 200);
+    return;
+  }
   console.error(`[nostroma] ${listenProblem(error, PORT, HOST)}`);
   process.exit(1);
 });
-/* A successor started by the host that just left (NOSTROMA_RELAUNCHED) waits for the port its predecessor still holds. */
-const listen = (attempt = 0) => {
-  const onError = err => {
-    if (err.code === 'EADDRINUSE' && envVar('NOSTROMA_RELAUNCHED') === '1' && attempt < 150) {
-      setTimeout(() => listen(attempt + 1), 200);
-      return;
-    }
-    console.error(`[nostroma] ${err.message}`);
-    process.exit(1);
-  };
-  server.once('error', onError);
-  server.listen(PORT, HOST, () => {
-    server.off('error', onError);
-    if (process.send) process.send({ type: 'nostroma-ready', port: PORT });
-    // Engines a lost owner left behind (an earlier crash, an older version): ended after a PID + start time + command-line check.
-    if (control && envVar('PACKAGED') === '1') control.cleanup().catch(() => {});
-  });
-};
 listen();
 
 let stopping=false;
@@ -2989,7 +2987,7 @@ const RESTART_CODE=75;
 const shutdown = async (code = 0) => {
   if(stopping)return;stopping=true;
   clearInterval(taskTimer);tasks.close();
-  const timeout=setTimeout(()=>process.exit(0),control?45000:10000);timeout.unref();   // stopping an engine through Control: drained (15 s), then ended; the shell's deadline is longer
+  const timeout=setTimeout(()=>process.exit(Number.isInteger(code)?code:0),control?45000:10000);timeout.unref();   // stopping an engine through Control: drained (15 s), then ended; a restart that hangs still reads as a restart
   server.close();server.closeAllConnections?.();
   await Promise.allSettled([localShare.stop(),cloudflare.stop(),native.close(),agent.close()]);
   process.exit(Number.isInteger(code) ? code : 0);
@@ -2999,11 +2997,19 @@ const shutdown = async (code = 0) => {
  * folder (see server/store.mjs), so the only way to change profiles without closing the app is a new process: the shell
  * starts it after RESTART_CODE, and a host nobody supervises leaves a successor waiting for the port.
  */
+let relaunching = false;
+let watchedParent = 0;   // the app or shell this host follows (NOSTROMA_EXIT_WITH_PARENT); a successor keeps it
 const restartHost = async () => {
-  if (envVar('NOSTROMA_HOST_RESTART') !== '1') {
+  /* Two requests for the same choice start one successor; the second only waits for the exit already under way. */
+  if (relaunching) return;
+  relaunching = true;
+  if (envVar('HOST_RESTART') !== '1') {
+    const env = { ...process.env, NOSTROMA_RELAUNCHED: '1' };
+    // The successor follows the app that started this host, not the host it replaces (which ends right away).
+    if (env.NOSTROMA_EXIT_WITH_PARENT) env.NOSTROMA_EXIT_WITH_PARENT = String(watchedParent);
     spawn(process.execPath, process.argv.slice(1), {
       cwd: process.cwd(), detached: true, stdio: 'ignore',
-      env: { ...process.env, NOSTROMA_RELAUNCHED: '1' },
+      env,
     }).unref();
   }
   await shutdown(RESTART_CODE);
@@ -3012,11 +3018,15 @@ const restartHost = async () => {
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) { try { process.on(signal, () => void shutdown()); } catch { /* not on this platform */ } }
 // Started by the desktop shell: when the shell is gone (killed, crashed, logged off) stop what this app started and leave.
 // POSIX re-parents us (ppid changes); Windows keeps the old ppid, so the pid is probed (signal 0 never signals).
-if (envVar('EXIT_WITH_PARENT') === '1') {
-  const parent = process.ppid;
+if (envVar('EXIT_WITH_PARENT')) {
+  // `1` means "my parent" (the desktop app, which starts the host); a pid means "that process" and is what a successor gets,
+  // so the new host follows the app rather than the host that just ended.
+  const pinned = Number.parseInt(envVar('EXIT_WITH_PARENT'), 10);
+  const startParent = process.ppid;
+  watchedParent = Number.isInteger(pinned) && pinned > 1 ? pinned : startParent;
   const gone = () => {
-    if (process.ppid !== parent) return true;
-    try { process.kill(parent, 0); return false; } catch (e) { return e.code === 'ESRCH'; }
+    if (watchedParent === startParent && process.ppid !== startParent) return true;
+    try { process.kill(watchedParent, 0); return false; } catch (e) { return e.code === 'ESRCH'; }
   };
   setInterval(() => { if (gone()) void shutdown(); }, 1000).unref();
 }
