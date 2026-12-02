@@ -46,6 +46,10 @@ input:focus, textarea:focus, [contenteditable]:focus { outline: none; box-shadow
 .dialog-surface { height: var(--ns-dialog-height); max-height: var(--ns-dialog-height); }
 .dialog-head, .dialog-actions { flex: none; }
 .dialog-body { flex: 1; min-height: 0; }
+/* The profile editor takes the room the dialog has: on a short dialog the block scrolls inside itself (its name row
+   and Cancel stay above it), so its foot stays inside the dialog instead of falling past the edge. The cap follows
+   the dialog's own height, so a taller window leaves the block as it was. */
+.dialog-body .profile-edit { max-height: max(48px, calc(var(--ns-dialog-height) - 200px)); overflow-y: auto; }
 .editor-tabs { display: inline-flex; gap: 4px; border-radius: 12px; padding: 4px; background: var(--ns-surface-2); margin-bottom: 20px; }
 .editor-tabs button { border: 0; border-radius: 9px; background: none; color: var(--ns-ink-muted); padding: 8px 14px; font: inherit; font-size: var(--ns-fs-sm); cursor: pointer; }
 .editor-tabs button[aria-selected='true'] { background: var(--ns-surface); color: var(--ns-ink); box-shadow: var(--ns-sh-card); }
