@@ -104,6 +104,9 @@ _FACTS = [
     ("chunk", re.compile(r"prompt chunk auto: (\d+) tokens"), int),
     ("avail_gib", re.compile(r"available ([\d.]+) GiB \(MemAvailable"), float),
     ("loaded_gib", re.compile(r"loaded ([\d.]+) GiB at"), float),
+    # the startup line and its LOW warning (docs/DETAILS.md, "The expert cache size is a budget")
+    ("vram_free_mib", re.compile(r"(\d+) MiB of VRAM free with everything loaded"), int),
+    ("vram_suggest_mib", re.compile(r"add --vram-reserve-mib (\d+)"), int),
 ]
 
 
