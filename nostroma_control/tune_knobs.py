@@ -70,6 +70,9 @@ class Arm:
     goals: tuple[str, ...] = ("speed", "coding", "chat", "room")
     ram_delta_mib: int = 0                       # extra memory the engine is predicted to take over the base run
     deep_only: bool = False
+    #: planned before the class walk. One arm asks for it: the expert cache is the one setting nothing else chooses, and a
+    #: quick tune only has room for a couple of candidates (roadmap 9)
+    first: bool = False
     #: what a win is judged on: "decode" (the goal's metric) or "prompt" (long-prompt speed; the knob costs no decode speed)
     metric: str = "decode"
     #: a dynamic value: name of a computed number ("workers-2" ...), filled from the base run's engine log
@@ -90,7 +93,7 @@ ARMS: tuple[Arm, ...] = (
     # decoded 13.7 tok/s against 102 at the size auto chose (453 slots, 0.86 GiB, made the difference; docs/DETAILS.md
     # "Expert cache over-sizing (Windows)"). Kept only when this card measures it faster, and only with the tick (placement).
     Arm("expert_cache_room", "Keep a little less of the expert cache on the card, leaving the driver its room", "placement",
-        {}, classes=("B", "C"), needs=("expert_cache",), dynamic={"--expert-cache": "slots-1/8"}),
+        {}, classes=("B", "C"), needs=("expert_cache",), dynamic={"--expert-cache": "slots-1/8"}, first=True),
     # --- class A: RAM-bound resident mode (RTX 3060 / 46 GB): the one measured gain is adapt-async, behind its own switch ------
     Arm("adapt_async", "Learn which experts to keep while you chat, in the background", "nonrepeatable",
         {"--adapt-async": 1}, backends=("cuda",), classes=("A",), needs=("resident_ram", "one_gpu")),
@@ -477,6 +480,8 @@ def plan_arms(ctx: Context, *, mode: str = "quick", history_bad: set[str] | None
                 skip("did not start on this PC before")
                 continue
             chosen.append(PlannedArm(arm, args, dict(arm.env)))
+    # a first arm is planned ahead of the class walk; the rest keep it (stable sort)
+    chosen.sort(key=lambda p: not p.arm.first)
     return chosen, skipped
 
 
