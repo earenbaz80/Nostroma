@@ -125,7 +125,7 @@ test('wrong passwords start costing time, and the count survives a restart', () 
   const afterRestart = () => createProfiles({ root, time });
 
   const next = afterRestart();
-  for (let i = 1; i <= 5; i += 1) assert.equal(next.unlock('wrong horse').waitMs, 0, `try ${i} still answers at once`);
+  for (let i = 1; i <= 5; i += 1) assert.deepEqual(next.unlock('wrong horse'), { ok: false }, `try ${i} still answers at once`);
   const sixth = next.unlock('wrong horse');
   assert.equal(sixth.ok, false);
   assert.equal(sixth.waitMs, 30_000, 'the sixth wrong password costs 30 seconds');
@@ -140,13 +140,15 @@ test('wrong passwords start costing time, and the count survives a restart', () 
 
   /* The success clears the count: this file now has its five tries again, and then doubles. */
   const again = afterRestart();
-  for (let i = 1; i <= 5; i += 1) assert.equal(again.unlock('wrong horse').waitMs, 0, 'a success forgets the misses');
+  for (let i = 1; i <= 5; i += 1) assert.deepEqual(again.unlock('wrong horse'), { ok: false }, 'a success forgets the misses');
   assert.equal(again.unlock('wrong horse').waitMs, 30_000);
   clock += 30_001;
   const seventh = again.unlock('wrong horse');
   assert.equal(seventh.waitMs, 60_000, 'the next wrong one costs a minute');
   assert.equal(waitWords(seventh.waitMs), '1 minute');
   assert.equal(waitWords(30_000), '30 seconds');
+  assert.equal(waitWords(400), '1 second', 'a wait under a second is still a second, in the singular');
+  assert.equal(waitWords(1_100), '2 seconds');
 });
 
 test('a profile is renamed without touching its folder or its password', () => {
@@ -215,4 +217,41 @@ test('a profile whose id is not a folder under profiles/ is never deleted', () =
   const profiles = createProfiles({ root });
   assert.throws(() => profiles.remove('../outside'), /folder/);
   assert.equal(readFileSync(join(root, 'outside.txt'), 'utf8'), 'keep me', 'nothing outside profiles/ is deleted');
+});
+
+test('choosing a protected profile counts the wrong passwords, with the wait the lock uses', () => {
+  const root = scratch();
+  let clock = 1_700_000_000_000;
+  const time = () => clock;
+  const profiles = createProfiles({ root, time });
+  profiles.create({ name: 'Beto', password: 'secreto1' });
+  const beto = profiles.list().find(p => p.name === 'Beto');
+
+  for (let i = 1; i <= 5; i += 1) assert.deepEqual(profiles.choose(beto.id, `mal${i}`), { ok: false }, `try ${i} answers at once`);
+  const sixth = profiles.choose(beto.id, 'mal6');
+  assert.equal(sixth.ok, false);
+  assert.equal(sixth.waitMs, 30_000, 'the sixth wrong password costs 30 seconds');
+  assert.equal(profiles.list().find(p => p.id === beto.id).active, false, 'the wrong password chose nothing');
+
+  const right = profiles.choose(beto.id, 'secreto1');
+  assert.equal(right.ok, false, 'while the wait lasts even the right password is refused');
+  assert.equal(right.waitMs, 30_000);
+  assert.equal(createProfiles({ root, time }).list().find(p => p.id === beto.id).active, false, 'and nothing was written');
+
+  clock += 30_001;
+  assert.equal(profiles.choose(beto.id, 'secreto1').ok, true, 'after the wait the right password chooses it');
+  assert.equal(createProfiles({ root, time }).list().find(p => p.id === beto.id).active, true);
+
+  /* The same count the gate reads: the misses of a choose close the lock too, and the other way round. */
+  const locked = createProfiles({ root, time });
+  for (let i = 1; i <= 6; i += 1) locked.choose(beto.id, `otra${i}`);
+  const gate = locked.unlock('secreto1');
+  assert.equal(gate.ok, false, 'the gate waits after too many wrong chooses');
+  assert.equal(gate.waitMs, 30_000, 'with the wait the sixth wrong one earned');
+  clock += 30_001;
+  assert.equal(locked.unlock('secreto1').ok, true, 'the gate opens once the wait is over');
+  for (let i = 1; i <= 6; i += 1) locked.unlock(`fallo${i}`);
+  const chooseAfter = locked.choose(beto.id, 'secreto1');
+  assert.equal(chooseAfter.ok, false, 'and choosing waits after too many wrong unlocks');
+  assert.equal(chooseAfter.waitMs, 30_000, 'with the same wait the gate earned');
 });

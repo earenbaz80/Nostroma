@@ -30,10 +30,10 @@ const FIRST_TRIES = 5;
 const FIRST_WAIT_MS = 30_000;
 const MOST_WAIT_MS = 15 * 60_000;
 
-/** A wait in the words the page can show: "30 seconds", "1 minute", "15 minutes". */
+/** A wait in the words the page can show: "1 second", "30 seconds", "1 minute", "15 minutes". */
 export function waitWords(ms) {
-  const seconds = Math.ceil(ms / 1000);
-  if (seconds < 60) return `${seconds} seconds`;
+  const seconds = Math.max(1, Math.ceil(ms / 1000));
+  if (seconds < 60) return seconds === 1 ? '1 second' : `${seconds} seconds`;
   const minutes = Math.ceil(seconds / 60);
   return minutes === 1 ? '1 minute' : `${minutes} minutes`;
 }
@@ -129,20 +129,33 @@ export function createProfiles({ root, now = () => new Date().toISOString(), tim
     return Math.min(FIRST_WAIT_MS * 2 ** (misses - FIRST_TRIES - 1), MOST_WAIT_MS);
   }
 
-  /* The count is saved with the profile, so quitting and opening the app does not hand out five fresh tries. */
-  function noteMiss(profile) {
-    profile.misses = (profile.misses ?? 0) + 1;
-    const wait = waitAfter(profile.misses);
-    if (wait) profile.waitUntil = time() + wait;
-    save();
-    return wait;
-  }
-
+  /** Forgets the count: a right password, or a new one, starts the five tries again. */
   function forgetMisses(profile) {
     if (!profile.misses && !profile.waitUntil) return;
     delete profile.misses;
     delete profile.waitUntil;
     save();
+  }
+
+  /**
+   * A password check on a profile, with the wait the lock asks for after too many wrong ones. The count is saved with
+   * the profile, so closing the app does not hand out five fresh tries; while a wait lasts every password is refused,
+   * the right one too, which is what makes it a limit and not a hint.
+   */
+  function attemptWith(profile, password) {
+    const waiting = Math.max(0, (profile.waitUntil ?? 0) - time());
+    if (waiting) return { ok: false, waitMs: waiting };
+    if (matchesPassword(profile.secret, password)) {
+      forgetMisses(profile);
+      return { ok: true };
+    }
+    profile.misses = (profile.misses ?? 0) + 1;
+    const wait = waitAfter(profile.misses);
+    /* A miss is written at once: the count is the point. A wait that has run out does not stay behind. */
+    if (wait) profile.waitUntil = time() + wait;
+    else delete profile.waitUntil;
+    save();
+    return wait ? { ok: false, waitMs: wait } : { ok: false };
   }
 
   /**
@@ -156,10 +169,8 @@ export function createProfiles({ root, now = () => new Date().toISOString(), tim
       forgetMisses(profile);
       return { ok: true };
     }
-    const wait = Math.max(0, (profile.waitUntil ?? 0) - time());
-    if (wait) return { ok: false, waitMs: wait };
-    if (!matchesPassword(profile.secret, password)) return { ok: false, waitMs: noteMiss(profile) };
-    forgetMisses(profile);
+    const attempt = attemptWith(profile, password);
+    if (!attempt.ok) return attempt;
     unlocked = true;
     return { ok: true };
   }
@@ -210,7 +221,10 @@ export function createProfiles({ root, now = () => new Date().toISOString(), tim
     const password_ = String(password ?? '');
     if (password_ && password_.length < LEAST_PASSWORD) throw new Error(`Use at least ${LEAST_PASSWORD} characters, or leave the password empty.`);
     const workingNow = profile.id === state.active && !locked();
-    if (profile.secret && !workingNow && !matchesPassword(profile.secret, String(given ?? ''))) return { ok: false };
+    if (profile.secret && !workingNow) {
+      const attempt = attemptWith(profile, String(given ?? ''));
+      if (!attempt.ok) return attempt;
+    }
     if (password_) profile.secret = hashPassword(password_);
     else delete profile.secret;
     /* The run someone is in stays open: they just typed this password, and the next start is the one that asks. */
@@ -234,9 +248,11 @@ export function createProfiles({ root, now = () => new Date().toISOString(), tim
 
   /** Chooses who works the next time Nostroma opens; a protected profile needs its password first. */
   function choose(id, password) {
-    const profile = state.profiles.find(p => p.id === id);
-    if (!profile) throw new Error('That profile is not in this install.');
-    if (profile.secret && !matchesPassword(profile.secret, password)) return { ok: false };
+    const profile = one(id);
+    if (profile.secret) {
+      const attempt = attemptWith(profile, String(password ?? ''));
+      if (!attempt.ok) return attempt;
+    }
     state.active = profile.id;
     /* The chosen profile starts locked (or open, when it has no password) on its own start. */
     unlocked = false;
