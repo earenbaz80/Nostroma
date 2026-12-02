@@ -96,14 +96,13 @@ test('item 6: a workspace takes a colour and can be archived; anything else is r
   assert.equal((await host.call('GET', '/api/workspaces')).body.workspaces[0].color, undefined, 'clearing is saved too');
 });
 
-test('item 16: a project names the model, the mode and the tools its chats start with', async t => {
+test('item 16: a project names the mode and the tools its chats start with', async t => {
   const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
   const host = await start(t, s);
-  const model = { connectionId: 'c1', modelId: 'm1' };
-  const saved = await host.call('PATCH', '/api/workspaces/root', { defaults: { mode: 'plan', useTools: true, model } });
+  const saved = await host.call('PATCH', '/api/workspaces/root', { defaults: { mode: 'plan', useTools: true } });
   assert.equal(saved.status, 200);
-  assert.deepEqual(saved.body.defaults, { mode: 'plan', useTools: true, model });
-  assert.deepEqual((await host.call('GET', '/api/workspaces')).body.workspaces[0].defaults, saved.body.defaults, 'all three are saved');
+  assert.deepEqual(saved.body.defaults, { mode: 'plan', useTools: true });
+  assert.deepEqual((await host.call('GET', '/api/workspaces')).body.workspaces[0].defaults, saved.body.defaults, 'both are saved');
   const renamed = await host.call('PATCH', '/api/workspaces/root', { name: 'Mine' });
   assert.deepEqual(renamed.body.defaults, saved.body.defaults, 'a rename keeps them');
   assert.equal((await host.call('PATCH', '/api/workspaces/root', { defaults: { mode: 'nope' } })).status, 400);
@@ -115,6 +114,34 @@ test('item 16: a project names the model, the mode and the tools its chats start
   assert.equal(cleared.status, 200);
   assert.equal('defaults' in cleared.body, false, 'nothing chosen means nothing, not an empty object');
   assert.equal('defaults' in (await host.call('GET', '/api/workspaces')).body.workspaces[0], false, 'clearing is saved too');
+});
+
+test('item 16: saved defaults drop a model whose connection is gone and tools next to an API model', async t => {
+  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const host = await start(t, s);
+  const draft = { kind: 'custom', provider: null, name: 'Test API', baseUrl: 'https://example.com/v1', protocol: 'openai-chat', apiKey: 'x', models: [{ id: 'test-model', name: 'Test Model' }] };
+  const created = await host.call('POST', '/api/model-providers', draft);
+  assert.equal(created.status, 200);
+  const connection = created.body.connections.find(c => c.name === 'Test API');
+  assert.ok(connection, 'the connection is listed');
+  const model = { connectionId: connection.id, modelId: 'test-model' };
+  const saved = await host.call('PATCH', '/api/workspaces/root', { defaults: { mode: 'plan', useTools: true, model } });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.body.defaults, { mode: 'plan', model }, 'an API model takes no tools choice');
+  assert.deepEqual((await host.call('GET', '/api/workspaces')).body.workspaces[0].defaults, { mode: 'plan', model }, 'the cleaned settings are what is saved');
+  const gone = await host.call('DELETE', `/api/model-providers/${connection.id}`);
+  assert.equal(gone.status, 200);
+  assert.deepEqual((await host.call('GET', '/api/workspaces')).body.workspaces[0].defaults, { mode: 'plan' }, 'the model whose connection is gone is dropped in the host');
+});
+
+test('item 16: defaults already saved with a model that no longer exists are cleaned when the host starts', async t => {
+  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  mkdirSync(join(s.home, 'data'), { recursive: true });
+  const stored = [{ id: 'root', name: 'Nostroma', path: join(s.user, 'Documents', 'Nostroma', 'Workspace'), defaults: { mode: 'plan', useTools: true, model: { connectionId: 'gone', modelId: 'm1' } } }];
+  writeFileSync(join(s.home, 'data', 'workspaces.json'), JSON.stringify(stored));
+  const host = await start(t, s);
+  assert.deepEqual((await host.call('GET', '/api/workspaces')).body.workspaces[0].defaults, { mode: 'plan' }, 'the stored copy is cleaned, not only the seed of a new chat');
+  assert.deepEqual(JSON.parse(readFileSync(join(s.home, 'data', 'workspaces.json'), 'utf8'))[0].defaults, { mode: 'plan' }, 'the file on disk is written back cleaned');
 });
 
 test('item 6: sharing writes the project chats into one file, and Git can be linked to the folder', async t => {

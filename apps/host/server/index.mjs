@@ -67,6 +67,7 @@ import { createVisionProbe, effectiveVision, readsPicturesByDefault } from './vi
 import { RequestQueue } from './request-queue.mjs';
 import { selectSkills, skillInstructions } from './skill-selection.mjs';
 import { createModelProviders } from './model-providers.mjs';
+import { cleanDefaults } from '../shared/workspace-defaults.mjs';
 import { createForkTimeskip } from './timeskip-fork.mjs';
 import { prepareOversized } from './oversize.mjs';
 import { createChatFolders, chatRootOf, openFile, resolveChatFile, previewFile, rawFile, createAttachments, withAttachments } from './chat-files.mjs';
@@ -554,6 +555,28 @@ function saveWorkspaces() {
     console.warn('workspaces · could not persist', err.message);
   }
 }
+
+/**
+ * The provider list can change under a saved project setting: a connection is removed, or the models it was saved
+ * with are replaced. A project whose model is gone is cleaned in its stored copy, not only when a chat is seeded,
+ * so the settings dialog and the next chat never point at a model this computer cannot run.
+ */
+function sweepWorkspaceDefaults() {
+  const connections = modelProviders.list().connections;
+  let dirty = false;
+  workspaces = workspaces.map(ws => {
+    if (!ws.defaults) return ws;
+    const clean = cleanDefaults(ws.defaults, connections);
+    if (!clean.changed) return ws;
+    dirty = true;
+    const next = { ...ws };
+    if (clean.defaults) next.defaults = clean.defaults;
+    else delete next.defaults;
+    return next;
+  });
+  if (dirty) saveWorkspaces();
+}
+sweepWorkspaceDefaults();
 
 /* Sharing a project is a file on this computer: its chats as Markdown, written
    into the profile so the path can be copied and sent however the person already
@@ -1360,11 +1383,19 @@ async function api(req, res, path, method, url) {
     catch (err) { return error(res, 400, err.name === 'TimeoutError' ? 'The model API timed out. Check the address and try again.' : err.message); }
   }
   if (path === '/api/model-providers' && method === 'POST') {
-    try { return json(res, 200, withPictureAnswers(modelProviders.save(await readBody(req)))); }
+    try {
+      const providers = modelProviders.save(await readBody(req));
+      sweepWorkspaceDefaults();
+      return json(res, 200, withPictureAnswers(providers));
+    }
     catch (err) { return error(res, 400, err.message); }
   }
   const providerMatch = /^\/api\/model-providers\/([a-zA-Z0-9-]+)$/.exec(path);
-  if (providerMatch && method === 'DELETE') return json(res, 200, withPictureAnswers(modelProviders.remove(providerMatch[1])));
+  if (providerMatch && method === 'DELETE') {
+    const providers = modelProviders.remove(providerMatch[1]);
+    sweepWorkspaceDefaults();
+    return json(res, 200, withPictureAnswers(providers));
+  }
 
   if(path === '/api/artifacts/open' && method === 'POST') {
     const body=await readBody(req, 30*1024*1024);
@@ -2476,7 +2507,10 @@ async function api(req, res, path, method, url) {
             return error(res, 400, 'Choose a model from the list.');
           defaults.model = { connectionId: model.connectionId.slice(0, 200), modelId: model.modelId.slice(0, 200) };
         }
-        if (Object.keys(defaults).length) next.defaults = defaults;
+        /* A model the provider list no longer has, and a tools choice saved next to an API model, are dropped here
+           too, so every path that stores project settings leaves defaults that can actually apply. */
+        const clean = cleanDefaults(defaults, modelProviders.list().connections).defaults;
+        if (clean) next.defaults = clean;
         else delete next.defaults;
       }
     }
