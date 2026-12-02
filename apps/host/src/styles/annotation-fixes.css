@@ -807,3 +807,8 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 .community-row > :first-child { flex: none; margin-top: 3px; }
 .community-row > button { align-self: center; }
 .community-summary { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* The repository's name is the door to its page on github.com. It keeps the row's own weight and colour and shows the
+   underline only under the pointer, so a GitHub result still reads like the checked list beside it; the rest of the row
+   (stars, description, Install) is not part of the link. */
+.community-repo { color: inherit; }
+.community-repo:hover, .community-repo:focus-visible { text-decoration: underline; }

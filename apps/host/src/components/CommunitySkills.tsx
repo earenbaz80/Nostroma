@@ -1,6 +1,7 @@
 import { tr } from '../lib/i18n';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/client';
+import { openExternal } from '../lib/open-external';
 import { loadSkills, pushToast } from '../lib/store';
 import { Btn, Dialog, ErrorNotice, Icon } from './ui';
 
@@ -107,7 +108,7 @@ export function CommunitySkills({ open, onClose }: {
         <p className="xs muted">{tr('Installs every folder in the repository that holds a SKILL.md, newest files as they are today.')}</p>
         {repos.length ? repos.map(repo => <div className="row community-row" key={repo.repo}>
           <Icon name="branch" size={18}/>
-          <span style={{ flex: 1 }}><strong>{repo.repo}</strong> <span className="xs muted">{repo.stars} ★</span><br/><span className="small muted community-summary">{repo.summary || tr('No description.')}</span></span>
+          <span style={{ flex: 1 }}><a className="community-repo" href={repo.url} target="_blank" rel="noreferrer" onClick={e => { e.preventDefault(); void openExternal(repo.url); }}><strong>{repo.repo}</strong></a> <span className="xs muted">{repo.stars} ★</span><br/><span className="small muted community-summary">{repo.summary || tr('No description.')}</span></span>
           <Btn size="sm" disabled={!!pending} onClick={() => void install(repo.repo, { repo: repo.repo })}>{tr(pending === repo.repo ? 'Installing…' : 'Install')}</Btn>
         </div>) : <p className="small muted">{tr('No repository matched.')}</p>}
       </section>}
