@@ -70,6 +70,24 @@ class RulesTest(unittest.TestCase):
         for args, env in ok:
             self.assertEqual(tune_knobs.check_setting(args, env, ctx), [], (args, env))
 
+    def test_a_small_cache_is_measured_against_the_size_the_engine_chose(self):
+        ctx = make_ctx()                                 # the base run's log says 3000 slots
+        self.assertTrue(tune_knobs.check_setting({"--expert-cache": 0}, {}, ctx))
+        self.assertTrue(tune_knobs.check_setting({"--expert-cache": 900}, {}, ctx))      # 30% of what it took
+        self.assertTrue(tune_knobs.check_setting({"--expert-cache": 1499}, {}, ctx))
+        self.assertEqual(tune_knobs.check_setting({"--expert-cache": 1500}, {}, ctx), [])   # half: the line
+        self.assertEqual(tune_knobs.check_setting({"--expert-cache": 2625}, {}, ctx), [])
+        self.assertEqual(tune_knobs.check_setting({"--expert-cache": "auto"}, {}, ctx), [])
+        never, outside = tune_knobs.check_setting_parts({"--expert-cache": 900}, {}, ctx)
+        self.assertTrue(any("very small" in p for p in never))           # the never list, not the tested range
+        self.assertEqual(outside, [])
+        # an engine whose log does not name the size, and the launch path (no engine facts): only 0 is refused
+        silent = make_ctx()
+        silent.facts = {"workers": 6}
+        self.assertEqual(tune_knobs.check_setting({"--expert-cache": 64}, {}, silent), [])
+        self.assertEqual(tune_knobs.check_setting({"--expert-cache": 64}, {}, tune_knobs.Context()), [])
+
+
     def test_kv_resident_rules_follow_the_context(self):
         long = make_ctx()                               # 128K, the config's own --kv-resident is 32768
         self.assertEqual(tune_knobs.check_setting({"--kv-resident": 65536}, {}, long), [])

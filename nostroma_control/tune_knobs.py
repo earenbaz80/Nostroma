@@ -329,7 +329,10 @@ def check_setting_parts(args: dict[str, Any], env: dict[str, str | None], ctx: C
             hit = "--prefill" not in args and "--prefill" not in _flags_of(ctx.base_args)
         elif test == "zero_or_small":
             n = _as_number(value)
-            hit = n is not None and str(value) != "auto" and n < 0.5 * float(ctx.facts.get("auto_slots") or 0 or 1)
+            # the count the engine itself took, from its log ("expert cache N slots"); an engine that does not say leaves the
+            # line at 1, so only a zero is refused, as before
+            chosen = _as_number(ctx.facts.get("slots")) or 0
+            hit = n is not None and str(value) != "auto" and n < 0.5 * (chosen or 1)
         elif test == "mtp_extreme":
             n = _as_number(value)
             hit = n is not None and (n == 0 or n >= 4)
