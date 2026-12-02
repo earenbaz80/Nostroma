@@ -22,6 +22,7 @@ import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from '../components
 import { Brand } from '../components/Brand';
 import { addWorkspace, connectWorkspaceGit, deleteSession, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, shareWorkspace, startChatInWorkspace, toggleArchive, togglePin, toggleRail, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
 import { CopyBtn } from '../components/CopyBtn';
+import { projectDefaults } from '../lib/workspace-defaults';
 
 /** The colours a workspace can take. Eight, all readable on light and dark, and no picked shade is a colour at all. */
 /* The chat needs room to stay readable: past this the sidebar stops growing,
@@ -138,6 +139,8 @@ export function Sidebar({ containerRef }: {
     const [wsModel, setWsModel] = useState('');
     const [wsMode, setWsMode] = useState<ChatMode>('manual');
     const [wsTools, setWsTools] = useState(false);
+    /* The dialog's model value as the seed and the save take it: "connection:model", or null for the local model. */
+    const settingsModel = wsModel ? { connectionId: wsModel.split(':')[0], modelId: wsModel.split(':')[1] } : null;
     const providers = useStore(s => s.providers);
     const [shareResult, setShareResult] = useState<{ path: string; chats: number } | null>(null);
     const [shareBusy, setShareBusy] = useState(false);
@@ -290,12 +293,10 @@ export function Sidebar({ containerRef }: {
     <Dialog open={!!settingsWs} compact title={tr("Project settings")} onClose={() => setSettingsWs(null)} actions={<><Btn onClick={() => setSettingsWs(null)}>{tr("Cancel")}</Btn><Btn variant="primary" onClick={() => {
                 if (!settingsWs)
                     return;
-                const [connectionId, modelId] = wsModel.split(':');
-                /* Nothing chosen is sent as nothing, so a project that never used this dialog keeps behaving as before. */
-                const defaults = { ...(wsModel ? { model: { connectionId, modelId } } : {}), ...(wsMode !== 'manual' ? { mode: wsMode } : {}), ...(wsTools ? { useTools: true } : {}) };
-                void updateWorkspace(settingsWs.id, { defaults: Object.keys(defaults).length ? defaults : null }).then(ws => { if (ws)
+                const defaults = projectDefaults({ model: settingsModel, mode: wsMode, useTools: wsTools });
+                void updateWorkspace(settingsWs.id, { defaults }).then(ws => { if (ws)
                     setSettingsWs(null); });
-            }}>{tr("Save settings")}</Btn></>}><p className="small muted">{tr("A chat started in this project begins with these. A chat keeps the choices you make in it.")}</p><label className="input-field"><span>{tr("Mode")}</span><Select value={wsMode} onChange={value => setWsMode(value as ChatMode)} ariaLabel={tr("Mode")} options={[{ value: 'manual', label: 'Build' }, { value: 'plan', label: 'Plan' }, { value: 'bypass', label: 'Bypass permissions' }]}/></label><label className="input-field"><span>{tr("Model")}</span><Select value={wsModel} onChange={setWsModel} ariaLabel={tr("Model")} translateLabels={false} options={[{ value: '', label: tr('The model loaded in the app') }, ...(providers?.connections ?? []).flatMap(c => c.models.map(m => ({ value: `${c.id}:${m.id}`, label: `${m.name} · ${c.name}` })))]}/></label><label className="row small"><input type="checkbox" checked={wsTools} onChange={e => setWsTools(e.target.checked)}/>{tr("Use connected tools")}</label></Dialog>
+            }}>{tr("Save settings")}</Btn></>}><p className="small muted">{tr("A chat started in this project begins with these. A chat keeps the choices you make in it.")}</p><label className="input-field"><span>{tr("Mode")}</span><Select value={wsMode} onChange={value => setWsMode(value as ChatMode)} ariaLabel={tr("Mode")} options={[{ value: 'manual', label: 'Build' }, { value: 'plan', label: 'Plan' }, { value: 'bypass', label: 'Bypass permissions' }]}/></label><label className="input-field"><span>{tr("Model")}</span><Select value={wsModel} onChange={setWsModel} ariaLabel={tr("Model")} translateLabels={false} options={[{ value: '', label: tr('The model loaded in the app') }, ...(providers?.connections ?? []).flatMap(c => c.models.map(m => ({ value: `${c.id}:${m.id}`, label: `${m.name} · ${c.name}` })))]}/></label>{settingsModel ? <p className="small muted">{tr("Connected tools run with the local model. They stay off while this project starts on an API model.")}</p> : <label className="row small"><input type="checkbox" checked={wsTools} onChange={e => setWsTools(e.target.checked)}/>{tr("Use connected tools")}</label>}</Dialog>
     <Dialog open={!!deleteId} compact title={tr("Delete this chat?")} onClose={() => setDeleteId(null)} actions={<><Btn onClick={() => setDeleteId(null)}>{tr("Keep chat")}</Btn><Btn variant="danger" onClick={() => {
                 if (deleteId)
                     deleteSession(deleteId);

@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { transform } from 'esbuild';
 
 const { code } = await transform(await readFile(new URL('../src/lib/workspace-defaults.ts', import.meta.url), 'utf8'), { loader: 'ts', format: 'esm' });
-const { workspaceStart } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const { projectDefaults, workspaceStart } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 
 test('a project with nothing chosen adds nothing to the chat', () => {
   assert.deepEqual(workspaceStart(undefined), {});
@@ -28,6 +28,14 @@ test('a project model whose connection or model is gone is dropped from the seed
     remoteModel: model,
   });
   assert.deepEqual(workspaceStart({ id: 'a', name: 'A', path: 'C:\\A', defaults: { model } }, []), {});
+});
+
+test('the dialog does not save a tools choice that cannot apply to an API model', () => {
+  const model = { connectionId: 'c1', modelId: 'm1' };
+  assert.deepEqual(projectDefaults({ model, mode: 'plan', useTools: true }), { model, mode: 'plan' });
+  assert.deepEqual(projectDefaults({ model, mode: 'manual', useTools: true }), { model });
+  assert.deepEqual(projectDefaults({ model: null, mode: 'plan', useTools: true }), { mode: 'plan', useTools: true });
+  assert.deepEqual(projectDefaults({ model: null, mode: 'manual', useTools: false }), null);
 });
 
 test('a project names the model, the mode and the tools its new chats start with', () => {
