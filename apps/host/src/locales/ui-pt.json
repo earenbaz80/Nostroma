@@ -107,5 +107,18 @@
  "ui106": "Senhas erradas demais. Tente de novo em {0} minuto.",
  "ui107": "Senhas erradas demais. Tente de novo em {0} minutos.",
  "ui108": "Essa senha não abre este perfil.",
- "ui109": "O reinício não chegou ao host. Feche o Nostroma e abra de novo."
+ "ui109": "O reinício não chegou ao host. Feche o Nostroma e abra de novo.",
+ "ui110": "Verificando as alterações…",
+ "ui111": "Não foi possível ler as alterações",
+ "ui112": "Salvar {0}",
+ "ui113": "Arquivo binário: o conteúdo não é mostrado.",
+ "ui114": "Mostrar a alteração",
+ "ui115": "Esta alteração é maior do que o painel mostra.",
+ "ui116": "Não há nada esperando para ser salvo.",
+ "ui117": "Apenas os primeiros 60 arquivos alterados são listados.",
+ "ui118": "adicionado",
+ "ui119": "excluído",
+ "ui120": "renomeado",
+ "ui121": "copiado",
+ "ui122": "conflito"
 }

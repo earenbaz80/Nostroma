@@ -107,5 +107,18 @@
  "ui106": "Trop de mots de passe erronés. Réessayez dans {0} minute.",
  "ui107": "Trop de mots de passe erronés. Réessayez dans {0} minutes.",
  "ui108": "Ce mot de passe n’ouvre pas ce profil.",
- "ui109": "Le redémarrage n’a pas atteint l’hôte. Fermez Nostroma et rouvrez-le."
+ "ui109": "Le redémarrage n’a pas atteint l’hôte. Fermez Nostroma et rouvrez-le.",
+ "ui110": "Vérification des modifications…",
+ "ui111": "Impossible de lire les modifications",
+ "ui112": "Enregistrer {0}",
+ "ui113": "Fichier binaire : son contenu n’est pas affiché.",
+ "ui114": "Afficher la modification",
+ "ui115": "Cette modification est plus longue que ce que le panneau affiche.",
+ "ui116": "Rien n’attend d’être enregistré.",
+ "ui117": "Seuls les 60 premiers fichiers modifiés sont listés.",
+ "ui118": "ajouté",
+ "ui119": "supprimé",
+ "ui120": "renommé",
+ "ui121": "copié",
+ "ui122": "conflit"
 }

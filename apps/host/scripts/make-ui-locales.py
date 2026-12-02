@@ -524,6 +524,38 @@ add(en="The restart did not reach the host. Close Nostroma and open it again.",
     ko="재시작 요청이 호스트에 전달되지 않았습니다. Nostroma를 닫았다가 다시 여세요.",
     fr="Le redémarrage n'a pas atteint l'hôte. Fermez Nostroma et rouvrez-le.")
 
+# #14 the changes screen: the files a commit would carry, the diff of each, and the kind of each change.
+# "changed" and "new" already have an id in en.json (s2968, s2966), so they are not repeated here.
+add(en="Looking at the changes…",
+    zh="正在查看更改…", ja="変更を確認しています…", de="Änderungen werden geprüft…", es="Comprobando los cambios…",
+    ru="Проверяем изменения…", pt="Verificando as alterações…", ko="변경 사항을 확인하는 중…", fr="Vérification des modifications…")
+add(en="Couldn't read the changes",
+    zh="无法读取更改", ja="変更を読み取れませんでした", de="Die Änderungen konnten nicht gelesen werden", es="No se pudieron leer los cambios",
+    ru="Не удалось прочитать изменения", pt="Não foi possível ler as alterações", ko="변경 사항을 읽지 못했습니다", fr="Impossible de lire les modifications")
+add(en="Save {0}",
+    zh="保存 {0}", ja="{0} を保存", de="{0} speichern", es="Guardar {0}",
+    ru="Сохранить {0}", pt="Salvar {0}", ko="{0} 저장", fr="Enregistrer {0}")
+add(en="Binary file: its contents are not shown.",
+    zh="二进制文件：不显示其内容。", ja="バイナリファイルです。内容は表示されません。", de="Binärdatei: Der Inhalt wird nicht angezeigt.", es="Archivo binario: su contenido no se muestra.",
+    ru="Двоичный файл: его содержимое не показывается.", pt="Arquivo binário: o conteúdo não é mostrado.", ko="바이너리 파일입니다. 내용은 표시되지 않습니다.", fr="Fichier binaire : son contenu n’est pas affiché.")
+add(en="Show the change",
+    zh="显示更改", ja="変更を表示", de="Änderung anzeigen", es="Mostrar el cambio",
+    ru="Показать изменение", pt="Mostrar a alteração", ko="변경 사항 보기", fr="Afficher la modification")
+add(en="This change is longer than the panel shows.",
+    zh="此更改比面板显示的内容更长。", ja="この変更はパネルに表示されるより長いです。", de="Diese Änderung ist länger, als das Fenster zeigt.", es="Este cambio es más largo de lo que muestra el panel.",
+    ru="Это изменение длиннее, чем показывает панель.", pt="Esta alteração é maior do que o painel mostra.", ko="이 변경 사항은 패널에 표시되는 것보다 깁니다.", fr="Cette modification est plus longue que ce que le panneau affiche.")
+add(en="Nothing is waiting to be saved.",
+    zh="没有等待保存的内容。", ja="保存待ちの変更はありません。", de="Nichts wartet auf das Speichern.", es="No hay nada esperando para guardarse.",
+    ru="Сохранять нечего.", pt="Não há nada esperando para ser salvo.", ko="저장할 항목이 없습니다.", fr="Rien n’attend d’être enregistré.")
+add(en="Only the first 60 changed files are listed.",
+    zh="只列出前 60 个更改的文件。", ja="変更されたファイルは最初の 60 個だけ表示されます。", de="Es werden nur die ersten 60 geänderten Dateien aufgeführt.", es="Solo se muestran los primeros 60 archivos modificados.",
+    ru="Показаны только первые 60 изменённых файлов.", pt="Apenas os primeiros 60 arquivos alterados são listados.", ko="변경된 파일은 처음 60개만 표시됩니다.", fr="Seuls les 60 premiers fichiers modifiés sont listés.")
+add(en="added", zh="新增", ja="追加", de="hinzugefügt", es="añadido", ru="добавлен", pt="adicionado", ko="추가됨", fr="ajouté")
+add(en="deleted", zh="删除", ja="削除", de="gelöscht", es="eliminado", ru="удалён", pt="excluído", ko="삭제됨", fr="supprimé")
+add(en="renamed", zh="重命名", ja="名前変更", de="umbenannt", es="renombrado", ru="переименован", pt="renomeado", ko="이름 변경됨", fr="renommé")
+add(en="copied", zh="复制", ja="コピー", de="kopiert", es="copiado", ru="скопирован", pt="copiado", ko="복사됨", fr="copié")
+add(en="conflict", zh="冲突", ja="競合", de="Konflikt", es="conflicto", ru="конфликт", pt="conflito", ko="충돌", fr="conflit")
+
 only_once(entry["en"] for entry in S)
 
 
