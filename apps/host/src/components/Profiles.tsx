@@ -9,7 +9,7 @@
  * A profile is chosen for the next start, not for this one: the host takes its folders once, when it starts, so the
  * panel says that plainly instead of pretending the switch has already happened.
  */
-import { tr } from '../lib/i18n';
+import { knownTranslation, tr } from '../lib/i18n';
 import { useAppMode } from '../lib/app-mode';
 import { reloadWhenHostIsBack, restartHost } from '../lib/host-restart';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -20,7 +20,12 @@ import {
     type ProfileState,
 } from '../lib/profiles';
 
-const message = (error: unknown) => error instanceof Error ? error.message : String(error);
+/* A sentence the host wrote, in the reader's language when the catalogue has it (ui-*.json carries the host's
+   lines for this panel), and the host's own words when it does not. */
+const message = (error: unknown) => {
+    const said = error instanceof Error ? error.message : String(error);
+    return knownTranslation(said) ?? said;
+};
 
 /* The profile every install has, and the one the host keeps when asked to delete it (server/profiles.mjs). */
 const DEFAULT_PROFILE = 'default';
@@ -97,15 +102,22 @@ export function ProfilesPanel({ open = true }: {
        read beside that profile and not at the foot of a long panel. */
     const [notice, setNotice] = useState<{ at: string | null; kind: 'error' | 'note'; text: string } | null>(null);
     const noticeRef = useRef<HTMLParagraphElement>(null);
+    const editRef = useRef<HTMLDivElement>(null);
     const [busy, setBusy] = useState(false);
     /* The profile just chosen, while the host can start again right here (a host nobody supervises, or a shell that
        restarts it): the panel then offers the restart instead of sending anyone to close the app. */
     const [chosen, setChosen] = useState<{ id: string; name: string } | null>(null);
     const appMode = useAppMode();
 
-    /* Whatever the click answered is read, not hunted for: if the message lands outside the view, the panel brings it
-       in instead of asking for a scroll. */
-    useEffect(() => { noticeRef.current?.scrollIntoView?.({ block: 'center' }); }, [notice]);
+    /* Whatever a click opened or answered is read without a scroll: the row it belongs to is brought into view, and
+       the whole block fits in the dialog (each field sits on a line with its button). Centring the row, not the line,
+       is what keeps the buttons at the foot of the block on screen. */
+    const editingId = editing?.id ?? null;
+    const askingToDelete = editing?.confirm ?? false;
+    useEffect(() => {
+        const at = noticeRef.current ?? editRef.current;
+        (at?.closest('li') ?? at)?.scrollIntoView?.({ block: 'center' });
+    }, [notice, editingId, askingToDelete]);
     const say = (text: string, kind: 'error' | 'note' = 'note', at: string | null = null) => setNotice({ text, kind, at });
     const quiet = () => setNotice(null);
 
@@ -219,7 +231,9 @@ export function ProfilesPanel({ open = true }: {
                     <div className="row" style={{ gap: 8, alignItems: 'center' }}>
                         <Icon name={profile.protected ? 'shield' : 'experts'} size={14}/>
                         <span className="strong">{profile.name}</span>
-                        {profile.active ? <span className="small">{tr('Working now')}</span> : null}
+                        {/* This run's profile, not the one chosen for the next start: a choice writes the next start,
+                            and the host keeps the folders it opened with until it starts again. */}
+                        {profile.id === state.running ? <span className="small">{tr('Working now')}</span> : null}
                         {/* The chip says the profile has a password; while a form is open its own label says it once. */}
                         {profile.protected && !askingThis && !editingThis ? <span className="small">{tr('Password')}</span> : null}
                         <span className="spacer"/>
@@ -237,6 +251,8 @@ export function ProfilesPanel({ open = true }: {
                             else
                                 use(profile.id, '');
                         }}>{tr('Use')}</Btn> : null}
+                        {/* The row is open: the way out sits where the buttons were, not at the foot of the block. */}
+                        {editingThis ? <Btn size="sm" disabled={busy} onClick={() => { setEditing(null); quiet(); }}>{tr('Cancel')}</Btn> : null}
                     </div>
                     {/* The answer to this profile's last click, and, when it is the one just chosen, the restart. */}
                     {notice?.at === profile.id ? <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -254,9 +270,12 @@ export function ProfilesPanel({ open = true }: {
                             <Btn size="sm" onClick={() => setAsking(null)}>{tr('Cancel')}</Btn>
                         </div>
                     </form> : null}
-                    {editingThis ? <div className="stack">
-                        <form className="stack" onSubmit={event => { event.preventDefault(); rename(); }}>
-                            <label className="input-field"><span>{tr('Name')}</span>
+                    {/* One row per thing: a field and its button, and the two passwords together. The whole block has
+                        to fit in the dialog without a scroll, so nothing sits on a line of its own. */}
+                    {editingThis ? <div className="stack profile-edit" ref={editRef}>
+                        <form className="row" style={{ gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}
+                            onSubmit={event => { event.preventDefault(); rename(); }}>
+                            <label className="input-field" style={{ flex: '1 1 180px', minWidth: 0 }}><span>{tr('Name')}</span>
                                 <input className="st-input" value={editingThis.name} disabled={busy} maxLength={40}
                                     aria-label={tr('Name')}
                                     onChange={event => setEditing({ ...editingThis, name: event.target.value, confirm: false })}/>
@@ -264,27 +283,28 @@ export function ProfilesPanel({ open = true }: {
                             <Btn type="submit" size="sm" disabled={busy || !editingThis.name.trim()}>{tr('Save name')}</Btn>
                         </form>
                         <form className="stack" onSubmit={event => { event.preventDefault(); savePassword(); }}>
-                            {profile.protected && !profile.active ? <label className="input-field"><span>{tr('Current password')}</span>
-                                <input className="st-input" type="password" spellCheck={false} disabled={busy}
-                                    value={editingThis.current} aria-label={tr('Current password')}
-                                    onChange={event => setEditing({ ...editingThis, current: event.target.value, confirm: false })}/>
-                            </label> : null}
-                            <label className="input-field"><span>{tr('Password')}</span>
-                                <input className="st-input" type="password" autoComplete="new-password" spellCheck={false}
-                                    disabled={busy} value={editingThis.password} aria-label={tr('Password')}
-                                    onChange={event => setEditing({ ...editingThis, password: event.target.value, confirm: false })}/>
-                            </label>
+                            <div className="row" style={{ gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                                {profile.protected && !profile.active ? <label className="input-field" style={{ flex: '1 1 140px', minWidth: 0 }}><span>{tr('Current password')}</span>
+                                    <input className="st-input" type="password" spellCheck={false} disabled={busy}
+                                        value={editingThis.current} aria-label={tr('Current password')}
+                                        onChange={event => setEditing({ ...editingThis, current: event.target.value, confirm: false })}/>
+                                </label> : null}
+                                <label className="input-field" style={{ flex: '1 1 140px', minWidth: 0 }}><span>{tr('Password')}</span>
+                                    <input className="st-input" type="password" autoComplete="new-password" spellCheck={false}
+                                        disabled={busy} value={editingThis.password} aria-label={tr('Password')}
+                                        onChange={event => setEditing({ ...editingThis, password: event.target.value, confirm: false })}/>
+                                </label>
+                                <Btn type="submit" size="sm" disabled={busy}>{tr('Save password')}</Btn>
+                            </div>
                             <p className="small">{tr('Leave it empty to remove the password.')}</p>
-                            <Btn type="submit" size="sm" disabled={busy}>{tr('Save password')}</Btn>
                         </form>
-                        {!profile.active && profile.id !== DEFAULT_PROFILE ? <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                        {!profile.active && profile.id !== DEFAULT_PROFILE ? <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                             {editingThis.confirm ? <>
                                 <p className="small">{tr('Delete {0} and its folder?', [profile.name])}</p>
                                 <Btn size="sm" disabled={busy} onClick={remove}>{tr('Delete')}</Btn>
                                 <Btn size="sm" disabled={busy} onClick={() => setEditing({ ...editingThis, confirm: false })}>{tr('Keep it')}</Btn>
                             </> : <Btn size="sm" disabled={busy} onClick={() => setEditing({ ...editingThis, confirm: true })}>{tr('Delete this profile')}</Btn>}
                         </div> : null}
-                        <Btn size="sm" disabled={busy} onClick={() => { setEditing(null); quiet(); }}>{tr('Cancel')}</Btn>
                     </div> : null}
                 </li>;
             })}
