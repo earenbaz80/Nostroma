@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -161,6 +161,33 @@ test('a file that is not text is named as binary, not dumped', async t => {
   assert.ok(blob, 'it is listed');
   assert.equal(blob.binary, true);
   assert.equal(blob.text, '');
+});
+
+test('a renamed file is named by its new path, once, and its old name is not a second file', async t => {
+  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const host = await start(t, s);
+  const project = repository(join(s.user, 'code'));
+  gitIn(project, 'mv', 'readme.txt', 'renamed.txt');
+  const answer = await host.call('GET', `/api/audit/diff?project=${encodeURIComponent(project)}`);
+  assert.equal(answer.status, 200);
+  const renamed = answer.body.files.find(f => f.path === 'renamed.txt');
+  assert.ok(renamed, 'the new path is what the screen shows');
+  assert.equal(renamed.status, 'R');
+  assert.match(renamed.text, /rename from readme\.txt/, 'and the change is the rename itself');
+  assert.equal(answer.body.files.length, 1, 'one file, not the rename pair');
+  for (const file of answer.body.files) assert.ok(existsSync(join(project, file.path)), `${file.path} is a path on disk`);
+});
+
+test('more changes than one answer carries are cut, and the answer says so', async t => {
+  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const host = await start(t, s);
+  const project = repository(join(s.user, 'code'));
+  for (let i = 0; i < 65; i++) writeFileSync(join(project, `f${String(i).padStart(2, '0')}.txt`), `line ${i}\n`);
+  const answer = await host.call('GET', `/api/audit/diff?project=${encodeURIComponent(project)}`);
+  assert.equal(answer.status, 200);
+  assert.equal(answer.body.files.length, 60, 'the answer stops at sixty files');
+  assert.equal(answer.body.truncated, true, 'and says that it stopped');
+  assert.ok(answer.body.files.every(f => !f.truncated), 'no single file was cut: the list was');
 });
 
 test('the diff asks who is calling, and which folder', async t => {
