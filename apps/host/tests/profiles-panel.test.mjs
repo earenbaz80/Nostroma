@@ -1,0 +1,229 @@
+// The Profiles panel: how a profile is chosen from the list.
+//
+// Two failures lived here before and both were invisible to the host's own tests:
+// a profile with no password drew no button at all, so it could not be chosen, and
+// asking for a protected profile's password put two "Start as this one" buttons on
+// screen. The panel is rendered for real, with the host's answers stubbed, and the
+// clicks are the ones a person makes.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { build } from 'esbuild';
+
+const root = resolve(import.meta.dirname, '..');
+
+/* The panel is mounted in jsdom: React's event plugins reach for these by bare name,
+   and in a Node process they only live on the jsdom window. */
+const jsdom = await import('jsdom');
+const { JSDOM } = jsdom.default ?? jsdom;
+const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost/' });
+const w = dom.window;
+const installed = ['Element', 'Node', 'HTMLElement', 'HTMLInputElement', 'Event', 'UIEvent', 'MouseEvent', 'FocusEvent', 'KeyboardEvent', 'getComputedStyle'];
+for (const name of installed) globalThis[name] = w[name];
+globalThis.window = w;
+globalThis.document = w.document;
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+/* act() opens a MessageChannel for every call and the open ports keep the process
+   alive, so every port this file opened is closed when the tests are done. */
+const openPorts = [];
+const RealChannel = globalThis.MessageChannel;
+globalThis.MessageChannel = class TrackedChannel extends RealChannel {
+  constructor(...args) { super(...args); openPorts.push(this.port1, this.port2); }
+};
+test.after(() => {
+  for (const port of openPorts) { try { port.close(); } catch { /* already closed */ } }
+  w.close();
+});
+
+/* Only the panel is drawn: the chrome around it (icons, brand, the dialog frame)
+   adds nothing the test is about, so those imports are stubbed. */
+const stubs = new Map([
+  ['./ui', `import React from 'react';
+export const Icon = () => null;
+export const Dialog = ({ children }) => React.createElement('div', null, children);
+export const Btn = ({ children, type = 'button', disabled, onClick }) =>
+  React.createElement('button', { type, disabled, onClick }, children);`],
+  ['./Brand', 'export const Brand = () => null;'],
+]);
+const entry = [
+  "import React from 'react';",
+  "import { act } from 'react';",
+  "import { createRoot } from 'react-dom/client';",
+  "import { ProfilesPanel } from './src/components/Profiles.tsx';",
+  "export const element = props => React.createElement(ProfilesPanel, props);",
+  "export const mount = el => createRoot(el);",
+  "export const flush = act;",
+].join('\n');
+const bundle = await build({
+  stdin: { contents: entry, resolveDir: root, loader: 'ts' },
+  bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
+  plugins: [{ name: 'stub', setup(b) {
+    b.onResolve({ filter: /.*/ }, args => stubs.has(args.path) ? { path: args.path, namespace: 'test-stub' } : undefined);
+    b.onLoad({ filter: /.*/, namespace: 'test-stub' }, args => ({ contents: stubs.get(args.path), resolveDir: root }));
+  } }],
+});
+const dir = mkdtempSync(join(tmpdir(), 'nostroma-profiles-panel-'));
+const file = join(dir, 'panel.cjs');
+writeFileSync(file, bundle.outputFiles[0].text);
+const { element, mount, flush } = createRequire(import.meta.url)(file);
+
+/* The host's three answers, and the bodies the panel sends back. */
+const ANA = { id: 'ana-id', name: 'Ana', protected: false, active: false };
+const BETO = { id: 'beto-id', name: 'Beto', protected: true, active: false };
+/* Profiles added while the panel is closed, the way another window or a hand edit of profiles.json adds them. */
+let addedElsewhere = [];
+const folder = active => {
+  const everyone = [{ id: 'default', name: 'Default', protected: false }, ANA, BETO, ...addedElsewhere];
+  return {
+    id: active, name: everyone.find(p => p.id === active)?.name ?? 'Default',
+    protected: active === 'beto-id', locked: active === 'beto-id',
+    profiles: everyone.map(p => ({ ...p, active: p.id === active })),
+  };
+};
+const sent = [];
+const answer = body => ({ ok: true, status: 200, statusText: 'OK', text: async () => JSON.stringify(body) });
+globalThis.fetch = async (url, init = {}) => {
+  const path = String(url).replace(/^https?:\/\/[^/]+/, '');
+  const body = init.body ? JSON.parse(init.body) : {};
+  sent.push({ path, body });
+  if (path === '/api/profile') return answer(folder('default'));
+  if (path === '/api/profile/choose') return answer({ ok: true, next: true, ...folder(body.id) });
+  return answer({});
+};
+
+const rows = () => [...globalThis.document.querySelectorAll('li')];
+const rowOf = name => rows().find(li => (li.querySelector('.strong')?.textContent ?? '').trim() === name);
+const buttonsIn = row => [...row.querySelectorAll('button')];
+const label = button => button.textContent.trim();
+const note = () => globalThis.document.querySelector('[role="status"]')?.textContent?.trim() ?? '';
+
+/** Renders the panel and lets the host's answer arrive; `render` draws it again with other props. */
+async function open(props = { open: true }) {
+  sent.length = 0;
+  const host = globalThis.document.getElementById('root');
+  host.innerHTML = '';
+  const rootNode = mount(host);
+  const render = async (next) => {
+    await flush(async () => { rootNode.render(element(next)); });
+    await flush(async () => { await new Promise(r => setTimeout(r, 0)); });
+  };
+  await render(props);
+  return {
+    render,
+    text: () => host.textContent,
+    close: () => flush(async () => { rootNode.unmount(); }),
+  };
+}
+const profileReads = () => sent.filter(call => call.path === '/api/profile').length;
+
+test('a profile without a password offers a button, and one click switches to it', async () => {
+  addedElsewhere = [];
+  const panel = await open();
+  try {
+    const ana = rowOf('Ana');
+    assert.ok(ana, 'Ana is in the list');
+    const offered = buttonsIn(ana).map(label);
+    assert.deepEqual(offered, ['Use'], 'a profile with no password has the button that chooses it');
+    assert.deepEqual(buttonsIn(rowOf('Default')), [], 'the profile working now offers nothing');
+    assert.deepEqual(buttonsIn(rowOf('Beto')).map(label), ['Use'], 'a protected profile offers the same button');
+
+    await flush(async () => { buttonsIn(ana)[0].click(); await new Promise(r => setTimeout(r, 0)); });
+
+    const choose = sent.find(call => call.path === '/api/profile/choose');
+    assert.ok(choose, 'choosing a profile reaches the host');
+    assert.deepEqual(choose.body, { id: ANA.id, password: '' }, 'a profile with no password is chosen without one');
+    assert.match(note(), /^Nostroma will start as Ana the next time it opens\./, 'the panel says when it takes effect');
+    assert.deepEqual(buttonsIn(rowOf('Ana')), [], 'the chosen profile is no longer an option to switch to');
+    assert.match(rowOf('Ana').textContent, /Working now/);
+  } finally {
+    await panel.close();
+  }
+});
+
+test('a protected profile asks for its password, with one button to start', async () => {
+  addedElsewhere = [];
+  const panel = await open();
+  try {
+    const beto = rowOf('Beto');
+    await flush(async () => { buttonsIn(beto)[0].click(); await new Promise(r => setTimeout(r, 0)); });
+
+    const field = beto.querySelector('input[type="password"]');
+    assert.ok(field, 'the row asks for the password');
+    const starts = buttonsIn(beto).filter(button => label(button) === 'Start as this one');
+    assert.equal(starts.length, 1, 'one button starts the profile, not two');
+    assert.equal(starts[0].type, 'submit', 'the button belongs to the form');
+    assert.ok(starts[0].disabled, 'it waits for a password');
+    assert.deepEqual(buttonsIn(beto).map(label), ['Start as this one', 'Cancel']);
+    assert.equal(sent.filter(call => call.path === '/api/profile/choose').length, 0, 'nothing is sent before the password');
+
+    const setter = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
+    await flush(async () => {
+      setter.call(field, 'secreto1');
+      field.dispatchEvent(new w.Event('input', { bubbles: true }));
+    });
+    assert.equal(buttonsIn(beto).filter(button => label(button) === 'Start as this one')[0].disabled, false);
+
+    await flush(async () => {
+      beto.querySelector('form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+      await new Promise(r => setTimeout(r, 0));
+    });
+
+    const choose = sent.find(call => call.path === '/api/profile/choose');
+    assert.ok(choose, 'the password reaches the host with the choice');
+    assert.deepEqual(choose.body, { id: BETO.id, password: 'secreto1' });
+    assert.match(note(), /Beto/);
+  } finally {
+    await panel.close();
+  }
+});
+
+test('a password typed for one profile is not sent for another', async () => {
+  addedElsewhere = [];
+  const panel = await open();
+  try {
+    /* Beto asks for its password and gets one. */
+    const beto = rowOf('Beto');
+    await flush(async () => { buttonsIn(beto)[0].click(); await new Promise(r => setTimeout(r, 0)); });
+    const field = beto.querySelector('input[type="password"]');
+    const setter = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
+    await flush(async () => {
+      setter.call(field, 'secreto1');
+      field.dispatchEvent(new w.Event('input', { bubbles: true }));
+    });
+
+    /* Choosing the open profile now must not carry the password typed for Beto. */
+    await flush(async () => { buttonsIn(rowOf('Ana'))[0].click(); await new Promise(r => setTimeout(r, 0)); });
+
+    const choose = sent.find(call => call.path === '/api/profile/choose');
+    assert.deepEqual(choose.body, { id: ANA.id, password: '' }, 'the open profile is chosen with no password');
+    assert.equal(rowOf('Beto').querySelector('input[type="password"]'), null, 'the other profile stops asking');
+  } finally {
+    await panel.close();
+  }
+});
+
+test('every opening reads the host again, so a profile added elsewhere shows up', async () => {
+  addedElsewhere = [];
+  const panel = await open({ open: true });
+  try {
+    assert.equal(profileReads(), 1, 'opening the panel reads the list once');
+    assert.equal(rowOf('Carla'), undefined, 'a profile that does not exist yet is not on screen');
+
+    await panel.render({ open: false });
+    assert.equal(profileReads(), 1, 'a closed panel asks the host for nothing');
+
+    /* Another window, or a hand edit of profiles.json, adds a profile meanwhile. */
+    addedElsewhere = [{ id: 'carla-id', name: 'Carla', protected: false }];
+    await panel.render({ open: true });
+
+    assert.equal(profileReads(), 2, 'opening it again reads the list again');
+    assert.ok(rowOf('Carla'), 'the profile added while it was closed is on screen');
+    assert.deepEqual(buttonsIn(rowOf('Carla')).map(label), ['Use'], 'and it can be chosen like any other');
+  } finally {
+    await panel.close();
+  }
+});

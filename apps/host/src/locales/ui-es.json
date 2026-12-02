@@ -58,6 +58,7 @@
  "ui57": "Se agregó {0}.",
  "ui58": "Nostroma se iniciará como {0} la próxima vez que se abra. Ciérralo y ábrelo de nuevo.",
  "ui59": "Déjala vacía y el perfil se abre con un clic; con seis caracteres o más, la pide en cada inicio.",
+ "ui60": "Agregar este perfil",
  "ui62": "Comunidad",
  "ui63": "Skills de la comunidad",
  "ui64": "Copia una carpeta de GitHub a tu carpeta de skills. Una skill son instrucciones que el modelo lee; aquí nada se ejecuta solo.",

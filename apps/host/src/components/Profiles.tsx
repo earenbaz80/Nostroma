@@ -71,21 +71,33 @@ export function ProfileGate({ children }: {
 }
 
 /** The people in this install: who is working, who else is here, and a new one with an optional password. */
-export function ProfilesPanel() {
+export function ProfilesPanel({ open = true }: {
+    /** Whether the panel is on screen. Every opening reads the host again, so a profile added somewhere else shows
+        up without reloading the page. */
+    open?: boolean;
+} = {}) {
     const [state, setState] = useState<ProfileState | null>(null);
     const [name, setName] = useState('');
     const [password, setPassword] = useState('');
-    const [asking, setAsking] = useState<string | null>(null);
-    const [asked, setAsked] = useState('');
+    /* The profile that is asking for its password, and the password typed for it. They travel together, so a
+       password typed for one profile can never be sent for another. */
+    const [asking, setAsking] = useState<{ id: string; password: string } | null>(null);
     const [error, setError] = useState('');
     const [note, setNote] = useState('');
     const [busy, setBusy] = useState(false);
 
     useEffect(() => {
+        if (!open)
+            return;
         let live = true;
+        /* A half-typed password and yesterday's note belong to the last opening. The list itself stays on screen
+           until the host answers, so opening the panel again never flashes an empty one. */
+        setAsking(null);
+        setError('');
+        setNote('');
         profileState().then(next => { if (live) setState(next); }, (failure) => { if (live) setError(message(failure)); });
         return () => { live = false; };
-    }, []);
+    }, [open]);
 
     const create = () => {
         if (busy || !name.trim())
@@ -101,16 +113,15 @@ export function ProfilesPanel() {
         }, failure => setError(message(failure))).finally(() => setBusy(false));
     };
 
-    const use = (id: string) => {
+    const use = (id: string, password: string) => {
         if (busy)
             return;
         setBusy(true);
         setError('');
         setNote('');
-        chooseProfile(id, asked).then(next => {
+        chooseProfile(id, password).then(next => {
             setState(next);
             setAsking(null);
-            setAsked('');
             setNote(tr('Nostroma will start as {0} the next time it opens. Close it and open it again.', [next.name]));
         }, failure => setError(message(failure))).finally(() => setBusy(false));
     };
@@ -121,37 +132,41 @@ export function ProfilesPanel() {
     return <div className="stack">
         <p className="small">{tr('Each profile keeps its own chats, spaces, models and settings. The lock stops someone at this keyboard, not someone who opens the folder.')}</p>
         <ul className="stack" aria-label={tr('Profiles')}>
-            {state.profiles.map(profile => <li key={profile.id} className="stack">
-                <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-                    <Icon name={profile.protected ? 'shield' : 'experts'} size={14}/>
-                    <span className="strong">{profile.name}</span>
-                    {profile.active ? <span className="small">{tr('Working now')}</span> : null}
-                    {profile.protected ? <span className="small">{tr('Password')}</span> : null}
-                    <span className="spacer"/>
-                    {/* One button for every profile: without a password it switches right away, with one it opens the
-                        password form below, which holds the only "Start as this one". */}
-                    {!profile.active && asking !== profile.id ? <Btn size="sm" disabled={busy} onClick={() => {
-                        if (profile.protected) {
-                            setAsking(profile.id);
-                            setAsked('');
-                            setError('');
-                            setNote('');
-                        }
-                        else
-                            use(profile.id);
-                    }}>{tr('Use')}</Btn> : null}
-                </div>
-                {asking === profile.id ? <form className="stack" onSubmit={event => { event.preventDefault(); use(profile.id); }}>
-                    <label className="input-field"><span>{tr('Password')}</span>
-                        <input className="st-input" type="password" autoFocus spellCheck={false} disabled={busy}
-                            value={asked} aria-label={tr('Password')} onChange={event => setAsked(event.target.value)}/>
-                    </label>
-                    <div className="row" style={{ gap: 8 }}>
-                        <Btn type="submit" variant="primary" size="sm" disabled={busy || !asked}>{tr('Start as this one')}</Btn>
-                        <Btn size="sm" onClick={() => { setAsking(null); setAsked(''); }}>{tr('Cancel')}</Btn>
+            {state.profiles.map(profile => {
+                const askingThis = asking?.id === profile.id ? asking : null;
+                return <li key={profile.id} className="stack">
+                    <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+                        <Icon name={profile.protected ? 'shield' : 'experts'} size={14}/>
+                        <span className="strong">{profile.name}</span>
+                        {profile.active ? <span className="small">{tr('Working now')}</span> : null}
+                        {/* The chip says the profile has a password; while the form is open its own label says it once. */}
+                        {profile.protected && !askingThis ? <span className="small">{tr('Password')}</span> : null}
+                        <span className="spacer"/>
+                        {/* One button per profile: with no password it switches at once, with one it opens the form
+                            below, which then holds the only "Start as this one". */}
+                        {!profile.active && !askingThis ? <Btn size="sm" disabled={busy} onClick={() => {
+                            if (profile.protected) {
+                                setAsking({ id: profile.id, password: '' });
+                                setError('');
+                                setNote('');
+                            }
+                            else
+                                use(profile.id, '');
+                        }}>{tr('Use')}</Btn> : null}
                     </div>
-                </form> : null}
-            </li>)}
+                    {askingThis ? <form className="stack" onSubmit={event => { event.preventDefault(); use(profile.id, askingThis.password); }}>
+                        <label className="input-field"><span>{tr('Password')}</span>
+                            <input className="st-input" type="password" autoFocus spellCheck={false} disabled={busy}
+                                value={askingThis.password} aria-label={tr('Password')}
+                                onChange={event => setAsking({ id: profile.id, password: event.target.value })}/>
+                        </label>
+                        <div className="row" style={{ gap: 8 }}>
+                            <Btn type="submit" variant="primary" size="sm" disabled={busy || !askingThis.password}>{tr('Start as this one')}</Btn>
+                            <Btn size="sm" onClick={() => setAsking(null)}>{tr('Cancel')}</Btn>
+                        </div>
+                    </form> : null}
+                </li>;
+            })}
         </ul>
         <form className="stack" onSubmit={event => { event.preventDefault(); create(); }}>
             <label className="input-field"><span>{tr('Name')}</span>
@@ -175,5 +190,5 @@ export function ProfilesDialog({ open, onClose }: {
     open: boolean;
     onClose: () => void;
 }) {
-    return <Dialog open={open} title={tr('Profiles')} onClose={onClose}><ProfilesPanel/></Dialog>;
+    return <Dialog open={open} title={tr('Profiles')} onClose={onClose}><ProfilesPanel open={open}/></Dialog>;
 }
