@@ -22,6 +22,19 @@ const WORK = { N: 2 ** 14, r: 8, p: 1 };
 const KEY_BYTES = 32;
 /** A two-letter key is a promise, not a lock, so a password this short is no password at all. */
 export const LEAST_PASSWORD = 6;
+
+/** A password is guessed by trying, so wrong ones start costing time: the sixth waits, and the wait doubles. */
+const FIRST_TRIES = 5;
+const FIRST_WAIT_MS = 30_000;
+const MOST_WAIT_MS = 15 * 60_000;
+
+/** A wait in the words the page can show: "30 seconds", "1 minute", "15 minutes". */
+export function waitWords(ms) {
+  const seconds = Math.ceil(ms / 1000);
+  if (seconds < 60) return `${seconds} seconds`;
+  const minutes = Math.ceil(seconds / 60);
+  return minutes === 1 ? '1 minute' : `${minutes} minutes`;
+}
 const MOST_NAME = 40;
 
 /** The same text whatever the keyboard composed: a password typed on another layout is the same password. */
@@ -53,7 +66,7 @@ export function matchesPassword(secret, password) {
 /** What the page may know about a profile: never its salt or hash. */
 const shown = profile => ({ id: profile.id, name: profile.name, protected: !!profile.secret });
 
-export function createProfiles({ root, now = () => new Date().toISOString() }) {
+export function createProfiles({ root, now = () => new Date().toISOString(), time = () => Date.now() }) {
   if (typeof root !== 'string' || !root) throw new Error('A folder for the profiles is needed.');
   const file = join(root, 'profiles.json');
   let state = read();
@@ -108,15 +121,45 @@ export function createProfiles({ root, now = () => new Date().toISOString() }) {
     return { id: current().id, name: current().name, protected: !!current().secret, locked: locked(), profiles: list() };
   }
 
-  /** Opens the active profile for this run; false when the password is wrong. */
+  /** The wait a failed attempt earns: the first five are free, the sixth costs 30 seconds and each one doubles. */
+  function waitAfter(misses) {
+    if (misses <= FIRST_TRIES) return 0;
+    return Math.min(FIRST_WAIT_MS * 2 ** (misses - FIRST_TRIES - 1), MOST_WAIT_MS);
+  }
+
+  /* The count is saved with the profile, so quitting and opening the app does not hand out five fresh tries. */
+  function noteMiss(profile) {
+    profile.misses = (profile.misses ?? 0) + 1;
+    const wait = waitAfter(profile.misses);
+    if (wait) profile.waitUntil = time() + wait;
+    save();
+    return wait;
+  }
+
+  function forgetMisses(profile) {
+    if (!profile.misses && !profile.waitUntil) return;
+    delete profile.misses;
+    delete profile.waitUntil;
+    save();
+  }
+
+  /**
+   * Opens the active profile for this run. A wrong password costs time once there are several: while that wait lasts,
+   * every password is refused, the right one too, which is what makes it a limit and not a hint.
+   */
   function unlock(password) {
-    if (!current().secret) {
+    const profile = current();
+    if (!profile.secret) {
       unlocked = true;
-      return true;
+      forgetMisses(profile);
+      return { ok: true };
     }
-    if (!matchesPassword(current().secret, password)) return false;
+    const wait = Math.max(0, (profile.waitUntil ?? 0) - time());
+    if (wait) return { ok: false, waitMs: wait };
+    if (!matchesPassword(profile.secret, password)) return { ok: false, waitMs: noteMiss(profile) };
+    forgetMisses(profile);
     unlocked = true;
-    return true;
+    return { ok: true };
   }
 
   /** Adds a profile with its own folder, and an optional password. */

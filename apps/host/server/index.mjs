@@ -50,6 +50,7 @@ import * as engine from './engine.mjs';
 import * as monitor from './monitor.mjs';
 import * as serving from './serving.mjs';
 import * as store from './store.mjs';
+import { waitWords } from './profiles.mjs';
 import { createChatStore, storeFailure } from './chat-store.mjs';
 import { makePrivateDir } from './private-file.mjs';
 import * as supervisor from './supervisor.mjs';
@@ -1741,7 +1742,9 @@ async function api(req, res, path, method, url) {
   if (path === '/api/profile' && method === 'GET') return json(res, 200, store.PROFILES.describe());
   if (path === '/api/profile/unlock' && method === 'POST') {
     const body = await readBody(req);
-    if (store.PROFILES.unlock(String(body.password ?? ''))) return json(res, 200, store.PROFILES.describe());
+    const opened = store.PROFILES.unlock(String(body.password ?? ''));
+    if (opened.ok) return json(res, 200, store.PROFILES.describe());
+    if (opened.waitMs) return error(res, 429, `Too many wrong passwords. Try again in ${waitWords(opened.waitMs)}.`);
     return error(res, 401, 'That password does not open this profile.');
   }
   if (path === '/api/profiles' && method === 'POST') {
