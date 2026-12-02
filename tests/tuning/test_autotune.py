@@ -507,5 +507,46 @@ class RecheckTest(unittest.TestCase):
         self.assertEqual(out["verdict"], "retune")
 
 
+class ExpertCacheTest(unittest.TestCase):
+    """Roadmap 9: the cache the engine sized for this card, tried a little smaller, kept only when this card measures it faster."""
+
+    def test_the_smaller_cache_comes_from_the_cards_own_slot_count(self):
+        ctx = make_ctx(allow_placement=True)                 # the base asks for auto; the log says 3000 slots
+        arms, skipped = tune_knobs.plan_arms(ctx, mode="quick")
+        arm = next((p for p in arms if p.arm.id == "expert_cache_room"), None)
+        self.assertIsNotNone(arm, skipped)
+        self.assertEqual(arm.args, {"--expert-cache": 2625})
+        self.assertEqual(tune_knobs.check_setting(arm.args, {}, ctx), [])
+        argv = tune_knobs.apply_to_argv(BASE, arm.args)
+        self.assertEqual(flag(argv, "--expert-cache"), "2625")
+        self.assertEqual(len(argv), len(BASE))               # the same start, one value changed
+
+    def test_it_needs_the_tick_and_a_card_that_named_its_slots(self):
+        arms, skipped = tune_knobs.plan_arms(make_ctx(), mode="quick")          # no tick
+        self.assertNotIn("expert_cache_room", [p.arm.id for p in arms])
+        self.assertTrue(any(s["id"] == "expert_cache_room" and "allow small answer differences" in s["reason"] for s in skipped), skipped)
+        silent = make_ctx(allow_placement=True)
+        silent.facts = {"workers": 6}                        # an engine whose log does not name the cache size
+        ids = [p.arm.id for p in tune_knobs.plan_arms(silent, mode="quick")[0]]
+        self.assertNotIn("expert_cache_room", ids)
+
+    def test_a_smaller_cache_that_measures_faster_on_this_card_is_kept(self):
+        ctx = make_ctx(allow_placement=True)
+        model = speed_with({("--expert-cache", "2625"): 1.06})
+        _, _, r = run_tuner(model, ctx=ctx, opts=autotune.Options(budget_s=3600))
+        self.assertEqual(r.outcome, "improved")
+        self.assertEqual(r.settings["args"], {"--expert-cache": 2625})
+        arm = next(a for a in r.arms if a["id"] == "expert_cache_room")
+        self.assertTrue(arm["won"])
+        self.assertGreater(arm["ratio_decode"], 1.03)
+
+    def test_a_smaller_cache_that_measures_slower_is_not_kept(self):
+        ctx = make_ctx(allow_placement=True)
+        model = speed_with({("--expert-cache", "2625"): 0.95})
+        _, _, r = run_tuner(model, ctx=ctx, opts=autotune.Options(budget_s=3600))
+        self.assertEqual(r.settings["args"], {})
+        self.assertEqual(r.outcome, "default_confirmed")
+
+
 if __name__ == "__main__":
     unittest.main()

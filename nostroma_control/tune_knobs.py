@@ -86,6 +86,11 @@ ARMS: tuple[Arm, ...] = (
     # --- prompt speed: the chunk size is exact (10/10) and costs no decode speed on a card with VRAM to spare ------------------
     Arm("prefill_32k", "Larger prompt chunks (faster very long prompts)", "exact", {"--prefill": "auto:32768"},
         classes=("B",), goals=("coding", "chat"), ram_delta_mib=4096, needs=("vram_ge_24g", "long_prompts", "discrete_gpu"), metric="prompt"),
+    # --- the expert cache the engine sized for the free graphics memory: try a little less of it. A card that ended at 0 MiB free
+    # decoded 13.7 tok/s against 102 at the size auto chose (453 slots, 0.86 GiB, made the difference; docs/DETAILS.md
+    # "Expert cache over-sizing (Windows)"). Kept only when this card measures it faster, and only with the tick (placement).
+    Arm("expert_cache_room", "Keep a little less of the expert cache on the card, leaving the driver its room", "placement",
+        {}, classes=("B", "C"), needs=("expert_cache",), dynamic={"--expert-cache": "slots-1/8"}),
     # --- class A: RAM-bound resident mode (RTX 3060 / 46 GB): the one measured gain is adapt-async, behind its own switch ------
     Arm("adapt_async", "Learn which experts to keep while you chat, in the background", "nonrepeatable",
         {"--adapt-async": 1}, backends=("cuda",), classes=("A",), needs=("resident_ram", "one_gpu")),
@@ -220,6 +225,7 @@ def condition_holds(name: str, ctx: Context) -> bool:
         "two_gpus": ctx.gpu_count == 2,
         "hybrid_cpu": ctx.hybrid_cpu,
         "hybrid_experts": bool(f.get("hybrid_experts")),
+        "expert_cache": bool(f.get("slots")),                      # the log named how many slots the engine took
         "vram_ge_24g": ctx.vram_mib >= 24000,
         "discrete_gpu": not (ctx.arch and ctx.arch.split(":")[0] in ("gfx1151", "gfx1150", "gfx1103")),   # an APU's pool is shared with the expert cache
         "vram_le_8g": 0 < ctx.vram_mib <= 8400,
@@ -388,6 +394,9 @@ def dynamic_value(spec: str, ctx: Context) -> Any:
         value = int(workers) - int(spec[len("workers-"):])
         floor = max(2, int(workers) - 1)            # one step down at most (6.2 F); never two below (6.2 C)
         return value if value >= floor else None
+    if spec == "slots-1/8" and f.get("slots"):
+        n = int(f["slots"])
+        return max(1, n - max(1, n // 8))
     return None
 
 

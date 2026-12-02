@@ -23,7 +23,7 @@ was measured, the item says so.
 | 6 | Old setting names, and the keys the host ignores | done |
 | 7 | Preheat the first prompt | open |
 | 8 | 0.2.17, one platform at a time | open |
-| 9 | Let the app tune the expert cache | open |
+| 9 | Let the app tune the expert cache | done |
 | 10 | A table for the card in front of you | open |
 | 11 | Speed tables from saved runs | open |
 | 12 | Tag and remote hygiene | open |
