@@ -258,5 +258,7 @@
  "fxof4": "2. バンドルの engine/<package> フォルダーを、Windows では %LOCALAPPDATA%\\Nostroma\\components\\engine、Linux では ~/.local/share/nostroma/components/engine にコピーします。Nostroma は次回の起動でそれを使います。",
  "fxof5": "3. モデルはバンドルに残ります。Models で「Use a local GGUF…」を選び、バンドルの model/<name> フォルダーを指定します。何もコピーされません。",
  "fxof6": "詳しくは Nostroma のソースにある docs/OFFLINE.md をご覧ください。",
- "fxof7": "このコンピューターに Python がない場合、手順 1 は実行できません。それでもエンジンをコピーしてください。Nostroma は起動時にエンジンパッケージのすべてのファイルを確認し、変更された、または不完全なパッケージを拒否します。"
+ "fxof7": "このコンピューターに Python がない場合、手順 1 は実行できません。それでもエンジンをコピーしてください。Nostroma は起動時にエンジンパッケージのすべてのファイルを確認し、変更された、または不完全なパッケージを拒否します。",
+ "fxof8": "「{0}」はこの設定の改名前の名前で、今はもう読まれません。「{1}」と書いてください。",
+ "fxof9": "「{0}」は Nostroma が読む設定ではないため、無視されます。「{1}」と書いてください。NOSTROMA_ の接頭辞はプログラムが付けます。"
 }

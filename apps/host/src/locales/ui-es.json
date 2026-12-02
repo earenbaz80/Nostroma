@@ -120,5 +120,11 @@
  "ui119": "eliminado",
  "ui120": "renombrado",
  "ui121": "copiado",
- "ui122": "conflicto"
+ "ui122": "conflicto",
+ "ui123": "Ajustes del proyecto…",
+ "ui124": "Ajustes del proyecto",
+ "ui125": "Un chat iniciado en este proyecto empieza con estos ajustes. Cada chat conserva las opciones que elijas en él.",
+ "ui126": "El modelo cargado en la app",
+ "ui127": "Las herramientas conectadas funcionan con el modelo local. Quedan apagadas mientras este proyecto empiece con un modelo de API.",
+ "ui128": "Usar herramientas conectadas"
 }

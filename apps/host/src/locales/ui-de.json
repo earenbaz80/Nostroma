@@ -120,5 +120,11 @@
  "ui119": "gelöscht",
  "ui120": "umbenannt",
  "ui121": "kopiert",
- "ui122": "Konflikt"
+ "ui122": "Konflikt",
+ "ui123": "Projekteinstellungen…",
+ "ui124": "Projekteinstellungen",
+ "ui125": "Ein in diesem Projekt begonnener Chat startet mit diesen Einstellungen. Ein Chat behält die Auswahl, die du in ihm triffst.",
+ "ui126": "Das in der App geladene Modell",
+ "ui127": "Verbundene Werkzeuge laufen mit dem lokalen Modell. Sie bleiben aus, solange dieses Projekt mit einem API-Modell startet.",
+ "ui128": "Verbundene Werkzeuge verwenden"
 }

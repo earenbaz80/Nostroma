@@ -258,5 +258,7 @@
  "fxof4": "2. 번들의 engine/<package> 폴더를 Windows에서는 %LOCALAPPDATA%\\Nostroma\\components\\engine, Linux에서는 ~/.local/share/nostroma/components/engine 으로 복사하세요. Nostroma가 다음 시작 때 사용합니다.",
  "fxof5": "3. 모델은 번들에 그대로 둡니다. Models에서 “Use a local GGUF…”를 선택하고 번들의 model/<name> 폴더를 고르세요. 아무것도 복사되지 않습니다.",
  "fxof6": "자세한 내용은 Nostroma 소스의 docs/OFFLINE.md 에 있습니다.",
- "fxof7": "이 컴퓨터에 Python이 없나요? 그러면 1단계를 실행할 수 없습니다. 그래도 엔진을 복사하세요. Nostroma는 시작할 때마다 엔진 패키지의 모든 파일을 확인하고, 변경되었거나 불완전한 패키지는 거부합니다."
+ "fxof7": "이 컴퓨터에 Python이 없나요? 그러면 1단계를 실행할 수 없습니다. 그래도 엔진을 복사하세요. Nostroma는 시작할 때마다 엔진 패키지의 모든 파일을 확인하고, 변경되었거나 불완전한 패키지는 거부합니다.",
+ "fxof8": "\"{0}\"은 이름이 바뀌기 전 이 설정의 이름이라 지금은 아무것도 읽지 않습니다. \"{1}\"을(를) 쓰세요.",
+ "fxof9": "\"{0}\"은 Nostroma가 읽는 설정이 아니므로 무시됩니다. \"{1}\"을(를) 쓰세요. NOSTROMA_ 접두사는 프로그램이 붙입니다."
 }
