@@ -460,6 +460,20 @@ fn spawn_logged(cmd: &mut Command, who: &'static str, ring: &Ring, log: &Log) ->
     Ok(child)
 }
 
+/// The code the host leaves with when it wants the shell to start it again: someone chose another profile in the panel,
+/// and every store in the host was built from the old one's folder.
+const RESTART_CODE: i32 = 75;
+
+/// A host ready to go with the port and token already in use: the one the window talks to.
+fn spawn_host(res: &std::path::Path, port: u16, token: &str, mode: &str, ring: &Ring, log: &Log) -> Result<Child, String> {
+    let mut cmd = crate::host_command(res, port, token)?;
+    cmd.env("NOSTROMA_UI_MODE", mode)
+        .env("NOSTROMA_APP_VERSION", env!("CARGO_PKG_VERSION"))
+        // The host may ask to be started again (POST /api/app/restart): it exits with RESTART_CODE and this loop starts it.
+        .env("NOSTROMA_HOST_RESTART", "1");
+    spawn_logged(&mut cmd, "host", ring, log).map_err(|e| format!("could not start the App Host: {e}"))
+}
+
 /// The window process died without being closed: say so in plain words, write the crash log, move everyone to the browser.
 fn window_failed(why: &str, window_pid: u32, window_ring: &Ring, host_ring: &Ring, log: &Log, port: u16, token: &str) {
     say(log, &format!("The app window crashed ({why})."));
@@ -565,6 +579,17 @@ pub fn run(opts: &Options) -> i32 {
         std::thread::sleep(Duration::from_millis(200));
         // The host ended (Quit Nostroma, a crash, someone killed it): nothing is left to show.
         if let Ok(Some(status)) = host.try_wait() {
+            // Another profile was chosen: the host leaves and the same port and token get a new one, with the window kept.
+            if status.code() == Some(RESTART_CODE) {
+                match spawn_host(&res, port, &token, mode, &host_ring, &log) {
+                    Ok(fresh) => {
+                        log.line("shell", "the host is starting again on the chosen profile");
+                        host = fresh;
+                        continue;
+                    }
+                    Err(e) => say(&log, &e),
+                }
+            }
             if let Some(w) = window.as_mut() {
                 let _ = w.kill();
                 let _ = w.wait();

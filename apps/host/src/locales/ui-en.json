@@ -86,5 +86,9 @@
  "ui85": "{0} was renamed.",
  "ui86": "The password was changed.",
  "ui87": "The password was removed.",
- "ui88": "{0} was deleted."
+ "ui88": "{0} was deleted.",
+ "ui89": "Restart now",
+ "ui90": "Starting as {0}…",
+ "ui91": "The host did not come back. Close Nostroma and open it again.",
+ "ui92": "Nostroma will start as {0}."
 }

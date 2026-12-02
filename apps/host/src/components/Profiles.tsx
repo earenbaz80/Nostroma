@@ -10,6 +10,8 @@
  * panel says that plainly instead of pretending the switch has already happened.
  */
 import { tr } from '../lib/i18n';
+import { useAppMode } from '../lib/app-mode';
+import { reloadWhenHostIsBack, restartHost } from '../lib/host-restart';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Brand } from './Brand';
 import { Btn, Dialog, Icon } from './ui';
@@ -96,6 +98,10 @@ export function ProfilesPanel({ open = true }: {
     const [notice, setNotice] = useState<{ at: string | null; kind: 'error' | 'note'; text: string } | null>(null);
     const noticeRef = useRef<HTMLParagraphElement>(null);
     const [busy, setBusy] = useState(false);
+    /* The profile just chosen, while the host can start again right here (a host nobody supervises, or a shell that
+       restarts it): the panel then offers the restart instead of sending anyone to close the app. */
+    const [chosen, setChosen] = useState<{ id: string; name: string } | null>(null);
+    const appMode = useAppMode();
 
     /* Whatever the click answered is read, not hunted for: if the message lands outside the view, the panel brings it
        in instead of asking for a scroll. */
@@ -111,6 +117,7 @@ export function ProfilesPanel({ open = true }: {
            until the host answers, so opening the panel again never flashes an empty one. */
         setAsking(null);
         setEditing(null);
+        setChosen(null);
         setNotice(null);
         profileState().then(next => { if (live) setState(next); }, (failure) => { if (live) say(message(failure), 'error'); });
         return () => { live = false; };
@@ -137,8 +144,25 @@ export function ProfilesPanel({ open = true }: {
         chooseProfile(id, password).then(next => {
             setState(next);
             setAsking(null);
-            say(tr('Nostroma will start as {0} the next time it opens. Close it and open it again.', [next.name]), 'note', next.id);
+            setChosen({ id: next.id, name: next.name });
+            say(appMode.restart
+                ? tr('Nostroma will start as {0}.', [next.name])
+                : tr('Nostroma will start as {0} the next time it opens. Close it and open it again.', [next.name]), 'note', next.id);
         }, failure => say(message(failure), 'error', id)).finally(() => setBusy(false));
+    };
+
+    /** Starts the host again on the profile just chosen: it answers, leaves, and the page reloads when it is back. */
+    const restart = () => {
+        if (busy)
+            return;
+        setBusy(true);
+        say(tr('Starting as {0}…', [chosen?.name ?? '']), 'note', chosen?.id ?? null);
+        restartHost().then(() => { void reloadWhenHostIsBack().then(back => {
+            if (back)
+                return;
+            setBusy(false);
+            say(tr('The host did not come back. Close Nostroma and open it again.'), 'error', chosen?.id ?? null);
+        }); }, failure => { setBusy(false); say(message(failure), 'error', chosen?.id ?? null); });
     };
 
     const rename = () => {
@@ -214,9 +238,10 @@ export function ProfilesPanel({ open = true }: {
                                 use(profile.id, '');
                         }}>{tr('Use')}</Btn> : null}
                     </div>
-                    {/* The answer to this profile's last click. */}
+                    {/* The answer to this profile's last click, and, when it is the one just chosen, the restart. */}
                     {notice?.at === profile.id ? <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                         <p className="small" ref={noticeRef} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>
+                        {chosen?.id === profile.id && appMode.restart ? <Btn size="sm" variant="primary" disabled={busy} onClick={restart}>{tr('Restart now')}</Btn> : null}
                     </div> : null}
                     {askingThis ? <form className="stack" onSubmit={event => { event.preventDefault(); use(profile.id, askingThis.password); }}>
                         <label className="input-field"><span>{tr('Password')}</span>

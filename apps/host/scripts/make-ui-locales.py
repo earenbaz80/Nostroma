@@ -420,6 +420,25 @@ add(en="{0} was deleted.",
     ru="{0} удалён.", pt="{0} foi excluído.", ko="{0}를 삭제했습니다.", fr="{0} a été supprimé.")
 
 
+# Choosing a profile can start the host again without closing the app
+add(en="Restart now",
+    zh="立即重启", ja="今すぐ再起動", de="Jetzt neu starten", es="Reiniciar ahora",
+    ru="Перезапустить сейчас", pt="Reiniciar agora", ko="지금 다시 시작", fr="Redémarrer maintenant")
+add(en="Starting as {0}…",
+    zh="正在以 {0} 启动…", ja="{0} で起動しています…", de="Startet als {0}…", es="Iniciando como {0}…",
+    ru="Запуск как {0}…", pt="Iniciando como {0}…", ko="{0}(으)로 시작하는 중…", fr="Démarrage en tant que {0}…")
+add(en="The host did not come back. Close Nostroma and open it again.",
+    zh="宿主没有重新启动。请关闭 Nostroma 后再打开。", ja="ホストが戻ってきませんでした。Nostroma を閉じて、もう一度開いてください。",
+    de="Der Host ist nicht zurückgekommen. Schließe Nostroma und öffne es erneut.", es="El host no volvió. Cierra Nostroma y ábrelo de nuevo.",
+    ru="Хост не вернулся. Закройте Nostroma и откройте снова.", pt="O host não voltou. Feche o Nostroma e abra-o novamente.",
+    ko="호스트가 돌아오지 않았습니다. Nostroma를 닫았다가 다시 여세요.", fr="L'hôte n'est pas revenu. Fermez Nostroma et rouvrez-le.")
+
+
+add(en="Nostroma will start as {0}.",
+    zh="Nostroma 将以 {0} 启动。", ja="Nostroma は {0} として起動します。", de="Nostroma startet als {0}.", es="Nostroma se iniciará como {0}.",
+    ru="Nostroma запустится как {0}.", pt="O Nostroma iniciará como {0}.", ko="Nostroma가 {0}(으)로 시작합니다.", fr="Nostroma démarrera en tant que {0}.")
+
+
 def only_once(texts):
     """Stops, writing nothing, if a new English string already lives in another English set: that would be the same sentence under a second id, and the
     two then drift apart (that is how s1150/fx157 and s3273/fxpr1 happened). Texts this file already carries are its own and are not checked."""

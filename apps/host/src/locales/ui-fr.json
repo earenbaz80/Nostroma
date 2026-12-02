@@ -86,5 +86,9 @@
  "ui85": "{0} a été renommé.",
  "ui86": "Le mot de passe a été modifié.",
  "ui87": "Le mot de passe a été retiré.",
- "ui88": "{0} a été supprimé."
+ "ui88": "{0} a été supprimé.",
+ "ui89": "Redémarrer maintenant",
+ "ui90": "Démarrage en tant que {0}…",
+ "ui91": "L’hôte n’est pas revenu. Fermez Nostroma et rouvrez-le.",
+ "ui92": "Nostroma démarrera en tant que {0}."
 }

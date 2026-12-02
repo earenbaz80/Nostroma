@@ -86,5 +86,9 @@
  "ui85": "{0} wurde umbenannt.",
  "ui86": "Das Passwort wurde geändert.",
  "ui87": "Das Passwort wurde entfernt.",
- "ui88": "{0} wurde gelöscht."
+ "ui88": "{0} wurde gelöscht.",
+ "ui89": "Jetzt neu starten",
+ "ui90": "Startet als {0}…",
+ "ui91": "Der Host ist nicht zurückgekommen. Schließe Nostroma und öffne es erneut.",
+ "ui92": "Nostroma startet als {0}."
 }
