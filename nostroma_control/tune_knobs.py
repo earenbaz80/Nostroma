@@ -75,9 +75,6 @@ class Arm:
     goals: tuple[str, ...] = ("speed", "coding", "chat", "room")
     ram_delta_mib: int = 0                       # extra memory the engine is predicted to take over the base run
     deep_only: bool = False
-    #: planned before the class walk. One arm asks for it: the expert cache is the one setting nothing else chooses, and a
-    #: quick tune only has room for a couple of candidates (roadmap 9)
-    first: bool = False
     #: what a win is judged on: "decode" (the goal's metric) or "prompt" (long-prompt speed; the knob costs no decode speed)
     metric: str = "decode"
     #: a dynamic value: name of a computed number ("workers-2" ...), filled from the base run's engine log
@@ -94,11 +91,11 @@ ARMS: tuple[Arm, ...] = (
     # --- prompt speed: the chunk size is exact (10/10) and costs no decode speed on a card with VRAM to spare ------------------
     Arm("prefill_32k", "Larger prompt chunks (faster very long prompts)", "exact", {"--prefill": "auto:32768"},
         classes=("B",), goals=("coding", "chat"), ram_delta_mib=4096, needs=("vram_ge_24g", "long_prompts", "discrete_gpu"), metric="prompt"),
-    # --- the expert cache the engine sized for the free graphics memory: try a little less of it. A card that ended at 0 MiB free
-    # decoded 13.7 tok/s against 102 at the size auto chose (453 slots, 0.86 GiB, made the difference; docs/DETAILS.md
-    # "Expert cache over-sizing (Windows)"). Kept only when this card measures it faster, and only with the tick (placement).
-    Arm("expert_cache_room", "Keep a little less of the expert cache on the card, leaving the driver its room", "placement",
-        {}, classes=("B", "C"), needs=("expert_cache",), dynamic={"--expert-cache": "slots-1/8"}, first=True),
+    # --- the reserve the engine itself asked for when it called the card LOW. A card that reached 0 MiB free decoded 80-115 tok/s
+    # against 205-230 with 900 MiB or more (RTX 5090, docs/DETAILS.md, NOSTROMA_VRAM_FREE). Only planned on a card whose
+    # own startup line said LOW, at the number it suggests, and only with the tick (a reserve is a placement setting).
+    Arm("reserve_suggested", "Keep the graphics memory the engine asked us to leave free on this card", "placement",
+        {}, classes=("B", "C"), needs=("vram_low",), dynamic={"--vram-reserve-mib": "suggested"}),
     # --- class A: RAM-bound resident mode (RTX 3060 / 46 GB): the one measured gain is adapt-async, behind its own switch ------
     Arm("adapt_async", "Learn which experts to keep while you chat, in the background", "nonrepeatable",
         {"--adapt-async": 1}, backends=("cuda",), classes=("A",), needs=("resident_ram", "one_gpu")),
@@ -233,7 +230,7 @@ def condition_holds(name: str, ctx: Context) -> bool:
         "two_gpus": ctx.gpu_count == 2,
         "hybrid_cpu": ctx.hybrid_cpu,
         "hybrid_experts": bool(f.get("hybrid_experts")),
-        "expert_cache": bool(f.get("slots")),                      # the log named how many slots the engine took
+        "vram_low": bool(f.get("vram_suggest_mib")),                  # the startup line said LOW and named the reserve
         "vram_ge_24g": ctx.vram_mib >= 24000,
         "discrete_gpu": not (ctx.arch and ctx.arch.split(":")[0] in ("gfx1151", "gfx1150", "gfx1103")),   # an APU's pool is shared with the expert cache
         "vram_le_8g": 0 < ctx.vram_mib <= 8400,
@@ -405,9 +402,8 @@ def dynamic_value(spec: str, ctx: Context) -> Any:
         value = int(workers) - int(spec[len("workers-"):])
         floor = max(2, int(workers) - 1)            # one step down at most (6.2 F); never two below (6.2 C)
         return value if value >= floor else None
-    if spec == "slots-1/8" and f.get("slots"):
-        n = int(f["slots"])
-        return max(1, n - max(1, n // 8))
+    if spec == "suggested" and f.get("vram_suggest_mib"):
+        return int(f["vram_suggest_mib"])
     return None
 
 
@@ -485,8 +481,6 @@ def plan_arms(ctx: Context, *, mode: str = "quick", history_bad: set[str] | None
                 skip("did not start on this PC before")
                 continue
             chosen.append(PlannedArm(arm, args, dict(arm.env)))
-    # a first arm is planned ahead of the class walk; the rest keep it (stable sort)
-    chosen.sort(key=lambda p: not p.arm.first)
     return chosen, skipped
 
 

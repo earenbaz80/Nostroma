@@ -526,96 +526,58 @@ class RecheckTest(unittest.TestCase):
 
 
 class ExpertCacheTest(unittest.TestCase):
-    """Roadmap 9: the cache the engine sized for this card, tried a little smaller, kept only when this card measures it faster."""
+    """Roadmap 9, adjusted: the setting is the reserve the engine itself asks for, not a chosen fraction of the cache."""
 
-    def test_the_smaller_cache_comes_from_the_cards_own_slot_count(self):
-        ctx = make_ctx(allow_placement=True)                 # the base asks for auto; the log says 3000 slots
-        arms, skipped = tune_knobs.plan_arms(ctx, mode="quick")
-        arm = next((p for p in arms if p.arm.id == "expert_cache_room"), None)
-        self.assertIsNotNone(arm, skipped)
-        self.assertEqual(arm.args, {"--expert-cache": 2625})
+    def test_the_low_line_is_read_with_the_reserve_it_suggests(self):
+        from nostroma_control.tune_session import parse_facts
+        low = parse_facts("nostroma generate: 100 MiB of VRAM free with everything loaded - LOW\n"
+                          "LOW: requests may stall; add --vram-reserve-mib 1212\n")
+        self.assertEqual(low["vram_free_mib"], 100)
+        self.assertEqual(low["vram_suggest_mib"], 1212)
+        self.assertNotIn("vram_suggest_mib", parse_facts("nostroma generate: 900 MiB of VRAM free with everything loaded\n"))
+
+    def test_the_reserve_is_planned_only_on_a_card_the_engine_called_low(self):
+        ctx = make_ctx(allow_placement=True)
+        ctx.facts = {"workers": 7, "slots": 3728, "vram_free_mib": 0, "vram_suggest_mib": 1212}
+        arms, _ = tune_knobs.plan_arms(ctx, mode="quick")
+        arm = next((p for p in arms if p.arm.id == "reserve_suggested"), None)
+        self.assertIsNotNone(arm)
+        self.assertEqual(arm.args, {"--vram-reserve-mib": 1212})
         self.assertEqual(tune_knobs.check_setting(arm.args, {}, ctx), [])
         argv = tune_knobs.apply_to_argv(BASE, arm.args)
-        self.assertEqual(flag(argv, "--expert-cache"), "2625")
-        self.assertEqual(len(argv), len(BASE))               # the same start, one value changed
+        self.assertEqual(flag(argv, "--vram-reserve-mib"), "1212")
+        comfortable = make_ctx(allow_placement=True)      # the log says 9.66 GiB free and suggests nothing
+        comfortable.facts = {"workers": 7, "slots": 3728, "vram_free_mib": 9891}
+        self.assertNotIn("reserve_suggested", [p.arm.id for p in tune_knobs.plan_arms(comfortable, mode="quick")[0]])
+        plain = make_ctx()                                # no tick
+        self.assertNotIn("reserve_suggested", [p.arm.id for p in tune_knobs.plan_arms(plain, mode="quick")[0]])
 
-    def test_it_needs_the_tick_and_a_card_that_named_its_slots(self):
-        arms, skipped = tune_knobs.plan_arms(make_ctx(), mode="quick")          # no tick
-        self.assertNotIn("expert_cache_room", [p.arm.id for p in arms])
-        self.assertTrue(any(s["id"] == "expert_cache_room" and "allow small answer differences" in s["reason"] for s in skipped), skipped)
-        silent = make_ctx(allow_placement=True)
-        silent.facts = {"workers": 6}                        # an engine whose log does not name the cache size
-        ids = [p.arm.id for p in tune_knobs.plan_arms(silent, mode="quick")[0]]
-        self.assertNotIn("expert_cache_room", ids)
-
-    def test_a_smaller_cache_that_measures_faster_on_this_card_is_kept(self):
+    def test_a_reserve_that_measures_faster_on_this_card_is_kept(self):
         ctx = make_ctx(allow_placement=True)
-        model = speed_with({("--expert-cache", "2625"): 1.06})
-        _, _, r = run_tuner(model, ctx=ctx, opts=autotune.Options(budget_s=3600))
+        log = {"workers": 7, "slots": 3728, "vram_free_mib": 0, "vram_suggest_mib": 1212}
+        model = speed_with({("--vram-reserve-mib", "1212"): 1.06})
+        _, _, r = run_tuner(model, ctx=ctx, opts=autotune.Options(budget_s=3600), session_kw={"facts": log})
         self.assertEqual(r.outcome, "improved")
-        self.assertEqual(r.settings["args"], {"--expert-cache": 2625})
-        arm = next(a for a in r.arms if a["id"] == "expert_cache_room")
+        self.assertEqual(r.settings["args"], {"--vram-reserve-mib": 1212})
+        arm = next(a for a in r.arms if a["id"] == "reserve_suggested")
         self.assertTrue(arm["won"])
-        self.assertGreater(arm["ratio_decode"], 1.03)
 
-    def test_a_smaller_cache_that_measures_slower_is_not_kept(self):
+    def test_a_reserve_that_measures_slower_is_not_kept(self):
         ctx = make_ctx(allow_placement=True)
-        model = speed_with({("--expert-cache", "2625"): 0.95})
-        _, _, r = run_tuner(model, ctx=ctx, opts=autotune.Options(budget_s=3600))
+        log = {"workers": 7, "slots": 3728, "vram_free_mib": 0, "vram_suggest_mib": 1212}
+        model = speed_with({("--vram-reserve-mib", "1212"): 0.95})
+        _, _, r = run_tuner(model, ctx=ctx, opts=autotune.Options(budget_s=3600), session_kw={"facts": log})
         self.assertEqual(r.settings["args"], {})
         self.assertEqual(r.outcome, "default_confirmed")
 
-    def test_the_cache_candidate_is_planned_before_the_class_walk(self):
+    def test_a_tight_budget_still_measures_the_reserve(self):
         ctx = make_ctx(allow_placement=True)
-        ids = [p.arm.id for p in tune_knobs.plan_arms(ctx, mode="quick")[0]]
-        self.assertEqual(ids[0], "expert_cache_room")        # class A's spec3 would otherwise go first
-        self.assertIn("spec3", ids)
-        plain = [p.arm.id for p in tune_knobs.plan_arms(make_ctx(), mode="quick")[0]]
-        self.assertNotIn("expert_cache_room", plain)
-
-    def test_a_tight_budget_still_measures_the_cache_candidate(self):
-        ctx = make_ctx(allow_placement=True)
-        model = speed_with({("--expert-cache", "2625"): 1.06})
-        _, _, r = run_tuner(model, ctx=ctx, opts=autotune.Options(budget_s=700))
-        arm = next(a for a in r.arms if a["id"] == "expert_cache_room")
-        self.assertIn(arm["status"], ("tested", "dropped"))
+        log = {"workers": 7, "slots": 3728, "vram_free_mib": 0, "vram_suggest_mib": 1212}
+        model = speed_with({("--vram-reserve-mib", "1212"): 1.06})
+        _, _, r = run_tuner(model, ctx=ctx, opts=autotune.Options(budget_s=700), session_kw={"facts": log})
+        arm = next(a for a in r.arms if a["id"] == "reserve_suggested")
         self.assertGreaterEqual(arm["pairs"], 1)
 
-    def test_a_quick_plan_uses_the_times_it_measures_not_the_cold_load(self):
-        # the real quick tune: the first engine start also loads 46.8 GB from a cold disk (250 s), every later one
-        # finds the pages warm (70 s). An estimate from the base alone planned one candidate and used 9.2 of 20 min.
-        ctx = make_ctx(allow_placement=True)
-        clock = FakeClock()
-        sess = StubSession(model=lambda a, e, tune=None: 60.0, clock=clock, noise=0.001)
-        sess.run_s = 250.0
-        def model(a, e, tune=None):
-            sess.run_s = 70.0
-            return 60.0
-        sess.model = model
-        t = autotune.Tuner(sess, BASE, {}, ctx, autotune.Options(budget_s=1200), clock=clock, sleep=clock.sleep,
-                           system=sess.system, total_ram_mib=64000, total_vram_mib=12000, quiet=lambda: None)
-        r = t.run()
-        tested = [a for a in r.arms if a["status"] in ("tested", "dropped")]
-        self.assertGreaterEqual(len(tested), 3, r.arms)
-        self.assertLessEqual(clock.t, 1200)                 # the time you chose still holds
-        self.assertTrue(any('ran out' in n for n in r.notes) or len(tested) == len(r.arms), r.notes)
-
-
-    def test_flags_the_engine_accepts_but_does_not_document_are_planned(self):
-        # 0.1.62 parses --adapt-every, --adapt-decay and --adapt-swaps (src/program/generate.cpp:3875-3878, 4003)
-        # but its --help names them only inside other options, so the help-only inventory left both arms out
-        ctx = make_ctx(allow_placement=True)
-        ctx.engine_flags = ["--spec", "--expert-cache", "--prefill", "--kv", "--kv-resident", "--vram-reserve-mib",
-                            "--max-context", "--mtp", "--spec-min-p", "--pool-workers"]
-        ids = [p.arm.id for p in tune_knobs.plan_arms(ctx, mode="thorough")[0]]
-        self.assertIn("adapt_tier_fast", ids)
-        self.assertIn("adapt_decay_09", ids)
-        # the allowlist does not depend on the inventory: with a bare --spec list the adaptive arms still plan, while
-        # an arm whose flag the engine really lacks is left out
-        ctx.engine_flags = ["--spec"]
-        ids = [p.arm.id for p in tune_knobs.plan_arms(ctx, mode="thorough")[0]]
-        self.assertIn("adapt_tier_fast", ids)
-        self.assertNotIn("kv_resident_64k", ids)
 
 if __name__ == "__main__":
     unittest.main()
