@@ -284,7 +284,9 @@ export function ProfilesPanel({ open = true }: {
                         </form>
                         <form className="stack" onSubmit={event => { event.preventDefault(); savePassword(); }}>
                             <div className="row" style={{ gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-                                {profile.protected && !profile.active ? <label className="input-field" style={{ flex: '1 1 140px', minWidth: 0 }}><span>{tr('Current password')}</span>
+                                {/* The password it already has is asked for anyone but the profile this run opened as, the
+                                    same reading as the chip: a profile chosen for the next start is still someone else's. */}
+                                {profile.protected && profile.id !== state.running ? <label className="input-field" style={{ flex: '1 1 140px', minWidth: 0 }}><span>{tr('Current password')}</span>
                                     <input className="st-input" type="password" spellCheck={false} disabled={busy}
                                         value={editingThis.current} aria-label={tr('Current password')}
                                         onChange={event => setEditing({ ...editingThis, current: event.target.value, confirm: false })}/>
