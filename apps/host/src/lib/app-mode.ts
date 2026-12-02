@@ -7,9 +7,11 @@ export interface AppMode {
   reason: string | null;
   canQuit: boolean;
   appUpdate: 'available' | 'unavailable';
+  /** The host can start again on another profile without closing the app (the shell restarts it, or it leaves a successor). */
+  restart?: boolean;
 }
 
-const NONE: AppMode = { mode: null, reason: null, canQuit: false, appUpdate: 'unavailable' };
+const NONE: AppMode = { mode: null, reason: null, canQuit: false, appUpdate: 'unavailable', restart: false };
 let loading: Promise<AppMode> | null = null;
 let known: AppMode | null = null;
 /** The answer if it has already arrived (a click handler that must act at once uses it), otherwise null. */

@@ -86,5 +86,9 @@
  "ui85": "{0} foi renomeado.",
  "ui86": "A senha foi alterada.",
  "ui87": "A senha foi removida.",
- "ui88": "{0} foi excluído."
+ "ui88": "{0} foi excluído.",
+ "ui89": "Reiniciar agora",
+ "ui90": "Iniciando como {0}…",
+ "ui91": "O host não voltou. Feche o Nostroma e abra-o novamente.",
+ "ui92": "O Nostroma iniciará como {0}."
 }

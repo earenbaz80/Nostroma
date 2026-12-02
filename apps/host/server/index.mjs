@@ -1698,8 +1698,19 @@ async function api(req, res, path, method, url) {
     const token = envVar('SHUTDOWN_TOKEN') ?? '';
     return token.length >= 32 && sameSecret(req.headers['x-nostroma-shutdown'], token);
   };
+  /** Whether the host can start again right here: the shell has to say it will, or nobody is waiting on this process. */
+  const canRestart = () => envVar('NOSTROMA_HOST_RESTART') === '1' || appUi.state().mode !== 'window';
   // Which window the person is using: the page shows "Quit Nostroma" in browser mode only.
-  if (path === '/api/app/mode' && method === 'GET') return json(res, 200, appUi.state());
+  if (path === '/api/app/mode' && method === 'GET') return json(res, 200, { ...appUi.state(), restart: canRestart() });
+  // Starting again on the profile just chosen: the stores are built once from a folder, so the new profile is a new
+  // process. The shell starts it (NOSTROMA_HOST_RESTART, after exit code 75); a host run by hand leaves a successor.
+  if (path === '/api/app/restart' && method === 'POST') {
+    if (!req.headers['x-nostroma-client']) return error(res, 403, 'Not allowed.');
+    if (!canRestart()) return error(res, 409, 'Close and open Nostroma to start as that profile.');
+    json(res, 202, { restarting: true });
+    setImmediate(() => void restartHost());
+    return;
+  }
   if (path === '/api/app/quit' && method === 'POST') {
     // A web page cannot send this header without the browser asking the host first, and the host refuses pages that are not local (above).
     if (!req.headers['x-nostroma-client']) return error(res, 403, 'Not allowed.');
@@ -2952,23 +2963,53 @@ server.on('error', error => {
   console.error(`[nostroma] ${listenProblem(error, PORT, HOST)}`);
   process.exit(1);
 });
-server.listen(PORT, HOST, () => {
-  if (process.send) process.send({ type: 'nostroma-ready', port: PORT });
-  // Engines a lost owner left behind (an earlier crash, an older version): ended after a PID + start time + command-line check.
-  if (control && envVar('PACKAGED') === '1') control.cleanup().catch(() => {});
-});
+/* A successor started by the host that just left (NOSTROMA_RELAUNCHED) waits for the port its predecessor still holds. */
+const listen = (attempt = 0) => {
+  const onError = err => {
+    if (err.code === 'EADDRINUSE' && envVar('NOSTROMA_RELAUNCHED') === '1' && attempt < 150) {
+      setTimeout(() => listen(attempt + 1), 200);
+      return;
+    }
+    console.error(`[nostroma] ${err.message}`);
+    process.exit(1);
+  };
+  server.once('error', onError);
+  server.listen(PORT, HOST, () => {
+    server.off('error', onError);
+    if (process.send) process.send({ type: 'nostroma-ready', port: PORT });
+    // Engines a lost owner left behind (an earlier crash, an older version): ended after a PID + start time + command-line check.
+    if (control && envVar('PACKAGED') === '1') control.cleanup().catch(() => {});
+  });
+};
+listen();
 
 let stopping=false;
-const shutdown = async () => {
+/** The code the desktop shell watches for: after it, the shell starts the host again (supervisor.rs). */
+const RESTART_CODE=75;
+const shutdown = async (code = 0) => {
   if(stopping)return;stopping=true;
   clearInterval(taskTimer);tasks.close();
   const timeout=setTimeout(()=>process.exit(0),control?45000:10000);timeout.unref();   // stopping an engine through Control: drained (15 s), then ended; the shell's deadline is longer
   server.close();server.closeAllConnections?.();
   await Promise.allSettled([localShare.stop(),cloudflare.stop(),native.close(),agent.close()]);
-  process.exit(0);
+  process.exit(Number.isInteger(code) ? code : 0);
+};
+/**
+ * Starts the host again on the profile the person just chose. Every store here is built once, from the active profile's
+ * folder (see server/store.mjs), so the only way to change profiles without closing the app is a new process: the shell
+ * starts it after RESTART_CODE, and a host nobody supervises leaves a successor waiting for the port.
+ */
+const restartHost = async () => {
+  if (envVar('NOSTROMA_HOST_RESTART') !== '1') {
+    spawn(process.execPath, process.argv.slice(1), {
+      cwd: process.cwd(), detached: true, stdio: 'ignore',
+      env: { ...process.env, NOSTROMA_RELAUNCHED: '1' },
+    }).unref();
+  }
+  await shutdown(RESTART_CODE);
 };
 // Every ordinary way of being told to stop takes the clean path: Ctrl+C, kill, the terminal closing (SIGHUP), Ctrl+Break.
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) { try { process.on(signal, shutdown); } catch { /* not on this platform */ } }
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) { try { process.on(signal, () => void shutdown()); } catch { /* not on this platform */ } }
 // Started by the desktop shell: when the shell is gone (killed, crashed, logged off) stop what this app started and leave.
 // POSIX re-parents us (ppid changes); Windows keeps the old ppid, so the pid is probed (signal 0 never signals).
 if (envVar('EXIT_WITH_PARENT') === '1') {

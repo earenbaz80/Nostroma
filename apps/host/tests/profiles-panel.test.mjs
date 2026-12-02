@@ -90,6 +90,7 @@ globalThis.fetch = async (url, init = {}) => {
   const path = String(url).replace(/^https?:\/\/[^/]+/, '');
   const body = init.body ? JSON.parse(init.body) : {};
   sent.push({ path, body });
+  if (path === '/api/app/mode') return answer({ mode: 'browser', reason: null, canQuit: true, appUpdate: 'unavailable', restart: true });
   if (path === '/api/profile') return answer(folder('default'));
   if (path === '/api/profile/choose') return answer({ ok: true, next: true, ...folder(body.id) });
   if (path === '/api/profile/rename') {
@@ -147,8 +148,11 @@ test('a profile without a password offers a button, and one click switches to it
     const choose = sent.find(call => call.path === '/api/profile/choose');
     assert.ok(choose, 'choosing a profile reaches the host');
     assert.deepEqual(choose.body, { id: ANA.id, password: '' }, 'a profile with no password is chosen without one');
-    assert.match(note(), /^Nostroma will start as Ana the next time it opens\./, 'the panel says when it takes effect');
+    assert.match(note(), /^Nostroma will start as Ana\./, 'the panel says who it starts as');
+    assert.ok([...globalThis.document.querySelectorAll('button')].some(button => label(button) === 'Restart now'),
+      'a host that can start again offers it, instead of sending the person to close the app');
     assert.ok(!buttonsIn(rowOf('Ana')).some(button => label(button) === 'Use'), 'the chosen profile is no longer an option to switch to');
+    assert.ok(buttonsIn(rowOf('Ana')).some(button => label(button) === 'Restart now'), 'and the restart is offered beside it');
     assert.equal(rowOf('Default').querySelector('[role="status"]'), null, 'no answer is left beside a profile it does not concern');
     assert.match(rowOf('Ana').textContent, /Working now/);
   } finally {
