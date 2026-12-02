@@ -616,13 +616,18 @@ class ContractTests(unittest.TestCase):
                                      "--host", "0.0.0.0", "--port", "0", *extra])
                 self.assertIn("tokenizer is missing", err.getvalue(), (body, extra))   # past the key check, stopped later
 
-    def test_code_run_uses_missing_component_exit_until_shared_harness_arrives(self):
+    def test_code_without_the_component_exits_5_and_says_what_the_app_says(self):
+        # The command is `nostroma code [folder]` now (roadmap 17); without the shared component it keeps the
+        # contract the old placeholder had: exit 5, and the sentence the app's /api/agent/status gives.
         output = io.StringIO()
-        with redirect_stdout(output):
-            code = main(["code", "run", "--prompt-file", "task.md", "--policy", "policy.json",
-                         "--output", "jsonl"])
+        clean = {**os.environ, "NOSTROMA_HARNESS_DIR": "", "NOSTROMA_COMPONENTS_DIR": "",
+                 "NOSTROMA_CODE_DEV_HARNESS": "0"}
+        with mock.patch.dict(os.environ, clean, clear=False), redirect_stdout(output):
+            code = main(["code", ".", "--plan", "--json"])
         self.assertEqual(code, 5)
-        self.assertEqual(json.loads(output.getvalue())["error"]["code"], 5)
+        body = json.loads(output.getvalue())
+        self.assertEqual(body["error"]["code"], 5)
+        self.assertIn("The coding assistant isn’t installed", body["error"]["message"])
 
 
 try:
