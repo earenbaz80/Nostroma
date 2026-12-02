@@ -427,15 +427,10 @@ class Tuner:
         planned, skipped = tune_knobs.plan_arms(self.ctx, mode=o.mode, history_bad=self.history_bad)
         r.skipped = skipped
         per_arm = o.rounds or 2
-        if o.mode == "thorough":
-            n_arms = len(planned)
-        else:
-            left = int((o.budget_s - self._elapsed()) / max(1.0, self._avg_run()))
-            fixed = (per_arm - 1) + 1                      # extra base rounds, the final base
-            n_arms = min(len(planned), max(0, (left - fixed) // per_arm))
-        for p in planned[n_arms:]:
-            skipped.append({"id": p.arm.id, "label": p.arm.label, "reason": "left out to stay inside the time you chose"})
-        planned = planned[:n_arms]
+        # every candidate is planned; the round loop below stops on the times it actually measures. Cutting the
+        # plan by an estimate from the base run alone overestimated each later run — that first run also loads the
+        # model from a cold disk — and left most of a quick tune unused (9.2 of 20 minutes, one candidate on a
+        # 46.8 GB pack).
         arms = [ArmReport(p.arm.id, p.arm.label, dict(p.args), dict(p.env), p.arm.answer) for p in planned]
         by_id = {a.id: a for a in arms}
         by_use = {p.arm.id: ("prompt" if p.arm.metric == "prompt" else o.use) for p in planned}
@@ -516,6 +511,14 @@ class Tuner:
                     by_id[p.arm.id].status = "dropped"
                     by_id[p.arm.id].reason = f"slower by {100 * (1 - m_c / m_b):.1f}% in round {rnd + 1}"
                     alive = [x for x in alive if x.arm.id != p.arm.id]
+        # a candidate the time did not reach is reported as left out, not as pending
+        started = {pid for rr in round_runs for pid in rr}
+        for p in planned:
+            rep = by_id[p.arm.id]
+            if rep.status == "pending" and p.arm.id not in started:
+                rep.status, rep.reason = "skipped", "left out to stay inside the time you chose"
+                r.skipped.append({"id": p.arm.id, "label": p.arm.label, "reason": rep.reason})
+
         data: dict[str, list[tuple[RunResult, RunResult]]] = {
             a.id: [(rr["base"], rr[a.id]) for rr in round_runs if a.id in rr and "base" in rr] for a in arms}
 
