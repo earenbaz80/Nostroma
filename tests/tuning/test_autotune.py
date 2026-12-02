@@ -581,6 +581,21 @@ class ExpertCacheTest(unittest.TestCase):
         self.assertEqual(r.arms[0]["status"], "tested")
         self.assertTrue(any("left out to stay inside the time you chose" in (s["reason"] or "") for s in r.skipped), r.skipped)
         self.assertEqual(r.settings["args"], {"--expert-cache": 2625})
+    def test_flags_the_engine_accepts_but_does_not_document_are_planned(self):
+        # 0.1.62 parses --adapt-every, --adapt-decay and --adapt-swaps (src/program/generate.cpp:3875-3878, 4003)
+        # but its --help names them only inside other options, so the help-only inventory left both arms out
+        ctx = make_ctx(allow_placement=True)
+        ctx.engine_flags = ["--spec", "--expert-cache", "--prefill", "--kv", "--kv-resident", "--vram-reserve-mib",
+                            "--max-context", "--mtp", "--spec-min-p", "--pool-workers"]
+        ids = [p.arm.id for p in tune_knobs.plan_arms(ctx, mode="thorough")[0]]
+        self.assertIn("adapt_tier_fast", ids)
+        self.assertIn("adapt_decay_09", ids)
+        # the allowlist does not depend on the inventory: with a bare --spec list the adaptive arms still plan, while
+        # an arm whose flag the engine really lacks is left out
+        ctx.engine_flags = ["--spec"]
+        ids = [p.arm.id for p in tune_knobs.plan_arms(ctx, mode="thorough")[0]]
+        self.assertIn("adapt_tier_fast", ids)
+        self.assertNotIn("kv_resident_64k", ids)
 
 if __name__ == "__main__":
     unittest.main()

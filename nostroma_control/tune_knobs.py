@@ -50,6 +50,11 @@ BOOL_FLAGS = frozenset({"--kv-grow", "--trim-stage-weights", "--no-host-worker",
                         "--resident-experts", "--prompt-cache-tail", "--vram-elastic", "--split-skip-if-fits",
                         "--resident-cpu-experts", "--no-hit-poke", "--expert-cache-per-layer", "--batch-mtp"})
 
+#: Flags the engine accepts but its --help does not list, so a help-only inventory would drop their arms. All three
+#: are parsed in src/program/generate.cpp (--adapt-every, --adapt-decay, --adapt-swaps) and named, if at all, only
+#: inside another option's description. A candidate that really fails to start is marked failed and dropped, not retried.
+UNDOCUMENTED_FLAGS = frozenset({"--adapt-every", "--adapt-decay", "--adapt-swaps"})
+
 
 
 # --------------------------------------------------------------------------- the arms
@@ -464,7 +469,7 @@ def plan_arms(ctx: Context, *, mode: str = "quick", history_bad: set[str] | None
             if bad:
                 continue
             if ctx.engine_flags is not None:
-                unknown = [f for f in args if f not in ctx.engine_flags]
+                unknown = [f for f in args if f not in ctx.engine_flags and f not in UNDOCUMENTED_FLAGS]
                 if unknown:
                     skip("this engine does not accept " + ", ".join(unknown))
                     continue
