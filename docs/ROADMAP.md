@@ -20,7 +20,7 @@ was measured, the item says so.
 | 3 | Measure the two CUDA packages alike, and build CUDA 12 for sm_120 | open |
 | 4 | `install.ps1 -Version` | open |
 | 5 | The audit to zero | done |
-| 6 | Old setting names, and the keys the host ignores | open |
+| 6 | Old setting names, and the keys the host ignores | done |
 | 7 | Preheat the first prompt | open |
 | 8 | 0.2.17, one platform at a time | open |
 | 9 | Let the app tune the expert cache | open |

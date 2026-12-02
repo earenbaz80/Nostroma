@@ -17,6 +17,8 @@ export function issueText(issue: RunConfigIssue): string {
       case 'args-managed': return tr('Nostroma manages the network address, port and API key itself, so --host, --port and --api-key in "args" are not honoured.');
       case 'env-type': return tr('"env" must be an object of NOSTROMA_ names with quoted text values.');
       case 'env-value': return tr('"env" entry {0} must be quoted text, for example "1".', [p.name]);
+      case 'env-old-name': return tr('"{0}" is the name this setting had before the rename, so nothing reads it now. Write "{1}".', [p.name, p.suggestion]);
+      case 'env-double-prefix': return tr('"{0}" is not a setting Nostroma reads, so it is ignored. Write "{1}": the NOSTROMA_ prefix is added by the program.', [p.name, p.suggestion]);
       case 'sampling-type': return tr('"sampling" must be an object such as { "temperature": 0.7 }.');
       case 'bool': return tr('"{0}" must be true or false, not {1}.', [p.key, p.value ?? '']);
       case 'number-range': return tr('"{0}" must be a number from {1} to {2}, not {3}.', [p.key, p.min, p.max, p.value]);
