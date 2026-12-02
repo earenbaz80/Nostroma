@@ -106,5 +106,6 @@
  "ui105": "Trop de mots de passe erronés. Réessayez dans {0} secondes.",
  "ui106": "Trop de mots de passe erronés. Réessayez dans {0} minute.",
  "ui107": "Trop de mots de passe erronés. Réessayez dans {0} minutes.",
- "ui108": "Ce mot de passe n’ouvre pas ce profil."
+ "ui108": "Ce mot de passe n’ouvre pas ce profil.",
+ "ui109": "Le redémarrage n’a pas atteint l’hôte. Fermez Nostroma et rouvrez-le."
 }
