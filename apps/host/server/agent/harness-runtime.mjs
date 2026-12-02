@@ -1,9 +1,10 @@
 /**
  * Locates and runs the pinned DeepSeek Harness (`dsh`) for the web profile.
  *
- * The Harness is a separate component, not part of the host: it is found through `NOSTROMA_HARNESS_DIR`
- * (or `<components>/harness`), checked for the files a run needs, and started with the Nostroma profile
- * on a loopback port the OS picks. Nothing here downloads or installs anything.
+ * The Harness is a separate component, not part of the host: it is found through `NOSTROMA_HARNESS_DIR`, next to
+ * the host in an install, in a source checkout's staged folder, or in `<components>/harness`; it is checked for
+ * the files a run needs, and started with the Nostroma profile on a loopback port the OS picks. Nothing here
+ * downloads or installs anything.
  *
  * One process, one gateway, many sessions: every chat is a Harness session inside it, and cancelling
  * one chat never touches the process. Stopping the process is a lifecycle act (shutdown, or a model
@@ -11,7 +12,8 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { externalEnvironment } from '../external-env.mjs';
 import { utf8Script } from '../powershell-utf8.mjs';
 
@@ -37,12 +39,25 @@ export function agentEnvironment(base = process.env, extra = {}) {
 }
 
 /**
+ * The staged component a source checkout keeps for the desktop build: `apps/desktop/src-tauri/resources/harness`,
+ * written there by `apps/desktop/scripts/stage-harness.mjs` and kept out of git. Named from this file's folder, so a
+ * developer runs the agent without exporting a variable.
+ */
+export function devHarnessDirectory(from = fileURLToPath(import.meta.url)) {
+  return resolve(dirname(from), '..', '..', '..', 'desktop', 'src-tauri', 'resources', 'harness');
+}
+
+/**
  * Find a usable Harness. Returns `{ ok:true, dir, bin, version }` or `{ ok:false, reason }`; the reason
  * is user-readable because it becomes the capability state shown in the app.
+ *
+ * Order: an explicit folder, the folder the installer ships next to the host, the staged copy a source checkout keeps
+ * for the desktop build, then the user's component folder. A release has no `apps/desktop`, so the staged candidate is
+ * added only when that folder exists: the reason a person sees never names a path their install does not have.
  */
-export function resolveHarness({ env = process.env, componentsDir = null, bundledDir = null } = {}) {
-  // Order: an explicit folder, the folder the installer ships next to the host, then the user's component folder.
-  const candidates = [(env.NOSTROMA_HARNESS_DIR), bundledDir, componentsDir ? join(componentsDir, 'harness') : null].filter(Boolean);
+export function resolveHarness({ env = process.env, componentsDir = null, bundledDir = null, devDir = devHarnessDirectory() } = {}) {
+  const staged = devDir && existsSync(devDir) ? devDir : null;
+  const candidates = [(env.NOSTROMA_HARNESS_DIR), bundledDir, staged, componentsDir ? join(componentsDir, 'harness') : null].filter(Boolean);
   if (!candidates.length) return { ok: false, reason: 'The agent component (DeepSeek Harness) is not installed.' };
   for (const dir of candidates.map(c => resolve(c))) {
     // A source checkout keeps the CLI in apps/cli; the installer's pruned production copy IS the CLI package.
