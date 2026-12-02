@@ -27,6 +27,12 @@ was measured, the item says so.
 | 10 | A table for the card in front of you | open |
 | 11 | Speed tables from saved runs | open |
 | 12 | Tag and remote hygiene | open |
+| 13 | A first run that shows the agent working | open |
+| 14 | A diff, and the files you choose | open |
+| 15 | The project's own instructions | open |
+| 16 | A project's settings | open |
+| 17 | `nostroma code` | open |
+| 18 | The host's own file, split | open |
 
 If only three are done, do 5, 1 and 3: a check that is always red, a release whose page is only checked by hand and
 two packages that cannot be compared are the three that keep costing time on every release.
@@ -143,3 +149,95 @@ push easy to send to the wrong place.
 
 Done when a tag is never moved (a wrong tag means a new version), when the upload checks the tag's commit against the
 built one before it starts, and when a clone has one remote that is the real repository.
+
+## 13. A first run that shows the agent working
+
+A new person installs the app, opens a chat and types. Nothing says whether the coding assistant works: when the
+component is missing, `GET /api/agent/status` names it and the chat falls back to the direct path without saying
+which turn is which (`apps/host/server/agent/README.md`, "Fallback"). The installer does ship the component next to
+the host (`apps/host/server/index.mjs:259`), so a missing agent is a broken or absent folder, not a decision.
+
+This is put first among the agent items because it is the one that decides whether someone stays. The items below
+are for the person who already has the agent working.
+
+It was measured here on 2 December 2026 by starting the host in a temporary profile: `GET /api/agent/status`
+answered `component-missing`, and the default workspace was created under `Documents/Nostroma/Workspace`.
+
+The component is in this checkout after all, at `apps/desktop/src-tauri/resources/harness`: 23,413 files,
+240,253,775 bytes, version 0.2.1-alpha.3, commit `5719020`, built 23 November 2026, with `lib/bin.js` and its
+`node_modules`. `resolveHarness` does not look there: it reads `NOSTROMA_HARNESS_DIR`, then `<install>/harness` (two
+folders above `server/`, which is `apps/harness` here), then `<components>/harness`. So this item can be shown here
+by naming that folder in `NOSTROMA_HARNESS_DIR`, and a checkout stages the component one folder away from where the
+host looks.
+
+Done when a first run, or one button in Settings → Tools, opens a small example folder, asks the agent for one
+change, shows the file before and after, and says plainly when the component is missing and what to install.
+
+## 14. A diff, and the files you choose
+
+There is no view of a change anywhere in `apps/host/src`. The only save is `POST /api/audit/commit`
+(`apps/host/server/index.mjs:1660`), which stages everything with `git add -A` and then commits, and it is reached
+only from the General Audit dialog (`apps/host/src/components/GeneralAudit.tsx:74`). No test covers it:
+`apps/host/tests/workspaces.test.mjs` calls `GET /api/audit` (lines 166, 180 and 188), not the commit.
+
+`askGit(cwd, args)` (`index.mjs:594`) is everything the new routes need, and the Manual gate already takes git
+as look-only only where it can prove it.
+
+Done when a route returns the changed files and their diff as text, with a size cap and a binary file said plainly;
+when a commit takes the chosen files only (`git add -- <path>`); when `paths` absent keeps today's `git add -A` byte
+for byte, so nothing changes for a person who never opens the new screen; and when the commit route has a test
+before the route is touched, since it has none. A push is a later item, not this one.
+
+## 15. The project's own instructions
+
+Nothing in `apps/host` reads `AGENTS.md` or `CLAUDE.md`. The only trace is the Harness's own plugin
+(`apps/host/server/agent/preset.mjs:77`, `agent-instructions`, `maxBytes: 65536`), and whether that plugin reads
+the folder's file was not confirmed: this checkout has no component to try it with, so that part is static reading
+only.
+
+This is the first gap against freebuff and Claude Code, and the rules of a repository are what make an agent follow
+that repository's habits.
+
+It is also the one item that changes behaviour on purpose: the preset is the profile of every chat, so turning it
+on changes the prompt of every chat. The plugin takes up to 65,536 bytes, which in code is about 32,000 tokens at 2
+characters a token (the proportion measured on 22 October 2026 with a 118 KB log), against 9,830 tokens of output
+room at a 32K window (`localOutputBudget`).
+
+Done when the pinned Harness's plugin has been read, starting with whether it takes a list of files; when a switch
+in Settings → Tools turns it on, off by default, with a cap; and when a test with the real Harness proves that a
+project's file reached the prompt and that a chat outside a project got nothing.
+
+## 16. A project's settings
+
+A `Workspace` holds `id`, `name`, `path`, `repo`, `aliases`, `color` and `archived`
+(`apps/host/src/lib/types.ts:451-462`): no model, no mode and no tools. The PATCH route reads only `name`, `color`
+and `archived` (`index.mjs:2347-2362`), so a key it does not know is ignored, and the chat's own choice is the
+only choice.
+
+Done when a project can name the model, the mode and the tools it starts with; when the chat's own choice still
+wins; when a project with nothing chosen behaves as today; and when a project saved before the change reads the
+same.
+
+## 17. `nostroma code`, the agent from the terminal
+
+`nostroma` is the Terminal (`nostroma_cli/cli.py`): `serve`, `profile`, `components`, `doctor` and
+`repair-access`. Nothing there works a folder of code. Agents and scripts need a command, and freebuff and opencode
+are commands first.
+
+What is already done: the Harness has its own CLI, and `apps/host/server/agent/harness-runtime.mjs` together with
+`profile.mjs` generate its profile and start it. So this is a wrapper around what exists, not a second agent.
+
+Done when `nostroma code [folder]` starts the pinned Harness in that folder with the chosen model and mode; when
+`--plan` prints what it would do and starts nothing, like `nostroma launch --plan`; and when, without the component,
+it says the same sentence as `/api/agent/status`.
+
+## 18. The host's own file, split
+
+`apps/host/server/index.mjs` is 3,039 lines and owns workspaces, git, audit, terminal, MCP, preview and chats in
+one `api()`; `workspaces` and the chat folders are module state (`index.mjs:516-554`) saved by hand, mirrored in
+`apps/host/src/lib/store.ts`, and `workspaces.find(...)` is repeated 11 times in the file.
+
+No behaviour changes here, and it goes after the items above so the moves are made once.
+
+Done when `server/workspaces.mjs` holds the list, the chat folder, the preview origin and git; when one table of
+git commands is shared by the Manual gate and the audit's commit; and when the existing tests pass unchanged.
