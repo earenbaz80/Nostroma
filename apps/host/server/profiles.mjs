@@ -120,9 +120,13 @@ export function createProfiles({ root, now = () => new Date().toISOString(), tim
 
   const locked = () => !!current().secret && !unlocked;
 
-  /** What the page asks: who is working, whether it is locked, and who else is here. */
+  /**
+   * What the page asks: the profile this run opened as (`running`), the one the next start will use (`id`), whether it is
+   * locked, and who else is here. Choosing writes the next start and leaves the run on its own folder, so the two part
+   * company until the host starts again.
+   */
   function describe() {
-    return { id: current().id, name: current().name, protected: !!current().secret, locked: locked(), profiles: list() };
+    return { id: current().id, name: current().name, protected: !!current().secret, running, locked: locked(), profiles: list() };
   }
 
   /** The wait a failed attempt earns: the first five are free, the sixth costs 30 seconds and each one doubles. */

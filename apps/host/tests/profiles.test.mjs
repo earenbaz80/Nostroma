@@ -32,6 +32,8 @@ test('a new profile has its own folder, and the default keeps the install folder
   assert.equal(profiles.home(), join(root, 'profiles', anna.id));
   assert.equal(existsSync(join(root, 'profiles', anna.id, 'data')), true);
   assert.equal(existsSync(join(root, 'profiles', anna.id, 'models')), true);
+  assert.equal(profiles.describe().running, 'default', 'this run stays on the profile it opened as');
+  assert.equal(profiles.describe().id, anna.id, 'while the next start is the chosen one');
   const again = createProfiles({ root });
   assert.equal(again.describe().id, anna.id, 'the chosen profile is the one the next start uses');
 });
