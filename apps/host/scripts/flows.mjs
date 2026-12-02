@@ -14,9 +14,12 @@
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
 
 const run = promisify(execFile);
-const ROOT = new URL('..', import.meta.url).pathname;
+// fileURLToPath, not .pathname: on Windows the latter keeps '/G:/a b/' (a leading slash and
+// percent-encoded spaces, so the reads below asked for G:\G:\a%20b).
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 const source = readFileSync(`${ROOT}scripts/flow.mjs`, 'utf8');
 const all = [...new Set([...source.matchAll(/flow === '([a-z]+)'/g)].map((m) => m[1]))].sort();
