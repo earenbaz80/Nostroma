@@ -72,6 +72,8 @@ export function createProfiles({ root, now = () => new Date().toISOString(), tim
   if (typeof root !== 'string' || !root) throw new Error('A folder for the profiles is needed.');
   const file = join(root, 'profiles.json');
   let state = read();
+  /** Who this host opened as: it took this profile's folders when it started, and they stay open until it ends. */
+  const running = state.active;
   /* Unlocked in memory only: closing the app locks a protected profile again. */
   let unlocked = false;
 
@@ -239,6 +241,7 @@ export function createProfiles({ root, now = () => new Date().toISOString(), tim
     const profile = one(id);
     if (profile.id === DEFAULT_ID) throw new Error('The default profile stays.');
     if (profile.id === state.active) throw new Error('Choose another profile before deleting this one.');
+    if (profile.id === running) throw new Error('Close Nostroma and open it as another profile before deleting this one.');
     if (!UUID.test(profile.id)) throw new Error('That profile has no folder of its own to delete.');
     rmSync(join(root, 'profiles', profile.id), { recursive: true, force: true });
     state.profiles = state.profiles.filter(p => p.id !== profile.id);
