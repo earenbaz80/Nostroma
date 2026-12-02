@@ -9,10 +9,12 @@ export interface Profile {
 }
 
 export interface ProfileState {
-    /** The profile the host started as. */
+    /** The profile Nostroma starts as: it changes as soon as another one is chosen for the next start. */
     id: string;
     name: string;
     protected: boolean;
+    /** The profile this run opened as, and the one whose folder the host is using until it starts again. */
+    running: string;
     /** True while a protected profile has not been opened in this run. */
     locked: boolean;
     profiles: Profile[];

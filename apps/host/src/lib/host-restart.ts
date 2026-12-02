@@ -11,8 +11,11 @@
  * the page through the restart.
  */
 
-/** How long the page waits for the host to answer again before it gives up and says so. */
-const COME_BACK_LIMIT = 30_000;
+/**
+ * How long the page waits for the host to answer again before it gives up and says so. Above both numbers in the host:
+ * its own deadline to leave (45 seconds) and the wait its successor gives the port (60 seconds).
+ */
+const COME_BACK_LIMIT = 60_000;
 
 /** Asks the host to start again; a host that cannot (an older shell, the app window) answers 409 and the panel says so. */
 export async function restartHost(): Promise<void> {
