@@ -259,6 +259,6 @@
  "fxof5": "3. Le modèle reste dans le bundle : dans Models, choisissez « Use a local GGUF… » puis le dossier model/<name> du bundle. Rien n’est copié.",
  "fxof6": "Plus de détails dans docs/OFFLINE.md, dans les sources de Nostroma.",
  "fxof7": "Pas de Python sur cet ordinateur ? L’étape 1 ne peut alors pas s’exécuter. Copiez quand même le moteur : Nostroma vérifie chaque fichier du paquet du moteur à chaque démarrage et refuse un paquet modifié ou incomplet.",
- "fxof8": "\"{0}\" est l'ancien nom de ce réglage avant le renommage, donc plus rien ne le lit. Écrivez \"{1}\".",
- "fxof9": "\"{0}\" n'est pas un réglage que Nostroma lit, il est donc ignoré. Écrivez \"{1}\" : le préfixe NOSTROMA_ est ajouté par le programme."
+ "fxof8": "\"{0}\" est l’ancien nom de ce réglage avant le renommage, donc plus rien ne le lit. Écrivez \"{1}\".",
+ "fxof9": "\"{0}\" n’est pas un réglage que Nostroma lit, il est donc ignoré. Écrivez \"{1}\" : le préfixe NOSTROMA_ est ajouté par le programme."
 }
