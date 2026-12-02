@@ -258,5 +258,7 @@
  "fxof4": "2. Copia la carpeta engine/<package> del paquete en %LOCALAPPDATA%\\Nostroma\\components\\engine en Windows, o en ~/.local/share/nostroma/components/engine en Linux. Nostroma la usa en el próximo arranque.",
  "fxof5": "3. El modelo se queda en el paquete: en Models, elige «Use a local GGUF…» y selecciona la carpeta model/<name> del paquete. No se copia nada.",
  "fxof6": "Más detalles en docs/OFFLINE.md, en el código fuente de Nostroma.",
- "fxof7": "¿Sin Python en este equipo? Entonces el paso 1 no puede ejecutarse. Copia el motor igual: Nostroma revisa cada archivo del paquete del motor en cada arranque y rechaza un paquete modificado o incompleto."
+ "fxof7": "¿Sin Python en este equipo? Entonces el paso 1 no puede ejecutarse. Copia el motor igual: Nostroma revisa cada archivo del paquete del motor en cada arranque y rechaza un paquete modificado o incompleto.",
+ "fxof8": "\"{0}\" es el nombre que este ajuste tenía antes del cambio, así que ahora nada lo lee. Escribe \"{1}\".",
+ "fxof9": "\"{0}\" no es un ajuste que Nostroma lea, así que se ignora. Escribe \"{1}\": el prefijo NOSTROMA_ lo agrega el programa."
 }

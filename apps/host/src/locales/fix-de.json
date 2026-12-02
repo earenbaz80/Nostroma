@@ -258,5 +258,7 @@
  "fxof4": "2. Kopiere den Ordner engine/<package> aus dem Bundle nach %LOCALAPPDATA%\\Nostroma\\components\\engine unter Windows oder ~/.local/share/nostroma/components/engine unter Linux. Nostroma nutzt ihn beim nächsten Start.",
  "fxof5": "3. Das Modell bleibt im Bundle: Wähle in Models „Use a local GGUF…“ und dann den Ordner model/<name> im Bundle. Es wird nichts kopiert.",
  "fxof6": "Mehr in docs/OFFLINE.md im Nostroma-Quellcode.",
- "fxof7": "Kein Python auf diesem Computer? Dann lässt sich Schritt 1 nicht ausführen. Kopiere die Engine trotzdem: Nostroma prüft beim Start jede Datei des Engine-Pakets und lehnt ein geändertes oder unvollständiges Paket ab."
+ "fxof7": "Kein Python auf diesem Computer? Dann lässt sich Schritt 1 nicht ausführen. Kopiere die Engine trotzdem: Nostroma prüft beim Start jede Datei des Engine-Pakets und lehnt ein geändertes oder unvollständiges Paket ab.",
+ "fxof8": "\"{0}\" ist der Name, den diese Einstellung vor der Umbenennung hatte, also liest ihn jetzt nichts. Schreibe \"{1}\".",
+ "fxof9": "\"{0}\" ist keine Einstellung, die Nostroma liest, also wird sie ignoriert. Schreibe \"{1}\": das Präfix NOSTROMA_ fügt das Programm hinzu."
 }

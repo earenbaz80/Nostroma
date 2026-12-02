@@ -120,5 +120,11 @@
  "ui119": "deleted",
  "ui120": "renamed",
  "ui121": "copied",
- "ui122": "conflict"
+ "ui122": "conflict",
+ "ui123": "Project settings…",
+ "ui124": "Project settings",
+ "ui125": "A chat started in this project begins with these. A chat keeps the choices you make in it.",
+ "ui126": "The model loaded in the app",
+ "ui127": "Connected tools run with the local model. They stay off while this project starts on an API model.",
+ "ui128": "Use connected tools"
 }
