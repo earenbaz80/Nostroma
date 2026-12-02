@@ -45,11 +45,11 @@ const shot = async (name) => {
   console.log(join(shots, `${name}.png`));
 };
 
-await page.goto(`${BASE}/#/launch`, { waitUntil: 'domcontentloaded' });
+await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(1200);
 
 if (flow === 'chat') {
-  await page.click('text=New conversation');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(500);
   await page.fill('textarea', 'Explain what a KV cache does, in plain words');
   await page.waitForTimeout(200);
@@ -125,7 +125,7 @@ if (flow === 'setup') {
 }
 
 if (flow === 'tools') {
-  await page.click('text=New conversation');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(500);
   await page.fill('textarea', 'Read the README in this workspace and summarise it for me');
   await page.keyboard.press('Enter');
@@ -373,7 +373,7 @@ if (flow === 'endpoints') {
 if (flow === 'contexthistory') {
   await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1500);
-  await page.click('text=New session');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(400);
   const ctx = () => page.evaluate(async () => {
     const m = await fetch('/api/monitor').then((r) => r.json());
@@ -468,7 +468,7 @@ if (flow === 'loadguard') {
 if (flow === 'focusmode') {
   await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1500);
-  await page.click('text=New session');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(400);
   await page.fill('textarea', 'say hello in one line');
   await page.keyboard.press('Enter');
@@ -537,7 +537,7 @@ if (flow === 'focusmode') {
 }
 
 if (flow === 'railgeometry') {
-  await page.click('text=New session');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(400);
   await page.fill('textarea', 'read the readme');
   await page.keyboard.press('Enter');
@@ -579,7 +579,7 @@ if (flow === 'railgeometry') {
 
 if (flow === 'archive') {
   for (const m of ['keep me', 'archive me']) {
-    await page.click('text=New session');
+    await page.click(anchors.navigation.newChat);
     await page.waitForTimeout(400);
     await page.fill('textarea', m);
     await page.keyboard.press('Enter');
@@ -659,7 +659,7 @@ if (flow === 'dismissal') {
   const tall = await browser.newPage({ viewport: { width: 1512, height: 560 }, deviceScaleFactor: 1 });
   await tall.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await tall.waitForTimeout(1500);
-  await tall.click('text=New session');
+  await tall.click(anchors.navigation.newChat);
   await tall.waitForTimeout(400);
   for (const m of ['write a paragraph about tides', 'and another about the moon']) {
     await tall.fill('textarea', m);
@@ -713,7 +713,7 @@ if (flow === 'dismissal') {
 }
 
 if (flow === 'railweight') {
-  await page.click('text=New session');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(400);
   await page.fill('textarea', 'say hello');
   await page.keyboard.press('Enter');
@@ -804,7 +804,7 @@ if (flow === 'turnnav') {
   const tall = await browser.newPage({ viewport: { width: 1512, height: 640 }, deviceScaleFactor: 1 });
   await tall.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await tall.waitForTimeout(1500);
-  await tall.click('text=New session');
+  await tall.click(anchors.navigation.newChat);
   await tall.waitForTimeout(400);
   for (const m of ['first question about tides', 'second question about the moon', 'third question about wind']) {
     await tall.fill('textarea', m);
@@ -1024,7 +1024,7 @@ if (flow === 'overlayresize') {
   const wide = await browser.newPage({ viewport: { width: 1512, height: 1000 }, deviceScaleFactor: 1 });
   await wide.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await wide.waitForTimeout(1500);
-  await wide.click('text=New session');
+  await wide.click(anchors.navigation.newChat);
   await wide.waitForTimeout(400);
   await wide.fill('textarea', 'hello');
   await wide.keyboard.press('Enter');
@@ -1055,7 +1055,7 @@ if (flow === 'completioncue') {
   const short = await browser.newPage({ viewport: { width: 1512, height: 520 }, deviceScaleFactor: 1 });
   await short.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await short.waitForTimeout(1500);
-  await short.click('text=New session');
+  await short.click(anchors.navigation.newChat);
   await short.waitForTimeout(400);
   for (const m of ['write a paragraph about tides', 'and another about the moon']) {
     await short.fill('textarea', m);
@@ -1122,7 +1122,7 @@ if (flow === 'privacy') {
 }
 
 if (flow === 'railclose') {
-  await page.click('text=New session');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(400);
   await page.fill('textarea', 'say hello');
   await page.keyboard.press('Enter');
@@ -1184,7 +1184,7 @@ if (flow === 'treekeys') {
 if (flow === 'readmark') {
   await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1600);
-  await page.click('text=New session');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(400);
   await page.fill('textarea', 'read the readme file in the repo');
   await page.keyboard.press('Enter');
@@ -1259,7 +1259,7 @@ if (flow === 'jumplatest') {
   const short = await browser.newPage({ viewport: { width: 1512, height: 520 }, deviceScaleFactor: 1 });
   await short.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await short.waitForTimeout(1500);
-  await short.click('text=New session');
+  await short.click(anchors.navigation.newChat);
   await short.waitForTimeout(400);
   for (const m of ['write a paragraph about tides', 'and another about the moon', 'and one about the wind']) {
     await short.fill('textarea', m);
@@ -1316,14 +1316,14 @@ if (flow === 'settingssearch') {
 }
 
 if (flow === 'unread') {
-  await page.click('text=New session');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(400);
   await page.fill('textarea', 'a thread');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(7000);
   await page.keyboard.press('Enter').catch(() => {});
   await page.waitForTimeout(3500);
-  await page.click('text=New session');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(600);
 
   // make the older conversation look updated since it was last read
@@ -1418,7 +1418,7 @@ if (flow === 'empties') {
 }
 
 if (flow === 'branch') {
-  await page.click('text=New session');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(400);
   await page.fill('textarea', 'say hello');
   await page.keyboard.press('Enter');
@@ -1538,7 +1538,7 @@ if (flow === 'skilluse') {
   // a prompt that should trigger one skill and nothing else
   await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1500);
-  await page.click('text=New session');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(400);
   await page.fill('textarea', 'review this code and check my code for bugs');
   await page.keyboard.press('Enter');
@@ -1560,7 +1560,7 @@ if (flow === 'skilluse') {
 
 if (flow === 'sessionmenu') {
   for (const msg of ['keep this one', 'delete this one']) {
-    await page.click('text=New session');
+    await page.click(anchors.navigation.newChat);
     await page.waitForTimeout(350);
     await page.fill('textarea', msg);
     await page.keyboard.press('Enter');
@@ -1588,7 +1588,7 @@ if (flow === 'sessionmenu') {
 }
 
 if (flow === 'rail') {
-  await page.click('text=New session');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(400);
   await page.fill('textarea', 'read the readme');
   await page.keyboard.press('Enter');
@@ -1648,7 +1648,7 @@ if (flow === 'skills') {
 
 if (flow === 'sidebar') {
   for (const msg of ['alpha conversation', 'beta conversation']) {
-    await page.click('text=New session');
+    await page.click(anchors.navigation.newChat);
     await page.waitForTimeout(350);
     await page.fill('textarea', msg);
     await page.keyboard.press('Enter');
@@ -1678,7 +1678,7 @@ if (flow === 'sidebar') {
 }
 
 if (flow === 'retryedit') {
-  await page.click('text=New session');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(400);
   await page.fill('textarea', 'read the readme');
   await page.keyboard.press('Enter');
@@ -1741,7 +1741,7 @@ if (flow === 'palette') {
 }
 
 if (flow === 'telemetry') {
-  await page.click('text=New session');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(400);
   await page.fill('textarea', 'read the readme and summarise it');
   await page.keyboard.press('Enter');
@@ -1774,7 +1774,7 @@ if (flow === 'telemetry') {
 }
 
 if (flow === 'focus') {
-  await page.click('text=New conversation');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(400);
   await page.fill('textarea', 'Explain what a KV cache does, in plain words');
   await page.keyboard.press('Enter');
@@ -1791,7 +1791,7 @@ if (flow === 'focus') {
 }
 
 if (flow === 'overlays') {
-  await page.goto(`${BASE}/#/launch`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1200);
   await page.keyboard.press('Meta+k');
   await page.waitForTimeout(700);
@@ -1807,7 +1807,7 @@ if (flow === 'overlays') {
 }
 
 if (flow === 'panel') {
-  await page.click('text=New conversation');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(500);
   await page.fill('textarea', 'Read the README and summarise it');
   await page.keyboard.press('Enter');
@@ -1818,7 +1818,7 @@ if (flow === 'panel') {
 }
 
 if (flow === 'sampling') {
-  await page.click('text=New conversation');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(500);
   await page.click('button[title="Sampling — temperature and friends"]');
   await page.waitForTimeout(900);
@@ -1831,7 +1831,7 @@ if (flow === 'sampling') {
 }
 
 if (flow === 'commands') {
-  await page.click('text=New conversation');
+  await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(400);
   await page.click('textarea');
   await page.type('textarea', '/');
