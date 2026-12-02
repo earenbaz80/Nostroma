@@ -19,6 +19,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from nostroma_control.childenv import quiet_crash_env
+
 #: The app's own words for a missing component (`apps/host/server/agent/agent-bridge.mjs`, `/api/agent/status`).
 MISSING = "The coding assistant isn’t installed on this computer yet. Chat works without it."
 MODES = ("manual", "plan", "bypass")
@@ -117,7 +119,8 @@ def _config(a: argparse.Namespace, folder: Path, local: list[dict]) -> dict:
 
 
 def _bridge(node: str, runtime: Path, action: str, config: dict, **popen) -> subprocess.Popen:
-    env = {**os.environ, "NOSTROMA_CODE_RUNTIME": str(runtime)}
+    # The bridge is our program too: whatever it starts inherits this, like the entry point sets it.
+    env = quiet_crash_env({**os.environ, "NOSTROMA_CODE_RUNTIME": str(runtime)})
     return subprocess.Popen(
         [node, str(Path(__file__).with_name("code_bridge.mjs")), action, json.dumps(config)],
         env=env, text=True, encoding="utf-8", errors="replace", **popen,

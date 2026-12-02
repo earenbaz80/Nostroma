@@ -157,6 +157,7 @@ NOSTROMA_PROGRAMS = {
     "nostroma_cli/launch/runner.py": 2,     # setup.py and the other children (_env)
     "nostroma_cli/launch/params.py": 2,     # engine --help (inherits)
     "nostroma_cli/cli.py": 2,               # setup.py, the revise command
+    "nostroma_cli/code_cmd.py": 1,          # the Node agent bridge (quiet_crash_env; its children inherit it)
     "setup.py": 17,                       # builds, engine probes, the helpers it runs (main sets it)
 }
 OTHER_PROGRAMS = {
