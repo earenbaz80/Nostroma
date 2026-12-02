@@ -1600,7 +1600,7 @@ export function newSession(): Session {
   /* A project's own settings seed a new chat's preferences and its model (roadmap 16); a project with nothing chosen
      adds nothing, so the object below is the one this function always built. */
   const active = state.workspaces.find(w => w.id === state.activeWorkspace);
-  const start = workspaceStart(active);
+  const start = workspaceStart(active, state.providers?.connections);
   const seeded = start.preferences ?? {};
   const preferences = { ...seeded, ...(state.activeSession === null && state.remoteModel && !seeded.remoteModel ? { remoteModel: state.remoteModel } : {}) };
   const session: Session = {

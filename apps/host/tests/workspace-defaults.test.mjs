@@ -16,6 +16,20 @@ test('a project with nothing chosen adds nothing to the chat', () => {
   assert.deepEqual(workspaceStart({ id: 'a', name: 'A', path: 'C:\\A', defaults: {} }), {});
 });
 
+test('a project model whose connection or model is gone is dropped from the seed', () => {
+  const model = { connectionId: 'c1', modelId: 'm1' };
+  const project = { id: 'a', name: 'A', path: 'C:\\A', defaults: { model, mode: 'plan', useTools: true } };
+  const rest = { preferences: { mode: 'plan', useTools: true } };
+  assert.deepEqual(workspaceStart(project, []), rest);
+  assert.deepEqual(workspaceStart(project, [{ id: 'c2', models: [{ id: 'm1' }] }]), rest);
+  assert.deepEqual(workspaceStart(project, [{ id: 'c1', models: [{ id: 'm2' }] }]), rest);
+  assert.deepEqual(workspaceStart(project, [{ id: 'c1', models: [{ id: 'm1' }] }]), {
+    preferences: { mode: 'plan', useTools: true, remoteModel: model },
+    remoteModel: model,
+  });
+  assert.deepEqual(workspaceStart({ id: 'a', name: 'A', path: 'C:\\A', defaults: { model } }, []), {});
+});
+
 test('a project names the model, the mode and the tools its new chats start with', () => {
   const model = { connectionId: 'c1', modelId: 'm1' };
   assert.deepEqual(workspaceStart({ id: 'a', name: 'A', path: 'C:\\A', defaults: { model, mode: 'plan', useTools: true } }), {
