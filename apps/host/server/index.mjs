@@ -590,16 +590,44 @@ function projectMarkdown(ws, sessions) {
   return lines.join('\n');
 }
 
-/** git, asked one question at a time; a missing or failing git answers `ok: false` rather than throwing. */
-function askGit(cwd, args) {
+/** git, asked one question at a time; a missing or failing git answers `ok: false` rather than throwing.
+ *  `trim: false` is for `--porcelain -z`, whose first entry starts with a space that trimming would eat. */
+function askGit(cwd, args, { trim = true } = {}) {
   return new Promise(done => {
     const child = spawn('git', args, { cwd, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
     let out = '', err = '';
     child.stdout.on('data', chunk => { out += chunk; });
     child.stderr.on('data', chunk => { err += chunk; });
     child.on('error', () => done({ ok: false, out: '', err: '' }));
-    child.on('close', code => done({ ok: code === 0, out: out.trim(), err: err.trim() }));
+    child.on('close', code => done({ ok: code === 0, out: trim ? out.trim() : out, err: err.trim() }));
   });
+}
+
+/** How much of a project's changes one answer carries: enough for a review, never a whole repository. */
+const DIFF_FILE_LIMIT = 60;
+const DIFF_TEXT_LIMIT = 400_000;
+
+/** A path a person chose, kept inside `folder`: the relative path git takes, or null when it is absolute or climbs out. */
+function insideFolder(folder, value) {
+  const text = String(value ?? '').trim().replaceAll('\\', '/');
+  if (!text || isAbsolute(text) || /^[a-zA-Z]:/.test(text)) return null;
+  const rel = relative(folder, resolve(folder, text));
+  if (!rel || rel.startsWith('..') || isAbsolute(rel)) return null;
+  return rel.split(sep).join('/');
+}
+
+/** `git status --porcelain -z` as entries; a rename names its old path as the next NUL-separated value, which is skipped. */
+function statusEntries(raw) {
+  const parts = String(raw ?? '').split('\0').filter(Boolean);
+  const out = [];
+  for (let at = 0; at < parts.length; at++) {
+    const entry = parts[at];
+    const code = entry.slice(0, 2).trim();
+    const file = entry.slice(3);
+    if (/[RC]/.test(entry[0] ?? '') && at + 1 < parts.length) at++;
+    out.push({ code, path: file });
+  }
+  return out;
 }
 
 /* ----------------------------------------------------------------- GitHub ---
@@ -1654,6 +1682,48 @@ async function api(req, res, path, method, url) {
     return json(res, 200, { at: new Date().toISOString(), counts, checks });
   }
 
+  /* The project's uncommitted files, each with what changed in it: the screen that saves one of them reads this
+     first. A file that is not text is named as binary instead of being guessed at, and the answer is capped. */
+  if (path === '/api/audit/diff' && method === 'GET') {
+    if (!req.headers['x-nostroma-client']) return error(res, 403, 'Not allowed.');
+    const folder = String(url.searchParams.get('project') ?? '').trim();
+    if (!folder) return error(res, 400, 'A folder is needed.');
+    let target = null;
+    try { target = statSync(folder); } catch { target = null; }
+    if (!target || !target.isDirectory()) return error(res, 404, 'This project folder was not found.');
+    const top = await askGit(folder, ['rev-parse', '--show-toplevel']);
+    if (!top.ok) return error(res, 409, 'git keeps no versions of this folder: it is not a repository.');
+    if (!top.out || resolve(top.out) !== resolve(folder)) return error(res, 409, `This folder is part of the repository at ${top.out}; look at the changes from that folder instead.`);
+    const status = await askGit(folder, ['status', '--porcelain', '-z'], { trim: false });
+    if (!status.ok) return error(res, 500, status.err || 'git could not read the changes.');
+    const files = [];
+    let left = DIFF_TEXT_LIMIT;
+    let truncated = false;
+    for (const entry of statusEntries(status.out)) {
+      if (files.length >= DIFF_FILE_LIMIT || left <= 0) { truncated = true; break; }
+      let text = '';
+      let binary = false;
+      if (entry.code === '??') {
+        /* A file git does not know yet has no diff; its own text is what the person would see. */
+        try {
+          const bytes = readFileSync(join(folder, entry.path));
+          if (bytes.includes(0)) binary = true; else text = bytes.toString('utf8');
+        } catch { /* it went away between the listing and the read */ }
+      } else {
+        /* `HEAD` so a change that was staged counts the same as one that was not. */
+        const diff = await askGit(folder, ['diff', 'HEAD', '--no-color', '--', entry.path]);
+        text = diff.ok ? diff.out : '';
+        binary = /^Binary files .* differ$/m.test(text) || /^GIT binary patch$/m.test(text);
+        if (binary) text = '';
+      }
+      const cut = text.length > left;
+      if (cut) { text = text.slice(0, left); truncated = true; }
+      left -= text.length;
+      files.push({ path: entry.path, status: entry.code, binary, text, truncated: cut });
+    }
+    return json(res, 200, { files, truncated });
+  }
+
   /* The action the audit's project row offers: saving what is not committed.
      Only a press runs it, it works in the folder named in the request and
      nowhere else, and it stages only that folder's own files. */
@@ -1672,9 +1742,24 @@ async function api(req, res, path, method, url) {
        would take in everything above it, which is not what this button
        promises. The audit names the top folder instead. */
     if (!top.out || resolve(top.out) !== resolve(folder)) return error(res, 409, `This folder is part of the repository at ${top.out}; save from that folder instead.`);
-    const staged = await askGit(folder, ['add', '-A']);
-    if (!staged.ok) return error(res, 500, staged.err || 'git could not take the changes.');
-    const commit = await askGit(folder, ['commit', '-m', message]);
+    /* `paths` is the list the screen ticked. Left out, this saves the folder the way it always has: everything. */
+    const wanted = Array.isArray(body.paths) ? body.paths : null;
+    let chosen = null;
+    if (wanted) {
+      if (!wanted.length) return error(res, 400, 'Choose at least one file, or leave the list out to save them all.');
+      if (wanted.length > 500) return error(res, 400, 'Too many files for one commit.');
+      chosen = [];
+      for (const value of wanted) {
+        const rel = insideFolder(folder, value);
+        if (!rel) return error(res, 400, `That is not a file in this folder: ${String(value)}`);
+        chosen.push(rel);
+      }
+    }
+    const staged = chosen ? await askGit(folder, ['add', '--', ...chosen]) : await askGit(folder, ['add', '-A']);
+    if (!staged.ok) return error(res, chosen ? 400 : 500, staged.err || 'git could not take the changes.');
+    const commit = chosen
+      ? await askGit(folder, ['commit', '-m', message, '--', ...chosen])
+      : await askGit(folder, ['commit', '-m', message]);
     if (!commit.ok) return error(res, 409, commit.err || commit.out || 'git did not make the commit.');
     const short = await askGit(folder, ['rev-parse', '--short', 'HEAD']);
     return json(res, 200, { commit: short.ok ? short.out : '' });
