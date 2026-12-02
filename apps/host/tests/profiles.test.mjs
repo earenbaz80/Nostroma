@@ -209,6 +209,22 @@ test('a profile is deleted with its folder, never the default one and never the 
   assert.equal(later.list().some(p => p.id === anna.id), true, 'the others stay');
 });
 
+test('a profile this run has open is not deleted, even after another one is chosen', () => {
+  const root = scratch();
+  const first = createProfiles({ root });
+  const anna = first.create({ name: 'Anna' });
+  const beto = first.create({ name: 'Beto' });
+  first.choose(anna.id);
+
+  /* This host opened as Anna, and choosing Beto only changes the next start. */
+  const running = createProfiles({ root });
+  running.choose(beto.id);
+  assert.throws(() => running.remove(anna.id), /open it as another profile/i, 'her folder is still in use');
+
+  /* A host that opened as Beto can delete her. */
+  assert.equal(createProfiles({ root }).remove(anna.id).ok, true);
+});
+
 test('a profile whose id is not a folder under profiles/ is never deleted', () => {
   const root = scratch();
   writeFileSync(join(root, 'profiles.json'), JSON.stringify({ version: 1, active: 'default', profiles: [
