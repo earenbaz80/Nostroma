@@ -15,10 +15,10 @@ import { href, useLocation, type Route } from '../lib/router';
 import { cx, relTime, relTimeShort } from '../lib/format';
 import { useMedia } from '../lib/responsive';
 import { recentChats, recentChatDescription } from '../lib/recent-chats';
-import type { Session, Workspace } from '../lib/types';
+import type { ChatMode, Session, Workspace } from '../lib/types';
 import { MOD, runCommand } from '../lib/commands';
 import { bindingFor, bindingKeys, useBindings } from '../lib/shortcut-bindings';
-import { Btn, Dialog, Icon, IconBtn, type IconName } from '../components/ui';
+import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
 import { addWorkspace, connectWorkspaceGit, deleteSession, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, shareWorkspace, startChatInWorkspace, toggleArchive, togglePin, toggleRail, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
 import { CopyBtn } from '../components/CopyBtn';
@@ -134,6 +134,11 @@ export function Sidebar({ containerRef }: {
     const [showArchivedChats, setShowArchivedChats] = useState(false);
     const wsMenuTrigger = useRef<HTMLElement | null>(null);
     const [shareWs, setShareWs] = useState<Workspace | null>(null);
+    const [settingsWs, setSettingsWs] = useState<Workspace | null>(null);
+    const [wsModel, setWsModel] = useState('');
+    const [wsMode, setWsMode] = useState<ChatMode>('manual');
+    const [wsTools, setWsTools] = useState(false);
+    const providers = useStore(s => s.providers);
     const [shareResult, setShareResult] = useState<{ path: string; chats: number } | null>(null);
     const [shareBusy, setShareBusy] = useState(false);
     const [gitWs, setGitWs] = useState<Workspace | null>(null);
@@ -258,6 +263,7 @@ export function Sidebar({ containerRef }: {
     {tr(wsMenu ? <FloatingMenu anchor={wsMenuTrigger.current} width={248} title={tr("Actions for {0}", [wsMenu.name])} onClose={() => setWsMenuId(null)}>
       <button role="menuitem" className="menu__item" onClick={() => { setWsName(wsMenu.name); setNavOpen(false); setRenameWsId(wsMenu.id); setWsMenuId(null); }}><Icon name="pencil"/>{tr("Rename")}</button>
       <button role="menuitem" className="menu__item" onClick={() => { setWsMenuId(null); setNavOpen(false); startChatInWorkspace(wsMenu.id); }}><Icon name="new-chat"/>{tr("New chat here")}</button>
+      <button role="menuitem" className="menu__item" onClick={() => { setSettingsWs(wsMenu); setWsModel(wsMenu.defaults?.model ? `${wsMenu.defaults.model.connectionId}:${wsMenu.defaults.model.modelId}` : ''); setWsMode(wsMenu.defaults?.mode ?? 'manual'); setWsTools(wsMenu.defaults?.useTools === true); setWsMenuId(null); }}><Icon name="settings"/>{tr("Project settings…")}</button>
       <button role="menuitem" className="menu__item" onClick={() => { setShareWs(wsMenu); setShareResult(null); setWsMenuId(null); }}><Icon name="copy"/>{tr("Share…")}</button>
       <button role="menuitem" className="menu__item" onClick={() => { setGitWs(wsMenu); setGitInfo(null); setGitRemote(wsMenu.repo ? `https://github.com/${wsMenu.repo}.git` : ''); setWsMenuId(null); void workspaceGit(wsMenu.id).then(info => setGitInfo(info)); }}><Icon name="branch"/>{tr("Connect with Git…")}</button>
       <button role="menuitem" className="menu__item" onClick={() => { void updateWorkspace(wsMenu.id, { archived: !wsMenu.archived }); setWsMenuId(null); }}><Icon name="folder"/>{tr(wsMenu.archived ? 'Unarchive' : 'Archive')}</button>
@@ -281,6 +287,15 @@ export function Sidebar({ containerRef }: {
                     void renameWorkspace(renameWsId, wsName.trim());
                 setRenameWsId(null);
             }}>{tr("Save name")}</Btn></>}><label className="input-field" htmlFor="workspace-name"><span>{tr("Workspace name")}</span><input className="st-input" id="workspace-name" value={wsName} onFocus={e => e.currentTarget.select()} onChange={e => setWsName(e.target.value)}/></label><p className="small muted">{tr("Only the name changes. The folder stays where it is.")}</p></Dialog>
+    <Dialog open={!!settingsWs} compact title={tr("Project settings")} onClose={() => setSettingsWs(null)} actions={<><Btn onClick={() => setSettingsWs(null)}>{tr("Cancel")}</Btn><Btn variant="primary" onClick={() => {
+                if (!settingsWs)
+                    return;
+                const [connectionId, modelId] = wsModel.split(':');
+                /* Nothing chosen is sent as nothing, so a project that never used this dialog keeps behaving as before. */
+                const defaults = { ...(wsModel ? { model: { connectionId, modelId } } : {}), ...(wsMode !== 'manual' ? { mode: wsMode } : {}), ...(wsTools ? { useTools: true } : {}) };
+                void updateWorkspace(settingsWs.id, { defaults: Object.keys(defaults).length ? defaults : null }).then(ws => { if (ws)
+                    setSettingsWs(null); });
+            }}>{tr("Save settings")}</Btn></>}><p className="small muted">{tr("A chat started in this project begins with these. A chat keeps the choices you make in it.")}</p><label className="input-field"><span>{tr("Mode")}</span><Select value={wsMode} onChange={value => setWsMode(value as ChatMode)} ariaLabel={tr("Mode")} options={[{ value: 'manual', label: 'Build' }, { value: 'plan', label: 'Plan' }, { value: 'bypass', label: 'Bypass permissions' }]}/></label><label className="input-field"><span>{tr("Model")}</span><Select value={wsModel} onChange={setWsModel} ariaLabel={tr("Model")} translateLabels={false} options={[{ value: '', label: tr('The model loaded in the app') }, ...(providers?.connections ?? []).flatMap(c => c.models.map(m => ({ value: `${c.id}:${m.id}`, label: `${m.name} · ${c.name}` })))]}/></label><label className="row small"><input type="checkbox" checked={wsTools} onChange={e => setWsTools(e.target.checked)}/>{tr("Use connected tools")}</label></Dialog>
     <Dialog open={!!deleteId} compact title={tr("Delete this chat?")} onClose={() => setDeleteId(null)} actions={<><Btn onClick={() => setDeleteId(null)}>{tr("Keep chat")}</Btn><Btn variant="danger" onClick={() => {
                 if (deleteId)
                     deleteSession(deleteId);

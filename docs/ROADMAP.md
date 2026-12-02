@@ -30,7 +30,7 @@ was measured, the item says so.
 | 13 | A first run that shows the agent working | open |
 | 14 | A diff, and the files you choose | open |
 | 15 | The project's own instructions | open |
-| 16 | A project's settings | open |
+| 16 | A project's settings | done |
 | 17 | `nostroma code` | open |
 | 18 | The host's own file, split | open |
 

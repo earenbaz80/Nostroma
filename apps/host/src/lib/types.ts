@@ -128,7 +128,7 @@ export interface ImageModelLibrary {
 
 export type ModelProtocol = 'openai-chat' | 'openai-responses' | 'anthropic';
 export interface ApiModel { id: string; name: string; contextMax?: number | null; /** What the person ticked ("This model reads pictures"): true, false, or null for not set. */ vision?: boolean | null; /** The answer in use: the tick, else what the server said; null when nobody knows. */ reads?: boolean | null; /** The provider says the model can think (OpenRouter's supported_parameters): the Reasoning menu then works. */ reasoning?: boolean | null; thinks?: boolean | null }
-export interface ModelProviderPreset { id: string; name: string; baseUrl: string; protocol: ModelProtocol; baseUrlHint?: string }
+export interface ModelProviderPreset { id: string; name: string; baseUrl: string; protocol: ModelProtocol; baseUrlHint?: string; /** The page models.dev names for the provider, where its key comes from; absent when it names none. */ doc?: string }
 export interface ModelConnection {
   id: string; kind: 'provider' | 'custom'; provider: string | null; name: string;
   baseUrl: string; protocol: ModelProtocol; apiKeySet: boolean; models: ApiModel[];
@@ -447,6 +447,14 @@ export interface ToolCall {
   approved?: boolean;
 }
 
+/** What a chat opened in this project starts with. The chat's own choice still wins. */
+export interface WorkspaceDefaults {
+  /** An API model the chat starts on; absent keeps the model the app has loaded. */
+  model?: RemoteModelSelection;
+  mode?: ChatMode;
+  useTools?: boolean;
+}
+
 /** A folder the model may read, and that sessions are grouped under. */
 export interface Workspace {
   id: string;
@@ -460,6 +468,8 @@ export interface Workspace {
   color?: string;
   /** Kept out of the list unless the archived ones are asked for. The folder is untouched. */
   archived?: boolean;
+  /** The model, the mode and the tools a chat opened here starts with. */
+  defaults?: WorkspaceDefaults;
 }
 
 export interface SessionAgent {

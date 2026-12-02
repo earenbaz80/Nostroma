@@ -1,4 +1,5 @@
 import { workspaceIdForSession } from './session-workspace';
+import { workspaceStart } from './workspace-defaults';
 import { shortTitle } from './title-text';
 import { DEFAULT_CONTENT_FS, DEFAULT_UI_SCALE, SIZE_DEFAULTS_VERSION, savedSizes } from './default-sizes';
 import { detectLanguage } from './language-detect';
@@ -942,7 +943,7 @@ export async function addWorkspaceAndActivate(path: string): Promise<Workspace |
  * unchanged. One call for the three because the host takes them on one route and
  * the list keeps a single copy of each workspace.
  */
-export async function updateWorkspace(id: string, patch: { name?: string; color?: string | null; archived?: boolean }): Promise<Workspace | null> {
+export async function updateWorkspace(id: string, patch: { name?: string; color?: string | null; archived?: boolean; defaults?: Workspace['defaults'] | null }): Promise<Workspace | null> {
   try {
     const ws = await api.patch<Workspace>(`/api/workspaces/${id}`, patch);
     set({ workspaces: state.workspaces.map(w => (w.id === id ? ws : w)) });
@@ -1596,6 +1597,12 @@ async function syncChatsFromHost() {
 }
 
 export function newSession(): Session {
+  /* A project's own settings seed a new chat's preferences and its model (roadmap 16); a project with nothing chosen
+     adds nothing, so the object below is the one this function always built. */
+  const active = state.workspaces.find(w => w.id === state.activeWorkspace);
+  const start = workspaceStart(active);
+  const seeded = start.preferences ?? {};
+  const preferences = { ...seeded, ...(state.activeSession === null && state.remoteModel && !seeded.remoteModel ? { remoteModel: state.remoteModel } : {}) };
   const session: Session = {
     id: uid('s'),
     title: 'New conversation',
@@ -1603,14 +1610,14 @@ export function newSession(): Session {
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     messages: [],
-    workspace: state.workspaces.find(w => w.id === state.activeWorkspace)?.path ?? state.workspacePath,
+    workspace: active?.path ?? state.workspacePath,
     tokensIn: 0,
     tokensOut: 0,
-    ...(state.activeSession === null && state.remoteModel ? { preferences: { remoteModel: state.remoteModel } } : {}),
+    ...(Object.keys(preferences).length ? { preferences } : {}),
   };
   const sessions = [session, ...state.sessions];
   persistSessions(sessions);
-  set({ sessions, activeSession: session.id });
+  set({ sessions, activeSession: session.id, ...(start.remoteModel ? { remoteModel: start.remoteModel } : {}) });
   openTab(session.id);
   return session;
 }
