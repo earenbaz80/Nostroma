@@ -92,12 +92,15 @@ const folder = active => {
 /* The state the host answers with before anything is clicked: a profile chosen elsewhere for the next start, while
    this host still opened as the default one. */
 let openingActive = 'default';
+/* A restart whose request never reaches the host: the browser's fetch throws, as it does when the host is gone. */
+let restartUnreachable = false;
 const sent = [];
 const answer = body => ({ ok: true, status: 200, statusText: 'OK', text: async () => JSON.stringify(body) });
 globalThis.fetch = async (url, init = {}) => {
   const path = String(url).replace(/^https?:\/\/[^/]+/, '');
   const body = init.body ? JSON.parse(init.body) : {};
   sent.push({ path, body });
+  if (path === '/api/app/restart' && restartUnreachable) throw new TypeError('Failed to fetch');
   if (path === '/api/app/mode') return answer({ mode: 'browser', reason: null, canQuit: true, appUpdate: 'unavailable', restart: true });
   if (path === '/api/profile') return answer(folder(openingActive));
   if (path === '/api/profile/choose') return answer({ ok: true, next: true, ...folder(body.id) });
@@ -382,6 +385,31 @@ test('a profile chosen for the next start still asks for its password, since thi
   } finally {
     await panel.close();
     openingActive = 'default';
+  }
+});
+
+test("a restart that never reaches the host answers with the panel's own sentence", async () => {
+  addedElsewhere = [];
+  restartUnreachable = true;
+  const panel = await open();
+  try {
+    await flush(async () => { buttonsIn(rowOf('Ana')).find(button => label(button) === 'Use').click(); await new Promise(r => setTimeout(r, 0)); });
+    const restart = [...globalThis.document.querySelectorAll('button')].find(button => label(button) === 'Restart now');
+    assert.ok(restart, 'a host that can start again offers the restart');
+    await flush(async () => { restart.click(); await new Promise(r => setTimeout(r, 0)); });
+
+    const said = alert();
+    assert.doesNotMatch(said, /Failed to fetch/, "the browser's own words are not shown");
+    assert.equal(said, 'The restart did not reach the host. Close Nostroma and open it again.',
+      'the panel says what happened and what to do');
+
+    await setTranslationLanguage('es');
+    assert.equal(knownTranslation('The restart did not reach the host. Close Nostroma and open it again.'),
+      'El reinicio no llegó al host. Cierra Nostroma y ábrelo de nuevo.', 'and the sentence is in the catalogue');
+  } finally {
+    await panel.close();
+    restartUnreachable = false;
+    await setTranslationLanguage('en');
   }
 });
 

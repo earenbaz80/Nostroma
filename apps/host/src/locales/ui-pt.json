@@ -106,5 +106,6 @@
  "ui105": "Senhas erradas demais. Tente de novo em {0} segundos.",
  "ui106": "Senhas erradas demais. Tente de novo em {0} minuto.",
  "ui107": "Senhas erradas demais. Tente de novo em {0} minutos.",
- "ui108": "Essa senha não abre este perfil."
+ "ui108": "Essa senha não abre este perfil.",
+ "ui109": "O reinício não chegou ao host. Feche o Nostroma e abra de novo."
 }

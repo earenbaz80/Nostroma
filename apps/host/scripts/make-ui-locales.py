@@ -512,6 +512,18 @@ def only_once(texts):
             raise SystemExit(f"ui-en.json: {text!r} already lives in {elsewhere[text]}. One id per text: use that id instead of a second one.")
 
 
+# The restart that never reached the host (the browser said "Failed to fetch" in English). At the end of the list:
+# the keys above it keep the numbers they already have in the nine files.
+add(en="The restart did not reach the host. Close Nostroma and open it again.",
+    zh="重启请求没有送达主机。请关闭 Nostroma 后重新打开。",
+    ja="再起動の要求がホストに届きませんでした。Nostroma を閉じて、もう一度開いてください。",
+    de="Der Neustart hat den Host nicht erreicht. Schließe Nostroma und öffne es erneut.",
+    es="El reinicio no llegó al host. Cierra Nostroma y ábrelo de nuevo.",
+    ru="Запрос на перезапуск не дошёл до хоста. Закройте Nostroma и откройте снова.",
+    pt="O reinício não chegou ao host. Feche o Nostroma e abra de novo.",
+    ko="재시작 요청이 호스트에 전달되지 않았습니다. Nostroma를 닫았다가 다시 여세요.",
+    fr="Le redémarrage n'a pas atteint l'hôte. Fermez Nostroma et rouvrez-le.")
+
 only_once(entry["en"] for entry in S)
 
 

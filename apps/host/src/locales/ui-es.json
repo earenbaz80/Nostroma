@@ -106,5 +106,6 @@
  "ui105": "Demasiadas contraseñas incorrectas. Prueba de nuevo en {0} segundos.",
  "ui106": "Demasiadas contraseñas incorrectas. Prueba de nuevo en {0} minuto.",
  "ui107": "Demasiadas contraseñas incorrectas. Prueba de nuevo en {0} minutos.",
- "ui108": "Esa contraseña no abre este perfil."
+ "ui108": "Esa contraseña no abre este perfil.",
+ "ui109": "El reinicio no llegó al host. Cierra Nostroma y ábrelo de nuevo."
 }

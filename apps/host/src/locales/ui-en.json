@@ -106,5 +106,6 @@
  "ui105": "Too many wrong passwords. Try again in {0} seconds.",
  "ui106": "Too many wrong passwords. Try again in {0} minute.",
  "ui107": "Too many wrong passwords. Try again in {0} minutes.",
- "ui108": "That password does not open this profile."
+ "ui108": "That password does not open this profile.",
+ "ui109": "The restart did not reach the host. Close Nostroma and open it again."
 }
