@@ -668,13 +668,13 @@ a.navsession:active {
    paper the scale runs from the page to the ink, and a busier day is a darker
    cell instead of a lighter blue. Level 0 already reads --ns-surface-2. */
 [data-skin='eink'] .usage-heatmap [data-level='1'],
-[data-skin='eink'] .usage-heatmap__legend [data-level='1'] { background: rgba(16, 16, 16, 0.14); }
+[data-skin='eink'] .usage-heatmap__legend [data-level='1'] { background: color-mix(in srgb, var(--ns-ink) 14%, transparent); }
 [data-skin='eink'] .usage-heatmap [data-level='2'],
-[data-skin='eink'] .usage-heatmap__legend [data-level='2'] { background: rgba(16, 16, 16, 0.32); }
+[data-skin='eink'] .usage-heatmap__legend [data-level='2'] { background: color-mix(in srgb, var(--ns-ink) 32%, transparent); }
 [data-skin='eink'] .usage-heatmap [data-level='3'],
-[data-skin='eink'] .usage-heatmap__legend [data-level='3'] { background: rgba(16, 16, 16, 0.55); }
+[data-skin='eink'] .usage-heatmap__legend [data-level='3'] { background: color-mix(in srgb, var(--ns-ink) 55%, transparent); }
 [data-skin='eink'] .usage-heatmap [data-level='4'],
-[data-skin='eink'] .usage-heatmap__legend [data-level='4'] { background: rgba(16, 16, 16, 0.82); }
+[data-skin='eink'] .usage-heatmap__legend [data-level='4'] { background: color-mix(in srgb, var(--ns-ink) 82%, transparent); }
 
 /* The model chart picks its series colours in TS, so the chart loses the hue and
    keeps its steps of lightness the way the other charts do. */

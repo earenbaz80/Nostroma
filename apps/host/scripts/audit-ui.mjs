@@ -70,6 +70,8 @@ const LOOP_DURATION_OK = new Set([
   '1s', '720ms', '1.1s', '1.15s', '1.4s', '1.6s', '1.8s',
   '420ms', '560ms', '260ms', // spring pops and the step marker
   '1.9s', '620ms', // Nono: the breath while a reply streams, and the pulse when one fails
+  '3.2s', // the working loop's dots (LoopDots), while a turn runs
+  '3.6s', // Nono asleep: one z drifts up and out before the next
 ]);
 
 /** The only infinite animations allowed, and why. */
@@ -81,6 +83,8 @@ const INFINITE_OK = new Set([
   'st-scan',   // hardware probe sweep (first run only)
   'st-spin',   // install stage spinner
   'st-ripple', // "ready" ring, first run only
+  'st-loop-dots', // the working signal (LoopDots), shown only while a turn runs
+  'st-breathe', // a chat that is still working: the halo and the row's edge
 ]);
 
 /** Layout properties that must never be transitioned (they thrash layout). */
