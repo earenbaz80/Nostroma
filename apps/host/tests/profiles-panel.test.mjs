@@ -45,8 +45,8 @@ const stubs = new Map([
   ['./ui', `import React from 'react';
 export const Icon = () => null;
 export const Dialog = ({ children }) => React.createElement('div', null, children);
-export const Btn = ({ children, type = 'button', disabled, onClick }) =>
-  React.createElement('button', { type, disabled, onClick }, children);`],
+export const Btn = ({ children, type = 'button', disabled, onClick, ...rest }) =>
+  React.createElement('button', { type, disabled, onClick, ...rest }, children);`],
   ['./Brand', 'export const Brand = () => null;'],
 ]);
 const entry = [
@@ -92,6 +92,17 @@ globalThis.fetch = async (url, init = {}) => {
   sent.push({ path, body });
   if (path === '/api/profile') return answer(folder('default'));
   if (path === '/api/profile/choose') return answer({ ok: true, next: true, ...folder(body.id) });
+  if (path === '/api/profile/rename') {
+    const everyone = folder('default');
+    everyone.profiles = everyone.profiles.map(p => p.id === body.id ? { ...p, name: body.name } : p);
+    return answer({ ok: true, profile: everyone.profiles.find(p => p.id === body.id), ...everyone });
+  }
+  if (path === '/api/profile/delete') {
+    const everyone = folder('default');
+    everyone.profiles = everyone.profiles.filter(p => p.id !== body.id);
+    return answer({ ok: true, ...everyone });
+  }
+  if (path === '/api/profile/password') return answer({ ok: true, profile: { ...ANA }, ...folder('default') });
   return answer({});
 };
 
@@ -127,17 +138,18 @@ test('a profile without a password offers a button, and one click switches to it
     const ana = rowOf('Ana');
     assert.ok(ana, 'Ana is in the list');
     const offered = buttonsIn(ana).map(label);
-    assert.deepEqual(offered, ['Use'], 'a profile with no password has the button that chooses it');
-    assert.deepEqual(buttonsIn(rowOf('Default')), [], 'the profile working now offers nothing');
-    assert.deepEqual(buttonsIn(rowOf('Beto')).map(label), ['Use'], 'a protected profile offers the same button');
+    assert.deepEqual(offered, ['Edit', 'Use'], 'a profile with no password can be edited or chosen');
+    assert.deepEqual(buttonsIn(rowOf('Default')).map(label), ['Edit'], 'the profile working now offers its edit, not a choice');
+    assert.deepEqual(buttonsIn(rowOf('Beto')).map(label), ['Edit', 'Use'], 'a protected profile offers the same buttons');
 
-    await flush(async () => { buttonsIn(ana)[0].click(); await new Promise(r => setTimeout(r, 0)); });
+    await flush(async () => { buttonsIn(ana).find(button => label(button) === 'Use').click(); await new Promise(r => setTimeout(r, 0)); });
 
     const choose = sent.find(call => call.path === '/api/profile/choose');
     assert.ok(choose, 'choosing a profile reaches the host');
     assert.deepEqual(choose.body, { id: ANA.id, password: '' }, 'a profile with no password is chosen without one');
     assert.match(note(), /^Nostroma will start as Ana the next time it opens\./, 'the panel says when it takes effect');
-    assert.deepEqual(buttonsIn(rowOf('Ana')), [], 'the chosen profile is no longer an option to switch to');
+    assert.ok(!buttonsIn(rowOf('Ana')).some(button => label(button) === 'Use'), 'the chosen profile is no longer an option to switch to');
+    assert.equal(rowOf('Default').querySelector('[role="status"]'), null, 'no answer is left beside a profile it does not concern');
     assert.match(rowOf('Ana').textContent, /Working now/);
   } finally {
     await panel.close();
@@ -149,7 +161,7 @@ test('a protected profile asks for its password, with one button to start', asyn
   const panel = await open();
   try {
     const beto = rowOf('Beto');
-    await flush(async () => { buttonsIn(beto)[0].click(); await new Promise(r => setTimeout(r, 0)); });
+    await flush(async () => { buttonsIn(beto).find(button => label(button) === 'Use').click(); await new Promise(r => setTimeout(r, 0)); });
 
     const field = beto.querySelector('input[type="password"]');
     assert.ok(field, 'the row asks for the password');
@@ -187,7 +199,7 @@ test('a password typed for one profile is not sent for another', async () => {
   try {
     /* Beto asks for its password and gets one. */
     const beto = rowOf('Beto');
-    await flush(async () => { buttonsIn(beto)[0].click(); await new Promise(r => setTimeout(r, 0)); });
+    await flush(async () => { buttonsIn(beto).find(button => label(button) === 'Use').click(); await new Promise(r => setTimeout(r, 0)); });
     const field = beto.querySelector('input[type="password"]');
     const setter = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
     await flush(async () => {
@@ -196,7 +208,7 @@ test('a password typed for one profile is not sent for another', async () => {
     });
 
     /* Choosing the open profile now must not carry the password typed for Beto. */
-    await flush(async () => { buttonsIn(rowOf('Ana'))[0].click(); await new Promise(r => setTimeout(r, 0)); });
+    await flush(async () => { buttonsIn(rowOf('Ana')).find(button => label(button) === 'Use').click(); await new Promise(r => setTimeout(r, 0)); });
 
     const choose = sent.find(call => call.path === '/api/profile/choose');
     assert.deepEqual(choose.body, { id: ANA.id, password: '' }, 'the open profile is chosen with no password');
@@ -222,7 +234,48 @@ test('every opening reads the host again, so a profile added elsewhere shows up'
 
     assert.equal(profileReads(), 2, 'opening it again reads the list again');
     assert.ok(rowOf('Carla'), 'the profile added while it was closed is on screen');
-    assert.deepEqual(buttonsIn(rowOf('Carla')).map(label), ['Use'], 'and it can be chosen like any other');
+    assert.deepEqual(buttonsIn(rowOf('Carla')).map(label), ['Edit', 'Use'], 'and it can be chosen like any other');
+  } finally {
+    await panel.close();
+  }
+});
+
+test('editing a profile renames it, changes its password and deletes it after asking', async () => {
+  addedElsewhere = [];
+  const panel = await open();
+  try {
+    const ana = rowOf('Ana');
+    const edit = buttonsIn(ana).find(button => button.getAttribute('aria-label') === 'Edit Ana');
+    assert.ok(edit, 'the row offers an edit');
+    await flush(async () => { edit.click(); await new Promise(r => setTimeout(r, 0)); });
+
+    const setter = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
+    const nameField = ana.querySelectorAll('input')[0];
+    await flush(async () => {
+      setter.call(nameField, 'Ana María');
+      nameField.dispatchEvent(new w.Event('input', { bubbles: true }));
+    });
+    await flush(async () => {
+      ana.querySelector('form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+      await new Promise(r => setTimeout(r, 0));
+    });
+    const rename = sent.find(call => call.path === '/api/profile/rename');
+    assert.deepEqual(rename.body, { id: ANA.id, name: 'Ana María' }, 'the new name reaches the host');
+    assert.match(note(), /^Ana María was renamed\./);
+
+    await flush(async () => {
+      [...ana.querySelectorAll('button')].find(button => label(button) === 'Delete this profile').click();
+      await new Promise(r => setTimeout(r, 0));
+    });
+    assert.match(ana.textContent, /Delete Ana María and its folder\?/, 'the delete asks first');
+    assert.equal(sent.filter(call => call.path === '/api/profile/delete').length, 0, 'nothing is deleted before the second click');
+
+    await flush(async () => {
+      [...ana.querySelectorAll('button')].find(button => label(button) === 'Delete').click();
+      await new Promise(r => setTimeout(r, 0));
+    });
+    assert.deepEqual(sent.find(call => call.path === '/api/profile/delete').body, { id: ANA.id }, 'the second click deletes it');
+    assert.equal(rowOf('Ana María'), undefined, 'the deleted profile leaves the list');
   } finally {
     await panel.close();
   }

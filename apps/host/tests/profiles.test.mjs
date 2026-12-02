@@ -148,3 +148,71 @@ test('wrong passwords start costing time, and the count survives a restart', () 
   assert.equal(waitWords(seventh.waitMs), '1 minute');
   assert.equal(waitWords(30_000), '30 seconds');
 });
+
+test('a profile is renamed without touching its folder or its password', () => {
+  const root = scratch();
+  const profiles = createProfiles({ root });
+  const anna = profiles.create({ name: 'Anna', password: 'correct horse' });
+  profiles.choose(anna.id, 'correct horse');
+  const folder = profiles.home();
+  assert.equal(profiles.rename(anna.id, '  Ana   Maria ').ok, true);
+  const saved = createProfiles({ root }).list().find(p => p.id === anna.id);
+  assert.equal(saved.name, 'Ana Maria', 'the name is trimmed and its spaces collapse');
+  assert.equal(saved.protected, true, 'the password stays');
+  assert.equal(saved.active, true, 'and so does the choice');
+  assert.equal(existsSync(folder), true, 'its folder stays where it was');
+  profiles.create({ name: 'Diego' });
+  assert.throws(() => profiles.rename(anna.id, 'diego'), /Another profile/);
+  assert.throws(() => profiles.rename(anna.id, '  '), /name/);
+});
+
+test("another person's password changes with it, and an empty one removes it", () => {
+  const root = scratch();
+  const profiles = createProfiles({ root });
+  profiles.create({ name: 'Beto', password: 'secreto' });
+  const beto = profiles.list().find(p => p.name === 'Beto');
+  assert.equal(profiles.setPassword(beto.id, { password: 'otra cosa', current: 'mal' }).ok, false, 'the password it has is needed');
+  assert.equal(profiles.setPassword(beto.id, { password: 'otra cosa', current: 'secreto' }).ok, true);
+  const restarted = createProfiles({ root });
+  assert.equal(restarted.choose(beto.id, 'secreto').ok, false, 'the password it had no longer opens it');
+  assert.equal(restarted.choose(beto.id, 'otra cosa').ok, true);
+
+  const own = createProfiles({ root });
+  own.choose(beto.id, 'otra cosa');
+  assert.equal(own.unlock('otra cosa').ok, true);
+  assert.equal(own.setPassword(beto.id, { password: 'una nueva' }).ok, true, 'the profile working now sets its own password');
+  assert.equal(own.describe().locked, false, 'and the run it is already in stays open');
+  assert.equal(createProfiles({ root }).describe().locked, true, 'while the next start asks for it');
+  assert.equal(own.setPassword(beto.id, { password: '' }).ok, true, 'the profile working now changes its own password');
+  assert.equal(createProfiles({ root }).describe().locked, false, 'and the next start asks for nothing');
+  assert.equal(own.setPassword('default', { password: 'secreto' }).ok, true, 'the default profile can wear a lock too');
+  assert.equal(createProfiles({ root }).describe().locked, false, 'the default profile is the one working now');
+});
+
+test('a profile is deleted with its folder, never the default one and never the one working now', () => {
+  const root = scratch();
+  const profiles = createProfiles({ root });
+  const anna = profiles.create({ name: 'Anna' });
+  const beto = profiles.create({ name: 'Beto' });
+  profiles.choose(beto.id);
+  const folder = profiles.home();
+  assert.equal(existsSync(folder), true, 'Beto has started, so his folder is there');
+  profiles.choose(anna.id);
+  assert.throws(() => profiles.remove('default'), /default/i);
+  assert.throws(() => profiles.remove(anna.id), /another profile/i);
+  assert.equal(profiles.remove(beto.id).ok, true);
+  assert.equal(existsSync(folder), false, 'his folder goes with him');
+  const later = createProfiles({ root });
+  assert.equal(later.list().some(p => p.id === beto.id), false, 'he is not in the list');
+  assert.equal(later.list().some(p => p.id === anna.id), true, 'the others stay');
+});
+
+test('a profile whose id is not a folder under profiles/ is never deleted', () => {
+  const root = scratch();
+  writeFileSync(join(root, 'profiles.json'), JSON.stringify({ version: 1, active: 'default', profiles: [
+    { id: 'default', name: 'Default' }, { id: '../outside', name: 'Escape' }] }));
+  writeFileSync(join(root, 'outside.txt'), 'keep me');
+  const profiles = createProfiles({ root });
+  assert.throws(() => profiles.remove('../outside'), /folder/);
+  assert.equal(readFileSync(join(root, 'outside.txt'), 'utf8'), 'keep me', 'nothing outside profiles/ is deleted');
+});

@@ -10,12 +10,18 @@
  * panel says that plainly instead of pretending the switch has already happened.
  */
 import { tr } from '../lib/i18n';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Brand } from './Brand';
 import { Btn, Dialog, Icon } from './ui';
-import { addProfile, chooseProfile, profileState, unlockProfile, type ProfileState } from '../lib/profiles';
+import {
+    addProfile, changeProfilePassword, chooseProfile, deleteProfile, profileState, renameProfile, unlockProfile,
+    type ProfileState,
+} from '../lib/profiles';
 
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
+
+/* The profile every install has, and the one the host keeps when asked to delete it (server/profiles.mjs). */
+const DEFAULT_PROFILE = 'default';
 
 /** The lock a protected profile starts with: nothing of the app is mounted until it opens. */
 export function ProfileGate({ children }: {
@@ -82,9 +88,20 @@ export function ProfilesPanel({ open = true }: {
     /* The profile that is asking for its password, and the password typed for it. They travel together, so a
        password typed for one profile can never be sent for another. */
     const [asking, setAsking] = useState<{ id: string; password: string } | null>(null);
-    const [error, setError] = useState('');
-    const [note, setNote] = useState('');
+    /* The profile being edited: its name, the password it already has (asked only for someone else's) and the new
+       one. `confirm` is the second click that deletes it. */
+    const [editing, setEditing] = useState<{ id: string; name: string; current: string; password: string; confirm: boolean } | null>(null);
+    /* The answer to the last click: a failure or a confirmation, and the profile it belongs to (`at`), so it is
+       read beside that profile and not at the foot of a long panel. */
+    const [notice, setNotice] = useState<{ at: string | null; kind: 'error' | 'note'; text: string } | null>(null);
+    const noticeRef = useRef<HTMLParagraphElement>(null);
     const [busy, setBusy] = useState(false);
+
+    /* Whatever the click answered is read, not hunted for: if the message lands outside the view, the panel brings it
+       in instead of asking for a scroll. */
+    useEffect(() => { noticeRef.current?.scrollIntoView?.({ block: 'center' }); }, [notice]);
+    const say = (text: string, kind: 'error' | 'note' = 'note', at: string | null = null) => setNotice({ text, kind, at });
+    const quiet = () => setNotice(null);
 
     useEffect(() => {
         if (!open)
@@ -93,9 +110,9 @@ export function ProfilesPanel({ open = true }: {
         /* A half-typed password and yesterday's note belong to the last opening. The list itself stays on screen
            until the host answers, so opening the panel again never flashes an empty one. */
         setAsking(null);
-        setError('');
-        setNote('');
-        profileState().then(next => { if (live) setState(next); }, (failure) => { if (live) setError(message(failure)); });
+        setEditing(null);
+        setNotice(null);
+        profileState().then(next => { if (live) setState(next); }, (failure) => { if (live) say(message(failure), 'error'); });
         return () => { live = false; };
     }, [open]);
 
@@ -103,57 +120,104 @@ export function ProfilesPanel({ open = true }: {
         if (busy || !name.trim())
             return;
         setBusy(true);
-        setError('');
-        setNote('');
+        quiet();
         addProfile(name, password).then(next => {
             setState(next);
             setName('');
             setPassword('');
-            setNote(tr('{0} was added.', [next.profile.name]));
-        }, failure => setError(message(failure))).finally(() => setBusy(false));
+            say(tr('{0} was added.', [next.profile.name]));
+        }, failure => say(message(failure), 'error')).finally(() => setBusy(false));
     };
 
     const use = (id: string, password: string) => {
         if (busy)
             return;
         setBusy(true);
-        setError('');
-        setNote('');
+        quiet();
         chooseProfile(id, password).then(next => {
             setState(next);
             setAsking(null);
-            setNote(tr('Nostroma will start as {0} the next time it opens. Close it and open it again.', [next.name]));
-        }, failure => setError(message(failure))).finally(() => setBusy(false));
+            say(tr('Nostroma will start as {0} the next time it opens. Close it and open it again.', [next.name]), 'note', next.id);
+        }, failure => say(message(failure), 'error', id)).finally(() => setBusy(false));
+    };
+
+    const rename = () => {
+        const target = editing;
+        if (!target || busy || !target.name.trim())
+            return;
+        setBusy(true);
+        quiet();
+        renameProfile(target.id, target.name).then(next => {
+            setState(next);
+            setEditing({ ...target, name: next.profile.name, confirm: false });
+            say(tr('{0} was renamed.', [next.profile.name]), 'note', target.id);
+        }, failure => say(message(failure), 'error', target.id)).finally(() => setBusy(false));
+    };
+
+    const savePassword = () => {
+        const target = editing;
+        if (!target || busy)
+            return;
+        setBusy(true);
+        quiet();
+        changeProfilePassword(target.id, target.password, target.current).then(next => {
+            setState(next);
+            setEditing({ ...target, current: '', password: '', confirm: false });
+            say(tr(target.password ? 'The password was changed.' : 'The password was removed.'), 'note', target.id);
+        }, failure => say(message(failure), 'error', target.id)).finally(() => setBusy(false));
+    };
+
+    const remove = () => {
+        const target = editing;
+        if (!target || busy)
+            return;
+        setBusy(true);
+        quiet();
+        deleteProfile(target.id).then(next => {
+            setState(next);
+            setAsking(null);
+            setEditing(null);
+            say(tr('{0} was deleted.', [target.name]));
+        }, failure => say(message(failure), 'error')).finally(() => setBusy(false));
     };
 
     if (!state)
-        return <p className="small" role="status">{tr(error || 'Opening your profile…')}</p>;
+        return <p className="small" role="status">{tr(notice?.kind === 'error' ? notice.text : 'Opening your profile…')}</p>;
 
     return <div className="stack">
         <p className="small">{tr('Each profile keeps its own chats, spaces, models and settings. The lock stops someone at this keyboard, not someone who opens the folder.')}</p>
+        {notice && !notice.at ? <p className="small" ref={noticeRef} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p> : null}
         <ul className="stack" aria-label={tr('Profiles')}>
             {state.profiles.map(profile => {
                 const askingThis = asking?.id === profile.id ? asking : null;
+                const editingThis = editing?.id === profile.id ? editing : null;
                 return <li key={profile.id} className="stack">
                     <div className="row" style={{ gap: 8, alignItems: 'center' }}>
                         <Icon name={profile.protected ? 'shield' : 'experts'} size={14}/>
                         <span className="strong">{profile.name}</span>
                         {profile.active ? <span className="small">{tr('Working now')}</span> : null}
-                        {/* The chip says the profile has a password; while the form is open its own label says it once. */}
-                        {profile.protected && !askingThis ? <span className="small">{tr('Password')}</span> : null}
+                        {/* The chip says the profile has a password; while a form is open its own label says it once. */}
+                        {profile.protected && !askingThis && !editingThis ? <span className="small">{tr('Password')}</span> : null}
                         <span className="spacer"/>
-                        {/* One button per profile: with no password it switches at once, with one it opens the form
+                        {!askingThis && !editingThis ? <Btn size="sm" disabled={busy} aria-label={tr('Edit {0}', [profile.name])} onClick={() => {
+                            setEditing({ id: profile.id, name: profile.name, current: '', password: '', confirm: false });
+                            quiet();
+                        }}>{tr('Edit')}</Btn> : null}
+                        {/* Choosing a profile: with no password it switches at once, with one it opens the form
                             below, which then holds the only "Start as this one". */}
-                        {!profile.active && !askingThis ? <Btn size="sm" disabled={busy} onClick={() => {
+                        {!profile.active && !askingThis && !editingThis ? <Btn size="sm" disabled={busy} onClick={() => {
                             if (profile.protected) {
                                 setAsking({ id: profile.id, password: '' });
-                                setError('');
-                                setNote('');
+                                quiet();
                             }
                             else
                                 use(profile.id, '');
                         }}>{tr('Use')}</Btn> : null}
                     </div>
+                    {/* The answer to this profile's last click. */}
+                    {notice?.at === profile.id ? <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <p className="small" ref={noticeRef} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>
+                    </div> : null}
                     {askingThis ? <form className="stack" onSubmit={event => { event.preventDefault(); use(profile.id, askingThis.password); }}>
                         <label className="input-field"><span>{tr('Password')}</span>
                             <input className="st-input" type="password" autoFocus spellCheck={false} disabled={busy}
@@ -165,6 +229,38 @@ export function ProfilesPanel({ open = true }: {
                             <Btn size="sm" onClick={() => setAsking(null)}>{tr('Cancel')}</Btn>
                         </div>
                     </form> : null}
+                    {editingThis ? <div className="stack">
+                        <form className="stack" onSubmit={event => { event.preventDefault(); rename(); }}>
+                            <label className="input-field"><span>{tr('Name')}</span>
+                                <input className="st-input" value={editingThis.name} disabled={busy} maxLength={40}
+                                    aria-label={tr('Name')}
+                                    onChange={event => setEditing({ ...editingThis, name: event.target.value, confirm: false })}/>
+                            </label>
+                            <Btn type="submit" size="sm" disabled={busy || !editingThis.name.trim()}>{tr('Save name')}</Btn>
+                        </form>
+                        <form className="stack" onSubmit={event => { event.preventDefault(); savePassword(); }}>
+                            {profile.protected && !profile.active ? <label className="input-field"><span>{tr('Current password')}</span>
+                                <input className="st-input" type="password" spellCheck={false} disabled={busy}
+                                    value={editingThis.current} aria-label={tr('Current password')}
+                                    onChange={event => setEditing({ ...editingThis, current: event.target.value, confirm: false })}/>
+                            </label> : null}
+                            <label className="input-field"><span>{tr('Password')}</span>
+                                <input className="st-input" type="password" autoComplete="new-password" spellCheck={false}
+                                    disabled={busy} value={editingThis.password} aria-label={tr('Password')}
+                                    onChange={event => setEditing({ ...editingThis, password: event.target.value, confirm: false })}/>
+                            </label>
+                            <p className="small">{tr('Leave it empty to remove the password.')}</p>
+                            <Btn type="submit" size="sm" disabled={busy}>{tr('Save password')}</Btn>
+                        </form>
+                        {!profile.active && profile.id !== DEFAULT_PROFILE ? <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                            {editingThis.confirm ? <>
+                                <p className="small">{tr('Delete {0} and its folder?', [profile.name])}</p>
+                                <Btn size="sm" disabled={busy} onClick={remove}>{tr('Delete')}</Btn>
+                                <Btn size="sm" disabled={busy} onClick={() => setEditing({ ...editingThis, confirm: false })}>{tr('Keep it')}</Btn>
+                            </> : <Btn size="sm" disabled={busy} onClick={() => setEditing({ ...editingThis, confirm: true })}>{tr('Delete this profile')}</Btn>}
+                        </div> : null}
+                        <Btn size="sm" disabled={busy} onClick={() => { setEditing(null); quiet(); }}>{tr('Cancel')}</Btn>
+                    </div> : null}
                 </li>;
             })}
         </ul>
@@ -180,8 +276,6 @@ export function ProfilesPanel({ open = true }: {
             <p className="small">{tr('Leave it empty to open with a click; six characters or more asks for it at every start.')}</p>
             <Btn type="submit" variant="primary" disabled={busy || !name.trim()}>{tr('Add this profile')}</Btn>
         </form>
-        {error ? <p className="small" role="alert">{error}</p> : null}
-        {note ? <p className="small" role="status">{note}</p> : null}
     </div>;
 }
 

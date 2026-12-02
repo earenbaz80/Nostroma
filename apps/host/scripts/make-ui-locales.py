@@ -264,6 +264,7 @@ def french(text):
     text = re.sub(r"(?<=[\d}]) %", NBSP + "%", text)
     return text
 
+
 # Profiles: several people in one install, each with its own folder and an optional password
 add(en="Profiles",
     zh="用户", ja="プロフィール", de="Profile", es="Perfiles",
@@ -330,6 +331,10 @@ add(en="Add this profile",
     ru="Добавить этот профиль", pt="Adicionar este perfil", ko="이 프로필 추가", fr="Ajouter ce profil")
 
 
+add(en="Filter providers",
+    zh="筛选提供方", ja="プロバイダーを絞り込む", de="Anbieter filtern", es="Filtrar proveedores",
+    ru="Фильтр провайдеров", pt="Filtrar provedores", ko="공급자 필터", fr="Filtrer les fournisseurs")
+
 
 add(en="Community", zh="社区", ja="コミュニティ", de="Gemeinschaft", es="Comunidad",
     ru="Сообщество", pt="Comunidade", ko="커뮤니티", fr="Communauté")
@@ -381,6 +386,38 @@ add(en="{0} is in the Skills list.", zh="{0} 已在技能列表中。", ja="{0} 
     ru="{0} теперь в списке навыков.", pt="{0} está na lista de skills.", ko="{0}이(가) 스킬 목록에 있습니다.", fr="{0} est dans la liste des skills.")
 add(en="Checked list from", zh="清单来自", ja="確認済みリスト:", de="Geprüfte Liste von", es="Lista revisada de",
     ru="Проверенный список:", pt="Lista revisada de", ko="검증된 목록:", fr="Liste vérifiée :")
+
+
+# Renaming a profile, changing its password and deleting it (Edit, Save name, Delete and Keep it already have ids)
+add(en="Current password",
+    zh="当前密码", ja="現在のパスワード", de="Aktuelles Passwort", es="Contraseña actual",
+    ru="Текущий пароль", pt="Senha atual", ko="현재 비밀번호", fr="Mot de passe actuel")
+add(en="Save password",
+    zh="保存密码", ja="パスワードを保存", de="Passwort speichern", es="Guardar contraseña",
+    ru="Сохранить пароль", pt="Salvar senha", ko="비밀번호 저장", fr="Enregistrer le mot de passe")
+add(en="Leave it empty to remove the password.",
+    zh="留空即可移除密码。", ja="空にするとパスワードがなくなります。", de="Leer lassen, um das Passwort zu entfernen.",
+    es="Déjala vacía para quitar la contraseña.", ru="Оставьте пустым, чтобы снять пароль.",
+    pt="Deixe em branco para remover a senha.", ko="비워 두면 비밀번호가 없어집니다.", fr="Laissez vide pour retirer le mot de passe.")
+add(en="Delete this profile",
+    zh="删除此用户", ja="このプロフィールを削除", de="Dieses Profil löschen", es="Eliminar este perfil",
+    ru="Удалить этот профиль", pt="Excluir este perfil", ko="이 프로필 삭제", fr="Supprimer ce profil")
+add(en="Delete {0} and its folder?",
+    zh="删除 {0} 及其文件夹？", ja="{0} とそのフォルダーを削除しますか？", de="{0} und seinen Ordner löschen?",
+    es="¿Eliminar {0} y su carpeta?", ru="Удалить {0} и её папку?", pt="Excluir {0} e a sua pasta?",
+    ko="{0} 및 해당 폴더를 삭제할까요?", fr="Supprimer {0} et son dossier ?")
+add(en="{0} was renamed.",
+    zh="{0} 已重命名。", ja="{0} の名前を変更しました。", de="{0} wurde umbenannt.", es="{0} se renombró.",
+    ru="{0}: имя изменено.", pt="{0} foi renomeado.", ko="{0}의 이름을 바꿨습니다.", fr="{0} a été renommé.")
+add(en="The password was changed.",
+    zh="密码已更改。", ja="パスワードを変更しました。", de="Das Passwort wurde geändert.", es="La contraseña se cambió.",
+    ru="Пароль изменён.", pt="A senha foi alterada.", ko="비밀번호를 변경했습니다.", fr="Le mot de passe a été modifié.")
+add(en="The password was removed.",
+    zh="密码已移除。", ja="パスワードを削除しました。", de="Das Passwort wurde entfernt.", es="La contraseña se quitó.",
+    ru="Пароль снят.", pt="A senha foi removida.", ko="비밀번호를 없앴습니다.", fr="Le mot de passe a été retiré.")
+add(en="{0} was deleted.",
+    zh="{0} 已删除。", ja="{0} を削除しました。", de="{0} wurde gelöscht.", es="{0} se eliminó.",
+    ru="{0} удалён.", pt="{0} foi excluído.", ko="{0}를 삭제했습니다.", fr="{0} a été supprimé.")
 
 
 def only_once(texts):
