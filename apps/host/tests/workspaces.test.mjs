@@ -96,6 +96,27 @@ test('item 6: a workspace takes a colour and can be archived; anything else is r
   assert.equal((await host.call('GET', '/api/workspaces')).body.workspaces[0].color, undefined, 'clearing is saved too');
 });
 
+test('item 16: a project names the model, the mode and the tools its chats start with', async t => {
+  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const host = await start(t, s);
+  const model = { connectionId: 'c1', modelId: 'm1' };
+  const saved = await host.call('PATCH', '/api/workspaces/root', { defaults: { mode: 'plan', useTools: true, model } });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.body.defaults, { mode: 'plan', useTools: true, model });
+  assert.deepEqual((await host.call('GET', '/api/workspaces')).body.workspaces[0].defaults, saved.body.defaults, 'all three are saved');
+  const renamed = await host.call('PATCH', '/api/workspaces/root', { name: 'Mine' });
+  assert.deepEqual(renamed.body.defaults, saved.body.defaults, 'a rename keeps them');
+  assert.equal((await host.call('PATCH', '/api/workspaces/root', { defaults: { mode: 'nope' } })).status, 400);
+  const extra = await host.call('PATCH', '/api/workspaces/root', { defaults: { mode: 'plan', tipps: 1 } });
+  assert.equal(extra.status, 400);
+  assert.match(JSON.stringify(extra.body), /tipps/, 'a key it does not read is named');
+  assert.equal((await host.call('PATCH', '/api/workspaces/root', { defaults: { model: { connectionId: 'c1' } } })).status, 400);
+  const cleared = await host.call('PATCH', '/api/workspaces/root', { defaults: null });
+  assert.equal(cleared.status, 200);
+  assert.equal('defaults' in cleared.body, false, 'nothing chosen means nothing, not an empty object');
+  assert.equal('defaults' in (await host.call('GET', '/api/workspaces')).body.workspaces[0], false, 'clearing is saved too');
+});
+
 test('item 6: sharing writes the project chats into one file, and Git can be linked to the folder', async t => {
   const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
   const host = await start(t, s);

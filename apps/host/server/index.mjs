@@ -2450,6 +2450,36 @@ async function api(req, res, path, method, url) {
       if (body.archived === true) next.archived = true;
       else delete next.archived;
     }
+    /* What a chat opened in this project starts with (roadmap 16). The chat's own choice still wins, because these
+       are only the seed of a new chat. A key outside the three is refused by name, so a typo is not saved silently. */
+    if ('defaults' in body) {
+      const raw = body.defaults;
+      if (raw == null) delete next.defaults;
+      else if (typeof raw !== 'object' || Array.isArray(raw)) return error(res, 400, 'The project settings must be one object.');
+      else {
+        const allowed = ['model', 'mode', 'useTools'];
+        const extra = Object.keys(raw).find(k => !allowed.includes(k));
+        if (extra) return error(res, 400, `The project settings do not read "${extra}".`);
+        const modes = ['auto', 'manual', 'accept-edits', 'plan', 'bypass'];
+        const defaults = {};
+        if ('mode' in raw) {
+          if (typeof raw.mode !== 'string' || !modes.includes(raw.mode)) return error(res, 400, 'Choose one of the modes from the list.');
+          defaults.mode = raw.mode;
+        }
+        if ('useTools' in raw) {
+          if (typeof raw.useTools !== 'boolean') return error(res, 400, 'The tools choice must be true or false.');
+          defaults.useTools = raw.useTools;
+        }
+        if ('model' in raw && raw.model != null) {
+          const model = raw.model;
+          if (typeof model !== 'object' || Array.isArray(model) || typeof model.connectionId !== 'string' || typeof model.modelId !== 'string' || !model.connectionId || !model.modelId)
+            return error(res, 400, 'Choose a model from the list.');
+          defaults.model = { connectionId: model.connectionId.slice(0, 200), modelId: model.modelId.slice(0, 200) };
+        }
+        if (Object.keys(defaults).length) next.defaults = defaults;
+        else delete next.defaults;
+      }
+    }
     workspaces = workspaces.map((w, i) => (i === at ? next : w));
     saveWorkspaces();
     return json(res, 200, next);
