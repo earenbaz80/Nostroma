@@ -59,6 +59,7 @@
  "ui58": "Nostroma startet beim nächsten Öffnen als {0}. Schließe es und öffne es erneut.",
  "ui59": "Leer lassen: dann genügt ein Klick. Ab sechs Zeichen fragt jedes Starten danach.",
  "ui60": "Dieses Profil hinzufügen",
+ "ui61": "Anbieter filtern",
  "ui62": "Gemeinschaft",
  "ui63": "Community-Skills",
  "ui64": "Kopiert einen Ordner von GitHub in deinen Skill-Ordner. Ein Skill sind Anweisungen, die das Modell liest; hier läuft nichts von selbst.",
@@ -76,5 +77,14 @@
  "ui76": "Erweiterungen",
  "ui77": "Skill installiert",
  "ui78": "{0} steht jetzt in der Skill-Liste.",
- "ui79": "Geprüfte Liste von"
+ "ui79": "Geprüfte Liste von",
+ "ui80": "Aktuelles Passwort",
+ "ui81": "Passwort speichern",
+ "ui82": "Leer lassen, um das Passwort zu entfernen.",
+ "ui83": "Dieses Profil löschen",
+ "ui84": "{0} und seinen Ordner löschen?",
+ "ui85": "{0} wurde umbenannt.",
+ "ui86": "Das Passwort wurde geändert.",
+ "ui87": "Das Passwort wurde entfernt.",
+ "ui88": "{0} wurde gelöscht."
 }

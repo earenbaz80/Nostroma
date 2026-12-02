@@ -59,6 +59,7 @@
  "ui58": "Nostroma démarrera en tant que {0} à la prochaine ouverture. Fermez-la et rouvrez-la.",
  "ui59": "Laissez-la vide pour ouvrir d’un clic ; à partir de six caractères, elle est demandée à chaque démarrage.",
  "ui60": "Ajouter ce profil",
+ "ui61": "Filtrer les fournisseurs",
  "ui62": "Communauté",
  "ui63": "Skills de la communauté",
  "ui64": "Copie un dossier de GitHub dans votre dossier de skills. Une skill est un texte d’instructions que le modèle lit ; rien ici ne s’exécute tout seul.",
@@ -76,5 +77,14 @@
  "ui76": "Extensions",
  "ui77": "Skill installée",
  "ui78": "{0} est dans la liste des skills.",
- "ui79": "Liste vérifiée :"
+ "ui79": "Liste vérifiée :",
+ "ui80": "Mot de passe actuel",
+ "ui81": "Enregistrer le mot de passe",
+ "ui82": "Laissez vide pour retirer le mot de passe.",
+ "ui83": "Supprimer ce profil",
+ "ui84": "Supprimer {0} et son dossier ?",
+ "ui85": "{0} a été renommé.",
+ "ui86": "Le mot de passe a été modifié.",
+ "ui87": "Le mot de passe a été retiré.",
+ "ui88": "{0} a été supprimé."
 }

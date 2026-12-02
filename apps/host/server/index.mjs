@@ -1760,6 +1760,24 @@ async function api(req, res, path, method, url) {
       return json(res, 200, { ...chosen, ...store.PROFILES.describe(), next: true });
     } catch (e) { return error(res, 400, e.message); }
   }
+  if (path === '/api/profile/rename' && method === 'POST') {
+    const body = await readBody(req);
+    try { return json(res, 200, { ...store.PROFILES.rename(String(body.id ?? ''), body.name), ...store.PROFILES.describe() }); }
+    catch (e) { return error(res, 400, e.message); }
+  }
+  if (path === '/api/profile/password' && method === 'POST') {
+    const body = await readBody(req);
+    try {
+      const changed = store.PROFILES.setPassword(String(body.id ?? ''), { password: body.password, current: body.current });
+      if (!changed.ok) return error(res, 401, 'That password does not open that profile.');
+      return json(res, 200, { ...changed, ...store.PROFILES.describe() });
+    } catch (e) { return error(res, 400, e.message); }
+  }
+  if (path === '/api/profile/delete' && method === 'POST') {
+    const body = await readBody(req);
+    try { return json(res, 200, { ...store.PROFILES.remove(String(body.id ?? '')), ...store.PROFILES.describe() }); }
+    catch (e) { return error(res, 400, e.message); }
+  }
 
   if (path === '/api/setup' && method === 'GET') return json(res, 200, setupState());
   if (path === '/api/engine/first-run' && method === 'GET') {

@@ -13,10 +13,12 @@
  * or who opens the folders directly.
  */
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const DEFAULT_ID = 'default';
+/** The id a profile made here has (randomUUID); the default's is a word, and only a folder under profiles/ may be deleted. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The scrypt work for a new password: Node's defaults, named so the file says what made the hash. */
 const WORK = { N: 2 ** 14, r: 8, p: 1 };
 const KEY_BYTES = 32;
@@ -162,11 +164,23 @@ export function createProfiles({ root, now = () => new Date().toISOString(), tim
     return { ok: true };
   }
 
-  /** Adds a profile with its own folder, and an optional password. */
-  function create({ name, password } = {}) {
+  /** A name as the list keeps it, or the reason it cannot: trimmed, one space at a time, under MOST_NAME. */
+  function cleanName(name) {
     const clean = String(name ?? '').trim().replace(/\s+/g, ' ');
     if (!clean) throw new Error('Give the profile a name.');
     if (clean.length > MOST_NAME) throw new Error(`Keep the name under ${MOST_NAME} characters.`);
+    return clean;
+  }
+
+  const one = id => {
+    const profile = state.profiles.find(p => p.id === id);
+    if (!profile) throw new Error('That profile is not in this install.');
+    return profile;
+  };
+
+  /** Adds a profile with its own folder, and an optional password. */
+  function create({ name, password } = {}) {
+    const clean = cleanName(name);
     if (state.profiles.some(p => p.name.toLowerCase() === clean.toLowerCase())) throw new Error('Another profile already has that name.');
     const given = String(password ?? '');
     if (given && given.length < LEAST_PASSWORD) throw new Error(`Use at least ${LEAST_PASSWORD} characters, or leave the password empty.`);
@@ -175,6 +189,47 @@ export function createProfiles({ root, now = () => new Date().toISOString(), tim
     state.profiles.push(profile);
     save();
     return shown(profile);
+  }
+
+  /** Renames a profile; its folder and its password stay where they are. */
+  function rename(id, name) {
+    const profile = one(id);
+    const clean = cleanName(name);
+    if (state.profiles.some(p => p.id !== profile.id && p.name.toLowerCase() === clean.toLowerCase())) throw new Error('Another profile already has that name.');
+    profile.name = clean;
+    save();
+    return { ok: true, profile: shown(profile) };
+  }
+
+  /**
+   * Sets, changes or removes a profile's password; an empty one removes it. Another person's profile asks for the
+   * password it already has, and the one working now does not: this run was opened with it.
+   */
+  function setPassword(id, { password = '', current: given = '' } = {}) {
+    const profile = one(id);
+    const password_ = String(password ?? '');
+    if (password_ && password_.length < LEAST_PASSWORD) throw new Error(`Use at least ${LEAST_PASSWORD} characters, or leave the password empty.`);
+    const workingNow = profile.id === state.active && !locked();
+    if (profile.secret && !workingNow && !matchesPassword(profile.secret, String(given ?? ''))) return { ok: false };
+    if (password_) profile.secret = hashPassword(password_);
+    else delete profile.secret;
+    /* The run someone is in stays open: they just typed this password, and the next start is the one that asks. */
+    if (profile.id === state.active) unlocked = true;
+    forgetMisses(profile);
+    save();
+    return { ok: true, profile: shown(profile) };
+  }
+
+  /** Deletes a profile and its folder: never the default one, never the one working now, and only a folder made here. */
+  function remove(id) {
+    const profile = one(id);
+    if (profile.id === DEFAULT_ID) throw new Error('The default profile stays.');
+    if (profile.id === state.active) throw new Error('Choose another profile before deleting this one.');
+    if (!UUID.test(profile.id)) throw new Error('That profile has no folder of its own to delete.');
+    rmSync(join(root, 'profiles', profile.id), { recursive: true, force: true });
+    state.profiles = state.profiles.filter(p => p.id !== profile.id);
+    save();
+    return { ok: true };
   }
 
   /** Chooses who works the next time Nostroma opens; a protected profile needs its password first. */
@@ -189,5 +244,5 @@ export function createProfiles({ root, now = () => new Date().toISOString(), tim
     return { ok: true, profile: shown(profile) };
   }
 
-  return { file, list, home, locked, describe, unlock, create, choose };
+  return { file, list, home, locked, describe, unlock, create, rename, setPassword, remove, choose };
 }
