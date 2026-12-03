@@ -1,0 +1,188 @@
+import { useState } from 'react';
+import { Dialog } from './ui';
+import { tr } from '../lib/i18n';
+
+/**
+ * The app's own manual, opened from Settings.
+ *
+ * One row per thing a person can see or press: what it does, and how or when to
+ * use it. It is written for the screen it describes — the labels here are the
+ * same words the buttons carry — so it reads as an answer to \"what is this?\"
+ * rather than as a tour.
+ */
+type GuideItem = { name: string; text: string };
+type GuideSection = { id: string; title: string; intro?: string; items: GuideItem[] };
+
+const GUIDE: GuideSection[] = [
+  {
+    id: 'around', title: 'Getting around', intro: 'The frame every screen shares.', items: [
+      { name: 'Sidebar', text: 'The column on the left lists your workspaces, their chats, the task tree and the fixed destinations at its foot. The control at its top folds it into a rail of icons; the same rows stay, in the same order, with their names in a tooltip.' },
+      { name: 'New chat', text: 'Starts an empty conversation in the workspace you are in. It appears in the list under that workspace as soon as it has a message, and its title comes from what you asked.' },
+      { name: 'Search chats', text: 'The magnifier beside Workspaces opens a field that filters the chat list by title as you type. The × closes the field and brings the list back; Escape does the same.' },
+      { name: 'Workspace name', text: 'Click a workspace to fold or unfold its chats. The ⋯ beside it renames the workspace, starts a chat there, opens its project settings, shares its chats as Markdown, connects a Git remote, archives it, sets a colour, or removes it from the sidebar. Removing never deletes the folder or its files.' },
+      { name: 'Chat rows', text: 'Click a row to open that conversation. Right-click it, or use its ⋯, to rename, pin, archive or delete the chat. A focused row also answers the Delete key with the same confirmation. Archived chats stay findable with Show archived chats and can be unarchived from the same menu.' },
+      { name: 'Task tree', text: 'Under Workspaces, Task board and each scheduled task. The pencil opens a task for editing, the trash deletes it, and a clock beside a name means the task is switched off. A dot means it needs attention.' },
+      { name: 'Fixed destinations', text: 'Skills, Monitor, Models, Workbench, Settings and Profiles sit at the foot of the sidebar and never move away while the chats above scroll. Each one opens its screen or, for Workbench, the dock on the right.' },
+      { name: 'Model chip', text: 'The last row shows the loaded model, its quantisation and the engine state. Click it to open Models, where models are downloaded, loaded and unloaded.' },
+      { name: 'Command palette', text: 'Ctrl+K (Cmd+K on a Mac) opens one field over your chats, screens and actions. Start a line with > to search commands only, or with @ to search files in the workspace. Enter runs the highlighted row.' },
+      { name: 'Focus mode', text: 'Ctrl+Shift+F (Cmd+Shift+F) hides the sidebar, the bars and the readings so only the conversation and the message box remain. Escape, or the button at the corner, brings the rest back.' },
+      { name: 'Keyboard shortcuts', text: 'Ctrl+/ (Cmd+/) lists every binding. The same list can be edited in Settings, under Keyboard shortcuts, so a combination that clashes with another app can be changed.' },
+    ],
+  },
+  {
+    id: 'chat', title: 'Chat', intro: 'The conversation, the box you write in, and what the reply can carry.', items: [
+      { name: 'Message box', text: 'Type your message; Enter sends it and Shift+Enter starts a new line. What Enter does while an answer is still being written is chosen in Settings, under While an answer is being written.' },
+      { name: '+ (Add or open)', text: 'One menu for everything you can put beside a message: files or photos, a folder as the project to work in, a file to open in the preview, and the list of slash commands. Attachments show as chips above the box and are sent with your next message; the × on a chip removes it.' },
+      { name: 'Microphone', text: 'Dictates into the message box (Ctrl+Shift+D). It stops when you stop talking or press it again; the text lands where the cursor was.' },
+      { name: 'Mode', text: 'Build runs the tools the assistant needs. Plan asks for a written plan first, which you approve before anything runs. Bypass permissions runs connected tools without asking at each step — use it when you trust the task and want it to finish unattended.' },
+      { name: 'Skills', text: 'Which skills are switched on for automatic use. The number beside the name is how many are on; opening it lists each one with its own switch, so a skill can be turned off for one stretch of work without leaving the chat.' },
+      { name: 'Reasoning effort', text: 'How long the model may think before it answers, and the budget for that thinking. Off answers at once; higher efforts suit hard code and long plans. With an API model the provider’s own default is used instead.' },
+      { name: 'Model picker', text: 'Shows what will answer: a local model (Local) or an API model. Opening it lists the models that can answer now and a way to Models for the rest. Switching mid-chat changes who answers the next message; earlier replies stay as they were.' },
+      { name: 'Send and Stop', text: 'Send posts the message and its attachments. While an answer is being written the same button is Stop: it ends the reply where it is and keeps what has arrived. In a narrow window both buttons show only their icon, with the name in a tooltip.' },
+      { name: 'Slash commands', text: 'Typing / in the message box opens the commands the app understands, such as /compact to summarise an old conversation and /time-skip to try a change on a copy. The list filters as you type; Enter runs the highlighted one.' },
+      { name: 'Message actions', text: 'Hover a message for its actions. Copy takes the whole text. Ask again re-runs the last reply, replacing it. Continue asks for another turn from the newest reply. Quote carries a message into your next prompt. Branch from here copies the conversation up to that point into a new chat, leaving the original untouched. On your own message, Edit and ask again puts the text back in the box and re-sends it.' },
+      { name: 'Tool cards', text: 'Each call the assistant makes appears in the transcript with what it ran and what came back. In Manual mode a call that changes something waits for Approve or Deny; the card then shows the result in the same place, so the conversation reads in order.' },
+      { name: 'Plan cards', text: 'A reply that proposed a plan shows it as a card: the steps, what each one touches, and a button to start it. Starting a plan hands the steps to the same conversation, one after another.' },
+      { name: 'Chat tabs', text: 'Chats you open stay as tabs along the top. The ⋯ lists every open tab, and the × on a tab closes the tab, not the chat: the conversation stays in the sidebar.' },
+      { name: 'Workbench toggle', text: 'Opens the dock on the right. The badge on it counts errors the page in the dock hit, so a broken preview is visible without watching it.' },
+      { name: 'Theme switch', text: 'Switches between light and dark for the whole window. The full set of themes, including Matrix, Solarized and E-ink, is in Settings under Appearance.' },
+      { name: 'Chat options', text: 'The ⋯ at the right of the bar opens Response settings, the same sampling drawer as the model’s temperature and friends, and Download session log, which saves the whole conversation as a text file.' },
+      { name: 'Jump to latest', text: 'When you scroll up through a long answer a small button appears at the bottom; it returns to the newest message. It also signals when a reply finished while you were reading further up.' },
+      { name: 'Readings under the box', text: 'Three chips, each opened for its detail: the speed chip shows tokens per second and where the time went; the tokens chip shows what this chat has used in and out; the context chip shows how full the context window is, and offers Compact conversation once it is mostly full. They appear after the first reply, when there is something to measure.' },
+      { name: 'Subagents', text: 'The button beside the readings lists the helpers this conversation started and what state each is in. Opening it shows one row per helper; a failed one says why.' },
+      { name: 'General audit', text: 'Checks the app’s own state — models, storage, chats, the engine — and lists what needs attention with a link to the place that fixes it. It is a read-only check: nothing is changed by running it.' },
+      { name: 'Vitals', text: 'Live numbers from the engine: graphics card use, memory, temperature and tokens per second. They move while a reply is being written and rest when nothing is running.' },
+    ],
+  },
+  {
+    id: 'workbench', title: 'Workbench', intro: 'The dock on the right, opened from the sidebar or the chat’s own toggle.', items: [
+      { name: 'Live', text: 'The page or site the conversation is building, served from the project folder. Reload redraws it, and Following project keeps it on the file you are editing.' },
+      { name: 'Terminal', text: 'A shell that starts in the project folder. Commands run there, in the workspace, not in the app’s own folder, so build output and logs stay with the project.' },
+      { name: 'Browser', text: 'A browser inside the window: type an address, move back and forward, and open the page outside when it needs a full browser. Useful for checking a local preview at the address the project prints.' },
+      { name: 'Files', text: 'The workspace as a tree. Click a file to preview it beside the chat, Refresh files to read the folder again, and Add folder or Add from GitHub to bring another project in. The tree also marks files the assistant has changed.' },
+      { name: 'Resize and close', text: 'Drag the dock’s left edge to widen it; the width is remembered. The close control at its top puts it away, and the same toggle in the chat brings it back.' },
+    ],
+  },
+  {
+    id: 'models', title: 'Models', intro: 'What can answer, and how it gets here.', items: [
+      { name: 'Installed list', text: 'One row per model file on this computer, with its family, quantisation and size. The recommended row is the one that best fits this machine’s memory and is marked so; the reason is written on the row.' },
+      { name: 'Load', text: 'Reads the model into the graphics card and makes it the one that answers. Loading replaces whatever was loaded; the app asks first when the model is larger than the card and would spill into system memory.' },
+      { name: 'Unload', text: 'Frees the card without deleting the file. Do it when another program needs the memory; the model stays in the list and loads again in seconds.' },
+      { name: 'Too large', text: 'A model that cannot fit this card even with its spare memory. The row still offers a load so nothing is hidden, but it asks first and names the cost, because the reply will be slow rather than impossible.' },
+      { name: 'Downloads', text: 'Each download names its size and roughly how long it will take on this connection. A download can be paused and resumed; the file is checked when it finishes, and a partial file is not offered as a model.' },
+      { name: 'API models', text: 'Providers you added under Settings → Models appear here as models with an API mark. They answer without loading anything into the card, and they bill the provider’s account, not this machine.' },
+      { name: 'Model folder', text: 'Where model files live. It can be moved in Settings → Storage; the list follows the folder, so an external drive can hold the models and the app still sees them.' },
+    ],
+  },
+  {
+    id: 'engine', title: 'Engine and tuning', intro: 'The program that runs the model, and the settings it is started with.', items: [
+      { name: 'Native engine settings', text: 'The parameters this machine’s engine understands, grouped by what they affect (Responses, GPU and memory, Serving, Image reading, Tools, Recovery). Values left blank use the engine’s own defaults, and the ones that differ from the recommended set are counted at the top.' },
+      { name: 'Parameters, JSON, MCP tools', text: 'Three ways into the same settings: the labelled fields, the raw JSON for flags with no field, and the list of local programs and HTTP tool servers the engine may call. All three edit one configuration, so a change in one shows in the others.' },
+      { name: 'Search parameters', text: 'Filters the labelled fields by name or group. It narrows what is shown, never what is saved.' },
+      { name: 'Context size', text: 'How much of the conversation the model can hold at once. A larger window fits longer chats and takes more memory; a smaller one leaves memory for the model itself. The chat’s context chip reports against this number.' },
+      { name: 'GPU layers', text: 'How much of the model runs on the graphics card. All of it is fastest; fewer layers move part of the work to the processor and slow it down, which is the way to fit a model that is slightly too large.' },
+      { name: 'Saved settings', text: 'A named set of engine settings can be saved and applied again, so a fast configuration for one kind of work and a careful one for another do not have to be retyped.' },
+      { name: 'Restart engine', text: 'Stops and starts the engine with the settings as they are now. A model that was loaded is loaded again afterwards; the conversation is not touched.' },
+      { name: 'Engine install and update', text: 'The engine is installed for this machine’s graphics card, and updates are offered when a newer build exists. Until an engine is installed the app runs a simulated engine, labelled as such wherever it is used.' },
+    ],
+  },
+  {
+    id: 'skills', title: 'Skills', intro: 'Instructions the assistant applies by itself when your message matches.', items: [
+      { name: 'The list', text: 'One row per skill with its name, when it applies and how often it has been used. A skill that has never fired says so, which is the quickest way to spot one whose triggers are too narrow.' },
+      { name: 'Search skills', text: 'Filters the list by name and description as you type. It is a filter only: the skills themselves are unchanged by searching.' },
+      { name: 'Scope (Always / Here)', text: 'Always lets the skill apply in every workspace. Here narrows it to the workspace you are in, so a rule about this project’s conventions does not follow you into another project.' },
+      { name: 'New skill', text: 'Writes a skill here: a name, a description, the words or situations that should trigger it, and the instructions themselves. The instructions are what the model reads when it applies, so they are written as directions, not as a summary.' },
+      { name: 'Read instructions', text: 'Opens the skill’s own text in the row’s detail, so what will be applied can be read before it is trusted or edited.' },
+      { name: 'Add skill', text: 'Brings in a skill from a folder or a file on this computer, for skills written elsewhere. Community lists skills published for Nostroma and installs the one you pick.' },
+      { name: 'Editing and deleting', text: 'A skill can be edited at any time; the change applies from the next message. Deleting removes it from this computer only, and the confirmation says so before anything is removed.' },
+    ],
+  },
+  {
+    id: 'tasks', title: 'Tasks', intro: 'Work that runs on a schedule, with or without you watching.', items: [
+      { name: 'Board and list', text: 'The board groups tasks by what they need from you; the list is the same tasks in schedule order. Both open the same editor, so the view is a preference rather than a different set of tasks.' },
+      { name: 'New task', text: 'A task is a prompt, the folder it works in and when it runs. Writing it is the same as writing a message: say what done looks like, because nobody will be there to answer a question.' },
+      { name: 'Schedule', text: 'How often the task runs — once, hourly, daily or on chosen days. The summary beside the field says the next run in plain words, so a wrong timezone or an accidental every-minute shows before it is saved.' },
+      { name: 'Run now', text: 'Runs the task once, immediately, without changing its schedule. Useful to check a new task before leaving it to run on its own.' },
+      { name: 'Enable, edit, delete', text: 'A clock beside the task means it is switched off: it stays in the list but will not run. The pencil opens it for editing, and the trash deletes it after a confirmation. A task that is running must be stopped before it can be edited or deleted.' },
+      { name: 'Where results go', text: 'Each run is a chat of its own in the task’s workspace, so its transcript, files changed and errors stay together and can be read later like any other conversation.' },
+    ],
+  },
+  {
+    id: 'monitor', title: 'Monitor', intro: 'What the machine is doing while it answers.', items: [
+      { name: 'Live', text: 'The engine’s phase and progress for the reply being written, with tokens per second, time to first token and the context in use. When nothing runs it shows what is loaded instead of an empty graph.' },
+      { name: 'Hardware', text: 'Graphics card use, memory, temperature and the processor’s share of the work. A model spilling out of the card shows here as processor use during a reply, which is the usual reason a reply feels slow.' },
+      { name: 'Requests', text: 'Every request the engine served, with its client, endpoint, status, tokens in and out, speed and duration. The status filter narrows to All, Active, Done or Errors, and the field searches by client, model or request id. Sorting by time or duration is a click on the column.' },
+      { name: 'Cost', text: 'When an electricity price is set in Settings, the monitor adds what the graphics card has cost since the app started. Leave the price empty and the cost stays hidden.' },
+      { name: 'History and graphs', text: 'The small graphs keep the last minutes of load so a spike can be seen after it passed; hovering one reads the value at that moment.' },
+    ],
+  },
+  {
+    id: 'settings', title: 'Settings', intro: 'Every panel and what its fields decide. The search-free dialog opens from the sidebar’s Settings.', items: [
+      { name: 'Appearance → General: Language', text: 'The language of the interface and of the assistant’s own wording. It applies at once; a language whose catalog has not been fetched yet shows English until it arrives.' },
+      { name: 'Appearance → General: While an answer is being written', text: 'What Enter does when you send while a reply is still streaming. Wait leaves your text in the box; Send after the answer queues it; Interrupt stops the reply and sends yours now.' },
+      { name: 'Appearance → General: Sound when work finishes', text: 'A short sound when a long answer or a task finishes, so a slow job does not need watching. It is silent while the window is in front, unless you say otherwise.' },
+      { name: 'Appearance → General: Notify me when Nostroma needs an answer', text: 'A desktop notification when the assistant waits for an approval and Nostroma is in the background. It is what makes Manual mode usable while you work elsewhere.' },
+      { name: 'Appearance → General: Minimise to tray', text: 'Closing the window keeps Nostroma running, next to the clock. Quit from the tray menu stops it. The setting takes effect the next time the app starts.' },
+      { name: 'Appearance → General: App port', text: 'The port the window and the local address use. Leave it empty to let the app choose a free one (47831 when it is free). It takes effect on the next start, and changing it does not move your data.' },
+      { name: 'Appearance → General: Electricity price', text: 'The price of one kilowatt-hour, used to show what a reply cost to run. Leave it empty to hide the cost everywhere.' },
+      { name: 'Appearance → General: Keyboard shortcuts', text: 'Opens the binding editor. Each action can be given another combination, and a binding that clashes with an existing one is reported instead of silently winning.' },
+      { name: 'Appearance → Reading & focus: Font, Reading size, Spacing', text: 'The typeface, the size of the conversation text and how much air sits between lines. These change the conversation only; the interface keeps its own size.' },
+      { name: 'Appearance → Reading & focus: Interface size', text: 'Scales all controls, menus and labels. Use it on a large screen or when the window is far away; reading size stays separate so growing one does not grow everything.' },
+      { name: 'Appearance → Reading & focus: Appearance', text: 'The theme. System follows the computer; the named themes (Light, Dark, Matrix, Solarized, Norton Commander, E-ink) set it for Nostroma alone.' },
+      { name: 'Appearance → Reading & focus: Background', text: 'The wall behind the conversation: the app’s own, a picture from the wallpapers folder, or one you choose. A picture is copied into the app’s folder, so moving the original does not break it.' },
+      { name: 'Appearance → Reading & focus: Motion, Transparency', text: 'How much the interface animates, and whether surfaces are solid or let the wall through. Reduced motion also quiets the composer’s own transitions.' },
+      { name: 'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono', text: 'Focus reading is what focus mode leaves on screen. Show Nono hides or shows the assistant’s small companion, and Quiet Nono stops it from commenting while you work.' },
+      { name: 'Appearance: Reset', text: 'Reset defaults under a section returns the fields in that section to their shipped values. Reset all settings does the same for every appearance and behaviour setting, and the confirmation says exactly what it does and does not touch: chats, models and API keys stay.' },
+      { name: 'Models', text: 'The model connections, their keys and the model used by default. A key is stored on this computer and never shown again in full; replacing it is a paste over the mask.' },
+      { name: 'Tools', text: 'The local programs and HTTP servers the assistant may call as tools, each switched on or off. A tool reaches only the folders and addresses named in its own configuration.' },
+      { name: 'GitHub', text: 'A personal access token, so the assistant can read issues and open pull requests for a project linked to a repository. Without a token everything else works; only the GitHub actions are unavailable.' },
+      { name: 'Storage', text: 'Where models, chats and downloaded files live, how much room they take, and how to move them to another folder or drive. Moving copies first and switches over when the copy is complete.' },
+      { name: 'Engine', text: 'The installed engine, its backend and the update check. Installing for another graphics card, or reinstalling after a driver change, happens here.' },
+      { name: 'Server', text: 'The OpenAI-compatible address and key other apps use, the tunnel that exposes it beyond this computer, and the requests served. The address is copied with one click; the key can be shown and replaced.' },
+      { name: 'About', text: 'The versions of the app, the host and the engine, the update check, and the notes on what stays on this computer. The privacy notes say in plain words what leaves the machine: nothing, unless you use an API model or a tunnel.' },
+    ],
+  },
+  {
+    id: 'profiles', title: 'Profiles', intro: 'More than one person, or more than one way of working, on one install.', items: [
+      { name: 'What a profile holds', text: 'Its own chats, workspaces, settings and models, in its own folder. One profile’s work is not visible from another, which is what makes it useful for a shared computer or for separating work from personal projects.' },
+      { name: 'Switching', text: 'Choosing another profile takes effect the next time Nostroma starts: the app says so when you pick one, because the open windows still belong to the current profile.' },
+      { name: 'Password', text: 'A profile can be protected with a password. The host asks for it before it shows anything, so the lock is not a screen the page could skip. Forgetting it means the profile cannot be opened; there is no recovery.' },
+      { name: 'Delete', text: 'Removing a profile removes its folder with everything in it. The confirmation names the profile and what will go, and only profiles made here can be deleted; the default one cannot.' },
+    ],
+  },
+];
+
+export function AppGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const sections = GUIDE
+    .map(section => ({ ...section, items: section.items.filter(item => !q || `${item.name} ${item.text}`.toLowerCase().includes(q)) }))
+    .filter(section => section.items.length);
+  const count = sections.reduce((n, section) => n + section.items.length, 0);
+
+  return <Dialog open={open} wide title={tr("App guide")} onClose={onClose} className="appguide-dialog">
+    <div className="appguide">
+      <div className="appguide__head">
+        <p className="small muted appguide__intro">{tr("What every screen, button and option does, and how to use it. The names here are the words the buttons carry.")}</p>
+        <input className="st-input appguide__search" type="search" aria-label={tr("Search the guide")} placeholder={tr("Search the guide…")} value={query} onChange={e => setQuery(e.target.value)}/>
+        {q
+          ? <p className="xs muted" role="status">{tr(count === 1 ? '{0} entry matches.' : '{0} entries match.', [count])}</p>
+            : <nav className="appguide__index" aria-label={tr("Guide sections")}>{GUIDE.map(section =>
+                <button key={section.id} type="button" className="st-btn st-btn--ghost st-btn--sm" onClick={() => document.getElementById(`guide-${section.id}`)?.scrollIntoView({ block: 'start' })}>{tr(section.title)}</button>)}</nav>}
+      </div>
+      <div className="appguide__body">
+        {sections.map(section => <section className="appguide__section" id={`guide-${section.id}`} key={section.id}>
+          <h2 className="h3">{tr(section.title)}</h2>
+          {section.intro ? <p className="small muted">{tr(section.intro)}</p> : null}
+          <div className="st-card st-card--flush appguide__items">
+            {section.items.map(item => <div className="appguide__item" key={item.name}>
+              <strong>{tr(item.name)}</strong>
+              <span>{tr(item.text)}</span>
+            </div>)}
+          </div>
+        </section>)}
+        {count ? null : <p className="small muted">{tr("Nothing matches that search. Try a word from the button, such as “context”, “branch” or “shortcuts”.")}</p>}
+      </div>
+    </div>
+  </Dialog>;
+}

@@ -15,6 +15,9 @@ import './kit/components.css';
 import './app.css';
 
 import './annotation-fixes.css';
+
+// Settings → App guide: its own words, and the one place they are laid out.
+import './guide.css';
 import './monitor.css';
 import './time-skip.css';
 
