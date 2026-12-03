@@ -60,13 +60,24 @@
   position: relative;
   margin: 0;
   color: var(--ns-accent);
-  /* The drawing is one line of 47 characters wide: below the width its share of
-     the window gives it, it steps down a little at a time instead of running
-     under the frame, which is what cut the last letters on a narrow window. */
+  /* The drawing is one line of 47 characters, so its size is what fits between
+     the frame's padding at any window: the 24px the frame keeps from the screen's
+     edges, minus its padding on both sides, divided by 47 characters of about
+     .6em each, with room left for the rounding of a block glyph (which measured
+     up to .64em at some sizes). It used to fall to a floor of 8px as soon as the
+     window narrowed, which left the mark small in a wide frame. */
+  --boot-inner: calc(100vw - 24px - 2 * clamp(14px, 6vw, 40px));
   font-family: var(--ns-font-mono);
   font-weight: 500;
   line-height: 1.02;
-  font-size: min(clamp(8px, 1.35vw, 17px), max(5px, calc(3.4vw - 2px)));
+  /* A size that always fits, whatever the glyphs round to; BootScreen measures the
+     drawing and takes the rest of the room before the first paint. */
+  font-size: min(17px, calc(var(--boot-inner) / 31.5));
+  /* The box is the drawing, not the column: the coloured copies and their clipped
+     bands are cut to this box, and the frame is drawn around it. No max-width:
+     a cap here would clamp the box and leave the drawing overflowing it, which is
+     the one thing this line must not do. */
+  width: max-content;
   letter-spacing: 0;
   white-space: pre;
   text-shadow: 0 0 16px rgba(255, 176, 0, .28);
