@@ -42,7 +42,10 @@ const fail = (why) => {
  *  same failing restart the actionerror flow does, so the layout is read with the
  *  banner in it. A simulated host refuses first, so it needs a real one. */
 async function showRestartError(page) {
-  if (process.env.NOSTROMA_FLOW_RESTART_ERROR !== '1') return false;
+  if (process.env.NOSTROMA_FLOW_RESTART_ERROR !== '1') {
+    console.log('banner      : not asked for (NOSTROMA_FLOW_RESTART_ERROR is not 1)');
+    return false;
+  }
   // Only a real host can fail the restart: a simulated one refuses before it
   // reaches the host, so there is no failure to leave the banner.
   await page.keyboard.press('Meta+k');
@@ -51,7 +54,12 @@ async function showRestartError(page) {
   await page.waitForTimeout(500);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(2500);
-  return (await page.locator('.verror').count()) > 0;
+  if (!(await page.locator('.verror').count())) {
+    console.log('banner      : NOT raised — the restart did not fail here. A simulated host refuses it\n'
+      + '              before the host, so measure this against a real one (NOSTROMA_REAL_ENGINE=1, no model).');
+    return false;
+  }
+  return true;
 }
 
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
@@ -636,11 +644,12 @@ if (flow === 'turnnav') {
   const tall = await browser.newPage({ viewport: { width: 1512, height: 640 }, deviceScaleFactor: 1 });
   await tall.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await tall.waitForTimeout(1500);
-  const banner = await showRestartError(tall);
-  console.log('banner     :', banner ? JSON.stringify(await tall.evaluate(() => {
-    const b = document.querySelector('.verror');
-    return { height: Math.round(b.getBoundingClientRect().height) };
-  })) : 'not asked for (NOSTROMA_FLOW_RESTART_ERROR is not 1)');
+  if (await showRestartError(tall)) {
+    console.log('banner     :', JSON.stringify(await tall.evaluate(() => {
+      const b = document.querySelector('.verror');
+      return { height: Math.round(b.getBoundingClientRect().height) };
+    })));
+  }
   console.log('chat height:', await tall.evaluate(() => Math.round(document.querySelector('.main__body').getBoundingClientRect().height)));
   await tall.click(anchors.navigation.newChat);
   await tall.waitForTimeout(400);
@@ -814,12 +823,13 @@ if (flow === 'overlayresize') {
   await wide.waitForTimeout(7000);
   await wide.keyboard.press('Enter').catch(() => {});
   await wide.waitForTimeout(3500);
-  const banner = await showRestartError(wide);
-  console.log('banner at 1512:', banner ? JSON.stringify(await wide.evaluate(() => {
-    const b = document.querySelector('.verror');
-    return { height: Math.round(b.getBoundingClientRect().height),
-             label: b.textContent.replace(/\s+/g, ' ').trim().slice(0, 40) };
-  })) : 'not asked for (NOSTROMA_FLOW_RESTART_ERROR is not 1)');
+  if (await showRestartError(wide)) {
+    console.log('banner at 1512:', JSON.stringify(await wide.evaluate(() => {
+      const b = document.querySelector('.verror');
+      return { height: Math.round(b.getBoundingClientRect().height),
+               label: b.textContent.replace(/\s+/g, ' ').trim().slice(0, 40) };
+    })));
+  }
   await wide.locator(anchors.telemetry.chip('speed')).waitFor({ timeout: 60_000 }).catch(() => {});
   if (await wide.locator(anchors.telemetry.chip('speed')).count()) {
     await wide.click(anchors.telemetry.chip('speed'));
