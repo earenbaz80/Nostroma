@@ -51,6 +51,9 @@ export const anchors = {
     chip: name => `[data-telemetry="${name}"]`,
   },
   skills: {
+    // The search field beside the screen's own actions. Its placeholder ends in
+    // "…", so matching the copy missed it.
+    search: '.skills-header-search',
     // A field of the New/Edit skill dialog, by its own name instead of its place on the panel.
     field: name => `[data-skill-field="${name}"]`,
   },
