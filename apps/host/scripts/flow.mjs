@@ -31,6 +31,29 @@ const page = await browser.newPage({ viewport: { width: 1512, height: 1110 }, de
 
 const problems = [];
 
+/** A flow that measures a missing screen exits 0 anyway, so a surface it expects
+ *  is checked here: the message says what was missing and the flow fails. */
+const fail = (why) => {
+  console.error(`FAIL — ${why}`);
+  process.exit(1);
+};
+
+/** Opt-in for measuring the shell with the restart banner on screen: starts the
+ *  same failing restart the actionerror flow does, so the layout is read with the
+ *  banner in it. A simulated host refuses first, so it needs a real one. */
+async function showRestartError(page) {
+  if (process.env.NOSTROMA_FLOW_RESTART_ERROR !== '1') return false;
+  // Only a real host can fail the restart: a simulated one refuses before it
+  // reaches the host, so there is no failure to leave the banner.
+  await page.keyboard.press('Meta+k');
+  await page.waitForTimeout(400);
+  await page.keyboard.type('restart', { delay: 25 });
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(2500);
+  return (await page.locator('.verror').count()) > 0;
+}
+
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 page.on('console', (m) => {
   if (m.type() !== 'error') return;
@@ -613,6 +636,12 @@ if (flow === 'turnnav') {
   const tall = await browser.newPage({ viewport: { width: 1512, height: 640 }, deviceScaleFactor: 1 });
   await tall.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await tall.waitForTimeout(1500);
+  const banner = await showRestartError(tall);
+  console.log('banner     :', banner ? JSON.stringify(await tall.evaluate(() => {
+    const b = document.querySelector('.verror');
+    return { height: Math.round(b.getBoundingClientRect().height) };
+  })) : 'not asked for (NOSTROMA_FLOW_RESTART_ERROR is not 1)');
+  console.log('chat height:', await tall.evaluate(() => Math.round(document.querySelector('.main__body').getBoundingClientRect().height)));
   await tall.click(anchors.navigation.newChat);
   await tall.waitForTimeout(400);
   for (const m of ['first question about tides', 'second question about the moon', 'third question about wind']) {
@@ -785,16 +814,31 @@ if (flow === 'overlayresize') {
   await wide.waitForTimeout(7000);
   await wide.keyboard.press('Enter').catch(() => {});
   await wide.waitForTimeout(3500);
+  const banner = await showRestartError(wide);
+  console.log('banner at 1512:', banner ? JSON.stringify(await wide.evaluate(() => {
+    const b = document.querySelector('.verror');
+    return { height: Math.round(b.getBoundingClientRect().height),
+             label: b.textContent.replace(/\s+/g, ' ').trim().slice(0, 40) };
+  })) : 'not asked for (NOSTROMA_FLOW_RESTART_ERROR is not 1)');
   await wide.locator(anchors.telemetry.chip('speed')).waitFor({ timeout: 60_000 }).catch(() => {});
-  await wide.click(anchors.telemetry.chip('speed'));
-  await wide.waitForTimeout(500);
+  if (await wide.locator(anchors.telemetry.chip('speed')).count()) {
+    await wide.click(anchors.telemetry.chip('speed'));
+    await wide.waitForTimeout(500);
+  } else {
+    console.log('at 1512 : {"present":false} <- no chip to measure');
+  }
 
   const read = () => wide.evaluate(() => {
     const el = document.querySelector('.telepop');
-    if (!el) return { present: false };
+    const t = document.querySelector('textarea');
+    const top = t ? Math.round(t.getBoundingClientRect().top) : null;
+    const b = document.querySelector('.verror');
+    const bannerBottom = b ? Math.round(b.getBoundingClientRect().bottom) : null;
+    if (!el) return { present: false, composerTop: top, bannerBottom };
     const r = el.getBoundingClientRect();
     return { present: true, right: Math.round(r.right), vw: window.innerWidth,
-             offscreen: r.right > window.innerWidth + 2 || r.left < -2 };
+             offscreen: r.right > window.innerWidth + 2 || r.left < -2, composerTop: top,
+             top: Math.round(r.top), bannerBottom };
   });
   console.log('at 1512 :', JSON.stringify(await read()));
   for (const w of [1100, 900]) {
@@ -1037,20 +1081,26 @@ if (flow === 'actionerror') {
 
     const inline = () => page.evaluate(() =>
       document.querySelector('.verror')?.textContent.replace(/\s+/g, ' ').trim().slice(0, 160) ?? null);
-    console.log('inline error  :', JSON.stringify(await inline()));
+    const banner = await inline();
+    console.log('inline error  :', JSON.stringify(banner));
     const toasts = await page.evaluate(() => [...document.querySelectorAll('.st-toast')]
       .map((t) => t.textContent.replace(/\s+/g, ' ').trim().slice(0, 120)));
     console.log('toasts        :', JSON.stringify(toasts),
       toasts.length ? '<- the failure is said twice' : '<- the banner carries it, nothing repeats it');
 
+    // A failed restart that leaves no surface, or a surface without its retry,
+    // must not pass as a measurement of it.
+    if (!banner) fail('the banner did not appear: the failed restart left no notice on screen');
+    if (!/Restart failed/.test(banner)) fail(`the banner did not name the restart: ${banner}`);
+    if (toasts.some((t) => /Restart failed/.test(t))) fail('the restart toast came back and repeats the banner');
+    if (!(await page.locator('.verror button').count())) fail('the banner offers no retry');
+
     // the retry belongs to the surface that failed, and it fails again
-    if (await page.locator('.verror button').count()) {
-      await page.click('.verror button');
-      await page.waitForTimeout(2500);
-      console.log('after retry   :', JSON.stringify(await inline()));
-    } else {
-      console.log('no retry      : the failure has no surface to retry from');
-    }
+    await page.click('.verror button');
+    await page.waitForTimeout(2500);
+    const retried = await inline();
+    console.log('after retry   :', JSON.stringify(retried));
+    if (!retried) fail('the retry cleared the notice while the restart still fails');
     await shot('220-action-error');
   }
 }
