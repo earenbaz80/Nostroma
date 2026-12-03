@@ -33,8 +33,12 @@ const problems = [];
 
 /** A flow that measures a missing screen exits 0 anyway, so a surface it expects
  *  is checked here: the message says what was missing and the flow fails. */
-const fail = (why) => {
+const fail = async (why) => {
   console.error(`FAIL — ${why}`);
+  /* Playwright starts Chromium as a child of this process, and on Windows those
+     children outlive process.exit: a red flow left a browser running. Close it
+     first, then report the failure. */
+  await browser.close().catch(() => {});
   process.exit(1);
 };
 
@@ -1100,17 +1104,17 @@ if (flow === 'actionerror') {
 
     // A failed restart that leaves no surface, or a surface without its retry,
     // must not pass as a measurement of it.
-    if (!banner) fail('the banner did not appear: the failed restart left no notice on screen');
-    if (!/Restart failed/.test(banner)) fail(`the banner did not name the restart: ${banner}`);
-    if (toasts.some((t) => /Restart failed/.test(t))) fail('the restart toast came back and repeats the banner');
-    if (!(await page.locator('.verror button').count())) fail('the banner offers no retry');
+    if (!banner) await fail('the banner did not appear: the failed restart left no notice on screen');
+    if (!/Restart failed/.test(banner)) await fail(`the banner did not name the restart: ${banner}`);
+    if (toasts.some((t) => /Restart failed/.test(t))) await fail('the restart toast came back and repeats the banner');
+    if (!(await page.locator('.verror button').count())) await fail('the banner offers no retry');
 
     // the retry belongs to the surface that failed, and it fails again
     await page.click('.verror button');
     await page.waitForTimeout(2500);
     const retried = await inline();
     console.log('after retry   :', JSON.stringify(retried));
-    if (!retried) fail('the retry cleared the notice while the restart still fails');
+    if (!retried) await fail('the retry cleared the notice while the restart still fails');
     await shot('220-action-error');
   }
 }
