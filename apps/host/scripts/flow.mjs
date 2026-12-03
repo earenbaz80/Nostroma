@@ -688,7 +688,9 @@ if (flow === 'dismissal') {
   for (const [name, open] of [
     ['palette', async () => { await blur(); await tall.keyboard.press('Meta+k'); }],
     ['shortcuts', async () => { await blur(); await tall.keyboard.press('?'); }],
-    ['telepop', async () => { await tall.click(anchors.telemetry.chip('speed')); }],
+    /* A finished reply is what draws the speed chip; a short wait leaves the
+       strip with its context chip only, and nothing to open. */
+    ['telepop', async () => { await tall.locator(anchors.telemetry.chip('speed')).waitFor({ timeout: 60_000 }).catch(() => {}); await tall.click(anchors.telemetry.chip('speed')); }],
   ]) {
     const out = [];
     for (const [how, act] of [
@@ -1038,6 +1040,7 @@ if (flow === 'overlayresize') {
   await wide.waitForTimeout(7000);
   await wide.keyboard.press('Enter').catch(() => {});
   await wide.waitForTimeout(3500);
+  await wide.locator(anchors.telemetry.chip('speed')).waitFor({ timeout: 60_000 }).catch(() => {});
   await wide.click(anchors.telemetry.chip('speed'));
   await wide.waitForTimeout(500);
 
@@ -1757,6 +1760,9 @@ if (flow === 'telemetry') {
   await page.keyboard.press('Enter');
   await page.waitForTimeout(7000);
 
+  /* The strip shows the context chip alone until a reply has finished, so wait
+     for the session chip instead of assuming these waits are long enough. */
+  await page.locator(anchors.telemetry.chip('speed')).waitFor({ timeout: 90_000 }).catch(() => {});
   const chips = await page.locator(anchors.telemetry.all).count();
   console.log('telemetry chips:', chips);
   const titles = ['Session statistics', 'Token usage', 'Context'];
@@ -1773,7 +1779,7 @@ if (flow === 'telemetry') {
     const gone = await page.locator('.telepop').count();
     if (gone !== 0) console.log(`  WARNING: ${titles[i]} did not close on Escape`);
   }
-  await page.click('button[title="Switch to dark"]');
+  await page.click(anchors.chrome.theme);
   await page.waitForTimeout(500);
   await page.locator(anchors.telemetry.chip('context')).click();
   await page.waitForTimeout(450);
@@ -1859,7 +1865,7 @@ if (flow.startsWith('tour')) {
   const prefix = process.argv[3] ?? 'tour';
   // tour-dark flips the theme first so both palettes are captured from one run.
   if (flow === 'tour-dark') {
-    await page.click('button[title="Switch to dark"]');
+    await page.click(anchors.chrome.theme);
     await page.waitForTimeout(600);
   }
   const routes = ['launch', 'chat', 'models', 'tuning', 'serving', 'monitor', 'workspace', 'skills', 'settings'];
