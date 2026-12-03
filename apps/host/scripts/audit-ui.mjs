@@ -113,6 +113,14 @@ const BLUR_ALLOWED = new Set([
 ]);
 
 /**
+ * Surfaces whose type size is measured from a CSS variable instead of a scale
+ * step. The Boot drawing is scaled to its own box (`--boot-inner`, read from the
+ * rendered marks), so no fixed step fits it: `min()` there is the size the
+ * drawing needs, and it still resolves to a var. Anything else uses the scale.
+ */
+const MEASURED_SIZE = new Set(['.boot__name']);
+
+/**
  * Surfaces that genuinely float above the page, and so may carry an elevation
  * shadow. A card sitting on the page background does not float: its shadow only
  * added a second edge next to the hairline.
@@ -223,7 +231,8 @@ function scanStylesheet(file, css) {
         }
       }
     }
-    if (prop === 'font-size' && !value.startsWith('var(') && !value.includes('clamp') && !KIT_SCALES.fontSize.has(value)) {
+    if (prop === 'font-size' && !value.startsWith('var(') && !value.includes('clamp') && !KIT_SCALES.fontSize.has(value)
+        && !(MEASURED_SIZE.has(selectorForLine) && value.includes('var('))) {
       fail(file, n, `off-scale font-size "${value}" in ${selectorForLine}`);
     }
     /* The `font` shorthand hides a size from the check above: workbench.css's
@@ -515,6 +524,7 @@ const keyframes = (css.match(/@keyframes/g) ?? []).length;
 notes.push(`keyframes: ${keyframes} across ${APP_SHEETS.length} sheets`);
 notes.push(`materials: ${BLUR_ALLOWED.size} approved surfaces, all token-gated`);
 notes.push(`elevation: ${ELEVATION_ALLOWED.size} floating surfaces, ${(css.match(/var\(--ns-sh-(card|bar|pop)\)/g) ?? []).length} shadow uses`);
+notes.push(`measured sizes: ${MEASURED_SIZE.size} surface${MEASURED_SIZE.size === 1 ? '' : 's'}, each sized from a var`);
 notes.push(`capsules: ${CAPSULE_CONTROLS.length}/${CAPSULE_CONTROLS.length} controls, surfaces untouched`);
 notes.push(`icons: ${referenced.size} referenced, all present in a ${symbols.size}-symbol sprite`);
 notes.push(`dropdowns: no native <select> in src/`);
