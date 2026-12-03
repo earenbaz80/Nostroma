@@ -630,6 +630,26 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 .subagents-overview-summary { padding:8px 0 12px; }
 @container chat-controls (max-width:560px) { .chat-agents__label { display:none; } }
 @container chat-controls (max-width:460px) { .chat-toolbar__conversation .chat-model-badge { max-width:112px; } }
+/* A narrow chat column: the controls that carry a word beside their icon keep
+   the icon and drop the word — their title says what they are — so the bar
+   stays on one line instead of wrapping under the message box and crowding it.
+   The mode keeps its word: it has no icon of its own. */
+/* The container is the column that holds the box and the readings row under it:
+   the foot is a sibling of the message box, not inside it. */
+.composer__inner { container-type:inline-size; container-name:composer-box; }
+@container composer-box (max-width:700px) {
+  .st-composer__bar .composer-choice:not(.composer-mode) .composer-choice__label,
+  .st-composer__bar .chat-model-picker > span,
+  .st-composer__bar .st-btn__label { display:none; }
+  .st-composer__bar > .st-btn:has(> .st-btn__label) { width:32px; min-width:32px; padding-inline:0; }
+  .st-composer__bar .composer-choice { padding-inline:6px; }
+  /* The readings row: the audit's word and the subagents' go, so the numbers
+     and their own controls still share one line. */
+  .chat-audit__label { display:none; }
+  .chat-audit { padding-inline:4px; }
+  .composer__foot .chat-agents__label { display:none; }
+}
+@container chat-controls (max-width:560px) { .chat-workbench-toggle > span { display:none; } }
 .chat-toolbar__previews { container-type:inline-size; container-name:preview-toolbar; }
 .preview-file-actions__inline { display:flex; align-items:center; gap:2px; }
 .preview-file-actions__more { display:none; }

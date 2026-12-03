@@ -47,7 +47,7 @@ export function ChatSkills() {
 
     const on = skills?.filter(s => s.enabled).length ?? null;
     return <>
-    <button ref={trigger} className="composer-choice composer-skills" title={tr('Skills')} aria-label={tr('Skills')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)}><Icon name="skills" size={16}/><span>{tr('Skills')}{on === null ? '' : ` · ${on}`}</span><Icon name="chevron" size={13}/></button>
+    <button ref={trigger} className="composer-choice composer-skills" title={tr('Skills')} aria-label={tr('Skills')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)}><Icon name="skills" size={16}/><span className="composer-choice__label">{tr('Skills')}{on === null ? '' : ` · ${on}`}</span><Icon name="chevron" size={13}/></button>
     {tr(open ? <FloatingMenu anchor={trigger.current} title={tr('Skills')} width={350} onClose={() => setOpen(false)}>
       <p className="composer-menu-heading">{tr('Nostroma applies the skills that match your message. This switches each one on or off everywhere.')}</p>
       {tr(error ? <p className="small inline-error">{tr(error)}</p> : null)}
