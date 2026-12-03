@@ -758,7 +758,7 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
           <div className="st-composer__bar">
             <ComposerControls draft={draft} onDraft={setDraft} session={session} onPreview={onPreview} streaming={streaming} onSlash={() => { setSlashDismissed(false); setSlashOpen(true); requestAnimationFrame(() => textareaRef.current?.focus()); }} onError={setFileError} onAttach={(name, text) => { setDraft(`${draft}${draft ? '\n\n' : ''}Attached ${name}\n\n${text}`); requestAnimationFrame(() => textareaRef.current?.focus()); }}/>
             <ChatModelPicker/>
-            {tr(streaming ? (<Btn variant="secondary" size="sm" icon="stop" onClick={stopStreaming}>{tr("Stop")}</Btn>) : (<Btn variant="primary" size="sm" icon="send" disabled={(!draft.trim() && !photos.length) || draft.trim() === '/' || (!canChat && timeSkipPrompt(draft) === null)} onClick={onSubmit}>{tr("Send")}</Btn>))}
+            {tr(streaming ? (<Btn variant="secondary" size="sm" icon="stop" title={tr("Stop")} aria-label={tr("Stop")} onClick={stopStreaming}><span className="st-btn__label">{tr("Stop")}</span></Btn>) : (<Btn variant="primary" size="sm" icon="send" title={tr("Send")} aria-label={tr("Send")} disabled={(!draft.trim() && !photos.length) || draft.trim() === '/' || (!canChat && timeSkipPrompt(draft) === null)} onClick={onSubmit}><span className="st-btn__label">{tr("Send")}</span></Btn>))}
           </div>
         </div>
         {tr(streaming && draft.trim() && whileBusy !== 'wait' ? <p className="xs muted composer__busy-hint" role="status">{tr(whileBusy === 'queue' ? "Enter sends it when the answer is done." : "Enter stops the answer here and sends it now.")}</p> : null)}
@@ -769,7 +769,7 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
             rather than on a line of its own under the composer. */}
         {tr(<div className="composer__foot">
           <ChatTelemetry session={session}/>
-          <div className="composer__tail"><button type="button" className="chat-audit" onClick={onAudit}><Icon name="shield" size={13}/>{tr("General audit")}</button><Vitals/></div>
+          <div className="composer__tail"><button type="button" className="chat-audit" title={tr("General audit")} aria-label={tr("General audit")} onClick={onAudit}><Icon name="shield" size={13}/><span className="chat-audit__label">{tr("General audit")}</span></button><Vitals/></div>
         </div>)}
         </div>
       </div>
