@@ -133,19 +133,25 @@ class PortableTools(unittest.TestCase):
     """CMake and Ninja a portable copy provides go first on PATH, without being added twice."""
 
     def test_a_portable_tool_is_put_first(self):
+        # A folder without a drive letter: on POSIX os.pathsep is ":", which would
+        # split "D:/tools" into two entries and make this test fail on Linux/macOS.
+        portable = Path("portable-tools")
+        on_path = "on-path"
+
         def found(names, tools):
-            return Path("D:/tools") / ("cmake.exe" if names[0].startswith("cmake") else "ninja.exe")
+            return portable / ("cmake.exe" if names[0].startswith("cmake") else "ninja.exe")
 
         with mock.patch.object(B.toolchain_windows, "find_tool", side_effect=found):
-            env = B.with_portable_tools({"PATH": r"C:\Windows"})
-        self.assertTrue(env["PATH"].startswith(str(Path("D:/tools")) + os.pathsep))
-        self.assertTrue(env["PATH"].endswith(r"C:\Windows"))
+            env = B.with_portable_tools({"PATH": on_path})
+        self.assertTrue(env["PATH"].startswith(str(portable) + os.pathsep))
+        self.assertTrue(env["PATH"].endswith(on_path))
         self.assertEqual(len(env["PATH"].split(os.pathsep)), 2)      # one folder, added once, for both tools
 
     def test_a_tool_already_on_path_is_left_alone(self):
-        with mock.patch.object(B.toolchain_windows, "find_tool", return_value=Path("C:/Windows/cmake.exe")):
-            env = B.with_portable_tools({"PATH": "C:" + os.sep + "Windows"})
-        self.assertEqual(env["PATH"], "C:" + os.sep + "Windows")
+        portable = Path("portable-tools")
+        with mock.patch.object(B.toolchain_windows, "find_tool", return_value=portable / "cmake.exe"):
+            env = B.with_portable_tools({"PATH": str(portable)})
+        self.assertEqual(env["PATH"], str(portable))
 
 
 if __name__ == "__main__":
