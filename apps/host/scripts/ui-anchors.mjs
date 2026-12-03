@@ -17,6 +17,17 @@ export const anchors = {
     root: 'aside.nav',
     compactOpen: '.mobile-bar button:first-of-type',
     newChat: 'aside.nav .nav-new',
+    // A chat's own row, and its title. The task tree above it renders the board
+    // and its tasks with the same `.navsession` classes, so a bare `.navsession`
+    // is the board's row: right-clicking it opens no chat menu.
+    chatRow: '.ws__session:not(.task-tree-row) .navsession',
+    chatTitle: '.ws__session:not(.task-tree-row) .navsession__title',
+    // The field the sidebar's search toggle opens.
+    chatSearch: '.nav-search input',
+  },
+  chrome: {
+    // The light/dark switch in the chat's own top bar.
+    theme: '.theme-switch',
   },
   toast: {
     region: '.st-toasts',
