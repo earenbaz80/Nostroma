@@ -594,11 +594,11 @@ if (flow === 'archive') {
     await page.keyboard.press('Enter').catch(() => {});
     await page.waitForTimeout(3200);
   }
-  const rows = () => page.evaluate(() =>
-    [...document.querySelectorAll('.navsession__title')].map((t) => t.textContent));
+  const rows = () => page.evaluate((sel) =>
+    [...document.querySelectorAll(sel)].map((t) => t.textContent), anchors.navigation.chatTitle);
   console.log('before        :', JSON.stringify(await rows()));
 
-  await page.click('.navsession >> nth=0', { button: 'right' });
+  await page.click(`${anchors.navigation.chatRow} >> nth=0`, { button: 'right' });
   await page.waitForTimeout(500);
   console.log('menu          :', JSON.stringify(await page.evaluate(() =>
     [...document.querySelectorAll('.menu__item')].map((i) => i.textContent.trim()))));
@@ -613,7 +613,7 @@ if (flow === 'archive') {
     b?.click();
   });
   await page.waitForTimeout(500);
-  await page.fill('input[placeholder="Search conversations"]', 'archive me');
+  await page.fill(anchors.navigation.chatSearch, 'archive me');
   await page.waitForTimeout(700);
   console.log('found by search:', JSON.stringify(await rows()), '<- archived stays findable');
   await shot('490-archive');
@@ -1573,10 +1573,10 @@ if (flow === 'sessionmenu') {
     await page.keyboard.press('Enter');
     await page.waitForTimeout(3200);
   }
-  const count = () => page.locator('.navsession').count();
+  const count = () => page.locator(anchors.navigation.chatRow).count();
   console.log('sessions:', await count());
 
-  await page.click('.navsession >> nth=0', { button: 'right' });
+  await page.click(`${anchors.navigation.chatRow} >> nth=0`, { button: 'right' });
   await page.waitForTimeout(400);
   console.log('menu:', JSON.stringify(await page.evaluate(() =>
     [...document.querySelectorAll('.menu__item')].map((i) => i.textContent.trim()))));
@@ -1661,14 +1661,15 @@ if (flow === 'sidebar') {
     await page.keyboard.press('Enter');
     await page.waitForTimeout(3200);
   }
-  const titles = () => page.evaluate(() =>
-    [...document.querySelectorAll('.navsession__title')].map((e) => e.textContent));
+  const titles = () => page.evaluate((sel) =>
+    [...document.querySelectorAll(sel)].map((e) => e.textContent), anchors.navigation.chatTitle);
   console.log('newest first :', JSON.stringify(await titles()));
 
-  await page.evaluate(() => {
-    const rows = [...document.querySelectorAll('.ws__session')];
-    rows[rows.length - 1].querySelector('.ws__pin').click();
-  });
+  /* Pin lives in the row's own menu now: the row had a separate pin button. */
+  await page.click(`${anchors.navigation.chatRow} >> nth=-1`, { button: 'right' });
+  await page.waitForTimeout(400);
+  await page.getByRole('menuitem', { name: 'Pin' }).click();
+  await page.waitForTimeout(450);
   await page.waitForTimeout(450);
   console.log('after pinning:', JSON.stringify(await titles()));
 
