@@ -3,7 +3,7 @@
  * Runs every recorded flow and reports which ones fail.
  *
  *   node scripts/flows.mjs            all flows
- *   node scripts/flows.mjs chat rail  only these
+ *   node scripts/flows.mjs chat unread  only these
  *   node scripts/flows.mjs --url http://127.0.0.1:8811 chat   against an app already running
  *   node scripts/flows.mjs --no-build                         skip the build
  *
