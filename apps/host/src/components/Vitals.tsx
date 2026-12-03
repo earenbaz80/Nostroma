@@ -2,26 +2,21 @@
  * The vitals strip: what this computer is doing while the conversation goes on.
  *
  * CPU load, the graphics card and system RAM come from the readings the engine
- * already publishes — nothing here measures or polls anything — and each skill
- * that is on gets its own glyph, so a row of them says what will apply at a
- * glance. It sits at the right of the composer's foot, after the audit, and
- * folds down to one chip so the conversation keeps the room. The fold is
- * remembered.
+ * already publishes — nothing here measures or polls anything. It sits at the
+ * right of the composer's foot, after the audit, and folds down to one chip so
+ * the conversation keeps the room. The fold is remembered.
+ *
+ * It used to carry a glyph per skill that was on, at the end of the row. They
+ * were a row of icons nobody could name next to the numbers, and they crowded
+ * the right end of the composer; the Skills menu in the composer already says
+ * which ones are on.
  */
 import { tr } from '../lib/i18n';
 import { useEffect, useState } from 'react';
-import { api } from '../lib/client';
 import { useNative } from '../lib/native';
-import { go } from '../lib/store';
 import { Icon, type IconName } from './ui';
-import type { Skill } from '../lib/types';
 
 const STORE_KEY = 'nostroma.vitals.folded.v1';
-
-/* One glyph per skill, so a row of glyphs says which skills are on. A single
-   icon for every skill (the `skills` mark) said nothing at all; that mark is
-   only the fallback for a set wider than the palette. */
-const GLYPHS: IconName[] = ['bolt', 'tool', 'search', 'branch', 'shield', 'image', 'models', 'engine', 'cpu', 'experts', 'gauge', 'memory', 'file', 'link', 'clock', 'thinking'];
 
 type Hardware = { cpu_pct?: number; ram_used?: number; ram_total?: number; gpus?: { util?: number }[] };
 type Readings = { cpu: number | null; gpu: number | null; ram: number | null; ramTotal: number | null };
@@ -77,27 +72,12 @@ function Reading({ name, icon, label, value, percent, note }: {
 export function Vitals() {
     const native = useNative();
     const [isFolded, setFolded] = useState(folded);
-    const [skills, setSkills] = useState<Skill[] | null>(null);
-
-    /* Read again whenever the window comes back: a skill can be switched on in
-       Settings while this chat stays open. */
-    useEffect(() => {
-        let live = true;
-        const look = () => api.get<Skill[]>('/api/skills').then(list => { if (live) setSkills(Array.isArray(list) ? list : []); }, () => { if (live) setSkills([]); });
-        void look();
-        const again = () => void look();
-        window.addEventListener('focus', again);
-        return () => { live = false; window.removeEventListener('focus', again); };
-    }, []);
 
     useEffect(() => {
         try { localStorage.setItem(STORE_KEY, isFolded ? '1' : '0'); } catch { /* storage is optional */ }
     }, [isFolded]);
 
     const readings = read(native);
-    /* Sorted, so the same two skills keep the same two glyphs between windows,
-       and the order here is the order they were given. */
-    const on = (skills ?? []).filter(skill => skill.enabled).sort((a, b) => a.id.localeCompare(b.id));
     const cards = native?.hardware?.gpus.length ?? native?.instances.reduce((most, one) => Math.max(most, one.gpus.length), 0);
     const cpu = share(readings.cpu), gpu = share(readings.gpu);
     const ramPct = readings.ram !== null && readings.ramTotal ? share((readings.ram / readings.ramTotal) * 100) : null;
@@ -112,22 +92,12 @@ export function Vitals() {
     ><Icon name="chevron" size={12} /></button>;
 
     if (isFolded)
-        return <div className="vitals" data-folded="true">{fold}<span className="vitals__folded">{tr('Vitals')}</span>{on.length ? <span className="vitals__dot" aria-hidden="true" /> : null}</div>;
+        return <div className="vitals" data-folded="true">{fold}<span className="vitals__folded">{tr('Vitals')}</span></div>;
 
     return <div className="vitals" aria-label={tr('This computer')} role="group">
         {fold}
         <Reading name="cpu" icon="cpu" label={tr('CPU load')} value={readings.cpu === null ? '—' : `${Math.round(readings.cpu)}%`} percent={cpu} note={readings.cpu === null ? tr('Not reported') : tr('{0}% now', [Math.round(readings.cpu)])} />
         <Reading name="gpu" icon="gpu" label={tr(cards === 1 ? 'Graphics card' : 'Graphics cards')} value={readings.gpu === null ? '—' : `${Math.round(readings.gpu)}%`} percent={gpu} note={readings.gpu === null ? tr('Not reported') : tr('{0}% on average', [Math.round(readings.gpu)])} />
         <Reading name="ram" icon="memory" label={tr('System RAM')} value={readings.ram === null ? '—' : tr('{0} / {1} GB', [readings.ram.toFixed(1), readings.ramTotal === null ? '—' : readings.ramTotal.toFixed(1)])} percent={ramPct} note={ramPct === null ? tr('Not reported') : tr('{0}% in use', [Math.round(ramPct)])} />
-        {on.length ? <span className="vitals__skills" role="group" aria-label={tr('Skills that are on')}>
-            {on.map((skill, at) => <button
-                key={skill.id}
-                type="button"
-                className="vitals__skill"
-                title={tr('{0} is on', [skill.name])}
-                aria-label={tr('{0} is on', [skill.name])}
-                onClick={() => go('skills')}
-            ><Icon name={GLYPHS[at % GLYPHS.length]} size={13} /></button>)}
-        </span> : null}
     </div>;
 }
