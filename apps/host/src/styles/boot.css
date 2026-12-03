@@ -1,11 +1,12 @@
 /* ============================================================================
    Boot — the start's own window
    ----------------------------------------------------------------------------
-   A full window over the shell while the host answers: the name resolving out of
-   noise, a line of what it is doing, and the way out of it. It is the CRT at its
+   A full window over the shell while the host answers: the name drawn in blocks,
+   a line of what it is doing, and the way out of it. It is the CRT at its
    dimmest, drawn flat from the palette — a frame around the mark, not a picture
-   behind it — and its only motion is the fade out, so it neither loops nor
-   animates a layout while it waits.
+   behind it. The glitch on the name is the only thing that moves while the host
+   is asked, it plays three times and stops, and nothing here loops or animates a
+   layout; after it, the fade out is the last motion.
    ========================================================================== */
 
 .boot {
@@ -32,7 +33,11 @@
   display: grid;
   gap: 10px;
   justify-items: center;
-  padding: 28px 40px;
+  /* A narrow window keeps a margin for the hairline: the frame gives up its
+     padding before it runs into the screen's edge, which it did as soon as the
+     window was about as wide as the mark. */
+  max-width: calc(100vw - 24px);
+  padding: clamp(16px, 5vw, 28px) clamp(14px, 6vw, 40px);
   text-align: center;
 }
 .boot__mark::before {
@@ -44,14 +49,101 @@
   pointer-events: none;
 }
 
-/* The noise is text, so it is set in the same face and spaced the same frame to
-   frame: a name that changes width would shake the line under it. */
+/* The name, drawn in blocks: the one thing on this screen that is not a reading,
+   so it is the one thing at the accent's full strength. A CRT never converges
+   perfectly: the amber drawing carries a cyan copy a pixel to the left and a red
+   one to the right, at rest, and three bursts of displaced slices when the window
+   appears — the glitch, then still. The copies are the same text through
+   `attr(data-text)`, so a change to the drawing is a change to all three, and the
+   face is the one the app already sets for code: every row is the same width. */
 .boot__name {
+  position: relative;
+  margin: 0;
   color: var(--ns-accent);
-  font: 700 clamp(24px, 5vw, 44px) / 1 var(--ns-font-mono);
-  letter-spacing: .18em;
-  text-shadow: 0 0 18px rgba(255, 176, 0, .45);
+  /* The drawing is one line of 47 characters wide: below the width its share of
+     the window gives it, it steps down a little at a time instead of running
+     under the frame, which is what cut the last letters on a narrow window. */
+  font-family: var(--ns-font-mono);
+  font-weight: 500;
+  line-height: 1.02;
+  font-size: min(clamp(8px, 1.35vw, 17px), max(5px, calc(3.4vw - 2px)));
+  letter-spacing: 0;
+  white-space: pre;
+  text-shadow: 0 0 16px rgba(255, 176, 0, .28);
   font-variant-ligatures: none;
+  user-select: none;
+  /* The two copies paint behind the drawing at rest, so the amber keeps its own
+     colour and what reads is the one pixel of cyan on the left and of red on the
+     right that the offsets leave showing. A burst lifts them over it (z-index in
+     the keyframes): a copy behind a solid drawing can only ever show in the gaps
+     between the blocks, which is why the glitch was there and not seen. */
+  isolation: isolate;
+}
+
+.boot__name::before,
+.boot__name::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  white-space: pre;
+  pointer-events: none;
+  text-shadow: none;
+  opacity: .38;
+  animation-duration: var(--ns-t-choreo);
+  /* The first burst has to land while the start is still solid: on a fast host
+     the screen is already fading by the time the surface beat would begin. */
+  animation-delay: var(--ns-t-micro);
+  animation-timing-function: steps(1, end);
+  animation-iteration-count: 3;
+}
+
+.boot__name::before {
+  color: var(--ns-info);
+  transform: translateX(-1px);
+  animation-name: boot-glitch-cyan;
+}
+
+.boot__name::after {
+  color: var(--ns-danger);
+  transform: translateX(1px);
+  animation-name: boot-glitch-red;
+}
+
+/* On the paper theme the two copies take the palette's darker cyan and red, and
+   at the phosphor's .38 they come out almost as pale as the paper behind them:
+   a little more of them keeps the fringe reading once the bursts are over. */
+html[data-theme='light'] .boot__name::before,
+html[data-theme='light'] .boot__name::after { opacity: .55; }
+
+/* A burst is a copy lifted over the drawing, at full strength, cut to a band and
+   moved far enough to read as a displaced slice. It is clipped away between
+   bursts, so the z-index of every keyframe is the lifted one; when the animation
+   ends the rule's own z-index takes the copies back behind the amber.
+
+   The displacement is in `em`, not pixels: the drawing is 17px wide letters on a
+   wide window and 8px on a narrow one, where a 6px shift was more than half a
+   glyph and the band read as a second word printed over the first. In `em` the
+   slice keeps the same share of a letter at every size, and because the copy is
+   cut to the drawing's own box it can no longer reach the frame. */
+@keyframes boot-glitch-cyan {
+  0% { opacity: .38; clip-path: inset(0 0 100% 0); transform: translateX(-1px); z-index: 1; }
+  8% { opacity: 1; clip-path: inset(4% 0 62% 0); transform: translateX(-.38em); z-index: 1; }
+  22% { opacity: 0; clip-path: inset(4% 0 62% 0); transform: translateX(-.38em); z-index: 1; }
+  46% { opacity: 1; clip-path: inset(46% 0 26% 0); transform: translateX(.44em); z-index: 1; }
+  60% { opacity: 0; clip-path: inset(46% 0 26% 0); transform: translateX(.44em); z-index: 1; }
+  80% { opacity: .95; clip-path: inset(24% 0 48% 0); transform: translateX(-.25em); z-index: 1; }
+  100% { opacity: .38; clip-path: inset(0 0 100% 0); transform: translateX(-1px); z-index: 1; }
+}
+
+@keyframes boot-glitch-red {
+  0% { opacity: .38; clip-path: inset(0 0 100% 0); transform: translateX(1px); z-index: 1; }
+  12% { opacity: 1; clip-path: inset(58% 0 18% 0); transform: translateX(.36em); z-index: 1; }
+  26% { opacity: 0; clip-path: inset(58% 0 18% 0); transform: translateX(.36em); z-index: 1; }
+  52% { opacity: 1; clip-path: inset(12% 0 60% 0); transform: translateX(-.42em); z-index: 1; }
+  66% { opacity: 0; clip-path: inset(12% 0 60% 0); transform: translateX(-.42em); z-index: 1; }
+  86% { opacity: .95; clip-path: inset(38% 0 38% 0); transform: translateX(.25em); z-index: 1; }
+  100% { opacity: .38; clip-path: inset(0 0 100% 0); transform: translateX(1px); z-index: 1; }
 }
 .boot__said {
   position: absolute;
@@ -91,9 +183,11 @@
   position: absolute;
   inset: auto 0 22px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 8px 16px;
+  padding: 0 16px;
   color: var(--ns-ink-muted);
   font-size: var(--ns-fs-xs);
 }
@@ -111,7 +205,14 @@
 .boot__way:focus-visible { color: var(--ns-ink); border-color: var(--ns-accent); }
 .boot__way:focus-visible { outline: 2px solid var(--ns-focus); outline-offset: 2px; }
 
+/* The glitch is decoration, not state: where motion is not allowed the name is
+   simply the drawing with its two coloured copies at rest. */
 @media (prefers-reduced-motion: reduce) {
   .boot { transition: none; }
   .boot__track > span { transition: none; }
+  .boot__name::before,
+  .boot__name::after { animation: none; }
 }
+
+[data-motion='reduced'] .boot__name::before,
+[data-motion='reduced'] .boot__name::after { animation: none; }
