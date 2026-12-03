@@ -51,7 +51,7 @@ const GUIDE: GuideSection[] = [
       { name: 'Readings under the box', text: 'Three chips, each opened for its detail: the speed chip shows tokens per second and where the time went; the tokens chip shows what this chat has used in and out; the context chip shows how full the context window is, and offers Compact conversation once it is mostly full. They appear after the first reply, when there is something to measure.' },
       { name: 'Subagents', text: 'The button beside the readings lists the helpers this conversation started and what state each is in. Opening it shows one row per helper; a failed one says why.' },
       { name: 'General audit', text: 'Checks the app’s own state — models, storage, chats, the engine — and lists what needs attention with a link to the place that fixes it. It is a read-only check: nothing is changed by running it.' },
-      { name: 'Vitals', text: 'Live numbers from the engine: graphics card use, memory, temperature and tokens per second. They move while a reply is being written and rest when nothing is running.' },
+      { name: 'Vitals', text: 'Three percentages for this computer — processor load, graphics card use and system RAM. While a model runs they come from the engine; when none is loaded the processor and memory figures come from the host’s own sample, and the card’s is labelled illustrative in its tooltip. The caret folds the row to one word.' },
     ],
   },
   {
