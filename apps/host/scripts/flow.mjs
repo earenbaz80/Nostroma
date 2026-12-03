@@ -14,7 +14,14 @@ import { envVar } from '../server/env-compat.mjs';
 
 const executablePath = requireChromium();
 
-const BASE = envVar('URL') ?? 'http://localhost:5199';
+/* Required, the way every other script here reads it: a fallback to the dev
+   server made the flows test that server's chats instead of the app being
+   checked, and nobody noticed for weeks. */
+const BASE = envVar('URL');
+if (!BASE) {
+  console.error('NOSTROMA_URL is required');
+  process.exit(2);
+}
 const flow = process.argv[2] ?? 'chat';
 const shots = resolve('.shots');
 mkdirSync(shots, { recursive: true });
