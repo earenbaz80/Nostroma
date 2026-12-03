@@ -1,12 +1,12 @@
 /**
  * Scripted UI flows for verification screenshots.
  *
- *   node scripts/flow.mjs chat|expert|setup|serving|light
+ *   node scripts/flow.mjs chat|setup|light
  */
 import { chromium } from 'playwright-core';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
-import { homedir, tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { installColour } from './colour.mjs';
 import { anchors } from './ui-anchors.mjs';
@@ -950,7 +950,7 @@ if (flow === 'unread') {
 }
 
 if (flow === 'empties') {
-  // Every empty state should state the next move, not only the absence.
+  // The Skills empty state should state the next move, not only the absence.
   const read = () => page.evaluate(() => {
     const el = document.querySelector('.empty');
     return el
