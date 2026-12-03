@@ -10,6 +10,7 @@ import { ServerPanel } from './Serving';
 import { SettingsStorage } from '../components/SettingsStorage';
 import { PrivacyNotes } from '../components/PrivacyNotes';
 import { AboutVersions, SettingsUpdates } from '../components/SettingsUpdates';
+import { AppGuide } from '../components/AppGuide';
 import { NativeOperations } from '../components/NativeOperations';
 import { FontChoice } from '../components/FontChoice';
 import { WallpaperSetting } from '../components/WallpaperSetting';
@@ -55,6 +56,7 @@ export function SettingsScreen() {
     const bindings = useBindings();
     const [resetProblem, setResetProblem] = useState('');
     const [resetAllOpen, setResetAllOpen] = useState(false);
+    const [guideOpen, setGuideOpen] = useState(false);
     const active = prefs.settingsSection;
     const scrollRef = useRef<HTMLDivElement>(null);
     const fields: {
@@ -146,7 +148,7 @@ export function SettingsScreen() {
       {tr(PANELS.map(panel => <button key={panel.name} role="tab" id={`settings-tab-${panel.name}`} aria-controls={`settings-panel-${panel.name}`} aria-selected={active === panel.name} tabIndex={active === panel.name ? 0 : -1} className="settingsindex__item" onClick={() => activate(panel.name)}><Icon name={panel.icon as IconName} size={17}/>{tr(panel.name)}</button>))}
     </nav>
     <div className="settings-pane" ref={scrollRef}>
-      <div className="section-toolbar"><span/><Btn size="sm" onClick={() => setResetAllOpen(true)}>{tr("Reset all settings")}</Btn></div>
+      <div className="section-toolbar"><span/><Btn size="sm" onClick={() => setGuideOpen(true)}>{tr("App guide")}</Btn><Btn size="sm" onClick={() => setResetAllOpen(true)}>{tr("Reset all settings")}</Btn></div>
       {tr(PANELS.map(panel => <div key={panel.name} role="tabpanel" tabIndex={0} id={`settings-panel-${panel.name}`} aria-labelledby={`settings-tab-${panel.name}`} hidden={active !== panel.name}>
         {tr(panel.name === 'Models' ? <SettingsModels /> : panel.name === 'Tools' ? (active === panel.name ? <SettingsTools /> : null) : panel.name === 'GitHub' ? <SettingsGithub /> : panel.name === 'Server' ? (active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Server")}</h2><ServerPanel/></section></div> : null) : panel.name === 'Engine' && active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Engine")}</h2><NativeOperations /></section></div> : active === panel.name ? <div className="stack stack--lg settings-body">
           {tr(panel.sections.map(section => <section className="settings-section" key={section}>
@@ -165,6 +167,7 @@ export function SettingsScreen() {
           </section>))}
         </div> : null)}
       </div>))}
+      <AppGuide open={guideOpen} onClose={() => setGuideOpen(false)}/>
       <Dialog open={resetAllOpen} compact title={tr("Reset every setting?")} onClose={() => setResetAllOpen(false)} actions={<><Btn onClick={() => setResetAllOpen(false)}>{tr("Cancel")}</Btn><Btn variant="danger" onClick={() => void resetAll()}>{tr("Reset")}</Btn></>}><p>{tr("Language, appearance, reading, sound, notifications, tray, port, electricity price and keyboard shortcuts go back to their shipped values. Chats, models and API keys are not touched, and your privacy choice is kept.")}</p></Dialog>
     </div>
   </div>;
