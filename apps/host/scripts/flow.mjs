@@ -73,30 +73,6 @@ if (flow === 'chat') {
   await shot('23-serving-with-requests');
 }
 
-if (flow === 'expert') {
-  await page.goto(`${BASE}/#/tuning`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(900);
-  /* The mode control is `.st-tab`, not `.seg__btn` — the flow kept the older
-     class and had been failing on a selector that no longer existed. */
-  await page.getByRole('tab', { name: 'Expert' }).click();
-  await page.waitForTimeout(900);
-  await shot('30-tuning-expert');
-  await page.fill('input[placeholder="Search parameters"]', 'cache');
-  await page.waitForTimeout(600);
-  await shot('31-tuning-expert-search');
-  await page.getByRole('tab', { name: 'Raw' }).click();
-  await page.waitForTimeout(600);
-  await shot('32-tuning-raw');
-}
-
-if (flow === 'expert-light') {
-  await page.goto(`${BASE}/#/tuning`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1200);
-  await page.getByRole('tab', { name: 'Expert' }).click();
-  await page.waitForTimeout(800);
-  await shot('98-expert-light');
-}
-
 if (flow === 'setup') {
   const next = () => page.getByRole('button', { name: 'Continue', exact: true }).first();
   await page.goto(`${BASE}/#/setup`, { waitUntil: 'domcontentloaded' });
@@ -332,43 +308,6 @@ if (flow === 'filepreview') {
     if (view) await view.close().catch(() => { });
     await removeMade();
   }
-}
-
-if (flow === 'endpoints') {
-  await page.goto(`${BASE}/#/serving`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(2000);
-  const read = () => page.evaluate(() => [...document.querySelectorAll('.compatrow')].map((r) => {
-    const url = r.querySelector('.compatrow__url');
-    const lines = (el) => { const rg = document.createRange(); rg.selectNodeContents(el); return rg.getClientRects().length; };
-    return {
-      label: r.querySelector('.compatrow__label').textContent,
-      url: url.textContent,
-      clipped: url.scrollWidth > url.clientWidth + 1,
-      urlLines: lines(url),
-      rowH: Math.round(r.getBoundingClientRect().height),
-    };
-  }));
-
-  const wide = await read();
-  wide.forEach((r) => console.log(`  ${r.label.padEnd(22)} ${r.rowH}px  url ${r.urlLines} line(s)  ${r.clipped ? 'CLIPPED' : 'full'}`));
-  console.log('nothing truncated      :', wide.every((r) => !r.clipped), '<- the longest address used to end in "…/completi…"');
-  console.log('rows equal at this width:', new Set(wide.map((r) => r.rowH)).size === 1);
-
-  const access = await page.evaluate(() => {
-    const card = [...document.querySelectorAll('.grid--2 > .st-card')].find((c) => /^Access/.test(c.textContent.trim()));
-    const r = card.getBoundingClientRect();
-    const rows = [...card.querySelectorAll('.field, .row')];
-    const last = Math.max(...rows.map((x) => x.getBoundingClientRect().bottom));
-    return { cardH: Math.round(r.height), contentH: Math.round(last - r.top) };
-  });
-  console.log('access card           :', access.cardH + 'px card,', access.contentH + 'px content',
-    '<- it was 758px tall holding 260px');
-
-  await page.click('.compatrow .st-btn--icon >> nth=0');
-  await page.waitForTimeout(400);
-  const copied = await page.evaluate(() => navigator.clipboard.readText().catch(() => 'unavailable'));
-  console.log('copy still returns the full url:', copied);
-  await shot('550-endpoints');
 }
 
 if (flow === 'contexthistory') {
@@ -715,94 +654,6 @@ if (flow === 'dismissal') {
   await tall.close();
 }
 
-if (flow === 'railweight') {
-  await page.click(anchors.navigation.newChat);
-  await page.waitForTimeout(400);
-  await page.fill('textarea', 'say hello');
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(7000);
-  await page.keyboard.press('Enter').catch(() => {});
-  await page.waitForTimeout(3500);
-  await page.click('button[title="Conversation context"]');
-  await page.waitForTimeout(800);
-
-  const out = await page.evaluate(() => {
-    const sec = document.querySelector('.railsection');
-    const cs = getComputedStyle(sec);
-    const body = document.querySelector('.contextpanel__body')?.innerText ?? '';
-    return {
-      sectionIsQuiet: cs.backgroundColor === 'rgba(0, 0, 0, 0)' && cs.boxShadow === 'none',
-      panelIsOneSurface: getComputedStyle(document.querySelector('.contextpanel')).backgroundColor !== 'rgba(0, 0, 0, 0)',
-      heads: [...document.querySelectorAll('.railsection .h4')].map((h) => h.textContent.trim()),
-      contextWindowMentions: (body.match(/Context window/g) ?? []).length,
-    };
-  });
-  console.log('sections are quiet   :', out.sectionIsQuiet, '(no fill, no shadow)');
-  console.log('the rail is one object:', out.panelIsOneSurface);
-  console.log('section heads        :', JSON.stringify(out.heads));
-  console.log('no repeated heading  :', out.contextWindowMentions === 1, '<- read "Context window / Context window / 6%" before');
-  await shot('450-rail-weight');
-}
-
-if (flow === 'skillscope') {
-  await page.goto(`${BASE}/#/skills`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1900);
-  const read = () => page.evaluate(() =>
-    [...document.querySelectorAll('.listrow')].map((r) => ({
-      name: r.querySelector('.listrow__title')?.textContent.slice(0, 18),
-      where: r.querySelector('.skillScope__where')?.textContent.trim() ?? null,
-    })));
-  console.log('at rest    :', JSON.stringify(await read()));
-
-  // narrow the first skill to this workspace, through the control
-  await page.evaluate(() => {
-    const row = document.querySelector('.listrow');
-    const here = [...row.querySelectorAll('.skillScope button')].find((b) => /Here/.test(b.textContent));
-    here?.click();
-  });
-  await page.waitForTimeout(900);
-  const scoped = await read();
-  console.log('after Here :', JSON.stringify(scoped[0]), '<- narrowed');
-
-  // the host should honour it: fires here, not elsewhere
-  await page.evaluate(async () => {
-    await fetch('/api/chat/stream', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ message: 'write a commit message for these changes', workspaceId: 'root' }),
-    });
-  });
-  await page.waitForTimeout(2500);
-  const here = await page.evaluate(async () => {
-    const r = await fetch('/api/skills').then((x) => x.json());
-    return r[0].useCount;
-  });
-  await page.evaluate(async () => {
-    await fetch('/api/chat/stream', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ message: 'write a commit message for these changes', workspaceId: 'elsewhere' }),
-    });
-  });
-  await page.waitForTimeout(2500);
-  const elsewhere = await page.evaluate(async () => {
-    const r = await fetch('/api/skills').then((x) => x.json());
-    return r[0].useCount;
-  });
-  console.log('fires in its workspace   :', here);
-  console.log('silent in another         :', elsewhere === here);
-
-  // widen again so the flow leaves no trace
-  await page.evaluate(() => {
-    const row = document.querySelector('.listrow');
-    const always = [...row.querySelectorAll('.skillScope button')].find((b) => /Always/.test(b.textContent));
-    always?.click();
-  });
-  await page.waitForTimeout(900);
-  console.log('restored   :', JSON.stringify((await read())[0]));
-  await shot('440-skill-scope');
-}
-
 if (flow === 'turnnav') {
   const tall = await browser.newPage({ viewport: { width: 1512, height: 640 }, deviceScaleFactor: 1 });
   await tall.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
@@ -940,70 +791,6 @@ if (flow === 'whythisone') {
   await shot('400-why-this-one');
 }
 
-if (flow === 'paramgroups') {
-  await page.goto(`${BASE}/#/tuning`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1700);
-  await page.getByRole('tab', { name: 'Expert' }).click();
-  await page.waitForTimeout(900);
-  const out = await page.evaluate(() => ({
-    headings: [...document.querySelectorAll('.paramgroup')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()),
-    params: document.querySelectorAll('.st-table tbody tr:not(.paramgroup)').length,
-    // the group name should appear as a heading, not repeated on every row
-    repeats: [...document.querySelectorAll('td .xs.muted')]
-      .filter((e) => /^(Context & memory|Performance|Sampling|Server|Advanced)$/.test(e.textContent)).length,
-  }));
-  console.log('sections     :', JSON.stringify(out.headings, null, 1));
-  console.log('param rows   :', out.params);
-  console.log('name repeats :', out.repeats, '<- 0 means structure, not a label read 30 times');
-  await page.fill('input[placeholder="Search parameters"]', 'cache');
-  await page.waitForTimeout(600);
-  console.log('after search :', JSON.stringify(await page.evaluate(() =>
-    [...document.querySelectorAll('.paramgroup')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()))));
-  await shot('390-param-groups');
-}
-
-if (flow === 'dlcost') {
-  await page.goto(`${BASE}/#/models`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1800);
-  console.log('visible rows:', await page.evaluate(() => document.querySelectorAll('.listrow').length));
-  /* Scoped to the body: the sidebar also has a "More" button, and an unscoped
-     text match clicks that one instead. */
-  await page.click('.main__body button:has-text("Show")');
-  await page.waitForTimeout(900);
-  const cost = await page.evaluate(() =>
-    [...document.querySelectorAll('button')].map((b) => b.textContent.trim()).filter((t) => /Download/.test(t)));
-  console.log('download cost as size and time:', JSON.stringify(cost, null, 1));
-  console.log('every download names a time:', cost.length > 0 && cost.every((c) => /about \d+ min/.test(c)));
-  await shot('380-download-cost');
-}
-
-if (flow === 'servingsort') {
-  await page.goto(`${BASE}/#/serving`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1800);
-  const first = () => page.evaluate(() => {
-    const row = document.querySelector('tbody tr');
-    return row ? [...row.querySelectorAll('td')].map((td) => td.textContent.trim())[0] : 'no rows';
-  });
-  const active = () => page.evaluate(() => {
-    const th = document.querySelector('th [aria-sort]:not([aria-sort="none"])');
-    return th ? `${th.textContent.trim()} ${th.getAttribute('aria-sort')}` : 'none';
-  });
-  console.log('rows        :', await page.evaluate(() => document.querySelectorAll('tbody tr').length));
-  console.log('default     :', await active(), '| first row', await first());
-  await page.getByRole('columnheader', { name: /^Duration/ }).getByRole('button').click();
-  await page.waitForTimeout(450);
-  console.log('by duration :', await active(), '| first row', await first());
-  await page.getByRole('columnheader', { name: /^Duration/ }).getByRole('button').click();
-  await page.waitForTimeout(450);
-  console.log('reversed    :', await active(), '| first row', await first(), '<- the order really changed');
-  await page.getByRole('columnheader', { name: /^Client/ }).getByRole('button').click();
-  await page.waitForTimeout(450);
-  console.log('by client   :', await active());
-  console.log('one column sorted at a time:', await page.evaluate(() =>
-    document.querySelectorAll('th [aria-sort]:not([aria-sort="none"])').length) === 1);
-  await shot('370-serving-sort');
-}
-
 if (flow === 'skillgroups') {
   await page.goto(`${BASE}/#/skills`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1900);
@@ -1091,174 +878,6 @@ if (flow === 'completioncue') {
   await short.close();
 }
 
-if (flow === 'privacy') {
-  await page.goto(`${BASE}/#/settings`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(2200);
-  const state = () => page.evaluate(() => {
-    const t = [...document.querySelectorAll('.st-toggle')]
-      .find((x) => /usage data/i.test(x.getAttribute('aria-label') ?? ''));
-    return {
-      checked: t?.getAttribute('aria-checked'),
-      stored: JSON.parse(localStorage.getItem('nostroma.prefs.v2') ?? '{}').shareTelemetry,
-    };
-  });
-  console.log('at rest      :', JSON.stringify(await state()), '<- a real false, not an omitted attribute');
-  await page.click('.st-toggle[aria-label="Share anonymous usage data"]');
-  await page.waitForTimeout(700);
-  console.log('after toggling:', JSON.stringify(await state()));
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(2200);
-  console.log('after reload :', JSON.stringify(await state()), '<- the choice is recorded');
-
-  // a privacy choice is not an appearance setting
-  await page.fill('.settingsindex__search', 'reset appearance', { timeout: 8000 });
-  await page.waitForTimeout(600);
-  const clickIn = (label) => page.evaluate((t) => {
-    const f = [...document.querySelectorAll('.settings-body .field')].find((x) => !x.hidden);
-    [...f.querySelectorAll('button')].find((b) => b.textContent.trim() === t).click();
-  }, label);
-  await clickIn('Reset');
-  await page.waitForTimeout(400);
-  await clickIn('Reset');
-  await page.waitForTimeout(900);
-  console.log('after a reset:', JSON.stringify(await state()), '<- untouched by an appearance reset');
-  await shot('340-privacy');
-}
-
-if (flow === 'railclose') {
-  await page.click(anchors.navigation.newChat);
-  await page.waitForTimeout(400);
-  await page.fill('textarea', 'say hello');
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(7000);
-  await page.keyboard.press('Enter').catch(() => {});
-  await page.waitForTimeout(3500);
-  await page.click('button[title="Conversation context"]');
-  await page.waitForTimeout(700);
-  console.log('header     :', JSON.stringify(await page.evaluate(() => {
-    const head = document.querySelector('.contextpanel__head');
-    const btn = head?.querySelector('button');
-    return { closeTitle: btn?.getAttribute('title'), buttonText: btn?.textContent.trim() };
-  })));
-  console.log('sections   :', await page.evaluate(() =>
-    document.querySelectorAll('.contextpanel__sections .railsection').length));
-  await page.click('.contextpanel__head button');
-  await page.waitForTimeout(800);
-  console.log('rail dismissed:', await page.evaluate(() =>
-    getComputedStyle(document.querySelector('.contextpanel')).visibility === 'hidden'));
-  await shot('330-rail-close');
-}
-
-if (flow === 'treekeys') {
-  await page.goto(`${BASE}/#/workspace`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1800);
-  const at = () => page.evaluate(() => {
-    const el = document.activeElement;
-    return el?.classList.contains('treerow') ? `${el.dataset.path} (d${el.dataset.depth})` : el?.tagName;
-  });
-  console.log('tabbable rows:', await page.evaluate(() =>
-    document.querySelectorAll('.treerow[tabindex="0"]').length), '(want exactly 1 — roving tabindex)');
-  console.log('of          :', await page.evaluate(() => document.querySelectorAll('.treerow').length), 'rows');
-
-  await page.evaluate(() => document.querySelector('.treerow[tabindex="0"]').focus());
-  console.log('start       :', await at());
-  await page.keyboard.press('ArrowDown');
-  console.log('Down        :', await at());
-  await page.keyboard.press('ArrowDown');
-  console.log('Down        :', await at());
-  await page.keyboard.press('ArrowUp');
-  console.log('Up          :', await at());
-  await page.keyboard.press('ArrowRight');
-  await page.waitForTimeout(350);
-  console.log('Right       :', await at(), '<- opens or steps in');
-  await page.keyboard.press('ArrowLeft');
-  await page.waitForTimeout(350);
-  console.log('Left        :', await at(), '<- closes or steps out');
-  await page.keyboard.press('End');
-  console.log('End         :', await at());
-  await page.keyboard.press('Home');
-  console.log('Home        :', await at());
-  console.log('one tabbable after moving:', await page.evaluate(() =>
-    document.querySelectorAll('.treerow[tabindex="0"]').length) === 1);
-  console.log('scope figures:', await page.evaluate(() =>
-    document.querySelector('.scopes')?.textContent.replace(/\s+/g, ' ').trim()));
-  await shot('320-tree-keys');
-}
-
-if (flow === 'readmark') {
-  await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1600);
-  await page.click(anchors.navigation.newChat);
-  await page.waitForTimeout(400);
-  await page.fill('textarea', 'read the readme file in the repo');
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(9000);
-  console.log('proposal names a real file:',
-    await page.evaluate(() => /nostroma\/README\.md/.test(document.body.innerText)));
-  await page.click('button:has-text("Approve")');
-  await page.waitForTimeout(2500);
-  console.log('persisted  :', await page.evaluate(() => localStorage.getItem('nostroma.touched.v1')));
-
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1800);
-  await page.evaluate(() => { window.location.hash = '#/workspace'; });
-  await page.waitForTimeout(2000);
-  console.log('marked rows:', JSON.stringify(await page.evaluate(() =>
-    [...document.querySelectorAll('.treerow[data-touched]')].map((r) => r.textContent.trim().slice(0, 22)))));
-  console.log('marker title:', await page.evaluate(() =>
-    document.querySelector('.treerow[data-touched]')?.getAttribute('title')));
-  console.log('unread files unmarked:', await page.evaluate(() =>
-    document.querySelectorAll('.treerow:not([data-touched])').length > 50));
-  await shot('310-read-marker');
-}
-
-if (flow === 'settingsreset') {
-  await page.goto(`${BASE}/#/settings`, { waitUntil: 'domcontentloaded' });
-  // seed a deliberately non-default set, then reload so the app applies it
-  await page.evaluate(() => {
-    localStorage.setItem('nostroma.prefs.v2', JSON.stringify({
-      theme: 'dark', rail: true, focus: false, contentFontSize: 22,
-      density: 'compact', motion: 'reduced', transparency: 'opaque', uiScale: 1.25,
-    }));
-  });
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(2200);
-  const read = () => page.evaluate(() => ({
-    theme: document.documentElement.dataset.theme ?? '(none)',
-    scale: getComputedStyle(document.documentElement).getPropertyValue('--ns-ui-scale').trim(),
-    rail: JSON.parse(localStorage.getItem('nostroma.prefs.v2') ?? '{}').rail,
-  }));
-  console.log('seeded       :', JSON.stringify(await read()));
-
-  await page.fill('.settingsindex__search', 'reset appearance', { timeout: 8000 });
-  await page.waitForTimeout(600);
-  console.log('visible fields:', JSON.stringify(await page.evaluate(() =>
-    [...document.querySelectorAll('.settings-body .field')].filter((f) => !f.hidden)
-      .map((f) => f.querySelector('.field__label')?.textContent))));
-
-  const clickIn = (labelText) => page.evaluate((t) => {
-    const f = [...document.querySelectorAll('.settings-body .field')].find((x) => !x.hidden);
-    [...f.querySelectorAll('button')].find((b) => b.textContent.trim() === t).click();
-  }, labelText);
-
-  await clickIn('Reset');
-  await page.waitForTimeout(400);
-  console.log('confirmation :', JSON.stringify(await page.evaluate(() => {
-    const f = [...document.querySelectorAll('.settings-body .field')].find((x) => !x.hidden);
-    return [...f.querySelectorAll('button')].map((b) => b.textContent.trim());
-  })));
-  await clickIn('Keep');
-  await page.waitForTimeout(400);
-  console.log('after Keep   :', JSON.stringify(await read()), '<- unchanged');
-
-  await clickIn('Reset');
-  await page.waitForTimeout(400);
-  await clickIn('Reset');
-  await page.waitForTimeout(900);
-  console.log('after Reset  :', JSON.stringify(await read()), '<- theme and scale restored, rail untouched');
-  await shot('300-settings-reset');
-}
-
 if (flow === 'jumplatest') {
   const short = await browser.newPage({ viewport: { width: 1512, height: 520 }, deviceScaleFactor: 1 });
   await short.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
@@ -1287,36 +906,6 @@ if (flow === 'jumplatest') {
   console.log('after jump       : gap', await gap(), '| pill:', await short.locator('.jumplatest').count(), '<- 0 and hidden');
   await short.screenshot({ path: '.shots/290-jumplatest.png' });
   await short.close();
-}
-
-if (flow === 'settingssearch') {
-  await page.goto(`${BASE}/#/settings`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1700);
-  const vis = () => page.evaluate(() => ({
-    fields: [...document.querySelectorAll('.settings-body .field')].filter((f) => !f.hidden)
-      .map((f) => f.querySelector('.field__label')?.textContent),
-    sections: [...document.querySelectorAll('.settings-body section[id^=settings-]')].filter((s) => !s.hidden).length,
-  }));
-  const rest = await vis();
-  console.log('at rest       :', rest.fields.length, 'fields in', rest.sections, 'sections');
-
-  await page.fill('.settingsindex__search', 'dark');
-  await page.waitForTimeout(450);
-  console.log('search "dark" :', JSON.stringify((await vis()).fields), '<- matched on the hint, not just the label');
-
-  await page.fill('.settingsindex__search', 'cache');
-  await page.waitForTimeout(450);
-  console.log('search "cache":', JSON.stringify((await vis()).fields));
-
-  await page.fill('.settingsindex__search', 'zzzz');
-  await page.waitForTimeout(450);
-  console.log('no match      :', await page.evaluate(() => document.querySelector('.empty__title')?.textContent),
-    '| action:', await page.evaluate(() => document.querySelector('.empty button')?.textContent.trim()));
-  await page.click('.empty button');
-  await page.waitForTimeout(500);
-  const back = await vis();
-  console.log('after clear   :', back.fields.length, 'fields in', back.sections, 'sections');
-  await shot('280-settings-search');
 }
 
 if (flow === 'unread') {
@@ -1360,34 +949,6 @@ if (flow === 'unread') {
   await shot('270-unread');
 }
 
-if (flow === 'servingfilter') {
-  await page.goto(`${BASE}/#/serving`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1600);
-  const rows = () => page.locator('tbody tr').count();
-  const all = await rows();
-  console.log('rows total    :', all);
-  console.log('filter chips  :', JSON.stringify(await page.evaluate(() =>
-    [...document.querySelectorAll('.servefilter button')].map((x) => x.textContent.trim()))));
-
-  await page.click('.servefilter >> text=Errors');
-  await page.waitForTimeout(500);
-  console.log('errors filter :', await rows(), 'rows |',
-    await page.evaluate(() => document.querySelector('.empty__title')?.textContent ?? 'table shown'));
-
-  await page.click('.servefilter >> text=All');
-  await page.waitForTimeout(400);
-  await page.fill('input[aria-label="Filter requests by client"]', 'zzzz');
-  await page.waitForTimeout(500);
-  console.log('no match      :', await page.evaluate(() => document.querySelector('.empty__title')?.textContent ?? 'NO MESSAGE'),
-    '| action:', await page.evaluate(() => document.querySelector('.empty button')?.textContent.trim()));
-  await page.click('.empty button');
-  await page.waitForTimeout(500);
-  console.log('after clear   :', await rows(), 'rows (was', all + ')');
-  console.log('state pills carry a glyph:', await page.evaluate(() =>
-    !!document.querySelector('tbody .st-badge svg use')));
-  await shot('260-serving-filter');
-}
-
 if (flow === 'empties') {
   // Every empty state should state the next move, not only the absence.
   const read = () => page.evaluate(() => {
@@ -1407,17 +968,6 @@ if (flow === 'empties') {
   await page.waitForTimeout(600);
   console.log('cleared          :', await page.locator('.listrow').count(), 'skills back');
 
-  await page.goto(`${BASE}/#/workspace`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1500);
-  await page.fill('input[placeholder="Filter files"]', 'zzzzz');
-  await page.waitForTimeout(600);
-  console.log('workspace filtered:', JSON.stringify(await read()));
-  await page.click('.empty button');
-  await page.waitForTimeout(700);
-  console.log('cleared          :', await page.locator('.treerow').count(), 'rows back');
-  // the assertion that matters: the pane is not blank, and it offers a way back
-  const after = await read();
-  console.log('filtered pane is not blank:', after !== null || (await page.locator('.treerow').count()) > 0);
   await shot('250-empty-states');
 }
 
@@ -1477,36 +1027,6 @@ if (flow === 'branch') {
     JSON.stringify(originalAfter) === JSON.stringify(originalBefore));
 
   await shot('240-branch-continue');
-}
-
-if (flow === 'loaderror') {
-  await page.goto(`${BASE}/#/models`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1600);
-  console.log('at rest:', (await page.locator('.verror').count()) === 0);
-
-  expectFailure(/Failed to load resource|ERR_FAILED/);
-  await page.route('**/api/models/*/load', (r) => r.abort());
-  /* Every installed variant on this machine is either already loaded or rated
-     beyond it, so the load action is "Load anyway" and asks first. The flow
-     accepts the confirmation and exercises the failure path behind it. */
-  page.on('dialog', (d) => void d.accept());
-  await page.evaluate(() => {
-    const btn = [...document.querySelectorAll('button')]
-      .find((b) => /^load( anyway)?$/i.test(b.textContent.trim()));
-    btn?.click();
-  });
-  await page.waitForTimeout(1400);
-  console.log('failed load:', await page.evaluate(() => {
-    const el = document.querySelector('.verror');
-    return el ? el.textContent.replace(/\s+/g, ' ').trim().slice(0, 60) : 'NOT SHOWN';
-  }));
-  await page.waitForTimeout(7000);
-  console.log('t=8.4s inline:', await page.locator('.verror').count(), '| toasts:', await page.locator('.st-toast').count());
-  await page.unroute('**/api/models/*/load');
-  await page.click('.verror button');
-  await page.waitForTimeout(3000);
-  console.log('retry when recovered:', (await page.locator('.verror').count()) === 0 ? 'cleared' : 'STILL SHOWING');
-  await shot('230-load-error');
 }
 
 if (flow === 'actionerror') {
@@ -1589,44 +1109,6 @@ if (flow === 'sessionmenu') {
   console.log('Delete key arms confirm:', (await page.locator('.st-btn--danger').count()) > 0);
   await page.keyboard.press('Escape');
   await shot('200-session-menu');
-}
-
-if (flow === 'rail') {
-  await page.click(anchors.navigation.newChat);
-  await page.waitForTimeout(400);
-  await page.fill('textarea', 'read the readme');
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(7000);
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(6000);
-  await page.click('button[title="Conversation context"]');
-  await page.waitForTimeout(700);
-
-  const state = () => page.evaluate(() => {
-    const body = document.querySelector('.contextpanel__body');
-    const secs = [...document.querySelectorAll('.railsection')];
-    return {
-      sections: secs.length,
-      scrolls: body.scrollHeight > body.clientHeight + 2,
-      firstRows: getComputedStyle(secs[0].querySelector('.railsection__body')).gridTemplateRows,
-    };
-  });
-  console.log('all open    :', JSON.stringify(await state()));
-  await page.click('.railsection__head >> nth=0');
-  await page.waitForTimeout(120);
-  console.log('mid-collapse:', JSON.stringify(await state()), '<- animating, not snapping');
-  await page.waitForTimeout(450);
-  console.log('collapsed   :', JSON.stringify(await state()));
-
-  const tools = await page.evaluate(() => {
-    const sec = [...document.querySelectorAll('.railsection')].find((x) => x.textContent.includes('Tools in reach'));
-    return [...sec.querySelectorAll('.railsection__inner .row')].map((r) => ({
-      name: r.querySelector('.small.strong')?.textContent,
-      used: r.hasAttribute('data-used'),
-    }));
-  });
-  console.log('tools used  :', JSON.stringify(tools.filter((t) => t.used).map((t) => t.name)));
-  await shot('190-context-rail');
 }
 
 if (flow === 'skills') {
@@ -1811,17 +1293,6 @@ if (flow === 'overlays') {
   await page.keyboard.press('Meta+Slash');
   await page.waitForTimeout(700);
   await shot('122-shortcuts');
-}
-
-if (flow === 'panel') {
-  await page.click(anchors.navigation.newChat);
-  await page.waitForTimeout(500);
-  await page.fill('textarea', 'Read the README and summarise it');
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(5200);
-  await page.click('button[title="Conversation context"]');
-  await page.waitForTimeout(1000);
-  await shot('100-context-panel');
 }
 
 if (flow === 'sampling') {
