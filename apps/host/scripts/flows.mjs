@@ -69,7 +69,7 @@ const health = async (base, ms) => {
 };
 
 /** The state "Skip to the app" leaves: the shell, not the wizard, and nothing of anyone else's. */
-const seedHome = (home) => {
+const seedHome = (home, withModel = true) => {
   mkdirSync(join(home, 'data'), { recursive: true });
   writeFileSync(join(home, 'data', 'state.json'), `${JSON.stringify({
     version: 1,
@@ -77,12 +77,22 @@ const seedHome = (home) => {
     /* A home with no model greets every chat with "Choose a model", so Send
        does nothing and the flows that wait for a reply time out. The design
        ladder needs no file to load: seed one installed model and make it the
-       loaded one, as the Models screen would. */
-    installed: { 'qwen38-q4_k_m': { installedAt: new Date().toISOString(), simulated: true } },
-    current: 'qwen38-q4_k_m',
-    loaded: 'qwen38-q4_k_m',
+       loaded one, as the Models screen would. The real-engine host is seeded
+       without one on purpose: a restart there fails with "the engine is not
+       running", which is the failure the banner flow needs to see. */
+    ...(withModel ? {
+      installed: { 'qwen38-q4_k_m': { installedAt: new Date().toISOString(), simulated: true } },
+      current: 'qwen38-q4_k_m',
+      loaded: 'qwen38-q4_k_m',
+    } : {}),
   }, null, 2)}\n`);
 };
+
+/* A simulated host refuses the restart before it reaches the host, so it cannot
+   leave the failure the banner shows and actionerror skips itself there. These
+   flows run against a second, real-engine host, and skipping one fails the
+   suite: a check that does not run must not be reported as a pass. */
+const ALWAYS_RUN = new Set(['actionerror']);
 
 const stop = (child) => {
   if (!child || child.exitCode !== null) return Promise.resolve();
@@ -115,6 +125,9 @@ const reasonOf = (raw) => {
 let base = givenUrl;
 let host = null;
 let home = null;
+let dir = null;
+let realBase = null;
+let realHost = null;
 if (!base) {
   if (!noBuild) {
     process.stdout.write('building the app… ');
@@ -128,7 +141,7 @@ if (!base) {
       process.exit(1);
     }
   }
-  const dir = mkdtempSync(join(tmpdir(), 'nostroma-flows-'));
+  dir = mkdtempSync(join(tmpdir(), 'nostroma-flows-'));
   home = join(dir, 'home');
   const workspace = join(dir, 'ws');
   mkdirSync(workspace, { recursive: true });
@@ -137,7 +150,10 @@ if (!base) {
   base = `http://127.0.0.1:${port}`;
   host = spawn(process.execPath, [join(ROOT, 'server', 'index.mjs'), '--dist', join(ROOT, 'dist')], {
     cwd: ROOT,
-    env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_WORKSPACE: workspace, NOSTROMA_PORT: String(port) },
+    /* The example engine is asked for by name: an inherited NOSTROMA_REAL_ENGINE
+       would otherwise make the seeded host real and skip every flow that needs
+       a real one for a second host. */
+    env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_WORKSPACE: workspace, NOSTROMA_PORT: String(port), NOSTROMA_REAL_ENGINE: '0' },
     stdio: 'ignore',
   });
   if (!(await health(base, 60_000))) {
@@ -147,18 +163,60 @@ if (!base) {
     process.exit(1);
   }
   console.log(`app: ${base} (temporary home and workspace)`);
+  if (flows.some((flow) => ALWAYS_RUN.has(flow))) {
+    const realHome = join(dir, 'real-home');
+    const realWorkspace = join(dir, 'real-ws');
+    const realModels = join(dir, 'real-models');
+    mkdirSync(realWorkspace, { recursive: true });
+    mkdirSync(realModels, { recursive: true });
+    seedHome(realHome, false);
+    const realPort = await freePort();
+    realBase = `http://127.0.0.1:${realPort}`;
+    realHost = spawn(process.execPath, [join(ROOT, 'server', 'index.mjs'), '--dist', join(ROOT, 'dist')], {
+      cwd: ROOT,
+      stdio: 'ignore',
+      env: { ...process.env, NOSTROMA_HOME: realHome, NOSTROMA_WORKSPACE: realWorkspace,
+        NOSTROMA_MODELS_DIR: realModels, NOSTROMA_PORT: String(realPort), NOSTROMA_REAL_ENGINE: '1' },
+    });
+    if (await health(realBase, 60_000)) {
+      console.log(`real host: ${realBase} (no model, so a restart fails)`);
+    } else {
+      await stop(realHost);
+      realHost = null;
+      realBase = null;
+      console.log('real host: did not answer; the flows that need it fail');
+    }
+  }
 }
 
 const failed = [];
 for (const flow of flows) {
   process.stdout.write(`${flow.padEnd(16)} `);
+  /* With --url the given host is the target: the caller says where the app runs
+     and it is measured there, as it would be by hand. Without it, the host this
+     suite started for these flows is the only real one it knows about. */
+  const target = ALWAYS_RUN.has(flow) ? (givenUrl ?? realBase) : base;
+  if (!target) {
+    console.log('FAIL — this flow needs a real-engine host, and none answered');
+    failed.push(flow);
+    continue;
+  }
   try {
     const { stdout } = await run(process.execPath, ['scripts/flow.mjs', flow], {
       /* NOSTROMA_URL, the name flow.mjs reads: plain URL was ignored, so every
          flow ran against the dev server on :5199 and its chats. */
-      cwd: ROOT, timeout: 180_000, env: { ...process.env, NOSTROMA_URL: base, ...(home ? { NOSTROMA_HOME: home } : {}) },
+      cwd: ROOT, timeout: 180_000, env: { ...process.env, NOSTROMA_URL: target, ...(home ? { NOSTROMA_HOME: home } : {}) },
     });
     const last = stdout.trim().split('\n').filter(Boolean).pop() ?? '';
+    /* The skip is printed first and the flow goes on to its checks, so the last
+       line is "no console errors", not the skip: a flow that did not run passed
+       as one that did. The skip is looked for in the whole output. */
+    const skipped = (stdout.split('\n').find((line) => line.trimStart().startsWith('skipped')) ?? '').trim();
+    if (ALWAYS_RUN.has(flow) && skipped) {
+      console.log(`FAIL — skipped, and this flow must run: ${skipped.slice(0, 70)}`);
+      failed.push(flow);
+      continue;
+    }
     console.log(last.slice(0, 78));
   } catch (err) {
     const out = `${err.stdout ?? ''}${err.stderr ?? ''}`;
@@ -167,10 +225,12 @@ for (const flow of flows) {
   }
 }
 
-if (host) {
+if (realHost)
+  await stop(realHost);
+if (host)
   await stop(host);
-  rmSync(join(home, '..'), { recursive: true, force: true });
-}
+if (dir)
+  rmSync(dir, { recursive: true, force: true });
 
 console.log(
   failed.length
