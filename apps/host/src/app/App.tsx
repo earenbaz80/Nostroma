@@ -11,7 +11,7 @@ import { ShortcutsDialog } from './Shortcuts';
 import { FolderPathDialog } from '../components/FolderPathDialog';
 import { MOD, handleAppShortcut, runCommand } from '../lib/commands';
 import { useMedia } from '../lib/responsive';
-import { Btn, Dialog, IconBtn, Toasts } from '../components/ui';
+import { ActionError, Btn, Dialog, IconBtn, Toasts } from '../components/ui';
 import { Brand } from '../components/Brand';
 import { Workbench } from '../components/Workbench';
 import { BootScreen } from '../components/BootScreen';
@@ -87,6 +87,9 @@ function AppShell() {
           <IconBtn name="new-chat" title={tr("New chat")} onClick={() => runCommand('new')}/>
         </div>
         <ConnectionBar />
+        {/* The restart is offered from the palette on any screen, so its failure is
+            shown by the shell rather than on one screen that happened to mount it. */}
+        <ActionError />
         {tr(focus && location.route === 'chat' ? <FocusBar /> : null)}
         {tr(!ready ? <BootSkeleton /> : <Suspense fallback={<BootSkeleton />}><RouteView route={routeShown}/></Suspense>)}
       </main>

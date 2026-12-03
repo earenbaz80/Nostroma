@@ -1018,13 +1018,10 @@ if (flow === 'actionerror') {
   if (host.mode !== 'real') {
     console.log('skipped       : a failing restart needs NOSTROMA_REAL_ENGINE=1; the example engine refuses before it calls the host');
   } else {
-    // The Engine panel is where the restart belongs, so the failure is shown
-    // there: ActionError is mounted in that panel.
-    await page.goto(`${BASE}/#/settings`, { waitUntil: 'domcontentloaded' });
+    // The shell shows the failure under the top bar, on every screen, because
+    // the palette starts a restart from wherever the person is.
+    await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1600);
-    await page.click('#settings-tab-Engine');
-    await page.waitForTimeout(700);
-    console.log('panel open    :', (await page.locator('#settings-panel-Engine').count()) > 0);
     console.log('no error at rest:', (await page.locator('.verror').count()) === 0);
 
     /* The restart is offered in the palette, and no screen shows a button for
@@ -1041,8 +1038,10 @@ if (flow === 'actionerror') {
     const inline = () => page.evaluate(() =>
       document.querySelector('.verror')?.textContent.replace(/\s+/g, ' ').trim().slice(0, 160) ?? null);
     console.log('inline error  :', JSON.stringify(await inline()));
-    console.log('toasts        :', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('.st-toast')]
-      .map((t) => t.textContent.replace(/\s+/g, ' ').trim().slice(0, 120)))), '<- what the failed restart leaves');
+    const toasts = await page.evaluate(() => [...document.querySelectorAll('.st-toast')]
+      .map((t) => t.textContent.replace(/\s+/g, ' ').trim().slice(0, 120)));
+    console.log('toasts        :', JSON.stringify(toasts),
+      toasts.length ? '<- the failure is said twice' : '<- the banner carries it, nothing repeats it');
 
     // the retry belongs to the surface that failed, and it fails again
     if (await page.locator('.verror button').count()) {

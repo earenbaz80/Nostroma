@@ -1352,8 +1352,8 @@ export async function restartEngine() {
     pushToast('success', 'Engine restarted', 'Warm-up takes a few seconds.');
     return true;
   } catch (err) {
-    // Reported in place as well as in a toast: the toast is a summary, the
-    // surface that failed is where the retry belongs.
+    // Said once, in the banner the shell shows on every screen: a toast with
+    // the same words repeated it, and the retry belongs in the banner.
     set({
       actionError: {
         label: 'Restart failed',
@@ -1361,7 +1361,6 @@ export async function restartEngine() {
         retry: () => void restartEngine(),
       },
     });
-    pushToast('error', 'Restart failed', err instanceof Error ? err.message : undefined);
     return false;
   } finally {
     set((s) => ({ busy: { ...s.busy, restart: false } }));
