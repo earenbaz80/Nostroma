@@ -27,6 +27,12 @@
   }
 }
 
+/* The conversation beside the dock clips to its own column: dragged to the floor it keeps 48px (CHAT_STRIP in
+   Workbench.tsx), and without this its contents painted past the column and over the dock's edge. The strip itself
+   is emptied while it is too narrow to read, by the attribute the dock sets. */
+.app:has(> .workbench) > .main { overflow: clip; }
+.app[data-chat-strip='true'] > .main > * { visibility: hidden; }
+
 .workbench {
   position: relative;
   display: flex;
