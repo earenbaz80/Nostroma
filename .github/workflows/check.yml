@@ -79,7 +79,7 @@ jobs:
           - { name: Python tests/, only: py-tests }
           - { name: Python serve/, only: py-serve }
           - { name: Python tools/, only: py-tools }
-          - { name: host typecheck + test + build, only: "host-typecheck,host-test,host-build" }
+          - { name: host typecheck + test + build + flows, only: "host-typecheck,host-test,host-build,host-flows" }
           - { name: pending audit, only: audit }
     steps:
       - uses: actions/checkout@v4
@@ -126,7 +126,7 @@ jobs:
           - { name: Python tests/, only: py-tests }
           - { name: Python serve/, only: py-serve }
           - { name: Python tools/, only: py-tools }
-          - { name: host typecheck + test + build, only: "host-typecheck,host-test,host-build" }
+          - { name: host typecheck + test + build + flows, only: "host-typecheck,host-test,host-build,host-flows" }
           - { name: pending audit, only: audit }
     steps:
       - uses: actions/checkout@v4
@@ -213,7 +213,7 @@ jobs:
       matrix:
         include:
           - { name: Python tools/, only: py-tools }
-          - { name: host typecheck + test + build, only: "host-typecheck,host-test,host-build" }
+          - { name: host typecheck + test + build + flows, only: "host-typecheck,host-test,host-build,host-flows" }
     steps:
       - uses: actions/checkout@v4
         with:
