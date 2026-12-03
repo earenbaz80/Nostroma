@@ -1,20 +1,34 @@
 /**
- * The start: a full window where the name resolves out of noise, a line saying
+ * The start: a full window where the name is drawn in blocks, a line saying
  * what the host is doing, and the way out for anyone who does not want to wait.
  *
  * It leaves once the host answers, and `ready` is the answer. Nothing here
  * writes anything: it covers the shell while it boots and fades, and the saved
  * language is already in place when it appears (main.tsx waits for it), so the
  * line is in the reader's own language.
+ *
+ * The drawing is the same mark the start screen no longer draws: the name in
+ * blocks, carrying a cyan copy a pixel to the left and a red one to the right,
+ * with three bursts of displaced slices when the window appears. The glitch is
+ * the only motion on this screen and it does not loop: what is left is the bar,
+ * the step line and the way out.
  */
 import { tr } from '../lib/i18n';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
-const WORD = 'NOSTROMA';
-const NOISE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<>/\\|#%&*+=';
+/** The name, drawn in blocks. `.` is a gap, so the shape of the drawing stays
+ *  readable in the source and no line carries a space at its end. */
+const WORDMARK = [
+  '█...█ █████ █████ █████ ████. █████ █...█ .███.',
+  '██..█ █...█ █.... ..█.. █...█ █...█ ██.██ █...█',
+  '█.█.█ █...█ █████ ..█.. ████. █...█ █.█.█ █████',
+  '█..██ █...█ ....█ ..█.. █.█.. █...█ █...█ █...█',
+  '█...█ █████ █████ ..█.. █..█. █████ █...█ █...█',
+].join('\n').replace(/\./g, ' ');
+
 const STEPS = ['reading your profile', 'reaching the local engine', 'opening the project', 'nearly there'];
-/** One frame of the noise, while the name resolves left to right. */
-const FRAME = 45;
+/** After this the bar has made its one move and waits for the host with the rest of the screen. */
+const CREEP = 900;
 /** How long the window stays at least: a start that blinks past looks broken. */
 const LEAST = 700;
 /** After this, the way out is offered; a host that never answers is not a wait. */
@@ -22,21 +36,18 @@ const OFFER_WAY_OUT = 6000;
 const FADE = 420;
 
 export function BootScreen({ ready }: { ready: boolean }) {
-    const [frame, setFrame] = useState(0);
+    const [crept, setCrept] = useState(false);
     const [step, setStep] = useState(0);
     const [leaving, setLeaving] = useState(false);
     const [gone, setGone] = useState(false);
     const [wayOut, setWayOut] = useState(false);
-    const still = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
-    const settled = still || frame > WORD.length * 2 + 8;
 
-    /* The noise runs only while there is noise left to draw: once every letter
-       has resolved the frame stops changing, so the interval stops with it. */
+    /* The bar moves once, early, and then holds: it is a sign that the start is
+       running, not a measurement of what the host is doing. */
     useEffect(() => {
-        if (still || settled) return;
-        const tick = window.setInterval(() => setFrame(value => value + 1), FRAME);
-        return () => window.clearInterval(tick);
-    }, [still, settled]);
+        const wait = window.setTimeout(() => setCrept(true), CREEP);
+        return () => window.clearTimeout(wait);
+    }, []);
 
     useEffect(() => {
         if (ready || gone) return;
@@ -61,17 +72,12 @@ export function BootScreen({ ready }: { ready: boolean }) {
 
     if (gone) return null;
 
-    const name = WORD.split('').map((letter, at) => {
-        if (still || frame >= at * 2 + 6) return letter;
-        return NOISE[(frame * 7 + at * 13) % NOISE.length];
-    }).join('');
-
     /* The bar is written as a scale, not as a width: a width the compositor
        would lay out again is the one thing the design system forbids animating. */
-    const progress = (ready ? 100 : Math.min(92, 12 + frame * 4)) / 100;
+    const progress = (ready ? 100 : crept ? 92 : 12) / 100;
     return <div className="boot" data-leaving={leaving || undefined} role="status" aria-live="polite" aria-label={tr('Nostroma is starting')}>
         <div className="boot__mark">
-            <span className="boot__name" aria-hidden="true">{name}</span>
+            <span className="boot__name" aria-hidden="true" data-text={WORDMARK}>{WORDMARK}</span>
             <span className="boot__said">{tr('Nostroma is starting')}</span>
             <span className="boot__step">{tr(STEPS[ready ? STEPS.length - 1 : step])}…</span>
             <span className="boot__track" aria-hidden="true"><span style={{ transform: `scaleX(${progress})` }} /></span>
