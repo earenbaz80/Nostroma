@@ -192,20 +192,14 @@ if (flow === 'addskill') {
   await page.goto(`${BASE}/#/skills`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1800);
 
-  await page.fill('input[placeholder="Search skills"]', 'commit');
+  await page.fill(anchors.skills.search, 'commit');
   await page.waitForTimeout(400);
-  const typed = await page.inputValue('input[placeholder="Search skills"]');
-  await page.click('text=Add from folder');
+  const typed = await page.inputValue(anchors.skills.search);
+  await page.getByRole('button', { name: 'Add skill' }).click();
   await page.waitForTimeout(1100);
-  const after = await page.inputValue('input[placeholder="Search skills"]');
+  const after = await page.inputValue(anchors.skills.search);
   console.log('search box untouched:', after === typed, '<- the button used to clear it, and do nothing else');
   console.log('asks the host to add:', calls.length === 1, `(${calls[0] ?? 'no'} request)`);
-
-  const titles = await page.evaluate(() =>
-    [...document.querySelectorAll('.st-tab')].slice(0, 3).map((t) => `${t.textContent} — ${t.title}`));
-  console.log('scope options now say:');
-  titles.forEach((t) => console.log('   ', t));
-  console.log('"Here" names the workspace:', /design-iteration|workspace/.test(titles[1] ?? ''), '<- it said only "Here"');
   await shot('570-add-from-folder');
 }
 
@@ -1638,14 +1632,13 @@ if (flow === 'rail') {
 if (flow === 'skills') {
   await page.goto(`${BASE}/#/skills`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1500);
-  const rows = await page.locator('.listrow').count();
+  const rows = await page.locator('.skill-row').count();
   console.log('skills listed:', rows);
-  await page.click('text=Read instructions >> nth=0');
+  await page.click('.help-button >> nth=0');
   await page.waitForTimeout(400);
   const detail = await page.evaluate(() => {
-    const el = document.querySelector('.skilldetail__body');
-    const tr = document.querySelector('.skilldetail__triggers');
-    return { chars: el?.textContent.length ?? 0, triggers: tr ? tr.querySelectorAll('.st-pill').length : 0 };
+    const el = document.querySelector('.help-copy');
+    return { chars: el?.textContent.length ?? 0, triggers: /When it runs/.test(el?.textContent ?? '') ? 1 : 0 };
   });
   console.log('instructions shown:', detail.chars, 'chars ·', detail.triggers, 'triggers');
   const all = await page.evaluate(async () => {
@@ -1834,7 +1827,9 @@ if (flow === 'panel') {
 if (flow === 'sampling') {
   await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(500);
-  await page.click('button[title="Sampling — temperature and friends"]');
+  await page.click('button[title="Chat options"]');
+  await page.waitForTimeout(400);
+  await page.click('text=Response settings');
   await page.waitForTimeout(900);
   await shot('95-sampling-drawer');
   const slider = page.locator('.st-slider').first();
