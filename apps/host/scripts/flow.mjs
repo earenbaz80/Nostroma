@@ -349,7 +349,10 @@ if (flow === 'loadguard') {
   console.log('none is a primary action:', oversized.every((r) => r.primary === false),
     '<- a green one-click Load invited an action the app itself says cannot work');
 
-  // clicking one must ask first, and say what will happen
+  // clicking one must ask first, and say what will happen. Compare with what
+  // was loaded before: the temporary home seeds a model now, so a hardcoded
+  // id would report a change that the dismissed dialog did not make.
+  const loadedBefore = await page.evaluate(async () => (await fetch('/api/models').then((x) => x.json())).loaded);
   let asked = null;
   page.on('dialog', async (d) => {
     asked = d.message();
@@ -363,7 +366,7 @@ if (flow === 'loadguard') {
   console.log('asks first        :', asked !== null);
   console.log('names the cost    :', JSON.stringify(asked?.split('\n')[0]));
   const loaded = await page.evaluate(async () => (await fetch('/api/models').then((x) => x.json())).loaded);
-  console.log('dismissing loads nothing:', loaded === 'qwen2.5-0.5b-q4km', `(loaded: ${loaded})`);
+  console.log('dismissing loads nothing:', loaded === loadedBefore, `(loaded: ${loaded})`);
   await shot('520-load-guard');
 }
 
@@ -756,19 +759,28 @@ if (flow === 'whythisone') {
 if (flow === 'skillgroups') {
   await page.goto(`${BASE}/#/skills`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1900);
+  // Each group is a section labelled by its own heading ("Built-in skills", "Added skills");
+  // a skill is a row, and its title is the heading inside it.
   const read = () => page.evaluate(() => ({
-    groups: [...document.querySelectorAll('.skillgroup__head')].map((h) => h.textContent.replace(/\s+/g, ' ').trim()),
-    rows: document.querySelectorAll('.listrow').length,
+    groups: [...document.querySelectorAll('.skill-group')].map((s) => s.getAttribute('aria-label')),
+    rows: document.querySelectorAll('.skill-row').length,
+    titles: [...document.querySelectorAll('.skill-row h3')].map((t) => t.textContent),
   }));
   const all = await read();
   console.log('groups        :', JSON.stringify(all.groups));
   console.log('rows          :', all.rows);
-  await page.fill('input[type=search], .st-input', 'commit');
+  await page.fill(anchors.skills.search, 'commit');
   await page.waitForTimeout(600);
   const filtered = await read();
   console.log('filtered      :', JSON.stringify(filtered.groups), '<- empty groups drop out');
-  console.log('matching rows :', JSON.stringify(await page.evaluate(() =>
-    [...document.querySelectorAll('.listrow__title')].map((t) => t.textContent))));
+  console.log('matching rows :', JSON.stringify(filtered.titles));
+  // A search nothing matches leaves no group behind, and the empty state says why.
+  await page.fill(anchors.skills.search, 'zz-no-such-skill');
+  await page.waitForTimeout(600);
+  const none = await read();
+  console.log('no match      :', JSON.stringify(none.groups), `(rows: ${none.rows})`, '<- every group drops out');
+  console.log('empty state   :', JSON.stringify(await page.evaluate(() =>
+    document.querySelector('.empty__title')?.textContent ?? document.querySelector('.empty')?.textContent.replace(/\s+/g, ' ').trim() ?? null)));
   await shot('360-skill-groups');
 }
 
@@ -878,6 +890,9 @@ if (flow === 'unread') {
   await page.waitForTimeout(7000);
   await page.keyboard.press('Enter').catch(() => {});
   await page.waitForTimeout(3500);
+  // The sidebar shows a working ring instead of the unread dot while the reply
+  // is still streaming: wait for the turn to finish before leaving the chat.
+  await page.locator('.navsession__working').first().waitFor({ state: 'detached', timeout: 60_000 }).catch(() => {});
   await page.click(anchors.navigation.newChat);
   await page.waitForTimeout(600);
 
@@ -901,8 +916,8 @@ if (flow === 'unread') {
     const unread = rows.find((r) => r.querySelector('.navsession__unread'));
     return {
       marked: rows.map((r) => r.querySelector('.navsession__unread') ? r.querySelector('.navsession__title')?.textContent : null).filter(Boolean),
-      dot: unread ? getComputedStyle(unread.querySelector('.navsession__unread')).width : null,
-      metaFlex: rows[0] ? getComputedStyle(rows[0].querySelector('.navsession__meta')).flex : null,
+      dot: unread?.querySelector('.navsession__unread') ? getComputedStyle(unread.querySelector('.navsession__unread')).width : null,
+      metaFlex: rows[0] ? getComputedStyle(rows[0].querySelector('.navsession__meta') ?? rows[0]).flex : null,
     };
   });
   console.log('unread rows   :', JSON.stringify(info.marked));
@@ -923,13 +938,12 @@ if (flow === 'empties') {
 
   await page.goto(`${BASE}/#/skills`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1500);
-  await page.fill('input[type=search], .st-input', 'zzzzz');
+  await page.fill(anchors.skills.search, 'zzzzz');
   await page.waitForTimeout(600);
   console.log('skills filtered  :', JSON.stringify(await read()));
   await page.click('.empty button');
   await page.waitForTimeout(600);
-  console.log('cleared          :', await page.locator('.listrow').count(), 'skills back');
-
+  console.log('cleared          :', await page.locator('.skill-row').count(), 'skills back');
   await shot('250-empty-states');
 }
 
@@ -950,39 +964,48 @@ if (flow === 'branch') {
   console.log('before    :', JSON.stringify(await view()));
 
   // Continue is only offered on the newest reply, so check it before branching
-  // away from the state that has one.
-  const offeredBefore = await page.evaluate(() =>
-    [...document.querySelectorAll('.st-msg--assistant')].map((m) =>
-      [...m.querySelectorAll('button')].some((b) => b.title === 'Continue from here')));
-  console.log('continue on the newest reply only:', JSON.stringify(offeredBefore));
-  await page.click('.st-msg--assistant .st-msg__actions button[title="Continue from here"]');
+  // away from the state that has one. The reply actions live behind the menu
+  // now: a button per action was replaced by "More response actions".
+  const newest = page.locator('.st-msg--assistant').last();
+  await newest.hover();
+  await newest.locator('button[aria-label="More response actions"]').click();
+  await page.waitForTimeout(300);
+  const offered = await page.getByRole('menuitem', { name: 'Continue', exact: true }).count();
+  console.log('continue is offered on the newest reply:', offered === 1);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(250);
+  await newest.locator('button[aria-label="More response actions"]').click();
+  await page.waitForTimeout(300);
+  await page.getByRole('menuitem', { name: 'Continue', exact: true }).click();
   await page.waitForTimeout(1200);
   console.log('after continue:', JSON.stringify((await view()).roles), '<- a new turn was added');
   await page.waitForTimeout(8000);
 
   // remember the original so "untouched" means unchanged by the branch, not a
   // hardcoded length
-  const before = await page.evaluate(() =>
-    (async () => { const h = { 'x-nostroma-client': 'ui' }; const l = await (await fetch('/api/chats', { headers: h })).json(); return Promise.all(l.chats.map(async (c) => (await (await fetch('/api/chats/' + encodeURIComponent(c.id), { headers: h })).json()).session)); })()
-      .map((s) => ({ title: s.title, roles: s.messages.map((m) => m.role) })));
+  /* The old read put `.map` after the async IIFE, so it mapped the Promise
+     rather than the sessions and threw `map is not a function`. */
+  const sessionRows = () => page.evaluate(async () => {
+    const h = { 'x-nostroma-client': 'ui' };
+    const l = await (await fetch('/api/chats', { headers: h })).json();
+    const sessions = await Promise.all(l.chats.map(async (c) => (await (await fetch('/api/chats/' + encodeURIComponent(c.id), { headers: h })).json()).session));
+    return sessions.map((s) => ({ title: s.title, roles: s.messages.map((m) => m.role) }));
+  });
+  const before = await sessionRows();
   const originalBefore = before.find((s) => !s.title.includes('branch'));
 
-  // now branch, from the very first user turn
-  await page.click('.st-msg--user >> nth=0');
-  await page.hover('.st-msg--user >> nth=0');
+  // now branch, from the very first user turn; "Branch from here" is a menu
+  // item of the message's "More message actions" menu.
+  const firstUser = page.locator('.st-msg--user').first();
+  await firstUser.hover();
   await page.waitForTimeout(300);
-  await page.click('.st-msg--user >> nth=0 >> xpath=.. >> css=.st-msg__actions button[title="Branch from here"]').catch(async () => {
-    await page.evaluate(() => {
-      const u = document.querySelector('.st-msg--user');
-      [...u.querySelectorAll('button')].find((b) => b.title === 'Branch from here').click();
-    });
-  });
+  await firstUser.locator('button[aria-label="More message actions"]').click();
+  await page.waitForTimeout(300);
+  await page.getByRole('menuitem', { name: 'Branch from here' }).click();
   await page.waitForTimeout(1100);
   console.log('from user :', JSON.stringify(await view()), '<- branch must show only the user turn, and the url must follow');
 
-  const sessions = await page.evaluate(() =>
-    (async () => { const h = { 'x-nostroma-client': 'ui' }; const l = await (await fetch('/api/chats', { headers: h })).json(); return Promise.all(l.chats.map(async (c) => (await (await fetch('/api/chats/' + encodeURIComponent(c.id), { headers: h })).json()).session)); })()
-      .map((s) => ({ title: s.title, roles: s.messages.map((m) => m.role) })));
+  const sessions = await sessionRows();
   console.log('stored    :', JSON.stringify(sessions));
   const originalAfter = sessions.find((s) => !s.title.includes('branch'));
   console.log('original untouched by the branch:',
@@ -1152,9 +1175,11 @@ if (flow === 'retryedit') {
 
   await page.hover('.st-msg--user');
   await page.waitForTimeout(250);
-  await page.click('button[title="Edit and ask again"]');
+  // The button is "Rewind to here" now: the same move, named for what it does
+  // to the conversation rather than for the old "Edit and ask again".
+  await page.click('button[title="Rewind to here"]');
   await page.waitForTimeout(600);
-  console.log('after edit    :', JSON.stringify(await counts()),
+  console.log('after rewind  :', JSON.stringify(await counts()),
     '| composer:', JSON.stringify(await page.inputValue('textarea')),
     '| focus:', await page.evaluate(() => document.activeElement?.tagName));
   await shot('160-retry-edit');
