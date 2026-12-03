@@ -270,8 +270,21 @@ export function Select<T extends string>({ value, valueSuffix, options, onChange
     } | null>(null);
     const [cursor, setCursor] = useState(0);
     const [typed, setTyped] = useState('');
+    /* A caller may filter its options while the chosen value stays selected: the button then keeps the label the
+       value had, rather than going blank, so filtering a long list never loses the choice. */
+    const [shown, setShown] = useState<{
+        value: string;
+        label: string;
+    } | null>(null);
     const current = options.find((o) => o.value === value);
     const optionLabel = (label: string) => translateLabels ? tr(label) : label;
+    const currentValue = current ? String(current.value) : null;
+    const currentLabel = current ? optionLabel(current.label ?? '') : '';
+    useEffect(() => {
+        if (currentValue !== null)
+            setShown({ value: currentValue, label: currentLabel });
+    }, [currentValue, currentLabel]);
+    const label = current ? currentLabel : shown?.value === String(value) ? shown.label : '';
     const close = useCallback((refocus = true) => {
         setOpen(false);
         setTyped('');
@@ -396,7 +409,7 @@ export function Select<T extends string>({ value, valueSuffix, options, onChange
     }
     return (<>
       <button ref={triggerRef} type="button" className="st-input select select__trigger" role="combobox" disabled={disabled} aria-expanded={open} aria-haspopup="listbox" aria-controls={open ? listId : undefined} aria-label={tr(ariaLabel)} aria-labelledby={ariaLabel ? undefined : field?.label} aria-describedby={field?.description} aria-activedescendant={open ? `${listId}-${cursor}` : undefined} onClick={() => (open ? close() : openMenu())} onKeyDown={onKeyDown}>
-        <span className="select__value">{valueSuffix ? <><span>{optionLabel(current?.label ?? '')}</span>{valueSuffix}</> : optionLabel(current?.label ?? '')}</span>
+        <span className="select__value">{valueSuffix ? <><span>{label}</span>{valueSuffix}</> : label}</span>
         <Icon name="chevron" size={16}/>
       </button>
       {tr(open && placed
