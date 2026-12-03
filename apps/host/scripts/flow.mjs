@@ -121,44 +121,6 @@ if (flow === 'tools') {
   await shot('72-tool-answered');
 }
 
-if (flow === 'readysummary') {
-  await page.goto(`${BASE}/#/settings`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(2300);
-  await page.click('text=Run setup again');
-  await page.waitForTimeout(2500);
-  const here = await page.evaluate(() => document.querySelector('.step[aria-current]')?.textContent.replace(/\s+/g, ' ').trim());
-  console.log('wizard opens at:', here);
-
-  const out = await page.evaluate(() => {
-    const grids = [...document.querySelectorAll('.setupmodal__surface .metricgrid')];
-    const grid = grids[grids.length - 1];
-    if (!grid) return null;
-    const cards = [...grid.querySelectorAll('.st-metric')];
-    const tops = cards.map((m) => Math.round(m.closest('.st-card').getBoundingClientRect().top));
-    const perRow = {};
-    tops.forEach((t) => { perRow[t] = (perRow[t] ?? 0) + 1; });
-    return {
-      items: cards.map((m) => ({
-        label: m.querySelector('.st-metric__label')?.textContent.trim(),
-        value: m.querySelector('.st-metric__value')?.textContent.trim(),
-        sub: m.querySelector('.spec__sub')?.textContent.trim(),
-      })),
-      perRow: Object.values(perRow),
-    };
-  });
-  if (!out) { console.log('summary not found'); }
-  else {
-    out.items.forEach((c) => console.log(`  ${String(c.label).padEnd(14)} ${String(c.value).padEnd(22)} ${c.sub ?? ''}`));
-    const ctx = out.items.find((c) => c.label === 'Context');
-    const api = out.items.find((c) => c.label === 'Local API');
-    console.log('context shows a size, not a choice:', /^\d+K$/i.test(ctx?.value ?? ''), '<- it said "Recommended"');
-    console.log('local API leads with plain meaning:', api?.value === 'On this computer', '<- it said "127.0.0.1"');
-    console.log('cards per row                    :', JSON.stringify(out.perRow),
-      out.perRow.every((n) => n === out.perRow[0]) ? '(balanced)' : '(one orphaned)');
-  }
-  await shot('580-ready-summary');
-}
-
 if (flow === 'addskill') {
   const calls = [];
   await page.route('**/api/skills/add', (r) => {
