@@ -18,6 +18,9 @@ import './annotation-fixes.css';
 
 // Settings → App guide: its own words, and the one place they are laid out.
 import './guide.css';
+
+// The second line of a menu item: what the option does, under its label.
+import './hints.css';
 import './monitor.css';
 import './time-skip.css';
 

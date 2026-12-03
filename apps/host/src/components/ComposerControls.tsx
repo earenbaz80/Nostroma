@@ -26,8 +26,22 @@ const modes: {
     { value: 'bypass', label: 'Bypass permissions', hint: 'Skip permission prompts' },
 ];
 const efforts = ['Off', 'Low', 'Medium', 'High', 'Max'];
+/** What each effort level costs, in the menu where it is chosen: the names alone
+ *  say nothing about how long a reply will take. */
+const EFFORT_HINTS: Record<string, string> = {
+    Off: 'Answers at once, no thinking first',
+    Low: 'A quick check before answering',
+    Medium: 'Balanced: the default for most work',
+    High: 'Thinks longer about hard code',
+    Max: 'Most time and tokens on one answer',
+};
 /** The most tokens a reply may spend thinking (the server's reasoning_budget_tokens); 0 = no limit. */
-const THINKING_BUDGETS: [number, string][] = [[0, 'No limit'], [2048, '2K'], [8192, '8K'], [32768, '32K']];
+const THINKING_BUDGETS: [number, string, string][] = [
+    [0, 'No limit', 'The model decides when to stop'],
+    [2048, '2K', 'A small ceiling for quick answers'],
+    [8192, '8K', 'Room for a careful answer'],
+    [32768, '32K', 'Room for long reasoning'],
+];
 const textTypes = /\.(txt|md|markdown|csv|tsx?|jsx?|py|json|css|rs|go|sh|html?|ya?ml|toml|xml|log)$/i;
 const photoTypes = /\.(png|jpe?g|webp|gif|svg)$/i;
 export function ComposerControls({ session, onPreview, onAttach, onError, onSlash, streaming, draft, onDraft }: {
@@ -219,7 +233,7 @@ export function ComposerControls({ session, onPreview, onAttach, onError, onSlas
     <span className="spacer"/>
     <button ref={thinkingTrigger} className="composer-choice composer-effort" disabled={apiOnlyDefault} title={tr(apiOnlyDefault ? "Reasoning uses the API provider’s defaults." : "Reasoning effort: {0}", [apiOnlyDefault ? tr('Provider default') : effort])} aria-label={tr("Reasoning effort: {0}", [apiOnlyDefault ? tr('Provider default') : effort])} aria-haspopup="menu" aria-expanded={preferences === 'thinking'} onClick={() => { setMenu(false); setPreferences(v => v === 'thinking' ? null : 'thinking'); }}><Icon name="thinking" size={16}/><span className="composer-choice__label">{tr(apiOnlyDefault ? 'Default' : effort)}</span><Icon name="chevron" size={13}/></button>
     {tr(menu ? <FloatingMenu anchor={trigger.current} title={tr("Add or open")} width={320} onClose={() => setMenu(false)}>
-      <button role="menuitem" className="menu__item" onClick={() => { setMenu(false); files.current?.click(); }}><Icon name="attach"/><span>{tr("Add files or photos")}</span><kbd className="menu-shortcut">{tr(shortcut)}</kbd></button>
+      <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { setMenu(false); files.current?.click(); }}><Icon name="attach"/><span className="menu-hint"><strong>{tr("Add files or photos")}</strong><small>{tr("They are sent with your next message")}</small></span><kbd className="menu-shortcut">{tr(shortcut)}</kbd></button>
       {chatId ? <>
         <button role="menuitem" className="menu__item composer-mode-option" title={projectFolder?.path} disabled={folderBusy || streaming} onClick={() => { if (!chatId) return; setMenu(false); void changeFolder(async () => {
           const result = await chooseChatFolder(chatId);
@@ -228,16 +242,16 @@ export function ComposerControls({ session, onPreview, onAttach, onError, onSlas
           <Icon name="folder"/>
           <span><strong>{tr(projectFolder ? 'Change project folder…' : 'Set project folder…')}</strong><small>{projectFolder ? (projectFolder.exists ? projectFolder.name : tr('{0} · not found', [projectFolder.name])) : tr('The assistant works only inside this folder')}</small></span>
         </button>
-        {projectFolder ? <button role="menuitem" className="menu__item" disabled={folderBusy || streaming} onClick={() => { if (!chatId) return; setMenu(false); void changeFolder(async () => {
+        {projectFolder ? <button role="menuitem" className="menu__item menu__item--hinted" disabled={folderBusy || streaming} onClick={() => { if (!chatId) return; setMenu(false); void changeFolder(async () => {
           await setChatFolder(chatId, null);
           pushToast('success', tr('Using the default folder'));
-        }); }}><Icon name="refresh"/><span>{tr('Use the default folder')}</span></button> : null}
+        }); }}><Icon name="refresh"/><span className="menu-hint"><strong>{tr('Use the default folder')}</strong><small>{tr("Back to the folder this workspace is in")}</small></span></button> : null}
       </> : null}
-      <button role="menuitem" className="menu__item" onClick={() => { setMenu(false); folder.current?.click(); }}><Icon name="folder-plus"/>{tr("Add files from a folder…")}</button>
-      <button role="menuitem" className="menu__item" onClick={() => { setMenu(false); onSlash(); }}><span className="slash-command-icon" aria-hidden="true">/</span>{tr("Slash commands")}</button>
+      <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { setMenu(false); folder.current?.click(); }}><Icon name="folder-plus"/><span className="menu-hint"><strong>{tr("Add files from a folder…")}</strong><small>{tr("Brings the text files in as context, without attaching each one")}</small></span></button>
+      <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { setMenu(false); onSlash(); }}><span className="slash-command-icon" aria-hidden="true">/</span><span className="menu-hint"><strong>{tr("Slash commands")}</strong><small>{tr("Shortcuts the app understands, such as /compact")}</small></span></button>
     </FloatingMenu> : null)}
-    {tr(preferences ? <FloatingMenu anchor={preferences === 'mode' ? modeTrigger.current : thinkingTrigger.current} title={tr(preferences === 'mode' ? 'Mode' : 'Reasoning effort')} width={preferences === 'mode' ? 330 : 280} onClose={() => setPreferences(null)}>
-      {tr(preferences === 'mode' ? <>{tr(modes.map((option, index) => <button key={option.value} role="menuitemradio" aria-checked={mode.value === option.value} className="menu__item composer-mode-option" onClick={() => chooseMode(option.value)}><span><strong>{tr(option.label)}</strong><small>{tr(option.hint)}</small></span>{tr(mode.value === option.value ? <Icon name="check" size={16}/> : null)}<kbd className="menu-shortcut">{tr(index + 1)}</kbd></button>))}</> : <><div className="reasoning-menu-model"><Icon name={apiModel ? 'link' : modelFamilyIcon(loaded?.family ?? nativeModel?.label)} size={18}/><strong>{tr(apiModel?.name ?? (nativeModel && nativeModel.status === 'ready' ? nativeModel.label : null) ?? loaded?.family ?? 'No model loaded')}</strong></div><p className="composer-menu-heading">{tr("Reasoning effort")}</p>{tr(efforts.map(option => <button key={option} role="menuitemradio" aria-checked={effort === option} className="menu__item" onClick={() => { setChatPreferences(session?.id, { thinking: option }); setPreferences(null); }}>{tr(option)}<span className="spacer"/>{tr(effort === option ? <Icon name="check" size={16}/> : null)}</button>))}{tr(apiModel ? null : <><p className="composer-menu-heading">{tr("Thinking budget")}</p>{tr(THINKING_BUDGETS.map(([value, label]) => <button key={value} role="menuitemradio" aria-checked={budget === value} disabled={effort === 'Off'} className="menu__item" onClick={() => { setChatPreferences(session?.id, { thinkingBudget: value }); setPreferences(null); }}>{tr(label)}<span className="spacer"/>{tr(budget === value ? <Icon name="check" size={16}/> : null)}</button>))}</>)}</>)}
+    {tr(preferences ? <FloatingMenu anchor={preferences === 'mode' ? modeTrigger.current : thinkingTrigger.current} title={tr(preferences === 'mode' ? 'Mode' : 'Reasoning effort')} width={preferences === 'mode' ? 330 : 340} onClose={() => setPreferences(null)}>
+      {tr(preferences === 'mode' ? <>{tr(modes.map((option, index) => <button key={option.value} role="menuitemradio" aria-checked={mode.value === option.value} className="menu__item composer-mode-option" onClick={() => chooseMode(option.value)}><span><strong>{tr(option.label)}</strong><small>{tr(option.hint)}</small></span>{tr(mode.value === option.value ? <Icon name="check" size={16}/> : null)}<kbd className="menu-shortcut">{tr(index + 1)}</kbd></button>))}</> : <>            <div className="reasoning-menu-model"><Icon name={apiModel ? 'link' : modelFamilyIcon(loaded?.family ?? nativeModel?.label)} size={18}/><strong>{tr(apiModel?.name ?? (nativeModel && nativeModel.status === 'ready' ? nativeModel.label : null) ?? loaded?.family ?? 'No model loaded')}</strong></div><p className="composer-menu-heading">{tr("Reasoning effort")}</p>{tr(efforts.map(option => <button key={option} role="menuitemradio" aria-checked={effort === option} className="menu__item menu__item--hinted" onClick={() => { setChatPreferences(session?.id, { thinking: option }); setPreferences(null); }}><span className="menu-hint"><strong>{tr(option)}</strong><small>{tr(EFFORT_HINTS[option])}</small></span><span className="spacer"/>{tr(effort === option ? <Icon name="check" size={16}/> : null)}</button>))}{tr(apiModel ? null : <><p className="composer-menu-heading">{tr("Thinking budget")}</p>{tr(THINKING_BUDGETS.map(([value, label, hint]) => <button key={value} role="menuitemradio" aria-checked={budget === value} disabled={effort === 'Off'} className="menu__item menu__item--hinted" onClick={() => { setChatPreferences(session?.id, { thinkingBudget: value }); setPreferences(null); }}><span className="menu-hint"><strong>{tr(label)}</strong><small>{tr(hint)}</small></span><span className="spacer"/>{tr(budget === value ? <Icon name="check" size={16}/> : null)}</button>))}</>)}</>)}
     </FloatingMenu> : null)}
 
     <Dialog open={urlOpen} title={tr("Open a website")} onClose={() => setUrlOpen(false)} actions={<><Btn onClick={() => setUrlOpen(false)}>{tr("Cancel")}</Btn><Btn variant="primary" disabled={!url.trim()} onClick={() => {

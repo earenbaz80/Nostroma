@@ -119,8 +119,8 @@ export function ChatToolbar({ session, items, selected, onSelect, onClose, onClo
                 <button role="menuitem" className="menu__item chat-tabs__row-close" aria-label={tr("Close {0}", [sessionTitle(other)])} title={tr("Close tab")} onClick={() => closeTab(id)}><Icon name="x" size={11}/></button>
             </div>; })}
     </FloatingMenu> : null)}
-    {tr(menu ? <FloatingMenu anchor={menuRef.current} title={tr("Chat options")} onClose={() => setMenu(false)}><button role="menuitem" className="menu__item" disabled={!!remote} title={tr(remote ? "API models use their provider’s response settings." : undefined)} onClick={() => { setMenu(false); setSettings(true); }}><Icon name="sliders"/>{tr("Response settings")}</button><button role="menuitem" className="menu__item" disabled={!session} onClick={() => { if (session)
-        downloadSessionLog(session); setMenu(false); }}><Icon name="download"/>{tr("Download session log")}</button></FloatingMenu> : null)}
+    {tr(menu ? <FloatingMenu anchor={menuRef.current} title={tr("Chat options")} width={300} onClose={() => setMenu(false)}><button role="menuitem" className="menu__item menu__item--hinted" disabled={!!remote} title={tr(remote ? "API models use their provider’s response settings." : undefined)} onClick={() => { setMenu(false); setSettings(true); }}><Icon name="sliders"/><span className="menu-hint"><strong>{tr("Response settings")}</strong><small>{tr(remote ? "Set by the API provider for this model" : "Temperature and sampling for this model")}</small></span></button><button role="menuitem" className="menu__item menu__item--hinted" disabled={!session} onClick={() => { if (session)
+        downloadSessionLog(session); setMenu(false); }}><Icon name="download"/><span className="menu-hint"><strong>{tr("Download session log")}</strong><small>{tr("Saves the whole conversation as a text file")}</small></span></button></FloatingMenu> : null)}
     <SamplingDrawer open={settings} onClose={() => setSettings(false)}/>
   </header>;
 }

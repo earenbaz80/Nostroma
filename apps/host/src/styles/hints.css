@@ -1,0 +1,35 @@
+/* Menus that explain themselves: a label on the first line, what it does under
+   it. The row grows to fit the sentence instead of staying the 36px of a plain
+   item, and the second line is the same muted small type the composer's mode
+   menu already used. */
+.menu__item--hinted {
+  align-items: flex-start;
+  height: auto;
+  min-height: 44px;
+  padding-block: 8px;
+}
+.menu__item--hinted > .st-icon,
+.menu__item--hinted > .slash-command-icon,
+.menu__item--hinted > kbd {
+  margin-top: 2px;
+}
+.menu-hint {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+}
+.menu-hint strong {
+  font-weight: 500;
+}
+.menu-hint small {
+  color: var(--ns-ink-muted);
+  font-size: var(--ns-fs-xs);
+  line-height: 1.35;
+}
+.menu__item--hinted:hover .menu-hint small {
+  color: var(--ns-ink-soft);
+}
