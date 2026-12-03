@@ -24,19 +24,17 @@ export function Icon({ name, size, className, style, }: {
     className?: string;
     style?: CSSProperties;
 }) {
-    /* The sparkle has an optical variant for the small sizes: at 16px the 24-unit
-       outline's waist closes into a dark cross, so the narrow sizes take a 16-unit
-       drawing with a wider waist and a heavier stroke, as family-qwen does at 14.
-       A size the stylesheet gives (the sidebar's 19px) is not seen here and keeps
-       the 24-unit drawing. */
+    /* The skills network has an optical variant for the small sizes: at 16 px the
+       24-unit rings shrink to two-pixel holes, so the chip and the used-skills
+       line take a 16-unit drawing with larger rings and a lighter stroke, as the
+       sparkle did before them. A size the stylesheet gives (the sidebar's 19px)
+       is not seen here and keeps the 24-unit drawing. */
     const small = name === 'skills' && size !== undefined && size <= 18;
-    /* The variant asks for the sprite through a URL of its own: the app serves the
-       sprite with an hour of cache, and a browser still holding the sprite from
-       before this symbol existed paints nothing where it is asked for. */
-    /* The cog asks for the sprite through a URL of its own: the app serves the
-       sprite with an hour of cache, and a browser still holding the sprite from
-       before this symbol existed paints nothing where it is asked for. */
-    const href = small ? '/icons/sprite.svg?v=skills-16#i-skills-16' : `/icons/sprite.svg${name === 'settings-cog' ? '?v=sidebar-5' : ''}#i-${name}`;
+    /* Both drawings ask for the sprite through a URL of their own: the app serves
+       the sprite with an hour of cache, and a browser still holding the sprite
+       from before this change paints the old mark where it is asked for. */
+    const version = name === 'settings-cog' ? '?v=sidebar-5' : name === 'skills' ? '?v=skills-24' : '';
+    const href = small ? '/icons/sprite.svg?v=skills-16c#i-skills-16' : `/icons/sprite.svg${version}#i-${name}`;
     return (<svg className={cx('st-icon', className)} style={{ width: size, height: size, ...style }} aria-hidden="true" focusable="false">
       <use href={href}/>
     </svg>);
