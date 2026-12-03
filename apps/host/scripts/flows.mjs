@@ -85,11 +85,19 @@ const stop = (child) => {
   return Promise.race([gone, new Promise((done) => setTimeout(done, 5000))]);
 };
 
-/** The line of a Playwright failure that names what was waited for, or the last line. */
+/**
+ * The line of a Playwright failure that names what was waited for, or the last line.
+ *
+ * Every kind of call waits the same way — `waiting for locator(...)`, `waiting for
+ * getByRole(...)` — and the flow scripts do not catch it, so Node prints the stack
+ * and its last line is "Node.js v26.x", which named nothing at all.
+ */
 const reasonOf = (out) => {
   const lines = out.split('\n').map((l) => l.trim()).filter(Boolean);
-  const at = lines.find((l) => /waiting for (locator|selector)\(|locator\([^)]+\)\.(click|fill|waitFor)/.test(l));
-  if (at) return at.slice(0, 78);
+  const at = lines.find((l) => /^- waiting for /.test(l));
+  if (at) return at.replace(/^- /, '').slice(0, 78);
+  const call = lines.find((l) => /^[\w.]+: Timeout \d+ms exceeded/.test(l));
+  if (call) return call.slice(0, 78);
   return (lines.at(-1) ?? 'failed').slice(0, 78);
 };
 
