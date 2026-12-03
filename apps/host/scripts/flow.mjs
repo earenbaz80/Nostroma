@@ -31,20 +31,10 @@ const page = await browser.newPage({ viewport: { width: 1512, height: 1110 }, de
 
 const problems = [];
 
-/**
- * A flow that deliberately breaks something — aborting a request to exercise a
- * failure path — would otherwise report its own instrumentation as a problem.
- * Flows declare the failures they intend; anything else is still a problem.
- */
-const expectedFailures = [];
-const expectFailure = (pattern) => expectedFailures.push(pattern);
-
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 page.on('console', (m) => {
   if (m.type() !== 'error') return;
-  const text = m.text();
-  if (expectedFailures.some((re) => re.test(text))) return;
-  problems.push(`console: ${text}`);
+  problems.push(`console: ${m.text()}`);
 });
 
 const shot = async (name) => {
@@ -1015,32 +1005,55 @@ if (flow === 'branch') {
 }
 
 if (flow === 'actionerror') {
-  await page.goto(`${BASE}/#/tuning`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1600);
-  console.log('no error at rest:', (await page.locator('.verror').count()) === 0);
-
-  // make the engine action fail — the abort is the point of this flow, so the
-  // network error it produces is expected rather than a regression
-  expectFailure(/Failed to load resource|ERR_FAILED/);
-  await page.route('**/api/engine/restart', (r) => r.abort());
-  await page.evaluate(() => {
-    [...document.querySelectorAll('button')].find((b) => /restart engine/i.test(b.textContent))?.click();
+  /* A restart only fails for real on the real engine: with the example engine
+     the store refuses before it calls the host, so there is no failure to
+     show. This flow used to abort /api/engine/restart in the browser, which
+     measured the toast and the retry but never a restart that failed. It asks
+     the host which engine it runs and skips itself on the example one. */
+  const host = await page.evaluate(async () => {
+    const library = await fetch('/api/models').then((r) => r.json());
+    return { mode: library.mode ?? null, loaded: library.loaded ?? null };
   });
-  await page.waitForTimeout(1200);
-  console.log('t=1.2s  inline:', await page.locator('.verror').count(), '| toasts:', await page.locator('.st-toast').count());
-  await page.waitForTimeout(7000);
-  console.log('t=8.2s  inline:', await page.locator('.verror').count(), '| toasts:', await page.locator('.st-toast').count(),
-    '<- toast expired, failure remains');
+  console.log('engine        :', host.mode, '· loaded:', JSON.stringify(host.loaded));
+  if (host.mode !== 'real') {
+    console.log('skipped       : a failing restart needs NOSTROMA_REAL_ENGINE=1; the example engine refuses before it calls the host');
+  } else {
+    // The Engine panel is where the restart belongs, so the failure is shown
+    // there: ActionError is mounted in that panel.
+    await page.goto(`${BASE}/#/settings`, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(1600);
+    await page.click('#settings-tab-Engine');
+    await page.waitForTimeout(700);
+    console.log('panel open    :', (await page.locator('#settings-panel-Engine').count()) > 0);
+    console.log('no error at rest:', (await page.locator('.verror').count()) === 0);
 
-  // retry while still failing, then with the route restored
-  await page.click('.verror button');
-  await page.waitForTimeout(1400);
-  console.log('retry while failing :', (await page.locator('.verror').count()) > 0 ? 'error returns' : 'SILENTLY CLEARED');
-  await page.unroute('**/api/engine/restart');
-  await page.click('.verror button');
-  await page.waitForTimeout(2000);
-  console.log('retry when recovered:', (await page.locator('.verror').count()) === 0 ? 'cleared' : 'STILL SHOWING');
-  await shot('220-action-error');
+    /* The restart is offered in the palette, and no screen shows a button for
+       it. The host starts no engine of its own, so the restart fails in the
+       host and the failure comes back from its own answer: no request is
+       aborted here. */
+    await page.keyboard.press('Meta+k');
+    await page.waitForTimeout(500);
+    await page.type('.modal input', 'restart');
+    await page.waitForTimeout(400);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(3000);
+
+    const inline = () => page.evaluate(() =>
+      document.querySelector('.verror')?.textContent.replace(/\s+/g, ' ').trim().slice(0, 160) ?? null);
+    console.log('inline error  :', JSON.stringify(await inline()));
+    console.log('toasts        :', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('.st-toast')]
+      .map((t) => t.textContent.replace(/\s+/g, ' ').trim().slice(0, 120)))), '<- what the failed restart leaves');
+
+    // the retry belongs to the surface that failed, and it fails again
+    if (await page.locator('.verror button').count()) {
+      await page.click('.verror button');
+      await page.waitForTimeout(2500);
+      console.log('after retry   :', JSON.stringify(await inline()));
+    } else {
+      console.log('no retry      : the failure has no surface to retry from');
+    }
+    await shot('220-action-error');
+  }
 }
 
 if (flow === 'skilluse') {
