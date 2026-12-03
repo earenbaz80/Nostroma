@@ -135,7 +135,9 @@ for (const flow of flows) {
   process.stdout.write(`${flow.padEnd(16)} `);
   try {
     const { stdout } = await run(process.execPath, ['scripts/flow.mjs', flow], {
-      cwd: ROOT, timeout: 180_000, env: { ...process.env, URL: base, ...(home ? { NOSTROMA_HOME: home } : {}) },
+      /* NOSTROMA_URL, the name flow.mjs reads: plain URL was ignored, so every
+         flow ran against the dev server on :5199 and its chats. */
+      cwd: ROOT, timeout: 180_000, env: { ...process.env, NOSTROMA_URL: base, ...(home ? { NOSTROMA_HOME: home } : {}) },
     });
     const last = stdout.trim().split('\n').filter(Boolean).pop() ?? '';
     console.log(last.slice(0, 78));
