@@ -74,6 +74,13 @@ const seedHome = (home) => {
   writeFileSync(join(home, 'data', 'state.json'), `${JSON.stringify({
     version: 1,
     setup: { complete: true, dismissed: true, flowVersion: 2, step: 4, history: [] },
+    /* A home with no model greets every chat with "Choose a model", so Send
+       does nothing and the flows that wait for a reply time out. The design
+       ladder needs no file to load: seed one installed model and make it the
+       loaded one, as the Models screen would. */
+    installed: { 'qwen38-q4_k_m': { installedAt: new Date().toISOString(), simulated: true } },
+    current: 'qwen38-q4_k_m',
+    loaded: 'qwen38-q4_k_m',
   }, null, 2)}\n`);
 };
 
@@ -92,13 +99,17 @@ const stop = (child) => {
  * getByRole(...)` — and the flow scripts do not catch it, so Node prints the stack
  * and its last line is "Node.js v26.x", which named nothing at all.
  */
-const reasonOf = (out) => {
+const reasonOf = (raw) => {
+  /* Playwright dims the call log with escape codes, so the line that names the
+     selector began with `\u001b[2m` and never matched: every report was the
+     unhelpful "page.click: Timeout 30000ms exceeded". */
+  const out = raw.replace(/\u001b\[[0-9;]*m/g, '');
   const lines = out.split('\n').map((l) => l.trim()).filter(Boolean);
   const at = lines.find((l) => /^- waiting for /.test(l));
-  if (at) return at.replace(/^- /, '').slice(0, 78);
+  if (at) return at.replace(/^- /, '').slice(0, 120);
   const call = lines.find((l) => /^[\w.]+: Timeout \d+ms exceeded/.test(l));
-  if (call) return call.slice(0, 78);
-  return (lines.at(-1) ?? 'failed').slice(0, 78);
+  if (call) return call.slice(0, 120);
+  return (lines.at(-1) ?? 'failed').slice(0, 120);
 };
 
 let base = givenUrl;
