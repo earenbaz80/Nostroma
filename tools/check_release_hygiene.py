@@ -3,6 +3,7 @@
 
     python tools/check_release_hygiene.py                         check the current release
     python tools/check_release_hygiene.py --tag v0.2.16 --built-commit <sha>
+    python tools/check_release_hygiene.py --no-exceptions         excuse no recorded moved tag
     python tools/check_release_hygiene.py --plan                  print what would be checked
 
 A release is built from one commit, and its tag must name that same commit.  The
@@ -146,8 +147,10 @@ def same_built(one, other):
 
 def read_exceptions(path):
     """The recorded moved tags as (tag, built commit) pairs, and every problem with the record.
-    A missing file records nothing; a file that cannot be read fails, so a broken record never
-    excuses a moved tag."""
+    A False path reads no record at all, a missing file records nothing, and a file that cannot be
+    read fails, so a broken record never excuses a moved tag."""
+    if path is False:
+        return [], []
     if path is None:
         return [], []
     path = Path(path)
@@ -230,7 +233,7 @@ def check(repo=ROOT, tag=None, release_dir=None, built_commit=None,
     moved tag goes into ``notes``."""
     repo = Path(repo).resolve()
     release_dir = Path(release_dir).resolve() if release_dir else repo / "RELEASE"
-    recorded, record_problems = read_exceptions(exceptions or repo / EXCEPTIONS)
+    recorded, record_problems = read_exceptions(repo / EXCEPTIONS if exceptions is None else exceptions)
     if tag is None:
         try:
             tag = read_json(repo / "docs" / "data" / "release.json")["tag"]
@@ -296,7 +299,8 @@ def plan(repo, tag, release_dir, built_commit, expected_remote, exceptions=None)
     print("tag: %s" % (tag or "(from docs/data/release.json)"))
     print("built commit: %s" % (built_commit or "(from the engine packages' BUILD.json)"))
     print("release folder: %s" % release_dir)
-    print("recorded moved tags: %s" % (Path(exceptions).resolve() if exceptions else repo / EXCEPTIONS))
+    print("recorded moved tags: %s" % ("none (--no-exceptions)" if exceptions is False else
+                                       Path(exceptions).resolve() if exceptions else repo / EXCEPTIONS))
     print("remote: one, naming %s" % expected_remote)
     print("writes: nothing; the tag is only read with git rev-parse")
     return 0
@@ -315,13 +319,15 @@ def main(argv=None):
     parser.add_argument("--plan", action="store_true", help="print what would be checked; decide nothing")
     parser.add_argument("--exceptions", default=None,
                         help="recorded moved tags (default: <repo>/docs/data/release-exceptions.json)")
+    parser.add_argument("--no-exceptions", action="store_true",
+                        help="excuse no recorded moved tag: refuse every disagreement")
     args = parser.parse_args(argv)
+    exceptions = False if args.no_exceptions else args.exceptions
     if args.plan:
-        return plan(args.repo, args.tag, args.release_dir, args.built_commit, args.expected_remote,
-                    args.exceptions)
+        return plan(args.repo, args.tag, args.release_dir, args.built_commit, args.expected_remote, exceptions)
     notes = []
     problems = check(args.repo, args.tag, args.release_dir, args.built_commit, args.expected_remote,
-                     args.exceptions, notes)
+                     exceptions, notes)
     for note in notes:
         print("KNOWN " + note)
     for problem in problems:

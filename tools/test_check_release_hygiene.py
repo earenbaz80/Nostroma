@@ -169,6 +169,14 @@ class ReleaseHygiene(unittest.TestCase):
         self.assertEqual(ch.check(self.repo, TAG, self.repo / "RELEASE", notes=notes), [])
         self.assertTrue(any("8153ce5ef476" in note for note in notes), notes)
 
+    def test_a_recorded_moved_tag_is_refused_when_no_record_is_read(self):
+        run(self.repo, "tag", TAG)
+        engine(self.repo, "8153ce5ef476")
+        remote(self.repo, "github", REAL)
+        record(self.repo, [{"tag": TAG, "built_commit": "8153ce5ef476"}])
+        problems = "\n".join(ch.check(self.repo, TAG, self.repo / "RELEASE", exceptions=False))
+        self.assertIn("was built from 8153ce5ef476", problems)
+
     def test_a_recorded_tag_with_another_built_commit_is_still_reported(self):
         run(self.repo, "tag", TAG)
         engine(self.repo, "8153ce5ef476")
