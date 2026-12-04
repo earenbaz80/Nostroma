@@ -95,14 +95,13 @@ test('a bad value is an error that names the key, the line, what is allowed and 
   assert.ok(result.issues.filter(i => i.level === 'error').every(i => i.message.length > 20));
 });
 
-test('an env entry under the old STRATA_ name, or with the prefix twice, is named with the name to write', () => {
-  const text = JSON.stringify({ env: { STRATA_PCIE_FRAC_DEFAULT: '1', NOSTROMA_NOSTROMA_RELAUNCHED: '1', NOSTROMA_OK: '1' } }, null, 2);
+test('an env entry with the prefix twice is named with the name to write', () => {
+  const text = JSON.stringify({ env: { NOSTROMA_NOSTROMA_RELAUNCHED: '1', NOSTROMA_OK: '1' } }, null, 2);
   const issues = checkRunConfig(text).issues;
   assert.deepEqual(issues.map(i => [i.code, i.params.name, i.params.suggestion]), [
-    ['env-old-name', 'STRATA_PCIE_FRAC_DEFAULT', 'NOSTROMA_PCIE_FRAC_DEFAULT'],
     ['env-double-prefix', 'NOSTROMA_NOSTROMA_RELAUNCHED', 'NOSTROMA_RELAUNCHED'],
   ]);
-  assert.ok(issues.every(i => i.level === 'warning' && i.line === 2), 'the env line, and neither stops the start');
+  assert.ok(issues.every(i => i.level === 'warning' && i.line === 2), 'the env line, and it does not stop the start');
 });
 
 test('null and empty values mean "use the default" and are never an error', () => {

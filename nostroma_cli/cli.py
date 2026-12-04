@@ -601,8 +601,7 @@ def _models(a: argparse.Namespace) -> int:
 def _inspect_issue_lines(report: dict) -> list[str]:
     """One line per issue: the part, the path it asks for and why it cannot be used.
 
-    The counts alone said a run config was broken and not which path was: after the models folder was renamed from
-    `Strata Models` to `Nostroma Models`, the config kept the old name and every line of `models inspect` still
+    The counts alone said a run config was broken and not which path was: after the models folder was renamed, the config kept the old name and every line of `models inspect` still
     agreed the model was fine."""
     lines = []
     for issue in report.get("issues") or []:
