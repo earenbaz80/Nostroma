@@ -23,7 +23,7 @@ was measured, the item says so.
 | 5 | The audit to zero | done |
 | 6 | The keys the host ignores | done |
 | 7 | Preheat the first prompt | open |
-| 8 | 0.2.17, one platform at a time | open |
+| 8 | 0.2.17, one platform at a time | done |
 | 9 | Let the app tune the expert cache | done |
 | 10 | A table for the card in front of you | open |
 | 11 | Speed tables from saved runs | open |
@@ -128,12 +128,10 @@ real prompt is measured again on the same card.
 
 ## 8. 0.2.17, one platform at a time
 
-There is no release workflow: the workflows are backends, brand lockups, checks, Docker images, docs, intake, reopen,
-scripts, snapshot, two for the Terminal and its monitor, title area and a Windows install. The 10 assets of 0.2.16
-were assembled and uploaded by hand, Windows first.
-
-Done when each platform has its own job that builds, checks its own installer and uploads its own assets, chained so
-that Linux can go out when Windows fails, and the feed is written by the same run.
+**Done:** `.github/workflows/release.yml` builds and checks the Windows and Linux installers in separate jobs,
+uploads their Control packages and the CUDA engine packages, writes and verifies the signed feed in the same run,
+and puts the bundle into a draft release for the owner to review. Linux does not wait for Windows, and the draft is
+never published by the workflow. No run has been executed on GitHub Actions yet.
 
 ## 9. Let the app tune the expert cache
 
