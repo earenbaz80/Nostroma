@@ -31,7 +31,7 @@ was measured, the item says so.
 | 14 | A diff, and the files you choose | open |
 | 15 | The project's own instructions | open |
 | 16 | A project's settings | done |
-| 17 | `nostroma code` | open |
+| 17 | `nostroma code` | done (`185ffb4e`) |
 | 18 | The host's own file, split | open |
 
 If only three are done, do 5, 1 and 3: a check that is always red, a release whose page is only checked by hand and
@@ -81,11 +81,14 @@ latest one.
 
 ## 5. The audit to zero
 
-`npm run audit` in `apps/host` exits 1 today at `97b7d421` with 13 new failures: two in `app.css` (a looping
-`st-loop-dots` and a raw `3.2s`), five in `liquid.css` (three gradients and two `st-breathe` loops), four literal
-colours in the eink heatmap in `nostroma-crt.css`, and two `10px` font sizes in `workbench.css`. The recorded
-ceiling for `nostroma-crt.css` is 9/5 and may only come down. The audit also failed before the GUI change of this
-day, measured with the tree stashed, so this is not a regression it brought.
+`npm run audit` in `apps/host` exits 0 today and its report is green: every rule it scans, every class a
+component uses and every `var(--ns-*)` it finds resolve. The parser was what was wrong: it read each declaration
+only up to the next `;`, so the last declaration of every rule — the one before the rule's `}` — was never read.
+Reading it found 60 unchecked declarations, 18 of them false from the old parser and 42 real ones behind the
+recorded ceilings, which stand at 57 for `annotation-fixes.css`, 33 for `model-run.css` (from 42) and 59 for
+`onboarding.css` (from 67), with the values the system supplies. `model-run.css` then measured 0 once the rules
+no component renders were dropped, so its ceiling came off and the sheet is strict; the seven ceilings that
+remain are recorded debt that may only come down.
 
 Done when it exits 0, and when the ceilings are recorded debt that never grows.
 
