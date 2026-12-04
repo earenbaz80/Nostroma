@@ -49,7 +49,7 @@ const LEGACY_BUDGET = {
   'model-run.css': 42,
   'monitor.css': 4,
   'nostroma-crt.css': 5,
-  'onboarding.css': 70,
+  'onboarding.css': 67,
   'time-skip.css': 14,
 };
 
