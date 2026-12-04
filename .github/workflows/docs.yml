@@ -20,6 +20,11 @@ on:
       - tools/release_manifest.py
       - tools/capability_table.py
       - tools/settings_register.py
+      - tools/speed_tables.py
+      - bench/results/2026-09-29-speed-0126/matrix.json
+      - bench/results/2026-09-29-speed-0122/matrix.json
+      - bench/results/2026-09-28-speed-0114/matrix.json
+      - bench/results/2026-09-28-coder/matrix.json
       - nostroma_cli/__init__.py
       - CMakeLists.txt
       - apps/host/package.json
@@ -37,6 +42,11 @@ on:
       - tools/release_manifest.py
       - tools/capability_table.py
       - tools/settings_register.py
+      - tools/speed_tables.py
+      - bench/results/2026-09-29-speed-0126/matrix.json
+      - bench/results/2026-09-29-speed-0122/matrix.json
+      - bench/results/2026-09-28-speed-0114/matrix.json
+      - bench/results/2026-09-28-coder/matrix.json
       - nostroma_cli/__init__.py
       - CMakeLists.txt
       - apps/host/package.json
@@ -51,7 +61,7 @@ concurrency:
 
 jobs:
   docs:
-    name: Links, release manifest, capability table
+    name: Links, release manifest, capability table, speed tables
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

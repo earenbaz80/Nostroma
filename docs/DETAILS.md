@@ -49,6 +49,7 @@ code-agent prompt per length, 256 generated tokens, MTP speculative decoding on.
 
 ### Prompt processing (tokens/s)
 
+<!-- speed:prompt:begin -->
 | Model | 1K | 4K | 32K | 64K | 128K | 262K |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | **Q2_0** | 536 | 1,299 | 2,171 | 2,126 | 2,107 | 1,304† |
@@ -59,9 +60,11 @@ code-agent prompt per length, 256 generated tokens, MTP speculative decoding on.
 
 † not measured again since 0.1.22. \* measured with images on (the image encoder's VRAM reserve leaves fewer experts
 cached). \*\* not measured again since 0.1.14.
+<!-- speed:prompt:end -->
 
 ### Output (tokens/s)
 
+<!-- speed:output:begin -->
 | Model | 1K | 4K | 32K | 64K | 128K | 262K |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | **Q2_0** | 87.3 | 93.0 | 81.8 | 76.2 | 73.7 | 60.3† |
@@ -71,6 +74,8 @@ cached). \*\* not measured again since 0.1.14.
 | **Coder** | 58.9 | 55.1 | 54.9 | 53.2 | 43.0 | 42.8† |
 
 † not measured again since 0.1.14. Raw data: `bench/results/2026-09-29-speed-0126`.
+Tables built by `python tools/speed_tables.py`; `--check` fails when a page and these runs disagree.
+<!-- speed:output:end -->
 
 - Output speed depends on the text. Speculative decoding runs faster when more drafted tokens are accepted, so a different
   answer to the same prompt moves it by several percent.
