@@ -457,6 +457,11 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 }
 
 .settings-models__intro { margin-top: 8px; }
+.settings-skills__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.settings-skills__actions .skills-header-search.st-input { flex: 1 1 180px; width: auto; max-width: 280px; }
+.settings-skills .skills-page { gap: 24px; margin-top: 12px; }
+.settings-guide .appguide { display: flex; }
+.settings-guide .appguide__body { overflow: visible; }
 .provider-card { display: flex; align-items: center; gap: 14px; padding: 18px; }
 .provider-card > .st-icon { flex: none; color: var(--ns-ink-muted); }
 .provider-card__text { flex: 1; min-width: 0; }
@@ -468,6 +473,14 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 .provider-kind { display: flex; gap: 4px; padding: 4px; border-radius: var(--ns-r-md); background: var(--ns-surface-2); }
 .provider-kind button { border: 0; background: transparent; cursor: pointer; flex: 1; min-height: 36px; padding: 8px; border-radius: var(--ns-r-sm); color: var(--ns-ink-muted); font: inherit; }
 .provider-kind button[aria-pressed='true'] { background: var(--ns-surface); color: var(--ns-ink); box-shadow: 0 1px 4px #0001; }
+/* The filter and the picker share one row, beside each other: stacked they made the Provider field 112px tall
+   and pushed the rest of the form (the models in chat) under the dialog's edge. The picker keeps the wider half,
+   since it holds a provider's name, and the row wraps on its own when there is no room. */
+.provider-pick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 10px; align-items: center; }
+/* The page models.dev names for the chosen provider, under the picker: one link, only where the snapshot has one. */
+.provider-doc { display: inline-flex; align-items: center; gap: 6px; width: fit-content; }
+.provider-doc:hover, .provider-doc:focus-visible { text-decoration: underline; }
+@media (max-width: 640px) { .provider-pick { grid-template-columns: minmax(0, 1fr); } }
 .provider-fields { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
 .provider-fields .st-input, .provider-fields .st-select { width: 100%; }
 .provider-fields .input-field small { line-height: 1.5; }
@@ -760,7 +773,7 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 
 .native-ready{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--ns-accent)}.native-ready:before{content:'';width:5px;height:5px;background:currentColor;border-radius:50%}
 
-.native-performance-table .text-btn{appearance:none;border:0;background:transparent;color:var(--ns-ink);padding:0;font:inherit;font-weight:600;cursor:pointer;text-align:left}.native-performance-table .text-btn:hover{color:var(--ns-accent)}.native-performance-table .text-btn:focus-visible{outline:2px solid var(--ns-accent);outline-offset:4px;border-radius:3px}
+.native-performance-table .text-btn{appearance:none;border:0;background:transparent;color:var(--ns-ink);padding:0;font:inherit;font-weight:600;cursor:pointer;text-align:left}.native-performance-table .text-btn:hover{color:var(--ns-accent)}.native-performance-table .text-btn:focus-visible{outline:2px solid var(--ns-accent);outline-offset:4px;border-radius:6px}
 
 .setupmodal__surface:has(.native-onboarding){width:min(1060px,calc(100dvw - 32px))}.native-welcome-head{padding:24px 28px 12px}.native-welcome-intro{padding:0 28px 20px;line-height:1.6}.native-onboarding .main__head{padding-inline:28px;border-top:1px solid var(--ns-line)}.native-onboarding .main__body{overflow:visible}.native-onboarding .wrap{padding:24px 28px}.native-onboarding .native-model-toolbar{flex-wrap:wrap}.native-onboarding .native-toolbar-summary{flex-basis:100%}
 
