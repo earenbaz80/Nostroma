@@ -27,7 +27,7 @@ was measured, the item says so.
 | 9 | Let the app tune the expert cache | done |
 | 10 | A table for the card in front of you | done |
 | 11 | Speed tables from saved runs | done |
-| 12 | Tag and remote hygiene | open |
+| 12 | Tag and remote hygiene | done |
 | 13 | A first run that shows the agent working | done |
 | 14 | A diff, and the files you choose | done |
 | 15 | The project's own instructions | done |
@@ -158,16 +158,16 @@ fails when a page and the runs disagree.
 The `v0.2.16` tag was moved more than once, after its assets were uploaded, so a clone that fetched it early has a
 different tree under the same name. The old remote `origin` is gone; the remote list names only `github`.
 
+**Done:** `tools/check_release_hygiene.py` compares the tag's commit with the built one and the clone's remotes
+without moving or fetching anything, `tools/test_check_release_hygiene.py` covers it, and `tag-hygiene` runs it.
+
 **Cleaned 4 December 2026:** the nine stale `refs/remotes/gh/*` were removed, no `backup/*` branch remains, and the
 two backup branches were saved in a bundle beside the checkout
 (`backup-pre-blink-and-pre-squash-2026-12-04.bundle`, 43,743,617 B) before they were deleted.
 
-**Still open:** `v0.2.16` still points to `305245b` after being moved. Three old annotated tag objects still named
-`v0.2.16` are unreachable and are left for `gc` to discard. Nothing yet stops a tag from moving, and the upload still
-does not compare the tag's commit with the built one before it starts.
-
-Done when a tag is never moved (a wrong tag means a new version), when the upload checks the tag's commit against the
-built one before it starts, and when a clone has one remote that is the real repository.
+**Historical tag:** `v0.2.16` still points to `305245b` after being moved. Three old annotated tag objects still
+named `v0.2.16` are unreachable and are left for `gc` to discard. The check now refuses a future release whose tag and
+built commit disagree before the upload starts; the historical tag is not moved.
 
 ## 13. A first run that shows the agent working
 
