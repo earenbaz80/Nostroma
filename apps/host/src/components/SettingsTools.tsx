@@ -6,7 +6,7 @@ import { tr } from '../lib/i18n';
  * the ones the other Settings panels use. The host owns the truth (GET/PUT /api/agent/tools); a change applies from the next message.
  */
 import { useEffect, useState } from 'react';
-import { api } from '../lib/client';
+import { api, streamPost } from '../lib/client';
 import { pushToast } from '../lib/store';
 import { Btn, Dialog, ErrorNotice, Field, Icon, Select } from './ui';
 import { Help } from './Help';
@@ -43,6 +43,10 @@ export interface ToolsState {
   browser: { enabled: boolean; found: boolean; name: string | null; missing?: 'component' };
   custom: CustomTool[];
 }
+
+interface FirstRunResult { folder: string; before: string; after: string; changed: boolean; tools: string[]; text: string }
+interface FirstRunPrepared { sessionId: string; folder: string; before: string; prompt: string }
+interface FirstRunApproval { id: string; name: string; effect: string }
 
 const AREAS: { id: ToolGroup['area']; title: string }[] = [
   { id: 'computer', title: 'On this computer' },
@@ -88,6 +92,73 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
   const [remove, setRemove] = useState<CustomTool | null>(null);
   const [busy, setBusy] = useState(false);
   const [discoverBusy, setDiscoverBusy] = useState<string | null>(null);
+
+  const [firstRun, setFirstRun] = useState<FirstRunResult | null>(null);
+  const [firstRunSession, setFirstRunSession] = useState('');
+  const [firstRunPending, setFirstRunPending] = useState<FirstRunApproval | null>(null);
+  const [firstRunError, setFirstRunError] = useState('');
+  const [firstRunBusy, setFirstRunBusy] = useState(false);
+
+  async function tryAgent() {
+    if (preview) return;
+    setFirstRunBusy(true);
+    setFirstRunError('');
+    setFirstRun(null);
+    setFirstRunPending(null);
+    let expired = false;
+    let timer: number | null = null;
+    try {
+      const prepared = await api.post<FirstRunPrepared>('/api/agent/first-run', {});
+      setFirstRunSession(prepared.sessionId);
+      timer = window.setTimeout(() => {
+        expired = true;
+        setFirstRunError('The first run waited too long for an answer. Start it again.');
+        setFirstRunPending(null);
+        void api.post('/api/chat/stop', { sessionId: prepared.sessionId }).catch(() => {});
+      }, 5 * 60_000);
+      await api.post('/api/chat/folder', { sessionId: prepared.sessionId, path: prepared.folder });
+      const tools = new Set<string>();
+      let text = '';
+      let failure = '';
+      await streamPost('/api/chat/stream', {
+        sessionId: prepared.sessionId,
+        message: prepared.prompt,
+        history: [],
+        mode: 'manual',
+        thinking: 'low',
+        workspaceId: null,
+      }, frame => {
+        if (frame.type === 'delta' && typeof frame.text === 'string') text += frame.text;
+        if (frame.type === 'error' && typeof frame.message === 'string') failure = frame.message;
+        if (frame.type !== 'agent-tool') return;
+        const tool = frame.tool as { id?: unknown; name?: unknown; effect?: unknown; state?: unknown } | undefined;
+        if (typeof tool?.id !== 'string' || typeof tool.name !== 'string') return;
+        tools.add(tool.name);
+        if (tool.state === 'proposed') setFirstRunPending({ id: tool.id, name: tool.name, effect: typeof tool.effect === 'string' ? tool.effect : '' });
+        if (tool.state === 'done' || tool.state === 'error' || tool.state === 'denied') setFirstRunPending(null);
+      });
+      if (expired) return;
+      if (failure) throw new Error(failure);
+      const file = await api.get<{ text?: string }>(`/api/files/preview?sessionId=${encodeURIComponent(prepared.sessionId)}&path=hello.txt`);
+      const after = file.text ?? '';
+      if (!after || after === prepared.before) throw new Error('The assistant answered but did not change hello.txt. Open Chat and try again.');
+      setFirstRun({ folder: prepared.folder, before: prepared.before, after, changed: true, tools: [...tools], text: text.trim() });
+    }
+    catch (e) { if (!expired) setFirstRunError(e instanceof Error ? e.message : 'The coding assistant could not be tried.'); }
+    finally { if (timer) clearTimeout(timer); setFirstRunBusy(false); setFirstRunPending(null); }
+  }
+
+  async function decideFirstRun(decision: 'approve' | 'deny') {
+    if (!firstRunPending || !firstRunSession) return;
+    const tool = firstRunPending;
+    setFirstRunPending(null);
+    setFirstRunError('');
+    try { await api.post('/api/chat/approval', { sessionId: firstRunSession, toolId: tool.id, decision }); }
+    catch (e) {
+      setFirstRunError(e instanceof Error ? e.message : 'The answer could not be delivered.');
+      await api.post('/api/chat/stop', { sessionId: firstRunSession }).catch(() => {});
+    }
+  }
 
   async function load() {
     try { setState(await api.get<ToolsState>('/api/agent/tools')); setError(''); }
@@ -138,6 +209,32 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
   const keyed = state.search.provider !== 'builtin';
 
   return <div className="stack stack--lg settings-tools">
+    <section className="settings-section">
+      <div className="section-toolbar">
+        <h2 className="h4" style={{ marginBottom: 0 }}>{tr('First run')}</h2>
+        <Btn size="sm" variant="primary" disabled={firstRunBusy || !!firstRunPending || !!preview} onClick={() => void tryAgent()}>{tr(firstRunBusy ? 'Running…' : firstRunPending ? 'Waiting for you' : 'Try the agent')}</Btn>
+      </div>
+      <div className="st-card">
+        <p className="small muted">{tr('Creates a small example folder, asks the assistant for one change, and shows the file before and after. It uses a local model only, never an API model. Nothing is changed until you approve the change.')}</p>
+        {firstRunError ? <ErrorNotice message={tr(firstRunError)} /> : null}
+        {firstRunPending ? <div className="stack">
+          <p className="small"><strong>{tr('Waiting for you')}</strong> {tr('The assistant wants to use {0}: {1}', [firstRunPending.name, firstRunPending.effect])}</p>
+          <div className="row">
+            <Btn size="sm" variant="primary" onClick={() => void decideFirstRun('approve')}>{tr('Approve')}</Btn>
+            <Btn size="sm" onClick={() => void decideFirstRun('deny')}>{tr('Deny')}</Btn>
+          </div>
+        </div> : null}
+        {firstRun ? <div className="stack">
+          <p className="small"><strong>{tr('Folder')}</strong> <code>{firstRun.folder}</code></p>
+          <p className="small"><strong>{tr('Tools used')}</strong> {firstRun.tools.length ? firstRun.tools.join(', ') : tr('None')}</p>
+          <p className="small"><strong>{tr('Before')}</strong></p>
+          <pre className="small" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{firstRun.before}</pre>
+          <p className="small"><strong>{tr('After')}</strong></p>
+          <pre className="small" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{firstRun.after}</pre>
+          {firstRun.text ? <p className="small muted">{firstRun.text}</p> : null}
+        </div> : null}
+      </div>
+    </section>
     <div><h2 className="h3">{tr('Tools')}</h2><p className="small muted settings-models__intro">{tr('Choose what the assistant may use in your chats. A change applies from your next message. In Manual mode, anything that changes your computer still asks you first.')}</p></div>
     {error ? <ErrorNotice message={tr(error)} onRetry={() => void load()} /> : null}
     {AREAS.map(area => <section className="settings-section" key={area.id}>
