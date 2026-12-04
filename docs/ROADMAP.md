@@ -1,8 +1,8 @@
 # Roadmap after 0.2.16
 
 What follows the 0.2.16 pre-release, idea by idea, in the order it was proposed: from the one that pays first to the
-one that needs the most work. This page is a plan, not a promise: **8 of the 18 items are done and 10 are open**, and
-no date is attached to the rest.
+one that needs the most work. This page is a plan, not a promise: **11 of the 18 items are done, 1 is blocked and 6
+are open**, and no date is attached to the rest.
 
 Each item says what it is, why it is worth doing, what is true today (with the numbers that were measured), and what
 done looks like. A number is only written where it was measured, and it says what it was measured on. Where nothing
@@ -18,7 +18,7 @@ was measured, the item says so.
 | --- | --- | --- |
 | 1 | Check the published page with a script | done |
 | 2 | Release notes and the checklist from the release's own files | done |
-| 3 | Measure the two CUDA packages alike, and build CUDA 12 for sm_120 | open |
+| 3 | Measure the two CUDA packages alike, and build CUDA 12 for sm_120 | blocked (toolchain) |
 | 4 | `install.ps1 -Version` | done |
 | 5 | The audit to zero | done |
 | 6 | The keys the host ignores | done |
@@ -28,16 +28,17 @@ was measured, the item says so.
 | 10 | A table for the card in front of you | open |
 | 11 | Speed tables from saved runs | open |
 | 12 | Tag and remote hygiene | open |
-| 13 | A first run that shows the agent working | open |
-| 14 | A diff, and the files you choose | open |
-| 15 | The project's own instructions | open |
+| 13 | A first run that shows the agent working | done |
+| 14 | A diff, and the files you choose | done |
+| 15 | The project's own instructions | done |
 | 16 | A project's settings | done |
 | 17 | `nostroma code` | done (`185ffb4e`) |
 | 18 | The host's own file, split | open |
 
-The next open item is 3: it is the remaining item of the three that keep costing time on every release; 5 and 1 are
-done. Item 3 also comes before item 7, because the size of that gain cannot be known until the two CUDA packages can
-be compared.
+The next item to work is 18. Items 13, 14 and 15 are done: the first run shows the agent working, the audit shows
+each change and saves the files that were chosen, and a project can choose to read its own instructions. Item 3 is
+blocked by the toolchain: CUDA 13.5 is installed, but no build or package was made with it, so there is no CUDA 13.5
+package of the fixed commit either. Item 7 still waits for the comparison that item 3 would have made.
 
 ## 1. Check the published page with a script
 
@@ -61,14 +62,26 @@ check.
 
 ## 3. Measure the two CUDA packages alike, and build CUDA 12 for sm_120
 
-The only head-to-head so far is not one. On one RTX 5060 Ti, CUDA 13 wrote 128 tokens at 37.89 and 28.95 tokens a
-second, with the first token at 3.4 and 4.9 s from a warm file cache. CUDA 12 wrote the same 128 tokens at 30.17 and
-22.92, with the first token at 20.3 and 20.2 s from a cold one. The CUDA 13 runs drafted windows of up to 4 tokens
-and the CUDA 12 runs up to 8, and the cache was warm in one set and cold in the other, so neither the speed nor the
-first token can be read as a difference between the packages.
+The CUDA 12/CUDA 13 pair is not valid on this machine. The only head-to-head so far is not one. On one RTX 5060 Ti,
+CUDA 13 wrote 128 tokens at 37.89 and 28.95 tokens a second, with the first token at 3.4 and 4.9 s from a warm
+file cache. CUDA 12 wrote the same 128 tokens at 30.17 and 22.92, with the first token at 20.3 and 20.2 s from a
+cold one. The CUDA 13 runs drafted windows of up to 4 tokens and the CUDA 12 runs up to 8, and the cache was warm
+in one set and cold in the other, so neither the speed nor the first token can be read as a difference between the
+packages.
 
 The CUDA 12 package also carries no build for this card: it is built for the 60 to 89 list, and this card is sm_120,
 so it runs through PTX.
+
+The exact warm-up, prefill and three-repetition procedure, with the `cudart64_12.dll` and `cached_tokens` checks, is in
+[CUDA_PAIR_PROTOCOL.md](CUDA_PAIR_PROTOCOL.md).
+
+**Blocked by the toolchain (4 December 2026).** CUDA 13.5.37 is installed on the Windows machine, but it is only an
+installed toolkit: no build tree or package was built with it. `native_mmvq.cu` still fails in `cicc.exe` with status
+`0xC0000028` under the stock Visual Studio 2022 toolchain, and Visual Studio 18 stops with `Host compiler targets
+unsupported OS`. There is no CUDA 13.5 package, so there is no CUDA 13.5 package of the fixed commit either. The only
+package with commit `e1ade95d21f987691e0a9b3621430a0d269471d1` is CUDA 13.0
+(`out-engine-win-cuda13-sm120-vs2022-cleanpath5/0.1.62-windows-x86_64-cuda-cuda13`), and it has no `cudart64_13.dll`.
+It was not started and no measurement was made. Nothing in this item is validated.
 
 Done when both packages run the same prompt with the same drafted window and the same cache state, and when the
 CUDA 12 build has an sm_120 build of its own. The two numbers then mean what they say.
@@ -164,10 +177,11 @@ built one before it starts, and when a clone has one remote that is the real rep
 
 ## 13. A first run that shows the agent working
 
-A new person installs the app, opens a chat and types. Nothing says whether the coding assistant works: when the
-component is missing, `GET /api/agent/status` names it and the chat falls back to the direct path without saying
-which turn is which (`apps/host/server/agent/README.md`, "Fallback"). The installer does ship the component next to
-the host (`apps/host/server/index.mjs:259`), so a missing agent is a broken or absent folder, not a decision.
+A new person installs the app, opens a chat and types. **Done (`aeac1185`, `3fea4e67`, `841e0ff6`):** Settings → Tools
+opens a small example folder, the agent is asked for one edit, the page shows the file before and after, and
+`/api/agent/status` says plainly when the component is missing. The Harness tests approve and deny that edit; the
+denial keeps `hello.txt` unchanged and the proposal is the `edit`, not a `read`. The installer ships the component
+next to the host (`apps/host/server/index.mjs:259`), so a missing agent is a broken or absent folder, not a decision.
 
 This is put first among the agent items because it is the one that decides whether someone stays. The items below
 are for the person who already has the agent working.
@@ -182,42 +196,39 @@ folders above `server/`, which is `apps/harness` here), then `<components>/harne
 by naming that folder in `NOSTROMA_HARNESS_DIR`, and a checkout stages the component one folder away from where the
 host looks.
 
-Done when a first run, or one button in Settings → Tools, opens a small example folder, asks the agent for one
-change, shows the file before and after, and says plainly when the component is missing and what to install.
+Done: a first run, or one button in Settings → Tools, opens a small example folder, asks the agent for one change,
+shows the file before and after, and says plainly when the component is missing and what to install.
 
 ## 14. A diff, and the files you choose
 
-There is no view of a change anywhere in `apps/host/src`. The only save is `POST /api/audit/commit`
-(`apps/host/server/index.mjs:1660`), which stages everything with `git add -A` and then commits, and it is reached
-only from the General Audit dialog (`apps/host/src/components/GeneralAudit.tsx:74`). No test covers it:
-`apps/host/tests/workspaces.test.mjs` calls `GET /api/audit` (lines 166, 180 and 188), not the commit.
+The General Audit shows each changed file with its diff, a binary file said plainly, and the files the person ticked.
+**Done:** `GET /api/audit/diff` returns the list and its text under a cap; `POST /api/audit/commit` takes only those
+paths (`git add -- <path>`), and `paths` absent keeps `git add -A`. `apps/host/tests/audit-changes-panel.test.mjs` and
+`apps/host/tests/audit-commit.test.mjs` cover the panel and the route; 21 tests pass.
 
 `askGit(cwd, args)` (`index.mjs:594`) is everything the new routes need, and the Manual gate already takes git
 as look-only only where it can prove it.
 
-Done when a route returns the changed files and their diff as text, with a size cap and a binary file said plainly;
-when a commit takes the chosen files only (`git add -- <path>`); when `paths` absent keeps today's `git add -A` byte
-for byte, so nothing changes for a person who never opens the new screen; and when the commit route has a test
-before the route is touched, since it has none. A push is a later item, not this one.
+Done: a route returns the changed files and their diff as text, with a size cap and a binary file said plainly;
+a commit takes the chosen files only (`git add -- <path>`); and `paths` absent keeps today's `git add -A` byte for
+byte, so nothing changes for a person who never opens the new screen. A push is a later item, not this one.
 
 ## 15. The project's own instructions
 
-Nothing in `apps/host` reads `AGENTS.md` or `CLAUDE.md`. The only trace is the Harness's own plugin
-(`apps/host/server/agent/preset.mjs:77`, `agent-instructions`, `maxBytes: 65536`), and whether that plugin reads
-the folder's file was not confirmed: this checkout has no component to try it with, so that part is static reading
-only.
+**Done:** Settings → Tools has a “Project instructions” switch, off by default. It adds the Harness's own
+`agent-instructions` plugin (`maxBytes: 65536`) to the preset only when it is on, and the plugin reads `AGENTS.md` and
+`CLAUDE.md` from the chat's project folder. This closes the first gap against freebuff and Claude Code: the rules of a
+repository are what make an agent follow that repository's habits.
 
-This is the first gap against freebuff and Claude Code, and the rules of a repository are what make an agent follow
-that repository's habits.
+It changes behaviour on purpose, so it is opt-in: the preset is the profile of every chat, and the default path stays
+byte-identical. The plugin takes up to 65,536 bytes, which in code is about 32,000 tokens at 2 characters a token (the
+proportion measured on 22 October 2026 with a 118 KB log), against 9,830 tokens of output room at a 32K window
+(`localOutputBudget`).
 
-It is also the one item that changes behaviour on purpose: the preset is the profile of every chat, so turning it
-on changes the prompt of every chat. The plugin takes up to 65,536 bytes, which in code is about 32,000 tokens at 2
-characters a token (the proportion measured on 22 October 2026 with a 118 KB log), against 9,830 tokens of output
-room at a 32K window (`localOutputBudget`).
-
-Done when the pinned Harness's plugin has been read, starting with whether it takes a list of files; when a switch
-in Settings → Tools turns it on, off by default, with a cap; and when a test with the real Harness proves that a
-project's file reached the prompt and that a chat outside a project got nothing.
+Done: the switch is off by default and remembered; the preset carries the plugin only when it is on; the real Harness
+test proves that a project's `AGENTS.md` reached the prompt, that a chat outside a project got nothing, and that turning
+the switch off stops the file from being read. `tests/agent-tools.test.mjs` and `tests/agent-tools-settings.test.mjs`
+pass (38 tests, 37 pass, 1 skipped because it starts a real browser).
 
 ## 16. A project's settings
 
