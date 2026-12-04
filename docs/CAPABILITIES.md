@@ -15,6 +15,50 @@ App and Terminal 0.2.16, Control and engines 0.1.62; these packages stay at 0.1.
 | [Qwen3.8-Flash-Next](#qwen38) | yes | yes | yes | yes | yes | yes | no |
 | [Qwen3.6-35B-A3B](#qwen36) | yes | yes | untested | yes | yes | no | no |
 
+## What fits on the card in front of you
+
+The rows are the graphics card's memory. A cell lists the sizes that fit when the card and the system memory together hold at least the model's published figure plus 10 GB for the OS (for a family published as RAM setup plans, that figure is the plan itself). These are estimates from the published numbers, not a new measurement: a context and buffers may still not fit. Source: [MODELS.md](MODELS.md#pick-by-memory).
+
+### With 32 GB of system memory
+
+| Card memory | Qwen3.8-Flash-Next | Qwen3.6-35B-A3B |
+| ---: | --- | --- |
+| 8 GB | none | UD-Q4_K_XL |
+| 12 GB | none | UD-Q4_K_XL, UD-Q6_K_XL |
+| 16 GB | Q2_0 | UD-Q4_K_XL, UD-Q6_K_XL |
+| 24 GB | Q2_0, IQ2_XS | all |
+| 32 GB | Q2_0, IQ2_XS, IQ3_XXS | all |
+| 48 GB | all | all |
+| 64 GB | all | all |
+| 96 GB | all | all |
+
+### With 48 GB of system memory
+
+| Card memory | Qwen3.8-Flash-Next | Qwen3.6-35B-A3B |
+| ---: | --- | --- |
+| 8 GB | Q2_0, IQ2_XS | all |
+| 12 GB | Q2_0, IQ2_XS, IQ3_XXS | all |
+| 16 GB | Q2_0, IQ2_XS, IQ3_XXS | all |
+| 24 GB | all | all |
+| 32 GB | all | all |
+| 48 GB | all | all |
+| 64 GB | all | all |
+| 96 GB | all | all |
+
+### With 64 GB of system memory
+
+| Card memory | Qwen3.8-Flash-Next | Qwen3.6-35B-A3B |
+| ---: | --- | --- |
+| 8 GB | all | all |
+| 12 GB | all | all |
+| 16 GB | all | all |
+| 24 GB | all | all |
+| 32 GB | all | all |
+| 48 GB | all | all |
+| 64 GB | all | all |
+| 96 GB | all | all |
+
+
 <a id="qwen38"></a>
 
 ## Qwen3.8-Flash-Next
