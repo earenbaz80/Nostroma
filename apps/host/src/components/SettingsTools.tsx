@@ -40,6 +40,8 @@ export interface ToolsState {
   search: { provider: 'builtin' | 'exa' | 'perplexity' | 'deepseek'; keySet: boolean };
   /** Skip the once-per-chat question before the first web search or page in Manual mode. Off unless the person turned it on. */
   webWithoutAsking: boolean;
+  /** Read the project's own AGENTS.md / CLAUDE.md. Off unless the person turned it on. */
+  projectInstructions: boolean;
   browser: { enabled: boolean; found: boolean; name: string | null; missing?: 'component' };
   custom: CustomTool[];
 }
@@ -255,6 +257,15 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
         </Field>)}
       </div>
     </section>)}
+
+    <section className="settings-section">
+      <h2 className="h4" style={{ marginBottom: 10 }}>{tr('Project instructions')}</h2>
+      <div className="st-card st-card--flush">
+        <Field label={tr('Read the project’s own instructions')} hint={tr('The assistant reads AGENTS.md and CLAUDE.md from the project folder, up to 64 KB. It reads them only in that folder, never in a chat outside a project.')}>
+          <button className="st-toggle" role="switch" aria-checked={state.projectInstructions} aria-label={tr('Read the project’s own instructions')} disabled={busy} onClick={() => void save({ projectInstructions: !state.projectInstructions })} />
+        </Field>
+      </div>
+    </section>
 
     <section className="settings-section">
       <h2 className="h4" style={{ marginBottom: 10 }}>{tr('Web search')}</h2>
