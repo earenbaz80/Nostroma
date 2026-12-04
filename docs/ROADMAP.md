@@ -134,7 +134,9 @@ real prompt is measured again on the same card.
 **Done:** `.github/workflows/release.yml` builds and checks the Windows and Linux installers in separate jobs,
 uploads their Control packages and the CUDA engine packages, writes and verifies the signed feed in the same run,
 and puts the bundle into a draft release for the owner to review. Linux does not wait for Windows, and the draft is
-never published by the workflow. No run has been executed on GitHub Actions yet.
+never published by the workflow. The draft needs the four jobs that build an asset, both installers and both engines,
+since a draft that misses one cannot be installed on that platform or that card: a run that loses one is rerun, not
+drafted. No run has been executed on GitHub Actions yet.
 
 ## 9. Let the app tune the expert cache
 
@@ -166,8 +168,7 @@ without moving or fetching anything, `tools/test_check_release_hygiene.py` cover
 `release.yml` runs it with `--no-exceptions` on the engine packages it is about to upload, before it
 creates the draft release, so a tag that no longer names them stops the run, and a bundle that carries no engine
 package stops there too, because there would be nothing to compare with the tag. A failed engine job also leaves the
-draft unmade: `release-artifacts` needs both of them, because a release names a CUDA 12 and a CUDA 13 engine and one
-of the two missing is a broken release, not a partial one.
+draft unmade, like a failed installer job (item 8).
 
 **Cleaned 4 December 2026:** the nine stale `refs/remotes/gh/*` were removed, no `backup/*` branch remains, and the
 two backup branches were saved in a bundle beside the checkout
