@@ -1,0 +1,11 @@
+{
+ "_about": "Releases whose tag was moved after their assets were uploaded. tools/check_release_hygiene.py prints one of these as KNOWN and stays green for the exact tag and the exact built commit it names, and for no other pair. A record that no longer describes the release fails, and so does a record that cannot be read. The tag itself is never moved.",
+ "moved_tags": [
+  {
+   "tag": "v0.2.16",
+   "built_commit": "8153ce5ef476",
+   "reason": "The tag was moved onto 305245b after the assets were uploaded, so the tag no longer names the commit the release was built from; the signed feed (RELEASE/nostroma-feed.json) and the SHA256SUMS of the uploaded folder name the packages built from 8153ce5ef476.",
+   "recorded": "2026-12-04"
+  }
+ ]
+}
