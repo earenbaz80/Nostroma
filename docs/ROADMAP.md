@@ -26,7 +26,7 @@ was measured, the item says so.
 | 8 | 0.2.17, one platform at a time | done |
 | 9 | Let the app tune the expert cache | done |
 | 10 | A table for the card in front of you | done |
-| 11 | Speed tables from saved runs | open |
+| 11 | Speed tables from saved runs | done |
 | 12 | Tag and remote hygiene | open |
 | 13 | A first run that shows the agent working | done |
 | 14 | A diff, and the files you choose | done |
@@ -149,10 +149,9 @@ with the trial and its numbers on the card in hand.
 
 ## 11. Speed tables from saved runs
 
-`nostroma bench report` and `nostroma bench compare` already write Markdown from a saved run. The speed tables in
-the README and in [DETAILS.md](DETAILS.md) are typed by hand.
-
-Done when one command writes each table from the saved runs, and a check fails when a page and the runs disagree.
+`nostroma bench report` and `nostroma bench compare` already write Markdown from a saved run. **Done:**
+`tools/speed_tables.py` writes the README and [DETAILS.md](DETAILS.md) tables from the saved runs, and `--check`
+fails when a page and the runs disagree.
 
 ## 12. Tag and remote hygiene
 
