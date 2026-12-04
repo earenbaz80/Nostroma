@@ -190,6 +190,15 @@ export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model =
       try { cfg = JSON.parse((directive[2] ?? '').trim()); } catch { /* a test bug */ }
       return say([String(cfg.say ?? 'Done.')]);
     }
+    // The first run's own fixed prompt asks for one edit; answer it like a careful model would, through the normal tool loop.
+    // The Harness adds runtime-context user messages after the prompt, so look through all of the user messages.
+    const firstRunAt = messages.findLastIndex(m => m.role === 'user' && /Open hello\.txt with the edit tool and change the line/.test(text(m)));
+    if (firstRunAt >= 0) {
+      const done = messages.slice(firstRunAt + 1).filter(m => m.role === 'tool').length;
+      if (!done) return toolCall('read', { file_path: 'hello.txt' });
+      if (done === 1) return toolCall('edit', { file_path: 'hello.txt', old_string: 'Nothing has changed yet.', new_string: 'The agent changed this file.' });
+      return say(['The file is changed.']);
+    }
     if (last.role === 'tool') {
       const result = text(last).replace(/\s+/g, ' ').slice(0, 120);
       return say(['Tool finished. ', `Result: ${result}`]);
