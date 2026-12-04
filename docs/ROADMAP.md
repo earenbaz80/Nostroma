@@ -165,7 +165,9 @@ different tree under the same name. The old remote `origin` is gone; the remote 
 without moving or fetching anything, `tools/test_check_release_hygiene.py` covers it, `tag-hygiene` runs it, and
 `release.yml` runs it with `--no-exceptions` on the engine packages it is about to upload, before it
 creates the draft release, so a tag that no longer names them stops the run, and a bundle that carries no engine
-package stops there too, because there would be nothing to compare with the tag.
+package stops there too, because there would be nothing to compare with the tag. A failed engine job also leaves the
+draft unmade: `release-artifacts` needs both of them, because a release names a CUDA 12 and a CUDA 13 engine and one
+of the two missing is a broken release, not a partial one.
 
 **Cleaned 4 December 2026:** the nine stale `refs/remotes/gh/*` were removed, no `backup/*` branch remains, and the
 two backup branches were saved in a bundle beside the checkout
