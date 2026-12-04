@@ -19,7 +19,7 @@ import { createEngineStep } from './engine-step.mjs';
 import { dataFolderFromPick, isDriveRoot, makeFolder, rememberDataFolder, syncDataFolder, terminalSettingsFile } from './model-folder.mjs';
 import { createAutoTune, writeTuneConfig } from './native-autotune.mjs';
 import { APP_UPDATES_OFF, plainError, PHASE_TEXT, UPDATE_WAITING_FOR_LOCK } from './update-messages.mjs';
-import { checkAndParseRunConfig, checkRunConfig, describeIssues } from './run-config-check.mjs';
+import { checkAndParseRunConfig, checkRunConfig, describeIssues, nearestKey } from './run-config-check.mjs';
 import { openTextFile } from './open-text-file.mjs';
 import { markEngine, engineRefusal } from './engine-version.mjs';
 import { friendlyModelName } from './model-names.mjs';
@@ -87,6 +87,19 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
  let stoppedForUpdate=null;
  const emit=()=>{const value=state();writeFileSync(join(directory,'native-jobs.json'),JSON.stringify(value.jobs),{mode:0o600});changed(value);};
  const append=(instanceId,line)=>{logs.push({at:new Date().toISOString(),instanceId,line:String(line).slice(0,2000)});if(logs.length>400)logs.shift();};
+ /* A setting under the name it had before the rename is simply unset, and nothing says so: a script from before the
+    rename keeps STRATA_* in the environment, and native-host.json may keep a key this host no longer reads. The first
+    read after a start names each one, with the file it came from; none of them holds the start back. */
+ const OLD_ENV=/^STRATA_/,HOST_KEYS=new Set(['repo','installDir','downloadDirectory']);
+ let unreadReported=false;
+ function unreadSettings(){
+  const lines=[];
+  for(const name of Object.keys(process.env))if(OLD_ENV.test(name))lines.push(`Settings: the environment sets ${name}, the name this setting had before the rename, so nothing reads it now. Nostroma reads NOSTROMA_${name.slice('STRATA_'.length)}.`);
+  let saved=null;try{saved=JSON.parse(readFileSync(settingsPath,'utf8').replace(/^\uFEFF/,''));}catch{/* no file yet, or not readable: a start uses its defaults */ }
+  if(saved&&typeof saved==='object'&&!Array.isArray(saved))for(const key of Object.keys(saved))if(!HOST_KEYS.has(key)){const near=nearestKey(key,HOST_KEYS);lines.push(`Settings: ${basename(settingsPath)} sets "${key}", which Nostroma does not read, so it is ignored.${near?` Did you mean "${near}"?`:''}`);}
+  return lines;
+ }
+ function reportUnreadSettings(){if(unreadReported)return;unreadReported=true;for(const line of unreadSettings())append('host',line);}
  function diskSpace(path){try{const s=statfsSync(path);return {free:Number(s.bavail)*Number(s.bsize),total:Number(s.blocks)*Number(s.bsize)};}catch{return null;}}
  /* Does the engine in this release serve DFlash2? Control knows (nostroma_control/drafting.py); asked once, false until it answers. The Models screen offers the choice only when true. */
  let dflash2Served=null,dflash2Support=null,dflash2Selq4=false,dflash2Split=false;
@@ -161,6 +174,7 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
  async function tool(name,args={}){if(packaged&&name==='nostroma_status')return controlTool(name,args);return mcpCall(name,args);}
  async function mcpCall(name,args={}){await connect();if(!definitions.some(d=>d.name===name))throw new Error(`This Nostroma installation does not support ${name}. Update the installation first.`);const result=await send('tools/call',{name,arguments:args},120000);let value=result.structuredContent;if(!value){const text=result.content?.find(c=>c.type==='text')?.text;try{value=JSON.parse(text);}catch{value={summary:text};}}if(result.isError)throw new Error(value?.error??value?.summary??'Native operation failed.');return value;}
  async function refresh(force=false){
+  reportUnreadSettings();
   if(ready)await ready.catch(()=>{});
   if(closing)return state();
   /* A read that is not forced never makes the window wait for the (slow) status of Control: it gets the last state at once, and a stale one
