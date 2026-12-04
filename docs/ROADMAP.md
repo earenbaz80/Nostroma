@@ -20,7 +20,7 @@ was measured, the item says so.
 | 3 | Measure the two CUDA packages alike, and build CUDA 12 for sm_120 | open |
 | 4 | `install.ps1 -Version` | done |
 | 5 | The audit to zero | done |
-| 6 | Old setting names, and the keys the host ignores | done |
+| 6 | The keys the host ignores | done |
 | 7 | Preheat the first prompt | open |
 | 8 | 0.2.17, one platform at a time | open |
 | 9 | Let the app tune the expert cache | done |
@@ -92,11 +92,7 @@ remain are recorded debt that may only come down.
 
 Done when it exits 0, and when the ceilings are recorded debt that never grows.
 
-## 6. Old setting names, and the keys the host ignores
-
-Settings have one name, `NOSTROMA_<SETTING>`, with no second name and no fallback: a setting under an old name is
-simply unset, and nothing says so. A saved profile or a script from before the rename keeps a value that no longer
-applies, and the program starts with a default nobody chose.
+## 6. The keys the host ignores
 
 A start now names the keys it does not know in the job's log, once, and none of them holds the start back: a key
 in a model's `env` with the `NOSTROMA_` prefix twice, with the model's file and line; and a key a model's file or
