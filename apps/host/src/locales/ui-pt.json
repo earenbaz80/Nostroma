@@ -126,5 +126,7 @@
  "ui125": "Um chat iniciado neste projeto começa com estas opções. Cada chat mantém as escolhas que fizer nele.",
  "ui126": "O modelo carregado na app",
  "ui127": "As ferramentas ligadas funcionam com o modelo local. Ficam desligadas enquanto este projeto começar com um modelo de API.",
- "ui128": "Usar ferramentas ligadas"
+ "ui128": "Usar ferramentas ligadas",
+ "ui129": "Recolher tudo",
+ "ui130": "Expandir tudo"
 }
