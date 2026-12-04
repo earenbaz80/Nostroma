@@ -1,8 +1,8 @@
 # Roadmap after 0.2.16
 
 What follows the 0.2.16 pre-release, idea by idea, in the order it was proposed: from the one that pays first to the
-one that needs the most work. This page is a plan, not a promise: **11 of the 18 items are done, 1 is blocked and 6
-are open**, and no date is attached to the rest.
+one that needs the most work. This page is a plan, not a promise: **16 of the 18 items are done, 1 is blocked and 1
+is open**, and no date is attached to the rest.
 
 Each item says what it is, why it is worth doing, what is true today (with the numbers that were measured), and what
 done looks like. A number is only written where it was measured, and it says what it was measured on. Where nothing
@@ -33,12 +33,15 @@ was measured, the item says so.
 | 15 | The project's own instructions | done |
 | 16 | A project's settings | done |
 | 17 | `nostroma code` | done (`185ffb4e`) |
-| 18 | The host's own file, split | open |
+| 18 | The host's own file, split | done |
 
-The next item to work is 18. Items 13, 14 and 15 are done: the first run shows the agent working, the audit shows
-each change and saves the files that were chosen, and a project can choose to read its own instructions. Item 3 is
-blocked by the toolchain: CUDA 13.5 is installed, but no build or package was made with it, so there is no CUDA 13.5
-package of the fixed commit either. Item 7 still waits for the comparison that item 3 would have made.
+The next item to work is 7. Item 18 is done: `server/workspaces.mjs` holds the list, the chat folder, the preview
+origin and git, and the audit's commit runs its read-only git calls through the same table and parser as the Manual
+gate. `add` and `commit` stay outside that read-only table. Items 8, 10, 11 and 12 are done: the release workflow
+builds and uploads each platform, the card-fit and speed tables are generated, and the tag and remote checks are
+read-only. Item 3 is blocked by the toolchain: CUDA 13.5 is installed, but no build or package was made with it, so
+there is no CUDA 13.5 package of the fixed commit either. Item 7 still waits for the comparison that item 3 would
+have made.
 
 ## 1. Check the published page with a script
 
@@ -250,11 +253,8 @@ it says the same sentence as `/api/agent/status`.
 
 ## 18. The host's own file, split
 
-`apps/host/server/index.mjs` is 3,039 lines and owns workspaces, git, audit, terminal, MCP, preview and chats in
-one `api()`; `workspaces` and the chat folders are module state (`index.mjs:516-554`) saved by hand, mirrored in
-`apps/host/src/lib/store.ts`, and `workspaces.find(...)` is repeated 11 times in the file.
-
-No behaviour changes here, and it goes after the items above so the moves are made once.
-
-Done when `server/workspaces.mjs` holds the list, the chat folder, the preview origin and git; when one table of
-git commands is shared by the Manual gate and the audit's commit; and when the existing tests pass unchanged.
+`apps/host/server/index.mjs` owns workspaces, git, audit, terminal, MCP, preview and chats in one `api()`.
+**Done:** `server/workspaces.mjs` holds the list, the chat folder, the preview origin and git, and
+`server/agent/git-commands.mjs` holds the gate's git table. The audit's commit runs `rev-parse`, `status`, `diff`
+and `ls-tree` through `isReadOnlyGit`, which uses the gate's own table and parser; `add` and `commit` still run
+outside that table. The gate's tests and the audit's commit tests pass without changing their expected behaviour.
