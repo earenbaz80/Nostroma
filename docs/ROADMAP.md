@@ -1,7 +1,8 @@
 # Roadmap after 0.2.16
 
 What follows the 0.2.16 pre-release, idea by idea, in the order it was proposed: from the one that pays first to the
-one that needs the most work. This page is a plan, not a promise: nothing here is started, and no date is attached.
+one that needs the most work. This page is a plan, not a promise: **8 of the 18 items are done and 10 are open**, and
+no date is attached to the rest.
 
 Each item says what it is, why it is worth doing, what is true today (with the numbers that were measured), and what
 done looks like. A number is only written where it was measured, and it says what it was measured on. Where nothing
@@ -34,8 +35,9 @@ was measured, the item says so.
 | 17 | `nostroma code` | done (`185ffb4e`) |
 | 18 | The host's own file, split | open |
 
-If only three are done, do 5, 1 and 3: a check that is always red, a release whose page is only checked by hand and
-two packages that cannot be compared are the three that keep costing time on every release.
+The next open item is 3: it is the remaining item of the three that keep costing time on every release; 5 and 1 are
+done. Item 3 also comes before item 7, because the size of that gain cannot be known until the two CUDA packages can
+be compared.
 
 ## 1. Check the published page with a script
 
@@ -147,8 +149,15 @@ Done when one command writes each table from the saved runs, and a check fails w
 ## 12. Tag and remote hygiene
 
 The `v0.2.16` tag was moved more than once, after its assets were uploaded, so a clone that fetched it early has a
-different tree under the same name. `origin` is an old local bundle and the real remote is `github`, which makes a
-push easy to send to the wrong place.
+different tree under the same name. The old remote `origin` is gone; the remote list names only `github`.
+
+**Cleaned 4 December 2026:** the nine stale `refs/remotes/gh/*` were removed, no `backup/*` branch remains, and the
+two backup branches were saved in a bundle beside the checkout
+(`backup-pre-blink-and-pre-squash-2026-12-04.bundle`, 43,743,617 B) before they were deleted.
+
+**Still open:** `v0.2.16` still points to `305245b` after being moved. Three old annotated tag objects still named
+`v0.2.16` are unreachable and are left for `gc` to discard. Nothing yet stops a tag from moving, and the upload still
+does not compare the tag's commit with the built one before it starts.
 
 Done when a tag is never moved (a wrong tag means a new version), when the upload checks the tag's commit against the
 built one before it starts, and when a clone has one remote that is the real repository.
