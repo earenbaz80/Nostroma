@@ -108,6 +108,20 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertIn('--tag "$TAG"', runs[check])
         self.assertIn("--release-dir release-check", runs[check])
 
+    def test_a_bundle_without_an_engine_package_is_not_uploaded(self):
+        steps = self.steps("release-artifacts")
+        check = next(step for step in steps
+                     if "check_release_hygiene.py" in str(step.get("run", "")))
+        run = str(check["run"])
+        self.assertIn('if [ "$found" = 0 ]', run)
+        self.assertIn("No engine package in this bundle", run)
+        refusal = run[run.index("No engine package in this bundle"):]
+        self.assertIn("exit 1", refusal, "a bundle with no engine package stops the upload")
+        self.assertNotIn("exit 0", run, "nothing here lets the upload go on")
+        upload = next(i for i, step in enumerate(steps)
+                      if str(step.get("uses", "")) == "actions/upload-artifact@v4")
+        self.assertLess(steps.index(check), upload, "the refusal comes before the bundle is offered")
+
     def test_the_draft_is_only_made_for_a_bundle_that_was_assembled(self):
         self.assertIn("release-artifacts", self.needs("draft-release"))
         self.assertIn("release-bundle", self.text)

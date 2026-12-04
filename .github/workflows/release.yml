@@ -487,8 +487,9 @@ jobs:
             if [ -f "$package" ]; then cp "$package" release-check/engine/; found=1; fi
           done
           if [ "$found" = 0 ]; then
-            echo "No engine package in this bundle, so there is no built commit to compare with the tag."
-            exit 0
+            echo "No engine package in this bundle: a release that ships no engine is not uploaded,"
+            echo "because there is no built commit to compare with the tag."
+            exit 1
           fi
           python tools/check_release_hygiene.py --tag "$TAG" --release-dir release-check --no-exceptions
       - name: Upload the release bundle

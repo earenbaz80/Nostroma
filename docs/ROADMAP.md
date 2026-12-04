@@ -164,7 +164,8 @@ different tree under the same name. The old remote `origin` is gone; the remote 
 **Done:** `tools/check_release_hygiene.py` compares the tag's commit with the built one and the clone's remotes
 without moving or fetching anything, `tools/test_check_release_hygiene.py` covers it, `tag-hygiene` runs it, and
 `release.yml` runs it with `--no-exceptions` on the engine packages it is about to upload, before it
-creates the draft release, so a tag that no longer names them stops the run.
+creates the draft release, so a tag that no longer names them stops the run, and a bundle that carries no engine
+package stops there too, because there would be nothing to compare with the tag.
 
 **Cleaned 4 December 2026:** the nine stale `refs/remotes/gh/*` were removed, no `backup/*` branch remains, and the
 two backup branches were saved in a bundle beside the checkout
