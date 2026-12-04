@@ -46,10 +46,9 @@ const LEGACY_BUDGET = {
   'annotation-fixes.css': 57,
   'board.css': 1,
   'gpu-roles.css': 2,
-  'model-run.css': 42,
   'monitor.css': 4,
   'nostroma-crt.css': 5,
-  'onboarding.css': 67,
+  'onboarding.css': 59,
   'time-skip.css': 14,
 };
 
@@ -220,7 +219,12 @@ function scanStylesheet(file, css) {
   if (/@keyframes/.test(line) && !/\}/.test(line)) inKeyframes = true;
   if (inKeyframes && /^\}/.test(raw)) inKeyframes = false;
 
-  for (const [, prop, rawValue] of line.matchAll(/([a-z-]+)\s*:\s*([^;]+);/g)) {
+  /* The last declaration of a rule has no `;` before its `}` — and in a minified
+     one-line rule that is the whole tail: `…;box-shadow:var(--ns-sh-card)}`.
+     Reading only up to a `;` never saw it, so the final declaration of every
+     rule went unchecked. A value ends at the first `;`, `{` or `}`, and the
+     declaration ends there or at the line's end. */
+  for (const [, prop, rawValue] of line.matchAll(/([a-z-]+)\s*:\s*([^;{}\s][^;{}]*)(?=;|}|$)/g)) {
     const value = rawValue.trim();
 
     // --- static design-system rules -------------------------------------
