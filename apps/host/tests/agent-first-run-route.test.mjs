@@ -90,6 +90,53 @@ test('real Harness: the first-run prompt writes through the chat approval', { sk
   assert.equal(after, 'The agent changed this file.\n');
 });
 
+test('real Harness: denying the first-run edit leaves hello.txt intact', { skip: skipHarness }, async t => {
+  const home = mkdtempSync(join(tmpdir(), 'nostroma-first-run-chat-'));
+  const worker = await startScriptedWorker({ model: 'scripted-model' });
+  const bridge = createAgentBridge({
+    dataDir: home,
+    gate: true,
+    localInstances: () => [{ id: 'first-run-local', label: 'Scripted local', baseUrl: worker.url, modelId: 'scripted-model', context: 64000, key: 'first-run-test' }],
+    connections: () => [],
+    defaultLocalId: () => 'first-run-local',
+    log: () => {},
+  });
+  t.after(async () => {
+    await bridge.close().catch(() => {});
+    await worker.close().catch(() => {});
+    try { rmSync(home, { recursive: true, force: true }); } catch { /* best effort */ }
+  });
+  const prepared = prepareFirstRunRoute({ dataDir: home, agent: bridge });
+  assert.equal(prepared.status, 200);
+  let proposal = null;
+  let deniedId = '';
+  await bridge.runTurn({
+    chatId: prepared.body.sessionId,
+    message: prepared.body.prompt,
+    workspacePath: prepared.body.folder,
+    mode: 'manual',
+    thinking: 'low',
+    history: [],
+    onFrame: async frame => {
+      if (frame.type !== 'agent-tool') return;
+      if (frame.tool.state === 'proposed' && !proposal) {
+        proposal = { id: frame.tool.id, name: frame.tool.name, effect: frame.tool.effect };
+        assert.equal(proposal.name, 'edit');
+        assert.match(proposal.effect, /hello\.txt/);
+        const answer = await bridge.approve({ chatId: prepared.body.sessionId, callId: frame.tool.id, decision: 'deny' });
+        assert.equal(answer.ok, true);
+      }
+      if (frame.tool.state === 'denied') deniedId = frame.tool.id;
+    },
+  });
+  assert.ok(proposal, 'the chat approval card must have been asked');
+  assert.equal(proposal.name, 'edit');
+  assert.match(proposal.effect, /hello\.txt/);
+  assert.equal(deniedId, proposal.id, 'the denied tool must be the proposed edit');
+  assert.equal(prepared.body.before, 'Nothing has changed yet.\n');
+  assert.equal(readFileSync(join(prepared.body.folder, 'hello.txt'), 'utf8'), prepared.body.before);
+});
+
 test('first run says plainly when no local model is ready', t => {
   const { dataDir, agent } = setup(t, { state: 'ready', routes: [] });
   const result = prepareFirstRunRoute({ dataDir, agent });
