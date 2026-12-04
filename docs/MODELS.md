@@ -35,12 +35,12 @@ They are estimates; a given context may still not fit.
 
 **Qwen3.8-Flash-Next, ISTA-DASLab original packs**
 
-| Size | RAM + VRAM for the model | Speed | Quality |
+<!-- mem:table:qwen38 -->| Size | RAM + VRAM for the model | Speed | Quality |
 | --- | ---: | --- | --- |
 | Q2_0 | 37.6 GB | fastest | good |
 | IQ2_XS | 39.2 GB | fast | better |
-| IQ3_XXS | 47.0 GB | slower | great |
-| IQ3_S | 54.8 GB | slowest | best; matches the full model on the published tests |
+| IQ3_XXS | 47 GB | slower | great |
+| IQ3_S | 54.8 GB | slowest | best; matches the full model on the published tests |<!-- /mem -->
 
 - **Less memory, coding only:** [Coder](#coder) runs around 32 GB of RAM with a suitable GPU.
 - **Less memory, general use:** compare Unsloth, then [Gyro](#gyro-s-and-gyro-m-agentionai), which uses the least memory and is slower.
@@ -211,11 +211,11 @@ parameters, 3 billion active per token, 256 experts, Apache 2.0). Nostroma runs
 path, chosen by the file. It is in the app's model list and in setup (`--family qwen36`). It runs on NVIDIA and AMD
 cards; the Intel Arc engine and the Mac engine do not run it. It reads pictures and serves several requests at once.
 
-| Size | File | RAM setup plans for | In plain words |
+<!-- mem:table:qwen36 -->| Size | File | RAM setup plans for | In plain words |
 | --- | ---: | ---: | --- |
 | **UD-Q4_K_XL** | 22.9 GB | 32 GB | 4-bit (Unsloth Dynamic), the smallest |
 | **UD-Q6_K_XL** | 32.6 GB | 44 GB | 6-bit, closer to the full model |
-| **Q8_0** | 37.8 GB | 52 GB | 8-bit, the closest to the full model |
+| **Q8_0** | 37.8 GB | 52 GB | 8-bit, the closest to the full model |<!-- /mem -->
 
 The picture reader file adds 0.9 GB. The engine keeps every expert it can on the graphics card and computes the rest on
 the CPU.
