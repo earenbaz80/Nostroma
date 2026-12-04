@@ -1,12 +1,11 @@
 /* ============================================================================
    Boot — the start's own window
    ----------------------------------------------------------------------------
-   A full window over the shell while the host answers: the name drawn in blocks,
-   a line of what it is doing, and the way out of it. It is the CRT at its
-   dimmest, drawn flat from the palette — a frame around the mark, not a picture
-   behind it. The glitch on the name is the only thing that moves while the host
-   is asked, it plays three times and stops, and nothing here loops or animates a
-   layout; after it, the fade out is the last motion.
+      A full window over the shell while the host answers: a still pixel-art
+   wordmark, a line of what it is doing, and the way out of it. It is the CRT at
+   its dimmest, drawn flat from the palette — a frame around the mark, not a
+   picture behind it. The wordmark does not move; the bar makes one move while
+   the host is asked, and the fade out is the last motion.
    ========================================================================== */
 
 .boot {
@@ -49,113 +48,22 @@
   pointer-events: none;
 }
 
-/* The name, drawn in blocks: the one thing on this screen that is not a reading,
-   so it is the one thing at the accent's full strength. A CRT never converges
-   perfectly: the amber drawing carries a cyan copy a pixel to the left and a red
-   one to the right, at rest, and three bursts of displaced slices when the window
-   appears — the glitch, then still. The copies are the same text through
-   `attr(data-text)`, so a change to the drawing is a change to all three, and the
-   face is the one the app already sets for code: every row is the same width. */
+/* The name drawn as a still pixel-art wordmark: the one thing on this screen
+   that is not a reading, so it is the one thing at the accent's full strength.
+   The SVG holds one unit per pixel, so the grid stays square at every width and
+   crispEdges keeps the edges hard instead of smudging them. */
 .boot__name {
-  position: relative;
-  margin: 0;
+  display: block;
+  width: 330px;
+  max-width: 100%;
+  height: auto;
   color: var(--ns-accent);
-  /* The drawing is one line of 47 characters, so its size is what fits between
-     the frame's padding at any window: the 24px the frame keeps from the screen's
-     edges, minus its padding on both sides, divided by 47 characters of about
-     .6em each, with room left for the rounding of a block glyph (which measured
-     up to .64em at some sizes). It used to fall to a floor of 8px as soon as the
-     window narrowed, which left the mark small in a wide frame. */
-  --boot-inner: calc(100vw - 24px - 2 * clamp(14px, 6vw, 40px));
-  font-family: var(--ns-font-mono);
-  font-weight: 500;
-  line-height: 1.02;
-  /* A size that always fits, whatever the glyphs round to; BootScreen measures the
-     drawing and takes the rest of the room before the first paint. */
-  font-size: min(17px, calc(var(--boot-inner) / 31.5));
-  /* The box is the drawing, not the column: the coloured copies and their clipped
-     bands are cut to this box, and the frame is drawn around it. No max-width:
-     a cap here would clamp the box and leave the drawing overflowing it, which is
-     the one thing this line must not do. */
-  width: max-content;
-  letter-spacing: 0;
-  white-space: pre;
-  text-shadow: 0 0 16px rgba(255, 176, 0, .28);
-  font-variant-ligatures: none;
+  fill: currentColor;
+  shape-rendering: crispEdges;
+  filter: drop-shadow(0 0 12px rgba(255, 176, 0, .35));
   user-select: none;
-  /* The two copies paint behind the drawing at rest, so the amber keeps its own
-     colour and what reads is the one pixel of cyan on the left and of red on the
-     right that the offsets leave showing. A burst lifts them over it (z-index in
-     the keyframes): a copy behind a solid drawing can only ever show in the gaps
-     between the blocks, which is why the glitch was there and not seen. */
-  isolation: isolate;
 }
 
-.boot__name::before,
-.boot__name::after {
-  content: attr(data-text);
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  white-space: pre;
-  pointer-events: none;
-  text-shadow: none;
-  opacity: .38;
-  animation-duration: var(--ns-t-choreo);
-  /* The first burst has to land while the start is still solid: on a fast host
-     the screen is already fading by the time the surface beat would begin. */
-  animation-delay: var(--ns-t-micro);
-  animation-timing-function: steps(1, end);
-  animation-iteration-count: 3;
-}
-
-.boot__name::before {
-  color: var(--ns-info);
-  transform: translateX(-1px);
-  animation-name: boot-glitch-cyan;
-}
-
-.boot__name::after {
-  color: var(--ns-danger);
-  transform: translateX(1px);
-  animation-name: boot-glitch-red;
-}
-
-/* On the paper theme the two copies take the palette's darker cyan and red, and
-   at the phosphor's .38 they come out almost as pale as the paper behind them:
-   a little more of them keeps the fringe reading once the bursts are over. */
-html[data-theme='light'] .boot__name::before,
-html[data-theme='light'] .boot__name::after { opacity: .55; }
-
-/* A burst is a copy lifted over the drawing, at full strength, cut to a band and
-   moved far enough to read as a displaced slice. It is clipped away between
-   bursts, so the z-index of every keyframe is the lifted one; when the animation
-   ends the rule's own z-index takes the copies back behind the amber.
-
-   The displacement is in `em`, not pixels: the drawing is 17px wide letters on a
-   wide window and 8px on a narrow one, where a 6px shift was more than half a
-   glyph and the band read as a second word printed over the first. In `em` the
-   slice keeps the same share of a letter at every size, and because the copy is
-   cut to the drawing's own box it can no longer reach the frame. */
-@keyframes boot-glitch-cyan {
-  0% { opacity: .38; clip-path: inset(0 0 100% 0); transform: translateX(-1px); z-index: 1; }
-  8% { opacity: 1; clip-path: inset(4% 0 62% 0); transform: translateX(-.38em); z-index: 1; }
-  22% { opacity: 0; clip-path: inset(4% 0 62% 0); transform: translateX(-.38em); z-index: 1; }
-  46% { opacity: 1; clip-path: inset(46% 0 26% 0); transform: translateX(.44em); z-index: 1; }
-  60% { opacity: 0; clip-path: inset(46% 0 26% 0); transform: translateX(.44em); z-index: 1; }
-  80% { opacity: .95; clip-path: inset(24% 0 48% 0); transform: translateX(-.25em); z-index: 1; }
-  100% { opacity: .38; clip-path: inset(0 0 100% 0); transform: translateX(-1px); z-index: 1; }
-}
-
-@keyframes boot-glitch-red {
-  0% { opacity: .38; clip-path: inset(0 0 100% 0); transform: translateX(1px); z-index: 1; }
-  12% { opacity: 1; clip-path: inset(58% 0 18% 0); transform: translateX(.36em); z-index: 1; }
-  26% { opacity: 0; clip-path: inset(58% 0 18% 0); transform: translateX(.36em); z-index: 1; }
-  52% { opacity: 1; clip-path: inset(12% 0 60% 0); transform: translateX(-.42em); z-index: 1; }
-  66% { opacity: 0; clip-path: inset(12% 0 60% 0); transform: translateX(-.42em); z-index: 1; }
-  86% { opacity: .95; clip-path: inset(38% 0 38% 0); transform: translateX(.25em); z-index: 1; }
-  100% { opacity: .38; clip-path: inset(0 0 100% 0); transform: translateX(1px); z-index: 1; }
-}
 .boot__said {
   position: absolute;
   width: 1px;
@@ -216,14 +124,9 @@ html[data-theme='light'] .boot__name::after { opacity: .55; }
 .boot__way:focus-visible { color: var(--ns-ink); border-color: var(--ns-accent); }
 .boot__way:focus-visible { outline: 2px solid var(--ns-focus); outline-offset: 2px; }
 
-/* The glitch is decoration, not state: where motion is not allowed the name is
-   simply the drawing with its two coloured copies at rest. */
+/* The bar is a state change, not decoration: where motion is not allowed it
+   still reaches its position, without the transition. */
 @media (prefers-reduced-motion: reduce) {
   .boot { transition: none; }
   .boot__track > span { transition: none; }
-  .boot__name::before,
-  .boot__name::after { animation: none; }
 }
-
-[data-motion='reduced'] .boot__name::before,
-[data-motion='reduced'] .boot__name::after { animation: none; }

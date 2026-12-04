@@ -2334,12 +2334,11 @@ textarea.st-input {
 }
 .audit-summary { margin-top: 12px; font-weight: 600; }
 /* The changes a save offers: a tick per file, its kind, and the diff behind its own summary. */
+/* No scroll of its own: the dialog body already scrolls, and two scrollbars side by side read as one list cut in half. */
 .audit-changes {
   display: grid;
   gap: 6px;
   margin-top: 8px;
-  max-height: 280px;
-  overflow: auto;
 }
 .audit-changes__list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .audit-changes__pick { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
@@ -3848,7 +3847,11 @@ html[data-motion='reduced'] .loop-dots__run {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
+  /* The message, Retry and Connection details share one row on a wide window.
+     On a narrow one they wrap: the text keeps a readable measure instead of
+     being squeezed into a column a few characters wide. */
+  flex-wrap: wrap;
+  gap: 8px 10px;
   padding: 10px 28px;
   font-size: var(--ns-fs-sm);
   background: var(--ns-warn-tint);
@@ -3867,8 +3870,21 @@ html[data-motion='reduced'] .loop-dots__run {
   background: currentColor;
 }
 .connbar__text {
-  flex: 1;
+  flex: 1 1 220px;
   min-width: 0;
+}
+.connbar > .st-btn {
+  flex: none;
+}
+.connbar .connection-details {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  .connbar {
+    padding: 10px 14px;
+  }
 }
 
 /* The recommended model carries one step more weight than the rest.
@@ -4737,6 +4753,27 @@ textarea.st-input {
 }
 .settings-section {
   scroll-margin-top: 90px;
+}
+/* Appearance sections keep the card's rows flush with its header when folded. */
+.settings-appearance__fold > summary {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--ns-line-soft);
+}
+.settings-appearance__fold > summary .st-chev {
+  margin-left: 0;
+}
+.settings-appearance__fold > .st-collapse__body {
+  padding: 0;
+  white-space: normal;
+}
+.settings-appearance__fold-title {
+  font-size: var(--ns-fs-lg);
+  font-weight: 700;
+  color: var(--ns-ink);
+}
+.settings-appearance__fold-action {
+  display: flex;
+  align-items: center;
 }
 @media (max-width: 900px) {
   .tuning-grid {

@@ -452,18 +452,7 @@ body {
   background: color-mix(in srgb, var(--ns-accent) 30%, var(--ns-surface));
 }
 
-/* -------------------------------------------- 11. the first place you type ---
-   The empty chat focuses its composer, and that focus was a 1.5px saturated ring
-   around a 740px box — the loudest thing on the first screen, before the reader
-   has done anything. The ring is now the accent at reading strength with a soft
-   halo outside the border, so the field reads as lit rather than outlined. */
-.chatcol:has(.first-chat-start) .st-composer:focus-within {
-  border-color: color-mix(in srgb, var(--ns-accent) 42%, var(--ns-line));
-  outline: 4px solid color-mix(in srgb, var(--ns-accent) 9%, transparent);
-  outline-offset: 1px;
-}
-
-/* ------------------------------------------------------- 12. the switch ---
+/* ------------------------------------------------------- 11. the switch ---
    The switch's knob was `--ns-ink-muted`: a grey disc on a grey track, so the
    off state read as a disabled control, and the on state — a solid green track
    with a near-white disc — belonged to a different design language than every
@@ -499,7 +488,7 @@ body {
   background: var(--ns-ink);
 }
 
-/* ------------------------------------------------ 13. empty states, one voice --
+/* ------------------------------------------------ 12. empty states, one voice --
    `Empty` drew a 48px grey tile with a navy glyph, while the chat's first screen
    and the new Tasks state drew a tinted accent tile — three empty screens, two
    languages. The shared component takes the tinted tile now, so every screen
@@ -524,7 +513,7 @@ body {
   width: 236px;
 }
 
-/* ------------------------------------------------ 14. an empty screen ------
+/* ------------------------------------------------ 13. an empty screen ------
    Tasks, with nothing in it, was a 72px grey clock hanging a third of the way
    down a 270px box, a heading, and a sentence that pointed at a "+" in the far
    corner. The block now fills most of the working area (so it reads as the
@@ -557,7 +546,7 @@ body {
   margin-top: 6px;
 }
 
-/* --------------------------------------------------- 15. the transcript -----
+/* --------------------------------------------------- 14. the transcript -----
    Three things a long conversation needed:
 
    1. A question is a new turn, an answer is its continuation, so the space
@@ -600,7 +589,7 @@ body {
   padding-left: 12px;
 }
 
-/* ------------------------------------------------- 16. the working bar ------
+/* ------------------------------------------------- 15. the working bar ------
    The chat header held the conversation title at 13px, a 26px bordered model
    chip at 12px, and a borderless 36px "Subagents" control at 13px: three sizes
    and two shapes for one row. The title is the row's subject and takes the
@@ -638,7 +627,7 @@ body {
   color: var(--ns-ink);
 }
 
-/* ----------------------------------------------------- 17. the composer ----
+/* ----------------------------------------------------- 16. the composer ----
    The row under the field had three heights in it (34px add, 33px choices,
    42px Send) and two label sizes (12px choices, 13px Send). It is one 36px row
    now, and the three text controls are capsules like every other control in the
@@ -686,7 +675,7 @@ body {
   height: calc(36px * var(--ns-ui-scale));
 }
 
-/* ------------------------------------------- 18. the conversation list -----
+/* ------------------------------------------- 17. the conversation list -----
    In a 268px sidebar a chat title had about 118px: a fixed 64px timestamp, a
    6px unread dot and a 36px overflow button were all reserved whether or not
    they were showing, so every title was cut after a dozen characters ("Which
@@ -876,7 +865,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   opacity: 0;
 }
 
-/* ---------------------------------------------- 19. the overlays' backdrop --
+/* ---------------------------------------------- 18. the overlays' backdrop --
    The command palette and the first-run sheet dim the app through `.scrim`,
    which was the one surface explicitly barred from carrying a material — so the
    two overlays people meet most often were the only ones with a flat grey
@@ -888,7 +877,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* ------------------------------------------------- 20. the palette foot ----
+/* ------------------------------------------------- 19. the palette foot ----
    The palette explained nothing about what to do once a row was highlighted:
    Enter and Escape were only in the muscle memory of people who already use
    command palettes. A 34px footer names both, with the same key chips the rows
@@ -919,7 +908,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* ------------------------------------------------ 21. focus mode, actually --
+/* ------------------------------------------------ 20. focus mode, actually --
    Focus mode exists to leave the conversation alone. Its own note says the bar
    keeps "what is loaded, what it is doing, and the way out", and the composer
    was trimmed to "the field and Send" — but the chat toolbar (title, model
@@ -939,7 +928,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* ---------------------------------------------- 22. the screen header ------
+/* ---------------------------------------------- 21. the screen header ------
    The header row of a screen had 42px buttons beside the 40px family picker on
    Models, so two controls on the same line sat two pixels out of alignment.
    Header actions take the height of that picker; the 2px is small, but a header
@@ -949,7 +938,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* ----------------------------------------------------- 23. soft seams ------
+/* ----------------------------------------------------- 22. soft seams ------
    Form rows were divided by a full-strength soft line, which in a settings card
    reads as a stack of boxes. The row is still separated, but by the same
    hairline the rest of the shell uses. */
@@ -958,7 +947,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* ------------------------------------------- 24. one checkbox, everywhere ---
+/* ------------------------------------------- 23. one checkbox, everywhere ---
    The Models screen carried its own checkbox rules (17px, 4px radius, white
    tick) that beat the shared control, so a checkbox there was a different
    object from the one in the first-run sheet and in a list. They are the same
@@ -989,7 +978,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* ------------------------------------------- 25. expert hints, readable ----
+/* ------------------------------------------- 24. expert hints, readable ----
    The expert toggles carried their explanation at 11px — the smallest text in
    the app, on the screen that asks the most of its reader. They take the normal
    small step (13px). The "Read pictures" hint beside it ran the full card width
@@ -1005,7 +994,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* ---------------------------------------- 26. secondary actions, one shape --
+/* ---------------------------------------- 25. secondary actions, one shape --
    The Storage tab's two headings carried bordered 34px buttons ("Change
    folder", "Change directory"), while the same kind of secondary action on
    Models is a ghost button. They agree now: text and icon, a hover wash, no
@@ -1022,7 +1011,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* ------------------------------------------------ 27. the settings pane ----
+/* ------------------------------------------------ 26. the settings pane ----
    Two details in the panels that do not use the generic field rows:
 
    1. Their intro sentence ran ~95 characters on one line while every other
@@ -1038,7 +1027,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* ---------------------------------------------- 28. the deliverable card ---
+/* ---------------------------------------------- 27. the deliverable card ---
    The file-type badge ("MD", "TS") was a white chip with a hairline, sitting a
    few pixels from an Open button drawn the same way — two outline boxes, one of
    which is clickable. The badge is a tinted label now, and the split Open
@@ -1066,7 +1055,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* ------------------------------------------- 29. empty states in settings --
+/* ------------------------------------------- 28. empty states in settings --
    The Models panel's empty state drew a bare 26px glyph inside its dashed card,
    while every other empty screen uses the tinted tile. The tile is drawn on the
    existing <svg> (a padding box around the same 26px glyph), so the component's
@@ -1082,7 +1071,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* ------------------------------------------- 30. two hover fills, one wash --
+/* ------------------------------------------- 29. two hover fills, one wash --
    The edited-files rows and the Monitor tables hovered to an opaque grey
    (--ns-surface-2) while every other row in the app answers with a translucent
    ink wash. On a card whose surface is not pure white the opaque fill reads as a
@@ -1103,7 +1092,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* ------------------------------------------------ 31. hover that eases ----
+/* ------------------------------------------------ 30. hover that eases ----
    The file cards' Open halves and the edited-file rows swapped their hover fill
    instantly while every other row eases. The same micro duration as the rest of
    the control layer, and still none when motion is reduced. */
@@ -1123,7 +1112,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* ------------------------------------- 32. the same ease for every row ------
+/* ------------------------------------- 31. the same ease for every row ------
    Rows and menu items swapped their hover fill instantly; the file cards now ease
    (pass 77). The table cells, menu items and palette rows take the same micro
    duration, so a pointer moving across the control layer never hits a snap. */
@@ -1143,7 +1132,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* ------------------------------------------- 33. a menu row's second line ----
+/* ------------------------------------------- 32. a menu row's second line ----
    The chat model picker draws each row as <span><strong>name</strong>
    <small>GPU 1</small></span>, but the small was inline: the menu read
    “Qwen3.8-Flash-NextGPU 1”. The caption takes its own muted line, the same
@@ -1208,7 +1197,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   padding-top: 2px;
 }
 
-/* ------------------------------------------------ 17. the motion system -----
+/* ------------------------------------------------ 33. the motion system -----
    One scale (app.css section 1: micro 100, control 160, local 240, surface 320,
    choreo 460ms; standard / enter / exit curves) and three habits, so the app
    answers a touch the same way everywhere:
@@ -1373,7 +1362,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   gap: 2px;
 }
 
-/* ------------------------------------------- 18. "This computer" on Models ----
+/* ------------------------------------------- 34. "This computer" on Models ----
    Free graphics memory and free RAM come first (real readings, a bar that is
    filled by what is in use), a loaded model gets its own tinted block with what
    it takes, and the SSD appears only in that block or in the fit line when the
@@ -1399,7 +1388,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* -------------------------------------------- 27. GUI feedback 2 (11-02) ----
+/* -------------------------------------------- 35. GUI feedback 2 (11-02) ----
    Item 2: a checkbox's tick is white on the accent fill in light mode (it was the dark ink: a black tick on green); dark mode keeps the dark ink on its
    lighter green. Item 4: a checkbox that is locked while a load runs keeps its tick at nearly full strength, so a locked "on" still reads as on. */
 :root { --ns-check-ink: #ffffff; }
@@ -1581,7 +1570,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   }
 }
 
-/* ------------------------------------------------- 24. the person's background --
+/* ------------------------------------------------- 36. the person's background --
    Settings > Appearance > Background paints a picture from wallpapers/ behind
    the app. The veil is part of the layer, not a separate surface: it keeps the
    ink readable over a bright or busy picture, and the app's own background stays

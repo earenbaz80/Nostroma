@@ -58,7 +58,9 @@
      the small size the composer leaves them. */
   width: 8px;
   height: 24px;
-  border-radius: 2px;
+  /* A square bar: no rounded corner, so the bottom edge stays straight as the
+     eye travels up and down inside its place. */
+  border-radius: 0;
   /* White is the default. A hairline dark rim keeps the white readable on the
      light theme's cream, where white on white would all but disappear; on the
      dark theme it only darkens the very edge. */
@@ -88,13 +90,13 @@
     background var(--ns-t-control) var(--ns-ease);
 }
 
-/* Asleep: nothing said, answered or touched for over a minute, so the lids rest
-   a little over half way down and stay there. The blink still comes, slower (the
-   component stretches its wait). A blink and a mood own `scale`, so this rule
-   sits before theirs. The rest is the base: where motion is allowed the lids
-   travel down to it, and where it is not they are simply there. */
+/* Asleep: nothing said, answered or touched for over a minute, so the lids
+   close into two smaller horizontal rectangles and stay there. The blink still
+   comes, slower (the component stretches its wait). A blink and a mood own
+   `scale`, so this rule sits before theirs. The rest is the base: where motion
+   is allowed the lids travel there, and where it is not they are simply there. */
 .nono[data-asleep] .nono__eye {
-  scale: 1 .52;
+  scale: 1.3 .2;
   transition: none;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -113,8 +115,58 @@
 .nono[data-mood='curious'] .nono__eye:first-child { scale: 1 1.1; }
 .nono[data-mood='curious'] .nono__eye:last-child { scale: 1 .88; }
 
+/* Asleep: three z's leave the corner one after the other, so the resting lids
+   say why they are resting. They sit outside the face's own box, where nothing
+   the eyes do (look, blink, lean) can reach them, and they are the one thing
+   moving on a screen where nothing is happening. The static diagonal is the
+   base rule, the way the asleep lids are, so where motion is not allowed the
+   state still shows and only the rising is lost. */
+.nono__zzz {
+  position: absolute;
+  inset-block-end: calc(100% - 6px);
+  inset-inline-start: 1px;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.nono__zzz > span {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  color: var(--ns-ink-muted);
+  font: 600 10px/1 var(--ns-font-mono);
+  opacity: .72;
+}
+
+.nono__zzz > span:nth-child(2) { font-size: 12px; opacity: .5; transform: translate(-4px, -7px); }
+.nono__zzz > span:nth-child(3) { font-size: 14px; opacity: .34; transform: translate(-8px, -15px); }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .nono__zzz > span {
+    animation: nono-zzz 3.6s var(--ns-ease) infinite backwards;
+  }
+  :root:not([data-motion='reduced']) .nono__zzz > span:nth-child(2) { animation-delay: 1.2s; }
+  :root:not([data-motion='reduced']) .nono__zzz > span:nth-child(3) { animation-delay: 2.4s; }
+}
+
+/* The first frame is in the corner and invisible; each z arrives, drifts up
+   and to the left, and is gone before its turn comes round again. `backwards`
+   keeps a z waiting out its delay invisible instead of parked in the static
+   diagonal, which would show all three at once on the first second. */
+@keyframes nono-zzz {
+  0% { opacity: 0; transform: translate(1px, 1px) scale(.8); }
+  15% { opacity: .85; }
+  60% { opacity: .5; }
+  100% { opacity: 0; transform: translate(-11px, -19px) scale(1.05); }
+}
+
 /* A reply is streaming: the lids come down, one more than the other, and the
    pair breathes slowly, so a long answer reads as working rather than as paused.
+   The breath also scans: the pair sweeps a few pixels one way and back, reading
+   the answer as it arrives. `transform` is the free property here — the look
+   owns `translate` and the lean owns `rotate` — so the scan adds to the gaze
+   instead of taking it away, and the whole thing stays one moving thing.
    Opacity, not scale: a blink and a wink own `scale` and must still win. */
 .nono[data-mood='thinking'] .nono__eye:first-child { scale: 1 .55; }
 .nono[data-mood='thinking'] .nono__eye:last-child { scale: 1 .4; }
@@ -126,8 +178,8 @@
 .nono[data-mood='thinking'] .nono__eyes { animation: nono-think 1.9s cubic-bezier(.4, 0, .6, 1) infinite; }
 
 @keyframes nono-think {
-  0%, 100% { opacity: 1; }
-  50% { opacity: .72; }
+  0%, 100% { opacity: 1; transform: translateX(-3px); }
+  50% { opacity: .72; transform: translateX(3px); }
 }
 
 /* The light theme's page is cream and the eye is white, so the fade above only
@@ -336,5 +388,62 @@
 @media (max-width: 640px) {
   .nono { inset-inline-end: 12px; }
   .nono__tip { width: min(264px, calc(100vw - 24px)); }
+}
+
+/* Settings → Reading & focus → Nono settings. The faces are the same markup and
+   stylesheet as the corner Nono, with its positioning and motion removed: the
+   gallery is a catalogue, not a second assistant. */
+.nono-settings__switches {
+  margin-top: 18px;
+  border-top: 1px solid var(--ns-line-soft);
+}
+.nono-settings__switch {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--ns-line-soft);
+}
+.nono-settings__switch:last-child { border-bottom: 0; }
+.nono-settings__switch > div { flex: 1; min-width: 0; }
+.nono-settings__switch .field__hint { margin: 3px 0 0; }
+.nono-settings__title { margin: 26px 0 4px; }
+.nono-settings__expressions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.nono-settings__expression {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 112px;
+  margin: 0;
+  padding: 14px 10px 12px;
+  border: 1px solid var(--ns-line-soft);
+  background: var(--ns-surface-2);
+  text-align: center;
+}
+.nono-settings__expression figcaption { display: grid; gap: 3px; }
+.nono-settings__expression strong { font-size: var(--ns-fs-sm); }
+.nono-settings__expression figcaption span { line-height: 1.35; }
+.nono-settings__expression .nono-preview {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  height: 36px;
+  align-items: center;
+  transform: none;
+  pointer-events: none;
+}
+.nono-settings__expression .nono__face { cursor: default; pointer-events: none; }
+.nono-settings__expression .nono[data-mood] .nono__eyes,
+.nono-settings__expression .nono[data-mood] .nono__eye { animation: none; transition: none; }
+
+@media (max-width: 560px) {
+  .nono-settings__expressions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
