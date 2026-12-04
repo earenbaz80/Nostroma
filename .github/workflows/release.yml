@@ -1,0 +1,507 @@
+name: Release assets
+
+# Roadmap item 8: one platform at a time.
+#
+# This workflow builds the Windows and the Linux app installers, their Control
+# packages and the CUDA engine packages on build boxes, then writes the signed
+# feed from the same run. It never publishes or edits an existing GitHub release:
+# every build job uploads workflow artifacts, and the final job creates one new
+# draft release only when the tag has no release yet. The owner checks that draft
+# and publishes it by hand. A tag is never moved.
+#
+# Windows and Linux are separate jobs that only need `prepare`; neither waits
+# for the other. If Windows fails, Linux still builds and uploads its assets,
+# and `feed` runs with whatever assets exist. The feed never waits on a moved
+# tag or on a release being created.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build (for example v0.2.17)
+        required: true
+        type: string
+      sequence:
+        description: Feed sequence number, greater than the last published feed
+        required: true
+        type: number
+      carry_dsv41_tag:
+        description: Release tag that holds the frozen DeepSeek member (empty means do not carry it)
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-assets-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Check the tag and the version sources
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.versions.outputs.version }}
+      control_version: ${{ steps.versions.outputs.control_version }}
+      engine_version: ${{ steps.versions.outputs.engine_version }}
+    steps:
+      - name: Check out the tag, not a branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag must name the checked out commit
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          case "$TAG" in v*) ;; *) echo "Tag must start with v: $TAG"; exit 1 ;; esac
+          tagged="$(git rev-parse "refs/tags/$TAG^{commit}")"
+          test "$tagged" = "$(git rev-parse HEAD)"
+          echo "tag $TAG -> $tagged"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The docs and the version sources must agree
+        run: python tools/release_manifest.py --check
+      - name: Read the versions the jobs use
+        id: versions
+        run: |
+          set -eu
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("docs/data/release.json").read_text(encoding="utf-8-sig"))
+          tag = "${{ inputs.tag }}"
+          version = manifest["product_version"]
+          if tag != "v" + version:
+              raise SystemExit(f"tag {tag} and docs/data/release.json {version} disagree")
+          print(f"version={manifest['product_version']}")
+          print(f"control_version={manifest['control_version']}")
+          print(f"engine_version={manifest['engine_version']}")
+          PY
+
+  windows:
+    name: Windows installer and Control
+    needs: prepare
+    runs-on: windows-2022
+    # This job does not wait for Linux, and Linux does not wait for it.
+    env:
+      NOSTROMA_NODE_VERSION: "24.12.0"
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/host/package-lock.json
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache the Tauri build
+        uses: actions/cache@v4
+        with:
+          path: |
+            apps/desktop/src-tauri/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: windows-tauri-${{ inputs.tag }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
+          restore-keys: windows-tauri-
+      - name: Fetch the pinned Node runtime the installer ships
+        shell: pwsh
+        run: ./apps/desktop/scripts/fetch-node.ps1
+      - name: Build the host UI
+        run: |
+          npm --prefix apps/host ci
+          npm --prefix apps/host run build
+      - name: Build and check the Control bundle
+        run: |
+          python apps/desktop/scripts/stage-control.py
+          python apps/desktop/scripts/stage-control.py --check
+      - name: Install the desktop dependencies
+        run: npm --prefix apps/desktop ci
+      - name: Build the Windows installer without an engine inside
+        working-directory: apps/desktop
+        run: npx tauri build --bundles nsis --config src-tauri/tauri.update.conf.json
+      - name: Check the installer exists under its release name
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $built = Get-ChildItem -Path 'apps/desktop/src-tauri/target/release/bundle/nsis' -File |
+            Where-Object { $_.Name -eq "Nostroma_${env:VERSION}_x64-setup.exe" } |
+            Select-Object -First 1
+          if (-not $built) { throw "no Nostroma_${env:VERSION}_x64-setup.exe was built" }
+          New-Item -ItemType Directory -Force release/windows | Out-Null
+          Copy-Item $built.FullName "release/windows/Nostroma-$env:VERSION-windows-x64-setup.exe"
+      - name: Pack the Windows Control package
+        shell: pwsh
+        env:
+          CONTROL_VERSION: ${{ needs.prepare.outputs.control_version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force release/control | Out-Null
+          python packaging/feed_tool.py pack-control apps/desktop/src-tauri/resources/control `
+            --version $env:CONTROL_VERSION --platform windows-x86_64 --format zip `
+            --out release/control --url-prefix=
+      - name: Upload the Windows assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-assets
+          if-no-files-found: error
+          path: |
+            release/windows/*
+            release/control/*
+
+  linux:
+    name: Linux installer and Control
+    needs: prepare
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install the Linux desktop build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
+            patchelf libgtk-3-dev libayatana-appindicator3-dev
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/host/package-lock.json
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache the Tauri build
+        uses: actions/cache@v4
+        with:
+          path: |
+            apps/desktop/src-tauri/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: linux-tauri-${{ inputs.tag }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
+          restore-keys: linux-tauri-
+      - name: Fetch the pinned Node runtime
+        run: ./apps/desktop/scripts/fetch-node.sh
+      - name: Build the host UI
+        run: |
+          npm --prefix apps/host ci
+          npm --prefix apps/host run build
+      - name: Build and check the Control bundle
+        run: |
+          python apps/desktop/scripts/stage-control.py
+          python apps/desktop/scripts/stage-control.py --check
+      - name: Install the desktop dependencies
+        run: npm --prefix apps/desktop ci
+      - name: Build the Linux AppImage without an engine inside
+        working-directory: apps/desktop
+        run: npx tauri build --bundles appimage --config src-tauri/tauri.update.conf.json
+      - name: Check the AppImage exists under its release name
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -eu
+          built="$(find apps/desktop/src-tauri/target/release/bundle/appimage -maxdepth 1 -type f -name "Nostroma_${VERSION}_*.AppImage" -print -quit)"
+          test -n "$built"
+          mkdir -p release/linux
+          cp "$built" "release/linux/Nostroma-$VERSION-linux-x86_64.AppImage"
+          chmod +x "release/linux/Nostroma-$VERSION-linux-x86_64.AppImage"
+      - name: Pack the Linux Control package
+        env:
+          CONTROL_VERSION: ${{ needs.prepare.outputs.control_version }}
+        run: |
+          set -eu
+          mkdir -p release/control
+          python packaging/feed_tool.py pack-control apps/desktop/src-tauri/resources/control \
+            --version "$CONTROL_VERSION" --platform linux-x86_64 --format tar.gz \
+            --out release/control --url-prefix=
+      - name: Upload the Linux assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-assets
+          if-no-files-found: error
+          path: |
+            release/linux/*
+            release/control/*
+
+  windows-engine:
+    name: Windows ${{ matrix.variant }} engine
+    needs: prepare
+    runs-on: ${{ matrix.runs-on }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: cuda13
+            runs-on: [self-hosted, windows, cuda-13]
+          - variant: cuda12
+            runs-on: [self-hosted, windows, cuda-12]
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build the Windows engine package
+        shell: pwsh
+        run: py -3 packaging/build_cuda_windows.py ${{ matrix.variant }}
+      - name: Upload the engine package folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.variant }}-engine
+          if-no-files-found: error
+          path: out-engine-win-${{ matrix.variant }}/*-windows-x86_64-cuda-*
+
+  linux-engine:
+    name: Linux ${{ matrix.variant }} engine
+    needs: prepare
+    runs-on: ${{ matrix.runs-on }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: cuda13
+            runs-on: [self-hosted, linux, cuda-13]
+          - variant: cuda12
+            runs-on: [self-hosted, linux, cuda-12]
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build the Linux engine package
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: packaging/build_cuda_linux.sh
+      - name: Upload the engine package folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.variant }}-engine
+          if-no-files-found: error
+          path: out-engine-${{ matrix.variant }}/*-linux-x86_64-cuda-*
+
+  feed:
+    name: Sign the engine packages and write the feed
+    needs:
+      - prepare
+      - windows
+      - linux
+      - windows-engine
+      - linux-engine
+    if: ${{ always() && needs.prepare.result == 'success' && !cancelled() }}
+    runs-on: ubuntu-24.04
+    env:
+      FEED_KEY_JSON: ${{ secrets.NOSTROMA_FEED_KEY }}
+      FEED_PUBLIC_KEY_JSON: ${{ secrets.NOSTROMA_FEED_PUBLIC_KEY }}
+      TAURI_KEY: ${{ secrets.NOSTROMA_TAURI_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.NOSTROMA_TAURI_KEY_PASSWORD }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      SEQUENCE: ${{ inputs.sequence }}
+      CARRY_DSV41_TAG: ${{ inputs.carry_dsv41_tag }}
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node for the Tauri signer
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install the Tauri CLI that signs the installers
+        run: npm --prefix apps/desktop ci
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The release keys must be configured as secrets
+        if: ${{ env.FEED_KEY_JSON == '' || env.FEED_PUBLIC_KEY_JSON == '' || env.TAURI_KEY == '' }}
+        run: |
+          echo "Set NOSTROMA_FEED_KEY, NOSTROMA_FEED_PUBLIC_KEY and NOSTROMA_TAURI_KEY as repository secrets."
+          exit 1
+      - name: Download the platform assets
+        uses: actions/download-artifact@v4
+        with:
+          path: release
+          pattern: "*-assets"
+          merge-multiple: true
+      - name: Download the engine package folders
+        uses: actions/download-artifact@v4
+        with:
+          path: release/engine-packages
+          pattern: "*-engine"
+          merge-multiple: true
+      - name: Write the keys only inside the runner
+        run: |
+          set -eu
+          umask 077
+          mkdir -p "$RUNNER_TEMP/release-keys"
+          printf '%s' "$FEED_KEY_JSON" > "$RUNNER_TEMP/release-keys/feed-key.json"
+          printf '%s' "$FEED_PUBLIC_KEY_JSON" > "$RUNNER_TEMP/release-keys/feed-key.pub.json"
+          printf '%s' "$TAURI_KEY" > "$RUNNER_TEMP/release-keys/tauri-updater.key"
+          chmod 600 "$RUNNER_TEMP/release-keys/"*
+      - name: Sign each app installer
+        run: |
+          set -eu
+          shopt -s nullglob
+          for file in release/windows/*.exe release/linux/*.AppImage; do
+            [ -f "$file" ] || continue
+            ./apps/desktop/node_modules/.bin/tauri signer sign \
+              -f "$RUNNER_TEMP/release-keys/tauri-updater.key" \
+              --app-version "$VERSION" "$file"
+          done
+      - name: Add the signed app installers to the updater JSON
+        run: |
+          set -eu
+          shopt -s nullglob
+          for file in release/windows/*.exe; do
+            [ -f "$file" ] || continue
+            python packaging/feed_tool.py set-app-platform \
+              --app-json release/tauri-latest.json --target windows-x86_64 \
+              --version "$VERSION" --archive "$file" --sig "$file.sig" \
+              --notes "Nostroma $VERSION"
+          done
+          for file in release/linux/*.AppImage; do
+            [ -f "$file" ] || continue
+            python packaging/feed_tool.py set-app-platform \
+              --app-json release/tauri-latest.json --target linux-x86_64 \
+              --version "$VERSION" --archive "$file" --sig "$file.sig" \
+              --notes "Nostroma $VERSION"
+          done
+      - name: Sign and pack the engine packages
+        run: |
+          set -eu
+          shopt -s nullglob
+          mkdir -p release/engine
+          for folder in release/engine-packages/*/; do
+            [ -f "$folder/engine-component.json" ] || continue
+            python packaging/feed_tool.py sign-package "$folder" --key "$RUNNER_TEMP/release-keys/feed-key.json"
+            python packaging/feed_tool.py pack-engine "$folder" --out release/engine --url-prefix=
+          done
+      - name: Build and verify the signed feed
+        run: |
+          set -eu
+          shopt -s nullglob
+          args=(build-feed --out release --sequence "$SEQUENCE"
+            --key "$RUNNER_TEMP/release-keys/feed-key.json"
+            --engine release/engine --control release/control
+            --app-json release/tauri-latest.json)
+          if [ -n "$CARRY_DSV41_TAG" ]; then
+            previous="https://github.com/earenbaz80/Nostroma/releases/download/$CARRY_DSV41_TAG/nostroma-feed.json"
+            curl --fail --location --silent --show-error "$previous" -o release/previous-feed.json
+            args+=(--carry-dsv41 release/previous-feed.json
+              --carry-dsv41-base "https://github.com/earenbaz80/Nostroma/releases/download/$CARRY_DSV41_TAG/")
+          else
+            args+=(--no-dsv41-carry)
+          fi
+          python packaging/feed_tool.py "${args[@]}"
+          python packaging/feed_tool.py verify-feed release --pub "$RUNNER_TEMP/release-keys/feed-key.pub.json"
+      - name: Upload the feed and the signed packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: feed-assets
+          if-no-files-found: error
+          path: |
+            release/nostroma-feed*.json
+            release/nostroma-feed*.json.sig
+            release/install-manifest.txt
+            release/latest.json
+            release/engine/*.tar.gz
+            release/engine/*.zip
+            release/control/*
+            release/windows/*
+            release/linux/*
+
+  release-artifacts:
+    name: Assemble one bundle for the owner
+    needs:
+      - prepare
+      - windows
+      - linux
+      - windows-engine
+      - linux-engine
+      - feed
+    if: ${{ always() && needs.prepare.result == 'success' && !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download every asset
+        uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          pattern: "*-assets"
+          merge-multiple: true
+      - name: Flatten the upload folder and add the install scripts
+        run: |
+          set -eu
+          mkdir -p release
+          find release-files -type f -exec cp -t release {} +
+          cp packaging/install.sh packaging/install.ps1 release/
+          python packaging/sha256sums.py release
+      - name: Upload the release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle
+          if-no-files-found: error
+          path: release/*
+
+  draft-release:
+    name: Upload the bundle to a draft release
+    needs:
+      - release-artifacts
+    if: ${{ always() && needs.release-artifacts.result == 'success' && !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download the release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: release-bundle
+          path: release
+      - name: Refuse an existing release, then create a new draft only
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -eu
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "A release for $TAG already exists. This workflow never publishes or edits an existing release; it only creates a new draft."
+            exit 1
+          fi
+          gh release create "$TAG" release/* --draft --verify-tag \
+            --title "Nostroma $VERSION" --notes "Draft for Nostroma $VERSION: review the assets, then publish." \
+            --repo "$GITHUB_REPOSITORY"
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft --repo "$GITHUB_REPOSITORY")" != true ]; then
+            echo "$TAG is not a draft: refusing to continue."
+            exit 1
+          fi
