@@ -428,6 +428,7 @@ def step_docs(ctx):
     r.log = log
     for label, script, args in (("links", "check_links.py", ()), ("release manifest", "release_manifest.py", ("--check",)),
                                 ("capability table", "capability_table.py", ("--check",)), ("bench results index", "bench_results_index.py", ("--check",)), ("settings register", "settings_register.py", ("--check",)),
+                                ("speed tables", "speed_tables.py", ("--check",)),
                                 ("vendored ggml and gguf-py (third_party/nostroma-ggml, nostroma-gguf-py)", "check_vendored.py", ())):
         path = os.path.join(ROOT, "tools", script)
         if not os.path.exists(path):
