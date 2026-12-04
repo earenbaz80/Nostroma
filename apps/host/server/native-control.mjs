@@ -87,14 +87,12 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
  let stoppedForUpdate=null;
  const emit=()=>{const value=state();writeFileSync(join(directory,'native-jobs.json'),JSON.stringify(value.jobs),{mode:0o600});changed(value);};
  const append=(instanceId,line)=>{logs.push({at:new Date().toISOString(),instanceId,line:String(line).slice(0,2000)});if(logs.length>400)logs.shift();};
- /* A setting under the name it had before the rename is simply unset, and nothing says so: a script from before the
-    rename keeps STRATA_* in the environment, and native-host.json may keep a key this host no longer reads. The first
-    read after a start names each one, with the file it came from; none of them holds the start back. */
- const OLD_ENV=/^STRATA_/,HOST_KEYS=new Set(['repo','installDir','downloadDirectory']);
+ /* A key native-host.json holds that this host does not read is passed over in silence: the first read after a
+    start names it, with the file it came from, and never holds the start back. */
+ const HOST_KEYS=new Set(['repo','installDir','downloadDirectory']);
  let unreadReported=false;
  function unreadSettings(){
   const lines=[];
-  for(const name of Object.keys(process.env))if(OLD_ENV.test(name))lines.push(`Settings: the environment sets ${name}, the name this setting had before the rename, so nothing reads it now. Nostroma reads NOSTROMA_${name.slice('STRATA_'.length)}.`);
   let saved=null;try{saved=JSON.parse(readFileSync(settingsPath,'utf8').replace(/^\uFEFF/,''));}catch{/* no file yet, or not readable: a start uses its defaults */ }
   if(saved&&typeof saved==='object'&&!Array.isArray(saved))for(const key of Object.keys(saved))if(!HOST_KEYS.has(key)){const near=nearestKey(key,HOST_KEYS);lines.push(`Settings: ${basename(settingsPath)} sets "${key}", which Nostroma does not read, so it is ignored.${near?` Did you mean "${near}"?`:''}`);}
   return lines;

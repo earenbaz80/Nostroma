@@ -98,13 +98,11 @@ Settings have one name, `NOSTROMA_<SETTING>`, with no second name and no fallbac
 simply unset, and nothing says so. A saved profile or a script from before the rename keeps a value that no longer
 applies, and the program starts with a default nobody chose.
 
-A start now names each one in the job's log, once, and none of them holds the start back: a variable under the old
-`STRATA_*` prefix in the environment, with the `NOSTROMA_*` name to write instead; a key under the old name inside
-a model's `env`, with the model's file and line; and a key a model's file or `native-host.json` holds that the host
-does not know, with the nearest name when there is one.
+A start now names the keys it does not know in the job's log, once, and none of them holds the start back: a key
+in a model's `env` with the `NOSTROMA_` prefix twice, with the model's file and line; and a key a model's file or
+`native-host.json` holds that the host does not know, with the nearest name when there is one.
 
-Done when a start names the setting it did not read and the file it came from, and when a key the host does not know
-is named instead of being passed over in silence. The words are checked by
+Done when a start names a key the host does not know, with the file it came from. The words are checked by
 `tests/run-config-start-warnings.test.mjs` and `tests/native-settings-unread.test.mjs`.
 
 ## 7. Preheat the first prompt

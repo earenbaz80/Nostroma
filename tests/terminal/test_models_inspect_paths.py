@@ -1,6 +1,6 @@
 """`nostroma models inspect` said `Components: 11, issues: 6` and named none of them.
 
-A run config that kept the old name of the models folder (renamed from `Strata Models` to `Nostroma Models`) showed as
+A run config that kept the old name of the models folder after it was renamed showed as
 `missing_or_invalid` with no line saying which path was stale, so the folder name was invisible in every output.
 """
 
@@ -34,7 +34,7 @@ class InspectNamesTheMissingPaths(unittest.TestCase):
         self.tokenizer.mkdir(parents=True)
         for name in ("vocab.json", "merges.txt", "token_type.json"):
             (self.tokenizer / name).write_text("{}", encoding="utf-8")
-        self.old = self.root / "Strata Models"
+        self.old = self.root / "Models-old"
         self.new = self.root / "Nostroma Models"
         (self.new / "packs").mkdir(parents=True)
         self.pack = self.old / "packs" / "iq3_s"

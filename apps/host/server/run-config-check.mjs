@@ -93,10 +93,7 @@ export function checkRunConfig(text, { known = KNOWN_KEYS } = {}) {
     } else if (key === 'env') {
       if (!value || typeof value !== 'object' || Array.isArray(value)) add('error', 'env-type', key, {}, '"env" must be an object of names with quoted text values, for example { "NOSTROMA_X": "1" }.');
       else for (const [name, v] of Object.entries(value)) {
-        if (name.startsWith('STRATA_')) {
-          const suggestion = `NOSTROMA_${name.slice('STRATA_'.length)}`;
-          add('warning', 'env-old-name', key, { name, suggestion }, `"${name}" is the name this setting had before the rename, so nothing reads it now. Write "${suggestion}".`);
-        } else if (name.startsWith('NOSTROMA_NOSTROMA_')) {
+        if (name.startsWith('NOSTROMA_NOSTROMA_')) {
           const suggestion = `NOSTROMA_${name.slice('NOSTROMA_NOSTROMA_'.length)}`;
           add('warning', 'env-double-prefix', key, { name, suggestion }, `"${name}" is not a setting Nostroma reads, so it is ignored. Write "${suggestion}": the NOSTROMA_ prefix is added by the program.`);
         }
