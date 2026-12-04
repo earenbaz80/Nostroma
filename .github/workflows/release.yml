@@ -14,11 +14,12 @@ name: Release assets
 # and `feed` runs with whatever assets exist. The feed never waits on a moved
 # tag or on a release being created.
 #
-# The draft is different: it needs both engine jobs. A release names a CUDA 12
-# and a CUDA 13 engine, so one of them missing is a broken release, not a
-# partial one, and `release-artifacts` does not run when either job fails. The
-# check in that job stays as the backstop for a feed that packs no engine
-# package at all, which would leave the tag nothing to be compared with.
+# The draft is all or nothing: it needs the four jobs that build an asset, both
+# installers and both engines, because a release names each of them and a draft
+# that misses one cannot be installed on that platform or that card. A run that
+# loses one is rerun, not drafted. The check in `release-artifacts` stays as the
+# backstop for a feed that packs no engine package at all, which would leave
+# the tag nothing to be compared with.
 
 on:
   workflow_dispatch:
@@ -456,9 +457,9 @@ jobs:
       - windows-engine
       - linux-engine
       - feed
-    # No draft without both engine jobs: a release names a CUDA 12 and a CUDA 13
-    # engine, and the check below cannot make one of them for the other.
-    if: ${{ always() && needs.prepare.result == 'success' && needs.windows-engine.result == 'success' && needs.linux-engine.result == 'success' && !cancelled() }}
+    # All or nothing, the same rule for the installers and the engines: the four
+    # jobs that build an asset. A draft that misses one cannot be installed.
+    if: ${{ always() && needs.prepare.result == 'success' && needs.windows.result == 'success' && needs.linux.result == 'success' && needs.windows-engine.result == 'success' && needs.linux-engine.result == 'success' && !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out the tag, so its commit can be read

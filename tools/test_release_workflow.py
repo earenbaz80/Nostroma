@@ -108,14 +108,16 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertIn('--tag "$TAG"', runs[check])
         self.assertIn("--release-dir release-check", runs[check])
 
-    def test_a_failed_engine_job_leaves_the_draft_unmade(self):
+    def test_the_draft_needs_every_job_that_builds_an_asset(self):
         condition = str(self.jobs["release-artifacts"].get("if", ""))
-        for job in ("windows-engine", "linux-engine"):
+        for job in ("windows", "linux", "windows-engine", "linux-engine"):
             with self.subTest(job=job):
                 self.assertIn("needs.%s.result == 'success'" % job, condition,
                               "a failed %s job stops the draft" % job)
         self.assertIn("needs.prepare.result == 'success'", condition)
         self.assertIn("always()", condition, "the condition still overrides the failed needs")
+        self.assertIn("The draft is all or nothing", self.text,
+                      "the header states the one rule the condition applies")
         self.assertIn("release-artifacts", self.needs("draft-release"))
 
     def test_a_bundle_without_an_engine_package_is_not_uploaded(self):
