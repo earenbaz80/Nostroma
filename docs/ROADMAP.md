@@ -25,7 +25,7 @@ was measured, the item says so.
 | 7 | Preheat the first prompt | open |
 | 8 | 0.2.17, one platform at a time | done |
 | 9 | Let the app tune the expert cache | done |
-| 10 | A table for the card in front of you | open |
+| 10 | A table for the card in front of you | done |
 | 11 | Speed tables from saved runs | open |
 | 12 | Tag and remote hygiene | open |
 | 13 | A first run that shows the agent working | done |
@@ -144,11 +144,8 @@ with the trial and its numbers on the card in hand.
 ## 10. A table for the card in front of you
 
 [CAPABILITIES.md](CAPABILITIES.md) answers per family (NVIDIA on Windows, AMD on Linux, and so on), built from
-[docs/data/capabilities.json](data/capabilities.json). It does not answer whether this card holds this model at this
-context, which is the question people ask.
-
-Done when the table takes the card's memory and the published numbers and says what fits on that card, and when it is
-built from the same JSON instead of being typed.
+[docs/data/capabilities.json](data/capabilities.json). **Done:** `tools/capability_table.py` also writes the
+“What fits on the card in front of you” table from that JSON, and `--check` fails when the page disagrees.
 
 ## 11. Speed tables from saved runs
 
