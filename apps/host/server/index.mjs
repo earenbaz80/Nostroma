@@ -1791,7 +1791,23 @@ async function api(req, res, path, method, url) {
         chosen.push(rel);
       }
     }
-    const staged = chosen ? await askGit(folder, ['add', '--', ...chosen]) : await askGit(folder, ['add', '-A']);
+    /* A path that is gone — the old half of a rename, a file already removed — has nothing to stage, and `git add`
+       stops on it before taking the others. The ones still there are staged, and a gone one is accepted only when git
+       already knows it: the commit below takes it from the index. */
+    let staged = { ok: true, out: '', err: '' };
+    if (chosen) {
+      const present = chosen.filter(rel => existsSync(join(folder, rel)));
+      const gone = chosen.filter(rel => !present.includes(rel));
+      if (gone.length) {
+        const head = await askGit(folder, ['ls-tree', '-z', '--name-only', 'HEAD', '--', ...gone], { trim: false });
+        const known = new Set(String(head.out ?? '').split('\0').filter(Boolean));
+        const unknown = gone.filter(rel => !known.has(rel));
+        if (!head.ok || unknown.length) return error(res, 400, `That is not a file in this folder: ${unknown[0] ?? gone[0]}`);
+      }
+      if (present.length) staged = await askGit(folder, ['add', '--', ...present]);
+    } else {
+      staged = await askGit(folder, ['add', '-A']);
+    }
     if (!staged.ok) return error(res, chosen ? 400 : 500, staged.err || 'git could not take the changes.');
     const commit = chosen
       ? await askGit(folder, ['commit', '-m', message, '--', ...chosen])

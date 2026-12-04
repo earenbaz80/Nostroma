@@ -178,6 +178,33 @@ test('a renamed file is named by its new path, once, and its old name is not a s
   for (const file of answer.body.files) assert.ok(existsSync(join(project, file.path)), `${file.path} is a path on disk`);
 });
 
+test('a rename saved by both of its paths goes in whole, and nothing is left staged', async t => {
+  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const host = await start(t, s);
+  const project = repository(join(s.user, 'code'));
+  gitIn(project, 'mv', 'readme.txt', 'renamed.txt');
+  const answer = await host.call('POST', '/api/audit/commit', { project, message: 'the rename only', paths: ['readme.txt', 'renamed.txt'] });
+  assert.equal(answer.status, 200);
+  assert.equal(gitIn(project, 'status', '--porcelain'), '', 'the old name is not left behind');
+  assert.match(gitIn(project, 'log', '-1', '--name-status', '--format='), /^R100\treadme\.txt\trenamed\.txt$/m,
+    'git recorded one rename, not a new file');
+});
+
+test('a file already removed is saved as its removal, with nothing left over', async t => {
+  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const host = await start(t, s);
+  const project = repository(join(s.user, 'code'));
+  writeFileSync(join(project, 'otro.txt'), 'se queda\n');
+  gitIn(project, 'add', '-A'); gitIn(project, 'commit', '-q', '-m', 'two files');
+  gitIn(project, 'rm', '-q', 'readme.txt');
+  writeFileSync(join(project, 'otro.txt'), 'cambiado\n');
+  const answer = await host.call('POST', '/api/audit/commit', { project, message: 'the removal only', paths: ['readme.txt'] });
+  assert.equal(answer.status, 200);
+  assert.equal(gitIn(project, 'log', '-1', '--name-status', '--format='), 'D\treadme.txt', 'the commit is the removal');
+  assert.equal(gitIn(project, 'diff', '--cached', '--name-only'), '', 'nothing else was staged');
+  assert.equal(gitIn(project, 'diff', '--name-only'), 'otro.txt', 'the other change still waits in the working tree, as it was not ticked');
+});
+
 test('more changes than one answer carries are cut, and the answer says so', async t => {
   const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
   const host = await start(t, s);

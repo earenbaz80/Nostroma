@@ -80,15 +80,20 @@ export function GeneralAudit({ open, onClose, project }: { open: boolean; onClos
      showing an error from a run the user already saw. */
   useEffect(() => { if (open && !busy && (error || !checks || ranFor !== (project ?? null))) run(); }, [open, project]);
 
+  /* Asked with `fetch` and the client header, not through `api`: the host refuses a reader it cannot name, and
+     `api.get` sends no name. The commit below names itself the same way. */
   async function loadChanges() {
     if (!project) return;
     setChangesBusy(true);
     setChangesError(null);
     try {
-      const result = await api.get<{ files: Change[]; truncated: boolean }>(`/api/audit/diff?project=${encodeURIComponent(project)}`);
-      setChanges(result);
+      const res = await fetch(`/api/audit/diff?project=${encodeURIComponent(project)}`, { headers: { 'x-nostroma-client': 'web' } });
+      const result = await res.json().catch(() => ({})) as { error?: string; files?: Change[]; truncated?: boolean };
+      if (!res.ok) throw new Error(result.error ?? `Request failed (${res.status})`);
+      const files = result.files ?? [];
+      setChanges({ files, truncated: result.truncated === true });
       /* Everything starts ticked, so pressing save without reading the list does what it always did. */
-      setTicked(result.files.map(file => file.path));
+      setTicked(files.map(file => file.path));
     } catch (e) {
       setChangesError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -112,13 +117,18 @@ export function GeneralAudit({ open, onClose, project }: { open: boolean; onClos
 
   async function saveCommit() {
     if (!project || saving || !commitMessage.trim() || !ticked.length) return;
+    /* A rename is one tick and two paths: git needs the old one too, or the commit adds the new name and leaves the
+       deletion behind, which reads as a file that never went away. */
+    const paths = (changes?.files ?? [])
+      .filter(file => ticked.includes(file.path))
+      .flatMap(file => file.from ? [file.from, file.path] : [file.path]);
     setSaving(true);
     setSaveError(null);
     try {
       const res = await fetch('/api/audit/commit', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-nostroma-client': 'web' },
-        body: JSON.stringify({ project, message: commitMessage.trim(), paths: ticked }),
+        body: JSON.stringify({ project, message: commitMessage.trim(), paths }),
       });
       const data = await res.json().catch(() => ({})) as { error?: string; commit?: string };
       if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
@@ -152,9 +162,8 @@ export function GeneralAudit({ open, onClose, project }: { open: boolean; onClos
         <strong>{tr(LABELS[check.id] ?? check.id)}</strong>
         <p className="small muted">{check.detailKey ? tr(check.detailKey, check.detailValues ?? []) : check.detail}</p>
         {check.action === 'engine' ? <div className="audit-row__action"><Btn size="sm" variant="ghost" onClick={() => { setSettingsSection('Engine'); onClose(); go('settings'); }}>{tr('Open Settings › Engine')}</Btn></div> : null}
-        {check.action === 'commit' ? commitRow === check.id
-          ? <div className="audit-row__action"><input className="st-input" aria-label={tr('Commit message')} placeholder={tr('Commit message')} value={commitMessage} disabled={saving} maxLength={400} onChange={e => setCommitMessage(e.target.value)}/><Btn size="sm" variant="primary" disabled={saving || !commitMessage.trim() || !ticked.length} onClick={() => void saveCommit()}>{tr(saving ? 'Saving…' : 'Save')}</Btn><Btn size="sm" disabled={saving} onClick={() => { setCommitRow(null); setSaveError(null); setChanges(null); setTicked([]); }}>{tr('Cancel')}</Btn></div>
-          : <div className="audit-row__action"><Btn size="sm" variant="ghost" onClick={() => openCommit(check.id)}>{tr('Save in a commit')}</Btn></div> : null}
+        {check.action === 'commit' && commitRow !== check.id
+          ? <div className="audit-row__action"><Btn size="sm" variant="ghost" onClick={() => openCommit(check.id)}>{tr('Save in a commit')}</Btn></div> : null}
         {check.action === 'commit' && commitRow === check.id
           ? <div className="audit-changes">
             {changesBusy ? <p className="small muted">{tr('Looking at the changes…')}</p> : null}
@@ -175,6 +184,9 @@ export function GeneralAudit({ open, onClose, project }: { open: boolean; onClos
               : <p className="small muted">{tr('Nothing is waiting to be saved.')}</p>)}
             {changes?.truncated ? <p className="xs muted">{tr('Only the first 60 changed files are listed.')}</p> : null}
           </div> : null}
+        {/* The message and Save follow the list: the order a person reads it in, and the button stays next to what it saves. */}
+        {check.action === 'commit' && commitRow === check.id
+          ? <div className="audit-row__action"><input className="st-input" aria-label={tr('Commit message')} placeholder={tr('Commit message')} value={commitMessage} disabled={saving} maxLength={400} onChange={e => setCommitMessage(e.target.value)}/><Btn size="sm" variant="primary" disabled={saving || !commitMessage.trim() || !ticked.length} onClick={() => void saveCommit()}>{tr(saving ? 'Saving…' : 'Save')}</Btn><Btn size="sm" disabled={saving} onClick={() => { setCommitRow(null); setSaveError(null); setChanges(null); setTicked([]); }}>{tr('Cancel')}</Btn></div> : null}
         {check.action === 'commit' && commitRow === check.id && saveError
           ? <p className="small inline-error" role="alert">{tr("Couldn't save a commit")}: {saveError}</p> : null}
       </div>
