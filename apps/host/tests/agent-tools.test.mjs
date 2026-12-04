@@ -82,7 +82,9 @@ test('the gate: every tool outside the read-only list asks, including unknown an
 
 test('the preset: our list is the Harness standard list minus exactly what the app replaces', () => {
   const ids = standardPreset({ platform: 'win32' }).plugins.map(p => p.id);
-  assert.deepEqual(ids, STANDARD_PLUGIN_IDS.filter(id => !REMOVED_PLUGIN_IDS.includes(id) && id !== 'tool-bash'));
+  assert.deepEqual(ids, STANDARD_PLUGIN_IDS.filter(id => !REMOVED_PLUGIN_IDS.includes(id) && id !== 'tool-bash' && id !== 'agent-instructions'));
+  assert.ok(!ids.includes('agent-instructions'), 'project instructions are off unless the person turns them on');
+  assert.ok(standardPreset({ projectInstructions: true }).plugins.some(p => p.id === 'agent-instructions'));
   assert.ok(standardPreset({ platform: 'linux' }).plugins.some(p => p.id === 'tool-bash') && !standardPreset({ platform: 'linux' }).plugins.some(p => p.id === 'tool-pwsh'));
   const web = standardPreset().plugins.find(p => p.id === 'tool-web').config;
   assert.equal(web.fetch, true); assert.equal(web.search, false, 'the preset alone leaves search to the profile, which switches it on (DuckDuckGo needs no key)');

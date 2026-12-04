@@ -47,6 +47,18 @@ test('Tools: every tool is on at first, in plain words, and turning one off or o
   } finally { cleanup(dir); }
 });
 
+test('Tools: project instructions are off by default, and turning them on or off is remembered for the agent', () => {
+  const dir = tmp();
+  try {
+    const { tools } = make(dir);
+    assert.equal(tools.view().projectInstructions, false, 'off by default');
+    assert.equal(tools.profileView().projectInstructions, false);
+    assert.equal(tools.update({ projectInstructions: true }).projectInstructions, true);
+    assert.equal(tools.profileView().projectInstructions, true);
+    assert.equal(tools.update({ projectInstructions: false }).projectInstructions, false);
+  } finally { cleanup(dir); }
+});
+
 test('Tools: a search key is saved for its service only, is never shown again, and is refused when it looks wrong', () => {
   const dir = tmp();
   try {
@@ -326,6 +338,34 @@ test('real Harness: the person\'s own tools are offered; an instruction tool nev
   const approved = await r.run('c4', 'mcp__nostroma-commands__make_marker', { input: 'yes' }, { mode: 'manual', answer: 'approve' });
   assert.ok(approved.some(c => c.state === 'proposed'));
   assert.equal(approved.at(-1).state, 'done'); assert.match(approved.at(-1).result, /ok:yes/); assert.ok(existsSync(marker));
+});
+
+test('real Harness: project instructions are off by default; turned on, a project AGENTS.md or CLAUDE.md reaches the prompt and a chat outside a project gets nothing', { skip }, async (t) => {
+  const worker = await startScriptedWorker({});
+  const dir = tmp();
+  const project = join(dir, 'project'); mkdirSync(project, { recursive: true });
+  const claude = join(dir, 'claude'); mkdirSync(claude, { recursive: true });
+  const outside = join(dir, 'outside'); mkdirSync(outside, { recursive: true });
+  writeFileSync(join(project, 'AGENTS.md'), 'The project word is TULIP-427.\n');
+  writeFileSync(join(claude, 'CLAUDE.md'), 'The project word is CLOVER-913.\n');
+  const { tools } = make(dir);
+  assert.equal(tools.view().projectInstructions, false, 'off by default');
+  tools.update({ projectInstructions: true });
+  const local = [{ id: 'inst-1', label: 'Scripted', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots: 2 }];
+  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], tools: () => tools.profileView(), env: process.env, startTimeoutMs: 90_000 });
+  t.after(async () => { await bridge.close(); await worker.close(); cleanup(dir); });
+  const said = async (chatId, workspacePath, word) => {
+    const before = worker.requests.length;
+    await bridge.runTurn({ chatId, message: 'SCRIPT:echo hi', workspacePath, mode: 'bypass' });
+    return worker.requests.slice(before).some(q => q.raw.includes(word));
+  };
+  assert.equal(await said('p1', project, 'TULIP-427'), true, 'the project AGENTS.md reached the prompt');
+  assert.equal(await said('p2', claude, 'CLOVER-913'), true, 'the project CLAUDE.md reached the prompt');
+  assert.equal(await said('o1', outside, 'TULIP-427'), false, 'a chat outside a project got the AGENTS.md word');
+  assert.equal(await said('o2', outside, 'CLOVER-913'), false, 'a chat outside a project got the CLAUDE.md word');
+  tools.update({ projectInstructions: false });
+  assert.equal(await said('p3', project, 'TULIP-427'), false, 'turned off, AGENTS.md is not read');
+  assert.equal(await said('p4', claude, 'CLOVER-913'), false, 'turned off, CLAUDE.md is not read');
 });
 
 test('real Harness: switching a tool off in Settings takes it away from the next message; web search is there with no key', { skip }, async (t) => {

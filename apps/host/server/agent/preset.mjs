@@ -17,6 +17,8 @@
  *     preset (nothing can change); the Harness's plan mode needs an interactive review the app does not have.
  *   - `tool-bash` / `tool-pwsh`: exactly one, by operating system (the Harness chooses the same at load).
  *   - `tool-plugin-manager` stays disabled, as in `standard`.
+ *   - `agent-instructions` is off unless Settings -> Tools turns it on: a project's AGENTS.md / CLAUDE.md is read only by
+ *     choice, up to 64 KB, and never for a chat outside a project.
  *   - The goal, skill, workflow and fork tools are kept (owner decision): the first message is slower, and the short plain system prompt below keeps it as small as it can be.
  */
 
@@ -67,14 +69,14 @@ export function agentPromptFor(platform = process.platform) {
 }
 
 /**
- * @param {{platform?: string, search?: boolean}} [options]
+ * @param {{platform?: string, search?: boolean, projectInstructions?: boolean}} [options]
  * @returns {object} the `config` of the `preset-standard` row
  */
-export function standardPreset({ platform = process.platform, search = false, off = new Set(), skillsDir = null, compaction = [] } = {}) {
+export function standardPreset({ platform = process.platform, search = false, off = new Set(), skillsDir = null, compaction = [], projectInstructions = false } = {}) {
   const windows = platform === 'win32';
   const plugins = [
     { id: 'persona', name: '@deepseek-ai/dsh-persona', config: { prefix: agentPromptFor(platform), complete: true, includeRuntimeContext: false } },
-    { id: 'agent-instructions', name: '@deepseek-ai/dsh-agent-instructions', config: { maxBytes: 65536 } },
+    ...(projectInstructions ? [{ id: 'agent-instructions', name: '@deepseek-ai/dsh-agent-instructions', config: { maxBytes: 65536 } }] : []),
     { id: 'time-context', name: '@deepseek-ai/dsh-time-context' },
     windows
       ? { id: 'tool-pwsh', name: '@deepseek-ai/dsh-tool-pwsh' }
