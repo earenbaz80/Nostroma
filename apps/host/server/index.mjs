@@ -71,7 +71,7 @@ import { createModelProviders } from './model-providers.mjs';
 import { cleanDefaults } from '../shared/workspace-defaults.mjs';
 import { createForkTimeskip } from './timeskip-fork.mjs';
 import { prepareOversized } from './oversize.mjs';
-import { createChatFolders, chatRootOf, openFile, resolveChatFile, previewFile, rawFile, createAttachments, withAttachments } from './chat-files.mjs';
+import { openFile, resolveChatFile, previewFile, rawFile, createAttachments, withAttachments } from './chat-files.mjs';
 import { createLlmProxy, samplingFromExpert } from './agent/llm-shape.mjs';
 import { checkUpdates, checkComponentUpdates, engineFirstRun } from './updates.mjs';
 import { plainNoModel } from './no-model-text.mjs';
@@ -97,6 +97,8 @@ import { listenPreview } from './preview-origin.mjs';
 import { validateChatImages } from './chat-images.mjs';
 import { createTimeSkip, measureFolder, timeskipRevisionMessage, imageTypeOf } from './timeskip.mjs';
 import { childEnv, envVar } from './env-compat.mjs';
+import { createWorkspaces } from './workspaces.mjs';
+import { isReadOnlyGit } from './agent/plugins/nostroma-gate.mjs';
 import { createTerminal } from './terminal.mjs';
 import { WALLPAPER_MAX_BYTES, listWallpapers, saveWallpaper, wallpaperFile, wallpaperType } from './wallpapers.mjs';
 import { wallpaperFolder } from './wallpaper-folder.mjs';
@@ -146,28 +148,22 @@ function hostNamesForApp(bind) {
   return [...names];
 }
 const HOST_NAMES = hostNamesForApp(HOST);
-/* The folder chats work in when nothing else is chosen. It is never the app's own folder (the host is started inside its install
-   directory, so `process.cwd()` was "host" in the sidebar and the agent could read and write the app): the person's own
-   Documents\Nostroma\Workspace (the models folder is next to it, not in it), created on first use, unless NOSTROMA_WORKSPACE
-   names one. */
-const namedWorkspace = () => process.env.NOSTROMA_WORKSPACE ?? envVar('WORKSPACE');
-function defaultWorkspace() {
-  if (namedWorkspace()) return resolve(namedWorkspace());
-  const user = process.env.USERPROFILE ?? process.env.HOME ?? homedir();
-  for (const base of [join(user, 'Documents'), user]) {
-    const dir = join(base, 'Nostroma', 'Workspace');
-    try {
-      mkdirSync(dir, { recursive: true }); return dir;
-    } catch { /* try the next place */ }
-  }
-  return user;
+/* The workspace list, the folder a chat works in, the preview pages and the git
+   questions moved to workspaces.mjs. The list is mutated in place so every
+   route that reads it keeps the same source. */
+const workspaceState = createWorkspaces({ root: ROOT, dataDir: store.DATA_DIR });
+const {
+  workspace: WORKSPACE, workspaceName: WORKSPACE_NAME, projectsDir: PROJECTS_DIR,
+  workspaces, chatFolders, chatRoot: chatRootWith, save: saveWorkspaces,
+  previewSource, workspaceListing, askGit, insideFolder, statusEntries,
+  diffFileLimit: DIFF_FILE_LIMIT, diffTextLimit: DIFF_TEXT_LIMIT,
+} = workspaceState;
+
+/** A git command the audit may run only through the gate's read-only table. */
+async function askReadGit(cwd, args, options) {
+  if (!isReadOnlyGit(args)) return { ok: false, out: '', err: `git ${args[0] ?? ''} is not a read-only command.` };
+  return askGit(cwd, args, options);
 }
-const WORKSPACE = defaultWorkspace();
-const WORKSPACE_NAME = namedWorkspace() ? basename(WORKSPACE) : 'Nostroma';
-/** Where a repository cloned from GitHub lands: a sibling of the default workspace. */
-const PROJECTS_DIR = join(dirname(WORKSPACE), 'Projects');
-/** True for the app's own install/source folder or anything inside it. */
-const insideApp = path => { const rel = relative(ROOT, resolve(path)); return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel)); };
 
 const hub = new EventHub();
 /** The chats, as files in the profile's data folder (chat-store.mjs). */
@@ -521,41 +517,13 @@ function readableCandidates(root = WORKSPACE, depth = 3) {
    so the roots are now a small persisted registry. The original root is always
    first and cannot be removed, which keeps existing sessions and file paths
    valid. */
-const WORKSPACES_FILE = join(store.DATA_DIR, 'workspaces.json');
-
-function loadWorkspaces() {
-  try {
-    const parsed = JSON.parse(readFileSync(WORKSPACES_FILE, 'utf8'));
-    if (Array.isArray(parsed) && parsed.length) {
-      // An earlier version saved the app's own folder as the first workspace. The first entry keeps its id (chats point at it) and moves to the default folder.
-      if (parsed[0]?.id === 'root' && typeof parsed[0].path === 'string' && insideApp(parsed[0].path)) parsed[0] = { ...parsed[0], aliases: [...new Set([...(parsed[0].aliases ?? []), parsed[0].path])], path: WORKSPACE, name: WORKSPACE_NAME };
-      return parsed;
-    }
-  } catch {
-    /* first run */
-  }
-  return [{ id: 'root', name: WORKSPACE_NAME, path: WORKSPACE }];
-}
-
-let workspaces = loadWorkspaces();
 /* The folder each chat works in ("Select a folder"): the agent's working folder and sandbox for that chat. */
 const chatAttachments = createAttachments();
 const nativeDrops = createNativeDrops();
+const chatRoot = chatId => chatRootWith(chatId, agent.workingFolder?.(chatId));
 const uploads = createUploads({ dir: join(store.DATA_DIR, 'uploads'), folderOf: chatId => chatRoot(chatId), attachments: chatAttachments });
 try { uploads.sweep(); } catch { /* best effort */ }
-const chatFolders = createChatFolders({ file: join(store.DATA_DIR, 'chat-folders.json') });
-/** Where a chat's files are: its chosen folder, else the folder its agent worked in, else the default workspace (chat-files.mjs). One source for every file route. */
-const chatRoot = chatId => chatRootOf({ chosen: chatFolders.get(chatId), used: agent.workingFolder?.(chatId), fallback: workspaces[0]?.path ?? WORKSPACE });
 const terminal = createTerminal({ defaultCwd: WORKSPACE });
-
-function saveWorkspaces() {
-  try {
-    mkdirSync(store.DATA_DIR, { recursive: true });
-    writeFileSync(WORKSPACES_FILE, JSON.stringify(workspaces, null, 2));
-  } catch (err) {
-    console.warn('workspaces · could not persist', err.message);
-  }
-}
 
 /**
  * The provider list can change under a saved project setting: a connection is removed, or the models it was saved
@@ -565,7 +533,7 @@ function saveWorkspaces() {
 function sweepWorkspaceDefaults() {
   const connections = modelProviders.list().connections;
   let dirty = false;
-  workspaces = workspaces.map(ws => {
+  workspaces.splice(0, workspaces.length, ...workspaces.map(ws => {
     if (!ws.defaults) return ws;
     const clean = cleanDefaults(ws.defaults, connections);
     if (!clean.changed) return ws;
@@ -574,7 +542,7 @@ function sweepWorkspaceDefaults() {
     if (clean.defaults) next.defaults = clean.defaults;
     else delete next.defaults;
     return next;
-  });
+  }));
   if (dirty) saveWorkspaces();
 }
 sweepWorkspaceDefaults();
@@ -614,48 +582,6 @@ function projectMarkdown(ws, sessions) {
   return lines.join('\n');
 }
 
-/** git, asked one question at a time; a missing or failing git answers `ok: false` rather than throwing.
- *  `trim: false` is for `--porcelain -z`, whose first entry starts with a space that trimming would eat. */
-function askGit(cwd, args, { trim = true } = {}) {
-  return new Promise(done => {
-    const child = spawn('git', args, { cwd, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
-    let out = '', err = '';
-    child.stdout.on('data', chunk => { out += chunk; });
-    child.stderr.on('data', chunk => { err += chunk; });
-    child.on('error', () => done({ ok: false, out: '', err: '' }));
-    child.on('close', code => done({ ok: code === 0, out: trim ? out.trim() : out, err: err.trim() }));
-  });
-}
-
-/** How much of a project's changes one answer carries: enough for a review, never a whole repository. */
-const DIFF_FILE_LIMIT = 60;
-const DIFF_TEXT_LIMIT = 400_000;
-
-/** A path a person chose, kept inside `folder`: the relative path git takes, or null when it is absolute or climbs out. */
-function insideFolder(folder, value) {
-  const text = String(value ?? '').trim().replaceAll('\\', '/');
-  if (!text || isAbsolute(text) || /^[a-zA-Z]:/.test(text)) return null;
-  const rel = relative(folder, resolve(folder, text));
-  if (!rel || rel.startsWith('..') || isAbsolute(rel)) return null;
-  return rel.split(sep).join('/');
-}
-
-/** `git status --porcelain -z` as entries; a rename or copy names its old path as the next NUL-separated value, which
- *  is kept as `from` and is not a second entry of its own. */
-function statusEntries(raw) {
-  const parts = String(raw ?? '').split('\0').filter(Boolean);
-  const out = [];
-  for (let at = 0; at < parts.length; at++) {
-    const entry = parts[at];
-    const code = entry.slice(0, 2).trim();
-    const file = entry.slice(3);
-    let from;
-    if (/[RC]/.test(entry[0] ?? '') && at + 1 < parts.length) { from = parts[at + 1]; at++; }
-    out.push(from ? { code, path: file, from } : { code, path: file });
-  }
-  return out;
-}
-
 /* ----------------------------------------------------------------- GitHub ---
    A personal token is the whole of the GitHub access: it is what lets a clone
    read a private repository. It stays in the host's state file, on this
@@ -680,108 +606,6 @@ function cloneRepository(repo, token) {
       else fail(Object.assign(new Error('clone failed'), { stderr: tail }));
     });
   });
-}
-
-const SKIP_DIRS = new Set(['node_modules', '.git', '.npm-cache', '.nostroma', '.shots', 'dist', '.vite', '__pycache__', '.cache']);
-
-/**
- * The HTML pages of a project the Live view can run, `index.html` at the root of
- * the folder first and then whatever was written last.
- */
-function previewPages(root = WORKSPACE) {
-  const pages = [];
-  const walk = (dir, prefix = '', depth = 0) => {
-    if (depth > 3 || pages.length > 200) return;
-    let names = [];
-    try {
-      names = readdirSync(dir);
-    } catch {
-      return;
-    }
-    for (const name of names.slice(0, 120)) {
-      if (SKIP_DIRS.has(name) || name.startsWith('.DS')) continue;
-      const full = join(dir, name);
-      let st;
-      try {
-        st = statSync(full);
-      } catch {
-        continue;
-      }
-      const rel = prefix ? `${prefix}/${name}` : name;
-      if (st.isDirectory()) {
-        walk(full, rel, depth + 1);
-        continue;
-      }
-      // A page too large to show is not a page to follow: the file route would
-      // refuse it, and the preview would sit blank with no reason.
-      if (!/\.html?$/i.test(name) || st.size > 200 * 1024) continue;
-      pages.push({ path: rel, mtimeMs: Math.round(st.mtimeMs), sizeKb: st.size / 1024, main: rel.toLowerCase() === 'index.html' });
-    }
-  };
-  walk(root);
-  pages.sort((a, b) => Number(b.main) - Number(a.main) || b.mtimeMs - a.mtimeMs);
-  return pages;
-}
-
-/** How many pages the answer names: enough to choose from, short enough to send on every look at the folder. */
-const PAGE_LIST = 60;
-
-/**
- * The page the Live view should run: the one the person picked when the folder
- * still has it, `index.html` at the root of the folder when there is one, and
- * otherwise the newest HTML page in it. A workspace with no page says so with a
- * null path instead of inventing one. The answer carries the pages too, so the
- * pane's selector lists what the folder has now instead of a memory of it.
- */
-function previewSource(root = WORKSPACE, wanted = '') {
-  const pages = previewPages(root);
-  const page = pages.find((item) => item.path === wanted) ?? pages[0];
-  if (!page) return { path: null, pages: [] };
-  const listed = pages.slice(0, PAGE_LIST);
-  /* The page in use is always in the list, even when it sorts past the last one
-     named: the selector has to be able to show what it is running. */
-  if (!listed.includes(page)) listed.splice(listed.length - 1, 1, page);
-  return {
-    path: page.path,
-    mtimeMs: page.mtimeMs,
-    sizeKb: page.sizeKb,
-    pages: listed.map((item) => ({ path: item.path, mtimeMs: item.mtimeMs })),
-  };
-}
-
-function workspaceListing(root = WORKSPACE) {
-  const entries = [];
-  const walk = (dir, prefix = '', depth = 0) => {
-    if (depth > 2) return;
-    let names = [];
-    try {
-      names = readdirSync(dir);
-    } catch {
-      return;
-    }
-    for (const name of names.slice(0, 60)) {
-      if (SKIP_DIRS.has(name) || name.startsWith('.DS')) continue;
-      const full = join(dir, name);
-      let st;
-      try {
-        st = statSync(full);
-      } catch {
-        continue;
-      }
-      const rel = prefix ? `${prefix}/${name}` : name;
-      if (st.isDirectory()) {
-        entries.push({ path: rel, kind: 'dir' });
-        walk(full, rel, depth + 1);
-      } else {
-        entries.push({ path: rel, kind: 'file', sizeKb: st.size / 1024, updatedAt: st.mtime.toISOString() });
-      }
-    }
-  };
-  walk(root);
-  entries.sort((a, b) =>
-    a.kind === b.kind ? a.path.localeCompare(b.path) : a.kind === 'dir' ? -1 : 1,
-  );
-  return { path: root, entries };
 }
 
 /* ----------------------------------------------------------------- chat io --- */
@@ -1728,7 +1552,7 @@ async function api(req, res, path, method, url) {
     const top = await askGit(folder, ['rev-parse', '--show-toplevel']);
     if (!top.ok) return error(res, 409, 'git keeps no versions of this folder: it is not a repository.');
     if (!top.out || resolve(top.out) !== resolve(folder)) return error(res, 409, `This folder is part of the repository at ${top.out}; look at the changes from that folder instead.`);
-    const status = await askGit(folder, ['status', '--porcelain', '-z'], { trim: false });
+    const status = await askReadGit(folder, ['status', '--porcelain', '-z'], { trim: false });
     if (!status.ok) return error(res, 500, status.err || 'git could not read the changes.');
     const files = [];
     let left = DIFF_TEXT_LIMIT;
@@ -1747,7 +1571,7 @@ async function api(req, res, path, method, url) {
         /* `HEAD` so a change that was staged counts the same as one that was not. A rename gets both of its paths:
            with only the new one, git sees a file that appeared and loses the rename. */
         const paths = entry.from ? [entry.from, entry.path] : [entry.path];
-        const diff = await askGit(folder, ['diff', 'HEAD', '--no-color', '--', ...paths]);
+        const diff = await askReadGit(folder, ['diff', 'HEAD', '--no-color', '--', ...paths]);
         text = diff.ok ? diff.out : '';
         binary = /^Binary files .* differ$/m.test(text) || /^GIT binary patch$/m.test(text);
         if (binary) text = '';
@@ -1772,7 +1596,7 @@ async function api(req, res, path, method, url) {
     let target = null;
     try { target = statSync(folder); } catch { target = null; }
     if (!target || !target.isDirectory()) return error(res, 404, 'This project folder was not found.');
-    const top = await askGit(folder, ['rev-parse', '--show-toplevel']);
+    const top = await askReadGit(folder, ['rev-parse', '--show-toplevel']);
     if (!top.ok) return error(res, 409, 'git keeps no versions of this folder: it is not a repository.');
     /* Only the repository's own top folder: `git add -A` run in a subfolder
        would take in everything above it, which is not what this button
@@ -1799,7 +1623,7 @@ async function api(req, res, path, method, url) {
       const present = chosen.filter(rel => existsSync(join(folder, rel)));
       const gone = chosen.filter(rel => !present.includes(rel));
       if (gone.length) {
-        const head = await askGit(folder, ['ls-tree', '-z', '--name-only', 'HEAD', '--', ...gone], { trim: false });
+        const head = await askReadGit(folder, ['ls-tree', '-z', '--name-only', 'HEAD', '--', ...gone], { trim: false });
         const known = new Set(String(head.out ?? '').split('\0').filter(Boolean));
         const unknown = gone.filter(rel => !known.has(rel));
         if (!head.ok || unknown.length) return error(res, 400, `That is not a file in this folder: ${unknown[0] ?? gone[0]}`);
@@ -1813,7 +1637,7 @@ async function api(req, res, path, method, url) {
       ? await askGit(folder, ['commit', '-m', message, '--', ...chosen])
       : await askGit(folder, ['commit', '-m', message]);
     if (!commit.ok) return error(res, 409, commit.err || commit.out || 'git did not make the commit.');
-    const short = await askGit(folder, ['rev-parse', '--short', 'HEAD']);
+    const short = await askReadGit(folder, ['rev-parse', '--short', 'HEAD']);
     return json(res, 200, { commit: short.ok ? short.out : '' });
   }
 
@@ -2469,7 +2293,7 @@ async function api(req, res, path, method, url) {
       name: basename(target) || target,
       path: target,
     };
-    workspaces = [...workspaces, ws];
+    workspaces.push(ws);
     saveWorkspaces();
     return json(res, 200, ws);
   }
@@ -2531,7 +2355,7 @@ async function api(req, res, path, method, url) {
         else delete next.defaults;
       }
     }
-    workspaces = workspaces.map((w, i) => (i === at ? next : w));
+    workspaces[at] = next;
     saveWorkspaces();
     return json(res, 200, next);
   }
@@ -2541,7 +2365,8 @@ async function api(req, res, path, method, url) {
     if (id === workspaces[0]?.id) {
       return error(res, 400, 'The first workspace cannot be removed.');
     }
-    workspaces = workspaces.filter((w) => w.id !== id);
+    const at = workspaces.findIndex((w) => w.id === id);
+    if (at >= 0) workspaces.splice(at, 1);
     saveWorkspaces();
     return json(res, 200, { ok: true });
   }
@@ -2720,7 +2545,7 @@ async function api(req, res, path, method, url) {
       return error(res, 400, e?.message ?? 'The repository could not be cloned.');
     }
     const ws = { id: `ws_${Math.random().toString(36).slice(2, 8)}`, name: repo.name, path: target, repo: `${repo.owner}/${repo.repo}` };
-    workspaces = [...workspaces, ws];
+    workspaces.push(ws);
     saveWorkspaces();
     return json(res, 200, ws);
   }

@@ -3,7 +3,7 @@
 // same class: options, operands, spellings and quoting. The last block is the commands people really type, which must keep running unasked.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isReadOnlyShell, maskQuotes, readOnlyCommandNames } from '../server/agent/plugins/nostroma-gate.mjs';
+import { isReadOnlyGit, isReadOnlyShell, maskQuotes, readOnlyCommandNames } from '../server/agent/plugins/nostroma-gate.mjs';
 
 const denied = (list) => { for (const c of list) assert.equal(isReadOnlyShell(c), false, `must ask: ${c}`); };
 const allowed = (list) => { for (const c of list) assert.equal(isReadOnlyShell(c), true, `must run unasked: ${c}`); };
@@ -145,4 +145,17 @@ test('#3975: maskQuotes still returns the quoted text to the caller, without cha
   assert.deepEqual(quoted, ['+%Y', 'a b']);
   assert.equal(maskQuotes('Get-ChildItem "C:\\Q&A" | Select-Object Name'), 'Get-ChildItem "_" | Select-Object Name');
   assert.equal(maskQuotes('echo "$HOME"'), null);
+});
+
+test('#3975: the audit uses the gate\u2019s read-only git table, and add or commit are not in it', () => {
+  for (const args of [
+    ['rev-parse', '--show-toplevel'],
+    ['status', '--porcelain', '-z'],
+    ['diff', 'HEAD', '--no-color', '--', 'a.txt'],
+    ['ls-tree', '-z', '--name-only', 'HEAD', '--', 'a.txt'],
+    ['rev-parse', '--short', 'HEAD'],
+  ]) assert.equal(isReadOnlyGit(args), true, args.join(' '));
+  for (const args of [['add', '-A'], ['commit', '-m', 'x'], ['push'], ['reset', '--hard'], ['checkout', 'x']]) {
+    assert.equal(isReadOnlyGit(args), false, args.join(' '));
+  }
 });
