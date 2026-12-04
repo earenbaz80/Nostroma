@@ -453,6 +453,16 @@ jobs:
     if: ${{ always() && needs.prepare.result == 'success' && !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
+      - name: Check out the tag, so its commit can be read
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Download every asset
         uses: actions/download-artifact@v4
         with:
@@ -466,6 +476,21 @@ jobs:
           find release-files -type f -exec cp -t release {} +
           cp packaging/install.sh packaging/install.ps1 release/
           python packaging/sha256sums.py release
+      - name: The tag must name the commit the engine packages were built from
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          mkdir -p release-check/engine
+          found=0
+          for package in release/nostroma-engine-*; do
+            if [ -f "$package" ]; then cp "$package" release-check/engine/; found=1; fi
+          done
+          if [ "$found" = 0 ]; then
+            echo "No engine package in this bundle, so there is no built commit to compare with the tag."
+            exit 0
+          fi
+          python tools/check_release_hygiene.py --tag "$TAG" --release-dir release-check --no-exceptions
       - name: Upload the release bundle
         uses: actions/upload-artifact@v4
         with:

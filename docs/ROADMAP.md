@@ -162,7 +162,9 @@ The `v0.2.16` tag was moved more than once, after its assets were uploaded, so a
 different tree under the same name. The old remote `origin` is gone; the remote list names only `github`.
 
 **Done:** `tools/check_release_hygiene.py` compares the tag's commit with the built one and the clone's remotes
-without moving or fetching anything, `tools/test_check_release_hygiene.py` covers it, and `tag-hygiene` runs it.
+without moving or fetching anything, `tools/test_check_release_hygiene.py` covers it, `tag-hygiene` runs it, and
+`release.yml` runs it with `--no-exceptions` on the engine packages it is about to upload, before it
+creates the draft release, so a tag that no longer names them stops the run.
 
 **Cleaned 4 December 2026:** the nine stale `refs/remotes/gh/*` were removed, no `backup/*` branch remains, and the
 two backup branches were saved in a bundle beside the checkout
@@ -170,7 +172,9 @@ two backup branches were saved in a bundle beside the checkout
 
 **Historical tag:** `v0.2.16` still points to `305245b` after being moved. Three old annotated tag objects still
 named `v0.2.16` are unreachable and are left for `gc` to discard. The check now refuses a future release whose tag and
-built commit disagree before the upload starts; the historical tag is not moved.
+built commit disagree before the upload starts; the historical tag is not moved, and its one disagreement is
+recorded in [docs/data/release-exceptions.json](data/release-exceptions.json), so the check prints it as KNOWN
+instead of hiding it.
 
 ## 13. A first run that shows the agent working
 

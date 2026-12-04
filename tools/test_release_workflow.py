@@ -93,6 +93,21 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertIn("never publishes or edits an existing release", run)
         self.assertIn("--draft", run)
 
+    def test_the_bundle_is_assembled_from_a_checkout_and_checked_against_the_tag(self):
+        steps = self.steps("release-artifacts")
+        uses = [str(step.get("uses", "")) for step in steps]
+        self.assertIn("actions/checkout@v4", uses, "the bundle is assembled from a checkout")
+        self.assertIn("actions/setup-python@v5", uses, "the bundle step runs Python")
+        runs = [str(step.get("run", "")) for step in steps]
+        check = next(i for i, text in enumerate(runs) if "check_release_hygiene.py" in text)
+        self.assertLess(next(i for i, text in enumerate(runs) if "sha256sums.py" in text), check,
+                        "the tag is checked once the bundle exists")
+        self.assertLess(check, next(i for i, step in enumerate(steps)
+                                    if str(step.get("uses", "")) == "actions/upload-artifact@v4"),
+                        "the tag is checked before the bundle is offered")
+        self.assertIn('--tag "$TAG"', runs[check])
+        self.assertIn("--release-dir release-check", runs[check])
+
     def test_the_draft_is_only_made_for_a_bundle_that_was_assembled(self):
         self.assertIn("release-artifacts", self.needs("draft-release"))
         self.assertIn("release-bundle", self.text)
