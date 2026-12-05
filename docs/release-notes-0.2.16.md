@@ -46,7 +46,7 @@ offer (about two minutes); no preset is opened or changed by the update.
 - `python tools/release_manifest.py --check` prints `ok (0.2.16, engine 0.1.62)`.
 - Both Windows CUDA engine packages of 0.1.62, built and signed on this box: CUDA 13 is 578,117,981 bytes, sha256
   `ac3237d6a4704797d519871f41260eb86bc1d1ca16352b7f9291de67e65e725b`; CUDA 12 is 847,894,950 bytes, sha256
-  `e646087202694c608642796119cc2d5b9675c5f2b791802ecfdeec59c6c099aa`. `package_engine.py --verify` printed `ok` on
+  `e646087202694c608642796119cc2d5b9675c5f2b791802ecfdeec59c6c099aa`. `packaging/package_engine.py --verify` printed `ok` on
   each one and `binary_deps.py` found every imported library either bundled or part of the OS or the driver.
 - **The CUDA 13 package ran on a card.** The `nostroma.exe` inside
   `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` generated on an RTX 5060 Ti (compute capability 12.0)

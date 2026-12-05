@@ -177,7 +177,7 @@ engine\nostroma-device.exe --selftest
 admin, no AMD GPU) installs ROCm from AMD's TheRock wheels into `.rocm-win`, builds, and packages
 `dist\nostroma-windows-x64-hip.zip`. `START-HERE.bat --backend hip --prebuilt dist\` installs that one.
 `tools\hip\build_windows.bat tests` also builds the HIP tests. `NOSTROMA_HIP_ARCHS` picks other architectures; for the RX 6000
-package use `NOSTROMA_HIP_ARCHS="gfx1030;gfx1031"` and `package_engine.py --variant rdna2`.
+package use `NOSTROMA_HIP_ARCHS="gfx1030;gfx1031"` and `packaging/package_engine.py --variant rdna2`.
 
 ## Build
 
@@ -788,7 +788,7 @@ NOSTROMA_PF_SWITCH_MIN_T=4096` 925 -> 1,092 tok/s; `--resident-experts` 1,092 ->
 | Draft side stream, RX 6800 Windows | See above |
 | `NOSTROMA_PF_PAD`/`NOSTROMA_PF_GEMM` on RX 9070 (gfx1201), ROCm 7.2.4, Coder IQ1_M | 4K prompt 1,247 vs 1,243 tok/s, 8K 1,330 vs 1,321 (noise); an earlier crash with padded GEMMs on RDNA4 was fixed in 0.1.46 |
 
-**Package checks (0.2.1 to 0.2.3).** Initial package checks (build, link, `package_engine.py --verify`, GPU code listing,
+**Package checks (0.2.1 to 0.2.3).** Initial package checks (build, link, `packaging/package_engine.py --verify`, GPU code listing,
 `nostroma --version` in a clean environment, feed selection by architecture) passed without an RX 7000 or Strix Halo card.
 Later evidence: [release 0.2.3](release-notes-0.2.3.md) records Windows Strix Halo inference with engine 0.1.48. An RX 7900 XTX
 on Windows 11 ran the 0.1.40 Windows engine ([report #1173](../bench/results/2026-10-06-community-rx-7900-xtx/README.md));
