@@ -8,7 +8,6 @@ export const ROUTES = [
   'tuning',
   'monitor',
   'tasks',
-  'skills',
   'settings',
 ] as const;
 
@@ -26,6 +25,8 @@ export interface Location {
 const RETIRED: Record<string, { route: Route; settingsSection?: string }> = {
   // Serving moved into Settings → Server; the old bookmark used to land in Chat without saying so.
   serving: { route: 'chat', settingsSection: 'Server' },
+  // Skills moved into Settings → Skills.
+  skills: { route: 'chat', settingsSection: 'Skills' },
 };
 
 export function parseLocation(hash: string): Location {
@@ -178,6 +179,35 @@ export function href(route: Route, param?: string): string {
 function locationHref(location: Location) {
   const query = location.query.toString();
   return `#/${location.route}${location.param ? `/${location.param}` : ''}${query ? `?${query}` : ''}`;
+}
+
+/** The window was reading the App guide: a reload brings it back, a new window does not. */
+const GUIDE_READ_KEY = 'nostroma.settings-guide.read.v1';
+
+/** Whether the App guide was the panel last shown in this window (not a new one). */
+export function rememberGuide(showing: boolean): void {
+  try {
+    if (showing) sessionStorage.setItem(GUIDE_READ_KEY, '1');
+    else sessionStorage.removeItem(GUIDE_READ_KEY);
+  } catch { /* Private mode: the guide lasts this page. */ }
+}
+
+/**
+ * A reload brings back the App guide, the one panel that is read rather than
+ * toggled: closing it is a URL change, so this session stays closed, while a
+ * reload (an update, a window restored) comes back to the page being read.
+ *
+ * A new window starts where it likes, because the window that was reading the
+ * guide is the one that remembers it. The hash is replaced before React reads
+ * it: no history row and no route event, so the page underneath does not
+ * navigate.
+ */
+export function reopenGuide(): void {
+  if (window.location.hash.includes('settings=1')) return;
+  try {
+    if (sessionStorage.getItem(GUIDE_READ_KEY) !== '1') return;
+  } catch { return; }
+  window.history.replaceState(null, '', settingsHref(window.location.hash));
 }
 
 /** Keep the working page mounted while Settings is open, including its draft. */
