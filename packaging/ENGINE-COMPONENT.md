@@ -160,9 +160,12 @@ At run time a reader that still cannot start tells why (stderr tail, exit status
 
 ## Picture readers in an AMD package
 
-A HIP package carries two programs for pictures next to `nostroma` (`vision` in its BUILD.json): `nostroma-vision` is the CPU reader, which
-needs nothing of the GPU runtime and starts on every PC, and `nostroma-vision-hip` is the same reader on the card (llama.cpp's HIP
-backend, built for the package's `archs`; BUILD.json `vision_archs`). Pictures are on by default. The reader runs on the CPU for a card under 24 GB and on the card from 24 GB, on every make of card (the rule is
+A HIP package of the feed carries two programs for pictures next to `nostroma` (`vision` in its BUILD.json); the Radeon
+780M package (`packaging/build_hip_gfx1103.sh`) carries neither, so BUILD.json has no `vision` there.
+`nostroma-vision` is the CPU reader, which needs nothing of the GPU runtime and starts on every PC, and
+`nostroma-vision-hip` is the same reader on the card (llama.cpp's HIP backend, built for the package's `archs`;
+BUILD.json `vision_archs`). Pictures are on by default. The reader runs on the CPU for a card under 24 GB and on
+the card from 24 GB, on every make of card (the rule is
 `nostroma_control/vision_reader.py`; `--vision gpu` or `--vision cpu` picks the other one for a model). When the run config names the GPU reader first
 and the CPU reader as `vision.cpu_exe`, and the GPU reader does not start (the card is not in its build, the HIP runtime does not load, the card is
 busy) the server starts the CPU reader by itself and prints one line. Both programs have RUNPATH `$ORIGIN` on Linux; on Windows the
