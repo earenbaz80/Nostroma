@@ -63,10 +63,13 @@ In this order, each refusal names the cause; none of them starts anything and no
 
 If a package fails (5) or (4) and no other package fits this PC, the start ends with `EngineIntegrityError`
 (exit code 5): "The engine package failed its integrity check, so it was not started: 0.1.50 linux-x86_64-cuda:
-libcudart.so.13 does not match its recorded SHA-256. Repair or reinstall the engine component with Update engine in the app's
-Settings or `nostroma update` in the Terminal". A package
-for another GPU or an older driver is `EngineMissing` with its reason. A tampered newer package never falls back silently
-to nothing: a good older package is used and the tampered one is listed under `problems` in `nostroma components engine`.
+libcublas.so.13 does not match its recorded SHA-256. Repair or reinstall the engine component with Update engine in the
+app's Settings or `nostroma update` in the Terminal". The file it names is one every package carries, and
+`libcudart` is not a file the default package carries: the default Linux engine links cudart statically and ships
+no `libcudart`, and only the `NOSTROMA_CUDA_RUNTIME_SHARED=1` build carries it. A package for another GPU or an
+older driver is
+`EngineMissing` with its reason. A tampered newer package never falls back silently to nothing: a good older package is
+used and the tampered one is listed under `problems` in `nostroma components engine`.
 
 ## Signature
 
