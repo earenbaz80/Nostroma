@@ -15,6 +15,7 @@ a heredoc), and fails when the two disagree:
     the SYCL program setup builds, and still carry no readers;
   * a row that lists SYSTEM-LIBS.txt must be a package that has the file, or a build script that writes it, and a row
     that does not list it must be a package and a script without it;
+  * every script a row names has to exist in the checkout: a name without its folder, or a typo, fails;
   * a HIP, CUDA or SYCL row has to say one or the other: a row that neither names the readers nor says the
     package carries none fails, so "the same set as the other HIP packages" is not left without an answer;
   * "Picture readers in an AMD package" must not claim the readers for every HIP package while a HIP row says its
@@ -73,11 +74,12 @@ class Row(object):
         else:
             self.readers = None     # a row that does not say, such as "the same set as the other HIP packages"
         self.system_libs = "yes" if "SYSTEM-LIBS.txt" in self.contents else "none"
-        self.scripts = []
+        self.named = []
         for chunk in re.findall(r"`([^`]*)`", text):     # a path may carry its arguments: `build_x.ps1 cuda12 <stage>`
             for path in SCRIPT.findall(chunk.replace("\\", "/")):
-                if path not in self.scripts and os.path.exists(os.path.join(root, path)):
-                    self.scripts.append(path)
+                if path not in self.named:
+                    self.named.append(path)
+        self.scripts = [p for p in self.named if os.path.exists(os.path.join(root, p))]
         self.name = " ".join(first.split())[:80]
 
 
@@ -231,6 +233,9 @@ def check(root, folders):
         if not sources and hand:
             sources.append((hand[0], hand[1], None))
         built_none = " and ".join(row.scripts) or "the package's script"
+        for path in row.named:
+            if path not in row.scripts:
+                problems.append("%s: the row names %s, which is not in the checkout" % (where, path))
         if row.backend in ("hip", "cuda", "sycl") and row.readers is None:
             problems.append("%s: the row does not say whether the package carries the picture readers (name them,"
                             " or say it carries none)" % where)

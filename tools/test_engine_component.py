@@ -178,6 +178,15 @@ class Table(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("says no HIP package carries them", problems[0])
 
+    def test_a_row_that_names_a_script_which_is_not_there(self):
+        self.page("| `windows-x86_64` cuda, variant `cuda12` | `packaging/build_x.ps1`, `packaging/no_such.sh` | "
+                  "`nostroma.exe`, `BUILD.json`; no picture reader | notes |\n")
+        self.script("rem the engine alone (NOSTROMA_NO_VISION=1)\n")
+        problems = self.problems()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("packaging/no_such.sh", problems[0])
+        self.assertIn("is not in the checkout", problems[0])
+
     def test_a_row_that_names_the_sycl_reader_has_no_readers(self):
         self.page("| `windows-x86_64` cuda, variant `cuda12` | `packaging/build_x.ps1` | `nostroma.exe`, "
                   "`nostroma-vision-sycl.exe`, `BUILD.json`; no picture reader | notes |\n")
@@ -186,7 +195,8 @@ class Table(unittest.TestCase):
         self.assertEqual(self.problems(), [])
 
     def test_a_sycl_row_that_does_not_say(self):
-        self.page("| `linux-x86_64` sycl | `packaging/build_x.sh` | `nostroma`, libsycl, `BUILD.json` | notes |\n")
+        self.page("| `linux-x86_64` sycl | `packaging/build_x.ps1` | `nostroma`, libsycl, `BUILD.json` | notes |\n")
+        self.script("rem the engine alone\n")
         problems = self.problems()
         self.assertEqual(len(problems), 1)
         self.assertIn("does not say", problems[0])
