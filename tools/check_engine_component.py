@@ -11,6 +11,8 @@ a heredoc), and fails when the two disagree:
   * a row that lists the picture readers must be a package whose BUILD.json names them (`vision` other than "none"),
     and a row that says the package carries none must be a package without them; a BUILD.json with `vision`: "none"
     is a text-only build (`NOSTROMA_NO_VISION=1`, `BUILD_VISION=0`), not a mismatch with a row that lists them;
+  * `nostroma-vision` counts as a reader only as the executable's exact name: a row may name `nostroma-vision-sycl`,
+    the SYCL program setup builds, and still carry no readers;
   * a row that lists SYSTEM-LIBS.txt must be a package that has the file, or a build script that writes it, and a row
     that does not list it must be a package and a script without it;
   * a HIP, CUDA or SYCL row has to say one or the other: a row that neither names the readers nor says the
@@ -34,7 +36,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGE = os.path.join("packaging", "ENGINE-COMPONENT.md")
 HEADING = "## What each target's package holds"
 SECTION = "## Picture readers in an AMD package"
-READERS = "nostroma-vision"
+READERS = re.compile(r"nostroma-vision(?![\w-])")     # the executable itself, not nostroma-vision-sycl
 FOLDER = re.compile(r"^[0-9][^-]*-((?:windows|linux)-(?:x86_64|aarch64))-(cuda|hip|sycl)(?:-(.+))?$")
 NO_READERS = re.compile(r"no picture reader|carries neither|no `vision`")
 PICTURE_READER = re.compile(r"picture readers?")
@@ -66,7 +68,7 @@ class Row(object):
         self.contents = cells[2] if len(cells) > 2 else ""
         if NO_READERS.search(text):
             self.readers = "none"
-        elif READERS in text or PICTURE_READER.search(text):
+        elif READERS.search(text) or PICTURE_READER.search(text):
             self.readers = "readers"
         else:
             self.readers = None     # a row that does not say, such as "the same set as the other HIP packages"
@@ -232,9 +234,9 @@ def check(root, folders):
         if row.backend in ("hip", "cuda", "sycl") and row.readers is None:
             problems.append("%s: the row does not say whether the package carries the picture readers (name them,"
                             " or say it carries none)" % where)
-        if row.readers == "readers" and READERS not in text and (row.scripts or sources):
+        if row.readers == "readers" and not READERS.search(text) and (row.scripts or sources):
             problems.append("%s: the row lists the picture readers, but %s build none" % (where, built_none))
-        elif row.readers == "none" and READERS in text:
+        elif row.readers == "none" and READERS.search(text):
             problems.append("%s: the row says the package carries no picture reader, but %s build one"
                             % (where, built_none))
         if row.system_libs == "yes" and row.scripts and not WRITES_LIBS.search(text):
