@@ -66,9 +66,12 @@ passes on it too. So the runtime check has what it needs on the CUDA 12 side and
 
 The pair is still blocked, now on the CUDA 13 side: its package carries no `cudart64_13.dll`, and `Assert-Cudart`
 stops it. Do not compare the CUDA 12.9 workaround package on its own, and do not report its build as proof that the
-stock toolchain works. Rebuild the CUDA 13 package with the shared runtime (a package-local `cudart64_13.dll`) from
-the same source commit and run config before measuring. The CUDA 12.9 package has eight archs (`ARCHS` names 60 to
-120) and two jobs, not the `ARCHS=120` and `BUILD_JOBS=4` this file first asked for; keep that difference in mind.
+stock toolchain works. A rebuild will not add that file: CUDA 13.0 and 13.5 on Windows ship no `cudart*.dll` in
+`bin/`, their `cudart.lib` defines the registration instead of forwarding to a DLL, and a tiny program built with
+`-cudart=shared` (deprecated: "Use 'hybrid' instead") imports only `KERNEL32.dll`. So this check has to change to a
+static runtime on the CUDA 13 side before the pair can run. The CUDA 12.9 package has eight archs (`ARCHS` names 60
+to 120) and two jobs, not the `ARCHS=120` and `BUILD_JOBS=4` this file first asked for; keep that difference in
+mind.
 
 ## Fixed request
 
