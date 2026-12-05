@@ -59,10 +59,10 @@ downloads the matching package for the card. You can also press **Update engine*
 | `halo` | Linux | gfx1151 | 7.14.1 (TheRock) |
 | `rx6000` | Linux | gfx1030, gfx1031 | 7.13.0a20260515 (`gfx103X-all` wheels) |
 
-Each package of the feed carries the engine, the CPU and GPU picture readers for its architectures, and the rocBLAS and
-hipBLASLt kernel data for them only; the Radeon 780M build (`packaging/build_hip_gfx1103.sh`) is the engine alone
-([RADEON_780M.md](RADEON_780M.md)). A package whose GPU code does not cover the card is refused with one line that names
-the card family.
+Each package of the feed carries the engine, and the rocBLAS and hipBLASLt kernel data for its architectures only;
+every build except the Radeon 780M one also carries the CPU and GPU picture readers. The Radeon 780M build
+(`packaging/build_hip_gfx1103.sh`) is the engine alone ([RADEON_780M.md](RADEON_780M.md)). A package whose GPU code does
+not cover the card is refused with one line that names the card family.
 The RX 6000 packages are offered only to a PC whose card reports gfx1030 or gfx1031. They run the plain kernels: RDNA2 has no
 matrix cores, and hipBLASLt ships no gfx1030 kernels, so there is no tuning table.
 
