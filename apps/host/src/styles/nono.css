@@ -518,15 +518,16 @@
 .nono-settings__expression .nono__face { cursor: default; pointer-events: none; }
 /* The catalogue shows each expression moving when it is asked for, not all of
    them at once: the pointer on a tile (the face's own listeners are off, so it
-   cannot be aimed at) plays that one's own animation, the one its mood declares
-   above, and every other tile waits still. Seven loops at once would read as a
-   fault and not as a catalogue (scripts/motion.mjs budgets one per region), so
-   the stillness is the default and the look is the request. Where motion is
-   reduced, or Nono is quiet, the gates further up come later and still win. */
-.nono-settings__expression:not(:hover) .nono[data-mood] .nono__eyes,
-.nono-settings__expression:not(:hover) .nono[data-mood] .nono__eye { animation: none; transition: none; }
-.nono-settings__expression:not(:hover) .nono[data-mood='oops'] .nono__eye::before,
-.nono-settings__expression:not(:hover) .nono[data-mood='oops'] .nono__eye::after { animation: none; }
+   cannot be aimed at) plays the one its mood declares above, and every other
+   tile waits. Seven loops at once would read as a fault and not as a catalogue
+   (scripts/motion.mjs budgets one per region), so the stillness is the default
+   and the look is the request. Written over everything in a tile, and over the
+   two pseudo-elements (`animation` on an element does not reach them), so a
+   mood that animates something new is frozen without another selector. Where
+   motion is reduced, or Nono is quiet, the gates further up still win. */
+.nono-settings__expression:not(:hover) .nono[data-mood] *,
+.nono-settings__expression:not(:hover) .nono[data-mood] *::before,
+.nono-settings__expression:not(:hover) .nono[data-mood] *::after { animation: none; }
 
 @media (max-width: 560px) {
   .nono-settings__expressions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
