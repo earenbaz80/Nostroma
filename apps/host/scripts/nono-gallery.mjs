@@ -24,8 +24,13 @@
  * A finger cannot hover, so the fourth way is the tap: a touch screen (told to
  * the browser, since no mouse page reaches that gate) keeps every tile still,
  * and one tap asks its tile for a single breath that ends by itself — the
- * timer in NonoSettings.tsx, not the pointer. Without this pass that look
- * could stop working, and every other pass would still be green.
+ * timer in NonoSettings.tsx, not the pointer. The breath's length is the one
+ * the page reports for the pointed tile's own loop, so a slower animation is
+ * waited for instead of passing against a number written here, and it has to
+ * be exactly one: a look longer than a loop, a second look starting after
+ * the breath, or an animation left running once the loop ends, each fails
+ * this pass. Without it that look could stop working, and every other pass
+ * would still be green.
  */
 import { chromium } from 'playwright-core';
 import { envVar } from '../server/env-compat.mjs';
@@ -105,7 +110,8 @@ async function pointAt(page, mood) {
 /** Read the whole catalogue and fail when any tile moves; returns the tiles. */
 async function expectStill(page, state) {
   const tiles = await readTiles(page);
-  if (tiles.length !== 8) fail(`the catalogue holds ${tiles.length} tiles ${state}, not 8`);
+  /* Seven moods, the offer, and the three moments Nono makes on its own. */
+  if (tiles.length !== 11) fail(`the catalogue holds ${tiles.length} tiles ${state}, not 11`);
   for (const tile of tiles.filter((t) => t.moving.length)) fail(`"${tile.mood}" moves ${state}: ${tile.moving.join('; ')}`);
   return tiles;
 }
@@ -150,7 +156,7 @@ try {
   const page = await browser.newPage({ viewport: VIEWPORT });
   await openCatalogue(page);
   const tiles = await expectStill(page, 'with no pointer on it');
-  if (tiles.length === 8) console.log(`nono gallery: ${tiles.filter((tile) => !tile.moving.length).length}/8 still with no pointer`);
+  if (tiles.length === 11) console.log(`nono gallery: ${tiles.filter((tile) => !tile.moving.length).length}/11 still with no pointer`);
 
   // The pointer on each animated mood: only that tile may move, and leaving
   // it has to settle it again.
@@ -197,10 +203,38 @@ try {
       if (at !== index && other.moving.length) fail(`"${other.mood}" moves after a tap on "${mood}": ${other.moving.join('; ')}`);
     }
     console.log(`nono gallery: touch; "${mood}" tapped — ${moving.length ? moving.join('; ') : 'nothing moves'}`);
-    // One breath, not a loop: the tap's own timer has to take it back.
-    const ended = await touch.waitForFunction((at) => !document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index, { timeout: 6000 }).then(() => true, () => false);
+    /* One breath, not a loop: the timer takes the look back (NonoSettings.tsx,
+       LOOK_MS). The loop the page declares is read here and the look is timed
+       against it, so a slower animation fails this line instead of passing
+       against a number written in this file; the wait's own bound comes from
+       that loop too, never from a constant. */
+    const slowest = await touch.evaluate((at) => {
+      const tile = document.querySelectorAll('.nono-settings__expression')[at];
+      let longest = 0;
+      for (const element of tile?.querySelectorAll('*') ?? []) {
+        for (const value of getComputedStyle(element).animationDuration.split(',')) {
+          const seconds = parseFloat(value);
+          if (Number.isFinite(seconds)) longest = Math.max(longest, seconds * 1000);
+        }
+      }
+      return longest;
+    }, index);
+    if (!(slowest > 0)) fail(`"${mood}" declares no animation, so its tap has no loop to time against`);
+    const asked = Date.now();
+    const ended = await touch.waitForFunction((at) => !document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index, { timeout: Math.max(6000, Math.ceil(slowest) * 3) }).then(() => true, () => false);
+    const lasted = Date.now() - asked;
     if (!ended) fail(`"${mood}" keeps looking after the tap's breath should have ended`);
-    else await expectStill(touch, `after the breath a tap on "${mood}" asked for`);
+    else if (lasted + 100 < slowest) fail(`the tap's look lasts ${lasted} ms, shorter than the ${Math.ceil(slowest)} ms its animation declares, so the breath cuts the loop`);
+    else if (lasted > slowest * 1.6) fail(`the tap's look lasts ${lasted} ms, longer than the ${Math.ceil(slowest)} ms one loop its animation declares, so it breathes more than once`);
+    else {
+      /* One breath and not a second: a re-armed look would put `data-look` back
+         after the timer took it, so nothing may ask for it again, and after a
+         full loop the tile has to be still (an animation that kept running
+         once the loop ended would move there). */
+      const again = await touch.waitForFunction((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index, { timeout: Math.ceil(slowest) + 1000 }).then(() => true, () => false);
+      if (again) fail(`"${mood}" starts a second breath after the one a tap asks for`);
+      else await expectStill(touch, `after the tap's one breath on "${mood}" and a full loop`);
+    }
   }
   await touch.close();
 } catch (error) {
