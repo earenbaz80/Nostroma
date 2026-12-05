@@ -34,6 +34,9 @@ Each row is an OS, CPU ABI and backend. A row is `qualified` only after the acce
 | `linux-x86_64-sycl` | none | `packaging/build_sycl_linux.sh` (one JIT package for Alchemist and Battlemage) | Engine package built and tested on an Arc A750. Battlemage is supported and untested by us. |
 | `windows-x86_64-sycl` | none | none | Gated. No native Windows SYCL path exists upstream. |
 
+**CUDA on RTX 50.** CUDA 12.8 crashed in the prompt path on sm_120 (#220, #224), and CUDA 12.9.1 is not
+validated on sm_120 either. The only toolkit supported for RTX 50 is CUDA 13.0 or newer.
+
 Cross-compilation is not attempted for the desktop app. Tauri bundles are per OS, and the Windows installer is built on Windows.
 The Python contracts, the owner transport, the checks and the engine build recipes are portable.
 
