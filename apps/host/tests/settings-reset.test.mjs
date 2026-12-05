@@ -15,8 +15,12 @@ test('the blocks, the marks and the section resets', () => {
   assert.match(page, /<h3 className="h4 settings-subgroup">\{tr\(group\)\}<\/h3>/);
   assert.match(page, /const isChanged = \(label: string\) =>/);
   assert.match(page, /label=\{isChanged\(f\.label\) \? <>\{tr\(f\.label\)\} <span className="xs muted">\{tr\("Changed"\)\}<\/span><\/> : tr\(f\.label\)\}/);
-  assert.match(page, /section === 'General' && fields\.some\(f => f\.section === section && isChanged\(f\.label\)\) \? <Btn size="sm" onClick=\{\(\) => void resetGeneral\(\)\}/);
-  assert.match(page, /section === 'Reading & focus' && fields\.some\(f => f\.section === section && isChanged\(f\.label\)\) \? <Btn size="sm" onClick=\{\(\) => \{ resetAppearance\(\); setFocus\(false\); \}\}/);
+  // One `changed` and one `resetSection` per section, instead of the same
+  // query written at each reset: the row marks and the reset offer share them.
+  assert.match(page, /const changed = fields\.some\(f => f\.section === section && isChanged\(f\.label\)\);/);
+  assert.match(page, /const resetSection = section === 'General' \? \(\) => void resetGeneral\(\)\n\s+: section === 'Reading & focus' \? \(\) => \{ resetAppearance\(\); setFocus\(false\); \}\n\s+: null;/);
+  assert.match(page, /action=\{changed && resetSection \? <Btn size="sm" onClick=\{resetSection\}>\{tr\("Reset defaults"\)\}<\/Btn> : null\}/, 'the fold title holds the reset');
+  assert.match(page, /\{changed && resetSection \? <Btn size="sm" onClick=\{resetSection\}>\{tr\("Reset defaults"\)\}<\/Btn> : null\}<\/div><div className="st-card st-card--flush">/, 'and the other panels hold it in the toolbar');
   const css = src('styles/app.css');
   assert.match(css, /\.settings-subgroup \{ padding: 16px 18px 0;/);
 });
