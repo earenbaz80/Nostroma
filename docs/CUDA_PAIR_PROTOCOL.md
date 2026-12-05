@@ -68,7 +68,7 @@ imported library bundled or from the OS / GPU driver. It carries `cublas64_13.dl
 static and a hybrid engine satisfy, so the recipe decides it (the `cuda13` track passes no
 `-DNOSTROMA_EXPERIMENTAL_SM60`). The engine was never started under the check, so no loaded module was seen.
 
-The CUDA 12.9 package is the one from the status above: it carries `cudart64_12.dll`, and `package_engine.py --verify`
+The CUDA 12.9 package is the one from the status above: it carries `cudart64_12.dll`, and `packaging/package_engine.py --verify`
 passes on it too. So the check has what it needs on both sides: a package-local `cudart64_12.dll` on CUDA 12, and no
 cudart import on CUDA 13. The build of that package used the same `C:\Temp` stubs, which is not the stock toolchain.
 
