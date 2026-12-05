@@ -9,7 +9,7 @@ import { Icon } from './ui';
 /**
  * Nono, the assistant: two narrow rectangles that say what the app is doing and
  * hand over one tip at a time — and, when a reply failed, two red crosses,
- * squared out of those slits so the bars can cross them.
+ * squared out of those slits so the two bars can cross each other.
  *
  * Each eye is its own pupil: it travels up, down and to the sides towards what
  * is worth looking at, and drifts to a new corner now and then when nothing is,

@@ -5,11 +5,12 @@
    (and the conversation while typing) or to a new corner when nothing asks. The
    pair leans with the look, the whole thing can be dragged, and expressions are
    `scale`, `rotate` and `translate` — except the two crosses of a failed reply,
-   which square the eye from 8×24 into 12×12 so the bars can cross it. That
-   square is a box, but the pair is absolutely placed on the composer, so it grows
-   in its own corner and the transcript is never re-laid out, and no transition
-   is declared for it, so nothing there eases a layout either. The blink is a
-   transition driven by the component (it does not run when motion is reduced). */
+   which square the eye from 8×24 into 12×12 so the two bars can cross each
+   other inside it. That square changes only the eye's own box, but the pair is
+   absolutely placed on the composer, so it grows in its own corner and the
+   transcript is never laid out again; and it snaps instead of easing, since no
+   transition is declared for it. The blink is a transition driven by the
+   component (it does not run when motion is reduced). */
 
 .nono {
   position: absolute;
@@ -259,14 +260,13 @@
    place in the corner; the eye itself squares from 8×24 into 12×12 to hold them,
    the one box an expression changes, and the bars' own fade is what breathes, so
    a blink still dims them with the whole eye. */
-.nono[data-mood='oops'] .nono__eyes { gap: 8px; animation: none; }
+.nono[data-mood='oops'] .nono__eyes { gap: 8px; }
 .nono[data-mood='oops'] .nono__eye {
   position: relative;
   width: 12px;
   height: 12px;
   background: none;
   box-shadow: none;
-  rotate: 0deg;
   /* Each bar is turned past the eye on both sides, and the look keeps
      travelling inside it while the reply is read: the base's clip would cut
      the two crossing points, so the crosses are left uncut. */
