@@ -35,13 +35,13 @@ was measured, the item says so.
 | 17 | `nostroma code` | done (`185ffb4e`) |
 | 18 | The host's own file, split | done |
 
-The next item to work is 7. Item 18 is done: `server/workspaces.mjs` holds the list, the chat folder, the preview
-origin and git, and the audit's commit runs its read-only git calls through the same table and parser as the Manual
-gate. `add` and `commit` stay outside that read-only table. Items 8, 10, 11 and 12 are done: the release workflow
-builds and uploads each platform, the card-fit and speed tables are generated, and the tag and remote checks are
-read-only. Item 3 no longer waits on the toolchain: a clean environment builds `native_mmvq.cu`, so what is left is
-the CUDA 12 build for sm_120, a CUDA 13.5 package and the like-for-like measurement. Item 7 still waits for the
-comparison that item 3 would have made.
+The next item to work is 3, and 7 after it. Item 18 is done: `server/workspaces.mjs` holds the list, the chat
+folder, the preview origin and git, and the audit's commit runs its read-only git calls through the same table and
+parser as the Manual gate. `add` and `commit` stay outside that read-only table. Items 8, 10, 11 and 12 are done:
+the release workflow builds and uploads each platform, the card-fit and speed tables are generated, and the tag and
+remote checks are read-only. Item 3 no longer waits on the toolchain: a clean environment builds `native_mmvq.cu`, so
+what is left is the CUDA 12 build for sm_120, a CUDA 13.5 package and the like-for-like measurement. Item 7 still
+waits for the comparison that item 3 would have made.
 
 ## 1. Check the published page with a script
 
