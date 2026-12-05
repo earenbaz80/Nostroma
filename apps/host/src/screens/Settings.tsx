@@ -5,6 +5,7 @@ import { Btn, Dialog, Field, Icon, Select, type IconName } from '../components/u
 import { Brand } from '../components/Brand';
 import { SettingsModels } from '../components/SettingsModels';
 import { SettingsTools } from '../components/SettingsTools';
+import { NonoSettingsDialog } from '../components/NonoSettings';
 import { SettingsGithub } from '../components/SettingsGithub';
 import { ServerPanel } from './Serving';
 import { SettingsStorage } from '../components/SettingsStorage';
@@ -48,6 +49,7 @@ const FIELD_GROUPS: Record<string, string> = {
     'Focus reading': 'Motion & materials',
     'Show Nono': 'Motion & materials',
     'Quiet Nono': 'Motion & materials',
+    'Nono settings': 'Motion & materials',
 };
 
 export function SettingsScreen() {
@@ -57,6 +59,7 @@ export function SettingsScreen() {
     const [resetProblem, setResetProblem] = useState('');
     const [resetAllOpen, setResetAllOpen] = useState(false);
     const [guideOpen, setGuideOpen] = useState(false);
+    const [nonoSettingsOpen, setNonoSettingsOpen] = useState(false);
     const active = prefs.settingsSection;
     const scrollRef = useRef<HTMLDivElement>(null);
     const fields: {
@@ -87,6 +90,7 @@ export function SettingsScreen() {
         { section: 'Reading & focus', label: 'Focus reading', hint: 'Hides navigation in chat. Settings stays open above the conversation.', aliases: 'distraction quiet', control: <button className="st-toggle" role="switch" aria-checked={prefs.focus} aria-label={tr("Focus reading")} onClick={() => setFocus(!prefs.focus)}/> },
         { section: 'Reading & focus', label: 'Show Nono', hint: 'The assistant beside the composer, with two eyes that follow the work and hand over one tip at a time.', aliases: 'nono assistant eyes hide show mascot avatar companion', control: <ShowNonoSetting /> },
         { section: 'Reading & focus', label: 'Quiet Nono', hint: 'Nono stays still — no blinking, no looking around, and no breathing while an answer arrives.', aliases: 'nono still motion blink wander animation quiet resting', control: <QuietNonoSetting /> },
+        { section: 'Reading & focus', label: 'Nono settings', hint: 'Show or quiet Nono, and see every expression it can make.', aliases: 'nono expressions faces configure customize settings', control: <Btn size="sm" onClick={() => setNonoSettingsOpen(true)}>{tr("Configure Nono")}</Btn> },
     ];
     const groupedFields = (section: string) => [...new Set(fields.filter(f => f.section === section).map(f => FIELD_GROUPS[f.label] ?? ''))];
     /** Whether a field is away from its shipped value: the mark beside it, and when the section's reset is offered. */
@@ -167,6 +171,7 @@ export function SettingsScreen() {
           </section>))}
         </div> : null)}
       </div>))}
+      <NonoSettingsDialog open={nonoSettingsOpen} onClose={() => setNonoSettingsOpen(false)}/>
       <AppGuide open={guideOpen} onClose={() => setGuideOpen(false)}/>
       <Dialog open={resetAllOpen} compact title={tr("Reset every setting?")} onClose={() => setResetAllOpen(false)} actions={<><Btn onClick={() => setResetAllOpen(false)}>{tr("Cancel")}</Btn><Btn variant="danger" onClick={() => void resetAll()}>{tr("Reset")}</Btn></>}><p>{tr("Language, appearance, reading, sound, notifications, tray, port, electricity price and keyboard shortcuts go back to their shipped values. Chats, models and API keys are not touched, and your privacy choice is kept.")}</p></Dialog>
     </div>
