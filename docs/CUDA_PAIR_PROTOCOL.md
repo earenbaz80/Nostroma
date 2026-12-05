@@ -4,12 +4,13 @@ This is the exact procedure for item 3 of [ROADMAP.md](ROADMAP.md). It measures 
 and one configuration with the two Windows CUDA engine packages. It is not the standard benchmark in
 [BENCHMARK_PROTOCOL.md](BENCHMARK_PROTOCOL.md), and its numbers are not a standard submission.
 
-**Status: Phase 1 failed in `cicc.exe` and the protocol has not been run.** No engine was started, no prompt was
+**Status: Phase 1 failed in `cicc.exe`, and the protocol has not been run.** No engine was started, no prompt was
 sent, and no TTFT, decode speed or total time was measured. Nothing in this file is a measurement, a comparison or a
 validation.
 
-CUDA 13.5 is installed on this machine, but no build or package here was built with that toolkit. The package of
-the fixed commit is still CUDA 13.0. Neither is a validation.
+The CUDA 12.9 package of the fixed commit exists now and carries its own `cudart64_12.dll`; the CUDA 13 package is
+still 13.0, links its runtime statically and carries no `cudart64_13.dll`, so `Assert-Cudart` stops it. CUDA 13.5 is
+installed on this machine, but no build or package here was built with that toolkit. None of it is a validation.
 
 The run answers two questions only:
 
@@ -22,17 +23,25 @@ one package is faster in general.
 
 ## Status on this machine
 
-This is the state on 2026-12-04, on the Windows machine with the RTX 5060 Ti and driver 621.24. It is not part of the
-measurement.
+This is the state on 2026-12-05, on the Windows machine with the RTX 5060 Ti and driver 621.24. It is not part of
+the measurement.
 
-Phase 1 failed: the stock toolchain on this machine could not compile `src/kernels/cuda/native_mmvq.cu`:
+Phase 1 failed for CUDA 13: the stock toolchain on this machine could not compile
+`src/kernels/cuda/native_mmvq.cu`:
 
 - CUDA 13.0 and CUDA 13.5 with Visual Studio 2022 failed in `cicc.exe` with status `0xC0000028`.
 - CUDA 13.5 with Visual Studio 18 stopped before compiling with `nvcc fatal: Host compiler targets unsupported OS`.
-- The CUDA 12 package was not built.
+- CUDA 12.9 compiled it in a build that used the same `C:\Temp` stubs: `EXIT:0` in 2 h 24 min (05:55:57 to
+  08:20:15 on 2026-12-05), `ARCHS="60;61;70;75;80;86;89;120"`, `NOSTROMA_EXPERIMENTAL_SM60=ON`, `BUILD_JOBS=2`,
+  `TMP`/`TEMP` on `G:\Temp`. Its package is `out-engine-win-cuda12-sm120/0.1.62-windows-x86_64-cuda-cuda12`:
+  `BUILD.json` names the eight archs, `ptx: true` and CUDA `12.9`; it carries `cudart64_12.dll` (580,608 B), and
+  both of its executables import it. `--verify` passes (6 files, manifest sha256 `ce677c12…`) and
+  `binary_deps.py` finds every imported library bundled. It was not measured: no engine was started and no prompt
+  was sent.
 
-A local workaround did compile the CUDA 13.0 reference, so one CUDA 13.0 build exists. It is not the stock
-toolchain, it was not run under this protocol, and it is not proof that the stock toolchain works:
+A local workaround did compile the CUDA 13.0 reference, so one CUDA 13.0 build exists (the CUDA 12.9 build above
+used the same stubs). It is not the stock toolchain, it was not run under this protocol, and it is not proof that the
+stock toolchain works:
 
 - Visual Studio 2022 BuildTools, MSVC 14.44.35207 / `cl` 19.44.35230.
 - CUDA 13.0.48, `ARCHS=120` only, `BUILD_JOBS=4`, with a `PATH` that contains only the CUDA 13.0 folders.
@@ -40,21 +49,26 @@ toolchain, it was not run under this protocol, and it is not proof that the stoc
   `C:\Temp\nostroma-vs2022-bin` to the MSVC x64 bin. `nvcc` looks for those files in a parent folder of `cl.exe`;
   without them it reports `Host compiler targets unsupported OS`.
 
-The fixed-commit package is still CUDA 13.0:
-`out-engine-win-cuda13-sm120-vs2022-cleanpath5/0.1.62-windows-x86_64-cuda-cuda13`. It holds `sm_120` machine code
-and `compute_120` PTX, build id `e1ade95d21f9+cuda13.0`, from commit
-`e1ade95d21f987691e0a9b3621430a0d269471d1`. No build or package in this checkout was built with the installed
-CUDA 13.5 toolkit. The build log has
+The fixed-commit packages are CUDA 13.0 and CUDA 12.9. The CUDA 13.0 one,
+`out-engine-win-cuda13-sm120-vs2022-cleanpath5/0.1.62-windows-x86_64-cuda-cuda13`, holds `sm_120` machine code and
+`compute_120` PTX, build id `e1ade95d21f9+cuda13.0`, from commit `e1ade95d21f987691e0a9b3621430a0d269471d1`. No
+build or package in this checkout was built with the installed CUDA 13.5 toolkit. The build log has
 `[152/157] Building CUDA object ... native_mmvq.cu.obj`, the file that failed before.
 `packaging/package_engine.py --verify` passes (manifest
 `7aa94500fe2d23f213a4d2ed5580db86e52020b124b27a062c4cf11421dd89e6`), and `packaging/binary_deps.py` finds every
 imported library bundled or from the OS / GPU driver. It carries `cublas64_13.dll` and `cublasLt64_13.dll`, but no
-`cudart64_13.dll`. The checks below stop before starting this package, because they cannot confirm a package-local
-CUDA runtime. The engine was not started, so this does not check the loaded `cudart` or any measured number.
+`cudart64_13.dll`: `Assert-Cudart` stops it, because it cannot confirm a package-local CUDA runtime. The engine was
+not started, so this does not check the loaded `cudart` or any measured number.
 
-The pair is still blocked: CUDA 12 has no package. Do not compare the workaround package on its own, and do not report
-its build as proof that CUDA 12 or another toolchain will compile. Build the CUDA 12 package with the same
-`ARCHS=120`, `BUILD_JOBS=4`, source commit and run config before measuring.
+The CUDA 12.9 package is the one from the status above: it carries `cudart64_12.dll`, and `package_engine.py --verify`
+passes on it too. So the runtime check has what it needs on the CUDA 12 side and lacks `cudart64_13.dll` on the CUDA
+13 side. The build of that package used the same `C:\Temp` stubs, which is not the stock toolchain.
+
+The pair is still blocked, now on the CUDA 13 side: its package carries no `cudart64_13.dll`, and `Assert-Cudart`
+stops it. Do not compare the CUDA 12.9 workaround package on its own, and do not report its build as proof that the
+stock toolchain works. Rebuild the CUDA 13 package with the shared runtime (a package-local `cudart64_13.dll`) from
+the same source commit and run config before measuring. The CUDA 12.9 package has eight archs (`ARCHS` names 60 to
+120) and two jobs, not the `ARCHS=120` and `BUILD_JOBS=4` this file first asked for; keep that difference in mind.
 
 ## Fixed request
 
@@ -118,7 +132,7 @@ config, and carry their own CUDA runtime. Set these values once:
 ```powershell
 $repo = 'G:\Proyectos AI\Nostroma_Ai'
 $baseConfig = Join-Path $repo 'nostroma-iq3_s.json'
-$c12 = Join-Path $repo 'out-engine-win-cuda12-sm120-pair\0.1.62-windows-x86_64-cuda-cuda12'
+$c12 = Join-Path $repo 'out-engine-win-cuda12-sm120\0.1.62-windows-x86_64-cuda-cuda12'
 $c13 = Join-Path $repo 'out-engine-win-cuda13-sm120-vs2022-cleanpath5\0.1.62-windows-x86_64-cuda-cuda13'
 $cfg12 = Join-Path $env:TEMP 'nostroma-pair-cuda12.json'
 $cfg13 = Join-Path $env:TEMP 'nostroma-pair-cuda13.json'
@@ -131,8 +145,8 @@ $cudart13 = Join-Path $c13 'cudart64_13.dll'
 $cuobjdump = 'C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.0\bin\cuobjdump.exe'
 ```
 
-The CUDA 13 path is the existing reference package. The CUDA 12 path is where the pair package is expected. Change
-only those two paths when the packages are somewhere else.
+The CUDA 13 path is the existing reference package. The CUDA 12 path is the 12.9 package above. Change only those
+two paths when the packages are somewhere else.
 
 Run these checks before creating a temporary config:
 
