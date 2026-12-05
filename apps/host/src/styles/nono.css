@@ -59,8 +59,22 @@
   width: 8px;
   height: 24px;
   /* A square bar: no rounded corner, so the bottom edge stays straight as the
-     eye travels up and down inside its place. */
+     eye travels up and down inside its place. The skin zeroes every radius in
+     the app with one important rule on every element
+     (src/styles/nostroma-crt.css), so a curve here would compute to zero. */
   border-radius: 0;
+  /* Looking up rounds the top edge, looking down rounds the bottom one: the eye
+     stays square in the middle and curves on the side it is looking towards.
+     `--nono-look-y` is the travel the component writes, at most 6.4px a side,
+     read here as a corner: the limit is half this 8px bar, where the two
+     corners meet and the edge is a curve. The curve is painted by `clip-path`
+     rather than by a radius, because of that rule on every element: this is
+     paint, so nothing here re-layouts the composer, and the inset shadow is
+     clipped to the shape it draws. */
+  --nono-round-top: clamp(0px, calc(var(--nono-look-y, 0px) * -0.62), 4px);
+  --nono-round-bottom: clamp(0px, calc(var(--nono-look-y, 0px) * 0.62), 4px);
+  clip-path: inset(0 round
+    var(--nono-round-top) var(--nono-round-top) var(--nono-round-bottom) var(--nono-round-bottom));
   /* White is the default. A hairline dark rim keeps the white readable on the
      light theme's cream, where white on white would all but disappear; on the
      dark theme it only darkens the very edge. */
@@ -87,6 +101,7 @@
     scale var(--nono-blink, var(--ns-t-micro)) var(--ns-ease),
     translate var(--ns-t-control) var(--ns-ease),
     rotate var(--ns-t-micro) var(--ns-ease),
+    clip-path var(--ns-t-control) var(--ns-ease),
     background var(--ns-t-control) var(--ns-ease);
 }
 
@@ -359,6 +374,11 @@
      streams; it reads the glow from here so an offer keeps it (see
      nono-think-ring). */
   --nono-glow: var(--nono-eye, var(--ns-white));
+  /* The halo is painted outside the eye, and the base's clip-path cuts the
+     box to the shape it draws: the glow falls outside that shape and would
+     be cut away with it, so with something to say the eye is left unclipped
+     and the rounded corner comes back with the next look once it passes. */
+  clip-path: none;
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--ns-ink) 58%, transparent),
     0 0 6px 1px var(--nono-eye, var(--ns-white));
