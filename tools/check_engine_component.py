@@ -13,8 +13,8 @@ a heredoc), and fails when the two disagree:
     is a text-only build (`NOSTROMA_NO_VISION=1`, `BUILD_VISION=0`), not a mismatch with a row that lists them;
   * a row that lists SYSTEM-LIBS.txt must be a package that has the file, or a build script that writes it, and a row
     that does not list it must be a package and a script without it;
-  * a HIP or a CUDA row has to say one or the other: a row that neither names the readers nor says the package
-    carries none fails, so "the same set as the other HIP packages" is not left without an answer;
+  * a HIP, CUDA or SYCL row has to say one or the other: a row that neither names the readers nor says the
+    package carries none fails, so "the same set as the other HIP packages" is not left without an answer;
   * "Picture readers in an AMD package" must not claim the readers for every HIP package while a HIP row says its
     package carries none: the paragraph has to except that package by its script or its variant, and with the same
     negative, or it names no HIP package's readers when a HIP row lists them.
@@ -229,7 +229,7 @@ def check(root, folders):
         if not sources and hand:
             sources.append((hand[0], hand[1], None))
         built_none = " and ".join(row.scripts) or "the package's script"
-        if row.backend in ("hip", "cuda") and row.readers is None:
+        if row.backend in ("hip", "cuda", "sycl") and row.readers is None:
             problems.append("%s: the row does not say whether the package carries the picture readers (name them,"
                             " or say it carries none)" % where)
         if row.readers == "readers" and READERS not in text and (row.scripts or sources):
