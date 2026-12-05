@@ -617,7 +617,13 @@ test('a failed reply turns the eyes into two red crosses that breathe', () => {
   assert.doesNotMatch(css, /@keyframes nono-oops \{/, 'the old two-dip fade is gone');
   assert.match(css, /\.nono\[data-mood='oops'\] \.nono__eye \{[\s\S]{0,120}width: 12px;\s*height: 12px;/, 'the eye squares to hold the two crosses');
   assert.match(css, /\.nono\[data-mood='oops'\] \.nono__eye \{[\s\S]{0,200}background: none;/, 'and the eye itself paints no red box');
-  assert.match(css, /\.nono\[data-mood='oops'\] \.nono__eye \{[\s\S]{0,900}?clip-path: none;/, 'the bars are not cut at the two crossing points');
+  /* The rule's own block, read in full rather than through a window of
+     characters: a 900-character window passed wherever the declaration was,
+     and kept passing if the rule lost it. Read against the whole rule, it
+     fails there too. */
+  const oopsEye = css.match(/\.nono\[data-mood='oops'\] \.nono__eye \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  assert.ok(oopsEye, 'the eye of a failed reply has a rule');
+  assert.match(oopsEye, /clip-path: none;/, 'the bars are not cut at the two crossing points');
 });
 
 test('a failed reply stays still where motion is off, or Nono is quiet', () => {
