@@ -577,10 +577,11 @@ test('the settings catalogue moves the expression the pointer is on, and no othe
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
   /* One loop at a time: seven faces breathing at once would read as a fault,
      so every tile but the one under the pointer is still, and the moving one
-     is the mood's own animation, not a copy declared again here. */
-  assert.match(css, /\.nono-settings__expression:not\(:hover\) \.nono\[data-mood\] \.nono__eyes,\s*\.nono-settings__expression:not\(:hover\) \.nono\[data-mood\] \.nono__eye \{ animation: none; transition: none; \}/, 'every tile but the pointed one waits still');
-  assert.match(css, /\.nono-settings__expression:not\(:hover\) \.nono\[data-mood='oops'\] \.nono__eye::before,\s*\.nono-settings__expression:not\(:hover\) \.nono\[data-mood='oops'\] \.nono__eye::after \{ animation: none; \}/, 'and the crosses do too');
-  assert.doesNotMatch(css, /\.nono-settings__expression \.nono\[data-mood\] \.nono__eyes/, 'the face under the pointer is not frozen');
+     is the mood's own animation, not a copy declared again here. Written
+     over everything in a tile, so a mood that animates something new is
+     frozen without a new selector. */
+  assert.match(css, /\.nono-settings__expression:not\(:hover\) \.nono\[data-mood\] \*,\s*\.nono-settings__expression:not\(:hover\) \.nono\[data-mood\] \*::before,\s*\.nono-settings__expression:not\(:hover\) \.nono\[data-mood\] \*::after \{ animation: none; \}/, 'every tile but the pointed one waits still');
+  assert.doesNotMatch(css, /\.nono-settings__expression:not\(:hover\) \.nono\[data-mood='/, 'and no mood has to be named for it');
 });
 
 test('every loop on Nono is registered, and its crosses are inside the checks', () => {
