@@ -1,0 +1,38 @@
+// The Appearance panel opens the Nono settings: the catalogue of expressions and the two switches sit on one
+// row, and every line of that row is translated in the nine languages.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const src = name => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const LANGUAGES = ['en', 'zh', 'ja', 'de', 'es', 'fr', 'ru', 'pt', 'ko'];
+
+test('Appearance reaches the Nono settings dialog', () => {
+  const page = src('screens/Settings.tsx');
+  assert.match(page, /import \{ NonoSettingsDialog \} from '\.\.\/components\/NonoSettings';/, 'the dialog is imported');
+  assert.match(page, /const \[nonoSettingsOpen, setNonoSettingsOpen\] = useState\(false\);/, 'and remembered open or closed');
+  assert.match(page, /\{ section: 'Reading & focus', label: 'Nono settings', hint: 'Show or quiet Nono, and see every expression it can make\.', aliases: 'nono expressions faces configure customize settings', control: <Btn size="sm" onClick=\{\(\) => setNonoSettingsOpen\(true\)\}>\{tr\("Configure Nono"\)\}<\/Btn> \}/, 'the row holds the button');
+  assert.match(page, /'Nono settings': 'Motion & materials',/, 'and sits under Motion & materials');
+  assert.match(page, /<NonoSettingsDialog open=\{nonoSettingsOpen\} onClose=\{\(\) => setNonoSettingsOpen\(false\)\}\/>/, 'the dialog is on the screen');
+});
+
+test('every line of the Nono settings row is translated in the nine languages', () => {
+  const english = JSON.parse(src('locales/en.json'));
+  const idOf = text => {
+    const ids = Object.entries(english).filter(([, value]) => value === text).map(([id]) => id);
+    assert.equal(ids.length, 1, `${text} has one key`);
+    return ids[0];
+  };
+  for (const [text, why] of [
+    ['Nono settings', 'the label'],
+    ['Show or quiet Nono, and see every expression it can make.', 'the hint'],
+    ['Configure Nono', 'the button'],
+    ['Motion & materials', 'the group'],
+  ]) {
+    const id = idOf(text);
+    for (const language of LANGUAGES) {
+      const catalog = JSON.parse(src(`locales/${language}.json`));
+      assert.ok(catalog[id] && catalog[id] !== '', `${why} is translated in ${language}`);
+    }
+  }
+});
