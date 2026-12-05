@@ -1,16 +1,22 @@
 # CUDA 12 and CUDA 13 pair measurement
 
-This is the exact procedure for item 3 of [ROADMAP.md](ROADMAP.md). It measures one RTX 5060 Ti with 16 GB, one model
-and one configuration with the two Windows CUDA engine packages. It is not the standard benchmark in
-[BENCHMARK_PROTOCOL.md](BENCHMARK_PROTOCOL.md), and its numbers are not a standard submission.
+This is the exact procedure for item 3 of [ROADMAP.md](ROADMAP.md). It measures one model and one configuration with
+the two CUDA engine packages: on Linux, with both built shared (`NOSTROMA_CUDA_RUNTIME_SHARED=1`), which is the
+measurement the item's criterion reads; on one RTX 5060 Ti with 16 GB the same steps can only rank the two shipped
+Windows packages, because the CUDA 13 engine carries the runtime inside and the CUDA 12 one loads `cudart64_12.dll`.
+The Windows commands are below, and the Linux copy is in "The same pair on Linux" at the end. It is not the standard
+benchmark in [BENCHMARK_PROTOCOL.md](BENCHMARK_PROTOCOL.md), and its numbers are not a standard submission.
 
 **Status: Phase 1 failed in `cicc.exe`, and the protocol has not been run.** No engine was started, no prompt was
 sent, and no TTFT, decode speed or total time was measured. Nothing in this file is a measurement, a comparison or a
 validation.
 
 The CUDA 12.9 package of the fixed commit exists now and carries its own `cudart64_12.dll`; the CUDA 13 package is
-still 13.0, links its runtime statically and carries no `cudart64_13.dll`, so `Assert-Cudart` stops it. CUDA 13.5 is
-installed on this machine, but no build or package here was built with that toolkit. None of it is a validation.
+still 13.0 and its recipe is the static one (the CMake default: `packaging/build_cuda_windows.py` gives `cuda13` no
+`-DNOSTROMA_EXPERIMENTAL_SM60`, and only `cuda12` has it), so the check below reads the two packages differently:
+no cudart import and no cudart module on CUDA 13 (the table and the modules cannot tell static from hybrid), and its
+own `cudart64_12.dll` on CUDA 12, instead of stopping the CUDA 13 one. CUDA 13.5 is installed on this machine, but
+no build or package here was built with that toolkit. None of it is a validation.
 
 The run answers two questions only:
 
@@ -57,21 +63,21 @@ build or package in this checkout was built with the installed CUDA 13.5 toolkit
 `packaging/package_engine.py --verify` passes (manifest
 `7aa94500fe2d23f213a4d2ed5580db86e52020b124b27a062c4cf11421dd89e6`), and `packaging/binary_deps.py` finds every
 imported library bundled or from the OS / GPU driver. It carries `cublas64_13.dll` and `cublasLt64_13.dll`, but no
-`cudart64_13.dll`: `Assert-Cudart` stops it, because it cannot confirm a package-local CUDA runtime. The engine was
-not started, so this does not check the loaded `cudart` or any measured number.
+`cudart64_13.dll`, and its engine's import table names only `cublas64_13.dll`, `KERNEL32.dll` and `ADVAPI32.dll`
+([ROADMAP.md](ROADMAP.md), item 3): the check below reads no cudart import and no cudart module loaded, which both a
+static and a hybrid engine satisfy, so the recipe decides it (the `cuda13` track passes no
+`-DNOSTROMA_EXPERIMENTAL_SM60`). The engine was never started under the check, so no loaded module was seen.
 
 The CUDA 12.9 package is the one from the status above: it carries `cudart64_12.dll`, and `package_engine.py --verify`
-passes on it too. So the runtime check has what it needs on the CUDA 12 side and lacks `cudart64_13.dll` on the CUDA
-13 side. The build of that package used the same `C:\Temp` stubs, which is not the stock toolchain.
+passes on it too. So the check has what it needs on both sides: a package-local `cudart64_12.dll` on CUDA 12, and no
+cudart import on CUDA 13. The build of that package used the same `C:\Temp` stubs, which is not the stock toolchain.
 
-The pair is still blocked, now on the CUDA 13 side: its package carries no `cudart64_13.dll`, and `Assert-Cudart`
-stops it. Do not compare the CUDA 12.9 workaround package on its own, and do not report its build as proof that the
-stock toolchain works. A rebuild will not add that file: CUDA 13.0 and 13.5 on Windows ship no `cudart*.dll` in
-`bin/`, their `cudart.lib` defines the registration instead of forwarding to a DLL, and a tiny program built with
-`-cudart=shared` (deprecated: "Use 'hybrid' instead") imports only `KERNEL32.dll`. So this check has to change to a
-static runtime on the CUDA 13 side before the pair can run. The CUDA 12.9 package has eight archs (`ARCHS` names 60
-to 120) and two jobs, not the `ARCHS=120` and `BUILD_JOBS=4` this file first asked for; keep that difference in
-mind.
+The runtime check no longer stops the pair: the CUDA 13 package links the runtime statically, the CMake default, and
+its engine imports no cudart, and the CUDA 12 package carries its own `cudart64_12.dll`. Do not compare the CUDA 12.9
+workaround package on its own, and do not report its build as proof that the stock toolchain works. No rebuild will add
+a `cudart64_13.dll`: CUDA 13.0 and 13.5 on Windows ship no `cudart*.dll` in `bin/`, and `-cudart=shared` is
+deprecated there ("Use 'hybrid' instead"). The CUDA 12.9 package has eight archs (`ARCHS` names 60 to 120) and two
+jobs, not the `ARCHS=120` and `BUILD_JOBS=4` this file first asked for; keep that difference in mind.
 
 ## Fixed request
 
@@ -130,7 +136,9 @@ did not fill the window; the run is invalid. Do not measure a different prompt o
 ## Before the first package
 
 Both packages must come from the same source commit, carry the same model, pack, tokenizer, expert profile and run
-config, and carry their own CUDA runtime. Set these values once:
+config, and the check below reads each one's runtime: no cudart import and no cudart module on CUDA 13, whose recipe is
+the static one (the import table cannot tell it from hybrid), and its own `cudart64_12.dll` on CUDA 12. Set
+these values once:
 
 ```powershell
 $repo = 'G:\Proyectos AI\Nostroma_Ai'
@@ -144,8 +152,8 @@ $result13 = Join-Path $env:TEMP 'nostroma-pair-cuda13-result.json'
 $engine12 = Join-Path $c12 'nostroma.exe'
 $engine13 = Join-Path $c13 'nostroma.exe'
 $cudart12 = Join-Path $c12 'cudart64_12.dll'
-$cudart13 = Join-Path $c13 'cudart64_13.dll'
 $cuobjdump = 'C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.0\bin\cuobjdump.exe'
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 ```
 
 The CUDA 13 path is the existing reference package. The CUDA 12 path is the 12.9 package above. Change only those
@@ -154,7 +162,11 @@ two paths when the packages are somewhere else.
 Run these checks before creating a temporary config:
 
 ```powershell
-foreach ($p in @($engine12, $engine13, $cudart12, $cudart13, $baseConfig, $cuobjdump)) {
+if (-not (Test-Path $vswhere)) { throw "missing: $vswhere" }
+$dumpbin = @(& $vswhere -latest -products * -find 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe') |
+    Select-Object -First 1
+if (-not $dumpbin) { throw 'vswhere found no dumpbin.exe' }
+foreach ($p in @($engine12, $engine13, $cudart12, $baseConfig, $cuobjdump)) {
     if (-not (Test-Path $p)) { throw "missing: $p" }
 }
 
@@ -249,43 +261,74 @@ CUDA 12. Set `$tag` to the package you are about to run; change only that line f
 
 ```powershell
 $tag = 'cuda13'
+# $mode is the recipe's track, not a reading of the binary: cuda13 passes no -DNOSTROMA_EXPERIMENTAL_SM60, so it is
+# the static one; the import table and the modules cannot tell static from hybrid, and Assert-Runtime checks their
+# consequence (no cudart import, no cudart module).
 switch ($tag) {
-    'cuda13' { $pkg = $c13; $cfg = $cfg13; $result = $result13; $wanted = 'cudart64_13.dll'; $forbidden = 'cudart64_12.dll' }
-    'cuda12' { $pkg = $c12; $cfg = $cfg12; $result = $result12; $wanted = 'cudart64_12.dll'; $forbidden = 'cudart64_13.dll' }
+    'cuda13' { $pkg = $c13; $cfg = $cfg13; $result = $result13; $mode = 'static' }
+    'cuda12' { $pkg = $c12; $cfg = $cfg12; $result = $result12; $mode = 'shared' }
     default { throw "unknown tag: $tag" }
 }
 ```
 
 Check that no engine is already running, record the GPU state, start the server in the background, wait for health,
-run the client, check the loaded runtime, and stop the server. Run this whole block:
+run the client, check the loaded modules and imports, and stop the server. Run this whole block:
 
 ```powershell
-function Assert-Cudart($package, $wanted, $forbidden) {
+function Get-ImportNames($engine) {
+    $out = & $dumpbin /imports $engine
+    if ($LASTEXITCODE -ne 0) { throw "dumpbin failed on $engine" }
+    @($out | ForEach-Object { if ($_ -match '^\s+([A-Za-z0-9_.-]+\.dll)\s*$') { $matches[1] } })
+}
+
+function Assert-Runtime($package, $mode) {
     $engine = Join-Path $package 'nostroma.exe'
-    $expected = Join-Path $package $wanted
     $procs = @(Get-Process nostroma -ErrorAction Stop)
     if ($procs.Count -ne 1) { throw "expected one engine process, found $($procs.Count)" }
     if ([IO.Path]::GetFullPath($procs[0].Path) -ne [IO.Path]::GetFullPath($engine)) {
         throw "the engine is $($procs[0].Path), not $engine"
     }
     $mods = @($procs[0].Modules | Where-Object { $_.ModuleName -like 'cudart*' })
-    if ($mods.Count -ne 1) { throw "expected one loaded cudart, found $($mods.Count)" }
-    if ([IO.Path]::GetFullPath($mods[0].FileName) -ne [IO.Path]::GetFullPath($expected)) {
-        throw "loaded $($mods[0].FileName), expected $expected"
-    }
-    if (@($procs[0].Modules | Where-Object { $_.ModuleName -eq $forbidden }).Count -ne 0) {
-        throw "$forbidden is loaded beside $wanted"
-    }
+    $imports = @(Get-ImportNames $engine | Where-Object { $_ -like 'cudart*' })
     $runtime = [ordered]@{
         tag = $tag
+        mode = $mode
         engine = [IO.Path]::GetFullPath($procs[0].Path)
-        module = $mods[0].ModuleName
-        file = [IO.Path]::GetFullPath($mods[0].FileName)
+        package = [IO.Path]::GetFullPath($package)
+        imports = $imports
+        modules = @($mods | ForEach-Object {
+            [ordered]@{ name = $_.ModuleName; file = [IO.Path]::GetFullPath($_.FileName) }
+        })
+        module = $null
+        file = $null
         checked_at = (Get-Date).ToString('o')
+    }
+    if ($mode -eq 'static') {
+        if ($imports.Count -ne 0) { throw "expected no cudart import, found $($imports -join ', ')" }
+        foreach ($m in $runtime.modules) {
+            if ($m.file.StartsWith($runtime.package, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "a cudart module is loaded from the package: $($m.file)"
+            }
+        }
+    } elseif ($mode -eq 'shared') {
+        $wanted = 'cudart64_12.dll'
+        $expected = Join-Path $package $wanted
+        if ($mods.Count -ne 1) { throw "expected one loaded cudart, found $($mods.Count)" }
+        if ([IO.Path]::GetFullPath($mods[0].FileName) -ne [IO.Path]::GetFullPath($expected)) {
+            throw "loaded $($mods[0].FileName), expected $expected"
+        }
+        if ($imports -notcontains $wanted) { throw "the engine does not import $wanted" }
+        if (@($mods | Where-Object { $_.ModuleName -eq 'cudart64_13.dll' }).Count -ne 0) {
+            throw 'cudart64_13.dll is loaded beside cudart64_12.dll'
+        }
+        $runtime.module = $mods[0].ModuleName
+        $runtime.file = [IO.Path]::GetFullPath($mods[0].FileName)
+    } else {
+        throw "unknown runtime mode: $mode"
     }
     $runtimePath = Join-Path $env:TEMP "nostroma-pair-$tag-cudart.json"
     [IO.File]::WriteAllText($runtimePath, ($runtime | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
-    $mods | Format-Table ModuleName, FileName -AutoSize
+    $procs[0].Modules | Format-Table ModuleName, FileName -AutoSize
 }
 
 $other = @(Get-Process nostroma -ErrorAction SilentlyContinue)
@@ -329,7 +372,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "the client failed for $tag" }
     if (-not (Test-Path $result)) { throw "the client did not write $result" }
 
-    Assert-Cudart $pkg $wanted $forbidden
+    Assert-Runtime $pkg $mode
 } finally {
     if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force }
     Start-Sleep -Seconds 2
@@ -469,10 +512,22 @@ writing a result when a check fails.
 
 ## The runtime check is part of the start block
 
-`Assert-Cudart` runs while the server is still running. It requires exactly one `nostroma` process, at the package's
-own `nostroma.exe`, with exactly one loaded `cudart*` module. That module must be the package's own `cudart64_12.dll`
-or `cudart64_13.dll`, and the other version must not be loaded. A system `cudart` or a second `cudart` fails the
-check. If it throws, the pair is invalid; do not report the numbers.
+`Assert-Runtime` runs while the server is still running. It requires exactly one `nostroma` process, at the package's
+own `nostroma.exe`, and reads that process's loaded modules and the engine's import table. The import table is read
+with `dumpbin.exe` from the Visual Studio install that compiles the packages, found through `vswhere.exe`. The import
+table and the loaded modules cannot tell a static engine from a hybrid one (both carry the runtime inside and load no
+cudart DLL), so the recipe decides it: `packaging/build_cuda_windows.py` gives `cuda13` no
+`-DNOSTROMA_EXPERIMENTAL_SM60`, so `cmake/backends/cuda.cmake` (#585) keeps CMake's `Static` default, and only the
+`cuda12` track sets `Shared`. CUDA 13.0 and 13.5 on Windows ship no `cudart*.dll` in `bin/`, so a package built with
+either toolkit is read the same way:
+
+- **CUDA 13** must not import cudart and must not load a `cudart*` module: the runtime is inside the engine, and the
+  system has no cudart DLL to load.
+- **CUDA 12** must load exactly one `cudart*` module, at the package's own `cudart64_12.dll`, with that name in its
+  import table, and `cudart64_13.dll` must not be loaded beside it.
+
+A cudart import, or a `cudart*` module loaded, fails the CUDA 13 check. If it throws, the pair is invalid; do not
+report the numbers.
 
 ## Checks after both packages
 
@@ -493,19 +548,30 @@ for name in NAMES:
     runtime_path = os.path.join(os.environ["TEMP"], f"nostroma-pair-{name}-cudart.json")
     with open(runtime_path, encoding="utf-8") as f:
         runtime = json.load(f)
-    wanted = "cudart64_13.dll" if name == "cuda13" else "cudart64_12.dll"
-    forbidden = "cudart64_12.dll" if name == "cuda13" else "cudart64_13.dll"
+    # the recipe's track: the import table cannot tell static from hybrid
+    mode = "static" if name == "cuda13" else "shared"
+    imports = [os.path.basename(str(i)) for i in runtime.get("imports") or []]
+    modules = runtime.get("modules") or []
     if runtime.get("tag") != name:
         raise SystemExit(f"{name}: runtime record is for {runtime.get('tag')!r}")
     if os.path.basename(str(runtime.get("engine", ""))) != "nostroma.exe":
         raise SystemExit(f"{name}: runtime engine is {runtime.get('engine')!r}")
-    if os.path.basename(str(runtime.get("module", ""))) != wanted:
-        raise SystemExit(f"{name}: loaded module is {runtime.get('module')!r}, expected {wanted}")
-    if os.path.basename(str(runtime.get("file", ""))) != wanted:
-        raise SystemExit(f"{name}: loaded file is {runtime.get('file')!r}, expected {wanted}")
-    if os.path.basename(str(runtime.get("file", ""))) == forbidden:
-        raise SystemExit(f"{name}: {forbidden} is recorded beside {wanted}")
-    print(f"{name}: {runtime['module']} from {runtime['file']}")
+    if runtime.get("mode") != mode:
+        raise SystemExit(f"{name}: runtime mode is {runtime.get('mode')!r}, expected {mode}")
+    if mode == "static":
+        if any(i.lower().startswith("cudart") for i in imports):
+            raise SystemExit(f"{name}: the engine lists a cudart import: {imports}")
+        if modules:
+            raise SystemExit(f"{name}: a cudart module is loaded: {modules}")
+        print(f"{name}: no cudart import and no cudart module loaded (the recipe is static)")
+    else:
+        if os.path.basename(str(runtime.get("module", ""))) != "cudart64_12.dll":
+            raise SystemExit(f"{name}: loaded module is {runtime.get('module')!r}")
+        if os.path.basename(str(runtime.get("file", ""))) != "cudart64_12.dll":
+            raise SystemExit(f"{name}: loaded file is {runtime.get('file')!r}")
+        if "cudart64_12.dll" not in imports:
+            raise SystemExit(f"{name}: the engine does not import cudart64_12.dll: {imports}")
+        print(f"{name}: cudart64_12.dll from {runtime['file']}")
 
 flat = []
 for name in NAMES:
@@ -566,9 +632,9 @@ Run the verifier and use the medians and ranges it prints. Do not fill the table
 Decode speed is
 `timings.predicted_n / (timings.predicted_ms / 1000)`. Total time is dispatch to the end of the stream.
 
-| Package | Loaded runtime | Input tokens | Cached tokens | TTFT (s) | Decode (tok/s) | Total (s) | Finish |
+| Package | Runtime | Input tokens | Cached tokens | TTFT (s) | Decode (tok/s) | Total (s) | Finish |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| CUDA 13, `sm_120` | `cudart64_13.dll` | | | | | | `length` |
+| CUDA 13, `sm_120` | static (recipe), no cudart import | | | | | | `length` |
 | CUDA 12, `sm_120` | `cudart64_12.dll` | | | | | | `length` |
 
 Write the same input and cached counts in both rows. If they are not the same, write that the run is invalid and do
@@ -577,3 +643,98 @@ not fill in a comparison.
 The result is a warm comparison on this one card. It says nothing about cold starts, long prompts or other hardware.
 A CUDA 12 run that compiles and passes this short check but has not been tried on a long prompt is reported exactly
 that way; the repository's warning about CUDA 12.8 on long prompts still stands.
+
+## The same pair on Linux
+
+The Linux packages go through the same warm-up, prefill and three-repetition steps, the same fixed request and the
+same `cached_tokens` checks; only the runtime check and the commands change. The Linux engine links the CUDA runtime
+statically by default, the CMake default, so its `DT_NEEDED` names no cudart and the package carries no `libcudart`
+file: that is the recipe's default build. `packaging/build_cuda_linux.sh` links it shared only with
+`NOSTROMA_CUDA_RUNTIME_SHARED=1`, and then `DT_NEEDED` names `libcudart.so.13` (13.0) or `libcudart.so.12` (12.9)
+and `packaging/collect_libs.py` copies that library with the others. The engine is `nostroma`, not `nostroma.exe`, and
+it finds its libraries through the package's `RUNPATH` `$ORIGIN`.
+
+```bash
+repo=$HOME/Nostroma_Ai
+base=$repo/nostroma-iq3_s.json
+p12=$repo/out-engine-cuda12/0.1.62-linux-x86_64-cuda-cuda12
+p13=$repo/out-engine-cuda13/0.1.62-linux-x86_64-cuda-cuda13
+engine12=$p12/nostroma
+engine13=$p13/nostroma
+lib12=$p12/libcudart.so.12
+lib13=$p13/libcudart.so.13
+cuobjdump=/usr/local/cuda/bin/cuobjdump
+for p in "$engine12" "$engine13" "$lib12" "$lib13" "$base" "$cuobjdump"; do
+    [ -e "$p" ] || { echo "missing: $p" >&2; exit 2; }
+done
+```
+
+`libcudart.so.13` and `libcudart.so.12` are named here only for the shared variant: the check reads the engine's
+`DT_NEEDED` and the process's own maps. A package built with the default (static) names no cudart and fails that loop,
+which is the point; build it with `NOSTROMA_CUDA_RUNTIME_SHARED=1` when the question is the shared runtime.
+
+Run one package at a time, with the same server, client and temporary config as on Windows, `.venv/bin/python` and
+`serve/server.py`, then check the runtime while the server still runs:
+
+```bash
+tag=cuda13
+case $tag in
+    cuda13) pkg=$p13; wanted=libcudart.so.13; other=libcudart.so.12 ;;
+    cuda12) pkg=$p12; wanted=libcudart.so.12; other=libcudart.so.13 ;;
+    *) echo "unknown tag: $tag" >&2; exit 2 ;;
+esac
+[ -z "$(pgrep -x nostroma)" ] || { echo "close the engine that is already running" >&2; exit 2; }
+
+assert_runtime() {
+    package=$1
+    wanted=$2
+    other=$3
+    engine=$package/nostroma
+    pids=$(pgrep -x nostroma)
+    [ "$(printf '%s\n' "$pids" | grep -c .)" -eq 1 ] || { echo "expected one engine: $pids" >&2; return 1; }
+    pid=$pids
+    [ "$(readlink -f "/proc/$pid/exe")" = "$(readlink -f "$engine")" ] ||
+        { echo "engine is /proc/$pid/exe" >&2; return 1; }
+    readelf -d "$engine" | grep NEEDED | grep -q "$wanted" || { echo "$engine lacks $wanted" >&2; return 1; }
+    loaded=$(grep "$wanted" "/proc/$pid/maps" | awk '{print $NF}' | head -1)
+    [ -n "$loaded" ] || { echo "$wanted is not loaded" >&2; return 1; }
+    case $loaded in
+        "$package"/*) ;;
+        *) echo "$wanted is loaded from outside the package: $loaded" >&2; return 1 ;;
+    esac
+    if grep -q "$other" "/proc/$pid/maps"; then
+        echo "$other is loaded beside $wanted" >&2
+        return 1
+    fi
+    printf '{"tag":"%s","mode":"shared","wanted":"%s","file":"%s","import":"%s"}\n' \
+        "$tag" "$wanted" "$loaded" "$wanted" > "${TMPDIR:-/tmp}/nostroma-pair-$tag-cudart.json"
+}
+assert_runtime "$pkg" "$wanted" "$other"
+```
+
+The request checks are the same `nostroma_pair_verify.py`, except its runtime lines: on Linux read the record this
+block wrote, which has `mode`, `wanted`, `file` and `import`. The block below reads only the shared variant, so build
+both packages with `NOSTROMA_CUDA_RUNTIME_SHARED=1` for it; without that variable the loop above stops on the missing
+`libcudart`, which is the default (static):
+
+```bash
+python3 - <<'PY'
+import json, os, sys
+for name in ("cuda13", "cuda12"):
+    path = os.path.join(os.environ.get("TMPDIR", "/tmp"), f"nostroma-pair-{name}-cudart.json")
+    with open(path, encoding="utf-8") as f:
+        r = json.load(f)
+    wanted = "libcudart.so.13" if name == "cuda13" else "libcudart.so.12"
+    if r.get("tag") != name or r.get("mode") != "shared" or r.get("wanted") != wanted:
+        sys.exit(f"{name}: record is {r!r}")
+    if os.path.basename(str(r.get("file", ""))) != wanted:
+        sys.exit(f"{name}: loaded file is {r.get('file')!r}")
+    if r.get("import") != wanted:
+        sys.exit(f"{name}: the import is {r.get('import')!r}")
+    print(f"{name}: {wanted} loaded and imported")
+PY
+```
+
+The same `--spec 4`, `--kv int8` and the same warm-up, prefill and three repetitions apply, and the numbers go in
+the same table, with `libcudart.so.13` and `libcudart.so.12` in the runtime column for the shared variant, and `static`
+for the default one. No Linux package was built or measured here, so this file still carries no Linux number.

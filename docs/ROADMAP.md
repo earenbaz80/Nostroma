@@ -93,7 +93,8 @@ The crash came with the disk full: the log says `Could not write crash dump file
 disk`. So `cicc` failed in its own error path. That exact status was not seen again, so the trigger stays unconfirmed.
 C: had 148 MB free when this was measured the next day, and 7.1 GB after cleaning; `TMP`/`TEMP` point to `G:\Temp`.
 
-What is left: a CUDA 13.5 package of the fixed commit, and the paired measurement. The CUDA 12 build for sm_120 (12.9
+What is left: a CUDA 13.5 package of the fixed commit, and the pair measured on Linux with both shared. The CUDA 12
+build for sm_120 (12.9
 with `ARCHS="60;61;70;75;80;86;89;120"` and `NOSTROMA_EXPERIMENTAL_SM60=ON`) finished with `EXIT:0` in 2 h 24 min
 (05:55:57 to 08:20:15 on 2026-12-05), with `BUILD_JOBS=2`, `TMP`/`TEMP` on `G:\Temp` and CUDA 12.9.41. Its package
 `out-engine-win-cuda12-sm120/0.1.62-windows-x86_64-cuda-cuda12` carries `cudart64_12.dll` (580,608 B), and `BUILD.json`
@@ -107,14 +108,20 @@ The host compiler check `Host compiler targets unsupported OS` stops three attem
 made with it. The CUDA 13 package of commit `e1ade95d21f987691e0a9b3621430a0d269471d1` is 13.0
 (`out-engine-win-cuda13-sm120-vs2022-cleanpath5/0.1.62-windows-x86_64-cuda-cuda13`): `BUILD.json` names
 `archs: [120]` and `ptx: true`, and its engine imports only `cublas64_13.dll`, `KERNEL32.dll` and `ADVAPI32.dll`, so
-the runtime is linked statically and the package carries no `cudart64_13.dll`. The protocol checks a package-local
-runtime and stops before starting that package, so the pair is still blocked on the CUDA 13 side. The comment in
+it links the runtime statically, the CMake default (the track passes no `-DNOSTROMA_EXPERIMENTAL_SM60`, which only the
+CUDA 12.9 one does), and the package carries no `cudart64_13.dll`. The check reads no cudart in its import table and no
+cudart module loaded (the table cannot tell static from hybrid), and the CUDA 12 package as shared with its own
+`cudart64_12.dll`, so the runtime check no longer stops either package. The comment in
 `cmake/backends/cuda.cmake` says a 12.8 engine crashed on long prompts on these cards (#220, #224) and to use CUDA
 13.0 or newer, so an sm_120 pickup from 12.9 is for testing, not the release engine. No measurement of the pair was
 made. Nothing in this item is validated.
 
-Done when both packages run the same prompt with the same drafted window and the same cache state, and when the
-CUDA 12 build has an sm_120 build of its own. The two numbers then mean what they say.
+Done when, on Linux, both packages run the same prompt with the same drafted window and the same cache state with the
+shared runtime (`NOSTROMA_CUDA_RUNTIME_SHARED=1`), when the CUDA 12 build has an sm_120 build of its own, and when the
+check reads both as shared (`libcudart.so.13` and `libcudart.so.12`, each loaded from its own package). On Windows the
+two packages cannot be measured alike: the CUDA 13 engine carries the runtime inside and the CUDA 12 package loads its
+own `cudart64_12.dll`, so there the pair is only an optional ranking of the two shipped packages, and it does not
+decide the release.
 
 ## 4. `install.ps1 -Version`
 
