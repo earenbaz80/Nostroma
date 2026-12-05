@@ -524,10 +524,22 @@
    and the look is the request. Written over everything in a tile, and over the
    two pseudo-elements (`animation` on an element does not reach them), so a
    mood that animates something new is frozen without another selector. Where
-   motion is reduced, or Nono is quiet, the gates further up still win. */
-.nono-settings__expression:not(:hover) .nono[data-mood] *,
-.nono-settings__expression:not(:hover) .nono[data-mood] *::before,
-.nono-settings__expression:not(:hover) .nono[data-mood] *::after { animation: none; }
+   motion is reduced, or Nono is quiet, the gates further up still win.
+
+   Only a pointer that can hover is answered this way: on a touch screen a tap
+   leaves `:hover` on, and the tile would breathe for good. There every tile is
+   still, and a tap asks for one breath instead (`data-look`, set in
+   NonoSettings.tsx for the length of the slowest loop). */
+@media (hover: hover) {
+  .nono-settings__expression:not(:hover) .nono[data-mood] *,
+  .nono-settings__expression:not(:hover) .nono[data-mood] *::before,
+  .nono-settings__expression:not(:hover) .nono[data-mood] *::after { animation: none; }
+}
+@media (hover: none) {
+  .nono-settings__expression:not([data-look]) .nono[data-mood] *,
+  .nono-settings__expression:not([data-look]) .nono[data-mood] *::before,
+  .nono-settings__expression:not([data-look]) .nono[data-mood] *::after { animation: none; }
+}
 
 @media (max-width: 560px) {
   .nono-settings__expressions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
