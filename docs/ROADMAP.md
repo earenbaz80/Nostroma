@@ -18,7 +18,7 @@ was measured, the item says so.
 | --- | --- | --- |
 | 1 | Check the published page with a script | done |
 | 2 | Release notes and the checklist from the release's own files | done |
-| 3 | Measure the two CUDA packages alike, and build CUDA 12 for sm_120 | blocked (toolchain) |
+| 3 | Measure the two CUDA packages alike, and build CUDA 12 for sm_120 | open |
 | 4 | `install.ps1 -Version` | done |
 | 5 | The audit to zero | done |
 | 6 | The keys the host ignores | done |
@@ -39,9 +39,9 @@ The next item to work is 7. Item 18 is done: `server/workspaces.mjs` holds the l
 origin and git, and the audit's commit runs its read-only git calls through the same table and parser as the Manual
 gate. `add` and `commit` stay outside that read-only table. Items 8, 10, 11 and 12 are done: the release workflow
 builds and uploads each platform, the card-fit and speed tables are generated, and the tag and remote checks are
-read-only. Item 3 is blocked by the toolchain: CUDA 13.5 is installed, but no build or package was made with it, so
-there is no CUDA 13.5 package of the fixed commit either. Item 7 still waits for the comparison that item 3 would
-have made.
+read-only. Item 3 no longer waits on the toolchain: a clean environment builds `native_mmvq.cu`, so what is left is
+the CUDA 12 build for sm_120, a CUDA 13.5 package and the like-for-like measurement. Item 7 still waits for the
+comparison that item 3 would have made.
 
 ## 1. Check the published page with a script
 
@@ -78,13 +78,29 @@ so it runs through PTX.
 The exact warm-up, prefill and three-repetition procedure, with the `cudart64_12.dll` and `cached_tokens` checks, is in
 [CUDA_PAIR_PROTOCOL.md](CUDA_PAIR_PROTOCOL.md).
 
-**Blocked by the toolchain (4 December 2026).** CUDA 13.5.37 is installed on the Windows machine, but it is only an
-installed toolkit: no build tree or package was built with it. `native_mmvq.cu` still fails in `cicc.exe` with status
-`0xC0000028` under the stock Visual Studio 2022 toolchain, and Visual Studio 18 stops with `Host compiler targets
-unsupported OS`. There is no CUDA 13.5 package, so there is no CUDA 13.5 package of the fixed commit either. The only
-package with commit `e1ade95d21f987691e0a9b3621430a0d269471d1` is CUDA 13.0
-(`out-engine-win-cuda13-sm120-vs2022-cleanpath5/0.1.62-windows-x86_64-cuda-cuda13`), and it has no `cudart64_13.dll`.
-It was not started and no measurement was made. Nothing in this item is validated.
+**The `0xC0000028` was not the toolchain (5 December 2026).** The failure was never a property of the flags or the
+source. `native_mmvq.cu` failed four times on 4 December (12:30, 12:47, 13:07 and 13:22), with CUDA 13.0 and 13.5,
+and the same four-architecture build compiled it later that day (`build-win-cuda13`, `native_mmvq.obj` of 48,438,734 B
+at 15:07). Step 0 of this item then compiled that one file with the command from the failed build, one variable at a
+time: the clean environment (219 s), the full PATH (230 s), without the `C:\Temp` stubs (222 s), with CUDA 13.5 in the
+PATH (215 s), all four architectures (816 s) and without `-ccbin` (334 s). `iq_kernels.cu` compiled on sm_120 in
+123 s, and four files at four architectures in parallel wrote their four objects, `native_mmvq.obj` of 48,432,818 B
+among them. A `%TEMP%` on the full C: drive fails cleanly instead: `nvFatBin error: empty input` on sm_120 and
+`ptxas fatal: Internal error: writing file` with four architectures.
+
+The crash came with C: full: 148 MB free, and `Could not write crash dump file: There is not enough space on the
+disk`. So `cicc` failed in its own error path. That exact status was not seen again, so the trigger stays unconfirmed.
+C: then had 7.1 GB free after cleaning, and `TMP`/`TEMP` point to `G:\Temp`.
+
+What is left: the CUDA 12 build for sm_120 (12.9 with `ARCHS="60;61;70;75;80;86;89;120"` and
+`NOSTROMA_EXPERIMENTAL_SM60=ON`), a CUDA 13.5 package of the fixed commit, and the paired measurement. Visual Studio
+18 still stops with `Host compiler targets unsupported OS`. CUDA 13.5.37 is installed, but no build or package was
+made with it. The only package with commit `e1ade95d21f987691e0a9b3621430a0d269471d1` is CUDA 13.0
+(`out-engine-win-cuda13-sm120-vs2022-cleanpath5/0.1.62-windows-x86_64-cuda-cuda13`): its `BUILD.json` names
+`archs: [120]` and `ptx: true`, and it has no `cudart64_13.dll` (the runtime is linked statically), so the protocol's
+`Assert-Cudart` needs both packages rebuilt with `-DCMAKE_CUDA_RUNTIME_LIBRARY=Shared`. The repository's own warning
+says a 12.8 engine crashed on long prompts on these cards and 12.9.1 is not validated, so an sm_120 pickup from 12.9
+is for testing, not the release engine. No measurement of the pair was made. Nothing in this item is validated.
 
 Done when both packages run the same prompt with the same drafted window and the same cache state, and when the
 CUDA 12 build has an sm_120 build of its own. The two numbers then mean what they say.
