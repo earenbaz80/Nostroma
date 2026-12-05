@@ -484,6 +484,19 @@ test('the breath keeps its own symmetric curve, on both things that carry it', (
   assert.equal((css.match(/cubic-bezier\(\.4, 0, \.6, 1\)/g) ?? []).length, 2, 'one curve, named by the two carriers of the breath and nowhere else');
 });
 
+test('looking up rounds the top of the eyes, and looking down the bottom', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  /* The corner follows the travel the component writes, so a look is drawn on the
+     side it is going: up rounds the top edge, down rounds the bottom one, and a
+     look straight ahead stays a square bar. Painted by clip-path, because the
+     skin zeroes every radius app-wide; the limit is half the eye's 8px width. */
+  assert.match(css, /--nono-round-top: clamp\(0px, calc\(var\(--nono-look-y, 0px\) \* -0\.62\), 4px\)/, 'up rounds the top');
+  assert.match(css, /--nono-round-bottom: clamp\(0px, calc\(var\(--nono-look-y, 0px\) \* 0\.62\), 4px\)/, 'down rounds the bottom');
+  assert.match(css, /clip-path: inset\(0 round\s+var\(--nono-round-top\) var\(--nono-round-top\) var\(--nono-round-bottom\) var\(--nono-round-bottom\)\)/, 'the two ends take the corners');
+  assert.match(css, /clip-path var\(--ns-t-control\) var\(--ns-ease\)/, 'the corner eases with the look');
+  assert.match(css, /border-radius: 0;/, 'and the radius stays the skin\'s zero');
+});
+
 test('a failed reply dips twice, to .55 and then to .75, not to one depth', () => {
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
   /* Two wells of different depths read as a stumble; one depth reads as a blink
@@ -495,6 +508,15 @@ test('a failed reply dips twice, to .55 and then to .75, not to one depth', () =
 
 test('a failed reply wins over a mood, and turns the eyes to the danger colour', () => {
   assert.match(page({ problem: true, streaming: true }), /data-mood="oops"/);
+});
+
+test('the offer keeps its halo: the eye is not clipped while it has something to say', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  /* The base cuts the eye to the shape it draws, so the corner follows a look;
+     the halo the offer paints sits outside that shape, so the eye is left
+     unclipped while it has something to say. */
+  assert.match(css, /\.nono__eye \{[\s\S]{0,1600}?clip-path: inset\(0 round/, 'the resting eye is cut to its corner');
+  assert.match(css, /\.nono\[data-offer\] \.nono__eye \{[\s\S]{0,1400}?clip-path: none;/, 'and the offer leaves it unclipped for the halo');
 });
 
 test('a failed reply is the first thing Nono says, and it offers the retry', () => {
