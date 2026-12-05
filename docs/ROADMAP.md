@@ -39,9 +39,9 @@ The next item to work is 3, and 7 after it. Item 18 is done: `server/workspaces.
 folder, the preview origin and git, and the audit's commit runs its read-only git calls through the same table and
 parser as the Manual gate. `add` and `commit` stay outside that read-only table. Items 8, 10, 11 and 12 are done:
 the release workflow builds and uploads each platform, the card-fit and speed tables are generated, and the tag and
-remote checks are read-only. Item 3 no longer waits on the toolchain: a clean environment builds `native_mmvq.cu`, so
-what is left is the CUDA 12 build for sm_120, a CUDA 13.5 package and the like-for-like measurement. Item 7 still
-waits for the comparison that item 3 would have made.
+remote checks are read-only. Item 3 no longer waits on the toolchain: a clean environment builds `native_mmvq.cu`, and
+a CUDA 12.9 build now has sm_120 code of its own, so what is left is a CUDA 13.5 package and the like-for-like
+measurement. Item 7 still waits for the comparison that item 3 would have made.
 
 ## 1. Check the published page with a script
 
@@ -72,8 +72,8 @@ cold one. The CUDA 13 runs drafted windows of up to 4 tokens and the CUDA 12 run
 in one set and cold in the other, so neither the speed nor the first token can be read as a difference between the
 packages.
 
-The CUDA 12 package also carries no build for this card: it is built for the 60 to 89 list, and this card is sm_120,
-so it runs through PTX.
+The CUDA 12 package of that head-to-head also carries no build for this card: it is built for the 60 to 89 list, and
+this card is sm_120, so it runs through PTX. The 12.9 package from 5 December has sm_120 code of its own (below).
 
 The exact warm-up, prefill and three-repetition procedure, with the `cudart64_12.dll` and `cached_tokens` checks, is in
 [CUDA_PAIR_PROTOCOL.md](CUDA_PAIR_PROTOCOL.md).
@@ -93,18 +93,25 @@ The crash came with the disk full: the log says `Could not write crash dump file
 disk`. So `cicc` failed in its own error path. That exact status was not seen again, so the trigger stays unconfirmed.
 C: had 148 MB free when this was measured the next day, and 7.1 GB after cleaning; `TMP`/`TEMP` point to `G:\Temp`.
 
-What is left: the CUDA 12 build for sm_120 (12.9 with `ARCHS="60;61;70;75;80;86;89;120"` and
-`NOSTROMA_EXPERIMENTAL_SM60=ON`), a CUDA 13.5 package of the fixed commit, and the paired measurement. The host
-compiler check `Host compiler targets unsupported OS` stops three attempts, and only one is Visual Studio 18:
+What is left: a CUDA 13.5 package of the fixed commit, and the paired measurement. The CUDA 12 build for sm_120 (12.9
+with `ARCHS="60;61;70;75;80;86;89;120"` and `NOSTROMA_EXPERIMENTAL_SM60=ON`) finished with `EXIT:0` in 2 h 24 min
+(05:55:57 to 08:20:15 on 2026-12-05), with `BUILD_JOBS=2`, `TMP`/`TEMP` on `G:\Temp` and CUDA 12.9.41. Its package
+`out-engine-win-cuda12-sm120/0.1.62-windows-x86_64-cuda-cuda12` carries `cudart64_12.dll` (580,608 B), and `BUILD.json`
+names the eight archs `[60,61,70,75,80,86,89,120]`, `ptx: true`, CUDA `12.9` and commit `e1ade95d21f9`. `--verify`
+passes (6 files, manifest sha256 `ce677c12…`) and `binary_deps.py` finds every imported library bundled. No engine was
+started and no prompt was sent, so this is a build, not a measurement.
+
+The host compiler check `Host compiler targets unsupported OS` stops three attempts, and only one is Visual Studio 18:
 `cleanpath3` (13.0) and `manualenv` (13.5) were configured with the `C:\Temp` Visual Studio 2022 stubs, and
 `vs18-sdk3` took Visual Studio 18. CUDA 13.5.37 is installed and builds were started with it, but no package was
-made with it. The only package with commit `e1ade95d21f987691e0a9b3621430a0d269471d1` is CUDA 13.0
+made with it. The CUDA 13 package of commit `e1ade95d21f987691e0a9b3621430a0d269471d1` is 13.0
 (`out-engine-win-cuda13-sm120-vs2022-cleanpath5/0.1.62-windows-x86_64-cuda-cuda13`): `BUILD.json` names
 `archs: [120]` and `ptx: true`, and its engine imports only `cublas64_13.dll`, `KERNEL32.dll` and `ADVAPI32.dll`, so
 the runtime is linked statically and the package carries no `cudart64_13.dll`. The protocol checks a package-local
-runtime and stops before starting that package. The comment in `cmake/backends/cuda.cmake` says a 12.8 engine crashed
-on long prompts on these cards (#220, #224) and to use CUDA 13.0 or newer, so an sm_120 pickup from 12.9 is for
-testing, not the release engine. No measurement of the pair was made. Nothing in this item is validated.
+runtime and stops before starting that package, so the pair is still blocked on the CUDA 13 side. The comment in
+`cmake/backends/cuda.cmake` says a 12.8 engine crashed on long prompts on these cards (#220, #224) and to use CUDA
+13.0 or newer, so an sm_120 pickup from 12.9 is for testing, not the release engine. No measurement of the pair was
+made. Nothing in this item is validated.
 
 Done when both packages run the same prompt with the same drafted window and the same cache state, and when the
 CUDA 12 build has an sm_120 build of its own. The two numbers then mean what they say.
