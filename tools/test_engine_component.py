@@ -178,6 +178,12 @@ class Table(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("says no HIP package carries them", problems[0])
 
+    def test_a_sycl_row_that_does_not_say(self):
+        self.page("| `linux-x86_64` sycl | `packaging/build_x.sh` | `nostroma`, libsycl, `BUILD.json` | notes |\n")
+        problems = self.problems()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("does not say", problems[0])
+
     def test_a_cuda_row_that_does_not_say(self):
         self.page("| `windows-x86_64` cuda, variant `cuda12` | `packaging/build_x.ps1` | `nostroma.exe`, "
                   "`BUILD.json` | notes |\n")
