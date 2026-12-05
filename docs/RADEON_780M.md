@@ -25,8 +25,11 @@ GSQ-RCO Q2_0 with the MTP draft layer, 32K context, Int8 KV.
 
 ROCm 10.1 (`rocm/dev-ubuntu-24.04:10.1.0-full`) is what this build and the table were tested with: HIP
 7.16.26385, hipBLASLt 1.4.1 (`100401`), clang 24. Its hipBLASLt carries gfx1103 kernels. setup's TheRock index
-for `gfx110X-all` has no 10.x (its newest is 7.14.0a20260612); the gfx1103 opt-in keeps setup's nightly pin, and
-the wheel route was not exercised by the numbers below - they come from a hand build.
+for `gfx110X-all` is pinned at `7.10.0a20251121` in `ROCM_FAMILY_PINS` (that index has no `7.10.0a20251120`, the
+default), so the gfx1103 opt-in keeps setup's nightly pin; the wheel route was not exercised by the numbers below -
+they come from a hand build. `packaging/build_hip_gfx1103.sh`
+packages this tree with the mini PC's TheRock `gfx110X-all` SDK, a different build, so its `BUILD.json` records that SDK
+and no version.
 
 By hand, the steps of [STRIX_HALO.md](STRIX_HALO.md) with the architecture and the paths changed:
 
