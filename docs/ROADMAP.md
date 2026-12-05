@@ -94,9 +94,11 @@ disk`. So `cicc` failed in its own error path. That exact status was not seen ag
 C: had 148 MB free when this was measured the next day, and 7.1 GB after cleaning; `TMP`/`TEMP` point to `G:\Temp`.
 
 What is left: the CUDA 12 build for sm_120 (12.9 with `ARCHS="60;61;70;75;80;86;89;120"` and
-`NOSTROMA_EXPERIMENTAL_SM60=ON`), a CUDA 13.5 package of the fixed commit, and the paired measurement. Visual Studio
-18 still stops with `Host compiler targets unsupported OS`. CUDA 13.5.37 is installed and builds were started with it,
-but no package was made with it. The only package with commit `e1ade95d21f987691e0a9b3621430a0d269471d1` is CUDA 13.0
+`NOSTROMA_EXPERIMENTAL_SM60=ON`), a CUDA 13.5 package of the fixed commit, and the paired measurement. The host
+compiler check `Host compiler targets unsupported OS` stops three attempts, and only one is Visual Studio 18:
+`cleanpath3` (13.0) and `manualenv` (13.5) were configured with the `C:\Temp` Visual Studio 2022 stubs, and
+`vs18-sdk3` took Visual Studio 18. CUDA 13.5.37 is installed and builds were started with it, but no package was
+made with it. The only package with commit `e1ade95d21f987691e0a9b3621430a0d269471d1` is CUDA 13.0
 (`out-engine-win-cuda13-sm120-vs2022-cleanpath5/0.1.62-windows-x86_64-cuda-cuda13`): `BUILD.json` names
 `archs: [120]` and `ptx: true`, and its engine imports only `cublas64_13.dll`, `KERNEL32.dll` and `ADVAPI32.dll`, so
 the runtime is linked statically and the package carries no `cudart64_13.dll`. The protocol checks a package-local
