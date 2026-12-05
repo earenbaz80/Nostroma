@@ -579,9 +579,21 @@ test('the settings catalogue moves the expression the pointer is on, and no othe
      so every tile but the one under the pointer is still, and the moving one
      is the mood's own animation, not a copy declared again here. Written
      over everything in a tile, so a mood that animates something new is
-     frozen without a new selector. */
-  assert.match(css, /\.nono-settings__expression:not\(:hover\) \.nono\[data-mood\] \*,\s*\.nono-settings__expression:not\(:hover\) \.nono\[data-mood\] \*::before,\s*\.nono-settings__expression:not\(:hover\) \.nono\[data-mood\] \*::after \{ animation: none; \}/, 'every tile but the pointed one waits still');
+     frozen without a new selector. Only a pointer that can hover is answered:
+     a touch screen keeps `:hover` on after a tap, and the tile would breathe
+     for good. */
+  assert.match(css, /@media \(hover: hover\) \{\s*\.nono-settings__expression:not\(:hover\) \.nono\[data-mood\] \*,\s*\.nono-settings__expression:not\(:hover\) \.nono\[data-mood\] \*::before,\s*\.nono-settings__expression:not\(:hover\) \.nono\[data-mood\] \*::after \{ animation: none; \}\s*\}/, 'every tile but the pointed one waits still, where a pointer can hover');
   assert.doesNotMatch(css, /\.nono-settings__expression:not\(:hover\) \.nono\[data-mood='/, 'and no mood has to be named for it');
+});
+
+test('a touch screen asks for one breath with a tap, and never keeps it', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  assert.match(css, /@media \(hover: none\) \{\s*\.nono-settings__expression:not\(\[data-look\]\) \.nono\[data-mood\] \*,\s*\.nono-settings__expression:not\(\[data-look\]\) \.nono\[data-mood\] \*::before,\s*\.nono-settings__expression:not\(\[data-look\]\) \.nono\[data-mood\] \*::after \{ animation: none; \}\s*\}/, 'without a look, every tile is still');
+  const page = readFileSync(resolve(import.meta.dirname, '..', 'src', 'components', 'NonoSettings.tsx'), 'utf8');
+  assert.match(page, /if \(!window\.matchMedia\('\(hover: none\)'\)\.matches\)/, 'only a finger asks for it');
+  assert.match(page, /figure\.dataset\.look = '';/, 'the tap starts one breath');
+  assert.match(page, /delete figure\.dataset\.look;/, 'and takes it back after the loop');
+  assert.match(page, /const LOOK_MS = 1900;/, 'after the slowest loop a mood declares');
 });
 
 test('every loop on Nono is registered, and its crosses are inside the checks', () => {
@@ -642,7 +654,12 @@ test('the offer keeps its halo: the eye is not clipped while it has something to
      the halo the offer paints sits outside that shape, so the eye is left
      unclipped while it has something to say. */
   assert.match(css, /\.nono__eye \{[\s\S]{0,1600}?clip-path: inset\(0 round/, 'the resting eye is cut to its corner');
-  assert.match(css, /\.nono\[data-offer\] \.nono__eye \{[\s\S]{0,1400}?clip-path: none;/, 'and the offer leaves it unclipped for the halo');
+  /* The offer's own block, read in full the way the crosses' is above: a
+     window of 1400 characters passed wherever the declaration was, and kept
+     passing if the rule lost it. */
+  const offerEye = css.match(/\.nono\[data-offer\] \.nono__eye \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  assert.ok(offerEye, 'the offer has a rule on the eye');
+  assert.match(offerEye, /clip-path: none;/, 'and the offer leaves it unclipped for the halo');
 });
 
 test('a failed reply is the first thing Nono says, and it offers the retry', () => {
