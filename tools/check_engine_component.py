@@ -16,6 +16,8 @@ a heredoc), and fails when the two disagree:
   * a row that lists SYSTEM-LIBS.txt must be a package that has the file, or a build script that writes it, and a row
     that does not list it must be a package and a script without it;
   * every script a row names has to exist in the checkout: a name without its folder, or a typo, fails;
+  * the prose outside a table in any .md of the checkout names `packaging/package_engine.py` and
+    `packaging/binary_deps.py` with the folder, so a command line without it fails:
   * a HIP, CUDA or SYCL row has to say one or the other: a row that neither names the readers nor says the
     package carries none fails, so "the same set as the other HIP packages" is not left without an answer;
   * "Picture readers in an AMD package" must not claim the readers for every HIP package while a HIP row says its
@@ -51,6 +53,7 @@ NONE = re.compile(r"\b(carries|ships|includes|brings|has|trae|traen|incluye|incl
 NO_HIP = re.compile(r"\bno HIP package\b|\bning[uú]n paquete HIP\b|"
                     r"\bHIP packages?\b[^.;]{0,40}?\b(carry|ship|include|bring|have|trae|traen)\s+no\b", re.I)
 SCRIPT = re.compile(r"[A-Za-z0-9_./\\-]+\.(?:sh|py|bat|ps1)")
+PROSE_SCRIPTS = re.compile(r"(?<!packaging[/\\])(package_engine|binary_deps)\.py\b")
 
 
 class Row(object):
@@ -192,6 +195,39 @@ def readers_of(meta):
     return "readers" if value and value != "none" else None
 
 
+SKIP = (".git", ".worktrees", ".venv", "node_modules", "target", "dist")
+
+
+def markdown_files(root):
+    """Every .md of the checkout, but not a worktree, a build folder or the venv."""
+    found = []
+    for base, dirs, names in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in SKIP and not d.startswith("out-")]
+        for name in names:
+            if name.endswith(".md"):
+                found.append(os.path.join(base, name))
+    return sorted(found)
+
+
+def prose_problems(root):
+    """The prose outside a table in every .md: the two scripts written with their folder."""
+    problems = []
+    for path in markdown_files(root):
+        try:
+            with open(path, encoding="utf-8") as f:
+                lines = f.readlines()
+        except (OSError, UnicodeDecodeError):
+            continue     # a generated asset, not a page we write
+        where = os.path.relpath(path, root).replace(os.sep, "/")
+        for n, line in enumerate(lines, 1):
+            if line.startswith("|"):     # the table rows of the package table are read on their own
+                continue
+            for m in PROSE_SCRIPTS.finditer(line):
+                problems.append("%s:%d: the prose names %s without its folder (write `packaging/%s`)"
+                                % (where, n, m.group(0), m.group(0)))
+    return problems
+
+
 def paragraph_problems(root, rows):
     """"Picture readers in an AMD package" against the HIP rows."""
     line, text = readers_paragraph(root)
@@ -216,7 +252,7 @@ def paragraph_problems(root, rows):
 def check(root, folders):
     """The problems, the number of rows and the number of rows compared with a BUILD.json."""
     rows = read_page(root)
-    packages, problems, compared = built(folders), [], 0
+    packages, problems, compared = built(folders), prose_problems(root), 0
     problems += paragraph_problems(root, rows)
     for row in rows:
         where = "%s:%d" % (PAGE.replace(os.sep, "/"), row.line)
