@@ -38,6 +38,16 @@ class Table(unittest.TestCase):
         with open(os.path.join(self.root, "packaging", "build_x.ps1"), "w", encoding="utf-8") as f:
             f.write(text)
 
+    def prose(self, text):
+        with open(os.path.join(self.root, ce.PAGE), "a", encoding="utf-8") as f:
+            f.write("\n" + text + "\n")
+
+    def doc(self, relpath, text):
+        path = os.path.join(self.root, relpath)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
     def manifest(self, meta):
         with open(os.path.join(self.pkg, "BUILD.json"), "w", encoding="utf-8") as f:
             json.dump(meta, f)
@@ -226,6 +236,45 @@ class Table(unittest.TestCase):
         problems = ce.check(self.root, [self.out])[0]
         self.assertEqual(len(problems), 1)
         self.assertIn("has `vision`", problems[0])
+
+    def test_the_prose_that_names_package_engine_without_its_folder(self):
+        self.page(CUDA)
+        self.script("rem nostroma-vision.exe is built here\n")
+        self.prose("Run `package_engine.py --verify` before you ship, and read its output.")
+        problems = self.problems()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("package_engine.py", problems[0])
+        self.assertIn("write `packaging/package_engine.py`", problems[0])
+
+    def test_the_prose_that_names_binary_deps_without_its_folder(self):
+        self.page(CUDA)
+        self.script("rem nostroma-vision.exe is built here\n")
+        self.prose("Run `binary_deps.py` on the package folder before you sign it.")
+        problems = self.problems()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("binary_deps.py", problems[0])
+        self.assertIn("write `packaging/binary_deps.py`", problems[0])
+
+    def test_the_prose_with_the_folder_is_no_problem(self):
+        self.page(CUDA)
+        self.script("rem nostroma-vision.exe is built here\n")
+        self.prose("Run `packaging/package_engine.py --verify`, then `packaging/binary_deps.py <folder>`.")
+        self.assertEqual(self.problems(), [])
+
+    def test_the_prose_of_a_page_outside_packaging_names_package_engine(self):
+        self.page(CUDA)
+        self.script("rem nostroma-vision.exe is built here\n")
+        self.doc("docs/NOTES.md", "Run `package_engine.py --verify` before you ship.\n")
+        problems = self.problems()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("docs/NOTES.md:1", problems[0])
+        self.assertIn("write `packaging/package_engine.py`", problems[0])
+
+    def test_a_table_row_of_another_page_is_not_prose(self):
+        self.page(CUDA)
+        self.script("rem nostroma-vision.exe is built here\n")
+        self.doc("docs/NOTES.md", "| `linux-x86_64` cuda | `package_engine.py` | notes |\n")
+        self.assertEqual(self.problems(), [])
 
     def test_no_page_is_no_problem(self):
         self.assertEqual(self.problems(), [])
