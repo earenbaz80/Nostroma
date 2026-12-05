@@ -42,7 +42,7 @@ Phase 1 failed for CUDA 13: the stock toolchain on this machine could not compil
   `TMP`/`TEMP` on `G:\Temp`. Its package is `out-engine-win-cuda12-sm120/0.1.62-windows-x86_64-cuda-cuda12`:
   `BUILD.json` names the eight archs, `ptx: true` and CUDA `12.9`; it carries `cudart64_12.dll` (580,608 B), and
   both of its executables import it. `--verify` passes (6 files, manifest sha256 `ce677c12…`) and
-  `binary_deps.py` finds every imported library bundled. It was not measured: no engine was started and no prompt
+  `packaging/binary_deps.py` finds every imported library bundled. It was not measured: no engine was started and no prompt
   was sent.
 
 A local workaround did compile the CUDA 13.0 reference, so one CUDA 13.0 build exists (the CUDA 12.9 build above

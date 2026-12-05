@@ -20,7 +20,7 @@ Where this release stands today:
   (578,117,981 bytes, sha256 `ac3237d6a4704797d519871f41260eb86bc1d1ca16352b7f9291de67e65e725b`) and
   `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` (847,894,950 bytes, sha256
   `e646087202694c608642796119cc2d5b9675c5f2b791802ecfdeec59c6c099aa`), both in `RELEASE/engine/`. Each passed
-  `packaging/package_engine.py --verify` and `binary_deps.py`, and `verify-feed` reads the feed built from them as `ok: sequence
+  `packaging/package_engine.py --verify` and `packaging/binary_deps.py`, and `verify-feed` reads the feed built from them as `ok: sequence
   1, channel stable, signed by b8b0027a10da6fb6, 2 engine packages, control 1, app yes`. Both name build id
   `8153ce5ef476` with `+cuda13.0` and `+cuda12.9`, the tree they were packaged from. Both started on an RTX 5060 Ti
   and exited 0: CUDA 13 wrote 128 tokens at 37.89 (IQ3_XXS) and 28.95 (IQ3_S) tokens a second, CUDA 12 at 30.17 and
@@ -129,7 +129,7 @@ updater artifact: do not sign it for `latest.json`.
    ```
 
    Each run configures, builds, builds the picture reader, and then runs `packaging/package_engine.py --verify` and
-   `binary_deps.py` itself, so the package folder is made and checked when the script prints `built:`. They are
+   `packaging/binary_deps.py` itself, so the package folder is made and checked when the script prints `built:`. They are
    `out-engine-win-cuda13/0.1.62-windows-x86_64-cuda-cuda13` and
    `out-engine-win-cuda12/0.1.62-windows-x86_64-cuda-cuda12`. Sign and pack those two folders; `packaging/package_engine.py` has
    already run on them:
