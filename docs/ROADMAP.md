@@ -99,7 +99,7 @@ with `ARCHS="60;61;70;75;80;86;89;120"` and `NOSTROMA_EXPERIMENTAL_SM60=ON`) fin
 (05:55:57 to 08:20:15 on 2026-12-05), with `BUILD_JOBS=2`, `TMP`/`TEMP` on `G:\Temp` and CUDA 12.9.41. Its package
 `out-engine-win-cuda12-sm120/0.1.62-windows-x86_64-cuda-cuda12` carries `cudart64_12.dll` (580,608 B), and `BUILD.json`
 names the eight archs `[60,61,70,75,80,86,89,120]`, `ptx: true`, CUDA `12.9` and commit `e1ade95d21f9`. `--verify`
-passes (6 files, manifest sha256 `ce677c12…`) and `binary_deps.py` finds every imported library bundled. No engine was
+passes (6 files, manifest sha256 `ce677c12…`) and `packaging/binary_deps.py` finds every imported library bundled. No engine was
 started and no prompt was sent, so this is a build, not a measurement.
 
 The host compiler check `Host compiler targets unsupported OS` stops three attempts, and only one is Visual Studio 18:
