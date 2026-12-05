@@ -59,6 +59,10 @@ downloads the matching package for the card. You can also press **Update engine*
 | `halo` | Linux | gfx1151 | 7.14.1 (TheRock) |
 | `rx6000` | Linux | gfx1030, gfx1031 | 7.13.0a20260515 (`gfx103X-all` wheels) |
 
+The `halo` row's `7.14.1` is the TheRock build the gfx1151 measurements in this page and in
+[COMMUNITY_BENCHMARKS.md](COMMUNITY_BENCHMARKS.md) were taken on; the setup route installs the `gfx1151` pin of
+`setup.py`, `7.14.0a20260608`, a different build.
+
 Each package of the feed carries the engine, and the rocBLAS and hipBLASLt kernel data for its architectures only;
 every build except the Radeon 780M one also carries the CPU and GPU picture readers. The Radeon 780M build
 (`packaging/build_hip_gfx1103.sh`) is the engine alone ([RADEON_780M.md](RADEON_780M.md)). A package whose GPU code does
