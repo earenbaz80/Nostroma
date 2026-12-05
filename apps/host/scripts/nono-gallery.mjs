@@ -20,6 +20,12 @@
  * ways to ask for less motion: the pointer (on and off), the system setting
  * (`prefers-reduced-motion: reduce`), and the app's Motion switch
  * (`data-motion='reduced'`, with the system still allowing motion).
+ *
+ * A finger cannot hover, so the fourth way is the tap: a touch screen (told to
+ * the browser, since no mouse page reaches that gate) keeps every tile still,
+ * and one tap asks its tile for a single breath that ends by itself — the
+ * timer in NonoSettings.tsx, not the pointer. Without this pass that look
+ * could stop working, and every other pass would still be green.
  */
 import { chromium } from 'playwright-core';
 import { envVar } from '../server/env-compat.mjs';
@@ -167,6 +173,36 @@ try {
   await expectStill(reduced, 'with motion reduced');
   await pointMoods(reduced, false, 'with motion reduced');
   await reduced.close();
+
+  // A tap on a touch screen: no pointer can rest on a tile there, so the tap
+  // asks it for one breath and the timer takes it back. The browser is told
+  // it is a finger, which no mouse page can be.
+  const touch = await browser.newPage({ viewport: VIEWPORT, hasTouch: true });
+  const cdp = await touch.context().newCDPSession(touch);
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'hover', value: 'none' }, { name: 'pointer', value: 'coarse' }] });
+  await openCatalogue(touch);
+  await expectStill(touch, 'on a touch screen');
+  const tapped = await readTiles(touch);
+  const index = tapped.findIndex((tile) => tile.mood === ANIMATED[0]);
+  if (index === -1) {
+    fail(`no tile has a ${ANIMATED[0]} mood, so nothing can be tapped`);
+  } else {
+    const mood = ANIMATED[0];
+    await touch.locator(TILE).nth(index).tap();
+    await touch.waitForFunction((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index, { timeout: 5000 }).catch(() => {});
+    const looked = await readTiles(touch);
+    const moving = looked[index].moving;
+    if (!moving.length) fail(`a tap does not make "${mood}" look once`);
+    for (const [at, other] of looked.entries()) {
+      if (at !== index && other.moving.length) fail(`"${other.mood}" moves after a tap on "${mood}": ${other.moving.join('; ')}`);
+    }
+    console.log(`nono gallery: touch; "${mood}" tapped — ${moving.length ? moving.join('; ') : 'nothing moves'}`);
+    // One breath, not a loop: the tap's own timer has to take it back.
+    const ended = await touch.waitForFunction((at) => !document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index, { timeout: 6000 }).then(() => true, () => false);
+    if (!ended) fail(`"${mood}" keeps looking after the tap's breath should have ended`);
+    else await expectStill(touch, `after the breath a tap on "${mood}" asked for`);
+  }
+  await touch.close();
 } catch (error) {
   fail(`the catalogue could not be opened (${short(error)})`);
 }
@@ -178,4 +214,4 @@ if (failures.length) {
   for (const message of failures) console.log(`  ${message}`);
   process.exit(1);
 }
-console.log('nono gallery: every tile is still, the pointed one moves alone, and neither lesser motion moves anything');
+console.log("nono gallery: every tile is still, the pointed one moves alone, a tap looks once, and neither lesser motion moves anything");
