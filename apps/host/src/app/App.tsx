@@ -3,7 +3,7 @@ import { tr } from '../lib/i18n';
 import { useNative } from '../lib/native';
 import { Component, Suspense, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSurfaceFocus } from '../lib/focus';
-import { closeSettings, useLocation } from '../lib/router';
+import { closeSettings, reopenGuide, useLocation } from '../lib/router';
 import { bootOnce, bootstrap, setNavOpen, setFocus, setSettingsSection, useStore, } from '../lib/store';
 import { Sidebar } from './Sidebar';
 import { CommandPalette } from './CommandPalette';
@@ -15,16 +15,20 @@ import { ActionError, Btn, Dialog, IconBtn, Toasts } from '../components/ui';
 import { Brand } from '../components/Brand';
 import { Workbench } from '../components/Workbench';
 import { BootScreen } from '../components/BootScreen';
-import { ProfileGate, ProfilesDialog } from '../components/Profiles';
+import { ProfileGate } from '../components/Profiles';
 import { ChatScreen } from '../screens/Chat';
 import { lazyScreen, useLoadedModule } from '../lib/lazy-screen';
+// A reload is not a decision, and the App guide is a page being read: it comes
+// back before React reads the hash (see reopenGuide), so this session's close
+// stays a close while a reload lands where the person was. Module scope, so it
+// runs once per page rather than on every render.
+reopenGuide();
 // The start screen is Chat. Every other screen loads the first time it is opened (7.1), so the first start reads and runs less code.
 const loadSetup = () => import('../screens/Setup');
 const loadSettings = () => import('../screens/Settings');
 const ModelRunScreen = lazyScreen(() => import('../screens/ModelRun'), (m) => m.ModelRunScreen);
 const MonitorScreen = lazyScreen(() => import('../screens/Monitor'), (m) => m.MonitorScreen);
 const TasksScreen = lazyScreen(() => import('../screens/Tasks'), (m) => m.TasksScreen);
-const SkillsScreen = lazyScreen(() => import('../screens/Skills'), (m) => m.SkillsScreen);
 function AppShell() {
     useStore(s => s.language);
     const location = useLocation();
@@ -35,13 +39,6 @@ function AppShell() {
     const focus = useStore((s) => s.focus);
     const firstRunOpen = useStore((s) => s.setupOpen);
     const setupRef = useRef<HTMLDivElement>(null);
-    /* Who is working: the list opens from the sidebar, and it is the same panel the lock shows at start. */
-    const [profilesOpen, setProfilesOpen] = useState(false);
-    useEffect(() => {
-        const open = () => setProfilesOpen(true);
-        window.addEventListener('nostroma:open-profiles', open);
-        return () => window.removeEventListener('nostroma:open-profiles', open);
-    }, []);
     useEffect(() => {
         bootOnce();
     }, []);
@@ -96,7 +93,6 @@ function AppShell() {
       <Workbench />
       <CommandPalette open={paletteOpen}/>
       <Dialog open={settingsWanted && !!settingsCode} title={tr("Settings")} className="settings-dialog" onClose={closeSettings}>{settingsCode ? <settingsCode.SettingsScreen /> : null}</Dialog>
-      <ProfilesDialog open={profilesOpen} onClose={() => setProfilesOpen(false)}/>
       <ShortcutsDialog />
       <FolderPathDialog />
       {tr(setupShown ? (<div className="setupmodal" role="dialog" aria-modal="true" aria-label={tr("Set up Nostroma")}>
@@ -199,8 +195,6 @@ function RouteView({ route }: {
             return <MonitorScreen />;
         case 'tasks':
             return <TasksScreen />;
-        case 'skills':
-            return <SkillsScreen />;
         default:
             return <ChatScreen />;
     }

@@ -1,17 +1,20 @@
 import { tr } from '../lib/i18n';
 /** Settings panels share the existing preference controls. */
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { rememberGuide } from '../lib/router';
 import { Btn, Dialog, Field, Icon, Select, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
 import { SettingsModels } from '../components/SettingsModels';
 import { SettingsTools } from '../components/SettingsTools';
-import { NonoSettingsDialog } from '../components/NonoSettings';
+import { SkillsScreen } from './Skills';
+import { AppGuideContent } from '../components/AppGuide';
+import { ProfilesPanel } from '../components/Profiles';
 import { SettingsGithub } from '../components/SettingsGithub';
 import { ServerPanel } from './Serving';
 import { SettingsStorage } from '../components/SettingsStorage';
+import { NonoSettingsDialog } from '../components/NonoSettings';
 import { PrivacyNotes } from '../components/PrivacyNotes';
 import { AboutVersions, SettingsUpdates } from '../components/SettingsUpdates';
-import { AppGuide } from '../components/AppGuide';
 import { NativeOperations } from '../components/NativeOperations';
 import { FontChoice } from '../components/FontChoice';
 import { WallpaperSetting } from '../components/WallpaperSetting';
@@ -22,9 +25,8 @@ import { setLanguage, setWhileBusy, type Theme } from '../lib/store';
 import { resetAppearance, setApprovalNotify, setDoneSound, setElectricity } from '../lib/store';
 import { resetBindings, useBindings } from '../lib/shortcut-bindings';
 import { DEFAULT_CONTENT_FS, DEFAULT_UI_SCALE } from '../lib/default-sizes';
-import { CONTENT_FONT_RANGE, setContentFontSize, setCrt, setDensity, setFocus, setMotion, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection } from '../lib/store';
+import { CONTENT_FONT_RANGE, setContentFontSize, setCrt, setDensity, setFocus, setMotion, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection, SETTINGS_PANELS as PANELS } from '../lib/store';
 import { setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
-const PANELS = [{ name: 'Appearance', icon: 'sun', sections: ['General', 'Reading & focus'] }, { name: 'Models', icon: 'models', sections: [] }, { name: 'Tools', icon: 'tool', sections: [] }, { name: 'GitHub', icon: 'branch', sections: [] }, { name: 'Storage', icon: 'disk', sections: ['Storage'] }, { name: 'Engine', icon: 'engine', sections: [] }, { name: 'Server', icon: 'link', sections: [] }, { name: 'About', icon: 'info', sections: ['About', 'Update', 'Privacy'] }] as const;
 const THEME_OPTIONS: { value: Theme; label: string }[] = [
     { value: 'system', label: 'System' },
     { value: 'light', label: 'Light' },
@@ -52,15 +54,42 @@ const FIELD_GROUPS: Record<string, string> = {
     'Nono settings': 'Motion & materials',
 };
 
+const APPEARANCE_FOLDED_KEY = 'nostroma.settings-appearance.folded.';
+/** Whether an Appearance section was left folded in this window's storage. */
+function isAppearanceFolded(id: string) {
+    try { return localStorage.getItem(APPEARANCE_FOLDED_KEY + id) === '1'; } catch { return false; }
+}
+/** One flag per section, so opening and folding need no list to parse. */
+function rememberAppearanceFold(id: string, folded: boolean) {
+    try {
+        if (folded) localStorage.setItem(APPEARANCE_FOLDED_KEY + id, '1');
+        else localStorage.removeItem(APPEARANCE_FOLDED_KEY + id);
+    } catch { /* Private mode: the sections still fold for this visit. */ }
+}
+/** An Appearance section folds under its own title; its reset stays on the header. */
+function AppearanceFold({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) {
+    return <details className="st-collapse st-card st-card--flush settings-appearance__fold" open={!isAppearanceFolded(id)} onToggle={e => rememberAppearanceFold(id, !e.currentTarget.open)}>
+        <summary aria-label={tr(title)}>
+            <span className="settings-appearance__fold-title" role="heading" aria-level={2}>{tr(title)}</span>
+            <span className="spacer"/>
+            {action ? <span className="settings-appearance__fold-action" onClick={event => { event.preventDefault(); event.stopPropagation(); }}>{action}</span> : null}
+            <Icon name="chevron" size={14} className="st-chev"/>
+        </summary>
+        <div className="st-collapse__body">{children}</div>
+    </details>;
+}
+
 export function SettingsScreen() {
     const prefs = useStore(s => s);
     const [shell, saveShell] = useShellState();
     const bindings = useBindings();
     const [resetProblem, setResetProblem] = useState('');
     const [resetAllOpen, setResetAllOpen] = useState(false);
-    const [guideOpen, setGuideOpen] = useState(false);
     const [nonoSettingsOpen, setNonoSettingsOpen] = useState(false);
     const active = prefs.settingsSection;
+    // The App guide is the one panel a reload brings back: this window says it
+    // was reading it, and choosing another panel says it was not.
+    useEffect(() => rememberGuide(active === 'App guide'), [active]);
     const scrollRef = useRef<HTMLDivElement>(null);
     const fields: {
         section: string;
@@ -149,15 +178,18 @@ export function SettingsScreen() {
             activate(PANELS[next].name);
             document.getElementById(`settings-tab-${PANELS[next].name}`)?.focus();
         }}>
-      {tr(PANELS.map(panel => <button key={panel.name} role="tab" id={`settings-tab-${panel.name}`} aria-controls={`settings-panel-${panel.name}`} aria-selected={active === panel.name} tabIndex={active === panel.name ? 0 : -1} className="settingsindex__item" onClick={() => activate(panel.name)}><Icon name={panel.icon as IconName} size={17}/>{tr(panel.name)}</button>))}
+      {tr(PANELS.map(panel => <button key={panel.name} role="tab" id={`settings-tab-${panel.name}`} aria-controls={`settings-panel-${panel.name}`} aria-selected={active === panel.name} tabIndex={active === panel.name ? 0 : -1} className="settingsindex__item" onClick={() => activate(panel.name)}><Icon name={panel.icon as IconName} size={17}/>{tr(panel.name === 'Models' ? 'Models provider' : panel.name)}</button>))}
     </nav>
     <div className="settings-pane" ref={scrollRef}>
-      <div className="section-toolbar"><span/><Btn size="sm" onClick={() => setGuideOpen(true)}>{tr("App guide")}</Btn><Btn size="sm" onClick={() => setResetAllOpen(true)}>{tr("Reset all settings")}</Btn></div>
+      <div className="section-toolbar"><span/><Btn size="sm" onClick={() => setResetAllOpen(true)}>{tr("Reset all settings")}</Btn></div>
       {tr(PANELS.map(panel => <div key={panel.name} role="tabpanel" tabIndex={0} id={`settings-panel-${panel.name}`} aria-labelledby={`settings-tab-${panel.name}`} hidden={active !== panel.name}>
-        {tr(panel.name === 'Models' ? <SettingsModels /> : panel.name === 'Tools' ? (active === panel.name ? <SettingsTools /> : null) : panel.name === 'GitHub' ? <SettingsGithub /> : panel.name === 'Server' ? (active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Server")}</h2><ServerPanel/></section></div> : null) : panel.name === 'Engine' && active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Engine")}</h2><NativeOperations /></section></div> : active === panel.name ? <div className="stack stack--lg settings-body">
-          {tr(panel.sections.map(section => <section className="settings-section" key={section}>
-            <div className="section-toolbar"><h2 className="h3" style={{ marginBottom: 14 }}>{tr(section)}</h2>{tr(section === 'General' && fields.some(f => f.section === section && isChanged(f.label)) ? <Btn size="sm" onClick={() => void resetGeneral()}>{tr("Reset defaults")}</Btn> : section === 'Reading & focus' && fields.some(f => f.section === section && isChanged(f.label)) ? <Btn size="sm" onClick={() => { resetAppearance(); setFocus(false); }}>{tr("Reset defaults")}</Btn> : null)}</div>
-            <div className="st-card st-card--flush">
+        {tr(panel.name === 'Models' ? <SettingsModels /> : panel.name === 'Tools' ? (active === panel.name ? <SettingsTools /> : null) : panel.name === 'Skills' ? (active === panel.name ? <SkillsScreen embedded /> : null) : panel.name === 'Profiles' ? (active === panel.name ? <SettingsProfiles /> : null) : panel.name === 'App guide' ? (active === panel.name ? <SettingsAppGuide /> : null) : panel.name === 'GitHub' ? <SettingsGithub /> : panel.name === 'Server' ? (active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Server")}</h2><ServerPanel/></section></div> : null) : panel.name === 'Engine' && active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Engine")}</h2><NativeOperations /></section></div> : active === panel.name ? <div className="stack stack--lg settings-body">
+          {tr(panel.sections.map(section => {
+            const changed = fields.some(f => f.section === section && isChanged(f.label));
+            const resetSection = section === 'General' ? () => void resetGeneral()
+                : section === 'Reading & focus' ? () => { resetAppearance(); setFocus(false); }
+                : null;
+            const content = <>
               {tr(section === 'About' ? <div className="settings-about-brand"><Brand variant="lockup" height={28}/><AboutVersions/></div> : null)}
               {tr(section === 'Storage' ? <SettingsStorage /> : null)}
               {tr(section === 'Privacy' ? <PrivacyNotes /> : null)}
@@ -166,16 +198,36 @@ export function SettingsScreen() {
                 {tr(group ? <h3 className="h4 settings-subgroup">{tr(group)}</h3> : null)}
                 {tr(fields.filter(f => f.section === section && (FIELD_GROUPS[f.label] ?? '') === group).map(f => <Field key={f.label} label={isChanged(f.label) ? <>{tr(f.label)} <span className="xs muted">{tr("Changed")}</span></> : tr(f.label)} hint={tr(f.hint)} wide={f.wide}>{tr(f.control)}</Field>))}
               </div>))}
-            </div>
-            {tr(section === 'General' && resetProblem ? <p className="xs" role="alert">{tr(resetProblem)}</p> : null)}
-          </section>))}
+            </>;
+            return <section className="settings-section" key={section}>
+              {panel.name === 'Appearance'
+                ? <AppearanceFold id={`section:${section}`} title={section} action={changed && resetSection ? <Btn size="sm" onClick={resetSection}>{tr("Reset defaults")}</Btn> : null}>{content}</AppearanceFold>
+                : <><div className="section-toolbar"><h2 className="h3" style={{ marginBottom: 14 }}>{tr(section)}</h2>{changed && resetSection ? <Btn size="sm" onClick={resetSection}>{tr("Reset defaults")}</Btn> : null}</div><div className="st-card st-card--flush">{content}</div></>}
+              {tr(section === 'General' && resetProblem ? <p className="xs" role="alert">{tr(resetProblem)}</p> : null)}
+            </section>;
+          }))}
         </div> : null)}
       </div>))}
-      <NonoSettingsDialog open={nonoSettingsOpen} onClose={() => setNonoSettingsOpen(false)}/>
-      <AppGuide open={guideOpen} onClose={() => setGuideOpen(false)}/>
       <Dialog open={resetAllOpen} compact title={tr("Reset every setting?")} onClose={() => setResetAllOpen(false)} actions={<><Btn onClick={() => setResetAllOpen(false)}>{tr("Cancel")}</Btn><Btn variant="danger" onClick={() => void resetAll()}>{tr("Reset")}</Btn></>}><p>{tr("Language, appearance, reading, sound, notifications, tray, port, electricity price and keyboard shortcuts go back to their shipped values. Chats, models and API keys are not touched, and your privacy choice is kept.")}</p></Dialog>
+      <NonoSettingsDialog open={nonoSettingsOpen} onClose={() => setNonoSettingsOpen(false)}/>
     </div>
   </div>;
+}
+
+/** People and locks for this installation, with the selected profile shown in the sidebar. */
+function SettingsProfiles() {
+    return <div className="stack stack--lg settings-body settings-profiles">
+      <div><h2 className="h3">{tr("Profiles")}</h2><p className="small muted settings-models__intro">{tr("Who works in this installation, and which profile opens next.")}</p></div>
+      <ProfilesPanel/>
+    </div>;
+}
+
+/** The guide as a Settings panel: its own search and index, scrolled by the Settings pane. */
+function SettingsAppGuide() {
+    return <div className="stack stack--lg settings-body settings-guide">
+      <div><h2 className="h3">{tr("App guide")}</h2><p className="small muted settings-models__intro">{tr("What every screen, button and option does, and how to use it.")}</p></div>
+      <AppGuideContent embedded/>
+    </div>;
 }
 
 /** Whether Nono is on the screen at all. Stored in the browser, like the corner it was dragged to. */
