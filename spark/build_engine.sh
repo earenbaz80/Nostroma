@@ -79,7 +79,8 @@ if [ "${BUILD_VISION:-1}" = 1 ] && [ -f "$vision_dir/bin/nostroma-vision" ]; the
   cp "$vision_dir/bin/nostroma-vision" "$out/"
   vision_json=", \"vision_archs\": \"$archs\""
 fi
-# the CUDA libraries the engine loads (cuBLAS, cuBLASLt, cudart) go beside it: the Spark needs only its driver
+# the CUDA libraries the engine loads (cuBLAS, cuBLASLt) go beside it; cudart is static (the CMake default, as the
+# ENGINE-COMPONENT rows say), so collect_libs.py copies no libcudart. The Spark needs only its driver
 "$py" packaging/collect_libs.py --binary "$build/nostroma" --search /usr/local/cuda/lib64 --out "$out" --also 'libcublasLt.so*'
 echo "{\"version\": \"$ver\", \"source\": \"spark/build_engine.sh\", \"platform\": \"linux-aarch64\", \"archs\": \"$archs\", \"ptx\": true, \"cuda\": \"$cudafull\", \"portable\": true$vision_json}" > "$out/BUILD.json"
 "$out/nostroma" --version 2>/dev/null || true

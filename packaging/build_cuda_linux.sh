@@ -40,7 +40,7 @@ ggml=""; [ -z "${NOSTROMA_GGML_DIR:-}" ] || ggml="-DNOSTROMA_GGML_DIR=$NOSTROMA_
 # The engine links the CUDA runtime statically by default (CMake's default), so the package carries no libcudart file.
 # NOSTROMA_CUDA_RUNTIME_SHARED=1 links it shared instead: libcudart.so.13 (cuda13) or libcudart.so.12 (cuda12) is
 # then a DT_NEEDED entry and packaging/collect_libs.py copies it with the other libraries. That variant is for measuring
-# the shared runtime; Windows has no cudart DLL to load (nvcc's default there is hybrid), and nostroma_kq keeps Static.
+# the shared runtime; nostroma_kq keeps Static.
 cudart=""
 [ -z "${NOSTROMA_CUDA_RUNTIME_SHARED:-}" ] || cudart="-DCMAKE_CUDA_RUNTIME_LIBRARY=Shared"
 # shellcheck disable=SC2086
