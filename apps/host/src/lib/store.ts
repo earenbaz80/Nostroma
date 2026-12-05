@@ -80,6 +80,23 @@ export interface Toast {
 export type Theme = 'dark' | 'light' | 'system' | 'matrix' | 'solarized' | 'commander' | 'eink';
 export type ThemeSkin = Exclude<Theme, 'dark' | 'light' | 'system'>;
 
+/** Every Settings panel, in the order the index lists them. The icon and the field
+ *  sections belong here too, so the index and the persisted section names cannot
+ *  drift apart. */
+export const SETTINGS_PANELS = [{ name: 'Appearance', icon: 'sun', sections: ['General', 'Reading & focus'] }, { name: 'Models', icon: 'models', sections: [] }, { name: 'Tools', icon: 'tool', sections: [] }, { name: 'Skills', icon: 'skills', sections: [] }, { name: 'GitHub', icon: 'branch', sections: [] }, { name: 'Storage', icon: 'disk', sections: ['Storage'] }, { name: 'Engine', icon: 'engine', sections: [] }, { name: 'Server', icon: 'link', sections: [] }, { name: 'Profiles', icon: 'user', sections: [] }, { name: 'About', icon: 'info', sections: ['About', 'Update', 'Privacy'] }, { name: 'App guide', icon: 'file', sections: [] }] as const;
+export type SettingsSection = typeof SETTINGS_PANELS[number]['name'];
+export const SETTINGS_SECTIONS: readonly SettingsSection[] = SETTINGS_PANELS.map(panel => panel.name);
+const SETTINGS_SECTION_KEY = 'nostroma.settings.section.v1';
+
+/** The panel Settings was left on, so a reload opens the same one rather than Appearance. */
+function savedSettingsSection(): SettingsSection {
+  try {
+    const saved = localStorage.getItem(SETTINGS_SECTION_KEY);
+    return (SETTINGS_SECTIONS as readonly (string | null)[]).includes(saved) ? saved as SettingsSection : 'Appearance';
+  } catch { return 'Appearance'; }
+}
+
+
 export interface AppState {
   language: Language;
   fontFamily: string;
@@ -118,7 +135,7 @@ export interface AppState {
   shareTelemetry: boolean;
   paletteOpen: boolean;
   shortcutsOpen: boolean;
-  settingsSection: 'Appearance' | 'Models' | 'Tools' | 'GitHub' | 'Storage' | 'Engine' | 'Server' | 'About';
+  settingsSection: SettingsSection;
   hardware: Hardware | null;
   library: ModelLibrary | null;
   imageModels: ImageModelLibrary | null;
@@ -362,7 +379,7 @@ let state: AppState = {
   agentAsks: {},
   paletteOpen: false,
   shortcutsOpen: false,
-  settingsSection: 'Appearance',
+  settingsSection: savedSettingsSection(),
   hardware: null,
   library: null,
   imageModels: null,
@@ -434,7 +451,10 @@ export function setConfigDraft(configDraft: string | null) {
 }
 
 export function setNavOpen(navOpen: boolean) { set({ navOpen }); }
-export function setSettingsSection(settingsSection: AppState['settingsSection']) { set({ settingsSection }); }
+export function setSettingsSection(settingsSection: SettingsSection) {
+  set({ settingsSection });
+  try { localStorage.setItem(SETTINGS_SECTION_KEY, settingsSection); } catch { /* Private mode: the panel lasts for this visit. */ }
+}
 
 /** Settings holds the server's page now, so every old "open Serving" goes through here: Settings, on that section. */
 export function openServerSettings() {
