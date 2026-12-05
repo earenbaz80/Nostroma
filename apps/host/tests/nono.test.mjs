@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, leanTilt, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
@@ -33,6 +33,8 @@ const entry = [
   "export const toolbar = () => renderToStaticMarkup(React.createElement(ChatToolbar, { session: null, items: [], selected: null, onSelect() {}, onClose() {}, onCloseTab() {}, inline: false, expanded: false, onExpand() {} }));",
   "export const look = gaze;",
   "export const shift = eyeShift;",
+  "export const tilt = leanTilt;",
+  "export const side = sideOf;",
   "export const glance = idleGlance;",
   "export const blink = nextBlinkDelay;",
   "export const doubleBlink = blinkPattern;",
@@ -90,7 +92,7 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { page, toolbar, look, shift, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, node, mount, flush } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, tilt, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, node, mount, flush } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -121,6 +123,14 @@ test('the eye is its own pupil: the look becomes a travel up, down and to either
   assert.deepEqual(shift(9, -9), { x: 5.2, y: -6.4 }, 'a look beyond the edge is held at it');
   const diagonal = shift(look(30, 40).x, look(30, 40).y);
   assert.ok(diagonal.x > 0 && diagonal.y > 0 && Math.abs(diagonal.x) <= 5.2 && Math.abs(diagonal.y) <= 6.4);
+});
+
+test('the pair tips towards the side it looks at, the eye there rising', () => {
+  assert.equal(tilt(0), 0, 'looking straight ahead stands the pair up');
+  assert.equal(tilt(-3), 16, 'a point on the left lifts the left eye');
+  assert.equal(tilt(3), -16, 'a point on the right lifts the right eye');
+  assert.equal(tilt(-3, 0.5), 8, 'a lighter look takes half the lean');
+  assert.equal(tilt(-9), 16, 'a look past the edge is held at it');
 });
 
 test('an idle glance goes up, down and to both sides, and never to the very edge', () => {
@@ -497,13 +507,101 @@ test('looking up rounds the top of the eyes, and looking down the bottom', () =>
   assert.match(css, /border-radius: 0;/, 'and the radius stays the skin\'s zero');
 });
 
-test('a failed reply dips twice, to .55 and then to .75, not to one depth', () => {
+test('the curious expression mirrors with the side of the conversation', () => {
+  /* `side()` names the side Nono sits on, from the chat's centre minus its own:
+     the chat on its left (the usual corner) is "right", the other placement
+     "left". The CSS then narrows the eye away from the chat, not one fixed
+     eye, so on the left the right one narrows instead. */
+  assert.equal(side(-250), 'right', 'the chat on its left: Nono sits on the right');
+  assert.equal(side(250), 'left', 'the chat on its right: Nono sits on the left');
+  assert.equal(side(0), 'left', 'straight ahead is not to the right');
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
-  /* Two wells of different depths read as a stumble; one depth reads as a blink
-     the mood colours only. The second is shallower and comes after the recovery,
-     which is the order that makes it a stumble. */
-  assert.match(css, /@keyframes nono-oops \{\s*0% \{ opacity: 1; \}\s*30% \{ opacity: \.55; \}\s*45% \{ opacity: 1; \}\s*62% \{ opacity: \.75; \}\s*100% \{ opacity: 1; \}\s*\}/, 'the .55 well, the recovery, then the shallower .75 well');
-  assert.equal((css.match(/opacity: \.55;|opacity: \.75;/g) ?? []).length, 2, 'and no third depth crept in');
+  assert.match(css, /\.nono\[data-side='left'\]\[data-mood='curious'\] \.nono__eye:first-child \{ scale: 1 \.88; \}/, 'placed on the left, the right eye narrows');
+  assert.match(css, /\.nono\[data-side='left'\]\[data-mood='curious'\] \.nono__eye:last-child \{ scale: 1 1\.1; \}/, 'and the left one stays full');
+});
+
+test('the side is written on mount and after a drag, not on every look', () => {
+  const tsx = readFileSync(resolve(import.meta.dirname, '..', 'src', 'components', 'Nono.tsx'), 'utf8');
+  /* The side is a property of where the face sits, not of where it looks: the
+     panel is kept once it is found, and the attribute is written only when
+     the side changes, so a pointer move never queries the chat. */
+  const read = tsx.slice(tsx.indexOf('function readSide'), tsx.indexOf('function startDrag'));
+  assert.match(read, /chatPane\.current/, 'the panel is kept once it is found');
+  assert.match(read, /isConnected/, 'and found again only if the page replaced it');
+  assert.match(read, /if \(side === sideNow\.current\) return;/, 'the attribute is written only when the side changes');
+  const aim = tsx.slice(tsx.indexOf('const aim = (x: number, y: number)'), tsx.indexOf('const atChat'));
+  assert.doesNotMatch(aim, /querySelector\('\.chat'\)/, 'a pointer move does not query the chat panel');
+  const drag = tsx.slice(tsx.indexOf('function endDrag'), tsx.indexOf('const list = tips()'));
+  assert.match(drag, /readSide\(\);/, 'a drag ends by reading the side again');
+  const mount = tsx.slice(tsx.indexOf('const aim = (x: number, y: number)') - 700, tsx.indexOf('const aim = (x: number, y: number)'));
+  assert.match(mount, /readSide\(\);/, 'and the face reads it when it mounts');
+});
+
+test('the curious lean and the narrowed eye point at the same side of the conversation', () => {
+  const root = resolve(import.meta.dirname, '..');
+  const css = readFileSync(resolve(root, 'src', 'styles', 'nono.css'), 'utf8');
+  const tsx = readFileSync(resolve(root, 'src', 'components', 'Nono.tsx'), 'utf8');
+  /* The size follows the chat and the lean follows the pointer, so with the
+     pointer on the far side they would point opposite ways. In the curious
+     expression the lean takes the chat's side too, with the look's amount:
+     the pointer then changes only how much it tips. */
+  assert.match(css, /\.nono\[data-side='right'\]\[data-mood='curious'\] \.nono__eyes \{ rotate: var\(--nono-lean, 0deg\); \}/, 'on the right, the pair tips towards the chat');
+  assert.match(css, /\.nono\[data-side='left'\]\[data-mood='curious'\] \.nono__eyes \{ rotate: calc\(-1 \* var\(--nono-lean, 0deg\)\); \}/, 'and on the left, the other way');
+  const aim = tsx.slice(tsx.indexOf('const aim = (x: number, y: number)'), tsx.indexOf('const atChat'));
+  assert.match(aim, /--nono-lean', `\$\{Math\.abs\(tilt\)\}deg`/, 'the amount is the look\'s, written without its sign');
+  assert.match(aim, /--nono-tilt', `\$\{tilt\}deg`/, 'and the other moods keep the signed lean');
+});
+
+test('the settings catalogue moves the expression the pointer is on, and no other', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  /* One loop at a time: seven faces breathing at once would read as a fault,
+     so every tile but the one under the pointer is still, and the moving one
+     is the mood's own animation, not a copy declared again here. */
+  assert.match(css, /\.nono-settings__expression:not\(:hover\) \.nono\[data-mood\] \.nono__eyes,\s*\.nono-settings__expression:not\(:hover\) \.nono\[data-mood\] \.nono__eye \{ animation: none; transition: none; \}/, 'every tile but the pointed one waits still');
+  assert.match(css, /\.nono-settings__expression:not\(:hover\) \.nono\[data-mood='oops'\] \.nono__eye::before,\s*\.nono-settings__expression:not\(:hover\) \.nono\[data-mood='oops'\] \.nono__eye::after \{ animation: none; \}/, 'and the crosses do too');
+  assert.doesNotMatch(css, /\.nono-settings__expression \.nono\[data-mood\] \.nono__eyes/, 'the face under the pointer is not frozen');
+});
+
+test('every loop on Nono is registered, and its crosses are inside the checks', () => {
+  const root = resolve(import.meta.dirname, '..');
+  const css = readFileSync(resolve(root, 'src', 'styles', 'nono.css'), 'utf8');
+  const audit = readFileSync(resolve(root, 'scripts', 'audit-ui.mjs'), 'utf8');
+  const motion = readFileSync(resolve(root, 'scripts', 'motion.mjs'), 'utf8');
+  /* Every `nono-` animation that loops has to be on the audit's allowlist, and
+     its duration on the audit's token list: a loop the stylesheet adds without
+     that is one nobody registered. */
+  const loops = new Set([...css.matchAll(/animation:\s*(nono-[a-z-]+)[^;]*infinite/g)].map((m) => m[1]));
+  assert.deepEqual([...loops].sort(), ['nono-oops-breathe', 'nono-think', 'nono-think-ring', 'nono-zzz'], 'the four loops the stylesheet declares');
+  const allow = audit.slice(audit.indexOf('const INFINITE_OK'), audit.indexOf('const LAYOUT_PROPS'));
+  for (const name of loops) assert.ok(allow.includes(`'${name}'`), `${name} is on the audit's allowlist`);
+  /* The crosses breathe on the eye's pseudos, which a selector of elements
+     never sees: the budget reads the two pseudos, and the stage reads a cross
+     with motion reduced, or that loop would be the one nobody watches. */
+  assert.match(motion, /for \(const pseudo of \[null, '::before', '::after'\]\)/, 'the loop budget reads the two pseudos');
+  assert.match(motion, /getComputedStyle\(eye, '::before'\)\.animationName/, 'and the stage reads a cross');
+});
+
+test('a failed reply turns the eyes into two red crosses that breathe', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  /* Two bars on each eye, not a box of their own: a blink has to dim the bars
+     with the whole eye, so the breathing is the bars' own fade. The eye itself
+     squares from 8×24 into 12×12 to hold them, the one box an expression
+     changes, and the pair grows in its own corner rather than laying the
+     transcript out again. */
+  assert.match(css, /\.nono\[data-mood='oops'\] \.nono__eye::before \{ rotate: 45deg; \}/, 'one bar leans one way');
+  assert.match(css, /\.nono\[data-mood='oops'\] \.nono__eye::after \{ rotate: -45deg; \}/, 'and the other crosses it');
+  assert.match(css, /animation: nono-oops-breathe 1\.9s var\(--ns-ease-in-out\) infinite/, 'the bars breathe on the app\'s symmetric curve');
+  assert.match(css, /@keyframes nono-oops-breathe \{\s*0%, 100% \{ opacity: 1; \}\s*50% \{ opacity: \.42; \}\s*\}/, 'one soft dip of the breath');
+  assert.doesNotMatch(css, /@keyframes nono-oops \{/, 'the old two-dip fade is gone');
+  assert.match(css, /\.nono\[data-mood='oops'\] \.nono__eye \{[\s\S]{0,120}width: 12px;\s*height: 12px;/, 'the eye squares to hold the two crosses');
+  assert.match(css, /\.nono\[data-mood='oops'\] \.nono__eye \{[\s\S]{0,200}background: none;/, 'and the eye itself paints no red box');
+  assert.match(css, /\.nono\[data-mood='oops'\] \.nono__eye \{[\s\S]{0,900}?clip-path: none;/, 'the bars are not cut at the two crossing points');
+});
+
+test('a failed reply stays still where motion is off, or Nono is quiet', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.nono\[data-mood='oops'\] \.nono__eye::before,\s*\.nono\[data-mood='oops'\] \.nono__eye::after \{ animation: none; \}\s*\}/, 'the crosses stay with reduced motion');
+  assert.match(css, /\[data-motion='reduced'\] \.nono\[data-mood='oops'\] \.nono__eye::before,[\s\S]{0,200}\.nono\[data-quiet\] .*animation: none;/, 'the app switch and the person\'s quiet stop it too');
 });
 
 test('a failed reply wins over a mood, and turns the eyes to the danger colour', () => {
@@ -751,4 +849,37 @@ test('the lids rest after 75 s of nothing, blink slowly while asleep, and lift o
     await advance(5_000);
     assert.equal(asleep(), false, 'and the clock starts over from that gesture');
   });
+});
+
+/* The z's are what says the resting lids are a nap and not a fault. They are
+   decoration on a face whose button already has a name, so they are hidden from
+   the reader, and they go with the lids the moment someone comes back. */
+test('asleep, three z\u2019s rise from the corner, and the first gesture puts them away', async () => {
+  await withLiveNono(async ({ w, advance, render, face }) => {
+    await render({});
+    const zzz = () => face().querySelector('.nono__zzz');
+
+    assert.equal(zzz(), null, 'an awake face says nothing about sleep');
+    await advance(76_000);
+    assert.ok(zzz(), 'the z\u2019s arrive with the resting lids');
+    assert.equal(zzz().getAttribute('aria-hidden'), 'true', 'the glyph is decoration, not a second name for the button');
+    assert.equal(zzz().querySelectorAll('span').length, 3, 'three z\u2019s, each with its own turn');
+
+    /* A streaming reply is company: the face works while an answer arrives, so
+       the nap waits for it to end rather than letting the z\u2019s run under a
+       reply. */
+    await render({ streaming: true });
+    assert.equal(zzz(), null, 'a reply arriving takes the z\u2019s away');
+    await render({ streaming: false });
+
+    await flush(() => { w.dispatchEvent(new w.Event('pointermove')); });
+    assert.equal(zzz(), null, 'waking takes them away with the lids');
+  });
+});
+
+test('the z\u2019s stay still with motion reduced, and only rise where motion is allowed', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  assert.match(css, /\.nono__zzz > span \{\s*position: absolute;[\s\S]*?opacity: \.72;/, 'the static diagonal is the base rule');
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*:root:not\(\[data-motion='reduced'\]\) \.nono__zzz > span \{[\s\S]*?animation: nono-zzz/, 'the rising sits behind the one gate both doors to less motion share');
+  assert.equal((css.match(/\.nono__zzz > span \{/g) ?? []).length, 2, 'a base rule and one override, nothing repeated');
 });

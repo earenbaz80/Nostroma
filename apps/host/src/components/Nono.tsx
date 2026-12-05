@@ -8,7 +8,8 @@ import { Icon } from './ui';
 
 /**
  * Nono, the assistant: two narrow rectangles that say what the app is doing and
- * hand over one tip at a time.
+ * hand over one tip at a time — and, when a reply failed, two red crosses,
+ * squared out of those slits so the bars can cross them.
  *
  * Each eye is its own pupil: it travels up, down and to the sides towards what
  * is worth looking at, and drifts to a new corner now and then when nothing is,
@@ -19,9 +20,12 @@ import { Icon } from './ui';
  * metronome: one lid most of the time, a pair now and then, a slow one once in a
  * while, and the wait between them drifting from short to long. It
  * can be dragged off its corner, and the
- * place it is left is remembered. With motion reduced the eyes stop travelling
- * and the lid blinks as a fade instead of a squash — a face that never blinks
- * reads as broken — and only the person's own Quiet switch stops the blink.
+ * place it is left is remembered. When nothing has been said, answered or
+ * touched for a while the lids rest and three z's drift up from the corner, so
+ * a quiet screen says why the face is quiet. With motion reduced the eyes stop
+ * travelling and the lid blinks as a fade instead of a squash — a face that
+ * never blinks reads as broken — and only the person's own Quiet switch stops
+ * the blink.
  */
 const tips = () => [
   tr('Run a shell block from an answer in the Workbench terminal, instead of copying it.'),
@@ -208,6 +212,17 @@ export function eyeShift(gx: number, gy: number, weight = 1) {
   return { x: clamp((gx / 3) * 5.2 * weight, 5.2), y: clamp((gy / 5) * 6.4 * weight, 6.4) };
 }
 
+/**
+ * How the pair leans for a look from `gaze()`, in degrees of CSS `rotate`: the
+ * eye on the side of what it looks at rises, so the face tips towards it. A
+ * point on the right is a negative angle (the right eye up), a point on the left
+ * a positive one; `weight` takes as much of it as the travel does.
+ */
+export function leanTilt(lookX: number, weight = 1) {
+  const clamp = (value: number) => Math.max(-16, Math.min(16, value));
+  return Number(clamp((lookX / 3) * -16 * weight).toFixed(2));
+}
+
 /** The eight ways a glance can go, so up, down and both sides all happen. */
 const GLANCES: [number, number][] = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
 const GLANCE_MAX = GLANCES.length - 1;
@@ -308,6 +323,16 @@ export function pairSettles(lastIdleAt: number, at: number, settle = PAIR_SETTLE
   /* A clock that stepped backwards says nothing about a blink having just
      happened, so the event draws its own pair rather than lose the word. */
   return lastIdleAt > 0 && since >= 0 && since < settle;
+}
+
+/**
+ * Which side of the conversation Nono is on, from `gap` = the chat's centre minus
+ * its own: "right" when the chat lies to its left (the usual corner), and
+ * "left" when it is placed the other side. The curious expression mirrors
+ * with it: the eye away from the conversation is the one that narrows.
+ */
+export function sideOf(gap: number): 'left' | 'right' {
+  return gap < 0 ? 'right' : 'left';
 }
 
 /** What Nono looks at, in order: the composer while typing, a new message, the project, then the pointer. */
@@ -481,6 +506,11 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const hold = useRef<number | null>(null);
   const held = useRef<'message' | 'project' | null>(null);
   const holdPoint = useRef<{ x: number; y: number } | null>(null);
+  /* The chat panel, kept once it is found: the side of the conversation is a
+     property of where the face sits, so it is read on mount and after a drag,
+     never on a pointer move, and the attribute is written only when it changes. */
+  const chatPane = useRef<HTMLElement | null>(null);
+  const sideNow = useRef<'left' | 'right' | null>(null);
   const lastPointerAt = useRef(0);
   /* The last time the person was here, in any way: a gesture, a message, an answer. */
   const lastTouch = useRef(Date.now());
@@ -502,6 +532,10 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const seenMessage = useRef(lastMessage);
   const seenWorkspace = useRef(workspace);
   const wasStreaming = useRef(streaming);
+  /* The reply in flight, read by the sleep watch a second at a time: a face that
+     is working is awake, whatever the pointer has been doing. */
+  const streamingNow = useRef(streaming);
+  streamingNow.current = streaming;
 
   /* Everything a cue is drawn from, read where it lives: the store for the
      conversation, the queue and the engine, the sandbox bridge for the Workbench
@@ -671,7 +705,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     for (const name of gestures) window.addEventListener(name, here, { passive: true });
     const watch = () => {
       if (stopped || !live.current) return;
-      const sleep = sleepsAt(lastTouch.current, Date.now());
+      const sleep = !streamingNow.current && sleepsAt(lastTouch.current, Date.now());
       if (sleep !== asleepNow.current) {
         asleepNow.current = sleep;
         setAsleep(sleep);
@@ -780,18 +814,29 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      target (a new message, the project), then the pointer. A hold expires on its
      own and gives the eyes back to wherever the pointer is. */
   useEffect(() => {
+    /* Where the face sits is read once here, on mount, and again when a drag
+       ends: a look from the pointer says nothing about the side, so it does not
+       query the chat on every move. */
+    readSide();
     const aim = (x: number, y: number) => {
       const el = face.current;
       if (!el || quiet) return;
       const box = el.getBoundingClientRect();
-      const look = gaze(x - (box.left + box.width / 2), y - (box.top + box.height / 2));
+      const centerX = box.left + box.width / 2;
+      const look = gaze(x - centerX, y - (box.top + box.height / 2));
       /* The eye is its own pupil: it travels inside the place it holds, and the
          pair leans a little towards what it is looking at. Typing leans further. */
       const weight = typing.current ? 1 : 0.82;
       const shift = eyeShift(look.x, look.y, weight);
       aimToken.current += 1;
       setLook(shift.x, shift.y);
-      root.current?.style.setProperty('--nono-tilt', `${((look.x / 3) * 16 * weight).toFixed(2)}deg`);
+      /* The lean is written twice, the same amount: `--nono-tilt` keeps its
+         sign, for the moods that lean with the look, and `--nono-lean` is the
+         amount alone, because the curious expression leans with the side the
+         narrowed eye already follows (see nono.css). */
+      const tilt = leanTilt(look.x, weight);
+      root.current?.style.setProperty('--nono-tilt', `${tilt}deg`);
+      root.current?.style.setProperty('--nono-lean', `${Math.abs(tilt)}deg`);
       root.current?.style.setProperty('--nono-rise', `${((look.y / 5) * 2.2 * weight).toFixed(2)}px`);
     };
     const atChat = () => {
@@ -913,6 +958,27 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     winkOnce();
   }
 
+  /* Which side of the conversation Nono is on, from the chat's centre and its
+     own. The panel is kept once it is found, and the attribute is written only
+     when the side changes, so a run of pointer moves writes nothing. */
+  function readSide() {
+    const el = face.current;
+    let pane = chatPane.current;
+    if (!pane || !pane.isConnected) {
+      const found = document.querySelector('.chat');
+      if (!found) return;
+      pane = found as HTMLElement;
+      chatPane.current = pane;
+    }
+    if (!el || !root.current) return;
+    const box = el.getBoundingClientRect();
+    const chat = pane.getBoundingClientRect();
+    const side = sideOf(chat.left + chat.width / 2 - (box.left + box.width / 2));
+    if (side === sideNow.current) return;
+    sideNow.current = side;
+    root.current.dataset.side = side;
+  }
+
   function startDrag(event: React.PointerEvent<HTMLButtonElement>) {
     if (event.button !== 0) return;
     const el = face.current;
@@ -945,6 +1011,8 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     if (!current || current.id !== event.pointerId) return;
     drag.current = null;
     face.current?.releasePointerCapture?.(event.pointerId);
+    /* The drag moved the face: the side it now sits on is read again. */
+    readSide();
     if (!current.moved) return;
     dragged.current = true;
     blinkTwice();
@@ -1034,6 +1102,9 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     ref={root}
     style={{ transform: `translate(${shift.x}px, calc(-50% + ${shift.y}px))` } as CSSProperties}
   >
+    {asleep && !streaming && shown === null ? <span className="nono__zzz" aria-hidden="true">
+      <span>z</span><span>z</span><span>z</span>
+    </span> : null}
     <button
       type="button"
       ref={face}

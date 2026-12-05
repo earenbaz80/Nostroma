@@ -241,19 +241,29 @@ try {
       }),
   );
 
-  /* The breathing while a reply streams, and the pulse when one fails, carry
-     state rather than decoration: they run, and they stop when motion is
-     reduced. Nothing else on Nono loops. */
+  /* The breathing while a reply streams, and the two crosses when one fails,
+     carry state rather than decoration: they run, and they stop when motion is
+     reduced. The crosses live on the eye's pseudos, which a selector of
+     elements never sees, so they are read by their pseudo. Nothing else on
+     Nono loops. */
   async function nonoMotion() {
+    const readNono = (page) =>
+      page.evaluate(() => {
+        const eyes = getComputedStyle(document.querySelector('[data-nono-state="thinking"] .nono__eyes')).animationName;
+        const eye = document.querySelector('[data-nono-state="oops"] .nono__eye');
+        const crosses = eye ? getComputedStyle(eye, '::before').animationName : null;
+        return `${eyes} / ${crosses}`;
+      });
     const moving = await openNonoStage(browser, BASE, 'light');
-    const running = await moving.evaluate(() => getComputedStyle(document.querySelector('[data-nono-state="thinking"] .nono__eyes')).animationName);
+    const running = await readNono(moving);
     await moving.close();
     const still = await openNonoStage(browser, BASE, 'light', { reducedMotion: true });
-    const stopped = await still.evaluate(() => getComputedStyle(document.querySelector('[data-nono-state="thinking"] .nono__eyes')).animationName);
+    const stopped = await readNono(still);
     await still.close();
-    console.log(`  Nono: breathing "${running}" while it streams, "${stopped}" with motion reduced`);
-    if (running === 'none') failures.push('nono: the breathing does not run while a reply streams');
-    if (stopped !== 'none') failures.push('nono: the breathing still runs when motion is reduced');
+    console.log(`  Nono: breathing "${running}" while it streams and fails, "${stopped}" with motion reduced`);
+    if (!running.startsWith('nono-think')) failures.push('nono: the breathing does not run while a reply streams');
+    if (!running.endsWith('nono-oops-breathe')) failures.push('nono: the crosses do not breathe after a failed reply');
+    if (stopped !== 'none / none') failures.push('nono: the breathing still runs when motion is reduced');
   }
   await nonoMotion();
 
@@ -285,12 +295,20 @@ try {
       await page.waitForTimeout(1200);
     }
     const out = await page.evaluate(() => {
-      const loops = [...document.querySelectorAll('*')].filter((el) => {
-        const cs = getComputedStyle(el);
-        if (!cs.animationIterationCount.split(',').some((v) => v.trim() === 'infinite')) return false;
-        const r = el.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden';
-      });
+      /* An element's own animation, and the two a pseudo-element can carry:
+         the crosses on Nono's eyes breathe on the eye's pseudos, and a
+         selector of elements would never see them. The owner is the element
+         either way, so a loop the stylesheet puts on a pseudo still counts
+         against the place that pseudo is drawn in. */
+      const loops = [];
+      for (const el of document.querySelectorAll('*')) {
+        for (const pseudo of [null, '::before', '::after']) {
+          const cs = getComputedStyle(el, pseudo);
+          if (!cs.animationIterationCount.split(',').some((v) => v.trim() === 'infinite')) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && cs.visibility !== 'hidden') loops.push(el);
+        }
+      }
       const regions = new Map();
       for (const el of loops) {
         const region =

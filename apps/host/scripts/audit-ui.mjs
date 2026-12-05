@@ -84,6 +84,10 @@ const INFINITE_OK = new Set([
   'st-ripple', // "ready" ring, first run only
   'st-loop-dots', // the working signal (LoopDots), shown only while a turn runs
   'st-breathe', // a chat that is still working: the halo and the row's edge
+  'nono-think', // Nono: the breath while a reply streams
+  'nono-think-ring', // Nono: that breath, seen on the light theme's rim
+  'nono-oops-breathe', // Nono: the two crosses breathing after a failed reply
+  'nono-zzz', // Nono asleep: one z drifts up and out before the next
 ]);
 
 /** Layout properties that must never be transitioned (they thrash layout). */
@@ -294,7 +298,7 @@ function scanStylesheet(file, css) {
       }
     }
     if (prop === 'animation' || prop === 'animation-name') {
-      const name = value.match(/^(st-[a-z-]+)/)?.[1];
+      const name = value.match(/^(st-[a-z-]+|nono-[a-z-]+)/)?.[1];
       const infinite = /infinite/.test(value);
       if (infinite && name && !INFINITE_OK.has(name)) {
         fail(file, n, `looping animation "${name}" is not on the allowlist — nothing loops while idle`);
