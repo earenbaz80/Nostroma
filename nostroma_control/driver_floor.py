@@ -1,13 +1,13 @@
 """The oldest NVIDIA driver the CUDA 12 engine package runs on, taken from the package's own metadata (#4247, #4188).
 
 Setup used to say "the CUDA 12 engine works from driver 528 (525 on Linux)", a number copied from NVIDIA's minor-version-compatibility table,
-while the signed feed's cuda12 packages (built with CUDA 12.9) carry `min_driver` 575.51 / 576.02 and `nostroma update` refuses them below
-that: a PC on driver 556 was told its engine would work and then told the feed had no engine for it. The floor is now read from
-the package that would run:
+while the signed feed's cuda12 packages (built with CUDA 12.9) carry `min_driver` 575.51 on Linux and 576.02 on
+Windows, and `nostroma update` refuses them below that: a PC on driver 556 was told its engine would work and then told
+the feed had no engine for it. The floor is now read from the package that would run:
 
 1. an installed cuda12 package of this platform (the components folder, setup's own engine-feed folder): its manifest's `min_driver`;
 2. else the signed feed (best effort, a few seconds, never an error): the newest cuda12 package of this platform;
-3. else FALLBACK, the figure the shipped packages carry today (packaging/ENGINE-COMPONENT.md).
+3. else FALLBACK, the figure the Linux cuda12 row of packaging/ENGINE-COMPONENT.md carries today (575.51).
 
 Nothing here refuses anything: the callers say the number, and say where it came from.
 """
@@ -16,7 +16,8 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
-#: What the cuda12 packages carry (packaging/ENGINE-COMPONENT.md: min_driver nvidia 575.51). Only used when no package or feed can be read.
+#: What the Linux cuda12 packages carry (packaging/ENGINE-COMPONENT.md, the `linux-x86_64` row: 575.51; Windows
+#: carries 576.02). The fallback takes the Linux figure; only used when no package or feed can be read.
 FALLBACK = "575.51"
 VARIANT = "cuda12"
 FEED_SECONDS = 10.0
