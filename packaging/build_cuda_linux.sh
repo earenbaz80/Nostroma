@@ -37,10 +37,17 @@ ggml=""; [ -z "${NOSTROMA_GGML_DIR:-}" ] || ggml="-DNOSTROMA_GGML_DIR=$NOSTROMA_
 . "$repo/packaging/shape_build.sh"; shape_setup "$repo"
 # NOSTROMA_CMAKE_EXTRA: more configure arguments for the engine build, e.g. the model shape of a new family:
 #   NOSTROMA_CMAKE_EXTRA="-DNOSTROMA_GEOMETRY_FILE=/abs/path/geometry.hpp"   (or -DNOSTROMA_GEOMETRY=<name>)
+# The engine links the CUDA runtime statically by default (CMake's default), so the package carries no libcudart file.
+# NOSTROMA_CUDA_RUNTIME_SHARED=1 links it shared instead: libcudart.so.13 (cuda13) or libcudart.so.12 (cuda12) is
+# then a DT_NEEDED entry and packaging/collect_libs.py copies it with the other libraries. That variant is for measuring
+# the shared runtime; Windows has no cudart DLL to load (nvcc's default there is hybrid), and nostroma_kq keeps Static.
+cudart=""
+[ -z "${NOSTROMA_CUDA_RUNTIME_SHARED:-}" ] || cudart="-DCMAKE_CUDA_RUNTIME_LIBRARY=Shared"
 # shellcheck disable=SC2086
 cmake -G Ninja -S . -B "$build" -DCMAKE_BUILD_TYPE=Release -DNOSTROMA_ENABLE_CUDA=ON -DNOSTROMA_BUILD_TESTS=OFF \
     -DNOSTROMA_EXPERIMENTAL_SM60=$sm60 -DNOSTROMA_NATIVE_EXPERTS=ON -DNOSTROMA_PORTABLE=ON -DNOSTROMA_Q6K_EXPERTS=ON -DNOSTROMA_MMQ_KQUANTS=ON \
-    -DNOSTROMA_MMQ=OFF "-DCMAKE_CUDA_ARCHITECTURES=${real};${last}-virtual" $ggml ${NOSTROMA_CMAKE_EXTRA:-} $shape_cmake
+    -DNOSTROMA_MMQ=OFF "-DCMAKE_CUDA_ARCHITECTURES=${real};${last}-virtual" $cudart \
+    $ggml ${NOSTROMA_CMAKE_EXTRA:-} $shape_cmake
 # without llama.cpp's MMQ (named here: a build folder configured before keeps ON in its cache); nostroma_kq (libnostroma_kq.so) exists only
 # in a build with it: NOSTROMA_CMAKE_EXTRA=-DNOSTROMA_MMQ=ON packages the old path (A/B)
 . "$repo/packaging/engine_targets.sh"
