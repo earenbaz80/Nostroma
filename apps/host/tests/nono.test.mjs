@@ -552,6 +552,27 @@ test('the curious lean and the narrowed eye point at the same side of the conver
   assert.match(aim, /--nono-tilt', `\$\{tilt\}deg`/, 'and the other moods keep the signed lean');
 });
 
+test('every line of the Nono settings is translated, and the pointer tip has its own', () => {
+  const root = resolve(import.meta.dirname, '..');
+  const tsx = readFileSync(resolve(root, 'src', 'components', 'NonoSettings.tsx'), 'utf8');
+  const read = (lang) => JSON.parse(readFileSync(resolve(root, 'src', 'locales', `${lang}.json`), 'utf8'));
+  const english = read('en');
+  const ids = new Map(Object.entries(english).map(([id, text]) => [text, id]));
+  /* Adding words to a sentence gives it a text no key holds, so it shows in
+     English in the other eight languages; a new line needs a key of its own. */
+  for (const [, line] of tsx.matchAll(/tr\('([^']+)'\)/g)) {
+    const id = ids.get(line);
+    assert.ok(id, `"${line}" has a key in en.json`);
+    for (const lang of ['zh', 'ja', 'de', 'fr', 'es', 'ru', 'pt', 'ko']) {
+      assert.ok(read(lang)[id], `"${line}" is translated (${lang})`);
+    }
+  }
+  /* The section keeps the key it already had, and the pointer tip is its own
+     line: the sentence that was translated is not extended in place. */
+  assert.match(tsx, /tr\('Nono changes its eyes with what the chat is doing\. This is every face it can make\.'\)/, 'the section keeps its key');
+  assert.match(tsx, /tr\('Point at an expression to watch it move\.'\)/, 'and the pointer tip is its own line');
+});
+
 test('the settings catalogue moves the expression the pointer is on, and no other', () => {
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
   /* One loop at a time: seven faces breathing at once would read as a fault,
