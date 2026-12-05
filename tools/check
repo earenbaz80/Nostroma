@@ -15,7 +15,8 @@ Runs, each in its own step with its own timeout, in a scratch folder (build tree
   host-flows      apps/host: builds, then runs actionerror against a real-engine host (the flow the example
                   engine skips, so its banner checks only run where they can fail)
   snapshot        pytest tests/snapshot (the config snapshot of the four entry points; needs Node 24)
-  docs            local links in the current pages (tools/check_links.py), the release manifest, the capability table and the bench results index (--check)
+  docs            local links in the current pages (tools/check_links.py), the release manifest, the capability table
+                  and the bench results index (--check), ENGINE-COMPONENT.md's rows against each BUILD.json
   audit           tools/audit_pending.py: the pending audit, one row per check (a FALLA fails this step; an AVISO or an INFO is listed with its reason and is not a pass)
 
 Prints one table: passed / failed / skipped / not run, per step, with the reason for every skip and every "not run".
@@ -422,13 +423,16 @@ def step_host_flows(ctx):
 
 
 def step_docs(ctx):
-    """The documentation checks that need no tools but Python: links, release manifest, capability table, bench index, settings register, the vendored ggml manifest."""
+    """The documentation checks that need no tools but Python: links, release manifest, capability table, bench index,
+    settings register, speed tables, the package table of ENGINE-COMPONENT.md (its rows against each package's
+    BUILD.json) and the vendored ggml manifest."""
     r = Result("docs")
     log = ctx.scratch.path("docs.log")
     r.log = log
     for label, script, args in (("links", "check_links.py", ()), ("release manifest", "release_manifest.py", ("--check",)),
                                 ("capability table", "capability_table.py", ("--check",)), ("bench results index", "bench_results_index.py", ("--check",)), ("settings register", "settings_register.py", ("--check",)),
                                 ("speed tables", "speed_tables.py", ("--check",)),
+                                ("engine component table (rows against BUILD.json)", "check_engine_component.py", ()),
                                 ("vendored ggml and gguf-py (third_party/nostroma-ggml, nostroma-gguf-py)", "check_vendored.py", ())):
         path = os.path.join(ROOT, "tools", script)
         if not os.path.exists(path):
