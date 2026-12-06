@@ -397,6 +397,50 @@
 .nono[data-mood='done'] .nono__eye:first-child { rotate: 45deg; }
 .nono[data-mood='done'] .nono__eye:last-child { rotate: -45deg; }
 
+/* Happy arrives with a bounce: the pair lifts once and settles, so the squint
+   is a greeting and not only a pose. It is a moment, not a loop — one bounce
+   when the face reaches the mood, and the pair is still after — so a screen
+   with the pointer parked on it does not keep moving. `transform` is the free
+   property on the pair (a look owns `translate`, the lean owns `rotate`, a
+   blink owns `scale`), the one the read already turns, so the rise of the
+   gaze and the eye's own travel stay exactly where they were. The gates below
+   stop it with less motion, with the app's switch on Reduced, and with Quiet,
+   the same way the other moments are stopped. */
+@keyframes nono-happy-bounce {
+  0%, 100% { transform: translateY(0); }
+  28% { transform: translateY(-3.5px); }
+  52% { transform: translateY(1.2px); }
+  72% { transform: translateY(-1.2px); }
+  88% { transform: translateY(.4px); }
+}
+.nono[data-mood='happy'] .nono__eyes { animation: nono-happy-bounce var(--ns-t-choreo) var(--ns-ease) 1; }
+
+/* The catalogue is still: a resting tile shows the pose and no moment, so the
+   bounce is a thing the pointer (or a tap, which has no hover) asks for, the
+   way the wink is. One bounce, never a loop: the gallery reads one iteration,
+   and the tile that keeps the pointer is still after it. */
+.nono-settings__expression .nono[data-mood='happy'] .nono__eyes { animation: none; }
+.nono-settings__expression:hover .nono[data-mood='happy'] .nono__eyes,
+.nono-settings__expression[data-look] .nono[data-mood='happy'] .nono__eyes {
+  animation: nono-happy-bounce var(--ns-t-choreo) var(--ns-ease) 1;
+}
+
+/* The three doors the other moments answer to, and each one has to weigh as
+   much as the rule it stops: the live face is three class-level parts, so the
+   gates name the mood too. Settings → Motion → Full is the person's own answer
+   and wins over the system's, which is why the first door steps aside for it. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .nono[data-mood='happy'] .nono__eyes,
+  :root:not([data-motion='full']) .nono-settings__expression:hover .nono[data-mood='happy'] .nono__eyes,
+  :root:not([data-motion='full']) .nono-settings__expression[data-look] .nono[data-mood='happy'] .nono__eyes {
+    animation: none;
+  }
+}
+[data-motion='reduced'] .nono[data-mood='happy'] .nono__eyes,
+[data-motion='reduced'] .nono-settings__expression:hover .nono[data-mood='happy'] .nono__eyes,
+[data-motion='reduced'] .nono-settings__expression[data-look] .nono[data-mood='happy'] .nono__eyes { animation: none; }
+.nono[data-quiet][data-mood='happy'] .nono__eyes { animation: none; }
+
 /* The last reply failed: the two eyes turn into two red crosses that breathe,
    the one expression that is not made of the accent colour. Each cross is drawn
    by two bars on its eye rather than by a box of its own, so the pair keeps its

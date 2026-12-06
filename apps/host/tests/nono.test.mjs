@@ -838,6 +838,29 @@ test('an answer that came all right turns the eyes into a green check', () => {
   assert.match(crt, /--nono-done: #34d399;/, 'and its dark page');
 });
 
+test('a happy face arrives with one bounce, and every lesser-motion door stops it', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  /* The bounce is a greeting, not a loop: one iteration, on the pair's free
+     property (`transform`), because a look owns `translate`, the lean owns
+     `rotate` and a blink owns `scale`. Its length is the choreo token, so the
+     app's own reduced-motion scale collapses it as it does the read. */
+  const live = css.match(/\n\.nono\[data-mood='happy'\] \.nono__eyes \{ animation: nono-happy-bounce ([^;]+); \}/)?.[1] ?? '';
+  assert.ok(live, 'the happy pair has its bounce');
+  assert.match(live, /var\(--ns-t-choreo\)/, 'the bounce keeps the choreo token, so a lesser-motion page collapses it');
+  assert.match(live, / 1$/, 'the bounce is one iteration, never a loop');
+  const frames = css.match(/@keyframes nono-happy-bounce \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  assert.match(frames, /0%, 100% \{ transform: translateY\(0\); \}/, 'the pair comes back to where it was');
+  assert.doesNotMatch(frames, /translate:/, 'the bounce never takes the look’s own `translate`');
+  /* The catalogue is still at rest: the bounce is asked for by the pointer or
+     the tap, and the resting tile declares none. */
+  assert.match(css, /\.nono-settings__expression \.nono\[data-mood='happy'\] \.nono__eyes \{ animation: none; \}/, 'the resting catalogue tile does not bounce');
+  for (const gate of [
+    /:root:not\(\[data-motion='full'\]\) \.nono\[data-mood='happy'\] \.nono__eyes/,
+    /\[data-motion='reduced'\] \.nono\[data-mood='happy'\] \.nono__eyes/,
+    /\.nono\[data-quiet\]\[data-mood='happy'\] \.nono__eyes/,
+  ]) assert.match(css, gate, `a lesser-motion door stops the bounce (${gate})`);
+});
+
 test('the happy blue is a token of its own, sky in every palette', () => {
   /* Both palettes, both themes: the token is declared beside `--ns-info` and is
      the same sky blue in the kit. The CRT light page is cream, so its info is
