@@ -795,6 +795,26 @@ test('a happy reply turns the eyes into two triangles in the blue', () => {
   assert.match(happy, /clip-path: polygon\(50% 0%, 100% 100%, 0% 100%\);/, 'the eye is a triangle, point up');
 });
 
+test('an answer that came all right turns the eyes into a green check', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  /* The sign is the two eyes rotated a quarter past upright each, meeting at the
+     bottom, so the pair draws a check where it already sits. The green is a
+     token of its own, never the palette's amber accent: on the light CRT theme
+     the accent is amber, and the check would read as a warning. */
+  const done = css.match(/\.nono\[data-mood='done'\] \.nono__eye \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  assert.ok(done, 'the done eye has a rule');
+  assert.match(done, /background: var\(--nono-done, var\(--ns-accent\)\);/, 'the sign is the green, with the accent only as a fallback');
+  assert.doesNotMatch(done, /background: var\(--ns-accent\);/, 'the amber accent never paints the check');
+  assert.match(css, /\.nono\[data-mood='done'\] \.nono__eye:first-child \{ rotate: 45deg; \}/, 'the left eye turns to the short stroke');
+  assert.match(css, /\.nono\[data-mood='done'\] \.nono__eye:last-child \{ rotate: -45deg; \}/, 'and the right one to the long stroke');
+  const kit = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'kit', 'tokens.css'), 'utf8');
+  const crt = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nostroma-crt.css'), 'utf8');
+  assert.match(kit, /--nono-done:#12854a;/, 'the kit’s light theme paints it green');
+  assert.match(kit, /--nono-done:#34d399;/, 'and its dark theme');
+  assert.match(crt, /--nono-done: #12854a;/, 'the CRT’s cream page too');
+  assert.match(crt, /--nono-done: #34d399;/, 'and its dark page');
+});
+
 test('the happy blue is a token of its own, sky in every palette', () => {
   /* Both palettes, both themes: the token is declared beside `--ns-info` and is
      the same sky blue in the kit. The CRT light page is cream, so its info is
