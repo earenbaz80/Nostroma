@@ -62,7 +62,15 @@
      is the 40% below: the shadow was measured in both themes at 2.36:1 over the
      light page (#f3e8d2) and 3.31:1 over the dark one (#0b0803), so the face
      lifts off either background while the rim stays the boundary. */
-  filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--ns-ink) 40%, transparent));
+  /* The pair also carries a faint bloom of its own light. The eye is white in
+     both themes, so this reads on the dark page and nearly vanishes on the
+     cream, where the ink shadow already lifts the face; it stays a little
+     glow, not a state. The offer's 6px halo is the state on top of it, and it
+     still reads as one because this stays weak. Painted in the same filter,
+     after the eye's clip, so it follows the two eyes and the ring beside them. */
+  filter:
+    drop-shadow(0 1px 2px color-mix(in srgb, var(--ns-ink) 40%, transparent))
+    drop-shadow(0 0 3px color-mix(in srgb, var(--nono-eye, var(--ns-white)) 40%, transparent));
   rotate: var(--nono-tilt, 0deg);
   translate: 0 var(--nono-rise, 0px);
   /* The lean travels on the same clock as the eye's own travel (80ms linear):
