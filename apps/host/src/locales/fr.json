@@ -3724,5 +3724,9 @@
   "s9387": "Lancez l’audit général avant de committer, pour voir ce qui a changé.",
   "s9389": "Le contexte est presque plein. /compact résume les anciens messages.",
   "s9390": "Écriture",
-  "s9391": "Une étape écrit un fichier : les yeux se rétrécissent et un œil tique deux fois."
+  "s9391": "Une étape écrit un fichier : les yeux se rétrécissent et un œil tique deux fois.",
+  "s9392": "Ouvrez un dossier de projet pour voir ici son AGENTS.md ou CLAUDE.md.",
+  "s9393": "Trouvé : {0}.",
+  "s9394": "Ce projet n’a pas d’AGENTS.md ni de CLAUDE.md.",
+  "s9395": "Seuls les 64 premiers Ko de {0} sont lus."
 }

@@ -3724,5 +3724,9 @@
   "s9387": "Führe vor dem Commit die allgemeine Prüfung aus, um zu sehen, was sich geändert hat.",
   "s9389": "Der Kontext ist fast voll. /compact fasst die älteren Nachrichten zusammen.",
   "s9390": "Schreiben",
-  "s9391": "Ein Schritt schreibt eine Datei: Das Paar wird schmal und ein Auge tickt zweimal."
+  "s9391": "Ein Schritt schreibt eine Datei: Das Paar wird schmal und ein Auge tickt zweimal.",
+  "s9392": "Öffne einen Projektordner, um hier seine AGENTS.md oder CLAUDE.md zu sehen.",
+  "s9393": "Gefunden: {0}.",
+  "s9394": "Dieses Projekt hat keine AGENTS.md oder CLAUDE.md.",
+  "s9395": "Es werden nur die ersten 64 KB von {0} gelesen."
 }

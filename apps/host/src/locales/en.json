@@ -3724,5 +3724,9 @@
   "s9387": "Run the general audit before you commit, to see what changed.",
   "s9389": "The context is almost full. /compact summarises the older messages.",
   "s9390": "Writing",
-  "s9391": "A step writes a file: the pair narrows and one eye ticks twice."
+  "s9391": "A step writes a file: the pair narrows and one eye ticks twice.",
+  "s9392": "Open a project folder to see its AGENTS.md or CLAUDE.md here.",
+  "s9393": "Found {0}.",
+  "s9394": "No AGENTS.md or CLAUDE.md in this project.",
+  "s9395": "Only the first 64 KB of {0} is read."
 }

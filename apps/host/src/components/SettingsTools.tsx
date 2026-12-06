@@ -10,6 +10,7 @@ import { api, streamPost } from '../lib/client';
 import { pushToast, useStore } from '../lib/store';
 import { Btn, Dialog, ErrorNotice, Field, Icon, Select } from './ui';
 import { Help } from './Help';
+import { fileSize } from '../lib/format';
 import { DISCOVER_SERVERS } from '../lib/discover-catalog';
 import type { DiscoverServer } from '../lib/discover-catalog';
 
@@ -59,6 +60,12 @@ export interface ToolsState {
   checksAfterEdit: boolean;
   browser: { enabled: boolean; found: boolean; name: string | null; onlyIn: string | null; missing?: 'component' };
   custom: CustomTool[];
+}
+
+/** What the host found in the project folder for the instructions switch: the files and their sizes, never their text. */
+interface InstructionsFound {
+  folder: string | null;
+  files: { name: string; bytes: number; clipped: boolean }[];
 }
 
 interface FirstRunResult { folder: string; before: string; after: string; changed: boolean; tools: string[]; text: string }
@@ -153,6 +160,7 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
   const [firstRunPending, setFirstRunPending] = useState<FirstRunApproval | null>(null);
   const [firstRunError, setFirstRunError] = useState('');
   const [firstRunBusy, setFirstRunBusy] = useState(false);
+  const [instructions, setInstructions] = useState<InstructionsFound | null>(null);
 
   async function tryAgent() {
     if (preview) return;
@@ -222,6 +230,21 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
   /* A workspace removed while this panel is open has already cleared its tools in the host;
      read them again instead of keeping rows that point at the old id. */
   useEffect(() => { if (!preview) void load(); }, [preview, workspaces.length]);
+  /* What the instructions switch would read from the project this chat has open:
+     the files and their sizes, never their text. */
+  useEffect(() => {
+    if (preview) return;
+    let live = true;
+    void (async () => {
+      try {
+        const found = activeWorkspace
+          ? await api.get<InstructionsFound>(`/api/agent/instructions?workspace=${encodeURIComponent(activeWorkspace)}`)
+          : { folder: null, files: [] };
+        if (live) setInstructions(found);
+      } catch { if (live) setInstructions(null); }
+    })();
+    return () => { live = false; };
+  }, [preview, activeWorkspace]);
   async function save(change: Record<string, unknown>) {
     if (preview) return;
     setBusy(true);
@@ -389,6 +412,13 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
         <Field label={tr('Read the project’s own instructions')} hint={tr('The assistant reads AGENTS.md and CLAUDE.md from the project folder, up to 64 KB. It reads them only in that folder, never in a chat outside a project.')}>
           <button className="st-toggle" role="switch" aria-checked={state.projectInstructions} aria-label={tr('Read the project’s own instructions')} disabled={busy} onClick={() => void save({ projectInstructions: !state.projectInstructions })} />
         </Field>
+        {instructions ? <p className="small muted" data-project-instructions>
+          {instructions.folder
+            ? instructions.files.length
+              ? <>{tr('Found {0}.', [instructions.files.map(f => `${f.name} (${fileSize(f.bytes / 1024)})`).join(', ')])}{instructions.files.some(f => f.clipped) ? ` ${tr('Only the first 64 KB of {0} is read.', [instructions.files.filter(f => f.clipped).map(f => f.name).join(', ')])}` : null}</>
+              : tr('No AGENTS.md or CLAUDE.md in this project.')
+            : tr('Open a project folder to see its AGENTS.md or CLAUDE.md here.')}
+        </p> : null}
       </Collapse>
     </section>
 

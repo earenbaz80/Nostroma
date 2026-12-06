@@ -51,6 +51,17 @@ export const AGENT_PROMPT = [
 ].join('\n\n');
 
 /**
+ * The line Settings -> Tools -> Project checks adds to the prompt when the person
+ * turned it on: the agent runs the checks the project already defines after it
+ * changes a file, and says what happened. It names no command, because the app
+ * does not know the project's scripts until it has the folder, and a wrong command
+ * would be worse than the project's own; the project's instructions name it when
+ * it is not the usual one. The run still goes through the shell tool, so in Manual
+ * mode the gate asks before it runs, like every other command.
+ */
+export const CHECKS_AFTER_EDIT = 'After you change a file, run the checks the project already defines with the shell tool: the check or test script in its package.json, or the command its instructions name. Report the exit code and the first lines that matter, and say plainly what failed.';
+
+/**
  * The one sentence that says which computer this is. The Harness's own runtime context is off (see `includeRuntimeContext` below), so without it
  * a model on Windows spent its first steps on `ls`, `uname` and `wc` before trying PowerShell commands (and some ran out of steps first).
  */
@@ -72,10 +83,11 @@ export function agentPromptFor(platform = process.platform) {
  * @param {{platform?: string, search?: boolean, off?: Set<string>, skillsDir?: string|null, compaction?: Array, projectInstructions?: boolean}} [options]
  * @returns {object} the `config` of the `preset-standard` row
  */
-export function standardPreset({ platform = process.platform, search = false, off = new Set(), skillsDir = null, compaction = [], projectInstructions = false } = {}) {
+export function standardPreset({ platform = process.platform, search = false, off = new Set(), skillsDir = null, compaction = [], projectInstructions = false, checksAfterEdit = false } = {}) {
   const windows = platform === 'win32';
+  const prefix = checksAfterEdit ? `${agentPromptFor(platform)}\n\n${CHECKS_AFTER_EDIT}` : agentPromptFor(platform);
   const plugins = [
-    { id: 'persona', name: '@deepseek-ai/dsh-persona', config: { prefix: agentPromptFor(platform), complete: true, includeRuntimeContext: false } },
+    { id: 'persona', name: '@deepseek-ai/dsh-persona', config: { prefix, complete: true, includeRuntimeContext: false } },
     ...(projectInstructions ? [{ id: 'agent-instructions', name: '@deepseek-ai/dsh-agent-instructions', config: { maxBytes: 65536 } }] : []),
     { id: 'time-context', name: '@deepseek-ai/dsh-time-context' },
     windows
