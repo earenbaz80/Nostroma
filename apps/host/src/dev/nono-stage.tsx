@@ -7,13 +7,14 @@ import '../styles/sheets';
 import { Nono, type Mood } from '../components/Nono';
 
 /**
- * Nono's eight faces, on one page, for the audits.
+ * Nono's ten faces, on one page, for the audits.
  *
- * Seven of them are moods, and they cannot all be asked for through props: being
- * curious comes from typing, a new message or picked words, and the happy squint
- * from the pointer being on it, both of which the component's own listeners
- * decide. The eighth is the offer — the same face with the halo, which appears
- * only while a cue has something to ask for.
+ * Nine of them are moods, and they cannot all be asked for through props: being
+ * curious comes from typing, a new message or picked words, the happy squint from
+ * the pointer being on it, the two the cut top asks from a long answer and a
+ * refused step, both of which the component's own listeners decide. The tenth
+ * is the offer — the same face with the halo, which appears only while a cue
+ * has something to ask for.
  *
  * So each tile mounts the real component and then sets the attribute the
  * stylesheet reads (`data-mood`, `data-offer`). That is the paint state, which is
@@ -35,6 +36,8 @@ const MEANING: Record<Mood, string> = {
   done: 'the last answer just ended',
   happy: 'the pointer is on it',
   oops: 'the last reply failed',
+  sad: 'a long answer came',
+  annoyed: 'a step failed or was refused',
 };
 
 type Tile = { id: string; mood: Mood; offer?: boolean; line: string };
@@ -70,7 +73,7 @@ function Tile({ tile }: { tile: Tile }) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <main style={{ maxWidth: 1120, margin: '0 auto', padding: '40px 28px 24px' }}>
-      <h1 style={{ margin: '0 0 4px', fontSize: 17, color: 'var(--ns-ink)' }}>Nono · the eight states</h1>
+      <h1 style={{ margin: '0 0 4px', fontSize: 17, color: 'var(--ns-ink)' }}>Nono · the ten states</h1>
       <p style={{ margin: '0 0 28px', fontSize: 12, color: 'var(--ns-ink-muted)' }}>
         The real component and the real stylesheet. Each tile sets the paint state; the eyes sit on the tile’s top edge, as they do on the composer’s.
       </p>
