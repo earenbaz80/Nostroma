@@ -113,18 +113,26 @@ const ACTION_TEXT: Record<CueAction, string> = {
   explain: 'Sandbox',
 };
 
+/** How long an answer has to be for the face to let itself down once it has
+ *  come: short of a screenful it is an answer, past it the face is sad. */
+export const LONG_ANSWER = 1400;
+
 /** The face, in the order it matters. Pure, so the order is testable on its own. */
-export type Mood = 'oops' | 'waiting' | 'done' | 'thinking' | 'curious' | 'happy' | 'idle';
+export type Mood = 'oops' | 'annoyed' | 'waiting' | 'done' | 'thinking' | 'sad' | 'curious' | 'happy' | 'idle';
 
 export function moodFor(state: {
   /* A reply failed. */
   problem: boolean;
   /* Something waits for the person. */
   waiting: boolean;
+  /* A tool in the last message failed or was refused. */
+  tool: boolean;
   /* The last answer just ended. */
   done: boolean;
   /* A reply is arriving. */
   streaming: boolean;
+  /* The last answer has come and it is long. */
+  long: boolean;
   /* Typing, or a new message: the pair leans in. */
   attentive: boolean;
   /* The pointer is on it, or the bubble is open. */
@@ -132,8 +140,12 @@ export function moodFor(state: {
 }): Mood {
   if (state.problem) return 'oops';
   if (state.waiting) return 'waiting';
+  /* A step that failed or was refused, after a question that is still the
+     person's to answer: a question comes first, a refused step next. */
+  if (state.tool) return 'annoyed';
   if (state.done) return 'done';
   if (state.streaming) return 'thinking';
+  if (state.long) return 'sad';
   if (state.attentive) return 'curious';
   if (state.content) return 'happy';
   return 'idle';
@@ -1130,7 +1142,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      no bubble, no cue and no drag target; the switches in Settings bring it back. */
   if (hidden) return null;
 
-  const mood = moodFor({ problem, waiting, done, streaming, attentive: typingActive || curious, content: open || near });
+  const mood = moodFor({ problem, waiting, done, streaming, tool: toolFault, long: lastAnswer >= LONG_ANSWER, attentive: typingActive || curious, content: open || near });
   const line = shown?.kind === 'tip' ? list[shown.index] : shown?.text ?? '';
   const ask = shown?.kind === 'cue' ? shown.action : null;
 

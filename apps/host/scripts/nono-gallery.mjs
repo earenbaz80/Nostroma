@@ -38,8 +38,8 @@ import { requireChromium } from './browser.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 const VIEWPORT = { width: 1180, height: 1000 };
-/** The twelve tiles the catalogue draws: seven moods, the offer and four moments. */
-const TILES = 12;
+/** The fourteen tiles the catalogue draws: nine moods, the offer and four moments. */
+const TILES = 14;
 const TILE = '.nono-settings__expression';
 /** The moods whose rule declares a loop. */
 const ANIMATED = ['thinking', 'oops'];
