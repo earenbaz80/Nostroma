@@ -262,6 +262,13 @@
 @media (prefers-reduced-motion: reduce) {
   .nono-settings__expression:hover .nono[data-read] .nono__eyes,
   .nono-settings__expression[data-look] .nono[data-read] .nono__eyes { animation: none; }
+  /* Settings → Motion → Full is the person's own answer, and it wins over the
+     system's: the moment plays again, at the token's drawn length because
+     app.css hands Nono the scale back. */
+  :root[data-motion='full'] .nono-settings__expression:hover .nono[data-read] .nono__eyes,
+  :root[data-motion='full'] .nono-settings__expression[data-look] .nono[data-read] .nono__eyes {
+    animation: nono-read var(--ns-t-choreo) var(--ns-ease) 1;
+  }
 }
 
 [data-motion='reduced'] .nono-settings__expression:hover .nono[data-read] .nono__eyes,
@@ -289,6 +296,20 @@
   .nono-settings__expression .nono[data-read] .nono__eyes {
     opacity: 1;
     transition: none;
+  }
+  /* Settings → Motion → Full is the person's own answer, so the dip steps
+     aside and the turn keeps the base rule's animation — the travelling one,
+     never re-declared here, so a mood that owns the eyes still wins as it does
+     there. Only the dip's two words have to go: the pair is drawn whole, and
+     the eyes keep the travel the base rule gives them, which the dip's single
+     transition would replace for the length of the turn. Quiet still wins,
+     because that gate is about Nono and not about motion. */
+  :root[data-motion='full'] .nono[data-read] .nono__eyes {
+    opacity: 1;
+    transition:
+      rotate var(--ns-t-control) var(--ns-ease),
+      translate var(--ns-t-control) var(--ns-ease),
+      gap var(--ns-t-control) var(--ns-ease);
   }
 }
 
@@ -364,13 +385,16 @@
    stylesheet always renders. It comes before the blink on purpose: this rule
    turns every transition off, and the blink's fade needs its own, so the blink
    has to be the later word (a probe reads `transition-property` during a blink
-   to keep it that way). */
+   to keep it that way). Settings → Motion → Full is the person's own answer,
+   and it wins over the system's, so the gate steps aside for it — the prefix
+   below, on every selector — and app.css hands Nono the scale's lengths back;
+   a page that follows the system keeps the gate as it was. */
 @media (prefers-reduced-motion: reduce) {
-  .nono[data-mood] .nono__eyes,
-  .nono[data-mood] .nono__eye,
+  :root:not([data-motion='full']) .nono[data-mood] .nono__eyes,
+  :root:not([data-motion='full']) .nono[data-mood] .nono__eye,
   /* The light theme's ring weighs one more part than the two above, so it is
      named here too: the gate has to be the later word on every door. */
-  [data-theme='light'] .nono[data-mood] .nono__eye { transition: none; animation: none; }
+  :root:not([data-motion='full']) [data-theme='light'] .nono[data-mood] .nono__eye { transition: none; animation: none; }
 }
 
 [data-motion='reduced'] .nono[data-mood] .nono__eyes,
@@ -431,6 +455,12 @@
 @media (prefers-reduced-motion: reduce) {
   .nono-settings__expression:hover .nono[data-wink] .nono__eye:last-child,
   .nono-settings__expression[data-look] .nono[data-wink] .nono__eye:last-child { animation: none; }
+  /* Settings → Motion → Full, the person's own answer, wins over the system's:
+     the moment plays with the length the catalogue gives it. */
+  :root[data-motion='full'] .nono-settings__expression:hover .nono[data-wink] .nono__eye:last-child,
+  :root[data-motion='full'] .nono-settings__expression[data-look] .nono[data-wink] .nono__eye:last-child {
+    animation: nono-wink var(--nono-wink) var(--ns-ease) 1;
+  }
 }
 
 [data-motion='reduced'] .nono-settings__expression:hover .nono[data-wink] .nono__eye:last-child,
@@ -619,5 +649,62 @@
 
 @media (max-width: 560px) {
   .nono-settings__expressions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* --------------------------------------------- Full over the system ---
+   Settings → Reading & focus → Motion → Full is the person's own answer, and it
+   wins over the system's: with the system asking for less motion and Full
+   chosen, Nono moves the way it does when nothing asks for less. The gates
+   above step aside rule by rule for it, the dip and the catalogue included,
+   and app.css hands .nono the scale's lengths back — every rule below reads
+   its durations from it. What no selector can waive is drawn again here: the
+   rules inside `prefers-reduced-motion: no-preference`, which never match on
+   this page. Quiet still wins over Full, because that one is about Nono and
+   not about motion, so every rule names a face that is not quiet; and the
+   catalogue's tiles keep the rule they always have — still at rest, and the
+   moment on the hover or the tap they are given. A page that follows the
+   system keeps every gate above exactly as it was. */
+@media (prefers-reduced-motion: reduce) {
+  /* Asleep: the lids come down in the length they are drawn for. */
+  :root[data-motion='full'] .nono[data-asleep]:not([data-quiet]) .nono__eye {
+    transition:
+      scale 900ms var(--ns-ease),
+      translate var(--ns-t-control) var(--ns-ease),
+      rotate var(--ns-t-micro) var(--ns-ease),
+      background var(--ns-t-control) var(--ns-ease);
+  }
+  /* The z's leave the corner one after the other, and the loop is the drawn
+     one: app.css caps every loop at a single frame where the system asks for
+     less, so the count is named with the same weight as it. */
+  :root[data-motion='full'] .nono__zzz > span {
+    animation: nono-zzz 3.6s var(--ns-ease) infinite backwards;
+    animation-iteration-count: infinite !important;
+  }
+  :root[data-motion='full'] .nono__zzz > span:nth-child(2) { animation-delay: 1.2s; }
+  :root[data-motion='full'] .nono__zzz > span:nth-child(3) { animation-delay: 2.4s; }
+  /* A blink is the drawn squash again, not the fade the other two doors keep:
+     this is the one answer that asks for the movement. */
+  :root[data-motion='full'] .nono[data-blink]:not([data-quiet]) .nono__eye {
+    scale: 1 .08;
+    opacity: 1;
+    transition:
+      scale var(--nono-blink, var(--ns-t-micro)) var(--ns-ease),
+      translate var(--ns-t-control) var(--ns-ease),
+      rotate var(--ns-t-micro) var(--ns-ease),
+      background var(--ns-t-control) var(--ns-ease);
+  }
+  /* After a failed reply the two crosses breathe again: the gate that keeps
+     them still steps aside for Full, and the loop is named with the weight
+     app.css gives a single frame. */
+  :root[data-motion='full'] .nono[data-mood='oops']:not([data-quiet]) .nono__eye::before,
+  :root[data-motion='full'] .nono[data-mood='oops']:not([data-quiet]) .nono__eye::after {
+    animation: nono-oops-breathe 1.9s var(--ns-ease-in-out) infinite;
+    animation-iteration-count: infinite !important;
+  }
+  /* While a reply streams the pair breathes again: the gate above steps aside,
+     and only the count is left to name. */
+  :root[data-motion='full'] .nono[data-mood='thinking']:not([data-quiet]) .nono__eyes {
+    animation-iteration-count: infinite !important;
+  }
 }
 

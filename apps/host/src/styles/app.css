@@ -100,7 +100,8 @@
    The distance properties must be zeroed on the elements themselves — a value
    set on :root is only inherited, so any rule that declares its own
    --ns-from-x (e.g. .setup__stage) would win over it. Durations live at the
-   root because nothing else declares them. */
+   root because nothing else declares them for the app — Nono's face is the one
+   exception, right below: the person's own answer there wins over the system's. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --ns-t-micro: 1ms;
@@ -108,6 +109,18 @@
     --ns-t-local: 1ms;
     --ns-t-surface: 1ms;
     --ns-t-choreo: 1ms;
+  }
+  /* Settings → Reading & focus → Motion → Full is the person's own answer, and
+     it wins over the system's: Nono keeps the scale's drawn lengths. The
+     numbers are the ones in :root above — a change to one is a change to the
+     other — and the rule is scoped to Nono, so a face that follows the system
+     (or Reduced) never matches and the rest of the app still follows it. */
+  :root[data-motion='full'] .nono {
+    --ns-t-micro: 100ms;
+    --ns-t-control: 160ms;
+    --ns-t-local: 240ms;
+    --ns-t-surface: 320ms;
+    --ns-t-choreo: 460ms;
   }
   *,
   *::before,
