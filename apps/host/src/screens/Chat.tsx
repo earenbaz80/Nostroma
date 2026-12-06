@@ -214,8 +214,8 @@ export function ChatScreen() {
     }, [session?.id, runCount]);
     useEffect(() => () => localUrls.current.forEach(url => URL.revokeObjectURL(url)), []);
     function openPreview(item: PreviewArtifact) {
-        setFilesRead(n => n + 1);
         endPreviewDeferral();
+        setFilesRead(n => n + 1);
         if (item.url?.startsWith('blob:'))
             localUrls.current.push(item.url);
         setPreviewTabClosed(session?.id, item.id, false, item.id);

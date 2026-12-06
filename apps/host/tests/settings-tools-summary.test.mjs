@@ -46,7 +46,7 @@ const stubs = new Map([
     if (!values) return text;
     return String(text).replace(/\\{(\\d+)\\}/g, (_, n) => String(values[Number(n)] ?? ''));
   };`],
-  ['../lib/client', 'export const api = { get: async () => null, put: async () => null, post: async () => null, patch: async () => null, del: async () => null };'],
+  ['../lib/client', 'export const api = { get: async () => null, put: async () => null, post: async () => null, patch: async () => null, del: async () => null }; export const streamPost = async () => {};'],
   ['../lib/store', `export const useStore = selector => selector({
     workspaces: globalThis.__workspaces ?? [],
     activeWorkspace: globalThis.__activeWorkspace ?? null,
@@ -106,7 +106,10 @@ test('Tools summary is empty and offers no sensitive-tool shutdown when the only
   try {
     await flush(async () => { rootNode.render(element({ preview: state })); });
 
-    const summary = host.querySelector('.settings-tools > .settings-section');
+    /* The panel opens with the First run card; the summary is the section that
+       says what the assistant can do now. */
+    const summary = [...host.querySelectorAll('.settings-tools > .settings-section')]
+      .find(section => section.querySelector('h2')?.textContent === 'What the assistant can do now');
     assert.ok(summary, 'the summary section is rendered');
 
     assert.match(summary.textContent, /No tools are on: the assistant can answer, but it cannot run commands, read files or search the web\./,
