@@ -515,9 +515,26 @@ test('the catalogue’s read plays once on a point or a tap, and stays still', (
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.nono-settings__expression:hover \.nono\[data-read\][\s\S]*?animation: none;/, 'less motion silences it');
 });
 
-test('reading a file looks down its lines once, and leaves the pair still', () => {
-  assert.match(page({ read: true }), /data-read="true"/, 'the face is told a file was read');
-  assert.doesNotMatch(page({}), /data-read/, 'and nothing else claims one was');
+test('reading a file looks down its lines once, and the next one asks again', async () => {
+  await withLiveNono(async ({ advance, render, face }) => {
+    const reading = () => face().hasAttribute('data-read');
+
+    /* The turn is the face's own clock, one breath of 460 ms: the chat only
+       says a file was read, and the face brings the attribute down by itself.
+       A second number is a second file, and that one asks again. */
+    await render({ read: 0 });
+    assert.equal(reading(), false, 'a face that read nothing looks nowhere');
+    await render({ read: 1 });
+    assert.equal(reading(), true, 'the pair looks down its lines once');
+    await advance(459);
+    assert.equal(reading(), true, 'one breath, not a flash');
+    await advance(1);
+    assert.equal(reading(), false, 'and it ends by itself, so the next file can ask');
+    await render({ read: 2 });
+    assert.equal(reading(), true, 'the next file asks again');
+    await advance(460);
+    assert.equal(reading(), false);
+  });
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
   const rule = css.match(/\.nono\[data-read\] \.nono__eyes \{[^}]*\}/)?.[0] ?? '';
   assert.match(rule, /animation: nono-read var\(--ns-t-choreo\) var\(--ns-ease\) 1;/, 'one turn, not a loop, at a token\u2019s length');

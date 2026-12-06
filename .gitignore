@@ -107,6 +107,8 @@ node_modules/
 /.shots/
 /.tmp-tests/
 /.worktree-*/
+/.worktrees/
+/.apk-analysis/
 /*.png
 /*.out
 /*.obj
