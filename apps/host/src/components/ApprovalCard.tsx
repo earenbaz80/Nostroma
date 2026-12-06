@@ -20,6 +20,14 @@ export const SCOPE: Record<ToolCall['scope'], {
     connected: { label: 'Connected tool', tone: 'info' },
 };
 
+/** The lines a change request carries under its first line: the gate names the
+ *  file, then what it takes out and puts in (changePreview in
+ *  server/agent/plugins/nostroma-gate.mjs). Empty for every ask that carries no
+ *  change, so the card draws no block for a command. */
+export function changeLines(effect: string | undefined): string[] {
+    return (effect ?? '').split('\n').slice(1).filter(Boolean);
+}
+
 /** The one place the Approve and Deny buttons live. Chat shows it in the dock above the box, not in the middle of a long reply (#4725). */
 export function ApprovalCard({ messageId, tool: t }: {
     messageId: string;
@@ -28,7 +36,7 @@ export function ApprovalCard({ messageId, tool: t }: {
     const scope = SCOPE[t.scope];
     /* The gate's request names the file on its first line and the lines that
        change under it, so the card shows the change before Approve is pressed. */
-    const changed = (t.effect ?? '').split('\n').slice(1).filter(Boolean);
+    const changed = changeLines(t.effect);
     if (t.ask)
         return <section className="askcard" data-state={t.state} aria-label={tr(askQuestion(t.ask))}>
       <div className="askcard__top"><span className="askcard__icon"><Icon name={askIcon(t.ask)} size={18}/></span>
@@ -40,9 +48,10 @@ export function ApprovalCard({ messageId, tool: t }: {
     return <section className="toolcard toolcard--compact" data-state={t.state} aria-label={t.name}>
     <details className="toolcard__disclosure">
       <summary><Icon name={t.scope === 'shell' ? 'bolt' : 'tool'} size={17}/><span className="toolcard__title">{tr(t.verb ?? t.name)}</span><span className="toolcard__scope xs muted">{tr(scope.label)}</span><Icon name="chevron" className="toolcard__chevron" size={15}/></summary>
-      <div className="toolcard__body"><code className="toolcard__preview">{t.preview}</code><p className="small muted">{tr(t.effect)}</p>{t.result ? <p className="small">{t.result}</p> : null}</div>
+      <div className="toolcard__body"><code className="toolcard__preview">{t.preview}</code><p className="small muted">{tr(changed.length ? (t.effect ?? '').split('\n')[0] : t.effect)}</p>{t.result ? <p className="small">{t.result}</p> : null}</div>
     </details>
     {t.target ? <code className="toolcard__what" title={t.target}>{t.target}</code> : null}
+    {changed.length ? <pre className="askcard__diff">{changed.join('\n')}</pre> : null}
     <div className="toolcard__quick-actions"><span className="xs muted">{tr("Needs your approval")}</span><Btn size="sm" onClick={() => resolveTool(messageId, t.id, false)}>{tr("Deny")}</Btn><Btn variant="primary" size="sm" icon="check" onClick={() => resolveTool(messageId, t.id, true)}>{tr("Approve")}</Btn></div>
   </section>;
 }
