@@ -3730,5 +3730,6 @@
   "s9394": "Este projeto não tem AGENTS.md nem CLAUDE.md.",
   "s9395": "Só os primeiros 64 KB de {0} são lidos.",
   "s9396": "Verificando",
-  "s9397": "Um comando de shell corre: o arco ao redor do par começa com ele e enche quando o resultado chega."
+  "s9397": "Um comando de shell corre: o arco ao redor do par começa com ele e enche quando o resultado chega.",
+  "s9398": "Arquivos: {0} · +{1} −{2}"
 }

@@ -7530,6 +7530,7 @@ textarea {
 .askcard__text { flex: 1; min-width: 0; }
 .askcard__q { margin: 0; font-size: var(--ns-fs-md); font-weight: 700; line-height: 1.3; }
 .askcard__why { margin: 0; font-size: var(--ns-fs-sm); color: var(--ns-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.askcard__count { margin: 0; padding: 6px 14px; border-top: 1px solid var(--ns-line-soft); font-size: var(--ns-fs-xs); font-weight: 500; color: var(--ns-ink-muted); font-variant-numeric: tabular-nums; }
 .askcard__diff { margin: 0; padding: 8px 14px; border-top: 1px solid var(--ns-line-soft); background: var(--ns-surface-2); color: var(--ns-ink-soft); font: var(--ns-fs-xs)/1.5 var(--ns-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .askcard__acts { display: flex; gap: 8px; flex: none; }
 .askcard__details { border-top: 1px solid var(--ns-line-soft); }

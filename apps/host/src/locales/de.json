@@ -3730,5 +3730,6 @@
   "s9394": "Dieses Projekt hat keine AGENTS.md oder CLAUDE.md.",
   "s9395": "Es werden nur die ersten 64 KB von {0} gelesen.",
   "s9396": "Prüfen",
-  "s9397": "Ein Shell-Befehl läuft: Der Bogen um das Paar beginnt mit ihm und füllt sich, wenn das Ergebnis da ist."
+  "s9397": "Ein Shell-Befehl läuft: Der Bogen um das Paar beginnt mit ihm und füllt sich, wenn das Ergebnis da ist.",
+  "s9398": "Dateien: {0} · +{1} −{2}"
 }
