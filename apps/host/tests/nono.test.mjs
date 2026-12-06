@@ -162,6 +162,17 @@ test('the pair tips towards the side it looks at, the eye there rising', () => {
   assert.equal(tilt(-9), 16, 'a look past the edge is held at it');
 });
 
+test('the pointer is followed without a lean, so the eyes point where it is', () => {
+  const tsx = readFileSync(resolve(import.meta.dirname, '..', 'src', 'components', 'Nono.tsx'), 'utf8');
+  /* A lean lifts the eye on the side looked at. At the conversation that is a
+     gesture; under the pointer it is a lie: with the pointer below and to the
+     side, the lifted near eye read as looking up instead of down. */
+  assert.match(tsx, /const aim = \(x: number, y: number, lean = true\)/, 'the aim can be told whether to lean');
+  assert.match(tsx, /const tilt = lean \? leanTilt\(look\.x, weight\) : 0;/, 'a pointer look takes no lean');
+  assert.match(tsx, /aim\(event\.clientX, event\.clientY, false\)/, 'the pointer moves are followed without one');
+  assert.match(tsx, /aim\(pointer\.current\.x, pointer\.current\.y, false\)/, 'and so is the pointer it returns to');
+});
+
 test('the travel is turned back by the pair’s lean, so the gaze points where it looks', () => {
   /* The lean rotates the whole pair, and the eye travels inside it: written
      straight, a look left is painted at the lean's own angle above it (13deg
@@ -727,11 +738,11 @@ test('the side is written on mount and after a drag, not on every look', () => {
   assert.match(read, /closest\('\.chatcol'\)/, 'the pane is the one inside Nono’s own column');
   assert.match(read, /querySelector<HTMLElement>\('\.chat'\)/, 'found from that column, not the first chat on the page');
   assert.match(read, /if \(side === sideNow\.current\) return;/, 'the attribute is written only when the side changes');
-  const aim = tsx.slice(tsx.indexOf('const aim = (x: number, y: number)'), tsx.indexOf('const atChat'));
+  const aim = tsx.slice(tsx.indexOf('const aim = (x: number, y: number, lean = true)'), tsx.indexOf('const atChat'));
   assert.doesNotMatch(aim, /querySelector\('\.chat'\)/, 'a pointer move does not query the chat panel');
   const drag = tsx.slice(tsx.indexOf('function endDrag'), tsx.indexOf('const list = tips()'));
   assert.match(drag, /readSide\(\);/, 'a drag ends by reading the side again');
-  const mount = tsx.slice(tsx.indexOf('const aim = (x: number, y: number)') - 700, tsx.indexOf('const aim = (x: number, y: number)'));
+  const mount = tsx.slice(tsx.indexOf('const aim = (x: number, y: number, lean = true)') - 700, tsx.indexOf('const aim = (x: number, y: number, lean = true)'));
   assert.match(mount, /readSide\(\);/, 'and the face reads it when it mounts');
 });
 
@@ -778,7 +789,7 @@ test('the curious lean and the narrowed eye point at the same side of the conver
      the pointer then changes only how much it tips. */
   assert.match(css, /\.nono\[data-side='right'\]\[data-mood='curious'\] \.nono__eyes \{ rotate: calc\(-1 \* var\(--nono-lean, 0deg\)\); \}/, 'on the right, the pair leans left, towards the chat');
   assert.match(css, /\.nono\[data-side='left'\]\[data-mood='curious'\] \.nono__eyes \{ rotate: var\(--nono-lean, 0deg\); \}/, 'and on the left it leans right, the other way');
-  const aim = tsx.slice(tsx.indexOf('const aim = (x: number, y: number)'), tsx.indexOf('const atChat'));
+  const aim = tsx.slice(tsx.indexOf('const aim = (x: number, y: number, lean = true)'), tsx.indexOf('const atChat'));
   assert.match(aim, /--nono-lean', `\$\{Math\.abs\(tilt\)\}deg`/, 'the amount is the look\'s, written without its sign');
   assert.match(aim, /--nono-tilt', `\$\{tilt\}deg`/, 'and the other moods keep the signed lean');
 });
