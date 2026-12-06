@@ -524,6 +524,26 @@
 .nono[data-quiet] .nono[data-mood='oops'] .nono__eye::before,
 .nono[data-quiet] .nono[data-mood='oops'] .nono__eye::after { animation: none; }
 
+/* The failure lands with one shake, not a shiver that lasts: the pair jerks
+   once (the control length, 160 ms) and then only the crosses keep breathing.
+   A one-shot on the pair, never a loop, so the face is still after it; the
+   crosses are inside the pair, so they go with it. `transform` is the pair's
+   free property here — a look owns `translate`, the lean `rotate`, a blink
+   `scale` — and the three doors silence it the way they silence the bounce. */
+@keyframes nono-oops-shake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-2px); }
+  38% { transform: translateX(2px); }
+  58% { transform: translateX(-1.5px); }
+  78% { transform: translateX(1px); }
+}
+.nono[data-mood='oops'] .nono__eyes { animation: nono-oops-shake var(--ns-t-control) var(--ns-ease) 1; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .nono[data-mood='oops'] .nono__eyes { animation: none; }
+}
+[data-motion='reduced'] .nono[data-mood='oops'] .nono__eyes,
+.nono[data-quiet][data-mood='oops'] .nono__eyes { animation: none; }
+
 @keyframes nono-oops-breathe {
   0%, 100% { opacity: 1; }
   50% { opacity: .42; }
