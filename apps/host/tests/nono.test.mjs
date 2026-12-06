@@ -531,7 +531,7 @@ test('a posing expression arrives at its gesture, from the resting pose', () => 
      transition the live face runs — not a loop the catalogue would invent.
      scripts/nono-gallery.mjs measures that change in the browser; this pins
      the tile that draws the pose it is in rather than only its own. */
-  assert.match(source, /const ARRIVING: Mood\[\] = \['idle', 'curious', 'waiting', 'done', 'happy'\];/, 'the five that only change into their pose');
+  assert.match(source, /const ARRIVING: Mood\[\] = \['idle', 'curious', 'sad', 'waiting', 'annoyed', 'done', 'happy'\];/, 'the seven that only change into their pose');
   assert.match(source, /const ARRIVE_DELAY = 20;/, 'one frame between the resting pose and the expression, so the change is drawn');
   assert.match(source, /data-mood=\{shown\}/, 'the tile draws the pose it is in, not only its own');
   assert.match(source, /setShown\('idle'\);[\s\S]{0,600}?getComputedStyle\(eye\)\.scale;[\s\S]{0,80}?setShown\(mood\);/, 'the arrival rests first, forces the pose, and settles after one frame');
@@ -616,14 +616,17 @@ test('looking up rounds the top of the eyes, and looking down the bottom', () =>
 test('the curious expression mirrors with the side of the conversation', () => {
   /* `side()` names the side Nono sits on, from the chat's centre minus its own:
      the chat on its left (the usual corner) is "right", the other placement
-     "left". The CSS then narrows the eye away from the chat, not one fixed
-     eye, so on the left the right one narrows instead. */
+     "left". The CSS then narrows the eye on the conversation's side — the
+     near one, which foreshortens as the face turns — not one fixed eye, so on
+     the left the right one narrows instead. */
   assert.equal(side(-250), 'right', 'the chat on its left: Nono sits on the right');
   assert.equal(side(250), 'left', 'the chat on its right: Nono sits on the left');
   assert.equal(side(0), 'left', 'straight ahead is not to the right');
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
-  assert.match(css, /\.nono\[data-side='left'\]\[data-mood='curious'\] \.nono__eye:first-child \{ scale: 1 \.88; \}/, 'placed on the left, the right eye narrows');
-  assert.match(css, /\.nono\[data-side='left'\]\[data-mood='curious'\] \.nono__eye:last-child \{ scale: 1 1\.1; \}/, 'and the left one stays full');
+  assert.match(css, /\.nono\[data-side='left'\]\[data-mood='curious'\] \.nono__eye:first-child \{ scale: 1 1\.1; \}/, 'placed on the left, the left eye stays full');
+  assert.match(css, /\.nono\[data-side='left'\]\[data-mood='curious'\] \.nono__eye:last-child \{ scale: 1 \.88; \}/, 'and the right one, on the chat’s side, narrows');
+  assert.match(css, /\.nono\[data-mood='curious'\] \.nono__eye:first-child \{ scale: 1 \.88; \}/, 'in the usual corner the left eye, on the chat’s side, narrows');
+  assert.match(css, /\.nono\[data-mood='curious'\] \.nono__eye:last-child \{ scale: 1 1\.1; \}/, 'and the right one stays full');
 });
 
 test('the side is written on mount and after a drag, not on every look', () => {
@@ -676,7 +679,7 @@ test('every line of the Nono settings is translated, and the pointer tip has its
   /* The section keeps the key it already had, and the pointer tip is its own
      line: the sentence that was translated is not extended in place. */
   assert.match(tsx, /tr\('Nono changes its eyes with what the chat is doing\. This is every face it can make\.'\)/, 'the section keeps its key');
-  assert.match(tsx, /tr\('Point at an expression to watch it move\. Follow system: when it asks for less motion, pointing leaves the face still\. Full moves it even then, and Reduced never moves it\.'\)/, 'and the pointer tip is its own line, saying what each motion mode plays');
+  assert.match(tsx, /tr\('Point at an expression to see it move\. Follow system: still when the system asks for less motion\. Full moves it even then, and Reduced keeps it still\.'\)/, 'and the pointer tip is its own line, saying what each motion mode plays');
 });
 
 test('the settings catalogue moves the expression the pointer is on, and no other', () => {
@@ -751,6 +754,19 @@ test('a failed reply turns the eyes into two red crosses that breathe', () => {
   assert.match(oopsBars, /box-shadow: 0 0 5px 1px color-mix\(in srgb, var\(--ns-danger\) 60%, transparent\);/, 'the bars carry a glow of the palette\u2019s red');
 });
 
+test('a happy reply turns the eyes into two triangles in the blue', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  /* The triangle is the eye's clip, not a rotation: the inset rim follows the
+     shape it is painted on, so the edge stays, and the base's clip-path
+     transition carries the morph, so the squint arrives and the triangle comes
+     with it. The blue is the palette's own (`--ns-info`), never a new colour. */
+  const happy = css.match(/\.nono\[data-mood='happy'\] \.nono__eye \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  assert.ok(happy, 'the happy eye has a rule');
+  assert.match(happy, /scale: 1 \.62;/, 'the squint the arrival settles on stays');
+  assert.match(happy, /background: var\(--ns-info\);/, 'the triangles keep the palette’s blue');
+  assert.match(happy, /clip-path: polygon\(50% 0%, 100% 100%, 0% 100%\);/, 'the eye is a triangle, point up');
+});
+
 test('the face lifts off the page with a shadow of the palette’s ink', () => {
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
   /* A filter, not a box-shadow: the eye's clip-path cuts a box-shadow outside
@@ -809,6 +825,30 @@ test('the face follows one order: fault, question, finished answer, reply, atten
   assert.equal(mood(off), 'idle');
   assert.equal(mood({ ...off, content: true }), 'happy');
   assert.equal(mood({ ...off, attentive: true, content: true }), 'curious');
+});
+
+test('a refused step makes the face cross, and a long answer lets it down', () => {
+  const root = resolve(import.meta.dirname, '..');
+  const css = readFileSync(resolve(root, 'src', 'styles', 'nono.css'), 'utf8');
+  const off = { problem: false, waiting: false, tool: false, done: false, streaming: false, long: false, attentive: false, content: false };
+  /* A step that failed or was refused comes before the end of the reply, the
+     way the cue's own order puts it, but a question the person still has to
+     answer is worth more than either. A long answer that has come sits with
+     the face until the next turn asks for something else, so typing does not
+     cheer it up and the end of the answer does not hide it. */
+  assert.equal(mood({ ...off, tool: true }), 'annoyed', 'a refused step: the face is cross');
+  assert.equal(mood({ ...off, tool: true, done: true }), 'annoyed', 'the end of the reply does not hide it');
+  assert.equal(mood({ ...off, tool: true, waiting: true }), 'waiting', 'a question comes before it');
+  assert.equal(mood({ ...off, long: true }), 'sad', 'a long answer that has come: the face is sad');
+  assert.equal(mood({ ...off, long: true, attentive: true }), 'sad', 'typing does not cheer it up first');
+  assert.equal(mood({ ...off, long: true, done: true }), 'done', 'the end of the answer has its own turn first');
+  /* The pair foreshortens only on the side it turns to. The two cross faces
+     cut the top of each eye alone, on a diagonal: the inner-top corner is the
+     high one when the face is sad, the outer-top corner when it is cross. */
+  assert.match(css, /\.nono\[data-mood='sad'\] \.nono__eye:first-child \{ clip-path: polygon\(0 4px, 100% 0, 100% 100%, 0 100%\); \}/, 'sad: the left eye drops towards the outside');
+  assert.match(css, /\.nono\[data-mood='sad'\] \.nono__eye:last-child \{ clip-path: polygon\(0 0, 100% 4px, 100% 100%, 0 100%\); \}/, 'and the right one too');
+  assert.match(css, /\.nono\[data-mood='annoyed'\] \.nono__eye:first-child \{ clip-path: polygon\(0 0, 100% 4px, 100% 100%, 0 100%\); \}/, 'annoyed: the left eye drops towards the middle');
+  assert.match(css, /\.nono\[data-mood='annoyed'\] \.nono__eye:last-child \{ clip-path: polygon\(0 4px, 100% 0, 100% 100%, 0 100%\); \}/, 'and the right one too');
   assert.equal(mood({ ...off, streaming: true, attentive: true }), 'thinking');
   assert.equal(mood({ ...off, done: true, streaming: true }), 'done');
   assert.equal(mood({ ...off, waiting: true, done: true }), 'waiting');

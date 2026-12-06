@@ -15,6 +15,8 @@ const EXPRESSIONS: Record<Mood, { label: string; hint: string }> = {
   done: { label: 'Done', hint: 'The last answer just ended.' },
   happy: { label: 'Happy', hint: 'The pointer is on Nono.' },
   oops: { label: 'Oops', hint: 'The last reply failed.' },
+  sad: { label: 'Sad', hint: 'A long answer has come, and the face sits with it.' },
+  annoyed: { label: 'Annoyed', hint: 'A step in the last reply failed or was refused.' },
 };
 
 const OFFER = { label: 'Has something to say', hint: 'The halo when Nono has a tip or a question.' };
@@ -32,10 +34,10 @@ const MOMENTS: Record<Moment, { label: string; hint: string }> = {
 };
 
 /** The expressions whose only movement is the change into them: the stylesheet
- *  poses these five, so a still tile shows no motion at all. Thinking, Oops,
+ *  poses these seven, so a still tile shows no motion at all. Thinking, Oops,
  *  Read and Wink own a loop or a moment of their own and are not on this
  *  clock. */
-const ARRIVING: Mood[] = ['idle', 'curious', 'waiting', 'done', 'happy'];
+const ARRIVING: Mood[] = ['idle', 'curious', 'sad', 'waiting', 'annoyed', 'done', 'happy'];
 
 /** How long the tile holds the resting pose before it settles into its own: one
  *  frame, so the browser paints the start of the change the live face runs. A
@@ -150,10 +152,10 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
     </div>
     <h3 className="h4 nono-settings__title">{tr('Expressions')}</h3>
     <p className="small muted">{tr('Nono changes its eyes with what the chat is doing. This is every face it can make.')}</p>
-    <p className="small muted">{tr('Point at an expression to watch it move. Follow system: when it asks for less motion, pointing leaves the face still. Full moves it even then, and Reduced never moves it.')}</p>
+    <p className="small muted">{tr('Point at an expression to see it move. Follow system: still when the system asks for less motion. Full moves it even then, and Reduced keeps it still.')}</p>
     <div className="nono-settings__expressions">
       {(Object.entries(EXPRESSIONS) as [Mood, { label: string; hint: string }][]).map(([mood, expression]) =>
-        <figure className="nono-settings__expression" key={mood}
+        <figure className="nono-settings__expression" key={mood} data-expression={mood}
           onPointerEnter={() => ask(mood)}
           onPointerDown={() => ask(mood)}
           onClick={(event) => lookOnce(event.currentTarget)}>
