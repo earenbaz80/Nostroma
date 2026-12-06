@@ -8,6 +8,7 @@ import { measureFrame } from '../lib/overlay-place';
 import { timeSkipPrompt, timeSkipTabId, type TimeSkipRun } from '../lib/time-skip';
 import { ChatToolbar } from '../components/ChatToolbar';
 import { Nono, type CueAction, writesFiles } from '../components/Nono';
+import { finishedReplies, replyProgress } from '../lib/reply-progress';
 import { GeneralAudit } from '../components/GeneralAudit';
 import { Vitals } from '../components/Vitals';
 import { ChatModelPicker } from '../components/ChatModelPicker';
@@ -229,6 +230,9 @@ export function ChatScreen() {
        finishing here does it: opening an old chat shows nothing new. A file that cannot be read just stays a card with Open. */
     const replyWasStreaming = useRef<Map<string, boolean>>(new Map());
     const lastReply = [...(session?.messages ?? [])].reverse().find(m => m.role === 'assistant');
+    /* The thinking ring's fill: how much of the answer is already here, measured
+       against this chat's own finished answers (lib/reply-progress.ts). */
+    const replyFill = replyProgress({ content: lastReply?.content ?? '', streaming: !!lastReply?.streaming, previous: finishedReplies(session?.messages ?? [], lastReply?.id) });
     useEffect(() => {
         if (!session || !lastReply) return;
         const before = replyWasStreaming.current.get(lastReply.id);
@@ -556,7 +560,7 @@ export function ChatScreen() {
             </div>
           </div>
           <div className="chatfoot">
-            <Nono streaming={streaming} away={awayFromBottom} read={filesRead} writing={writingFiles} modelNotice={modelNotice} onCue={nonoAction}/>
+            <Nono streaming={streaming} away={awayFromBottom} progress={replyFill} read={filesRead} writing={writingFiles} modelNotice={modelNotice} onCue={nonoAction}/>
             <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}/>
           </div>
          </DropZone>
@@ -605,7 +609,7 @@ export function ChatScreen() {
           <div className="jumplatest-row">{tr(awayFromBottom ? (<button type="button" className="jumplatest" data-finished={justFinished || undefined} aria-label={tr("Scroll to the latest message")} title={tr("Scroll to the latest message")} onClick={() => scrollToLatest()}>
                 <Icon name="chevron" size={18}/></button>) : null)}</div>
           <div className="chatfoot">
-            <Nono streaming={streaming} problem={!!session?.messages.at(-1)?.error} away={awayFromBottom} done={justFinished} read={filesRead} writing={writingFiles} modelNotice={modelNotice} onCue={nonoAction}/>
+            <Nono streaming={streaming} problem={!!session?.messages.at(-1)?.error} away={awayFromBottom} done={justFinished} progress={replyFill} read={filesRead} writing={writingFiles} modelNotice={modelNotice} onCue={nonoAction}/>
             <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}/>
           </div>
         </DropZone>
