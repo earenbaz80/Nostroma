@@ -529,6 +529,71 @@
    rule above, so quiet has to name it as well. */
 [data-theme='light'] .nono[data-quiet][data-mood] .nono__eye { animation: none; }
 
+/* Something to say, or something asked: one small mark beside the face. A bulb
+   says the bubble has words in it (a tip that is open, or a cue that can act),
+   a question mark says the face itself is what waits for the person, so a reader
+   who scans the corner knows which of the two is there without opening it. The
+   mark sits outside the button, so it is never a second target — the face stays
+   the one thing to click — and it is drawn only while the attribute names it,
+   so an idle face paints nothing beside it. Both shapes are the ink the rim
+   already uses, which is why neither needs a colour of its own, and neither
+   moves, so the doors to less motion have nothing to stop. The glass is a ring
+   cut from a disc with a mask, because the app zeroes every radius, and the
+   question is set in the interface's own type: a mark is punctuation in every
+   language, so it takes no key. Settings → Reading & focus → Nono settings
+   draws the same two beside its catalogue: the bulb on the offer and the
+   question on the face that waits, with this rule and no copy of it, so the
+   dialogue and the corner cannot drift apart. */
+.nono__mark {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-start: calc(100% + 3px);
+  display: none;
+  width: 12px;
+  height: 17px;
+  pointer-events: none;
+  color: var(--ns-ink);
+}
+.nono[data-mark='say'] .nono__mark,
+.nono[data-mark='ask'] .nono__mark { display: block; }
+
+/* The bulb: a glass one pixel thick, and the two bars of the screw base
+   under it. The glass is larger than it looks — a ring reads as a ring only
+   when the hole has room — so the pair is twelve pixels wide and the glass
+   takes eleven of them. */
+.nono[data-mark='say'] .nono__mark::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: .5px;
+  block-size: 11px;
+  background: currentColor;
+  mask: radial-gradient(closest-side, transparent calc(100% - 1px), #000 calc(100% - 1px));
+}
+.nono[data-mark='say'] .nono__mark::after {
+  content: '';
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 3px;
+  block-size: 5px;
+  background: linear-gradient(to bottom, currentColor 0 1.6px, transparent 1.6px 3px, currentColor 3px 5px);
+  clip-path: polygon(0 0, 100% 0, 74% 100%, 26% 100%);
+}
+
+/* The question: the type the interface already sets, at the eyes' own height. */
+.nono[data-mark='ask'] .nono__mark::before {
+  content: '?';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+  color: currentColor;
+}
+
 .nono__tip {
   position: absolute;
   inset-block-end: calc(100% + 10px);

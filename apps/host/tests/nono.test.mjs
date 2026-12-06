@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, leanTilt, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, leanTilt, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
@@ -65,6 +65,7 @@ const entry = [
   "export const sleepy = sleepyDelay;",
   "export const settle = PAIR_SETTLE;",
   "export const settles = pairSettles;",
+  "export const mark = markFor;",
 ].join('\n');
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
    here, so its neighbours are stubbed; ChatToolbar itself is the real one. */
@@ -92,7 +93,7 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { page, toolbar, look, shift, tilt, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, node, mount, flush } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, tilt, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -100,8 +101,33 @@ test('idle Nono has two eyes and no tip open', () => {
   assert.equal((html.match(/class="nono__eye"/g) ?? []).length, 2);
   assert.doesNotMatch(html, /nono__pupil/, 'the eyes are solid rectangles, with no pupils');
   assert.doesNotMatch(html, /nono__tip/);
+  assert.doesNotMatch(html, /data-mark=/, 'nothing stands beside an idle face');
   assert.match(html, /aria-label="Nono, the assistant"/);
   assert.match(html, /title="Nono, the assistant: click for a tip, drag to move"/, 'the corner says it can be picked up');
+});
+
+test('a question mark or a bulb stands beside the face when there is something to say', () => {
+  const html = page({});
+  assert.match(html, /class="nono__mark"/, 'the mark is there for the stylesheet to draw');
+  /* A question waits for the person: the mark says so even before the bubble
+     opens, and it wins over a bubble that is already saying something. */
+  assert.equal(mark({ waiting: true, open: false, offer: false }), 'ask', 'an approval or a question is a question mark');
+  assert.equal(mark({ waiting: true, open: true, offer: true }), 'ask', 'a question comes before what the bubble says');
+  /* Something to say: the tip that is open, or the cue with something to act on. */
+  assert.equal(mark({ waiting: false, open: true, offer: false }), 'say', 'an open bubble is a bulb');
+  assert.equal(mark({ waiting: false, open: false, offer: true }), 'say', 'and so is the offer, with the bubble shut');
+  assert.equal(mark({ waiting: false, open: false, offer: false }), null, 'an idle face has neither');
+});
+
+test('the mark is a bulb for words and a question mark for an answer, in the ink and still', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  const rules = css.slice(css.indexOf('.nono__mark {'), css.indexOf('.nono__tip {'));
+  assert.match(rules, /display: none;/, 'a face with nothing to say draws nothing beside it');
+  assert.match(rules, /\.nono\[data-mark='say'\] \.nono__mark::before \{[\s\S]*?mask: radial-gradient\(closest-side, transparent/, 'the glass is a ring cut with a mask, since the app zeroes every radius');
+  assert.match(rules, /\.nono\[data-mark='say'\] \.nono__mark::after \{[\s\S]*?clip-path: polygon/, 'and the screw base is a trapezoid under it');
+  assert.match(rules, /\.nono\[data-mark='ask'\] \.nono__mark::before \{\s*content: '\?';/, 'the question is the type the interface already sets, so no language needs a key');
+  assert.match(rules, /color: var\(--ns-ink\);/, 'the mark is the ink the rim already uses, with no colour of its own');
+  assert.doesNotMatch(rules, /animation/, 'the mark never moves, so no door to less motion has to stop it');
 });
 
 test('the eyes look towards the pointer, up to the edge of their sockets', () => {
@@ -536,7 +562,7 @@ test('a posing expression arrives at its gesture, from the resting pose', () => 
   assert.match(source, /data-mood=\{shown\}/, 'the tile draws the pose it is in, not only its own');
   assert.match(source, /setShown\('idle'\);[\s\S]{0,600}?getComputedStyle\(eye\)\.scale;[\s\S]{0,80}?setShown\(mood\);/, 'the arrival rests first, forces the pose, and settles after one frame');
   assert.match(source, /onPointerEnter=\{\(\) => ask\(mood\)\}[\s\S]{0,60}?onPointerDown=\{\(\) => ask\(mood\)\}/, 'pointing at the tile or touching it asks for the change');
-  assert.match(source, /<NonoPreview mood=\{mood\} asked=\{asks\[mood\] \?\? 0\}\/>/, 'the ask reaches the face');
+  assert.match(source, /<NonoPreview mood=\{mood\} asked=\{asks\[mood\] \?\? 0\}\s+mark=\{markFor\(/, 'the ask reaches the face, and the mark the mood has');
   assert.match(source, /if \(!asked \|\| moment \|\| !ARRIVING\.includes\(mood\)\) return;/, 'the moments and the two loops are not on the arrival clock');
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
   /* With less motion the transition is a single frame, so only the pose is

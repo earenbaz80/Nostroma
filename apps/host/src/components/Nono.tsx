@@ -152,6 +152,22 @@ export function moodFor(state: {
 }
 
 /**
+ * What stands beside the face, on its own, when the expression alone would not
+ * say it: a question mark while something waits for the person — an approval or
+ * a question, the same two `waiting` means for the mood — and a bulb while the
+ * bubble has something to say, a tip that is open or a cue that can be acted on.
+ * Nothing otherwise, because a face with nothing to add is the quiet one, and
+ * the mood already carries the rest. The question wins when both are true: the
+ * answer the person owes is the thing to see first, and the order is the mood's
+ * own (`waiting` before `content`).
+ */
+export function markFor(state: { waiting: boolean; open: boolean; offer: boolean }): 'ask' | 'say' | null {
+  if (state.waiting) return 'ask';
+  if (state.open || state.offer) return 'say';
+  return null;
+}
+
+/**
  * What the bubble is showing: a cue about the conversation, or one of the tips.
  * A cue keeps the sentence it opened with — a line that rewrites itself under
  * the reader is worse than one that stays — but it also remembers which cue it
@@ -1145,6 +1161,9 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const mood = moodFor({ problem, waiting, done, streaming, tool: toolFault, long: lastAnswer >= LONG_ANSWER, attentive: typingActive || curious, content: open || near });
   const line = shown?.kind === 'tip' ? list[shown.index] : shown?.text ?? '';
   const ask = shown?.kind === 'cue' ? shown.action : null;
+  /* The mark beside the face, drawn by the stylesheet from this attribute: a
+     question mark for an answer that waits, a bulb for something to say. */
+  const mark = markFor({ waiting, open, offer: !!cue?.action });
 
   return <div
     className="nono"
@@ -1155,6 +1174,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     data-wink={wink || undefined}
     data-read={readTurn || undefined}
     data-offer={!shown && cue?.action ? true : undefined}
+    data-mark={mark ?? undefined}
     ref={root}
     style={{ '--nono-progress': String(Math.min(1, Math.max(0, progress))), '--nono-read': `${READ_TURN}ms`, transform: `translate(${shift.x}px, calc(-50% + ${shift.y}px))` } as CSSProperties}
   >
@@ -1186,6 +1206,9 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
         <span className="nono__eye" />
       </span>
     </button>
+    {/* Drawn by the stylesheet, never by the type: the mark is beside the
+        button, so the face stays the only thing to click. */}
+    <span className="nono__mark" aria-hidden="true" />
     {shown !== null ? <div
       className="nono__tip"
       id="nono-tip"

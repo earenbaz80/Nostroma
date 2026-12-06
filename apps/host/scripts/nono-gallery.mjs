@@ -184,6 +184,59 @@ async function expectStill(page, state) {
 }
 
 /**
+ * The two marks the catalogue draws beside its faces: the offer's bulb and the
+ * waiting face's question, the corner's own two (markFor in Nono.tsx). A
+ * selector can only assert that the rule exists (tests/nono.test.mjs), so the
+ * shapes are read computed here, in the pass that reads every animation: the
+ * glass has to come out as a ring, the screw as a trapezoid, the question as
+ * the type, and both have to be drawn inside their own tile and declare no
+ * animation at all — a mark is a sign, never a gesture, so the catalogue is as
+ * still with the two as without them. The ten other tiles draw nothing, which
+ * is what a mark on every face would be told wrongly.
+ */
+async function expectMarks(page, state) {
+  const marks = await page.evaluate(() => [...document.querySelectorAll('.nono-settings__expression')].map((tile) => {
+    const nono = tile.querySelector('.nono');
+    const mark = tile.querySelector('.nono__mark');
+    const name = tile.dataset.expression ?? 'the offer';
+    if (!nono || !mark) return { name, key: null, drawn: false };
+    const style = getComputedStyle(mark);
+    const glass = getComputedStyle(mark, '::before');
+    const base = getComputedStyle(mark, '::after');
+    const box = mark.getBoundingClientRect();
+    const frame = tile.getBoundingClientRect();
+    return {
+      name,
+      key: nono.dataset.mark ?? null,
+      /* A hidden element has an empty box, and a pseudo-element that was never
+         named has no content: neither of them is drawn. */
+      drawn: style.display !== 'none' && box.width > 0 && box.height > 0,
+      glass: glass.content !== 'none' && /radial-gradient/.test(glass.maskImage),
+      base: base.content !== 'none' && /polygon/.test(base.clipPath),
+      question: glass.content.replace(/"/g, ''),
+      animation: style.animationName,
+      inside: box.left >= frame.left && box.right <= frame.right + 0.5
+        && box.top >= frame.top && box.bottom <= frame.bottom + 0.5,
+      size: `${Math.round(box.width)}x${Math.round(box.height)}`,
+    };
+  }));
+  const drawn = marks.filter((mark) => mark.drawn);
+  const say = drawn.find((mark) => mark.key === 'say');
+  const ask = drawn.find((mark) => mark.key === 'ask');
+  const where = drawn.map((mark) => mark.name).join(', ') || 'none';
+  if (marks.length !== TILES) fail(`the catalogue holds ${marks.length} tiles ${state}, not ${TILES}`);
+  else if (drawn.length !== 2) fail(`${drawn.length} faces draw a mark ${state}, not the offer and the one that waits (${where})`);
+  else if (!say || say.name !== 'the offer') fail(`the bulb is on "${where}" ${state}, not on the offer`);
+  else if (!ask || ask.name !== 'waiting') fail(`the question is on "${where}" ${state}, not on the face that waits`);
+  else if (!say.glass || !say.base) fail(`the offer's mark is drawn as no bulb ${state} (glass ${say.glass}, base ${say.base})`);
+  else if (ask.question !== '?') fail(`the waiting mark reads "${ask.question}" ${state}, not the question the type sets`);
+  else if (!say.inside || !ask.inside) fail(`a mark is drawn outside its tile ${state} (the offer's ${say.size}, the waiting face's ${ask.size})`);
+  else if (say.animation !== 'none' || ask.animation !== 'none') {
+    fail(`a mark animates ${state} (the offer's ${say.animation}, the waiting face's ${ask.animation}), so the catalogue moves with it`);
+  } else console.log(`nono gallery: ${state}; the offer's bulb (${say.size}) and the waiting face's question (${ask.size}) are drawn in their tiles, still`);
+}
+
+/**
  * Point at each animated mood and read the whole catalogue with the pointer on
  * it. `state` names what was asked for, and `moved` says whether the pointed
  * tile is the one that may move; the other seven never may.
@@ -224,6 +277,7 @@ try {
   await openCatalogue(page);
   const tiles = await expectStill(page, 'with no pointer on it');
   if (tiles.length === TILES) console.log(`nono gallery: ${tiles.filter((tile) => !tile.moving.length).length}/${TILES} still with no pointer`);
+  await expectMarks(page, 'with no pointer on it');
 
   // The pointer on each animated mood: only that tile may move, and leaving
   // it has to settle it again.

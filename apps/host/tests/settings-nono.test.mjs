@@ -68,3 +68,19 @@ test('every moment Nono makes is in the catalogue and in the nine languages', ()
   assert.match(dialog, /moment === 'wink'/, 'and the wink');
   assert.match(dialog, /moment === 'read'/, 'and the read');
 });
+
+test('the two faces with something beside them draw the corner\'s own mark', () => {
+  /* The catalogue is a catalogue of faces, and only two of them have something
+     beside the face: the offer's bulb and the waiting face's question. They come
+     from the corner's own rule (markFor in Nono.tsx) rather than a second list
+     written here, so the two cannot drift apart, and the ten other tiles draw
+     nothing — a reader scanning the grid is not told that every face has a
+     bubble. scripts/nono-gallery.mjs measures the two in the browser. */
+  const dialog = src('components/NonoSettings.tsx');
+  assert.match(dialog, /import \{ markFor, type Mood \} from '\.\/Nono';/, 'the dialogue takes the corner\'s rule');
+  assert.match(dialog, /mark=\{markFor\(\{ waiting: mood === 'waiting', open: false, offer: false \}\)\}/, 'the face that waits is the one that asks');
+  assert.match(dialog, /<NonoPreview mood="idle" offer mark=\{markFor\(\{ waiting: false, open: false, offer: true \}\)\}\/>/, 'and the offer is the one with words');
+  assert.equal([...dialog.matchAll(/\bmark=\{markFor\(/g)].length, 2, 'only those two carry a mark');
+  assert.match(dialog, /data-mark=\{mark \?\? undefined\}/, 'the face carries the mark the dialogue gives it');
+  assert.match(dialog, /<span className="nono__mark" aria-hidden="true" \/>/, 'and the stylesheet has the shape to draw');
+});
