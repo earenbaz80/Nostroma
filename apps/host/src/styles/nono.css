@@ -741,7 +741,9 @@
 /* The bulb: a glass one pixel thick, and the two bars of the screw base
    under it. The glass is larger than it looks — a ring reads as a ring only
    when the hole has room — so the pair is twelve pixels wide and the glass
-   takes eleven of them. */
+   takes eleven of them. The wire ring is cut to a disc: the mask alone leaves
+   the square's corners painted, which read as a padlock or a keyhole, most of
+   all in E-ink where the dark ink draws the flat top edge. */
 .nono[data-mark='say'] .nono__mark::before {
   content: '';
   position: absolute;
@@ -750,6 +752,7 @@
   block-size: 11px;
   background: currentColor;
   mask: radial-gradient(closest-side, transparent calc(100% - 1px), #000 calc(100% - 1px));
+  clip-path: circle(closest-side at 50% 50%);
 }
 .nono[data-mark='say'] .nono__mark::after {
   content: '';
