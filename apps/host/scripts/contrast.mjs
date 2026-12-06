@@ -24,7 +24,7 @@ import { homedir, tmpdir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { envVar } from '../server/env-compat.mjs';
 import { installColour } from './colour.mjs';
-import { NONO_THEMES, measureNono, openNonoStage } from './nono-states.mjs';
+import { NONO_THEMES, measureNono, measureNonoArc, openNonoStage } from './nono-states.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 
@@ -518,6 +518,9 @@ console.log(`\nlight · primary button hovered\n  ${String(primary?.ratio).padSt
 for (const theme of NONO_THEMES) {
   const page = await openNonoStage(browser, BASE, theme);
   const rows = await measureNono(page);
+  /* The arc is read from the same open stage; the page is closed once, after
+     both readings are taken. */
+  const arc = await measureNonoArc(page);
   await page.close();
   console.log(`\n${theme} · Nono's eight states (rim at 3:1 against the page)`);
   for (const r of rows) {
@@ -535,6 +538,19 @@ for (const theme of NONO_THEMES) {
       console.log('  —                     FAIL  ' + r.state + ': the offer has no halo');
     }
     if (r.offer) console.log(`  ${String(r.haloSeen ?? '—').padStart(6)}  (info)     ${r.state}: the halo over the page`);
+  }
+
+  /* The checking arc: a state, so the hairline a reader sees has to reach 3:1
+     over the page behind the face. It is measured from its composited paint,
+     because 78% of the accent is not the accent. */
+  console.log(`\n${theme} · Nono's checking arc (the painted hairline at 3:1 against the page)`);
+  if (!arc) {
+    failures += 1;
+    console.log('       —  need 3.0  FAIL  the arc did not render on the check tile');
+  } else {
+    const arcOk = arc.ratio >= 3;
+    if (!arcOk) failures += 1;
+    console.log(`  ${arc.ratio.toFixed(2).padStart(6)}  need 3.0  ${arcOk ? 'PASS' : 'FAIL'}  the arc ${arc.paint} over ${arc.page} (${Math.round(arc.alpha * 100)}% of --ns-accent-text)`);
   }
 }
 

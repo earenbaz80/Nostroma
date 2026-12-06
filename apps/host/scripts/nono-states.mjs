@@ -53,7 +53,10 @@ export function measureNono(page) {
     const { parse, over, ratio, shadows, shadowsOf } = window.nostromaColour;
     const under = parse(getComputedStyle(document.body).backgroundColor);
 
-    return [...document.querySelectorAll('[data-nono-state]')].flatMap((tile) => {
+    /* The check tile is measured by `measureNonoArc`, not here: its boundary is
+       the arc outside the pair, and the eye's rim alone would not say whether a
+       reader can see it. */
+    return [...document.querySelectorAll('[data-nono-state]:not([data-nono-state="check"])')].flatMap((tile) => {
       const eye = tile.querySelector('.nono__eye');
       if (!eye) return [];
       const style = getComputedStyle(eye);
@@ -93,6 +96,32 @@ export function measureNono(page) {
         haloSeen: glow && under ? ratio(over(glow, under), under) : null,
       }];
     });
+  });
+}
+
+/**
+ * The checking arc's own paint: the `::before` hairline around the pair, read
+ * from the browser and composited over the page behind the face. The arc is 78%
+ * of `--ns-accent-text`, so the token's own value is not the colour a reader
+ * sees; this measures the mix Chrome actually paints. It is a state, so it is
+ * held at 3:1 (WCAG 1.4.11), the same bar as the eye's rim.
+ */
+export function measureNonoArc(page) {
+  return page.evaluate(() => {
+    const { parse, over, ratio } = window.nostromaColour;
+    const tile = document.querySelector('[data-nono-state="check"]');
+    const eyes = tile?.querySelector('.nono__eyes');
+    if (!eyes) return null;
+    const declared = parse(getComputedStyle(eyes, '::before').backgroundColor);
+    const under = parse(getComputedStyle(document.body).backgroundColor);
+    if (!declared || !under) return null;
+    const paint = declared.a < 1 ? over(declared, under) : declared;
+    return {
+      ratio: ratio(paint, under),
+      alpha: declared.a,
+      paint: `rgb(${Math.round(paint.r)}, ${Math.round(paint.g)}, ${Math.round(paint.b)})`,
+      page: `rgb(${Math.round(under.r)}, ${Math.round(under.g)}, ${Math.round(under.b)})`,
+    };
   });
 }
 

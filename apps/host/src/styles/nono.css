@@ -273,6 +273,34 @@
   pointer-events: none;
 }
 
+/* A shell step runs — the project's checks, or a long command: an arc around
+   the pair fills in two steps — half when the command starts, full once its
+   result is in — and it stays empty while a step is only waiting for its
+   approval, because that question is the face's own. Once a check has come
+   back, the result keeps the arc full while the next command is asked about,
+   so it never empties and fills again. Bypass, where nobody is asked, walks the
+   same two steps. It is a gauge, not a clock: no animation is
+   declared, so nothing moves and the less-motion gates have nothing to
+   silence. The reply's own ring gives way while a step runs, because two
+   gauges at once would read as one confusing dial. The hairline is 78% of
+   `--ns-accent-text` over the page: 4.03:1 on the light theme's #f3e8d2 and
+   7.78:1 on the dark theme's #0b0803, measured by scripts/contrast.mjs, so it
+   clears the 3:1 a state needs on both. */
+.nono[data-check] .nono__eyes { position: relative; }
+.nono[data-check] .nono__eyes::before {
+  content: '';
+  position: absolute;
+  /* Outside the reply's ring, so the two never share an edge. */
+  inset: -7px;
+  background: color-mix(in srgb, var(--ns-accent-text) 78%, transparent);
+  mask:
+    conic-gradient(from -90deg, #000 calc(var(--nono-check, 0) * 1turn), transparent 0),
+    radial-gradient(closest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+  mask-composite: intersect;
+  pointer-events: none;
+}
+.nono[data-check] .nono__eyes::after { opacity: 0; }
+
 /* A file was read: the pair looks down its lines once, and once only — the
    gesture says the file was opened, not that the app is working — so it runs one
    turn and leaves nothing behind. The less-motion gates that silence every mood
