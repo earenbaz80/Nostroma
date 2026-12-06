@@ -488,6 +488,23 @@ export function checkSteps(message: { streaming?: boolean; tools?: { scope: stri
   return shells.some((tool) => tool.state === 'running') ? 1 : 0;
 }
 
+/**
+ * How long the pair lifts its look to the card that just appeared: one breath,
+ * the length of a control change, and then the waiting pose holds. The gesture
+ * points at the card; it is not a second state, so it is not repeated.
+ */
+export const WAITING_LOOK = 300;
+
+/**
+ * Whether the pair should raise its look at the approval card now: only on the
+ * arrival of something waiting, never again while the same card waits. The
+ * caller keeps the last answer, so a dock that stays open is the state and not
+ * a gesture repeated on every render.
+ */
+export function raisesForCard(waiting: boolean, raised: boolean): boolean {
+  return waiting && !raised;
+}
+
 /** The active workspace row, or the Workbench button when the sidebar is collapsed (that row is not rendered then). */
 export function projectAnchor(doc: Pick<Document, 'querySelector'> = document): Element | null {
   return doc.querySelector('.ws__row.is-active') ?? doc.querySelector('.chat-workbench-toggle');
@@ -684,6 +701,8 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const lastMessage = useStore((s) => s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)?.id ?? null);
   const workspace = useStore((s) => s.activeWorkspace);
   const seenMessage = useRef(lastMessage);
+  /* The last arrival of a waiting card, so its look is asked for once. */
+  const raisedFor = useRef(false);
   /* The situational tip already said, so clicking again moves on to the pool. */
   const saidSituation = useRef<string | null>(null);
   const seenWorkspace = useRef(workspace);
@@ -1134,6 +1153,18 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     if (streaming) lookAt.current(last, 1500);
     else blinkTwice();
   }, [streaming]);
+
+  /* An approval card appears: the pair lifts its look to it once, for a breath,
+     and then the waiting pose holds. The card is the reason for the look, so the
+     eyes point at it rather than at the pointer, and a dock that stays open is
+     the state, not a second gesture. */
+  useEffect(() => {
+    const raise = raisesForCard(waiting, raisedFor.current);
+    raisedFor.current = waiting;
+    if (!raise || !live.current) return;
+    wake();
+    lookAt.current(document.querySelector('.approvaldock'), WAITING_LOOK, 'message');
+  }, [waiting]);
 
   /* The sentence a cue says: the engine's own words for a model, the catalogue's
      for the rest, so the bubble can hold on to it once it is open. */
