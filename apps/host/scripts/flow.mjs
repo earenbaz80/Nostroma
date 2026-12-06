@@ -611,9 +611,9 @@ if (flow === 'dismissal') {
   for (const [name, open] of [
     ['palette', async () => { await blur(); await tall.keyboard.press('Meta+k'); }],
     ['shortcuts', async () => { await blur(); await tall.keyboard.press('?'); }],
-    /* A finished reply is what draws the speed chip; a short wait leaves the
-       strip with its context chip only, and nothing to open. */
-    ['telepop', async () => { await tall.locator(anchors.telemetry.chip('speed')).waitFor({ timeout: 60_000 }).catch(() => {}); await tall.click(anchors.telemetry.chip('speed')); }],
+    /* The one usage chip is there before the first reply as well, so it is the
+       thing to open whatever the waits left in the chat. */
+    ['telepop', async () => { await tall.locator(anchors.telemetry.chip('usage')).waitFor({ timeout: 60_000 }).catch(() => {}); await tall.click(anchors.telemetry.chip('usage')); }],
   ]) {
     const out = [];
     for (const [how, act] of [
@@ -834,9 +834,9 @@ if (flow === 'overlayresize') {
                label: b.textContent.replace(/\s+/g, ' ').trim().slice(0, 40) };
     })));
   }
-  await wide.locator(anchors.telemetry.chip('speed')).waitFor({ timeout: 60_000 }).catch(() => {});
-  if (await wide.locator(anchors.telemetry.chip('speed')).count()) {
-    await wide.click(anchors.telemetry.chip('speed'));
+  await wide.locator(anchors.telemetry.chip('usage')).waitFor({ timeout: 60_000 }).catch(() => {});
+  if (await wide.locator(anchors.telemetry.chip('usage')).count()) {
+    await wide.click(anchors.telemetry.chip('usage'));
     await wide.waitForTimeout(500);
   } else {
     console.log('at 1512 : {"present":false} <- no chip to measure');
@@ -1298,30 +1298,26 @@ if (flow === 'telemetry') {
   await page.keyboard.press('Enter');
   await page.waitForTimeout(7000);
 
-  /* The strip shows the context chip alone until a reply has finished, so wait
-     for the session chip instead of assuming these waits are long enough. */
-  await page.locator(anchors.telemetry.chip('speed')).waitFor({ timeout: 90_000 }).catch(() => {});
+  /* The one chip carries all three readings and is drawn before the first reply
+     too, so it is what to wait for and open. */
+  await page.locator(anchors.telemetry.chip('usage')).waitFor({ timeout: 90_000 }).catch(() => {});
   const chips = await page.locator(anchors.telemetry.all).count();
   console.log('telemetry chips:', chips);
-  const titles = ['Session statistics', 'Token usage', 'Context'];
-  const keys = ['speed', 'tokens', 'context'];
-  for (let i = 0; i < titles.length; i += 1) {
-    await page.locator(anchors.telemetry.chip(keys[i])).click();
-    await page.waitForTimeout(450);
-    const head = await page.textContent('.telepop__head').catch(() => null);
-    const rows = await page.locator('.telepop__row').count();
-    console.log(`  ${titles[i]}: head="${head?.trim()}" rows=${rows}`);
-    await shot(`14${i}-telepop-${titles[i].toLowerCase().replace(/ /g, '-')}`);
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
-    const gone = await page.locator('.telepop').count();
-    if (gone !== 0) console.log(`  WARNING: ${titles[i]} did not close on Escape`);
-  }
+  await page.locator(anchors.telemetry.chip('usage')).click();
+  await page.waitForTimeout(450);
+  const head = await page.textContent('.telepop__head').catch(() => null);
+  const rows = await page.locator('.telepop__row').count();
+  const sections = await page.locator('.telepop__section-title').allTextContents();
+  console.log(`  usage: head="${head?.trim()}" rows=${rows} sections=${JSON.stringify(sections)}`);
+  await shot('140-telepop-usage');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  if (await page.locator('.telepop').count()) console.log('  WARNING: usage did not close on Escape');
   await page.click(anchors.chrome.theme);
   await page.waitForTimeout(500);
-  await page.locator(anchors.telemetry.chip('context')).click();
+  await page.locator(anchors.telemetry.chip('usage')).click();
   await page.waitForTimeout(450);
-  await shot('143-telepop-dark');
+  await shot('141-telepop-dark');
   await page.keyboard.press('Escape');
 }
 

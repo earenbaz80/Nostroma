@@ -47,7 +47,7 @@ export const anchors = {
   },
   telemetry: {
     all: '.telemetry__chip',
-    // One chip of the strip: speed, tokens or context.
+    // The strip's one reading chip, by its name: usage carries the context, the tokens and the speed.
     chip: name => `[data-telemetry="${name}"]`,
   },
   skills: {

@@ -3632,6 +3632,11 @@ html[data-motion='reduced'] .loop-dots__run {
   color: var(--ns-ink-soft);
   font-weight: 700;
 }
+/* The reading is one flex item, so the chip's gap sits between the ring and the
+   words and not between a number and the per cent sign or a separator. */
+.telemetry__text {
+  white-space: nowrap;
+}
 .telemetry__chip > svg {
   flex: none;
   opacity: 0.75;
@@ -3665,6 +3670,30 @@ html[data-motion='reduced'] .loop-dots__run {
   font-size: var(--ns-fs-md);
   font-weight: 700;
   color: var(--ns-ink);
+}
+/* One popover holds the three readings that used to be three chips, so each
+   keeps its own block under a small heading. */
+.telepop__section + .telepop__section {
+  margin-top: 10px;
+}
+/* Tighter rows inside the sections, so the one popover fits a low window without
+   scrolling; the rows of the other popovers keep their own room. */
+.telepop__section .telepop__row {
+  align-items: baseline;
+  padding: 5px 0;
+}
+/* A row that carries three figures keeps them on one line and lets the label
+   take the rest of the width. */
+.telepop__section .telepop__value {
+  white-space: nowrap;
+}
+.telepop__section-title {
+  margin: 0 0 2px;
+  color: var(--ns-ink-muted);
+  font-size: var(--ns-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 .telepop__row {
   display: flex;
