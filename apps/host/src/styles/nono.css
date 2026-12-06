@@ -151,26 +151,31 @@
   }
 }
 
-/* Curious: the pair leans (from the gaze) and the eyes disagree a little, the
-   one on the conversation's side narrower than the other — the near eye
-   foreshortens when the face turns towards the chat, the way attention looks
-   before it settles. Which eye that is depends on the side Nono sits on
-   (`data-side`, written from the chat's centre when it looks): beside the
-   chat on its left (the usual corner) the left eye is the near one, and on
-   the chat's right the right eye takes the narrower place instead. */
-.nono[data-mood='curious'] .nono__eyes { gap: 9px; }
-.nono[data-mood='curious'] .nono__eye:first-child { scale: 1 .88; }
-.nono[data-mood='curious'] .nono__eye:last-child { scale: 1 1.1; }
-.nono[data-side='left'][data-mood='curious'] .nono__eye:first-child { scale: 1 1.1; }
-.nono[data-side='left'][data-mood='curious'] .nono__eye:last-child { scale: 1 .88; }
-/* The lean follows the same side the narrowed eye does: the pair tips towards
-   the conversation, away from the eye that narrows, with the amount the look
-   gives it (`--nono-lean`, written without its sign). With the pointer on the
-   far side only that amount changes, never the way they point, so the two can
-   no longer contradict each other. The other moods keep leaning with the
-   look, which is `--nono-tilt`. */
-.nono[data-side='right'][data-mood='curious'] .nono__eyes { rotate: var(--nono-lean, 0deg); }
-.nono[data-side='left'][data-mood='curious'] .nono__eyes { rotate: calc(-1 * var(--nono-lean, 0deg)); }
+/* Curious: the pair leans towards the chat and the eye on the conversation's
+   side shrinks, while the other keeps the size it always has — the near eye
+   gives way when the face turns towards the chat, the way attention looks
+   before it settles. Its bottom edge rounds too, whatever the look's own
+   travel says, because the gesture is a glance down at what is being written.
+   Which eye shrinks depends on the side Nono sits on (`data-side`, written
+   from the chat's centre when it looks): beside the chat on its left (the
+   usual corner) the left eye is the near one, and on the chat's right the
+   right eye takes the smaller place instead. */
+.nono[data-mood='curious'] .nono__eyes { gap: 9px; --nono-curious-first: .7; --nono-curious-last: 1; }
+.nono[data-mood='curious'] .nono__eye { --nono-round-top: 0px; --nono-round-bottom: 4px; }
+.nono[data-mood='curious'] .nono__eye:first-child { scale: var(--nono-curious-first, .7); }
+.nono[data-side='left'][data-mood='curious'] .nono__eyes { --nono-curious-first: 1; --nono-curious-last: .7; }
+.nono[data-mood='curious'] .nono__eye:last-child { scale: var(--nono-curious-last, 1); }
+/* The lean follows the same side the shrunken eye does: the pair tips towards
+   the conversation, with the amount the look gives it (`--nono-lean`, written
+   without its sign). A positive rotation is a clockwise turn, so the pair's
+   right side comes down: placed on the chat's left it leans right, and placed
+   on the chat's right it leans left. The eye that shrinks is then the lower
+   one, on the chat's side, which is why the two always point the same way —
+   with the pointer on the far side only the amount changes, never the
+   direction. The other moods keep leaning with the look, which is
+   `--nono-tilt`. */
+.nono[data-side='right'][data-mood='curious'] .nono__eyes { rotate: calc(-1 * var(--nono-lean, 0deg)); }
+.nono[data-side='left'][data-mood='curious'] .nono__eyes { rotate: var(--nono-lean, 0deg); }
 
 /* Asleep: three z's leave the corner one after the other, so the resting lids
    say why they are resting. They sit outside the face's own box, where nothing

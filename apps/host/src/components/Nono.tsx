@@ -1235,7 +1235,14 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     if (!current.moved && Math.hypot(dx, dy) < 4) return;
     current.moved = true;
     const width = el.offsetWidth, height = el.offsetHeight;
-    const left = Math.min(Math.max(8, current.left + dx), window.innerWidth - width - 8);
+    /* Sideways the face stays between the conversation's own edges: it belongs
+       to the chat, so a drag never leaves it out over the sidebar or the page.
+       Up and down it keeps the window's margin, as it always did. */
+    const pane = chatPane.current?.isConnected ? chatPane.current : document.querySelector('.chat');
+    const chat = pane?.getBoundingClientRect();
+    const minLeft = chat ? chat.left + 4 : 8;
+    const maxLeft = chat ? chat.right - width - 4 : window.innerWidth - width - 8;
+    const left = Math.min(Math.max(minLeft, current.left + dx), maxLeft);
     const top = Math.min(Math.max(8, current.top + dy), window.innerHeight - height - 8);
     current.next = { x: current.shiftX + left - current.left, y: current.shiftY + top - current.top };
     setShift(current.next);

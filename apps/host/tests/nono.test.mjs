@@ -704,17 +704,18 @@ test('looking up rounds the top of the eyes, and looking down the bottom', () =>
 test('the curious expression mirrors with the side of the conversation', () => {
   /* `side()` names the side Nono sits on, from the chat's centre minus its own:
      the chat on its left (the usual corner) is "right", the other placement
-     "left". The CSS then narrows the eye on the conversation's side — the
-     near one, which foreshortens as the face turns — not one fixed eye, so on
-     the left the right one narrows instead. */
+     "left". The CSS then shrinks the eye on the conversation's side — the
+     near one, which gives way as the face turns — not one fixed eye, so on
+     the left the right one shrinks instead, and the other keeps its size. */
   assert.equal(side(-250), 'right', 'the chat on its left: Nono sits on the right');
   assert.equal(side(250), 'left', 'the chat on its right: Nono sits on the left');
   assert.equal(side(0), 'left', 'straight ahead is not to the right');
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
-  assert.match(css, /\.nono\[data-side='left'\]\[data-mood='curious'\] \.nono__eye:first-child \{ scale: 1 1\.1; \}/, 'placed on the left, the left eye stays full');
-  assert.match(css, /\.nono\[data-side='left'\]\[data-mood='curious'\] \.nono__eye:last-child \{ scale: 1 \.88; \}/, 'and the right one, on the chat’s side, narrows');
-  assert.match(css, /\.nono\[data-mood='curious'\] \.nono__eye:first-child \{ scale: 1 \.88; \}/, 'in the usual corner the left eye, on the chat’s side, narrows');
-  assert.match(css, /\.nono\[data-mood='curious'\] \.nono__eye:last-child \{ scale: 1 1\.1; \}/, 'and the right one stays full');
+  assert.match(css, /\.nono\[data-mood='curious'\] \.nono__eyes \{ gap: 9px; --nono-curious-first: \.7; --nono-curious-last: 1; \}/, 'in the usual corner the left eye, on the chat’s side, shrinks');
+  assert.match(css, /\.nono\[data-side='left'\]\[data-mood='curious'\] \.nono__eyes \{ --nono-curious-first: 1; --nono-curious-last: \.7; \}/, 'placed on the left, the right one shrinks and the left stays its own size');
+  assert.match(css, /\.nono\[data-mood='curious'\] \.nono__eye:first-child \{ scale: var\(--nono-curious-first, \.7\); \}/, 'the left eye takes the size its side gives it');
+  assert.match(css, /\.nono\[data-mood='curious'\] \.nono__eye:last-child \{ scale: var\(--nono-curious-last, 1\); \}/, 'and so does the right one');
+  assert.match(css, /\.nono\[data-mood='curious'\] \.nono__eye \{ --nono-round-top: 0px; --nono-round-bottom: 4px; \}/, 'the bottom edge rounds while the face is curious, whatever way it looks');
 });
 
 test('the side is written on mount and after a drag, not on every look', () => {
@@ -734,6 +735,19 @@ test('the side is written on mount and after a drag, not on every look', () => {
   assert.match(mount, /readSide\(\);/, 'and the face reads it when it mounts');
 });
 
+test('Nono is dragged sideways only between the conversation’s own edges', () => {
+  const tsx = readFileSync(resolve(import.meta.dirname, '..', 'src', 'components', 'Nono.tsx'), 'utf8');
+  /* The face belongs to the chat, so a drag never leaves it out over the
+     sidebar or the page: the sideways travel is clamped to the chat panel's
+     own edges, and only up and down keeps the window's margin. */
+  const move = tsx.slice(tsx.indexOf('function moveDrag'), tsx.indexOf('function endDrag'));
+  assert.match(move, /const pane = chatPane\.current\?\.isConnected \? chatPane\.current : document\.querySelector\('\.chat'\);/, 'the conversation is what bounds the drag');
+  assert.match(move, /const minLeft = chat \? chat\.left \+ 4 : 8;/, 'the left edge is the chat’s');
+  assert.match(move, /const maxLeft = chat \? chat\.right - width - 4 : window\.innerWidth - width - 8;/, 'and so is the right one');
+  assert.match(move, /Math\.min\(Math\.max\(minLeft, current\.left \+ dx\), maxLeft\)/, 'the sideways travel stops there');
+  assert.match(move, /Math\.min\(Math\.max\(8, current\.top \+ dy\), window\.innerHeight - height - 8\)/, 'up and down keep the window margin');
+});
+
 test('the curious lean and the narrowed eye point at the same side of the conversation', () => {
   const root = resolve(import.meta.dirname, '..');
   const css = readFileSync(resolve(root, 'src', 'styles', 'nono.css'), 'utf8');
@@ -742,8 +756,8 @@ test('the curious lean and the narrowed eye point at the same side of the conver
      pointer on the far side they would point opposite ways. In the curious
      expression the lean takes the chat's side too, with the look's amount:
      the pointer then changes only how much it tips. */
-  assert.match(css, /\.nono\[data-side='right'\]\[data-mood='curious'\] \.nono__eyes \{ rotate: var\(--nono-lean, 0deg\); \}/, 'on the right, the pair tips towards the chat');
-  assert.match(css, /\.nono\[data-side='left'\]\[data-mood='curious'\] \.nono__eyes \{ rotate: calc\(-1 \* var\(--nono-lean, 0deg\)\); \}/, 'and on the left, the other way');
+  assert.match(css, /\.nono\[data-side='right'\]\[data-mood='curious'\] \.nono__eyes \{ rotate: calc\(-1 \* var\(--nono-lean, 0deg\)\); \}/, 'on the right, the pair leans left, towards the chat');
+  assert.match(css, /\.nono\[data-side='left'\]\[data-mood='curious'\] \.nono__eyes \{ rotate: var\(--nono-lean, 0deg\); \}/, 'and on the left it leans right, the other way');
   const aim = tsx.slice(tsx.indexOf('const aim = (x: number, y: number)'), tsx.indexOf('const atChat'));
   assert.match(aim, /--nono-lean', `\$\{Math\.abs\(tilt\)\}deg`/, 'the amount is the look\'s, written without its sign');
   assert.match(aim, /--nono-tilt', `\$\{tilt\}deg`/, 'and the other moods keep the signed lean');
