@@ -962,7 +962,10 @@ test('the face lifts off the page with a shadow of the palette’s ink', () => {
      and it is a depth cue, never the edge: the rim keeps the boundary. */
   const eyes = css.match(/^\.nono__eyes \{([\s\S]*?)\n\}/m)?.[1] ?? '';
   assert.ok(eyes, 'the pair has a rule');
-  assert.match(eyes, /filter: drop-shadow\(0 1px 2px color-mix\(in srgb, var\(--ns-ink\) 40%, transparent\)\);/, 'the pair casts a soft shadow of the ink');
+  assert.match(eyes, /filter:[\s\S]*?drop-shadow\(0 1px 2px color-mix\(in srgb, var\(--ns-ink\) 40%, transparent\)\)/, 'the pair casts a soft shadow of the ink');
+  /* A little glow, weaker than the offer's 6px halo, so the resting face has
+     light of its own without stealing the halo a cue uses to speak. */
+  assert.match(eyes, /drop-shadow\(0 0 3px color-mix\(in srgb, var\(--nono-eye, var\(--ns-white\)\) 40%, transparent\)\)/, 'the pair carries a faint bloom of the eye\u2019s own light');
   /* The prose of the comment names the box-shadow it is not: only the
      declarations are read here. */
   assert.doesNotMatch(eyes.replace(/\/\*[\s\S]*?\*\//g, ''), /box-shadow:/, 'the shadow is not asked of the eye, whose clip-path would cut it');
