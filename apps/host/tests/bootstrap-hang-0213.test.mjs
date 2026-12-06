@@ -86,14 +86,16 @@ test('an optional GET that never answers does not hold back live; the others sti
 
 test('an essential GET that never answers ends offline within a bounded time', async () => {
   reset();
-  globalThis.__hang.add('/api/engine');
+  /* The engine's own read is soft: the host probes its binary and no screen
+     waits to paint for it. The setup is the one this test can hang. */
+  globalThis.__hang.add('/api/setup');
   const t0 = Date.now();
   await store.bootstrap();
   const took = Date.now() - t0;
   assert.equal(snapshot().connection, 'offline');
   assert.equal(snapshot().ready, true);
   assert.ok(took < 1500, `bounded (took ${took} ms)`);
-  assert.equal(globalThis.__calls['/api/engine'], 2, 'tried the bounded number of times');
+  assert.equal(globalThis.__calls['/api/setup'], 2, 'tried the bounded number of times');
 });
 
 test('a read that fails once is tried again and the app still goes live', async () => {
