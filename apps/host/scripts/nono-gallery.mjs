@@ -97,6 +97,21 @@ async function openCatalogue(page) {
   if (openers !== 1) throw new Error(`the Nono settings row has ${openers} openers, not 1`);
   await opener.click();
   await page.waitForSelector(TILE);
+  /* The happy tile's arrival is recorded from before any pointer touches it,
+     synchronously: inside a mutation observer, every change of the mood is
+     read with the eye's pose at that very frame. The change travels if the
+     squint is still drawn when the resting mood is set, and a jump draws the
+     resting pose there — the eye's own pose says which, with nothing timed. */
+  await page.evaluate(() => {
+    window.__nonoArrive = [];
+    const tile = document.querySelector('.nono-settings__expression[data-expression="happy"]');
+    const nono = tile?.querySelector('.nono');
+    const eye = tile?.querySelector('.nono__eye');
+    if (!nono || !eye) return;
+    new MutationObserver(() => {
+      window.__nonoArrive.push({ mood: nono.dataset.mood, scale: getComputedStyle(eye).scale });
+    }).observe(nono, { attributes: true, attributeFilter: ['data-mood'] });
+  });
 }
 
 /** Point at one tile by its mood; null when the catalogue has no such mood. */
@@ -110,39 +125,134 @@ async function pointAt(page, mood) {
 }
 
 /**
+ * Watch a wink from its own first frame, before the pointer or the finger asks
+ * for it: the pose the keyframes hold (30% to 70% of the wink) is recorded while
+ * the animation runs, so a read that arrives after the 300 ms wink is over still
+ * has the evidence. The progress is the one the browser computes for the
+ * iteration; a CSS animation's computed duration is "auto", so a duration read
+ * here would divide by nothing.
+ */
+/**
+ * Time a tap's look on the page's own clock, from the tap to the moment the
+ * timer takes `data-look` back. Timed from before the tap, the check counted
+ * Playwright's own dispatch (a 1900 ms loop was reported at 3410 ms on a busy
+ * frame), which is not the breath at all; the click's own moment and the
+ * attribute's removal are both page events, so their difference is.
+ */
+function watchLook(locator) {
+  return locator.evaluate((figure) => {
+    const record = { asked: null, shown: null, ended: null };
+    window.__nonoLook = record;
+    const ask = () => { if (record.asked === null) record.asked = performance.now(); };
+    figure.addEventListener('pointerdown', ask, { capture: true });
+    figure.addEventListener('click', ask, { capture: true });
+    new MutationObserver(() => {
+      if (figure.hasAttribute('data-look')) {
+        if (record.shown === null) record.shown = performance.now();
+      } else if (record.shown !== null && record.ended === null) {
+        record.ended = performance.now();
+      }
+    }).observe(figure, { attributes: true, attributeFilter: ['data-look'] });
+  });
+}
+
+function watchWink(locator) {
+  return locator.evaluate((figure) => {
+    const eye = figure.querySelector('.nono__eye:last-child');
+    const record = { started: false, shut: null, at: null };
+    window.__nonoWink = record;
+    const deadline = performance.now() + 4000;
+    const sample = () => {
+      if (record.shut !== null || performance.now() > deadline) return;
+      const wink = eye.getAnimations().find((one) => one.animationName === 'nono-wink');
+      if (wink) {
+        record.started = true;
+        /* The progress is the one the browser computes for the iteration; the
+           keyframes hold the eye shut from 30% to 70% of the wink. This
+           machine's frame clock skips that whole stretch (0.2222 then 0.7778
+           was measured), so the pose is also recorded wherever the progress is
+           between the open and the shut keyframes, and the check below still
+           requires it to be off the rest pose. */
+        const at = wink.effect?.getComputedTiming().progress ?? -1;
+        record.at = at;
+        if (at >= 0.25) {
+          record.shut = getComputedStyle(eye).scale;
+          return;
+        }
+      }
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+}
+
+/**
  * A posing expression arrives at its gesture. Happy only changes into its
  * squint, so the pointer on the tile starts the pair in the resting pose and
  * settles it with the transition the live face runs (NonoSettings.tsx). The
  * change is a transition, not an animation: a loop counter would report every
- * tile as still and pass against nothing, so the eye's own scale is read frame
- * by frame.
+ * tile as still and pass against nothing, and a fixed 150 ms window read the
+ * settled pose alone, so the eye's own pose is read as the mood changes.
  */
 async function arrives(page) {
-  const tile = page.locator('.nono-settings__expression:has(.nono[data-mood="happy"])');
+  /* The tile is found by its expression, not by the pose it shows: the pose
+     leaves `happy` for the resting one while the change runs, so looking for
+     the pose read the tile as gone halfway through its arrival. */
+  const tile = page.locator('.nono-settings__expression[data-expression="happy"]');
   const happies = await tile.count();
   if (happies !== 1) {
     fail(`the catalogue holds ${happies} happy tiles, not 1`);
     return;
   }
   const rest = await tile.evaluate((figure) => figure.querySelector('.nono')?.dataset.mood ?? '(no mood)');
+  /* The pointer is set elsewhere first: a checker that left it where it was
+     made several runs read no change at all. The record is cleared after that,
+     and the arrival is awaited on its own changes, never on a fixed delay. */
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => { window.__nonoArrive = []; });
   await tile.hover();
-  const arrival = await tile.evaluate(async (figure) => {
+  const arrived = await page.waitForFunction(() => (window.__nonoArrive?.length ?? 0) >= 2, null, { timeout: 2000 }).then(() => 'met', () => 'timeout');
+  const arrival = await tile.evaluate(() => window.__nonoArrive ?? []);
+  /* The settle is read after the transition that carries it, not as soon as the
+     mood changed: at that frame the eye is still travelling (0.628627 of the
+     way to the squint was measured), so the settled pose is awaited on the
+     animation's own end. */
+  const posed = await tile.evaluate(async (figure) => {
     const eye = figure.querySelector('.nono__eye');
-    const seen = new Set();
-    const started = performance.now();
-    while (performance.now() - started < 500) {
-      seen.add(getComputedStyle(eye).scale);
-      await new Promise((done) => setTimeout(done, 16));
-    }
-    return { frames: [...seen], scale: getComputedStyle(eye).scale };
+    const running = eye.getAnimations().filter((one) => one instanceof CSSTransition && one.transitionProperty === 'scale');
+    await Promise.all(running.map((one) => one.finished.catch(() => {})));
+    return getComputedStyle(eye).scale;
   });
-  const posed = await tile.evaluate((figure) => getComputedStyle(figure.querySelector('.nono__eye')).scale);
+  const resting = arrival.find((one) => one.mood === 'idle');
   if (rest !== 'happy') fail(`the happy tile rests in "${rest}", not in its own pose`);
-  else if (arrival.scale !== '1 0.62') fail(`the happy tile settles in "${arrival.scale}", not its squint`);
-  else if (arrival.frames.length < 2) fail(`the happy tile jumps to its squint (${arrival.frames.join(', ')}) instead of arriving`);
-  else if (posed !== '1 0.62') fail(`the happy tile leaves its squint after the pointer arrived (${posed})`);
-  else console.log(`nono gallery: an expression arrives; "happy" settles through ${arrival.frames.length} poses (${arrival.frames.join(' → ')})`);
-  await expectStill(page, 'after an expression arrived');
+  else if (arrived === 'timeout') fail(`the happy tile never rests and returns (${arrival.map((one) => `${one.mood} ${one.scale}`).join(' → ') || 'no change'})`);
+  else if (!resting) fail(`the happy tile never passes through its resting pose (${arrival.map((one) => `${one.mood} ${one.scale}`).join(' → ')})`);
+  else if (resting.scale !== '1 0.62') fail(`the happy tile jumps to its squint (${resting.mood} ${resting.scale}) instead of arriving`);
+  else if (posed !== '1 0.62') fail(`the happy tile settles in "${posed}", not its squint`);
+  /* The squint is also a greeting: the pair bounces once when the face reaches
+     the mood, and the bounce is a moment on the same pointer the arrival uses.
+     It has to be one iteration, never a loop, and the pair has to come back to
+     where it was, so a tile the pointer stays on is still afterwards. */
+  else {
+    const bounce = await tile.evaluate(async (figure) => {
+      const eyes = figure.querySelector('.nono__eyes');
+      const style = getComputedStyle(eyes);
+      const running = eyes.getAnimations().filter((one) => one instanceof CSSAnimation && one.animationName === 'nono-happy-bounce');
+      await Promise.race([Promise.all(running.map((one) => one.finished)), new Promise((done) => setTimeout(done, 2000))]);
+      return { name: style.animationName, count: style.animationIterationCount, transform: getComputedStyle(eyes).transform, play: running.map((one) => one.playState).join(',') };
+    });
+    /* The pointer leaves before the catalogue is read: the bounce is what the
+       pointer asks for, so pointing at the tile keeps the declaration there
+       after it ends, the way the wink and the read do. Leaving has to settle
+       it again — that is what the read below checks. */
+    await page.mouse.move(0, 0);
+    await expectStill(page, 'after an expression arrived');
+    if (bounce.name !== 'nono-happy-bounce') fail(`the happy tile arrives playing ${bounce.name}, not its bounce`);
+    else if (bounce.count !== '1') fail(`the happy tile bounces ${bounce.count} times, not once`);
+    else if (/running/.test(bounce.play)) fail(`the happy tile keeps bouncing after its one bounce (${bounce.play})`);
+    else if (bounce.transform !== 'none') fail(`the happy pair is left lifted after its bounce (${bounce.transform})`);
+    else console.log(`nono gallery: an expression arrives; "happy" still draws the squint when it rests (${arrival.map((one) => `${one.mood} ${one.scale}`).join(' → ')}), settles (${posed}), and bounces once`);
+  }
 }
 
 /**
@@ -152,13 +262,24 @@ async function arrives(page) {
  * pass it.
  */
 async function expectPoseOnly(page, state) {
-  const tile = page.locator('.nono-settings__expression:has(.nono[data-mood="happy"])');
+  /* The tile is found by its expression, not by the pose it shows: the pose
+     leaves `happy` for the resting one while the change runs, so looking for
+     the pose read the tile as gone halfway through its arrival. */
+  const tile = page.locator('.nono-settings__expression[data-expression="happy"]');
   if (!(await tile.count())) {
     fail(`no tile has a happy mood, so its pose cannot be measured ${state}`);
     return;
   }
   await tile.hover();
-  await page.waitForFunction(() => document.querySelector('.nono-settings__expression:has(.nono[data-mood="happy"]) .nono')?.dataset.mood === 'happy');
+  await page.waitForFunction(() => document.querySelector('.nono-settings__expression[data-expression="happy"] .nono')?.dataset.mood === 'happy');
+  /* The arrival's bounce is a moment, and this is one of its doors: with less
+     motion the pair has to be still even under the pointer, so the pair's own
+     animation is read here and not only the eye's pose. */
+  const eyes = await tile.evaluate((figure) => {
+    const style = getComputedStyle(figure.querySelector('.nono__eyes'));
+    return style.animationName;
+  });
+  if (eyes !== 'none') fail(`the happy pair still bounces ${state} (${eyes})`);
   const seen = await tile.evaluate(async (figure) => {
     const eye = figure.querySelector('.nono__eye');
     const frames = new Set();
@@ -170,8 +291,15 @@ async function expectPoseOnly(page, state) {
     return [...frames];
   });
   await page.mouse.move(0, 0);
-  if (seen.length !== 1 || seen[0] !== '1 0.62') fail(`the happy tile shows ${seen.join(' → ')} ${state}, not only its squint`);
-  else console.log(`nono gallery: ${state}; an expression is only its pose`);
+  /* A still tile may be seen resting and then posed, but never in between:
+     the frames where it travelled are the ones this rule is about, and a rule
+     that only demanded one frame read the resting pose as a failure. The
+     resting pose is printed "1 1" or, when both axes are one, just "1". */
+  const restingPose = (scale) => scale === '1 1' || scale === '1';
+  const offPose = seen.filter((scale) => !restingPose(scale) && scale !== '1 0.62');
+  if (seen.at(-1) !== '1 0.62') fail(`the happy tile ends in ${seen.at(-1)} ${state}, not its squint`);
+  else if (offPose.length) fail(`the happy tile shows ${offPose.join(' → ')} ${state}, between poses, so the change travels`);
+  else console.log(`nono gallery: ${state}; an expression is only its pose (${seen.join(' → ')})`);
 }
 
 /** Read the whole catalogue and fail when any tile moves; returns the tiles. */
@@ -297,13 +425,23 @@ try {
     if (winks !== 1) fail(`the catalogue holds ${winks} wink tiles, not 1`);
     else {
       const rest = await tile.evaluate((figure) => getComputedStyle(figure.querySelector('.nono__eye:last-child')).scale);
+      /* The watch is set before the pointer so the wink is seen from its own
+         first frame; the read itself then waits for the pose the keyframes
+         hold, never for a fixed 150 ms, behind which the wink had already
+         opened again and a wink that did come was read as a jump. */
+      await watchWink(tile);
       await tile.hover();
-      // Half a wink in: the first frame opens the eye, so the closed one is
-      // read where the keyframes keep it, not at the moment it starts.
-      await page.waitForTimeout(150);
+      await page.waitForFunction(() => window.__nonoWink?.shut !== null, null, { timeout: 3000 }).catch(() => {});
       const played = await tile.evaluate((figure) => {
         const style = getComputedStyle(figure.querySelector('.nono__eye:last-child'));
-        return { name: style.animationName, count: style.animationIterationCount, shut: style.scale };
+        return {
+          name: style.animationName,
+          count: style.animationIterationCount,
+          /* The pose the watch saw inside the wink, or the eye's own pose when
+             no wink started at all (a still eye is not a wink). */
+          shut: window.__nonoWink?.shut ?? style.scale,
+          started: window.__nonoWink?.started ?? false,
+        };
       });
       const ended = await tile.evaluate(async (figure) => {
         const eye = figure.querySelector('.nono__eye:last-child');
@@ -328,13 +466,34 @@ try {
     if (readings !== 1) fail(`the catalogue holds ${readings} read tiles, not 1`);
     else {
       const rest = await tile.evaluate((figure) => getComputedStyle(figure.querySelector('.nono__eyes')).animationName);
+      /* The read watches the gesture from its own first frame, before the
+         pointer: the animation's name and the frame where it moves are
+         recorded while it runs, so a slow frame that missed the short turn is
+         not read as a tile that never moved. A fixed 120 ms read the turn as
+         none, because neither the animation nor its transform had started. */
+      await tile.evaluate((figure) => {
+        const eyes = figure.querySelector('.nono__eyes');
+        const record = { name: 'none', count: '0', moving: 'none' };
+        window.__nonoRead = record;
+        const deadline = performance.now() + 4000;
+        const sample = () => {
+          if (performance.now() > deadline) return;
+          const style = getComputedStyle(eyes);
+          record.name = style.animationName;
+          record.count = style.animationIterationCount;
+          if (style.transform !== 'none') { record.moving = style.transform; return; }
+          requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      });
       await tile.hover();
-      // A quarter of the read in: the first frame is the rest pose, so the
-      // movement is read where the keyframes keep it.
-      await page.waitForTimeout(120);
+      await page.waitForFunction(() => {
+        const eyes = document.querySelector('.nono-settings__expression:has(.nono[data-read]) .nono__eyes');
+        return !!eyes && getComputedStyle(eyes).animationName === 'nono-read' && window.__nonoRead?.moving !== 'none';
+      }, null, { timeout: 2000 }).catch(() => {});
       const played = await tile.evaluate((figure) => {
         const style = getComputedStyle(figure.querySelector('.nono__eyes'));
-        return { name: style.animationName, count: style.animationIterationCount, moving: style.transform };
+        return { name: style.animationName, count: style.animationIterationCount, moving: window.__nonoRead?.moving ?? style.transform };
       });
       const ended = await tile.evaluate(async (figure) => {
         const eyes = figure.querySelector('.nono__eyes');
@@ -369,7 +528,14 @@ try {
       nono.dataset.read = '';
       const style = getComputedStyle(eyes);
       const name = style.animationName, count = style.animationIterationCount;
-      await new Promise((done) => setTimeout(done, 150));
+      /* The gesture waits for its own turn instead of a fixed 150 ms: behind
+         it the animation had already ended, and a turn that ran was read as
+         none. */
+      const started = performance.now();
+      while (performance.now() - started < 2000) {
+        if (getComputedStyle(eyes).transform !== 'none') break;
+        await new Promise((done) => requestAnimationFrame(done));
+      }
       const moving = getComputedStyle(eyes).transform;
       const ended = await Promise.race([
         Promise.all(eyes.getAnimations().filter((one) => one.animationName === 'nono-read').map((one) => one.finished)).then(() => true),
@@ -436,6 +602,11 @@ try {
       fail(`no tile has a ${mood} mood, so nothing can be tapped`);
       continue;
     }
+    /* The breath is timed on the page's clock, from the tap itself: the wait
+       for `data-look` came after the timer started, and Playwright's dispatch
+       before it, so a slow frame either cut the breath short or stretched it
+       on the check's clock. */
+    await watchLook(touch.locator(TILE).nth(index));
     await touch.locator(TILE).nth(index).tap();
     await touch.waitForFunction((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index, { timeout: 5000 }).catch(() => {});
     const looked = await readTiles(touch);
@@ -466,9 +637,9 @@ try {
       return longest;
     }, index);
     if (!(slowest > 0)) fail(`"${mood}" declares no animation, so its tap has no loop to time against`);
-    const asked = Date.now();
     const ended = await touch.waitForFunction((at) => !document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index, { timeout: Math.max(6000, Math.ceil(slowest) * 3) }).then(() => true, () => false);
-    const lasted = Date.now() - asked;
+    const timed = await touch.evaluate((at) => window.__nonoLook ?? null);
+    const lasted = Math.round((timed?.ended ?? 0) - (timed?.asked ?? 0));
     if (!ended) fail(`"${mood}" keeps looking after the tap's breath should have ended`);
     else if (lasted + 100 < slowest) fail(`the tap's look lasts ${lasted} ms, shorter than the ${Math.ceil(slowest)} ms its animation declares, so the breath cuts the loop`);
     else if (lasted > slowest * 1.6) fail(`the tap's look lasts ${lasted} ms, longer than the ${Math.ceil(slowest)} ms one loop its animation declares, so it breathes more than once`);
@@ -487,12 +658,16 @@ try {
     await touch.locator(TILE).nth(index).tap();
     await touch.waitForFunction((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index, { timeout: 5000 }).catch(() => {});
     await touch.waitForTimeout(Math.max(400, Math.ceil(slowest) / 2));
+    /* The re-armed breath is timed the same way: a fresh record, the second
+       tap's own moment as the start, and the removal of `data-look` as its
+       end, so the check measures the timer and not its own round trip. */
+    await watchLook(touch.locator(TILE).nth(index));
     await touch.locator(TILE).nth(index).tap();
     const stillLooking = await touch.evaluate((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index);
     if (!stillLooking) fail(`a second tap on "${mood}" while its breath runs does not re-arm it`);
-    const reasked = Date.now();
     const reended = await touch.waitForFunction((at) => !document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index, { timeout: Math.max(6000, Math.ceil(slowest) * 3) }).then(() => true, () => false);
-    const relasted = Date.now() - reasked;
+    const retimed = await touch.evaluate(() => window.__nonoLook ?? null);
+    const relasted = Math.round((retimed?.ended ?? 0) - (retimed?.asked ?? 0));
     if (!reended) fail(`"${mood}" keeps looking after the second tap's breath should have ended`);
     else if (relasted + 100 < slowest) fail(`the second tap's look lasts ${relasted} ms, shorter than the ${Math.ceil(slowest)} ms its animation declares, so the first breath cut it instead of re-arming`);
     else if (relasted > slowest * 1.6) fail(`the second tap's look lasts ${relasted} ms, longer than the ${Math.ceil(slowest)} ms one loop its animation declares, so it breathes more than once`);
@@ -530,11 +705,27 @@ try {
   {
     const tile = touch.locator('.nono-settings__expression:has(.nono[data-wink])');
     const at = await touch.evaluate(() => [...document.querySelectorAll('.nono-settings__expression')].findIndex((figure) => figure.querySelector('.nono[data-wink]')));
+    /* The watch is set before the tap, so the wink is seen from its own first
+       frame: waiting after the tap let a slow frame miss the 300 ms wink, and
+       the tile was read as one that never shut an eye. */
+    await watchWink(tile);
     await tile.tap();
-    await touch.waitForTimeout(150);
+    await touch.waitForFunction(() => window.__nonoWink?.shut !== null, null, { timeout: 3000 }).catch(() => {});
+    /* `data-look` is read in the same frame as the wink: read after the pose
+       arrived, the look's 2060 ms could already be over on a slow frame, and
+       the tap was reported as one that asked for nothing. */
+    await tile.evaluate((figure) => {
+      window.__nonoLook = figure.hasAttribute('data-look') || window.__nonoWink?.started === true;
+    });
     const tapped = await tile.evaluate((figure) => {
       const style = getComputedStyle(figure.querySelector('.nono__eye:last-child'));
-      return { look: figure.hasAttribute('data-look'), name: style.animationName, count: style.animationIterationCount, shut: style.scale };
+      return {
+        look: window.__nonoLook ?? figure.hasAttribute('data-look'),
+        name: style.animationName,
+        count: style.animationIterationCount,
+        shut: window.__nonoWink?.shut ?? style.scale,
+        started: window.__nonoWink?.started ?? false,
+      };
     });
     if (!tapped.look) fail('a tap on the wink tile does not ask it for the moment');
     else if (tapped.name !== 'nono-wink') fail(`a tap on the wink tile plays ${tapped.name}, not nono-wink`);
@@ -560,11 +751,33 @@ try {
   // with, so the glance has to come from the tap and end by itself.
   {
     const tile = touch.locator('.nono-settings__expression:has(.nono[data-read])');
+    /* The gesture is watched from before the tap, for the same reason as the
+       wink: read after the tap, a slow frame missed the turn entirely and the
+       tile was reported as one that never moved. */
+    await tile.evaluate((figure) => {
+      const eyes = figure.querySelector('.nono__eyes');
+      const record = { name: 'none', count: '0', moving: 'none', look: false };
+      window.__nonoRead = record;
+      const deadline = performance.now() + 4000;
+      const sample = () => {
+        if (performance.now() > deadline) return;
+        const style = getComputedStyle(eyes);
+        record.name = style.animationName;
+        record.count = style.animationIterationCount;
+        record.look = figure.hasAttribute('data-look') || record.look;
+        if (style.transform !== 'none') { record.moving = style.transform; return; }
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
     await tile.tap();
-    await touch.waitForTimeout(150);
+    await touch.waitForFunction(() => {
+      const eyes = document.querySelector('.nono-settings__expression:has(.nono[data-read]) .nono__eyes');
+      return !!eyes && getComputedStyle(eyes).animationName === 'nono-read' && window.__nonoRead?.moving !== 'none';
+    }, null, { timeout: 2000 }).catch(() => {});
     const tapped = await tile.evaluate((figure) => {
       const style = getComputedStyle(figure.querySelector('.nono__eyes'));
-      return { look: figure.hasAttribute('data-look'), name: style.animationName, count: style.animationIterationCount, moving: style.transform };
+      return { look: window.__nonoRead?.look ?? figure.hasAttribute('data-look'), name: style.animationName, count: style.animationIterationCount, moving: window.__nonoRead?.moving ?? style.transform };
     });
     if (!tapped.look) fail('a tap on the read tile does not ask it for the moment');
     else if (tapped.name !== 'nono-read') fail(`a tap on the read tile plays ${tapped.name}, not nono-read`);
