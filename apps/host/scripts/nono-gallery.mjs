@@ -109,6 +109,71 @@ async function pointAt(page, mood) {
   return { index, tiles: await readTiles(page) };
 }
 
+/**
+ * A posing expression arrives at its gesture. Happy only changes into its
+ * squint, so the pointer on the tile starts the pair in the resting pose and
+ * settles it with the transition the live face runs (NonoSettings.tsx). The
+ * change is a transition, not an animation: a loop counter would report every
+ * tile as still and pass against nothing, so the eye's own scale is read frame
+ * by frame.
+ */
+async function arrives(page) {
+  const tile = page.locator('.nono-settings__expression:has(.nono[data-mood="happy"])');
+  const happies = await tile.count();
+  if (happies !== 1) {
+    fail(`the catalogue holds ${happies} happy tiles, not 1`);
+    return;
+  }
+  const rest = await tile.evaluate((figure) => figure.querySelector('.nono')?.dataset.mood ?? '(no mood)');
+  await tile.hover();
+  const arrival = await tile.evaluate(async (figure) => {
+    const eye = figure.querySelector('.nono__eye');
+    const seen = new Set();
+    const started = performance.now();
+    while (performance.now() - started < 500) {
+      seen.add(getComputedStyle(eye).scale);
+      await new Promise((done) => setTimeout(done, 16));
+    }
+    return { frames: [...seen], scale: getComputedStyle(eye).scale };
+  });
+  const posed = await tile.evaluate((figure) => getComputedStyle(figure.querySelector('.nono__eye')).scale);
+  if (rest !== 'happy') fail(`the happy tile rests in "${rest}", not in its own pose`);
+  else if (arrival.scale !== '1 0.62') fail(`the happy tile settles in "${arrival.scale}", not its squint`);
+  else if (arrival.frames.length < 2) fail(`the happy tile jumps to its squint (${arrival.frames.join(', ')}) instead of arriving`);
+  else if (posed !== '1 0.62') fail(`the happy tile leaves its squint after the pointer arrived (${posed})`);
+  else console.log(`nono gallery: an expression arrives; "happy" settles through ${arrival.frames.length} poses (${arrival.frames.join(' → ')})`);
+  await expectStill(page, 'after an expression arrived');
+}
+
+/**
+ * With less motion the change is a single frame, so an expression is only its
+ * pose: `state` names what was asked for. A tile that still travelled there
+ * would show two scales, and an assertion that only waits for the pose would
+ * pass it.
+ */
+async function expectPoseOnly(page, state) {
+  const tile = page.locator('.nono-settings__expression:has(.nono[data-mood="happy"])');
+  if (!(await tile.count())) {
+    fail(`no tile has a happy mood, so its pose cannot be measured ${state}`);
+    return;
+  }
+  await tile.hover();
+  await page.waitForFunction(() => document.querySelector('.nono-settings__expression:has(.nono[data-mood="happy"]) .nono')?.dataset.mood === 'happy');
+  const seen = await tile.evaluate(async (figure) => {
+    const eye = figure.querySelector('.nono__eye');
+    const frames = new Set();
+    const started = performance.now();
+    while (performance.now() - started < 300) {
+      frames.add(getComputedStyle(eye).scale);
+      await new Promise((done) => setTimeout(done, 16));
+    }
+    return [...frames];
+  });
+  await page.mouse.move(0, 0);
+  if (seen.length !== 1 || seen[0] !== '1 0.62') fail(`the happy tile shows ${seen.join(' → ')} ${state}, not only its squint`);
+  else console.log(`nono gallery: ${state}; an expression is only its pose`);
+}
+
 /** Read the whole catalogue and fail when any tile moves; returns the tiles. */
 async function expectStill(page, state) {
   const tiles = await readTiles(page);
@@ -163,6 +228,11 @@ try {
   // The pointer on each animated mood: only that tile may move, and leaving
   // it has to settle it again.
   await pointMoods(page, true);
+
+  // A posing expression arrives: Happy only changes into its squint, so the
+  // pointer starts the pair in the resting pose and settles it — the change the
+  // live face runs, and the pose stays once it has arrived.
+  await arrives(page);
 
   // A wink in the catalogue is a moment, not a state: pointing at the tile
   // shuts one eye once and opens it again, and leaving it leaves nothing shut
@@ -283,6 +353,7 @@ try {
     if (read !== 'none') fail(`the read still moves with the app's Motion switch on reduced (${read})`);
     else console.log("nono gallery: with the app's Motion switch on reduced; the read tile is still");
   }
+  await expectPoseOnly(switched, "with the app's Motion switch on reduced");
   await switched.close();
 
   // The system setting, with the app's switch following it.
@@ -290,6 +361,7 @@ try {
   await openCatalogue(reduced);
   await expectStill(reduced, 'with motion reduced');
   await pointMoods(reduced, false, 'with motion reduced');
+  await expectPoseOnly(reduced, 'with motion reduced');
   await reduced.close();
 
   // A tap on a touch screen: no pointer can rest on a tile there, so the tap
