@@ -58,6 +58,11 @@
   --ns-accent-a314:color-mix(in srgb,var(--ns-accent) 31.4%,transparent);
 
   --ns-info:#0f97ff;     --ns-info-tint:#e8f4ff;    --ns-info-text:#0668c2;
+  /* Nono's happy triangles: the sky blue on both themes, so the smile is not
+     the deep teal some palettes use for info. Measured over the page
+     (#f9fafb here, #0e1113 below): 2.92:1 light and 7.49:1 dark, with the
+     eye's rim keeping the edge at 3:1 (scripts/contrast.mjs). */
+  --nono-happy:#0f97ff;
   --ns-warn:#e39b0b;     --ns-warn-tint:#fff6e0;    --ns-warn-text:#8a5a00;   /* (derived) */
   --ns-danger:#e0283f;   --ns-danger-tint:#fdecee;  --ns-danger-text:#b01a2e; /* (derived) */
 
@@ -89,6 +94,7 @@
   --ns-focus:#7b93ff;
 
   --ns-info:#3aa9ff;     --ns-info-tint:rgba(58,169,255,.12);  --ns-info-text:#7cc4ff;
+  --nono-happy:#3aa9ff;
   --ns-warn:#f5b53d;     --ns-warn-tint:rgba(245,181,61,.12);  --ns-warn-text:#f8c96a;
   --ns-danger:#ff5a6e;   --ns-danger-tint:rgba(255,90,110,.12);--ns-danger-text:#ff8a98;
 

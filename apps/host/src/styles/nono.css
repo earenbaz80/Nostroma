@@ -143,16 +143,17 @@
 }
 
 /* Curious: the pair leans (from the gaze) and the eyes disagree a little, the
-   one away from the conversation narrower than the one beside it, the way
-   attention looks before it settles. Which eye that is depends on the side
-   Nono sits on (`data-side`, written from the chat's centre when it looks):
-   beside the chat on its left (the usual corner) the left eye is the far one,
-   and on the chat's right the right eye takes the narrower place instead. */
+   one on the conversation's side narrower than the other — the near eye
+   foreshortens when the face turns towards the chat, the way attention looks
+   before it settles. Which eye that is depends on the side Nono sits on
+   (`data-side`, written from the chat's centre when it looks): beside the
+   chat on its left (the usual corner) the left eye is the near one, and on
+   the chat's right the right eye takes the narrower place instead. */
 .nono[data-mood='curious'] .nono__eyes { gap: 9px; }
-.nono[data-mood='curious'] .nono__eye:first-child { scale: 1 1.1; }
-.nono[data-mood='curious'] .nono__eye:last-child { scale: 1 .88; }
-.nono[data-side='left'][data-mood='curious'] .nono__eye:first-child { scale: 1 .88; }
-.nono[data-side='left'][data-mood='curious'] .nono__eye:last-child { scale: 1 1.1; }
+.nono[data-mood='curious'] .nono__eye:first-child { scale: 1 .88; }
+.nono[data-mood='curious'] .nono__eye:last-child { scale: 1 1.1; }
+.nono[data-side='left'][data-mood='curious'] .nono__eye:first-child { scale: 1 1.1; }
+.nono[data-side='left'][data-mood='curious'] .nono__eye:last-child { scale: 1 .88; }
 /* The lean follows the same side the narrowed eye does: the pair tips towards
    the conversation, away from the eye that narrows, with the amount the look
    gives it (`--nono-lean`, written without its sign). With the pointer on the
@@ -332,8 +333,36 @@
   }
 }
 
-/* The pointer is on it, or the tip is open: a squint that reads as a smile. */
-.nono[data-mood='happy'] .nono__eye { scale: 1 .62; }
+/* The pointer is on it, or the tip is open: the two eyes turn into two
+   triangles pointing up — the ^^ the words use — in the sky blue, so a smile
+   is a shape and not only a squint. The triangle is the eye's clip, not a
+   rotation: the inset rim follows the shape it is painted on, so the edge
+   stays, and the base's clip-path transition carries the morph, so the squint
+   arrives and the triangle comes with it. The fill is `--nono-happy`, a token
+   of its own, because `--ns-info` is the deep teal on the light CRT theme
+   (#0a5b6b, 6.35:1) and the triangles read as a night sky there. The token
+   is the sky blue in every palette (measured against the page: 2.92:1 on the
+   kit's #f9fafb, 2.51:1 on the CRT's #f3e8d2 and 7.49:1/12:1 on the dark
+   pages), and what keeps the edge is the rim, not the fill: the hairline of
+   58% ink stays at 3:1 over the page in both themes (WCAG 1.4.11), so a
+   lighter fill never loses the filo. */
+.nono[data-mood='happy'] .nono__eye {
+  scale: 1 .62;
+  background: var(--nono-happy, var(--ns-info));
+  clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+}
+
+/* Sad and annoyed: only the top edge of each eye is cut, on a diagonal, so the
+   eye stays a rectangle. Sad drops its inner side (the eyes sag outwards from
+   the middle of the face) and annoyed its outer one (they slant down to the
+   middle instead), so the two are the same cut, mirrored: the inner-top corner
+   is the high one when the face is sad, the outer-top corner when it is cross.
+   The cut is the eye's own clip, so the base's rounding and the look's rim
+   stay, and the base's clip-path transition carries it in. */
+.nono[data-mood='sad'] .nono__eye:first-child { clip-path: polygon(0 4px, 100% 0, 100% 100%, 0 100%); }
+.nono[data-mood='sad'] .nono__eye:last-child { clip-path: polygon(0 0, 100% 4px, 100% 100%, 0 100%); }
+.nono[data-mood='annoyed'] .nono__eye:first-child { clip-path: polygon(0 0, 100% 4px, 100% 100%, 0 100%); }
+.nono[data-mood='annoyed'] .nono__eye:last-child { clip-path: polygon(0 4px, 100% 0, 100% 100%, 0 100%); }
 
 /* Something waits for the person: the pair tilts like a question mark, one eye
    up and one down, and holds still. */

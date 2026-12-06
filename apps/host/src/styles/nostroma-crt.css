@@ -120,6 +120,10 @@
   --ns-focus: #0a5563;          /* teal, the old terminal's cursor */
 
   --ns-info: #0a5b6b;   --ns-info-tint: #d9ecef;   --ns-info-text: #084a57;
+  /* Nono's happy triangles stay the sky blue here: `--ns-info` is this theme's
+     deep teal, which read as a night sky. Measured over the page #f3e8d2:
+     2.51:1, with the eye's rim keeping the edge (3.37:1, scripts/contrast.mjs). */
+  --nono-happy: #0f97ff;
   --ns-warn: #7a5200;   --ns-warn-tint: #f7e7c3;   --ns-warn-text: #6b4600;
   --ns-danger: #9c2230; --ns-danger-tint: #f7dcd9; --ns-danger-text: #871c28;
 
@@ -168,7 +172,11 @@
   --ns-accent-text: #ffc34d;
   --ns-focus: #6fe9ff;
 
-  --ns-info: #5ad7ff;   --ns-info-tint: rgba(90, 215, 255, 0.13);  --ns-info-text: #9ae9ff;
+    --ns-info: #5ad7ff;
+  --ns-info-tint: rgba(90, 215, 255, 0.13);
+  --ns-info-text: #9ae9ff;
+  /* Measured over the page #0b0803: 12:1, the rim keeping the edge. */
+  --nono-happy: #5ad7ff;
   --ns-warn: #ffe14d;   --ns-warn-tint: rgba(255, 225, 77, 0.13);  --ns-warn-text: #ffe98f;
   --ns-danger: #ff5a5a; --ns-danger-tint: rgba(255, 90, 90, 0.13); --ns-danger-text: #ff9a9a;
 
