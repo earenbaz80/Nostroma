@@ -65,8 +65,12 @@
   filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--ns-ink) 40%, transparent));
   rotate: var(--nono-tilt, 0deg);
   translate: 0 var(--nono-rise, 0px);
+  /* The lean travels on the same clock as the eye's own travel (80ms linear):
+     the eye is written turned back by the lean, so a pair that turned slower
+     than the eye moved would paint the gaze off the pointer for the length of
+     the turn. One clock keeps the two composed while they move. */
   transition:
-    rotate var(--ns-t-control) var(--ns-ease),
+    rotate 80ms linear,
     translate var(--ns-t-control) var(--ns-ease),
     gap var(--ns-t-control) var(--ns-ease);
 }
@@ -114,10 +118,15 @@
      at, and a glance has a little travel of its own. */
   translate: var(--nono-look-x, 0px) var(--nono-look-y, 0px);
   /* A blink carries its own length (set by the component); everything else on
-     the eyes keeps the interface's micro timing. */
+     the eyes keeps the interface's micro timing. The travel is the exception:
+     the pointer writes a new place every few milliseconds, and a 160 ms
+     transition restarted on each of them never gets there, so the eye trails
+     the pointer by most of the screen (measured: 1.3px behind on average
+     through a sweep, and 204 ms to settle once the pointer stops). 80 ms lets
+     the painted eye keep up while still travelling rather than snapping. */
   transition:
     scale var(--nono-blink, var(--ns-t-micro)) var(--ns-ease),
-    translate var(--ns-t-control) var(--ns-ease),
+    translate 80ms linear,
     rotate var(--ns-t-micro) var(--ns-ease),
     clip-path var(--ns-t-control) var(--ns-ease),
     background var(--ns-t-control) var(--ns-ease);

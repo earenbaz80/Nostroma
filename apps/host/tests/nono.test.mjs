@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, leanTilt, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, leanTilt, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
@@ -34,6 +34,7 @@ const entry = [
   "export const look = gaze;",
   "export const shift = eyeShift;",
   "export const tilt = leanTilt;",
+  "export const aimed = aimedLook;",
   "export const side = sideOf;",
   "export const glance = idleGlance;",
   "export const blink = nextBlinkDelay;",
@@ -93,7 +94,7 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { page, toolbar, look, shift, tilt, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, tilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -157,6 +158,28 @@ test('the pair tips towards the side it looks at, the eye there rising', () => {
   assert.equal(tilt(3), -16, 'a point on the right lifts the right eye');
   assert.equal(tilt(-3, 0.5), 8, 'a lighter look takes half the lean');
   assert.equal(tilt(-9), 16, 'a look past the edge is held at it');
+});
+
+test('the travel is turned back by the pair’s lean, so the gaze points where it looks', () => {
+  /* The lean rotates the whole pair, and the eye travels inside it: written
+     straight, a look left is painted at the lean's own angle above it (13deg
+     measured on the stage). The travel is written turned back by the lean, so
+     the two compose to the direction asked for. */
+  assert.deepEqual(aimed({ x: -5, y: 0 }, 0), { x: -5, y: 0 }, 'with no lean the travel is unchanged');
+  const left = aimed({ x: -5, y: 0 }, 13.12);
+  assert.ok(Math.abs(left.x + 5 * Math.cos((13.12 * Math.PI) / 180)) < 0.01, 'straight left, turned back by the lean');
+  assert.ok(Math.abs(left.y - 5 * Math.sin((13.12 * Math.PI) / 180)) < 0.01, 'and it is written lower, so the lean paints it level');
+  for (const tilt of [-16, -8, 7.5, 16]) {
+    for (const shift of [{ x: 5.2, y: 0 }, { x: -5.2, y: 0 }, { x: 3, y: 4 }, { x: -2, y: -6.4 }]) {
+      const aimedShift = aimed(shift, tilt);
+      const radians = (tilt * Math.PI) / 180;
+      const painted = {
+        x: aimedShift.x * Math.cos(radians) - aimedShift.y * Math.sin(radians),
+        y: aimedShift.x * Math.sin(radians) + aimedShift.y * Math.cos(radians),
+      };
+      assert.ok(Math.abs(painted.x - shift.x) < 0.02 && Math.abs(painted.y - shift.y) < 0.02, `at ${tilt}deg the painted travel is the one asked for`);
+    }
+  }
 });
 
 test('an idle glance goes up, down and to both sides, and never to the very edge', () => {
