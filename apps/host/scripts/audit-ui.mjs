@@ -61,6 +61,10 @@ const KIT_SCALES = {
     /^none$/,
     /^inset/, // specular edges and focus rings
     /^0 0 0 \d+px var\(--ns-/, // halo rings
+    /* The crosses of a failed reply are lit, not raised: a glow of the danger
+       token, on the one element that carries that state. It is the only glow
+       the system has, so the form names the token rather than a radius. */
+    /^0 0 \d+px \d+px color-mix\(in srgb, var\(--ns-danger\) \d+%, transparent\)$/,
   ],
 };
 
@@ -501,7 +505,7 @@ for (const name of referenced) {
  * neither names a sheet of src/styles/ by hand.
  */
 {
-  const entries = ['src/main.tsx', 'src/dev/nono-stage.tsx'];
+  const entries = ['src/main.tsx', 'src/dev/nono-stage.tsx', 'src/dev/nono-bubble.tsx', 'src/dev/status-pills.tsx', 'src/dev/monitor-badges.tsx'];
   const byHand = /import\s+['"][^'"]*\/styles\/[^'"]+\.css['"]/g;
   for (const entry of entries) {
     let source = '';

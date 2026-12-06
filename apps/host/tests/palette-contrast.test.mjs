@@ -1,13 +1,12 @@
 // The controls that take the skin's accent are only readable if their pair of
 // colours is: the switch knob on its track, the label on a primary button, the
-// status dots, the focus ring on what it is drawn over, the four badges
-// (generating, reading, queued, error) and the five status pills (plain,
-// accent, info, warn, danger), which are text on a tint in the same way. Each
+// status dots, the focus ring on what it is drawn over and the five status pills
+// (plain, accent, info, warn, danger), which are text on a tint in the same way. Each
 // is measured in every palette the app ships (the amber default and the four
 // data-skin palettes, light and dark) at the threshold for its kind: 4.5:1 for
 // text, 3:1 for a control's non-text indicator.
 //
-// The button and badge colours come from their own winning rules, not from a
+// The button and pill colours come from their own winning rules, not from a
 // guessed token, so changing what those controls paint changes what is measured
 // (the primary button is --ns-accent-surface, a color-mix, not a solid fill).
 //
@@ -147,10 +146,6 @@ const STATES = [null, 'matrix', 'solarized', 'commander', 'eink']
  *  its kind carries. A fill with an alpha is composited over `under` first. */
 const CONTROLS = [
   { name: 'primary button label', selector: '.st-btn--primary', fgProp: 'color', bgProp: 'background', min: 4.5 },
-  { name: 'generating badge label', selector: '.st-badge--generating', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
-  { name: 'reading badge label', selector: '.st-badge--reading', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
-  { name: 'queued badge label', selector: '.st-badge--queued', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
-  { name: 'error badge label', selector: '.st-badge--error', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
   { name: 'status pill label', selector: '.st-pill', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
   { name: 'accent pill label', selector: '.st-pill--accent', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
   { name: 'info pill label', selector: '.st-pill--info', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
@@ -215,12 +210,9 @@ test('the on switch uses the accent ink for its knob, and the dark override skip
     'the dark knob override stays on the off state');
 });
 
-test('the focus outline and the status dot are painted from their accent tokens', () => {
+test('the focus outline is painted from its accent token', () => {
   for (const file of ['styles/app.css', 'styles/nostroma-crt.css']) {
     const css = readFileSync(resolve(SRC, file), 'utf8');
     assert.match(css, /:focus-visible\s*\{[^}]*outline: 2px solid var\(--ns-focus\)/, `${file} paints focus from --ns-focus`);
   }
-  const kit = readFileSync(resolve(SRC, 'styles/kit/components.css'), 'utf8');
-  assert.match(kit, /\.st-pill\[data-state="generating"\] \.st-pill__dot\{background:var\(--ns-accent\)/,
-    'the generating dot takes --ns-accent');
 });

@@ -54,14 +54,14 @@
   gap: 6px;
   /* A soft shadow under the face, of the palette's ink: dark on the paper and
      light on the dark page, so the pair lifts off either background without
-     a frame. The shadow is a filter, not a box-shadow: the eye's clip-path
-     cuts a box-shadow outside the shape it draws, and a filter is painted
-     after the cut, so the shadow follows the two eyes and the ring beside
-     them. It stays a depth cue, never the edge: the rim keeps that (3.37:1
-     above), and the offer's halo is a state on top of it. The strength is the
-     40% below: the shadow was measured in both themes at 2.36:1 over the light
-     page (#f3e8d2) and 3.31:1 over the dark one (#0b0803), so the face lifts
-     off either background while the rim stays the boundary. */
+     a frame. It is a filter, not a shadow, and for a reason: the eye's
+     clip-path would cut a shadow outside the shape it draws, while a filter is
+     painted after the cut, so the shadow follows the two eyes and the ring
+     beside them. It stays a depth cue, never the edge: the rim keeps that
+     (3.37:1 above), and the offer's halo is a state on top of it. The strength
+     is the 40% below: the shadow was measured in both themes at 2.36:1 over the
+     light page (#f3e8d2) and 3.31:1 over the dark one (#0b0803), so the face
+     lifts off either background while the rim stays the boundary. */
   filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--ns-ink) 40%, transparent));
   rotate: var(--nono-tilt, 0deg);
   translate: 0 var(--nono-rise, 0px);
@@ -320,7 +320,10 @@
 @media (prefers-reduced-motion: reduce) {
   :root .nono[data-read] .nono__eyes {
     opacity: .45;
-    transition: opacity var(--nono-read, 460ms) var(--ns-ease);
+    /* The length is the component's own, always written on the root beside the
+       attribute this rule asks for: a fallback here would only add a duration
+       the motion scale does not know. */
+    transition: opacity var(--nono-read) var(--ns-ease);
   }
   .nono-settings__expression .nono[data-read] .nono__eyes {
     opacity: 1;
@@ -643,7 +646,11 @@
   inset-block-end: 0;
   inset-inline: 3px;
   block-size: 5px;
-  background: linear-gradient(to bottom, currentColor 0 1.6px, transparent 1.6px 3px, currentColor 3px 5px);
+  /* The base is flat — the ink and the two grooves cut out of it — rather than
+     a gradient painting the grooves on: the system is flat, and a mask is how
+     the glass above draws its ring too. */
+  background: currentColor;
+  mask: linear-gradient(to bottom, #000 0 1.6px, transparent 1.6px 3px, #000 3px 5px);
   clip-path: polygon(0 0, 100% 0, 74% 100%, 26% 100%);
 }
 

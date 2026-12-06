@@ -335,7 +335,14 @@ export function ChatScreen() {
             textarea.current?.focus();
         else if (action === 'explain')
             openSandboxConsole();
-    }, [session?.messages, scrollToLatest]);
+        else if (action === 'show' && last) {
+            // The files the answer left behind: the first one in the sidebar, the block itself in view.
+            document.querySelector('.deliverables')?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+            const file = last.deliverables?.[0];
+            if (file && session)
+                void previewOf(session.id, file).then(item => openPreview(item), () => { });
+        }
+    }, [session?.messages, session?.id, scrollToLatest]);
     /**
      * Keeps a pinned transcript pinned.
      *

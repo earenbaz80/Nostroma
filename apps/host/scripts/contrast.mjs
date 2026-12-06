@@ -30,9 +30,9 @@ const BASE = envVar('URL') ?? 'http://localhost:5199';
 
 /** Rows the probe must actually measure. A row whose selector found nothing used
  *  to be dropped by the filter below, and a dropped row reads like a pass: with
- *  no engine the badge and the pill never render, so those pairs were never
- *  checked. Now they fail and say why. */
-const REQUIRED = new Set(['generating badge', 'accent pill']);
+ *  no engine the pill never renders, so that pair was never checked. Now it
+ *  fails and says why. */
+const REQUIRED = new Set(['accent pill', 'monitor badge', 'monitor reading badge', 'monitor queued badge', 'monitor error badge']);
 
 const executablePath = requireChromium();
 
@@ -60,7 +60,9 @@ const PROBE = () => {
     for (let i = stack.length - 2; i >= 0; i -= 1) acc = over(stack[i], acc);
     return acc;
   };
-  const probe = (label, sel, size) => {
+  /* `info` measures a row without making it a door: it is printed with its
+     ratio so a number exists, and a low one does not fail the run. */
+  const probe = (label, sel, size, info = false) => {
     const el = document.querySelector(sel);
     if (!el) return { label, missing: true };
     const px = size ?? parseFloat(getComputedStyle(el).fontSize);
@@ -71,7 +73,7 @@ const PROBE = () => {
     const bold = Number(getComputedStyle(el).fontWeight) >= 700;
     const large = px >= 24 || (px >= 18.66 && bold);
     const need = large ? 3 : 4.5;
-    return { label, ratio: r, px: Math.round(px), need, pass: r >= need };
+    return { label, ratio: r, px: Math.round(px), need, pass: r >= need, info };
   };
   return [
     probe('primary button', '.st-btn--primary'),
@@ -82,8 +84,31 @@ const PROBE = () => {
     probe('sidebar group label', '.navgroup__label', 11),
     probe('user bubble', '.st-msg--user .st-bubble'),
     probe('assistant bubble', '.st-msg--assistant .st-bubble'),
-    probe('generating badge', '.st-badge--generating', 13),
+    /* No 'generating badge' row: `.st-badge--generating` had one producer, the
+       kit's `Pill`, and nothing in the app rendered it — the row measured a
+       colour no screen showed. The status a person sees is Monitor's own badge
+       below (`.st-badge[data-phase]`, painted by monitor.css), which is not
+       that class and not a pill. */
     probe('accent pill', '.st-pill--accent', 13),
+    /* The one status the host always shows: Monitor draws it on `#/monitor`, in
+       every theme, and monitor.css tints it from `data-phase`. It is probed on
+       the real screen so the row measures the cascade the app paints, not a
+       copy. Without an engine the phase is `idle`, the accent tint; reading,
+       queued and error need a request in flight (their tints are the pill's
+       info/warn/danger rows, already measured). */
+    probe('monitor badge', '.monitor-state__badges .st-badge[data-active="true"]'),
+    /* Monitor's other three tints. The screen draws one badge, so reading,
+       queued and error exist only while a request runs, and a machine with no
+       engine would never measure them. The stage mounts each phase with the
+       screen's own markup on the same card; every phase is `data-active` in its
+       own row, because the screen dims the ones that are not. */
+    probe('monitor reading badge', '.monitor-state__badges [data-phase="reading"][data-active="true"]'),
+    probe('monitor queued badge', '.monitor-state__badges [data-phase="queued"][data-active="true"]'),
+    probe('monitor error badge', '.monitor-state__badges [data-phase="error"][data-active="true"]'),
+    /* `loading` has no tint in monitor.css: it keeps the kit's base badge, so the
+       row reports the grey without turning a colour the screen never chose into
+       a failure. */
+    probe('monitor loading badge', '.monitor-state__badges [data-phase="loading"][data-active="true"]', undefined, true),
     probe('table header', '.st-table th', 11),
     probe('mono code', '.mono', 13),
     /* The file preview is the dock's Files pane: `.filepreview__body` belonged to
@@ -232,10 +257,33 @@ async function measure(theme, hoverSelector, view) {
   page.on('pageerror', (e) => errors.push(e.message));
   await applyTheme(page, theme);
   if (view === 'models') {
-    /* The status pill lives here: NativeModels renders Loaded or Downloaded on
-       the model rows, so the shell's chat screen never has one. */
     await page.goto(`${BASE}/#/models`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1400);
+  }
+  if (view === 'pills') {
+    /* The status pill only exists with a model: it is a row of Models, so a
+       machine with no engine had no way to render it, and the row could only
+       report that nothing was measured — the same hole the REQUIRED list was
+       added to make visible. The stage mounts the pill's own classes on the card
+       Models draws them on, so the colours come from the cascade and not from
+       the engine, and they are measured in every theme and skin like any other
+       row. Monitor's own badge does not need a stage: the screen draws it in
+       every phase, so `view === 'monitor'` measures it where it lives. */
+    await page.goto(`${BASE}/status-pills.html?theme=${encodeURIComponent(theme)}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.st-pill--accent', { timeout: 20000 });
+    await page.waitForTimeout(250);
+  }
+  if (view === 'monitor') {
+    await page.goto(`${BASE}/#/monitor`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.monitor-state__badges .st-badge', { timeout: 20000 });
+    await page.waitForTimeout(600);
+  }
+  if (view === 'monitor-badges') {
+    /* The three phases the live screen cannot show without a request: the stage
+       mounts Monitor's own badge, class for class, on the card it draws it on. */
+    await page.goto(`${BASE}/monitor-badges.html?theme=${encodeURIComponent(theme)}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.monitor-state__badges [data-phase="reading"]', { timeout: 20000 });
+    await page.waitForTimeout(250);
   }
   if (view === 'conversation') {
     await page.click('button.nav-new');
@@ -285,9 +333,9 @@ async function measure(theme, hoverSelector, view) {
  *  there, and sending a conversation per skin would triple the run without
  *  adding a pairing. */
 const RUNS = [
-  { name: 'light', theme: 'light', views: ['chrome', 'models', 'conversation', 'files'] },
-  { name: 'dark', theme: 'dark', views: ['chrome', 'models', 'conversation', 'files'] },
-  ...['matrix', 'solarized', 'commander', 'eink'].map(theme => ({ name: theme, theme, views: ['chrome', 'models'] })),
+  { name: 'light', theme: 'light', views: ['chrome', 'models', 'monitor', 'monitor-badges', 'conversation', 'files', 'pills'] },
+  { name: 'dark', theme: 'dark', views: ['chrome', 'models', 'monitor', 'monitor-badges', 'conversation', 'files', 'pills'] },
+  ...['matrix', 'solarized', 'commander', 'eink'].map(theme => ({ name: theme, theme, views: ['chrome', 'models', 'monitor', 'monitor-badges', 'pills'] })),
 ];
 
 for (const run of RUNS) {
@@ -325,8 +373,8 @@ for (const run of RUNS) {
     for (const r of results) {
       if (r.missing) continue;
       found.add(r.label);
-      if (!r.pass) failures += 1;
-      console.log(`  ${String(r.ratio).padStart(6)}  need ${r.need}  ${r.pass ? 'PASS' : 'FAIL'}  ${r.label} (${r.px}px)`);
+      if (!r.pass && !r.info) failures += 1;
+      console.log(`  ${String(r.ratio).padStart(6)}  need ${r.need}  ${r.info ? '(info)  ' : `${r.pass ? 'PASS' : 'FAIL'}  `} ${r.label} (${r.px}px)`);
     }
     if (errors.length) {
       failures += errors.length;
@@ -336,7 +384,7 @@ for (const run of RUNS) {
   for (const label of REQUIRED) {
     if (found.has(label)) continue;
     failures += 1;
-    console.log(`       —  need —      FAIL  ${label}: not rendered in any view, so it could not be measured (the pill needs a loaded model; the badge needs a generation in progress)`);
+    console.log(`       —  need —      FAIL  ${label}: not rendered in any view, so it could not be measured (the pill needs a loaded model; Monitor's badge needs the screen to have drawn)`);
   }
 }
 
@@ -434,10 +482,12 @@ for (const theme of NONO_THEMES) {
   for (const r of rows) {
     const rimOk = r.rim !== null && r.rim >= 3;
     if (!rimOk) failures += 1;
-    console.log(`  ${String(r.rim ?? '—').padStart(6)}  need 3.0  ${rimOk ? 'PASS' : 'FAIL'}  ${r.state}: rim (the eye itself is ${r.fill}:1 on ${r.page})`);
+    /* Every state carries its boundary on the eye's rim, except the failed
+       reply, whose shape is the crosses: there the red itself is measured. */
+    console.log(`  ${String(r.rim ?? '—').padStart(6)}  need 3.0  ${rimOk ? 'PASS' : 'FAIL'}  ${r.state}: ${r.shape === 'cross' ? 'the cross' : 'rim'} (the eye itself is ${r.fill}:1 on ${r.page})`);
     if (!r.rimKept) {
       failures += 1;
-      console.log('  —                     FAIL  ' + r.state + ': the eye has no rim');
+      console.log('  —                     FAIL  ' + r.state + ': the eye has no rim, and no cross either');
     }
     if (r.offer && !r.halo) {
       failures += 1;

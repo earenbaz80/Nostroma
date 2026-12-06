@@ -102,27 +102,6 @@ export function PanelHead({ title, sub, right, icon, }: {
       {tr(right)}
     </header>);
 }
-/* -------------------------------------------------------------------- pill */
-export function Pill({ children, tone = 'plain', dot, badge, className, }: {
-    children: ReactNode;
-    tone?: 'plain' | 'accent' | 'info' | 'warn' | 'danger';
-    dot?: boolean;
-    /** `badge` renders the 24px badge treatment instead of the 30px status pill. */
-    badge?: boolean;
-    className?: string;
-}) {
-    const toneClass = {
-        plain: undefined,
-        accent: badge ? 'st-badge--generating' : 'st-pill--accent',
-        info: badge ? 'st-badge--reading' : 'st-pill--info',
-        warn: badge ? 'st-badge--queued' : 'st-pill--warn',
-        danger: badge ? 'st-badge--error' : 'st-pill--danger',
-    }[tone];
-    return (<span className={cx(badge ? 'st-badge' : 'st-pill', toneClass, className)}>
-      {tr(dot && !badge ? <span className="st-pill__dot"/> : null)}
-      {tr(children)}
-    </span>);
-}
 /* --------------------------------------------------------------------- bar */
 export function Bar({ value, tone = 'accent', size, indeterminate, label = 'Progress', }: {
     value: number;

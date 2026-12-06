@@ -130,7 +130,9 @@ function LegacyMonitorScreen({ native }: {
     const report = (key: Parameters<typeof gpuMetric>[2], mode: Parameters<typeof gpuMetric>[3] = 'sum') => gpuReported(selectedGpus, readings, key, mode);
     const gpuValue = (key: Parameters<typeof gpuMetric>[2], mode: Parameters<typeof gpuMetric>[3] = 'sum') => report(key, mode).value;
     const whose = (key: Parameters<typeof gpuMetric>[2], mode: Parameters<typeof gpuMetric>[3] = 'sum') => { const r = report(key, mode); return r.partial ? r.devices.map(d => shortGpuName(d.name)).join(' + ') : null; };
-    const gpuSource = (key: Parameters<typeof gpuMetric>[2], mode: Parameters<typeof gpuMetric>[3] = 'sum') => hasReading(gpuValue(key, mode)) ? sourceLabel(readings?.find(r => r.id === gpuId(report(key, mode).devices[0] ?? selectedGpus[0]))?.source) : 'Unavailable';
+    /* No card yet — the hardware report has not arrived — is a state the screen draws: the selector lists nothing and the source is "Unavailable". Reading `.id` off no card threw, and the error boundary replaced the whole screen when #/monitor was opened directly after a reload. */
+    const readingSource = (device: Parameters<typeof gpuId>[0] | undefined) => device ? sourceLabel(readings?.find(r => r.id === gpuId(device))?.source) : 'Unavailable';
+    const gpuSource = (key: Parameters<typeof gpuMetric>[2], mode: Parameters<typeof gpuMetric>[3] = 'sum') => hasReading(gpuValue(key, mode)) ? readingSource(report(key, mode).devices[0] ?? selectedGpus[0]) : 'Unavailable';
     const gpuLoad = gpuValue('utilizationPct', 'mean'), vram = gpuValue('memoryUsedGb'), temperature = gpuValue('temperatureC', 'max'), power = gpuValue('powerW'), powerLimit = gpuValue('powerLimitW'), pcieRx = gpuValue('pcieRxMbs');
     const vramTotal = gpuCapacity(report('memoryUsedGb').partial ? report('memoryUsedGb').devices : selectedGpus);
     const singleReading = selectedGpus.length === 1 ? readings?.find(r => r.id === gpuId(selectedGpus[0])) : undefined;
@@ -138,7 +140,8 @@ function LegacyMonitorScreen({ native }: {
     const cpu = cpuChoice === 'all' ? data.hardware.cpuLoad : data.hardware.cpus?.find(p => p.id === cpuChoice)?.utilizationPct;
     // The aggregate above is the Monitor's own illustrative sample when no engine runs; the readings strip already shows what the driver answered (#4661). This card takes that same number, so it never says 4% beside a row that says 1%.
     const loadSample = report('utilizationPct', 'mean');
-    const loadSampleSource = readings?.find(r => r.id === gpuId(loadSample.devices[0] ?? selectedGpus[0]))?.source;
+    const loadSampleDevice = loadSample.devices[0] ?? selectedGpus[0];
+    const loadSampleSource = loadSampleDevice ? readings?.find(r => r.id === gpuId(loadSampleDevice))?.source : undefined;
     const driverLoad = loadSampleSource === 'demo' && hasReading(data.hardware.gpuDriverLoad) ? data.hardware.gpuDriverLoad : null;
     const loadValue = driverLoad ?? gpuLoad, loadDriverAt = data.hardware.gpuDriverAt;
     const requests = data.requests ?? [], last = requests.find(r => r.state === 'done'), visibleRequests = showAll ? requests : requests.slice(0, 12);

@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, leanTilt, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, leanTilt, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
@@ -67,6 +67,7 @@ const entry = [
   "export const settle = PAIR_SETTLE;",
   "export const settles = pairSettles;",
   "export const mark = markFor;",
+  "export const situation = situationalTip;",
 ].join('\n');
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
    here, so its neighbours are stubbed; ChatToolbar itself is the real one. */
@@ -94,7 +95,7 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { page, toolbar, look, shift, tilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, tilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -622,7 +623,7 @@ test('reading a file looks down its lines once, and the next one asks again', as
      itself there: a dip in the pair, at the length the face hands over
      (--nono-read), because --ns-t-choreo is a single frame by then. */
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*:root \.nono\[data-read\] \.nono__eyes \{\s*opacity: \.45;/, 'with less motion the turn is a dip, not a silence');
-  assert.match(css, /opacity var\(--nono-read, 460ms\) var\(--ns-ease\)/, 'the dip keeps the turn\u2019s own length');
+  assert.match(css, /opacity var\(--nono-read\) var\(--ns-ease\)/, 'the dip keeps the turn\u2019s own length, with no fallback duration the motion scale does not know');
   assert.match(css, /\}\s*\.nono-settings__expression \.nono\[data-read\] \.nono__eyes \{\s*opacity: 1;/, 'the still tile keeps the face it draws at rest, because it has no turn to end');
   assert.match(page({ read: 1 }), /--nono-read:460ms/, 'the face hands the fade its length, so the two cannot drift');
   /* Settings → Motion → Full is the person's own answer, and it wins over the
@@ -1011,6 +1012,18 @@ test('a tool that failed or was refused has its own cue, under a question and a 
   assert.deepEqual(cue({ problem: true, tool: true }), { id: 'problem', action: 'retry' }, 'the reply failing is still the first thing said');
   assert.deepEqual(cue({ problem: false, waiting: false, away: false, long: false, copied: false, tool: true, model: true }), { id: 'tool', action: 'jump' }, 'a step that went wrong comes before a download');
   assert.equal(cue({ problem: false, away: false, long: false, copied: false, tool: false }), null);
+});
+
+test('an answer that touched files speaks about them before calling itself long', () => {
+  assert.deepEqual(cue({ problem: false, away: false, long: true, copied: false, changes: 3 }), { id: 'changes', action: 'show', count: 3 });
+  assert.deepEqual(cue({ problem: false, away: true, long: false, copied: false, changes: 1 }), { id: 'away', action: 'jump' }, 'a reader far from the end still comes first');
+  assert.deepEqual(cue({ problem: false, away: false, long: false, copied: false, finished: true, changes: 2 }), { id: 'changes', action: 'show', count: 2 }, 'a finished reply that wrote files speaks about the files, not about being done');
+  assert.equal(cue({ problem: false, away: false, long: false, copied: false, changes: 0 }), null, 'no files, nothing to say');
+});
+
+test('a window almost full has a tip of its own, said before the pool', () => {
+  assert.equal(situation({ tight: true }), 'The context is almost full. /compact summarises the older messages.');
+  assert.equal(situation({ tight: false }), null, 'nothing happened: the general tips have the floor');
 });
 
 test('a downloading model, a sandbox error and a waiting message each have a cue', () => {

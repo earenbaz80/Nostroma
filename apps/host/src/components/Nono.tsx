@@ -34,17 +34,34 @@ const tips = () => [
   tr('Type /goal to start a Mission that keeps working until it is done.'),
   tr('The console under a preview says why a page is blank.'),
   tr('Drag the Workbench edge to widen it, or press Home on it to reset.'),
+  /* The code moves, beside the interface ones: what a programmer does with an
+     answer — quote it, branch it, review it. */
+  tr('Select part of an answer to quote it in your next message.'),
+  tr('Branch from a message to try another direction and keep this one.'),
+  tr('Run the general audit before you commit, to see what changed.'),
 ];
+
+/**
+ * A tip about what just happened, said ahead of the rotation: the window almost
+ * full. A failed step is not one of these: it already has its own cue, with the
+ * jump back to it, and a cue is always said before a tip, so a tip about it
+ * would never be reached. The caller remembers what was said, so the same
+ * situation is said once and the general tips go on where they were.
+ */
+export function situationalTip(state: { tight: boolean }): string | null {
+  if (state.tight) return tr('The context is almost full. /compact summarises the older messages.');
+  return null;
+}
 
 /**
  * What Nono has to say about the conversation itself, in the order it matters: a
  * reply that failed, being above the latest reply, a long answer, and a copy that
- * just happened. When none of those is true it falls back to the six general tips,
- * so the button never answers with nothing.
+ * files the answer changed, and a copy that just happened. When none of those is
+ * true it falls back to the general tips, so the button never answers with nothing.
  */
-export type CueId = 'problem' | 'waiting' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied';
-export type CueAction = 'retry' | 'jump' | 'copy' | 'ask' | 'explain';
-export type Cue = { id: CueId; action?: CueAction };
+export type CueId = 'problem' | 'waiting' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied' | 'changes';
+export type CueAction = 'retry' | 'jump' | 'copy' | 'ask' | 'explain' | 'show';
+export type Cue = { id: CueId; action?: CueAction; /* How many files, for the one cue that counts. */ count?: number };
 
 /** Everything a cue can be drawn from, in one object so it can be kept in one ref. */
 export type CueSignals = {
@@ -62,6 +79,8 @@ export type CueSignals = {
   long: boolean;
   /* The last answer just ended. */
   finished: boolean;
+  /* Files the last answer made or changed. */
+  changes: number;
   /* Messages are waiting behind the assistant's answer. */
   queued: boolean;
   copied: boolean;
@@ -84,6 +103,9 @@ export function cueFor(state: CueSignals): Cue | null {
      already on screen; the queue is not. */
   if (state.queued) return { id: 'queued', action: 'jump' };
   if (state.away) return { id: 'away', action: 'jump' };
+  /* A reply that touched files says so before it says it is long: what changed
+     in the code is the thing a programmer came for. */
+  if (state.changes > 0) return { id: 'changes', action: 'show', count: state.changes };
   if (state.long) return { id: 'long', action: 'copy' };
   if (state.finished) return { id: 'finished' };
   if (state.copied) return { id: 'copied', action: 'ask' };
@@ -103,6 +125,7 @@ const CUE_TEXT: Record<Exclude<CueId, 'model'>, string> = {
   console: 'The console under a preview says why a page is blank.',
   queued: 'The assistant is still answering',
   copied: 'Copied. Anything else?',
+  changes: 'Changed files: {0}.',
 };
 
 const ACTION_TEXT: Record<CueAction, string> = {
@@ -111,6 +134,7 @@ const ACTION_TEXT: Record<CueAction, string> = {
   copy: 'Copy',
   ask: 'Answer',
   explain: 'Sandbox',
+  show: 'Show',
 };
 
 /** How long an answer has to be for the face to let itself down once it has
@@ -176,7 +200,7 @@ export function markFor(state: { waiting: boolean; open: boolean; offer: boolean
  */
 type Speech =
   | { kind: 'cue'; cueId: CueId; text: string; action?: CueAction }
-  | { kind: 'tip'; index: number };
+  | { kind: 'tip'; text: string };
 
 /**
  * Whether the bubble's reason is over: the cue it was opened for is gone, or a
@@ -216,7 +240,7 @@ export function whatIsLeft(left: number, elapsed: number): number {
  * on the clock: no tip at all (a cue is never on this clock), or somebody is
  * reading it, which holds the countdown where it is until they leave.
  */
-export function tipWait(tipShown: number | null, reading: boolean, left: number): number | null {
+export function tipWait(tipShown: string | number | null, reading: boolean, left: number): number | null {
   if (tipShown === null || reading) return null;
   return Math.max(0, left);
 }
@@ -599,6 +623,8 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const lastMessage = useStore((s) => s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)?.id ?? null);
   const workspace = useStore((s) => s.activeWorkspace);
   const seenMessage = useRef(lastMessage);
+  /* The situational tip already said, so clicking again moves on to the pool. */
+  const saidSituation = useRef<string | null>(null);
   const seenWorkspace = useRef(workspace);
   const wasStreaming = useRef(streaming);
   /* The reply in flight, read by the sleep watch a second at a time: a face that
@@ -621,14 +647,27 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const toolFault = useStore((s) => toolWentWrong(s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)));
   const queued = useQueue(activeSession).length > 0;
   const sandbox = useSandboxAlert();
+  /* The files the answer left behind, counted once it is no longer being
+     written: halfway through the count only grows, and a cue about it would be
+     a number that changes under the person's eyes. */
+  const changedFiles = useStore((s) => {
+    const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
+    return last?.streaming ? 0 : last?.deliverables?.length ?? 0;
+  });
+  /* The window almost full, said by the last reply's own numbers: the same
+     measure the context chip shows, so the tip agrees with what is on screen. */
+  const tight = useStore((s) => {
+    const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
+    return !!(last?.contextUsed && last?.contextMax && last.contextUsed / last.contextMax >= 0.75);
+  });
 
   const signals = useRef<CueSignals>({
     problem: false, waiting: false, tool: false, model: false, console: false,
-    away: false, long: false, finished: false, queued: false, copied: false,
+    away: false, long: false, finished: false, changes: 0, queued: false, copied: false,
   });
   signals.current = {
     ...signals.current,
-    problem, waiting, tool: toolFault, model: !!modelNotice, console: !!sandbox, away, finished: done, queued,
+    problem, waiting, tool: toolFault, model: !!modelNotice, console: !!sandbox, away, finished: done, changes: changedFiles, queued,
   };
   const syncCue = () => setCue(cueFor(signals.current));
   const lastAnswer = useStore((s) => {
@@ -1036,18 +1075,27 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
 
   /* The sentence a cue says: the engine's own words for a model, the catalogue's
      for the rest, so the bubble can hold on to it once it is open. */
-  const cueText = (id: CueId) => tr(id === 'model' ? modelNotice || 'A model is downloading' : CUE_TEXT[id]);
+  const cueText = (id: CueId, count?: number) =>
+    tr(id === 'model' ? modelNotice || 'A model is downloading' : CUE_TEXT[id], id === 'changes' ? [count ?? 0] : undefined);
 
   /* A cue about the conversation when there is one, a general tip otherwise. */
   function speak() {
     if (!live.current) return;
     left.current = TIP_LIFETIME;
-    if (cue) setSpeech({ kind: 'cue', cueId: cue.id, text: cueText(cue.id), action: cue.action });
+    if (cue) setSpeech({ kind: 'cue', cueId: cue.id, text: cueText(cue.id, cue.count), action: cue.action });
     else {
-      const step = nextTipIndex(tips().length, tipState.current);
-      tipState.current = step.state;
-      writeTipState(step.state);
-      setSpeech({ kind: 'tip', index: step.index });
+      /* What just happened comes first — a failed step, a window almost full —
+         once, so the same situation does not repeat itself on every click. */
+      const situational = situationalTip({ tight });
+      if (situational && situational !== saidSituation.current) {
+        saidSituation.current = situational;
+        setSpeech({ kind: 'tip', text: situational });
+      } else {
+        const step = nextTipIndex(list.length, tipState.current);
+        tipState.current = step.state;
+        writeTipState(step.state);
+        setSpeech({ kind: 'tip', text: list[step.index] });
+      }
     }
     winkOnce();
   }
@@ -1135,7 +1183,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      (or an Enter), and pausing on that would hold every tip forever. */
   const reading = over || focused;
   /* The tip on screen, by index: a cue gives null here and so never gets a clock. */
-  const tipShown = shown?.kind === 'tip' && closesItself(shown.kind) ? shown.index : null;
+  const tipShown = shown?.kind === 'tip' ? shown.text : null;
   /* The wait is decided in one pure place; this effect only arms and disarms it.
      Coming back from a pause re-arms what the last one left behind. */
   const wait = tipWait(tipShown, reading, left.current);
@@ -1182,7 +1230,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   if (hidden) return null;
 
   const mood = moodFor({ problem, waiting, done, streaming, tool: toolFault, long: lastAnswer >= LONG_ANSWER, attentive: typingActive || curious, content: open || near });
-  const line = shown?.kind === 'tip' ? list[shown.index] : shown?.text ?? '';
+  const line = shown?.text ?? '';
   const ask = shown?.kind === 'cue' ? shown.action : null;
   /* The mark beside the face, drawn by the stylesheet from this attribute: a
      question mark for an answer that waits, a bulb for something to say. */
