@@ -26,11 +26,15 @@ export function ApprovalCard({ messageId, tool: t }: {
     tool: ToolCall;
 }) {
     const scope = SCOPE[t.scope];
+    /* The gate's request names the file on its first line and the lines that
+       change under it, so the card shows the change before Approve is pressed. */
+    const changed = (t.effect ?? '').split('\n').slice(1).filter(Boolean);
     if (t.ask)
         return <section className="askcard" data-state={t.state} aria-label={tr(askQuestion(t.ask))}>
       <div className="askcard__top"><span className="askcard__icon"><Icon name={askIcon(t.ask)} size={18}/></span>
         <div className="askcard__text"><p className="askcard__q">{askQuestion(t.ask)}</p>{askSub(t.ask) ? <p className="askcard__why" title={askSub(t.ask)}>{askSub(t.ask)}</p> : null}</div>
         <div className="askcard__acts"><Btn size="sm" onClick={() => resolveTool(messageId, t.id, false)}>{tr("Deny")}</Btn><Btn variant="primary" size="sm" onClick={() => resolveTool(messageId, t.id, true)}>{tr("Approve")}</Btn></div></div>
+      {changed.length ? <pre className="askcard__diff">{changed.join('\n')}</pre> : null}
       <details className="askcard__details"><summary><Icon name="chevron" size={11}/>{tr("Details")}</summary><pre>{t.preview}</pre></details>
     </section>;
     return <section className="toolcard toolcard--compact" data-state={t.state} aria-label={t.name}>

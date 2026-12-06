@@ -11,7 +11,7 @@ import { pageIsOnThisComputer, postWithFolderFallback } from '../lib/folder-pick
 import { editSkill, loadSkills, pushToast, toggleSkill, useStore } from '../lib/store';
 import type { DiscoverSkill } from '../lib/discover-catalog';
 import type { Skill } from '../lib/types';
-export function SkillsScreen() {
+export function SkillsScreen({ embedded = false }: { embedded?: boolean } = {}) {
     const skills = useStore(s => s.skills);
     const workspaces = useStore(s => s.workspaces);
     const workspace = useStore(s => s.activeWorkspace);
@@ -76,8 +76,8 @@ export function SkillsScreen() {
         await editSkill(editing.id, { name: editing.name.trim(), description: editing.description.trim(), body: editing.body, triggers: triggers.split(',').map(t => t.trim()).filter(Boolean), enabled: editing.enabled, onlyIn: editing.onlyIn ?? null });
         setEditing(null);
     }
-    return <Screen title={tr("Skills")} titleDetail={tr("Manage your skills library")} actions={<><Btn icon="plus" variant="primary" disabled={!!pending} onClick={openNew}>{tr("New skill")}</Btn><Btn icon="download" disabled={!!pending} onClick={() => setCommunity(true)}>{tr("Community")}</Btn><Btn icon="folder-plus" disabled={!!pending} onClick={() => void action('add', add)}>{tr("Add skill")}</Btn><input className="st-input skills-header-search" type="search" aria-label={tr("Search skills")} placeholder={tr("Search skills…")} value={query} onChange={e => setQuery(e.target.value)}/><IconBtn name="refresh" title={tr("Refresh skills")} disabled={!!pending} onClick={() => void action('refresh', loadSkills)}/></>}>
-    <CommunitySkills open={community} onClose={() => setCommunity(false)}/>
+    const actions = <><Btn icon="plus" variant="primary" disabled={!!pending} onClick={openNew}>{tr("New skill")}</Btn><Btn icon="download" disabled={!!pending} onClick={() => setCommunity(true)}>{tr("Community")}</Btn><Btn icon="folder-plus" disabled={!!pending} onClick={() => void action('add', add)}>{tr("Add skill")}</Btn><input className="st-input skills-header-search" type="search" aria-label={tr("Search skills")} placeholder={tr("Search skills…")} value={query} onChange={e => setQuery(e.target.value)}/><IconBtn name="refresh" title={tr("Refresh skills")} disabled={!!pending} onClick={() => void action('refresh', loadSkills)}/></>;
+    const content = <><CommunitySkills open={community} onClose={() => setCommunity(false)}/>
     <div className="skills-page">{tr(error && !editing ? <ErrorNotice message={error} action={tr("Retry")} onRetry={() => void action('refresh', loadSkills)}/> : null)}
       {visibleRecommended.length > 0 ? <section className="skill-group" aria-label={tr("Recommended skills")}>
         <h3 className="h4">{tr("Recommended skills")}</h3>
@@ -113,5 +113,13 @@ export function SkillsScreen() {
         </> : <label className="input-field"><span className="sr-only">{tr("Instructions")}</span><textarea className="st-input skill-instructions" rows={10} maxLength={64000} value={editing.body ?? ''} onChange={e => setEditing({ ...editing, body: e.target.value })}/></label>)}
         {tr(editing.id ? <p className="xs muted">{tr("Changes are saved in Nostroma. The original skill file stays intact.")}</p> : null)}{tr(error ? <ErrorNotice message={error} action={tr("Retry")} onRetry={() => void action('refresh', loadSkills)}/> : null)}</div></> : null)}
     </Dialog>
-  </Screen>;
+      </>;
+    if (embedded) return <div className="stack stack--lg settings-body settings-skills">
+      <section className="settings-section">
+        <div><h2 className="h3">{tr("Skills")}</h2><p className="small muted settings-models__intro">{tr("Manage your skills library")}</p></div>
+        <div className="settings-skills__actions">{actions}</div>
+        {content}
+      </section>
+    </div>;
+    return <Screen title={tr("Skills")} titleDetail={tr("Manage your skills library")} actions={actions}>{content}</Screen>;
 }

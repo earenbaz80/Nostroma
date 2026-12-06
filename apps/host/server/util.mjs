@@ -133,7 +133,7 @@ export async function readBody(req, limit = 4 * 1024 * 1024) {
 /** Run a command, returning stdout or '' when it is missing or fails. */
 export async function probe(cmd, args = [], timeout = 4000) {
   try {
-    const { stdout } = await exec(cmd, args, { timeout, maxBuffer: 4 * 1024 * 1024 });
+    const { stdout } = await exec(cmd, args, { timeout, maxBuffer: 4 * 1024 * 1024, windowsHide: true });
     return stdout.trim();
   } catch {
     return '';

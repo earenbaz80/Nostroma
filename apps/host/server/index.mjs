@@ -22,6 +22,7 @@ import { createAgentBridge, plainTurnFailure } from './agent/agent-bridge.mjs';
 import { prepareFirstRunRoute } from './agent/first-run-route.mjs';
 import { mcpSkippedNotices } from './agent/profile.mjs';
 import { createAgentTools } from './agent/tools-settings.mjs';
+import { probeMcpServer, probeSearchKey } from './agent/tools-probe.mjs';
 import { lookup as lookupMcpServer } from './mcp-directory.mjs';
 import { withPlainStatus } from './agent/status.mjs';
 import { findBrowser, findPlaywrightMcp } from './agent/browser-probe.mjs';
@@ -218,7 +219,7 @@ const native=createNativeControl({control,ready:bundledEngine,appUpdater,hardwar
    state and the chat falls back to the direct path with a notice, never silently to another model. */
 // What the person chose in Settings -> Tools (tool groups, web search service and key, the browser, their own tools).
 const llmProxy = createLlmProxy({ targetOf: key => agent.llmTarget(key), samplingNow: () => samplingFromExpert(store.get().expert) });
-const agentTools = createAgentTools({ read: () => store.get().agentTools, write: value => store.update({ agentTools: value }), dataDir: store.DATA_DIR, browser: () => ({ ...findBrowser(), cli: findPlaywrightMcp(agent.harnessDir()) }) });
+const agentTools = createAgentTools({ read: () => store.get().agentTools, write: value => store.update({ agentTools: value }), dataDir: store.DATA_DIR, browser: () => ({ ...findBrowser(), cli: findPlaywrightMcp(agent.harnessDir()) }), workspaces: () => workspaces });
 agentTools.ensureFile();
 const visionProbe = createVisionProbe();
 /** The model APIs as the chat picker sees them: each model says whether it reads pictures (what the person ticked, else what the server answered). Unanswered models are asked in the background. */
@@ -238,7 +239,7 @@ async function pictureRefusal(connection, model) {
   if (connection.protocol !== 'openai-chat') return `Pictures can only be sent to model APIs that use the OpenAI chat style. "${connection.name}" uses a different style, so the picture stays in the preview. Add the model through an OpenAI-compatible address (a /v1 address) to send pictures.`;
   // Pictures are on by default: only an explicit no (the person's switch, or the server's own list) stops one.
   if (readsPicturesByDefault(model, await visionProbe.check(connection, model.id))) return null;
-  const fix = `open Settings → Models, edit "${connection.name}" and turn on "Read pictures with this model"`;
+  const fix = `open Settings → Models provider, edit "${connection.name}" and turn on "Read pictures with this model"`;
   return `"${model.name}" is set not to read pictures (or its server says it cannot: a llama-server started without --mmproj, or a text-only model). If that is wrong, ${fix}. Otherwise choose a model that reads pictures.`;
 }
 const agent = createAgentBridge({
@@ -455,6 +456,28 @@ function syncAgentSkills() {
 }
 syncAgentSkills();
 
+/** A removed workspace no longer narrows a skill: it goes back to All workspaces. */
+function forgetWorkspaceSkills(workspaceId) {
+  const preferences = { ...(store.get().skillPreferences ?? {}) };
+  let changed = false;
+  // Saved preferences are cleared too: a skill can be out of the current scan
+  // (its folder was removed) and still hold a reference to the deleted workspace.
+  for (const [id, preference] of Object.entries(preferences)) {
+    if (preference?.onlyIn !== workspaceId) continue;
+    preferences[id] = { ...preference, onlyIn: null };
+    changed = true;
+  }
+  skillState = skillState.map((s) => {
+    if (s.onlyIn !== workspaceId) return s;
+    changed = true;
+    return { ...s, onlyIn: null };
+  });
+  if (!changed) return;
+  store.update({ skillPreferences: preferences });
+  syncAgentSkills();
+  hub.send('skills', skillState);
+}
+
 /** Whether a skill applies, given where the reader is. */
 /**
  * Records which enabled skills a prompt actually triggered.
@@ -641,7 +664,7 @@ async function runRemoteTurn({ selection, message, history, images = [], thinkin
     serving.finish(entry.id, { tokensOut: result.tokensOut, durationMs: Date.now() - started });
     return result;
   } catch (err) {
-    const refusedPicture = images.length && /HTTP [45]\d\d/.test(String(err.message)) ? ' If this model does not read pictures, turn off "Read pictures with this model" in Settings → Models (edit this connection), or choose a model that does.' : '';
+    const refusedPicture = images.length && /HTTP [45]\d\d/.test(String(err.message)) ? ' If this model does not read pictures, turn off "Read pictures with this model" in Settings → Models provider (edit this connection), or choose a model that does.' : '';
     const message = requestSignal.aborted ? 'Request cancelled. Partial output is preserved.' : err.name === 'TimeoutError' ? 'The model API timed out. Try again.' : err.message + refusedPicture;
     if (entry) serving.finish(entry.id, { durationMs: Date.now() - started, error: message });
     onFrame({ type: 'error', message, requestId: entry?.id });
@@ -2368,6 +2391,8 @@ async function api(req, res, path, method, url) {
     const at = workspaces.findIndex((w) => w.id === id);
     if (at >= 0) workspaces.splice(at, 1);
     saveWorkspaces();
+    agentTools.forgetWorkspace(id);
+    forgetWorkspaceSkills(id);
     return json(res, 200, { ok: true });
   }
 
@@ -2607,6 +2632,18 @@ async function api(req, res, path, method, url) {
   if (path === '/api/agent/tools' && method === 'GET') return json(res, 200, agentTools.view());
   if (path === '/api/agent/tools' && method === 'PUT') {
     try { return json(res, 200, agentTools.update(await readBody(req))); } catch (e) { return error(res, 400, e.message); }
+  }
+  if (path === '/api/agent/tools/test' && method === 'POST') {
+    const body = await readBody(req);
+    try {
+      if (body.kind === 'server') return json(res, 200, await probeMcpServer({ address: body.address, args: body.args }));
+      if (body.kind === 'search') {
+        const provider = String(body.provider ?? '');
+        const key = body.key ? String(body.key) : agentTools.searchKey(provider);
+        return json(res, 200, await probeSearchKey({ provider, key }));
+      }
+      return error(res, 400, 'Choose a tool server or a search key to test.');
+    } catch (e) { return error(res, 400, e.message); }
   }
   if (path === '/api/agent/tools/custom' && method === 'POST') {
     try { return json(res, 200, agentTools.addCustom(await readBody(req))); } catch (e) { return error(res, 400, e.message); }
@@ -3007,12 +3044,14 @@ const restartHost = async () => {
   /* Two requests for the same choice start one successor; the second only waits for the exit already under way. */
   if (relaunching) return;
   relaunching = true;
-  if (envVar('HOST_RESTART') !== '1') {
+  /* A successor that is already the replacement never leaves another one behind, so repeated requests (a page
+     retrying the POST while the host leaves) cannot chain hosts. */
+  if (envVar('HOST_RESTART') !== '1' && envVar('RELAUNCHED') !== '1') {
     const env = { ...process.env, NOSTROMA_RELAUNCHED: '1' };
     // The successor follows the app that started this host, not the host it replaces (which ends right away).
     if (env.NOSTROMA_EXIT_WITH_PARENT) env.NOSTROMA_EXIT_WITH_PARENT = String(watchedParent);
     spawn(process.execPath, process.argv.slice(1), {
-      cwd: process.cwd(), detached: true, stdio: 'ignore',
+      cwd: process.cwd(), detached: true, stdio: 'ignore', windowsHide: true,
       env,
     }).unref();
   }

@@ -144,43 +144,43 @@ test('item 16: defaults already saved with a model that no longer exists are cle
   assert.deepEqual(JSON.parse(readFileSync(join(s.home, 'data', 'workspaces.json'), 'utf8'))[0].defaults, { mode: 'plan' }, 'the file on disk is written back cleaned');
 });
 
-test('item 6: sharing writes the project chats into one file, and Git can be linked to the folder', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
-  const host = await start(t, s);
-  const workspacePath = (await host.call('GET', '/api/workspaces')).body.workspaces[0].path;
-  const now = new Date().toISOString();
-  const session = {
-    id: 's_share1', title: 'Share me', createdAt: now, updatedAt: now, workspace: workspacePath,
-    messages: [
-      { id: 'm1', role: 'user', content: 'Hola' },
-      { id: 'm2', role: 'assistant', content: 'Buenas' },
-    ],
-  };
-  assert.equal((await host.call('PUT', '/api/chats/s_share1', session)).status, 200, 'the chat is saved');
-  const shared = await host.call('POST', '/api/workspaces/root/share', {});
-  assert.equal(shared.status, 200);
-  assert.equal(shared.body.chats, 1, 'the project finds its own chat');
-  const text = readFileSync(shared.body.path, 'utf8');
-  assert.match(text, /## Share me/);
-  assert.match(text, /\*\*You\*\*/);
-  assert.match(text, /\*\*Nostroma\*\*/);
-  assert.match(text, /Hola/);
-
-  if (spawnSync('git', ['--version'], { windowsHide: true }).status !== 0) {
-    t.diagnostic('git is not installed here: the repository half of this test was not run');
-    return;
-  }
-  const before = (await host.call('GET', '/api/workspaces/root/git')).body;
-  assert.equal(before.repo, false, 'the folder starts outside git');
-  const linked = await host.call('POST', '/api/workspaces/root/git', { remote: 'octo/demo' });
-  assert.equal(linked.status, 200);
-  assert.equal(linked.body.remote, 'https://github.com/octo/demo.git');
-  const state = (await host.call('GET', '/api/workspaces/root/git')).body;
-  assert.equal(state.repo, true);
-  assert.equal(state.remote, 'https://github.com/octo/demo.git');
-  const moved = await host.call('POST', '/api/workspaces/root/git', { remote: 'https://gitlab.com/octo/other.git' });
-  assert.equal(moved.status, 200);
-  assert.equal((await host.call('GET', '/api/workspaces/root/git')).body.remote, 'https://gitlab.com/octo/other.git', 'a second address replaces the first');
+test('item 6: sharing writes the project chats into one file, and Git can be linked to the folder', async t => {
+  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const host = await start(t, s);
+  const workspacePath = (await host.call('GET', '/api/workspaces')).body.workspaces[0].path;
+  const now = new Date().toISOString();
+  const session = {
+    id: 's_share1', title: 'Share me', createdAt: now, updatedAt: now, workspace: workspacePath,
+    messages: [
+      { id: 'm1', role: 'user', content: 'Hola' },
+      { id: 'm2', role: 'assistant', content: 'Buenas' },
+    ],
+  };
+  assert.equal((await host.call('PUT', '/api/chats/s_share1', session)).status, 200, 'the chat is saved');
+  const shared = await host.call('POST', '/api/workspaces/root/share', {});
+  assert.equal(shared.status, 200);
+  assert.equal(shared.body.chats, 1, 'the project finds its own chat');
+  const text = readFileSync(shared.body.path, 'utf8');
+  assert.match(text, /## Share me/);
+  assert.match(text, /\*\*You\*\*/);
+  assert.match(text, /\*\*Nostroma\*\*/);
+  assert.match(text, /Hola/);
+
+  if (spawnSync('git', ['--version'], { windowsHide: true }).status !== 0) {
+    t.diagnostic('git is not installed here: the repository half of this test was not run');
+    return;
+  }
+  const before = (await host.call('GET', '/api/workspaces/root/git')).body;
+  assert.equal(before.repo, false, 'the folder starts outside git');
+  const linked = await host.call('POST', '/api/workspaces/root/git', { remote: 'octo/demo' });
+  assert.equal(linked.status, 200);
+  assert.equal(linked.body.remote, 'https://github.com/octo/demo.git');
+  const state = (await host.call('GET', '/api/workspaces/root/git')).body;
+  assert.equal(state.repo, true);
+  assert.equal(state.remote, 'https://github.com/octo/demo.git');
+  const moved = await host.call('POST', '/api/workspaces/root/git', { remote: 'https://gitlab.com/octo/other.git' });
+  assert.equal(moved.status, 200);
+  assert.equal((await host.call('GET', '/api/workspaces/root/git')).body.remote, 'https://gitlab.com/octo/other.git', 'a second address replaces the first');
     assert.equal((await host.call('POST', '/api/workspaces/root/git', { remote: '' })).status, 400);
 });
 
@@ -235,4 +235,88 @@ test('item 6: the general audit answers with the checks it ran, and does not cha
   assert.ok(['ok', 'warn', 'unknown'].includes(versions.status), 'and answers with a status the page knows');
   const gone = await host.call('GET', `/api/audit?project=${encodeURIComponent(join(s.dir, 'not-there'))}`);
   assert.equal(gone.body.checks.find(one => one.id === 'project').status, 'fail', 'a folder that is gone is a failure');
-});
+});
+
+test('item 6: deleting a workspace clears the scope of a tool and a group limited to it, over HTTP', async t => {
+  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const host = await start(t, s);
+  const folder = join(s.dir, 'scoped-project');
+  mkdirSync(folder, { recursive: true });
+  const made = await host.call('POST', '/api/workspaces', { path: folder });
+  assert.equal(made.status, 200);
+  const workspace = made.body;
+  /* forgetWorkspace clears two shapes: the group scopes in `onlyIn` and the custom tools' own `onlyIn`. */
+  const group = await host.call('PUT', '/api/agent/tools', { onlyIn: { shell: workspace.id } });
+  assert.equal(group.status, 200);
+  assert.equal(group.body.groups.find(one => one.id === 'shell').onlyIn, workspace.id, 'the group starts limited to that workspace');
+  const scoped = await host.call('POST', '/api/agent/tools/custom', {
+    name: 'Scoped check', about: 'Checks the scoped tool.', kind: 'command', command: 'echo scoped', onlyIn: workspace.id,
+  });
+  assert.equal(scoped.status, 200);
+  assert.equal(scoped.body.custom.find(tool => tool.id === 'scoped_check').onlyIn, workspace.id, 'the tool starts limited to that workspace');
+  const gone = await host.call('DELETE', `/api/workspaces/${encodeURIComponent(workspace.id)}`);
+  assert.equal(gone.status, 200);
+  const after = await host.call('GET', '/api/agent/tools');
+  assert.equal(after.status, 200);
+  assert.equal(after.body.groups.find(one => one.id === 'shell').onlyIn, null, 'the deleted workspace no longer limits the group');
+  assert.equal(after.body.custom.find(tool => tool.id === 'scoped_check').onlyIn, null, 'the deleted workspace no longer limits the tool');
+  const saved = JSON.parse(readFileSync(join(s.home, 'data', 'state.json'), 'utf8'));
+  assert.equal(saved.agentTools.onlyIn.shell, undefined, 'the cleared group scope is saved, not only in memory');
+  assert.equal(saved.agentTools.custom.find(tool => tool.id === 'scoped_check').onlyIn, null, 'the cleared tool scope is saved too');
+});
+
+test('item 6: deleting a workspace returns its skills to All workspaces, over HTTP', async t => {
+  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const host = await start(t, s);
+  const folder = join(s.dir, 'skill-project');
+  mkdirSync(folder, { recursive: true });
+  const made = await host.call('POST', '/api/workspaces', { path: folder });
+  assert.equal(made.status, 200);
+  const workspace = made.body;
+  const skills = await host.call('GET', '/api/skills');
+  assert.equal(skills.status, 200);
+  const skill = skills.body[0];
+  assert.ok(skill, 'the host lists a skill to narrow');
+  const scoped = await host.call('PATCH', `/api/skills/${encodeURIComponent(skill.id)}`, { onlyIn: workspace.id });
+  assert.equal(scoped.status, 200);
+  assert.equal(scoped.body.find(one => one.id === skill.id).onlyIn, workspace.id, 'the skill starts limited to that workspace');
+  const gone = await host.call('DELETE', `/api/workspaces/${encodeURIComponent(workspace.id)}`);
+  assert.equal(gone.status, 200);
+  const after = await host.call('GET', '/api/skills');
+  assert.equal(after.status, 200);
+  assert.equal(after.body.find(one => one.id === skill.id).onlyIn, null, 'the deleted workspace no longer limits the skill');
+  const saved = JSON.parse(readFileSync(join(s.home, 'data', 'state.json'), 'utf8'));
+  assert.equal(saved.skillPreferences[skill.id].onlyIn, null, 'the cleared scope is saved, not only in memory');
+});
+
+test('item 6: deleting a workspace leaves skills limited to another workspace alone, over HTTP', async t => {
+  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const host = await start(t, s);
+  const deletedFolder = join(s.dir, 'skill-deleted-project');
+  const keptFolder = join(s.dir, 'skill-kept-project');
+  mkdirSync(deletedFolder, { recursive: true });
+  mkdirSync(keptFolder, { recursive: true });
+  const deleted = await host.call('POST', '/api/workspaces', { path: deletedFolder });
+  const kept = await host.call('POST', '/api/workspaces', { path: keptFolder });
+  assert.equal(deleted.status, 200);
+  assert.equal(kept.status, 200);
+  const skills = await host.call('GET', '/api/skills');
+  assert.equal(skills.status, 200);
+  const [deletedSkill, keptSkill] = skills.body;
+  assert.ok(deletedSkill && keptSkill, 'the host lists two skills to narrow');
+  const scopeDeleted = await host.call('PATCH', `/api/skills/${encodeURIComponent(deletedSkill.id)}`, { onlyIn: deleted.body.id });
+  const scopeKept = await host.call('PATCH', `/api/skills/${encodeURIComponent(keptSkill.id)}`, { onlyIn: kept.body.id });
+  assert.equal(scopeDeleted.status, 200);
+  assert.equal(scopeKept.status, 200);
+  assert.equal(scopeDeleted.body.find(one => one.id === deletedSkill.id).onlyIn, deleted.body.id, 'the first skill starts limited to the workspace being deleted');
+  assert.equal(scopeKept.body.find(one => one.id === keptSkill.id).onlyIn, kept.body.id, 'the second skill starts limited to the workspace being kept');
+  const gone = await host.call('DELETE', `/api/workspaces/${encodeURIComponent(deleted.body.id)}`);
+  assert.equal(gone.status, 200);
+  const after = await host.call('GET', '/api/skills');
+  assert.equal(after.status, 200);
+  assert.equal(after.body.find(one => one.id === deletedSkill.id).onlyIn, null, 'the deleted workspace no longer limits its skill');
+  assert.equal(after.body.find(one => one.id === keptSkill.id).onlyIn, kept.body.id, 'the skill limited to the other workspace keeps its scope');
+  const saved = JSON.parse(readFileSync(join(s.home, 'data', 'state.json'), 'utf8'));
+  assert.equal(saved.skillPreferences[deletedSkill.id].onlyIn, null, 'the deleted scope is saved as cleared');
+  assert.equal(saved.skillPreferences[keptSkill.id].onlyIn, kept.body.id, 'the other workspace\u2019s scope is saved unchanged');
+});

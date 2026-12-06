@@ -18,7 +18,7 @@ export function pictureStatus(native: NativeState | null, remote: RemoteModelSel
     const connection = providers?.connections.find(c => c.id === remote.connectionId);
     const model = connection?.models.find(m => m.id === remote.modelId);
     if (connection && connection.protocol !== 'openai-chat') return { ok: false, why: 'api-style', openModels: false, message: 'Pictures can only be sent to model APIs that use the OpenAI chat style. Choose another model, or remove the picture.' };
-    if (model?.reads === false) return { ok: false, why: 'api-off', openModels: true, message: 'Picture reading is turned off for this model. Open Settings, Models, edit the connection and turn on Read pictures with this model, or choose another model.' };
+    if (model?.reads === false) return { ok: false, why: 'api-off', openModels: true, message: 'Picture reading is turned off for this model. Open Settings → Models provider, edit the connection and turn on Read pictures with this model, or choose another model.' };
     return { ok: true };
   }
   const instance = native?.instances.find(i => i.id === native.defaultId && i.status === 'ready');

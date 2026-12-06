@@ -20,6 +20,11 @@ const KINDS = ['instructions', 'command', 'server'];
 const NAME = /^[A-Za-z][A-Za-z0-9 _-]{0,39}$/;
 const MAX_CUSTOM = 40;
 
+/** Only the known groups (and the browser), each pointed at the workspace it is narrowed to. */
+const normalizeOnlyIn = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' ? raw : {})
+  .filter(([id, workspaceId]) => (GROUP_IDS.includes(id) || id === 'browser') && typeof workspaceId === 'string' && workspaceId)
+  .slice(0, GROUP_IDS.length + 1));
+
 export const INSTRUCTIONS_SERVER = 'nostroma-instructions';
 export const COMMANDS_SERVER = 'nostroma-commands';
 
@@ -31,14 +36,18 @@ function normalize(raw) {
   const search = r.search && typeof r.search === 'object' ? r.search : {};
   return {
     off: [...new Set((Array.isArray(r.off) ? r.off : []).filter(id => GROUP_IDS.includes(id)))],
+    onlyIn: normalizeOnlyIn(r.onlyIn),
     search: { provider: SEARCH_PROVIDERS.includes(search.provider) ? search.provider : 'builtin', key: typeof search.key === 'string' ? search.key : '' },
     browser: { enabled: r.browser?.enabled === true },
     // Manual mode asks once per chat before the first web search or page. This switch (off unless the person turned it on) skips that question.
     webWithoutAsking: r.webWithoutAsking === true,
     // Read the project's AGENTS.md / CLAUDE.md only when the person turns this on. Off by default.
     projectInstructions: r.projectInstructions === true,
+    // Run the project's own checks after the assistant changes a file. Off by default.
+    checksAfterEdit: r.checksAfterEdit === true,
     custom: (Array.isArray(r.custom) ? r.custom : []).filter(t => t && NAME.test(t.name ?? '') && KINDS.includes(t.kind)).slice(0, MAX_CUSTOM).map(t => ({
       id: String(t.id), name: String(t.name), about: clean(t.about, 300), kind: t.kind, enabled: t.enabled !== false,
+      onlyIn: typeof t.onlyIn === 'string' && t.onlyIn ? t.onlyIn : null,
       instructions: clean(t.instructions, 20000), command: clean(t.command, 2000), address: clean(t.address, 2000),
       args: (Array.isArray(t.args) ? t.args : []).slice(0, 50).map(a => clean(a, 1000)),
       // a command tool's folder, shell and time allowed (custom-command-run.mjs); '' / 'auto' / 120 when not set
@@ -47,14 +56,14 @@ function normalize(raw) {
   };
 }
 
-function validateCustom(body, existing) {
+function validateCustom(body, existing, workspaceFor = () => null) {
   const name = String(body?.name ?? '').trim();
   if (!NAME.test(name)) throw new Error('Give the tool a short name: letters, numbers, spaces or hyphens.');
   const about = clean(body?.about, 300).trim();
   if (!about) throw new Error('Say what the tool does, in a sentence. The assistant reads this to decide when to use it.');
   const kind = body?.kind;
   if (!KINDS.includes(kind)) throw new Error('Choose how the tool works.');
-  const out = { name, about, kind, instructions: '', command: '', address: '', args: [], cwd: '', shell: 'auto', timeoutSec: clampTimeoutSec(undefined) };
+  const out = { name, about, kind, onlyIn: null, instructions: '', command: '', address: '', args: [], cwd: '', shell: 'auto', timeoutSec: clampTimeoutSec(undefined) };
   if (kind === 'instructions') {
     out.instructions = clean(body.instructions, 20000).trim();
     if (!out.instructions) throw new Error('Write the instructions the assistant should follow when it uses this tool.');
@@ -81,6 +90,13 @@ function validateCustom(body, existing) {
     out.args = (Array.isArray(body.args) ? body.args : []).slice(0, 50).map(a => clean(a, 1000)).filter(Boolean);
   }
   if (existing.some(t => t.name.toLowerCase() === name.toLowerCase() && t.id !== body.id)) throw new Error('You already have a tool with that name.');
+  // A risky tool keeps the workspace it was narrowed to; an edit that does not send one keeps the saved scope.
+  const before = existing.find(t => t.id === body.id);
+  const onlyIn = body.onlyIn !== undefined ? body.onlyIn : before?.onlyIn ?? null;
+  if (onlyIn != null) {
+    if (typeof onlyIn !== 'string' || !workspaceFor(onlyIn)) throw new Error('Choose an available workspace.');
+    out.onlyIn = onlyIn;
+  }
   return out;
 }
 
@@ -94,9 +110,13 @@ const idFor = (name, existing) => {
 /**
  * @param {{read: () => object|undefined, write: (value: object) => void, dataDir: string, browser?: () => {found: boolean, name: string|null, path?: string|null, cli?: string|null}}} deps
  */
-export function createAgentTools({ read, write, dataDir, browser = () => ({ found: false, name: null }) }) {
+export function createAgentTools({ read, write, dataDir, browser = () => ({ found: false, name: null }), workspaces = () => [] }) {
   const state = () => normalize(read());
   const filePath = join(dataDir, 'agent', 'custom-tools.json');
+  const workspaceFor = (id) => {
+    const list = Array.isArray(workspaces()) ? workspaces() : [];
+    return list.find(w => w && w.id === id) ?? null;
+  };
 
   /** The file the app's own tool server reads: instruction tools and command tools that are on. */
   function writeToolFile(s) {
@@ -119,14 +139,15 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
     const s = state();
     const probe = browser();
     return {
-      groups: TOOL_GROUPS.map(g => ({ id: g.id, name: g.name, about: g.about, area: g.area, asks: g.asks, enabled: !s.off.includes(g.id) })),
+      groups: TOOL_GROUPS.map(g => ({ id: g.id, name: g.name, about: g.about, area: g.area, asks: g.asks, enabled: !s.off.includes(g.id), onlyIn: s.onlyIn[g.id] ?? null })),
       search: { provider: s.search.provider, keySet: !!s.search.key },
       webWithoutAsking: s.webWithoutAsking,
       projectInstructions: s.projectInstructions,
+      checksAfterEdit: s.checksAfterEdit,
       // `found` means the browser tool can run: a browser on this computer AND the tool server in the agent component.
-      browser: { enabled: s.browser.enabled, found: !!(probe.found && probe.cli), name: probe.name ?? null, ...(probe.found && !probe.cli ? { missing: 'component' } : {}) },
+      browser: { enabled: s.browser.enabled, found: !!(probe.found && probe.cli), name: probe.name ?? null, onlyIn: s.onlyIn.browser ?? null, ...(probe.found && !probe.cli ? { missing: 'component' } : {}) },
       custom: s.custom.map(t => ({
-        id: t.id, name: t.name, about: t.about, kind: t.kind, enabled: t.enabled,
+        id: t.id, name: t.name, about: t.about, kind: t.kind, enabled: t.enabled, onlyIn: t.onlyIn ?? null,
         summary: t.kind === 'instructions' ? t.instructions.slice(0, 80) : t.kind === 'command' ? t.command : t.address,
         instructions: t.instructions, command: t.command, address: t.address, args: t.args,
         ...(t.kind === 'command' ? { cwd: t.cwd, shell: t.shell, timeoutSec: t.timeoutSec } : {}),
@@ -137,24 +158,45 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
   return {
     view,
     filePath,
+    /** The key saved for this service, for a test: the screen only learns whether one is saved. */
+    searchKey(provider) {
+      const s = state();
+      return s.search.provider === provider ? s.search.key : '';
+    },
     /** For the profile builder: plain values, secrets included. Never sent to the screen. */
     profileView() {
       const s = state();
       const custom = s.custom.filter(t => t.enabled);
       const servers = {};
+      const scope = { groups: {}, tools: {} };
       for (const t of custom.filter(t => t.kind === 'server')) {
         const name = `custom-${t.id.replace(/_/g, "-")}`.slice(0, 32);
         servers[name] = /^https?:\/\//i.test(t.address) ? { url: t.address } : { command: t.address, args: t.args };
+      }
+      for (const [id, workspaceId] of Object.entries(s.onlyIn)) {
+        const ws = workspaceFor(workspaceId);
+        if (ws) scope.groups[id] = { name: ws.name, path: ws.path };
+      }
+      // A narrowed tool is still offered by the user's tool server in every chat; the gate refuses it outside its workspace.
+      for (const t of custom.filter(t => t.kind !== 'instructions' && t.onlyIn)) {
+        const ws = workspaceFor(t.onlyIn);
+        if (!ws) continue;
+        const at = { name: ws.name, path: ws.path };
+        if (t.kind === 'command') scope.tools[`mcp__nostroma-commands__${t.id}`] = at;
+        else scope.tools[`mcp__custom-${t.id.replace(/_/g, '-')}`] = at;
       }
       return {
         off: new Set(s.off),
         search: s.search,
         webWithoutAsking: s.webWithoutAsking,
         projectInstructions: s.projectInstructions === true,
+        checksAfterEdit: s.checksAfterEdit === true,
         browserEnabled: s.browser.enabled && !!(browser().found && browser().cli),
         browserPath: browser().path ?? null,
         browserCli: browser().cli ?? null,
         servers,
+        scope,
+        sessionsFile: join(dataDir, 'agent', 'sessions.json'),
         hasInstructionTools: custom.some(t => t.kind === 'instructions'),
         hasCommandTools: custom.some(t => t.kind === 'command'),
         toolFile: filePath,
@@ -166,6 +208,14 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
         for (const [id, on] of Object.entries(change.groups)) {
           if (!GROUP_IDS.includes(id)) throw new Error('That tool is not known.');
           s.off = on === false ? [...new Set([...s.off, id])] : s.off.filter(x => x !== id);
+        }
+      }
+      if (change?.onlyIn) {
+        for (const [id, workspaceId] of Object.entries(change.onlyIn)) {
+          if (!GROUP_IDS.includes(id) && id !== 'browser') throw new Error('That tool is not known.');
+          if (workspaceId === null) { delete s.onlyIn[id]; continue; }
+          if (!workspaceFor(workspaceId)) throw new Error('Choose an available workspace.');
+          s.onlyIn[id] = String(workspaceId);
         }
       }
       if (change?.search) {
@@ -182,6 +232,7 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
       }
       if (typeof change?.webWithoutAsking === 'boolean') s.webWithoutAsking = change.webWithoutAsking;
       if (typeof change?.projectInstructions === 'boolean') s.projectInstructions = change.projectInstructions;
+      if (typeof change?.checksAfterEdit === 'boolean') s.checksAfterEdit = change.checksAfterEdit;
       if (change?.browser && typeof change.browser.enabled === 'boolean') s.browser = { enabled: change.browser.enabled };
       if (change?.custom) {
         for (const [id, on] of Object.entries(change.custom)) {
@@ -196,7 +247,7 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
     addCustom(body) {
       const s = state();
       if (s.custom.length >= MAX_CUSTOM) throw new Error(`You can have up to ${MAX_CUSTOM} tools of your own.`);
-      const t = validateCustom(body, s.custom);
+      const t = validateCustom(body, s.custom, workspaceFor);
       // A caller can add a server for the discoverer without turning it on. Everything else keeps the old default.
       s.custom.push({ id: idFor(t.name, s.custom), enabled: body?.enabled !== false, ...t });
       save(s);
@@ -206,7 +257,7 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
       const s = state();
       const at = s.custom.findIndex(t => t.id === id);
       if (at < 0) throw new Error('That tool is not in your list.');
-      const t = validateCustom({ ...body, id }, s.custom);
+      const t = validateCustom({ ...body, id }, s.custom, workspaceFor);
       s.custom[at] = { ...s.custom[at], ...t };
       save(s);
       return view();
@@ -216,6 +267,23 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
       if (!s.custom.some(t => t.id === id)) throw new Error('That tool is not in your list.');
       s.custom = s.custom.filter(t => t.id !== id);
       save(s);
+      return view();
+    },
+    /** A removed workspace no longer narrows anything: those tools go back to All workspaces. */
+    forgetWorkspace(id) {
+      const s = state();
+      let changed = false;
+      for (const [tool, workspaceId] of Object.entries(s.onlyIn)) {
+        if (workspaceId !== id) continue;
+        delete s.onlyIn[tool];
+        changed = true;
+      }
+      s.custom = s.custom.map(t => {
+        if (t.onlyIn !== id) return t;
+        changed = true;
+        return { ...t, onlyIn: null };
+      });
+      if (changed) save(s);
       return view();
     },
     /** Make sure the tool server's file exists (host start). */

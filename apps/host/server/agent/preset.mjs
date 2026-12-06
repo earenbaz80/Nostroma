@@ -69,7 +69,7 @@ export function agentPromptFor(platform = process.platform) {
 }
 
 /**
- * @param {{platform?: string, search?: boolean, projectInstructions?: boolean}} [options]
+ * @param {{platform?: string, search?: boolean, off?: Set<string>, skillsDir?: string|null, compaction?: Array, projectInstructions?: boolean}} [options]
  * @returns {object} the `config` of the `preset-standard` row
  */
 export function standardPreset({ platform = process.platform, search = false, off = new Set(), skillsDir = null, compaction = [], projectInstructions = false } = {}) {

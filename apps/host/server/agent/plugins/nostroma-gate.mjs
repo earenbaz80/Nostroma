@@ -1,5 +1,5 @@
 /**
- * The Nostroma approval gate: a small Harness plugin (plain ESM plus the sibling git table, loaded by absolute path from the profile).
+ * The Nostroma approval gate: a small Harness plugin (plain ESM, Node builtins plus the sibling git table, loaded by absolute path from the profile).
  *
  * Why it exists. The Harness only asks a person when a tool escalates its sandbox. With the sandbox read-only that
  * produced a blocked attempt first (a card full of sandbox and PowerShell errors) and the real Approve/Deny card
@@ -21,6 +21,7 @@
  * start (a Manual chat with no gate would be a chat with the sandbox open and nobody asking).
  */
 
+import { readFileSync } from 'node:fs';
 import { createGitSpecs } from '../git-commands.mjs';
 
 export const name = 'nostroma-gate';
@@ -49,6 +50,77 @@ export const READ_ONLY_TOOLS = new Set([
 ]);
 
 const SHELL_TOOLS = new Set(['pwsh', 'bash']);
+
+/** Which tool group a tool belongs to: the same groups Settings -> Tools calls sensitive. */
+const TOOL_GROUP = new Map([
+  ['pwsh', 'shell'], ['bash', 'shell'],
+  ['read', 'files'], ['write', 'files'], ['edit', 'files'],
+  ['glob', 'find'], ['grep', 'find'], ['read_image', 'find'],
+  ['web_fetch', 'fetch'], ['web_search', 'search'],
+]);
+
+const pathKey = value => {
+  const text = String(value ?? '').replace(/\\/g, '/').replace(/\/+$/, '');
+  return /^[a-z]:\//i.test(text) ? text.toLowerCase() : text;
+};
+
+/** What a chat's folder is, from its Harness session (a helper follows the chat that started it). */
+export function workspaceOf(agent, file, sessions) {
+  let session = agent?.session;
+  const seen = new Set();
+  while (session && !seen.has(session.id) && seen.size < 8) {
+    seen.add(session.id);
+    const direct = session.cwd ?? session.header?.cwd ?? session.meta?.cwd;
+    if (direct) return direct;
+    if (file) {
+      try {
+        const saved = JSON.parse(readFileSync(file, 'utf8')) ?? {};
+        const found = Object.values(saved).find(entry => entry?.sessionId === session.id);
+        if (found?.cwd) return found.cwd;
+      } catch { /* a missing list cannot prove a scope: the call is refused below */ }
+    }
+    if (session.header?.origin !== 'subagent' || !session.header?.parentSession) break;
+    const parentId = session.header.parentSession;
+    let parent = null;
+    try { parent = sessions?.get?.(parentId) ?? null; } catch { parent = null; }
+    if (parent) { session = parent; continue; }
+    if (file) {
+      try {
+        const saved = JSON.parse(readFileSync(file, 'utf8')) ?? {};
+        const found = Object.values(saved).find(entry => entry?.sessionId === parentId);
+        if (found?.cwd) return found.cwd;
+      } catch { /* no parent folder: the call is refused below */ }
+    }
+    break;
+  }
+  return null;
+}
+
+/**
+ * A narrowed tool (Settings -> Tools, "Available in") works only in its workspace. Every other mode also
+ * refuses it instead of quietly using it in another project.
+ * @param {{name:string}} exec
+ * @param {{scope?:{groups?:object, tools?:object}, workspace?:string|null}} [options]
+ * @returns {{kind:'deny', reason:string}|null}
+ */
+export function scopedDecision(exec, options = {}) {
+  const scope = options.scope;
+  if (!scope) return null;
+  const tool = String(exec.name ?? '');
+  const group = tool.startsWith(BROWSER_SERVER) ? 'browser' : TOOL_GROUP.get(tool) ?? (tool.startsWith('job_') ? 'jobs' : null);
+  /** @type {{name?:string, path?:string}|null} */
+  let at = group ? scope.groups?.[group] ?? null : null;
+  if (!at) {
+    at = scope.tools?.[tool] ?? null;
+    if (!at) for (const [prefix, found] of Object.entries(scope.tools ?? {})) {
+      if (prefix.startsWith('mcp__custom-') && tool.startsWith(`${prefix}__`)) { at = found; break; }
+    }
+  }
+  if (!at) return null;
+  if (!options.workspace) return { kind: 'deny', reason: `This tool is only available in the workspace “${at.name ?? 'you chose'}”. Open that folder to use it, or choose All workspaces in Settings, Tools.` };
+  if (pathKey(options.workspace) === pathKey(at.path)) return null;
+  return { kind: 'deny', reason: `This tool is only available in the workspace “${at.name ?? 'you chose'}”. Open that folder to use it, or choose All workspaces in Settings, Tools.` };
+}
 
 /**
  * Which shell commands run without a card in Manual mode, and with which options. Safe by construction (#3975): a command is on the list WITH the
@@ -315,6 +387,30 @@ export function webDecision(exec, options = {}) {
 }
 
 /**
+ * The lines that change, for the card to show before an approval: an `edit` names
+ * the line it takes out and the one it puts in, and a `write` the first lines it
+ * puts in the file. It is clipped — the card holds a glance, not a diff — so the
+ * whole file never rides in the request.
+ * @param {'write'|'edit'} tool
+ * @param {any} [args]
+ * @returns {string} empty when the call carries no text to show
+ */
+export function changePreview(tool, args = {}, limit = 300) {
+  const lines = [];
+  const take = (prefix, text) => {
+    for (const line of String(text ?? '').split(/\r?\n/)) {
+      if (lines.length >= 12) return;
+      if (!line.trim()) continue;
+      lines.push(`${prefix} ${clip(line, 54)}`);
+    }
+  };
+  if (tool === 'edit') take('-', args.old_string);
+  take('+', tool === 'edit' ? args.new_string : args.content);
+  const text = lines.join('\n');
+  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+}
+
+/**
  * The decision for one call in Manual mode, or null when it needs no question.
  * @param {{name:string, arguments:any}} exec
  * @param {{provider?: string}} [options]
@@ -330,8 +426,12 @@ export function manualDecision(exec, options = {}) {
     const what = args.description ? clip(args.description, 160) : clip(args.command, 160);
     return { kind: 'ask', reason: `Run a command that may change things: ${what}` };
   }
-  if (tool === 'write') return { kind: 'ask', reason: `Create or replace the file ${clip(args.file_path ?? args.path, 200)}` };
-  if (tool === 'edit') return { kind: 'ask', reason: `Change the file ${clip(args.file_path ?? args.path, 200)}` };
+  if (tool === 'write' || tool === 'edit') {
+    const name = clip(args.file_path ?? args.path, 120);
+    const change = changePreview(tool, args);
+    const verb = tool === 'write' ? 'Create or replace the file' : 'Change the file';
+    return { kind: 'ask', reason: change ? `${verb} ${name}\n${change}` : `${verb} ${name}` };
+  }
   if (tool === 'job_kill') return { kind: 'ask', reason: 'Stop a background task' };
   if (tool.startsWith(LOOK_ONLY_SERVER)) return null;
   if (tool.startsWith(BROWSER_SERVER)) return browserDecision(tool.slice(BROWSER_SERVER.length), args);
@@ -410,6 +510,8 @@ export function apply(ctx, config = {}) {
   ctx.on('tools/pre-execute', async (exec, next) => {
     const agent = exec.agent;
     if (!agent || exec.name === 'run_code') return next();
+    const outside = scopedDecision(exec, { scope: config.scope, workspace: workspaceOf(agent, config.sessionsFile, ctx.sessions) });
+    if (outside) return outside;
     // Fail closed (T4): a session whose preset cannot be read (a reset in progress, a helper whose chat is gone) is treated as Manual, so
     // anything this file cannot prove is read-only still asks. It used to run unasked.
     let preset;

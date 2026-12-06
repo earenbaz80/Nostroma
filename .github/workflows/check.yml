@@ -1,7 +1,7 @@
 name: Checks
 
 # The fast checks (tools/check), one job per step so a failure names its step: the CPU CMake preset, the Python suites, the host's
-# typecheck / test / build, the pending audit (tools/audit_pending.py) and the audit's own self-test (--selftest).  No GPU, no model and no download of weights.  The config snapshot has its own workflow (snapshot.yml)
+# typecheck / audit / test / build / flows, the pending audit (tools/audit_pending.py) and the audit's own self-test (--selftest).  No GPU, no model and no download of weights.  The config snapshot has its own workflow (snapshot.yml)
 # and the backend compile checks theirs (backends.yml).  py-optional is not in the matrix on purpose: it needs torch and the DFlash2
 # lab files or libtqenc.so, which no runner has, so pytest collects no test there.  Run the same thing by hand:  python tools/check --only <step>
 
@@ -79,7 +79,7 @@ jobs:
           - { name: Python tests/, only: py-tests }
           - { name: Python serve/, only: py-serve }
           - { name: Python tools/, only: py-tools }
-          - { name: host typecheck + test + build + flows, only: "host-typecheck,host-test,host-build,host-flows" }
+          - { name: host typecheck + audit + test + build + flows, only: "host-typecheck,host-audit,host-test,host-build,host-flows" }
           - { name: pending audit, only: audit }
     steps:
       - uses: actions/checkout@v4
@@ -126,7 +126,7 @@ jobs:
           - { name: Python tests/, only: py-tests }
           - { name: Python serve/, only: py-serve }
           - { name: Python tools/, only: py-tools }
-          - { name: host typecheck + test + build + flows, only: "host-typecheck,host-test,host-build,host-flows" }
+          - { name: host typecheck + audit + test + build + flows, only: "host-typecheck,host-audit,host-test,host-build,host-flows" }
           - { name: pending audit, only: audit }
     steps:
       - uses: actions/checkout@v4
@@ -213,7 +213,7 @@ jobs:
       matrix:
         include:
           - { name: Python tools/, only: py-tools }
-          - { name: host typecheck + test + build + flows, only: "host-typecheck,host-test,host-build,host-flows" }
+          - { name: host typecheck + audit + test + build + flows, only: "host-typecheck,host-audit,host-test,host-build,host-flows" }
     steps:
       - uses: actions/checkout@v4
         with:

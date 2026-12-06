@@ -19,12 +19,29 @@ const EXPRESSIONS: Record<Mood, { label: string; hint: string }> = {
 
 const OFFER = { label: 'Has something to say', hint: 'The halo when Nono has a tip or a question.' };
 
+/** The moments Nono makes on its own, beside the moods it holds: a blink while
+ *  nothing else happens, a sleep after a while, and a wink when it is clicked or
+ *  a copy is made. A record of the three keeps the catalogue honest about what
+ *  the live Nono does (src/components/Nono.tsx). */
+type Moment = 'blink' | 'asleep' | 'wink' | 'read';
+const MOMENTS: Record<Moment, { label: string; hint: string }> = {
+  blink: { label: 'Blink', hint: 'The lids close once every few seconds while nothing else is happening.' },
+  asleep: { label: 'Sleep', hint: "Nothing has happened for a while: the lids rest, the blink slows, and the z's drift up." },
+  wink: { label: 'Wink', hint: 'A click on Nono, or a copy: one eye closes for a moment.' },
+  read: { label: 'Read', hint: 'A file opens in the project: the pair reads down its first lines once.' },
+};
+
 /** One face, drawn with the same classes and stylesheet as the live Nono. It has
  *  no listeners, no timers and no drag: the dialog is a catalogue, not a second
  *  assistant. Only the figure around it holds a timer, to ask for one breath
  *  when a finger taps it (there is no pointer to hover with). */
-function NonoPreview({ mood, offer = false }: { mood: Mood; offer?: boolean }) {
-  return <div className="nono nono-preview" data-mood={mood} data-offer={offer || undefined} aria-hidden="true">
+function NonoPreview({ mood, offer = false, moment }: { mood: Mood; offer?: boolean; moment?: Moment }) {
+  return <div className="nono nono-preview" data-mood={mood} data-offer={offer || undefined}
+    data-blink={moment === 'blink' || undefined}
+    data-asleep={moment === 'asleep' || undefined}
+    data-wink={moment === 'wink' || undefined}
+    data-read={moment === 'read' || undefined} aria-hidden="true">
+    {moment === 'asleep' ? <span className="nono__zzz" aria-hidden="true"><span>z</span><span>z</span><span>z</span></span> : null}
     <span className="nono__face">
       <span className="nono__eyes"><span className="nono__eye"/><span className="nono__eye"/></span>
     </span>
@@ -97,6 +114,15 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
         <NonoPreview mood="idle" offer/>
         <figcaption><strong>{tr(OFFER.label)}</strong><span className="xs muted">{tr(OFFER.hint)}</span></figcaption>
       </figure>
+    </div>
+    <h3 className="h4 nono-settings__title">{tr('The moments')}</h3>
+    <p className="small muted">{tr('Nono also blinks, sleeps, winks and reads on its own. These it makes, whatever the chat is doing.')}</p>
+    <div className="nono-settings__expressions">
+      {(Object.entries(MOMENTS) as [Moment, { label: string; hint: string }][]).map(([moment, words]) =>
+        <figure className="nono-settings__expression" key={moment} onClick={(event) => lookOnce(event.currentTarget)}>
+          <NonoPreview mood="idle" moment={moment}/>
+          <figcaption><strong>{tr(words.label)}</strong><span className="xs muted">{tr(words.hint)}</span></figcaption>
+        </figure>)}
     </div>
   </Dialog>;
 }

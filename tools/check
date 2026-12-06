@@ -10,6 +10,7 @@ Runs, each in its own step with its own timeout, in a scratch folder (build tree
   py-optional     tools/dflash2 and tools/trellis tests; they need torch and the DFlash2 lab files of the owner PC or libtqenc.so
                   (tools/trellis/build.sh), so pytest collects no test on a runner and no CI job runs it
   host-typecheck  apps/host: npm run typecheck
+  host-audit      apps/host: npm run audit (the static UI audit: token, size, material and shadow budgets)
   host-test       apps/host: npm test (a per-test timeout, so a hang fails one test instead of the run)
   host-build      apps/host: npm run build
   host-flows      apps/host: builds, then runs actionerror against a real-engine host (the flow the example
@@ -50,7 +51,7 @@ NODE_MIN = (24, 12)
 
 # step name -> default timeout in seconds (explicit, per step; --timeout-scale multiplies them)
 TIMEOUTS = {"cmake-cpu": 1800, "py-tests": 3600, "py-serve": 1800, "py-tools": 1200, "py-optional": 900,
-            "host-typecheck": 600, "host-test": 1800, "host-build": 600, "host-flows": 900, "snapshot": 900,
+            "host-typecheck": 600, "host-audit": 300, "host-test": 1800, "host-build": 600, "host-flows": 900, "snapshot": 900,
             "docs": 300, "audit": 300}
 STEPS = list(TIMEOUTS)
 
@@ -515,6 +516,7 @@ STEP_FUNCS = {
     "py-tools": step_pytest("py-tools", ["tools/test_*.py"]),
     "py-optional": step_optional,
     "host-typecheck": step_npm("host-typecheck", "typecheck"),
+    "host-audit": step_npm("host-audit", "audit"),
     "host-test": step_npm("host-test", "test"),
     "host-build": step_npm("host-build", "build"),
     "host-flows": step_host_flows,

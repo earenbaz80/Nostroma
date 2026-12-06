@@ -1,6 +1,9 @@
 /** The profiles in this install, as the host describes them (server/profiles.mjs). */
 import { api } from './client';
 
+/** Fired when a profile is renamed, added or chosen, so the sidebar name follows Settings. */
+export const PROFILE_CHANGED = 'nostroma:profile-changed';
+
 export interface Profile {
     id: string;
     name: string;

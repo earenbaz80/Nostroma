@@ -31,6 +31,50 @@ const make = (dir, state = {}) => { let saved = state; return { tools: createAge
 
 // ------------------------------------------------------------------------------------------------ the saved choices
 
+test('Tools: a risky group and a command tool can be narrowed to one workspace, and nowhere else', () => {
+  const dir = tmp();
+  try {
+    const one = { id: 'one', name: 'One', path: 'G:\\Work\\One' };
+    const two = { id: 'two', name: 'Two', path: 'G:\\Work\\Two' };
+    let saved = {};
+    const tools = createAgentTools({ read: () => saved, write: value => { saved = value; }, dataDir: dir, workspaces: () => [one, two] });
+    assert.equal(tools.update({ onlyIn: { shell: one.id } }).groups.find(g => g.id === 'shell').onlyIn, one.id);
+    assert.deepEqual(tools.profileView().scope.groups.shell, { name: 'One', path: one.path });
+    assert.throws(() => tools.update({ onlyIn: { shell: 'missing' } }), /available workspace/);
+    const custom = tools.addCustom({ name: 'Deploy', about: 'Deploys the site.', kind: 'command', command: 'node deploy.js', onlyIn: one.id }).custom[0];
+    assert.equal(custom.onlyIn, one.id);
+    assert.deepEqual(tools.profileView().scope.tools[`mcp__nostroma-commands__${custom.id}`], { name: 'One', path: one.path });
+    tools.update({ onlyIn: { browser: two.id } });
+    assert.deepEqual(tools.profileView().scope.groups.browser, { name: 'Two', path: two.path });
+    assert.equal(tools.update({ onlyIn: { shell: null, browser: null } }).groups.find(g => g.id === 'shell').onlyIn, null);
+    assert.equal(tools.view().browser.onlyIn, null);
+  } finally { cleanup(dir); }
+});
+
+test('Tools: removing a workspace clears the tools narrowed to it, and leaves the others narrowed', () => {
+  const dir = tmp();
+  try {
+    const one = { id: 'one', name: 'One', path: 'G:\\Work\\One' };
+    const two = { id: 'two', name: 'Two', path: 'G:\\Work\\Two' };
+    let saved = {};
+    const tools = createAgentTools({ read: () => saved, write: value => { saved = value; }, dataDir: dir, workspaces: () => [one, two] });
+    tools.update({ onlyIn: { shell: one.id, browser: one.id, fetch: two.id } });
+    const command = tools.addCustom({ name: 'Deploy', about: 'Deploys the site.', kind: 'command', command: 'node deploy.js', onlyIn: one.id }).custom[0];
+    tools.addCustom({ name: 'Lookup', about: 'Looks things up.', kind: 'server', address: 'https://example.test/mcp', onlyIn: two.id });
+    const v = tools.forgetWorkspace(one.id);
+    assert.equal(v.groups.find(g => g.id === 'shell').onlyIn, null);
+    assert.equal(v.browser.onlyIn, null);
+    assert.equal(v.custom.find(t => t.id === command.id).onlyIn, null);
+    assert.equal(v.groups.find(g => g.id === 'fetch').onlyIn, two.id);
+    assert.equal(v.custom.find(t => t.name === 'Lookup').onlyIn, two.id);
+    assert.deepEqual(tools.profileView().scope, {
+      groups: { fetch: { name: 'Two', path: two.path } },
+      tools: { 'mcp__custom-lookup': { name: 'Two', path: two.path } },
+    });
+    assert.deepEqual(saved.onlyIn, { fetch: two.id });
+  } finally { cleanup(dir); }
+});
+
 test('Tools: every tool is on at first, in plain words, and turning one off or on is remembered', () => {
   const dir = tmp();
   try {
@@ -403,7 +447,7 @@ test('browser: the tool server is found in the agent component; the screen can s
   const dir = tmp();
   try {
     const only = createAgentTools({ read: () => ({ browser: { enabled: true } }), write: () => {}, dataDir: dir, browser: () => ({ found: true, name: 'Google Chrome', path: 'C:/chrome.exe', cli: null }) });
-    assert.deepEqual(only.view().browser, { enabled: true, found: false, name: 'Google Chrome', missing: 'component' });
+    assert.deepEqual(only.view().browser, { enabled: true, found: false, name: 'Google Chrome', onlyIn: null, missing: 'component' });
     assert.equal(only.profileView().browserEnabled, false, 'no tool server, no browser rows');
     const ready = createAgentTools({ read: () => ({ browser: { enabled: true } }), write: () => {}, dataDir: dir, browser: () => ({ found: true, name: 'Google Chrome', path: 'C:/chrome.exe', cli: 'C:/pw/cli.js' }) });
     assert.equal(ready.view().browser.found, true);

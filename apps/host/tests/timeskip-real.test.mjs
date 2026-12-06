@@ -74,15 +74,20 @@ test('a run starts without the caller waiting, shows its changed files, and appl
   try {
     const workspace = join(dir, 'work'); mkdirSync(workspace);
     writeFileSync(join(workspace, 'plan.md'), 'first draft\n');
+    /* The revision step waits for `release`, which this test writes only after the call has returned,
+       so the job cannot finish before it, whatever the machine is doing. A fixed time limit could not
+       say that: returning the record took 218-348 ms over 12 quiet runs, but about 8.5 s with 32 busy
+       processes on 16 CPUs, and the 1400 ms it used to allow only measured how busy the machine was. */
+    const release = join(dir, 'release');
     const script = join(dir, 'revise.mjs');
-    writeFileSync(script, "import { writeFileSync, appendFileSync } from 'node:fs'; await new Promise(r => setTimeout(r, 1500)); appendFileSync('plan.md', 'second line\\n'); writeFileSync('extra.md', process.env.NOSTROMA_TIMESKIP_PROMPT);");
+    writeFileSync(script, `import { appendFileSync, existsSync, writeFileSync } from 'node:fs'; const until = Date.now() + 60000; while (!existsSync(${JSON.stringify(release)}) && Date.now() < until) await new Promise(r => setTimeout(r, 20)); appendFileSync('plan.md', 'second line\\n'); writeFileSync('extra.md', process.env.NOSTROMA_TIMESKIP_PROMPT);`);
     const state = join(dir, 'state');
     const ts = createTimeSkip({ repoRoot: REPO, python: PYTHON, env: { ...process.env, NOSTROMA_TIMESKIP_DIR: state } });
-    const started = Date.now();
     const result = await ts.startDetached({ workspace, prompt: 'extend the plan', attempts: 1, reviseCommand: `"${process.execPath}" "${script}"` });
     assert.ok(result.ok, JSON.stringify(result));
-    assert.ok(Date.now() - started < 1400, 'the call returned while the revision was still running');
     const id = result.run.id;
+    assert.notEqual(ts.status(id).phase, 'completed', 'the call returned while the revision was still waiting, not after the run had finished');
+    writeFileSync(release, 'go');
     let run;
     for (let i = 0; i < 100; i++) { run = ts.status(id); if (['completed', 'failed'].includes(run.phase)) break; await sleep(300); }
     assert.equal(run.phase, 'completed', JSON.stringify(run));

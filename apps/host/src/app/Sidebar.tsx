@@ -20,7 +20,8 @@ import { MOD, runCommand } from '../lib/commands';
 import { bindingFor, bindingKeys, useBindings } from '../lib/shortcut-bindings';
 import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
-import { addWorkspace, connectWorkspaceGit, deleteSession, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, shareWorkspace, startChatInWorkspace, toggleArchive, togglePin, toggleRail, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
+import { addWorkspace, connectWorkspaceGit, deleteSession, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, setSettingsSection, shareWorkspace, startChatInWorkspace, toggleArchive, togglePin, toggleRail, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
+import { PROFILE_CHANGED, profileState } from '../lib/profiles';
 import { CopyBtn } from '../components/CopyBtn';
 import { projectDefaults } from '../lib/workspace-defaults';
 
@@ -211,7 +212,6 @@ export function Sidebar({ containerRef }: {
       <div className="nav__foot">
         <button className="enginechip" data-state={status === 'Ready' ? 'ready' : ['Reading prompt', 'Thinking', 'Generating', 'Loading'].includes(status) ? 'busy' : 'off'} onClick={() => go('models')} title={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])} aria-label={tr("{0} \u00B7 {1}", [modelName, modelQuant])}><span className="enginechip__family"><Icon name={modelFamilyIcon(current?.family)} size={20}/><span className="enginechip__dot"/></span><span className="enginechip__text nav__rail-hide"><span className="enginechip__title">{modelName}</span><span className="enginechip__sub">{workingLine ?? modelQuant}</span></span></button>
         <div className="nav__extra">
-          <NavLink route="skills" label={tr("Skills")} icon="skills" current={location.route}/>
           <NavLink route="monitor" label={tr("Monitor")} icon="activity" current={location.route}/>
           <NavLink route="models" label={tr("Models")} icon="models" current={location.route === 'tuning' ? 'models' : location.route}/>
           <button type="button" className="navitem nav-workbench" title={tr("Workbench")} aria-label={tr("Workbench")} onClick={() => window.dispatchEvent(new Event('nostroma:toggle-workbench'))}><Icon name="layers"/><span className="navitem__text">{tr("Workbench")}</span></button>
@@ -398,7 +398,28 @@ function NavExtra({ current }: {
     const [quitOpen, setQuitOpen] = useState(false);
     const appMode = useAppMode();
     return <><NavLink route="settings" label={tr("Settings")} icon="settings-cog" current={current}/>
-    <button type="button" className="navitem" onClick={() => { setNavOpen(false); window.dispatchEvent(new Event('nostroma:open-profiles')); }}><Icon name="experts"/><span className="navitem__text">{tr("Profiles")}</span></button>
+    <ProfileLink/>
     {appMode.canQuit ? <button type="button" className="navitem" onClick={() => { setNavOpen(false); setQuitOpen(true); }}><Icon name="x"/><span className="navitem__text">{tr("Quit Nostroma")}</span></button> : null}
     <QuitNostromaDialog open={quitOpen} onClose={() => setQuitOpen(false)}/></>;
+}
+
+/** The current profile's name, beside the way into its settings. */
+function ProfileLink() {
+    const [name, setName] = useState<string | null>(null);
+    useEffect(() => {
+        let live = true;
+        const read = () => {
+            profileState().then(state => {
+                if (!live)
+                    return;
+                setName(state.profiles.find(profile => profile.id === state.running)?.name ?? state.name);
+            }, () => { /* Older hosts have no profile endpoint: the row stays out of the way. */ });
+        };
+        read();
+        window.addEventListener(PROFILE_CHANGED, read);
+        return () => { live = false; window.removeEventListener(PROFILE_CHANGED, read); };
+    }, []);
+    if (!name)
+        return null;
+    return <button type="button" className="navitem" title={tr("Profile settings for {0}", [name])} aria-label={tr("Profile settings for {0}", [name])} onClick={() => { setNavOpen(false); setSettingsSection('Profiles'); go('settings'); }}><Icon name="user"/><span className="navitem__text">{name}</span><Icon name="settings-cog" size={14} className="navitem__meta"/></button>;
 }

@@ -1,0 +1,30 @@
+name: Strata names
+
+# Fails if the retired uppercase model prefix or the old two-word model name
+# comes back into the tracked text tree. There is no path filter on purpose: a
+# README, a locale file or any source file can reintroduce the old name.
+# Run the same check locally: sh .github/scripts/check-strata.sh
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: strata-names-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check for retired Strata names
+        run: sh .github/scripts/check-strata.sh

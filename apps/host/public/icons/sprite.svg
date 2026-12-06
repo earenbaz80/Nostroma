@@ -212,7 +212,8 @@
     </g>
   </symbol>
   <!-- Settings, as a cog: a ring with six stubs and an open hub. It keeps its
-       shape at the sidebar's 19 px, where the block gear reads as a square. -->
+       shape at the sidebar's 19 px, where the block gear reads as a square and
+       the wired-panel diagram reads as a knot. -->
   <symbol id="i-settings-cog" viewBox="0 0 24 24" fill="none">
     <g stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
       <circle cx="12" cy="12" r="6.1"/>
@@ -284,6 +285,12 @@
       <path d="M10 10v6M14 10v6"/>
     </g>
   </symbol>
+  <symbol id="i-user" viewBox="0 0 24 24" fill="none">
+    <g stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
+      <circle cx="12" cy="8" r="3.5"/>
+      <path d="M5 21v-1.5A6.5 6.5 0 0 1 11.5 13h1A6.5 6.5 0 0 1 19 19.5V21"/>
+    </g>
+  </symbol>
   <symbol id="i-warning" viewBox="0 0 24 24" fill="none">
     <g stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
       <path d="M12 3 22 20H2L12 3Z"/>
@@ -326,16 +333,14 @@
   </symbol>
   <symbol id="i-skills" viewBox="0 0 24 24" fill="none">
     <g stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
-      <path d="M12 2 14.2 9.8 22 12 14.2 14.2 12 22 9.8 14.2 2 12 9.8 9.8Z"/>
+      <path d="M13.9 5.3 17.7 8.2M18.9 11.7l-1.3 4.6M14.6 18.5H9.4M6.4 16.3l-1.3-4.6M6.3 8.3l3.8-3M12 14.3V6.3M14.2 11.3l3.3-1.1M13.4 13.8l2.1 2.9M10.6 13.8l-2.1 2.9M9.8 11.3l-3.3-1.1"/>
+      <circle cx="12" cy="4" r="2.2"/><circle cx="19.6" cy="9.5" r="2.2"/><circle cx="16.9" cy="18.5" r="2.2"/><circle cx="7.1" cy="18.5" r="2.2"/><circle cx="4.4" cy="9.5" r="2.2"/><circle cx="12" cy="12" r="2.2"/>
     </g>
   </symbol>
-  <!-- 16 px optical variant of the same sparkle: at 16 px the 24-unit outline's
-       waist closes into a dark cross that reads as a hole, so the waist is drawn
-       wider and the stroke heavier. The 24 px original above stays untouched, and
-       Icon picks this one for the sizes up to 18. -->
   <symbol id="i-skills-16" viewBox="0 0 16 16" fill="none">
-    <g stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter">
-      <path d="M8 1 9.07 6.93 15 8 9.07 9.07 8 15 6.93 9.07 1 8 6.93 6.93Z"/>
+    <g stroke="currentColor" stroke-width="1.45" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M10.02 3.87 11.3 4.8M12.55 8.65 12.06 10.15M8.79 12.53H7.21M3.94 10.15 3.45 8.65M4.7 4.8 5.98 3.87M8 6.25V4.9M9.66 7.46l1.29-0.42M9.03 9.42l0.79 1.09M6.97 9.42l-0.79 1.09M6.34 7.46 5.05 7.04"/>
+      <circle cx="8" cy="2.4" r="1.85"/><circle cx="13.33" cy="6.27" r="1.85"/><circle cx="11.29" cy="12.53" r="1.85"/><circle cx="4.71" cy="12.53" r="1.85"/><circle cx="2.67" cy="6.27" r="1.85"/><circle cx="8" cy="8" r="1.1"/>
     </g>
   </symbol>
   <symbol id="i-family-qwen" viewBox="0 0 24 24" fill="none">

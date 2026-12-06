@@ -15,7 +15,7 @@ import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import { resolveHarness } from '../server/agent/harness-runtime.mjs';
 import { buildProfile, GATE_PLUGIN } from '../server/agent/profile.mjs';
 import { STANDARD_PLUGIN_IDS, REMOVED_PLUGIN_IDS, standardPreset } from '../server/agent/preset.mjs';
-import { isReadOnlyShell, manualDecision, maskQuotes, READ_ONLY_TOOLS } from '../server/agent/plugins/nostroma-gate.mjs';
+import { isReadOnlyShell, manualDecision, maskQuotes, READ_ONLY_TOOLS, scopedDecision, workspaceOf } from '../server/agent/plugins/nostroma-gate.mjs';
 import { plainToolError, withPlain } from '../server/agent/events.mjs';
 
 const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
@@ -95,13 +95,33 @@ test('the preset: our list is the Harness standard list minus exactly what the a
 test('the profile loads the gate by path, sizes helper agents to the engine slots and keeps no secret', () => {
   const p = buildProfile({ local: [{ id: 'a', baseUrl: 'http://127.0.0.1:1/v1', modelId: 'm', context: 32768, slots: 2, key: 'sekret-key-123' }] });
   const entries = JSON.parse(p.patch.split('\n').slice(1).join('\n'));
-  assert.deepEqual(entries.find(e => e.insert)?.insert, [{ id: 'nostroma-gate', name: GATE_PLUGIN, config: { web: { provider: 'DuckDuckGo, or Bing when DuckDuckGo is busy', skipAsk: false } } }]);
+  assert.deepEqual(entries.find(e => e.insert)?.insert, [{ id: 'nostroma-gate', name: GATE_PLUGIN, config: { web: { provider: 'DuckDuckGo, or Bing when DuckDuckGo is busy', skipAsk: false }, scope: { groups: {}, tools: {} } } }]);
   assert.ok(existsSync(GATE_PLUGIN));
   assert.equal(entries.find(e => e.id === 'subagent').config.maxActiveSubagents, 4, 'at least the 4 helpers; more only with more slots');
   assert.equal(entries.find(e => e.id === 'preset-standard').config.plugins.some(x => x.id === 'tool-schedule'), false);
   assert.ok(!p.patch.includes('sekret-key-123'));
   const api = buildProfile({ local: [], connections: [{ id: 'c1', name: 'C', baseUrl: 'https://x/v1', protocol: 'openai-chat', models: [{ id: 'm' }] }] });
   assert.equal(JSON.parse(api.patch.split('\n').slice(1).join('\n')).find(e => e.id === 'subagent').config.maxActiveSubagents, 8, 'API models take the Harness limit');
+});
+
+test('the gate: a narrowed workspace is read from the session list when the session does not carry it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nostroma-gate-'));
+  const file = join(dir, 'sessions.json');
+  writeFileSync(file, JSON.stringify({ chat: { sessionId: 'child', cwd: 'G:\\Work\\One' } }));
+  try {
+    assert.equal(workspaceOf({ session: { id: 'child', header: { origin: 'subagent', parentSession: 'chat' } } }, file, { get: () => null }), 'G:\\Work\\One');
+  } finally { cleanup(dir); }
+});
+
+test('the gate: a narrowed tool is only allowed in its workspace, in every mode', () => {
+  const scope = { groups: { shell: { name: 'One', path: 'G:\\Work\\One' } }, tools: {} };
+  assert.equal(scopedDecision({ name: 'bash' }, { scope, workspace: 'g:/work/one/' }), null);
+  assert.equal(scopedDecision({ name: 'bash' }, { scope, workspace: 'G:\\Work\\Two' }).kind, 'deny');
+  assert.equal(scopedDecision({ name: 'bash' }, { scope }).kind, 'deny');
+  assert.equal(scopedDecision({ name: 'read' }, { scope, workspace: 'G:\\Work\\Two' }), null, 'an un-narrowed group stays available');
+  const browser = { groups: { browser: { name: 'One', path: 'G:\\Work\\One' } }, tools: {} };
+  assert.equal(scopedDecision({ name: 'mcp__browser__browser_navigate' }, { scope: browser, workspace: 'G:\\Work\\One' }), null);
+  assert.equal(scopedDecision({ name: 'mcp__browser__browser_navigate' }, { scope: browser, workspace: 'G:\\Work\\Two' }).kind, 'deny');
 });
 
 test('tool failures are said in plain words with the original text kept after them', () => {
