@@ -316,6 +316,10 @@ export const PAIR_SETTLE = 500;
 /**
  * How long the read turn lasts: one breath, the length the stylesheet draws with
  * --ns-t-choreo. The face owns the clock, so the chat only says a file was read.
+ * The same length is handed to the stylesheet as --nono-read, because the one
+ * case that draws the turn without travelling — less motion, where the pair
+ * fades instead of looking down — cannot take it from --ns-t-choreo: that token
+ * collapses to a single frame when motion is reduced.
  */
 const READ_TURN = 460;
 
@@ -1135,7 +1139,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     data-read={readTurn || undefined}
     data-offer={!shown && cue?.action ? true : undefined}
     ref={root}
-    style={{ '--nono-progress': String(Math.min(1, Math.max(0, progress))), transform: `translate(${shift.x}px, calc(-50% + ${shift.y}px))` } as CSSProperties}
+    style={{ '--nono-progress': String(Math.min(1, Math.max(0, progress))), '--nono-read': `${READ_TURN}ms`, transform: `translate(${shift.x}px, calc(-50% + ${shift.y}px))` } as CSSProperties}
   >
     {asleep && !streaming && shown === null ? <span className="nono__zzz" aria-hidden="true">
       <span>z</span><span>z</span><span>z</span>
