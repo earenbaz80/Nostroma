@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { tr } from '../lib/i18n';
 import { setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 import { Btn, Dialog } from './ui';
-import type { Mood } from './Nono';
+import { markFor, type Mood } from './Nono';
 
 /** Every expression Nono has, with the words the dialog uses for it. A record of
  *  the component's own Mood makes a new expression fail to typecheck until it is
@@ -50,8 +50,12 @@ const ARRIVE_DELAY = 20;
  *  resting pose (`asked`), and the figure around it keeps another, to hold a
  *  moment when a finger taps it (there is no pointer to hover with). The ask
  *  comes from the figure, because the face is a third of the tile's height and
- *  a pointer over the caption is still a pointer on the tile. */
-function NonoPreview({ mood, offer = false, moment, asked = 0 }: { mood: Mood; offer?: boolean; moment?: Moment; asked?: number }) {
+ *  a pointer over the caption is still a pointer on the tile. The mark beside
+ *  the face is the corner's own (`markFor` in Nono.tsx), drawn by the same
+ *  stylesheet with the same ink: a bulb on the offer and a question on the face
+ *  that waits, so a reader scanning the grid sees which tile has something to
+ *  say without pointing at it. */
+function NonoPreview({ mood, offer = false, mark, moment, asked = 0 }: { mood: Mood; offer?: boolean; mark?: 'say' | 'ask' | null; moment?: Moment; asked?: number }) {
   /* An expression is a pose, so a still tile cannot show what the live face does
      with it: the eyes change. Pointing at the tile, or touching it, starts the
      pair in the resting pose and lets it settle into this one — the transition
@@ -78,7 +82,7 @@ function NonoPreview({ mood, offer = false, moment, asked = 0 }: { mood: Mood; o
       setShown(mood);
     }, ARRIVE_DELAY);
   }, [asked]);
-  return <div className="nono nono-preview" data-mood={shown} data-offer={offer || undefined} ref={box}
+  return <div className="nono nono-preview" data-mood={shown} data-offer={offer || undefined} data-mark={mark ?? undefined} ref={box}
     data-blink={moment === 'blink' || undefined}
     data-asleep={moment === 'asleep' || undefined}
     data-wink={moment === 'wink' || undefined}
@@ -87,6 +91,9 @@ function NonoPreview({ mood, offer = false, moment, asked = 0 }: { mood: Mood; o
     <span className="nono__face">
       <span className="nono__eyes"><span className="nono__eye"/><span className="nono__eye"/></span>
     </span>
+    {/* Drawn by the stylesheet, never by the type: the mark is beside the
+        face, so the tile keeps one shape that reads as Nono. */}
+    <span className="nono__mark" aria-hidden="true" />
   </div>;
 }
 
@@ -159,11 +166,12 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
           onPointerEnter={() => ask(mood)}
           onPointerDown={() => ask(mood)}
           onClick={(event) => lookOnce(event.currentTarget)}>
-          <NonoPreview mood={mood} asked={asks[mood] ?? 0}/>
+          <NonoPreview mood={mood} asked={asks[mood] ?? 0}
+            mark={markFor({ waiting: mood === 'waiting', open: false, offer: false })}/>
           <figcaption><strong>{tr(expression.label)}</strong><span className="xs muted">{tr(expression.hint)}</span></figcaption>
         </figure>)}
       <figure className="nono-settings__expression" onClick={(event) => lookOnce(event.currentTarget)}>
-        <NonoPreview mood="idle" offer/>
+        <NonoPreview mood="idle" offer mark={markFor({ waiting: false, open: false, offer: true })}/>
         <figcaption><strong>{tr(OFFER.label)}</strong><span className="xs muted">{tr(OFFER.hint)}</span></figcaption>
       </figure>
     </div>
