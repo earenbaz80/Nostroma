@@ -3688,7 +3688,7 @@
   "s9351": "Hat etwas zu sagen",
   "s9352": "Zeige auf einen Ausdruck oder tippe ihn an, um ihn zu sehen. „System folgen“: still, wenn das System weniger Bewegung verlangt. „Voll“ bewegt ihn auch dann, und „Verringert“ lässt ihn still.",
   "s9353": "Die Momente",
-  "s9354": "Nono blinzelt, schläft, zwinkert, liest und schreibt auch von selbst. Das macht es unabhängig davon, was im Chat passiert.",
+  "s9354": "Nono blinzelt, schläft, zwinkert, liest, schreibt und prüft auch von selbst. Das macht es unabhängig davon, was im Chat passiert.",
   "s9355": "Blinzeln",
   "s9356": "Die Lider schließen sich alle paar Sekunden, während sonst nichts passiert.",
   "s9357": "Schlaf",
@@ -3728,5 +3728,7 @@
   "s9392": "Öffne einen Projektordner, um hier seine AGENTS.md oder CLAUDE.md zu sehen.",
   "s9393": "Gefunden: {0}.",
   "s9394": "Dieses Projekt hat keine AGENTS.md oder CLAUDE.md.",
-  "s9395": "Es werden nur die ersten 64 KB von {0} gelesen."
+  "s9395": "Es werden nur die ersten 64 KB von {0} gelesen.",
+  "s9396": "Prüfen",
+  "s9397": "Ein Shell-Befehl läuft: Der Bogen um das Paar beginnt mit ihm und füllt sich, wenn das Ergebnis da ist."
 }

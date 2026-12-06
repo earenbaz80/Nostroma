@@ -71,7 +71,7 @@ test('every moment Nono makes is in the catalogue and in the nine languages', ()
   };
   for (const [text, why] of [
     ['The moments', 'the group'],
-    ['Nono also blinks, sleeps, winks, reads and writes on its own. These it makes, whatever the chat is doing.', 'the hint'],
+    ['Nono also blinks, sleeps, winks, reads, writes and checks on its own. These it makes, whatever the chat is doing.', 'the hint'],
     ['Blink', 'the blink'],
     ['The lids close once every few seconds while nothing else is happening.', 'when it blinks'],
     ['Sleep', 'the sleep'],
@@ -82,6 +82,8 @@ test('every moment Nono makes is in the catalogue and in the nine languages', ()
     ['A file opens in the project: the pair reads down its first lines once.', 'when it reads'],
     ['Writing', 'the writing'],
     ['A step writes a file: the pair narrows and one eye ticks twice.', 'when it writes'],
+    ['Checking', 'the check'],
+    ['A shell command runs: the arc around the pair starts with it and fills when the result is in.', 'when it checks'],
   ]) {
     const id = idOf(text);
     for (const language of LANGUAGES) {
@@ -95,6 +97,7 @@ test('every moment Nono makes is in the catalogue and in the nine languages', ()
   assert.match(dialog, /moment === 'wink'/, 'and the wink');
   assert.match(dialog, /moment === 'read'/, 'and the read');
   assert.match(dialog, /moment === 'write'/, 'and the writing');
+  assert.match(dialog, /moment === 'check'/, 'and the checking arc');
 });
 
 test('the two faces with something beside them draw the corner\'s own mark', () => {

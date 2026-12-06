@@ -35,11 +35,12 @@
 import { chromium } from 'playwright-core';
 import { envVar } from '../server/env-compat.mjs';
 import { requireChromium } from './browser.mjs';
+import { installColour } from './colour.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 const VIEWPORT = { width: 1180, height: 1000 };
-/** The fifteen tiles the catalogue draws: nine moods, the offer and five moments. */
-const TILES = 15;
+/** The sixteen tiles the catalogue draws: nine moods, the offer and six moments. */
+const TILES = 16;
 const TILE = '.nono-settings__expression';
 /** The moods whose rule declares a loop. */
 const ANIMATED = ['thinking', 'oops'];
@@ -97,6 +98,9 @@ async function openCatalogue(page) {
   if (openers !== 1) throw new Error(`the Nono settings row has ${openers} openers, not 1`);
   await opener.click();
   await page.waitForSelector(TILE);
+  /* The shared colour maths, installed once for the page: the checking arc's
+     paint is read with it, the same definition the contrast probe uses. */
+  await installColour(page);
   /* The happy tile's arrival is recorded from before any pointer touches it,
      synchronously: inside a mutation observer, every change of the mood is
      read with the eye's pose at that very frame. The change travels if the
@@ -305,7 +309,7 @@ async function expectPoseOnly(page, state) {
 /** Read the whole catalogue and fail when any tile moves; returns the tiles. */
 async function expectStill(page, state) {
   const tiles = await readTiles(page);
-  /* Nine moods, the offer, and the five moments Nono makes on its own. */
+  /* Nine moods, the offer, and the six moments Nono makes on its own. */
   if (tiles.length !== TILES) fail(`the catalogue holds ${tiles.length} tiles ${state}, not ${TILES}`);
   for (const tile of tiles.filter((t) => t.moving.length)) fail(`"${tile.mood}" moves ${state}: ${tile.moving.join('; ')}`);
   return tiles;
@@ -541,6 +545,40 @@ try {
       else console.log(`nono gallery: a write; the far eye ticks once (${played.count} iteration) and is still after (${ended})`);
     }
   }
+  // The checking arc is a moment in the catalogue too: the resting tile draws
+  // the full hairline around the pair on its own, and declares no animation —
+  // it is a gauge that follows the command's state, not a gesture. A
+  // transparent background would pass a stillness check by painting nothing,
+  // so the paint's own alpha is read as well.
+  {
+    const tile = page.locator('.nono-settings__expression:has(.nono[data-check])');
+    const checks = await tile.count();
+    if (checks !== 1) fail(`the catalogue holds ${checks} checking tiles, not 1`);
+    else {
+      const arc = await tile.evaluate((figure) => {
+        const { parse } = window.nostromaColour;
+        const eyes = figure.querySelector('.nono__eyes');
+        if (!eyes) return null;
+        const ring = getComputedStyle(eyes, '::before');
+        const paint = parse(ring.backgroundColor);
+        return {
+          content: ring.content,
+          mask: ring.maskImage,
+          alpha: paint?.a ?? 0,
+          fill: getComputedStyle(eyes).getPropertyValue('--nono-check').trim(),
+          animation: ring.animationName,
+        };
+      });
+      if (!arc) fail('the checking tile has no pair of eyes');
+      else if (arc.content === 'none' || !arc.content) fail('the checking tile draws no arc');
+      else if (!/conic-gradient/.test(arc.mask)) fail(`the checking arc is not a gauge (${arc.mask})`);
+      else if (!(arc.alpha > 0.5)) fail(`the checking arc is painted transparent (alpha ${arc.alpha})`);
+      else if (arc.fill !== '1') fail(`the checking tile's arc is ${arc.fill || 'empty'}, not full`);
+      else if (arc.animation !== 'none') fail(`the checking arc animates (${arc.animation}), so the catalogue moves with it`);
+      else console.log(`nono gallery: a check; the tile draws its full arc (alpha ${arc.alpha}) and is still`);
+    }
+  }
+  await expectStill(page, 'after the checking tile was read');
   await page.close();
 
   // A file is read: the pair looks down its lines once, and once only — the
