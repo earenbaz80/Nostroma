@@ -759,12 +759,33 @@ test('a happy reply turns the eyes into two triangles in the blue', () => {
   /* The triangle is the eye's clip, not a rotation: the inset rim follows the
      shape it is painted on, so the edge stays, and the base's clip-path
      transition carries the morph, so the squint arrives and the triangle comes
-     with it. The blue is the palette's own (`--ns-info`), never a new colour. */
+     with it. The blue is a token of its own (`--nono-happy`), never `--ns-info`:
+     the light CRT theme's info is a deep teal, which drew a night sky there. */
   const happy = css.match(/\.nono\[data-mood='happy'\] \.nono__eye \{([\s\S]*?)\n\}/)?.[1] ?? '';
   assert.ok(happy, 'the happy eye has a rule');
   assert.match(happy, /scale: 1 \.62;/, 'the squint the arrival settles on stays');
-  assert.match(happy, /background: var\(--ns-info\);/, 'the triangles keep the palette’s blue');
+  assert.match(happy, /background: var\(--nono-happy, var\(--ns-info\)\);/, 'the triangles keep the happy blue, with the palette’s info only as a fallback');
+  assert.doesNotMatch(happy, /background: var\(--ns-info\);/, 'the deep teal of a palette’s info never paints the smile');
   assert.match(happy, /clip-path: polygon\(50% 0%, 100% 100%, 0% 100%\);/, 'the eye is a triangle, point up');
+});
+
+test('the happy blue is a token of its own, sky in every palette', () => {
+  /* Both palettes, both themes: the token is declared beside `--ns-info` and is
+     the same sky blue in the kit. The CRT light page is cream, so its info is
+     a deep teal there and the token must override it, or the triangles go
+     navy again. Measured with scripts/contrast.mjs (2.51:1 over the cream
+     page), and the rim keeps the edge at 3.37:1. */
+  const kit = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'kit', 'tokens.css'), 'utf8');
+  const crt = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nostroma-crt.css'), 'utf8');
+  const sky = /--nono-happy:\s*#0f97ff;/;
+  const dark = /--nono-happy:\s*(#3aa9ff|#5ad7ff);/;
+  assert.match(kit, sky, 'the kit’s light theme paints the smile sky blue');
+  assert.match(kit, dark, 'and its dark theme too');
+  assert.match(crt, sky, 'the CRT’s cream page paints the smile sky blue, not its teal info');
+  assert.match(crt, dark, 'and its dark page too');
+  const light = crt.slice(crt.indexOf('light: amber paper'), crt.indexOf('/* ------------------------------------------------------- dark'));
+  assert.match(light, /--ns-info: #0a5b6b;/, 'the light info is still the deep teal, untouched');
+  assert.match(light, sky, 'while the smile keeps the sky blue');
 });
 
 test('the face lifts off the page with a shadow of the palette’s ink', () => {
