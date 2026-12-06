@@ -540,6 +540,13 @@ test('reading a file looks down its lines once, and the next one asks again', as
   assert.match(rule, /animation: nono-read var\(--ns-t-choreo\) var\(--ns-ease\) 1;/, 'one turn, not a loop, at a token\u2019s length');
   assert.match(css, /@keyframes nono-read \{[\s\S]*?translateY\(2px\)[\s\S]*?translateY\(-1px\)/, 'it looks down, then up, then rests');
   assert.match(css, /\[data-motion='reduced'\] \.nono\[data-mood\] \.nono__eyes,[\s\S]*?animation: none;/, 'less motion silences it with every mood');
+  /* Less motion substitutes opacity for movement, so the turn still says
+     itself there: a dip in the pair, at the length the face hands over
+     (--nono-read), because --ns-t-choreo is a single frame by then. */
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*:root \.nono\[data-read\] \.nono__eyes \{\s*opacity: \.45;/, 'with less motion the turn is a dip, not a silence');
+  assert.match(css, /opacity var\(--nono-read, 460ms\) var\(--ns-ease\)/, 'the dip keeps the turn\u2019s own length');
+  assert.match(css, /\}\s*\.nono-settings__expression \.nono\[data-read\] \.nono__eyes \{\s*opacity: 1;/, 'the still tile keeps the face it draws at rest, because it has no turn to end');
+  assert.match(page({ read: 1 }), /--nono-read:460ms/, 'the face hands the fade its length, so the two cannot drift');
 });
 
 test('the thinking ring fills with how far the reply has come', () => {

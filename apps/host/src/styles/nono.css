@@ -273,6 +273,25 @@
   70% { transform: translateY(-1px); }
 }
 
+/* Less motion substitutes opacity for movement rather than silencing the turn:
+   the pair dips while the file is being read and comes back when the turn ends,
+   the way a blink still says itself there instead of never coming. The length is
+   the turn's own (--nono-read, written by the component), because the root's
+   durations have collapsed to a single frame by the time this rule is read — the
+   same reason the blink carries its length in --nono-blink. The catalogue's read
+   tile is a still tile that keeps the attribute for good, so it draws the pair
+   at rest: it has no turn to end. */
+@media (prefers-reduced-motion: reduce) {
+  :root .nono[data-read] .nono__eyes {
+    opacity: .45;
+    transition: opacity var(--nono-read, 460ms) var(--ns-ease);
+  }
+  .nono-settings__expression .nono[data-read] .nono__eyes {
+    opacity: 1;
+    transition: none;
+  }
+}
+
 /* The pointer is on it, or the tip is open: a squint that reads as a smile. */
 .nono[data-mood='happy'] .nono__eye { scale: 1 .62; }
 
