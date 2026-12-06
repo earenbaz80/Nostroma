@@ -721,11 +721,11 @@ test('the curious expression mirrors with the side of the conversation', () => {
 test('the side is written on mount and after a drag, not on every look', () => {
   const tsx = readFileSync(resolve(import.meta.dirname, '..', 'src', 'components', 'Nono.tsx'), 'utf8');
   /* The side is a property of where the face sits, not of where it looks: the
-     panel is kept once it is found, and the attribute is written only when
-     the side changes, so a pointer move never queries the chat. */
-  const read = tsx.slice(tsx.indexOf('function readSide'), tsx.indexOf('function startDrag'));
-  assert.match(read, /chatPane\.current/, 'the panel is kept once it is found');
-  assert.match(read, /isConnected/, 'and found again only if the page replaced it');
+     pane is found again from the face's own column, and the attribute is
+     written only when the side changes, so a look never rewrites it. */
+  const read = tsx.slice(tsx.indexOf('function chatOf'), tsx.indexOf('function startDrag'));
+  assert.match(read, /closest\('\.chatcol'\)/, 'the pane is the one inside Nono’s own column');
+  assert.match(read, /querySelector<HTMLElement>\('\.chat'\)/, 'found from that column, not the first chat on the page');
   assert.match(read, /if \(side === sideNow\.current\) return;/, 'the attribute is written only when the side changes');
   const aim = tsx.slice(tsx.indexOf('const aim = (x: number, y: number)'), tsx.indexOf('const atChat'));
   assert.doesNotMatch(aim, /querySelector\('\.chat'\)/, 'a pointer move does not query the chat panel');
@@ -741,11 +741,31 @@ test('Nono is dragged sideways only between the conversation’s own edges', () 
      sidebar or the page: the sideways travel is clamped to the chat panel's
      own edges, and only up and down keeps the window's margin. */
   const move = tsx.slice(tsx.indexOf('function moveDrag'), tsx.indexOf('function endDrag'));
-  assert.match(move, /const pane = chatPane\.current\?\.isConnected \? chatPane\.current : document\.querySelector\('\.chat'\);/, 'the conversation is what bounds the drag');
+  assert.match(move, /const chat = chatOf\(\)\?\.getBoundingClientRect\(\);/, 'the conversation is what bounds the drag');
   assert.match(move, /const minLeft = chat \? chat\.left \+ 4 : 8;/, 'the left edge is the chat’s');
   assert.match(move, /const maxLeft = chat \? chat\.right - width - 4 : window\.innerWidth - width - 8;/, 'and so is the right one');
   assert.match(move, /Math\.min\(Math\.max\(minLeft, current\.left \+ dx\), maxLeft\)/, 'the sideways travel stops there');
   assert.match(move, /Math\.min\(Math\.max\(8, current\.top \+ dy\), window\.innerHeight - height - 8\)/, 'up and down keep the window margin');
+});
+
+test('a saved place is fitted to the chat, and the side is read when the chat resizes', () => {
+  const tsx = readFileSync(resolve(import.meta.dirname, '..', 'src', 'components', 'Nono.tsx'), 'utf8');
+  /* The drag clamp only runs while the pointer is down; a place saved when the
+     chat was wider has to be fitted on its own, and the artifact panel changes
+     the chat's width without the window, so the panel itself is watched. */
+  const fit = tsx.slice(tsx.indexOf('function fitToChat'), tsx.indexOf('function startDrag'));
+  assert.match(fit, /const chat = pane\.getBoundingClientRect\(\);/, 'the chat is measured where the face is now');
+  assert.match(fit, /Math\.min\(Math\.max\(chat\.left \+ 4, box\.left\), chat\.right - box\.width - 4\)/, 'the saved place is clamped like a drag');
+  assert.match(tsx, /shiftCommitted\.current = shift/, 'the committed place is what a fit reads');
+  assert.match(fit, /const scale = el\.offsetWidth \? box\.width \/ el\.offsetWidth : 1;/, 'the painted delta is turned back by the page scale');
+  assert.match(fit, /const next = \{ x: current\.x \+ delta \/ scale, y: current\.y \};/, 'the correction is added to the committed place');
+  assert.match(fit, /localStorage\.setItem\(SHIFT_KEY, JSON\.stringify\(next\)\)/, 'the fitted place is what is saved');
+  assert.match(fit, /later\(\(\) => readSide\(\), 0\)/, 'the side is read once the face has moved');
+  assert.match(tsx, /function chatOf\(\) \{\s*return root\.current\?\.closest\('\.chatcol'\)\?\.querySelector<HTMLElement>\('\.chat'\) \?\? null;/, 'the pane is the one inside Nono’s column');
+  const watch = tsx.slice(tsx.indexOf("const column = root.current?.closest('.chatcol')"), tsx.indexOf('const list = tips()'));
+  assert.match(watch, /new ResizeObserver\(refit\)/, 'the column is watched for its own width');
+  assert.match(watch, /observer\?\.observe\(column\)/, 'the column is observed, not only the window');
+  assert.match(watch, /window\.addEventListener\('resize', refit\)/, 'a window resize reads it too');
 });
 
 test('the curious lean and the narrowed eye point at the same side of the conversation', () => {

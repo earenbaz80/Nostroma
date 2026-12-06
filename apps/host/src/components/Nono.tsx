@@ -653,6 +653,11 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      the first gesture or the next message. */
   const [asleep, setAsleep] = useState(false);
   const [shift, setShift] = useState(readShift);
+  /* The place React last committed. A fit reads it rather than a value already
+     queued, so running twice before the first update lands computes the same
+     target both times instead of adding the correction twice. */
+  const shiftCommitted = useRef(shift);
+  useEffect(() => { shiftCommitted.current = shift; }, [shift]);
   const root = useRef<HTMLDivElement>(null);
   /* The idle blink's own wait, reachable from the event blinks: a double blink
      for an event restarts it, so the two rhythms never land on top of each
@@ -677,10 +682,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const hold = useRef<number | null>(null);
   const held = useRef<'message' | 'project' | null>(null);
   const holdPoint = useRef<{ x: number; y: number } | null>(null);
-  /* The chat panel, kept once it is found: the side of the conversation is a
-     property of where the face sits, so it is read on mount and after a drag,
-     never on a pointer move, and the attribute is written only when it changes. */
-  const chatPane = useRef<HTMLElement | null>(null);
+
   const sideNow = useRef<'left' | 'right' | null>(null);
   const lastPointerAt = useRef(0);
   /* The last time the person was here, in any way: a gesture, a message, an answer. */
@@ -1123,6 +1125,24 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     };
   }, [quiet]);
 
+  /* The chat's width changes without the window: the artifact panel takes a
+     column beside it, and the face's corner moves with the column. The saved
+     place is fitted back between the new edges and the side is read again, so
+     the pose still agrees with the chat it now sits in. */
+  useEffect(() => {
+    const column = root.current?.closest('.chatcol');
+    if (!column) return;
+    const refit = () => { fitToChat(); readSide(); };
+    refit();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(refit);
+    observer?.observe(column);
+    window.addEventListener('resize', refit);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', refit);
+    };
+  }, []);
+
   /* A message lands: look at it. The conversation is the thing being discussed,
      so the eyes go there before they go back to the pointer. */
   useEffect(() => {
@@ -1193,25 +1213,56 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     winkOnce();
   }
 
+  /* The transcript inside Nono's own column. A page can hold more than one
+     chat screen, so the face follows the column it sits in rather than the
+     first `.chat` in the document. */
+  function chatOf() {
+    return root.current?.closest('.chatcol')?.querySelector<HTMLElement>('.chat') ?? null;
+  }
+
   /* Which side of the conversation Nono is on, from the chat's centre and its
-     own. The panel is kept once it is found, and the attribute is written only
-     when the side changes, so a run of pointer moves writes nothing. */
+     own. The attribute is written only when the side changes, so a look that
+     repeats the same side writes nothing. */
   function readSide() {
     const el = face.current;
-    let pane = chatPane.current;
-    if (!pane || !pane.isConnected) {
-      const found = document.querySelector('.chat');
-      if (!found) return;
-      pane = found as HTMLElement;
-      chatPane.current = pane;
-    }
-    if (!el || !root.current) return;
+    const pane = chatOf();
+    if (!el || !pane || !root.current) return;
     const box = el.getBoundingClientRect();
     const chat = pane.getBoundingClientRect();
     const side = sideOf(chat.left + chat.width / 2 - (box.left + box.width / 2));
     if (side === sideNow.current) return;
     sideNow.current = side;
     root.current.dataset.side = side;
+  }
+
+  /* The saved shift is relative to the face's corner, so a chat that has got
+     narrower since it was written — a window resize, the artifact panel taking
+     its column — can leave the face outside it. This pulls it back between the
+     chat's edges with the same clamp a drag uses, keeps that as the place it
+     will return to, and asks for the side once the new place is on screen. */
+  function fitToChat() {
+    const el = face.current;
+    const pane = chatOf();
+    if (!el || !pane) return;
+    const box = el.getBoundingClientRect();
+    const chat = pane.getBoundingClientRect();
+    if (!chat.width) return;
+    /* The correction is painted, but the shift is written in the page's own
+       units: a scaled page paints the face at scale × shift, so the delta is
+       turned back before it is added. The base is the place React last
+       committed, so a second fit in the same turn lands on the same place
+       instead of adding the correction twice. */
+    const scale = el.offsetWidth ? box.width / el.offsetWidth : 1;
+    const current = shiftCommitted.current;
+    const left = Math.min(Math.max(chat.left + 4, box.left), chat.right - box.width - 4);
+    const delta = left - box.left;
+    if (Math.abs(delta) < 0.5) return;
+    const next = { x: current.x + delta / scale, y: current.y };
+    setShift(next);
+    try { localStorage.setItem(SHIFT_KEY, JSON.stringify(next)); } catch { /* Private mode: it is still fitted, it just is not remembered. */ }
+    /* Where the face ends up decides the side, and React puts it there after
+       this turn: the read waits for the committed place, not this one. */
+    later(() => readSide(), 0);
   }
 
   function startDrag(event: React.PointerEvent<HTMLButtonElement>) {
@@ -1238,8 +1289,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     /* Sideways the face stays between the conversation's own edges: it belongs
        to the chat, so a drag never leaves it out over the sidebar or the page.
        Up and down it keeps the window's margin, as it always did. */
-    const pane = chatPane.current?.isConnected ? chatPane.current : document.querySelector('.chat');
-    const chat = pane?.getBoundingClientRect();
+    const chat = chatOf()?.getBoundingClientRect();
     const minLeft = chat ? chat.left + 4 : 8;
     const maxLeft = chat ? chat.right - width - 4 : window.innerWidth - width - 8;
     const left = Math.min(Math.max(minLeft, current.left + dx), maxLeft);
