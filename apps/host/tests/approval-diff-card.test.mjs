@@ -15,7 +15,7 @@ import { build } from 'esbuild';
 const root = resolve(import.meta.dirname, '..');
 const stubs = new Map([
   ['./ui', "import React from 'react'; export const Btn = ({ children }) => React.createElement('button', null, children); export const Icon = () => null;"],
-  ['../lib/i18n', 'export const tr = (text) => text;'],
+  ['../lib/i18n', "export const tr = (text, values) => String(text).replace(/\\{(\\d+)\\}/g, (_, at) => String(values?.[Number(at)] ?? ''));"],
   ['../lib/store', 'export const resolveTool = () => {}; export const useStore = () => null;'],
   ['./QuestionCard', 'export const QuestionCard = () => null;'],
 ]);
@@ -67,6 +67,30 @@ test('a Manual edit shows the file and both changed lines before Approve', () =>
   assert.match(html, /<button>Approve<\/button>/, 'and the answer is the same Approve the dock always offers');
 });
 
+test('the card counts the change without the person reading the diff', () => {
+  const html = card(gateTool());
+  assert.match(html, /class="askcard__count"/, 'the count has a line of its own');
+  assert.match(html, /Files: 1 · \+1 −1/, 'one file, one line added and one taken out');
+  assert.ok(html.indexOf('askcard__count') < html.indexOf('askcard__diff'), 'the count comes before the diff');
+  const write = card(gateTool({
+    name: 'write',
+    effect: 'Create or replace the file notes.md\n+ # Notes\n+ Second line\n+ Third line',
+    preview: 'notes.md',
+    target: 'notes.md',
+    ask: { id: 'change-file', params: ['notes.md'], detail: 'notes.md' },
+  }));
+  assert.match(write, /Files: 1 · \+3 −0/, 'a new file is three added lines and none taken out');
+  const big = card(gateTool({
+    name: 'write',
+    args: { file_path: 'notes.md', content: Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n') },
+    effect: 'Create or replace the file notes.md\n+ line 0\n+ line 1\n…',
+    preview: 'notes.md',
+    target: 'notes.md',
+    ask: { id: 'change-file', params: ['notes.md'], detail: 'notes.md' },
+  }));
+  assert.match(big, /Files: 1 · \+30 −0/, 'the count is the whole file, not the clipped preview');
+});
+
 test('a command that changes things shows its sentence and no diff block', () => {
   const html = card(gateTool({
     name: 'pwsh',
@@ -79,6 +103,7 @@ test('a command that changes things shows its sentence and no diff block', () =>
   assert.match(html, /Run a command on your computer\?/, 'the command card asks its own question');
   assert.match(html, /<pre>npm test<\/pre>/, 'and the command is there to read under Details');
   assert.doesNotMatch(html, /askcard__diff/, 'a one-line request carries no diff to draw');
+  assert.doesNotMatch(html, /askcard__count/, 'and nothing to count');
 });
 
 test('a card with no question of its own still draws the change it was sent', () => {
