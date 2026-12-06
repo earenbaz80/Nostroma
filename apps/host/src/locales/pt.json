@@ -3678,7 +3678,7 @@
   "s9341": "Você está digitando, uma mensagem chegou ou você selecionou palavras.",
   "s9342": "Uma resposta está sendo gerada.",
   "s9343": "O Nono precisa da sua resposta.",
-  "s9344": "A última resposta acabou de terminar.",
+  "s9344": "A última resposta acabou de terminar, e os olhos formam um sinal.",
   "s9345": "O ponteiro está sobre o Nono.",
   "s9346": "A última resposta falhou.",
   "s9347": "O halo quando o Nono tem uma dica ou uma pergunta.",
@@ -3686,7 +3686,7 @@
   "s9349": "Expressões",
   "s9350": "O Nono muda os olhos conforme o que o chat está fazendo. Estes são todos os rostos que ele pode fazer.",
   "s9351": "Tem algo a dizer",
-  "s9352": "Aponte para uma expressão para ver como ela se move. Seguir o sistema: parada quando o sistema pede menos movimento. Completo a move mesmo assim, e Reduzido a deixa parada.",
+  "s9352": "Aponte para uma expressão, ou toque nela, para a ver. Seguir o sistema: parada quando o sistema pede menos movimento. Completo a move mesmo assim, e Reduzido a deixa parada.",
   "s9353": "Os gestos",
   "s9354": "Nono também pisca, dorme, pisca o olho e lê sozinho. Isso ele faz aconteça o que acontecer no chat.",
   "s9355": "Piscar",
@@ -3706,5 +3706,13 @@
   "s9369": "O assistente lê AGENTS.md e CLAUDE.md da pasta do projeto, até 64 KB. Lê-os apenas nessa pasta, nunca num chat fora de um projeto.",
   "s9370": "Executar as verificações do projeto após uma edição",
   "s9371": "Depois de o assistente mudar um arquivo, ele executa as verificações que o seu projeto já define. Desligado até você ligar.",
-  "s9372": "Um arquivo se abre no projeto: o par percorre as primeiras linhas uma vez."
+  "s9372": "Um arquivo se abre no projeto: o par percorre as primeiras linhas uma vez.",
+  "s9373": "Curioso",
+  "s9374": "Contente",
+  "s9375": "Ops",
+  "s9376": "Triste",
+  "s9377": "Irritado",
+  "s9378": "Chegou uma resposta longa, e a cara fica com ela.",
+  "s9379": "Um passo da última resposta falhou ou foi recusado.",
+  "s9380": "O ponteiro está sobre o Nono, ou a bolha dele está aberta."
 }

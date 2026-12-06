@@ -6,14 +6,16 @@ import { markFor, type Mood } from './Nono';
 
 /** Every expression Nono has, with the words the dialog uses for it. A record of
  *  the component's own Mood makes a new expression fail to typecheck until it is
- *  drawn here too. */
+ *  drawn here too. The hint says when the face comes, never what it does: with
+ *  less motion the change is a single frame, so a promise of movement would be
+ *  false for half the people reading it. */
 const EXPRESSIONS: Record<Mood, { label: string; hint: string }> = {
   idle: { label: 'Idle', hint: 'Nothing needs the eyes.' },
   curious: { label: 'Curious', hint: 'You are typing, a message arrived, or you picked words.' },
   thinking: { label: 'Thinking', hint: 'An answer is streaming.' },
   waiting: { label: 'Waiting', hint: 'Nono needs your answer.' },
-  done: { label: 'Done', hint: 'The last answer just ended.' },
-  happy: { label: 'Happy', hint: 'The pointer is on Nono.' },
+  done: { label: 'Done', hint: 'The last answer just ended, and the eyes make a check.' },
+  happy: { label: 'Happy', hint: 'The pointer is on Nono, or its tip is open.' },
   oops: { label: 'Oops', hint: 'The last reply failed.' },
   sad: { label: 'Sad', hint: 'A long answer has come, and the face sits with it.' },
   annoyed: { label: 'Annoyed', hint: 'A step in the last reply failed or was refused.' },
@@ -159,7 +161,7 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
     </div>
     <h3 className="h4 nono-settings__title">{tr('Expressions')}</h3>
     <p className="small muted">{tr('Nono changes its eyes with what the chat is doing. This is every face it can make.')}</p>
-    <p className="small muted">{tr('Point at an expression to see it move. Follow system: still when the system asks for less motion. Full moves it even then, and Reduced keeps it still.')}</p>
+    <p className="small muted">{tr('Point at an expression, or tap it, to see it. Follow system: still when the system asks for less motion. Full moves it even then, and Reduced keeps it still.')}</p>
     <div className="nono-settings__expressions">
       {(Object.entries(EXPRESSIONS) as [Mood, { label: string; hint: string }][]).map(([mood, expression]) =>
         <figure className="nono-settings__expression" key={mood} data-expression={mood}

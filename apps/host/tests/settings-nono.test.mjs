@@ -37,6 +37,31 @@ test('every line of the Nono settings row is translated in the nine languages', 
   }
 });
 
+test('every label and hint of the catalogue has a key, in the nine languages', () => {
+  /* The labels of the expressions used to be plain English words with no key
+     (Curious, Happy, Oops, Sad, Annoyed), so the nine catalogues showed them
+     untranslated. Every label and every hint the dialog draws has to resolve,
+     and the hint says when a face comes, never what it does: with less motion
+     the change is a single frame, so a promise of movement would be false. */
+  const dialog = src('components/NonoSettings.tsx');
+  const pairs = [...dialog.matchAll(/label: '([^']*)', hint: '([^']*)'/g)];
+  const offer = /const OFFER = \{ label: '([^']*)', hint: '([^']*)' \}/.exec(dialog);
+  if (offer) pairs.push(offer);
+  assert.ok(pairs.length >= 13, `the dialog draws ${pairs.length} labelled tiles`);
+  const english = JSON.parse(src('locales/en.json'));
+  for (const [, label, hint] of pairs) {
+    for (const [text, why] of [[label, `the label ${label}`], [hint, `the hint of ${label}`]]) {
+      const ids = Object.entries(english).filter(([, value]) => value === text).map(([id]) => id);
+      assert.equal(ids.length, 1, `${why} has one key`);
+      for (const language of LANGUAGES) {
+        const catalog = JSON.parse(src(`locales/${language}.json`));
+        assert.ok(catalog[ids[0]] && catalog[ids[0]] !== '', `${why} is translated in ${language}`);
+      }
+    }
+    assert.doesNotMatch(hint, /\bmov(e|es|ing)\b/, `the hint of ${label} promises movement`);
+  }
+});
+
 test('every moment Nono makes is in the catalogue and in the nine languages', () => {
   const english = JSON.parse(src('locales/en.json'));
   const idOf = text => {

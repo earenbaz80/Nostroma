@@ -3678,7 +3678,7 @@
   "s9341": "Estás escribiendo, llegó un mensaje o elegiste palabras.",
   "s9342": "Se está generando una respuesta.",
   "s9343": "Nono necesita tu respuesta.",
-  "s9344": "La última respuesta acaba de terminar.",
+  "s9344": "La última respuesta acaba de terminar, y los ojos forman una marca.",
   "s9345": "El puntero está sobre Nono.",
   "s9346": "La última respuesta falló.",
   "s9347": "El halo cuando Nono tiene un consejo o una pregunta.",
@@ -3686,7 +3686,7 @@
   "s9349": "Expresiones",
   "s9350": "Nono cambia los ojos según lo que hace el chat. Estas son todas las caras que puede poner.",
   "s9351": "Tiene algo que decir",
-  "s9352": "Señala una expresión para verla moverse. Seguir el sistema: se queda quieta cuando el sistema pide menos movimiento. Completo la mueve aun así, y Reducido la deja quieta.",
+  "s9352": "Señala una expresión, o tócala, para verla. Seguir el sistema: se queda quieta cuando el sistema pide menos movimiento. Completo la mueve aun así, y Reducido la deja quieta.",
   "s9353": "Los gestos",
   "s9354": "Nono también parpadea, duerme, guiña y lee por su cuenta. Esto lo hace pase lo que pase en el chat.",
   "s9355": "Parpadeo",
@@ -3706,5 +3706,13 @@
   "s9369": "El asistente lee AGENTS.md y CLAUDE.md de la carpeta del proyecto, hasta 64 KB. Los lee sólo en esa carpeta, nunca en un chat fuera de un proyecto.",
   "s9370": "Ejecutar las comprobaciones del proyecto después de una edición",
   "s9371": "Después de que el asistente cambie un archivo, ejecuta las comprobaciones que tu proyecto ya define. Apagado salvo que lo enciendas.",
-  "s9372": "Un archivo se abre en el proyecto: el par recorre sus primeras líneas una vez."
+  "s9372": "Un archivo se abre en el proyecto: el par recorre sus primeras líneas una vez.",
+  "s9373": "Curioso",
+  "s9374": "Contento",
+  "s9375": "Ups",
+  "s9376": "Triste",
+  "s9377": "Molesto",
+  "s9378": "Llegó una respuesta larga, y la cara se queda con ella.",
+  "s9379": "Un paso de la última respuesta falló o fue rechazado.",
+  "s9380": "El puntero está sobre Nono, o su burbuja está abierta."
 }
