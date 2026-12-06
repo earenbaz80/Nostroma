@@ -518,6 +518,26 @@ test('the catalogue’s read plays once on a point or a tap, and stays still', (
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.nono-settings__expression:hover \.nono\[data-read\][\s\S]*?animation: none;/, 'less motion silences it');
 });
 
+test('a posing expression arrives at its gesture, from the resting pose', () => {
+  const source = readFileSync(resolve(import.meta.dirname, '..', 'src', 'components', 'NonoSettings.tsx'), 'utf8');
+  /* Five expressions only change into their pose: a still tile cannot hold a
+     change, so pointing at it starts the pair at rest and settles it with the
+     transition the live face runs — not a loop the catalogue would invent.
+     scripts/nono-gallery.mjs measures that change in the browser; this pins
+     the tile that draws the pose it is in rather than only its own. */
+  assert.match(source, /const ARRIVING: Mood\[\] = \['idle', 'curious', 'waiting', 'done', 'happy'\];/, 'the five that only change into their pose');
+  assert.match(source, /const ARRIVE_DELAY = 20;/, 'one frame between the resting pose and the expression, so the change is drawn');
+  assert.match(source, /data-mood=\{shown\}/, 'the tile draws the pose it is in, not only its own');
+  assert.match(source, /setShown\('idle'\);[\s\S]{0,600}?getComputedStyle\(eye\)\.scale;[\s\S]{0,80}?setShown\(mood\);/, 'the arrival rests first, forces the pose, and settles after one frame');
+  assert.match(source, /onPointerEnter=\{\(\) => ask\(mood\)\}[\s\S]{0,60}?onPointerDown=\{\(\) => ask\(mood\)\}/, 'pointing at the tile or touching it asks for the change');
+  assert.match(source, /<NonoPreview mood=\{mood\} asked=\{asks\[mood\] \?\? 0\}\/>/, 'the ask reaches the face');
+  assert.match(source, /if \(!asked \|\| moment \|\| !ARRIVING\.includes\(mood\)\) return;/, 'the moments and the two loops are not on the arrival clock');
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  /* With less motion the transition is a single frame, so only the pose is
+     left: the gate that turns every mood's transition off is what does it. */
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*:root:not\(\[data-motion='full'\]\) \.nono\[data-mood\] \.nono__eyes,[\s\S]*?transition: none; animation: none;/, 'with less motion the change is a single frame');
+});
+
 test('reading a file looks down its lines once, and the next one asks again', async () => {
   await withLiveNono(async ({ advance, render, face }) => {
     const reading = () => face().hasAttribute('data-read');

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { tr } from '../lib/i18n';
 import { setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 import { Btn, Dialog } from './ui';
@@ -31,12 +31,52 @@ const MOMENTS: Record<Moment, { label: string; hint: string }> = {
   read: { label: 'Read', hint: 'A file opens in the project: the pair reads down its first lines once.' },
 };
 
+/** The expressions whose only movement is the change into them: the stylesheet
+ *  poses these five, so a still tile shows no motion at all. Thinking, Oops,
+ *  Read and Wink own a loop or a moment of their own and are not on this
+ *  clock. */
+const ARRIVING: Mood[] = ['idle', 'curious', 'waiting', 'done', 'happy'];
+
+/** How long the tile holds the resting pose before it settles into its own: one
+ *  frame, so the browser paints the start of the change the live face runs. A
+ *  change with no frame between the two is read as no change at all. */
+const ARRIVE_DELAY = 20;
+
 /** One face, drawn with the same classes and stylesheet as the live Nono. It has
- *  no listeners, no timers and no drag: the dialog is a catalogue, not a second
- *  assistant. Only the figure around it holds a timer, to ask for one breath
- *  when a finger taps it (there is no pointer to hover with). */
-function NonoPreview({ mood, offer = false, moment }: { mood: Mood; offer?: boolean; moment?: Moment }) {
-  return <div className="nono nono-preview" data-mood={mood} data-offer={offer || undefined}
+ *  no listener for the pointer's aim and no drag: the dialog is a catalogue, not
+ *  a second assistant. It keeps one timer, to let an expression arrive from the
+ *  resting pose (`asked`), and the figure around it keeps another, to hold a
+ *  moment when a finger taps it (there is no pointer to hover with). The ask
+ *  comes from the figure, because the face is a third of the tile's height and
+ *  a pointer over the caption is still a pointer on the tile. */
+function NonoPreview({ mood, offer = false, moment, asked = 0 }: { mood: Mood; offer?: boolean; moment?: Moment; asked?: number }) {
+  /* An expression is a pose, so a still tile cannot show what the live face does
+     with it: the eyes change. Pointing at the tile, or touching it, starts the
+     pair in the resting pose and lets it settle into this one — the transition
+     the app runs when a mood arrives, never a loop the catalogue invents. With
+     less motion that transition is a single frame (nono.css), so the change is
+     instant and only the pose is left. The tile is drawn in its own pose when
+     nobody asks, so a reader still sees every expression it can make. */
+  const [shown, setShown] = useState<Mood>(mood);
+  const settle = useRef(0);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { setShown(mood); }, [mood]);
+  useEffect(() => () => window.clearTimeout(settle.current), []);
+  /* The tile's count is the ask. It runs as an effect rather than in the
+     pointer's handler because the resting pose has to be committed before the
+     expression's, with a forced read in between: without that the browser
+     coalesces both commits into one and the change is a jump. */
+  useEffect(() => {
+    if (!asked || moment || !ARRIVING.includes(mood)) return;
+    window.clearTimeout(settle.current);
+    setShown('idle');
+    settle.current = window.setTimeout(() => {
+      const eye = box.current?.querySelector('.nono__eye');
+      if (eye) void getComputedStyle(eye).scale;
+      setShown(mood);
+    }, ARRIVE_DELAY);
+  }, [asked]);
+  return <div className="nono nono-preview" data-mood={shown} data-offer={offer || undefined} ref={box}
     data-blink={moment === 'blink' || undefined}
     data-asleep={moment === 'asleep' || undefined}
     data-wink={moment === 'wink' || undefined}
@@ -58,6 +98,12 @@ const LOOK_MS = 1900;
 export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const prefs = useNonoPrefs();
   const breaths = useRef(new Map<HTMLElement, number>());
+  /* How many times each expression was asked for: pointing at a tile or touching
+     it is what starts the pair in the resting pose, and the count is that ask
+     (NonoPreview does the change). Keyed by the expression, not by its place in
+     the list, so a new one does not shift another's. */
+  const [asks, setAsks] = useState<Record<string, number>>({});
+  const ask = (key: string) => setAsks((was) => ({ ...was, [key]: (was[key] ?? 0) + 1 }));
   useEffect(() => () => breaths.current.forEach((id) => window.clearTimeout(id)), []);
   /** One breath where there is no pointer to hover with: the tile plays for the
    *  length of its mood's loop and stops, and a second tap while one runs starts
@@ -106,8 +152,11 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
     <p className="small muted">{tr('Point at an expression to watch it move.')}</p>
     <div className="nono-settings__expressions">
       {(Object.entries(EXPRESSIONS) as [Mood, { label: string; hint: string }][]).map(([mood, expression]) =>
-        <figure className="nono-settings__expression" key={mood} onClick={(event) => lookOnce(event.currentTarget)}>
-          <NonoPreview mood={mood}/>
+        <figure className="nono-settings__expression" key={mood}
+          onPointerEnter={() => ask(mood)}
+          onPointerDown={() => ask(mood)}
+          onClick={(event) => lookOnce(event.currentTarget)}>
+          <NonoPreview mood={mood} asked={asks[mood] ?? 0}/>
           <figcaption><strong>{tr(expression.label)}</strong><span className="xs muted">{tr(expression.hint)}</span></figcaption>
         </figure>)}
       <figure className="nono-settings__expression" onClick={(event) => lookOnce(event.currentTarget)}>
