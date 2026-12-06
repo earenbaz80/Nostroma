@@ -251,6 +251,24 @@ export function leanTilt(lookX: number, weight = 1) {
   return Number(clamp((lookX / 3) * -16 * weight).toFixed(2));
 }
 
+/**
+ * The eye's travel, turned back by the pair's own lean. The lean rotates the
+ * whole pair, so a travel written inside it is painted rotated too: with the
+ * pair at 13deg, an eye asked to go straight left was drawn 13deg above the
+ * pointer (measured on the stage). The pair keeps its pose, and the eye is
+ * written where the lean will paint it, so the look points at what it is
+ * looking at. A lean of zero leaves the travel exactly as it was.
+ */
+export function aimedLook(shift: { x: number; y: number }, tilt: number) {
+  if (!tilt) return shift;
+  const radians = (tilt * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const x = shift.x * cos + shift.y * sin;
+  const y = -shift.x * sin + shift.y * cos;
+  return { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) };
+}
+
 /** The eight ways a glance can go, so up, down and both sides all happen. */
 const GLANCES: [number, number][] = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
 const GLANCE_MAX = GLANCES.length - 1;
@@ -367,7 +385,8 @@ export function pairSettles(lastIdleAt: number, at: number, settle = PAIR_SETTLE
  * Which side of the conversation Nono is on, from `gap` = the chat's centre minus
  * its own: "right" when the chat lies to its left (the usual corner), and
  * "left" when it is placed the other side. The curious expression mirrors
- * with it: the eye away from the conversation is the one that narrows.
+ * with it: the eye on the conversation's side is the one that narrows, and
+ * the pair leans that way too.
  */
 export function sideOf(gap: number): 'left' | 'right' {
   return gap < 0 ? 'right' : 'left';
@@ -900,12 +919,16 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       const weight = typing.current ? 1 : 0.82;
       const shift = eyeShift(look.x, look.y, weight);
       aimToken.current += 1;
-      setLook(shift.x, shift.y);
       /* The lean is written twice, the same amount: `--nono-tilt` keeps its
          sign, for the moods that lean with the look, and `--nono-lean` is the
          amount alone, because the curious expression leans with the side the
-         narrowed eye already follows (see nono.css). */
+         narrowed eye already follows (see nono.css). The travel is written
+         turned back by the lean, because the lean is painted on the pair the
+         eye sits in: without it the gaze misses the pointer by the lean's own
+         angle. */
       const tilt = leanTilt(look.x, weight);
+      const aimed = aimedLook(shift, tilt);
+      setLook(aimed.x, aimed.y);
       root.current?.style.setProperty('--nono-tilt', `${tilt}deg`);
       root.current?.style.setProperty('--nono-lean', `${Math.abs(tilt)}deg`);
       root.current?.style.setProperty('--nono-rise', `${((look.y / 5) * 2.2 * weight).toFixed(2)}px`);
