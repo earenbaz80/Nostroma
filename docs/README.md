@@ -12,6 +12,8 @@
 | Start from the command line | [Terminal launch](TERMINAL_LAUNCH.md) |
 | Connect a coding tool | [Tool connections](TERMINAL_LAUNCH.md#connect-your-apps-nostroma-connect) |
 | Share one computer with other people | [Profiles](PROFILES.md) |
+| Choose an API provider | [Providers](PROVIDERS.md) |
+| Add your own tools and MCP servers | [Tools](TOOLS.md) |
 | Fix an install or startup problem | [Troubleshooting](TROUBLESHOOTING.md) |
 | Check privacy, downloads and network access | [Safety and privacy](SAFETY.md) |
 
@@ -41,8 +43,8 @@ Use the guide for your GPU and operating system. Model and feature support can d
 - [App development](../apps/host/README.md) and [packaging](../packaging/README.md)
 - [Audit roadmap](AUDIT_ROADMAP.md): what the security scan and the UI backlog still have open, and the command that
   proves each item
-- [Roadmap after 0.2.16](ROADMAP.md): the twelve ideas that follow this release, in the order they were proposed,
-  with what is true today and what done looks like
+- [Roadmap after 0.2.16](ROADMAP.md): the 18 ideas that follow this release, 8 of them done, in the order they were
+  proposed, with what is true today and what done looks like
 - [Releasing a version](RELEASE_CHECKLIST.md): the assets, the script that builds each one and the order
 
 ## AI tools and media

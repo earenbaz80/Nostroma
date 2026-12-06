@@ -31,7 +31,7 @@ const PROTOCOL = { 'openai-chat': 'openai-completions', 'openai-responses': 'ope
 export const ASSUMED_API_CONTEXT = 128_000;
 
 /**
- * The three chat modes as Harness permission presets (see README, "Modes"). A preset is a
+ * The chat modes as Harness permission presets (see README, "Modes"). A preset is a
  * sandbox mode plus an approval policy; the Harness switches them with its own `/permission` command.
  *   manual  open sandbox + ask:        the Nostroma gate (plugins/nostroma-gate.mjs) asks BEFORE any change runs; nothing is denied first
  *   plan    read-only sandbox + never: nothing can change, and the agent is told not to ask
@@ -68,7 +68,7 @@ export const CUSTOM_TOOLS_SCRIPT = fileURLToPath(new URL('./custom-tools-mcp.mjs
 const SEARCH_NAMES = Object.freeze({ builtin: 'DuckDuckGo, or Bing when DuckDuckGo is busy', exa: 'Exa', perplexity: 'Perplexity', deepseek: 'DeepSeek' });
 
 /** What Settings -> Tools says when nothing was chosen. */
-const NO_TOOLS_SETTINGS = Object.freeze({ off: new Set(), search: { provider: 'builtin', key: '' }, webWithoutAsking: false, browserEnabled: false, browserPath: null, browserCli: null, servers: {}, hasInstructionTools: false, hasCommandTools: false, toolFile: null });
+const NO_TOOLS_SETTINGS = Object.freeze({ off: new Set(), search: { provider: 'builtin', key: '' }, webWithoutAsking: false, browserEnabled: false, browserPath: null, browserCli: null, servers: {}, scope: { groups: {}, tools: {} }, sessionsFile: null, hasInstructionTools: false, hasCommandTools: false, toolFile: null });
 
 /**
  * The tool servers (MCP) set up for the model in Settings, as Harness client rows. Their tools appear to the agent as
@@ -320,7 +320,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
     { id: 'subagent', config: { maxActiveSubagents: slots > 0 ? Math.max(slots, MIN_LOCAL_HELPERS) : DEFAULT_API_HELPERS } },
     // Manual asks before a change runs, so the person sees one Approve/Deny card and nothing has happened yet.
     // Its web question names the search service the person chose (a keyed one only when its key is saved), and the person's switch skips the question.
-    ...(gate ? [{ insert: [{ id: 'nostroma-gate', name: GATE_PLUGIN, config: { web: { provider: SEARCH_NAMES[keyed ?? 'builtin'], skipAsk: tools.webWithoutAsking === true } } }] }] : []),
+    ...(gate ? [{ insert: [{ id: 'nostroma-gate', name: GATE_PLUGIN, config: { web: { provider: SEARCH_NAMES[keyed ?? 'builtin'], skipAsk: tools.webWithoutAsking === true }, scope: tools.scope ?? { groups: {}, tools: {} }, ...(tools.sessionsFile ? { sessionsFile: tools.sessionsFile } : {}) } }] }] : []),
     // Compaction decides from what the model server measured, and its summary requests always fit the window (plugins/nostroma-context.mjs).
     { insert: [{ id: 'nostroma-context', name: CONTEXT_PLUGIN, config: {} }] },
     // Helper agents on a model the person names: every model the app can reach is allowed, and the plugin makes the choice forgiving (plugins/nostroma-models.mjs).
@@ -345,7 +345,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
   const signature = createHash('sha256').update(patch).update(JSON.stringify(Object.entries(env).sort())).digest('hex').slice(0, 16);
   // What the agent is offered (tool groups, web search, tool servers, the person's own tools) decides whether a running agent must be
   // restarted for the next message; the routes are compared separately (a changed context size alone does not restart it).
-  const toolsSignature = createHash('sha256').update(JSON.stringify([mcp, ownRows, webRows, entries.find(e => e.id === 'preset-standard'), (env.NOSTROMA_SEARCH_KEY) ?? '', mcpEnv])).digest('hex').slice(0, 16);
+  const toolsSignature = createHash('sha256').update(JSON.stringify([mcp, ownRows, webRows, entries.find(e => e.id === 'preset-standard'), entries.find(e => e.id === 'nostroma-gate'), (env.NOSTROMA_SEARCH_KEY) ?? '', mcpEnv])).digest('hex').slice(0, 16);
   return { patch, env, routes, defaultRoute, signature, toolsSignature, shapeTargets, mcpSkipped };
 }
 

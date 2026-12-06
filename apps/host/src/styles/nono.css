@@ -218,27 +218,59 @@
   50% { opacity: .72; transform: translateX(3px); }
 }
 
-/* The light theme's page is cream and the eye is white, so the fade above only
-   takes the eye from 255 to 241 of 255 (5.5 %): white over near-white reads as a
-   pause. The dark theme has the room for it (255 to 125, 50.9 %). So in the
-   light theme the rim carries the breath instead: the hairline ring tightens
-   from its measured 58% ink to full ink as the pair fades, which moves that
-   edge from 53 to 28 of 255 (47.6 %) while the fill barely moves. Both readings
-   come from sampling the same animated opacity and compositing over the page:
-   the pair's opacity, the fill and the rim taken from the computed style, laid
-   over the page and read in luminance of 255. Only the light theme is scoped;
-   the dark theme keeps the fade it always had.
-
-   The glow of a cue's offer rides along in the keyframes through
-   `--nono-glow`, which is transparent unless the offer sets it: animating
-   `box-shadow` here would otherwise take the glow away for as long as the reply
-   streams, which is the one moment the light theme cannot afford to lose it. */
-@keyframes nono-think-ring {
-  0%, 100% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ns-ink) 58%, transparent), 0 0 6px 1px var(--nono-glow, transparent); }
-  50% { box-shadow: inset 0 0 0 1px var(--ns-ink), 0 0 6px 1px var(--nono-glow, transparent); }
+/* The rim was the light theme's second breath carrier, and it is a gauge now:
+   the ring fills with how far the answer has come (`--nono-progress`, 0 to 1,
+   written by the component as the reply arrives), so the face says how much of
+   the answer is already here instead of only "working". The loop stays in the
+   pair (`nono-think`), whose translated breath reads in both themes, so the
+   light theme keeps one carrier and the rim stops spending a clock of its own
+   on saying the same thing. */
+.nono[data-mood='thinking'] .nono__eyes { position: relative; }
+.nono[data-mood='thinking'] .nono__eyes::after {
+  content: '';
+  position: absolute;
+  /* Proud of the pair: the ring sits around it, never on the eyes. */
+  inset: -5px -6px;
+  background: color-mix(in srgb, var(--ns-ink) 72%, transparent);
+  /* Two stencils, not paint: the surfaces stay flat (no gradient in a
+     background), and the ink is cut to a pie as wide as the reply has come
+     and then to a hairline circle inside the box. The app zeroes every radius
+     with one important rule, so the ring is cut to its edge by the mask
+     instead of rounded by a border-radius. */
+  mask:
+    conic-gradient(from -90deg, #000 calc(var(--nono-progress, 0) * 1turn), transparent 0),
+    radial-gradient(closest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1.5px));
+  mask-composite: intersect;
+  pointer-events: none;
 }
-[data-theme='light'] .nono[data-mood='thinking'] .nono__eye {
-  animation: nono-think-ring 1.9s cubic-bezier(.4, 0, .6, 1) infinite;
+
+/* A file was read: the pair looks down its lines once, and once only — the
+   gesture says the file was opened, not that the app is working — so it runs one
+   turn and leaves nothing behind. The less-motion gates that silence every mood
+   take it too, because they match on the mood the face always has. */
+.nono[data-read] .nono__eyes { animation: nono-read var(--ns-t-choreo) var(--ns-ease) 1; }
+
+/* In the catalogue reading is a moment too: the pair reads down its lines once
+   when the tile is pointed at or tapped, and then stays still — the attribute
+   the live face keeps for 460 ms cannot stay on a tile nobody asked to read. */
+.nono-settings__expression .nono[data-read] .nono__eyes { animation: none; }
+.nono-settings__expression:hover .nono[data-read] .nono__eyes,
+.nono-settings__expression[data-look] .nono[data-read] .nono__eyes {
+  animation: nono-read var(--ns-t-choreo) var(--ns-ease) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nono-settings__expression:hover .nono[data-read] .nono__eyes,
+  .nono-settings__expression[data-look] .nono[data-read] .nono__eyes { animation: none; }
+}
+
+[data-motion='reduced'] .nono-settings__expression:hover .nono[data-read] .nono__eyes,
+[data-motion='reduced'] .nono-settings__expression[data-look] .nono[data-read] .nono__eyes { animation: none; }
+
+@keyframes nono-read {
+  0%, 100% { transform: none; }
+  35% { transform: translateY(2px); }
+  70% { transform: translateY(-1px); }
 }
 
 /* The pointer is on it, or the tip is open: a squint that reads as a smile. */
@@ -360,6 +392,31 @@
 /* A click is answered with a wink: one eye, not both. */
 .nono[data-wink] .nono__eye:last-child { scale: 1 .1; }
 
+/* In the catalogue the wink is a moment, not a state: the eye shuts once when
+   the tile is pointed at or tapped — the 300 ms a live wink lasts — and opens
+   again. A tile that kept one eye closed for good showed a face Nono never
+   holds, so the resting tile draws both eyes open and the moment plays on the
+   same gates as the rest: pointing at it, or a tap on a touch screen. */
+.nono-settings__expression { --nono-wink: 300ms; }
+.nono-settings__expression .nono[data-wink] .nono__eye:last-child { scale: 1 1; }
+.nono-settings__expression:hover .nono[data-wink] .nono__eye:last-child,
+.nono-settings__expression[data-look] .nono[data-wink] .nono__eye:last-child {
+  animation: nono-wink var(--nono-wink) var(--ns-ease) 1;
+}
+
+@keyframes nono-wink {
+  0%, 100% { scale: 1 1; }
+  30%, 70% { scale: 1 .1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nono-settings__expression:hover .nono[data-wink] .nono__eye:last-child,
+  .nono-settings__expression[data-look] .nono[data-wink] .nono__eye:last-child { animation: none; }
+}
+
+[data-motion='reduced'] .nono-settings__expression:hover .nono[data-wink] .nono__eye:last-child,
+[data-motion='reduced'] .nono-settings__expression[data-look] .nono[data-wink] .nono__eye:last-child { animation: none; }
+
 /* Quiet: the person asked Nono to stay still (Settings → Reading & focus). The
    face keeps the shape of the state it is in, but nothing travels, blinks or
    breathes; the tip's countdown, the cues and the drag work exactly as before. */
@@ -426,9 +483,9 @@
      white on white in the light theme, which is exactly when it has something
      to offer. The rim repeats the measured mix above (58% ink, 3.37:1 over the
      light page); a change to one is a change to the other. */
-  /* The light theme's breathing ring animates `box-shadow` while a reply
-     streams; it reads the glow from here so an offer keeps it (see
-     nono-think-ring). */
+  /* The glow of a cue's offer is the second layer below, and the thinking
+     ring is painted beside the eye, never over it (see the gauge in the
+     thinking mood), so an offer keeps its glow while a reply streams. */
   --nono-glow: var(--nono-eye, var(--ns-white));
   /* The halo is painted outside the eye, and the base's clip-path cuts the
      box to the shape it draws: the glow falls outside that shape and would

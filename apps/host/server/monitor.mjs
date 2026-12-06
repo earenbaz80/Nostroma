@@ -62,6 +62,8 @@ let hwCache = null;
 let ticker = null;
 let memoryWarningShown = false;
 let sensorsPending = false, sensorsAt = 0;
+/** When the graphics driver last answered for the cards; 0 until the first pass. */
+let sensorsReadAt = 0;
 /* The Monitor screen asks (GET /api/monitor) every few seconds while it is open; a model that is loaded counts as live (#4066). */
 let watchedUntil = 0, drivesUntil = 0, liveProbe = () => false;
 const hostStartedAt = Date.now();
@@ -86,8 +88,25 @@ function aggregate(readings,key,mode='sum') {
   return mode==='max'?Math.max(...values):values.reduce((n,v)=>n+v,0)/(mode==='mean'?values.length:1);
 }
 
+/**
+ * The graphics card's own load, as the driver answered it.
+ *
+ * Only a card the driver answered (`source: 'sensor'`) counts: the invented
+ * sample the Monitor draws is not a reading, and a card that stayed silent has
+ * no number to contribute. One number stands for every card, so it is null when
+ * any of them is missing: an average of the cards that answered would say the
+ * whole card set is at that load.
+ */
+function driverGpuLoad() {
+  const cards = state.hardware.gpus;
+  if (!cards.length || !sensorsReadAt) return { load: null, at: null };
+  const utils = cards.map(card => card.source === 'sensor' ? card.utilizationPct : null);
+  const everyCard = utils.every(value => typeof value === 'number' && Number.isFinite(value));
+  return { load: everyCard ? utils.reduce((n, value) => n + value, 0) / utils.length : null, at: sensorsReadAt };
+}
+
 function hardwareSnapshot() {
-  const demo=envVar('REAL_ENGINE')!=='1',hw=state.hardware;
+  const demo=envVar('REAL_ENGINE')!=='1',hw=state.hardware,driven=driverGpuLoad();
   const devices=cachedHardware()?.gpus??hwCache?.gpus??[];
   const memoryPools=Math.max(1,devices.filter(g=>!g.unified).length+Number(devices.some(g=>g.unified)));
   const readings=demo?devices.map((gpu,i)=>({id:gpu.id??`${gpu.vendor}:${gpu.index}`,source:'demo',sampledAt:new Date().toISOString(),utilizationPct:Math.round(clamp(hw.gpuLoad+i*2,0,100)),temperatureC:Math.round(hw.gpuTempC+i),memoryUsedGb:round(Math.min(gpu.vramGb,hw.vramUsedGb/memoryPools),2),powerW:gpu.unified?null:round(35+hw.gpuLoad*2,0),powerLimitW:gpu.unified?null:300,pcieGen:gpu.unified?null:4,pcieGenMax:gpu.unified?null:4,pcieWidth:gpu.unified?null:16,pcieRxMbs:gpu.unified?null:round(hw.gpuLoad*1.2,1),fanPct:gpu.unified?null:Math.round(30+hw.gpuLoad*0.5),clockMhz:gpu.unified?null:Math.round(1400+hw.gpuLoad*14)})):hw.gpus.map(g=>({...g}));
@@ -95,6 +114,8 @@ function hardwareSnapshot() {
   return {
     gpus:readings,cpus:systemReading?.cpus??[],cpuLoad:systemReading?.cpuLoad??null,
     gpuLoad:aggregate(readings,'utilizationPct','mean'),
+    /* What the driver itself answered, beside the aggregate the Monitor draws and labels as a sample. */
+    gpuDriverLoad:driven.load,gpuDriverAt:driven.at,
     vramUsedGb:memory.used,
     vramTotalGb:memory.total,
     ramUsedGb:systemReading?.ramUsedGb??null,ramTotalGb:systemReading?.ramTotalGb??hw.ramTotalGb,
@@ -134,7 +155,7 @@ function tick() {
     sensorsPending=true;sensorsAt=Date.now();
     const hardware=cachedHardware()??hwCache;
     void Promise.all([readGpuTelemetry(hardware?.gpus??[],{transfer:pace.transfer}),sampleSystem(hardware?.processors??[]),(envVar('REAL_ENGINE')==='1'&&Date.now()<drivesUntil&&Date.now()-hostStartedAt>DRIVES_AFTER_MS?readTemperatures():Promise.resolve(temperatures)).catch(()=>({cpuTempC:null,ssdTempC:null}))])
-      .then(([readings,system,temps])=>{state.hardware.gpus=readings;systemReading=system;temperatures=temps;})
+      .then(([readings,system,temps])=>{state.hardware.gpus=readings;systemReading=system;temperatures=temps;sensorsReadAt=Date.now();})
       .catch(()=>{state.hardware.gpus=[];systemReading=null;})
       .finally(()=>{sensorsPending=false;});
   }

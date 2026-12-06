@@ -14,9 +14,9 @@ import { useAppMode } from '../lib/app-mode';
 import { reloadWhenHostIsBack, restartHost } from '../lib/host-restart';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Brand } from './Brand';
-import { Btn, Dialog, Icon } from './ui';
+import { Btn, Icon } from './ui';
 import {
-    addProfile, changeProfilePassword, chooseProfile, deleteProfile, profileState, renameProfile, unlockProfile,
+    addProfile, changeProfilePassword, chooseProfile, deleteProfile, PROFILE_CHANGED, profileState, renameProfile, unlockProfile,
     type ProfileState,
 } from '../lib/profiles';
 
@@ -120,6 +120,11 @@ export function ProfilesPanel({ open = true }: {
     }, [notice, editingId, askingToDelete]);
     const say = (text: string, kind: 'error' | 'note' = 'note', at: string | null = null) => setNotice({ text, kind, at });
     const quiet = () => setNotice(null);
+
+    useEffect(() => {
+        if (state)
+            window.dispatchEvent(new Event(PROFILE_CHANGED));
+    }, [state]);
 
     useEffect(() => {
         if (!open)
@@ -229,7 +234,7 @@ export function ProfilesPanel({ open = true }: {
                 const editingThis = editing?.id === profile.id ? editing : null;
                 return <li key={profile.id} className="stack">
                     <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-                        <Icon name={profile.protected ? 'shield' : 'experts'} size={14}/>
+                        <Icon name={profile.protected ? 'shield' : 'user'} size={14}/>
                         <span className="strong">{profile.name}</span>
                         {/* This run's profile, not the one chosen for the next start: a choice writes the next start,
                             and the host keeps the folders it opened with until it starts again. */}
@@ -324,12 +329,4 @@ export function ProfilesPanel({ open = true }: {
             <Btn type="submit" variant="primary" disabled={busy || !name.trim()}>{tr('Add this profile')}</Btn>
         </form>
     </div>;
-}
-
-/** The dialog the shell opens from the sidebar. */
-export function ProfilesDialog({ open, onClose }: {
-    open: boolean;
-    onClose: () => void;
-}) {
-    return <Dialog open={open} title={tr('Profiles')} onClose={onClose}><ProfilesPanel open={open}/></Dialog>;
 }

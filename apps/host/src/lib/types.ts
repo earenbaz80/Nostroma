@@ -283,6 +283,9 @@ export interface MonitorSample {
   pcieRxMbs?: number | null;
   gpus?: GpuReading[];
   cpus?: CpuReading[];
+  /** The graphics card's load as the driver answered it, and when; the Monitor card reads it beside the sample (#4661). */
+  gpuDriverLoad?: number | null;
+  gpuDriverAt?: number | null;
 }
 
 export interface MonitorState {
@@ -318,6 +321,9 @@ export interface MonitorState {
     diskReadGbs?: number | null;
     diskWriteMbs?: number | null;
     gpuLoad: number | null;
+    /** The graphics card's own load as the driver last answered it, and when; null when it did not answer (#4066). */
+    gpuDriverLoad?: number | null;
+    gpuDriverAt?: number | null;
     vramUsedGb: number | null;
     vramTotalGb: number;
     ramUsedGb: number | null;

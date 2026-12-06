@@ -1,4 +1,5 @@
 /** Saved API connections. Secrets never leave the host's private credentials file. */
+import { MODELS_DEV_PROVIDERS, MODELS_DEV_DOCS } from './provider-catalog.mjs';
 import { modelReadsPictures, modelSupportsReasoning } from './vision-probe.mjs';
 import { isOpenRouter, OPENROUTER_EFFORTS } from './agent/profile.mjs';
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
@@ -6,7 +7,8 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { makePrivate } from './private-file.mjs';
 
-export const PROVIDER_CATALOG = [
+/** The providers an install is most likely to want first, each with the protocol it speaks. */
+const CURATED_PROVIDERS = [
   { id: 'openai', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', protocol: 'openai-responses' },
   { id: 'anthropic', name: 'Anthropic', baseUrl: 'https://api.anthropic.com/v1', protocol: 'anthropic' },
   { id: 'deepseek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', protocol: 'openai-chat' },
@@ -27,6 +29,24 @@ export const PROVIDER_CATALOG = [
   { id: 'vercel-ai-gateway', name: 'Vercel AI Gateway', baseUrl: 'https://ai-gateway.vercel.sh/v1', protocol: 'openai-chat' },
   { id: 'xai', name: 'xAI', baseUrl: 'https://api.x.ai/v1', protocol: 'openai-responses' },
   { id: 'zai', name: 'Z.AI', baseUrl: 'https://api.z.ai/api/paas/v4', protocol: 'openai-chat' },
+];
+/** Model servers on this computer, as opencode also knows them. Nothing answers there until one is started. */
+const LOCAL_PROVIDERS = [
+  { id: 'ollama', name: 'Ollama', baseUrl: 'http://127.0.0.1:11434/v1', protocol: 'openai-chat' },
+  { id: 'vllm', name: 'vLLM', baseUrl: 'http://127.0.0.1:8000/v1', protocol: 'openai-chat' },
+];
+/** Those three lists, once: every OpenAI-compatible provider models.dev lists (the catalog opencode reads) joins the
+ *  curated ones unless it is already here, by name or by address. */
+const knownIds = new Set([...CURATED_PROVIDERS, ...LOCAL_PROVIDERS].map(p => p.id));
+const knownUrls = new Set([...CURATED_PROVIDERS, ...LOCAL_PROVIDERS].map(p => p.baseUrl).filter(Boolean));
+export const PROVIDER_CATALOG = [
+  /* A curated provider takes the page models.dev names for it, when it names one: the editor links to it so nobody
+     has to hunt for where the key comes from. Local servers have no page and keep none. */
+  ...CURATED_PROVIDERS.map(p => ({ ...p, doc: MODELS_DEV_DOCS[p.id] })),
+  ...LOCAL_PROVIDERS,
+  ...MODELS_DEV_PROVIDERS
+    .filter(([id, , baseUrl]) => !knownIds.has(id) && !knownUrls.has(baseUrl))
+    .map(([id, name, baseUrl, doc]) => ({ id, name, baseUrl, protocol: 'openai-chat', doc: doc || undefined })),
 ];
 const PROTOCOLS = ['openai-chat', 'openai-responses', 'anthropic'];
 const fail = message => { throw new Error(message); };

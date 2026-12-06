@@ -195,11 +195,11 @@ def readers_of(meta):
     return "readers" if value and value != "none" else None
 
 
-SKIP = (".git", ".worktrees", ".venv", "node_modules", "target", "dist")
+SKIP = (".git", ".worktrees", ".venv", ".tmp-tests", "node_modules", "build", "target", "dist")
 
 
 def markdown_files(root):
-    """Every .md of the checkout, but not a worktree, a build folder or the venv."""
+    """Every .md of the checkout, but not a worktree, a build folder (ignored by git) or the venv."""
     found = []
     for base, dirs, names in os.walk(root):
         dirs[:] = [d for d in dirs if d not in SKIP and not d.startswith("out-")]
@@ -209,15 +209,19 @@ def markdown_files(root):
     return sorted(found)
 
 
-def prose_problems(root):
-    """The prose outside a table in every .md: the two scripts written with their folder."""
-    problems = []
-    for path in markdown_files(root):
+def prose_problems(root, pages):
+    """The prose outside a table in every .md page: the two scripts written with their folder.
+
+    Also the pages it really read: one that is not UTF-8 (a generated asset) is left out of the count.
+    """
+    problems, read = [], 0
+    for path in pages:
         try:
             with open(path, encoding="utf-8") as f:
                 lines = f.readlines()
         except (OSError, UnicodeDecodeError):
             continue     # a generated asset, not a page we write
+        read += 1
         where = os.path.relpath(path, root).replace(os.sep, "/")
         for n, line in enumerate(lines, 1):
             if line.startswith("|"):     # the table rows of the package table are read on their own
@@ -225,7 +229,7 @@ def prose_problems(root):
             for m in PROSE_SCRIPTS.finditer(line):
                 problems.append("%s:%d: the prose names %s without its folder (write `packaging/%s`)"
                                 % (where, n, m.group(0), m.group(0)))
-    return problems
+    return problems, read
 
 
 def paragraph_problems(root, rows):
@@ -250,9 +254,13 @@ def paragraph_problems(root, rows):
 
 
 def check(root, folders):
-    """The problems, the number of rows and the number of rows compared with a BUILD.json."""
-    rows = read_page(root)
-    packages, problems, compared = built(folders), prose_problems(root), 0
+    """The problems, the rows, the rows compared with a BUILD.json and the other .md pages read."""
+    rows, pages = read_page(root), markdown_files(root)
+    problems, read = prose_problems(root, pages)
+    # The table's own page is already named in the summary.
+    others = read - (1 if os.path.join(root, PAGE) in pages else 0)
+    compared = 0
+    packages = built(folders)
     problems += paragraph_problems(root, rows)
     for row in rows:
         where = "%s:%d" % (PAGE.replace(os.sep, "/"), row.line)
@@ -299,7 +307,7 @@ def check(root, folders):
                     problems.append("%s: the row lists SYSTEM-LIBS.txt, but %s has no such file" % (where, label))
                 elif row.system_libs == "none" and have:
                     problems.append("%s: the row lists no SYSTEM-LIBS.txt, but %s has the file" % (where, label))
-    return problems, len(rows), compared
+    return problems, len(rows), compared, others
 
 
 def main(argv=None):
@@ -310,12 +318,12 @@ def main(argv=None):
     a = ap.parse_args(argv)
     root = os.path.abspath(a.root)
     folders = a.packages or []
-    problems, rows, compared = check(root, folders)
+    problems, rows, compared, pages = check(root, folders)
     for p in problems:
         print(p)
     if problems:
-        print("engine component: %d problems in %d rows of %s (%d compared with a BUILD.json)"
-              % (len(problems), rows, PAGE.replace(os.sep, "/"), compared))
+        print("engine component: %d problems in %d rows of %s and %d other .md pages (%d compared with a BUILD.json)"
+              % (len(problems), rows, PAGE.replace(os.sep, "/"), pages, compared))
         return 1
     return 0
 

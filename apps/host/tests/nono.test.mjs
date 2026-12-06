@@ -483,15 +483,57 @@ test('a streaming reply narrows the eyes', () => {
   assert.match(page({ streaming: true }), /data-mood="thinking"/);
 });
 
-test('the breath keeps its own symmetric curve, on both things that carry it', () => {
+test('the breath keeps its own symmetric curve, on the one carrier left', () => {
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
   /* The app's curve reaches each keyframe with a long tail, and the pair sat at
      the bottom of the breath long enough to read as a stall. The measured
-     replacement is symmetric, so the eyes travel instead of resting; this pins
-     the curve to the pair and to the light theme's ring. */
+     replacement is symmetric, so the eyes travel instead of resting. The rim no
+     longer loops: it is the gauge the next test pins, so the curve is named by
+     the pair alone. */
   assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__eyes \{ animation: nono-think 1\.9s cubic-bezier\(\.4, 0, \.6, 1\) infinite; \}/, 'the fade eases both ways with the symmetric curve');
-  assert.match(css, /\[data-theme='light'\] \.nono\[data-mood='thinking'\] \.nono__eye \{\s*animation: nono-think-ring 1\.9s cubic-bezier\(\.4, 0, \.6, 1\) infinite;/, "the light theme's ring keeps the same curve, or the two carriers drift apart");
-  assert.equal((css.match(/cubic-bezier\(\.4, 0, \.6, 1\)/g) ?? []).length, 2, 'one curve, named by the two carriers of the breath and nowhere else');
+  assert.doesNotMatch(css, /nono-think-ring/, 'the rim stopped breathing on a clock of its own');
+  assert.equal((css.match(/cubic-bezier\(\.4, 0, \.6, 1\)/g) ?? []).length, 1, 'one curve, named by the one carrier of the breath and nowhere else');
+});
+
+test('the catalogue\u2019s wink plays once and leaves both eyes open', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  /* The tile has no pointer to keep the live wink's state: a still tile that held
+     one eye shut for good showed a face Nono never holds. */
+  assert.match(css, /\.nono-settings__expression \.nono\[data-wink\] \.nono__eye:last-child \{ scale: 1 1; \}/, 'the resting tile draws both eyes open');
+  assert.match(css, /\.nono-settings__expression:hover \.nono\[data-wink\] \.nono__eye:last-child,/, 'pointing at it asks for the moment');
+  assert.match(css, /\.nono-settings__expression\[data-look\] \.nono\[data-wink\] \.nono__eye:last-child \{\s*animation: nono-wink var\(--nono-wink\) var\(--ns-ease\) 1;/, 'and a tap asks for it too, one turn');
+  assert.match(css, /@keyframes nono-wink \{[\s\S]*?scale: 1 \.1;/, 'the moment is one eye closed');
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.nono-settings__expression:hover \.nono\[data-wink\][\s\S]*?animation: none;/, 'less motion silences the moment');
+});
+
+test('the catalogue’s read plays once on a point or a tap, and stays still', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  /* The live attribute is a state for 460 ms; a still tile cannot keep it, so the
+     catalogue waits for the moment and then draws nothing. */
+  assert.match(css, /\.nono-settings__expression \.nono\[data-read\] \.nono__eyes \{ animation: none; \}/, 'the resting tile reads nothing');
+  assert.match(css, /\.nono-settings__expression\[data-look\] \.nono\[data-read\] \.nono__eyes \{\s*animation: nono-read var\(--ns-t-choreo\) var\(--ns-ease\) 1;/, 'a tap asks for it once');
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.nono-settings__expression:hover \.nono\[data-read\][\s\S]*?animation: none;/, 'less motion silences it');
+});
+
+test('reading a file looks down its lines once, and leaves the pair still', () => {
+  assert.match(page({ read: true }), /data-read="true"/, 'the face is told a file was read');
+  assert.doesNotMatch(page({}), /data-read/, 'and nothing else claims one was');
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  const rule = css.match(/\.nono\[data-read\] \.nono__eyes \{[^}]*\}/)?.[0] ?? '';
+  assert.match(rule, /animation: nono-read var\(--ns-t-choreo\) var\(--ns-ease\) 1;/, 'one turn, not a loop, at a token\u2019s length');
+  assert.match(css, /@keyframes nono-read \{[\s\S]*?translateY\(2px\)[\s\S]*?translateY\(-1px\)/, 'it looks down, then up, then rests');
+  assert.match(css, /\[data-motion='reduced'\] \.nono\[data-mood\] \.nono__eyes,[\s\S]*?animation: none;/, 'less motion silences it with every mood');
+});
+
+test('the thinking ring fills with how far the reply has come', () => {
+  assert.match(page({ streaming: true, progress: 0.45 }), /--nono-progress:0\.45/, 'the ring reads the reply as it arrives');
+  assert.match(page({ streaming: true, progress: 2 }), /--nono-progress:1/, 'a reply past its end fills the ring, never more');
+  assert.match(page({ streaming: true, progress: -1 }), /--nono-progress:0/, 'a reply before its start leaves it empty, never less');
+  assert.match(page({ streaming: true }), /--nono-progress:0/, 'without a progress the ring sits empty');
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  const ring = css.match(/\.nono\[data-mood='thinking'\] \.nono__eyes::after \{[\s\S]*?\n\}/)?.[0] ?? '';
+  assert.match(ring, /calc\(var\(--nono-progress, 0\) \* 1turn\)/, 'the ring\u2019s arc is the progress, not a clock');
+  assert.doesNotMatch(ring, /animation:/, 'the ring does not loop while it fills');
 });
 
 test('looking up rounds the top of the eyes, and looking down the bottom', () => {
@@ -605,7 +647,7 @@ test('every loop on Nono is registered, and its crosses are inside the checks', 
      its duration on the audit's token list: a loop the stylesheet adds without
      that is one nobody registered. */
   const loops = new Set([...css.matchAll(/animation:\s*(nono-[a-z-]+)[^;]*infinite/g)].map((m) => m[1]));
-  assert.deepEqual([...loops].sort(), ['nono-oops-breathe', 'nono-think', 'nono-think-ring', 'nono-zzz'], 'the four loops the stylesheet declares');
+  assert.deepEqual([...loops].sort(), ['nono-oops-breathe', 'nono-think', 'nono-zzz'], 'the three loops the stylesheet declares');
   const allow = audit.slice(audit.indexOf('const INFINITE_OK'), audit.indexOf('const LAYOUT_PROPS'));
   for (const name of loops) assert.ok(allow.includes(`'${name}'`), `${name} is on the audit's allowlist`);
   /* The crosses breathe on the eye's pseudos, which a selector of elements

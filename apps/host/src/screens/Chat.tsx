@@ -485,8 +485,7 @@ export function ChatScreen() {
     useEffect(() => {
         if (setupVisible || !readyForChat || messageCount)
             return;
-        if (scroller.current?.querySelector('.first-chat-start'))
-            textarea.current?.focus({ preventScroll: true });
+        textarea.current?.focus({ preventScroll: true });
     }, [setupVisible, readyForChat, session?.id, messageCount]);
     function submit() {
         const text = draft.trim();

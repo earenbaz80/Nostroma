@@ -96,7 +96,6 @@ function savedSettingsSection(): SettingsSection {
   } catch { return 'Appearance'; }
 }
 
-
 export interface AppState {
   language: Language;
   fontFamily: string;
@@ -1174,14 +1173,19 @@ export async function bootstrap() {
       monitor: soft<MonitorState>('/api/monitor'),
       skills: soft<Skill[]>('/api/skills'),
       providers: soft<ModelProviders>('/api/model-providers'),
+      engine: soft<EngineConfig>('/api/engine'),
       imageModels: soft<ImageModelLibrary>('/api/image-models'),
       runtime: soft<RuntimeModels>('/api/runtime'),
       engineInstall: soft<EngineInstallState>('/api/engine/binary'),
     };
-    const [setup, library, engine, serving, workspaceState] = await Promise.all([
+    /* The engine's own read is the slow one (the host probes the binary), and no screen
+       needs it to paint. Providers apply the moment the catalog answers, so the API
+       provider card is not held back by the engine probe or by the rest of the shell. */
+    void late.providers.then(providers => { if (providers) applyProviders(providers); });
+    void late.engine.then(engine => { if (engine) set({ engine }); });
+    const [setup, library, serving, workspaceState] = await Promise.all([
       getWithRetry<SetupState>('/api/setup'),
       getWithRetry<ModelLibrary>('/api/models'),
-      getWithRetry<EngineConfig>('/api/engine'),
       getWithRetry<ServingState>('/api/serving'),
       getWithRetry<{ workspaces: Workspace[] }>('/api/workspaces'),
     ]);
@@ -1189,7 +1193,6 @@ export async function bootstrap() {
       ready: true,
       setup,
       library: libraryResponse(library),
-      engine,
       serving: newestServingState(state.serving, serving),
       workspacePath: workspaceState.workspaces[0]?.path ?? '',
       workspaces: workspaceState.workspaces,
@@ -1199,7 +1202,6 @@ export async function bootstrap() {
     void late.hardware.then(hardware => { if (hardware) set({ hardware }); });
     void late.monitor.then(monitor => { if (monitor) set({ monitor }); });
     void late.skills.then(skills => { if (skills) set({ skills }); });
-    void late.providers.then(providers => { if (providers) applyProviders(providers); });
     void late.imageModels.then(imageModels => { if (imageModels) set({ imageModels }); });
     void late.runtime.then(runtime => { if (runtime) set({ runtime }); });
     void late.engineInstall.then(engineInstall => { if (engineInstall) set({ engineInstall }); });

@@ -1,4 +1,6 @@
 """The package table check (tools/check_engine_component.py): each row against the package's BUILD.json."""
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -275,6 +277,23 @@ class Table(unittest.TestCase):
         self.script("rem nostroma-vision.exe is built here\n")
         self.doc("docs/NOTES.md", "| `linux-x86_64` cuda | `package_engine.py` | notes |\n")
         self.assertEqual(self.problems(), [])
+
+    def test_a_page_in_a_build_folder_is_not_read(self):
+        self.page(CUDA)
+        self.script("rem nostroma-vision.exe is built here\n")
+        self.doc("build/harness-src/docs/NOTES.md", "Run `package_engine.py --verify` before you ship.\n")
+        self.assertEqual(self.problems(), [])
+
+    def test_the_summary_counts_the_md_pages_it_read(self):
+        self.page(CUDA)
+        self.script("rem nostroma-vision.exe is built here\n")
+        self.doc("docs/NOTES.md", "Run `package_engine.py --verify` before you ship.\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(ce.main(["--root", self.root]), 1)
+        summary = out.getvalue().strip().splitlines()[-1]
+        self.assertIn("1 problems in 1 rows of %s" % ce.PAGE.replace(os.sep, "/"), summary)
+        self.assertIn("and 1 other .md pages", summary)
 
     def test_no_page_is_no_problem(self):
         self.assertEqual(self.problems(), [])

@@ -453,8 +453,15 @@ type Drag = {
   next: { x: number; y: number };
 };
 
-export function Nono({ streaming = false, problem = false, away = false, done = false, modelNotice = null, onCue }: {
+export function Nono({ streaming = false, problem = false, away = false, done = false, progress = 0, read = false, modelNotice = null, onCue }: {
   streaming?: boolean;
+  /* How far the reply has come, 0 to 1: the thinking ring fills with it, so the
+     face says how much of the answer is already here rather than only that one
+     is arriving. */
+  progress?: number;
+  /* A file was just read: the pair looks down its lines once, and the attribute
+     takes the gesture back when the file is closed. */
+  read?: boolean;
   problem?: boolean;
   /* The engine's own sentence while a model downloads or loads, or null. It is a
      prop because `useNative` is client-only (a fetch to the host, no server
@@ -1098,9 +1105,10 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     data-blink={blink || undefined}
     data-asleep={asleep || undefined}
     data-wink={wink || undefined}
+    data-read={read || undefined}
     data-offer={!shown && cue?.action ? true : undefined}
     ref={root}
-    style={{ transform: `translate(${shift.x}px, calc(-50% + ${shift.y}px))` } as CSSProperties}
+    style={{ '--nono-progress': String(Math.min(1, Math.max(0, progress))), transform: `translate(${shift.x}px, calc(-50% + ${shift.y}px))` } as CSSProperties}
   >
     {asleep && !streaming && shown === null ? <span className="nono__zzz" aria-hidden="true">
       <span>z</span><span>z</span><span>z</span>

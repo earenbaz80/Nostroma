@@ -36,3 +36,32 @@ test('every line of the Nono settings row is translated in the nine languages', 
     }
   }
 });
+
+test('every moment Nono makes is in the catalogue and in the nine languages', () => {
+  const english = JSON.parse(src('locales/en.json'));
+  const idOf = text => {
+    const ids = Object.entries(english).filter(([, value]) => value === text).map(([id]) => id);
+    assert.equal(ids.length, 1, `${text} has one key`);
+    return ids[0];
+  };
+  for (const [text, why] of [
+    ['The moments', 'the group'],
+    ['Nono also blinks, sleeps and winks on its own. These it makes, whatever the chat is doing.', 'the hint'],
+    ['Blink', 'the blink'],
+    ['The lids close once every few seconds while nothing else is happening.', 'when it blinks'],
+    ['Sleep', 'the sleep'],
+    ["Nothing has happened for a while: the lids rest, the blink slows, and the z's drift up.", 'when it sleeps'],
+    ['Wink', 'the wink'],
+    ['A click on Nono, or a copy: one eye closes for a moment.', 'when it winks'],
+  ]) {
+    const id = idOf(text);
+    for (const language of LANGUAGES) {
+      const catalog = JSON.parse(src(`locales/${language}.json`));
+      assert.ok(catalog[id] && catalog[id] !== '', `${why} is translated in ${language}`);
+    }
+  }
+  const dialog = src('components/NonoSettings.tsx');
+  assert.match(dialog, /moment === 'blink'/, 'the catalogue draws the blink');
+  assert.match(dialog, /moment === 'asleep'/, 'and the sleep');
+  assert.match(dialog, /moment === 'wink'/, 'and the wink');
+});

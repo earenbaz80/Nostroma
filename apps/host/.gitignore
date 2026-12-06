@@ -6,3 +6,6 @@ node_modules/
 tmp/
 .env*
 .DS_Store
+
+# A PowerShell module cache written against the working folder when LOCALAPPDATA cannot be used.
+/Microsoft/

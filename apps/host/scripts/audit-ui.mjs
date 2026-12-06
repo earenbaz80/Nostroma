@@ -85,7 +85,6 @@ const INFINITE_OK = new Set([
   'st-loop-dots', // the working signal (LoopDots), shown only while a turn runs
   'st-breathe', // a chat that is still working: the halo and the row's edge
   'nono-think', // Nono: the breath while a reply streams
-  'nono-think-ring', // Nono: that breath, seen on the light theme's rim
   'nono-oops-breathe', // Nono: the two crosses breathing after a failed reply
   'nono-zzz', // Nono asleep: one z drifts up and out before the next
 ]);
