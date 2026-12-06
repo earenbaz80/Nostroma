@@ -3686,7 +3686,7 @@
   "s9349": "Expressions",
   "s9350": "Nono change les yeux selon ce que fait le chat. Voici tous les visages qu’il peut faire.",
   "s9351": "A quelque chose à dire",
-  "s9352": "Pointez une expression, ou touchez-la, pour la voir. Suivre le système : immobile quand le système demande moins de mouvement. Complet la fait bouger quand même, et Réduit reste immobile.",
+  "s9352": "Pointez une expression, ou touchez-la, pour la voir. Suivre le système : immobile quand le système demande moins de mouvement. Complet la fait bouger quand même, et Réduit reste immobile.",
   "s9353": "Les instants",
   "s9354": "Nono cligne, s’endort, fait un clin d’œil et lit aussi tout seul. Il le fait quoi qu’il arrive dans la conversation.",
   "s9355": "Clignement",
@@ -3714,5 +3714,7 @@
   "s9377": "Agacé",
   "s9378": "Une longue réponse est arrivée, et le visage reste avec elle.",
   "s9379": "Une étape de la dernière réponse a échoué ou a été refusée.",
-  "s9380": "Le pointeur est sur Nono, ou sa bulle est ouverte."
+  "s9380": "Le pointeur est sur Nono, ou sa bulle est ouverte.",
+  "s9381": "{0} % · {1} · {2} tok/s",
+  "s9382": "Réflexion / écriture / outils"
 }

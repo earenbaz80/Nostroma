@@ -3714,5 +3714,7 @@
   "s9377": "Annoyed",
   "s9378": "A long answer has come, and the face sits with it.",
   "s9379": "A step in the last reply failed or was refused.",
-  "s9380": "The pointer is on Nono, or its tip is open."
+  "s9380": "The pointer is on Nono, or its tip is open.",
+  "s9381": "{0}% · {1} · {2} tok/s",
+  "s9382": "Thinking / writing / tool"
 }
