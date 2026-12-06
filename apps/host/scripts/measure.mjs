@@ -77,14 +77,57 @@ async function setSize(px) {
   }
 }
 
+/**
+ * The transcript the measure is read from.
+ *
+ * It used to be typed and then answered: "read the readme", and six seconds of
+ * waiting for a reply. That made a check about line length depend on an engine
+ * and on whatever length the model chose, so on a machine with no model it could
+ * only time out. The chat is seeded instead, and drawn by the same message
+ * component an answer is drawn with: the width and the prose are the whole
+ * subject of this check.
+ *
+ * It is written to the host, through the app's own transport and serialiser, and
+ * not into the browser's storage: as soon as the host holds chats of its own the
+ * app reads those and drops what the page had, so a chat seeded in localStorage
+ * disappears between two reloads — which is exactly what happened to the first
+ * version of this fixture.
+ */
+const CHAT_ID = 'measure-chat';
 async function prepareConversation() {
   await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1300);
-  await page.click('button.nav-new');
-  await page.waitForTimeout(300);
-  await page.fill('textarea', 'read the readme');
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(6500);
+  /* The app hydrates its chats from the host a moment after it starts; a chat
+     written while that read is still in flight is overwritten by the list it
+     brings back. The screen is waited for, then a pause. */
+  await page.waitForSelector('.chat__inner', { timeout: 15000 });
+  await page.waitForTimeout(1200);
+  const saved = await page.evaluate(async (id) => {
+    const [sync, persist] = await Promise.all([import('/src/lib/chat-sync.ts'), import('/src/lib/session-persist.ts')]);
+    const at = new Date().toISOString();
+    const answer = {
+      id: `${id}-answer`,
+      at,
+      role: 'assistant',
+      content: '## Reading\n\n' + 'A line of the answer, long enough to wrap, so the measure has something to read. '.repeat(6),
+    };
+    const session = { id, title: 'Measure', createdAt: at, updatedAt: at, messages: [answer], workspace: '' };
+    const transport = sync.createHttpTransport();
+    /* A chat left by an interrupted run is replaced rather than refused. */
+    const existing = await transport.get(id).catch(() => null);
+    await transport.put(id, persist.serializeSession(session), existing ? existing.rev : null);
+    return true;
+  }, CHAT_ID).catch((error) => String(error));
+  if (saved !== true) throw new Error(`the chat could not be written to the host: ${saved}`);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.st-msg--assistant .st-bubble p', { timeout: 15000 });
+}
+
+/** The chat above is the probe's own: it goes when the run does, pass or fail. */
+async function dropConversation() {
+  await page.evaluate(async (id) => {
+    const sync = await import('/src/lib/chat-sync.ts');
+    await sync.createHttpTransport().remove(id);
+  }, CHAT_ID).catch(() => { /* already gone, or the host went away */ });
 }
 
 const rows = [];
@@ -103,6 +146,7 @@ for (const size of [10, 16, 22]) {
   await page.waitForTimeout(400);
 }
 
+await dropConversation();
 await browser.close();
 
 let failures = 0;

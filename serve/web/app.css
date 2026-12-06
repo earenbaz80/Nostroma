@@ -10,6 +10,10 @@ main { flex: 1; min-height: 0; display: flex; }
 .small { font-size: var(--ns-fs-xs); }
 .card-title { font-weight: var(--ns-fw-bold); font-size: var(--ns-fs-base); color: var(--ns-ink); }
 .st-header { position: relative; z-index: 2; flex: none; }
+.st-pill__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ns-ink-muted); }
+.st-pill[data-state="generating"] .st-pill__dot { background: var(--ns-accent); box-shadow: 0 0 0 4px var(--ns-accent-tint); }
+.st-pill[data-state="reading"] .st-pill__dot { background: var(--ns-info); box-shadow: 0 0 0 4px var(--ns-info-tint); }
+.st-pill[data-state="queued"] .st-pill__dot { background: var(--ns-warn); }
 .st-header .st-tabs { margin-left: var(--ns-s-4); }
 #unload-btn { flex: none; height: 32px; padding: 0 12px; min-width: 7.75rem; }
 .st-header--clip #pill-text { display: none; }
@@ -90,6 +94,13 @@ main { flex: 1; min-height: 0; display: flex; }
 .badges { display: flex; gap: var(--ns-s-2); flex-wrap: wrap; }
 .badges .st-badge { opacity: .38; transition: opacity var(--ns-dur); }
 .badges .st-badge.on { opacity: 1; }
+/* The badge states and the header pill's dot are rendered only by this page (the app has
+   neither), so they live here rather than in the shared kit. This sheet loads after
+   components.css, so the cascade is the one the kit used to give them. */
+.st-badge--reading { background: var(--ns-info-tint); color: var(--ns-info-text); border-color: transparent; }
+.st-badge--generating { background: var(--ns-accent-tint); color: var(--ns-accent-text); border-color: transparent; }
+.st-badge--queued { background: var(--ns-warn-tint); color: var(--ns-warn-text); border-color: transparent; }
+.st-badge--error { background: var(--ns-danger-tint); color: var(--ns-danger-text); border-color: transparent; }
 .state-card__row { display: flex; justify-content: space-between; gap: var(--ns-s-4); font-size: var(--ns-fs-sm);
                    font-weight: var(--ns-fw-medium); font-variant-numeric: tabular-nums; }
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--ns-s-4); }

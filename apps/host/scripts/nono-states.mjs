@@ -62,6 +62,12 @@ export function measureNono(page) {
       /* The rim is the inset ring: no blur, a pixel of spread. The halo is the
          part that is not inset. */
       const rimPart = parts.find((part) => /\binset\b/.test(part) && shadowsOf(part)[2] === 0 && shadowsOf(part)[3] > 0);
+      /* The failed reply is the one state whose shape is not the eye: its two
+         crosses are the shape, and the rule turns the eye's rim off on purpose,
+         because a hairline around a square nobody can see would identify
+         nothing. So the boundary measured there is the cross itself, the
+         palette's red against the page, which is what a reader sees. */
+      const bar = tile.dataset.nonoState === 'oops' ? parse(getComputedStyle(eye, '::before').backgroundColor) : null;
       const glowPart = parts.find((part) => !/\binset\b/.test(part) && shadowsOf(part)[2] > 0);
       /* The colour comes first in the serialisation, and parse() (scripts/colour.mjs)
          reads every form Chrome prints for it: rgb, color(srgb ...) and the oklab
@@ -77,8 +83,10 @@ export function measureNono(page) {
         /* The eye's own fill, for context: white on the light page is 1.05:1 by
            design, which is why the rim is the thing that carries the shape. */
         fill: fill && ratio(fill, under),
-        rim: rim && fill ? ratio(over(rim, fill), under) : null,
-        rimKept: !!rimPart,
+        rim: bar && under ? ratio(bar.a < 1 ? over(bar, under) : bar, under) : rim && fill ? ratio(over(rim, fill), under) : null,
+        rimKept: !!rimPart || !!bar,
+        /* Which shape carries the boundary, so the report says what it measured. */
+        shape: bar ? 'cross' : 'rim',
         halo: !!glowPart,
         /* Reported, not enforced: a white glow on the cream page cannot reach
            any ratio, and it is not the thing that identifies the shape. */

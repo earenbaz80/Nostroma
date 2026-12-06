@@ -3716,5 +3716,11 @@
   "s9379": "Un paso de la última respuesta falló o fue rechazado.",
   "s9380": "El puntero está sobre Nono, o su burbuja está abierta.",
   "s9381": "{0}% · {1} · {2} tok/s",
-  "s9382": "Pensar / escribir / herramientas"
+  "s9382": "Pensar / escribir / herramientas",
+  "s9383": "Se resumen los mensajes antiguos.",
+  "s9384": "Archivos cambiados: {0}.",
+  "s9385": "Selecciona parte de una respuesta para citarla en tu próximo mensaje.",
+  "s9386": "Ramifica desde un mensaje para probar otra dirección y conservar esta.",
+  "s9387": "Pasa la auditoría general antes de commitear, para ver qué cambió.",
+  "s9389": "El contexto está casi lleno. /compact resume los mensajes antiguos."
 }
