@@ -3688,7 +3688,7 @@
   "s9351": "Tem algo a dizer",
   "s9352": "Aponte para uma expressão, ou toque nela, para a ver. Seguir o sistema: parada quando o sistema pede menos movimento. Completo a move mesmo assim, e Reduzido a deixa parada.",
   "s9353": "Os gestos",
-  "s9354": "Nono também pisca, dorme, pisca o olho e lê sozinho. Isso ele faz aconteça o que acontecer no chat.",
+  "s9354": "Nono também pisca, dorme, pisca o olho, lê e escreve sozinho. Isso ele faz aconteça o que acontecer no chat.",
   "s9355": "Piscar",
   "s9356": "As pálpebras fecham-se a cada poucos segundos enquanto nada mais acontece.",
   "s9357": "Sono",
@@ -3722,5 +3722,7 @@
   "s9385": "Selecione parte de uma resposta para citá-la na próxima mensagem.",
   "s9386": "Ramifique a partir de uma mensagem para tentar outro caminho e manter este.",
   "s9387": "Rode a auditoria geral antes de commitar, para ver o que mudou.",
-  "s9389": "O contexto está quase cheio. /compact resume as mensagens antigas."
+  "s9389": "O contexto está quase cheio. /compact resume as mensagens antigas.",
+  "s9390": "Escrevendo",
+  "s9391": "Um passo escreve um arquivo: os olhos se estreitam e um olho pisca duas vezes."
 }

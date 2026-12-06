@@ -589,6 +589,56 @@
 [data-motion='reduced'] .nono-settings__expression:hover .nono[data-wink] .nono__eye:last-child,
 [data-motion='reduced'] .nono-settings__expression[data-look] .nono[data-wink] .nono__eye:last-child { animation: none; }
 
+/* A file is being written: the pair narrows, as it does over a keyboard, and the
+   far eye ticks twice like a cursor. The attribute is the step's own state — the
+   call the model is still writing, or the call the person approved running — so
+   the gesture says what the chat is doing, not that it is busy. It is a state
+   and not a loop: one 600 ms tick at 18% and 58%, and the pose stays while the
+   step writes, which keeps the budget of one loop per region with the thought's
+   own turn. Its length is the choreography token the read uses — the whole tick
+   fits inside one breath. The selector names the mood as well, so the narrow pair wins over
+   the thought's crossing while a call is written and the eye ticks instead of
+   turning; `transform` on the eye is free (the look owns `translate`, a blink
+   owns `scale`, the pair owns `rotate`). */
+.nono[data-typing][data-mood] .nono__eyes { gap: 5px; }
+/* The narrow pose weighs what a mood's does and no more, so a blink still
+   closes the lids over it (its own rule is one part heavier) while the thought's
+   crossing, which weighs the same and came first, gives way. */
+.nono[data-typing] .nono__eye { scale: 1 .72; }
+/* The thought's turn is the only eye loop, and it steps aside here so the tick
+   is what the face does while it writes. */
+.nono[data-typing][data-mood] .nono__eye { animation: none; }
+.nono[data-typing][data-mood] .nono__eye:last-child { animation: nono-type var(--ns-t-choreo) var(--ns-ease) 1; }
+
+@keyframes nono-type {
+  0%, 40%, 100% { transform: none; }
+  18%, 58% { transform: translateX(1.5px); }
+}
+
+/* In the catalogue writing is a moment, like the read: the resting tile shows
+   the narrow pair and no tick, and pointing at it or tapping it ticks once. */
+.nono-settings__expression .nono[data-typing] .nono__eye:last-child { animation: none; }
+.nono-settings__expression:hover .nono[data-typing] .nono__eye:last-child,
+.nono-settings__expression[data-look] .nono[data-typing] .nono__eye:last-child {
+  animation: nono-type var(--ns-t-choreo) var(--ns-ease) 1;
+}
+
+/* The doors: the system setting, the app's switch on Reduced, and Quiet each
+   stop the tick. Full is the person's own answer and wins over the system's, so
+   the first door steps aside for it and the base rule plays. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .nono[data-typing][data-mood] .nono__eye:last-child,
+  :root:not([data-motion='full']) .nono-settings__expression:hover .nono[data-typing] .nono__eye:last-child,
+  :root:not([data-motion='full']) .nono-settings__expression[data-look] .nono[data-typing] .nono__eye:last-child {
+    animation: none;
+  }
+}
+
+[data-motion='reduced'] .nono[data-typing][data-mood] .nono__eye:last-child,
+[data-motion='reduced'] .nono-settings__expression:hover .nono[data-typing] .nono__eye:last-child,
+[data-motion='reduced'] .nono-settings__expression[data-look] .nono[data-typing] .nono__eye:last-child,
+.nono[data-quiet][data-typing][data-mood] .nono__eye:last-child { animation: none; }
+
 /* Quiet: the person asked Nono to stay still (Settings → Reading & focus). The
    face keeps the shape of the state it is in, but nothing travels, blinks or
    breathes; the tip's countdown, the cues and the drag work exactly as before. */
