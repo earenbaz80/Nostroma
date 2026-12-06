@@ -27,12 +27,13 @@ const OFFER = { label: 'Has something to say', hint: 'The halo when Nono has a t
  *  nothing else happens, a sleep after a while, and a wink when it is clicked or
  *  a copy is made. A record of the three keeps the catalogue honest about what
  *  the live Nono does (src/components/Nono.tsx). */
-type Moment = 'blink' | 'asleep' | 'wink' | 'read';
+type Moment = 'blink' | 'asleep' | 'wink' | 'read' | 'write';
 const MOMENTS: Record<Moment, { label: string; hint: string }> = {
   blink: { label: 'Blink', hint: 'The lids close once every few seconds while nothing else is happening.' },
   asleep: { label: 'Sleep', hint: "Nothing has happened for a while: the lids rest, the blink slows, and the z's drift up." },
   wink: { label: 'Wink', hint: 'A click on Nono, or a copy: one eye closes for a moment.' },
   read: { label: 'Read', hint: 'A file opens in the project: the pair reads down its first lines once.' },
+  write: { label: 'Writing', hint: 'A step writes a file: the pair narrows and one eye ticks twice.' },
 };
 
 /** The expressions whose only movement is the change into them: the stylesheet
@@ -88,7 +89,8 @@ function NonoPreview({ mood, offer = false, mark, moment, asked = 0 }: { mood: M
     data-blink={moment === 'blink' || undefined}
     data-asleep={moment === 'asleep' || undefined}
     data-wink={moment === 'wink' || undefined}
-    data-read={moment === 'read' || undefined} aria-hidden="true">
+    data-read={moment === 'read' || undefined}
+    data-typing={moment === 'write' || undefined} aria-hidden="true">
     {moment === 'asleep' ? <span className="nono__zzz" aria-hidden="true"><span>z</span><span>z</span><span>z</span></span> : null}
     <span className="nono__face">
       <span className="nono__eyes"><span className="nono__eye"/><span className="nono__eye"/></span>
@@ -178,7 +180,7 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
       </figure>
     </div>
     <h3 className="h4 nono-settings__title">{tr('The moments')}</h3>
-    <p className="small muted">{tr('Nono also blinks, sleeps, winks and reads on its own. These it makes, whatever the chat is doing.')}</p>
+    <p className="small muted">{tr('Nono also blinks, sleeps, winks, reads and writes on its own. These it makes, whatever the chat is doing.')}</p>
     <div className="nono-settings__expressions">
       {(Object.entries(MOMENTS) as [Moment, { label: string; hint: string }][]).map(([moment, words]) =>
         <figure className="nono-settings__expression" key={moment} onClick={(event) => lookOnce(event.currentTarget)}>

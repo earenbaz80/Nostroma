@@ -3688,7 +3688,7 @@
   "s9351": "Hat etwas zu sagen",
   "s9352": "Zeige auf einen Ausdruck oder tippe ihn an, um ihn zu sehen. „System folgen“: still, wenn das System weniger Bewegung verlangt. „Voll“ bewegt ihn auch dann, und „Verringert“ lässt ihn still.",
   "s9353": "Die Momente",
-  "s9354": "Nono blinzelt, schläft, zwinkert und liest auch von selbst. Das macht es unabhängig davon, was im Chat passiert.",
+  "s9354": "Nono blinzelt, schläft, zwinkert, liest und schreibt auch von selbst. Das macht es unabhängig davon, was im Chat passiert.",
   "s9355": "Blinzeln",
   "s9356": "Die Lider schließen sich alle paar Sekunden, während sonst nichts passiert.",
   "s9357": "Schlaf",
@@ -3722,5 +3722,7 @@
   "s9385": "Markiere einen Teil einer Antwort, um ihn in deiner nächsten Nachricht zu zitieren.",
   "s9386": "Verzweige von einer Nachricht, um eine andere Richtung zu probieren und diese zu behalten.",
   "s9387": "Führe vor dem Commit die allgemeine Prüfung aus, um zu sehen, was sich geändert hat.",
-  "s9389": "Der Kontext ist fast voll. /compact fasst die älteren Nachrichten zusammen."
+  "s9389": "Der Kontext ist fast voll. /compact fasst die älteren Nachrichten zusammen.",
+  "s9390": "Schreiben",
+  "s9391": "Ein Schritt schreibt eine Datei: Das Paar wird schmal und ein Auge tickt zweimal."
 }

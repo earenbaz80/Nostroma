@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, leanTilt, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, leanTilt, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, writesFiles } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
@@ -67,6 +67,7 @@ const entry = [
   "export const settle = PAIR_SETTLE;",
   "export const settles = pairSettles;",
   "export const mark = markFor;",
+  "export { writesFiles };",
   "export const situation = situationalTip;",
 ].join('\n');
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
@@ -95,7 +96,7 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { page, toolbar, look, shift, tilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, tilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, writesFiles } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -637,6 +638,43 @@ test('reading a file looks down its lines once, and the next one asks again', as
   assert.match(css, /:root\[data-motion='full'\] \.nono\[data-mood='thinking'\][^}]*animation-iteration-count: infinite !important;/, 'the breath keeps looping under Full');
   assert.match(app, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?:root\[data-motion='full'\] \.nono \{[^}]*--ns-t-choreo: 460ms;/, 'Full gives Nono the scale back');
   assert.doesNotMatch(app, /\[data-motion='full'\] \{[^}]*--ns-t-choreo: 460ms;/, 'and the rest of the app still follows the system');
+});
+
+test('a step that writes a file is read from the message, not from its words', () => {
+  assert.equal(writesFiles(null), false, 'no message, no writing');
+  assert.equal(writesFiles({}), false, 'an empty message writes nothing');
+  assert.equal(writesFiles({ drafts: [{ scope: 'read' }] }), false, 'a draft of a read is not a file being written');
+  assert.equal(writesFiles({ drafts: [{ scope: 'write' }] }), true, 'the model is writing the call for a file');
+  assert.equal(writesFiles({ drafts: [{ scope: undefined }] }), false, 'a draft with no scope says nothing');
+  assert.equal(writesFiles({ tools: [{ scope: 'write', state: 'running' }] }), true, 'the approved call writes');
+  assert.equal(writesFiles({ tools: [{ scope: 'write', state: 'proposed' }] }), false, 'a question is not the writing');
+  assert.equal(writesFiles({ tools: [{ scope: 'write', state: 'done' }] }), false, 'a finished call writes nothing');
+  assert.equal(writesFiles({ tools: [{ scope: 'shell', state: 'running' }] }), false, 'a command edits no file here');
+  assert.equal(writesFiles({ tools: [{ scope: 'read', state: 'running' }] }), false, 'a read is not a write');
+});
+
+test('a step writing a file narrows the pair and ticks the far eye twice', () => {
+  assert.doesNotMatch(page({}), /data-typing/, 'a face that writes nothing keeps its pose');
+  assert.match(page({ writing: true }), /data-typing/, 'the chat says a file is being written');
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  const tick = css.match(/\n\.nono\[data-typing\]\[data-mood\] \.nono__eye:last-child \{[^}]*\}/)?.[0] ?? '';
+  assert.match(tick, /animation: nono-type var\(--ns-t-choreo\) var\(--ns-ease\) 1;/, 'one tick, never a loop');
+  assert.match(css, /@keyframes nono-type \{[\s\S]*?18%, 58% \{ transform: translateX\(1\.5px\); \}/, 'the far eye ticks twice');
+  assert.match(css, /\.nono\[data-typing\] \.nono__eye \{ scale: 1 \.72; \}/, 'the pair narrows while it writes');
+  /* The thought's own loop is the one the budget counts, so writing has to
+     replace it rather than add another: the turn steps aside, and the eye's
+     tick is the only animation there. */
+  assert.match(css, /\.nono\[data-typing\]\[data-mood\] \.nono__eye \{ animation: none; \}/, 'the thought\u2019s turn steps aside while it writes');
+  /* A blink still closes the lids: its rule is one part heavier than the narrow
+     pose, so the face does not stop blinking while a file is written. */
+  assert.match(css, /:root \.nono\[data-blink\] \.nono__eye \{/, 'the blink keeps its own weight');
+  /* The catalogue tile is still, and its tick is what the pointer or a tap asks. */
+  assert.match(css, /\.nono-settings__expression \.nono\[data-typing\] \.nono__eye:last-child \{ animation: none; \}/, 'the resting tile ticks nothing');
+  assert.match(css, /\.nono-settings__expression\[data-look\] \.nono\[data-typing\] \.nono__eye:last-child \{\s*animation: nono-type var\(--ns-t-choreo\) var\(--ns-ease\) 1;/, 'a tap asks for it once');
+  /* The three doors: the system, the app's switch and Quiet. */
+  assert.match(css, /:root:not\(\[data-motion='full'\]\) \.nono\[data-typing\]\[data-mood\] \.nono__eye:last-child/, 'less motion silences the tick');
+  assert.match(css, /\[data-motion='reduced'\] \.nono\[data-typing\]\[data-mood\] \.nono__eye:last-child/, 'so does the app\u2019s switch');
+  assert.match(css, /\.nono\[data-quiet\]\[data-typing\]\[data-mood\] \.nono__eye:last-child \{ animation: none; \}/, 'and Quiet keeps the face still');
 });
 
 test('the thinking ring fills with how far the reply has come', () => {

@@ -435,6 +435,18 @@ export function toolWentWrong(message: { tools?: { state: string }[] } | undefin
   return !!message?.tools?.some((tool) => tool.state === 'error' || tool.state === 'denied');
 }
 
+/**
+ * Whether a step is writing a file: the model is still writing the call for one
+ * (a draft whose scope is `write`), or the call the person approved is running.
+ * A proposed call is the question, not the writing, so it is not here; neither
+ * is a read or a shell step, which have no file to type into.
+ */
+export function writesFiles(message: { drafts?: { scope?: string }[]; tools?: { scope: string; state: string }[] } | undefined | null): boolean {
+  return !!message && (message.drafts?.some((draft) => draft.scope === 'write')
+    || message.tools?.some((tool) => tool.scope === 'write' && tool.state === 'running')
+    || false);
+}
+
 /** The active workspace row, or the Workbench button when the sidebar is collapsed (that row is not rendered then). */
 export function projectAnchor(doc: Pick<Document, 'querySelector'> = document): Element | null {
   return doc.querySelector('.ws__row.is-active') ?? doc.querySelector('.chat-workbench-toggle');
@@ -534,7 +546,7 @@ type Drag = {
   next: { x: number; y: number };
 };
 
-export function Nono({ streaming = false, problem = false, away = false, done = false, progress = 0, read = 0, modelNotice = null, onCue }: {
+export function Nono({ streaming = false, problem = false, away = false, done = false, progress = 0, read = 0, writing = false, modelNotice = null, onCue }: {
   streaming?: boolean;
   /* How far the reply has come, 0 to 1: the thinking ring fills with it, so the
      face says how much of the answer is already here rather than only that one
@@ -543,6 +555,10 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   /* How many files have been read: each new number asks the pair to look down
      its lines once, and the face ends the turn on its own clock. */
   read?: number;
+  /* A step is writing a file: the pair narrows and the far eye ticks twice,
+     like a cursor, for as long as the step writes. The chat says it, because
+     the drafts and the running calls live in the store. */
+  writing?: boolean;
   problem?: boolean;
   /* The engine's own sentence while a model downloads or loads, or null. It is a
      prop because `useNative` is client-only (a fetch to the host, no server
@@ -1244,6 +1260,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     data-asleep={asleep || undefined}
     data-wink={wink || undefined}
     data-read={readTurn || undefined}
+    data-typing={writing || undefined}
     data-offer={!shown && cue?.action ? true : undefined}
     data-mark={mark ?? undefined}
     ref={root}

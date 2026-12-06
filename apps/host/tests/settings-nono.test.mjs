@@ -71,7 +71,7 @@ test('every moment Nono makes is in the catalogue and in the nine languages', ()
   };
   for (const [text, why] of [
     ['The moments', 'the group'],
-    ['Nono also blinks, sleeps, winks and reads on its own. These it makes, whatever the chat is doing.', 'the hint'],
+    ['Nono also blinks, sleeps, winks, reads and writes on its own. These it makes, whatever the chat is doing.', 'the hint'],
     ['Blink', 'the blink'],
     ['The lids close once every few seconds while nothing else is happening.', 'when it blinks'],
     ['Sleep', 'the sleep'],
@@ -80,6 +80,8 @@ test('every moment Nono makes is in the catalogue and in the nine languages', ()
     ['A click on Nono, or a copy: one eye closes for a moment.', 'when it winks'],
     ['Read', 'the read'],
     ['A file opens in the project: the pair reads down its first lines once.', 'when it reads'],
+    ['Writing', 'the writing'],
+    ['A step writes a file: the pair narrows and one eye ticks twice.', 'when it writes'],
   ]) {
     const id = idOf(text);
     for (const language of LANGUAGES) {
@@ -92,14 +94,15 @@ test('every moment Nono makes is in the catalogue and in the nine languages', ()
   assert.match(dialog, /moment === 'asleep'/, 'and the sleep');
   assert.match(dialog, /moment === 'wink'/, 'and the wink');
   assert.match(dialog, /moment === 'read'/, 'and the read');
+  assert.match(dialog, /moment === 'write'/, 'and the writing');
 });
 
 test('the two faces with something beside them draw the corner\'s own mark', () => {
   /* The catalogue is a catalogue of faces, and only two of them have something
      beside the face: the offer's bulb and the waiting face's question. They come
      from the corner's own rule (markFor in Nono.tsx) rather than a second list
-     written here, so the two cannot drift apart, and the ten other tiles draw
-     nothing — a reader scanning the grid is not told that every face has a
+     written here, so the two cannot drift apart, and the thirteen other tiles
+     draw nothing — a reader scanning the grid is not told that every face has a
      bubble. scripts/nono-gallery.mjs measures the two in the browser. */
   const dialog = src('components/NonoSettings.tsx');
   assert.match(dialog, /import \{ markFor, type Mood \} from '\.\/Nono';/, 'the dialogue takes the corner\'s rule');

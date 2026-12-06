@@ -38,8 +38,8 @@ import { requireChromium } from './browser.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 const VIEWPORT = { width: 1180, height: 1000 };
-/** The fourteen tiles the catalogue draws: nine moods, the offer and four moments. */
-const TILES = 14;
+/** The fifteen tiles the catalogue draws: nine moods, the offer and five moments. */
+const TILES = 15;
 const TILE = '.nono-settings__expression';
 /** The moods whose rule declares a loop. */
 const ANIMATED = ['thinking', 'oops'];
@@ -305,7 +305,7 @@ async function expectPoseOnly(page, state) {
 /** Read the whole catalogue and fail when any tile moves; returns the tiles. */
 async function expectStill(page, state) {
   const tiles = await readTiles(page);
-  /* Seven moods, the offer, and the three moments Nono makes on its own. */
+  /* Nine moods, the offer, and the five moments Nono makes on its own. */
   if (tiles.length !== TILES) fail(`the catalogue holds ${tiles.length} tiles ${state}, not ${TILES}`);
   for (const tile of tiles.filter((t) => t.moving.length)) fail(`"${tile.mood}" moves ${state}: ${tile.moving.join('; ')}`);
   return tiles;
@@ -319,8 +319,8 @@ async function expectStill(page, state) {
  * glass has to come out as a ring, the screw as a trapezoid, the question as
  * the type, and both have to be drawn inside their own tile and declare no
  * animation at all — a mark is a sign, never a gesture, so the catalogue is as
- * still with the two as without them. The ten other tiles draw nothing, which
- * is what a mark on every face would be told wrongly.
+ * still with the two as without them. The thirteen other tiles draw nothing,
+ * which is what a mark on every face would be told wrongly.
  */
 async function expectMarks(page, state) {
   const marks = await page.evaluate(() => [...document.querySelectorAll('.nono-settings__expression')].map((tile) => {
@@ -511,6 +511,36 @@ try {
       else console.log(`nono gallery: a read; the tile looks down once (${played.moving}) and is still after (${ended})`);
     }
   }
+  // Writing is a moment in the catalogue too: the resting tile shows the narrow
+  // pair and no tick, pointing at it ticks the far eye twice, and leaving it
+  // leaves nothing moving.
+  {
+    const tile = page.locator('.nono-settings__expression:has(.nono[data-typing])');
+    const writings = await tile.count();
+    if (writings !== 1) fail(`the catalogue holds ${writings} writing tiles, not 1`);
+    else {
+      const rest = await tile.evaluate((figure) => getComputedStyle(figure.querySelector('.nono__eye:last-child')).animationName);
+      await tile.hover();
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('.nono-settings__expression:has(.nono[data-typing]) .nono__eye:last-child')).animationName === 'nono-type', null, { timeout: 2000 }).catch(() => {});
+      const played = await tile.evaluate((figure) => {
+        const style = getComputedStyle(figure.querySelector('.nono__eye:last-child'));
+        return { name: style.animationName, count: style.animationIterationCount };
+      });
+      const ended = await tile.evaluate(async (figure) => {
+        const eye = figure.querySelector('.nono__eye:last-child');
+        const running = eye.getAnimations().filter((one) => one.animationName === 'nono-type');
+        await Promise.race([Promise.all(running.map((one) => one.finished)), new Promise((done) => setTimeout(done, 3000))]);
+        return getComputedStyle(eye).transform;
+      });
+      await page.mouse.move(0, 0);
+      await expectStill(page, 'after a write on the catalogue tile');
+      if (rest !== 'none') fail(`the resting writing tile declares ${rest}, so it ticks with nobody looking`);
+      else if (played.name !== 'nono-type') fail(`pointing at the writing tile plays ${played.name}, not nono-type`);
+      else if (played.count !== '1') fail(`the writing tile ticks ${played.count} times, not once`);
+      else if (ended !== 'none') fail(`the writing tile is left moving after its tick (${ended})`);
+      else console.log(`nono gallery: a write; the far eye ticks once (${played.count} iteration) and is still after (${ended})`);
+    }
+  }
   await page.close();
 
   // A file is read: the pair looks down its lines once, and once only — the
@@ -555,6 +585,45 @@ try {
     await reading.close();
   }
 
+  // A file is being written: the far eye ticks twice and then stops, on the
+  // chat's own face. The attribute is the step's state, so it stays while the
+  // step writes; the tick itself is one animation and the face is still after.
+  const writing = await browser.newPage({ viewport: VIEWPORT });
+  try {
+    await writing.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
+    await writing.waitForSelector('.nono__eyes');
+    const tick = await writing.evaluate(async () => {
+      const nono = document.querySelector('.nono');
+      if (!nono) return null;
+      const eye = nono.querySelector('.nono__eye:last-child');
+      nono.dataset.typing = '';
+      const style = getComputedStyle(eye);
+      const name = style.animationName, count = style.animationIterationCount;
+      const started = performance.now();
+      while (performance.now() - started < 2000) {
+        if (getComputedStyle(eye).transform !== 'none') break;
+        await new Promise((done) => requestAnimationFrame(done));
+      }
+      const moving = getComputedStyle(eye).transform;
+      const ended = await Promise.race([
+        Promise.all(eye.getAnimations().filter((one) => one.animationName === 'nono-type').map((one) => one.finished)).then(() => true),
+        new Promise((done) => setTimeout(() => done(false), 3000)),
+      ]);
+      const still = getComputedStyle(eye).transform;
+      nono.removeAttribute('data-typing');
+      return { name, count, moving, ended, still };
+    });
+    if (!tick) fail('the chat has no face, so the writing tick cannot be measured');
+    else if (tick.name !== 'nono-type') fail(`writing a file does not play nono-type, but ${tick.name}`);
+    else if (tick.count !== '1') fail(`writing a file ticks ${tick.count} times, not once`);
+    else if (tick.moving === 'none') fail(`the far eye does not tick while a file is written (${tick.moving})`);
+    else if (!tick.ended) fail('writing a file never ends its tick, so it would be a loop');
+    else if (tick.still !== 'none') fail(`the far eye is left moving after a file was written (${tick.still})`);
+    else console.log(`nono gallery: a file written; the far eye ticks once (${tick.moving}) and is still after (${tick.still})`);
+  } finally {
+    await writing.close();
+  }
+
   // The app's own Motion switch, with the system still allowing motion: the
   // stillness has to come from `data-motion='reduced'` by itself. Measured only
   // through the OS setting, the switch could stop working unnoticed.
@@ -573,6 +642,14 @@ try {
     if (read !== 'none') fail(`the read still moves with the app's Motion switch on reduced (${read})`);
     else console.log("nono gallery: with the app's Motion switch on reduced; the read tile is still");
   }
+  {
+    const tile = switched.locator('.nono-settings__expression:has(.nono[data-typing])');
+    await tile.hover();
+    const tick = await tile.evaluate((figure) => getComputedStyle(figure.querySelector('.nono__eye:last-child')).animationName);
+    await switched.mouse.move(0, 0);
+    if (tick !== 'none') fail(`the writing tile still ticks with the app's Motion switch on reduced (${tick})`);
+    else console.log("nono gallery: with the app's Motion switch on reduced; the writing tile is still");
+  }
   await expectPoseOnly(switched, "with the app's Motion switch on reduced");
   await switched.close();
 
@@ -582,6 +659,14 @@ try {
   await expectStill(reduced, 'with motion reduced');
   await pointMoods(reduced, false, 'with motion reduced');
   await expectPoseOnly(reduced, 'with motion reduced');
+  {
+    const tile = reduced.locator('.nono-settings__expression:has(.nono[data-typing])');
+    await tile.hover();
+    const tick = await tile.evaluate((figure) => getComputedStyle(figure.querySelector('.nono__eye:last-child')).animationName);
+    await reduced.mouse.move(0, 0);
+    if (tick !== 'none') fail(`the writing tile still ticks with motion reduced (${tick})`);
+    else console.log('nono gallery: with motion reduced; the writing tile is still');
+  }
   await reduced.close();
 
   // A tap on a touch screen: no pointer can rest on a tile there, so the tap

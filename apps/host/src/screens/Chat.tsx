@@ -7,7 +7,7 @@ import { lazyScreen } from '../lib/lazy-screen';
 import { measureFrame } from '../lib/overlay-place';
 import { timeSkipPrompt, timeSkipTabId, type TimeSkipRun } from '../lib/time-skip';
 import { ChatToolbar } from '../components/ChatToolbar';
-import { Nono, type CueAction } from '../components/Nono';
+import { Nono, type CueAction, writesFiles } from '../components/Nono';
 import { GeneralAudit } from '../components/GeneralAudit';
 import { Vitals } from '../components/Vitals';
 import { ChatModelPicker } from '../components/ChatModelPicker';
@@ -139,6 +139,8 @@ export function ChatScreen() {
        its own clock. The number rises with every file, so opening another one
        asks again, and the chat never keeps the turn's length. */
     const [filesRead, setFilesRead] = useState(0);
+    /* A step writes a file: the face narrows and ticks, the way a cursor does. */
+    const writingFiles = writesFiles(session?.messages.at(-1));
     const splitRef = useRef<HTMLDivElement>(null);
     const [splitWidth, setSplitWidth] = useState(0);
     const [previewFraction, setPreviewFraction] = useState(() => {
@@ -554,7 +556,7 @@ export function ChatScreen() {
             </div>
           </div>
           <div className="chatfoot">
-            <Nono streaming={streaming} away={awayFromBottom} read={filesRead} modelNotice={modelNotice} onCue={nonoAction}/>
+            <Nono streaming={streaming} away={awayFromBottom} read={filesRead} writing={writingFiles} modelNotice={modelNotice} onCue={nonoAction}/>
             <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}/>
           </div>
          </DropZone>
@@ -603,7 +605,7 @@ export function ChatScreen() {
           <div className="jumplatest-row">{tr(awayFromBottom ? (<button type="button" className="jumplatest" data-finished={justFinished || undefined} aria-label={tr("Scroll to the latest message")} title={tr("Scroll to the latest message")} onClick={() => scrollToLatest()}>
                 <Icon name="chevron" size={18}/></button>) : null)}</div>
           <div className="chatfoot">
-            <Nono streaming={streaming} problem={!!session?.messages.at(-1)?.error} away={awayFromBottom} done={justFinished} read={filesRead} modelNotice={modelNotice} onCue={nonoAction}/>
+            <Nono streaming={streaming} problem={!!session?.messages.at(-1)?.error} away={awayFromBottom} done={justFinished} read={filesRead} writing={writingFiles} modelNotice={modelNotice} onCue={nonoAction}/>
             <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}/>
           </div>
         </DropZone>
