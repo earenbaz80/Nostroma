@@ -3678,7 +3678,7 @@
   "s9341": "Du tippst, eine Nachricht ist angekommen oder du hast Wörter ausgewählt.",
   "s9342": "Gerade wird eine Antwort ausgegeben.",
   "s9343": "Nono braucht deine Antwort.",
-  "s9344": "Die letzte Antwort ist gerade zu Ende gegangen.",
+  "s9344": "Die letzte Antwort ist gerade zu Ende gegangen, und die Augen bilden ein Häkchen.",
   "s9345": "Der Zeiger ist auf Nono.",
   "s9346": "Die letzte Antwort ist fehlgeschlagen.",
   "s9347": "Der Halo, wenn Nono einen Tipp oder eine Frage hat.",
@@ -3686,7 +3686,7 @@
   "s9349": "Ausdrücke",
   "s9350": "Nono ändert seine Augen je nachdem, was der Chat gerade tut. Das sind alle Gesichter, die es machen kann.",
   "s9351": "Hat etwas zu sagen",
-  "s9352": "Zeige auf einen Ausdruck, um zu sehen, wie er sich bewegt. „System folgen“: still, wenn das System weniger Bewegung verlangt. „Voll“ bewegt ihn auch dann, und „Verringert“ lässt ihn still.",
+  "s9352": "Zeige auf einen Ausdruck oder tippe ihn an, um ihn zu sehen. „System folgen“: still, wenn das System weniger Bewegung verlangt. „Voll“ bewegt ihn auch dann, und „Verringert“ lässt ihn still.",
   "s9353": "Die Momente",
   "s9354": "Nono blinzelt, schläft, zwinkert und liest auch von selbst. Das macht es unabhängig davon, was im Chat passiert.",
   "s9355": "Blinzeln",
@@ -3706,5 +3706,13 @@
   "s9369": "Der Agent liest AGENTS.md und CLAUDE.md aus dem Projektordner, bis zu 64 KB. Er liest sie nur in diesem Ordner, nie in einem Chat außerhalb eines Projekts.",
   "s9370": "Nach einer Änderung die Prüfungen des Projekts ausführen",
   "s9371": "Nachdem der Assistent eine Datei geändert hat, führt er die Prüfungen aus, die dein Projekt schon festlegt. Aus, bis du es einschaltest.",
-  "s9372": "Eine Datei öffnet sich im Projekt: das Paar liest einmal die ersten Zeilen."
+  "s9372": "Eine Datei öffnet sich im Projekt: das Paar liest einmal die ersten Zeilen.",
+  "s9373": "Neugierig",
+  "s9374": "Freudig",
+  "s9375": "Hoppla",
+  "s9376": "Traurig",
+  "s9377": "Verärgert",
+  "s9378": "Eine lange Antwort ist gekommen, und das Gesicht bleibt dabei.",
+  "s9379": "Ein Schritt der letzten Antwort ist fehlgeschlagen oder wurde abgelehnt.",
+  "s9380": "Der Zeiger ist auf Nono, oder seine Sprechblase ist offen."
 }

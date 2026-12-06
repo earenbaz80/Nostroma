@@ -3678,7 +3678,7 @@
   "s9341": "Vous tapez, un message est arrivé ou vous avez sélectionné des mots.",
   "s9342": "Une réponse est en cours de génération.",
   "s9343": "Nono attend votre réponse.",
-  "s9344": "La dernière réponse vient de se terminer.",
+  "s9344": "La dernière réponse vient de se terminer, et les yeux forment une coche.",
   "s9345": "Le pointeur est sur Nono.",
   "s9346": "La dernière réponse a échoué.",
   "s9347": "Le halo quand Nono a un conseil ou une question.",
@@ -3686,7 +3686,7 @@
   "s9349": "Expressions",
   "s9350": "Nono change les yeux selon ce que fait le chat. Voici tous les visages qu’il peut faire.",
   "s9351": "A quelque chose à dire",
-  "s9352": "Pointez une expression pour la voir bouger. Suivre le système : immobile quand le système demande moins de mouvement. Complet la fait bouger quand même, et Réduit reste immobile.",
+  "s9352": "Pointez une expression, ou touchez-la, pour la voir. Suivre le système : immobile quand le système demande moins de mouvement. Complet la fait bouger quand même, et Réduit reste immobile.",
   "s9353": "Les instants",
   "s9354": "Nono cligne, s’endort, fait un clin d’œil et lit aussi tout seul. Il le fait quoi qu’il arrive dans la conversation.",
   "s9355": "Clignement",
@@ -3706,5 +3706,13 @@
   "s9369": "L’assistant lit AGENTS.md et CLAUDE.md dans le dossier du projet, jusqu’à 64 Ko. Il ne les lit que dans ce dossier, jamais dans un chat hors d’un projet.",
   "s9370": "Exécuter les vérifications du projet après une modification",
   "s9371": "Après que l’assistant a modifié un fichier, il exécute les vérifications que ton projet définit déjà. Désactivé tant que tu ne l’actives pas.",
-  "s9372": "Un fichier s’ouvre dans le projet : le couple parcourt une fois ses premières lignes."
+  "s9372": "Un fichier s’ouvre dans le projet : le couple parcourt une fois ses premières lignes.",
+  "s9373": "Curieux",
+  "s9374": "Joyeux",
+  "s9375": "Oups",
+  "s9376": "Triste",
+  "s9377": "Agacé",
+  "s9378": "Une longue réponse est arrivée, et le visage reste avec elle.",
+  "s9379": "Une étape de la dernière réponse a échoué ou a été refusée.",
+  "s9380": "Le pointeur est sur Nono, ou sa bulle est ouverte."
 }

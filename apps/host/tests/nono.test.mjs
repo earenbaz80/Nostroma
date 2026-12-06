@@ -705,7 +705,7 @@ test('every line of the Nono settings is translated, and the pointer tip has its
   /* The section keeps the key it already had, and the pointer tip is its own
      line: the sentence that was translated is not extended in place. */
   assert.match(tsx, /tr\('Nono changes its eyes with what the chat is doing\. This is every face it can make\.'\)/, 'the section keeps its key');
-  assert.match(tsx, /tr\('Point at an expression to see it move\. Follow system: still when the system asks for less motion\. Full moves it even then, and Reduced keeps it still\.'\)/, 'and the pointer tip is its own line, saying what each motion mode plays');
+  assert.match(tsx, /tr\('Point at an expression, or tap it, to see it\. Follow system: still when the system asks for less motion\. Full moves it even then, and Reduced keeps it still\.'\)/, 'and the pointer tip is its own line, saying what each motion mode plays');
 });
 
 test('the settings catalogue moves the expression the pointer is on, and no other', () => {

@@ -3678,7 +3678,7 @@
   "s9341": "You are typing, a message arrived, or you picked words.",
   "s9342": "An answer is streaming.",
   "s9343": "Nono needs your answer.",
-  "s9344": "The last answer just ended.",
+  "s9344": "The last answer just ended, and the eyes make a check.",
   "s9345": "The pointer is on Nono.",
   "s9346": "The last reply failed.",
   "s9347": "The halo when Nono has a tip or a question.",
@@ -3686,7 +3686,7 @@
   "s9349": "Expressions",
   "s9350": "Nono changes its eyes with what the chat is doing. This is every face it can make.",
   "s9351": "Has something to say",
-  "s9352": "Point at an expression to see it move. Follow system: still when the system asks for less motion. Full moves it even then, and Reduced keeps it still.",
+  "s9352": "Point at an expression, or tap it, to see it. Follow system: still when the system asks for less motion. Full moves it even then, and Reduced keeps it still.",
   "s9353": "The moments",
   "s9354": "Nono also blinks, sleeps, winks and reads on its own. These it makes, whatever the chat is doing.",
   "s9355": "Blink",
@@ -3706,5 +3706,13 @@
   "s9369": "The assistant reads AGENTS.md and CLAUDE.md from the project folder, up to 64 KB. It reads them only in that folder, never in a chat outside a project.",
   "s9370": "Run the project’s checks after an edit",
   "s9371": "After the assistant changes a file, run the checks your project already defines. Off unless you turn it on.",
-  "s9372": "A file opens in the project: the pair reads down its first lines once."
+  "s9372": "A file opens in the project: the pair reads down its first lines once.",
+  "s9373": "Curious",
+  "s9374": "Happy",
+  "s9375": "Oops",
+  "s9376": "Sad",
+  "s9377": "Annoyed",
+  "s9378": "A long answer has come, and the face sits with it.",
+  "s9379": "A step in the last reply failed or was refused.",
+  "s9380": "The pointer is on Nono, or its tip is open."
 }
