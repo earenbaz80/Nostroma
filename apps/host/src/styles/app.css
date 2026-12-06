@@ -3649,7 +3649,7 @@ html[data-motion='reduced'] .loop-dots__run {
   position: fixed;
   z-index: 72;
   min-width: 300px;
-  padding: 14px 16px;
+  padding: 12px 16px;
   background: var(--ns-material-tint-strong);
   -webkit-backdrop-filter: var(--ns-material-regular);
   backdrop-filter: var(--ns-material-regular);
@@ -3663,7 +3663,7 @@ html[data-motion='reduced'] .loop-dots__run {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding-bottom: 11px;
+  padding-bottom: 9px;
   margin-bottom: 4px;
   border-bottom: 1px solid var(--ns-line-soft);
   font-size: var(--ns-fs-md);
@@ -3673,7 +3673,7 @@ html[data-motion='reduced'] .loop-dots__run {
 /* One popover holds the three readings that used to be three chips, so each
    keeps its own block under a small heading. */
 .telepop__section + .telepop__section {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 /* Tighter rows inside the sections, so the one popover fits a low window without
    scrolling; the rows of the other popovers keep their own room. */
@@ -3686,13 +3686,41 @@ html[data-motion='reduced'] .loop-dots__run {
 .telepop__section .telepop__value {
   white-space: nowrap;
 }
+.telepop__section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 2px;
+}
 .telepop__section-title {
-  margin: 0 0 2px;
+  margin: 0;
   color: var(--ns-ink-muted);
   font-size: var(--ns-fs-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+/* The compaction button rides in the Context heading, so a nearly full window
+   adds no line to the popover. */
+.telepop__compact {
+  /* The padding widens what the pointer can hit; the negative margin keeps the
+     heading row at its height, which is the whole point of putting it here. */
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border: 0;
+  background: transparent;
+  color: var(--ns-accent);
+  font: 600 var(--ns-fs-xs) var(--ns-font);
+  cursor: pointer;
+}
+.telepop__compact:hover,
+.telepop__compact:focus-visible {
+  text-decoration: underline;
+}
+.telepop__note {
+  margin: 4px 0 0;
+  line-height: 1.45;
 }
 .telepop__row {
   display: flex;
@@ -3707,16 +3735,6 @@ html[data-motion='reduced'] .loop-dots__run {
   align-items: center;
   gap: 8px;
   color: var(--ns-ink-muted);
-}
-.telepop__action {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  margin-top: 10px;
-}
-.telepop__action p {
-  margin: 0;
 }
 .telepop__value {
   color: var(--ns-ink);
@@ -6351,7 +6369,7 @@ button.menu__item:disabled { opacity: .5; cursor: default; }
 .anchored-popover { min-width: 0; max-height: calc(100dvh - 24px); overflow: auto; }
 .anchored-popover .telepop__head { justify-content: space-between; }
 .popover-note { margin: 12px 0 0; line-height: 1.6; }
-.context-meter { height: 6px; margin: 8px 0 14px; background: var(--ns-surface-2); border-radius: 999px; overflow: hidden; }
+.context-meter { height: 6px; margin: 6px 0 10px; background: var(--ns-surface-2); border-radius: 999px; overflow: hidden; }
 .context-meter > span { display: block; height: 100%; background: var(--ns-accent); border-radius: inherit; }
 .telemetry { display: flex; justify-content: center; align-items: center; gap: 4px; min-height: 30px; flex-wrap: wrap; }
 .telemetry__chip { white-space: nowrap; }

@@ -1,6 +1,5 @@
 import { tr } from '../lib/i18n';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Btn } from './ui';
 import { contextTokens } from '../lib/experience';
 import { ContextRing } from './ContextRing';
 import { SubagentsButton } from './SubagentsButton';
@@ -37,11 +36,13 @@ function Row({ label, value }: {
     label: string;
     value: ReactNode;
 }) { return <div className="telepop__row"><span className="telepop__label">{tr(label)}</span><span className="telepop__value num">{tr(value)}</span></div>; }
-/** One heading of the single popover: the three readings used to be three chips, and keep their own blocks here. */
-function Section({ title, children }: {
+/** One heading of the single popover: the three readings used to be three chips, and keep their own blocks here.
+    `action` sits at the end of the heading, so a button costs the section no extra line. */
+function Section({ title, action, children }: {
     title: string;
+    action?: ReactNode;
     children: ReactNode;
-}) { return <section className="telepop__section"><p className="telepop__section-title">{tr(title)}</p>{tr(children)}</section>; }
+}) { return <section className="telepop__section"><div className="telepop__section-head"><p className="telepop__section-title">{tr(title)}</p>{tr(action)}</div>{tr(children)}</section>; }
 export function ChatTelemetry({ session }: {
     session: Session | null;
 }) {
@@ -77,11 +78,11 @@ export function ChatTelemetry({ session }: {
     return <div className="telemetry xs muted" aria-label={tr("Chat statistics")}>
     <SubagentsButton session={session}/>
     <Chip name="usage" visual={<ContextRing percent={m.pct}/>} label={label} live={live} title={tr("Chat statistics")}>
-      <Section title={tr("Context")}>
+      <Section title={tr("Context")} action={m.pct !== null && m.pct >= 75 && !m.streaming ? <button type="button" className="telepop__compact" title={tr("Older messages are summarised; the newest ones stay as they are.")} onClick={() => void sendMessage('/compact')}>{tr("Compact conversation")}</button> : null}>
         <div className="context-meter" role="meter" aria-label={tr("Context window used")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={m.pct ?? undefined}><span style={{ width: `${m.pct ?? 0}%` }}/></div>
         <Row label={tr("Current context")} value={<Num value={m.used} format={compactTokens}/>}/>
         <Row label={tr("Context limit")} value={<Num value={m.max} format={compactTokens}/>}/>
-        {m.pct !== null && m.pct >= 75 && !m.streaming ? <div className="telepop__action"><Btn size="sm" onClick={() => void sendMessage('/compact')}>{tr("Compact conversation")}</Btn><p className="xs muted">{tr("Older messages are summarised; the newest ones stay as they are.")}</p></div> : null}
+        {m.pct !== null && m.pct >= 75 && !m.streaming ? <p className="xs muted telepop__note">{tr("Older messages are summarised.")}</p> : null}
       </Section>
       <Section title={tr("Token usage")}>
         <Row label={tr("Input tokens")} value={<Num value={m.input} format={compactTokens}/>}/>
