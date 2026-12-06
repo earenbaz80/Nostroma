@@ -62,6 +62,22 @@ test('every label and hint of the catalogue has a key, in the nine languages', (
   }
 });
 
+test('the offer hint names the bulb beside the halo, in the nine languages', () => {
+  /* The tile draws two things: the halo around the pair and the bulb in the
+     corner. The hint named only the halo, so the little bulb had no word. */
+  const dialog = src('components/NonoSettings.tsx');
+  const offer = /const OFFER = \{ label: '([^']*)', hint: '([^']*)' \}/.exec(dialog);
+  assert.ok(offer, 'the offer tile has its words');
+  assert.match(offer[2], /\bhalo\b.*\bbulb\b/, 'the hint names the halo and the bulb beside it');
+  const english = JSON.parse(src('locales/en.json'));
+  const ids = Object.entries(english).filter(([, value]) => value === offer[2]).map(([id]) => id);
+  assert.equal(ids.length, 1, 'the hint has one key');
+  for (const language of LANGUAGES) {
+    const catalog = JSON.parse(src(`locales/${language}.json`));
+    assert.ok(catalog[ids[0]] && catalog[ids[0]] !== '', `the hint is translated in ${language}`);
+  }
+});
+
 test('every moment Nono makes is in the catalogue and in the nine languages', () => {
   const english = JSON.parse(src('locales/en.json'));
   const idOf = text => {
