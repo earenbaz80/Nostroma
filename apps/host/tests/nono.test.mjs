@@ -128,6 +128,7 @@ test('the mark is a bulb for words and a question mark for an answer, in the ink
   const rules = css.slice(css.indexOf('.nono__mark {'), css.indexOf('.nono__tip {'));
   assert.match(rules, /display: none;/, 'a face with nothing to say draws nothing beside it');
   assert.match(rules, /\.nono\[data-mark='say'\] \.nono__mark::before \{[\s\S]*?mask: radial-gradient\(closest-side, transparent/, 'the glass is a ring cut with a mask, since the app zeroes every radius');
+  assert.match(rules, /\.nono\[data-mark='say'\] \.nono__mark::before \{[\s\S]*?clip-path: circle\(closest-side at 50% 50%\);/, 'the glass is a disc, so the square corners stop reading as a padlock');
   assert.match(rules, /\.nono\[data-mark='say'\] \.nono__mark::after \{[\s\S]*?clip-path: polygon/, 'and the screw base is a trapezoid under it');
   assert.match(rules, /\.nono\[data-mark='ask'\] \.nono__mark::before \{\s*content: '\?';/, 'the question is the type the interface already sets, so no language needs a key');
   assert.match(rules, /color: var\(--ns-ink\);/, 'the mark is the ink the rim already uses, with no colour of its own');
