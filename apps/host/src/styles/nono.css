@@ -370,9 +370,23 @@
 .nono[data-mood='waiting'] .nono__eye:first-child { scale: 1 1.15; }
 .nono[data-mood='waiting'] .nono__eye:last-child { scale: 1 .45; }
 
-/* A Mission finished: both eyes open wide and close together, one bright look. */
-.nono[data-mood='done'] .nono__eyes { gap: 5px; }
-.nono[data-mood='done'] .nono__eye { scale: 1 1.06; }
+/* The last answer came and all is well: the two eyes turn into the two strokes
+   of a check, each rotated a quarter past upright and meeting at the bottom, and
+   painted in the green of success. The rotation is the eye's own (`rotate`), so
+   the pair stays where it is and the strokes meet in the middle; the turn is
+   carried by the base's `rotate` transition, which is what makes the eyes
+   arrive at the sign instead of being it. The green is `--nono-done`, a token
+   of its own: measured against the page it is 3.86:1 on the light CRT cream
+   (#f3e8d2) and 4.49:1 on the kit's #f9fafb, 10.40:1 and 9.86:1 on the dark
+   pages, so the sign reads on all four without the rim carrying it alone. */
+.nono[data-mood='done'] .nono__eyes { gap: 0; }
+.nono[data-mood='done'] .nono__eye {
+  scale: 1 1.06;
+  background: var(--nono-done, var(--ns-accent));
+  clip-path: inset(0 round 2px);
+}
+.nono[data-mood='done'] .nono__eye:first-child { rotate: 45deg; }
+.nono[data-mood='done'] .nono__eye:last-child { rotate: -45deg; }
 
 /* The last reply failed: the two eyes turn into two red crosses that breathe,
    the one expression that is not made of the accent colour. Each cross is drawn

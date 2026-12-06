@@ -124,6 +124,9 @@
      deep teal, which read as a night sky. Measured over the page #f3e8d2:
      2.51:1, with the eye's rim keeping the edge (3.37:1, scripts/contrast.mjs). */
   --nono-happy: #0f97ff;
+  /* Nono's check stays the success green here too, not the amber accent:
+     measured over the page #f3e8d2, 3.86:1. */
+  --nono-done: #12854a;
   --ns-warn: #7a5200;   --ns-warn-tint: #f7e7c3;   --ns-warn-text: #6b4600;
   --ns-danger: #9c2230; --ns-danger-tint: #f7dcd9; --ns-danger-text: #871c28;
 
@@ -177,6 +180,8 @@
   --ns-info-text: #9ae9ff;
   /* Measured over the page #0b0803: 12:1, the rim keeping the edge. */
   --nono-happy: #5ad7ff;
+  /* Measured over the page #0b0803: 10.40:1. */
+  --nono-done: #34d399;
   --ns-warn: #ffe14d;   --ns-warn-tint: rgba(255, 225, 77, 0.13);  --ns-warn-text: #ffe98f;
   --ns-danger: #ff5a5a; --ns-danger-tint: rgba(255, 90, 90, 0.13); --ns-danger-text: #ff9a9a;
 

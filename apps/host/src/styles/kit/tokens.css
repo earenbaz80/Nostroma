@@ -63,6 +63,10 @@
      (#f9fafb here, #0e1113 below): 2.92:1 light and 7.49:1 dark, with the
      eye's rim keeping the edge at 3:1 (scripts/contrast.mjs). */
   --nono-happy:#0f97ff;
+  /* Nono's check, when the last answer came and all is well: the success green
+     on both themes. Measured over the page (#f9fafb here, #0e1113 below):
+     4.49:1 light and 9.86:1 dark. */
+  --nono-done:#12854a;
   --ns-warn:#e39b0b;     --ns-warn-tint:#fff6e0;    --ns-warn-text:#8a5a00;   /* (derived) */
   --ns-danger:#e0283f;   --ns-danger-tint:#fdecee;  --ns-danger-text:#b01a2e; /* (derived) */
 
@@ -95,6 +99,7 @@
 
   --ns-info:#3aa9ff;     --ns-info-tint:rgba(58,169,255,.12);  --ns-info-text:#7cc4ff;
   --nono-happy:#3aa9ff;
+  --nono-done:#34d399;
   --ns-warn:#f5b53d;     --ns-warn-tint:rgba(245,181,61,.12);  --ns-warn-text:#f8c96a;
   --ns-danger:#ff5a6e;   --ns-danger-tint:rgba(255,90,110,.12);--ns-danger-text:#ff8a98;
 
