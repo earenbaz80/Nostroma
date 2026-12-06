@@ -22,6 +22,7 @@ import { createAgentBridge, plainTurnFailure } from './agent/agent-bridge.mjs';
 import { prepareFirstRunRoute } from './agent/first-run-route.mjs';
 import { mcpSkippedNotices } from './agent/profile.mjs';
 import { createAgentTools } from './agent/tools-settings.mjs';
+import { projectInstructions } from './agent/project-instructions.mjs';
 import { probeMcpServer, probeSearchKey } from './agent/tools-probe.mjs';
 import { lookup as lookupMcpServer } from './mcp-directory.mjs';
 import { withPlainStatus } from './agent/status.mjs';
@@ -2628,6 +2629,14 @@ async function api(req, res, path, method, url) {
   if (path === '/api/mcp/directory' && method === 'GET') {
     try { return json(res, 200, await lookupMcpServer(url.searchParams.get('url') ?? '')); }
     catch (error) { return json(res, 400, { error: error.message }); }
+  }
+  /* What Settings -> Tools says beside the project-instructions switch: the
+     AGENTS.md and CLAUDE.md the chat's project has, and how much of each the
+     agent reads. Only sizes are read, and only in a workspace the host knows. */
+  if (path === '/api/agent/instructions' && method === 'GET') {
+    const id = new URL(req.url, 'http://x').searchParams.get('workspace') ?? '';
+    const workspace = workspaces.find(w => w.id === id) ?? null;
+    return json(res, 200, projectInstructions(workspace?.path ?? null));
   }
   if (path === '/api/agent/tools' && method === 'GET') return json(res, 200, agentTools.view());
   if (path === '/api/agent/tools' && method === 'PUT') {
