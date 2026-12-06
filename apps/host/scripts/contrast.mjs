@@ -28,11 +28,31 @@ import { NONO_THEMES, measureNono, openNonoStage } from './nono-states.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 
+/** A host state with one model loading. A machine without an engine always
+ *  answers `available:false`, so Monitor would never draw this phase; the answer
+ *  is served to the page instead. The app's own store, screen and cascade draw
+ *  it, which is the point of the row: it measures the badge a person sees while
+ *  a model starts, not a copy of its markup. */
+const LOADING_NATIVE = {
+  available: true,
+  repo: '',
+  summary: '',
+  error: null,
+  hardware: null,
+  catalog: null,
+  installed: null,
+  jobs: [],
+  instances: [{
+    id: 'contrast-loading', apiModelId: 'contrast', model: 'Qwen3.8-Flash-Next', label: 'Qwen3.8-Flash-Next',
+    port: 8791, gpus: [], status: 'loading', phase: 'loading', loadedAt: new Date().toISOString(), error: null, metrics: null,
+  }],
+};
+
 /** Rows the probe must actually measure. A row whose selector found nothing used
  *  to be dropped by the filter below, and a dropped row reads like a pass: with
  *  no engine the pill never renders, so that pair was never checked. Now it
  *  fails and says why. */
-const REQUIRED = new Set(['accent pill', 'monitor badge', 'monitor reading badge', 'monitor queued badge', 'monitor error badge']);
+const REQUIRED = new Set(['accent pill', 'monitor badge', 'monitor loading badge', 'monitor reading badge', 'monitor queued badge', 'monitor error badge']);
 
 const executablePath = requireChromium();
 
@@ -42,7 +62,7 @@ if (!executablePath) {
 }
 
 /** Runs in the page. Kept as a string so it can be injected verbatim. */
-const PROBE = () => {
+const PROBE = (only) => {
   /* The colour maths is installed by scripts/colour.mjs (installColour), so
      this probe cannot carry a second, drifting copy of it. */
   const { parse, over, ratio } = window.nostromaColour;
@@ -90,7 +110,7 @@ const PROBE = () => {
        below (`.st-badge[data-phase]`, painted by monitor.css), which is not
        that class and not a pill. */
     probe('accent pill', '.st-pill--accent', 13),
-    /* The one status the host always shows: Monitor draws it on `#/monitor`, in
+    /* The status the screen shows at rest: Monitor draws it on `#/monitor`, in
        every theme, and monitor.css tints it from `data-phase`. It is probed on
        the real screen so the row measures the cascade the app paints, not a
        copy. Without an engine the phase is `idle`, the accent tint; reading,
@@ -101,14 +121,17 @@ const PROBE = () => {
        queued and error exist only while a request runs, and a machine with no
        engine would never measure them. The stage mounts each phase with the
        screen's own markup on the same card; every phase is `data-active` in its
-       own row, because the screen dims the ones that are not. */
+       own row, because the screen dims the ones that are not. `loading` is not
+       here: the screen can be handed a state with a model loading (see
+       `monitor-loading`), so it is measured live like `idle`. */
     probe('monitor reading badge', '.monitor-state__badges [data-phase="reading"][data-active="true"]'),
     probe('monitor queued badge', '.monitor-state__badges [data-phase="queued"][data-active="true"]'),
     probe('monitor error badge', '.monitor-state__badges [data-phase="error"][data-active="true"]'),
-    /* `loading` has no tint in monitor.css: it keeps the kit's base badge, so the
-       row reports the grey without turning a colour the screen never chose into
-       a failure. */
-    probe('monitor loading badge', '.monitor-state__badges [data-phase="loading"][data-active="true"]', undefined, true),
+    /* A model start: `loading` has no tint in monitor.css, so the badge keeps the
+       kit's base badge, and that base paint is what this row holds at 4.5:1. It
+       is measured on the real screen with the host's answer seeded, because no
+       engine on a test machine ever reports this phase. */
+    probe('monitor loading badge', '.monitor-state__badges [data-phase="loading"][data-active="true"]'),
     probe('table header', '.st-table th', 11),
     probe('mono code', '.mono', 13),
     /* The file preview is the dock's Files pane: `.filepreview__body` belonged to
@@ -118,7 +141,10 @@ const PROBE = () => {
     /* The accent-filled surfaces in dark mode are the same two elements as
        `primary button` and `user bubble` above: probing them again under another
        label printed the same number twice. */
-  ].filter(Boolean);
+  /* A view that exists for one row measures only that row: the seeded loading
+     view also matches `monitor badge`, and printing the same element twice
+     under two names is how a duplicate used to hide here. */
+  ].filter(Boolean).filter(r => !only || only.includes(r.label));
 };
 
 /**
@@ -251,8 +277,14 @@ const dropMade = async () => {
 };
 if (!FILE_WORKSPACE) console.log(`\nthe host would not take a workspace for the file preview: ${madeSaved?.error ?? madeAnswer.status}`);
 
-async function measure(theme, hoverSelector, view) {
+async function measure(theme, hoverSelector, view, only = null) {
   const page = await browser.newPage({ viewport: { width: 1512, height: 1110 } });
+  if (view === 'monitor-loading') {
+    /* The host's answer is seeded, and its event stream muted so an engine
+       running on the machine cannot push a different phase over the seeded one. */
+    await page.route('**/api/native**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LOADING_NATIVE) }));
+    await page.route('**/api/events**', route => route.fulfill({ status: 200, contentType: 'text/event-stream', body: '' }));
+  }
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await applyTheme(page, theme);
@@ -277,6 +309,13 @@ async function measure(theme, hoverSelector, view) {
     await page.goto(`${BASE}/#/monitor`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.monitor-state__badges .st-badge', { timeout: 20000 });
     await page.waitForTimeout(600);
+  }
+  if (view === 'monitor-loading') {
+    /* A model loading, on the screen that draws it: the state is the host's
+       answer, the markup and the colours are the app's. */
+    await page.goto(`${BASE}/#/monitor`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.monitor-state__badges .st-badge[data-phase="loading"]', { timeout: 20000 });
+    await page.waitForTimeout(400);
   }
   if (view === 'monitor-badges') {
     /* The three phases the live screen cannot show without a request: the stage
@@ -323,7 +362,7 @@ async function measure(theme, hoverSelector, view) {
     await page.waitForTimeout(250);
   }
   await installColour(page);
-  const results = await page.evaluate(PROBE);
+  const results = await page.evaluate(PROBE, only);
   await page.close();
   return { results, errors };
 }
@@ -333,9 +372,9 @@ async function measure(theme, hoverSelector, view) {
  *  there, and sending a conversation per skin would triple the run without
  *  adding a pairing. */
 const RUNS = [
-  { name: 'light', theme: 'light', views: ['chrome', 'models', 'monitor', 'monitor-badges', 'conversation', 'files', 'pills'] },
-  { name: 'dark', theme: 'dark', views: ['chrome', 'models', 'monitor', 'monitor-badges', 'conversation', 'files', 'pills'] },
-  ...['matrix', 'solarized', 'commander', 'eink'].map(theme => ({ name: theme, theme, views: ['chrome', 'models', 'monitor', 'monitor-badges', 'pills'] })),
+  { name: 'light', theme: 'light', views: ['chrome', 'models', 'monitor', 'monitor-loading', 'monitor-badges', 'conversation', 'files', 'pills'] },
+  { name: 'dark', theme: 'dark', views: ['chrome', 'models', 'monitor', 'monitor-loading', 'monitor-badges', 'conversation', 'files', 'pills'] },
+  ...['matrix', 'solarized', 'commander', 'eink'].map(theme => ({ name: theme, theme, views: ['chrome', 'models', 'monitor', 'monitor-loading', 'monitor-badges', 'pills'] })),
 ];
 
 for (const run of RUNS) {
@@ -368,7 +407,9 @@ for (const run of RUNS) {
 
   const found = new Set();
   for (const view of run.views) {
-    const { results, errors } = await measure(run.theme, null, view);
+    /* The seeded loading view is only for its one row; the other probes have
+       their own views and would report missing elements. */
+    const { results, errors } = await measure(run.theme, null, view, view === 'monitor-loading' ? ['monitor loading badge'] : null);
     console.log(`\n${run.name} · ${view}`);
     for (const r of results) {
       if (r.missing) continue;

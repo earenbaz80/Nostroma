@@ -16,9 +16,8 @@ import '../styles/sheets';
  * badge that is not `data-active` to 38%, and three lit badges side by side
  * would not be the markup Monitor renders.
  *
- * `loading` is here too, but it has no tint of its own in monitor.css: it keeps
- * the kit's base badge (muted ink on `--ns-surface-2`), so its row reports a
- * measured number rather than enforcing one.
+ * `loading` is not here: the contrast probe hands the live screen a host answer
+ * with a model loading, so that phase is measured on the real screen too.
  *
  * Opened by scripts/contrast.mjs at /monitor-badges.html?theme=…, one per theme
  * and skin. A development page: `vite build` only takes index.html, so it never
@@ -30,7 +29,6 @@ const PHASES = [
   { phase: 'reading', label: 'Reading' },
   { phase: 'queued', label: 'Queued' },
   { phase: 'error', label: 'Error' },
-  { phase: 'loading', label: 'Loading' },
 ] as const;
 
 async function boot() {
