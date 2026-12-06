@@ -3688,7 +3688,7 @@
   "s9351": "Has something to say",
   "s9352": "Point at an expression, or tap it, to see it. Follow system: still when the system asks for less motion. Full moves it even then, and Reduced keeps it still.",
   "s9353": "The moments",
-  "s9354": "Nono also blinks, sleeps, winks, reads and writes on its own. These it makes, whatever the chat is doing.",
+  "s9354": "Nono also blinks, sleeps, winks, reads, writes and checks on its own. These it makes, whatever the chat is doing.",
   "s9355": "Blink",
   "s9356": "The lids close once every few seconds while nothing else is happening.",
   "s9357": "Sleep",
@@ -3728,5 +3728,7 @@
   "s9392": "Open a project folder to see its AGENTS.md or CLAUDE.md here.",
   "s9393": "Found {0}.",
   "s9394": "No AGENTS.md or CLAUDE.md in this project.",
-  "s9395": "Only the first 64 KB of {0} is read."
+  "s9395": "Only the first 64 KB of {0} is read.",
+  "s9396": "Checking",
+  "s9397": "A shell command runs: the arc around the pair starts with it and fills when the result is in."
 }

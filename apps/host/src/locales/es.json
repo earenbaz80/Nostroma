@@ -3688,7 +3688,7 @@
   "s9351": "Tiene algo que decir",
   "s9352": "Señala una expresión, o tócala, para verla. Seguir el sistema: se queda quieta cuando el sistema pide menos movimiento. Completo la mueve aun así, y Reducido la deja quieta.",
   "s9353": "Los gestos",
-  "s9354": "Nono también parpadea, duerme, guiña, lee y escribe por su cuenta. Esto lo hace pase lo que pase en el chat.",
+  "s9354": "Nono también parpadea, duerme, guiña, lee, escribe y comprueba por su cuenta. Esto lo hace pase lo que pase en el chat.",
   "s9355": "Parpadeo",
   "s9356": "Los párpados se cierran cada pocos segundos mientras no pasa nada más.",
   "s9357": "Sueño",
@@ -3728,5 +3728,7 @@
   "s9392": "Abrí una carpeta de proyecto para ver acá su AGENTS.md o CLAUDE.md.",
   "s9393": "Encontrado: {0}.",
   "s9394": "Este proyecto no tiene AGENTS.md ni CLAUDE.md.",
-  "s9395": "Sólo se leen los primeros 64 KB de {0}."
+  "s9395": "Sólo se leen los primeros 64 KB de {0}.",
+  "s9396": "Comprobando",
+  "s9397": "Un comando de shell corre: el arco alrededor del par empieza con él y se llena cuando llega el resultado."
 }
