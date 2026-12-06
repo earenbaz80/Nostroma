@@ -7,14 +7,16 @@ import '../styles/sheets';
 import { Nono, type Mood } from '../components/Nono';
 
 /**
- * Nono's ten faces, on one page, for the audits.
+ * Nono's ten faces and the checking arc, on one page, for the audits.
  *
  * Nine of them are moods, and they cannot all be asked for through props: being
  * curious comes from typing, a new message or picked words, the happy squint from
  * the pointer being on it, the two the cut top asks from a long answer and a
  * refused step, both of which the component's own listeners decide. The tenth
  * is the offer — the same face with the halo, which appears only while a cue
- * has something to ask for.
+ * has something to ask for. The eleventh is a shell command running: the same
+ * face with `data-check`, so the arc around the pair can be measured on the
+ * thing it surrounds.
  *
  * So each tile mounts the real component and then sets the attribute the
  * stylesheet reads (`data-mood`, `data-offer`). That is the paint state, which is
@@ -40,13 +42,14 @@ const MEANING: Record<Mood, string> = {
   annoyed: 'a step failed or was refused',
 };
 
-type Tile = { id: string; mood: Mood; offer?: boolean; line: string };
+type Tile = { id: string; mood: Mood; offer?: boolean; check?: boolean; line: string };
 
 /* The offer sits with an idle face on purpose: the halo has to be judged on its
    own, without a mood changing the eyes' height beside it. */
 const TILES: Tile[] = [
   ...(Object.entries(MEANING) as [Mood, string][]).map(([mood, line]) => ({ id: mood, mood, line })),
   { id: 'offer', mood: 'idle', offer: true, line: 'a cue has something to ask: the halo, on the rim' },
+  { id: 'check', mood: 'thinking', check: true, line: 'a shell command runs: the arc starts with it and fills with its result' },
 ];
 
 function Tile({ tile }: { tile: Tile }) {
@@ -56,6 +59,10 @@ function Tile({ tile }: { tile: Tile }) {
     if (!nono) return;
     nono.dataset.mood = tile.mood;
     if (tile.offer) nono.dataset.offer = 'true';
+    if (tile.check) {
+      nono.dataset.check = '2';
+      nono.style.setProperty('--nono-check', '1');
+    }
   }, [tile]);
   return <figure ref={box} data-nono-state={tile.id} style={{ width: 200, margin: 0 }}>
     {/* A hairline stands in for the composer's top edge, so the eyes rest on a
@@ -73,7 +80,7 @@ function Tile({ tile }: { tile: Tile }) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <main style={{ maxWidth: 1120, margin: '0 auto', padding: '40px 28px 24px' }}>
-      <h1 style={{ margin: '0 0 4px', fontSize: 17, color: 'var(--ns-ink)' }}>Nono · the ten states</h1>
+      <h1 style={{ margin: '0 0 4px', fontSize: 17, color: 'var(--ns-ink)' }}>Nono · the eleven states</h1>
       <p style={{ margin: '0 0 28px', fontSize: 12, color: 'var(--ns-ink-muted)' }}>
         The real component and the real stylesheet. Each tile sets the paint state; the eyes sit on the tile’s top edge, as they do on the composer’s.
       </p>

@@ -151,6 +151,8 @@ export function moodFor(state: {
   waiting: boolean;
   /* A tool in the last message failed or was refused. */
   tool: boolean;
+  /* A shell step ran and did not pass: the checks came back wrong. */
+  check?: boolean;
   /* The last answer just ended. */
   done: boolean;
   /* A reply is arriving. */
@@ -164,6 +166,9 @@ export function moodFor(state: {
 }): Mood {
   if (state.problem) return 'oops';
   if (state.waiting) return 'waiting';
+  /* A check that failed is an answer the person asked for and did not get; a
+     refused step is only cross, because the person chose it. */
+  if (state.check) return 'oops';
   /* A step that failed or was refused, after a question that is still the
      person's to answer: a question comes first, a refused step next. */
   if (state.tool) return 'annoyed';
@@ -436,6 +441,16 @@ export function toolWentWrong(message: { tools?: { state: string }[] } | undefin
 }
 
 /**
+ * Whether the checks ran and did not pass: a shell step that errored. A refused
+ * step is the person's decision, not a failure, so it stays with `annoyed`; a
+ * check that failed is the one the face answers with `oops`, because the step
+ * did run and came back with the wrong answer.
+ */
+export function checkFailed(message: { tools?: { scope: string; state: string }[] } | undefined | null): boolean {
+  return !!message?.tools?.some((tool) => tool.scope === 'shell' && tool.state === 'error');
+}
+
+/**
  * Whether a step is writing a file: the model is still writing the call for one
  * (a draft whose scope is `write`), or the call the person approved is running.
  * A proposed call is the question, not the writing, so it is not here; neither
@@ -445,6 +460,32 @@ export function writesFiles(message: { drafts?: { scope?: string }[]; tools?: { 
   return !!message && (message.drafts?.some((draft) => draft.scope === 'write')
     || message.tools?.some((tool) => tool.scope === 'write' && tool.state === 'running')
     || false);
+}
+
+/**
+ * How far the checking arc has filled, in its two steps: half when a shell step
+ * starts to run and full once its result is in, where it stays while the reply
+ * goes on. The arc belongs to the reply in flight, so a reply that has ended
+ * leaves it empty. A step that waits for its answer is the question, not the
+ * check — the face already says so — unless a check already came back: that
+ * result keeps the arc full while the next command is asked about, instead of
+ * emptying and filling again. Bypass, where nobody is asked, walks the same two
+ * steps. A step that failed or was refused comes down with its result; the face
+ * is the one that says `oops`.
+ */
+export function checkSteps(message: { streaming?: boolean; tools?: { scope: string; state: string }[] } | undefined | null): 0 | 1 | 2 {
+  if (!message?.streaming) return 0;
+  const shells = message.tools?.filter((tool) => tool.scope === 'shell') ?? [];
+  /* The wrong result is the result too: the face says `oops` and the arc comes
+     down, whatever ran before it. */
+  if (shells.some((tool) => tool.state === 'error' || tool.state === 'denied')) return 0;
+  /* A result already in outranks a new question: approving the next command
+     must not take away what the last one proved. */
+  if (shells.some((tool) => tool.state === 'done')) return 2;
+  /* A step that waits for its answer is the question, not the check: it keeps
+     the arc down even while another step runs, because the face already says it. */
+  if (shells.some((tool) => tool.state === 'proposed')) return 0;
+  return shells.some((tool) => tool.state === 'running') ? 1 : 0;
 }
 
 /** The active workspace row, or the Workbench button when the sidebar is collapsed (that row is not rendered then). */
@@ -546,7 +587,7 @@ type Drag = {
   next: { x: number; y: number };
 };
 
-export function Nono({ streaming = false, problem = false, away = false, done = false, progress = 0, read = 0, writing = false, modelNotice = null, onCue }: {
+export function Nono({ streaming = false, problem = false, away = false, done = false, progress = 0, read = 0, writing = false, check = 0, modelNotice = null, onCue }: {
   streaming?: boolean;
   /* How far the reply has come, 0 to 1: the thinking ring fills with it, so the
      face says how much of the answer is already here rather than only that one
@@ -559,6 +600,10 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      like a cursor, for as long as the step writes. The chat says it, because
      the drafts and the running calls live in the store. */
   writing?: boolean;
+  /* How far the checking arc around the pair has filled: half when a shell
+     step starts to run, full once its result is in. The chat says it, because
+     the calls live in the store. */
+  check?: 0 | 1 | 2;
   problem?: boolean;
   /* The engine's own sentence while a model downloads or loads, or null. It is a
      prop because `useNative` is client-only (a fetch to the host, no server
@@ -661,6 +706,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   /* A tool that failed or was refused, read from the message's own tools because
      the reply has no error of its own when only one step went wrong. */
   const toolFault = useStore((s) => toolWentWrong(s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)));
+  const checkFault = useStore((s) => checkFailed(s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)));
   const queued = useQueue(activeSession).length > 0;
   const sandbox = useSandboxAlert();
   /* The files the answer left behind, counted once it is no longer being
@@ -1245,7 +1291,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      no bubble, no cue and no drag target; the switches in Settings bring it back. */
   if (hidden) return null;
 
-  const mood = moodFor({ problem, waiting, done, streaming, tool: toolFault, long: lastAnswer >= LONG_ANSWER, attentive: typingActive || curious, content: open || near });
+  const mood = moodFor({ problem, waiting, done, streaming, tool: toolFault, check: checkFault, long: lastAnswer >= LONG_ANSWER, attentive: typingActive || curious, content: open || near });
   const line = shown?.text ?? '';
   const ask = shown?.kind === 'cue' ? shown.action : null;
   /* The mark beside the face, drawn by the stylesheet from this attribute: a
@@ -1261,10 +1307,11 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     data-wink={wink || undefined}
     data-read={readTurn || undefined}
     data-typing={writing || undefined}
+    data-check={check || undefined}
     data-offer={!shown && cue?.action ? true : undefined}
     data-mark={mark ?? undefined}
     ref={root}
-    style={{ '--nono-progress': String(Math.min(1, Math.max(0, progress))), '--nono-read': `${READ_TURN}ms`, transform: `translate(${shift.x}px, calc(-50% + ${shift.y}px))` } as CSSProperties}
+    style={{ '--nono-progress': String(Math.min(1, Math.max(0, progress))), '--nono-check': String(Math.min(1, Math.max(0, check / 2))), '--nono-read': `${READ_TURN}ms`, transform: `translate(${shift.x}px, calc(-50% + ${shift.y}px))` } as CSSProperties}
   >
     {asleep && !streaming && shown === null ? <span className="nono__zzz" aria-hidden="true">
       <span>z</span><span>z</span><span>z</span>
