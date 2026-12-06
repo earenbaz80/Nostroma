@@ -3731,5 +3731,6 @@
   "s9395": "Só os primeiros 64 KB de {0} são lidos.",
   "s9396": "Verificando",
   "s9397": "Um comando de shell corre: o arco ao redor do par começa com ele e enche quando o resultado chega.",
-  "s9398": "Arquivos: {0} · +{1} −{2}"
+  "s9398": "Arquivos: {0} · +{1} −{2}",
+  "s9399": "O halo e a lâmpada quando o Nono tem uma dica ou uma pergunta."
 }

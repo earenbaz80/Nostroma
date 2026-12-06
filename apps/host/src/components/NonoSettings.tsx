@@ -21,7 +21,7 @@ const EXPRESSIONS: Record<Mood, { label: string; hint: string }> = {
   annoyed: { label: 'Annoyed', hint: 'A step in the last reply failed or was refused.' },
 };
 
-const OFFER = { label: 'Has something to say', hint: 'The halo when Nono has a tip or a question.' };
+const OFFER = { label: 'Has something to say', hint: 'The halo and the bulb when Nono has a tip or a question.' };
 
 /** The moments Nono makes beside the moods it holds: a blink while nothing else
  *  happens, a sleep after a while, a wink when it is clicked or a copy is made,
