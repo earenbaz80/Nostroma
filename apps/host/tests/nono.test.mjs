@@ -486,16 +486,22 @@ test('a streaming reply narrows the eyes', () => {
   assert.match(page({ streaming: true }), /data-mood="thinking"/);
 });
 
-test('the breath keeps its own symmetric curve, on the one carrier left', () => {
+test('a streaming reply crosses the eyes, and then turns them in the amber', () => {
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
-  /* The app's curve reaches each keyframe with a long tail, and the pair sat at
-     the bottom of the breath long enough to read as a stall. The measured
-     replacement is symmetric, so the eyes travel instead of resting. The rim no
-     longer loops: it is the gauge the next test pins, so the curve is named by
-     the pair alone. */
-  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__eyes \{ animation: nono-think 1\.9s cubic-bezier\(\.4, 0, \.6, 1\) infinite; \}/, 'the fade eases both ways with the symmetric curve');
-  assert.doesNotMatch(css, /nono-think-ring/, 'the rim stopped breathing on a clock of its own');
-  assert.equal((css.match(/cubic-bezier\(\.4, 0, \.6, 1\)/g) ?? []).length, 1, 'one curve, named by the one carrier of the breath and nowhere else');
+  /* A streaming reply is the two eyes crossing and then turning, in the
+     palette's amber: the crossing is the change every other expression runs
+     (the eye's own transitions), and the turn is each eye's own loop, so the
+     ring that fills with the reply keeps its place — a turn of the pair would
+     carry the gauge round with it. scripts/motion.mjs measures the turn in the
+     browser, and scripts/nono-gallery.mjs the catalogue's tile. */
+  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__eye:first-child \{ translate: 7px 0; rotate: 45deg; \}/, 'the first eye crosses to the middle');
+  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__eye:last-child \{ translate: -7px 0; rotate: -45deg; \}/, 'and the last one crosses from the other side');
+  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__eye \{\s*scale: 1 \.62;\s*background: var\(--ns-warn\);/, 'both cross at one length, in the amber');
+  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__eye:first-child,\s*\.nono\[data-mood='thinking'\] \.nono__eye:last-child \{\s*animation: nono-think 1\.9s linear var\(--ns-t-control\) infinite;/, 'the turn waits for the crossing, then loops without easing');
+  assert.match(css, /@keyframes nono-think \{\s*from \{ transform: rotate\(0deg\); \}\s*to \{ transform: rotate\(360deg\); \}/, 'the turn is a whole circle');
+  assert.match(css, /clip-path var\(--ns-t-control\) var\(--ns-ease\),\s*background var\(--ns-t-control\) var\(--ns-ease\);/, 'the crossing travels with the eye\u2019s own transitions');
+  assert.doesNotMatch(css, /nono-think-ring/, 'the rim never turned on a clock of its own');
+  assert.doesNotMatch(css, /cubic-bezier\(\.4, 0, \.6, 1\)/, 'no curve is left from the breath');
 });
 
 test('the catalogue\u2019s wink plays once and leaves both eyes open', () => {
@@ -670,7 +676,7 @@ test('every line of the Nono settings is translated, and the pointer tip has its
   /* The section keeps the key it already had, and the pointer tip is its own
      line: the sentence that was translated is not extended in place. */
   assert.match(tsx, /tr\('Nono changes its eyes with what the chat is doing\. This is every face it can make\.'\)/, 'the section keeps its key');
-  assert.match(tsx, /tr\('Point at an expression to watch it move\.'\)/, 'and the pointer tip is its own line');
+  assert.match(tsx, /tr\('Point at an expression to watch it move\. Follow system: when it asks for less motion, pointing leaves the face still\. Full moves it even then, and Reduced never moves it\.'\)/, 'and the pointer tip is its own line, saying what each motion mode plays');
 });
 
 test('the settings catalogue moves the expression the pointer is on, and no other', () => {
@@ -693,7 +699,7 @@ test('a touch screen asks for one breath with a tap, and never keeps it', () => 
   assert.match(page, /if \(!window\.matchMedia\('\(hover: none\)'\)\.matches\)/, 'only a finger asks for it');
   assert.match(page, /figure\.dataset\.look = '';/, 'the tap starts one breath');
   assert.match(page, /delete figure\.dataset\.look;/, 'and takes it back after the loop');
-  assert.match(page, /const LOOK_MS = 1900;/, 'after the slowest loop a mood declares');
+  assert.match(page, /const LOOK_MS = 2060;/, 'the crossing and one whole turn of the slowest mood');
 });
 
 test('every loop on Nono is registered, and its crosses are inside the checks', () => {
@@ -736,6 +742,28 @@ test('a failed reply turns the eyes into two red crosses that breathe', () => {
   const oopsEye = css.match(/\.nono\[data-mood='oops'\] \.nono__eye \{([\s\S]*?)\n\}/)?.[1] ?? '';
   assert.ok(oopsEye, 'the eye of a failed reply has a rule');
   assert.match(oopsEye, /clip-path: none;/, 'the bars are not cut at the two crossing points');
+  /* The glow is added to the crosses, never painted in place of them: a halo
+     in the palette's own red around each bar, so the failure glows. It fades
+     with the bars' breath, since a bar's opacity dims its shadow too. */
+  const oopsBars = css.match(/\.nono\[data-mood='oops'\] \.nono__eye::before,\s*\.nono\[data-mood='oops'\] \.nono__eye::after \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  assert.ok(oopsBars, 'the crosses of a failed reply have a rule');
+  assert.match(oopsBars, /background: var\(--ns-danger\);/, 'the bars keep their own red');
+  assert.match(oopsBars, /box-shadow: 0 0 5px 1px color-mix\(in srgb, var\(--ns-danger\) 60%, transparent\);/, 'the bars carry a glow of the palette\u2019s red');
+});
+
+test('the face lifts off the page with a shadow of the palette’s ink', () => {
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  /* A filter, not a box-shadow: the eye's clip-path cuts a box-shadow outside
+     the shape it draws, so the shadow is painted after the cut and follows the
+     two eyes and the ring beside them. The ink is dark on the paper and light
+     on the dark page, so one declaration lifts the face on either background,
+     and it is a depth cue, never the edge: the rim keeps the boundary. */
+  const eyes = css.match(/^\.nono__eyes \{([\s\S]*?)\n\}/m)?.[1] ?? '';
+  assert.ok(eyes, 'the pair has a rule');
+  assert.match(eyes, /filter: drop-shadow\(0 1px 2px color-mix\(in srgb, var\(--ns-ink\) 40%, transparent\)\);/, 'the pair casts a soft shadow of the ink');
+  /* The prose of the comment names the box-shadow it is not: only the
+     declarations are read here. */
+  assert.doesNotMatch(eyes.replace(/\/\*[\s\S]*?\*\//g, ''), /box-shadow:/, 'the shadow is not asked of the eye, whose clip-path would cut it');
 });
 
 test('a failed reply stays still where motion is off, or Nono is quiet', () => {

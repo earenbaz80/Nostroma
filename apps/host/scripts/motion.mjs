@@ -249,10 +249,12 @@ try {
   async function nonoMotion() {
     const readNono = (page) =>
       page.evaluate(() => {
-        const eyes = getComputedStyle(document.querySelector('[data-nono-state="thinking"] .nono__eyes')).animationName;
+        /* The turn lives in the eye, not the pair: the pair carries the ring
+           that fills with the reply, and a turn there would carry it round. */
+        const turning = getComputedStyle(document.querySelector('[data-nono-state="thinking"] .nono__eye')).animationName;
         const eye = document.querySelector('[data-nono-state="oops"] .nono__eye');
         const crosses = eye ? getComputedStyle(eye, '::before').animationName : null;
-        return `${eyes} / ${crosses}`;
+        return `${turning} / ${crosses}`;
       });
     const moving = await openNonoStage(browser, BASE, 'light');
     const running = await readNono(moving);
@@ -260,10 +262,10 @@ try {
     const still = await openNonoStage(browser, BASE, 'light', { reducedMotion: true });
     const stopped = await readNono(still);
     await still.close();
-    console.log(`  Nono: breathing "${running}" while it streams and fails, "${stopped}" with motion reduced`);
-    if (!running.startsWith('nono-think')) failures.push('nono: the breathing does not run while a reply streams');
+    console.log(`  Nono: turning "${running}" while it streams and fails, "${stopped}" with motion reduced`);
+    if (!running.startsWith('nono-think')) failures.push('nono: the turn does not run while a reply streams');
     if (!running.endsWith('nono-oops-breathe')) failures.push('nono: the crosses do not breathe after a failed reply');
-    if (stopped !== 'none / none') failures.push('nono: the breathing still runs when motion is reduced');
+    if (stopped !== 'none / none') failures.push('nono: the turn still runs when motion is reduced');
   }
   await nonoMotion();
 
@@ -300,23 +302,23 @@ try {
           travelled: [...seen].filter((one) => one !== 'none' && one !== 'matrix(1, 0, 0, 1, 0, 0)').length,
         };
       });
-      const breath = await page.evaluate(() => {
-        const eyes = document.querySelector('[data-nono-state="thinking"] .nono__eyes');
-        const style = getComputedStyle(eyes);
+      const spin = await page.evaluate(() => {
+        const eye = document.querySelector('[data-nono-state="thinking"] .nono__eye');
+        const style = getComputedStyle(eye);
         return {
           name: style.animationName,
           count: style.animationIterationCount,
-          played: eyes.getAnimations().find((one) => one.animationName === 'nono-think')?.playState ?? null,
+          played: eye.getAnimations().find((one) => one.animationName === 'nono-think')?.playState ?? null,
         };
       });
-      console.log(`  Nono · Full, system reduced: turn "${turn.name}" ${turn.length} (${turn.travelled} positions), breath "${breath.name}" ×${breath.count} (${breath.played})`);
+      console.log(`  Nono · Full, system reduced: turn "${turn.name}" ${turn.length} (${turn.travelled} positions), spin "${spin.name}" ×${spin.count} (${spin.played})`);
       if (turn.name !== 'nono-read') failures.push('nono · Full: the turn does not run with the system reduced');
       if (turn.length !== '0.46s') failures.push(`nono · Full: the turn is ${turn.length}, not 0.46 s`);
       if (turn.played !== 'running') failures.push('nono · Full: the turn is declared but not running');
       if (turn.travelled < 2) failures.push('nono · Full: the pair does not travel while the file is read');
-      if (breath.name !== 'nono-think') failures.push('nono · Full: the breath does not run with the system reduced');
-      if (breath.count !== 'infinite') failures.push(`nono · Full: the breath repeats ${breath.count}, not forever`);
-      if (breath.played !== 'running') failures.push('nono · Full: the breath is declared but not running');
+      if (spin.name !== 'nono-think') failures.push('nono · Full: the turn does not run with the system reduced');
+      if (spin.count !== 'infinite') failures.push(`nono · Full: the turn repeats ${spin.count}, not forever`);
+      if (spin.played !== 'running') failures.push('nono · Full: the turn is declared but not running');
     } finally {
       await page.close();
     }
