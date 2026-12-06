@@ -135,6 +135,10 @@ export function ChatScreen() {
             selectSession(session.id);
     }, [draftKey]);
     const updateDraft = (value: string) => { setDraft(value); sessionStorage.setItem(draftKey, value); };
+    /* A file opens in the sidebar: the face reads down its first lines once, on
+       its own clock. The number rises with every file, so opening another one
+       asks again, and the chat never keeps the turn's length. */
+    const [filesRead, setFilesRead] = useState(0);
     const splitRef = useRef<HTMLDivElement>(null);
     const [splitWidth, setSplitWidth] = useState(0);
     const [previewFraction, setPreviewFraction] = useState(() => {
@@ -210,6 +214,7 @@ export function ChatScreen() {
     }, [session?.id, runCount]);
     useEffect(() => () => localUrls.current.forEach(url => URL.revokeObjectURL(url)), []);
     function openPreview(item: PreviewArtifact) {
+        setFilesRead(n => n + 1);
         endPreviewDeferral();
         if (item.url?.startsWith('blob:'))
             localUrls.current.push(item.url);
@@ -542,7 +547,7 @@ export function ChatScreen() {
             </div>
           </div>
           <div className="chatfoot">
-            <Nono streaming={streaming} away={awayFromBottom} modelNotice={modelNotice} onCue={nonoAction}/>
+            <Nono streaming={streaming} away={awayFromBottom} read={filesRead} modelNotice={modelNotice} onCue={nonoAction}/>
             <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}/>
           </div>
          </DropZone>
@@ -591,7 +596,7 @@ export function ChatScreen() {
           <div className="jumplatest-row">{tr(awayFromBottom ? (<button type="button" className="jumplatest" data-finished={justFinished || undefined} aria-label={tr("Scroll to the latest message")} title={tr("Scroll to the latest message")} onClick={() => scrollToLatest()}>
                 <Icon name="chevron" size={18}/></button>) : null)}</div>
           <div className="chatfoot">
-            <Nono streaming={streaming} problem={!!session?.messages.at(-1)?.error} away={awayFromBottom} done={justFinished} modelNotice={modelNotice} onCue={nonoAction}/>
+            <Nono streaming={streaming} problem={!!session?.messages.at(-1)?.error} away={awayFromBottom} done={justFinished} read={filesRead} modelNotice={modelNotice} onCue={nonoAction}/>
             <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}/>
           </div>
         </DropZone>

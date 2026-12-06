@@ -314,6 +314,12 @@ export function blinkPattern(random: () => number = Math.random) {
 export const PAIR_SETTLE = 500;
 
 /**
+ * How long the read turn lasts: one breath, the length the stylesheet draws with
+ * --ns-t-choreo. The face owns the clock, so the chat only says a file was read.
+ */
+const READ_TURN = 460;
+
+/**
  * Whether an event's pair should give way to the autonomous blink that started at
  * `lastIdleAt`: the lids have just come down and a pair now reads as a stutter,
  * so the event lets the one that happened speak for it.
@@ -453,15 +459,15 @@ type Drag = {
   next: { x: number; y: number };
 };
 
-export function Nono({ streaming = false, problem = false, away = false, done = false, progress = 0, read = false, modelNotice = null, onCue }: {
+export function Nono({ streaming = false, problem = false, away = false, done = false, progress = 0, read = 0, modelNotice = null, onCue }: {
   streaming?: boolean;
   /* How far the reply has come, 0 to 1: the thinking ring fills with it, so the
      face says how much of the answer is already here rather than only that one
      is arriving. */
   progress?: number;
-  /* A file was just read: the pair looks down its lines once, and the attribute
-     takes the gesture back when the file is closed. */
-  read?: boolean;
+  /* How many files have been read: each new number asks the pair to look down
+     its lines once, and the face ends the turn on its own clock. */
+  read?: number;
   problem?: boolean;
   /* The engine's own sentence while a model downloads or loads, or null. It is a
      prop because `useNative` is client-only (a fetch to the host, no server
@@ -480,6 +486,9 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const [cue, setCue] = useState<Cue | null>(null);
   const [blink, setBlink] = useState(false);
   const [wink, setWink] = useState(false);
+  /* The read turn the face is drawing: the attribute is on while it lasts, and
+     it comes down by itself, so the next file asks again. */
+  const [readTurn, setReadTurn] = useState(false);
   const [near, setNear] = useState(false);
   /* The pointer is on the bubble and the keyboard is on the face or in the bubble:
      while either is true the tip's countdown holds, because the person is reading. */
@@ -498,6 +507,8 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const restartIdle = useRef<(() => void) | null>(null);
   /* When the face last blinked on its own, so an event's pair can give way to it. */
   const lastIdleAt = useRef(0);
+  /* The read turn's own timer, so a new file restarts what the last one left. */
+  const readClock = useRef<number | null>(null);
   const face = useRef<HTMLButtonElement>(null);
   const drag = useRef<Drag | null>(null);
   const dragged = useRef(false);
@@ -647,6 +658,22 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     setWink(true);
     later(() => setWink(false), 300);
   }
+
+  /* A file was read: the pair looks down its lines once. The turn is the face's
+     own clock, one breath (the length --ns-t-choreo draws), so the chat only
+     says a file was read — the next number asks again by itself. */
+  useEffect(() => {
+    if (!read || !live.current) return;
+    setReadTurn(true);
+    if (readClock.current) window.clearTimeout(readClock.current);
+    readClock.current = later(() => {
+      readClock.current = null;
+      if (live.current) setReadTurn(false);
+    }, READ_TURN);
+    return () => {
+      if (readClock.current) { window.clearTimeout(readClock.current); readClock.current = null; }
+    };
+  }, [read]);
 
   useEffect(() => {
     live.current = true;
@@ -1105,7 +1132,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     data-blink={blink || undefined}
     data-asleep={asleep || undefined}
     data-wink={wink || undefined}
-    data-read={read || undefined}
+    data-read={readTurn || undefined}
     data-offer={!shown && cue?.action ? true : undefined}
     ref={root}
     style={{ '--nono-progress': String(Math.min(1, Math.max(0, progress))), transform: `translate(${shift.x}px, calc(-50% + ${shift.y}px))` } as CSSProperties}
