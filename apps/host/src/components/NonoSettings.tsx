@@ -88,9 +88,10 @@ function NonoPreview({ mood, offer = false, moment, asked = 0 }: { mood: Mood; o
   </div>;
 }
 
-/** The length of the slowest loop a mood declares (`nono-think` and its ring run
- *  for 1.9 s): one breath, and the tile waits again. */
-const LOOK_MS = 1900;
+/** One breath of the slowest mood: the eyes cross for the interface's control
+ *  length and then turn once (`nono-think`, 1.9 s), so a tap's look shows the
+ *  whole crossing and the whole turn, and the tile waits again after it. */
+const LOOK_MS = 2060;
 
 /** Settings → Reading & focus → Nono settings: the two switches that decide what
  *  Nono does, beside every expression it can make. A pointer plays the tile it is
@@ -149,7 +150,7 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
     </div>
     <h3 className="h4 nono-settings__title">{tr('Expressions')}</h3>
     <p className="small muted">{tr('Nono changes its eyes with what the chat is doing. This is every face it can make.')}</p>
-    <p className="small muted">{tr('Point at an expression to watch it move.')}</p>
+    <p className="small muted">{tr('Point at an expression to watch it move. Follow system: when it asks for less motion, pointing leaves the face still. Full moves it even then, and Reduced never moves it.')}</p>
     <div className="nono-settings__expressions">
       {(Object.entries(EXPRESSIONS) as [Mood, { label: string; hint: string }][]).map(([mood, expression]) =>
         <figure className="nono-settings__expression" key={mood}

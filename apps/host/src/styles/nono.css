@@ -52,6 +52,17 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  /* A soft shadow under the face, of the palette's ink: dark on the paper and
+     light on the dark page, so the pair lifts off either background without
+     a frame. The shadow is a filter, not a box-shadow: the eye's clip-path
+     cuts a box-shadow outside the shape it draws, and a filter is painted
+     after the cut, so the shadow follows the two eyes and the ring beside
+     them. It stays a depth cue, never the edge: the rim keeps that (3.37:1
+     above), and the offer's halo is a state on top of it. The strength is the
+     40% below: the shadow was measured in both themes at 2.36:1 over the light
+     page (#f3e8d2) and 3.31:1 over the dark one (#0b0803), so the face lifts
+     off either background while the rim stays the boundary. */
+  filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--ns-ink) 40%, transparent));
   rotate: var(--nono-tilt, 0deg);
   translate: 0 var(--nono-rise, 0px);
   transition:
@@ -197,34 +208,42 @@
   100% { opacity: 0; transform: translate(-11px, -19px) scale(1.05); }
 }
 
-/* A reply is streaming: the lids come down, one more than the other, and the
-   pair breathes slowly, so a long answer reads as working rather than as paused.
-   The breath also scans: the pair sweeps a few pixels one way and back, reading
-   the answer as it arrives. `transform` is the free property here — the look
-   owns `translate` and the lean owns `rotate` — so the scan adds to the gaze
-   instead of taking it away, and the whole thing stays one moving thing.
-   Opacity, not scale: a blink and a wink own `scale` and must still win. */
-.nono[data-mood='thinking'] .nono__eye:first-child { scale: 1 .55; }
-.nono[data-mood='thinking'] .nono__eye:last-child { scale: 1 .4; }
-/* The easing is its own: the app's curve (cubic-bezier(.2, .7, .2, 1)) has a
-   long tail into each keyframe, so the pair sat a good while at the bottom of
-   the breath and the pause read as a stall. This one is symmetric — its two
-   control points mirror each other — and crosses the middle without a plateau,
-   so the eyes spend their time travelling rather than resting at either end. */
-.nono[data-mood='thinking'] .nono__eyes { animation: nono-think 1.9s cubic-bezier(.4, 0, .6, 1) infinite; }
-
-@keyframes nono-think {
-  0%, 100% { opacity: 1; transform: translateX(-3px); }
-  50% { opacity: .72; transform: translateX(3px); }
+/* A reply is streaming: the two eyes cross each other — each one slides to the
+   middle and tilts, the change every other expression runs — and then the
+   crossed pair turns, in the palette's amber, so the face says it is working
+   rather than only narrowed. The turn is each eye's own loop (`nono-think`),
+   not the pair's, so the ring that fills with the reply keeps its place: a
+   turn of the pair would carry the gauge round with it. The first turn waits
+   for the crossing's length, so the crossing is seen once and the turning
+   comes after it; no easing, because a turn that rests at either end reads as
+   a stall. `transform` is the free property here — the look owns `translate`,
+   the lean owns `rotate` and a blink owns `scale` — so the turn adds to the
+   pose instead of taking it away. The amber is the palette's own (`--ns-warn`):
+   the rim the base rule paints keeps the eye's edge (3.37:1 over the light
+   page, measured there), so the fill says "working" without carrying the
+   boundary. */
+.nono[data-mood='thinking'] .nono__eye {
+  scale: 1 .62;
+  background: var(--ns-warn);
+}
+.nono[data-mood='thinking'] .nono__eye:first-child { translate: 7px 0; rotate: 45deg; }
+.nono[data-mood='thinking'] .nono__eye:last-child { translate: -7px 0; rotate: -45deg; }
+.nono[data-mood='thinking'] .nono__eye:first-child,
+.nono[data-mood='thinking'] .nono__eye:last-child {
+  animation: nono-think 1.9s linear var(--ns-t-control) infinite;
 }
 
-/* The rim was the light theme's second breath carrier, and it is a gauge now:
-   the ring fills with how far the answer has come (`--nono-progress`, 0 to 1,
-   written by the component as the reply arrives), so the face says how much of
-   the answer is already here instead of only "working". The loop stays in the
-   pair (`nono-think`), whose translated breath reads in both themes, so the
-   light theme keeps one carrier and the rim stops spending a clock of its own
-   on saying the same thing. */
+@keyframes nono-think {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* The rim is a gauge, never a clock: the ring fills with how far the answer
+   has come (`--nono-progress`, 0 to 1, written by the component as the reply
+   arrives), so the face says how much of the answer is already here instead of
+   only "working". The loop lives in the eyes (`nono-think`), which turn inside
+   the ring, and the ring itself never turns: its arc keeps the place the
+   progress gives it, and no animation of its own is declared. */
 .nono[data-mood='thinking'] .nono__eyes { position: relative; }
 .nono[data-mood='thinking'] .nono__eyes::after {
   content: '';
@@ -331,7 +350,11 @@
    by two bars on its eye rather than by a box of its own, so the pair keeps its
    place in the corner; the eye itself squares from 8×24 into 12×12 to hold them,
    the one box an expression changes, and the bars' own fade is what breathes, so
-   a blink still dims them with the whole eye. */
+   a blink still dims them with the whole eye. Each bar also carries a halo in
+   the palette's own red (`--ns-danger`, mixed into transparent so the glow has
+   no edge of its own), added to the red rather than painted in its place, so a
+   failure glows instead of only crossing the eyes; the halo fades with the
+   bars, because the breath dims the shadow along with the bar it surrounds. */
 .nono[data-mood='oops'] .nono__eyes { gap: 8px; }
 .nono[data-mood='oops'] .nono__eye {
   position: relative;
@@ -353,6 +376,7 @@
   width: 3px;
   border-radius: var(--ns-r-pill);
   background: var(--ns-danger);
+  box-shadow: 0 0 5px 1px color-mix(in srgb, var(--ns-danger) 60%, transparent);
   animation: nono-oops-breathe 1.9s var(--ns-ease-in-out) infinite;
 }
 .nono[data-mood='oops'] .nono__eye::before { rotate: 45deg; }
@@ -701,9 +725,9 @@
     animation: nono-oops-breathe 1.9s var(--ns-ease-in-out) infinite;
     animation-iteration-count: infinite !important;
   }
-  /* While a reply streams the pair breathes again: the gate above steps aside,
-     and only the count is left to name. */
-  :root[data-motion='full'] .nono[data-mood='thinking']:not([data-quiet]) .nono__eyes {
+  /* While a reply streams the two turn again: the gate above steps aside, and
+     only the count is left to name. */
+  :root[data-motion='full'] .nono[data-mood='thinking']:not([data-quiet]) .nono__eye {
     animation-iteration-count: infinite !important;
   }
 }
