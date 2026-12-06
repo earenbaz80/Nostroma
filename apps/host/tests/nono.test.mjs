@@ -270,6 +270,9 @@ test('the blink survives reduced motion as a fade; only Quiet stops it', () => {
      allowed. A copied block per door would be the thing this pins against. */
   assert.match(css, /\.nono\[data-blink\] \.nono__eye \{\s*opacity: \.32;/, 'the lid fades unless something allows motion');
   assert.equal((css.match(/\.nono\[data-blink\] \.nono__eye \{/g) ?? []).length, 2, 'a base rule and one override, nothing repeated');
+  /* Full is a third case, not a copy of a door: it asks for the movement, and
+     its face is the one that is not quiet, so the selector is its own. */
+  assert.match(css, /:root\[data-motion='full'\] \.nono\[data-blink\]:not\(\[data-quiet\]\) \.nono__eye \{\s*scale: 1 \.08;/, 'Full hands the blink its squash back');
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*:root:not\(\[data-motion='reduced'\]\) \.nono\[data-blink\] \.nono__eye \{[\s\S]*?scale: 1 \.08;/, 'the squash belongs to the one case where motion is allowed');
   assert.doesNotMatch(css, /:root\[data-motion='reduced'\] \.nono\[data-blink\]/, "the app's switch is answered by that same override, not a copy");
   assert.doesNotMatch(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.nono\[data-blink\]/, 'and the reduce side needs no block at all');
@@ -547,6 +550,17 @@ test('reading a file looks down its lines once, and the next one asks again', as
   assert.match(css, /opacity var\(--nono-read, 460ms\) var\(--ns-ease\)/, 'the dip keeps the turn\u2019s own length');
   assert.match(css, /\}\s*\.nono-settings__expression \.nono\[data-read\] \.nono__eyes \{\s*opacity: 1;/, 'the still tile keeps the face it draws at rest, because it has no turn to end');
   assert.match(page({ read: 1 }), /--nono-read:460ms/, 'the face hands the fade its length, so the two cannot drift');
+  /* Settings → Motion → Full is the person's own answer, and it wins over the
+     system's: the dip's two words step aside, the travelling animation is the
+     base rule's, and app.css hands the face the scale's lengths back. A page
+     that follows the system keeps the dip. */
+  const app = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'app.css'), 'utf8');
+  assert.match(css, /:root:not\(\[data-motion='full'\]\) \.nono\[data-mood\] \.nono__eyes,/, 'the mood gate steps aside for Full');
+  assert.match(css, /:root\[data-motion='full'\] \.nono\[data-read\] \.nono__eyes \{\s*opacity: 1;/, 'the dip steps aside for Full, and the pair is drawn whole');
+  assert.match(css, /:root\[data-motion='full'\] \.nono\[data-read\] \.nono__eyes \{[\s\S]{0,400}?rotate var\(--ns-t-control\)/, 'and the eyes keep the travel the dip would replace');
+  assert.match(css, /:root\[data-motion='full'\] \.nono\[data-mood='thinking'\][^}]*animation-iteration-count: infinite !important;/, 'the breath keeps looping under Full');
+  assert.match(app, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?:root\[data-motion='full'\] \.nono \{[^}]*--ns-t-choreo: 460ms;/, 'Full gives Nono the scale back');
+  assert.doesNotMatch(app, /\[data-motion='full'\] \{[^}]*--ns-t-choreo: 460ms;/, 'and the rest of the app still follows the system');
 });
 
 test('the thinking ring fills with how far the reply has come', () => {
@@ -992,5 +1006,7 @@ test('the z\u2019s stay still with motion reduced, and only rise where motion is
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
   assert.match(css, /\.nono__zzz > span \{\s*position: absolute;[\s\S]*?opacity: \.72;/, 'the static diagonal is the base rule');
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*:root:not\(\[data-motion='reduced'\]\) \.nono__zzz > span \{[\s\S]*?animation: nono-zzz/, 'the rising sits behind the one gate both doors to less motion share');
-  assert.equal((css.match(/\.nono__zzz > span \{/g) ?? []).length, 2, 'a base rule and one override, nothing repeated');
+  /* The base rule, the one override the two doors to less motion share, and
+     Full — the person's own answer, which lets the z's rise. */
+  assert.equal((css.match(/\.nono__zzz > span \{/g) ?? []).length, 3, 'a base rule, one override for the two less-motion doors, and one for Full');
 });

@@ -590,9 +590,14 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   });
 
   /* Still means three things say so: the person's own quiet switch, the system's
-     reduced motion, and the app's Motion setting. */
+     reduced motion, and the app's Motion setting. Full is the person's own
+     answer for the app, and it wins over the system's — the same words
+     src/lib/responsive.ts gives the scroll — so only Reduced silences it, and
+     the journeys the stylesheet draws follow the same rule (nono.css, app.css). */
   const still = () =>
-    quiet || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduced';
+    quiet ||
+    document.documentElement.dataset.motion === 'reduced' ||
+    (document.documentElement.dataset.motion !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   const later = (fn: () => void, ms: number) =>
     scheduleLater(() => live.current, timers.current, fn, ms);
