@@ -24,7 +24,7 @@ import { homedir, tmpdir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { envVar } from '../server/env-compat.mjs';
 import { installColour } from './colour.mjs';
-import { NONO_THEMES, measureNono, measureNonoArc, openNonoStage } from './nono-states.mjs';
+import { NONO_THEMES, measureNono, measureNonoArc, measureNonoArcInCatalogue, openNonoCatalogue, openNonoStage } from './nono-states.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 
@@ -551,6 +551,26 @@ for (const theme of NONO_THEMES) {
     const arcOk = arc.ratio >= 3;
     if (!arcOk) failures += 1;
     console.log(`  ${arc.ratio.toFixed(2).padStart(6)}  need 3.0  ${arcOk ? 'PASS' : 'FAIL'}  the arc ${arc.paint} over ${arc.page} (${Math.round(arc.alpha * 100)}% of --ns-accent-text)`);
+  }
+}
+
+/* The arc's real home is the Settings catalogue, on the tile's own surface. The
+   stage measures it over the page, which is not what sits behind it there, and
+   `--ns-surface-2` is the token most likely to be retuned: without this row a
+   change to it would take the hairline under 3:1 and every other row would
+   still pass. A tile that never rendered is a failure too, not a skip. */
+for (const theme of NONO_THEMES) {
+  const page = await openNonoCatalogue(browser, BASE, theme);
+  const arc = await measureNonoArcInCatalogue(page);
+  await page.close();
+  console.log(`\n${theme} · the checking arc in Settings (the painted hairline at 3:1 over the tile)`);
+  if (!arc) {
+    failures += 1;
+    console.log('       —  need 3.0  FAIL  the arc did not render on the catalogue\'s checking tile, so it could not be measured');
+  } else {
+    const arcOk = arc.ratio >= 3;
+    if (!arcOk) failures += 1;
+    console.log(`  ${arc.ratio.toFixed(2).padStart(6)}  need 3.0  ${arcOk ? 'PASS' : 'FAIL'}  the arc ${arc.paint} over the tile ${arc.under} (${Math.round(arc.alpha * 100)}% of --ns-accent-text)`);
   }
 }
 

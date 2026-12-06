@@ -1,10 +1,12 @@
 /**
  * Nono's eight states, opened and measured the same way by contrast.mjs and
- * motion.mjs.
+ * motion.mjs, plus the checking arc in the place a person meets it: the
+ * Settings catalogue.
  *
  * The page is src/dev/nono-stage.tsx, served by the dev server at
  * /nono-stage.html. It mounts the real component once per state, so both scripts
- * look at what the app draws rather than at a copy of the stylesheet.
+ * look at what the app draws rather than at a copy of the stylesheet. The
+ * catalogue is the dialog itself, opened through chat's settings.
  *
  * What is measured here is the pair of things that can quietly disappear:
  *
@@ -121,6 +123,76 @@ export function measureNonoArc(page) {
       alpha: declared.a,
       paint: `rgb(${Math.round(paint.r)}, ${Math.round(paint.g)}, ${Math.round(paint.b)})`,
       page: `rgb(${Math.round(under.r)}, ${Math.round(under.g)}, ${Math.round(under.b)})`,
+    };
+  });
+}
+
+/**
+ * The same arc, on the surface where a person meets it: Settings → Reading &
+ * focus. The stage's page backdrop is not the tile's, and the tile's surface
+ * (`--ns-surface-2`) is the token most likely to be retuned, so this is the
+ * pairing that would quietly fall under 3:1 while the stage still passed. The
+ * catalogue is opened the way scripts/nono-gallery.mjs opens it: chat, its
+ * settings, the Nono row, the sheet.
+ */
+export async function openNonoCatalogue(browser, base, theme) {
+  const page = await browser.newPage({ viewport: { width: 1180, height: 1000 } });
+  await page.goto(`${base}/#/chat`, { waitUntil: 'domcontentloaded' });
+  /* prefs.theme is what Settings writes and what the store reads on load. */
+  await page.evaluate((value) => {
+    const key = 'nostroma.prefs.v2';
+    let prefs = {};
+    try { prefs = JSON.parse(localStorage.getItem(key) ?? '{}') ?? {}; } catch { prefs = {}; }
+    localStorage.setItem(key, JSON.stringify({ ...prefs, theme: value }));
+  }, theme);
+  await page.goto(`${base}/#/chat?settings=1`, { waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  /* The opener is found by where it sits, not by its label, which is translated. */
+  const opener = page.locator('#settings-panel-Appearance details:has(.settings-subgroup) .field__control:not(.field__control--wide) button.st-btn');
+  await opener.first().waitFor({ timeout: 20000 });
+  await opener.first().click();
+  await page.waitForSelector('.nono-settings__expression .nono[data-check]', { timeout: 20000 });
+  const taken = await page.evaluate(() => document.documentElement.dataset.theme);
+  if (taken !== theme) throw new Error(`the catalogue opened in ${taken ?? 'no'} theme, not ${theme}`);
+  await installColour(page);
+  await page.waitForTimeout(250);
+  return page;
+}
+
+/**
+ * The checking arc read from the catalogue's tile. Its paint is composited over
+ * the tile's *own* background stack, not over the page: the figure paints
+ * `--ns-surface-2`, so that is what sits behind the hairline. A missing tile is
+ * a gap in the evidence, and the caller fails on it rather than skipping the
+ * row.
+ */
+export function measureNonoArcInCatalogue(page) {
+  return page.evaluate(() => {
+    const { parse, over, ratio } = window.nostromaColour;
+    const tile = [...document.querySelectorAll('.nono-settings__expression')].find((figure) => figure.querySelector('.nono[data-check]'));
+    const eyes = tile?.querySelector('.nono__eyes');
+    if (!eyes) return null;
+    const declared = parse(getComputedStyle(eyes, '::before').backgroundColor);
+    /* The same stack contrast.mjs composites for text: translucent ancestors
+       until one is opaque, then laid over the page from the bottom up. */
+    const stack = [];
+    let node = eyes;
+    while (node) {
+      const colour = parse(getComputedStyle(node).backgroundColor);
+      if (colour && colour.a > 0) stack.push(colour);
+      if (colour && colour.a === 1) break;
+      node = node.parentElement;
+    }
+    if (!stack.length || stack[stack.length - 1].a < 1) stack.push({ r: 255, g: 255, b: 255, a: 1 });
+    let under = stack[stack.length - 1];
+    for (let i = stack.length - 2; i >= 0; i -= 1) under = over(stack[i], under);
+    if (!declared) return null;
+    const paint = declared.a < 1 ? over(declared, under) : declared;
+    return {
+      ratio: ratio(paint, under),
+      alpha: declared.a,
+      paint: `rgb(${Math.round(paint.r)}, ${Math.round(paint.g)}, ${Math.round(paint.b)})`,
+      under: `rgb(${Math.round(under.r)}, ${Math.round(under.g)}, ${Math.round(under.b)})`,
     };
   });
 }
