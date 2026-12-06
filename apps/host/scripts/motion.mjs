@@ -267,6 +267,62 @@ try {
   }
   await nonoMotion();
 
+  /* Settings → Motion → Full is the person's own answer, and it wins over the
+     system's: with the system asking for less motion the face still moves. The
+     turn travels — one breath of 460 ms, the length app.css hands .nono back —
+     and the breath while a reply streams keeps repeating. The stage paints the
+     attributes the stylesheet reads, which is what this measures; the
+     component's own read clock is covered by tests/nono.test.mjs. */
+  async function nonoFull() {
+    const page = await openNonoStage(browser, BASE, 'light', { reducedMotion: true });
+    try {
+      await page.evaluate(() => { document.documentElement.dataset.motion = 'full'; });
+      const turn = await page.evaluate(async () => {
+        const face = document.querySelector('[data-nono-state="idle"] .nono');
+        const eyes = face.querySelector('.nono__eyes');
+        face.dataset.read = '';
+        const style = getComputedStyle(eyes);
+        const name = style.animationName;
+        const length = style.animationDuration;
+        const played = eyes.getAnimations().find((one) => one.animationName === 'nono-read')?.playState ?? null;
+        /* The turn is 460 ms: half a second of samples says whether the pair
+           is travelling rather than sitting at one still transform. */
+        const seen = new Set();
+        for (let i = 0; i < 14; i += 1) {
+          seen.add(getComputedStyle(eyes).transform);
+          await new Promise((done) => setTimeout(done, 25));
+        }
+        delete face.dataset.read;
+        return {
+          name,
+          length,
+          played,
+          travelled: [...seen].filter((one) => one !== 'none' && one !== 'matrix(1, 0, 0, 1, 0, 0)').length,
+        };
+      });
+      const breath = await page.evaluate(() => {
+        const eyes = document.querySelector('[data-nono-state="thinking"] .nono__eyes');
+        const style = getComputedStyle(eyes);
+        return {
+          name: style.animationName,
+          count: style.animationIterationCount,
+          played: eyes.getAnimations().find((one) => one.animationName === 'nono-think')?.playState ?? null,
+        };
+      });
+      console.log(`  Nono · Full, system reduced: turn "${turn.name}" ${turn.length} (${turn.travelled} positions), breath "${breath.name}" ×${breath.count} (${breath.played})`);
+      if (turn.name !== 'nono-read') failures.push('nono · Full: the turn does not run with the system reduced');
+      if (turn.length !== '0.46s') failures.push(`nono · Full: the turn is ${turn.length}, not 0.46 s`);
+      if (turn.played !== 'running') failures.push('nono · Full: the turn is declared but not running');
+      if (turn.travelled < 2) failures.push('nono · Full: the pair does not travel while the file is read');
+      if (breath.name !== 'nono-think') failures.push('nono · Full: the breath does not run with the system reduced');
+      if (breath.count !== 'infinite') failures.push(`nono · Full: the breath repeats ${breath.count}, not forever`);
+      if (breath.played !== 'running') failures.push('nono · Full: the breath is declared but not running');
+    } finally {
+      await page.close();
+    }
+  }
+  await nonoFull();
+
   /**
    * One loop per region.
    *
@@ -346,6 +402,7 @@ console.log(
         '',
         'motion: every surface reverses mid-flight',
         'motion: one loop per region on every screen, both themes',
+        'motion: Motion → Full wins over the system for Nono, and the turn travels',
       ].join('\n'),
 );
 process.exit(failures.length ? 1 : 0);
