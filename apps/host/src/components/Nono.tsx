@@ -281,6 +281,18 @@ export function leanTilt(lookX: number, weight = 1) {
 }
 
 /**
+ * How the pair tips for the pointer, in degrees of CSS `rotate`: towards the
+ * corner it is in, so the eye on its side goes down when the pointer is below
+ * and up when it is above. A pointer straight sideways or straight up and down
+ * has no roll, and the tip grows towards the diagonal, where the corner is. A
+ * positive angle is clockwise, so the right side comes down.
+ */
+export function pointerLean(lookX: number, lookY: number, weight = 1) {
+  const clamp = (value: number) => Math.max(-16, Math.min(16, value));
+  return Number(clamp(((lookX / 3) * (lookY / 5)) * 32 * weight).toFixed(2));
+}
+
+/**
  * The eye's travel, turned back by the pair's own lean. The lean rotates the
  * whole pair, so a travel written inside it is painted rotated too: with the
  * pair at 13deg, an eye asked to go straight left was drawn 13deg above the
@@ -1030,12 +1042,11 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
        ends: a look from the pointer says nothing about the side, so it does not
        query the chat on every move. */
     readSide();
-    /* A lean lifts the eye on the side being looked at, which is charm when the
-       pair leans at the conversation and a lie when it follows the pointer: a
-       pointer below and to the side lifted its near eye instead of looking
-       down. The pointer is followed by travel alone, so the eyes point where it
-       is; the conversation and the work keep the lean. */
-    const aim = (x: number, y: number, lean = true) => {
+    /* The conversation and the work are leaned at the old way, the eye on their
+       side rising. The pointer asks for a tip of its own: towards the corner it
+       is in, so its near eye goes down when it is below and up when it is above
+       instead of always rising, and the lean reads with the travel. */
+    const aim = (x: number, y: number, source: 'target' | 'pointer' = 'target') => {
       const el = face.current;
       if (!el || quiet) return;
       const box = el.getBoundingClientRect();
@@ -1053,7 +1064,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
          turned back by the lean, because the lean is painted on the pair the
          eye sits in: without it the gaze misses the pointer by the lean's own
          angle. */
-      const tilt = lean ? leanTilt(look.x, weight) : 0;
+      const tilt = source === 'pointer' ? pointerLean(look.x, look.y, weight) : leanTilt(look.x, weight);
       const aimed = aimedLook(shift, tilt);
       setLook(aimed.x, aimed.y);
       root.current?.style.setProperty('--nono-tilt', `${tilt}deg`);
@@ -1075,7 +1086,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       });
       if (focus === 'typing') atChat();
       else if ((focus === 'message' || focus === 'project') && holdPoint.current) aim(holdPoint.current.x, holdPoint.current.y);
-      else if (focus === 'pointer' && pointer.current) aim(pointer.current.x, pointer.current.y, false);
+      else if (focus === 'pointer' && pointer.current) aim(pointer.current.x, pointer.current.y, 'pointer');
     };
     aimAt.current = aim;
     lookAt.current = (element, ms = 1100, kind = 'message') => {
@@ -1096,7 +1107,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     const onPointer = (event: PointerEvent) => {
       pointer.current = { x: event.clientX, y: event.clientY };
       lastPointerAt.current = Date.now();
-      if (gazePriority({ typing: typing.current, message: held.current === 'message', project: held.current === 'project', pointer: true }) === 'pointer') aim(event.clientX, event.clientY, false);
+      if (gazePriority({ typing: typing.current, message: held.current === 'message', project: held.current === 'project', pointer: true }) === 'pointer') aim(event.clientX, event.clientY, 'pointer');
     };
     const onFocusIn = (event: FocusEvent) => {
       if (!(event.target instanceof Element) || !event.target.closest('.composer')) return;

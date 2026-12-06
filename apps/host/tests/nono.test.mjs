@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, leanTilt, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, writesFiles } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, writesFiles } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
@@ -34,6 +34,7 @@ const entry = [
   "export const look = gaze;",
   "export const shift = eyeShift;",
   "export const tilt = leanTilt;",
+  "export const pointerTilt = pointerLean;",
   "export const aimed = aimedLook;",
   "export const side = sideOf;",
   "export const glance = idleGlance;",
@@ -96,7 +97,7 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { page, toolbar, look, shift, tilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, writesFiles } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, writesFiles } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -162,15 +163,20 @@ test('the pair tips towards the side it looks at, the eye there rising', () => {
   assert.equal(tilt(-9), 16, 'a look past the edge is held at it');
 });
 
-test('the pointer is followed without a lean, so the eyes point where it is', () => {
+test('the pointer tips the pair towards its corner, so the near eye follows it', () => {
+  assert.equal(pointerTilt(0, 0), 0, 'a still look has no tip');
+  assert.equal(pointerTilt(3, 0), 0, 'straight sideways leaves the pair level');
+  assert.equal(pointerTilt(0, 5), 0, 'straight down has no side to tip');
+  assert.equal(pointerTilt(3, 5), 16, 'the below-right corner brings the right side down');
+  assert.equal(pointerTilt(3, -5), -16, 'the above-right corner lifts it');
+  assert.equal(pointerTilt(-3, 5), -16, 'the below-left corner brings the left side down');
+  assert.equal(pointerTilt(-3, -5), 16, 'the above-left corner lifts it');
+  assert.equal(pointerTilt(1.5, 2.5), 8, 'halfway to the corner is half the tip');
+  assert.equal(pointerTilt(1.5, 2.5, 0.82), 6.56, 'and the pointer takes its weight');
   const tsx = readFileSync(resolve(import.meta.dirname, '..', 'src', 'components', 'Nono.tsx'), 'utf8');
-  /* A lean lifts the eye on the side looked at. At the conversation that is a
-     gesture; under the pointer it is a lie: with the pointer below and to the
-     side, the lifted near eye read as looking up instead of down. */
-  assert.match(tsx, /const aim = \(x: number, y: number, lean = true\)/, 'the aim can be told whether to lean');
-  assert.match(tsx, /const tilt = lean \? leanTilt\(look\.x, weight\) : 0;/, 'a pointer look takes no lean');
-  assert.match(tsx, /aim\(event\.clientX, event\.clientY, false\)/, 'the pointer moves are followed without one');
-  assert.match(tsx, /aim\(pointer\.current\.x, pointer\.current\.y, false\)/, 'and so is the pointer it returns to');
+  assert.match(tsx, /const tilt = source === 'pointer' \? pointerLean\(look\.x, look\.y, weight\) : leanTilt\(look\.x, weight\);/, 'the pointer gets its own tip');
+  assert.match(tsx, /aim\(event\.clientX, event\.clientY, 'pointer'\)/, 'the pointer moves ask for it');
+  assert.match(tsx, /aim\(pointer\.current\.x, pointer\.current\.y, 'pointer'\)/, 'and so does the pointer it returns to');
 });
 
 test('the travel is turned back by the pair’s lean, so the gaze points where it looks', () => {
@@ -738,11 +744,11 @@ test('the side is written on mount and after a drag, not on every look', () => {
   assert.match(read, /closest\('\.chatcol'\)/, 'the pane is the one inside Nono’s own column');
   assert.match(read, /querySelector<HTMLElement>\('\.chat'\)/, 'found from that column, not the first chat on the page');
   assert.match(read, /if \(side === sideNow\.current\) return;/, 'the attribute is written only when the side changes');
-  const aim = tsx.slice(tsx.indexOf('const aim = (x: number, y: number, lean = true)'), tsx.indexOf('const atChat'));
+  const aim = tsx.slice(tsx.indexOf('const aim = (x: number, y: number'), tsx.indexOf('const atChat'));
   assert.doesNotMatch(aim, /querySelector\('\.chat'\)/, 'a pointer move does not query the chat panel');
   const drag = tsx.slice(tsx.indexOf('function endDrag'), tsx.indexOf('const list = tips()'));
   assert.match(drag, /readSide\(\);/, 'a drag ends by reading the side again');
-  const mount = tsx.slice(tsx.indexOf('const aim = (x: number, y: number, lean = true)') - 700, tsx.indexOf('const aim = (x: number, y: number, lean = true)'));
+  const mount = tsx.slice(tsx.indexOf('const aim = (x: number, y: number') - 700, tsx.indexOf('const aim = (x: number, y: number'));
   assert.match(mount, /readSide\(\);/, 'and the face reads it when it mounts');
 });
 
@@ -789,7 +795,7 @@ test('the curious lean and the narrowed eye point at the same side of the conver
      the pointer then changes only how much it tips. */
   assert.match(css, /\.nono\[data-side='right'\]\[data-mood='curious'\] \.nono__eyes \{ rotate: calc\(-1 \* var\(--nono-lean, 0deg\)\); \}/, 'on the right, the pair leans left, towards the chat');
   assert.match(css, /\.nono\[data-side='left'\]\[data-mood='curious'\] \.nono__eyes \{ rotate: var\(--nono-lean, 0deg\); \}/, 'and on the left it leans right, the other way');
-  const aim = tsx.slice(tsx.indexOf('const aim = (x: number, y: number, lean = true)'), tsx.indexOf('const atChat'));
+  const aim = tsx.slice(tsx.indexOf('const aim = (x: number, y: number'), tsx.indexOf('const atChat'));
   assert.match(aim, /--nono-lean', `\$\{Math\.abs\(tilt\)\}deg`/, 'the amount is the look\'s, written without its sign');
   assert.match(aim, /--nono-tilt', `\$\{tilt\}deg`/, 'and the other moods keep the signed lean');
 });
