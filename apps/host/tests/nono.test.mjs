@@ -830,11 +830,17 @@ test('Nono is dragged sideways only between the conversation’s own edges', () 
      sidebar or the page: the sideways travel is clamped to the chat panel's
      own edges, and only up and down keeps the window's margin. */
   const move = tsx.slice(tsx.indexOf('function moveDrag'), tsx.indexOf('function endDrag'));
-  assert.match(move, /const chat = chatOf\(\)\?\.getBoundingClientRect\(\);/, 'the conversation is what bounds the drag');
-  assert.match(move, /const minLeft = chat \? chat\.left \+ 4 : 8;/, 'the left edge is the chat’s');
-  assert.match(move, /const maxLeft = chat \? chat\.right - width - 4 : window\.innerWidth - width - 8;/, 'and so is the right one');
-  assert.match(move, /Math\.min\(Math\.max\(minLeft, current\.left \+ dx\), maxLeft\)/, 'the sideways travel stops there');
+  assert.match(move, /const chat = chatOf\(\)\?\.getBoundingClientRect\(\) \?\? null;/, 'the conversation is what bounds the drag');
+  assert.match(move, /const first = edges\(wanted, width, chat\);/, 'the sideways travel is measured against those edges');
+  assert.match(move, /Math\.min\(Math\.max\(settled\.min, wanted\), settled\.max\)/, 'and it stops where they end');
   assert.match(move, /Math\.min\(Math\.max\(8, current\.top \+ dy\), window\.innerHeight - height - 8\)/, 'up and down keep the window margin');
+  /* The chip the count draws hangs outside the face, so the edge of that side
+     has to leave it room: without it the `9+` chip read −19 px at 320 px, past
+     the window, while both the face and the clause above passed. */
+  const bounds = tsx.slice(tsx.indexOf('function edges('), tsx.indexOf('function fitToChat'));
+  assert.match(bounds, /const chip = badge\.current\?\.getBoundingClientRect\(\)\.width \?\? 0;/, 'the chip’s own width is what it takes');
+  assert.match(bounds, /base\.min \+ room/, 'the left edge loses it when the face sits on the left');
+  assert.match(bounds, /base\.max - room/, 'and the right edge loses it when the face sits on the right');
 });
 
 test('a saved place is fitted to the chat, and the side is read when the chat resizes', () => {
@@ -844,7 +850,7 @@ test('a saved place is fitted to the chat, and the side is read when the chat re
      the chat's width without the window, so the panel itself is watched. */
   const fit = tsx.slice(tsx.indexOf('function fitToChat'), tsx.indexOf('function startDrag'));
   assert.match(fit, /const chat = pane\.getBoundingClientRect\(\);/, 'the chat is measured where the face is now');
-  assert.match(fit, /Math\.min\(Math\.max\(chat\.left \+ 4, box\.left\), chat\.right - box\.width - 4\)/, 'the saved place is clamped like a drag');
+  assert.match(fit, /const first = edges\(box\.left, box\.width, chat\);/, 'the saved place is clamped like a drag, chip and all');
   assert.match(tsx, /shiftCommitted\.current = shift/, 'the committed place is what a fit reads');
   assert.match(fit, /const scale = el\.offsetWidth \? box\.width \/ el\.offsetWidth : 1;/, 'the painted delta is turned back by the page scale');
   assert.match(fit, /const next = \{ x: current\.x \+ delta \/ scale, y: current\.y \};/, 'the correction is added to the committed place');
@@ -1078,8 +1084,10 @@ test('the offer keeps its halo: the eye is not clipped while it has something to
   assert.match(css, /\.nono__eye \{[\s\S]{0,1600}?clip-path: inset\(0 round/, 'the resting eye is cut to its corner');
   /* The offer's own block, read in full the way the crosses' is above: a
      window of 1400 characters passed wherever the declaration was, and kept
-     passing if the rule lost it. */
-  const offerEye = css.match(/\.nono\[data-offer\] \.nono__eye \{([\s\S]*?)\n\}/)?.[1] ?? '';
+     passing if the rule lost it. It sits under `:where` so it outranks the
+     base eye and yields to every mood's own shape (the triangles a flattened
+     clip erased); this reads the rule as it is written. */
+  const offerEye = css.match(/\.nono:where\(\[data-offer\]\) \.nono__eye \{([\s\S]*?)\n\}/)?.[1] ?? '';
   assert.ok(offerEye, 'the offer has a rule on the eye');
   assert.match(offerEye, /clip-path: none;/, 'and the offer leaves it unclipped for the halo');
 });

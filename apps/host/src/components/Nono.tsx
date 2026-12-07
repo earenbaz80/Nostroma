@@ -1065,6 +1065,9 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const scanClock = useRef<number | null>(null);
   const helperClock = useRef<number | null>(null);
   const face = useRef<HTMLButtonElement>(null);
+  /* The count's own chip, so the edges of a drag can leave it room: it hangs
+     outside the face on the side the face is on. */
+  const badge = useRef<HTMLSpanElement>(null);
   const drag = useRef<Drag | null>(null);
   const dragged = useRef(false);
   const tipState = useRef<TipState>(readTipState());
@@ -1903,6 +1906,29 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     root.current.dataset.side = side;
   }
 
+  /**
+   * Where the face may sit between the chat's edges, leaving the count's chip
+   * its room on the side the face is on.
+   *
+   * The chip hangs outside the face (`inset-inline-*: calc(100% + 1px)` in
+   * nono.css), so an edge that stopped at the face's own border left the badge
+   * past the window: at 320 px the `9+` chip read −19 px. The room is reserved
+   * on the side the face is heading to, and nothing when no chat waits, since
+   * the chip is what takes it.
+   */
+  function edges(left: number, width: number, chat: DOMRect | null): { min: number; max: number } {
+    const base = chat
+      ? { min: chat.left + 4, max: chat.right - width - 4 }
+      : { min: 8, max: window.innerWidth - width - 8 };
+    const chip = badge.current?.getBoundingClientRect().width ?? 0;
+    if (!chip) return base;
+    const room = chip + 1;
+    const middle = (chat ? chat.left + chat.width / 2 : window.innerWidth / 2) - (left + width / 2);
+    return sideOf(middle) === 'left'
+      ? { min: base.min + room, max: base.max }
+      : { min: base.min, max: base.max - room };
+  }
+
   /* The saved shift is relative to the face's corner, so a chat that has got
      narrower since it was written — a window resize, the artifact panel taking
      its column — can leave the face outside it. This pulls it back between the
@@ -1922,7 +1948,11 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
        instead of adding the correction twice. */
     const scale = el.offsetWidth ? box.width / el.offsetWidth : 1;
     const current = shiftCommitted.current;
-    const left = Math.min(Math.max(chat.left + 4, box.left), chat.right - box.width - 4);
+    /* Two passes: the side, and so the edge that loses the chip's room, depends
+       on where the face lands. */
+    const first = edges(box.left, box.width, chat);
+    const settled = edges(Math.min(Math.max(first.min, box.left), first.max), box.width, chat);
+    const left = Math.min(Math.max(settled.min, box.left), settled.max);
     const delta = left - box.left;
     if (Math.abs(delta) < 0.5) return;
     const next = { x: current.x + delta / scale, y: current.y };
@@ -1957,10 +1987,13 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     /* Sideways the face stays between the conversation's own edges: it belongs
        to the chat, so a drag never leaves it out over the sidebar or the page.
        Up and down it keeps the window's margin, as it always did. */
-    const chat = chatOf()?.getBoundingClientRect();
-    const minLeft = chat ? chat.left + 4 : 8;
-    const maxLeft = chat ? chat.right - width - 4 : window.innerWidth - width - 8;
-    const left = Math.min(Math.max(minLeft, current.left + dx), maxLeft);
+    const chat = chatOf()?.getBoundingClientRect() ?? null;
+    /* Once for the edge it is heading to, once for the side it then sits on: the
+       chip's room is taken from the side that ends up holding it. */
+    const wanted = current.left + dx;
+    const first = edges(wanted, width, chat);
+    const settled = edges(Math.min(Math.max(first.min, wanted), first.max), width, chat);
+    const left = Math.min(Math.max(settled.min, wanted), settled.max);
     const top = Math.min(Math.max(8, current.top + dy), window.innerHeight - height - 8);
     current.next = { x: current.shiftX + left - current.left, y: current.shiftY + top - current.top };
     setShift(current.next);
@@ -2127,7 +2160,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
         <span className="nono__eye" />
       </span>
     </button>
-    {otherCount > 0 ? <span className="nono__count" aria-hidden="true">{otherCount > 9 ? '9+' : otherCount}</span> : null}
+    {otherCount > 0 ? <span className="nono__count" ref={badge} aria-hidden="true">{otherCount > 9 ? '9+' : otherCount}</span> : null}
     {/* Drawn by the stylesheet, never by the type: the mark is beside the
         button, so the face stays the only thing to click. */}
     <span className="nono__mark" aria-hidden="true" />
