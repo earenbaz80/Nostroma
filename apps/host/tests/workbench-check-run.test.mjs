@@ -193,6 +193,7 @@ test('a check the chat offers runs in the project folder, and its outcome is pub
   assert.equal(run.exitCode, 0);
   assert.equal(typeof run.at, 'number');
   assert.ok(run.at > 0, 'the outcome carries when it happened');
+  assert.equal(run.root, '/repo', 'the folder the run happened in travels with the outcome, so another project cannot read it');
   assert.equal(run.tail, undefined, 'a run that passed keeps no output');
   assert.deepEqual(seen.at(-1), run, 'the chat hears the same outcome that is kept');
 
