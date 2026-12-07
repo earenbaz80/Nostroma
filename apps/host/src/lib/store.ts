@@ -1024,6 +1024,20 @@ export async function workspaceText(id: string, path: string): Promise<string | 
 }
 
 /** Starts a repository in the folder when there is none, then points origin at the repository given. */
+/**
+ * The workspace's files as the tree sees them, two levels deep. Nono reads this
+ * once to learn which manifests the project has before it asks for any of them,
+ * so a folder without one costs no missing-file request.
+ */
+export async function workspaceEntries(id: string): Promise<{ path: string }[]> {
+  try {
+    const listing = await api.get<{ entries?: { path?: string }[] }>(`/api/workspace?root=${encodeURIComponent(id)}`);
+    return (listing.entries ?? []).filter((entry): entry is { path: string } => typeof entry.path === 'string');
+  } catch {
+    return [];
+  }
+}
+
 export async function connectWorkspaceGit(id: string, remote: string): Promise<WorkspaceGit | null> {
   try {
     const git = await api.post<WorkspaceGit>(`/api/workspaces/${id}/git`, { remote });

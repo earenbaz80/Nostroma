@@ -3763,5 +3763,11 @@
   "s9429": "Sieh dir {0} in diesem Projekt an: {1}. Sag mir, was sich geändert hat, was riskant ist und der kleinste nächste Schritt. Warte dann auf mein OK, bevor du etwas änderst.",
   "s9430": "Die Checks sind durchgelaufen.",
   "s9431": "Die Checks sind fehlgeschlagen (Exit {0}).",
-  "s9432": "Ausgabe zeigen"
+  "s9432": "Ausgabe zeigen",
+  "s9433": "Die Checks liefen vor diesen Änderungen. Noch einmal ausführen?",
+  "s9434": "Danach sehen",
+  "s9435": "Später",
+  "s9436": "Die Checks sind mit {0} fehlgeschlagen. Das ist das Ende ihrer Ausgabe:\n\n{1}\n\nFinde die Ursache und behebe sie.",
+  "s9437": "Ein Chat ist fertig geworden, während du weg warst.",
+  "s9438": "{0} Chats sind fertig geworden, während du weg warst."
 }

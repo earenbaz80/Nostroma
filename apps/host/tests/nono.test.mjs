@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, writesFiles, searchSteps, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, STALE_WAIT } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, writesFiles, searchSteps, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT } from './src/components/Nono.tsx';",
   "import * as checkRuns from './src/lib/check-run'; export const checkStore = checkRuns;",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
@@ -72,7 +72,7 @@ const entry = [
   "export const mark = markFor;",
   "export { writesFiles };",
   "export const situation = situationalTip;",
-  "export { repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, STALE_WAIT };",
+  "export { repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT };",
 ].join('\n');
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
    here, so its neighbours are stubbed; ChatToolbar itself is the real one. */
@@ -112,6 +112,9 @@ export function setTestGit(next) { git = next; }
 let pkg = null;
 export const workspaceText = async () => typeof pkg === 'function' ? await pkg() : pkg;
 export function setTestPkg(next) { pkg = next; }
+let listing = null;
+export const workspaceEntries = async () => typeof listing === 'function' ? await listing() : (pkg ? [{ path: 'package.json' }] : []);
+export function setTestListing(next) { listing = next; }
 let state = { activeSession: null, sessions: [], agentAsks: {} };
 export function getState() { return state; }
 const listeners = new Set();
@@ -144,9 +147,9 @@ const momentsBundle = await build({
       "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
       "import React from 'react'; import { act } from 'react'; import { createRoot } from 'react-dom/client';",
       "import { Nono } from './src/components/Nono.tsx';",
-      "import { setTestState, setTestGit, setTestPkg, takeAnswers } from './src/lib/store';",
+      "import { setTestState, setTestGit, setTestPkg, setTestListing, takeAnswers } from './src/lib/store';",
       "import * as checkRuns from './src/lib/check-run';",
-      "export { React, act, createRoot, Nono, setTestState, setTestGit, setTestPkg, takeAnswers, checkRuns };",
+      "export { React, act, createRoot, Nono, setTestState, setTestGit, setTestPkg, setTestListing, takeAnswers, checkRuns };",
     ].join('\n'),
     resolveDir: root,
     loader: 'ts',
@@ -164,7 +167,7 @@ const momentsBundle = await build({
 const momentsFile = join(dir, 'nono-moments.cjs');
 writeFileSync(momentsFile, momentsBundle.outputFiles[0].text);
 const moments = createRequire(import.meta.url)(momentsFile);
-const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, STALE_WAIT } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -1701,8 +1704,8 @@ test('the project check command becomes an offer, and its button runs it in the 
     await render({ onCue: (action, detail) => asked.push({ action, detail }) });
     const settle = (run) => moments.act(async () => {
       if (run) run();
-      /* git, then the file: six turns of the microtask queue, both reads inside. */
-      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+      /* git, the listing, then the file: ten turns of the microtask queue, all three inside. */
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
     });
     await settle(() => moments.setTestState({ activeWorkspace: 'w1' }));
     const face = w.document.querySelector('.nono__face');
@@ -1947,12 +1950,214 @@ test('the checks the person ran say how they ended, and the outcome opens the ou
     assert.match(w.document.querySelector('.nono__act').textContent, /Show the output/);
     await click(w.document.querySelector('.nono__act'));
     assert.deepEqual(asked, [{ action: 'terminal', detail: undefined }], 'the button opens the output, and asks nothing of the model');
-    assert.equal(moments.checkRuns.checkRunOf(), null, 'said and acted on, the cue is taken away');
+    assert.equal(moments.checkRuns.checkRunOf()?.acknowledged, true, 'said and acted on, the cue is taken away and the run stays for the comparison');
 
     await moments.act(() => {
       moments.checkRuns.publishCheckRun({ command: 'npm test', ok: true, exitCode: 0, at: 2 });
     });
     await click(face);
     assert.match(bubble().textContent, /The checks passed\./);
+  }, { api: liveApi });
+});
+
+test('a check command comes from whichever manifest the project has', () => {
+  assert.equal(checkCommand({ pyproject: '[tool.pytest.ini_options]\ntestpaths = ["tests"]' }), 'python -m pytest');
+  assert.equal(checkCommand({ cargo: '[package]\nname = "x"' }), 'cargo test');
+  assert.equal(checkCommand({ makefile: 'all:\n\techo\ncheck:\n\tpytest' }), 'make check');
+  assert.equal(checkCommand({ makefile: 'test:\n\tpytest' }), 'make test');
+  assert.equal(checkCommand({ justfile: 'check:\n  pytest' }), 'just check');
+  assert.equal(checkCommand({ justfile: 'test:\n  pytest' }), 'just test');
+  assert.equal(checkCommand({ deno: '{"tasks":{"check":"deno check ."}}' }), 'deno task check');
+  assert.equal(checkCommand({ deno: '{"tasks":{"test":"deno test"}}' }), 'deno task test');
+  assert.equal(checkCommand({ packageJson: '{"scripts":{"test":"node --test"}}', cargo: '[package]' }), 'node --test', 'npm keeps the answer it always gave');
+  /* A folder with several manifests answers in the order the app documents:
+     npm, then pyproject, Cargo, Make, just and Deno last. */
+  const every = {
+    packageJson: '{"scripts":{"test":"node --test"}}',
+    pyproject: '[tool.pytest.ini_options]',
+    cargo: '[package]',
+    makefile: 'check:\r\n\tpytest',
+    justfile: 'check:\r\n  pytest',
+    deno: '{"tasks":{"check":"deno check ."}}',
+  };
+  assert.equal(checkCommand(every), 'node --test', 'npm still speaks first');
+  assert.equal(checkCommand({ ...every, packageJson: null }), 'python -m pytest', 'pytest comes before Cargo, Make, just and Deno');
+  assert.equal(checkCommand({ ...every, packageJson: null, pyproject: null }), 'cargo test', 'Cargo comes before Make, just and Deno');
+  assert.equal(checkCommand({ ...every, packageJson: null, pyproject: null, cargo: null }), 'make check', 'Make comes before just and Deno');
+  assert.equal(checkCommand({ ...every, packageJson: null, pyproject: null, cargo: null, makefile: null }), 'just check', 'just comes before Deno');
+  assert.equal(checkCommand({ deno: every.deno, pyproject: null, cargo: null, makefile: null, justfile: null }), 'deno task check', 'Deno speaks when it is the only one');
+  assert.equal(checkCommand({ pyproject: '[project]\nname = "x"' }), null, 'a manifest with no check says nothing');
+  assert.equal(checkCommand({ makefile: 'all:\n\techo' }), null);
+});
+
+test('a check run older than the files the answer changed asks to run again', () => {
+  const at = (ms) => new Date(ms).toISOString();
+  assert.equal(checksRanBefore({ at: 1000 }, at(2000), 2), true);
+  assert.equal(checksRanBefore({ at: 3000 }, at(2000), 2), false, 'a run after the answer covers it');
+  assert.equal(checksRanBefore({ at: 1000 }, at(2000), 0), false, 'a reply that changed nothing asks for nothing');
+  assert.equal(checksRanBefore(null, at(2000), 2), false);
+  assert.equal(checksRanBefore({ at: 1000 }, '', 2), false, 'a reply with no clock says nothing about its age');
+});
+
+test('chats that finished out of sight are counted, not read', () => {
+  const at = (ms) => new Date(ms).toISOString();
+  const here = { id: 'a', messages: [{ role: 'assistant', at: at(9000) }] };
+  const done = { id: 'b', messages: [{ role: 'assistant', at: at(6000) }] };
+  const writing = { id: 'c', messages: [{ role: 'assistant', at: at(6000), streaming: true }] };
+  assert.equal(finishedElsewhere([here, done], 'a', 4000), 1, 'the chat on screen is not counted twice');
+  assert.equal(finishedElsewhere([here, done], 'a', 7000), 0, 'an answer from before the wait is not news');
+  assert.equal(finishedElsewhere([here, writing], 'a', 0), 0, 'a reply still being written has not finished');
+  assert.equal(finishedElsewhere(undefined, 'a', 0), 0);
+  assert.equal(elsewhereDigestLine(0), null);
+  assert.equal(elsewhereDigestLine(1), 'A chat finished while you were away.');
+  assert.equal(elsewhereDigestLine(3), '3 chats finished while you were away.');
+});
+
+test('what the face already said survives a reload, and a cue can be put off', () => {
+  let stored = null;
+  const store = { getItem: () => stored, setItem: (_key, value) => { stored = value; } };
+  assert.deepEqual(readSaid(store), { repo: null, checks: null, situations: [] });
+  const said = { repo: 'On main, 2 files are changed', checks: null, situations: ['The context is almost full.'] };
+  writeSaid(said, store);
+  assert.deepEqual(readSaid(store), said);
+  writeSaid({ ...said, situations: Array.from({ length: 30 }, (_, i) => `tip ${i}`) }, store);
+  assert.equal(readSaid(store).situations.length, 20, 'the list of what was said stays bounded');
+  assert.deepEqual(readSaid({ getItem: () => '{' }), { repo: null, checks: null, situations: [] }, 'a blob someone edited says nothing');
+
+  assert.equal(SNOOZE_MS, 10 * 60 * 1000);
+  assert.equal(heldBack(1000, 999), true);
+  assert.equal(heldBack(1000, 1000), false, 'the wait is over at its own moment');
+  assert.equal(heldBack(undefined, 5), false, 'a cue with no wait is not held back');
+});
+
+test('how many chats wait is on the face, and a cue can be put off for a while', async () => {
+  await withLiveNono(async ({ w, render, advance }) => {
+    moments.setTestGit(null);
+    moments.setTestPkg(null);
+    moments.setTestListing(null);
+    const idle = { id: 'a', messages: [{ id: 'a1', role: 'assistant', content: '', tools: [], agents: [] }], agents: [] };
+    const one = { id: 'b', title: 'Tides', messages: [{ tools: [{ state: 'proposed' }] }] };
+    const two = { id: 'c', title: 'Sand', messages: [{ tools: [{ state: 'proposed' }] }] };
+    await moments.act(() => moments.setTestState({ activeSession: 'a', sessions: [idle, one, two], agentAsks: {} }));
+    await render({});
+    const root = w.document.querySelector('.nono');
+    assert.equal(root.querySelector('.nono__count').textContent, '2', 'the face says how many without a click');
+    assert.match(root.querySelector('.nono__face').getAttribute('aria-label'), /2 chats are waiting/, 'and says it in words');
+    const face = root.querySelector('.nono__face');
+    await moments.act(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    const tip = w.document.querySelector('.nono__tip');
+    assert.match(tip.textContent, /2 chats are waiting for your answer/);
+    const later = [...tip.querySelectorAll('button')].find((button) => button.textContent === 'Later');
+    assert.ok(later, 'a cue can wait for later');
+    await moments.act(() => { later.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    assert.equal(w.document.querySelector('.nono__tip'), null, 'the bubble goes');
+    assert.equal(root.hasAttribute('data-offer'), false, 'and the bulb goes with it');
+    await advance(SNOOZE_MS - 1000);
+    assert.equal(root.hasAttribute('data-offer'), false, 'the wait is the whole ten minutes, not a shorter one');
+    await advance(1100);
+    assert.equal(root.hasAttribute('data-offer'), true, 'it comes back when the wait is over');
+  }, { api: liveApi });
+});
+
+test('a failed check can be handed to the chat with the end of what it printed', async () => {
+  const asked = [];
+  await withLiveNono(async ({ w, render }) => {
+    moments.setTestGit(null);
+    moments.setTestPkg(null);
+    moments.setTestListing(null);
+    await moments.act(() => moments.setTestState({ activeSession: 'a', sessions: [{ id: 'a', messages: [], agents: [] }], agentAsks: {} }));
+    await render({ onCue: (action, detail) => asked.push({ action, detail }) });
+    await moments.act(() => moments.checkRuns.publishCheckRun({ command: 'npm test', ok: false, exitCode: 1, at: Date.now(), tail: 'Error: boom' }));
+    const face = w.document.querySelector('.nono__face');
+    await moments.act(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    const tip = w.document.querySelector('.nono__tip');
+    assert.match(tip.textContent, /The checks failed \(exit 1\)/);
+    const buttons = [...tip.querySelectorAll('button')].map((button) => button.textContent).filter(Boolean);
+    assert.deepEqual(buttons, ['Show the output', 'Look into it', 'Later'], 'the outcome, the look into it, and not now');
+    const look = [...tip.querySelectorAll('.nono__later')][0];
+    await moments.act(() => { look.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    assert.equal(asked.length, 1);
+    assert.equal(asked[0].action, 'checkerror');
+    assert.match(asked[0].detail, /Find the cause and fix it\./);
+    assert.match(asked[0].detail, /Error: boom/, 'the end of the output travels with the request');
+  }, { api: liveApi });
+});
+
+test('a green older than the answer changes offers the checks again', async () => {
+  const asked = [];
+  await withLiveNono(async ({ w, render }) => {
+    moments.setTestGit(null);
+    moments.setTestPkg(null);
+    moments.setTestListing(null);
+    const at = new Date().toISOString();
+    await moments.act(() => moments.setTestState({
+      activeSession: 'a',
+      sessions: [{ id: 'a', messages: [{ id: 'a1', role: 'assistant', content: 'done', at, deliverables: ['src/a.ts'], tools: [], agents: [] }], agents: [] }],
+      agentAsks: {},
+    }));
+    await moments.act(() => moments.checkRuns.publishCheckRun({ command: 'npm test', ok: true, exitCode: 0, at: Date.now() - 60_000 }));
+    /* The outcome was read and acted on: the cue is gone, the run stays. */
+    await moments.act(() => moments.checkRuns.clearCheckRun());
+    await render({ onCue: (action, detail) => asked.push({ action, detail }) });
+    const face = w.document.querySelector('.nono__face');
+    await moments.act(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    const tip = w.document.querySelector('.nono__tip');
+    assert.match(tip.textContent, /The checks ran before these changes\. Run them again\?/);
+    await moments.act(() => { tip.querySelector('.nono__act').dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    assert.deepEqual(asked, [{ action: 'checks', detail: 'npm test' }], 'the same button runs the same command');
+  }, { api: liveApi });
+});
+
+test('a green that covered the code stops covering it when the next answer changes a file', async () => {
+  await withLiveNono(async ({ w, render }) => {
+    moments.setTestGit(null);
+    moments.setTestPkg(null);
+    moments.setTestListing(null);
+    const answered = new Date(Date.now() - 60_000).toISOString();
+    const session = (at, files) => ({
+      id: 'a',
+      messages: [{ id: 'a1', role: 'assistant', content: 'done', at, deliverables: files, tools: [], agents: [] }],
+      agents: [],
+    });
+    await moments.act(() => moments.setTestState({ activeSession: 'a', sessions: [session(answered, ['src/a.ts'])], agentAsks: {} }));
+    /* The run came after the answer, so it covers the files that answer changed. */
+    await moments.act(() => moments.checkRuns.publishCheckRun({ command: 'npm test', ok: true, exitCode: 0, at: Date.now() - 30_000 }));
+    await moments.act(() => moments.checkRuns.clearCheckRun());
+    await render({ onCue: () => {} });
+    const face = w.document.querySelector('.nono__face');
+    await moments.act(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    const first = w.document.querySelector('.nono__tip');
+    assert.doesNotMatch(first.textContent, /The checks ran before/, 'a green from after the change covers it');
+    await moments.act(() => { first.querySelector('.nono__close').dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+
+    /* The answer on screen is replaced by one that changed a file after the run:
+       the same green says nothing about it, without a remount. */
+    const changed = new Date(Date.now()).toISOString();
+    await moments.act(() => moments.setTestState({ sessions: [session(changed, ['src/a.ts', 'src/b.ts'])] }));
+    await moments.act(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    const tip = w.document.querySelector('.nono__tip');
+    assert.match(tip.textContent, /The checks ran before these changes\. Run them again\?/, 'the offer comes back when the code moved under the green');
+  }, { api: liveApi });
+});
+
+test('coming back says when other chats finished while the window was hidden', async () => {
+  await withLiveNono(async ({ w, render }) => {
+    moments.setTestGit(null);
+    moments.setTestPkg(null);
+    moments.setTestListing(null);
+    const here = { id: 'a', messages: [{ id: 'u1', role: 'user', content: 'hi', at: new Date(0).toISOString() }], agents: [] };
+    await moments.act(() => moments.setTestState({ activeSession: 'a', sessions: [here], agentAsks: {} }));
+    await render({});
+    const hide = (visibility) => moments.act(() => {
+      Object.defineProperty(w.document, 'visibilityState', { configurable: true, get: () => visibility });
+      w.document.dispatchEvent(new w.Event('visibilitychange'));
+    });
+    await hide('hidden');
+    const at = new Date(Date.now() + 1000).toISOString();
+    await moments.act(() => moments.setTestState({
+      sessions: [here, { id: 'b', messages: [{ id: 'b1', role: 'assistant', content: 'done', at, deliverables: ['x.ts'], tools: [], agents: [] }], agents: [] }],
+    }));
+    await hide('visible');
+    assert.match(w.document.querySelector('.nono__tip').textContent, /A chat finished while you were away/);
   }, { api: liveApi });
 });

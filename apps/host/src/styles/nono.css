@@ -802,6 +802,27 @@
 .nono[data-mark='say'] .nono__mark,
 .nono[data-mark='ask'] .nono__mark { display: block; }
 
+/* How many chats are waiting: the dot says something waits, the number says
+   whether it is one or five. It sits on the face's shoulder and never takes the
+   click, so the face stays the only thing to press. */
+.nono__count {
+  position: absolute;
+  inset-block-start: -5px;
+  inset-inline-end: -4px;
+  min-inline-size: 14px;
+  padding: 1px 3px;
+  border: 1px solid var(--ns-surface);
+  border-radius: 999px;
+  background: var(--ns-ink);
+  color: var(--ns-surface);
+  font-size: 9px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+
 /* The bulb: a glass one pixel thick, and the two bars of the screw base
    under it. The glass is larger than it looks — a ring reads as a ring only
    when the hole has room — so the pair is twelve pixels wide and the glass
@@ -924,6 +945,19 @@
     inset 0 0 0 1px color-mix(in srgb, var(--ns-ink) 58%, transparent),
     0 0 6px 1px var(--nono-eye, var(--ns-white));
 }
+
+.nono__later {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ns-ink-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.nono__later:hover { background: var(--ns-surface-2); color: var(--ns-ink); }
 
 .nono__close {
   display: grid;

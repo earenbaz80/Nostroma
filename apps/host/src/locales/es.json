@@ -3763,5 +3763,11 @@
   "s9429": "Revisá {0} en este proyecto: {1}. Decime qué cambió, qué es riesgoso y el paso más chico. Después esperá mi OK antes de cambiar nada.",
   "s9430": "Los checks pasaron.",
   "s9431": "Los checks fallaron (salida {0}).",
-  "s9432": "Ver la salida"
+  "s9432": "Ver la salida",
+  "s9433": "Los checks corrieron antes de estos cambios. ¿Los corro otra vez?",
+  "s9434": "Ocupate de esto",
+  "s9435": "Después",
+  "s9436": "Los checks fallaron con salida {0}. Esto es el final de lo que imprimieron:\n\n{1}\n\nEncontrá la causa y arreglala.",
+  "s9437": "Un chat terminó mientras no estabas.",
+  "s9438": "{0} chats terminaron mientras no estabas."
 }

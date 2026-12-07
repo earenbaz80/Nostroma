@@ -7,7 +7,7 @@ import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from './ui';
 import type { WorkspaceFile } from '../lib/types';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { OPEN_IN_FILES, OPEN_IN_SANDBOX, OPEN_TERMINAL, RUN_IN_TERMINAL, locateInWorkspaces, openInFiles, sandboxDocument, type FilesOpen, type SandboxOpen, type TerminalRun } from '../lib/workbench-bridge';
-import { publishCheckRun } from '../lib/check-run';
+import { checkOutcome, publishCheckRun } from '../lib/check-run';
 import { markConsoleSeen, useLiveConsole, withSandboxConsole } from '../lib/sandbox-console';
 import { isLiveAnswer, isLivePlace, liveState, previewAddress, projectPath, sameDocument, type LiveState } from '../lib/live-frame';
 import { publishSandboxAlert, setSandboxOpener } from '../lib/sandbox-alerts';
@@ -1003,14 +1003,20 @@ function TerminalPane({ active, pending, onRan }: {
     /* The end of the run is read from the stream, so it has to survive state
        changes and closures: an object holds it. */
     const report: { value?: TerminalDone } = {};
+    /* What the run printed, kept beside the screen's own lines: the state is a
+       render behind when the run ends, and a failure needs its end now. */
+    const printed: string[] = [];
     try {
       await postStream('/api/terminal/run', { sessionId: session, command, ...(cwd ? { cwd } : {}) }, event => {
-        if (event.type === 'out') appendStream(String(event.text ?? ''), 'output');
-        else if (event.type === 'err') appendStream(String(event.text ?? ''), 'error');
+        if (event.type === 'out') { printed.push(String(event.text ?? '')); appendStream(String(event.text ?? ''), 'output'); }
+        else if (event.type === 'err') { printed.push(String(event.text ?? '')); appendStream(String(event.text ?? ''), 'error'); }
         else if (event.type === 'done') {
           report.value = event as TerminalDone;
           if (event.clear) setLines([]);
-          else if (typeof event.output === 'string' && event.output) push(event.ok ? 'output' : 'error', event.output);
+          else if (typeof event.output === 'string' && event.output) {
+            printed.push(event.output);
+            push(event.ok ? 'output' : 'error', event.output);
+          }
           if (typeof event.cwd === 'string' && event.cwd) setCwd(event.cwd);
         }
       });
@@ -1019,14 +1025,7 @@ function TerminalPane({ active, pending, onRan }: {
     } finally {
       flushStream();
       /* A check the chat offered is news there too: the code says whether it passed. */
-      if (source === 'checks') {
-        publishCheckRun({
-          command,
-          ok: !!report.value && report.value.ok !== false && !report.value.stopped && !report.value.timedOut,
-          exitCode: report.value?.exitCode ?? null,
-          at: Date.now(),
-        });
-      }
+      if (source === 'checks') publishCheckRun(checkOutcome(command, report.value, Date.now(), printed));
       if (report.value?.cut) push('meta', tr('Output cut after 200,000 characters.'));
       if (report.value?.stopped) push('meta', tr('Stopped.'));
       if (report.value?.timedOut) push('meta', tr('Stopped after the time limit.'));
