@@ -2071,8 +2071,8 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       type="button"
       ref={face}
       className="nono__face"
-      aria-label={!open && otherCount > 1
-        ? `${tr('Nono, the assistant')} · ${tr('{0} chats are waiting for your answer', [otherCount])}`
+      aria-label={!open && otherCount > 0
+        ? `${tr('Nono, the assistant')} · ${elsewhereLine(otherWaiting)}`
         : !open && (liveCue?.action || offer)
           ? `${tr('Nono, the assistant')} · ${tr('Needs attention')}`
           : tr('Nono, the assistant')}
@@ -2096,7 +2096,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
         <span className="nono__eye" />
       </span>
     </button>
-    {otherCount > 1 ? <span className="nono__count" aria-hidden="true">{otherCount > 9 ? '9+' : otherCount}</span> : null}
+    {otherCount > 0 ? <span className="nono__count" aria-hidden="true">{otherCount > 9 ? '9+' : otherCount}</span> : null}
     {/* Drawn by the stylesheet, never by the type: the mark is beside the
         button, so the face stays the only thing to click. */}
     <span className="nono__mark" aria-hidden="true" />
