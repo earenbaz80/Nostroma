@@ -38,6 +38,7 @@
 import { chromium } from 'playwright-core';
 import { envVar } from '../server/env-compat.mjs';
 import { requireChromium } from './browser.mjs';
+import { waitForFonts, waitForReady, waitForTextChange } from './waits.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 const LANGS = ['en', 'es', 'pt', 'fr', 'de', 'ja', 'zh', 'ru', 'ko'];
@@ -194,25 +195,17 @@ try {
           /* A hidden page throttles its own timers and never paints promptly; in
              front, it is the page the reader would see. */
           await page.bringToFront();
-          await page.waitForFunction(() => {
-            const ready = document.documentElement.dataset.ready;
-            return ready === 'bubble' || ready === 'error';
-          }, null, { timeout: 60000, polling: 100 });
-          const booted = await page.evaluate(() => document.documentElement.dataset.ready);
-          if (booted !== 'bubble') throw new Error(`the page did not boot${pageErrors.length ? `: ${pageErrors.join(' · ')}` : ''}`);
+          await waitForReady(page, { errors: pageErrors });
           /* Text is what gets measured, so the fonts it is measured in have to be
              the ones the reader gets. */
-          await page.evaluate(() => document.fonts.ready.then(() => true));
+          await waitForFonts(page);
           const seen = new Set();
           let previous = null;
           for (let click = 0; click < (state === 'pool' ? CLICKS : 1); click += 1) {
             await page.locator('.nono__face').click({ force: true });
             /* A click is answered when another text is on screen: that is the
                condition, whether it arrives in 60 ms or in a second. */
-            await page.waitForFunction((before) => {
-              const text = document.querySelector('.nono__tip > span')?.textContent?.trim() ?? null;
-              return !!text && text !== before;
-            }, previous, { timeout: 20000, polling: 100 });
+            await waitForTextChange(page, '.nono__tip > span', previous, { timeout: 20000 });
             const got = await page.evaluate(read);
             if (!got) { fail(where, `no bubble after click ${click + 1}`); break; }
             /* A tip says itself once per rotation: the second time a text comes

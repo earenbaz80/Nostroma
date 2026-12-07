@@ -26,9 +26,11 @@ test('the page says when it has painted, and when it could not', () => {
 
 test('the probe waits on the page, on the fonts and on each click, never on a clock', () => {
   assert.doesNotMatch(probe, /waitForTimeout/, 'a sleep is a guess at how fast the page is');
-  assert.match(probe, /dataset\.ready/);
-  assert.match(probe, /document\.fonts\.ready/, 'text is measured, so it is measured in the fonts in use');
-  assert.match(probe, /text !== before/, 'a click is answered when another text is on screen');
+  /* The conditions themselves live in scripts/waits.mjs, shared with the other
+     probes; tests/probe-waits.test.mjs holds their text. */
+  assert.match(probe, /waitForReady\(page/);
+  assert.match(probe, /waitForFonts\(page\)/);
+  assert.match(probe, /waitForTextChange\(page/);
 });
 
 test('a tip counted twice fails the pass instead of moving the count', () => {
