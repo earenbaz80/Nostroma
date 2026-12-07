@@ -24,6 +24,7 @@ import { homedir, tmpdir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { envVar } from '../server/env-compat.mjs';
 import { installColour } from './colour.mjs';
+import { waitForAny, waitForHover, waitForPaint, waitForScreen, waitForTheme } from './waits.mjs';
 import { NONO_THEMES, measureNono, measureNonoArc, measureNonoArcInCatalogue, openNonoCatalogue, openNonoStage } from './nono-states.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
@@ -185,7 +186,8 @@ async function applyTheme(page, theme) {
     localStorage.setItem(key, JSON.stringify({ ...prefs, theme: value }));
   }, theme);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(900);
+  /* The reload applies the stored theme; the document says when it is in. */
+  await waitForTheme(page, theme);
   return page.evaluate(() => ({
     theme: document.documentElement.dataset.theme ?? '',
     skin: document.documentElement.dataset.skin ?? '',
@@ -201,11 +203,15 @@ async function nonText(theme) {
   const boundaries = [];
   for (const route of ['chat', 'models', 'tuning', 'settings', 'serving', 'skills']) {
     await page.goto(`${BASE}/#/${route}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(1000);
+    /* #/settings, #/serving and #/skills open the Settings dialog over Chat
+       (router.ts's RETIRED); the other three are the screen itself. */
+    const dialog = route === 'settings' || route === 'serving' || route === 'skills';
+    await waitForScreen(page, dialog ? '.settings-dialog' : '.main__body');
     // Drive the keyboard so a real focus ring renders rather than a simulated one.
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
-    await page.waitForTimeout(250);
+    /* Focus is set on keydown; the ring is painted on the next frame. */
+    await waitForPaint(page);
     await installColour(page);
     const { results, info } = await page.evaluate(() => {
       const { parse, ratio } = window.nostromaColour;
@@ -290,7 +296,7 @@ async function measure(theme, hoverSelector, view, only = null) {
   await applyTheme(page, theme);
   if (view === 'models') {
     await page.goto(`${BASE}/#/models`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(1400);
+    await waitForScreen(page, '.main__body');
   }
   if (view === 'pills') {
     /* The status pill only exists with a model: it is a row of Models, so a
@@ -302,34 +308,33 @@ async function measure(theme, hoverSelector, view, only = null) {
        row. Monitor's own badge does not need a stage: the screen draws it in
        every phase, so `view === 'monitor'` measures it where it lives. */
     await page.goto(`${BASE}/status-pills.html?theme=${encodeURIComponent(theme)}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('.st-pill--accent', { timeout: 20000 });
-    await page.waitForTimeout(250);
+    await waitForScreen(page, '.st-pill--accent');
   }
   if (view === 'monitor') {
     await page.goto(`${BASE}/#/monitor`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('.monitor-state__badges .st-badge', { timeout: 20000 });
-    await page.waitForTimeout(600);
+    await waitForScreen(page, '.monitor-state__badges .st-badge[data-active="true"]');
   }
   if (view === 'monitor-loading') {
     /* A model loading, on the screen that draws it: the state is the host's
        answer, the markup and the colours are the app's. */
     await page.goto(`${BASE}/#/monitor`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('.monitor-state__badges .st-badge[data-phase="loading"]', { timeout: 20000 });
-    await page.waitForTimeout(400);
+    await waitForScreen(page, '.monitor-state__badges [data-phase="loading"][data-active="true"]');
   }
   if (view === 'monitor-badges') {
     /* The three phases the live screen cannot show without a request: the stage
        mounts Monitor's own badge, class for class, on the card it draws it on. */
     await page.goto(`${BASE}/monitor-badges.html?theme=${encodeURIComponent(theme)}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('.monitor-state__badges [data-phase="reading"]', { timeout: 20000 });
-    await page.waitForTimeout(250);
+    await waitForScreen(page, '.monitor-state__badges [data-phase="reading"][data-active="true"]');
   }
   if (view === 'conversation') {
     await page.click('button.nav-new');
-    await page.waitForTimeout(300);
+    await page.waitForSelector('textarea', { timeout: 15000 });
     await page.fill('textarea', 'Show me everything');
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(6200);
+    /* The send answers on screen: a bubble when a model replies, and the toast
+       that says there is no model when there is none. The old 6.2 s waited for
+       a bubble this machine never draws, so the row measured nothing. */
+    await waitForAny(page, ['.st-msg--user .st-bubble', '.st-toast']);
   }
   if (view === 'files') {
     /* The dock's Files pane, on the folder made above, is the only place a file
@@ -337,29 +342,31 @@ async function measure(theme, hoverSelector, view, only = null) {
        that store set, and the file is clicked the way a person opens one. */
     await page.evaluate(() => localStorage.setItem('nostroma.workbench.v1', JSON.stringify({ open: true, tab: 'files' })));
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(900);
+    await waitForScreen(page, '#workbench-tab-files');
     await page.locator('#workbench-tab-files').click();
     await page.waitForSelector('#workbench-pane-files .files__split', { state: 'visible', timeout: 15000 });
     const trigger = page.locator('#workbench-pane-files [aria-label="Workspace"]');
     if (await trigger.count() && FILE_WORKSPACE) {
       await trigger.click();
-      await page.waitForTimeout(300);
+      await page.waitForSelector('[role="option"]', { timeout: 8000 });
       const option = page.locator(`[role="option"]:has-text("${FILE_WORKSPACE}")`).first();
-      if (await option.count()) { await option.click(); await page.waitForTimeout(800); }
+      if (await option.count()) {
+        await option.click();
+        await page.waitForSelector('#workbench-pane-files .files__row:not(.files__row--dir)', { timeout: 8000 });
+      }
     }
     const row = page.locator('#workbench-pane-files .files__row:not(.files__row--dir)').first();
     if (await row.count()) {
       await row.click();
-      await page.waitForSelector('#workbench-pane-files .files__text', { timeout: 8000 });
-      await page.waitForTimeout(200);
+      await waitForScreen(page, '#workbench-pane-files .files__text');
     }
   }
   if (hoverSelector) {
     await page.hover(hoverSelector);
-    await page.waitForTimeout(350);
+    await waitForHover(page, hoverSelector);
   } else {
     await page.mouse.move(760, 980); // park away from controls so nothing is hovered
-    await page.waitForTimeout(250);
+    await waitForPaint(page);
   }
   await installColour(page);
   const results = await page.evaluate(PROBE, only);

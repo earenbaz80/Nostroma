@@ -28,6 +28,7 @@ import { homedir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { installColour } from './colour.mjs';
 import { envVar } from '../server/env-compat.mjs';
+import { waitForScreen, waitForTheme } from './waits.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 /** Anything at or above this projected area is "large". Roughly a 64×64 block. */
@@ -137,17 +138,22 @@ const SURVEY = ({ largeArea, minThickness, ceiling }) => {
 };
 
 const routes = ['launch', 'chat', 'models', 'serving', 'monitor', 'tuning', 'workspace', 'skills', 'settings'];
+/** The dialog a retired route opens: router.ts sends #/settings, #/serving and
+ *  #/skills to Chat with Settings over it. */
+const SETTINGS_ROUTES = new Set(['settings', 'serving', 'skills']);
 let failures = 0;
 
 console.log(`dark-mode surface budget — large fills (≥ ${LARGE_AREA}px²) under ${CEILING}, and no glass inside glass\n`);
 
 for (const route of routes) {
   await page.goto(`${BASE}/#/${route}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1100);
+  /* The window is drawn: the boot cover is gone, the screen's root is up and
+     the fonts it draws with are in. */
+  await waitForScreen(page, SETTINGS_ROUTES.has(route) ? '.settings-dialog' : '.main__body');
   const theme = await page.evaluate(() => document.documentElement.dataset.theme);
   if (theme !== 'dark') {
     await page.click('button[title="Switch to dark mode"]');
-    await page.waitForTimeout(450);
+    await waitForTheme(page, 'dark');
   }
   await installColour(page);
   const { bright, nested } = await page.evaluate(SURVEY, {

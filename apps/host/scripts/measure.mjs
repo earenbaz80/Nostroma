@@ -22,6 +22,7 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { envVar } from '../server/env-compat.mjs';
+import { waitForAttribute, waitForMissing, waitForScreen, waitForStyle } from './waits.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 const MIN = 45;
@@ -67,14 +68,9 @@ async function setSize(px) {
     setter.call(el, String(value));
     el.dispatchEvent(new Event('input', { bubbles: true }));
   }, px);
-  await page.waitForTimeout(250);
-  // Confirm the setting actually took, so this check can never pass vacuously.
-  const applied = await page.evaluate(() =>
-    getComputedStyle(document.documentElement).getPropertyValue('--ns-content-fs').trim(),
-  );
-  if (applied !== `${px}px`) {
-    throw new Error(`text size did not apply: asked for ${px}px, --ns-content-fs is "${applied}"`);
-  }
+  /* The setting took when the token the transcript reads says so; the wait says
+     the property by name if it never does, so this can not pass vacuously. */
+  await waitForStyle(page, '--ns-content-fs', `${px}px`);
 }
 
 /**
@@ -95,12 +91,16 @@ async function setSize(px) {
  */
 const CHAT_ID = 'measure-chat';
 async function prepareConversation() {
-  await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   /* The app hydrates its chats from the host a moment after it starts; a chat
      written while that read is still in flight is overwritten by the list it
-     brings back. The screen is waited for, then a pause. */
+     brings back. The list's own answer is the condition. */
+  const hydrated = page.waitForResponse(
+    (answer) => answer.request().method() === 'GET' && new URL(answer.url()).pathname === '/api/chats',
+    { timeout: 20000 },
+  ).catch(() => null);
+  await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.chat__inner', { timeout: 15000 });
-  await page.waitForTimeout(1200);
+  if (!(await hydrated)) throw new Error('the app never read its chats from the host');
   const saved = await page.evaluate(async (id) => {
     const [sync, persist] = await Promise.all([import('/src/lib/chat-sync.ts'), import('/src/lib/session-persist.ts')]);
     const at = new Date().toISOString();
@@ -119,7 +119,7 @@ async function prepareConversation() {
   }, CHAT_ID).catch((error) => String(error));
   if (saved !== true) throw new Error(`the chat could not be written to the host: ${saved}`);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.st-msg--assistant .st-bubble p', { timeout: 15000 });
+  await waitForScreen(page, '.st-msg--assistant .st-bubble p');
 }
 
 /** The chat above is the probe's own: it goes when the run does, pass or fail. */
@@ -136,14 +136,14 @@ await prepareConversation();
 for (const size of [10, 16, 22]) {
   await setSize(size);
   await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1000);
+  await waitForScreen(page, '.st-msg--assistant .st-bubble p');
   rows.push([`${size}px · normal`, await measure()]);
 
   await page.keyboard.press('Meta+Shift+F');
-  await page.waitForTimeout(700);
+  await waitForAttribute(page, '.app', 'data-focus', 'true');
   rows.push([`${size}px · focus`, await measure()]);
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(400);
+  await waitForMissing(page, '.app[data-focus="true"]');
 }
 
 await dropConversation();
