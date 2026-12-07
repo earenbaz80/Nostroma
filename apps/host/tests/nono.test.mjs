@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, writesFiles } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, writesFiles, searchSteps } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
@@ -35,6 +35,7 @@ const entry = [
   "export const shift = eyeShift;",
   "export const tilt = leanTilt;",
   "export const pointerTilt = pointerLean;",
+  "export const searches = searchSteps;",
   "export const aimed = aimedLook;",
   "export const side = sideOf;",
   "export const glance = idleGlance;",
@@ -97,7 +98,56 @@ const bundle = await build({
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
-const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, writesFiles } = createRequire(import.meta.url)(file);
+/* A second, smaller bundle for the search and helper turns. Its store is a stub
+   with one setter: a test can make a count rise and fall, a helper finish, or
+   the chat change while the 460 ms turn still runs, without building example
+   chats in the real store. */
+const momentStore = `
+import { useSyncExternalStore } from 'react';
+let state = { activeSession: null, sessions: [] };
+const listeners = new Set();
+const subscribe = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
+export function useStore(selector) {
+  return useSyncExternalStore(subscribe, () => selector(state), () => selector(state));
+}
+export function setTestState(next) {
+  state = { ...state, ...next };
+  for (const listener of [...listeners]) listener();
+}
+`;
+const momentModules = new Map([
+  ['store', momentStore],
+  ['plan', 'export const useQueue = () => [];'],
+  ['sandbox', 'export const useSandboxAlert = () => null;'],
+  ['prefs', 'export const useNonoPrefs = () => ({ hidden: false, quiet: false });'],
+  ['ui', 'export const Icon = () => null;'],
+]);
+const momentsBundle = await build({
+  stdin: {
+    contents: [
+      "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
+      "import React from 'react'; import { act } from 'react'; import { createRoot } from 'react-dom/client';",
+      "import { Nono } from './src/components/Nono.tsx';",
+      "import { setTestState } from './src/lib/store';",
+      "export { React, act, createRoot, Nono, setTestState };",
+    ].join('\n'),
+    resolveDir: root,
+    loader: 'ts',
+  },
+  bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
+  plugins: [{ name: 'moments', setup(b) {
+    b.onResolve({ filter: /lib\/store$/ }, () => ({ path: 'store', namespace: 'moments' }));
+    b.onResolve({ filter: /lib\/plan$/ }, () => ({ path: 'plan', namespace: 'moments' }));
+    b.onResolve({ filter: /lib\/sandbox-alerts$/ }, () => ({ path: 'sandbox', namespace: 'moments' }));
+    b.onResolve({ filter: /lib\/nono-prefs$/ }, () => ({ path: 'prefs', namespace: 'moments' }));
+    b.onResolve({ filter: /^\.\/ui$/ }, () => ({ path: 'ui', namespace: 'moments' }));
+    b.onLoad({ filter: /.*/, namespace: 'moments' }, args => ({ contents: momentModules.get(args.path), loader: 'js', resolveDir: root }));
+  } }],
+});
+const momentsFile = join(dir, 'nono-moments.cjs');
+writeFileSync(momentsFile, momentsBundle.outputFiles[0].text);
+const moments = createRequire(import.meta.url)(momentsFile);
+const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, writesFiles, searches } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -387,7 +437,7 @@ test('a double blink draws its own two lids and pause each time', () => {
  * closes the channels act() opens, restores every global it touched and closes
  * the window, whatever the run does.
  */
-async function withLiveNono(run, { random } = {}) {
+async function withLiveNono(run, { random, api = { node, mount, flush } } = {}) {
   const jsdom = await import('jsdom');
   const { JSDOM } = jsdom.default ?? jsdom;
   const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost/' });
@@ -413,7 +463,7 @@ async function withLiveNono(run, { random } = {}) {
       if (!due) break;
       pending.delete(due[0]);
       at = Math.max(at + 1, due[1].at);
-      await flush(() => due[1].fn());
+      await api.flush(() => due[1].fn());
     }
     at = target;
   };
@@ -443,12 +493,12 @@ async function withLiveNono(run, { random } = {}) {
 
   let root = null;
   try {
-    root = mount(w.document.getElementById('root'));
+    root = api.mount(w.document.getElementById('root'));
     const face = () => w.document.querySelector('.nono');
-    const render = (props) => flush(async () => { root.render(node(props)); });
+    const render = (props) => api.flush(async () => { root.render(api.node(props)); });
     await run({ w, advance, render, face });
   } finally {
-    if (root) { try { await flush(async () => { root.unmount(); }); } catch { /* already gone */ } }
+    if (root) { try { await api.flush(async () => { root.unmount(); }); } catch { /* already gone */ } }
     await new Promise((done) => setTimeout(done, 0));
     for (const port of ports) { try { port.close(); } catch { /* already closed */ } }
     globalThis.MessageChannel = realNodeChannel;
@@ -1316,4 +1366,66 @@ test('the z\u2019s stay still with motion reduced, and only rise where motion is
   /* The base rule, the one override the two doors to less motion share, and
      Full — the person's own answer, which lets the z's rise. */
   assert.equal((css.match(/\.nono__zzz > span \{/g) ?? []).length, 3, 'a base rule, one override for the two less-motion doors, and one for Full');
+});
+
+test('a search sweeps the pair once, and a helper nods twice', () => {
+  assert.equal(searches({ tools: [
+    { name: 'grep', state: 'running' },
+    { name: 'glob', state: 'done' },
+    { name: 'read', state: 'done' },
+    { name: 'grep', state: 'proposed' },
+    { name: 'web_search', state: 'denied' },
+  ] }), 2, 'the two searches that ran; the proposed and the refused ones did not');
+  assert.equal(searches({ tools: [] }), 0, 'no tools, no sweep');
+  assert.equal(searches(null), 0, 'an empty message has nothing to sweep');
+  const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
+  assert.match(css, /\.nono\[data-scan\] \.nono__eyes \{ animation: nono-scan var\(--ns-t-choreo\) var\(--ns-ease\) 1; \}/, 'the sweep is one turn, not a loop');
+  assert.match(css, /\.nono\[data-helper\] \.nono__eyes \{ animation: nono-helper var\(--ns-t-choreo\) var\(--ns-ease\) 1; \}/, 'the nod is one turn, not a loop');
+  assert.match(css, /@keyframes nono-scan \{[\s\S]*?translateX\(-3px\);[\s\S]*?translateX\(3px\);/, 'the sweep crosses the page');
+  assert.match(css, /@keyframes nono-helper \{[\s\S]*?translateY\(2px\);[\s\S]*?translateY\(-1px\);/, 'the nod goes down and up twice');
+});
+
+test('the sweep and the nod let go when their count falls, a helper ends or the chat changes', async () => {
+  await withLiveNono(async ({ advance, render, face }) => {
+    const tools = (count) => Array.from({ length: count }, (_, i) => ({ id: `search-${i}`, name: 'grep', state: 'running' }));
+    const agents = (count) => Array.from({ length: count }, (_, i) => ({
+      id: `helper-${i}`, name: 'Helper', description: '', status: 'working', durationMs: 0, tokens: 0, updatedAt: 0,
+    }));
+    const chat = (id, { searches = 0, helpers = 0 } = {}) => ({
+      id,
+      messages: [{ id: `${id}-message`, role: 'assistant', content: '', tools: tools(searches) }],
+      agents: agents(helpers),
+    });
+    const set = (next) => moments.act(() => moments.setTestState(next));
+    const sweeping = () => face().hasAttribute('data-scan');
+    const nodding = () => face().hasAttribute('data-helper');
+
+    await set({ activeSession: 'a', sessions: [chat('a'), chat('b', { searches: 1, helpers: 1 })] });
+    await render({});
+    assert.equal(sweeping(), false, 'counts already in the chat when it opens do not play');
+    assert.equal(nodding(), false);
+
+    await set({ sessions: [chat('a', { searches: 1, helpers: 1 }), chat('b', { searches: 1, helpers: 1 })] });
+    assert.equal(sweeping(), true, 'a search that ran starts the sweep');
+    assert.equal(nodding(), true, 'a helper that started starts the nod');
+
+    await advance(100);
+    await set({ sessions: [chat('a'), chat('b', { searches: 1, helpers: 1 })] });
+    assert.equal(sweeping(), false, 'the count fell inside the turn: the sweep is taken back');
+    assert.equal(nodding(), false, 'the helper ended inside the turn: the nod is taken back');
+
+    await set({ sessions: [chat('a', { searches: 1, helpers: 1 }), chat('b', { searches: 1, helpers: 1 })] });
+    assert.equal(sweeping(), true, 'a later search rises again');
+    await advance(100);
+    await set({ activeSession: 'b' });
+    assert.equal(sweeping(), false, 'the chat changed inside the turn: the old sweep stops');
+    assert.equal(nodding(), false, 'and the old nod too, even with the same counts');
+
+    await set({ sessions: [chat('a'), chat('b', { searches: 2, helpers: 2 })] });
+    assert.equal(sweeping(), true, 'a new rise in the new chat still plays');
+    assert.equal(nodding(), true);
+    await advance(460);
+    assert.equal(sweeping(), false, 'and ends on its own clock');
+    assert.equal(nodding(), false);
+  }, { api: { mount: moments.createRoot, node: (props) => moments.React.createElement(moments.Nono, props), flush: moments.act } });
 });
