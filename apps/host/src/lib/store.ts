@@ -1007,6 +1007,22 @@ export async function workspaceGit(id: string, quiet = false): Promise<Workspace
   }
 }
 
+/**
+ * One text file from a workspace, read for the app rather than for the preview:
+ * Nono reads the project's package.json to learn how it is checked. Quiet, like
+ * the git read it sits beside — a folder without the file is not a failure.
+ */
+export async function workspaceText(id: string, path: string): Promise<string | null> {
+  try {
+    const file = await api.get<{ text?: string; tooLarge?: boolean; binary?: boolean }>(
+      `/api/workspace/file?root=${encodeURIComponent(id)}&path=${encodeURIComponent(path)}`,
+    );
+    return file.binary || file.tooLarge ? null : file.text ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Starts a repository in the folder when there is none, then points origin at the repository given. */
 export async function connectWorkspaceGit(id: string, remote: string): Promise<WorkspaceGit | null> {
   try {

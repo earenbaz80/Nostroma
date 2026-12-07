@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, writesFiles, searchSteps, repoLine, reviewPrompt } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, writesFiles, searchSteps, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, checkCommand } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
@@ -71,7 +71,7 @@ const entry = [
   "export const mark = markFor;",
   "export { writesFiles };",
   "export const situation = situationalTip;",
-  "export { repoLine, reviewPrompt };",
+  "export { repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, checkCommand };",
 ].join('\n');
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
    here, so its neighbours are stubbed; ChatToolbar itself is the real one. */
@@ -108,6 +108,9 @@ import { useSyncExternalStore } from 'react';
 let git = null;
 export const workspaceGit = async (id) => typeof git === 'function' ? await git(id) : git;
 export function setTestGit(next) { git = next; }
+let pkg = null;
+export const workspaceText = async () => typeof pkg === 'function' ? await pkg() : pkg;
+export function setTestPkg(next) { pkg = next; }
 let state = { activeSession: null, sessions: [] };
 export function getState() { return state; }
 const listeners = new Set();
@@ -133,8 +136,8 @@ const momentsBundle = await build({
       "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
       "import React from 'react'; import { act } from 'react'; import { createRoot } from 'react-dom/client';",
       "import { Nono } from './src/components/Nono.tsx';",
-      "import { setTestState, setTestGit } from './src/lib/store';",
-      "export { React, act, createRoot, Nono, setTestState, setTestGit };",
+      "import { setTestState, setTestGit, setTestPkg } from './src/lib/store';",
+      "export { React, act, createRoot, Nono, setTestState, setTestGit, setTestPkg };",
     ].join('\n'),
     resolveDir: root,
     loader: 'ts',
@@ -152,7 +155,7 @@ const momentsBundle = await build({
 const momentsFile = join(dir, 'nono-moments.cjs');
 writeFileSync(momentsFile, momentsBundle.outputFiles[0].text);
 const moments = createRequire(import.meta.url)(momentsFile);
-const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, writesFiles, searches, repoLine, reviewPrompt } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, checkCommand } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -1520,7 +1523,10 @@ test('Nono says what the project really holds, and its offer writes the request 
     await settle(() => moments.setTestState({ activeWorkspace: 'w1' }));
 
     const face = w.document.querySelector('.nono__face');
+    assert.equal(w.document.querySelector('.nono').hasAttribute('data-offer'), true, 'the bulb says there is something to say before the bubble opens');
+    assert.match(face.getAttribute('aria-label'), /Needs attention/, 'and the face says it in words, for whoever cannot see the bulb');
     await settle(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    assert.equal(w.document.querySelector('.nono').hasAttribute('data-offer'), false, 'the open bubble is the offer');
     const tip = w.document.querySelector('.nono__tip');
     assert.match(tip.textContent, /On main, 3 files are changed and not committed\. Review them\?/, 'the sentence comes from the project, not the pool');
     const offer = tip.querySelector('.nono__act');
@@ -1572,4 +1578,164 @@ test('a git answer that arrives after the folder changed is dropped', async () =
     assert.match(tip.textContent, /On other, one file is changed and not committed/, 'the late answer of the old folder is dropped');
     assert.doesNotMatch(tip.textContent, /On main/, 'and its branch is not said');
   }, { api: { mount: moments.createRoot, node: (props) => moments.React.createElement(moments.Nono, props), flush: moments.act } });
+});
+
+/* --- The conversation beyond the last message: a fault that outlives it, a
+   question in another chat, the project's own checks, and the line said on
+   return. --- */
+const liveApi = { mount: moments.createRoot, node: (props) => moments.React.createElement(moments.Nono, props), flush: moments.act };
+
+test('a failed step is remembered until an answer after it says otherwise', () => {
+  const user = (id) => ({ id, role: 'user', content: 'again' });
+  const reply = (id, tools) => ({ id, role: 'assistant', content: '', ...(tools ? { tools } : {}) });
+  assert.equal(lastFault(undefined), null);
+  assert.equal(lastFault([]), null, 'an empty conversation has nothing to go back to');
+  const failed = [user('u1'), reply('a1', [{ state: 'done' }, { state: 'error' }])];
+  assert.deepEqual(lastFault(failed), { messageId: 'a1', state: 'error' });
+  assert.deepEqual(lastFault([...failed, user('u2')]), { messageId: 'a1', state: 'error' }, 'writing again does not hide the step that failed');
+  assert.deepEqual(lastFault([...failed, user('u2'), reply('a2', [{ state: 'denied' }])]), { messageId: 'a2', state: 'denied' }, 'a newer fault takes the cue');
+  assert.equal(lastFault([...failed, user('u2'), reply('a3', [{ state: 'done' }])]), null, 'a later answer that worked clears it');
+  assert.equal(lastFault([...failed, user('u2'), reply('a4')]), null, 'and so does one that used no tool');
+});
+
+test('a step that failed keeps its cue after a message is written, until an answer says otherwise', async () => {
+  await withLiveNono(async ({ w, render }) => {
+    const reply = (id, tools) => ({ id, role: 'assistant', content: '', tools, agents: [] });
+    const user = (id) => ({ id, role: 'user', content: 'again', agents: [] });
+    const failed = [reply('a1', [{ state: 'error' }])];
+    const set = (messages) => moments.act(() => moments.setTestState({ activeSession: 'a', sessions: [{ id: 'a', messages, agents: [] }] }));
+    await set(failed);
+    await render({});
+    const face = w.document.querySelector('.nono__face');
+    const click = () => moments.act(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    await click();
+    assert.match(w.document.querySelector('.nono__tip').textContent, /A step failed or was refused/);
+    await set([...failed, user('u2')]);
+    await click();
+    assert.match(w.document.querySelector('.nono__tip').textContent, /A step failed or was refused/, 'writing again does not hide it');
+    await set([...failed, user('u2'), reply('a2', [{ state: 'done' }])]);
+    await click();
+    const tip = w.document.querySelector('.nono__tip');
+    assert.ok(!tip || !/A step failed or was refused/.test(tip.textContent), 'a later answer that worked ends it');
+  }, { api: liveApi });
+});
+
+test('a question in another chat is found, and this chat is left out', () => {
+  const waiting = { id: 'b', messages: [{ tools: [{ state: 'proposed' }] }] };
+  const working = { id: 'c', messages: [{ tools: [{ state: 'running' }] }] };
+  assert.equal(waitingElsewhere([waiting, working], 'a'), 'b');
+  assert.equal(waitingElsewhere([{ id: 'a', messages: [{ tools: [{ state: 'proposed' }] }] }, waiting], 'a'), 'b', 'the chat on screen answers its own card here');
+  assert.equal(waitingElsewhere([working], 'a'), null);
+  assert.equal(waitingElsewhere(undefined, 'a'), null);
+});
+
+test('a waiting chat elsewhere comes after this one and before a failed step', () => {
+  const base = { problem: false, waiting: false, other: false, tool: false, model: false, console: false, away: false, long: false, finished: false, changes: 0, queued: false, copied: false };
+  assert.deepEqual(cue({ ...base, other: true, tool: true }), { id: 'other', action: 'chat' });
+  assert.deepEqual(cue({ ...base, waiting: true, other: true }), { id: 'waiting', action: 'jump' }, 'the card on this screen is answered here');
+  assert.deepEqual(cue({ ...base, tool: true }), { id: 'tool', action: 'step' });
+});
+
+test('a question in another chat is said here, and its button opens that chat', async () => {
+  const asked = [];
+  await withLiveNono(async ({ w, render }) => {
+    const question = { id: 'b', messages: [{ id: 'b1', role: 'assistant', content: '', tools: [{ state: 'proposed' }] }], agents: [] };
+    const here = { id: 'a', messages: [{ id: 'a1', role: 'assistant', content: '', tools: [], agents: [] }], agents: [] };
+    await moments.act(() => moments.setTestState({ activeSession: 'a', sessions: [here, question] }));
+    await render({ onCue: (action, detail) => asked.push({ action, detail }) });
+    const face = w.document.querySelector('.nono__face');
+    await moments.act(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    const tip = w.document.querySelector('.nono__tip');
+    assert.match(tip.textContent, /Another chat is waiting for your answer/);
+    const button = tip.querySelector('.nono__act');
+    assert.equal(button.textContent, 'Go to that chat');
+    await moments.act(() => { button.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    assert.deepEqual(asked, [{ action: 'chat', detail: 'b' }], 'the chat id travels with the action, so the one that waits is opened');
+  }, { api: liveApi });
+});
+
+test('the project names its own check command, and a file that says nothing says so', () => {
+  assert.equal(checkCommand('{"scripts":{"check":"tsc --noEmit"}}'), 'tsc --noEmit');
+  assert.equal(checkCommand('{"scripts":{"test":"node --test"}}'), 'node --test');
+  assert.equal(checkCommand('{"scripts":{"check":"  ","test":"node --test"}}'), 'node --test', 'a blank script is not a command');
+  assert.equal(checkCommand('{"scripts":{"lint":"eslint ."}}'), 'eslint .');
+  assert.equal(checkCommand('{"scripts":{}}'), null);
+  assert.equal(checkCommand('{"name":"x"}'), null);
+  assert.equal(checkCommand('not json'), null);
+  assert.equal(checkCommand(null), null);
+});
+
+test('the project check command becomes an offer, and its button writes the request', async () => {
+  const asked = [];
+  await withLiveNono(async ({ w, render }) => {
+    await moments.act(() => moments.setTestState({ activeSession: null, sessions: [] }));
+    /* A repository with a clean tree: the branch says nothing, so the check
+       command is the offer that is left. */
+    moments.setTestGit({ repo: true, branch: 'main', changed: 0 });
+    moments.setTestPkg('{"scripts":{"check":"tsc --noEmit"}}');
+    await render({ onCue: (action, prompt) => asked.push({ action, prompt }) });
+    const settle = (run) => moments.act(async () => {
+      if (run) run();
+      /* git, then the file: six turns of the microtask queue, both reads inside. */
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    });
+    await settle(() => moments.setTestState({ activeWorkspace: 'w1' }));
+    const face = w.document.querySelector('.nono__face');
+    await settle(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    const tip = w.document.querySelector('.nono__tip');
+    assert.match(tip.textContent, /The checks are tsc --noEmit\. Run them\?/, 'the command comes from the project');
+    const button = tip.querySelector('.nono__act');
+    assert.equal(button.textContent, 'Run the checks');
+    await moments.act(() => { button.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    assert.deepEqual(asked, [{ action: 'checks', prompt: 'Run tsc --noEmit and tell me what fails. Then wait for my go-ahead before changing anything.' }]);
+  }, { api: liveApi });
+});
+
+test('no offer is made while an answer cannot be sent', async () => {
+  await withLiveNono(async ({ w, render }) => {
+    await moments.act(() => moments.setTestState({ activeSession: null, sessions: [] }));
+    moments.setTestGit({ repo: true, branch: 'main', changed: 1 });
+    moments.setTestPkg(null);
+    await render({ canAsk: false });
+    const settle = (run) => moments.act(async () => {
+      if (run) run();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await settle(() => moments.setTestState({ activeWorkspace: 'w1' }));
+    const face = w.document.querySelector('.nono__face');
+    assert.equal(w.document.querySelector('.nono').hasAttribute('data-offer'), false, 'no bulb for an offer that could not be sent');
+    assert.equal(face.getAttribute('aria-label'), 'Nono, the assistant', 'and nothing in words either');
+    await settle(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    assert.doesNotMatch(w.document.querySelector('.nono__tip').textContent, /On main/, 'the pool speaks instead of the project');
+  }, { api: liveApi });
+});
+
+test('coming back says what the answer that finished left, never its words', () => {
+  assert.equal(digestOf(undefined), null);
+  assert.equal(digestOf({ role: 'user' }), null);
+  assert.equal(digestOf({ role: 'assistant', streaming: true, deliverables: ['a.ts'] }), null, 'a reply still being written is not a summary');
+  assert.deepEqual(digestOf({ role: 'assistant', deliverables: ['a.ts', 'b.ts'], tools: [{ state: 'error' }, { state: 'done' }] }), { files: 2, failed: 1 });
+  assert.equal(digestLine(null), null);
+  assert.equal(digestLine({ files: 1, failed: 0 }), 'While you were away: one file changed');
+  assert.equal(digestLine({ files: 3, failed: 1 }), 'While you were away: 3 files changed · one step failed');
+  assert.equal(digestLine({ files: 0, failed: 2 }), 'While you were away: 2 steps failed');
+});
+
+test('coming back to the window says what finished while it was hidden', async () => {
+  await withLiveNono(async ({ w, render }) => {
+    const answer = (at) => ({ id: 'a1', role: 'assistant', content: 'done', at, deliverables: ['one.ts', 'two.ts'], tools: [{ state: 'error' }], agents: [] });
+    await moments.act(() => moments.setTestState({ activeSession: 'a', sessions: [{ id: 'a', messages: [answer(new Date(0).toISOString())], agents: [] }] }));
+    await render({});
+    const hide = (visibility) => moments.act(() => {
+      Object.defineProperty(w.document, 'visibilityState', { configurable: true, get: () => visibility });
+      w.document.dispatchEvent(new w.Event('visibilitychange'));
+    });
+    await hide('hidden');
+    const at = new Date(Date.now() + 1000).toISOString();
+    await moments.act(() => moments.setTestState({ sessions: [{ id: 'a', messages: [answer(at)], agents: [] }] }));
+    await hide('visible');
+    const tip = w.document.querySelector('.nono__tip');
+    assert.match(tip.textContent, /While you were away: 2 files changed · one step failed/);
+  }, { api: liveApi });
 });

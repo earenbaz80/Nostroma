@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { tr } from '../lib/i18n';
-import { getState, useStore, workspaceGit } from '../lib/store';
+import { getState, useStore, workspaceGit, workspaceText } from '../lib/store';
 import { useSandboxAlert } from '../lib/sandbox-alerts';
 import { useNonoPrefs } from '../lib/nono-prefs';
 import { useQueue } from '../lib/plan';
@@ -90,14 +90,81 @@ export function reviewPrompt(facts: RepoFacts): string {
     : tr('Review the {0} in this project. Tell me what changed, anything risky, and the smallest next step. Then wait for my go-ahead before changing anything.', [files]);
 }
 
+/** The step that failed or was refused, and the reply that holds it. */
+export type Fault = { messageId: string; state: 'error' | 'denied' };
+
+/**
+ * The newest fault in the conversation: the last assistant reply that used a
+ * tool decides, and a reply that came after it without one clears it. A message
+ * of the person's own is skipped, so writing again does not hide what failed —
+ * only a new answer does, which is the only thing that can have fixed it.
+ */
+export function lastFault(messages: { id: string; role: string; tools?: { state: string }[] }[] | undefined | null): Fault | null {
+  for (let i = (messages?.length ?? 0) - 1; i >= 0; i -= 1) {
+    const message = messages![i];
+    if (message.role !== 'assistant') continue;
+    const bad = message.tools?.find((tool) => tool.state === 'error' || tool.state === 'denied');
+    return bad ? { messageId: message.id, state: bad.state as Fault['state'] } : null;
+  }
+  return null;
+}
+
+/** What a finished answer left behind: the files it changed and the steps that
+ *  failed. The words of the reply are not in it — a summary of them is a second
+ *  answer, and the person can read the first one. */
+export type Digest = { files: number; failed: number };
+
+export function digestOf(message: { id: string; at: string; role: string; streaming?: boolean; deliverables?: unknown[]; tools?: { state: string }[] } | undefined | null): Digest | null {
+  if (!message || message.role !== 'assistant' || message.streaming) return null;
+  const files = message.deliverables?.length ?? 0;
+  const failed = message.tools?.filter((tool) => tool.state === 'error' || tool.state === 'denied').length ?? 0;
+  return files || failed ? { files, failed } : null;
+}
+
+/**
+ * The one line Nono says when the person comes back to a window that was away:
+ * what the answer that finished meanwhile left, never a summary of its words.
+ */
+export function digestLine(digest: Digest | null): string | null {
+  if (!digest) return null;
+  const parts: string[] = [];
+  if (digest.files) parts.push(digest.files === 1 ? tr('one file changed') : tr('{0} files changed', [digest.files]));
+  if (digest.failed) parts.push(digest.failed === 1 ? tr('one step failed') : tr('{0} steps failed', [digest.failed]));
+  return parts.length ? tr('While you were away: {0}', [parts.join(' · ')]) : null;
+}
+
+/** The chat the person is not looking at that waits for an answer, or null. */
+export function waitingElsewhere(sessions: { id: string; messages: { tools?: { state: string }[] }[] }[] | undefined, activeId: string | null): string | null {
+  for (const session of sessions ?? []) {
+    if (session.id === activeId) continue;
+    const last = session.messages.at(-1);
+    if (last?.tools?.some((tool) => tool.state === 'proposed')) return session.id;
+  }
+  return null;
+}
+
+/** The project's own check command, from its package.json; null when it has none. */
+export function checkCommand(pkg: string | null): string | null {
+  if (!pkg) return null;
+  try {
+    const scripts = JSON.parse(pkg)?.scripts;
+    if (!scripts || typeof scripts !== 'object') return null;
+    for (const name of ['check', 'test', 'lint']) {
+      const value = (scripts as Record<string, unknown>)[name];
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+  } catch { /* A package.json that does not parse says nothing. */ }
+  return null;
+}
+
 /**
  * What Nono has to say about the conversation itself, in the order it matters: a
  * reply that failed, being above the latest reply, a long answer, and a copy that
  * files the answer changed, and a copy that just happened. When none of those is
  * true it falls back to the general tips, so the button never answers with nothing.
  */
-export type CueId = 'problem' | 'waiting' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied' | 'changes';
-export type CueAction = 'retry' | 'jump' | 'step' | 'copy' | 'ask' | 'explain' | 'show' | 'review';
+export type CueId = 'problem' | 'waiting' | 'other' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied' | 'changes';
+export type CueAction = 'retry' | 'jump' | 'step' | 'copy' | 'ask' | 'explain' | 'show' | 'review' | 'checks' | 'chat';
 export type Cue = { id: CueId; action?: CueAction; /* How many files, for the one cue that counts. */ count?: number };
 
 /** Everything a cue can be drawn from, in one object so it can be kept in one ref. */
@@ -105,6 +172,8 @@ export type CueSignals = {
   problem: boolean;
   /* Something waits for the person: an approval or a question. */
   waiting: boolean;
+  /* A question in another chat, which this one cannot show. */
+  other: boolean;
   /* A tool in the last message failed or was refused. The reply itself carried
      on, so its own error says nothing about it. */
   tool: boolean;
@@ -126,6 +195,9 @@ export type CueSignals = {
 export function cueFor(state: CueSignals): Cue | null {
   if (state.problem) return { id: 'problem', action: 'retry' };
   if (state.waiting) return { id: 'waiting', action: 'jump' };
+  /* A question in another chat holds a run up there and is invisible here, so it
+     comes right after this chat's own: the person is the only one who can free it. */
+  if (state.other) return { id: 'other', action: 'chat' };
   /* A step that failed or was refused is worth saying, but not above a question
      the person has to answer right now. */
   if (state.tool) return { id: 'tool', action: 'step' };
@@ -155,6 +227,7 @@ export function cueFor(state: CueSignals): Cue | null {
 const CUE_TEXT: Record<Exclude<CueId, 'model'>, string> = {
   problem: 'That reply failed. Ask again?',
   waiting: 'Nostroma needs your answer',
+  other: 'Another chat is waiting for your answer',
   tool: 'A step failed or was refused. Go back to it?',
   away: 'You are above the latest reply. Go back to the end?',
   long: 'That answer is long. Copy it?',
@@ -176,6 +249,8 @@ const ACTION_TEXT: Record<CueAction, string> = {
      chat goes to that line and opens it. */
   step: 'Go to the step',
   review: 'Review changes',
+  checks: 'Run the checks',
+  chat: 'Go to that chat',
 };
 
 /** How long an answer has to be for the face to let itself down once it has
@@ -245,7 +320,7 @@ export function markFor(state: { waiting: boolean; open: boolean; offer: boolean
  * (someone retried and it worked) or when another takes its turn.
  */
 type Speech =
-  | { kind: 'cue'; cueId: CueId; text: string; action?: CueAction }
+  | { kind: 'cue'; cueId: CueId; text: string; action?: CueAction; /* The chat the cue points at. */ detail?: string }
   | { kind: 'tip'; text: string; action?: CueAction; /* The words the offer writes, when it has them. */ prompt?: string };
 
 /**
@@ -676,7 +751,7 @@ type Drag = {
   next: { x: number; y: number };
 };
 
-export function Nono({ streaming = false, problem = false, away = false, done = false, progress = 0, read = 0, writing = false, check = 0, modelNotice = null, onCue }: {
+export function Nono({ streaming = false, problem = false, away = false, done = false, progress = 0, read = 0, writing = false, check = 0, modelNotice = null, canAsk = true, onCue }: {
   streaming?: boolean;
   /* How far the reply has come, 0 to 1: the thinking ring fills with it, so the
      face says how much of the answer is already here rather than only that one
@@ -703,10 +778,14 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   done?: boolean;
   /* The reader is above the newest message, which the chat already knows. */
   away?: boolean;
-  /* Runs the one thing the cue asked for, and carries the words an offer writes
-     into the message box: the parent owns the conversation, so it is the one that
-     can ask again, go to the step that failed or start the review. */
-  onCue?: (action: CueAction, prompt?: string) => void;
+  /* Whether an answer can still be asked for: while a reply is streaming, an
+     offer would write into a box whose send the chat refuses. */
+  canAsk?: boolean;
+  /* Runs the one thing the cue asked for, and carries the detail it needs: the
+     words an offer writes into the message box, or the chat a cue points at. The
+     parent owns the conversation, so it is the one that can ask again, go to the
+     step that failed or start the review. */
+  onCue?: (action: CueAction, detail?: string) => void;
 }) {
   const [speech, setSpeech] = useState<Speech | null>(null);
   const [cue, setCue] = useState<Cue | null>(null);
@@ -790,8 +869,12 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const raisedFor = useRef(false);
   /* The situational tip already said, so clicking again moves on to the pool. */
   const saidSituation = useRef<string | null>(null);
-  /* The project sentence already said, so clicking again moves on to the pool. */
-  const saidRepo = useRef<string | null>(null);
+  /* The project's check command, from its package.json: the one thing the
+     project says about how it is checked, so the offer can name it. */
+  const [checks, setChecks] = useState<string | null>(null);
+  /* The offers already said, so clicking again moves on to the pool. State, not
+     a ref: the bulb beside the face has to go out when one is said. */
+  const [said, setSaid] = useState<{ repo: string | null; checks: string | null }>({ repo: null, checks: null });
   const seenWorkspace = useRef(workspace);
   const wasStreaming = useRef(streaming);
   /* The reply in flight, read by the sleep watch a second at a time: a face that
@@ -811,7 +894,10 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   });
   /* A tool that failed or was refused, read from the message's own tools because
      the reply has no error of its own when only one step went wrong. */
-  const toolFault = useStore((s) => toolWentWrong(s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)));
+  const toolFault = useStore((s) => !!lastFault(s.sessions.find((x) => x.id === s.activeSession)?.messages));
+  /* A question in another chat holds a run up there, and this chat cannot show
+     it: the chat it is in, so the cue can open it. */
+  const otherWaiting = useStore((s) => waitingElsewhere(s.sessions, s.activeSession));
   const checkFault = useStore((s) => checkFailed(s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)));
   /* A search that ran, and the helpers at work: the face sweeps once for the
      first and nods twice for the second, each on its own rise. */
@@ -834,12 +920,12 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   });
 
   const signals = useRef<CueSignals>({
-    problem: false, waiting: false, tool: false, model: false, console: false,
+    problem: false, waiting: false, other: false, tool: false, model: false, console: false,
     away: false, long: false, finished: false, changes: 0, queued: false, copied: false,
   });
   signals.current = {
     ...signals.current,
-    problem, waiting, tool: toolFault, model: !!modelNotice, console: !!sandbox, away, finished: done, changes: changedFiles, queued,
+    problem, waiting, other: !!otherWaiting, tool: toolFault, model: !!modelNotice, console: !!sandbox, away, finished: done, changes: changedFiles, queued,
   };
   const syncCue = () => setCue(cueFor(signals.current));
   const lastAnswer = useStore((s) => {
@@ -866,15 +952,52 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      is not a failure to announce. */
   const readRepo = useCallback(() => {
     const folder = workspace;
-    if (!folder) { setRepo(null); return; }
+    if (!folder) { setRepo(null); setChecks(null); return; }
     void workspaceGit(folder, true).then((info) => {
       /* The answer belongs to the folder that asked: a switch reads again, and
          the old answer arriving late must not bring its branch back. */
       if (!live.current || getState().activeWorkspace !== folder) return;
       setRepo(info?.repo ? { branch: info.branch, changed: info.changed ?? 0 } : null);
+      /* Only a repository has a package.json worth asking for, and a plain folder
+         would answer this probe with a 404 in the console for nothing. */
+      if (!info?.repo) { setChecks(null); return; }
+      void workspaceText(folder, 'package.json').then((text) => {
+        if (!live.current || getState().activeWorkspace !== folder) return;
+        setChecks(checkCommand(text));
+      }, () => { /* No package.json to read: there are no checks to offer. */ });
     }, () => { /* No host to answer: the conversation still has the floor. */ });
   }, [workspace]);
   useEffect(() => { readRepo(); }, [readRepo]);
+
+  /* The person comes back to the window: if an answer finished while the page
+     was hidden, one line says what it left. Only when nothing more urgent is
+     already asking for them, and only once per answer. */
+  const hiddenSince = useRef(0);
+  const saidDigest = useRef<string | null>(null);
+  /* The bubble that was open when the person left: a digest never talks over it. */
+  const shownNow = useRef<Speech | null>(null);
+  shownNow.current = speech;
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') { hiddenSince.current = Date.now(); return; }
+      const since = hiddenSince.current;
+      hiddenSince.current = 0;
+      if (!since || shownNow.current) return;
+      /* A failed reply, a card to answer or a question in another chat outranks
+         the summary: those are things only the person can settle. The change and
+         step cues do not — the summary is the same news, told once. */
+      const current = cueFor(signals.current);
+      if (current && (current.id === 'problem' || current.id === 'waiting' || current.id === 'other')) return;
+      const state = getState();
+      const last = state.sessions.find((x) => x.id === state.activeSession)?.messages.at(-1);
+      const line = digestLine(digestOf(last));
+      if (!line || !last || last.id === saidDigest.current || Date.parse(last.at) < since) return;
+      saidDigest.current = last.id;
+      setSpeech({ kind: 'tip', text: line });
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
 
   /* The person is here again: the lids come up and the idle wait starts over from
      now, so a pause drawn while asleep does not keep it dozing. */
@@ -1378,21 +1501,20 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   function speak() {
     if (!live.current) return;
     left.current = TIP_LIFETIME;
-    if (cue) setSpeech({ kind: 'cue', cueId: cue.id, text: cueText(cue.id, cue.count), action: cue.action });
+    if (cue) setSpeech({ kind: 'cue', cueId: cue.id, text: cueText(cue.id, cue.count), action: cue.action, detail: cue.id === 'other' ? otherWaiting ?? undefined : undefined });
     else {
       /* What just happened comes first — a failed step, a window almost full —
          once, so the same situation does not repeat itself on every click. */
       const situational = situationalTip({ tight });
-      /* Then the project itself: the branch and the work that is not committed.
-         The sentence carries the offer, and the offer writes the request, so the
-         next step starts from the files that are really there. */
-      const about = streaming ? null : repoLine(repo);
       if (situational && situational !== saidSituation.current) {
         saidSituation.current = situational;
         setSpeech({ kind: 'tip', text: situational });
-      } else if (about && repo && about !== saidRepo.current) {
-        saidRepo.current = about;
-        setSpeech({ kind: 'tip', text: about, action: 'review', prompt: reviewPrompt(repo) });
+      } else if (offer) {
+        /* The project itself: the branch and the work that is not committed, or
+           the command that checks it. The offer writes the request, so the next
+           step starts from what is really there. */
+        setSaid((was) => ({ ...was, [offer.kind]: offer.text }));
+        setSpeech({ kind: 'tip', text: offer.text, action: offer.action, prompt: offer.prompt });
       } else {
         const step = nextTipIndex(list.length, tipState.current);
         tipState.current = step.state;
@@ -1566,6 +1688,18 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     };
   }, [open]);
 
+  /* The project's offer, if it has one to make: the branch and the work that is
+     not committed, or the check command. It is the sentence and the words it
+     writes, so the bulb beside the face and the tip agree on whether it exists. */
+  const repoText = repoLine(repo);
+  const checksText = checks ? tr('The checks are {0}. Run them?', [checks]) : null;
+  const offer: { kind: 'repo' | 'checks'; text: string; action: CueAction; prompt: string } | null =
+    canAsk && !streaming && repo && repoText && repoText !== said.repo
+      ? { kind: 'repo', text: repoText, action: 'review', prompt: reviewPrompt(repo) }
+      : canAsk && !streaming && checks && checksText && checksText !== said.checks
+        ? { kind: 'checks', text: checksText, action: 'checks', prompt: tr('Run {0} and tell me what fails. Then wait for my go-ahead before changing anything.', [checks]) }
+        : null;
+
   /* Hidden: the person asked for the corner back. Nothing is drawn, and with it
      no bubble, no cue and no drag target; the switches in Settings bring it back. */
   if (hidden) return null;
@@ -1577,7 +1711,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const ask = shown?.action ?? null;
   /* The mark beside the face, drawn by the stylesheet from this attribute: a
      question mark for an answer that waits, a bulb for something to say. */
-  const mark = markFor({ waiting, open, offer: !!cue?.action });
+  const mark = markFor({ waiting, open, offer: !!cue?.action || !!offer });
 
   return <div
     className="nono"
@@ -1591,7 +1725,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     data-helper={helperTurn || undefined}
     data-typing={writing || undefined}
     data-check={check || undefined}
-    data-offer={!shown && cue?.action ? true : undefined}
+    data-offer={!shown && (cue?.action || offer) ? true : undefined}
     data-mark={mark ?? undefined}
     ref={root}
     style={{ '--nono-progress': String(Math.min(1, Math.max(0, progress))), '--nono-check': String(Math.min(1, Math.max(0, check / 2))), '--nono-read': `${READ_TURN}ms`, transform: `translate(${shift.x}px, calc(-50% + ${shift.y}px))` } as CSSProperties}
@@ -1603,7 +1737,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       type="button"
       ref={face}
       className="nono__face"
-      aria-label={!open && cue?.action ? `${tr('Nono, the assistant')} · ${tr('Needs attention')}` : tr('Nono, the assistant')}
+      aria-label={!open && (cue?.action || offer) ? `${tr('Nono, the assistant')} · ${tr('Needs attention')}` : tr('Nono, the assistant')}
       aria-expanded={shown !== null}
       aria-controls={shown !== null ? 'nono-tip' : undefined}
       title={tr('Nono, the assistant: click for a tip, drag to move')}
@@ -1641,7 +1775,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
         {ask ? <button
           type="button"
           className="nono__act"
-          onClick={() => { setSpeech(null); onCue?.(ask, shown.kind === 'tip' ? shown.prompt : undefined); }}
+          onClick={() => { setSpeech(null); onCue?.(ask, shown.kind === 'tip' ? shown.prompt : shown.detail); }}
         >{tr(ACTION_TEXT[ask])}</button> : null}
         <button type="button" className="nono__close" aria-label={tr('Close tip')} title={tr('Close tip')} onClick={() => setSpeech(null)}><Icon name="x" size={12} /></button>
       </div>
