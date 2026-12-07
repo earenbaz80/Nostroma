@@ -6,12 +6,15 @@
 // replaced them, all signs the app already gives.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
 const waits = read('scripts/waits.mjs');
+/* The probes `npm run check` gates. A seventh one is found by its own import of
+   the waits, so it is under this test the day it is written. */
+const PROBES = ['nono-bubble', 'contrast', 'measure', 'luminance', 'motion', 'nono-gallery'];
 
 test('the shared waits are conditions the page reports', () => {
   assert.match(waits, /dataset\.ready/, 'a dev page says when it booted, and why not');
@@ -25,16 +28,18 @@ test('the shared waits are conditions the page reports', () => {
 });
 
 test('no measurement probe paces itself with a clock', () => {
-  for (const name of ['nono-bubble', 'contrast', 'measure', 'luminance', 'motion', 'nono-gallery']) {
-    assert.doesNotMatch(read(`scripts/${name}.mjs`), /waitForTimeout/, `${name} still waits on a sleep`);
+  const scripts = readdirSync(resolve(root, 'scripts')).filter((name) => name.endsWith('.mjs'));
+  const sharing = scripts.filter((name) => /from '\.\/waits\.mjs'/.test(read(`scripts/${name}`)));
+  for (const name of new Set([...PROBES.map((one) => `${one}.mjs`), ...sharing])) {
+    assert.doesNotMatch(read(`scripts/${name}`), /waitForTimeout/, `${name} still waits on a sleep`);
   }
+  /* Why the list is not enough on its own: a probe that drops the import and
+     keeps its sleeps would leave the found set and pass by absence. */
+  for (const one of PROBES) assert.ok(sharing.includes(`${one}.mjs`), `${one} no longer shares the waits`);
 });
 
 test('each probe goes through the shared waits', () => {
-  assert.match(read('scripts/contrast.mjs'), /from '\.\/waits\.mjs'/);
-  assert.match(read('scripts/measure.mjs'), /from '\.\/waits\.mjs'/);
-  assert.match(read('scripts/luminance.mjs'), /from '\.\/waits\.mjs'/);
-  assert.match(read('scripts/nono-bubble.mjs'), /from '\.\/waits\.mjs'/);
-  assert.match(read('scripts/motion.mjs'), /from '\.\/waits\.mjs'/);
-  assert.match(read('scripts/nono-gallery.mjs'), /from '\.\/waits\.mjs'/);
+  for (const name of PROBES) {
+    assert.match(read(`scripts/${name}.mjs`), /from '\.\/waits\.mjs'/, `${name} does not import scripts/waits.mjs`);
+  }
 });
