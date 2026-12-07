@@ -2059,6 +2059,24 @@ test('how many chats wait is on the face, and a cue can be put off for a while',
   }, { api: liveApi });
 });
 
+test('one chat waiting is on the face too, counted and said by name', async () => {
+  await withLiveNono(async ({ w, render }) => {
+    moments.setTestGit(null);
+    moments.setTestPkg(null);
+    moments.setTestListing(null);
+    const idle = { id: 'a', messages: [{ id: 'a1', role: 'assistant', content: '', tools: [], agents: [] }], agents: [] };
+    const one = { id: 'b', title: 'Tides', messages: [{ tools: [{ state: 'proposed' }] }] };
+    await moments.act(() => moments.setTestState({ activeSession: 'a', sessions: [idle, one], agentAsks: {} }));
+    await render({});
+    const root = w.document.querySelector('.nono');
+    assert.equal(root.querySelector('.nono__count').textContent, '1', 'a single chat waiting is a number on the face');
+    assert.match(root.querySelector('.nono__face').getAttribute('aria-label'), /Another chat is waiting for your answer: Tides/, 'and it is named in words, which a lone 1 does not say');
+    const face = root.querySelector('.nono__face');
+    await moments.act(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    assert.match(w.document.querySelector('.nono__tip').textContent, /Another chat is waiting for your answer: Tides/, 'the bubble says what the number counts');
+  }, { api: liveApi });
+});
+
 test('a failed check can be handed to the chat with the end of what it printed', async () => {
   const asked = [];
   await withLiveNono(async ({ w, render }) => {

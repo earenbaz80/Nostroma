@@ -17,8 +17,9 @@ import '../styles/sheets';
  * The states are the ones a click can land on: the tips in their rotation
  * (`pool`), the tip about a context almost full (`tight`), the cue about the
  * files an answer changed, with its button (`cue`), a check that failed and left
- * its output (`checks`, with the look-into-it and not-now buttons) and two chats
- * waiting for an answer (`waiting`, the number on the face). The cue and the tip come
+ * its output (`checks`, with the look-into-it and not-now buttons), two chats
+ * waiting for an answer (`waiting`) and a single one (`one`), which the face
+ * counts as well. The cue and the tip come
  * from the store — Nono reads the chat itself — so the chat is written to
  * localStorage before the store is imported: the store loads the browser's
  * chats at module load, and a seed written afterwards would be invisible. That
@@ -61,10 +62,12 @@ function seed() {
   if (state === 'tight') { message.contextUsed = 119000; message.contextMax = 128000; }
   const session = { id: 'nono-bubble', title: 'Nono bubble', createdAt: at, updatedAt: at, messages: [message], workspace: '' };
   const sessions: object[] = [session];
-  /* Two more chats of the person's, each asking for an answer: what the face
-     counts, and what the bubble's own cue is about. */
-  if (state === 'waiting') {
-    for (const [id, title] of [['nono-bubble-b', 'Tides'], ['nono-bubble-c', 'Sand']]) {
+  /* More chats of the person's, each asking for an answer: what the face counts,
+     and what the bubble's own cue is about. `one` is the case where the count is
+     1, which the face shows too. */
+  if (state === 'waiting' || state === 'one') {
+    const others = state === 'one' ? [['nono-bubble-b', 'Tides']] : [['nono-bubble-b', 'Tides'], ['nono-bubble-c', 'Sand']];
+    for (const [id, title] of others) {
       sessions.push({
         id, title, createdAt: at, updatedAt: at, workspace: '',
         messages: [{ id: `${id}-1`, at, role: 'assistant', content: '', tools: [{ state: 'proposed' }] }],

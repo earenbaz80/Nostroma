@@ -41,9 +41,10 @@ const WINDOWS = [
   { width: 320, height: 420 },
 ];
 /** The tips' rotation, the context almost full, the files an answer changed, a
- *  failed check (the one cue with three buttons beside the close) and two chats
- *  waiting (the number on the face). */
-const STATES = ['pool', 'tight', 'cue', 'checks', 'waiting'];
+ *  failed check (the one cue with three buttons beside the close), two chats
+ *  waiting and a single one: the number on the face has to fit with one digit
+ *  and with two. */
+const STATES = ['pool', 'tight', 'cue', 'checks', 'waiting', 'one'];
 const MAX_LINES = 3;
 /** Enough clicks to see every tip once and meet the first one again. */
 const CLICKS = 16;
@@ -148,6 +149,7 @@ function judge(got, where, state) {
   if (got.closeInside === false) fail(where, 'the close button is not fully inside the bubble');
   for (const label of got.wrappedActions) fail(where, `the button “${label}” broke its words onto more than one line`);
   if (got.countFits === false) fail(where, 'the number on the face is cut by its own badge');
+  if (got.countFits === null && (state === 'waiting' || state === 'one')) fail(where, 'chats are waiting and the face shows no number');
   if (state === 'cue' && !got.label) fail(where, 'the cue about changed files has no action button');
   if (!got.aboveFace) fail(where, `the bubble holding “${got.text}” covers the face`);
 }
