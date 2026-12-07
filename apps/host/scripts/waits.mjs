@@ -210,3 +210,36 @@ export async function waitForTransitions(page, selector) {
     requestAnimationFrame(step);
   }), selector);
 }
+
+/**
+ * A ceiling on silence, not on a step.
+ *
+ * Every wait in this file is a condition the page reports, and a condition that
+ * never comes is a wait that never ends: a zero timeout (no limit at all), a page
+ * that never paints, a promise whose other side is gone. The probes print as they
+ * go, so a line is the sign that the run is still moving and the last line names
+ * where it stopped. When nothing has been printed for `seconds`, the run is over.
+ *
+ * The number has to be measured, not guessed: it is set twice the longest silence
+ * a full green run shows, so a slow machine is not mistaken for a stuck one. Each
+ * call says what it was measured against.
+ */
+export function watchProgress(seconds, { exit = (code) => process.exit(code) } = {}) {
+  let lastAt = Date.now();
+  let lastLine = 'the start';
+  for (const name of ['log', 'error']) {
+    const told = console[name].bind(console);
+    console[name] = (...args) => {
+      lastAt = Date.now();
+      lastLine = String(args[0] ?? name);
+      told(...args);
+    };
+  }
+  const timer = setInterval(() => {
+    if (Date.now() - lastAt < seconds * 1000) return;
+    console.log(`\nno line for ${seconds} s after "${lastLine}" — stopping instead of waiting forever`);
+    exit(1);
+  }, 5000);
+  timer.unref?.();
+  return timer;
+}
