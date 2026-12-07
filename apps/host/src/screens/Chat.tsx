@@ -332,19 +332,47 @@ export function ChatScreen() {
         el.scrollTo({ top: el.scrollHeight, behavior: smooth ? scrollBehavior() : 'auto' });
         setAwayFromBottom(false);
     }, []);
+    /**
+     * The step that failed or was refused, in the reply on screen: Nono's cue
+     * promises to go back to it, so the transcript goes to that line and opens
+     * it rather than to the end of the conversation. With no such line — the
+     * reply was replaced, or the card is not drawn — the end is still the best
+     * place to be.
+     */
+    const goToFailedStep = useCallback(() => {
+        const replies = scroller.current?.querySelectorAll<HTMLElement>('.st-msg--assistant');
+        const last = replies?.length ? replies[replies.length - 1] : null;
+        const card = last?.querySelector<HTMLElement>('[data-tool-card][data-state="error"], [data-tool-card][data-state="denied"]') ?? null;
+        if (!card) {
+            scrollToLatest();
+            return;
+        }
+        pinned.current = false;
+        card.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+        if (card instanceof HTMLDetailsElement)
+            card.open = true;
+        card.querySelector<HTMLElement>('summary')?.focus();
+    }, [scrollToLatest]);
     /** What Nono asks for: the conversation lives here, so Chat runs the action. */
-    const nonoAction = useCallback((action: CueAction) => {
+    const nonoAction = useCallback((action: CueAction, prompt?: string) => {
         const last = session?.messages.at(-1);
         if (action === 'retry' && last)
             void retryLast(last.id);
         else if (action === 'jump')
             scrollToLatest();
+        else if (action === 'step')
+            goToFailedStep();
         else if (action === 'copy' && last)
             void navigator.clipboard?.writeText(last.content);
         else if (action === 'ask')
             textarea.current?.focus();
         else if (action === 'explain')
             openSandboxConsole();
+        else if (action === 'review' && prompt) {
+            // The offer becomes the request, in the box: it can be changed before it is sent, and it costs nothing until the person sends it.
+            updateDraft(prompt);
+            requestAnimationFrame(() => textarea.current?.focus());
+        }
         else if (action === 'show' && last) {
             // The files the answer left behind: the first one in the sidebar, the block itself in view.
             document.querySelector('.deliverables')?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
@@ -352,7 +380,7 @@ export function ChatScreen() {
             if (file && session)
                 void previewOf(session.id, file).then(item => openPreview(item), () => { });
         }
-    }, [session?.messages, session?.id, scrollToLatest]);
+    }, [session?.messages, session?.id, scrollToLatest, goToFailedStep]);
     /**
      * Keeps a pinned transcript pinned.
      *
