@@ -36,6 +36,7 @@ import { chromium } from 'playwright-core';
 import { envVar } from '../server/env-compat.mjs';
 import { requireChromium } from './browser.mjs';
 import { installColour } from './colour.mjs';
+import { waitForAnimationTime } from './waits.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 const VIEWPORT = { width: 1180, height: 1000 };
@@ -780,7 +781,10 @@ try {
        one full loop from the second tap, not end with the first one. */
     await touch.locator(TILE).nth(index).tap();
     await touch.waitForFunction((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index, { timeout: 5000 }).catch(() => {});
-    await touch.waitForTimeout(Math.max(400, Math.ceil(slowest) / 2));
+    /* The second tap has to land while the first breath runs, so the wait is
+       the breath's own clock: the running gesture reaches half of the longest
+       loop its tile declares, which is the point a constant used to guess at. */
+    await waitForAnimationTime(touch, TILE, Math.max(400, Math.ceil(slowest) / 2), { index }).catch(() => {});
     /* The re-armed breath is timed the same way: a fresh record, the second
        tap's own moment as the start, and the removal of `data-look` as its
        end, so the check measures the timer and not its own round trip. */
