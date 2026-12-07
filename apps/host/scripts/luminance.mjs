@@ -142,10 +142,14 @@ const routes = ['launch', 'chat', 'models', 'serving', 'monitor', 'tuning', 'wor
  *  #/skills to Chat with Settings over it. */
 const SETTINGS_ROUTES = new Set(['settings', 'serving', 'skills']);
 let failures = 0;
+/** How many routes a real run surveys: a survey of none is not a pass. */
+const FLOOR = routes.length;
+let surveyed = 0;
 
 console.log(`dark-mode surface budget — large fills (≥ ${LARGE_AREA}px²) under ${CEILING}, and no glass inside glass\n`);
 
 for (const route of routes) {
+  surveyed += 1;
   await page.goto(`${BASE}/#/${route}`, { waitUntil: 'domcontentloaded' });
   /* The window is drawn: the boot cover is gone, the screen's root is up and
      the fonts it draws with are in. */
@@ -174,6 +178,11 @@ for (const route of routes) {
 }
 
 await browser.close();
+
+if (surveyed < FLOOR) {
+  failures += 1;
+  console.log(`\n  only ${surveyed} of the ${FLOOR} routes a real run surveys were measured`);
+}
 
 if (errors.length) {
   failures += errors.length;

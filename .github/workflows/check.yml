@@ -242,3 +242,71 @@ jobs:
             ${{ runner.temp }}/check/*.log
             ${{ runner.temp }}/check/result.json
           retention-days: 7
+
+  web-probes:
+    # The probes that read colour and brightness on the built app, not on a dev
+    # server: the cascade CI checks is the one that ships. contrast also reads the
+    # Nono stage, a probe fixture that NOSTROMA_STAGE puts in dist for this job
+    # only. measure and the Nono gallery stay out: they read /src and the dev
+    # pages, and their numbers are about fonts and gestures, not colour.
+    name: Web / contrast + luminance on the build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: apps/host/package-lock.json
+      - name: Packages
+        working-directory: apps/host
+        run: npm ci --no-audit --no-fund
+      - name: Chromium, pinned by the lockfile
+        working-directory: apps/host
+        run: |
+          version=$(node -p "require('./node_modules/playwright-core/package.json').version")
+          echo "playwright-core $version"
+          npx playwright-core install --with-deps chromium
+      - name: Build and serve
+        working-directory: apps/host
+        env:
+          NOSTROMA_STAGE: '1'
+          NOSTROMA_HOME: ${{ runner.temp }}/nostroma-home
+          NOSTROMA_PORT: '8791'
+        run: |
+          npm run build
+          node server/index.mjs --dist dist > "$RUNNER_TEMP/host.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/host.pid"
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8791/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "the host never answered on 8791"
+          tail -40 "$RUNNER_TEMP/host.log"
+          exit 1
+      - name: Past the first-run setup
+        run: |
+          curl -fsS -X POST -H 'content-type: application/json'             -d '{"step":1,"dismissed":true}'             http://127.0.0.1:8791/api/setup/step > /dev/null
+      - name: Contrast (WCAG AA, on the build)
+        working-directory: apps/host
+        env:
+          NOSTROMA_URL: http://127.0.0.1:8791
+        run: node scripts/contrast.mjs
+      - name: Luminance (dark surfaces, on the build)
+        working-directory: apps/host
+        env:
+          NOSTROMA_URL: http://127.0.0.1:8791
+        run: node scripts/luminance.mjs
+      - name: Stop the host
+        if: always()
+        run: kill "$(cat "$RUNNER_TEMP/host.pid")" 2>/dev/null || true
+      - name: Logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-probes-logs
+          path: ${{ runner.temp }}/host.log
+          retention-days: 7

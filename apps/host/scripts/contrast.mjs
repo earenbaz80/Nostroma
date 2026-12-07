@@ -263,6 +263,13 @@ async function nonText(theme) {
 
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 let failures = 0;
+/**
+ * The judged pairs a real run measures (177 on this build), so a run that
+ * prints only the rows it happened to find cannot pass: a route that stopped
+ * rendering, or a loop that never ran, leaves fewer rows and no failure.
+ */
+const FLOOR = 177;
+let judged = 0;
 
 /* The folder the file preview opens. The app's own can be empty - a fresh
    install's is - so the probe brings one with a file, registers it with the host
@@ -395,6 +402,7 @@ for (const run of RUNS) {
   for (const r of nt.rows) {
     if (seen.has(r.label)) continue;
     seen.add(r.label);
+    judged += 1;
     const pass = r.ratio >= 3;
     if (!pass) failures += 1;
     console.log(`  ${r.ratio.toFixed(2).padStart(6)}  need 3.0  ${pass ? 'PASS' : 'FAIL'}  ${r.label} (${r.route})`);
@@ -421,6 +429,7 @@ for (const run of RUNS) {
     for (const r of results) {
       if (r.missing) continue;
       found.add(r.label);
+      if (!r.info) judged += 1;
       if (!r.pass && !r.info) failures += 1;
       console.log(`  ${String(r.ratio).padStart(6)}  need ${r.need}  ${r.info ? '(info)  ' : `${r.pass ? 'PASS' : 'FAIL'}  `} ${r.label} (${r.px}px)`);
     }
@@ -509,6 +518,7 @@ for (const run of RUNS) {
 
 const { results: hovered } = await measure('light', '.nav__rail-hide', 'chrome');
 const primary = hovered.find((r) => r.label === 'primary button');
+judged += 1;
 if (primary && !primary.pass) failures += 1;
 console.log(`\nlight · primary button hovered\n  ${String(primary?.ratio).padStart(6)}  need ${primary?.need}  ${primary?.pass ? 'PASS' : 'FAIL'}  primary button (hover)`);
 
@@ -532,6 +542,7 @@ for (const theme of NONO_THEMES) {
   console.log(`\n${theme} · Nono's eight states (rim at 3:1 against the page)`);
   for (const r of rows) {
     const rimOk = r.rim !== null && r.rim >= 3;
+    judged += 1;
     if (!rimOk) failures += 1;
     /* Every state carries its boundary on the eye's rim, except the failed
        reply, whose shape is the crosses: there the red itself is measured. */
@@ -556,6 +567,7 @@ for (const theme of NONO_THEMES) {
     console.log('       —  need 3.0  FAIL  the arc did not render on the check tile');
   } else {
     const arcOk = arc.ratio >= 3;
+    judged += 1;
     if (!arcOk) failures += 1;
     console.log(`  ${arc.ratio.toFixed(2).padStart(6)}  need 3.0  ${arcOk ? 'PASS' : 'FAIL'}  the arc ${arc.paint} over ${arc.page} (${Math.round(arc.alpha * 100)}% of --ns-accent-text)`);
   }
@@ -576,6 +588,7 @@ for (const theme of NONO_THEMES) {
     console.log('       —  need 3.0  FAIL  the arc did not render on the catalogue\'s checking tile, so it could not be measured');
   } else {
     const arcOk = arc.ratio >= 3;
+    judged += 1;
     if (!arcOk) failures += 1;
     console.log(`  ${arc.ratio.toFixed(2).padStart(6)}  need 3.0  ${arcOk ? 'PASS' : 'FAIL'}  the arc ${arc.paint} over the tile ${arc.under} (${Math.round(arc.alpha * 100)}% of --ns-accent-text)`);
   }
@@ -583,5 +596,9 @@ for (const theme of NONO_THEMES) {
 
 await browser.close();
 
-console.log(failures ? `\ncontrast probe: ${failures} failure(s)` : '\ncontrast probe: all pairings pass WCAG AA');
+if (judged < FLOOR) {
+  failures += 1;
+  console.log(`\ncontrast probe: only ${judged} of the ${FLOOR} pairs a real run measures were measured; a run that measures less is not a pass`);
+}
+console.log(failures ? `\ncontrast probe: ${failures} failure(s)` : `\ncontrast probe: all ${judged} pairings pass WCAG AA`);
 process.exit(failures ? 1 : 0);

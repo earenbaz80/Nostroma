@@ -150,6 +150,12 @@ await dropConversation();
 await browser.close();
 
 let failures = 0;
+/** Three sizes, normal and focus: a run that measured fewer is not a pass. */
+const FLOOR = 6;
+if (rows.length < FLOOR) {
+  failures += 1;
+  console.log(`  only ${rows.length} of the ${FLOOR} sizes and modes a real run measures were measured`);
+}
 console.log('reading measure (target 45–75 characters per line)\n');
 for (const [label, m] of rows) {
   if (!m) {
