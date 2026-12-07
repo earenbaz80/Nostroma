@@ -812,7 +812,9 @@
   /* The token, not a size of its own: the audit keeps every font size on the
      scale, and this one grows with the window's zoom like the rest. */
   min-inline-size: 12px;
-  padding: 0 2px;
+  /* A pixel of air above and below the digit: with 0 the line box sat flush
+     against the top border and the number read as cut. */
+  padding: 1px 3px;
   border: 1px solid var(--ns-surface);
   border-radius: 999px;
   background: var(--ns-ink);
@@ -821,7 +823,6 @@
   line-height: 1.2;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  line-height: 12px;
   text-align: center;
   pointer-events: none;
 }

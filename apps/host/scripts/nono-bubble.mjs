@@ -40,9 +40,10 @@ const WINDOWS = [
   { width: 390, height: 700 },
   { width: 320, height: 420 },
 ];
-/** The tips' rotation, the context almost full, the files an answer changed, and
- *  a failed check, which is the one cue with three buttons beside the close. */
-const STATES = ['pool', 'tight', 'cue', 'checks'];
+/** The tips' rotation, the context almost full, the files an answer changed, a
+ *  failed check (the one cue with three buttons beside the close) and two chats
+ *  waiting (the number on the face). */
+const STATES = ['pool', 'tight', 'cue', 'checks', 'waiting'];
 const MAX_LINES = 3;
 /** Enough clicks to see every tip once and meet the first one again. */
 const CLICKS = 16;
@@ -86,6 +87,20 @@ const read = () => {
   /* A button squeezed by its neighbours breaks its label into one word a line:
      the box still fits, so no other measure sees it. The text's own line boxes
      do — one rectangle per line it was wrapped onto. */
+  /* The number on the face is a badge of its own; a line box taller than the
+     badge cut the digit top and bottom, which the bubble's own measures never
+     saw. */
+  const count = document.querySelector('.nono__count');
+  let countFits = null;
+  if (count) {
+    const range = document.createRange();
+    range.selectNodeContents(count);
+    const text = range.getBoundingClientRect();
+    const badge = count.getBoundingClientRect();
+    countFits = text.height > 0 && badge.height > 0
+      && text.top >= badge.top - 0.5 && text.bottom <= badge.bottom + 0.5
+      && text.left >= badge.left - 0.5 && text.right <= badge.right + 0.5;
+  }
   const wrappedActions = [...tip.querySelectorAll('.nono__act, .nono__later')]
     .filter((el) => {
       const range = document.createRange();
@@ -116,6 +131,7 @@ const read = () => {
     actionInside: actionBox ? inside(actionBox, box) : null,
     actionOverflows: act ? act.scrollWidth > act.clientWidth + 1 : null,
     closeInside: closeBox ? inside(closeBox, box) : null,
+    countFits,
     wrappedActions,
   };
 };
@@ -131,6 +147,7 @@ function judge(got, where, state) {
   if (got.actionOverflows) fail(where, `the action “${got.label}” has its label cut`);
   if (got.closeInside === false) fail(where, 'the close button is not fully inside the bubble');
   for (const label of got.wrappedActions) fail(where, `the button “${label}” broke its words onto more than one line`);
+  if (got.countFits === false) fail(where, 'the number on the face is cut by its own badge');
   if (state === 'cue' && !got.label) fail(where, 'the cue about changed files has no action button');
   if (!got.aboveFace) fail(where, `the bubble holding “${got.text}” covers the face`);
 }
