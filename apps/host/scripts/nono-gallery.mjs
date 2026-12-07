@@ -239,6 +239,35 @@ function watchWink(locator) {
 }
 
 /**
+ * How long the page says an element's own animation or transition lasts, in ms:
+ * the longest of the times it declares. A wait bounded by this is a wait for
+ * something the page says it does; a number written here instead would be the
+ * probe guessing how fast the page is, which is what the gate in
+ * tests/probe-waits.test.mjs watches for.
+ */
+async function declared(page, selector, property = 'animationDuration') {
+  return page.evaluate(({ selector, property }) => {
+    const element = document.querySelector(selector);
+    if (!element) return 0;
+    const times = getComputedStyle(element)[property].split(',');
+    return times.reduce((longest, one) => {
+      const time = one.trim();
+      const value = parseFloat(time) || 0;
+      return Math.max(longest, /ms$/.test(time) ? value : value * 1000);
+    }, 0);
+  }, { selector, property });
+}
+
+/**
+ * The same read one frame later, for a declaration that only exists once the
+ * gesture has started: a tile at rest declares no wink, and the tap sets it.
+ */
+async function declaredSoon(page, selector, property = 'animationDuration') {
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
+  return declared(page, selector, property);
+}
+
+/**
  * A posing expression arrives at its gesture. Happy only changes into its
  * squint, so the pointer on the tile starts the pair in the resting pose and
  * settles it with the transition the live face runs (NonoSettings.tsx). The
@@ -263,7 +292,10 @@ async function arrives(page) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => { window.__nonoArrive = []; });
   await tile.hover();
-  const arrived = await page.waitForFunction(() => (window.__nonoArrive?.length ?? 0) >= 2, null, { timeout: 2000 }).then(() => 'met', () => 'timeout');
+  /* The bound is the transition the arrival runs, not a guess at it: the two
+     changes the record keeps are read inside it. */
+  const carry = await declared(page, '.nono-settings__expression[data-expression="happy"] .nono__eye', 'transitionDuration');
+  const arrived = await page.waitForFunction(() => (window.__nonoArrive?.length ?? 0) >= 2, null, { timeout: carry * 4 }).then(() => 'met', () => 'timeout');
   const arrival = await tile.evaluate(() => window.__nonoArrive ?? []);
   /* The settle is read after the transition that carries it, not as soon as the
      mood changed: at that frame the eye is still travelling (0.628627 of the
@@ -286,13 +318,14 @@ async function arrives(page) {
      It has to be one iteration, never a loop, and the pair has to come back to
      where it was, so a tile the pointer stays on is still afterwards. */
   else {
-    const bounce = await tile.evaluate(async (figure) => {
+    const bounceMs = await declared(page, '.nono-settings__expression[data-expression="happy"] .nono__eyes') * 2;
+    const bounce = await tile.evaluate(async (figure, limit) => {
       const eyes = figure.querySelector('.nono__eyes');
       const style = getComputedStyle(eyes);
       const running = eyes.getAnimations().filter((one) => one instanceof CSSAnimation && one.animationName === 'nono-happy-bounce');
-      await Promise.race([Promise.all(running.map((one) => one.finished)), new Promise((done) => setTimeout(done, 2000))]);
+      await Promise.race([Promise.all(running.map((one) => one.finished)), new Promise((done) => setTimeout(done, limit))]);
       return { name: style.animationName, count: style.animationIterationCount, transform: getComputedStyle(eyes).transform, play: running.map((one) => one.playState).join(',') };
-    });
+    }, bounceMs);
     /* The pointer leaves before the catalogue is read: the bounce is what the
        pointer asks for, so pointing at the tile keeps the declaration there
        after it ends, the way the wink and the read do. Leaving has to settle
@@ -338,7 +371,7 @@ async function expectPoseOnly(page, state) {
     const started = performance.now();
     while (performance.now() - started < 300) {
       frames.add(getComputedStyle(eye).scale);
-      await new Promise((done) => setTimeout(done, 16));
+      await new Promise((done) => requestAnimationFrame(done));
     }
     return [...frames];
   });
@@ -359,9 +392,12 @@ async function expectPoseOnly(page, state) {
  *
  * The offer's halo rule once declared `clip-path: none` for every mood, so with
  * an offer up happy stopped being two triangles — and the catalogue, whose moods
- * carry no offer, still looked right. So every shape is read twice: as the tile
- * rests, then with `data-offer` put on that same face. A rule that flattens the
- * clip now fails here instead of passing unnoticed.
+ * carry no offer, still looked right. So every eye is read twice, as the tile
+ * rests and with `data-offer` put on that same face, and three properties make
+ * the shape: the `clip-path` that cuts it, the `scale` that poses it, and the
+ * `background` that paints it. All three are compared, so a rule that flattens
+ * the clip, changes the pose or repaints the eye fails here instead of leaving
+ * the catalogue looking right by itself.
  */
 const SHAPES = {
   /* Two triangles for the eyes' own box. */
@@ -391,6 +427,36 @@ const SHAPES = {
  */
 const OFFERED = { curious: ['none', 'none'] };
 
+/** The pose each mood gives its eyes, declared order: the computed `scale` of the
+ *  first eye and the last. A mood missing here keeps the base eye's `1`. */
+const SCALES = {
+  /* The near eye shrinks for a glance down. */
+  curious: ['0.7', '1'],
+  /* One eye up, one down, like a question mark. */
+  waiting: ['1 1.15', '1 0.45'],
+  /* Two check strokes, a hair taller than the bar. */
+  done: ['1 1.06', '1 1.06'],
+  /* The squint the triangles are drawn on. */
+  happy: ['1 0.62', '1 0.62'],
+  /* The two strokes turning inside the progress ring. */
+  thinking: ['1 0.62', '1 0.62'],
+};
+
+/** The paint each mood declares on its eyes, written as the declaration the sheet
+ *  uses so the page resolves it with the same tokens: the check is about the rule
+ *  and not about one palette's hex. A mood missing here keeps the base paint. */
+const PAINTS = {
+  happy: 'var(--nono-happy, var(--ns-info))',
+  done: 'var(--nono-done, var(--ns-accent))',
+  /* The crosses are their two bars, so the eye itself paints nothing. */
+  oops: 'transparent',
+  /* Working is the palette's own amber. */
+  thinking: 'var(--ns-warn)',
+};
+
+/** The base eye's own paint, the rule every eye starts from. */
+const BASE_PAINT = 'var(--nono-eye, var(--ns-white))';
+
 /** Every mood the catalogue draws. A mood with no rule of its own is cut by the
  *  base eye, and an offer leaves that base eye unclipped so the halo is not cut
  *  with it; a mood with a shape keeps it in both states. Both halves are read, so
@@ -399,14 +465,40 @@ const OFFERED = { curious: ['none', 'none'] };
 const MOODS = ['idle', 'curious', 'thinking', 'waiting', 'done', 'happy', 'oops', 'sad', 'annoyed'];
 
 async function shapes(page) {
-  const read = await page.evaluate(({ shapes, moods }) => {
+  const read = await page.evaluate(({ shapes, moods, scales, paints, basePaint }) => {
     const eyesOf = (nono) => [...nono.querySelectorAll('.nono__eye')];
-    const clip = (eyes) => eyes.map((eye) => getComputedStyle(eye).clipPath);
+    /* A declaration resolved by the page itself, inside the face it belongs to:
+       a token defined on `.nono` or on the theme root reads the same way the
+       eye's own background did, and a palette change never fails the check. */
+    const resolve = (value, host) => {
+      const probe = document.createElement('div');
+      probe.style.background = value;
+      probe.style.display = 'none';
+      host.append(probe);
+      const out = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return out;
+    };
+    /* The eye's own transition carries the change into a mood, so a read taken
+       right after `data-offer` goes on still reports the pose it is leaving:
+       `scale` and `background-color` interpolate, and a rule that overrode them
+       only for an offered eye would pass by being read too early. Transitions
+       are off for the one read, so the computed value is where the cascade ends
+       and not where it started. The `clip-path` morph is carried by the same
+       property, so it is read the same way. */
+    const measure = (nono) => eyesOf(nono).map((eye) => {
+      const saved = eye.style.transition;
+      eye.style.transition = 'none';
+      const style = getComputedStyle(eye);
+      const out = { clip: style.clipPath, scale: style.scale, paint: style.backgroundColor };
+      eye.style.transition = saved;
+      return out;
+    });
     /* The base eye is the rule the sheet gives every eye before a mood speaks,
        so it is read from a face with no mood at all: the catalogue has none, and
        a clone of the first tile on the page, off screen, is one. Reading it here
-       rather than pinning the string keeps the check about the shapes the faces
-       declare and not about a radius someone changed on purpose. */
+       rather than pinning the strings keeps the check about what the faces
+       declare and not about a radius or a hex someone changed on purpose. */
     const first = document.querySelector('.nono-settings__expression .nono');
     let base = null;
     if (first) {
@@ -416,7 +508,8 @@ async function shapes(page) {
       copy.style.left = '-9999px';
       copy.style.top = '0';
       document.body.append(copy);
-      base = clip(eyesOf(copy));
+      const paint = resolve(basePaint, copy);
+      base = measure(copy).map((eye) => ({ ...eye, paint }));
       copy.remove();
     }
     const tiles = [...document.querySelectorAll('.nono-settings__expression')]
@@ -427,54 +520,85 @@ async function shapes(page) {
       .map(({ tile, nono }) => ({ mood: tile.dataset.expression, nono }))
       .filter(({ mood }) => mood)
       .map(({ mood, nono }) => {
-        const eyes = eyesOf(nono);
-        const rested = clip(eyes);
+        const rested = measure(nono);
+        const paint = paints[mood] ? resolve(paints[mood], nono) : null;
         const had = nono.hasAttribute('data-offer');
         nono.setAttribute('data-offer', 'true');
-        const offered = clip(eyes);
+        const offered = measure(nono);
         if (!had) nono.removeAttribute('data-offer');
-        return { mood, rested, offered };
+        return { mood, rested, offered, paint };
       });
     return {
       base,
       rows,
       moods,
-      expected: moods.filter((mood) => mood in shapes),
-      offerEyes: offer ? clip(eyesOf(offer.nono)) : null,
+      shaped: moods.filter((mood) => mood in shapes),
+      offerEyes: offer ? measure(offer.nono) : null,
     };
-  }, { shapes: SHAPES, moods: MOODS });
+  }, { shapes: SHAPES, moods: MOODS, scales: SCALES, paints: PAINTS, basePaint: BASE_PAINT });
 
-  const same = (got, want) => !!got && got.length === want.length && got.every((one, at) => one === want[at]);
-  const drew = (got) => (got ? got.join(' / ') : 'nothing');
+  const same = (got, want) => Array.isArray(got) && got.length === want.length && got.every((one, at) => one === want[at]);
+  const drew = (got) => (Array.isArray(got) && got.length ? got.join(' / ') : 'nothing');
+  const field = (eyes, name) => (eyes ? eyes.map((eye) => eye[name]) : null);
+  const counted = (eyes) => eyes?.length ?? 0;
 
   /* A base clip of `none` would make every unshaped mood match an unclipped
-     expectation and pass while nothing was drawn at all. */
+     expectation and pass while nothing was drawn at all, and a transparent base
+     paint would do the same for the paint. */
   if (!read.base) fail('the catalogue has no face to read the base eye from, so no shape was measured');
-  else if (read.base.length !== 2 || !read.base.every((one) => one.startsWith('inset(')))
-    fail(`the base eye draws ${drew(read.base)}, not the inset every eye rests in`);
+  else {
+    if (counted(read.base) !== 2 || !field(read.base, 'clip').every((one) => one.startsWith('inset(')))
+      fail(`the base eye draws ${drew(field(read.base, 'clip'))}, not the inset every eye rests in`);
+    if (!field(read.base, 'scale').every((one) => one === '1'))
+      fail(`the base eye is posed ${drew(field(read.base, 'scale'))}, not resting at 1`);
+    if (field(read.base, 'paint').some((one) => one === 'rgba(0, 0, 0, 0)'))
+      fail(`the base eye paints ${drew(field(read.base, 'paint'))}, not the white its rule declares`);
+  }
 
   const onPage = read.rows.map((row) => row.mood);
   for (const mood of MOODS) if (!onPage.includes(mood)) fail(`the catalogue has no "${mood}" tile, so its shape was not measured`);
   for (const mood of onPage) if (!MOODS.includes(mood)) fail(`the catalogue draws a "${mood}" tile this check has no expectation for`);
 
-  const shaped = [];
-  const plain = [];
+  if (!read.base) return;
+  const base = {
+    clip: field(read.base, 'clip'),
+    scale: field(read.base, 'scale'),
+    paint: field(read.base, 'paint'),
+  };
+
+  const reads = [];
   for (const row of read.rows) {
     if (!MOODS.includes(row.mood)) continue;
     const own = SHAPES[row.mood];
-    const restedWant = own ?? read.base;
-    const offeredWant = OFFERED[row.mood] ?? own ?? ['none', 'none'];
-    if (!same(row.rested, restedWant))
-      fail(`the "${row.mood}" tile draws ${drew(row.rested)} at rest, not ${drew(restedWant)}`);
-    else if (!same(row.offered, offeredWant))
-      fail(`the "${row.mood}" tile draws ${drew(row.offered)} with an offer up, not ${drew(offeredWant)}; a rule is flattening the shape again`);
-    else (own ? shaped : plain).push(row.mood);
+    const scale = SCALES[row.mood] ?? base.scale;
+    const paint = row.paint ? [row.paint, row.paint] : base.paint;
+    const want = {
+      rested: { clip: own ?? base.clip, scale, paint },
+      offered: { clip: OFFERED[row.mood] ?? own ?? ['none', 'none'], scale, paint },
+    };
+    let ok = true;
+    for (const [state, said] of [['rested', 'at rest'], ['offered', 'with an offer up']]) {
+      for (const name of ['clip', 'scale', 'paint']) {
+        const got = field(row[state], name);
+        if (same(got, want[state][name])) continue;
+        ok = false;
+        const again = name === 'clip' && state === 'offered' ? '; a rule is flattening the shape again' : '';
+        fail(`the "${row.mood}" tile draws ${name} ${drew(got)} ${said}, not ${drew(want[state][name])}${again}`);
+      }
+    }
+    if (ok) reads.push(row.mood);
   }
   if (!read.offerEyes) fail('the catalogue has no offer tile, so the halo face was not measured');
-  else if (!same(read.offerEyes, ['none', 'none']))
-    fail(`the offer tile draws ${drew(read.offerEyes)}, not the unclipped eyes its halo needs`);
-  else if (shaped.length + plain.length === MOODS.length)
-    console.log(`nono gallery: every shape; ${shaped.length} moods declare their own (${shaped.join(', ')}) and ${plain.length} draw the base eye, all of them unchanged with an offer up, and the offer's own eyes left unclipped`);
+  else {
+    if (!same(field(read.offerEyes, 'clip'), ['none', 'none']))
+      fail(`the offer tile draws clip ${drew(field(read.offerEyes, 'clip'))}, not the unclipped eyes its halo needs`);
+    if (!same(field(read.offerEyes, 'scale'), ['1', '1']))
+      fail(`the offer tile is posed ${drew(field(read.offerEyes, 'scale'))}, not resting at 1`);
+    if (!same(field(read.offerEyes, 'paint'), base.paint))
+      fail(`the offer tile paints ${drew(field(read.offerEyes, 'paint'))}, not the base eye's paint`);
+  }
+  if (reads.length === MOODS.length && read.offerEyes)
+    console.log(`nono gallery: every shape; the ${MOODS.length} moods read for clip-path, scale and paint, at rest and with an offer up (${read.shaped.length} with a shape of their own), and the offer's own eyes unclipped`);
 }
 
 /** Read the whole catalogue and fail when any tile moves; returns the tiles. */
@@ -509,6 +633,12 @@ async function expectMarks(page, state) {
     const base = getComputedStyle(mark, '::after');
     const box = mark.getBoundingClientRect();
     const frame = tile.getBoundingClientRect();
+    /* Where the mark hangs: the top corner of the face, on the side the face
+       says it is (the chat's centre, `data-side`), never over the eyes. */
+    const face = nono.getBoundingClientRect();
+    const across = box.left >= face.right - 0.5 ? 'right' : box.right <= face.left + 0.5 ? 'left' : 'over';
+    const down = Math.abs(box.top - face.top) <= 2 ? 'top'
+      : Math.abs(box.bottom - face.bottom) <= 2 ? 'bottom' : 'elsewhere';
     return {
       name,
       key: nono.dataset.mark ?? null,
@@ -519,6 +649,12 @@ async function expectMarks(page, state) {
       base: base.content !== 'none' && /polygon/.test(base.clipPath),
       question: glass.content.replace(/"/g, ''),
       animation: style.animationName,
+      /* The bulb is a lamp and is lit with the palette's amber; the question is
+         type and keeps the ink. */
+      lit: style.color,
+      glow: style.filter,
+      side: across,
+      corner: down,
       inside: box.left >= frame.left && box.right <= frame.right + 0.5
         && box.top >= frame.top && box.bottom <= frame.bottom + 0.5,
       size: `${Math.round(box.width)}x${Math.round(box.height)}`,
@@ -537,7 +673,36 @@ async function expectMarks(page, state) {
   else if (!say.inside || !ask.inside) fail(`a mark is drawn outside its tile ${state} (the offer's ${say.size}, the waiting face's ${ask.size})`);
   else if (say.animation !== 'none' || ask.animation !== 'none') {
     fail(`a mark animates ${state} (the offer's ${say.animation}, the waiting face's ${ask.animation}), so the catalogue moves with it`);
-  } else console.log(`nono gallery: ${state}; the offer's bulb (${say.size}) and the waiting face's question (${ask.size}) are drawn in their tiles, still`);
+  } else if (say.side !== 'right' || ask.side !== 'right') {
+    fail(`a mark sits on the ${say.side === 'right' ? ask.side : say.side} of the face ${state} with no side declared, not on its right`);
+  } else if (say.corner !== 'top' || ask.corner !== 'top') {
+    fail(`a mark hangs at the ${say.corner} ${state}, not over the face's top corner`);
+  } else if (!/drop-shadow/.test(say.glow) || say.lit === ask.lit) {
+    fail(`the bulb is not lit ${state} (colour ${say.lit}, glow ${say.glow}), so an offer looks like a question`);
+  } else {
+    /* The mirror: the same face, told it sits on the chat's left, has to put the
+       mark on its left. Nothing in the catalogue declares a side, so this is the
+       only place the rule is seen, and a rule that stopped mirroring would keep
+       the bulb over the window edge it is meant to leave clear. */
+    const mirrored = await page.evaluate(() => {
+      const tile = [...document.querySelectorAll('.nono-settings__expression')]
+        .find((figure) => figure.querySelector('.nono[data-mark=\"say\"]'));
+      const nono = tile?.querySelector('.nono');
+      const mark = tile?.querySelector('.nono__mark');
+      if (!nono || !mark) return null;
+      nono.setAttribute('data-side', 'left');
+      const box = mark.getBoundingClientRect();
+      const face = nono.getBoundingClientRect();
+      const across = box.left >= face.right - 0.5 ? 'right' : box.right <= face.left + 0.5 ? 'left' : 'over';
+      const down = Math.abs(box.top - face.top) <= 2 ? 'top' : Math.abs(box.bottom - face.bottom) <= 2 ? 'bottom' : 'elsewhere';
+      nono.removeAttribute('data-side');
+      return { across, down };
+    });
+    if (!mirrored) fail(`the offer's face is gone ${state}, so the mark's mirror could not be read`);
+    else if (mirrored.across !== 'left' || mirrored.down !== 'top')
+      fail(`told it sits on the chat's left, the face puts its mark at the ${mirrored.down}-${mirrored.across} ${state}, not at the top-left`);
+    else console.log(`nono gallery: ${state}; the offer's bulb (${say.size}, lit) and the waiting face's question (${ask.size}) hang over the top corner, right of the face, and mirror to the left with the side`);
+  }
 }
 
 /**
@@ -608,7 +773,10 @@ try {
          opened again and a wink that did come was read as a jump. */
       await watchWink(tile);
       await tile.hover();
-      await page.waitForFunction(() => window.__nonoWink?.shut !== null, null, { timeout: 3000 }).catch(() => {});
+      /* The bound is the wink's own declared time, read with the pointer on the
+         tile: the declaration says how long the moment lasts. */
+      const winkMs = await declared(page, '.nono-settings__expression:has(.nono[data-wink]) .nono__eye:last-child');
+      await page.waitForFunction(() => window.__nonoWink?.shut !== null, null, { timeout: winkMs * 4 }).catch(() => {});
       const played = await tile.evaluate((figure) => {
         const style = getComputedStyle(figure.querySelector('.nono__eye:last-child'));
         const wink = window.__nonoWink ?? {};
@@ -624,12 +792,12 @@ try {
           started: wink.started ?? false,
         };
       });
-      const ended = await tile.evaluate(async (figure) => {
+      const ended = await tile.evaluate(async (figure, limit) => {
         const eye = figure.querySelector('.nono__eye:last-child');
         const running = eye.getAnimations().filter((one) => one.animationName === 'nono-wink');
-        await Promise.race([Promise.all(running.map((one) => one.finished)), new Promise((done) => setTimeout(done, 2000))]);
+        await Promise.race([Promise.all(running.map((one) => one.finished)), new Promise((done) => setTimeout(done, limit))]);
         return getComputedStyle(eye).scale;
-      });
+      }, winkMs * 2);
       await page.mouse.move(0, 0);
       await expectStill(page, 'after a wink on the catalogue tile');
       if (played.name !== 'nono-wink') fail(`pointing at the wink tile plays ${played.name}, not nono-wink`);
@@ -668,20 +836,21 @@ try {
         requestAnimationFrame(sample);
       });
       await tile.hover();
+      const readMs = await declared(page, '.nono-settings__expression:has(.nono[data-read]) .nono__eyes');
       await page.waitForFunction(() => {
         const eyes = document.querySelector('.nono-settings__expression:has(.nono[data-read]) .nono__eyes');
         return !!eyes && getComputedStyle(eyes).animationName === 'nono-read' && window.__nonoRead?.moving !== 'none';
-      }, null, { timeout: 2000 }).catch(() => {});
+      }, null, { timeout: readMs * 2 }).catch(() => {});
       const played = await tile.evaluate((figure) => {
         const style = getComputedStyle(figure.querySelector('.nono__eyes'));
         return { name: style.animationName, count: style.animationIterationCount, moving: window.__nonoRead?.moving ?? style.transform };
       });
-      const ended = await tile.evaluate(async (figure) => {
+      const ended = await tile.evaluate(async (figure, limit) => {
         const eyes = figure.querySelector('.nono__eyes');
         const running = eyes.getAnimations().filter((one) => one.animationName === 'nono-read');
-        await Promise.race([Promise.all(running.map((one) => one.finished)), new Promise((done) => setTimeout(done, 3000))]);
+        await Promise.race([Promise.all(running.map((one) => one.finished)), new Promise((done) => setTimeout(done, limit))]);
         return getComputedStyle(eyes).transform;
-      });
+      }, readMs * 2);
       await page.mouse.move(0, 0);
       await expectStill(page, 'after a read on the catalogue tile');
       if (rest !== 'none') fail(`the resting read tile declares ${rest}, so it reads with nobody looking`);
@@ -702,17 +871,18 @@ try {
     else {
       const rest = await tile.evaluate((figure) => getComputedStyle(figure.querySelector('.nono__eye:last-child')).animationName);
       await tile.hover();
-      await page.waitForFunction(() => getComputedStyle(document.querySelector('.nono-settings__expression:has(.nono[data-typing]) .nono__eye:last-child')).animationName === 'nono-type', null, { timeout: 2000 }).catch(() => {});
+      const typeMs = await declared(page, '.nono-settings__expression:has(.nono[data-typing]) .nono__eye:last-child');
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('.nono-settings__expression:has(.nono[data-typing]) .nono__eye:last-child')).animationName === 'nono-type', null, { timeout: typeMs * 2 }).catch(() => {});
       const played = await tile.evaluate((figure) => {
         const style = getComputedStyle(figure.querySelector('.nono__eye:last-child'));
         return { name: style.animationName, count: style.animationIterationCount };
       });
-      const ended = await tile.evaluate(async (figure) => {
+      const ended = await tile.evaluate(async (figure, limit) => {
         const eye = figure.querySelector('.nono__eye:last-child');
         const running = eye.getAnimations().filter((one) => one.animationName === 'nono-type');
-        await Promise.race([Promise.all(running.map((one) => one.finished)), new Promise((done) => setTimeout(done, 3000))]);
+        await Promise.race([Promise.all(running.map((one) => one.finished)), new Promise((done) => setTimeout(done, limit))]);
         return getComputedStyle(eye).transform;
-      });
+      }, typeMs * 2);
       await page.mouse.move(0, 0);
       await expectStill(page, 'after a write on the catalogue tile');
       if (rest !== 'none') fail(`the resting writing tile declares ${rest}, so it ticks with nobody looking`);
@@ -776,15 +946,18 @@ try {
       /* The gesture waits for its own turn instead of a fixed 150 ms: behind
          it the animation had already ended, and a turn that ran was read as
          none. */
+      /* The bound is the gesture's own declaration, twice over: one slow first
+         frame is not a turn that never came. */
+      const limit = (parseFloat(style.animationDuration) || 0) * 1000 * 2;
       const started = performance.now();
-      while (performance.now() - started < 2000) {
+      while (performance.now() - started < limit) {
         if (getComputedStyle(eyes).transform !== 'none') break;
         await new Promise((done) => requestAnimationFrame(done));
       }
       const moving = getComputedStyle(eyes).transform;
       const ended = await Promise.race([
         Promise.all(eyes.getAnimations().filter((one) => one.animationName === 'nono-read').map((one) => one.finished)).then(() => true),
-        new Promise((done) => setTimeout(() => done(false), 3000)),
+        new Promise((done) => setTimeout(() => done(false), limit)),
       ]);
       const still = getComputedStyle(eyes).transform;
       nono.removeAttribute('data-read');
@@ -814,15 +987,17 @@ try {
       nono.dataset.typing = '';
       const style = getComputedStyle(eye);
       const name = style.animationName, count = style.animationIterationCount;
+      /* The same bound as the read: the tick's own declared time, twice. */
+      const limit = (parseFloat(style.animationDuration) || 0) * 1000 * 2;
       const started = performance.now();
-      while (performance.now() - started < 2000) {
+      while (performance.now() - started < limit) {
         if (getComputedStyle(eye).transform !== 'none') break;
         await new Promise((done) => requestAnimationFrame(done));
       }
       const moving = getComputedStyle(eye).transform;
       const ended = await Promise.race([
         Promise.all(eye.getAnimations().filter((one) => one.animationName === 'nono-type').map((one) => one.finished)).then(() => true),
-        new Promise((done) => setTimeout(() => done(false), 3000)),
+        new Promise((done) => setTimeout(() => done(false), limit)),
       ]);
       const still = getComputedStyle(eye).transform;
       nono.removeAttribute('data-typing');
@@ -909,7 +1084,7 @@ try {
     await watchLook(touch.locator(TILE).nth(index));
     await touch.locator(TILE).nth(index).tap();
     taps += 1;
-    await touch.waitForFunction((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index, { timeout: 5000 }).catch(() => {});
+    await touch.waitForFunction((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index).catch(() => {});
     const looked = await readTiles(touch);
     const moving = looked[index].moving;
     if (!moving.length) fail(`a tap does not make "${mood}" look once`);
@@ -958,7 +1133,7 @@ try {
        one full loop from the second tap, not end with the first one. */
     await touch.locator(TILE).nth(index).tap();
     taps += 1;
-    await touch.waitForFunction((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index, { timeout: 5000 }).catch(() => {});
+    await touch.waitForFunction((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index).catch(() => {});
     /* The second tap has to land while the first breath runs, so the wait is
        the breath's own clock: the running gesture reaches half of the longest
        loop its tile declares, which is the point a constant used to guess at. */
@@ -1021,7 +1196,8 @@ try {
        start whether or not a frame draws the 300 ms the wink runs for, and the
        declaration is then read from the record, not from what is left on the
        tile after the tap's look is over. */
-    await touch.waitForFunction(() => window.__nonoWink?.started === true, null, { timeout: 3000 }).catch(() => {});
+    const winkMs = await declaredSoon(touch, '.nono-settings__expression:has(.nono[data-wink]) .nono__eye:last-child');
+    await touch.waitForFunction(() => window.__nonoWink?.started === true, null, { timeout: winkMs * 4 }).catch(() => {});
     /* `data-look` is read in the same frame as the wink: read after the pose
        arrived, the look's 2060 ms could already be over on a slow frame, and
        the tap was reported as one that asked for nothing. */
@@ -1049,12 +1225,12 @@ try {
       // The tap leaves the tile hovered, so the declaration still names the wink
       // after it ends: what is measured is the animation itself, which has to
       // finish and leave the eye where the resting tile draws it.
-      const ended = await tile.evaluate(async (figure) => {
+      const ended = await tile.evaluate(async (figure, limit) => {
         const eye = figure.querySelector('.nono__eye:last-child');
         const running = eye.getAnimations().filter((one) => one.animationName === 'nono-wink');
-        await Promise.race([Promise.all(running.map((one) => one.finished)), new Promise((done) => setTimeout(done, 2000))]);
+        await Promise.race([Promise.all(running.map((one) => one.finished)), new Promise((done) => setTimeout(done, limit))]);
         return { scale: getComputedStyle(eye).scale, play: running.map((one) => one.playState).join(',') };
-      });
+      }, winkMs * 2);
       if (ended.scale !== '1') fail(`a tap on the wink tile leaves an eye shut (${ended.scale})`);
       else if (/running/.test(ended.play)) fail(`a tap on the wink tile keeps the wink running (${ended.play})`);
       else console.log(`nono gallery: touch; the wink a tap asks for ends by itself (${ended.play || 'finished'}), and the eye rests open (${ended.scale})`);
@@ -1085,10 +1261,11 @@ try {
     });
     await tile.tap();
     taps += 1;
+    const readMs = await declaredSoon(touch, '.nono-settings__expression:has(.nono[data-read]) .nono__eyes');
     await touch.waitForFunction(() => {
       const eyes = document.querySelector('.nono-settings__expression:has(.nono[data-read]) .nono__eyes');
       return !!eyes && getComputedStyle(eyes).animationName === 'nono-read' && window.__nonoRead?.moving !== 'none';
-    }, null, { timeout: 2000 }).catch(() => {});
+    }, null, { timeout: readMs * 2 }).catch(() => {});
     const tapped = await tile.evaluate((figure) => {
       const style = getComputedStyle(figure.querySelector('.nono__eyes'));
       return { look: window.__nonoRead?.look ?? figure.hasAttribute('data-look'), name: style.animationName, count: style.animationIterationCount, moving: window.__nonoRead?.moving ?? style.transform };
@@ -1097,12 +1274,12 @@ try {
     else if (tapped.name !== 'nono-read') fail(`a tap on the read tile plays ${tapped.name}, not nono-read`);
     else if (tapped.count !== '1') fail(`a tap on the read tile plays its gesture ${tapped.count} times, not once`);
     else {
-      const ended = await tile.evaluate(async (figure) => {
+      const ended = await tile.evaluate(async (figure, limit) => {
         const eyes = figure.querySelector('.nono__eyes');
         const running = eyes.getAnimations().filter((one) => one.animationName === 'nono-read');
-        await Promise.race([Promise.all(running.map((one) => one.finished)), new Promise((done) => setTimeout(done, 3000))]);
+        await Promise.race([Promise.all(running.map((one) => one.finished)), new Promise((done) => setTimeout(done, limit))]);
         return { still: getComputedStyle(eyes).transform, play: running.map((one) => one.playState).join(',') };
-      });
+      }, readMs * 2);
       if (ended.still !== 'none') fail(`a tap on the read tile leaves it moving (${ended.still})`);
       else if (/running/.test(ended.play)) fail(`a tap on the read tile keeps its gesture running (${ended.play})`);
       else console.log(`nono gallery: touch; a tap on the read tile reads once (${tapped.moving}) and ends by itself`);

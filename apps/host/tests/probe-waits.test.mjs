@@ -43,3 +43,22 @@ test('each probe goes through the shared waits', () => {
     assert.match(read(`scripts/${name}.mjs`), /from '\.\/waits\.mjs'/, `${name} does not import scripts/waits.mjs`);
   }
 });
+
+test('a probe waits on the page, not on a number it wrote down', () => {
+  /* The deadlines this file used to allow: a two-second race for a transition,
+     a three-second one for a wink, a five-second wait for an attribute. A
+     number is a guess at how fast the page is, and it is wrong in both
+     directions — it reads a slow frame as a failure and charges a fast run the
+     time of the slowest. Every wait now comes from what the page declares (the
+     mood's loop, the transition, the wink's keyframes), so the gate watches the
+     two shapes a written deadline takes: a `setTimeout` given a literal time,
+     and a literal `timeout:` in a wait. Four digits or fewer is a guess at the
+     page's own pace; the library ceilings above them (15 s and more) stay, since
+     they bound a wait for something to appear, never a measurement of how long
+     it takes. */
+  for (const name of PROBES) {
+    const text = read(`scripts/${name}.mjs`);
+    assert.doesNotMatch(text, /setTimeout\([^;]*?,\s*[\d_]+\)/, `${name} still passes a written time to setTimeout`);
+    assert.doesNotMatch(text, /timeout:\s*\d{1,4}\b/, `${name} still waits on a written deadline`);
+  }
+});

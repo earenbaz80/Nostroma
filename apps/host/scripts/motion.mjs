@@ -306,12 +306,15 @@ try {
         const name = style.animationName;
         const length = style.animationDuration;
         const played = eyes.getAnimations().find((one) => one.animationName === 'nono-read')?.playState ?? null;
-        /* The turn is 460 ms: half a second of samples says whether the pair
-           is travelling rather than sitting at one still transform. */
+        /* Sampled once a frame for as long as the turn declares it runs, so the
+           window is the gesture's own length and not a number written here. The
+           samples say whether the pair travels rather than sitting still. */
         const seen = new Set();
-        for (let i = 0; i < 14; i += 1) {
+        const declared = (parseFloat(length) || 0) * 1000;
+        const started = performance.now();
+        while (performance.now() - started <= declared) {
           seen.add(getComputedStyle(eyes).transform);
-          await new Promise((done) => setTimeout(done, 25));
+          await new Promise((done) => requestAnimationFrame(done));
         }
         delete face.dataset.read;
         return {
