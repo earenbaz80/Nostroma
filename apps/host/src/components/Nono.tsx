@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { tr } from '../lib/i18n';
 import { answerAgentAsk, getState, useStore, workspaceEntries, workspaceGit, workspaceText } from '../lib/store';
+import { sameFolder } from '../lib/paths';
 import { useSandboxAlert } from '../lib/sandbox-alerts';
 import { clearCheckRun, useCheckRun } from '../lib/check-run';
 import { useNonoPrefs } from '../lib/nono-prefs';
@@ -250,18 +251,35 @@ export type Manifests = {
 
 const HAS = (text: string | null | undefined, pattern: RegExp) => typeof text === 'string' && pattern.test(text);
 
-/** The value of the first named script in a package.json, which is the command itself. */
-function scriptValue(pkg: string | null | undefined, names: string[]): string | null {
+/** The name of the first named script in a package.json: what a manager runs. */
+function scriptName(pkg: string | null | undefined, names: string[]): string | null {
   if (!pkg) return null;
   try {
     const scripts = JSON.parse(pkg)?.scripts;
     if (!scripts || typeof scripts !== 'object') return null;
     for (const name of names) {
       const value = (scripts as Record<string, unknown>)[name];
-      if (typeof value === 'string' && value.trim()) return value.trim();
+      if (typeof value === 'string' && value.trim()) return name;
     }
   } catch { /* A manifest that does not parse says nothing. */ }
   return null;
+}
+
+export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
+
+/**
+ * The manager a project's root names by its lockfile. A script has to run
+ * through it: the manager puts the folder's own binaries — tsc, vitest, eslint —
+ * on the PATH for that script, and the script's body typed into a shell finds
+ * none of them when they live only in node_modules/.bin. With no lockfile, npm
+ * is the manager the ecosystem assumes.
+ */
+export function packageManager(files: Iterable<string>): PackageManager {
+  const names = new Set(files);
+  if (names.has('pnpm-lock.yaml')) return 'pnpm';
+  if (names.has('yarn.lock')) return 'yarn';
+  if (names.has('bun.lock') || names.has('bun.lockb')) return 'bun';
+  return 'npm';
 }
 
 /** The first named task in a deno.json, which is the name to run, not its body. */
@@ -299,16 +317,20 @@ export function heldBack(until: number | undefined, now: number): boolean {
 
 /**
  * The project's own check command, from whichever manifest it has. The npm
- * scripts come first, so a project that always had one keeps the same answer;
- * then the others in the order the app names them — pyproject, Cargo, Make,
- * just, and Deno last — each in its own convention, so a Python, Rust, Make-based
- * or Deno project gets an offer instead of none.
+ * scripts come first and run through the project's own manager, so the tools
+ * they name resolve; then the others in the order the app names them — pyproject,
+ * Cargo, Make, just, and Deno last — each in its own convention, so a Python,
+ * Rust, Make-based or Deno project gets an offer instead of none.
  */
-export function checkCommand(files: Manifests | string | null): string | null {
+export function checkCommand(files: Manifests | string | null, manager: PackageManager = 'npm'): string | null {
   /* A package.json on its own is what the first version took, and the tests
      still hand one over that way. */
-  if (typeof files === 'string' || files === null) return scriptValue(files, ['check', 'test', 'lint']);
-  const npm = scriptValue(files.packageJson, ['check', 'test', 'lint']);
+  const script = (pkg: string | null | undefined) => {
+    const name = scriptName(pkg, ['check', 'test', 'lint']);
+    return name ? `${manager} run ${name}` : null;
+  };
+  if (typeof files === 'string' || files === null) return script(files);
+  const npm = script(files.packageJson);
   if (npm) return npm;
   if (HAS(files.pyproject, /^\s*\[tool\.pytest/m)) return 'python -m pytest';
   if (HAS(files.cargo, /^\s*\[package\]/m)) return 'cargo test';
@@ -1132,7 +1154,13 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const helpers = useStore((s) => runningAgents(s.sessions.find((x) => x.id === s.activeSession)?.agents ?? []));
   const queued = useQueue(activeSession).length > 0;
   const sandbox = useSandboxAlert();
-  const checkRun = useCheckRun();
+  /* The run belongs to the folder it started in: a red left in another project is
+     not news here, and its output is in that project's terminal. A run
+     published without a folder — an older page, the development stage — is
+     taken as this one's, which is how it read before folders were kept. */
+  const lastRun = useCheckRun();
+  const activePath = useStore((s) => s.workspaces?.find((w) => w.id === s.activeWorkspace)?.path ?? null);
+  const checkRun = lastRun && (!lastRun.root || !activePath || sameFolder(lastRun.root, activePath)) ? lastRun : null;
   /* The files the answer left behind, counted once it is no longer being
      written: halfway through the count only grows, and a cue about it would be
      a number that changes under the person's eyes. */
@@ -1204,6 +1232,9 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
          speaks when a folder carries more than one manifest. */
       const names = ['package.json', 'pyproject.toml', 'Cargo.toml', 'Makefile', 'makefile', 'justfile', 'deno.json', 'deno.jsonc'].filter(present);
       if (!names.length) { checkFor.current = { folder, command: null }; setChecks(null); return; }
+      /* A lockfile is never read as text: its name alone picks the manager the
+         npm script runs through, so the tools the script names resolve. */
+      const lockfiles = ['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb'].filter(present);
       void Promise.all(names.map((name) => workspaceText(folder, name).then((text) => [name, text] as const)))
         .then((pairs) => {
           if (!live.current || getState().activeWorkspace !== folder) return;
@@ -1215,7 +1246,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
             cargo: read('Cargo.toml'),
             makefile: read('Makefile') ?? read('makefile'),
             justfile: read('justfile'),
-          });
+          }, packageManager(lockfiles));
           checkFor.current = { folder, command };
           setChecks(command);
         });

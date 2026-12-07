@@ -1024,8 +1024,10 @@ function TerminalPane({ active, pending, onRan }: {
       push('error', error instanceof Error ? error.message : String(error));
     } finally {
       flushStream();
-      /* A check the chat offered is news there too: the code says whether it passed. */
-      if (source === 'checks') publishCheckRun(checkOutcome(command, report.value, Date.now(), printed));
+      /* A check the chat offered is news there too: the code says whether it
+         passed, and the folder it ran in travels with it — two projects share
+         this record, and only the one that ran may hear about it. */
+      if (source === 'checks') publishCheckRun(checkOutcome(command, report.value, Date.now(), printed, report.value?.cwd ?? cwd));
       if (report.value?.cut) push('meta', tr('Output cut after 200,000 characters.'));
       if (report.value?.stopped) push('meta', tr('Stopped.'));
       if (report.value?.timedOut) push('meta', tr('Stopped after the time limit.'));

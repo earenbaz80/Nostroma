@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, writesFiles, searchSteps, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, writesFiles, searchSteps, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT } from './src/components/Nono.tsx';",
   "import * as checkRuns from './src/lib/check-run'; export const checkStore = checkRuns;",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
@@ -72,7 +72,7 @@ const entry = [
   "export const mark = markFor;",
   "export { writesFiles };",
   "export const situation = situationalTip;",
-  "export { repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT };",
+  "export { repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT };",
 ].join('\n');
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
    here, so its neighbours are stubbed; ChatToolbar itself is the real one. */
@@ -113,7 +113,7 @@ let pkg = null;
 export const workspaceText = async () => typeof pkg === 'function' ? await pkg() : pkg;
 export function setTestPkg(next) { pkg = next; }
 let listing = null;
-export const workspaceEntries = async () => typeof listing === 'function' ? await listing() : (pkg ? [{ path: 'package.json' }] : []);
+export const workspaceEntries = async () => typeof listing === 'function' ? await listing() : Array.isArray(listing) ? listing : (pkg ? [{ path: 'package.json' }] : []);
 export function setTestListing(next) { listing = next; }
 let state = { activeSession: null, sessions: [], agentAsks: {} };
 export function getState() { return state; }
@@ -167,7 +167,7 @@ const momentsBundle = await build({
 const momentsFile = join(dir, 'nono-moments.cjs');
 writeFileSync(momentsFile, momentsBundle.outputFiles[0].text);
 const moments = createRequire(import.meta.url)(momentsFile);
-const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -1683,10 +1683,10 @@ test('a question in another chat is said here, and its button opens that chat', 
 });
 
 test('the project names its own check command, and a file that says nothing says so', () => {
-  assert.equal(checkCommand('{"scripts":{"check":"tsc --noEmit"}}'), 'tsc --noEmit');
-  assert.equal(checkCommand('{"scripts":{"test":"node --test"}}'), 'node --test');
-  assert.equal(checkCommand('{"scripts":{"check":"  ","test":"node --test"}}'), 'node --test', 'a blank script is not a command');
-  assert.equal(checkCommand('{"scripts":{"lint":"eslint ."}}'), 'eslint .');
+  assert.equal(checkCommand('{"scripts":{"check":"tsc --noEmit"}}'), 'npm run check');
+  assert.equal(checkCommand('{"scripts":{"test":"node --test"}}'), 'npm run test');
+  assert.equal(checkCommand('{"scripts":{"check":"  ","test":"node --test"}}'), 'npm run test', 'a blank script is not a command');
+  assert.equal(checkCommand('{"scripts":{"lint":"eslint ."}}'), 'npm run lint');
   assert.equal(checkCommand('{"scripts":{}}'), null);
   assert.equal(checkCommand('{"name":"x"}'), null);
   assert.equal(checkCommand('not json'), null);
@@ -1711,11 +1711,34 @@ test('the project check command becomes an offer, and its button runs it in the 
     const face = w.document.querySelector('.nono__face');
     await settle(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
     const tip = w.document.querySelector('.nono__tip');
-    assert.match(tip.textContent, /The checks are tsc --noEmit\. Run them\?/, 'the command comes from the project');
+    assert.match(tip.textContent, /The checks are npm run check\. Run them\?/, 'the script runs through the manager, not as its body');
     const button = tip.querySelector('.nono__act');
     assert.equal(button.textContent, 'Run the checks');
     await moments.act(() => { button.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
-    assert.deepEqual(asked, [{ action: 'checks', detail: 'tsc --noEmit' }], 'the command itself travels with the action, so Chat runs exactly what the project declares');
+    assert.deepEqual(asked, [{ action: 'checks', detail: 'npm run check' }], 'the manager runs the script, so the tools it names resolve');
+  }, { api: liveApi });
+});
+
+test('the offer reads the lockfile, and a pnpm project runs its script through pnpm', async () => {
+  const asked = [];
+  await withLiveNono(async ({ w, render }) => {
+    await moments.act(() => moments.setTestState({ activeSession: null, sessions: [] }));
+    moments.setTestGit({ repo: true, branch: 'main', changed: 0 });
+    moments.setTestPkg('{"scripts":{"check":"tsc --noEmit"}}');
+    moments.setTestListing([{ path: 'package.json' }, { path: 'pnpm-lock.yaml' }]);
+    await render({ onCue: (action, detail) => asked.push({ action, detail }) });
+    const settle = (run) => moments.act(async () => {
+      if (run) run();
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    });
+    await settle(() => moments.setTestState({ activeWorkspace: 'w1' }));
+    const face = w.document.querySelector('.nono__face');
+    await settle(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    const tip = w.document.querySelector('.nono__tip');
+    assert.match(tip.textContent, /The checks are pnpm run check\. Run them\?/, 'the folder\u2019s lockfile picks the manager, not npm');
+    await moments.act(() => { tip.querySelector('.nono__act').dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    assert.deepEqual(asked, [{ action: 'checks', detail: 'pnpm run check' }]);
+    moments.setTestListing(null);
   }, { api: liveApi });
 });
 
@@ -1960,6 +1983,35 @@ test('the checks the person ran say how they ended, and the outcome opens the ou
   }, { api: liveApi });
 });
 
+test('a check run belongs to the folder it started in, and another project does not hear it', async () => {
+  await withLiveNono(async ({ w, render }) => {
+    moments.setTestGit(null);
+    moments.setTestPkg(null);
+    moments.setTestListing(null);
+    const idle = { id: 'a', messages: [{ id: 'a1', role: 'assistant', content: '', tools: [], agents: [] }], agents: [] };
+    await moments.act(() => moments.setTestState({
+      activeSession: 'a',
+      sessions: [idle],
+      workspaces: [{ id: 'w1', name: 'Tides', path: '/repo-a' }, { id: 'w2', name: 'Sand', path: '/repo-b' }],
+      activeWorkspace: 'w1',
+      agentAsks: {},
+    }));
+    await render({});
+    const root = w.document.querySelector('.nono');
+    const face = root.querySelector('.nono__face');
+    /* The run happened in the other project: its red is not this project's news,
+       and its output is already in that project's terminal. */
+    await moments.act(() => moments.checkRuns.publishCheckRun({ command: 'npm test', ok: false, exitCode: 1, at: Date.now(), root: '/repo-b', tail: 'Error: boom' }));
+    assert.equal(root.hasAttribute('data-offer'), false, 'a run from another folder raises no bulb here');
+    /* This project's own run, written with the trailing slash the host may add: it
+       is the same folder, so it is said. */
+    await moments.act(() => moments.checkRuns.publishCheckRun({ command: 'npm test', ok: false, exitCode: 1, at: Date.now(), root: '/repo-a/', tail: 'Error: boom' }));
+    assert.equal(root.hasAttribute('data-offer'), true, 'the run of the folder on screen is said');
+    await moments.act(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    assert.match(w.document.querySelector('.nono__tip').textContent, /The checks failed \(exit 1\)\./);
+  }, { api: liveApi });
+});
+
 test('a check command comes from whichever manifest the project has', () => {
   assert.equal(checkCommand({ pyproject: '[tool.pytest.ini_options]\ntestpaths = ["tests"]' }), 'python -m pytest');
   assert.equal(checkCommand({ cargo: '[package]\nname = "x"' }), 'cargo test');
@@ -1969,7 +2021,7 @@ test('a check command comes from whichever manifest the project has', () => {
   assert.equal(checkCommand({ justfile: 'test:\n  pytest' }), 'just test');
   assert.equal(checkCommand({ deno: '{"tasks":{"check":"deno check ."}}' }), 'deno task check');
   assert.equal(checkCommand({ deno: '{"tasks":{"test":"deno test"}}' }), 'deno task test');
-  assert.equal(checkCommand({ packageJson: '{"scripts":{"test":"node --test"}}', cargo: '[package]' }), 'node --test', 'npm keeps the answer it always gave');
+  assert.equal(checkCommand({ packageJson: '{"scripts":{"test":"node --test"}}', cargo: '[package]' }), 'npm run test', 'npm keeps the answer it always gave');
   /* A folder with several manifests answers in the order the app documents:
      npm, then pyproject, Cargo, Make, just and Deno last. */
   const every = {
@@ -1980,7 +2032,7 @@ test('a check command comes from whichever manifest the project has', () => {
     justfile: 'check:\r\n  pytest',
     deno: '{"tasks":{"check":"deno check ."}}',
   };
-  assert.equal(checkCommand(every), 'node --test', 'npm still speaks first');
+  assert.equal(checkCommand(every), 'npm run test', 'npm still speaks first');
   assert.equal(checkCommand({ ...every, packageJson: null }), 'python -m pytest', 'pytest comes before Cargo, Make, just and Deno');
   assert.equal(checkCommand({ ...every, packageJson: null, pyproject: null }), 'cargo test', 'Cargo comes before Make, just and Deno');
   assert.equal(checkCommand({ ...every, packageJson: null, pyproject: null, cargo: null }), 'make check', 'Make comes before just and Deno');
@@ -1988,6 +2040,22 @@ test('a check command comes from whichever manifest the project has', () => {
   assert.equal(checkCommand({ deno: every.deno, pyproject: null, cargo: null, makefile: null, justfile: null }), 'deno task check', 'Deno speaks when it is the only one');
   assert.equal(checkCommand({ pyproject: '[project]\nname = "x"' }), null, 'a manifest with no check says nothing');
   assert.equal(checkCommand({ makefile: 'all:\n\techo' }), null);
+});
+
+test('a script runs through the manager its lockfile names, never as its body', () => {
+  assert.equal(packageManager(['package.json', 'pnpm-lock.yaml']), 'pnpm');
+  assert.equal(packageManager(['package.json', 'yarn.lock']), 'yarn');
+  assert.equal(packageManager(['package.json', 'bun.lockb']), 'bun');
+  assert.equal(packageManager(['package.json', 'bun.lock']), 'bun');
+  assert.equal(packageManager(['package.json', 'package-lock.json']), 'npm');
+  assert.equal(packageManager(['package.json']), 'npm', 'no lockfile: npm, the manager the ecosystem assumes');
+  /* npm, pnpm, yarn and bun all put the folder's own binaries on the PATH for a
+     script; the body alone finds none of them when the tool lives only in
+     node_modules/.bin. */
+  const pkg = '{"scripts":{"check":"tsc --noEmit"}}';
+  for (const manager of ['npm', 'pnpm', 'yarn', 'bun'])
+    assert.equal(checkCommand({ packageJson: pkg }, manager), `${manager} run check`);
+  assert.equal(checkCommand({ packageJson: pkg }, 'pnpm'), 'pnpm run check', 'the body is not what runs');
 });
 
 test('a check run older than the files the answer changed asks to run again', () => {

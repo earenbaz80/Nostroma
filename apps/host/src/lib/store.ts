@@ -1,3 +1,4 @@
+import { sameFolder } from './paths';
 import { workspaceIdForSession } from './session-workspace';
 import { workspaceStart } from './workspace-defaults';
 import { shortTitle } from './title-text';
@@ -936,13 +937,6 @@ export async function addGithubWorkspace(repo: string): Promise<Workspace | null
  * that folder, so adding it to the sidebar is not enough: the files panel and
  * the chats follow `activeWorkspace`, not the list.
  */
-/** The same folder can come back with another separator or a trailing slash. */
-function sameFolder(a: string, b: string) {
-  const norm = (path: string) => path.replace(/\\/g, '/').replace(/\/+$/, '');
-  const left = norm(a), right = norm(b);
-  const windows = /^[a-z]:\//i.test(left) && /^[a-z]:\//i.test(right);
-  return windows ? left.toLowerCase() === right.toLowerCase() : left === right;
-}
 
 export async function addWorkspaceAndActivate(path: string): Promise<Workspace | null> {
   /* A folder that is already in the list does not need another POST (the host

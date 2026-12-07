@@ -13,6 +13,11 @@ export type CheckRun = {
   ok: boolean;
   exitCode: number | null;
   at: number;
+  /* The folder the run happened in. Two projects share this one record, so a
+     run that does not say where it ran could be read in the wrong one; a run
+     published without it (an older page, the development stage) is taken as
+     the active folder's, which is how it read before. */
+  root?: string;
   /* The end of what a failed run printed, when the terminal had it to give. */
   tail?: string;
   /* The person has the outcome in front of them now: the cue goes, the run
@@ -41,11 +46,12 @@ export function checkOutcome(
   done: { ok?: boolean; stopped?: boolean; timedOut?: boolean; exitCode?: number | null } | undefined,
   at: number,
   printed: string[] = [],
+  root?: string,
 ): CheckRun {
   const ok = !!done && done.ok !== false && !done.stopped && !done.timedOut;
   const exitCode = done?.exitCode ?? null;
   const tail = ok ? '' : runTail(printed);
-  return { command, ok, exitCode, at, ...(tail ? { tail } : {}) };
+  return { command, ok, exitCode, at, ...(root ? { root } : {}), ...(tail ? { tail } : {}) };
 }
 
 let run: CheckRun | null = null;
@@ -61,7 +67,7 @@ export function subscribeCheckRun(fn: () => void): () => void {
 
 /** The terminal calls this once a run the check offer started ends. A newer run replaces the older one. */
 export function publishCheckRun(next: CheckRun): void {
-  if (run && run.command === next.command && run.ok === next.ok && run.exitCode === next.exitCode && run.at === next.at) return;
+  if (run && run.command === next.command && run.root === next.root && run.ok === next.ok && run.exitCode === next.exitCode && run.at === next.at) return;
   run = next;
   emit();
 }
