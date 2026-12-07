@@ -993,12 +993,16 @@ export async function shareWorkspace(id: string): Promise<{ path: string; chats:
 
 export type WorkspaceGit = { repo: false } | { repo: true; branch: string | null; remote: string | null; changed: number | null; inited?: boolean };
 
-/** What git says about the workspace folder: whether it is a repository, its branch, its origin and the changed files. */
-export async function workspaceGit(id: string): Promise<WorkspaceGit | null> {
+/**
+ * What git says about the workspace folder: whether it is a repository, its
+ * branch, its origin and the changed files. `quiet` keeps a read nobody asked
+ * for from raising a toast: Nono reads it only to decide what to say.
+ */
+export async function workspaceGit(id: string, quiet = false): Promise<WorkspaceGit | null> {
   try {
     return await api.get<WorkspaceGit>(`/api/workspaces/${id}/git`);
   } catch (err) {
-    pushToast('error', "Couldn't read Git in that folder", err instanceof Error ? err.message : String(err));
+    if (!quiet) pushToast('error', "Couldn't read Git in that folder", err instanceof Error ? err.message : String(err));
     return null;
   }
 }

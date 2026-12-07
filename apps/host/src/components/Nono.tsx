@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { tr } from '../lib/i18n';
-import { useStore } from '../lib/store';
+import { getState, useStore, workspaceGit } from '../lib/store';
 import { useSandboxAlert } from '../lib/sandbox-alerts';
 import { useNonoPrefs } from '../lib/nono-prefs';
 import { useQueue } from '../lib/plan';
@@ -55,13 +55,49 @@ export function situationalTip(state: { tight: boolean }): string | null {
 }
 
 /**
+ * What git says about the project the chat belongs to: the branch and how many
+ * files are changed and not committed. Only a repository has these, so a folder
+ * that is not one has none.
+ */
+export type RepoFacts = { branch: string | null; changed: number };
+
+/**
+ * What Nono says about the project itself, once the conversation has nothing
+ * more urgent: the branch and the work that is not committed yet. The sentence
+ * is the reason for the offer beside it, and a clean tree has nothing to say.
+ */
+export function repoLine(facts: RepoFacts | null): string | null {
+  if (!facts || facts.changed <= 0) return null;
+  const branch = facts.branch?.trim();
+  if (!branch) return facts.changed === 1
+    ? tr('One file is changed and not committed. Review it?')
+    : tr('{0} files are changed and not committed. Review them?', [facts.changed]);
+  return facts.changed === 1
+    ? tr('On {0}, one file is changed and not committed. Review it?', [branch])
+    : tr('On {0}, {1} files are changed and not committed. Review them?', [branch, facts.changed]);
+}
+
+/**
+ * The words the offer writes into the message box: a request about the work
+ * that is really there, not a tip. It is never sent by Nono — the person reads
+ * it, changes it, and sends it when they mean it.
+ */
+export function reviewPrompt(facts: RepoFacts): string {
+  const branch = facts.branch?.trim();
+  const files = facts.changed === 1 ? tr('one uncommitted file') : tr('{0} uncommitted files', [facts.changed]);
+  return branch
+    ? tr('Review the {0} on {1}. Tell me what changed, anything risky, and the smallest next step. Then wait for my go-ahead before changing anything.', [files, branch])
+    : tr('Review the {0} in this project. Tell me what changed, anything risky, and the smallest next step. Then wait for my go-ahead before changing anything.', [files]);
+}
+
+/**
  * What Nono has to say about the conversation itself, in the order it matters: a
  * reply that failed, being above the latest reply, a long answer, and a copy that
  * files the answer changed, and a copy that just happened. When none of those is
  * true it falls back to the general tips, so the button never answers with nothing.
  */
 export type CueId = 'problem' | 'waiting' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied' | 'changes';
-export type CueAction = 'retry' | 'jump' | 'copy' | 'ask' | 'explain' | 'show';
+export type CueAction = 'retry' | 'jump' | 'step' | 'copy' | 'ask' | 'explain' | 'show' | 'review';
 export type Cue = { id: CueId; action?: CueAction; /* How many files, for the one cue that counts. */ count?: number };
 
 /** Everything a cue can be drawn from, in one object so it can be kept in one ref. */
@@ -92,7 +128,7 @@ export function cueFor(state: CueSignals): Cue | null {
   if (state.waiting) return { id: 'waiting', action: 'jump' };
   /* A step that failed or was refused is worth saying, but not above a question
      the person has to answer right now. */
-  if (state.tool) return { id: 'tool', action: 'jump' };
+  if (state.tool) return { id: 'tool', action: 'step' };
   if (state.model) return { id: 'model' };
   /* An error in the sandbox is a fault the person can act on, so it comes before
      being scrolled away from the end: that one can wait for the next scroll. */
@@ -136,6 +172,10 @@ const ACTION_TEXT: Record<CueAction, string> = {
   ask: 'Answer',
   explain: 'Sandbox',
   show: 'Show',
+  /* The step that went wrong is a place in the reply, not the end of it: the
+     chat goes to that line and opens it. */
+  step: 'Go to the step',
+  review: 'Review changes',
 };
 
 /** How long an answer has to be for the face to let itself down once it has
@@ -206,7 +246,7 @@ export function markFor(state: { waiting: boolean; open: boolean; offer: boolean
  */
 type Speech =
   | { kind: 'cue'; cueId: CueId; text: string; action?: CueAction }
-  | { kind: 'tip'; text: string };
+  | { kind: 'tip'; text: string; action?: CueAction; /* The words the offer writes, when it has them. */ prompt?: string };
 
 /**
  * Whether the bubble's reason is over: the cue it was opened for is gone, or a
@@ -663,9 +703,10 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   done?: boolean;
   /* The reader is above the newest message, which the chat already knows. */
   away?: boolean;
-  /* Runs the one thing the cue asked for: the parent owns the conversation, so it
-     is the one that can ask again, quote or go back to the end. */
-  onCue?: (action: CueAction) => void;
+  /* Runs the one thing the cue asked for, and carries the words an offer writes
+     into the message box: the parent owns the conversation, so it is the one that
+     can ask again, go to the step that failed or start the review. */
+  onCue?: (action: CueAction, prompt?: string) => void;
 }) {
   const [speech, setSpeech] = useState<Speech | null>(null);
   const [cue, setCue] = useState<Cue | null>(null);
@@ -741,10 +782,16 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const lastMessage = useStore((s) => s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)?.id ?? null);
   const workspace = useStore((s) => s.activeWorkspace);
   const seenMessage = useRef(lastMessage);
+  /* The project the chat sits in, as git sees it: the branch and the files that
+     are changed and not committed. A folder that is not a repository, or a host
+     that cannot answer, simply has none. */
+  const [repo, setRepo] = useState<RepoFacts | null>(null);
   /* The last arrival of a waiting card, so its look is asked for once. */
   const raisedFor = useRef(false);
   /* The situational tip already said, so clicking again moves on to the pool. */
   const saidSituation = useRef<string | null>(null);
+  /* The project sentence already said, so clicking again moves on to the pool. */
+  const saidRepo = useRef<string | null>(null);
   const seenWorkspace = useRef(workspace);
   const wasStreaming = useRef(streaming);
   /* The reply in flight, read by the sleep watch a second at a time: a face that
@@ -812,6 +859,22 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
 
   const later = (fn: () => void, ms: number) =>
     scheduleLater(() => live.current, timers.current, fn, ms);
+
+  /* The project's facts, read when the chat opens and again when the face is
+     asked: a tip about the branch is only worth saying while it is still true.
+     The read is quiet, because nobody asked for it: a folder with no repository
+     is not a failure to announce. */
+  const readRepo = useCallback(() => {
+    const folder = workspace;
+    if (!folder) { setRepo(null); return; }
+    void workspaceGit(folder, true).then((info) => {
+      /* The answer belongs to the folder that asked: a switch reads again, and
+         the old answer arriving late must not bring its branch back. */
+      if (!live.current || getState().activeWorkspace !== folder) return;
+      setRepo(info?.repo ? { branch: info.branch, changed: info.changed ?? 0 } : null);
+    }, () => { /* No host to answer: the conversation still has the floor. */ });
+  }, [workspace]);
+  useEffect(() => { readRepo(); }, [readRepo]);
 
   /* The person is here again: the lids come up and the idle wait starts over from
      now, so a pause drawn while asleep does not keep it dozing. */
@@ -1320,9 +1383,16 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       /* What just happened comes first — a failed step, a window almost full —
          once, so the same situation does not repeat itself on every click. */
       const situational = situationalTip({ tight });
+      /* Then the project itself: the branch and the work that is not committed.
+         The sentence carries the offer, and the offer writes the request, so the
+         next step starts from the files that are really there. */
+      const about = streaming ? null : repoLine(repo);
       if (situational && situational !== saidSituation.current) {
         saidSituation.current = situational;
         setSpeech({ kind: 'tip', text: situational });
+      } else if (about && repo && about !== saidRepo.current) {
+        saidRepo.current = about;
+        setSpeech({ kind: 'tip', text: about, action: 'review', prompt: reviewPrompt(repo) });
       } else {
         const step = nextTipIndex(list.length, tipState.current);
         tipState.current = step.state;
@@ -1330,6 +1400,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
         setSpeech({ kind: 'tip', text: list[step.index] });
       }
     }
+    readRepo();
     winkOnce();
   }
 
@@ -1501,7 +1572,9 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
 
   const mood = moodFor({ problem, waiting, done, streaming, tool: toolFault, check: checkFault, long: lastAnswer >= LONG_ANSWER, attentive: typingActive || curious, content: open || near });
   const line = shown?.text ?? '';
-  const ask = shown?.kind === 'cue' ? shown.action : null;
+  /* A cue asks for what it says; a tip asks for something only when the project
+     gave it an offer, and the same button serves both. */
+  const ask = shown?.action ?? null;
   /* The mark beside the face, drawn by the stylesheet from this attribute: a
      question mark for an answer that waits, a bulb for something to say. */
   const mark = markFor({ waiting, open, offer: !!cue?.action });
@@ -1568,7 +1641,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
         {ask ? <button
           type="button"
           className="nono__act"
-          onClick={() => { setSpeech(null); onCue?.(ask); }}
+          onClick={() => { setSpeech(null); onCue?.(ask, shown.kind === 'tip' ? shown.prompt : undefined); }}
         >{tr(ACTION_TEXT[ask])}</button> : null}
         <button type="button" className="nono__close" aria-label={tr('Close tip')} title={tr('Close tip')} onClick={() => setSpeech(null)}><Icon name="x" size={12} /></button>
       </div>

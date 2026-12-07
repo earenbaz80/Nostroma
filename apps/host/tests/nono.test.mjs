@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, writesFiles, searchSteps } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, writesFiles, searchSteps, repoLine, reviewPrompt } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
@@ -71,6 +71,7 @@ const entry = [
   "export const mark = markFor;",
   "export { writesFiles };",
   "export const situation = situationalTip;",
+  "export { repoLine, reviewPrompt };",
 ].join('\n');
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
    here, so its neighbours are stubbed; ChatToolbar itself is the real one. */
@@ -104,7 +105,11 @@ writeFileSync(file, bundle.outputFiles[0].text);
    chats in the real store. */
 const momentStore = `
 import { useSyncExternalStore } from 'react';
+let git = null;
+export const workspaceGit = async (id) => typeof git === 'function' ? await git(id) : git;
+export function setTestGit(next) { git = next; }
 let state = { activeSession: null, sessions: [] };
+export function getState() { return state; }
 const listeners = new Set();
 const subscribe = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
 export function useStore(selector) {
@@ -128,8 +133,8 @@ const momentsBundle = await build({
       "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
       "import React from 'react'; import { act } from 'react'; import { createRoot } from 'react-dom/client';",
       "import { Nono } from './src/components/Nono.tsx';",
-      "import { setTestState } from './src/lib/store';",
-      "export { React, act, createRoot, Nono, setTestState };",
+      "import { setTestState, setTestGit } from './src/lib/store';",
+      "export { React, act, createRoot, Nono, setTestState, setTestGit };",
     ].join('\n'),
     resolveDir: root,
     loader: 'ts',
@@ -147,7 +152,7 @@ const momentsBundle = await build({
 const momentsFile = join(dir, 'nono-moments.cjs');
 writeFileSync(momentsFile, momentsBundle.outputFiles[0].text);
 const moments = createRequire(import.meta.url)(momentsFile);
-const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, writesFiles, searches } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, writesFiles, searches, repoLine, reviewPrompt } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -1151,10 +1156,10 @@ test('a tool that failed or was refused is noticed, and a finished one is not', 
 });
 
 test('a tool that failed or was refused has its own cue, under a question and a failed reply', () => {
-  assert.deepEqual(cue({ problem: false, waiting: false, away: true, long: true, copied: true, tool: true }), { id: 'tool', action: 'jump' }, 'a step that went wrong outranks being scrolled away');
+  assert.deepEqual(cue({ problem: false, waiting: false, away: true, long: true, copied: true, tool: true }), { id: 'tool', action: 'step' }, 'a step that went wrong outranks being scrolled away');
   assert.deepEqual(cue({ problem: false, waiting: true, tool: true }), { id: 'waiting', action: 'jump' }, 'a question the person has to answer now comes first');
   assert.deepEqual(cue({ problem: true, tool: true }), { id: 'problem', action: 'retry' }, 'the reply failing is still the first thing said');
-  assert.deepEqual(cue({ problem: false, waiting: false, away: false, long: false, copied: false, tool: true, model: true }), { id: 'tool', action: 'jump' }, 'a step that went wrong comes before a download');
+  assert.deepEqual(cue({ problem: false, waiting: false, away: false, long: false, copied: false, tool: true, model: true }), { id: 'tool', action: 'step' }, 'a step that went wrong comes before a download');
   assert.equal(cue({ problem: false, away: false, long: false, copied: false, tool: false }), null);
 });
 
@@ -1168,6 +1173,22 @@ test('an answer that touched files speaks about them before calling itself long'
 test('a window almost full has a tip of its own, said before the pool', () => {
   assert.equal(situation({ tight: true }), 'The context is almost full. /compact summarises the older messages.');
   assert.equal(situation({ tight: false }), null, 'nothing happened: the general tips have the floor');
+});
+
+test('the project has a sentence of its own: its branch and the work not committed', () => {
+  assert.equal(repoLine(null), null, 'no repository, nothing to say');
+  assert.equal(repoLine({ branch: 'main', changed: 0 }), null, 'a clean tree has nothing to say');
+  assert.equal(repoLine({ branch: null, changed: 1 }), 'One file is changed and not committed. Review it?');
+  assert.equal(repoLine({ branch: 'main', changed: 3 }), 'On main, 3 files are changed and not committed. Review them?');
+  assert.equal(repoLine({ branch: '  ', changed: 2 }), '2 files are changed and not committed. Review them?', 'a branch name that is only spaces is no branch');
+});
+
+test('the offer writes a request about the changes that are really there, and never sends it', () => {
+  const onMain = reviewPrompt({ branch: 'main', changed: 3 });
+  assert.match(onMain, /Review the 3 uncommitted files on main\./);
+  assert.match(onMain, /what changed, anything risky, and the smallest next step/);
+  assert.match(onMain, /go-ahead/, 'the request stops before changing anything');
+  assert.match(reviewPrompt({ branch: null, changed: 1 }), /the one uncommitted file in this project/, 'one file is said in the singular, with no branch invented');
 });
 
 test('a downloading model, a sandbox error and a waiting message each have a cue', () => {
@@ -1476,5 +1497,79 @@ test('the sweep and the nod let go when their count falls, a helper ends or the 
     await advance(460);
     assert.equal(sweeping(), false, 'and ends on its own clock');
     assert.equal(nodding(), false);
+  }, { api: { mount: moments.createRoot, node: (props) => moments.React.createElement(moments.Nono, props), flush: moments.act } });
+});
+
+/* The project's own sentence is wiring, not arithmetic: the branch and the
+   uncommitted files are read from the host, said once, and the button beside
+   them hands the request to the chat. The chat here only records what it is
+   asked for, so the test shows the offer writes the words and sends nothing. */
+test('Nono says what the project really holds, and its offer writes the request without sending it', async () => {
+  const asked = [];
+  await withLiveNono(async ({ w, render }) => {
+    await moments.act(() => moments.setTestGit({ repo: true, branch: 'main', changed: 3, remote: null }));
+    await render({ onCue: (action, prompt) => asked.push({ action, prompt }) });
+    /* The project arrives after the face is on screen, and the read answers on
+       a promise: the microtasks are awaited inside the same act, so the state
+       update is the test's and not a warning afterwards. */
+    const settle = (run) => moments.act(async () => {
+      if (run) run();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await settle(() => moments.setTestState({ activeWorkspace: 'w1' }));
+
+    const face = w.document.querySelector('.nono__face');
+    await settle(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    const tip = w.document.querySelector('.nono__tip');
+    assert.match(tip.textContent, /On main, 3 files are changed and not committed\. Review them\?/, 'the sentence comes from the project, not the pool');
+    const offer = tip.querySelector('.nono__act');
+    assert.equal(offer.textContent, 'Review changes', 'the sentence carries the one thing it asks for');
+
+    await moments.act(() => { offer.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    assert.deepEqual(asked, [{
+      action: 'review',
+      prompt: 'Review the 3 uncommitted files on main. Tell me what changed, anything risky, and the smallest next step. Then wait for my go-ahead before changing anything.',
+    }], 'the request names the branch and the files that are there, and asks for no change yet');
+    assert.equal(w.document.querySelector('.nono__tip'), null, 'the bubble closes when the offer is taken');
+  }, { api: { mount: moments.createRoot, node: (props) => moments.React.createElement(moments.Nono, props), flush: moments.act } });
+});
+
+/* A switch to another folder reads git again. The answers can come back in any
+   order, and the one of the folder that was left must not land on the new one:
+   it would say the old branch as if it were the tree in front of the person. */
+test('a git answer that arrives after the folder changed is dropped', async () => {
+  let releaseOld, releaseNew;
+  moments.setTestGit((id) => new Promise((resolve) => {
+    if (id === 'w1') releaseOld = resolve;
+    else releaseNew = resolve;
+  }));
+  await withLiveNono(async ({ w, render }) => {
+    await render({ onCue: () => {} });
+    const settle = (run) => moments.act(async () => {
+      if (run) run();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await settle(() => moments.setTestState({ activeWorkspace: 'w1' }));
+    await settle(() => moments.setTestState({ activeWorkspace: 'w2' }));
+
+    /* The new folder answers first, and the one that was left answers late. */
+    await moments.act(async () => {
+      releaseNew({ repo: true, branch: 'other', changed: 1 });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await moments.act(async () => {
+      releaseOld({ repo: true, branch: 'main', changed: 3 });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const face = w.document.querySelector('.nono__face');
+    await settle(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    const tip = w.document.querySelector('.nono__tip');
+    assert.match(tip.textContent, /On other, one file is changed and not committed/, 'the late answer of the old folder is dropped');
+    assert.doesNotMatch(tip.textContent, /On main/, 'and its branch is not said');
   }, { api: { mount: moments.createRoot, node: (props) => moments.React.createElement(moments.Nono, props), flush: moments.act } });
 });
