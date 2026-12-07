@@ -423,7 +423,11 @@ const SHAPES = {
  *  it; a shape that only comes from the base eye yields. Curious is the one face
  *  in between: its rounding is the base clip with a mood's own corners, so an
  *  offer takes it away and the eye rests unclipped, which is what the sheet says
- *  it wants. Written down here, the difference is expected instead of unnoticed.
+ *  it wants. That is a decision and not an oversight: the halo is a box-shadow,
+ *  a clip cuts it to the shape it draws, and an offered eye with its tip kept
+ *  would be white on white in the light theme — so the tip is given up for the
+ *  glow. Written down here and in `.nono:where([data-offer]) .nono__eye` (the
+ *  reason is in nono.css), the difference is expected instead of unnoticed.
  */
 const OFFERED = { curious: ['none', 'none'] };
 
