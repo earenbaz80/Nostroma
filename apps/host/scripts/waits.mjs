@@ -76,6 +76,15 @@ export async function waitForScreen(page, selector, { timeout = 30000 } = {}) {
   await waitForPaint(page);
 }
 
+/** The route a key press asked for is the one in the address bar, drawn. */
+export async function waitForHash(page, route, { timeout = 15000 } = {}) {
+  await waitFor(page, `the route "${route}"`, (want) => {
+    const [first] = location.hash.replace(/^#\/?/, '').split(/[/?]/);
+    return first === want;
+  }, route, { timeout });
+  await waitForPaint(page);
+}
+
 /** A theme applies by reloading: it is in place when the document says so. */
 export async function waitForTheme(page, want, { timeout = 15000 } = {}) {
   await waitFor(page, `the theme "${want}"`, (value) => {
@@ -155,6 +164,20 @@ export async function waitForFocusRing(page, { timeout = 5000 } = {}) {
   }, null, { timeout });
   await waitForTransitions(page, '');
   await waitForPaint(page);
+}
+
+/**
+ * A loop inside `selector` has played `elapsed` ms of its own clock. CSS
+ * animations count from zero when they start, so the page says how far the
+ * gesture is instead of a constant guessing how long a machine takes; with
+ * more than one iteration `currentTime` keeps counting across them.
+ */
+export async function waitForAnimationTime(page, selector, elapsed, { index = 0, timeout = 15000 } = {}) {
+  await waitFor(page, `the animation in ${selector}[${index}] to reach ${elapsed} ms`, ([sel, at, which]) => {
+    const el = document.querySelectorAll(sel)[which];
+    return (el?.getAnimations({ subtree: true }) ?? [])
+      .some((one) => one.playState === 'running' && (one.currentTime ?? 0) >= at);
+  }, [selector, elapsed, index], { timeout, polling: 'raf' });
 }
 
 /**

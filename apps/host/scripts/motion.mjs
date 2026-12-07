@@ -24,6 +24,7 @@ import { homedir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { envVar } from '../server/env-compat.mjs';
 import { NONO_THEMES, openNonoStage, shootNonoStage } from './nono-states.mjs';
+import { waitForAny, waitForAttribute, waitForHash, waitForMissing, waitForPaint, waitForScreen, waitForTheme, waitForTransitions } from './waits.mjs';
 
 const run = promisify(execFile);
 const BASE = envVar('URL') ?? 'http://localhost:5199';
@@ -61,7 +62,7 @@ async function clip(browser, name, script) {
   const page = await context.newPage();
   page.on('pageerror', (e) => failures.push(`${name}: page error — ${e.message}`));
   await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1200);
+  await waitForScreen(page, '.main__body');
   // Recording starts at context creation, so the first second is page load.
   // Each clip reports when its interaction actually happened, and frames are
   // sampled from that window — otherwise every sheet shows an idle app.
@@ -128,37 +129,45 @@ console.log('recording interactions\n');
 
 const clips = {
   'route-change': async (page) => {
-    await page.keyboard.press('Meta+3');
-    await page.waitForTimeout(700);
-    await page.keyboard.press('Meta+5');
-    await page.waitForTimeout(700);
+    /* A destination is the modifier, Alt and its own digit (DESTINATIONS in
+       lib/commands.ts); Control stands in for ⌘ on every OS. The Meta+3 and
+       Meta+5 this clip pressed before reach no command, so it recorded none. */
+    await page.keyboard.press('Control+Alt+4');
+    await waitForHash(page, 'models');
+    await page.keyboard.press('Control+Alt+2');
+    await waitForHash(page, 'monitor');
   },
   'drawer-toggle': async (page) => {
+    /* The task row is in the sidebar and the click waits for it to be
+       actionable; the dialog says it is up by being in `.dialog-layer`. */
     await page.click('button.nav-new');
-    await page.waitForTimeout(400);
     await page.getByRole('button', {name:'Add a task',exact:true}).click();
-    await page.waitForTimeout(600);
+    await page.waitForSelector('.dialog-layer');
+    await waitForTransitions(page, '');
     await page.getByRole('button', {name:/Close .*task/i}).click();
-    await page.waitForTimeout(600);
+    await waitForMissing(page, '.dialog-layer');
   },
   'palette-toggle': async (page) => {
     await page.keyboard.press('Meta+k');
-    await page.waitForTimeout(600);
+    await waitForAttribute(page, '.modal', 'data-open', 'true');
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(600);
+    await waitForAttribute(page, '.modal', 'data-open', 'false');
   },
   disclosure: async (page) => {
     await page.click('button.nav-new');
-    await page.waitForTimeout(300);
     await page.fill('textarea', 'read the readme');
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(7000);
+    /* The turn is answered when the transcript holds a reply or the toast that
+       says there is no model, and the store stops calling it live. */
+    await waitForAny(page, ['.st-msg--assistant', '.st-toast'], { timeout: 30000 });
+    await page.waitForFunction(() => document.documentElement.dataset.streaming !== 'true', null, { timeout: 60000 });
     const details = page.locator('.st-collapse').first();
     if (await details.count()) {
-      await details.locator('summary').click();
-      await page.waitForTimeout(400);
-      await details.locator('summary').click();
-      await page.waitForTimeout(500);
+      for (let fold = 0; fold < 2; fold += 1) {
+        await details.locator('summary').click();
+        await waitForTransitions(page, '');
+        await waitForPaint(page);
+      }
     }
   },
 };
@@ -201,14 +210,19 @@ for (const theme of NONO_THEMES) {
  * reversed state. A queued or keyframe-driven animation fails this: it finishes
  * the entrance first and only then plays the exit.
  */
-async function reversesMidFlight(label, open, close, readState) {
+async function reversesMidFlight(label, open, close, readState, arriving) {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1200);
+  await waitForScreen(page, '.main__body');
   await open(page);
-  await page.waitForTimeout(60); // deliberately inside the entrance
+  /* The surface is in the page but its entrance has not been drawn yet: the
+     frame after it appears is inside the transition, which is where the
+     reversal has to be asked for. */
+  await page.waitForSelector(arriving, { state: 'visible' });
+  await waitForPaint(page);
   await close(page);
-  await page.waitForTimeout(500); // longer than any transition on the scale
+  /* In place of a 500 ms guess at the longest transition on the scale. */
+  await waitForTransitions(page, '');
   const settled = await readState(page);
   await page.close();
   if (!settled) failures.push(`${label}: did not settle in the reversed state`);
@@ -220,7 +234,10 @@ async function reversesMidFlight(label, open, close, readState) {
 try {
   await reversesMidFlight(
     'task dialog',
-    (p) => p.click('button.nav-new').then(() => p.waitForTimeout(300)).then(() => p.getByRole('button', {name:'Add a task',exact:true}).click()),
+    async (p) => {
+      await p.click('button.nav-new');
+      await p.getByRole('button', {name:'Add a task',exact:true}).click();
+    },
     (p) => p.getByRole('button', {name:/Close .*task/i}).click(),
     (p) =>
       p.evaluate(() => {
@@ -228,6 +245,7 @@ try {
         if (!el) return true;
         return getComputedStyle(el).visibility === 'hidden';
       }),
+    '.dialog-layer',
   );
 
   await reversesMidFlight(
@@ -239,6 +257,7 @@ try {
         const el = document.querySelector('.modal');
         return !!el && !el.matches('[data-open="true"]') && getComputedStyle(el).visibility === 'hidden';
       }),
+    '.modal',
   );
 
   /* The breathing while a reply streams, and the two crosses when one fails,
@@ -340,7 +359,7 @@ try {
   async function loopBudget(route, theme) {
     const page = await browser.newPage({ viewport: { width: 1512, height: 1110 } });
     await page.goto(`${BASE}/#/${route}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(1500);
+    await waitForScreen(page, '.main__body');
     if (theme === 'dark') {
       /* Set the theme the way the app does rather than by clicking a control a
          modal may be covering — the setup screen renders one over the whole
@@ -350,7 +369,8 @@ try {
         localStorage.setItem('nostroma.prefs.v2', JSON.stringify({ ...raw, theme: 'dark' }));
       });
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.waitForTimeout(1200);
+      await waitForScreen(page, '.main__body');
+      await waitForTheme(page, 'dark');
     }
     const out = await page.evaluate(() => {
       /* An element's own animation, and the two a pseudo-element can carry:

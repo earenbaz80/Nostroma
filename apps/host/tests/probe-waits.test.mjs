@@ -25,7 +25,7 @@ test('the shared waits are conditions the page reports', () => {
 });
 
 test('no measurement probe paces itself with a clock', () => {
-  for (const name of ['nono-bubble', 'contrast', 'measure', 'luminance']) {
+  for (const name of ['nono-bubble', 'contrast', 'measure', 'luminance', 'motion', 'nono-gallery']) {
     assert.doesNotMatch(read(`scripts/${name}.mjs`), /waitForTimeout/, `${name} still waits on a sleep`);
   }
 });
@@ -35,4 +35,6 @@ test('each probe goes through the shared waits', () => {
   assert.match(read('scripts/measure.mjs'), /from '\.\/waits\.mjs'/);
   assert.match(read('scripts/luminance.mjs'), /from '\.\/waits\.mjs'/);
   assert.match(read('scripts/nono-bubble.mjs'), /from '\.\/waits\.mjs'/);
+  assert.match(read('scripts/motion.mjs'), /from '\.\/waits\.mjs'/);
+  assert.match(read('scripts/nono-gallery.mjs'), /from '\.\/waits\.mjs'/);
 });
