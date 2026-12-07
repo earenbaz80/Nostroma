@@ -80,9 +80,10 @@ export function previewFile(root, rel) {
   if (given.includes('\0')) throw refusal('outside', 'That address is not a file in this project.');
   /* `C:/Windows/win.ini` is absolute on Windows, where `resolve` drops it outside the folder, but
      elsewhere it is only a name inside the folder (`<root>/C:/Windows/win.ini`), which then reads as
-     a missing file instead of a refusal. A drive letter and a UNC address are refused before the
-     path is resolved, so the answer is the same on every system. */
-  if (/^[A-Za-z]:/.test(given) || /^\\/.test(given) || /^\/\//.test(given)) throw refusal('outside', 'That address is not a file in this project.');
+     a missing file instead of a refusal. A drive letter, a UNC address and a leading slash are
+     refused before the path is resolved: stripped of its slash, an absolute address would read as
+     a file inside the folder and answer `missing`, which hides the reason. */
+  if (/^[A-Za-z]:/.test(given) || /^[\\/]/.test(given)) throw refusal('outside', 'That address is not a file in this project.');
   const clean = given.replace(/\\/g, '/').replace(/^\/+/, '');
   const target = resolve(base, clean);
   const inside = relative(base, target);
