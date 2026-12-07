@@ -112,11 +112,10 @@ async function openCatalogue(page) {
   // `Reading & focus` is the only non-wide control in that fold with a button,
   // and its label is translated in the nine languages.
   const opener = page.locator('#settings-panel-Appearance details:has(.settings-subgroup) .field__control:not(.field__control--wide) button.st-btn');
-  /* A ceiling for the app to paint its settings row, not a measurement of the
-     page's pace: the row is still waited for as a condition. The default 30 s
-     ran out opening the catalogue in the sixth page of a loaded browser, which
-     failed a run that measured nothing wrong. */
-  await opener.first().waitFor({ timeout: 60000 });
+  /* The row is waited for as a condition, on Playwright's own ceiling: the
+     pages the earlier passes used are closed before this one opens, and the
+     catalogue opened in 0.6–0.9 s on the sixth page of this machine. */
+  await opener.first().waitFor();
   const openers = await opener.count();
   if (openers !== 1) throw new Error(`the Nono settings row has ${openers} openers, not 1`);
   await opener.click();
