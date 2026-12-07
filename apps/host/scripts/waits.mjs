@@ -54,10 +54,19 @@ export async function waitForFonts(page) {
  * probe collected its messages, why.
  */
 export async function waitForReady(page, { expected = 'bubble', timeout = 60000, errors = [] } = {}) {
-  await waitFor(page, `the page to say data-ready="${expected}"`, (want) => {
-    const ready = document.documentElement.dataset.ready;
-    return ready === want || ready === 'error';
-  }, expected, { timeout });
+  try {
+    await waitFor(page, `the page to say data-ready="${expected}"`, (want) => {
+      const ready = document.documentElement.dataset.ready;
+      return ready === want || ready === 'error';
+    }, expected, { timeout });
+  } catch {
+    /* A wait that expires has to say what the page was doing: a page still on
+       its first import and one that threw look the same from a timeout alone,
+       and the messages the probe collected were thrown away with it. */
+    const said = await page.evaluate(() => document.documentElement.dataset.ready ?? null).catch(() => null);
+    const why = errors.length ? `; the page said: ${errors.join(' · ')}` : '';
+    throw new Error(`waited ${timeout} ms for data-ready="${expected}"; the document said ${said === null ? 'nothing' : `"${said}"`}${why}`);
+  }
   const booted = await page.evaluate(() => document.documentElement.dataset.ready);
   if (booted !== expected) throw new Error(`the page did not boot${errors.length ? `: ${errors.join(' · ')}` : ''}`);
 }

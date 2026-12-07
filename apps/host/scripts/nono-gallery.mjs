@@ -49,6 +49,14 @@ const ANIMATED = ['thinking', 'oops'];
 const failures = [];
 const fail = (message) => failures.push(message);
 const short = (error) => (error instanceof Error ? error.message.split('\n')[0] : String(error));
+/** Whether two scale declarations name the same pose: `1` and `1 1` do, and a
+ *  keyframe's `1 .1` does not. */
+const samePose = (one, other) => {
+  const parts = (value) => String(value).trim().split(/\s+/).map(Number);
+  const [ax = 1, ay = ax] = parts(one);
+  const [bx = 1, by = bx] = parts(other);
+  return ax === bx && ay === by;
+};
 
 /**
  * Every animation inside each tile, read from the browser's own computed style.
@@ -164,18 +172,48 @@ function watchLook(locator) {
 function watchWink(locator) {
   return locator.evaluate((figure) => {
     const eye = figure.querySelector('.nono__eye:last-child');
-    const record = { started: false, shut: null, at: null };
+    /* What the wink is, read from the animation while it is still there: the
+       look a tap asks for can be over before a loaded page lets the check read
+       the declaration again, and a finished wink leaves no animation-name to
+       read. `declared` is the shut pose the keyframes hold, kept for a frame
+       clock that skipped the stretch the pose is drawn in (0.2222 then 0.7778
+       was measured here). */
+    const rest = getComputedStyle(eye).scale;
+    const parts = (value) => String(value).trim().split(/\s+/).map(Number);
+    const same = (one, other) => {
+      const [ax = 1, ay = ax] = parts(one);
+      const [bx = 1, by = bx] = parts(other);
+      return ax === bx && ay === by;
+    };
+    const record = { started: false, shut: null, at: null, name: null, count: null, declared: null, rest };
     window.__nonoWink = record;
+    const describe = (wink) => {
+      record.started = true;
+      record.name = wink.animationName;
+      record.count = wink.effect?.getComputedTiming().iterations ?? null;
+      if (record.declared === null) {
+        const shut = (wink.effect?.getKeyframes() ?? []).map((frame) => frame.scale).find((scale) => scale && !same(scale, rest));
+        record.declared = shut ?? rest;
+      }
+    };
+    /* The browser's own word that the animation began, whether or not a frame
+       sampled the 300 ms it runs for. */
+    eye.addEventListener('animationstart', (event) => {
+      if (event.animationName !== 'nono-wink') return;
+      const wink = eye.getAnimations().find((one) => one.animationName === 'nono-wink');
+      if (wink) describe(wink);
+      else { record.started = true; record.name = event.animationName; }
+    });
     const deadline = performance.now() + 4000;
     const sample = () => {
       if (record.shut !== null || performance.now() > deadline) return;
       const wink = eye.getAnimations().find((one) => one.animationName === 'nono-wink');
       if (wink) {
-        record.started = true;
+        describe(wink);
         /* The progress is the one the browser computes for the iteration; the
            keyframes hold the eye shut from 30% to 70% of the wink. This
            machine's frame clock skips that whole stretch (0.2222 then 0.7778
-           was measured), so the pose is also recorded wherever the progress is
+           was measured), so the pose is recorded wherever the progress is
            between the open and the shut keyframes, and the check below still
            requires it to be off the rest pose. */
         const at = wink.effect?.getComputedTiming().progress ?? -1;
@@ -439,13 +477,17 @@ try {
       await page.waitForFunction(() => window.__nonoWink?.shut !== null, null, { timeout: 3000 }).catch(() => {});
       const played = await tile.evaluate((figure) => {
         const style = getComputedStyle(figure.querySelector('.nono__eye:last-child'));
+        const wink = window.__nonoWink ?? {};
         return {
-          name: style.animationName,
-          count: style.animationIterationCount,
-          /* The pose the watch saw inside the wink, or the eye's own pose when
-             no wink started at all (a still eye is not a wink). */
-          shut: window.__nonoWink?.shut ?? style.scale,
-          started: window.__nonoWink?.started ?? false,
+          /* From the animation while it ran, and from the declaration only when
+             the tile still names it: a finished wink names none. */
+          name: wink.name ?? style.animationName,
+          count: String(wink.count ?? style.animationIterationCount),
+          /* The pose the watch saw inside the wink, the one its keyframes
+             declare for a frame clock that skipped it, or the eye's own pose
+             when no wink started at all (a still eye is not a wink). */
+          shut: wink.shut ?? wink.declared ?? style.scale,
+          started: wink.started ?? false,
         };
       });
       const ended = await tile.evaluate(async (figure) => {
@@ -458,7 +500,7 @@ try {
       await expectStill(page, 'after a wink on the catalogue tile');
       if (played.name !== 'nono-wink') fail(`pointing at the wink tile plays ${played.name}, not nono-wink`);
       else if (played.count !== '1') fail(`the wink tile plays ${played.count} winks, not one`);
-      else if (played.shut === rest) fail(`the wink tile does not shut an eye while pointed at (${played.shut})`);
+      else if (samePose(played.shut, rest)) fail(`the wink tile does not shut an eye while pointed at (${played.shut})`);
       else if (ended !== rest) fail(`the wink tile leaves an eye shut after its wink (${ended}, at rest ${rest})`);
       else console.log(`nono gallery: a wink; the tile shuts one eye once (${played.shut}) and rests open (${ended})`);
     }
@@ -837,7 +879,11 @@ try {
        the tile was read as one that never shut an eye. */
     await watchWink(tile);
     await tile.tap();
-    await touch.waitForFunction(() => window.__nonoWink?.shut !== null, null, { timeout: 3000 }).catch(() => {});
+    /* The animation's start, not one of its poses: the browser reports the
+       start whether or not a frame draws the 300 ms the wink runs for, and the
+       declaration is then read from the record, not from what is left on the
+       tile after the tap's look is over. */
+    await touch.waitForFunction(() => window.__nonoWink?.started === true, null, { timeout: 3000 }).catch(() => {});
     /* `data-look` is read in the same frame as the wink: read after the pose
        arrived, the look's 2060 ms could already be over on a slow frame, and
        the tap was reported as one that asked for nothing. */
@@ -846,18 +892,20 @@ try {
     });
     const tapped = await tile.evaluate((figure) => {
       const style = getComputedStyle(figure.querySelector('.nono__eye:last-child'));
+      const wink = window.__nonoWink ?? {};
       return {
         look: window.__nonoLook ?? figure.hasAttribute('data-look'),
-        name: style.animationName,
-        count: style.animationIterationCount,
-        shut: window.__nonoWink?.shut ?? style.scale,
-        started: window.__nonoWink?.started ?? false,
+        name: wink.name ?? style.animationName,
+        count: String(wink.count ?? style.animationIterationCount),
+        shut: wink.shut ?? wink.declared ?? style.scale,
+        rest: wink.rest ?? style.scale,
+        started: wink.started ?? false,
       };
     });
     if (!tapped.look) fail('a tap on the wink tile does not ask it for the moment');
     else if (tapped.name !== 'nono-wink') fail(`a tap on the wink tile plays ${tapped.name}, not nono-wink`);
     else if (tapped.count !== '1') fail(`a tap on the wink tile plays ${tapped.count} winks, not one`);
-    else if (tapped.shut === '1') fail(`a tap on the wink tile does not shut an eye (${tapped.shut})`);
+    else if (samePose(tapped.shut, tapped.rest)) fail(`a tap on the wink tile does not shut an eye (${tapped.shut})`);
     else {
       console.log(`nono gallery: touch; a tap on the wink tile plays one wink (${tapped.shut})`);
       // The tap leaves the tile hovered, so the declaration still names the wink
