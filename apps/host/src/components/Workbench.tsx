@@ -158,6 +158,9 @@ export function Workbench() {
     setTab('live');
     setReveal(value => value + 1);
   }), []);
+  /* A console that closed with the dock takes its errors with it: the cue said
+     there was something to read, and there is no longer a pane to read it in. */
+  useEffect(() => { if (!open) publishSandboxAlert([]); }, [open]);
   const focus = useStore(s => s.focus);
   const setup = useStore(s => s.setup);
   const setupOpen = useStore(s => s.setupOpen);

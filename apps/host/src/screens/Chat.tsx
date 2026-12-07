@@ -340,9 +340,10 @@ export function ChatScreen() {
      * place to be.
      */
     const goToFailedStep = useCallback(() => {
-        const replies = scroller.current?.querySelectorAll<HTMLElement>('.st-msg--assistant');
-        const last = replies?.length ? replies[replies.length - 1] : null;
-        const card = last?.querySelector<HTMLElement>('[data-tool-card][data-state="error"], [data-tool-card][data-state="denied"]') ?? null;
+        const cards = scroller.current?.querySelectorAll<HTMLElement>('[data-tool-card][data-state="error"], [data-tool-card][data-state="denied"]');
+        /* The newest fault in the whole transcript, not only in the newest reply: a
+           message written after it does not push the step that failed off screen. */
+        const card = cards?.length ? cards[cards.length - 1] : null;
         if (!card) {
             scrollToLatest();
             return;
@@ -354,7 +355,7 @@ export function ChatScreen() {
         card.querySelector<HTMLElement>('summary')?.focus();
     }, [scrollToLatest]);
     /** What Nono asks for: the conversation lives here, so Chat runs the action. */
-    const nonoAction = useCallback((action: CueAction, prompt?: string) => {
+    const nonoAction = useCallback((action: CueAction, detail?: string) => {
         const last = session?.messages.at(-1);
         if (action === 'retry' && last)
             void retryLast(last.id);
@@ -368,9 +369,12 @@ export function ChatScreen() {
             textarea.current?.focus();
         else if (action === 'explain')
             openSandboxConsole();
-        else if (action === 'review' && prompt) {
+        else if (action === 'chat' && detail)
+            // A question in another chat: the chat it is in comes to the screen, where the card can be answered.
+            selectSession(detail);
+        else if ((action === 'review' || action === 'checks') && detail) {
             // The offer becomes the request, in the box: it can be changed before it is sent, and it costs nothing until the person sends it.
-            updateDraft(prompt);
+            updateDraft(detail);
             requestAnimationFrame(() => textarea.current?.focus());
         }
         else if (action === 'show' && last) {
@@ -592,7 +596,7 @@ export function ChatScreen() {
             </div>
           </div>
           <div className="chatfoot">
-            <Nono streaming={streaming} away={awayFromBottom} progress={replyFill} read={filesRead} writing={writingFiles} check={check} modelNotice={modelNotice} onCue={nonoAction}/>
+            <Nono streaming={streaming} away={awayFromBottom} progress={replyFill} read={filesRead} writing={writingFiles} check={check} modelNotice={modelNotice} canAsk={readyForChat} onCue={nonoAction}/>
             <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}/>
           </div>
          </DropZone>
@@ -641,7 +645,7 @@ export function ChatScreen() {
           <div className="jumplatest-row">{tr(awayFromBottom ? (<button type="button" className="jumplatest" data-finished={justFinished || undefined} aria-label={tr("Scroll to the latest message")} title={tr("Scroll to the latest message")} onClick={() => scrollToLatest()}>
                 <Icon name="chevron" size={18}/></button>) : null)}</div>
           <div className="chatfoot">
-            <Nono streaming={streaming} problem={!!session?.messages.at(-1)?.error} away={awayFromBottom} done={justFinished} progress={replyFill} read={filesRead} writing={writingFiles} check={check} modelNotice={modelNotice} onCue={nonoAction}/>
+            <Nono streaming={streaming} problem={!!session?.messages.at(-1)?.error} away={awayFromBottom} done={justFinished} progress={replyFill} read={filesRead} writing={writingFiles} check={check} modelNotice={modelNotice} canAsk={readyForChat} onCue={nonoAction}/>
             <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}/>
           </div>
         </DropZone>
