@@ -48,6 +48,15 @@ const ANIMATED = ['thinking', 'oops'];
 
 const failures = [];
 const fail = (message) => failures.push(message);
+/**
+ * The floors a real run gives, so a run that finds nothing cannot pass: the
+ * catalogue is read with its eighteen tiles, every animated mood is tapped
+ * three times (once, again while its breath runs, and once more to time it),
+ * and the wink and read tiles are tapped once each.
+ */
+const FLOOR = { tiles: TILES, taps: ANIMATED.length * 3 + 2 };
+let tilesRead = 0;
+let taps = 0;
 const short = (error) => (error instanceof Error ? error.message.split('\n')[0] : String(error));
 /** Whether two scale declarations name the same pose: `1` and `1 1` do, and a
  *  keyframe's `1 .1` does not. */
@@ -345,9 +354,133 @@ async function expectPoseOnly(page, state) {
   else console.log(`nono gallery: ${state}; an expression is only its pose (${seen.join(' → ')})`);
 }
 
+/**
+ * The shape each mood draws, with and without an offer.
+ *
+ * The offer's halo rule once declared `clip-path: none` for every mood, so with
+ * an offer up happy stopped being two triangles — and the catalogue, whose moods
+ * carry no offer, still looked right. So every shape is read twice: as the tile
+ * rests, then with `data-offer` put on that same face. A rule that flattens the
+ * clip now fails here instead of passing unnoticed.
+ */
+const SHAPES = {
+  /* Two triangles for the eyes' own box. */
+  happy: ['polygon(50% 0%, 100% 100%, 0% 100%)', 'polygon(50% 0%, 100% 100%, 0% 100%)'],
+  /* One lid cut each, mirrored. */
+  sad: ['polygon(0px 4px, 100% 0px, 100% 100%, 0px 100%)', 'polygon(0px 0px, 100% 4px, 100% 100%, 0px 100%)'],
+  annoyed: ['polygon(0px 0px, 100% 4px, 100% 100%, 0px 100%)', 'polygon(0px 4px, 100% 0px, 100% 100%, 0px 100%)'],
+  /* Two rounded squares, the check. */
+  done: ['inset(0px round 2px)', 'inset(0px round 2px)'],
+  /* A glance down: the base eye with its bottom edge rounded, whatever the
+     look's own travel says. */
+  curious: ['inset(0px round 0px 0px 4px 4px)', 'inset(0px round 0px 0px 4px 4px)'],
+  /* Two red crosses: the bars turn past the eye on both sides, so its base clip
+     would cut their crossing points and the eye is left uncut. */
+  oops: ['none', 'none'],
+};
+
+/** The clip an offer leaves, where it is not the mood's own.
+ *
+ *  The halo is painted outside the eye, so the rule that leaves an offered eye
+ *  unclipped outranks the base eye. A shape the mood declares itself (an explicit
+ *  `clip-path` on a mood rule, as happy, sad, annoyed, done and oops have) keeps
+ *  it; a shape that only comes from the base eye yields. Curious is the one face
+ *  in between: its rounding is the base clip with a mood's own corners, so an
+ *  offer takes it away and the eye rests unclipped, which is what the sheet says
+ *  it wants. Written down here, the difference is expected instead of unnoticed.
+ */
+const OFFERED = { curious: ['none', 'none'] };
+
+/** Every mood the catalogue draws. A mood with no rule of its own is cut by the
+ *  base eye, and an offer leaves that base eye unclipped so the halo is not cut
+ *  with it; a mood with a shape keeps it in both states. Both halves are read, so
+ *  the check knows what every face is meant to draw, and a tenth mood added to
+ *  the catalogue without an expectation here is a failure, not a gap. */
+const MOODS = ['idle', 'curious', 'thinking', 'waiting', 'done', 'happy', 'oops', 'sad', 'annoyed'];
+
+async function shapes(page) {
+  const read = await page.evaluate(({ shapes, moods }) => {
+    const eyesOf = (nono) => [...nono.querySelectorAll('.nono__eye')];
+    const clip = (eyes) => eyes.map((eye) => getComputedStyle(eye).clipPath);
+    /* The base eye is the rule the sheet gives every eye before a mood speaks,
+       so it is read from a face with no mood at all: the catalogue has none, and
+       a clone of the first tile on the page, off screen, is one. Reading it here
+       rather than pinning the string keeps the check about the shapes the faces
+       declare and not about a radius someone changed on purpose. */
+    const first = document.querySelector('.nono-settings__expression .nono');
+    let base = null;
+    if (first) {
+      const copy = first.cloneNode(true);
+      for (const name of ['data-mood', 'data-moment', 'data-offer']) copy.removeAttribute(name);
+      copy.style.position = 'fixed';
+      copy.style.left = '-9999px';
+      copy.style.top = '0';
+      document.body.append(copy);
+      base = clip(eyesOf(copy));
+      copy.remove();
+    }
+    const tiles = [...document.querySelectorAll('.nono-settings__expression')]
+      .map((tile) => ({ tile, nono: tile.querySelector('.nono') }))
+      .filter((one) => one.nono);
+    const offer = tiles.find(({ tile, nono }) => !tile.dataset.expression && nono.hasAttribute('data-offer'));
+    const rows = tiles
+      .map(({ tile, nono }) => ({ mood: tile.dataset.expression, nono }))
+      .filter(({ mood }) => mood)
+      .map(({ mood, nono }) => {
+        const eyes = eyesOf(nono);
+        const rested = clip(eyes);
+        const had = nono.hasAttribute('data-offer');
+        nono.setAttribute('data-offer', 'true');
+        const offered = clip(eyes);
+        if (!had) nono.removeAttribute('data-offer');
+        return { mood, rested, offered };
+      });
+    return {
+      base,
+      rows,
+      moods,
+      expected: moods.filter((mood) => mood in shapes),
+      offerEyes: offer ? clip(eyesOf(offer.nono)) : null,
+    };
+  }, { shapes: SHAPES, moods: MOODS });
+
+  const same = (got, want) => !!got && got.length === want.length && got.every((one, at) => one === want[at]);
+  const drew = (got) => (got ? got.join(' / ') : 'nothing');
+
+  /* A base clip of `none` would make every unshaped mood match an unclipped
+     expectation and pass while nothing was drawn at all. */
+  if (!read.base) fail('the catalogue has no face to read the base eye from, so no shape was measured');
+  else if (read.base.length !== 2 || !read.base.every((one) => one.startsWith('inset(')))
+    fail(`the base eye draws ${drew(read.base)}, not the inset every eye rests in`);
+
+  const onPage = read.rows.map((row) => row.mood);
+  for (const mood of MOODS) if (!onPage.includes(mood)) fail(`the catalogue has no "${mood}" tile, so its shape was not measured`);
+  for (const mood of onPage) if (!MOODS.includes(mood)) fail(`the catalogue draws a "${mood}" tile this check has no expectation for`);
+
+  const shaped = [];
+  const plain = [];
+  for (const row of read.rows) {
+    if (!MOODS.includes(row.mood)) continue;
+    const own = SHAPES[row.mood];
+    const restedWant = own ?? read.base;
+    const offeredWant = OFFERED[row.mood] ?? own ?? ['none', 'none'];
+    if (!same(row.rested, restedWant))
+      fail(`the "${row.mood}" tile draws ${drew(row.rested)} at rest, not ${drew(restedWant)}`);
+    else if (!same(row.offered, offeredWant))
+      fail(`the "${row.mood}" tile draws ${drew(row.offered)} with an offer up, not ${drew(offeredWant)}; a rule is flattening the shape again`);
+    else (own ? shaped : plain).push(row.mood);
+  }
+  if (!read.offerEyes) fail('the catalogue has no offer tile, so the halo face was not measured');
+  else if (!same(read.offerEyes, ['none', 'none']))
+    fail(`the offer tile draws ${drew(read.offerEyes)}, not the unclipped eyes its halo needs`);
+  else if (shaped.length + plain.length === MOODS.length)
+    console.log(`nono gallery: every shape; ${shaped.length} moods declare their own (${shaped.join(', ')}) and ${plain.length} draw the base eye, all of them unchanged with an offer up, and the offer's own eyes left unclipped`);
+}
+
 /** Read the whole catalogue and fail when any tile moves; returns the tiles. */
 async function expectStill(page, state) {
   const tiles = await readTiles(page);
+  tilesRead += tiles.length;
   /* Nine moods, the offer, and the eight moments Nono makes on its own. */
   if (tiles.length !== TILES) fail(`the catalogue holds ${tiles.length} tiles ${state}, not ${TILES}`);
   for (const tile of tiles.filter((t) => t.moving.length)) fail(`"${tile.mood}" moves ${state}: ${tile.moving.join('; ')}`);
@@ -446,6 +579,7 @@ const browser = await chromium.launch({ executablePath: requireChromium(), args:
 try {
   const page = await browser.newPage({ viewport: VIEWPORT });
   await openCatalogue(page);
+  await shapes(page);
   const tiles = await expectStill(page, 'with no pointer on it');
   if (tiles.length === TILES) console.log(`nono gallery: ${tiles.filter((tile) => !tile.moving.length).length}/${TILES} still with no pointer`);
   await expectMarks(page, 'with no pointer on it');
@@ -774,6 +908,7 @@ try {
        on the check's clock. */
     await watchLook(touch.locator(TILE).nth(index));
     await touch.locator(TILE).nth(index).tap();
+    taps += 1;
     await touch.waitForFunction((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index, { timeout: 5000 }).catch(() => {});
     const looked = await readTiles(touch);
     const moving = looked[index].moving;
@@ -822,6 +957,7 @@ try {
        timer and starts one wait again (NonoSettings.tsx), so the look has to last
        one full loop from the second tap, not end with the first one. */
     await touch.locator(TILE).nth(index).tap();
+    taps += 1;
     await touch.waitForFunction((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index, { timeout: 5000 }).catch(() => {});
     /* The second tap has to land while the first breath runs, so the wait is
        the breath's own clock: the running gesture reaches half of the longest
@@ -832,6 +968,7 @@ try {
        end, so the check measures the timer and not its own round trip. */
     await watchLook(touch.locator(TILE).nth(index));
     await touch.locator(TILE).nth(index).tap();
+    taps += 1;
     const stillLooking = await touch.evaluate((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index);
     if (!stillLooking) fail(`a second tap on "${mood}" while its breath runs does not re-arm it`);
     const reended = await touch.waitForFunction((at) => !document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index, { timeout: Math.max(6000, Math.ceil(slowest) * 3) }).then(() => true, () => false);
@@ -879,6 +1016,7 @@ try {
        the tile was read as one that never shut an eye. */
     await watchWink(tile);
     await tile.tap();
+    taps += 1;
     /* The animation's start, not one of its poses: the browser reports the
        start whether or not a frame draws the 300 ms the wink runs for, and the
        declaration is then read from the record, not from what is left on the
@@ -946,6 +1084,7 @@ try {
       requestAnimationFrame(sample);
     });
     await tile.tap();
+    taps += 1;
     await touch.waitForFunction(() => {
       const eyes = document.querySelector('.nono-settings__expression:has(.nono[data-read]) .nono__eyes');
       return !!eyes && getComputedStyle(eyes).animationName === 'nono-read' && window.__nonoRead?.moving !== 'none';
@@ -975,6 +1114,11 @@ try {
 }
 
 await browser.close();
+
+/* A catalogue that was never read, or a tap loop that found no tile to tap,
+   ends with nothing to complain about: the floors say so. */
+if (tilesRead < FLOOR.tiles) fail(`the catalogue was read with ${tilesRead} tiles in all, not the ${FLOOR.tiles} a real run gives`);
+if (taps < FLOOR.taps) fail(`only ${taps} taps were measured of the ${FLOOR.taps} a real run makes`);
 
 if (failures.length) {
   console.log(`nono gallery: ${failures.length} failure(s)`);

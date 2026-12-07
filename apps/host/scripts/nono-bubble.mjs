@@ -27,6 +27,11 @@
  * window. It is drawn outside the button, so it can slide over the eyes without
  * anything else in the bubble noticing.
  *
+ * A page that never reaches `data-ready` is asked for once more, and the retry
+ * is counted: the run prints how many pages needed it and fails above two in a
+ * hundred, because a dev server that stalls every page is not a slow page, and
+ * the retry would otherwise hide it behind a green run that took twice as long.
+ *
  * Three lines is what the nine languages need today: the tallest is 73.14 px
  * (German, three lines) beside the oldest tips, which are three lines too. A
  * fourth line is a warning, not a style choice: the bubble sits above the
@@ -62,6 +67,26 @@ const STATES = ['pool', 'tight', 'cue', 'checks', 'waiting', 'one', 'many'];
 const MAX_LINES = 3;
 /** What the seeded state has to make the face count: the badge is read, not assumed. */
 const COUNTED = { one: '1', waiting: '2', many: '9+' };
+/**
+ * What a real run measures, so a run that measures nothing cannot pass.
+ *
+ * The pages are the matrix itself: one per language, state and window (9 × 7 ×
+ * 4 = 252). The bubbles are the count this build gave (540: nine tips in the
+ * pool and one per other state, per page); a pool that loses a tip, or a page
+ * that stops answering, drops below it and fails here instead of leaving a
+ * shorter run looking green.
+ */
+const FLOOR = { pages: LANGS.length * STATES.length * WINDOWS.length, bubbles: 540 };
+/**
+ * How many pages of the run may need the second load.
+ *
+ * The retry is for the roughly one page in two hundred that stalls on its way up
+ * under a loaded machine. A dev server that makes every page stall is not a slow
+ * page: the retry would hide it, and the run would stay green while taking twice
+ * as long. Two in a hundred leaves the occasional unlucky page alone and fails
+ * the pattern.
+ */
+const RETRY_SHARE = 0.02;
 /** Enough clicks to see every tip once and meet the first one again. */
 const CLICKS = 16;
 
@@ -88,7 +113,8 @@ async function bootBubble(page, url, errors) {
     await page.bringToFront();
     try {
       await waitForReady(page, { errors });
-      return;
+      /* Which load answered: the run counts the pages that needed the second. */
+      return load;
     } catch (error) {
       const said = await page.evaluate(() => document.documentElement.dataset.ready ?? null).catch(() => null);
       if (said === 'error') throw new Error(short(error));
@@ -237,6 +263,8 @@ let tallest = { height: 0 };
 let highest = { top: Infinity };
 let closest = { gap: Infinity };
 let tipsSeen = 0;
+let pages = 0;
+let retried = 0;
 const windows = [];
 try {
   for (const windowSize of WINDOWS) {
@@ -252,7 +280,9 @@ try {
         page.on('pageerror', (error) => pageErrors.push(short(error)));
         page.on('console', (message) => { if (message.type() === 'error') pageErrors.push(message.text()); });
         try {
-          await bootBubble(page, `${BASE}/nono-bubble.html?lang=${lang}&state=${state}`, pageErrors);
+          const loads = await bootBubble(page, `${BASE}/nono-bubble.html?lang=${lang}&state=${state}`, pageErrors);
+          pages += 1;
+          if (loads > 1) retried += 1;
           /* Text is what gets measured, so the fonts it is measured in have to be
              the ones the reader gets. */
           await waitForFonts(page);
@@ -308,10 +338,20 @@ if (sizes.length > 1) {
 for (const windowSize of windows) {
   console.log(`nono bubble: ${windowSize.size} — tallest ${windowSize.tallest} px, highest top ${windowSize.highest} px of ${windowSize.height}`);
 }
-console.log(`nono bubble: ${measured} bubbles measured; tallest ${tallest.height} px (${tallest.where ?? 'none'}), at most ${MAX_LINES} lines allowed`);
+console.log(`nono bubble: ${measured} bubbles measured over ${pages} pages; tallest ${tallest.height} px (${tallest.where ?? 'none'}), at most ${MAX_LINES} lines allowed`);
 console.log(`nono bubble: highest top ${highest.top} px, in a ${highest.window} px window (${highest.where ?? 'none'})`);
 console.log(`nono bubble: the count's badge clears the eyes by ${closest.gap} px at its closest (${closest.where ?? 'no badge measured'})`);
+console.log(`nono bubble: ${retried} of ${pages} pages needed a second load (${(pages ? (retried / pages) * 100 : 0).toFixed(1)}%)`);
 console.log(`nono bubble: the rotation shows ${tipsSeen} tips in english`);
+/* The floors a real run gives. A loop that never ran, or a page that answered
+   with no tip, would leave a shorter run that still ended without a problem. */
+if (pages < FLOOR.pages) fail('the pages', `only ${pages} of the ${FLOOR.pages} pages a real run opens were measured`);
+if (measured < FLOOR.bubbles) fail('the bubbles', `only ${measured} of the ${FLOOR.bubbles} bubbles a real run measures; a run that measures less is not a pass`);
+/* The retry has a ceiling: above it, the dev server is failing as a whole and
+   the second load is covering that up, not recovering one unlucky page. */
+if (pages > 0 && retried / pages > RETRY_SHARE) {
+  fail('the boot', `${retried} of ${pages} pages needed a second load (${((retried / pages) * 100).toFixed(1)}%), above the ${(RETRY_SHARE * 100).toFixed(0)}% a real run allows`);
+}
 if (problems.length) {
   console.error(`nono bubble: ${problems.length} problems`);
   for (const problem of problems) console.error(`  - ${problem}`);

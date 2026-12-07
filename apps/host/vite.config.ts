@@ -57,5 +57,20 @@ export default defineConfig({
     target: 'es2022',
     outDir: 'dist',
     sourcemap: true,
+    /* `index.html` is the whole app. The pages beside it (nono-stage.html and
+       friends) are probe fixtures and never ship. The CI job that measures
+       colours against the build opens every fixture the probes name, so
+       NOSTROMA_STAGE adds them as entries; a normal build never sets the
+       variable, and nothing extra is written. */
+    rollupOptions: process.env.NOSTROMA_STAGE
+      ? {
+          input: {
+            main: 'index.html',
+            stage: 'nono-stage.html',
+            pills: 'status-pills.html',
+            badges: 'monitor-badges.html',
+          },
+        }
+      : undefined,
   },
 });
