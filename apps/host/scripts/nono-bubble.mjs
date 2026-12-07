@@ -37,6 +37,10 @@
  * fourth line is a warning, not a style choice: the bubble sits above the
  * composer, and every line it gains is a line the conversation loses.
  *
+ * A page that says it is drawn and then throws fails its own run, except when
+ * the error is the host answering that it has no engine: that is the page's
+ * situation and not the bubble's defect (TOLERATED, below).
+ *
  * Every wait here is a condition the page itself reports, never a clock: the
  * page sets `data-ready` from its own effect once the language's strings are in
  * and the first paint is committed, and every click is answered when another
@@ -67,6 +71,17 @@ const STATES = ['pool', 'tight', 'cue', 'checks', 'waiting', 'one', 'many'];
 const MAX_LINES = 3;
 /** What the seeded state has to make the face count: the badge is read, not assumed. */
 const COUNTED = { one: '1', waiting: '2', many: '9+' };
+/**
+ * What a page may still say after it said it was drawn.
+ *
+ * The probe can be pointed at the dev server, where no host answers, or at a
+ * host with no engine loaded: both are a page that draws its bubble while the
+ * rest of the app is unavailable, and the engine's own words are the host's
+ * answer, not a defect in what is measured. Every other uncaught error after
+ * `data-ready` fails the page it came from, because a bubble measured on a page
+ * that threw was measured on a page that was not working.
+ */
+const TOLERATED = [/The engine is not running/i, /Load a model before applying settings/i];
 /**
  * What a real run measures, so a run that measures nothing cannot pass.
  *
@@ -275,12 +290,18 @@ try {
         const where = `${lang} · ${state} · ${size}`;
         const page = await browser.newPage({ viewport: windowSize });
         /* What the page said on its way up: a boot that fails names its reason
-           instead of leaving the wait to expire in silence. */
+           instead of leaving the wait to expire in silence. The uncaught ones
+           are kept apart, because after `data-ready` any of them is a crash the
+           run has to report. */
         const pageErrors = [];
-        page.on('pageerror', (error) => pageErrors.push(short(error)));
+        const crashes = [];
+        page.on('pageerror', (error) => { const said = short(error); pageErrors.push(said); crashes.push(said); });
         page.on('console', (message) => { if (message.type() === 'error') pageErrors.push(message.text()); });
         try {
           const loads = await bootBubble(page, `${BASE}/nono-bubble.html?lang=${lang}&state=${state}`, pageErrors);
+          /* The page booted: errors up to here are the boot's business, and the
+             retry has already cleared them. */
+          const crashedAtBoot = crashes.length;
           pages += 1;
           if (loads > 1) retried += 1;
           /* Text is what gets measured, so the fonts it is measured in have to be
@@ -315,6 +336,13 @@ try {
             rotations.set(where, seen.size);
             if (lang === 'en') tipsSeen = Math.max(tipsSeen, seen.size);
           }
+          /* Nothing may throw once the page says it is drawn: the bubble was
+             measured on a page that worked, and a crash after that is a defect
+             the heights and the badge never see. */
+          for (const said of crashes.slice(crashedAtBoot)) {
+            if (TOLERATED.some((one) => one.test(said))) continue;
+            fail(where, `a page error after data-ready: ${said}`);
+          }
         } catch (error) {
           fail(where, `could not be measured: ${short(error)}`);
         } finally {
@@ -324,8 +352,62 @@ try {
     }
     windows.push({ size, tallest: tallestHere.height, highest: highestHere.top, height: windowSize.height });
   }
+  for (const windowSize of WINDOWS) await atLeftEdge(windowSize);
 } finally {
   await browser.close();
+}
+
+/**
+ * The face dragged to the chat's left edge.
+ *
+ * The count's chip hangs outside the face, on the side the face is on (see
+ * `.nono__count` in nono.css), so an edge that stops at the face's own border
+ * leaves the chip past the window: at 320 px the `9+` chip read −19 px. The
+ * drag below goes past the edge on purpose, the clamp is what has to stop both
+ * the face and the chip, and the chip is read where it landed. Nothing the run
+ * already measures changes: this is its own page, its own drag and its own line.
+ */
+async function atLeftEdge(windowSize) {
+  const size = `${windowSize.width}×${windowSize.height}`;
+  const where = `en · many · ${size} · at the left edge`;
+  const page = await browser.newPage({ viewport: windowSize });
+  try {
+    await page.goto(`${BASE}/nono-bubble.html?lang=en&state=many`, { waitUntil: 'domcontentloaded' });
+    await waitForReady(page);
+    const box = await page.locator('.nono__face').boundingBox();
+    if (!box) {
+      fail(where, 'the face has no box, so it could not be dragged');
+      return;
+    }
+    /* A real drag: the face is grabbed where it is and pulled past the window's
+       left edge, so the clamp — not the pointer — decides where it stops. */
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(0, y, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector('.nono')?.dataset.side === 'left');
+    const edge = await page.evaluate(() => {
+      const count = document.querySelector('.nono__count');
+      const face = document.querySelector('.nono__face');
+      if (!count || !face) return null;
+      const chip = count.getBoundingClientRect();
+      return {
+        left: +chip.left.toFixed(2),
+        right: +chip.right.toFixed(2),
+        width: +chip.width.toFixed(2),
+        window: window.innerWidth,
+      };
+    });
+    if (!edge) fail(where, 'the face draws no count, so the chip could not be read');
+    else if (edge.left < 0) fail(where, `the chip starts ${edge.left} px left of the window (it is ${edge.width} px wide)`);
+    else if (edge.right > edge.window) fail(where, `the chip ends ${+(edge.right - edge.window).toFixed(2)} px past the window`);
+    else console.log(`nono bubble: at the left edge in a ${size} window, the chip stays inside (${edge.left}–${edge.right} px of ${edge.window})`);
+  } catch (error) {
+    fail(where, `could not be measured: ${short(error)}`);
+  } finally {
+    await page.close();
+  }
 }
 
 /* A tip counted twice (the page's own English, then the translation) shows up
