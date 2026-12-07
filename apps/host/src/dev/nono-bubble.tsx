@@ -15,8 +15,10 @@ import '../styles/sheets';
  * and measures the bubble the browser drew.
  *
  * The states are the ones a click can land on: the tips in their rotation
- * (`pool`), the tip about a context almost full (`tight`) and the cue about the
- * files an answer changed, with its button (`cue`). The cue and the tip come
+ * (`pool`), the tip about a context almost full (`tight`), the cue about the
+ * files an answer changed, with its button (`cue`), a check that failed and left
+ * its output (`checks`, with the look-into-it and not-now buttons) and two chats
+ * waiting for an answer (`waiting`, the number on the face). The cue and the tip come
  * from the store — Nono reads the chat itself — so the chat is written to
  * localStorage before the store is imported: the store loads the browser's
  * chats at module load, and a seed written afterwards would be invisible. That
@@ -58,8 +60,19 @@ function seed() {
   ];
   if (state === 'tight') { message.contextUsed = 119000; message.contextMax = 128000; }
   const session = { id: 'nono-bubble', title: 'Nono bubble', createdAt: at, updatedAt: at, messages: [message], workspace: '' };
+  const sessions: object[] = [session];
+  /* Two more chats of the person's, each asking for an answer: what the face
+     counts, and what the bubble's own cue is about. */
+  if (state === 'waiting') {
+    for (const [id, title] of [['nono-bubble-b', 'Tides'], ['nono-bubble-c', 'Sand']]) {
+      sessions.push({
+        id, title, createdAt: at, updatedAt: at, workspace: '',
+        messages: [{ id: `${id}-1`, at, role: 'assistant', content: '', tools: [{ state: 'proposed' }] }],
+      });
+    }
+  }
   try {
-    localStorage.setItem('nostroma.sessions.v1', JSON.stringify([session]));
+    localStorage.setItem('nostroma.sessions.v1', JSON.stringify(sessions));
     /* Chats that live on the host are not read from the browser; the flag would
        hide the seed and the bubble would have nothing to say. */
     localStorage.removeItem('nostroma.chats.host.v1');
@@ -80,6 +93,16 @@ async function boot() {
   i18n.setTranslationLanguage(lang);
   /* The chat is the active one, which is where Nono reads its cues from. */
   store.selectSession('nono-bubble');
+  /* A run that failed, with the end of what it printed: the cue that offers to
+     look into it and to leave it for later. It lives in memory, so the page
+     starts without it on every load. */
+  if (state === 'checks') {
+    const checks = await import('../lib/check-run');
+    checks.publishCheckRun({
+      command: 'npm test', ok: false, exitCode: 1, at: Date.now(),
+      tail: 'Error: boom\n    at run (src/app.ts:12:5)\n    at main (src/app.ts:30:3)',
+    });
+  }
   react.createRoot(document.getElementById('root')!).render(
     <div className="chatcol" style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
       {/* The transcript above the composer: where the bubble has to fit. */}

@@ -809,13 +809,16 @@
   position: absolute;
   inset-block-start: -5px;
   inset-inline-end: -4px;
-  min-inline-size: 14px;
-  padding: 1px 3px;
+  /* The token, not a size of its own: the audit keeps every font size on the
+     scale, and this one grows with the window's zoom like the rest. */
+  min-inline-size: 12px;
+  padding: 0 2px;
   border: 1px solid var(--ns-surface);
   border-radius: 999px;
   background: var(--ns-ink);
   color: var(--ns-surface);
-  font-size: 9px;
+  font-size: var(--ns-fs-xs);
+  line-height: 1.2;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 12px;
@@ -895,10 +898,21 @@
 .nono__foot {
   display: flex;
   align-items: center;
+  /* A failed run asks three things at once — show the output, look into it, not
+     now — beside the close button, and 240px does not hold those four side by
+     side: squeezed, the labels broke into one word a line. The row wraps and
+     each button keeps its words. */
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .nono__foot.is-action { flex: 1 0 100%; }
+
+/* The action takes the line it asks for, and the two answers sit under it. */
+.nono__foot.is-action .nono__act { flex: 1 0 100%; margin-inline-end: 0; }
+
+/* The close button keeps the far edge, whatever the row holds. */
+.nono__foot .nono__close { margin-inline-start: auto; }
 
 /* The choices of the question a helper left: one tap answers it, and the card in
    the dock stays for the person who wants to type their own words. */
@@ -955,6 +969,9 @@
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+  /* Its own words, on one line: a shrunken button said "Look / into / it". */
+  flex: none;
+  white-space: nowrap;
 }
 
 .nono__later:hover { background: var(--ns-surface-2); color: var(--ns-ink); }
