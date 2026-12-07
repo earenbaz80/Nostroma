@@ -791,7 +791,12 @@
    dialogue and the corner cannot drift apart. */
 .nono__mark {
   position: absolute;
-  inset-block-end: 2px;
+  /* The top corner on the side Nono sits, written from `data-side` (the chat's
+     centre, sideOf in Nono.tsx): a face on the chat's right hangs its bulb over
+     its own top-right corner, and the rule under this one is the mirror for a
+     face on the left. The bottom corner is left to the count, so the two are
+     never in the same place. */
+  inset-block-start: 0;
   inset-inline-start: calc(100% + 3px);
   display: none;
   width: 12px;
@@ -799,25 +804,40 @@
   pointer-events: none;
   color: var(--ns-ink);
 }
+.nono[data-side='left'] .nono__mark {
+  inset-inline-start: auto;
+  inset-inline-end: calc(100% + 3px);
+}
+
+/* The bulb is lit while it has something to say: the glass and its base take
+   the palette's amber (`--ns-warn`, the colour the working face already paints)
+   and the halo is the lamp's own. It is drawn only under `data-mark='say'`,
+   which is the offer's own attribute, so a face with nothing to say paints
+   nothing; the question is not a lamp and keeps the ink. */
+.nono[data-mark='say'] .nono__mark {
+  color: var(--ns-warn);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ns-warn) 45%, transparent));
+}
 .nono[data-mark='say'] .nono__mark,
 .nono[data-mark='ask'] .nono__mark { display: block; }
 
 /* How many chats are waiting: the dot says something waits, the number says
-   whether it is one or five. It sits on the face's shoulder and never takes the
-   click, so the face stays the only thing to press.
+   whether it is one or five. It sits on the face's bottom corner and never takes
+   the click, so the face stays the only thing to press.
 
-   The shoulder is the strip beside the eye pair, not the eye: on the corner the
-   badge bit 5 × 7 px out of the right eye's top, and a second digit (`9+`) made
-   it wider and bit more. The strip on the conversation's side of the pair is
-   wide enough for either count — the far one runs out of window at 320 px, where
-   the face keeps 12 px to the edge — and the tip bubble ends ten pixels above
-   the face, so the badge stays below it. */
+   The corner is beside the eye pair, not over it: on the corner the badge bit
+   5 × 7 px out of the right eye's top, and a second digit (`9+`) made it wider
+   and bit more. The strip beside the pair is wide enough for either count, and
+   the tip bubble ends ten pixels above the face, so the badge stays below it. */
 .nono__count {
   position: absolute;
-  /* Flush with the face's top edge, not over it: the chip belongs to the face's
-     row, and a pixel of the line above it stays clear. */
-  inset-block-start: 0;
-  inset-inline-end: calc(100% + 1px);
+  /* Flush with the face's bottom edge, on the same side as the bulb: the chip
+     sits at the bottom corner of the eyes and the bulb hangs over the top one,
+     so neither takes the other's place. Mirrored with `data-side`, like the
+     bulb. */
+  inset-block-start: auto;
+  inset-block-end: 0;
+  inset-inline-start: calc(100% + 1px);
   /* The token, not a size of its own: the audit keeps every font size on the
      scale, and this one grows with the window's zoom like the rest. */
   min-inline-size: 12px;
@@ -834,6 +854,10 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
   pointer-events: none;
+}
+.nono[data-side='left'] .nono__count {
+  inset-inline-start: auto;
+  inset-inline-end: calc(100% + 1px);
 }
 
 /* The bulb: a glass one pixel thick, and the two bars of the screw base
@@ -973,7 +997,15 @@
    with the moods and, being later, erased them — with an offer up, happy stopped
    being two triangles, sad and annoyed lost their cut and the check its rounded
    squares. Only the resting faces (and the thinking one, which draws its ring
-   beside the eye) are left unclipped here, which is the look this exists for. */
+   beside the eye) are left unclipped here, which is the look this exists for.
+
+   What that costs is curious's bottom tip (`inset(0 round 0 0 4px 4px)`,
+   pinned on the mood above): an offered curious eye is a plain bar. Kept on
+   purpose, not missed. The glow this rule exists for is a box-shadow, and a
+   clip cuts a shadow to the shape it draws, so holding the tip would trim the
+   halo to the bar — white on white in the light theme, the one state the glow
+   is for. The tip is 4px on an 8px bar and comes back with the base clip-path
+   transition as soon as the offer clears. */
 .nono:where([data-offer]) .nono__eye { clip-path: none; }
 
 .nono__later {
