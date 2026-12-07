@@ -6,7 +6,8 @@ import { Brand } from './Brand';
 import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from './ui';
 import type { WorkspaceFile } from '../lib/types';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { OPEN_IN_FILES, OPEN_IN_SANDBOX, RUN_IN_TERMINAL, locateInWorkspaces, openInFiles, sandboxDocument, type FilesOpen, type SandboxOpen, type TerminalRun } from '../lib/workbench-bridge';
+import { OPEN_IN_FILES, OPEN_IN_SANDBOX, OPEN_TERMINAL, RUN_IN_TERMINAL, locateInWorkspaces, openInFiles, sandboxDocument, type FilesOpen, type SandboxOpen, type TerminalRun } from '../lib/workbench-bridge';
+import { publishCheckRun } from '../lib/check-run';
 import { markConsoleSeen, useLiveConsole, withSandboxConsole } from '../lib/sandbox-console';
 import { isLiveAnswer, isLivePlace, liveState, previewAddress, projectPath, sameDocument, type LiveState } from '../lib/live-frame';
 import { publishSandboxAlert, setSandboxOpener } from '../lib/sandbox-alerts';
@@ -144,7 +145,7 @@ export function Workbench() {
   const [measured, setMeasured] = useState<number | null>(null);
   /* A command or a file the conversation handed over. `id` is what runs the
      hand-off once: clearing it afterwards would otherwise run it again. */
-  const [pendingRun, setPendingRun] = useState<{ command: string; id: number } | null>(null);
+  const [pendingRun, setPendingRun] = useState<{ command: string; cwd?: string; source?: 'checks'; id: number } | null>(null);
   const [pendingFile, setPendingFile] = useState<{ path: string; cwd?: string; id: number } | null>(null);
   const [pendingSandbox, setPendingSandbox] = useState<(SandboxOpen & { id: number }) | null>(null);
   /* Bumped when the conversation asks for the sandbox console: the dock opens on
@@ -323,9 +324,15 @@ export function Workbench() {
      Each opens the dock on the tool that will use it. */
   useEffect(() => {
     const onRun = (event: Event) => {
-      const command = (event as CustomEvent<TerminalRun>).detail?.command?.trim();
+      const detail = (event as CustomEvent<TerminalRun>).detail;
+      const command = detail?.command?.trim();
       if (!command) return;
-      setPendingRun({ command, id: Date.now() });
+      setPendingRun({ command, cwd: detail?.cwd, source: detail?.source, id: Date.now() });
+      setTab('terminal');
+      setOpen(true);
+    };
+    /* The output of a check that already ran: the tab, and nothing to start. */
+    const onTerminal = () => {
       setTab('terminal');
       setOpen(true);
     };
@@ -344,10 +351,12 @@ export function Workbench() {
       setOpen(true);
     };
     window.addEventListener(RUN_IN_TERMINAL, onRun);
+    window.addEventListener(OPEN_TERMINAL, onTerminal);
     window.addEventListener(OPEN_IN_FILES, onFile);
     window.addEventListener(OPEN_IN_SANDBOX, onSandbox);
     return () => {
       window.removeEventListener(RUN_IN_TERMINAL, onRun);
+      window.removeEventListener(OPEN_TERMINAL, onTerminal);
       window.removeEventListener(OPEN_IN_FILES, onFile);
       window.removeEventListener(OPEN_IN_SANDBOX, onSandbox);
     };
@@ -912,7 +921,7 @@ function linkified(text: string, cwd: string): ReactNode {
 
 function TerminalPane({ active, pending, onRan }: {
   active: boolean;
-  pending: { command: string; id: number } | null;
+  pending: { command: string; cwd?: string; source?: 'checks'; id: number } | null;
   onRan: () => void;
 }) {
   const [session] = useState(terminalSession);
@@ -972,11 +981,11 @@ function TerminalPane({ active, pending, onRan }: {
   useEffect(() => {
     if (!pending) return;
     if (busy) setInput(pending.command);
-    else void runCommand(pending.command);
+    else void runCommand(pending.command, pending.cwd, pending.source);
     onRan();
   }, [pending?.id]);
 
-  async function runCommand(text: string) {
+  async function runCommand(text: string, cwd?: string, source?: 'checks') {
     const command = text.trim();
     if (!command || busy) return;
     if (/^(clear|cls)$/i.test(command)) {
@@ -995,7 +1004,7 @@ function TerminalPane({ active, pending, onRan }: {
        changes and closures: an object holds it. */
     const report: { value?: TerminalDone } = {};
     try {
-      await postStream('/api/terminal/run', { sessionId: session, command }, event => {
+      await postStream('/api/terminal/run', { sessionId: session, command, ...(cwd ? { cwd } : {}) }, event => {
         if (event.type === 'out') appendStream(String(event.text ?? ''), 'output');
         else if (event.type === 'err') appendStream(String(event.text ?? ''), 'error');
         else if (event.type === 'done') {
@@ -1009,6 +1018,15 @@ function TerminalPane({ active, pending, onRan }: {
       push('error', error instanceof Error ? error.message : String(error));
     } finally {
       flushStream();
+      /* A check the chat offered is news there too: the code says whether it passed. */
+      if (source === 'checks') {
+        publishCheckRun({
+          command,
+          ok: !!report.value && report.value.ok !== false && !report.value.stopped && !report.value.timedOut,
+          exitCode: report.value?.exitCode ?? null,
+          at: Date.now(),
+        });
+      }
       if (report.value?.cut) push('meta', tr('Output cut after 200,000 characters.'));
       if (report.value?.stopped) push('meta', tr('Stopped.'));
       if (report.value?.timedOut) push('meta', tr('Stopped after the time limit.'));

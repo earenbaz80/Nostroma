@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { tr } from '../lib/i18n';
-import { getState, useStore, workspaceGit, workspaceText } from '../lib/store';
+import { answerAgentAsk, getState, useStore, workspaceGit, workspaceText } from '../lib/store';
 import { useSandboxAlert } from '../lib/sandbox-alerts';
+import { clearCheckRun, useCheckRun } from '../lib/check-run';
 import { useNonoPrefs } from '../lib/nono-prefs';
 import { useQueue } from '../lib/plan';
 import { runningAgents } from '../lib/agents';
@@ -59,7 +60,7 @@ export function situationalTip(state: { tight: boolean }): string | null {
  * files are changed and not committed. Only a repository has these, so a folder
  * that is not one has none.
  */
-export type RepoFacts = { branch: string | null; changed: number };
+export type RepoFacts = { branch: string | null; changed: number; /* The changed paths git reported, when it did. */ files?: string[] };
 
 /**
  * What Nono says about the project itself, once the conversation has nothing
@@ -85,6 +86,14 @@ export function repoLine(facts: RepoFacts | null): string | null {
 export function reviewPrompt(facts: RepoFacts): string {
   const branch = facts.branch?.trim();
   const files = facts.changed === 1 ? tr('one uncommitted file') : tr('{0} uncommitted files', [facts.changed]);
+  /* The names make the request specific, and save a turn spent asking git again.
+     Eight is a sentence, not a listing; the count already says how many there are. */
+  const named = (facts.files ?? []).filter(Boolean).slice(0, 8).join(', ');
+  if (named) {
+    return branch
+      ? tr('Review the {0} on {1}: {2}. Tell me what changed, anything risky, and the smallest next step. Then wait for my go-ahead before changing anything.', [files, branch, named])
+      : tr('Review the {0} in this project: {1}. Tell me what changed, anything risky, and the smallest next step. Then wait for my go-ahead before changing anything.', [files, named]);
+  }
   return branch
     ? tr('Review the {0} on {1}. Tell me what changed, anything risky, and the smallest next step. Then wait for my go-ahead before changing anything.', [files, branch])
     : tr('Review the {0} in this project. Tell me what changed, anything risky, and the smallest next step. Then wait for my go-ahead before changing anything.', [files]);
@@ -146,23 +155,55 @@ export function waitsHere(
   return !!last?.tools?.some((tool) => tool.state === 'proposed') || (asks?.length ?? 0) > 0;
 }
 
+/** A chat that waits for an answer, out of sight: which one, what to call it, and how many there are. */
+export type Elsewhere = { id: string; title: string; count: number };
+
 /**
  * The chat the person is not looking at that waits for an answer, or null. An
  * answer is waited for by a proposed card, and by the questions a helper left:
- * both are things only the person can settle, and neither is visible here.
+ * both are things only the person can settle, and neither is visible here. An
+ * archived chat is left out — its card is in a conversation the sidebar hides,
+ * and a cue that opens one of those teaches the person to ignore the cue. When
+ * several wait, the one waiting longest is the one the button opens.
  */
+/** A card nobody has touched in this long is left over, not waiting: a run
+ *  that old is gone, and counting it would keep the cue up for good. */
+export const STALE_WAIT = 24 * 60 * 60 * 1000;
+
 export function waitingElsewhere(
-  sessions: { id: string; messages: { tools?: { state: string }[] }[] }[] | undefined,
+  sessions: { id: string; title?: string; updatedAt?: string | number; archived?: boolean; messages: { tools?: { state: string }[] }[] }[] | undefined,
   activeId: string | null,
   asks?: Record<string, { callId: string }[]> | undefined,
-): string | null {
-  for (const session of sessions ?? []) {
-    if (session.id === activeId) continue;
+  /* The moment to judge their age by, so a test can place it. */
+  now: number = Date.now(),
+): Elsewhere | null {
+  const when = (session: { updatedAt?: string | number }) =>
+    typeof session.updatedAt === 'number' ? session.updatedAt : Date.parse(session.updatedAt ?? '') || 0;
+  const waiting = (sessions ?? []).filter((session) => {
+    if (session.id === activeId || session.archived) return false;
+    /* No timestamp is no proof of age, so it still counts. */
+    if (session.updatedAt !== undefined && now - when(session) > STALE_WAIT) return false;
     const last = session.messages.at(-1);
-    if (last?.tools?.some((tool) => tool.state === 'proposed')) return session.id;
-    if ((asks?.[session.id]?.length ?? 0) > 0) return session.id;
-  }
-  return null;
+    return !!last?.tools?.some((tool) => tool.state === 'proposed') || (asks?.[session.id]?.length ?? 0) > 0;
+  });
+  if (!waiting.length) return null;
+  const oldest = waiting.reduce((a, b) => (when(a) <= when(b) ? a : b));
+  return { id: oldest.id, title: (oldest.title ?? '').trim() || oldest.id, count: waiting.length };
+}
+
+/** The one question a waiting helper left, when the bubble can answer it in one tap. */
+export type SpeechAsk = { callId: string; questionId: string; question: string; options: { label: string }[] };
+
+/**
+ * A question the bubble can answer on its own: one question, a few offered
+ * choices, nothing typed. Anything else is left to the card, where the whole
+ * question and the person's own words have room.
+ */
+export function answerable(ask: { callId: string; questions: { id: string; question: string; options: { label: string }[] }[] } | undefined): SpeechAsk | null {
+  const question = ask?.questions[0];
+  if (!ask || ask.questions.length !== 1 || !question || !question.question.trim()) return null;
+  if (!question.options.length || question.options.length > 4) return null;
+  return { callId: ask.callId, questionId: question.id, question: question.question, options: question.options.map((option) => ({ label: option.label })) };
 }
 
 /** The project's own check command, from its package.json; null when it has none. */
@@ -185,8 +226,8 @@ export function checkCommand(pkg: string | null): string | null {
  * files the answer changed, and a copy that just happened. When none of those is
  * true it falls back to the general tips, so the button never answers with nothing.
  */
-export type CueId = 'problem' | 'waiting' | 'other' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied' | 'changes';
-export type CueAction = 'retry' | 'jump' | 'step' | 'copy' | 'ask' | 'explain' | 'show' | 'review' | 'checks' | 'chat';
+export type CueId = 'problem' | 'waiting' | 'other' | 'checks' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied' | 'changes';
+export type CueAction = 'retry' | 'jump' | 'step' | 'copy' | 'ask' | 'explain' | 'show' | 'review' | 'checks' | 'terminal' | 'chat' | 'answer';
 export type Cue = { id: CueId; action?: CueAction; /* How many files, for the one cue that counts. */ count?: number };
 
 /** Everything a cue can be drawn from, in one object so it can be kept in one ref. */
@@ -196,6 +237,8 @@ export type CueSignals = {
   waiting: boolean;
   /* A question in another chat, which this one cannot show. */
   other: boolean;
+  /* The checks the person asked to run have ended, and the code says how. */
+  checks: boolean;
   /* A tool in the last message failed or was refused. The reply itself carried
      on, so its own error says nothing about it. */
   tool: boolean;
@@ -216,10 +259,15 @@ export type CueSignals = {
 
 export function cueFor(state: CueSignals): Cue | null {
   if (state.problem) return { id: 'problem', action: 'retry' };
-  if (state.waiting) return { id: 'waiting', action: 'jump' };
+  /* The card is in the dock above the composer: the cue takes the person to it
+     rather than to the end of the transcript, and leaves the focus there. */
+  if (state.waiting) return { id: 'waiting', action: 'answer' };
   /* A question in another chat holds a run up there and is invisible here, so it
      comes right after this chat's own: the person is the only one who can free it. */
   if (state.other) return { id: 'other', action: 'chat' };
+  /* The outcome of what the person just asked for: it is the answer to their own
+     step, so it comes before a step that failed on its own. */
+  if (state.checks) return { id: 'checks', action: 'terminal' };
   /* A step that failed or was refused is worth saying, but not above a question
      the person has to answer right now. */
   if (state.tool) return { id: 'tool', action: 'step' };
@@ -246,10 +294,9 @@ export function cueFor(state: CueSignals): Cue | null {
 /* The line each cue says and the one thing it asks for. English is the key of
    every string (src/lib/i18n.ts), so these are written once and translated in
    the catalogue. */
-const CUE_TEXT: Record<Exclude<CueId, 'model'>, string> = {
+const CUE_TEXT: Record<Exclude<CueId, 'model' | 'other' | 'checks'>, string> = {
   problem: 'That reply failed. Ask again?',
   waiting: 'Nostroma needs your answer',
-  other: 'Another chat is waiting for your answer',
   tool: 'A step failed or was refused. Go back to it?',
   away: 'You are above the latest reply. Go back to the end?',
   long: 'That answer is long. Copy it?',
@@ -272,7 +319,11 @@ const ACTION_TEXT: Record<CueAction, string> = {
   step: 'Go to the step',
   review: 'Review changes',
   checks: 'Run the checks',
+  terminal: 'Show the output',
   chat: 'Go to that chat',
+  /* The card is in the dock above the composer: the cue takes the person there
+     and leaves the focus on it, so a keyboard can answer it. */
+  answer: 'Answer it',
 };
 
 /** How long an answer has to be for the face to let itself down once it has
@@ -342,8 +393,8 @@ export function markFor(state: { waiting: boolean; open: boolean; offer: boolean
  * (someone retried and it worked) or when another takes its turn.
  */
 type Speech =
-  | { kind: 'cue'; cueId: CueId; text: string; action?: CueAction; /* The chat the cue points at. */ detail?: string }
-  | { kind: 'tip'; text: string; action?: CueAction; /* The words the offer writes, when it has them. */ prompt?: string };
+  | { kind: 'cue'; cueId: CueId; text: string; action?: CueAction; /* The chat the cue points at. */ detail?: string; /* A question the bubble answers in place. */ ask?: SpeechAsk }
+  | { kind: 'tip'; text: string; action?: CueAction; /* What the action needs: the words the offer writes, or the command it runs. */ detail?: string };
 
 /**
  * Whether the bubble's reason is over: the cue it was opened for is gone, or a
@@ -918,8 +969,14 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      the reply has no error of its own when only one step went wrong. */
   const toolFault = useStore((s) => !!lastFault(s.sessions.find((x) => x.id === s.activeSession)?.messages));
   /* A question in another chat holds a run up there, and this chat cannot show
-     it: the chat it is in, so the cue can open it. */
-  const otherWaiting = useStore((s) => waitingElsewhere(s.sessions, s.activeSession, s.agentAsks));
+     it: the chat it is in, so the cue can open it. The selectors hand back
+     primitives, because the store compares what it gets with `Object.is`. */
+  const otherId = useStore((s) => waitingElsewhere(s.sessions, s.activeSession, s.agentAsks)?.id ?? null);
+  const otherCount = useStore((s) => waitingElsewhere(s.sessions, s.activeSession, s.agentAsks)?.count ?? 0);
+  const otherTitle = useStore((s) => (otherId ? s.sessions.find((x) => x.id === otherId)?.title ?? '' : ''));
+  const otherWaiting: Elsewhere | null = otherId ? { id: otherId, title: otherTitle, count: otherCount } : null;
+  /* The question a helper left here, when the bubble can answer it without the card. */
+  const firstAsk = useStore((s) => (s.activeSession ? s.agentAsks[s.activeSession]?.[0] : undefined));
   const checkFault = useStore((s) => checkFailed(s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)));
   /* A search that ran, and the helpers at work: the face sweeps once for the
      first and nods twice for the second, each on its own rise. */
@@ -927,6 +984,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const helpers = useStore((s) => runningAgents(s.sessions.find((x) => x.id === s.activeSession)?.agents ?? []));
   const queued = useQueue(activeSession).length > 0;
   const sandbox = useSandboxAlert();
+  const checkRun = useCheckRun();
   /* The files the answer left behind, counted once it is no longer being
      written: halfway through the count only grows, and a cue about it would be
      a number that changes under the person's eyes. */
@@ -942,12 +1000,12 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   });
 
   const signals = useRef<CueSignals>({
-    problem: false, waiting: false, other: false, tool: false, model: false, console: false,
+    problem: false, waiting: false, other: false, checks: false, tool: false, model: false, console: false,
     away: false, long: false, finished: false, changes: 0, queued: false, copied: false,
   });
   signals.current = {
     ...signals.current,
-    problem, waiting, other: !!otherWaiting, tool: toolFault, model: !!modelNotice, console: !!sandbox, away, finished: done, changes: changedFiles, queued,
+    problem, waiting, other: !!otherWaiting, checks: !!checkRun, tool: toolFault, model: !!modelNotice, console: !!sandbox, away, finished: done, changes: changedFiles, queued,
   };
   const syncCue = () => setCue(cueFor(signals.current));
   const lastAnswer = useStore((s) => {
@@ -979,7 +1037,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       /* The answer belongs to the folder that asked: a switch reads again, and
          the old answer arriving late must not bring its branch back. */
       if (!live.current || getState().activeWorkspace !== folder) return;
-      setRepo(info?.repo ? { branch: info.branch, changed: info.changed ?? 0 } : null);
+      setRepo(info?.repo ? { branch: info.branch, changed: info.changed ?? 0, files: info.files ?? [] } : null);
       /* Only a repository has a package.json worth asking for, and a plain folder
          would answer this probe with a 404 in the console for nothing. */
       if (!info?.repo) { setChecks(null); return; }
@@ -996,6 +1054,10 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      already asking for them, and only once per answer. */
   const hiddenSince = useRef(0);
   const saidDigest = useRef<string | null>(null);
+  /* The waiting chat, as the window's own listener sees it: a ref, because that
+     listener outlives the render that set it. */
+  const otherNow = useRef<Elsewhere | null>(null);
+  otherNow.current = otherWaiting;
   /* The bubble that was open when the person left: a digest never talks over it. */
   const shownNow = useRef<Speech | null>(null);
   shownNow.current = speech;
@@ -1004,17 +1066,25 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       if (document.visibilityState === 'hidden') { hiddenSince.current = Date.now(); return; }
       const since = hiddenSince.current;
       hiddenSince.current = 0;
-      if (!since || shownNow.current) return;
-      /* A failed reply, a card to answer or a question in another chat outranks
-         the summary: those are things only the person can settle. The change and
-         step cues do not — the summary is the same news, told once. */
-      const current = cueFor(signals.current);
-      if (current && (current.id === 'problem' || current.id === 'waiting' || current.id === 'other')) return;
+      if (!since) return;
       const state = getState();
       const last = state.sessions.find((x) => x.id === state.activeSession)?.messages.at(-1);
       const line = digestLine(digestOf(last));
       if (!line || !last || last.id === saidDigest.current || Date.parse(last.at) < since) return;
       saidDigest.current = last.id;
+      /* A failed reply, a card to answer or a question in another chat outranks
+         the summary as the subject, so the line is added to it rather than
+         replacing it: those are things only the person can settle, and the
+         summary is the only place what finished meantime is said. A failure's
+         bubble is already open — the failure opened it — and it is extended.
+         A tip that is already open keeps the turn: it was asked for. */
+      const current = cueFor(signals.current);
+      if (current && (current.id === 'problem' || current.id === 'waiting' || current.id === 'other' || current.id === 'checks')) {
+        const base = current.id === 'other' ? elsewhereLine(otherNow.current) : cueText(current.id, current.count);
+        setSpeech({ kind: 'cue', cueId: current.id, text: `${base} ${line}`, action: current.action, detail: current.id === 'other' ? otherNow.current?.id : undefined });
+        return;
+      }
+      if (shownNow.current) return;
       setSpeech({ kind: 'tip', text: line });
     };
     document.addEventListener('visibilitychange', onVisibility);
@@ -1287,7 +1357,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     };
   }, []);
 
-  useEffect(() => { syncCue(); }, [problem, away, waiting, toolFault, done, modelNotice, queued, sandbox?.errors]);
+  useEffect(() => { syncCue(); }, [problem, away, waiting, toolFault, done, modelNotice, queued, sandbox?.errors, checkRun?.at]);
 
   /* A long answer only matters while it is the last thing said, and "long" is
      measured on the page: more than a screen and a half, whatever it holds. */
@@ -1516,15 +1586,38 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
 
   /* The sentence a cue says: the engine's own words for a model, the catalogue's
      for the rest, so the bubble can hold on to it once it is open. */
-  const cueText = (id: CueId, count?: number) =>
-    tr(id === 'model' ? modelNotice || 'A model is downloading' : CUE_TEXT[id], id === 'changes' ? [count ?? 0] : undefined);
+  const cueText = (id: Exclude<CueId, 'other'>, count?: number) => {
+    /* The code the run left is the news, not that it ended. */
+    if (id === 'checks') return checkRun && !checkRun.ok
+      ? tr('The checks failed (exit {0}).', [checkRun.exitCode ?? '?'])
+      : tr('The checks passed.');
+    return tr(id === 'model' ? modelNotice || 'A model is downloading' : CUE_TEXT[id], id === 'changes' ? [count ?? 0] : undefined);
+  };
+
+  /* What to say about an answer waiting out of sight: one chat is named, several
+     are counted, and the button opens the one waiting longest. */
+  const elsewhereLine = (wait: Elsewhere | null) =>
+    wait && wait.count > 1
+      ? tr('{0} chats are waiting for your answer', [wait.count])
+      : tr('Another chat is waiting for your answer: {0}', [wait?.title ?? '']);
 
   /* A cue about the conversation when there is one, a general tip otherwise. */
   function speak() {
     if (!live.current) return;
     left.current = TIP_LIFETIME;
-    if (cue) setSpeech({ kind: 'cue', cueId: cue.id, text: cueText(cue.id, cue.count), action: cue.action, detail: cue.id === 'other' ? otherWaiting ?? undefined : undefined });
-    else {
+    if (cue) {
+      const base = cue.id === 'other' ? elsewhereLine(otherWaiting) : cueText(cue.id, cue.count);
+      setSpeech({
+        kind: 'cue',
+        cueId: cue.id,
+        /* A failed reply is worth more than its own line: the chat blocked out of
+           sight is added beside it, since nothing else will say it. */
+        text: cue.id === 'problem' && otherWaiting ? `${base} ${elsewhereLine(otherWaiting)}` : base,
+        action: cue.action,
+        detail: cue.id === 'other' ? otherWaiting?.id ?? undefined : undefined,
+        ask: cue.id === 'waiting' ? answerable(firstAsk) ?? undefined : undefined,
+      });
+    } else {
       /* What just happened comes first — a failed step, a window almost full —
          once, so the same situation does not repeat itself on every click. */
       const situational = situationalTip({ tight });
@@ -1536,7 +1629,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
            the command that checks it. The offer writes the request, so the next
            step starts from what is really there. */
         setSaid((was) => ({ ...was, [offer.kind]: offer.text }));
-        setSpeech({ kind: 'tip', text: offer.text, action: offer.action, prompt: offer.prompt });
+        setSpeech({ kind: 'tip', text: offer.text, action: offer.action, detail: offer.detail });
       } else {
         const step = nextTipIndex(list.length, tipState.current);
         tipState.current = step.state;
@@ -1715,11 +1808,17 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      writes, so the bulb beside the face and the tip agree on whether it exists. */
   const repoText = repoLine(repo);
   const checksText = checks ? tr('The checks are {0}. Run them?', [checks]) : null;
-  const offer: { kind: 'repo' | 'checks'; text: string; action: CueAction; prompt: string } | null =
+  const offer: { kind: 'repo' | 'checks'; text: string; action: CueAction; detail: string } | null =
     canAsk && !streaming && repo && repoText && repoText !== said.repo
-      ? { kind: 'repo', text: repoText, action: 'review', prompt: reviewPrompt(repo) }
-      : canAsk && !streaming && checks && checksText && checksText !== said.checks
-        ? { kind: 'checks', text: checksText, action: 'checks', prompt: tr('Run {0} and tell me what fails. Then wait for my go-ahead before changing anything.', [checks]) }
+      ? { kind: 'repo', text: repoText, action: 'review', detail: reviewPrompt(repo) }
+      /* The check offer carries the command itself: the button runs it in the
+         terminal, where the output can be watched and stopped, and no turn of the
+         model is spent on what the machine can answer. */
+      /* A check runs in the terminal and asks nothing of the model, so it is
+         offered even when no model is loaded: it is the one answer the machine
+         can still give. */
+      : !streaming && checks && checksText && checksText !== said.checks
+        ? { kind: 'checks', text: checksText, action: 'checks', detail: checks }
         : null;
 
   /* Hidden: the person asked for the corner back. Nothing is drawn, and with it
@@ -1730,7 +1829,9 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const line = shown?.text ?? '';
   /* A cue asks for what it says; a tip asks for something only when the project
      gave it an offer, and the same button serves both. */
-  const ask = shown?.action ?? null;
+  const act = shown?.action ?? null;
+  /* The question the bubble answers in place, when it is one it can answer. */
+  const inline = shown && shown.kind === 'cue' ? shown.ask ?? null : null;
   /* The mark beside the face, drawn by the stylesheet from this attribute: a
      question mark for an answer that waits, a bulb for something to say. */
   const mark = markFor({ waiting, open, offer: !!cue?.action || !!offer });
@@ -1786,19 +1887,39 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     {shown !== null ? <div
       className="nono__tip"
       id="nono-tip"
-      role="status"
+      /* A failure is said at once; a tip can wait for a pause in the reading. */
+      role={shown.kind === 'cue' && shown.cueId === 'problem' ? 'alert' : 'status'}
       onPointerEnter={() => setOver(true)}
       onPointerLeave={() => setOver(false)}
       onFocus={() => setFocused(true)}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}
     >
       <span>{line}</span>
-      <div className={ask ? 'nono__foot is-action' : 'nono__foot'}>
-        {ask ? <button
+      {inline ? <div className="nono__asks">
+        {inline.options.map((option) => <button
+          key={option.label}
           type="button"
           className="nono__act"
-          onClick={() => { setSpeech(null); onCue?.(ask, shown.kind === 'tip' ? shown.prompt : shown.detail); }}
-        >{tr(ACTION_TEXT[ask])}</button> : null}
+          onClick={() => {
+            const choice = inline;
+            setSpeech(null);
+            if (!activeSession) return;
+            void answerAgentAsk(activeSession, choice.callId, [{ id: choice.questionId, selected: [option.label] }])
+              .catch(() => { /* the card is still there to answer again */ });
+          }}
+        >{option.label}</button>)}
+      </div> : null}
+      <div className={act ? 'nono__foot is-action' : 'nono__foot'}>
+        {act ? <button
+          type="button"
+          className="nono__act"
+          onClick={() => {
+            setSpeech(null);
+            /* The outcome has been read and acted on: the cue does not come back. */
+            if (shown.kind === 'cue' && shown.cueId === 'checks') clearCheckRun();
+            onCue?.(act, shown.detail);
+          }}
+        >{tr(ACTION_TEXT[act])}</button> : null}
         <button type="button" className="nono__close" aria-label={tr('Close tip')} title={tr('Close tip')} onClick={() => setSpeech(null)}><Icon name="x" size={12} /></button>
       </div>
     </div> : null}

@@ -3748,7 +3748,7 @@
   "s9413": "Revise {0} neste projeto. Diga o que mudou, o que é arriscado e o menor próximo passo. Espere meu OK antes de mudar qualquer coisa.",
   "s9414": "Ir ao passo",
   "s9415": "Revisar mudanças",
-  "s9416": "Outro chat espera sua resposta",
+  "s9416": "Outro chat espera sua resposta: {0}",
   "s9417": "Ir para esse chat",
   "s9418": "Enquanto você estava fora: {0}",
   "s9419": "um arquivo alterado",
@@ -3757,5 +3757,11 @@
   "s9422": "{0} passos falharam",
   "s9423": "As verificações são {0}. Executar?",
   "s9424": "Executar as verificações",
-  "s9425": "Execute {0} e me diga o que falha. Depois espere meu OK antes de mudar qualquer coisa."
+  "s9426": "{0} chats esperam sua resposta",
+  "s9427": "Responder",
+  "s9428": "Revise {0} em {1}: {2}. Diga o que mudou, o que é arriscado e o menor próximo passo. Espere meu OK antes de mudar qualquer coisa.",
+  "s9429": "Revise {0} neste projeto: {1}. Diga o que mudou, o que é arriscado e o menor próximo passo. Espere meu OK antes de mudar qualquer coisa.",
+  "s9430": "Os checks passaram.",
+  "s9431": "Os checks falharam (saída {0}).",
+  "s9432": "Ver a saída"
 }

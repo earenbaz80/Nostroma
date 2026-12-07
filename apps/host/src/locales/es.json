@@ -3748,7 +3748,7 @@
   "s9413": "Revisá {0} en este proyecto. Decime qué cambió, qué es riesgoso y el paso más chico. Después esperá mi OK antes de cambiar nada.",
   "s9414": "Ir al paso",
   "s9415": "Revisar cambios",
-  "s9416": "Otro chat espera tu respuesta",
+  "s9416": "Otro chat espera tu respuesta: {0}",
   "s9417": "Ir a ese chat",
   "s9418": "Mientras no estabas: {0}",
   "s9419": "un archivo cambiado",
@@ -3757,5 +3757,11 @@
   "s9422": "{0} pasos fallaron",
   "s9423": "Los checks son {0}. ¿Ejecutarlos?",
   "s9424": "Ejecutar los checks",
-  "s9425": "Ejecutá {0} y contame qué falla. Después esperá mi OK antes de cambiar nada."
+  "s9426": "{0} chats esperan tu respuesta",
+  "s9427": "Responder",
+  "s9428": "Revisá {0} en {1}: {2}. Decime qué cambió, qué es riesgoso y el paso más chico. Después esperá mi OK antes de cambiar nada.",
+  "s9429": "Revisá {0} en este proyecto: {1}. Decime qué cambió, qué es riesgoso y el paso más chico. Después esperá mi OK antes de cambiar nada.",
+  "s9430": "Los checks pasaron.",
+  "s9431": "Los checks fallaron (salida {0}).",
+  "s9432": "Ver la salida"
 }

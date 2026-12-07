@@ -991,7 +991,7 @@ export async function shareWorkspace(id: string): Promise<{ path: string; chats:
   }
 }
 
-export type WorkspaceGit = { repo: false } | { repo: true; branch: string | null; remote: string | null; changed: number | null; inited?: boolean };
+export type WorkspaceGit = { repo: false } | { repo: true; branch: string | null; remote: string | null; changed: number | null; /* The changed paths, for a request that names what to review. */ files?: string[]; inited?: boolean };
 
 /**
  * What git says about the workspace folder: whether it is a repository, its
