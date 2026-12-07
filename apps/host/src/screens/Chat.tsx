@@ -53,7 +53,7 @@ import { Btn, Icon, IconBtn, ErrorNotice, type IconName } from '../components/ui
 import { composerCap, scrollBehavior } from '../lib/responsive';
 import { relTime, cx, duration, tokens, tps } from '../lib/format';
 import { outgoingMessage } from '../lib/chat-options';
-import { addQuote, clearQuotes, removeQuote, createSubagentExample, parkMessage, takeParked, pushToast, setPreviewTabClosed, branchFrom, continueLast, markRead, retryLast, selectSession, rewindTo, sendMessage, stopStreaming, useStore, } from '../lib/store';
+import { addQuote, clearQuotes, go, removeQuote, createSubagentExample, parkMessage, takeParked, pushToast, setPreviewTabClosed, branchFrom, continueLast, markRead, retryLast, selectSession, rewindTo, sendMessage, stopStreaming, useStore, } from '../lib/store';
 import { CopyBtn, CopyMenuItem, MenuCloseContext } from '../components/CopyBtn';
 import { KEYS_UP, PILL_DISTANCE, distanceFromBottom, followAfterScroll, wheelLeavesBottom } from '../lib/follow-scroll';
 import { getSlashCommands } from '../lib/commands';
@@ -369,9 +369,12 @@ export function ChatScreen() {
             textarea.current?.focus();
         else if (action === 'explain')
             openSandboxConsole();
-        else if (action === 'chat' && detail)
+        else if (action === 'chat' && detail) {
             // A question in another chat: the chat it is in comes to the screen, where the card can be answered.
+            // The route moves with the session, as the sidebar's rows do: picking a session alone leaves the screen where it was.
             selectSession(detail);
+            go('chat', detail);
+        }
         else if ((action === 'review' || action === 'checks') && detail) {
             // The offer becomes the request, in the box: it can be changed before it is sent, and it costs nothing until the person sends it.
             updateDraft(detail);
