@@ -93,7 +93,11 @@ async function boot() {
     import('../lib/store'),
     import('react-dom/client'),
   ]);
-  i18n.setTranslationLanguage(lang);
+  /* The strings of a language arrive in a moment and `tr` answers in English
+     until they do. Drawing first measured the English tip on a Spanish page, and
+     the same tip again, translated, a click later: the pools of two languages in
+     one page. Waiting on the fetch is what makes the measured text deterministic. */
+  await i18n.setTranslationLanguage(lang);
   /* The chat is the active one, which is where Nono reads its cues from. */
   store.selectSession('nono-bubble');
   /* A run that failed, with the end of what it printed: the cue that offers to
@@ -106,17 +110,32 @@ async function boot() {
       tail: 'Error: boom\n    at run (src/app.ts:12:5)\n    at main (src/app.ts:30:3)',
     });
   }
+  /* The face is painted when React commits, not when `render` returns, so
+     readiness is the component's own effect: the probe waits on this attribute
+     instead of on a clock, and a page that cannot boot says so instead of
+     leaving an opaque timeout. */
+  const { useEffect } = await import('react');
+  const Ready = () => {
+    useEffect(() => { document.documentElement.dataset.ready = 'bubble'; }, []);
+    return null;
+  };
   react.createRoot(document.getElementById('root')!).render(
-    <div className="chatcol" style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
-      {/* The transcript above the composer: where the bubble has to fit. */}
-      <div className="main__body chat" style={{ flex: 1, minHeight: 0 }} />
-      <div className="chatfoot">
-        <nono.Nono />
-        {/* A composer of a typical height: the bubble sits above its top edge. */}
-        <div className="composer" style={{ height: 96, borderTop: '1px solid var(--ns-line)' }} />
+    <>
+      <Ready />
+      <div className="chatcol" style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
+        {/* The transcript above the composer: where the bubble has to fit. */}
+        <div className="main__body chat" style={{ flex: 1, minHeight: 0 }} />
+        <div className="chatfoot">
+          <nono.Nono />
+          {/* A composer of a typical height: the bubble sits above its top edge. */}
+          <div className="composer" style={{ height: 96, borderTop: '1px solid var(--ns-line)' }} />
+        </div>
       </div>
-    </div>,
+    </>,
   );
 }
 
-void boot();
+void boot().catch((error: unknown) => {
+  document.documentElement.dataset.ready = 'error';
+  console.error('nono-bubble: could not boot', error);
+});
