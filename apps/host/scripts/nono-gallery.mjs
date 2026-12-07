@@ -238,24 +238,42 @@ function watchWink(locator) {
   });
 }
 
+/** A failure the probe cannot read past, told apart from a finding it reports. */
+function unmeasurable(message) {
+  const error = new Error(message);
+  error.unmeasurable = true;
+  return error;
+}
+
 /**
  * How long the page says an element's own animation or transition lasts, in ms:
  * the longest of the times it declares. A wait bounded by this is a wait for
  * something the page says it does; a number written here instead would be the
  * probe guessing how fast the page is, which is what the gate in
  * tests/probe-waits.test.mjs watches for.
+ *
+ * It fails instead of returning a zero. Playwright reads a zero timeout as no
+ * limit at all, so a selector that matches nothing, or a still moment used as
+ * a bound, turned every wait built on it into a wait forever — with the run
+ * hanging and no line saying which declaration was missing.
  */
 async function declared(page, selector, property = 'animationDuration') {
-  return page.evaluate(({ selector, property }) => {
+  const read = await page.evaluate(({ selector, property }) => {
     const element = document.querySelector(selector);
-    if (!element) return 0;
+    if (!element) return null;
     const times = getComputedStyle(element)[property].split(',');
-    return times.reduce((longest, one) => {
-      const time = one.trim();
-      const value = parseFloat(time) || 0;
-      return Math.max(longest, /ms$/.test(time) ? value : value * 1000);
-    }, 0);
+    return {
+      raw: times.map((one) => one.trim()).join(', '),
+      longest: times.reduce((most, one) => {
+        const time = one.trim();
+        const value = parseFloat(time) || 0;
+        return Math.max(most, /ms$/.test(time) ? value : value * 1000);
+      }, 0),
+    };
   }, { selector, property });
+  if (!read) throw unmeasurable(`nothing matches \`${selector}\`, so the ${property} to wait on could not be read`);
+  if (!read.longest) throw unmeasurable(`\`${selector}\` declares ${property} ${read.raw ? `\`${read.raw}\`` : 'nothing'}: a wait on it would have no end (a 0 ms timeout means no limit to Playwright)`);
+  return read.longest;
 }
 
 /**
@@ -1291,7 +1309,12 @@ try {
   }
   await touch.close();
 } catch (error) {
-  fail(`the catalogue could not be opened (${short(error)})`);
+  /* A declaration the probe needed and the page did not give stops the run
+     where it is: every later wait is built on those times, so carrying on
+     would measure less and say less than one clear line does. */
+  fail(error?.unmeasurable
+    ? `the catalogue stopped where it could not be read: ${short(error)}`
+    : `the catalogue could not be opened (${short(error)})`);
 }
 
 await browser.close();
