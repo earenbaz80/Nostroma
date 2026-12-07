@@ -8,15 +8,21 @@
  */
 
 export const RUN_IN_TERMINAL = 'nostroma:run-in-terminal';
+export const OPEN_TERMINAL = 'nostroma:open-terminal';
 export const OPEN_IN_FILES = 'nostroma:open-in-files';
 export const OPEN_IN_SANDBOX = 'nostroma:open-in-sandbox';
 
-export type TerminalRun = { command: string };
+export type TerminalRun = { command: string; /* The folder the command belongs to, when it is the project's own. */ cwd?: string; /* A run the check offer started, whose outcome the chat reports. */ source?: 'checks' };
 export type FilesOpen = { path: string; cwd?: string };
 export type SandboxOpen = { code: string; language: string };
 
-export function runInTerminal(command: string): void {
-  window.dispatchEvent(new CustomEvent<TerminalRun>(RUN_IN_TERMINAL, { detail: { command } }));
+export function runInTerminal(command: string, cwd?: string, source?: 'checks'): void {
+  window.dispatchEvent(new CustomEvent<TerminalRun>(RUN_IN_TERMINAL, { detail: { command, ...(cwd ? { cwd } : {}), ...(source ? { source } : {}) } }));
+}
+
+/** The terminal tab, with nothing to run: for reading what a check left behind. */
+export function openTerminal(): void {
+  window.dispatchEvent(new Event(OPEN_TERMINAL));
 }
 
 export function openInSandbox(code: string, language: string): void {

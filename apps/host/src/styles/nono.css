@@ -879,6 +879,15 @@
 
 .nono__foot.is-action { flex: 1 0 100%; }
 
+/* The choices of the question a helper left: one tap answers it, and the card in
+   the dock stays for the person who wants to type their own words. */
+.nono__asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
 .nono__act {
   flex: none;
   margin-inline-end: auto;

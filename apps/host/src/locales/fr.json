@@ -3748,7 +3748,7 @@
   "s9413": "Relis {0} dans ce projet. Dis-moi ce qui a changé, ce qui est risqué et la plus petite prochaine étape. Attends mon feu vert avant de modifier quoi que ce soit.",
   "s9414": "Aller à l’étape",
   "s9415": "Relire les modifications",
-  "s9416": "Une autre conversation attend votre réponse",
+  "s9416": "Une autre conversation attend votre réponse : {0}",
   "s9417": "Aller à cette conversation",
   "s9418": "Pendant votre absence : {0}",
   "s9419": "un fichier modifié",
@@ -3757,5 +3757,11 @@
   "s9422": "{0} étapes ont échoué",
   "s9423": "Les vérifications sont {0}. Les lancer ?",
   "s9424": "Lancer les vérifications",
-  "s9425": "Lance {0} et dis-moi ce qui échoue. Attends ensuite mon feu vert avant de modifier quoi que ce soit."
+  "s9426": "{0} conversations attendent votre réponse",
+  "s9427": "Répondre",
+  "s9428": "Relis {0} sur {1} : {2}. Dis-moi ce qui a changé, ce qui est risqué et la plus petite prochaine étape. Attends mon feu vert avant de modifier quoi que ce soit.",
+  "s9429": "Relis {0} dans ce projet : {1}. Dis-moi ce qui a changé, ce qui est risqué et la plus petite prochaine étape. Attends mon feu vert avant de modifier quoi que ce soit.",
+  "s9430": "Les checks sont passés.",
+  "s9431": "Les checks ont échoué (code {0}).",
+  "s9432": "Voir la sortie"
 }

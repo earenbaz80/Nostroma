@@ -3748,7 +3748,7 @@
   "s9413": "Review the {0} in this project. Tell me what changed, anything risky, and the smallest next step. Then wait for my go-ahead before changing anything.",
   "s9414": "Go to the step",
   "s9415": "Review changes",
-  "s9416": "Another chat is waiting for your answer",
+  "s9416": "Another chat is waiting for your answer: {0}",
   "s9417": "Go to that chat",
   "s9418": "While you were away: {0}",
   "s9419": "one file changed",
@@ -3757,5 +3757,11 @@
   "s9422": "{0} steps failed",
   "s9423": "The checks are {0}. Run them?",
   "s9424": "Run the checks",
-  "s9425": "Run {0} and tell me what fails. Then wait for my go-ahead before changing anything."
+  "s9426": "{0} chats are waiting for your answer",
+  "s9427": "Answer it",
+  "s9428": "Review the {0} on {1}: {2}. Tell me what changed, anything risky, and the smallest next step. Then wait for my go-ahead before changing anything.",
+  "s9429": "Review the {0} in this project: {1}. Tell me what changed, anything risky, and the smallest next step. Then wait for my go-ahead before changing anything.",
+  "s9430": "The checks passed.",
+  "s9431": "The checks failed (exit {0}).",
+  "s9432": "Show the output"
 }

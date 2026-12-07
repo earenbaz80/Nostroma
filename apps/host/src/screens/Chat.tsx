@@ -53,10 +53,11 @@ import { Btn, Icon, IconBtn, ErrorNotice, type IconName } from '../components/ui
 import { composerCap, scrollBehavior } from '../lib/responsive';
 import { relTime, cx, duration, tokens, tps } from '../lib/format';
 import { outgoingMessage } from '../lib/chat-options';
-import { addQuote, clearQuotes, go, removeQuote, createSubagentExample, parkMessage, takeParked, pushToast, setPreviewTabClosed, branchFrom, continueLast, markRead, retryLast, selectSession, rewindTo, sendMessage, stopStreaming, useStore, } from '../lib/store';
+import { addQuote, clearQuotes, go, getState, removeQuote, createSubagentExample, parkMessage, takeParked, pushToast, setPreviewTabClosed, branchFrom, continueLast, markRead, retryLast, selectSession, rewindTo, sendMessage, stopStreaming, useStore, } from '../lib/store';
 import { CopyBtn, CopyMenuItem, MenuCloseContext } from '../components/CopyBtn';
 import { KEYS_UP, PILL_DISTANCE, distanceFromBottom, followAfterScroll, wheelLeavesBottom } from '../lib/follow-scroll';
 import { getSlashCommands } from '../lib/commands';
+import { openTerminal, runInTerminal } from '../lib/workbench-bridge';
 import { useLocation } from '../lib/router';
 import { composerSends } from '../lib/shortcut-bindings';
 import type { ChatMessage, Session, ToolCall } from '../lib/types';
@@ -375,7 +376,20 @@ export function ChatScreen() {
             selectSession(detail);
             go('chat', detail);
         }
-        else if ((action === 'review' || action === 'checks') && detail) {
+        else if (action === 'checks' && detail) {
+            // The project's own check command runs in the terminal, in the project's folder, where the output can be watched and stopped, and no turn of the model is spent on it.
+            const state = getState();
+            runInTerminal(detail, state.workspaces.find(workspace => workspace.id === state.activeWorkspace)?.path, 'checks');
+        }
+        else if (action === 'terminal')
+            openTerminal();
+        else if (action === 'answer') {
+            // The card that waits is in the dock above the composer: it comes into view and takes the focus, so the keyboard can answer it.
+            const dock = document.querySelector<HTMLElement>('.approvaldock');
+            dock?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
+            dock?.querySelector<HTMLElement>('summary, button, input, textarea')?.focus();
+        }
+        else if (action === 'review' && detail) {
             // The offer becomes the request, in the box: it can be changed before it is sent, and it costs nothing until the person sends it.
             updateDraft(detail);
             requestAnimationFrame(() => textarea.current?.focus());

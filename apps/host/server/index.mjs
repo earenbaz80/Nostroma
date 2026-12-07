@@ -2424,11 +2424,21 @@ async function api(req, res, path, method, url) {
       const branch = await askGit(ws.path, ['rev-parse', '--abbrev-ref', 'HEAD']);
       const remote = await askGit(ws.path, ['remote', 'get-url', 'origin']);
       const changes = await askGit(ws.path, ['status', '--porcelain']);
+      /* The paths too, so a request can name what to review instead of sending the
+         model to ask git again. A rename reports `old -> new` and the new name is
+         the file; forty is more than one sentence, and the count is the truth. */
+      const lines = changes.ok ? changes.out.split('\n').filter(Boolean) : null;
+      const files = (lines ?? []).map((line) => {
+        const rest = line.slice(3);
+        const arrow = rest.lastIndexOf(' -> ');
+        return (arrow >= 0 ? rest.slice(arrow + 4) : rest).replace(/^"|"$/g, '');
+      }).filter(Boolean).slice(0, 40);
       return json(res, 200, {
         repo: true,
         branch: branch.ok ? branch.out : null,
         remote: remote.ok ? remote.out : null,
-        changed: changes.ok ? changes.out.split('\n').filter(Boolean).length : null,
+        changed: lines ? lines.length : null,
+        files,
       });
     }
     const typed = String((await readBody(req)).remote ?? '').trim();
