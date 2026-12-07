@@ -804,11 +804,20 @@
 
 /* How many chats are waiting: the dot says something waits, the number says
    whether it is one or five. It sits on the face's shoulder and never takes the
-   click, so the face stays the only thing to press. */
+   click, so the face stays the only thing to press.
+
+   The shoulder is the strip beside the eye pair, not the eye: on the corner the
+   badge bit 5 × 7 px out of the right eye's top, and a second digit (`9+`) made
+   it wider and bit more. The strip on the conversation's side of the pair is
+   wide enough for either count — the far one runs out of window at 320 px, where
+   the face keeps 12 px to the edge — and the tip bubble ends ten pixels above
+   the face, so the badge stays below it. */
 .nono__count {
   position: absolute;
-  inset-block-start: -5px;
-  inset-inline-end: -4px;
+  /* Flush with the face's top edge, not over it: the chip belongs to the face's
+     row, and a pixel of the line above it stays clear. */
+  inset-block-start: 0;
+  inset-inline-end: calc(100% + 1px);
   /* The token, not a size of its own: the audit keeps every font size on the
      scale, and this one grows with the window's zoom like the rest. */
   min-inline-size: 12px;
@@ -951,15 +960,21 @@
      ring is painted beside the eye, never over it (see the gauge in the
      thinking mood), so an offer keeps its glow while a reply streams. */
   --nono-glow: var(--nono-eye, var(--ns-white));
-  /* The halo is painted outside the eye, and the base's clip-path cuts the
-     box to the shape it draws: the glow falls outside that shape and would
-     be cut away with it, so with something to say the eye is left unclipped
-     and the rounded corner comes back with the next look once it passes. */
-  clip-path: none;
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--ns-ink) 58%, transparent),
     0 0 6px 1px var(--nono-eye, var(--ns-white));
 }
+
+/* The halo is painted outside the eye, and the base's clip-path cuts the box to
+   the shape it draws: the glow falls outside that shape and would be cut away
+   with it, so an offered eye is left unclipped. That part is a rule of its own,
+   under `:where`, for one reason: it has to outrank the base eye and it has to
+   yield to every mood's own shape. Plain `.nono[data-offer] .nono__eye` tied
+   with the moods and, being later, erased them — with an offer up, happy stopped
+   being two triangles, sad and annoyed lost their cut and the check its rounded
+   squares. Only the resting faces (and the thinking one, which draws its ring
+   beside the eye) are left unclipped here, which is the look this exists for. */
+.nono:where([data-offer]) .nono__eye { clip-path: none; }
 
 .nono__later {
   padding: 4px 8px;

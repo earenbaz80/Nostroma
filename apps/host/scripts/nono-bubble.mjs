@@ -22,6 +22,11 @@
  * bubble leaves the window or is clipped by an ancestor, and when the action
  * button (or the close button) is not fully inside the bubble.
  *
+ * The badge the face draws for chats waiting is measured beside it: it has to
+ * clear both eyes with one digit and with the two glyphs of `9+`, in every
+ * window. It is drawn outside the button, so it can slide over the eyes without
+ * anything else in the bubble noticing.
+ *
  * Three lines is what the nine languages need today: the tallest is 73.14 px
  * (German, three lines) beside the oldest tips, which are three lines too. A
  * fourth line is a warning, not a style choice: the bubble sits above the
@@ -51,10 +56,12 @@ const WINDOWS = [
 ];
 /** The tips' rotation, the context almost full, the files an answer changed, a
  *  failed check (the one cue with three buttons beside the close), two chats
- *  waiting and a single one: the number on the face has to fit with one digit
- *  and with two. */
-const STATES = ['pool', 'tight', 'cue', 'checks', 'waiting', 'one'];
+ *  waiting, a single one and ten: the number on the face has to fit and clear
+ *  the eyes with one digit and with the two glyphs of `9+`. */
+const STATES = ['pool', 'tight', 'cue', 'checks', 'waiting', 'one', 'many'];
 const MAX_LINES = 3;
+/** What the seeded state has to make the face count: the badge is read, not assumed. */
+const COUNTED = { one: '1', waiting: '2', many: '9+' };
 /** Enough clicks to see every tip once and meet the first one again. */
 const CLICKS = 16;
 
@@ -131,6 +138,8 @@ const read = () => {
      saw. */
   const count = document.querySelector('.nono__count');
   let countFits = null;
+  let countClear = null;
+  let countGap = null;
   if (count) {
     const range = document.createRange();
     range.selectNodeContents(count);
@@ -139,6 +148,21 @@ const read = () => {
     countFits = text.height > 0 && badge.height > 0
       && text.top >= badge.top - 0.5 && text.bottom <= badge.bottom + 0.5
       && text.left >= badge.left - 0.5 && text.right <= badge.right + 0.5;
+    /* The badge sits outside the button, on the face's edge: the eyes are drawn
+       inside it, so the two only meet if the badge slides over them. Distance
+       is measured on both axes, so a badge beside the eyes and one above them
+       both count as apart. */
+    const eyes = [...document.querySelectorAll('.nono__eye')]
+      .map((eye) => eye.getBoundingClientRect())
+      .filter((box) => box.width > 0 && box.height > 0);
+    if (eyes.length && badge.width > 0 && badge.height > 0) {
+      const apart = (one, other) => Math.hypot(
+        Math.max(0, one.left - other.right, other.left - one.right),
+        Math.max(0, one.top - other.bottom, other.top - one.bottom),
+      );
+      countGap = +Math.min(...eyes.map((eye) => apart(badge, eye))).toFixed(2);
+      countClear = countGap > 0.5;
+    }
   }
   const wrappedActions = [...tip.querySelectorAll('.nono__act, .nono__later')]
     .filter((el) => {
@@ -170,7 +194,10 @@ const read = () => {
     actionInside: actionBox ? inside(actionBox, box) : null,
     actionOverflows: act ? act.scrollWidth > act.clientWidth + 1 : null,
     closeInside: closeBox ? inside(closeBox, box) : null,
+    count: count ? count.textContent.trim() : null,
     countFits,
+    countClear,
+    countGap,
     wrappedActions,
   };
 };
@@ -187,7 +214,11 @@ function judge(got, where, state) {
   if (got.closeInside === false) fail(where, 'the close button is not fully inside the bubble');
   for (const label of got.wrappedActions) fail(where, `the button “${label}” broke its words onto more than one line`);
   if (got.countFits === false) fail(where, 'the number on the face is cut by its own badge');
-  if (got.countFits === null && (state === 'waiting' || state === 'one')) fail(where, 'chats are waiting and the face shows no number');
+  if (got.countFits === null && state in COUNTED) fail(where, 'chats are waiting and the face shows no number');
+  if (state in COUNTED && got.count !== COUNTED[state]) {
+    fail(where, `the face shows ${got.count ?? 'no number'} with ${state} waiting, not ${COUNTED[state]}`);
+  }
+  if (got.countClear === false) fail(where, `the badge "${got.count}" is on the eyes (${got.countGap} px apart)`);
   if (state === 'cue' && !got.label) fail(where, 'the cue about changed files has no action button');
   if (!got.aboveFace) fail(where, `the bubble holding “${got.text}” covers the face`);
 }
@@ -204,6 +235,7 @@ const rotations = new Map();
 let measured = 0;
 let tallest = { height: 0 };
 let highest = { top: Infinity };
+let closest = { gap: Infinity };
 let tipsSeen = 0;
 const windows = [];
 try {
@@ -245,6 +277,7 @@ try {
             if (got.height > tallestHere.height) tallestHere = { height: got.height };
             if (got.top < highest.top) highest = { top: got.top, where: `${lang} · ${state} · ${size}`, window: windowSize.height };
             if (got.top < highestHere.top) highestHere = { top: got.top };
+            if (got.countGap !== null && got.countGap < closest.gap) closest = { gap: got.countGap, where };
             judge(got, where, state);
           }
           if (state === 'pool') {
@@ -277,6 +310,7 @@ for (const windowSize of windows) {
 }
 console.log(`nono bubble: ${measured} bubbles measured; tallest ${tallest.height} px (${tallest.where ?? 'none'}), at most ${MAX_LINES} lines allowed`);
 console.log(`nono bubble: highest top ${highest.top} px, in a ${highest.window} px window (${highest.where ?? 'none'})`);
+console.log(`nono bubble: the count's badge clears the eyes by ${closest.gap} px at its closest (${closest.where ?? 'no badge measured'})`);
 console.log(`nono bubble: the rotation shows ${tipsSeen} tips in english`);
 if (problems.length) {
   console.error(`nono bubble: ${problems.length} problems`);
