@@ -3763,5 +3763,11 @@
   "s9429": "Review the {0} in this project: {1}. Tell me what changed, anything risky, and the smallest next step. Then wait for my go-ahead before changing anything.",
   "s9430": "The checks passed.",
   "s9431": "The checks failed (exit {0}).",
-  "s9432": "Show the output"
+  "s9432": "Show the output",
+  "s9433": "The checks ran before these changes. Run them again?",
+  "s9434": "Look into it",
+  "s9435": "Later",
+  "s9436": "The checks failed with exit {0}. This is the end of what they printed:\n\n{1}\n\nFind the cause and fix it.",
+  "s9437": "A chat finished while you were away.",
+  "s9438": "{0} chats finished while you were away."
 }

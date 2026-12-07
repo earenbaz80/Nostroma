@@ -383,6 +383,11 @@ export function ChatScreen() {
         }
         else if (action === 'terminal')
             openTerminal();
+        else if (action === 'checkerror' && detail) {
+            // What the run printed goes into the box as the next request: it can be read and changed first, and nothing is spent until it is sent.
+            updateDraft(detail);
+            requestAnimationFrame(() => textarea.current?.focus());
+        }
         else if (action === 'answer') {
             // The card that waits is in the dock above the composer: it comes into view and takes the focus, so the keyboard can answer it.
             const dock = document.querySelector<HTMLElement>('.approvaldock');

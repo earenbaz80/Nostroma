@@ -3763,5 +3763,11 @@
   "s9429": "Relis {0} dans ce projet : {1}. Dis-moi ce qui a changé, ce qui est risqué et la plus petite prochaine étape. Attends mon feu vert avant de modifier quoi que ce soit.",
   "s9430": "Les checks sont passés.",
   "s9431": "Les checks ont échoué (code {0}).",
-  "s9432": "Voir la sortie"
+  "s9432": "Voir la sortie",
+  "s9433": "Les vérifications ont tourné avant ces changements. Les relancer ?",
+  "s9434": "Y regarder",
+  "s9435": "Plus tard",
+  "s9436": "Les vérifications ont échoué avec le code {0}. Voici la fin de ce qu'elles ont affiché :\n\n{1}\n\nTrouve la cause et corrige-la.",
+  "s9437": "Une conversation s'est terminée pendant ton absence.",
+  "s9438": "{0} conversations se sont terminées pendant ton absence."
 }

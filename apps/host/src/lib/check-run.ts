@@ -5,9 +5,48 @@ import { useSyncExternalStore } from 'react';
  * and the code it left. The run happens in the Workbench terminal, so the answer
  * is read there and published here; Nono subscribes for the cue, and the chat
  * opens the output. This is the one line the conversation needs, not a copy of
- * the terminal's buffer.
+ * the terminal's buffer — except for a failure, where the end of the output is
+ * what the next turn has to start from.
  */
-export type CheckRun = { command: string; ok: boolean; exitCode: number | null; at: number };
+export type CheckRun = {
+  command: string;
+  ok: boolean;
+  exitCode: number | null;
+  at: number;
+  /* The end of what a failed run printed, when the terminal had it to give. */
+  tail?: string;
+  /* The person has the outcome in front of them now: the cue goes, the run
+     stays, because a green is still worth comparing with what changed since. */
+  acknowledged?: boolean;
+};
+
+export const TAIL_LINES = 40;
+export const TAIL_CHARS = 4000;
+
+/** The end of a run's output: the last lines that said something, bounded. */
+export function runTail(printed: string[], lines = TAIL_LINES, chars = TAIL_CHARS): string {
+  const all = printed.join('\n').replace(/\r\n/g, '\n').split('\n')
+    .map((line) => line.replace(/\r$/, '').trimEnd())
+    .filter((line) => line.trim().length > 0);
+  return all.slice(-lines).join('\n').slice(-chars);
+}
+
+/**
+ * How a run ended, read once where it ends. A run that was stopped, or that ran
+ * out of time, did not pass; a run that never reported is not a pass either. The
+ * tail is kept only for a failure, which is the only case that asks for it.
+ */
+export function checkOutcome(
+  command: string,
+  done: { ok?: boolean; stopped?: boolean; timedOut?: boolean; exitCode?: number | null } | undefined,
+  at: number,
+  printed: string[] = [],
+): CheckRun {
+  const ok = !!done && done.ok !== false && !done.stopped && !done.timedOut;
+  const exitCode = done?.exitCode ?? null;
+  const tail = ok ? '' : runTail(printed);
+  return { command, ok, exitCode, at, ...(tail ? { tail } : {}) };
+}
 
 let run: CheckRun | null = null;
 const listeners = new Set<() => void>();
@@ -27,10 +66,11 @@ export function publishCheckRun(next: CheckRun): void {
   emit();
 }
 
-/** Said, and taken away: the person has the outcome in front of them now. */
+/** Said, and taken away: the person has the outcome in front of them now. The
+ *  run stays acknowledged, so the offer can tell a green is older than the code. */
 export function clearCheckRun(): void {
-  if (!run) return;
-  run = null;
+  if (!run || run.acknowledged) return;
+  run = { ...run, acknowledged: true };
   emit();
 }
 
