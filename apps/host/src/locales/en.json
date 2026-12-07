@@ -3732,5 +3732,10 @@
   "s9396": "Checking",
   "s9397": "A shell command runs: the arc around the pair starts with it and fills when the result is in.",
   "s9398": "Files: {0} · +{1} −{2}",
-  "s9399": "The halo and the bulb when Nono has a tip or a question."
+  "s9399": "The halo and the bulb when Nono has a tip or a question.",
+  "s9400": "Put Nono back",
+  "s9401": "Sends Nono back to the edge of the chat when it has been dragged somewhere else.",
+  "s9402": "Search",
+  "s9403": "A search runs: the pair sweeps across once, left to right.",
+  "s9405": "A helper starts working: the pair nods twice."
 }

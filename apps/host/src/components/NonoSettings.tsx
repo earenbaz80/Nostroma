@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { tr } from '../lib/i18n';
 import { setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 import { Btn, Dialog } from './ui';
-import { markFor, type Mood } from './Nono';
+import { markFor, resetNonoPlace, type Mood } from './Nono';
 
 /** Every expression Nono has, with the words the dialog uses for it. A record of
  *  the component's own Mood makes a new expression fail to typecheck until it is
@@ -25,10 +25,11 @@ const OFFER = { label: 'Has something to say', hint: 'The halo and the bulb when
 
 /** The moments Nono makes beside the moods it holds: a blink while nothing else
  *  happens, a sleep after a while, a wink when it is clicked or a copy is made,
- *  a read when a file opens, a write while a step writes one, and the checking
- *  arc while a shell command runs. A record of the six keeps the catalogue
- *  honest about what the live Nono does (src/components/Nono.tsx). */
-type Moment = 'blink' | 'asleep' | 'wink' | 'read' | 'write' | 'check';
+ *  a read when a file opens, a write while a step writes one, the checking arc
+ *  while a shell command runs, a sweep when a search runs and a nod when a
+ *  helper starts. A record of the eight keeps the catalogue honest about what
+ *  the live Nono does (src/components/Nono.tsx). */
+type Moment = 'blink' | 'asleep' | 'wink' | 'read' | 'write' | 'check' | 'scan' | 'helper';
 const MOMENTS: Record<Moment, { label: string; hint: string }> = {
   blink: { label: 'Blink', hint: 'The lids close once every few seconds while nothing else is happening.' },
   asleep: { label: 'Sleep', hint: "Nothing has happened for a while: the lids rest, the blink slows, and the z's drift up." },
@@ -36,6 +37,8 @@ const MOMENTS: Record<Moment, { label: string; hint: string }> = {
   read: { label: 'Read', hint: 'A file opens in the project: the pair reads down its first lines once.' },
   write: { label: 'Writing', hint: 'A step writes a file: the pair narrows and one eye ticks twice.' },
   check: { label: 'Checking', hint: 'A shell command runs: the arc around the pair starts with it and fills when the result is in.' },
+  scan: { label: 'Search', hint: 'A search runs: the pair sweeps across once, left to right.' },
+  helper: { label: 'Helper', hint: 'A helper starts working: the pair nods twice.' },
 };
 
 /** The expressions whose only movement is the change into them: the stylesheet
@@ -92,6 +95,8 @@ function NonoPreview({ mood, offer = false, mark, moment, asked = 0 }: { mood: M
     data-asleep={moment === 'asleep' || undefined}
     data-wink={moment === 'wink' || undefined}
     data-read={moment === 'read' || undefined}
+    data-scan={moment === 'scan' || undefined}
+    data-helper={moment === 'helper' || undefined}
     data-typing={moment === 'write' || undefined}
     /* The arc is a gauge, so the tile asks for its full turn: the component
        writes the same length, and a tile left at zero would draw nothing. */
@@ -113,8 +118,9 @@ function NonoPreview({ mood, offer = false, mark, moment, asked = 0 }: { mood: M
 const LOOK_MS = 2060;
 
 /** Settings → Reading & focus → Nono settings: the two switches that decide what
- *  Nono does, beside every expression it can make. A pointer plays the tile it is
- *  over; a finger, which cannot hover, asks for one breath with a tap. */
+ *  Nono does, the button that puts a dragged face back, and every expression it
+ *  can make. A pointer plays the tile it is over; a finger, which cannot hover,
+ *  asks for one breath with a tap. */
 export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const prefs = useNonoPrefs();
   const breaths = useRef(new Map<HTMLElement, number>());
@@ -165,6 +171,13 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
         </div>
         <button type="button" className="st-toggle" role="switch" aria-checked={prefs.quiet} aria-label={tr('Quiet Nono')}
           onClick={() => setNonoPrefs({ quiet: !prefs.quiet })}/>
+      </div>
+      <div className="nono-settings__switch">
+        <div>
+          <div className="field__label">{tr('Put Nono back')}</div>
+          <p className="field__hint">{tr('Sends Nono back to the edge of the chat when it has been dragged somewhere else.')}</p>
+        </div>
+        <Btn size="sm" onClick={resetNonoPlace}>{tr('Put Nono back')}</Btn>
       </div>
     </div>
     <h3 className="h4 nono-settings__title">{tr('Expressions')}</h3>

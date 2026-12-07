@@ -1385,6 +1385,14 @@ test('a search sweeps the pair once, and a helper nods twice', () => {
   assert.match(css, /@keyframes nono-helper \{[\s\S]*?translateY\(2px\);[\s\S]*?translateY\(-1px\);/, 'the nod goes down and up twice');
 });
 
+test('a reset from settings puts the face back at its corner', () => {
+  const source = readFileSync(join(root, 'src/components/Nono.tsx'), 'utf8');
+  assert.match(source, /export const NONO_RESET = 'nostroma:nono:reset';/, 'the event has one name');
+  assert.match(source, /export function resetNonoPlace\(\): void \{[\s\S]*?localStorage\.removeItem\(SHIFT_KEY\)[\s\S]*?window\.dispatchEvent\(new Event\(NONO_RESET\)\);/, 'the dialog clears the saved place and tells the face');
+  assert.match(source, /window\.addEventListener\(NONO_RESET, back\);/, 'the mounted face listens');
+  assert.match(source, /shiftCommitted\.current = \{ x: 0, y: 0 \};/, 'and returns to the corner, not to a fitted place');
+});
+
 test('the sweep and the nod let go when their count falls, a helper ends or the chat changes', async () => {
   await withLiveNono(async ({ advance, render, face }) => {
     const tools = (count) => Array.from({ length: count }, (_, i) => ({ id: `search-${i}`, name: 'grep', state: 'running' }));

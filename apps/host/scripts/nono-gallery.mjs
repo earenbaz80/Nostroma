@@ -39,8 +39,8 @@ import { installColour } from './colour.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 const VIEWPORT = { width: 1180, height: 1000 };
-/** The sixteen tiles the catalogue draws: nine moods, the offer and six moments. */
-const TILES = 16;
+/** The eighteen tiles the catalogue draws: nine moods, the offer and eight moments. */
+const TILES = 18;
 const TILE = '.nono-settings__expression';
 /** The moods whose rule declares a loop. */
 const ANIMATED = ['thinking', 'oops'];
@@ -309,7 +309,7 @@ async function expectPoseOnly(page, state) {
 /** Read the whole catalogue and fail when any tile moves; returns the tiles. */
 async function expectStill(page, state) {
   const tiles = await readTiles(page);
-  /* Nine moods, the offer, and the six moments Nono makes on its own. */
+  /* Nine moods, the offer, and the eight moments Nono makes on its own. */
   if (tiles.length !== TILES) fail(`the catalogue holds ${tiles.length} tiles ${state}, not ${TILES}`);
   for (const tile of tiles.filter((t) => t.moving.length)) fail(`"${tile.mood}" moves ${state}: ${tile.moving.join('; ')}`);
   return tiles;
