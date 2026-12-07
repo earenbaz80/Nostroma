@@ -24,7 +24,7 @@ import { homedir, tmpdir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { envVar } from '../server/env-compat.mjs';
 import { installColour } from './colour.mjs';
-import { waitForAny, waitForHover, waitForPaint, waitForScreen, waitForTheme } from './waits.mjs';
+import { waitForAny, waitForHover, waitForPaint, waitForScreen, waitForTheme, watchProgress } from './waits.mjs';
 import { NONO_THEMES, measureNono, measureNonoArc, measureNonoArcInCatalogue, openNonoCatalogue, openNonoStage } from './nono-states.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
@@ -260,6 +260,12 @@ async function nonText(theme) {
   await page.close();
   return { rows, boundaries, errors, applied };
 }
+
+/* Measured on this machine: the longest this probe goes without a line in a
+   full green run is 4 s, between the batches of pairings. The ceiling is 45 s, with room for a CI
+   runner that is slower; a run that stops moving ends here with the last line
+   it printed instead of waiting forever. */
+watchProgress(45);
 
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 let failures = 0;

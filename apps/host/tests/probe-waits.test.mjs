@@ -62,3 +62,45 @@ test('a probe waits on the page, not on a number it wrote down', () => {
     assert.doesNotMatch(text, /timeout:\s*\d{1,4}\b/, `${name} still waits on a written deadline`);
   }
 });
+
+test('a wait that expires is a finding, not a silence', () => {
+  /* The gallery used to discard a wait's rejection with an empty catch: the
+     reading after it then fell back to the resting pose, and a gesture that
+     never came was reported as one that did, or as nothing at all. An expired
+     wait has to be a line with the gesture in it. */
+  for (const name of PROBES) {
+    const text = read(`scripts/${name}.mjs`);
+    assert.doesNotMatch(text, /waitFor(?:Function|Selector|AnimationTime)\([^;]*?\.catch\(\s*\(\s*\)\s*=>\s*\{\s*\}\s*\)/,
+      `${name} discards an expired wait`);
+  }
+  assert.match(read('scripts/nono-gallery.mjs'), /waitOrFail\(/, 'the gallery reports an expired wait with the gesture named');
+});
+
+test('a declared time is never defaulted to a zero', () => {
+  /* A zero handed to Playwright is no timeout at all, so a fallback like
+     `declared(...) ?? 0` turns "the page said nothing" into a wait that never
+     ends. The read fails instead (see scripts/declarations.mjs). */
+  for (const name of PROBES) {
+    const text = read(`scripts/${name}.mjs`);
+    assert.doesNotMatch(text, /declared(?:Soon)?\([^;]*?\)\s*(\?\?|\|\|)\s*0\b/, `${name} substitutes a zero for a declaration`);
+  }
+});
+
+test('a probe that finds fewer things fails instead of passing', () => {
+  /* The floors are what stop "measured nothing" from reading as a pass: the
+     empty loop prints no line and exits 0 without one. Each probe compares what
+     it found against the count a real run gives. */
+  const floors = {
+    contrast: /judged < FLOOR/,
+    luminance: /surveyed < FLOOR/,
+    measure: /rows\.length < FLOOR/,
+    'nono-gallery': /declaredReads < FLOOR\.declarations/,
+  };
+  for (const [name, compared] of Object.entries(floors)) {
+    const text = read(`scripts/${name}.mjs`);
+    assert.match(text, /(const )?FLOOR\b/, `${name} has no floor`);
+    assert.match(text, compared, `${name} does not compare what it found against its floor`);
+    assert.match(text, /process\.exit\((?:failures \? 1 : 0|1)\)/, `${name} does not fail on a shortfall`);
+  }
+  assert.match(read('scripts/measure.mjs'), /if \(!m\)/, 'and a row it could not measure fails instead of being skipped');
+});

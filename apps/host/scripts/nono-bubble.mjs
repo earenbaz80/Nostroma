@@ -52,7 +52,7 @@
 import { chromium } from 'playwright-core';
 import { envVar } from '../server/env-compat.mjs';
 import { requireChromium } from './browser.mjs';
-import { waitForFonts, waitForReady, waitForTextChange } from './waits.mjs';
+import { waitForFonts, waitForReady, waitForTextChange, watchProgress } from './waits.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 const LANGS = ['en', 'es', 'pt', 'fr', 'de', 'ja', 'zh', 'ru', 'ko'];
@@ -268,6 +268,13 @@ if (!(await serverIsUp())) {
   console.error(`nono bubble: no dev server at ${BASE} — start it with npm run dev`);
   process.exit(2);
 }
+
+/* Measured on this machine: this probe prints its lines at the end, so the
+   longest silence is most of a full green run — 70 s of 75 s, measured by
+   timestamping its output. The ceiling is 180 s, with room for a CI runner
+   that is slower; a run that stops moving ends here with the last line it
+   printed instead of waiting forever. */
+watchProgress(180);
 
 const browser = await chromium.launch({ executablePath: requireChromium(), headless: true });
 /** How many texts the rotation showed on each page: the pool is the same pool

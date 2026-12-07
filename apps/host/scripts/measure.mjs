@@ -22,7 +22,7 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { envVar } from '../server/env-compat.mjs';
-import { waitForAttribute, waitForMissing, waitForScreen, waitForStyle } from './waits.mjs';
+import { waitForAttribute, waitForMissing, waitForScreen, waitForStyle, watchProgress } from './waits.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 const MIN = 45;
@@ -34,6 +34,12 @@ if (!executablePath) {
   console.error('No cached Chromium found.');
   process.exit(2);
 }
+
+/* Measured on this machine: the longest this probe goes without a line in a
+   full green run is 1 s, between the sizes. The ceiling is 30 s, with room for a CI
+   runner that is slower; a run that stops moving ends here with the last line
+   it printed instead of waiting forever. */
+watchProgress(30);
 
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 1512, height: 1110 } });
