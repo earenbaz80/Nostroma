@@ -437,7 +437,7 @@ test('a double blink draws its own two lids and pause each time', () => {
  * closes the channels act() opens, restores every global it touched and closes
  * the window, whatever the run does.
  */
-async function withLiveNono(run, { random, api = { node, mount, flush } } = {}) {
+async function withLiveNono(run, { random, api = { node, mount, flush }, before } = {}) {
   const jsdom = await import('jsdom');
   const { JSDOM } = jsdom.default ?? jsdom;
   const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost/' });
@@ -478,7 +478,7 @@ async function withLiveNono(run, { random, api = { node, mount, flush } } = {}) 
 
   /* React's event plugins and the component's own listeners reach for these by
      bare name, and in a Node process they only live on the jsdom window. */
-  const domNames = ['Element', 'Node', 'HTMLElement', 'Event', 'UIEvent', 'MouseEvent', 'FocusEvent', 'KeyboardEvent', 'PointerEvent', 'getComputedStyle'];
+  const domNames = ['Element', 'Node', 'HTMLElement', 'Event', 'UIEvent', 'MouseEvent', 'FocusEvent', 'KeyboardEvent', 'PointerEvent', 'getComputedStyle', 'localStorage'];
   const had = { window: globalThis.window, document: globalThis.document, actEnv: globalThis.IS_REACT_ACT_ENVIRONMENT, random: Math.random };
   const hadDom = {};
   for (const name of domNames) {
@@ -493,10 +493,11 @@ async function withLiveNono(run, { random, api = { node, mount, flush } } = {}) 
 
   let root = null;
   try {
+    if (before) await before({ w, advance });
     root = api.mount(w.document.getElementById('root'));
     const face = () => w.document.querySelector('.nono');
     const render = (props) => api.flush(async () => { root.render(api.node(props)); });
-    await run({ w, advance, render, face });
+    await run({ w, advance, render, face, flush: api.flush });
   } finally {
     if (root) { try { await api.flush(async () => { root.unmount(); }); } catch { /* already gone */ } }
     await new Promise((done) => setTimeout(done, 0));
@@ -1391,6 +1392,46 @@ test('a reset from settings puts the face back at its corner', () => {
   assert.match(source, /export function resetNonoPlace\(\): void \{[\s\S]*?localStorage\.removeItem\(SHIFT_KEY\)[\s\S]*?window\.dispatchEvent\(new Event\(NONO_RESET\)\);/, 'the dialog clears the saved place and tells the face');
   assert.match(source, /window\.addEventListener\(NONO_RESET, back\);/, 'the mounted face listens');
   assert.match(source, /shiftCommitted\.current = \{ x: 0, y: 0 \};/, 'and returns to the corner, not to a fitted place');
+});
+
+test('a reset returns the face to the corner and reads the side it landed on', async () => {
+  await withLiveNono(async ({ w, advance, render, face, flush }) => {
+    await render({});
+    const root = face();
+    const button = w.document.querySelector('.nono__face');
+    let faceLeft = 0;
+    button.getBoundingClientRect = () => ({
+      left: faceLeft, top: 0, width: 40, height: 40, right: faceLeft + 40, bottom: 40, x: faceLeft, y: 0, toJSON() {},
+    });
+
+    assert.equal(root.dataset.side, 'left', 'the mounted face starts left of the chat, from its own geometry');
+    assert.notEqual(root.style.transform, 'translate(0px, calc(-50% + 0px))', 'the saved place is away from the corner');
+    assert.match(root.style.transform, /12px/, 'and keeps the saved vertical place');
+
+    /* The reset returns the face to the right-hand corner. jsdom lays nothing
+       out, so the place it would land is given to the same reader the browser
+       uses after the commit; a reset that only clears the shift leaves the side
+       left here, and one that reads before the new place would too. */
+    await flush(() => { w.dispatchEvent(new w.Event('nostroma:nono:reset')); });
+    faceLeft = 600;
+    await advance(1);
+
+    assert.equal(root.dataset.side, 'right', 'the reset read the side of the place it landed on');
+    assert.match(root.getAttribute('style'), /translate\(0px, calc\(-50% \+ 0px\)\)/, 'and the saved shift is back at zero');
+  }, {
+    before: ({ w }) => {
+      const host = w.document.getElementById('root');
+      const column = w.document.createElement('div');
+      column.className = 'chatcol';
+      const chat = w.document.createElement('div');
+      chat.className = 'chat';
+      chat.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 800, right: 600, bottom: 800, x: 0, y: 0, toJSON() {} });
+      column.append(chat);
+      host.replaceWith(column);
+      column.append(host);
+      w.localStorage.setItem('nostroma.nono.shift.v1', JSON.stringify({ x: -40, y: 12 }));
+    },
+  });
 });
 
 test('the sweep and the nod let go when their count falls, a helper ends or the chat changes', async () => {

@@ -957,11 +957,13 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
 
   /* Settings → Nono settings can put the face back. The dialog clears the saved
      place and sends this event; the face returns to its own corner without a
-     reload, and the next fit or drag starts from there. */
+     reload, and the next fit or drag starts from there. The side is read from
+     where the face lands, so it waits for the new place the way fitToChat does. */
   useEffect(() => {
     const back = () => {
       shiftCommitted.current = { x: 0, y: 0 };
       setShift({ x: 0, y: 0 });
+      later(() => readSide(), 0);
     };
     window.addEventListener(NONO_RESET, back);
     return () => window.removeEventListener(NONO_RESET, back);
