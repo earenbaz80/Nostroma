@@ -386,6 +386,70 @@
   }
 }
 
+/* A search runs: the pair sweeps across the page once, left to right, and comes
+   back — the gesture follows the results, not a loop. The catalogue keeps the
+   attribute for good, so its tile plays the sweep only when pointed at or
+   tapped, as the read's does. Under less motion the sweep stops; the search is
+   still said by the mood and the tip. */
+.nono[data-scan] .nono__eyes { animation: nono-scan var(--ns-t-choreo) var(--ns-ease) 1; }
+.nono-settings__expression .nono[data-scan] .nono__eyes { animation: none; }
+.nono-settings__expression:hover .nono[data-scan] .nono__eyes,
+.nono-settings__expression[data-look] .nono[data-scan] .nono__eyes {
+  animation: nono-scan var(--ns-t-choreo) var(--ns-ease) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nono-settings__expression:hover .nono[data-scan] .nono__eyes,
+  .nono-settings__expression[data-look] .nono[data-scan] .nono__eyes { animation: none; }
+  /* Settings → Motion → Full is the person's own answer, and it wins over the
+     system's: the moment plays again, at the token's drawn length. */
+  :root[data-motion='full'] .nono-settings__expression:hover .nono[data-scan] .nono__eyes,
+  :root[data-motion='full'] .nono-settings__expression[data-look] .nono[data-scan] .nono__eyes {
+    animation: nono-scan var(--ns-t-choreo) var(--ns-ease) 1;
+  }
+  :root:not([data-motion='full']) .nono[data-scan] .nono__eyes { animation: none; }
+}
+
+[data-motion='reduced'] .nono[data-scan] .nono__eyes,
+[data-motion='reduced'] .nono-settings__expression:hover .nono[data-scan] .nono__eyes,
+[data-motion='reduced'] .nono-settings__expression[data-look] .nono[data-scan] .nono__eyes { animation: none; }
+
+@keyframes nono-scan {
+  0%, 100% { transform: none; }
+  35% { transform: translateX(-3px); }
+  70% { transform: translateX(3px); }
+}
+
+/* A helper starts working: the pair nods twice, once for each hand that joined,
+   and comes back to the pose the chat is in. It is one gesture, like the read,
+   and the catalogue asks for it the same way. */
+.nono[data-helper] .nono__eyes { animation: nono-helper var(--ns-t-choreo) var(--ns-ease) 1; }
+.nono-settings__expression .nono[data-helper] .nono__eyes { animation: none; }
+.nono-settings__expression:hover .nono[data-helper] .nono__eyes,
+.nono-settings__expression[data-look] .nono[data-helper] .nono__eyes {
+  animation: nono-helper var(--ns-t-choreo) var(--ns-ease) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nono-settings__expression:hover .nono[data-helper] .nono__eyes,
+  .nono-settings__expression[data-look] .nono[data-helper] .nono__eyes { animation: none; }
+  :root[data-motion='full'] .nono-settings__expression:hover .nono[data-helper] .nono__eyes,
+  :root[data-motion='full'] .nono-settings__expression[data-look] .nono[data-helper] .nono__eyes {
+    animation: nono-helper var(--ns-t-choreo) var(--ns-ease) 1;
+  }
+  :root:not([data-motion='full']) .nono[data-helper] .nono__eyes { animation: none; }
+}
+
+[data-motion='reduced'] .nono[data-helper] .nono__eyes,
+[data-motion='reduced'] .nono-settings__expression:hover .nono[data-helper] .nono__eyes,
+[data-motion='reduced'] .nono-settings__expression[data-look] .nono[data-helper] .nono__eyes { animation: none; }
+
+@keyframes nono-helper {
+  0%, 40%, 100% { transform: none; }
+  15%, 55% { transform: translateY(2px); }
+  30%, 70% { transform: translateY(-1px); }
+}
+
 /* The pointer is on it, or the tip is open: the two eyes turn into two
    triangles pointing up — the ^^ the words use — in the sky blue, so a smile
    is a shape and not only a squint. The triangle is the eye's clip, not a

@@ -4,6 +4,7 @@ import { useStore } from '../lib/store';
 import { useSandboxAlert } from '../lib/sandbox-alerts';
 import { useNonoPrefs } from '../lib/nono-prefs';
 import { useQueue } from '../lib/plan';
+import { runningAgents } from '../lib/agents';
 import { Icon } from './ui';
 
 /**
@@ -500,6 +501,16 @@ export function checkSteps(message: { streaming?: boolean; tools?: { scope: stri
   return shells.some((tool) => tool.state === 'running') ? 1 : 0;
 }
 
+/** The tools whose work is a search: the pair sweeps the page once when one
+ *  runs. A call that is only being written, or that was refused, is not the
+ *  search yet; the count rises with each one that did run, so the gesture is
+ *  asked again by the next search and not by a re-render. */
+const SEARCH_TOOLS = new Set(['glob', 'grep', 'web_search']);
+export function searchSteps(message: { tools?: { name: string; state: string }[] } | undefined | null): number {
+  return message?.tools?.filter((tool) => SEARCH_TOOLS.has(tool.name)
+    && tool.state !== 'proposed' && tool.state !== 'denied').length ?? 0;
+}
+
 /**
  * How long the pair lifts its look to the card that just appeared: one breath,
  * the length of a control change, and then the waiting pose holds. The gesture
@@ -654,6 +665,10 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   /* The read turn the face is drawing: the attribute is on while it lasts, and
      it comes down by itself, so the next file asks again. */
   const [readTurn, setReadTurn] = useState(false);
+  /* The search turn and the helper turn, drawn the same way: the attribute is
+     on while the gesture lasts and comes down by itself. */
+  const [scanTurn, setScanTurn] = useState(false);
+  const [helperTurn, setHelperTurn] = useState(false);
   const [near, setNear] = useState(false);
   /* The pointer is on the bubble and the keyboard is on the face or in the bubble:
      while either is true the tip's countdown holds, because the person is reading. */
@@ -679,6 +694,8 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const lastIdleAt = useRef(0);
   /* The read turn's own timer, so a new file restarts what the last one left. */
   const readClock = useRef<number | null>(null);
+  const scanClock = useRef<number | null>(null);
+  const helperClock = useRef<number | null>(null);
   const face = useRef<HTMLButtonElement>(null);
   const drag = useRef<Drag | null>(null);
   const dragged = useRef(false);
@@ -740,6 +757,10 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      the reply has no error of its own when only one step went wrong. */
   const toolFault = useStore((s) => toolWentWrong(s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)));
   const checkFault = useStore((s) => checkFailed(s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)));
+  /* A search that ran, and the helpers at work: the face sweeps once for the
+     first and nods twice for the second, each on its own rise. */
+  const searches = useStore((s) => searchSteps(s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)));
+  const helpers = useStore((s) => runningAgents(s.sessions.find((x) => x.id === s.activeSession)?.agents ?? []));
   const queued = useQueue(activeSession).length > 0;
   const sandbox = useSandboxAlert();
   /* The files the answer left behind, counted once it is no longer being
@@ -864,6 +885,66 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       if (readClock.current) { window.clearTimeout(readClock.current); readClock.current = null; }
     };
   }, [read]);
+
+  /* A search ran, and helpers started: each is one gesture, not a state. The
+     count that rises asks for it; a chat that loads with old searches or helpers
+     already there does not, because the first value only sets the mark. */
+  const searchesMark = useRef(searches);
+  const searchesSession = useRef(activeSession);
+  useEffect(() => {
+    const rose = searches > searchesMark.current;
+    const switched = activeSession !== searchesSession.current;
+    searchesMark.current = searches;
+    searchesSession.current = activeSession;
+    if (!live.current) {
+      if (scanClock.current) { window.clearTimeout(scanClock.current); scanClock.current = null; }
+      return;
+    }
+    /* The count went down, or the chat changed, inside the turn: the sweep this
+       face started belongs to the old rise, so it is taken back rather than left
+       running with no timer to end it. */
+    if (!rose || switched) {
+      if (scanClock.current) { window.clearTimeout(scanClock.current); scanClock.current = null; }
+      setScanTurn(false);
+      return;
+    }
+    setScanTurn(true);
+    if (scanClock.current) window.clearTimeout(scanClock.current);
+    scanClock.current = later(() => {
+      scanClock.current = null;
+      if (live.current) setScanTurn(false);
+    }, READ_TURN);
+    return () => {
+      if (scanClock.current) { window.clearTimeout(scanClock.current); scanClock.current = null; }
+    };
+  }, [searches, activeSession]);
+  const helpersMark = useRef(helpers);
+  const helpersSession = useRef(activeSession);
+  useEffect(() => {
+    const rose = helpers > helpersMark.current;
+    const switched = activeSession !== helpersSession.current;
+    helpersMark.current = helpers;
+    helpersSession.current = activeSession;
+    if (!live.current) {
+      if (helperClock.current) { window.clearTimeout(helperClock.current); helperClock.current = null; }
+      return;
+    }
+    /* A helper that finished, or another chat, is not the rise this nod answers. */
+    if (!rose || switched) {
+      if (helperClock.current) { window.clearTimeout(helperClock.current); helperClock.current = null; }
+      setHelperTurn(false);
+      return;
+    }
+    setHelperTurn(true);
+    if (helperClock.current) window.clearTimeout(helperClock.current);
+    helperClock.current = later(() => {
+      helperClock.current = null;
+      if (live.current) setHelperTurn(false);
+    }, READ_TURN);
+    return () => {
+      if (helperClock.current) { window.clearTimeout(helperClock.current); helperClock.current = null; }
+    };
+  }, [helpers, activeSession]);
 
   useEffect(() => {
     live.current = true;
@@ -1410,6 +1491,8 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     data-asleep={asleep || undefined}
     data-wink={wink || undefined}
     data-read={readTurn || undefined}
+    data-scan={scanTurn || undefined}
+    data-helper={helperTurn || undefined}
     data-typing={writing || undefined}
     data-check={check || undefined}
     data-offer={!shown && cue?.action ? true : undefined}
