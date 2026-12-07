@@ -36,7 +36,8 @@ import { chromium } from 'playwright-core';
 import { envVar } from '../server/env-compat.mjs';
 import { requireChromium } from './browser.mjs';
 import { installColour } from './colour.mjs';
-import { waitForAnimationTime } from './waits.mjs';
+import { waitForAnimationTime, watchProgress } from './waits.mjs';
+import { longestDeclared, requireDeclaration } from './declarations.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 const VIEWPORT = { width: 1180, height: 1000 };
@@ -54,7 +55,7 @@ const fail = (message) => failures.push(message);
  * three times (once, again while its breath runs, and once more to time it),
  * and the wink and read tiles are tapped once each.
  */
-const FLOOR = { tiles: TILES, taps: ANIMATED.length * 3 + 2 };
+const FLOOR = { tiles: TILES, taps: ANIMATED.length * 3 + 2, declarations: 7 };
 let tilesRead = 0;
 let taps = 0;
 const short = (error) => (error instanceof Error ? error.message.split('\n')[0] : String(error));
@@ -95,7 +96,7 @@ function readTiles(page) {
   }));
 }
 
-/** Whether the dev server answers at all: with none, there is nothing to measure. */
+/** Whether a server answers at all: with none, there is nothing to measure. */
 async function serverIsUp() {
   try {
     await fetch(BASE, { method: 'HEAD', signal: AbortSignal.timeout(3000) });
@@ -111,7 +112,11 @@ async function openCatalogue(page) {
   // `Reading & focus` is the only non-wide control in that fold with a button,
   // and its label is translated in the nine languages.
   const opener = page.locator('#settings-panel-Appearance details:has(.settings-subgroup) .field__control:not(.field__control--wide) button.st-btn');
-  await opener.first().waitFor();
+  /* A ceiling for the app to paint its settings row, not a measurement of the
+     page's pace: the row is still waited for as a condition. The default 30 s
+     ran out opening the catalogue in the sixth page of a loaded browser, which
+     failed a run that measured nothing wrong. */
+  await opener.first().waitFor({ timeout: 60000 });
   const openers = await opener.count();
   if (openers !== 1) throw new Error(`the Nono settings row has ${openers} openers, not 1`);
   await opener.click();
@@ -238,12 +243,11 @@ function watchWink(locator) {
   });
 }
 
-/** A failure the probe cannot read past, told apart from a finding it reports. */
-function unmeasurable(message) {
-  const error = new Error(message);
-  error.unmeasurable = true;
-  return error;
-}
+/** The frames a declaration is given to appear before it counts as missing. */
+const DECLARATION_FRAMES = 5;
+/** Every declaration read once this run, by selector and property, for the log. */
+const declarations = new Map();
+let declaredReads = 0;
 
 /**
  * How long the page says an element's own animation or transition lasts, in ms:
@@ -252,28 +256,28 @@ function unmeasurable(message) {
  * probe guessing how fast the page is, which is what the gate in
  * tests/probe-waits.test.mjs watches for.
  *
- * It fails instead of returning a zero. Playwright reads a zero timeout as no
- * limit at all, so a selector that matches nothing, or a still moment used as
- * a bound, turned every wait built on it into a wait forever — with the run
- * hanging and no line saying which declaration was missing.
+ * The read is retried over a few frames, both page-paced: a declaration can
+ * appear a frame after the gesture that sets it (`declaredSoon` is that first
+ * read), and a busy frame can put it a frame later still. After that it is a
+ * failure, never a zero: Playwright reads a zero timeout as no limit, so a wait
+ * built on it would never end, with nothing saying which read came back empty.
  */
 async function declared(page, selector, property = 'animationDuration') {
-  const read = await page.evaluate(({ selector, property }) => {
-    const element = document.querySelector(selector);
-    if (!element) return null;
-    const times = getComputedStyle(element)[property].split(',');
-    return {
-      raw: times.map((one) => one.trim()).join(', '),
-      longest: times.reduce((most, one) => {
-        const time = one.trim();
-        const value = parseFloat(time) || 0;
-        return Math.max(most, /ms$/.test(time) ? value : value * 1000);
-      }, 0),
-    };
-  }, { selector, property });
-  if (!read) throw unmeasurable(`nothing matches \`${selector}\`, so the ${property} to wait on could not be read`);
-  if (!read.longest) throw unmeasurable(`\`${selector}\` declares ${property} ${read.raw ? `\`${read.raw}\`` : 'nothing'}: a wait on it would have no end (a 0 ms timeout means no limit to Playwright)`);
-  return read.longest;
+  let raw = null;
+  for (let frame = 0; frame < DECLARATION_FRAMES; frame += 1) {
+    raw = await page.evaluate(({ selector, property }) => {
+      const element = document.querySelector(selector);
+      return element ? getComputedStyle(element)[property] : null;
+    }, { selector, property });
+    if (raw !== null && longestDeclared(raw)) break;
+    if (frame + 1 < DECLARATION_FRAMES) {
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(true))));
+    }
+  }
+  const longest = requireDeclaration({ selector, property, raw });
+  declaredReads += 1;
+  declarations.set(`${selector} · ${property}`, longest);
+  return longest;
 }
 
 /**
@@ -283,6 +287,22 @@ async function declared(page, selector, property = 'animationDuration') {
 async function declaredSoon(page, selector, property = 'animationDuration') {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
   return declared(page, selector, property);
+}
+
+/**
+ * A wait whose expiry is a finding, not a silence: `what` names the gesture and
+ * the time it was given from the page. Discarding the rejection was how a wait
+ * that never came read as one that did; the reading after this call still runs,
+ * so the log says what the page did instead of only what it did not.
+ */
+async function waitOrFail(what, wait) {
+  try {
+    await wait;
+    return true;
+  } catch {
+    fail(`did not come: ${what}`);
+    return false;
+  }
 }
 
 /**
@@ -756,8 +776,21 @@ async function pointMoods(page, moved, state = 'under the pointer') {
   }
 }
 
+/* Measured on this machine: the longest this probe goes without a line in a
+   full green run is 8 s, in the shapes pass while the pointer moves tile to tile. The ceiling is 45 s, with room for a CI
+   runner that is slower; a run that stops moving ends here with the last line
+   it printed instead of waiting forever. */
+watchProgress(45);
+
 if (!(await serverIsUp())) {
-  console.log(`nono gallery: no dev server at ${BASE} — start it with \`npm run dev\` (this is not a catalogue failure, so nothing is reported as one)`);
+  /* A URL the caller named is a promise someone made. Nothing there is this
+     run's failure; only the built-in default can mean that no dev server was
+     started, which is not a catalogue failure. */
+  if (process.env.NOSTROMA_URL) {
+    console.log(`nono gallery: NOSTROMA_URL is ${BASE}, and nothing answers there`);
+    process.exit(1);
+  }
+  console.log(`nono gallery: no server at ${BASE} — start it with \`npm run dev\`, or point NOSTROMA_URL at one (this is not a catalogue failure, so nothing is reported as one)`);
   process.exit(2);
 }
 
@@ -798,7 +831,7 @@ try {
       /* The bound is the wink's own declared time, read with the pointer on the
          tile: the declaration says how long the moment lasts. */
       const winkMs = await declared(page, '.nono-settings__expression:has(.nono[data-wink]) .nono__eye:last-child');
-      await page.waitForFunction(() => window.__nonoWink?.shut !== null, null, { timeout: winkMs * 4 }).catch(() => {});
+      await waitOrFail(`the wink tile's shut pose, within ${Math.round(winkMs * 4)} ms of its declared wink`, page.waitForFunction(() => window.__nonoWink?.shut !== null, null, { timeout: winkMs * 4 }));
       const played = await tile.evaluate((figure) => {
         const style = getComputedStyle(figure.querySelector('.nono__eye:last-child'));
         const wink = window.__nonoWink ?? {};
@@ -859,10 +892,10 @@ try {
       });
       await tile.hover();
       const readMs = await declared(page, '.nono-settings__expression:has(.nono[data-read]) .nono__eyes');
-      await page.waitForFunction(() => {
+      await waitOrFail(`the read tile's turn, within ${Math.round(readMs * 2)} ms of its declared read`, page.waitForFunction(() => {
         const eyes = document.querySelector('.nono-settings__expression:has(.nono[data-read]) .nono__eyes');
         return !!eyes && getComputedStyle(eyes).animationName === 'nono-read' && window.__nonoRead?.moving !== 'none';
-      }, null, { timeout: readMs * 2 }).catch(() => {});
+      }, null, { timeout: readMs * 2 }));
       const played = await tile.evaluate((figure) => {
         const style = getComputedStyle(figure.querySelector('.nono__eyes'));
         return { name: style.animationName, count: style.animationIterationCount, moving: window.__nonoRead?.moving ?? style.transform };
@@ -894,7 +927,7 @@ try {
       const rest = await tile.evaluate((figure) => getComputedStyle(figure.querySelector('.nono__eye:last-child')).animationName);
       await tile.hover();
       const typeMs = await declared(page, '.nono-settings__expression:has(.nono[data-typing]) .nono__eye:last-child');
-      await page.waitForFunction(() => getComputedStyle(document.querySelector('.nono-settings__expression:has(.nono[data-typing]) .nono__eye:last-child')).animationName === 'nono-type', null, { timeout: typeMs * 2 }).catch(() => {});
+      await waitOrFail(`the writing tile's tick, within ${Math.round(typeMs * 2)} ms of its declared loop`, page.waitForFunction(() => getComputedStyle(document.querySelector('.nono-settings__expression:has(.nono[data-typing]) .nono__eye:last-child')).animationName === 'nono-type', null, { timeout: typeMs * 2 }));
       const played = await tile.evaluate((figure) => {
         const style = getComputedStyle(figure.querySelector('.nono__eye:last-child'));
         return { name: style.animationName, count: style.animationIterationCount };
@@ -1106,7 +1139,7 @@ try {
     await watchLook(touch.locator(TILE).nth(index));
     await touch.locator(TILE).nth(index).tap();
     taps += 1;
-    await touch.waitForFunction((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index).catch(() => {});
+    await waitOrFail(`the tap's look, on the tile ${index} it was asked of`, touch.waitForFunction((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index));
     const looked = await readTiles(touch);
     const moving = looked[index].moving;
     if (!moving.length) fail(`a tap does not make "${mood}" look once`);
@@ -1155,11 +1188,11 @@ try {
        one full loop from the second tap, not end with the first one. */
     await touch.locator(TILE).nth(index).tap();
     taps += 1;
-    await touch.waitForFunction((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index).catch(() => {});
+    await waitOrFail(`the tap's look, on the tile ${index} it was asked of`, touch.waitForFunction((at) => document.querySelectorAll('.nono-settings__expression')[at]?.hasAttribute('data-look'), index));
     /* The second tap has to land while the first breath runs, so the wait is
        the breath's own clock: the running gesture reaches half of the longest
        loop its tile declares, which is the point a constant used to guess at. */
-    await waitForAnimationTime(touch, TILE, Math.max(400, Math.ceil(slowest) / 2), { index }).catch(() => {});
+    await waitOrFail(`the re-armed breath to reach half of its ${Math.ceil(slowest)} ms loop`, waitForAnimationTime(touch, TILE, Math.max(400, Math.ceil(slowest) / 2), { index }));
     /* The re-armed breath is timed the same way: a fresh record, the second
        tap's own moment as the start, and the removal of `data-look` as its
        end, so the check measures the timer and not its own round trip. */
@@ -1219,7 +1252,7 @@ try {
        declaration is then read from the record, not from what is left on the
        tile after the tap's look is over. */
     const winkMs = await declaredSoon(touch, '.nono-settings__expression:has(.nono[data-wink]) .nono__eye:last-child');
-    await touch.waitForFunction(() => window.__nonoWink?.started === true, null, { timeout: winkMs * 4 }).catch(() => {});
+    await waitOrFail(`the tap's wink to start, within ${Math.round(winkMs * 4)} ms of its declared wink`, touch.waitForFunction(() => window.__nonoWink?.started === true, null, { timeout: winkMs * 4 }));
     /* `data-look` is read in the same frame as the wink: read after the pose
        arrived, the look's 2060 ms could already be over on a slow frame, and
        the tap was reported as one that asked for nothing. */
@@ -1284,10 +1317,10 @@ try {
     await tile.tap();
     taps += 1;
     const readMs = await declaredSoon(touch, '.nono-settings__expression:has(.nono[data-read]) .nono__eyes');
-    await touch.waitForFunction(() => {
+    await waitOrFail(`the tap's read turn, within ${Math.round(readMs * 2)} ms of its declared read`, touch.waitForFunction(() => {
       const eyes = document.querySelector('.nono-settings__expression:has(.nono[data-read]) .nono__eyes');
       return !!eyes && getComputedStyle(eyes).animationName === 'nono-read' && window.__nonoRead?.moving !== 'none';
-    }, null, { timeout: readMs * 2 }).catch(() => {});
+    }, null, { timeout: readMs * 2 }));
     const tapped = await tile.evaluate((figure) => {
       const style = getComputedStyle(figure.querySelector('.nono__eyes'));
       return { look: window.__nonoRead?.look ?? figure.hasAttribute('data-look'), name: style.animationName, count: style.animationIterationCount, moving: window.__nonoRead?.moving ?? style.transform };
@@ -1323,6 +1356,15 @@ await browser.close();
    ends with nothing to complain about: the floors say so. */
 if (tilesRead < FLOOR.tiles) fail(`the catalogue was read with ${tilesRead} tiles in all, not the ${FLOOR.tiles} a real run gives`);
 if (taps < FLOOR.taps) fail(`only ${taps} taps were measured of the ${FLOOR.taps} a real run makes`);
+/* A section that skips because its selector is gone leaves fewer declarations
+   read and no finding of its own: the floor is what says so. */
+if (declaredReads < FLOOR.declarations) fail(`only ${declaredReads} declarations were read of the ${FLOOR.declarations} a real run reads`);
+/* Every time read, once: a change of pace in the sheet is visible in the log
+   before it fails a wait, and the run says what it waited on. */
+if (declarations.size) {
+  const read = [...declarations].map(([what, ms]) => `${what} ${Math.round(ms)} ms`).join('; ');
+  console.log(`nono gallery: declarations read — ${read}`);
+}
 
 if (failures.length) {
   console.log(`nono gallery: ${failures.length} failure(s)`);
