@@ -40,8 +40,9 @@ const WINDOWS = [
   { width: 390, height: 700 },
   { width: 320, height: 420 },
 ];
-/** The tips' rotation, the context almost full, and the files an answer changed. */
-const STATES = ['pool', 'tight', 'cue'];
+/** The tips' rotation, the context almost full, the files an answer changed, and
+ *  a failed check, which is the one cue with three buttons beside the close. */
+const STATES = ['pool', 'tight', 'cue', 'checks'];
 const MAX_LINES = 3;
 /** Enough clicks to see every tip once and meet the first one again. */
 const CLICKS = 16;
@@ -82,6 +83,16 @@ const read = () => {
   const textBox = span.getBoundingClientRect();
   const actionBox = act?.getBoundingClientRect() ?? null;
   const closeBox = close?.getBoundingClientRect() ?? null;
+  /* A button squeezed by its neighbours breaks its label into one word a line:
+     the box still fits, so no other measure sees it. The text's own line boxes
+     do — one rectangle per line it was wrapped onto. */
+  const wrappedActions = [...tip.querySelectorAll('.nono__act, .nono__later')]
+    .filter((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return [...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0).length > 1;
+    })
+    .map((el) => el.textContent.trim());
   const inside = (inner, outer) => !!inner && inner.left >= outer.left - 0.5 && inner.top >= outer.top - 0.5 && inner.right <= outer.right + 0.5 && inner.bottom <= outer.bottom + 0.5;
   let clipped = false;
   for (let el = tip.parentElement; el; el = el.parentElement) {
@@ -105,6 +116,7 @@ const read = () => {
     actionInside: actionBox ? inside(actionBox, box) : null,
     actionOverflows: act ? act.scrollWidth > act.clientWidth + 1 : null,
     closeInside: closeBox ? inside(closeBox, box) : null,
+    wrappedActions,
   };
 };
 
@@ -118,6 +130,7 @@ function judge(got, where, state) {
   if (got.actionInside === false) fail(where, `the action “${got.label}” is not fully inside the bubble`);
   if (got.actionOverflows) fail(where, `the action “${got.label}” has its label cut`);
   if (got.closeInside === false) fail(where, 'the close button is not fully inside the bubble');
+  for (const label of got.wrappedActions) fail(where, `the button “${label}” broke its words onto more than one line`);
   if (state === 'cue' && !got.label) fail(where, 'the cue about changed files has no action button');
   if (!got.aboveFace) fail(where, `the bubble holding “${got.text}” covers the face`);
 }
