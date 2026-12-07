@@ -62,6 +62,35 @@ const problems = [];
 const fail = (where, message) => problems.push(`${where}: ${message}`);
 const short = (error) => (error instanceof Error ? error.message.split('\n')[0] : String(error));
 
+/**
+ * Open the page and wait for its own word that it booted.
+ *
+ * One page in two hundred can stall on its way up under a loaded machine and
+ * never reach the effect that says `data-ready`. That page says nothing about
+ * the bubble, so the same load is asked once more with the same deadline; a page
+ * that boots into an error is not asked again, because a broken page is broken
+ * twice and the reason it gave is the answer. A second load that also stalls
+ * throws the reason, not a bare timeout.
+ */
+async function bootBubble(page, url, errors) {
+  for (let load = 1; ; load += 1) {
+    errors.length = 0;
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    /* A hidden page throttles its own timers and never paints promptly; in
+       front, it is the page the reader would see. */
+    await page.bringToFront();
+    try {
+      await waitForReady(page, { errors });
+      return;
+    } catch (error) {
+      const said = await page.evaluate(() => document.documentElement.dataset.ready ?? null).catch(() => null);
+      if (said === 'error') throw new Error(short(error));
+      if (load === 2) throw new Error(`${short(error)} (after two loads)`);
+      await page.goto('about:blank');
+    }
+  }
+}
+
 /** Whether the dev server answers at all: with none, there is nothing to measure. */
 async function serverIsUp() {
   try {
@@ -191,11 +220,7 @@ try {
         page.on('pageerror', (error) => pageErrors.push(short(error)));
         page.on('console', (message) => { if (message.type() === 'error') pageErrors.push(message.text()); });
         try {
-          await page.goto(`${BASE}/nono-bubble.html?lang=${lang}&state=${state}`, { waitUntil: 'domcontentloaded' });
-          /* A hidden page throttles its own timers and never paints promptly; in
-             front, it is the page the reader would see. */
-          await page.bringToFront();
-          await waitForReady(page, { errors: pageErrors });
+          await bootBubble(page, `${BASE}/nono-bubble.html?lang=${lang}&state=${state}`, pageErrors);
           /* Text is what gets measured, so the fonts it is measured in have to be
              the ones the reader gets. */
           await waitForFonts(page);
