@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, writesFiles, searchSteps, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, checkCommand } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, writesFiles, searchSteps, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, checkCommand } from './src/components/Nono.tsx';",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
@@ -71,7 +71,7 @@ const entry = [
   "export const mark = markFor;",
   "export { writesFiles };",
   "export const situation = situationalTip;",
-  "export { repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, checkCommand };",
+  "export { repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, checkCommand };",
 ].join('\n');
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
    here, so its neighbours are stubbed; ChatToolbar itself is the real one. */
@@ -111,7 +111,7 @@ export function setTestGit(next) { git = next; }
 let pkg = null;
 export const workspaceText = async () => typeof pkg === 'function' ? await pkg() : pkg;
 export function setTestPkg(next) { pkg = next; }
-let state = { activeSession: null, sessions: [] };
+let state = { activeSession: null, sessions: [], agentAsks: {} };
 export function getState() { return state; }
 const listeners = new Set();
 const subscribe = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
@@ -155,7 +155,7 @@ const momentsBundle = await build({
 const momentsFile = join(dir, 'nono-moments.cjs');
 writeFileSync(momentsFile, momentsBundle.outputFiles[0].text);
 const moments = createRequire(import.meta.url)(momentsFile);
-const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, checkCommand } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, checkCommand } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -1627,6 +1627,13 @@ test('a question in another chat is found, and this chat is left out', () => {
   assert.equal(waitingElsewhere([{ id: 'a', messages: [{ tools: [{ state: 'proposed' }] }] }, waiting], 'a'), 'b', 'the chat on screen answers its own card here');
   assert.equal(waitingElsewhere([working], 'a'), null);
   assert.equal(waitingElsewhere(undefined, 'a'), null);
+  /* A helper's question waits too, and it is not in the message's tools. */
+  const asked = { id: 'd', messages: [{ tools: [] }] };
+  assert.equal(waitingElsewhere([asked], 'a', { d: [{ callId: 'call-1' }] }), 'd');
+  assert.equal(waitingElsewhere([asked], 'a', { d: [] }), null, 'a chat with no question left is not waiting');
+  assert.equal(waitingElsewhere([asked, waiting], 'a', { d: [{ callId: 'call-1' }] }), 'd', 'the first chat in the list speaks for the rest');
+  assert.equal(waitingElsewhere([asked], 'd', { d: [{ callId: 'call-1' }] }), null, 'the chat on screen answers its own question here');
+  assert.equal(waitingElsewhere([asked], 'a', undefined), null);
 });
 
 test('a waiting chat elsewhere comes after this one and before a failed step', () => {
@@ -1737,5 +1744,46 @@ test('coming back to the window says what finished while it was hidden', async (
     await hide('visible');
     const tip = w.document.querySelector('.nono__tip');
     assert.match(tip.textContent, /While you were away: 2 files changed · one step failed/);
+  }, { api: liveApi });
+});
+test('a question a helper left in another chat is said here too', async () => {
+  const asked = [];
+  await withLiveNono(async ({ w, render }) => {
+    const here = { id: 'a', messages: [{ id: 'a1', role: 'assistant', content: '', tools: [], agents: [] }], agents: [] };
+    const busy = { id: 'b', messages: [{ id: 'b1', role: 'assistant', content: '', tools: [], agents: [] }], agents: [] };
+    await moments.act(() => moments.setTestState({
+      activeSession: 'a', sessions: [here, busy], agentAsks: { b: [{ callId: 'call-1', questions: [] }] },
+    }));
+    await render({ onCue: (action, detail) => asked.push({ action, detail }) });
+    const face = w.document.querySelector('.nono__face');
+    await moments.act(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    const tip = w.document.querySelector('.nono__tip');
+    assert.match(tip.textContent, /Another chat is waiting for your answer/, 'a helper question is an answer that waits, like a proposed card');
+    await moments.act(() => { tip.querySelector('.nono__act').dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    assert.deepEqual(asked, [{ action: 'chat', detail: 'b' }], 'and its button opens the chat the helper asked in');
+  }, { api: liveApi });
+});
+test('a proposed card or a helper question in the chat on screen waits for the person', () => {
+  assert.equal(waitsHere([{ tools: [{ state: 'proposed' }] }], undefined), true, 'a proposed card waits, as it always did');
+  assert.equal(waitsHere([{ tools: [{ state: 'running' }] }], undefined), false);
+  assert.equal(waitsHere([{ tools: [] }], [{ callId: 'x' }]), true, 'a helper question waits too');
+  assert.equal(waitsHere([{ tools: [] }], []), false, 'a list with no question left does not wait');
+  assert.equal(waitsHere(undefined, undefined), false);
+  assert.equal(waitsHere([{ tools: [{ state: 'done' }] }, { tools: [{ state: 'proposed' }] }], undefined), true, 'the last message decides');
+  assert.equal(waitsHere([{ tools: [{ state: 'proposed' }] }], [{ callId: 'x' }]), true, 'either reason is enough');
+});
+
+test('a helper question in the chat on screen is said here, and the face asks for it', async () => {
+  await withLiveNono(async ({ w, render }) => {
+    const here = { id: 'a', messages: [{ id: 'a1', role: 'assistant', content: '', tools: [], agents: [] }], agents: [] };
+    await moments.act(() => moments.setTestState({
+      activeSession: 'a', sessions: [here], agentAsks: { a: [{ callId: 'call-1', questions: [] }] },
+    }));
+    await render({});
+    assert.equal(w.document.querySelector('.nono').dataset.mark, 'ask', 'the mark says an answer waits before the bubble opens');
+    const face = w.document.querySelector('.nono__face');
+    await moments.act(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    const tip = w.document.querySelector('.nono__tip');
+    assert.match(tip.textContent, /Nostroma needs your answer/, 'the helper question is the reason for the cue');
   }, { api: liveApi });
 });

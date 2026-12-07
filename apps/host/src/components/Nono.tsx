@@ -133,12 +133,34 @@ export function digestLine(digest: Digest | null): string | null {
   return parts.length ? tr('While you were away: {0}', [parts.join(' · ')]) : null;
 }
 
-/** The chat the person is not looking at that waits for an answer, or null. */
-export function waitingElsewhere(sessions: { id: string; messages: { tools?: { state: string }[] }[] }[] | undefined, activeId: string | null): string | null {
+/**
+ * Whether the chat on screen waits for the person: a proposed card, or a
+ * question a helper left. Neither is answered by waiting, so the face says so
+ * before anything else and the bubble keeps the turn.
+ */
+export function waitsHere(
+  messages: { tools?: { state: string }[] }[] | undefined,
+  asks: { callId: string }[] | undefined,
+): boolean {
+  const last = messages?.at(-1);
+  return !!last?.tools?.some((tool) => tool.state === 'proposed') || (asks?.length ?? 0) > 0;
+}
+
+/**
+ * The chat the person is not looking at that waits for an answer, or null. An
+ * answer is waited for by a proposed card, and by the questions a helper left:
+ * both are things only the person can settle, and neither is visible here.
+ */
+export function waitingElsewhere(
+  sessions: { id: string; messages: { tools?: { state: string }[] }[] }[] | undefined,
+  activeId: string | null,
+  asks?: Record<string, { callId: string }[]> | undefined,
+): string | null {
   for (const session of sessions ?? []) {
     if (session.id === activeId) continue;
     const last = session.messages.at(-1);
     if (last?.tools?.some((tool) => tool.state === 'proposed')) return session.id;
+    if ((asks?.[session.id]?.length ?? 0) > 0) return session.id;
   }
   return null;
 }
@@ -888,16 +910,16 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      holds all of it so `syncCue` can be called from listeners that outlive the
      render that set them; the derived flags are rewritten on every render. */
   const activeSession = useStore((s) => s.activeSession);
-  const waiting = useStore((s) => {
-    const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
-    return !!last?.tools?.some((t) => t.state === 'proposed');
-  });
+  const waiting = useStore((s) => waitsHere(
+    s.sessions.find((x) => x.id === s.activeSession)?.messages,
+    s.activeSession ? s.agentAsks[s.activeSession] : undefined,
+  ));
   /* A tool that failed or was refused, read from the message's own tools because
      the reply has no error of its own when only one step went wrong. */
   const toolFault = useStore((s) => !!lastFault(s.sessions.find((x) => x.id === s.activeSession)?.messages));
   /* A question in another chat holds a run up there, and this chat cannot show
      it: the chat it is in, so the cue can open it. */
-  const otherWaiting = useStore((s) => waitingElsewhere(s.sessions, s.activeSession));
+  const otherWaiting = useStore((s) => waitingElsewhere(s.sessions, s.activeSession, s.agentAsks));
   const checkFault = useStore((s) => checkFailed(s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)));
   /* A search that ran, and the helpers at work: the face sweeps once for the
      first and nods twice for the second, each on its own rise. */
