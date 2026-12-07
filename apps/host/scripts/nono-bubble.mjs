@@ -269,12 +269,12 @@ if (!(await serverIsUp())) {
   process.exit(2);
 }
 
-/* Measured on this machine: this probe prints its lines at the end, so the
-   longest silence is most of a full green run — 70 s of 75 s, measured by
-   timestamping its output. The ceiling is 180 s, with room for a CI runner
-   that is slower; a run that stops moving ends here with the last line it
-   printed instead of waiting forever. */
-watchProgress(180);
+/* Measured on this machine, with the per-window line the run now prints: the
+   longest silence is the first window, 19.9 s from the start, and 17.4–17.8 s
+   between window lines on a 74 s run. The ceiling is 60 s, three times that,
+   with room for a CI runner that is slower; a run that stops moving ends here
+   with the last line it printed instead of waiting forever. */
+watchProgress(60);
 
 const browser = await chromium.launch({ executablePath: requireChromium(), headless: true });
 /** How many texts the rotation showed on each page: the pool is the same pool
@@ -358,6 +358,10 @@ try {
       }
     }
     windows.push({ size, tallest: tallestHere.height, highest: highestHere.top, height: windowSize.height });
+    /* One line per window: the run says where it is, so the watchdog above can
+       tell a slow window from a stopped run instead of hearing nothing until
+       the end. The numbers are the run's own totals so far. */
+    console.log(`nono bubble: ${size} measured — ${measured} bubbles over ${pages} pages so far`);
   }
   for (const windowSize of WINDOWS) await atLeftEdge(windowSize);
 } finally {
