@@ -355,11 +355,11 @@ async function measure(theme, hoverSelector, view, only = null) {
     const trigger = page.locator('#workbench-pane-files [aria-label="Workspace"]');
     if (await trigger.count() && FILE_WORKSPACE) {
       await trigger.click();
-      await page.waitForSelector('[role="option"]', { timeout: 8000 });
+      await page.waitForSelector('[role="option"]');
       const option = page.locator(`[role="option"]:has-text("${FILE_WORKSPACE}")`).first();
       if (await option.count()) {
         await option.click();
-        await page.waitForSelector('#workbench-pane-files .files__row:not(.files__row--dir)', { timeout: 8000 });
+        await page.waitForSelector('#workbench-pane-files .files__row:not(.files__row--dir)');
       }
     }
     const row = page.locator('#workbench-pane-files .files__row:not(.files__row--dir)').first();

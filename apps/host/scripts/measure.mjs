@@ -59,7 +59,7 @@ const measure = async () => {
 
 async function setSize(px) {
   await page.goto(`${BASE}/#/settings`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.st-slider', { timeout: 8000 });
+  await page.waitForSelector('.st-slider');
   // React tracks the previous value of a controlled input, so assigning .value
   // directly is ignored. Go through the native setter, then dispatch.
   await page.evaluate((value) => {
