@@ -91,6 +91,7 @@ const INFINITE_OK = new Set([
   'nono-think', // Nono: the breath while a reply streams
   'nono-oops-breathe', // Nono: the two crosses breathing after a failed reply
   'nono-zzz', // Nono asleep: one z drifts up and out before the next
+  'st-nav-led', // the sidebar icon under the pointer: an LED, only while it is hovered or focused
 ]);
 
 /** Layout properties that must never be transitioned (they thrash layout). */

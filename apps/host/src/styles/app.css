@@ -3362,6 +3362,27 @@ html[data-motion='reduced'] .loop-dots__run {
 .ws__name:hover {
   background: var(--ns-surface-2);
 }
+/* The pointer on a destination or a project lights its icon like an LED: a slow
+   swell and a halo in the icon's own colour, so the accent still shows on the
+   page in front of you. The chevron keeps its own turn; the gear that rides the
+   profile row is a marker, not the destination. The app's own Motion switch
+   stills it too — Full re-enables only what the stylesheet restores for Nono. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .navitem:is(:hover, :focus-visible) > svg:not(.navitem__meta),
+  :root:not([data-motion='reduced']) .ws__name:is(:hover, :focus-visible) > .st-icon:not(.ws__chev) {
+    animation: st-nav-led 1.8s var(--ns-ease-standard) infinite;
+  }
+}
+@keyframes st-nav-led {
+  0%, 100% {
+    opacity: 1;
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  50% {
+    opacity: .55;
+    filter: drop-shadow(0 0 3px color-mix(in srgb, currentColor 55%, transparent));
+  }
+}
 .ws__chev {
   flex: none;
   opacity: 0.5;
