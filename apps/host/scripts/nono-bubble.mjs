@@ -26,6 +26,14 @@
  * (German, three lines) beside the oldest tips, which are three lines too. A
  * fourth line is a warning, not a style choice: the bubble sits above the
  * composer, and every line it gains is a line the conversation loses.
+ *
+ * Every wait here is a condition the page itself reports, never a clock: the
+ * page sets `data-ready` from its own effect once the language's strings are in
+ * and the first paint is committed, and every click is answered when another
+ * text is on screen. Guessing at time instead measured a Spanish page's first
+ * tip in English and then again translated — the same tip twice, so the count
+ * moved between 504 and 506 — and a render that never came ended in a 20 s
+ * timeout with no reason. A page that cannot boot now says why.
  */
 import { chromium } from 'playwright-core';
 import { envVar } from '../server/env-compat.mjs';
@@ -160,6 +168,9 @@ if (!(await serverIsUp())) {
 }
 
 const browser = await chromium.launch({ executablePath: requireChromium(), headless: true });
+/** How many texts the rotation showed on each page: the pool is the same pool
+ *  everywhere, so a page that shows one more measured a tip twice. */
+const rotations = new Map();
 let measured = 0;
 let tallest = { height: 0 };
 let highest = { top: Infinity };
@@ -173,14 +184,35 @@ try {
       for (const state of STATES) {
         const where = `${lang} · ${state} · ${size}`;
         const page = await browser.newPage({ viewport: windowSize });
+        /* What the page said on its way up: a boot that fails names its reason
+           instead of leaving the wait to expire in silence. */
+        const pageErrors = [];
+        page.on('pageerror', (error) => pageErrors.push(short(error)));
+        page.on('console', (message) => { if (message.type() === 'error') pageErrors.push(message.text()); });
         try {
           await page.goto(`${BASE}/nono-bubble.html?lang=${lang}&state=${state}`, { waitUntil: 'domcontentloaded' });
-          await page.waitForSelector('.nono__face', { timeout: 20000 });
-          await page.waitForTimeout(120);
+          /* A hidden page throttles its own timers and never paints promptly; in
+             front, it is the page the reader would see. */
+          await page.bringToFront();
+          await page.waitForFunction(() => {
+            const ready = document.documentElement.dataset.ready;
+            return ready === 'bubble' || ready === 'error';
+          }, null, { timeout: 60000, polling: 100 });
+          const booted = await page.evaluate(() => document.documentElement.dataset.ready);
+          if (booted !== 'bubble') throw new Error(`the page did not boot${pageErrors.length ? `: ${pageErrors.join(' · ')}` : ''}`);
+          /* Text is what gets measured, so the fonts it is measured in have to be
+             the ones the reader gets. */
+          await page.evaluate(() => document.fonts.ready.then(() => true));
           const seen = new Set();
+          let previous = null;
           for (let click = 0; click < (state === 'pool' ? CLICKS : 1); click += 1) {
             await page.locator('.nono__face').click({ force: true });
-            await page.waitForTimeout(60);
+            /* A click is answered when another text is on screen: that is the
+               condition, whether it arrives in 60 ms or in a second. */
+            await page.waitForFunction((before) => {
+              const text = document.querySelector('.nono__tip > span')?.textContent?.trim() ?? null;
+              return !!text && text !== before;
+            }, previous, { timeout: 20000, polling: 100 });
             const got = await page.evaluate(read);
             if (!got) { fail(where, `no bubble after click ${click + 1}`); break; }
             /* A tip says itself once per rotation: the second time a text comes
@@ -189,6 +221,7 @@ try {
               if (seen.has(got.text)) break;
               seen.add(got.text);
             }
+            previous = got.text;
             measured += 1;
             if (got.height > tallest.height) tallest = { height: got.height, where: `${lang} · ${state} · ${size}`, text: got.text };
             if (got.height > tallestHere.height) tallestHere = { height: got.height };
@@ -198,6 +231,7 @@ try {
           }
           if (state === 'pool') {
             if (seen.size < 2) fail(where, 'the tips’ rotation did not advance: only one text came out');
+            rotations.set(where, seen.size);
             if (lang === 'en') tipsSeen = Math.max(tipsSeen, seen.size);
           }
         } catch (error) {
@@ -213,6 +247,13 @@ try {
   await browser.close();
 }
 
+/* A tip counted twice (the page's own English, then the translation) shows up
+   here and nowhere else the check reads: the heights all still fit. */
+const sizes = [...new Set(rotations.values())];
+if (sizes.length > 1) {
+  const examples = [...rotations].filter(([, size]) => size !== sizes[0]).slice(0, 3).map(([where, size]) => `${where} showed ${size}`);
+  fail('the tips’ rotation', `different pages showed ${sizes.join(' and ')} texts (${examples.join(', ')}); it is one pool for all of them`);
+}
 for (const windowSize of windows) {
   console.log(`nono bubble: ${windowSize.size} — tallest ${windowSize.tallest} px, highest top ${windowSize.highest} px of ${windowSize.height}`);
 }
