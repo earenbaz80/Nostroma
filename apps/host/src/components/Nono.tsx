@@ -536,6 +536,15 @@ export function projectAnchor(doc: Pick<Document, 'querySelector'> = document): 
 const SHIFT_KEY = 'nostroma.nono.shift.v1';
 const TIPS_KEY = 'nostroma.nono.tips.v1';
 
+/** The event the Nono settings dialog sends when it wants the face back at the
+ *  edge of the chat: the shift is a place the face keeps, so the one who clears
+ *  it is the one that can also tell the mounted face to forget it. */
+export const NONO_RESET = 'nostroma:nono:reset';
+export function resetNonoPlace(): void {
+  try { localStorage.removeItem(SHIFT_KEY); } catch { /* Private mode: nothing was kept. */ }
+  window.dispatchEvent(new Event(NONO_RESET));
+}
+
 /** A reply is long when it takes more than this many screens, whatever its length in characters. */
 export const LONG_SCREENS = 1.5;
 
@@ -945,6 +954,18 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       if (helperClock.current) { window.clearTimeout(helperClock.current); helperClock.current = null; }
     };
   }, [helpers, activeSession]);
+
+  /* Settings → Nono settings can put the face back. The dialog clears the saved
+     place and sends this event; the face returns to its own corner without a
+     reload, and the next fit or drag starts from there. */
+  useEffect(() => {
+    const back = () => {
+      shiftCommitted.current = { x: 0, y: 0 };
+      setShift({ x: 0, y: 0 });
+    };
+    window.addEventListener(NONO_RESET, back);
+    return () => window.removeEventListener(NONO_RESET, back);
+  }, []);
 
   useEffect(() => {
     live.current = true;

@@ -100,6 +100,10 @@ test('every moment Nono makes is in the catalogue and in the nine languages', ()
     ['A step writes a file: the pair narrows and one eye ticks twice.', 'when it writes'],
     ['Checking', 'the check'],
     ['A shell command runs: the arc around the pair starts with it and fills when the result is in.', 'when it checks'],
+    ['Search', 'the search'],
+    ['A search runs: the pair sweeps across once, left to right.', 'when it searches'],
+    ['Helper', 'the helper'],
+    ['A helper starts working: the pair nods twice.', 'when a helper starts'],
   ]) {
     const id = idOf(text);
     for (const language of LANGUAGES) {
@@ -114,6 +118,26 @@ test('every moment Nono makes is in the catalogue and in the nine languages', ()
   assert.match(dialog, /moment === 'read'/, 'and the read');
   assert.match(dialog, /moment === 'write'/, 'and the writing');
   assert.match(dialog, /moment === 'check'/, 'and the checking arc');
+  assert.match(dialog, /moment === 'scan'/, 'and the search sweep');
+  assert.match(dialog, /moment === 'helper'/, 'and the helper nod');
+});
+
+test('the Nono settings can put the face back at the chat\'s edge', () => {
+  const dialog = src('components/NonoSettings.tsx');
+  assert.match(dialog, /import \{ markFor, resetNonoPlace, type Mood \} from '\.\/Nono';/, 'the dialogue takes the corner\'s reset');
+  assert.match(dialog, /<Btn size="sm" onClick=\{resetNonoPlace\}>\{tr\('Put Nono back'\)\}<\/Btn>/, 'and draws the button');
+  const english = JSON.parse(src('locales/en.json'));
+  for (const [text, why] of [
+    ['Put Nono back', 'the button'],
+    ['Sends Nono back to the edge of the chat when it has been dragged somewhere else.', 'the hint'],
+  ]) {
+    const ids = Object.entries(english).filter(([, value]) => value === text).map(([id]) => id);
+    assert.equal(ids.length, 1, `${why} has one key`);
+    for (const language of LANGUAGES) {
+      const catalog = JSON.parse(src(`locales/${language}.json`));
+      assert.ok(catalog[ids[0]] && catalog[ids[0]] !== '', `${why} is translated in ${language}`);
+    }
+  }
 });
 
 test('the two faces with something beside them draw the corner\'s own mark', () => {
@@ -124,7 +148,7 @@ test('the two faces with something beside them draw the corner\'s own mark', () 
      draw nothing — a reader scanning the grid is not told that every face has a
      bubble. scripts/nono-gallery.mjs measures the two in the browser. */
   const dialog = src('components/NonoSettings.tsx');
-  assert.match(dialog, /import \{ markFor, type Mood \} from '\.\/Nono';/, 'the dialogue takes the corner\'s rule');
+  assert.match(dialog, /import \{ markFor, resetNonoPlace, type Mood \} from '\.\/Nono';/, 'the dialogue takes the corner\'s rule');
   assert.match(dialog, /mark=\{markFor\(\{ waiting: mood === 'waiting', open: false, offer: false \}\)\}/, 'the face that waits is the one that asks');
   assert.match(dialog, /<NonoPreview mood="idle" offer mark=\{markFor\(\{ waiting: false, open: false, offer: true \}\)\}\/>/, 'and the offer is the one with words');
   assert.equal([...dialog.matchAll(/\bmark=\{markFor\(/g)].length, 2, 'only those two carry a mark');

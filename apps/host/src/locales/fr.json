@@ -3732,5 +3732,10 @@
   "s9396": "Vérification",
   "s9397": "Une commande shell s’exécute. L’arc autour de la paire commence avec elle et se remplit quand le résultat arrive.",
   "s9398": "Fichiers\u00a0: {0} · +{1} −{2}",
-  "s9399": "Le halo et l’ampoule quand Nono a un conseil ou une question."
+  "s9399": "Le halo et l’ampoule quand Nono a un conseil ou une question.",
+  "s9400": "Remettre Nono en place",
+  "s9401": "Ramène Nono au bord de la conversation lorsqu’il a été déplacé ailleurs.",
+  "s9402": "Recherche",
+  "s9403": "Une recherche s’exécute : la paire balaie une fois, de gauche à droite.",
+  "s9405": "Un assistant commence à travailler : la paire hoche deux fois."
 }
