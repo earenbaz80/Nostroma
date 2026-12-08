@@ -187,7 +187,7 @@ export function Sidebar({ containerRef }: {
       <div className="nav__scroll">
         <button className="st-btn st-btn--primary nav-new" aria-label={tr("New chat")} title={tr("New chat")} onClick={() => runCommand('new')}><Icon name="new-chat" size={18}/><span className="nav__rail-hide">{tr("New chat")}</span></button>
         <TaskTree collapsed={collapsed}/>
-        {tr(collapsed ? <div className="nav-recent" aria-label={tr("Recent chats")}>{tr(recentChats(sessions, activeSession).map((session, index) => <RecentChatLink key={session.id} session={session} slot={index + 1} active={activeSession === session.id && location.route === 'chat'}/>))}</div> : null)}
+        {tr(collapsed ? <div className="nav-recent" aria-label={tr("Recent chats")}>{tr(recentChats(sessions, activeSession).map((session, index) => <RecentChatLink key={session.id} session={session} slot={index + 1} active={activeSession === session.id && location.route === 'chat'} unread={isUnread(session, activeSession)}/>))}</div> : null)}
         {!collapsed ? <div className="ws">
           <div className="ws__head">{tr(searchOpen ? <div className="nav-search"><Icon name="search" size={16}/><input ref={searchInput} className="st-input st-input--bare" type="search" placeholder={tr("Search chats…")} aria-label={tr("Search chats")} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => {
                     if (e.key === 'Escape') {
@@ -346,10 +346,11 @@ function archiveChatWithUndo(session: Pick<Session, 'id' | 'title' | 'messages' 
     const id = pushToast('info', tr('Chat archived'), sessionTitle(session), { label: tr('Undo'), run: () => { toggleArchive(session.id); dismissToast(id); } }, 9000);
 }
 
-function RecentChatLink({ session, active, slot }: {
+function RecentChatLink({ session, active, slot, unread }: {
     session: Session;
     active: boolean;
     slot: number;
+    unread: boolean;
 }) {
     const binding = bindingFor('chat:slot:' + slot, { key: String(slot), mod: true, shift: false, alt: false });
     const keys = bindingKeys(binding, MOD);
@@ -381,7 +382,7 @@ function RecentChatLink({ session, active, slot }: {
                 event.stopPropagation();
                 setOpen(false);
             }
-        }}><Icon name="chat"/><span className="nav-chat-number" aria-hidden="true">{tr(slot)}</span></a>
+        }}><Icon name="chat"/>{tr(unread ? <span className="nav-chat-unread" aria-hidden="true"/> : null)}<span className="nav-chat-number" aria-hidden="true">{tr(slot)}</span></a>
     {open ? createPortal(<div ref={tooltip} id={id} role="tooltip" className="nav-chat-tooltip" style={position}><strong>{sessionTitle(session)}</strong><span>{session.messages.length ? recentChatDescription(session) : tr(recentChatDescription(session))}</span>{tr(binding ? <kbd className="nav-chat-shortcut">{tr(keys.join(" "))}</kbd> : null)}</div>, document.body) : null}
   </>;
 }
