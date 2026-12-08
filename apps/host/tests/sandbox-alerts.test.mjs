@@ -1,6 +1,6 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -10,6 +10,8 @@ import { build } from 'esbuild';
    the chat: Workbench publishes what it logged and registers how to open the
    strip. This is the whole contract between the two. */
 const root = resolve(import.meta.dirname, '..');
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
 const entry = [
   "import { publishSandboxAlert, sandboxAlertOf, setSandboxOpener, openSandboxConsole, subscribeSandboxAlert } from './src/lib/sandbox-alerts.ts';",
   "export { publishSandboxAlert, sandboxAlertOf, setSandboxOpener, openSandboxConsole, subscribeSandboxAlert };",
@@ -19,6 +21,7 @@ const bundle = await build({
   bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
 });
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-sandbox-alerts-'));
+after(() => removeScratch(dir));
 const file = join(dir, 'alerts.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
 const { publishSandboxAlert, sandboxAlertOf, setSandboxOpener, openSandboxConsole, subscribeSandboxAlert } = createRequire(import.meta.url)(file);
