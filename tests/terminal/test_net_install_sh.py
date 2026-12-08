@@ -6,10 +6,12 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests.terminal.test_netpolicy import BlackHole, Server, ok_body, refused_port, trickle
 
@@ -134,6 +136,31 @@ class DocumentedLines(unittest.TestCase):
         self.assertIn("curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.sh "
                       "-o install.sh && sh install.sh", text)
         self.assertIn("irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex", text)
+
+    def test_no_second_checkout_is_read(self):
+        """A checkout inside the folder is not this checkout, so nothing in it may count as one of our files.
+
+        Three shapes, one for each rule: a clone keeps a .git directory, `git worktree add` leaves a .git file, and .worktrees is
+        where it puts those. The walk skips all three (that is what failed this file on a machine with a worktree), and it still
+        reads a plain folder, so the skip is not just an empty walk.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "README.md").write_text("the text of this checkout\n", encoding="utf-8")
+            clone = root / "vendor" / "clone"
+            clone.mkdir(parents=True)
+            (clone / ".git").mkdir()  # what a clone has
+            (clone / "old.md").write_text("a line of the clone\n", encoding="utf-8")
+            tree = root / "elsewhere" / "wt"
+            tree.mkdir(parents=True)
+            (tree / ".git").write_text("gitdir: /nowhere/.git/worktrees/wt\n", encoding="utf-8")  # what a linked worktree has
+            (tree / "old.md").write_text("a line of the worktree\n", encoding="utf-8")
+            named = root / ".worktrees" / "abc1234"
+            named.mkdir(parents=True)
+            (named / "old.md").write_text("a line of a worktree without its .git entry yet\n", encoding="utf-8")
+            with mock.patch.object(sys.modules[__name__], "ROOT", root):
+                found = [rel for rel, _ in self.files()]
+            self.assertEqual(found, ["README.md"])
 
 
 class InstallPs1Text(unittest.TestCase):
