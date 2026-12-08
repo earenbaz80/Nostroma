@@ -12,6 +12,8 @@ import { buildProfile } from '../server/agent/profile.mjs';
 import { createAgentTools } from '../server/agent/tools-settings.mjs';
 import { manualDecision } from '../server/agent/plugins/nostroma-gate.mjs';
 
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
 const persona = preset => preset.plugins.find(p => p.id === 'persona').config.prefix;
 
 test('the project checks reach the agent prompt only when the switch is on', () => {
@@ -38,7 +40,7 @@ test('the saved switch is what the generated profile carries', () => {
     assert.match(prefix(), /After you change a file/, 'turning it on puts the line in the profile');
     tools.update({ checksAfterEdit: false });
     assert.doesNotMatch(prefix(), /After you change a file/, 'and turning it off takes it out');
-  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); }
+  } finally { removeScratch(dir); }
 });
 
 test('a check command still passes through the Manual gate', () => {
