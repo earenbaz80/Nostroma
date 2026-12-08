@@ -66,6 +66,12 @@ async function startHost(extraEnv) {
   return { host, home, base: `http://127.0.0.1:${port}` };
 }
 
+/** Ends the host and waits for it: the exit is part of the cleanup, not something to hope for. */
+const stop = child => (child.exitCode !== null || child.signalCode !== null ? Promise.resolve()
+  : new Promise(resolve => { child.once('exit', resolve); child.kill(); }));
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => { /* left to the OS */ });
+
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000100ffabce36890000000049454e44ae426082', 'hex');
 
 test('packaged, an uploaded picture is written under NOSTROMA_HOME/wallpapers, never beside the install', async () => {
@@ -86,7 +92,7 @@ test('packaged, an uploaded picture is written under NOSTROMA_HOME/wallpapers, n
     assert.equal((await served.arrayBuffer()).byteLength, PNG.length, 'and serves the same bytes');
   }
   finally {
-    host.kill();
-    await rm(home, { recursive: true, force: true });
+    await stop(host);
+    await removeScratch(home);
   }
 });
