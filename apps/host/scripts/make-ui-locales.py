@@ -607,6 +607,12 @@ add(en="{0} (unread)",
     zh="{0}（未读）", ja="{0}（未読）", de="{0} (ungelesen)", es="{0} (sin leer)",
     ru="{0} (не прочитано)", pt="{0} (não lida)", ko="{0} (읽지 않음)", fr="{0} (non lu)")
 
+# The same tile while its chat is answering: the ring is visual and the link's label overrides it, so the state has to
+# be in words here too.
+add(en="{0} (working)",
+    zh="{0}（正在回复）", ja="{0}（応答中）", de="{0} (antwortet)", es="{0} (respondiendo)",
+    ru="{0} (отвечает)", pt="{0} (respondendo)", ko="{0} (응답 중)", fr="{0} (en train de répondre)")
+
 only_once(entry["en"] for entry in S)
 
 

@@ -136,5 +136,6 @@
  "ui135": "Delete these chats?",
  "ui136": "The chats are removed for good. Files in the project stay on your computer.",
  "ui137": "Delete {0} chat",
- "ui138": "{0} (unread)"
+ "ui138": "{0} (unread)",
+ "ui139": "{0} (working)"
 }

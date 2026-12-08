@@ -136,5 +136,6 @@
  "ui135": "¿Eliminar estos chats?",
  "ui136": "Los chats se eliminan para siempre. Los archivos del proyecto quedan en tu computadora.",
  "ui137": "Eliminar {0} chat",
- "ui138": "{0} (sin leer)"
+ "ui138": "{0} (sin leer)",
+ "ui139": "{0} (respondiendo)"
 }

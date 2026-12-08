@@ -136,5 +136,6 @@
  "ui135": "Excluir estas conversas?",
  "ui136": "As conversas são excluídas de vez. Os arquivos do projeto ficam no seu computador.",
  "ui137": "Excluir {0} conversa",
- "ui138": "{0} (não lida)"
+ "ui138": "{0} (não lida)",
+ "ui139": "{0} (respondendo)"
 }

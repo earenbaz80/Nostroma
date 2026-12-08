@@ -53,8 +53,9 @@ const stubs = new Map([
       folders: {}, setup: null });
     export const __set = (patch) => Object.assign(__state, patch);
     export const useStore = (selector) => selector(__state);
-    export const liveChatIds = () => [];
-    export const isUnread = () => false;
+    // A chat answers while its id is in this list, and has news while it is in that one: the last test writes them.
+    export const liveChatIds = () => globalThis.__sidebarTestLive ?? [];
+    export const isUnread = (session) => (globalThis.__sidebarTestUnread ?? []).includes(session.id);
     export const pickWorkspace = async () => null;
     export const workspaceGit = async () => ({});
     export const shareWorkspace = async () => {};
@@ -185,4 +186,39 @@ test('one chat ticked reads "Delete 1 chat", and two read "Delete 2 chats"', asy
 
   await tick('Dos');
   assert.equal(confirmLabel(), 'Delete 2 chats', 'two chats are plural');
+});
+
+/* Collapsed, the sidebar lists a chat as a tile and says whether it has news. A chat that is answering is the one
+   exception: its reply is the news, and the dot comes back when the turn ends. The expanded list hides its dot behind a
+   working ring for the same reason, and this walks the tile through the two states. */
+const tile = (title) => [...document.querySelectorAll('.nav-recent__chat')]
+  .find(node => (node.getAttribute('aria-label') ?? '').startsWith(title));
+
+test('a chat that is answering draws no unread dot and says only its name, and gets both back when the turn ends', async () => {
+  __set({
+    rail: true,
+    activeSession: 's_a',
+    liveChats: 1,
+    sessions: [chat('s_b', 'Beta', 'G:/con-chats'), chat('s_a', 'Alfa', 'G:/con-chats')],
+  });
+  globalThis.__sidebarTestLive = ['s_b'];
+  globalThis.__sidebarTestUnread = ['s_b'];
+  await flush(async () => { root_.render(element()); });
+
+  const answering = tile('Beta');
+  assert.ok(answering, 'the collapsed sidebar lists Beta');
+  assert.equal(answering.querySelector('.nav-chat-unread'), null, 'while it answers there is no dot');
+  assert.ok(answering.querySelector('.navsession__working'), 'while it answers the tile draws the same ring the expanded list does');
+  assert.equal(answering.getAttribute('aria-label'), 'Beta (working)', 'while it answers the label says so, instead of "(unread)"');
+
+  __set({ liveChats: 0 });
+  globalThis.__sidebarTestLive = [];
+  await flush(async () => { root_.render(element()); });
+
+  const done = tile('Beta');
+  assert.equal(done.querySelector('.navsession__working'), null, 'the turn ended, so the ring is gone');
+  assert.ok(done.querySelector('.nav-chat-unread'), 'the turn ended, so the dot is back');
+  assert.equal(done.getAttribute('aria-label'), 'Beta (unread)', 'the turn ended, so the label says unread');
+  assert.equal(tile('Alfa').querySelector('.nav-chat-unread'), null, 'a chat with no news has no dot');
+  assert.equal(tile('Alfa').getAttribute('aria-label'), 'Alfa', 'a chat with no news says only its name');
 });
