@@ -19,6 +19,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = path => rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => { /* left to the OS */ });
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -36,9 +38,11 @@ async function listenFree() {
 }
 
 /** Start the host against a disposable home, and wait for health. */
-async function startHost({ python } = {}) {
+async function startHost(t, { python } = {}) {
   const home = await mkdtemp(join(tmpdir(), 'nostroma-tune-routes-'));
   await mkdir(join(home, 'data'), { recursive: true });
+  /* The hook runs once the test body has killed the host: the folder goes when nothing holds it. */
+  t.after(() => removeScratch(home));
   const port = await listenFree();
   const child = spawn(process.execPath, [HOST, '--dist', join(REPO, 'apps/host/dist')], {
     cwd: join(REPO, 'apps/host'),
@@ -63,8 +67,8 @@ async function startHost({ python } = {}) {
   return { child, base, home };
 }
 
-test('an unconfigured engine is reported as unavailable rather than guessed at', { timeout: 30000 }, async () => {
-  const { child, base } = await startHost();
+test('an unconfigured engine is reported as unavailable rather than guessed at', { timeout: 30000 }, async (t) => {
+  const { child, base } = await startHost(t);
   try {
     const r = await fetch(`${base}/api/tune/engine`);
     assert.equal(r.status, 200);
@@ -79,7 +83,7 @@ test('an unconfigured engine is reported as unavailable rather than guessed at',
   }
 });
 
-test('the tuning plan comes from the engine binary and excludes what it cannot accept', { timeout: 60000 }, async () => {
+test('the tuning plan comes from the engine binary and excludes what it cannot accept', { timeout: 60000 }, async (t) => {
   // A stub engine that accepts exactly two of the flags the static table knows about. The plan must
   // offer only those two, and must name each exclusion.
   const dir = await mkdtemp(join(tmpdir(), 'nostroma-tune-stub-'));
@@ -87,7 +91,7 @@ test('the tuning plan comes from the engine binary and excludes what it cannot a
   const engine = join(dir, 'nostroma-stub.py');
   await writeFile(engine, 'import sys\nfor line in ("usage:", "  --kv KV", "  --ple-io MODE"):\n    print(line, file=sys.stderr)\n');
 
-  const { child, base } = await startHost();
+  const { child, base } = await startHost(t);
   try {
     const r = await fetch(`${base}/api/tune/plan`, {
       method: 'POST',
@@ -118,8 +122,8 @@ test('the tuning plan comes from the engine binary and excludes what it cannot a
   }
 });
 
-test('a plan request without an engine or backend is refused with a typed error', { timeout: 30000 }, async () => {
-  const { child, base } = await startHost();
+test('a plan request without an engine or backend is refused with a typed error', { timeout: 30000 }, async (t) => {
+  const { child, base } = await startHost(t);
   try {
     const r = await fetch(`${base}/api/tune/plan`, {
       method: 'POST',
@@ -134,8 +138,8 @@ test('a plan request without an engine or backend is refused with a typed error'
   }
 });
 
-test('an unknown tuning job is a 404, and a malformed id cannot escape the store', { timeout: 30000 }, async () => {
-  const { child, base } = await startHost();
+test('an unknown tuning job is a 404, and a malformed id cannot escape the store', { timeout: 30000 }, async (t) => {
+  const { child, base } = await startHost(t);
   try {
     for (const id of ['deadbeefdeadbeef', '../../etc/passwd', 'not-hex']) {
       const r = await fetch(`${base}/api/tune/job?id=${encodeURIComponent(id)}`);
@@ -148,8 +152,8 @@ test('an unknown tuning job is a 404, and a malformed id cannot escape the store
   }
 });
 
-test('the Time-skip run list is empty and honest when nothing has run', { timeout: 30000 }, async () => {
-  const { child, base } = await startHost();
+test('the Time-skip run list is empty and honest when nothing has run', { timeout: 30000 }, async (t) => {
+  const { child, base } = await startHost(t);
   try {
     const r = await fetch(`${base}/api/timeskip`);
     assert.equal(r.status, 200);
@@ -161,8 +165,8 @@ test('the Time-skip run list is empty and honest when nothing has run', { timeou
   }
 });
 
-test('applying an unknown Time-skip run is refused, not silently accepted', { timeout: 30000 }, async () => {
-  const { child, base } = await startHost();
+test('applying an unknown Time-skip run is refused, not silently accepted', { timeout: 30000 }, async (t) => {
+  const { child, base } = await startHost(t);
   try {
     const r = await fetch(`${base}/api/timeskip/apply`, {
       method: 'POST',
@@ -177,10 +181,10 @@ test('applying an unknown Time-skip run is refused, not silently accepted', { ti
   }
 });
 
-test('an HTTP caller cannot supply an arbitrary revision command', { timeout: 30000 }, async () => {
+test('an HTTP caller cannot supply an arbitrary revision command', { timeout: 30000 }, async (t) => {
   // `reviseCommand` is configured, never requested: accepting one would hand a remote caller
   // command execution on the user's machine. The route must ignore the field.
-  const { child, base } = await startHost();
+  const { child, base } = await startHost(t);
   try {
     const r = await fetch(`${base}/api/timeskip/start`, {
       method: 'POST',
