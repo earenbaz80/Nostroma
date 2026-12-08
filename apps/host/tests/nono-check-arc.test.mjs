@@ -7,12 +7,15 @@
 // is a gauge, so it declares no animation at all: with less motion there is
 // nothing to silence because nothing moves.
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import test, { after } from 'node:test';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
+
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
 
 /* Nono reads the store for the chat and the project; the store watches the theme
    at import time, so the browser globals it expects exist here too. */
@@ -55,6 +58,7 @@ const bundle = await build({
   } }],
 });
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-check-arc-'));
+after(() => removeScratch(dir));
 const file = join(dir, 'nono-check.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
 const nono = createRequire(import.meta.url)(file);
