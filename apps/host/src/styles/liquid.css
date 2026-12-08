@@ -953,6 +953,34 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   .task-tree .navsession {
     height: 50px;
   }
+  /* The rail's own rules fix a 40px square behind `.app[data-rail='true']`, so these repeat the prefix to win. Its
+     items were the one place left at 40px: 36px painted wide, less than a finger covers. 50px still fits the 64px rail
+     with 7px on each side, and here it paints at 45. The footer's column and the brand match it so the rail keeps one
+     width down its whole length. */
+  .app[data-rail='true'] .nav .navitem,
+  .app[data-rail='true'] .nav .navsession,
+  .app[data-rail='true'] .nav .ws__name,
+  .app[data-rail='true'] .nav .enginechip,
+  .app[data-rail='true'] .nav .nav__collapse,
+  .app[data-rail='true'] .nav .st-btn--icon {
+    width: 50px;
+    min-width: 50px;
+    height: 50px;
+    min-height: 50px;
+  }
+  /* 12px of padding on each side plus a 50px item is wider than the 64px rail, so the body scrolled sideways. 6px
+     leaves the item 1px of slack and keeps it centred. */
+  .app[data-rail='true'] .nav .nav__scroll,
+  .app[data-rail='true'] .nav .nav__foot {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .app[data-rail='true'] .nav .nav__foot > .row {
+    width: 50px;
+  }
+  .app[data-rail='true'] .nav .nav__brand {
+    min-width: 50px;
+  }
 }
 .ws__session:hover .navsession__time,
 .ws__session:hover .navsession__unread {
