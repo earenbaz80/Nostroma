@@ -38,7 +38,9 @@ async function startHost(t, { home, ws, harness = HARNESS } = {}) {
   let log = '';
   child.stdout.on('data', d => { log += d; }); child.stderr.on('data', d => { log += d; });
   const stop = async () => {
-    if (child.exitCode !== null) return;
+    // A host killed by a signal has exitCode null and signalCode set: looking only at exitCode waits for an exit that
+    // already happened, and the hook hangs the whole file. Both mean it is gone.
+    if (child.exitCode !== null || child.signalCode !== null) return;
     if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true });
     else child.kill('SIGTERM');
     await new Promise(r => child.once('exit', r));
