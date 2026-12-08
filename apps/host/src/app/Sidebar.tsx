@@ -313,7 +313,7 @@ export function Sidebar({ containerRef }: {
     <Dialog open={!!bulkWs} compact title={tr("Delete these chats?")} onClose={closeBulk} actions={<><Btn onClick={closeBulk}>{tr("Cancel")}</Btn><Btn variant="danger" disabled={!bulkIds.length} onClick={() => {
                 deleteSessions(bulkIds);
                 closeBulk();
-            }}>{tr("Delete {0} chats", [bulkIds.length])}</Btn></>}><p>{tr("The chats are removed for good. Files in the project stay on your computer.")}</p>
+            }}>{tr(bulkIds.length === 1 ? "Delete {0} chat" : "Delete {0} chats", [bulkIds.length])}</Btn></>}><p>{tr("The chats are removed for good. Files in the project stay on your computer.")}</p>
         {tr(bulkChats.length ? <label className="row small bulk-chats__all"><input type="checkbox" checked={bulkIds.length === bulkChats.length} onChange={e => setBulkIds(e.target.checked ? bulkChats.map(s => s.id) : [])}/>{tr("Select all")}</label> : null)}
         {tr(bulkChats.length ? <div className="bulk-chats">{bulkChats.map(s => <label className="row small" key={s.id}><input type="checkbox" checked={bulkIds.includes(s.id)} onChange={e => setBulkIds(ids => e.target.checked ? [...ids, s.id] : ids.filter(id => id !== s.id))}/><span className="bulk-chats__title">{sessionTitle(s)}</span><span className="xs muted">{relTimeShort(s.updatedAt)}</span></label>)}</div> : <p className="small muted">{tr("No chats yet")}</p>)}</Dialog>
     <Dialog open={!!removeWorkspaceId} title={tr("Remove workspace from sidebar?")} onClose={() => setRemoveWorkspaceId(null)} actions={<><Btn onClick={() => setRemoveWorkspaceId(null)}>{tr("Keep workspace")}</Btn><Btn onClick={() => {
