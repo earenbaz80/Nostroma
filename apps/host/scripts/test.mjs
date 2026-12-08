@@ -6,7 +6,7 @@ import {resolve} from 'node:path';
 const root=resolve(import.meta.dirname,'..');
 const files=readdirSync(resolve(root,'tests')).filter(name=>name.endsWith('.test.mjs')).sort().map(name=>resolve(root,'tests',name));
 /* Every test file runs against scratch copies of the per-user places the host writes to (the owner's real profile is never touched). */
-import {mkdtempSync} from 'node:fs';
+import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import { envVar } from '../server/env-compat.mjs';
@@ -19,4 +19,4 @@ if(process.platform==='win32'&&env.PSModulePath){const ps7=p=>{const l=p.toLower
 const timeout=Number(envVar('TEST_TIMEOUT_MS'))||120000;
 const child=spawn(process.execPath,['--test',`--test-timeout=${timeout}`,...process.argv.slice(2),...files],{cwd:root,stdio:'inherit',env});
 child.on('error',error=>{console.error(error.message);process.exitCode=1;});
-child.on('exit',(code,signal)=>{process.exitCode=code??(signal?1:0);});
+child.on('exit',(code,signal)=>{process.exitCode=code??(signal?1:0);/* The run's own scratch profile goes with the run: a file a host still holds is left to the OS instead of failing the run. */try{rmSync(scratch,{recursive:true,force:true,maxRetries:5,retryDelay:100});}catch{/* left to the OS */}});
