@@ -1767,11 +1767,25 @@ export function isUnread(s: Session, activeSession: string | null): boolean {
 }
 
 export function deleteSession(id: string) {
-  const sessions = state.sessions.filter((s) => s.id !== id);
+  deleteSessions([id]);
+}
+
+/**
+ * Deletes several chats at once: one save and one tab cleanup for the whole
+ * batch, so a project with thirty chats leaves in a single pass instead of
+ * thirty. A chat left out of the list is removed on the host by the writer
+ * (session-persist.ts), the same way the single delete has always done it.
+ * Returns how many chats were asked for.
+ */
+export function deleteSessions(ids: readonly string[]): number {
+  const gone = new Set(ids);
+  if (!gone.size) return 0;
+  const sessions = state.sessions.filter((s) => !gone.has(s.id));
   persistSessions(sessions);
-  const tabs = state.tabs.filter(x => x !== id);
-  set({ sessions, tabs, activeSession: state.activeSession === id ? (sessions[0]?.id ?? null) : state.activeSession });
+  const tabs = state.tabs.filter(x => !gone.has(x));
+  set({ sessions, tabs, activeSession: state.activeSession && gone.has(state.activeSession) ? (sessions[0]?.id ?? null) : state.activeSession });
   saveTabs(tabs);
+  return gone.size;
 }
 
 export function renameSession(id: string, title: string) {

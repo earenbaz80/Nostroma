@@ -3279,6 +3279,32 @@ html[data-motion='reduced'] .loop-dots__run {
 .ws__row.is-active.has-color {
   background: color-mix(in srgb, var(--ws-color) 14%, var(--ns-surface-2));
 }
+/* Every chat of one project, listed in the bulk-delete dialog: the list scrolls
+   inside the dialog, so a folder with forty chats still fits on a phone. */
+.bulk-chats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 260px;
+  margin: 4px 0 0;
+  overflow-y: auto;
+}
+.bulk-chats .row {
+  align-items: center;
+  gap: 8px;
+}
+.bulk-chats__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bulk-chats__all {
+  margin-top: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--ns-line-soft);
+}
 /* The workspace's own menu: rename, a new chat in it, archive, colour, remove.
    The button appears when the row is hovered or focused, like a chat's. */
 .ws__more {
