@@ -134,5 +134,6 @@
  "ui133": "Select all",
  "ui134": "Delete {0} chats",
  "ui135": "Delete these chats?",
- "ui136": "The chats are removed for good. Files in the project stay on your computer."
+ "ui136": "The chats are removed for good. Files in the project stay on your computer.",
+ "ui137": "Delete {0} chat"
 }

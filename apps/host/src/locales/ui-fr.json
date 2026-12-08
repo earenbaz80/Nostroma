@@ -134,5 +134,6 @@
  "ui133": "Tout sélectionner",
  "ui134": "Supprimer {0} chats",
  "ui135": "Supprimer ces chats?",
- "ui136": "Les chats sont supprimés définitivement. Les fichiers du projet restent sur votre ordinateur."
+ "ui136": "Les chats sont supprimés définitivement. Les fichiers du projet restent sur votre ordinateur.",
+ "ui137": "Supprimer {0} chat"
 }

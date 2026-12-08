@@ -596,6 +596,10 @@ add(en="The chats are removed for good. Files in the project stay on your comput
     de="Die Chats werden endgültig entfernt. Die Dateien im Projekt bleiben auf deinem Computer.", es="Los chats se eliminan para siempre. Los archivos del proyecto quedan en tu computadora.",
     ru="Чаты удаляются навсегда. Файлы проекта остаются на компьютере.", pt="As conversas são excluídas de vez. Os arquivos do projeto ficam no seu computador.",
     ko="대화는 완전히 삭제됩니다. 프로젝트의 파일은 컴퓨터에 그대로 남습니다.", fr="Les chats sont supprimés définitivement. Les fichiers du projet restent sur votre ordinateur.")
+# The same button for a single chat: "Delete 1 chats" reads wrong, so the count has a singular form.
+add(en="Delete {0} chat",
+    zh="删除 {0} 个对话", ja="{0} 件のチャットを削除", de="{0} Chat löschen", es="Eliminar {0} chat",
+    ru="Удалить {0} чат", pt="Excluir {0} conversa", ko="대화 {0}개 삭제", fr="Supprimer {0} chat")
 
 only_once(entry["en"] for entry in S)
 
