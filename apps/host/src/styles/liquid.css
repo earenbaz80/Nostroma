@@ -721,11 +721,28 @@ body {
   pointer-events: auto;
 }
 /* A screen that cannot hover (a tablet, a phone, a touchscreen laptop) has no moment in which the button appears: the
-   finger arrives without hovering the row first, and the row's menu is the only way to its chats, not a shortcut. */
+   finger arrives without hovering the row first, and the row's menu is the only way to its chats, not a shortcut. It is
+   also a target for a finger, not for a pointer, so it grows to a comfortable square and the row grows with it: a 50px
+   button in a 30px row would sit on top of the rows above and below it. The title stops before the button instead of
+   running under it, since the button no longer hides. */
 @media (hover: none) {
   .ws__row > .st-btn--icon {
     opacity: 1;
     pointer-events: auto;
+    width: 50px;
+    height: 50px;
+    right: 0;
+    border-radius: 12px;
+  }
+  .ws__row > .st-btn--icon:nth-last-child(2) {
+    right: 50px;
+  }
+  .ws__row {
+    min-height: 50px;
+  }
+  .ws__row > .ws__name {
+    height: 50px;
+    padding-right: 54px;
   }
 }
 
@@ -867,6 +884,29 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 .ws__session:focus-within .session-overflow {
   opacity: 1;
   pointer-events: auto;
+}
+/* The same rule as the project's ⋯, for the chat rows: a screen without hover never reveals the button, and the finger
+   needs a square it can actually hit. The row keeps the height to hold it, and the unread dot and the timestamp step left
+   of it instead of sitting under it.
+
+   `.ws__group` scopes this to the chats listed under a project, because the task rows draw two buttons of their own; the
+   extra class is what beats `.navsessions .row .st-btn--icon`, the rule that keeps them hidden until hover. */
+@media (hover: none) {
+  .ws__group .ws__session .st-btn--icon.session-overflow {
+    opacity: 1;
+    pointer-events: auto;
+    width: 50px;
+    height: 50px;
+    right: 0;
+    border-radius: 12px;
+  }
+  .ws__group .ws__session .navsession {
+    height: 50px;
+    padding-right: 54px;
+  }
+  .ws__group .ws__session .navsession__unread {
+    right: 54px;
+  }
 }
 .ws__session:hover .navsession__time,
 .ws__session:hover .navsession__unread {
