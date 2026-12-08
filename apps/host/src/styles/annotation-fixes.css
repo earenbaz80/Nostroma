@@ -415,6 +415,10 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 .navitem.nav-recent__chat[aria-current='page'] svg { color: inherit; }
 .nav-chat-number { position: absolute; right: 4px; bottom: 3px; display: grid; place-items: center; min-width: 14px; height: 14px; padding: 0 2px; border-radius: 4px; background: var(--ns-surface); color: var(--ns-ink-muted); font-size: 10px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 .nav-chat-shortcut { align-self: flex-start; margin-top: 4px; font: inherit; font-size: 11px; color: var(--ns-ink-muted); }
+/* The rail's tiles carried no sign that a chat had moved on, so a chat nobody had opened looked like any other. The
+   shortcut badge owns the bottom-right corner, so the dot takes the top-right one, at the same size and accent as the
+   dot in the expanded list. Both fit whether the tile is 40px (a pointer) or 50px (a finger). */
+.nav-chat-unread { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--ns-accent); }
 
 .key-stage__choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .serving-key-dialog .tunnel-stage { min-height: 0; }
