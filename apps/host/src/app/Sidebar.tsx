@@ -20,7 +20,7 @@ import { MOD, runCommand } from '../lib/commands';
 import { bindingFor, bindingKeys, useBindings } from '../lib/shortcut-bindings';
 import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
-import { addWorkspace, connectWorkspaceGit, deleteSession, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, setSettingsSection, shareWorkspace, startChatInWorkspace, toggleArchive, togglePin, toggleRail, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
+import { addWorkspace, connectWorkspaceGit, deleteSession, deleteSessions, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, setSettingsSection, shareWorkspace, startChatInWorkspace, toggleArchive, togglePin, toggleRail, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
 import { PROFILE_CHANGED, profileState } from '../lib/profiles';
 import { CopyBtn } from '../components/CopyBtn';
 import { projectDefaults } from '../lib/workspace-defaults';
@@ -151,6 +151,9 @@ export function Sidebar({ containerRef }: {
     const [gitBusy, setGitBusy] = useState(false);
     const [name, setName] = useState('');
     const [deleteId, setDeleteId] = useState<string | null>(null);
+    /* The project whose chats are being picked for a bulk delete, and the ones ticked so far. */
+    const [bulkWs, setBulkWs] = useState<Workspace | null>(null);
+    const [bulkIds, setBulkIds] = useState<string[]>([]);
     const [folders, setFolders] = useState<Record<string, boolean>>({});
     const menuTrigger = useRef<HTMLElement | null>(null);
     const current = library?.variants.find(v => v.id === library.loaded);
@@ -172,6 +175,10 @@ export function Sidebar({ containerRef }: {
     const archivedChats = sessions.filter(s => s.archived).length;
     const q = query.trim().toLowerCase();
     const matching = sessions.filter(s => (!s.archived || q || includeArchived || showArchivedChats) && (!q || `${sessionTitle(s)} ${s.messages.map(m => m.content).join(' ')}`.toLowerCase().includes(q))).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt.localeCompare(a.updatedAt));
+    /* Every chat that belongs to a project, the same rule the tree above uses (the folder, or a name it used to have). */
+    const chatsOf = (w: Workspace) => sessions.filter(s => s.workspace === w.path || !!w.aliases?.includes(s.workspace));
+    const bulkChats = bulkWs ? chatsOf(bulkWs).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt.localeCompare(a.updatedAt)) : [];
+    const closeBulk = () => { setBulkWs(null); setBulkIds([]); };
     function openMenu(id: string, trigger: HTMLElement) { menuTrigger.current = trigger; setMenuId(id); }
     function closeMenu() { setMenuId(null); menuTrigger.current?.focus(); }
     return <>
@@ -272,6 +279,7 @@ export function Sidebar({ containerRef }: {
       <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { void updateWorkspace(wsMenu.id, { archived: !wsMenu.archived }); setWsMenuId(null); }}><Icon name="folder"/><span className="menu-hint"><strong>{tr(wsMenu.archived ? 'Unarchive' : 'Archive')}</strong><small>{tr(wsMenu.archived ? 'Brings it back to the sidebar' : 'Hides it and its chats from the sidebar')}</small></span></button>
       <p className="menu__label xs muted">{tr("Colour")}</p>
       <div className="menu__swatches" role="group" aria-label={tr("Colour")}>{WS_COLORS.map(colour => <button key={colour.value} type="button" className="menu__swatch" style={{ background: colour.value }} aria-pressed={wsMenu.color === colour.value} aria-label={tr(colour.name)} title={tr(colour.name)} onClick={() => void updateWorkspace(wsMenu.id, { color: wsMenu.color === colour.value ? null : colour.value })}/>)}<button type="button" className="menu__swatch menu__swatch--none" aria-pressed={!wsMenu.color} aria-label={tr("No colour")} title={tr("No colour")} onClick={() => void updateWorkspace(wsMenu.id, { color: null })}><Icon name="x" size={10}/></button></div>
+      {tr(chatsOf(wsMenu).length ? <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { setNavOpen(false); setBulkIds([]); setBulkWs(wsMenu); setWsMenuId(null); }}><Icon name="trash"/><span className="menu-hint"><strong>{tr("Delete chats…")}</strong><small>{tr("Choose the chats to delete")}</small></span></button> : null)}
       {tr(wsMenu.id !== 'root' ? <button role="menuitem" className="menu__item menu__item--danger menu__item--hinted" onClick={() => { setNavOpen(false); setRemoveWorkspaceId(wsMenu.id); setWsMenuId(null); }}><Icon name="x"/><span className="menu-hint"><strong>{tr("Remove from sidebar")}</strong><small>{tr("The folder and its files stay on disk")}</small></span></button> : null)}
     </FloatingMenu> : null)}
     {tr(menuId && menuSession ? <FloatingMenu anchor={menuTrigger.current} width={292} title={tr("Actions for {0}", [sessionTitle(menuSession)])} onClose={closeMenu}>
@@ -302,6 +310,12 @@ export function Sidebar({ containerRef }: {
                     deleteSession(deleteId);
                 setDeleteId(null);
             }}>{tr("Delete chat")}</Btn></>}><p>{tr("This chat will be permanently deleted.")}</p></Dialog>
+    <Dialog open={!!bulkWs} compact title={tr("Delete these chats?")} onClose={closeBulk} actions={<><Btn onClick={closeBulk}>{tr("Cancel")}</Btn><Btn variant="danger" disabled={!bulkIds.length} onClick={() => {
+                deleteSessions(bulkIds);
+                closeBulk();
+            }}>{tr("Delete {0} chats", [bulkIds.length])}</Btn></>}><p>{tr("The chats are removed for good. Files in the project stay on your computer.")}</p>
+        {tr(bulkChats.length ? <label className="row small bulk-chats__all"><input type="checkbox" checked={bulkIds.length === bulkChats.length} onChange={e => setBulkIds(e.target.checked ? bulkChats.map(s => s.id) : [])}/>{tr("Select all")}</label> : null)}
+        {tr(bulkChats.length ? <div className="bulk-chats">{bulkChats.map(s => <label className="row small" key={s.id}><input type="checkbox" checked={bulkIds.includes(s.id)} onChange={e => setBulkIds(ids => e.target.checked ? [...ids, s.id] : ids.filter(id => id !== s.id))}/><span className="bulk-chats__title">{sessionTitle(s)}</span><span className="xs muted">{relTimeShort(s.updatedAt)}</span></label>)}</div> : <p className="small muted">{tr("No chats yet")}</p>)}</Dialog>
     <Dialog open={!!removeWorkspaceId} title={tr("Remove workspace from sidebar?")} onClose={() => setRemoveWorkspaceId(null)} actions={<><Btn onClick={() => setRemoveWorkspaceId(null)}>{tr("Keep workspace")}</Btn><Btn onClick={() => {
                 if (removeWorkspaceId)
                     void removeWorkspace(removeWorkspaceId).then(() => setRemoveWorkspaceId(null));
