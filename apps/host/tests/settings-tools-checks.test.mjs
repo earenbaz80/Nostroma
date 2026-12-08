@@ -9,6 +9,8 @@ import { join, resolve } from 'node:path';
 import { createAgentTools } from '../server/agent/tools-settings.mjs';
 
 const root = resolve(import.meta.dirname, '..');
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
 const make = (dir, saved = {}) => {
   let state = saved;
   return { tools: createAgentTools({ read: () => state, write: value => { state = value; }, dataDir: dir }), saved: () => state };
@@ -28,7 +30,7 @@ test('the project checks switch is off by default, and its answer survives', () 
     assert.equal(saved().checksAfterEdit, false, 'turning it off is saved too');
     tools.update({ checksAfterEdit: 'yes' });
     assert.equal(saved().checksAfterEdit, false, 'only a real yes turns it on');
-  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); }
+  } finally { removeScratch(dir); }
 });
 
 test('a saved answer that is not a yes reads as off', () => {
@@ -38,7 +40,7 @@ test('a saved answer that is not a yes reads as off', () => {
       const { tools } = make(dir, { checksAfterEdit: stored });
       assert.equal(tools.view().checksAfterEdit, false, `a stored ${JSON.stringify(stored)} is off`);
     }
-  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); }
+  } finally { removeScratch(dir); }
 });
 
 test('the panel draws the switch from the host, off until asked', () => {
