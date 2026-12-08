@@ -15,7 +15,7 @@ const HOST_DIR = resolve(import.meta.dirname, '..');
 const freePort = () => new Promise(r => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function start(t, { user, home }) {
+async function start(t, { user, home, dir }) {
   const port = await freePort();
   /* The scratch folders may sit inside the checkout; git is told not to look above
      them, so "this folder is not a repository yet" is what the test means by it. */
@@ -28,6 +28,10 @@ async function start(t, { user, home }) {
     if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }); else child.kill('SIGTERM');
     await new Promise(r => child.once('exit', r));
   });
+  // Registered after the kill, because hooks run in the order they were registered: the host has to be gone before its
+  // scratch folder is removed, and a file still locked on Windows must not throw here and leave that host holding the
+  // whole test file open.
+  t.after(() => removeScratch(dir));
   const base = `http://127.0.0.1:${port}`;
   await waitForHost({ probe: async () => (await fetch(`${base}/api/workspaces`)).ok, child, log: () => log, intervalMs: 200, what: `${base}/api/workspaces` });
   // The chats routes answer only the app's own pages, so they carry the client header every page sends.
@@ -37,9 +41,13 @@ async function start(t, { user, home }) {
 }
 
 const scratch = () => { const dir = mkdtempSync(join(tmpdir(), 'nostroma-ws-')); const user = join(dir, 'user'); const home = join(dir, 'home'); mkdirSync(user, { recursive: true }); mkdirSync(home, { recursive: true }); return { dir, user, home }; };
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => {
+  try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ }
+};
 
 test('item 6: with nothing chosen the first workspace is Documents\\Nostroma, never the app folder', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const { body } = await host.call('GET', '/api/workspaces');
   const first = body.workspaces[0];
@@ -51,7 +59,7 @@ test('item 6: with nothing chosen the first workspace is Documents\\Nostroma, ne
 });
 
 test('item 6: a saved first workspace that is the app folder moves to the default; its chats follow through an alias', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   mkdirSync(join(s.home, 'data'), { recursive: true });
   writeFileSync(join(s.home, 'data', 'workspaces.json'), JSON.stringify([{ id: 'root', name: 'host', path: HOST_DIR }, { id: 'ws_a', name: 'Mine', path: s.user }]));
   const host = await start(t, s);
@@ -63,7 +71,7 @@ test('item 6: a saved first workspace that is the app folder moves to the defaul
 });
 
 test('item 6: renaming changes the display name only', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const before = (await host.call('GET', '/api/workspaces')).body.workspaces[0];
   const done = await host.call('PATCH', '/api/workspaces/root', { name: '  My projects  ' });
@@ -75,7 +83,7 @@ test('item 6: renaming changes the display name only', async t => {
 });
 
 test('item 6: a workspace takes a colour and can be archived; anything else is refused', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const painted = await host.call('PATCH', '/api/workspaces/root', { color: '#4C7FE0', archived: true });
   assert.equal(painted.status, 200);
@@ -97,7 +105,7 @@ test('item 6: a workspace takes a colour and can be archived; anything else is r
 });
 
 test('item 16: a project names the mode and the tools its chats start with', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const saved = await host.call('PATCH', '/api/workspaces/root', { defaults: { mode: 'plan', useTools: true } });
   assert.equal(saved.status, 200);
@@ -117,7 +125,7 @@ test('item 16: a project names the mode and the tools its chats start with', asy
 });
 
 test('item 16: saved defaults drop a model whose connection is gone and tools next to an API model', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const draft = { kind: 'custom', provider: null, name: 'Test API', baseUrl: 'https://example.com/v1', protocol: 'openai-chat', apiKey: 'x', models: [{ id: 'test-model', name: 'Test Model' }] };
   const created = await host.call('POST', '/api/model-providers', draft);
@@ -135,7 +143,7 @@ test('item 16: saved defaults drop a model whose connection is gone and tools ne
 });
 
 test('item 16: defaults already saved with a model that no longer exists are cleaned when the host starts', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   mkdirSync(join(s.home, 'data'), { recursive: true });
   const stored = [{ id: 'root', name: 'Nostroma', path: join(s.user, 'Documents', 'Nostroma', 'Workspace'), defaults: { mode: 'plan', useTools: true, model: { connectionId: 'gone', modelId: 'm1' } } }];
   writeFileSync(join(s.home, 'data', 'workspaces.json'), JSON.stringify(stored));
@@ -145,7 +153,7 @@ test('item 16: defaults already saved with a model that no longer exists are cle
 });
 
 test('item 6: sharing writes the project chats into one file, and Git can be linked to the folder', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const workspacePath = (await host.call('GET', '/api/workspaces')).body.workspaces[0].path;
   const now = new Date().toISOString();
@@ -185,7 +193,7 @@ test('item 6: sharing writes the project chats into one file, and Git can be lin
 });
 
 test('item 6: the live view follows the page being worked on in the project', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const folder = (await host.call('GET', '/api/workspaces')).body.workspaces[0].path;
   const empty = await host.call('GET', '/api/workspace/source?root=root');
@@ -209,7 +217,7 @@ test('item 6: the live view follows the page being worked on in the project', as
 });
 
 test('item 6: the general audit answers with the checks it ran, and does not change anything', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const audit = await host.call('GET', '/api/audit');
   assert.equal(audit.status, 200);
@@ -238,7 +246,7 @@ test('item 6: the general audit answers with the checks it ran, and does not cha
 });
 
 test('item 6: deleting a workspace clears the scope of a tool and a group limited to it, over HTTP', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const folder = join(s.dir, 'scoped-project');
   mkdirSync(folder, { recursive: true });
@@ -266,7 +274,7 @@ test('item 6: deleting a workspace clears the scope of a tool and a group limite
 });
 
 test('item 6: deleting a workspace returns its skills to All workspaces, over HTTP', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const folder = join(s.dir, 'skill-project');
   mkdirSync(folder, { recursive: true });
@@ -290,7 +298,7 @@ test('item 6: deleting a workspace returns its skills to All workspaces, over HT
 });
 
 test('item 6: deleting a workspace leaves skills limited to another workspace alone, over HTTP', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const deletedFolder = join(s.dir, 'skill-deleted-project');
   const keptFolder = join(s.dir, 'skill-kept-project');
