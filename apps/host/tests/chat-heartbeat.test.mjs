@@ -119,7 +119,9 @@ async function setup(t, beatMs) {
   let log = '';
   child.stdout.on('data', d => { log += d; }); child.stderr.on('data', d => { log += d; });
   t.after(async () => {
-    if (child.exitCode === null) {
+    // A host killed by a signal has exitCode null and signalCode set: looking only at exitCode waits for an exit that
+    // already happened, and the hook hangs the whole file. Both mean it is gone.
+    if (child.exitCode === null && child.signalCode === null) {
       if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true });
       else child.kill('SIGTERM');
       await new Promise(r => child.once('exit', r));
