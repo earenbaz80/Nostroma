@@ -13,8 +13,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const cwd = fileURLToPath(new URL('..', import.meta.url));
 const freePort = () => new Promise(resolve => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
 
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => {
+  try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ }
+};
+
 test('every listen() of the host process, from its start until it answers, is on the loopback address', async t => {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'nostroma-loop-'))); t.after(() => rmSync(home, { recursive: true, force: true }));
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'nostroma-loop-')));
   const log = join(home, 'listen-calls.jsonl');
   const hook = join(home, 'hook.cjs');
   writeFileSync(hook, `const fs = require('fs'); const net = require('net'); const dgram = require('dgram');
@@ -27,7 +32,11 @@ const b = dgram.Socket.prototype.bind; dgram.Socket.prototype.bind = function (.
   delete env.NOSTROMA_SHARE_PORT; delete env.NOSTROMA_TUNNEL_PORT; delete env.NOSTROMA_BIND;
   const child = spawn(process.execPath, ['--require', hook, 'server/index.mjs'], { cwd, env });
   let err = ''; child.stderr.on('data', d => { err += d; });
-  t.after(() => { child.kill(); });
+  // Registered in this order, because hooks run in the order they were registered: the host has to be gone before its
+  // scratch folder is removed, and a file still locked on Windows must not throw here and leave that host holding the
+  // whole test file open.
+  t.after(async () => { if (child.exitCode === null && child.signalCode === null) { child.kill(); await new Promise(r => child.once('exit', r)); } });
+  t.after(() => removeScratch(home));
   let up = false;
   for (let i = 0; i < 300 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await new Promise(r => setTimeout(r, 100)); } }
   assert.ok(up, 'the host answers: ' + err.slice(-400));
