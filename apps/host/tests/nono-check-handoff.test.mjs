@@ -4,14 +4,16 @@
 // modules that carry the hand-off, so a reformat cannot break it and the sounds
 // of the seam are the ones that run.
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import test, { after } from 'node:test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
 
 const root = resolve(import.meta.dirname, '..');
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
 const entry = [
   "import { runInTerminal, openTerminal, RUN_IN_TERMINAL, OPEN_TERMINAL } from './src/lib/workbench-bridge.ts';",
   "import { checkOutcome, runTail, TAIL_LINES, TAIL_CHARS, checkRunOf, publishCheckRun, clearCheckRun, subscribeCheckRun } from './src/lib/check-run.ts';",
@@ -23,6 +25,7 @@ const bundle = await build({
   bundle: true, write: false, platform: 'node', format: 'cjs',
 });
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-checks-'));
+after(() => removeScratch(dir));
 const file = join(dir, 'checks.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
 
