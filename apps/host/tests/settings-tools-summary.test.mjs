@@ -6,13 +6,15 @@
 // component tests use; the host's answers are replaced by the `preview` state.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
 
 const root = resolve(import.meta.dirname, '..');
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
 
 /* React's event plugins reach for these by bare name, and in a Node process they
    only live on the jsdom window. */
@@ -81,6 +83,7 @@ const bundle = await build({
   } }],
 });
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-settings-tools-'));
+test.after(() => removeScratch(dir));
 const file = join(dir, 'panel.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
 const { element, mount, flush } = createRequire(import.meta.url)(file);
