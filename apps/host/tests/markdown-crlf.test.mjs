@@ -4,12 +4,15 @@
 // 4.4 GB in 20 s on a 60 byte file. 0.2.10 never showed the changed content, so it never met this. The render runs in a child process with a
 // memory cap and a time limit, so a regression fails the test instead of hanging the suite.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
+
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
 
 const root = resolve(import.meta.dirname, '..');
 // the text arrives as JSON in a file named by argv[2], so no shell or platform touches its line ends (and a long text is not cut by
@@ -30,6 +33,7 @@ const bundle = await build({
   } }],
 });
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-crlf-'));
+after(() => removeScratch(dir));
 const file = join(dir, 'render.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
 let renders = 0;
