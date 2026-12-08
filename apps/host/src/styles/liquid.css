@@ -902,10 +902,56 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   }
   .ws__group .ws__session .navsession {
     height: 50px;
-    padding-right: 54px;
+    /* Room for the unread dot AND the button: the dot sits between the timestamp and the ⋯, so the text has to stop
+       before the dot, not where the dot is drawn. */
+    padding-right: 68px;
   }
   .ws__group .ws__session .navsession__unread {
-    right: 54px;
+    right: 57px;
+  }
+}
+/* Not only the two menus: every control in the sidebar is a finger target on a screen without hover. The icon buttons of a
+   section's header, the rows that go somewhere, the task rows, the collapse control and the brand all take the height a
+   finger needs. With a pointer none of this applies. */
+@media (hover: none) {
+  .ws__head {
+    min-height: 50px;
+  }
+  .ws__head .ws__tools .st-btn--icon,
+  .ws__head .nav-search .st-btn {
+    width: 50px;
+    height: 50px;
+  }
+  .ws__head .nav-search {
+    min-height: 50px;
+  }
+  .ws__head .navgroup__label {
+    display: flex;
+    align-items: center;
+    min-height: 50px;
+  }
+  .nav .navitem {
+    height: auto;
+    min-height: 50px;
+  }
+  .nav .nav-new {
+    min-height: 50px;
+  }
+  .nav__collapse,
+  .nav__brand {
+    min-height: 50px;
+  }
+  /* `min-width`/`min-height` because `.nav__top .nav__collapse` fixes a 36px square with more weight than a plain class. */
+  .nav__collapse {
+    min-width: 50px;
+    min-height: 50px;
+    width: 50px;
+    height: 50px;
+    padding: 0;
+    justify-content: center;
+  }
+  .task-tree .navsession {
+    height: 50px;
   }
 }
 .ws__session:hover .navsession__time,
