@@ -1,12 +1,15 @@
 // The chats open in the header are tabs: a chat opens when it is chosen, the
 // newest sits in front, and closing a tab closes the tab, not the chat.
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import test, { after } from 'node:test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
+
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
 
 /* The store reads the browser for its saved preferences; it is loaded here the
    same way it is under the page. */
@@ -23,6 +26,7 @@ const bundle = await build({
   bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
 });
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-tabs-'));
+after(() => removeScratch(dir));
 const file = join(dir, 'tabs.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
 const { getState, openTab, closeTab } = createRequire(import.meta.url)(file);
