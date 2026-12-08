@@ -14,6 +14,12 @@ const freePort = () => new Promise(done => {
   server.listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => done(port)); });
 });
 
+/** Ends the host and waits for it: the exit is part of the cleanup, not something to hope for. */
+const stop = child => (child.exitCode !== null || child.signalCode !== null ? Promise.resolve()
+  : new Promise(resolve => { child.once('exit', resolve); child.kill(); }));
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
+
 test('the GitHub routes say what is saved, refuse an empty token, and refuse anything that is not a repository', async t => {
   const home = mkdtempSync(join(tmpdir(), 'nostroma-github-'));
   const port = await freePort();
@@ -22,7 +28,7 @@ test('the GitHub routes say what is saved, refuse an empty token, and refuse any
     env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_WORKSPACE: home, NOSTROMA_REAL_ENGINE: '0', NOSTROMA_PORT: String(port), NOSTROMA_BIND: '127.0.0.1' },
     stdio: 'ignore',
   });
-  t.after(() => { try { host.kill(); } catch { /* already gone */ } rmSync(home, { recursive: true, force: true }); });
+  t.after(async () => { await stop(host); removeScratch(home); });
   const base = `http://127.0.0.1:${port}`;
   const call = async (method, path, body) => {
     const res = await fetch(base + path, {
