@@ -720,6 +720,14 @@ body {
   opacity: 1;
   pointer-events: auto;
 }
+/* A screen that cannot hover (a tablet, a phone, a touchscreen laptop) has no moment in which the button appears: the
+   finger arrives without hovering the row first, and the row's menu is the only way to its chats, not a shortcut. */
+@media (hover: none) {
+  .ws__row > .st-btn--icon {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
 
 .ws__session {
   position: relative;
