@@ -17,6 +17,7 @@ import http.client
 import io
 import json
 import os
+import shutil
 import tempfile
 import sys
 import unittest
@@ -99,7 +100,9 @@ class TheStatusSaysWhereAPeerConnects(unittest.TestCase):
            "url": "http://127.0.0.1:8099", "host": "127.0.0.1", "config": "/no/such/config.json"}
 
     def config(self, api_key):
-        path = Path(tempfile.mkdtemp(prefix="nostroma-status-")) / "config.json"
+        folder = Path(tempfile.mkdtemp(prefix="nostroma-status-"))
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        path = folder / "config.json"
         path.write_text(json.dumps({"api_key": api_key}), encoding="utf-8")
         return str(path)
 
@@ -153,7 +156,9 @@ class TheStatusRepeatsTheFlagThatLaunched(unittest.TestCase):
         from nostroma_cli.launch.runner import derive_config
         from nostroma_control import tune_knobs
         cfg = derive_config({}, S.LaunchSettings(access=kind, port=8099), bool_flags=tune_knobs.BOOL_FLAGS)
-        path = Path(tempfile.mkdtemp(prefix="nostroma-flag-")) / "config.json"
+        folder = Path(tempfile.mkdtemp(prefix="nostroma-flag-"))
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        path = folder / "config.json"
         path.write_text(json.dumps(cfg), encoding="utf-8")
         return cfg, str(path)
 
@@ -178,7 +183,9 @@ class TheStatusRepeatsTheFlagThatLaunched(unittest.TestCase):
         self.assertEqual(self.status({**self.ROW, "host": "0.0.0.0", "config": path})["kind"], "tailscale")
 
     def test_a_run_config_without_the_flag_still_answers_from_the_host(self):
-        path = Path(tempfile.mkdtemp(prefix="nostroma-old-")) / "config.json"
+        folder = Path(tempfile.mkdtemp(prefix="nostroma-old-"))
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        path = folder / "config.json"
         path.write_text(json.dumps({"host": "127.0.0.1", "port": 8099}), encoding="utf-8")
         self.assertEqual(self.status({**self.ROW, "config": str(path)})["kind"], "local")
 
