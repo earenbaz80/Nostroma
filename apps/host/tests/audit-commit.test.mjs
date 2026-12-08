@@ -15,7 +15,7 @@ import { waitForHost } from './helpers/host-ready.mjs';
 const HOST_DIR = resolve(import.meta.dirname, '..');
 const freePort = () => new Promise(r => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 
-async function start(t, { user, home }) {
+async function start(t, { user, home, dir }) {
   const port = await freePort();
   const env = {
     ...process.env, NOSTROMA_HOME: home, NOSTROMA_PORT: String(port), USERPROFILE: user, HOME: user,
@@ -29,6 +29,10 @@ async function start(t, { user, home }) {
     if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }); else child.kill('SIGTERM');
     await new Promise(r => child.once('exit', r));
   });
+  // Registered after the kill, because hooks run in the order they were registered: the host has to be gone before its
+  // scratch folder is removed, and a file still locked on Windows must not throw here and leave that host holding the
+  // whole test file open.
+  t.after(() => removeScratch(dir));
   const base = `http://127.0.0.1:${port}`;
   await waitForHost({ probe: async () => (await fetch(`${base}/api/workspaces`)).ok, child, log: () => log, intervalMs: 200, what: `${base}/api/workspaces` });
   const send = async (method, path, body, headers) => {
@@ -44,6 +48,11 @@ const scratch = () => {
   const user = join(dir, 'user'); const home = join(dir, 'home');
   mkdirSync(user, { recursive: true }); mkdirSync(home, { recursive: true });
   return { dir, user, home };
+};
+
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => {
+  try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ }
 };
 
 /** git in a test folder; a failure that is not the test's question is a failed assertion, not a silent skip. */
@@ -66,7 +75,7 @@ function repository(dir) {
 }
 
 test('only the app\'s own pages save: the client header is required', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const project = repository(join(s.user, 'code'));
   writeFileSync(join(project, 'readme.txt'), 'changed\n');
@@ -76,7 +85,7 @@ test('only the app\'s own pages save: the client header is required', async t =>
 });
 
 test('a folder and a message are needed', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const project = repository(join(s.user, 'code'));
   assert.equal((await host.call('POST', '/api/audit/commit', {})).status, 400);
@@ -86,7 +95,7 @@ test('a folder and a message are needed', async t => {
 });
 
 test('a folder that is not there, or holds no git, is refused', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const missing = await host.call('POST', '/api/audit/commit', { project: join(s.user, 'not-there'), message: 'x' });
   assert.equal(missing.status, 404);
@@ -98,7 +107,7 @@ test('a folder that is not there, or holds no git, is refused', async t => {
 });
 
 test('a subfolder of a repository is refused, and the top folder is named', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const project = repository(join(s.user, 'code'));
   const inside = join(project, 'src'); mkdirSync(inside, { recursive: true });
@@ -110,7 +119,7 @@ test('a subfolder of a repository is refused, and the top folder is named', asyn
 });
 
 test('a change is saved with its message, and nothing is left uncommitted', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const project = repository(join(s.user, 'code'));
   writeFileSync(join(project, 'readme.txt'), 'changed\n');
@@ -123,7 +132,7 @@ test('a change is saved with its message, and nothing is left uncommitted', asyn
 });
 
 test('a repository with nothing to save answers with git\'s own words, not a commit', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const project = repository(join(s.user, 'code'));
   const answer = await host.call('POST', '/api/audit/commit', { project, message: 'nothing' });
@@ -135,7 +144,7 @@ test('a repository with nothing to save answers with git\'s own words, not a com
 /* -------------------------------------------------------------------------------- the changes, file by file */
 
 test('the changes come back one file at a time, with what changed in each', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const project = repository(join(s.user, 'code'));
   writeFileSync(join(project, 'readme.txt'), 'changed\n');
@@ -152,7 +161,7 @@ test('the changes come back one file at a time, with what changed in each', asyn
 });
 
 test('a file that is not text is named as binary, not dumped', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const project = repository(join(s.user, 'code'));
   writeFileSync(join(project, 'blob.bin'), Buffer.from([0, 1, 2, 3]));
@@ -164,7 +173,7 @@ test('a file that is not text is named as binary, not dumped', async t => {
 });
 
 test('a renamed file is named by its new path, once, and its old name is not a second file', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const project = repository(join(s.user, 'code'));
   gitIn(project, 'mv', 'readme.txt', 'renamed.txt');
@@ -179,7 +188,7 @@ test('a renamed file is named by its new path, once, and its old name is not a s
 });
 
 test('a rename saved by both of its paths goes in whole, and nothing is left staged', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const project = repository(join(s.user, 'code'));
   gitIn(project, 'mv', 'readme.txt', 'renamed.txt');
@@ -191,7 +200,7 @@ test('a rename saved by both of its paths goes in whole, and nothing is left sta
 });
 
 test('a file already removed is saved as its removal, with nothing left over', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const project = repository(join(s.user, 'code'));
   writeFileSync(join(project, 'otro.txt'), 'se queda\n');
@@ -206,7 +215,7 @@ test('a file already removed is saved as its removal, with nothing left over', a
 });
 
 test('more changes than one answer carries are cut, and the answer says so', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const project = repository(join(s.user, 'code'));
   for (let i = 0; i < 65; i++) writeFileSync(join(project, `f${String(i).padStart(2, '0')}.txt`), `line ${i}\n`);
@@ -218,7 +227,7 @@ test('more changes than one answer carries are cut, and the answer says so', asy
 });
 
 test('the diff asks who is calling, and which folder', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const project = repository(join(s.user, 'code'));
   assert.equal((await host.bare('GET', `/api/audit/diff?project=${encodeURIComponent(project)}`)).status, 403);
@@ -234,7 +243,7 @@ test('the diff asks who is calling, and which folder', async t => {
 /* -------------------------------------------------------------------------------- saving the chosen files */
 
 test('only the chosen file is saved, and the others are left as they were', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const project = repository(join(s.user, 'code'));
   writeFileSync(join(project, 'readme.txt'), 'changed\n');
@@ -249,7 +258,7 @@ test('only the chosen file is saved, and the others are left as they were', asyn
 });
 
 test('an empty list is refused: it is not the same as leaving the list out', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const project = repository(join(s.user, 'code'));
   writeFileSync(join(project, 'readme.txt'), 'changed\n');
@@ -259,7 +268,7 @@ test('an empty list is refused: it is not the same as leaving the list out', asy
 });
 
 test('a path that climbs out, is absolute or is not there is refused', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const project = repository(join(s.user, 'code'));
   writeFileSync(join(project, 'readme.txt'), 'changed\n');
