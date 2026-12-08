@@ -128,5 +128,11 @@
  "ui127": "Las herramientas conectadas funcionan con el modelo local. Quedan apagadas mientras este proyecto empiece con un modelo de API.",
  "ui128": "Usar herramientas conectadas",
  "ui129": "Plegar todo",
- "ui130": "Desplegar todo"
+ "ui130": "Desplegar todo",
+ "ui131": "Eliminar chats…",
+ "ui132": "Elige los chats que quieres eliminar",
+ "ui133": "Seleccionar todo",
+ "ui134": "Eliminar {0} chats",
+ "ui135": "¿Eliminar estos chats?",
+ "ui136": "Los chats se eliminan para siempre. Los archivos del proyecto quedan en tu computadora."
 }
