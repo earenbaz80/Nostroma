@@ -2,9 +2,9 @@
 // only names a command, or a file, is a yes to an unknown change. The gate already sends the change in its request
 // (tests/gate-diff-preview.test.mjs); this reads the card the person actually sees, rendered with the tool the store
 // holds: the file is named, the changed lines are drawn as a diff, and both come before the button.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -13,6 +13,8 @@ import { build } from 'esbuild';
 /* The card's neighbours are the whole app (the store, the translation layer, the question card); only the card itself
    matters here, so each of them is a stub that keeps the markup it is asked for. */
 const root = resolve(import.meta.dirname, '..');
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
 const stubs = new Map([
   ['./ui', "import React from 'react'; export const Btn = ({ children }) => React.createElement('button', null, children); export const Icon = () => null;"],
   ['../lib/i18n', "export const tr = (text, values) => String(text).replace(/\\{(\\d+)\\}/g, (_, at) => String(values?.[Number(at)] ?? ''));"],
@@ -36,6 +38,7 @@ const bundle = await build({
   } }],
 });
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-approval-'));
+after(() => removeScratch(dir));
 const file = join(dir, 'card.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
 const { card } = createRequire(import.meta.url)(file);
