@@ -5,8 +5,8 @@
 // the event, the run and the published outcome is exercised too — a rename in
 // either tree would fail here and not there.
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { after, test } from 'node:test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -74,6 +74,9 @@ const bundle = await build({
   plugins: [mockClient],
 });
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-workbench-checks-'));
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = path => { try { rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
+after(() => removeScratch(dir));
 const file = join(dir, 'dock.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
 
