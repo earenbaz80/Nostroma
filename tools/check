@@ -4,14 +4,15 @@
 Runs, each in its own step with its own timeout, in a scratch folder (build trees, temp files, logs):
 
   cmake-cpu       CMake preset `cpu-check` (CMakePresets.json): configure, build, CTest. No GPU, no model, no network.
-  py-tests        pytest tests/   (without tests/snapshot, which has its own step)
+  py-tests        pytest tests/   (without tests/snapshot, which has its own step; on Windows a test that stalls
+                  past 2 minutes prints every thread's stack, so the log names it)
   py-serve        pytest serve/
   py-tools        pytest tools/test_*.py
   py-optional     tools/dflash2 and tools/trellis tests; they need torch and the DFlash2 lab files of the owner PC or libtqenc.so
                   (tools/trellis/build.sh), so pytest collects no test on a runner and no CI job runs it
   host-typecheck  apps/host: npm run typecheck
   host-audit      apps/host: npm run audit (the static UI audit: token, size, material and shadow budgets)
-  host-test       apps/host: npm test (a per-test timeout, so a hang fails one test instead of the run)
+  host-test       apps/host: npm test (a hang fails one test, named in the report, after 2 minutes instead of the run)
   host-build      apps/host: npm run build
   host-flows      apps/host: builds, then runs actionerror against a real-engine host (the flow the example
                   engine skips, so its banner checks only run where they can fail)
@@ -50,7 +51,7 @@ HOST = os.path.join(ROOT, "apps", "host")
 NODE_MIN = (24, 12)
 
 # step name -> default timeout in seconds (explicit, per step; --timeout-scale multiplies them)
-TIMEOUTS = {"cmake-cpu": 1800, "py-tests": 3600, "py-serve": 1800, "py-tools": 1200, "py-optional": 900,
+TIMEOUTS = {"cmake-cpu": 1800, "py-tests": 3000, "py-serve": 1800, "py-tools": 1200, "py-optional": 900,
             "host-typecheck": 600, "host-audit": 300, "host-test": 1800, "host-build": 600, "host-flows": 900, "snapshot": 900,
             "docs": 300, "audit": 300}
 STEPS = list(TIMEOUTS)
@@ -288,7 +289,7 @@ def step_cmake(ctx):
     return finish(r, rc, False, log)
 
 
-def step_pytest(name, targets, extra=(), need_node=False, cwd=None):
+def step_pytest(name, targets, extra=(), need_node=False, cwd=None, stall=None):
     def run(ctx):
         r = Result(name)
         if not have_module("pytest"):
@@ -324,7 +325,12 @@ def step_pytest(name, targets, extra=(), need_node=False, cwd=None):
         junit = ctx.scratch.path(name + ".xml")
         log = ctx.scratch.path(name + ".log")
         cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "junit_family=xunit2",
-               "--junitxml=" + junit, "--maxfail=1000000", *extra, *paths]
+               "--junitxml=" + junit, "--maxfail=1000000"]
+        if stall and WIN:
+            # A test that stalls past `stall` seconds prints every thread's stack: the log names it even when the step is
+            # killed on its own timeout, which otherwise leaves only the tests that already finished.
+            cmd += ["-o", "faulthandler_timeout=%d" % stall]
+        cmd += [*extra, *paths]
         rc, secs = run_cmd(cmd, cwd or ROOT, ctx.scratch.env(), ctx.timeout(name), log)
         r.seconds = secs
         ok = parse_junit(junit, r)
@@ -386,7 +392,7 @@ def step_npm(name, script, args=()):
             # the junit file gives the counts and the skip reasons; spec goes to the log
             cmd += ["--", "--test-reporter=spec", "--test-reporter-destination=stdout", "--test-reporter=junit",
                     "--test-reporter-destination=" + junit]
-        rc, secs = run_cmd(cmd, HOST, ctx.scratch.env({"NOSTROMA_TEST_TIMEOUT_MS": "180000"}), ctx.timeout(name), log)
+        rc, secs = run_cmd(cmd, HOST, ctx.scratch.env({"NOSTROMA_TEST_TIMEOUT_MS": "120000"}), ctx.timeout(name), log)
         r.seconds = secs
         if name == "host-test" and os.path.exists(junit):
             parse_junit(junit, r)
@@ -511,7 +517,7 @@ def step_audit(ctx):
 
 STEP_FUNCS = {
     "cmake-cpu": step_cmake,
-    "py-tests": step_pytest("py-tests", ["tests"], ["--ignore=" + os.path.join(ROOT, "tests", "snapshot")]),
+    "py-tests": step_pytest("py-tests", ["tests"], ["--ignore=" + os.path.join(ROOT, "tests", "snapshot")], stall=120),
     "py-serve": step_pytest("py-serve", ["serve"]),
     "py-tools": step_pytest("py-tools", ["tools/test_*.py"]),
     "py-optional": step_optional,
