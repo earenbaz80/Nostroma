@@ -3286,7 +3286,11 @@ html[data-motion='reduced'] .loop-dots__run {
   flex-direction: column;
   gap: 2px;
   max-height: 260px;
-  margin: 4px 0 0;
+  /* The boxes' focus ring is drawn outside them, and a scroll container clips at its padding box: with no room here the
+     ring lost its top and left edges on every row, which read as no ring at all. The negative margin keeps the titles
+     and the first row where they were. */
+  padding: 3px 4px;
+  margin: 1px -4px 0;
   overflow-y: auto;
 }
 .bulk-chats .row {
@@ -3304,6 +3308,15 @@ html[data-motion='reduced'] .loop-dots__run {
   margin-top: 10px;
   padding-bottom: 6px;
   border-bottom: 1px solid var(--ns-line-soft);
+}
+/* These boxes are the plain ones, and a keyboard user has to see which one holds the focus before pressing Space on it:
+   the list is a column of identical little squares. The ring sits outside the box, away from its own border, so it is
+   read as focus and not as a thicker edge. */
+.bulk-chats input[type='checkbox']:focus-visible,
+.bulk-chats__all input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--ns-focus);
+  outline-offset: 2px;
+  border-radius: 3px;
 }
 /* The workspace's own menu: rename, a new chat in it, archive, colour, remove.
    The button appears when the row is hovered or focused, like a chat's. */
