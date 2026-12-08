@@ -23,7 +23,7 @@ is real: no engine is started, no model is loaded, no files outside its temporar
 | --- | --- |
 | `npm run build` | Builds the interface into `dist/`. |
 | `npm run typecheck` | `tsc --noEmit`. |
-| `npm test` | The host and interface tests (`tests/*.test.mjs`, `node --test`). They write to scratch copies of the per-user folders, never to your own profile. A test that hangs fails after 10 minutes (`NOSTROMA_TEST_TIMEOUT_MS`). |
+| `npm test` | The host and interface tests (`tests/*.test.mjs`, `node --test`). They write to scratch copies of the per-user folders, never to your own profile. A test that hangs fails after 2 minutes (`NOSTROMA_TEST_TIMEOUT_MS`). |
 | `npm run dev` | The source host (port 8791) and the Vite dev server (port 5199) together; Vite proxies `/api` to the host. |
 | `npm run serve` | The host with the built `dist/` (run `npm run build` first). |
 | `npm run probes` | The measurement probes' own gate: no probe may pace itself with a sleep (`waitForTimeout`), and every one that shares `scripts/waits.mjs` is checked. Runs first in `check`, in under a second. |
