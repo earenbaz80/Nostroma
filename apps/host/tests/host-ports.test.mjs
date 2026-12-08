@@ -11,6 +11,11 @@ import { findFreePort, listenProblem } from '../server/ports.mjs';
 const cwd = fileURLToPath(new URL('..', import.meta.url));
 const hold = port => new Promise(resolve => { const s = net.createServer(); s.listen(port, '127.0.0.1', () => resolve(s)); });
 
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => {
+  try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ }
+};
+
 test('a taken preferred port gives the next free one, never the taken one', async () => {
   const first = await hold(0); const taken = first.address().port;
   try {
@@ -41,10 +46,15 @@ test('F12: the permission-denied sentence follows the platform, Windows keeps it
 });
 
 test('the host on a taken port prints the plain sentence and exits, with no stack trace', async t => {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'nostroma-port-'))); t.after(() => rmSync(home, { recursive: true, force: true }));
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'nostroma-port-')));
   const blocker = await hold(0); t.after(() => blocker.close());
   const port = blocker.address().port;
   const child = spawn(process.execPath, ['server/index.mjs'], { cwd, env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_PORT: String(port), NOSTROMA_MODELS_DIR: join(home, 'm') } });
+  // Registered in this order, because hooks run in the order they were registered: the host has to be gone before its
+  // scratch folder is removed, and a file still locked on Windows must not throw here and leave that host holding the
+  // whole test file open.
+  t.after(async () => { if (child.exitCode === null && child.signalCode === null) { child.kill(); await new Promise(r => child.once('exit', r)); } });
+  t.after(() => removeScratch(home));
   let err = ''; child.stderr.on('data', d => { err += d; });
   const code = await new Promise(resolve => { const timer = setTimeout(() => { child.kill(); resolve('timeout'); }, 30000); child.once('exit', c => { clearTimeout(timer); resolve(c); }); });
   assert.equal(code, 1, err);
