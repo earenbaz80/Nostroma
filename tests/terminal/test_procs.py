@@ -46,6 +46,20 @@ class Procs(unittest.TestCase):
         self.assertIsNotNone(procs.write_record(child.pid, "engine", profile="app-1", parent_pid=starter.pid))
         return starter, child
 
+    def orphans_seen(self, pid, seconds=10):
+        """The pids the scan reports, waiting up to `seconds` for `pid` to be one of them.
+
+        `orphans_of` can only tell that a process is an orphan once its starter is gone for the operating system too.
+        On a loaded machine that takes a moment after the starter exits, and one scan that ran a little early said
+        "no engine" about an engine that was there. The deadline is short, so a process that really is not there
+        still fails the test instead of being waited for forever."""
+        deadline = time.monotonic() + seconds
+        while True:
+            found = [i.pid for i in procs.orphans_of(sys.executable)]
+            if pid in found or time.monotonic() >= deadline:
+                return found
+            time.sleep(0.05)
+
     def gone(self, proc, seconds=15):
         try:
             proc.wait(timeout=seconds)
@@ -128,7 +142,7 @@ class Procs(unittest.TestCase):
         deadline = time.monotonic() + 10
         while procs.identify(live.pid) is None and time.monotonic() < deadline:
             time.sleep(0.05)
-        found = [i.pid for i in procs.orphans_of(sys.executable)]
+        found = self.orphans_seen(orphan_pid)
         self.assertIn(orphan_pid, found)
         self.assertNotIn(live.pid, found, "this test process started it: a live parent")
         self.assertEqual(procs.orphans_of(str(Path(sys.executable).with_name("not-the-engine"))), [])
