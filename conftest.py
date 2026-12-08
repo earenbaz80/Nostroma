@@ -2,6 +2,7 @@ r"""pytest: setup.py's data-folder migration (#198) saves the data folder it set
 (%APPDATA%\Nostroma\settings.json, ~/.config/nostroma/settings.json) and can MOVE model files from a folder it finds there.
 A test that reaches it must never touch the real file, so the whole session gets its own config home."""
 import os
+import shutil
 import tempfile
 
 import pytest as _pytest
@@ -187,6 +188,12 @@ def _no_network(request):
         del _reached[:]
         pytest.fail(f"{request.node.nodeid} reached the network: {', '.join(hosts)} (fake it, or set NOSTROMA_TEST_ALLOW_NETWORK=1 in a live test)",
                     pytrace=False)
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """The config home belongs to this run, so it goes when the run does: one `nostroma-pytest-config-` folder per pytest invocation
+    used to stay in %TEMP% (six of them by 2026-12-08). A file a child still holds is left to the OS instead of failing the run."""
+    shutil.rmtree(_home, ignore_errors=True)
 
 
 def pytest_terminal_summary(terminalreporter):
