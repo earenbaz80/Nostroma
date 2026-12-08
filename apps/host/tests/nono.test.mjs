@@ -2,8 +2,8 @@
 // the chat is doing, and a tip on click. A wrong mood would speak for the app
 // while it is idle or hide a failed reply.
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { after, test } from 'node:test';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -98,6 +98,9 @@ const bundle = await build({
   } }],
 });
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-nono-'));
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = path => { try { rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
+after(() => removeScratch(dir));
 const file = join(dir, 'nono.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
 /* A second, smaller bundle for the search and helper turns. Its store is a stub
