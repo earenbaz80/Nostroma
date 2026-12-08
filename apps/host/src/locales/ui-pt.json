@@ -128,5 +128,11 @@
  "ui127": "As ferramentas ligadas funcionam com o modelo local. Ficam desligadas enquanto este projeto começar com um modelo de API.",
  "ui128": "Usar ferramentas ligadas",
  "ui129": "Recolher tudo",
- "ui130": "Expandir tudo"
+ "ui130": "Expandir tudo",
+ "ui131": "Excluir conversas…",
+ "ui132": "Escolha as conversas que quer excluir",
+ "ui133": "Selecionar tudo",
+ "ui134": "Excluir {0} conversas",
+ "ui135": "Excluir estas conversas?",
+ "ui136": "As conversas são excluídas de vez. Os arquivos do projeto ficam no seu computador."
 }

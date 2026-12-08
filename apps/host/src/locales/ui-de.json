@@ -128,5 +128,11 @@
  "ui127": "Verbundene Werkzeuge laufen mit dem lokalen Modell. Sie bleiben aus, solange dieses Projekt mit einem API-Modell startet.",
  "ui128": "Verbundene Werkzeuge verwenden",
  "ui129": "Alle einklappen",
- "ui130": "Alle ausklappen"
+ "ui130": "Alle ausklappen",
+ "ui131": "Chats löschen…",
+ "ui132": "Wähle die Chats zum Löschen",
+ "ui133": "Alle auswählen",
+ "ui134": "{0} Chats löschen",
+ "ui135": "Diese Chats löschen?",
+ "ui136": "Die Chats werden endgültig entfernt. Die Dateien im Projekt bleiben auf deinem Computer."
 }

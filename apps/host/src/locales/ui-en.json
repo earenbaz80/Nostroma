@@ -128,5 +128,11 @@
  "ui127": "Connected tools run with the local model. They stay off while this project starts on an API model.",
  "ui128": "Use connected tools",
  "ui129": "Collapse all",
- "ui130": "Expand all"
+ "ui130": "Expand all",
+ "ui131": "Delete chats…",
+ "ui132": "Choose the chats to delete",
+ "ui133": "Select all",
+ "ui134": "Delete {0} chats",
+ "ui135": "Delete these chats?",
+ "ui136": "The chats are removed for good. Files in the project stay on your computer."
 }

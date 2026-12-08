@@ -128,5 +128,11 @@
  "ui127": "Les outils connectés fonctionnent avec le modèle local. Ils restent désactivés tant que ce projet démarre sur un modèle d’API.",
  "ui128": "Utiliser les outils connectés",
  "ui129": "Tout replier",
- "ui130": "Tout déplier"
+ "ui130": "Tout déplier",
+ "ui131": "Supprimer des chats…",
+ "ui132": "Choisissez les chats à supprimer",
+ "ui133": "Tout sélectionner",
+ "ui134": "Supprimer {0} chats",
+ "ui135": "Supprimer ces chats?",
+ "ui136": "Les chats sont supprimés définitivement. Les fichiers du projet restent sur votre ordinateur."
 }

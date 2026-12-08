@@ -556,6 +556,47 @@ add(en="renamed", zh="重命名", ja="名前変更", de="umbenannt", es="renombr
 add(en="copied", zh="复制", ja="コピー", de="kopiert", es="copiado", ru="скопирован", pt="copiado", ko="복사됨", fr="copié")
 add(en="conflict", zh="冲突", ja="競合", de="Konflikt", es="conflicto", ru="конфликт", pt="conflito", ko="충돌", fr="conflit")
 
+# The project-settings strings and the tree's collapse controls were appended to the catalogs after this list was last
+# generated. They live here now so a rerun writes them with their ids instead of dropping them (ui123..ui130).
+add(en="Project settings…",
+    zh="项目设置…", ja="プロジェクト設定…", de="Projekteinstellungen…", es="Ajustes del proyecto…", ru="Настройки проекта…", pt="Definições do projeto…", ko="프로젝트 설정…", fr="Réglages du projet…")
+add(en="Project settings",
+    zh="项目设置", ja="プロジェクト設定", de="Projekteinstellungen", es="Ajustes del proyecto", ru="Настройки проекта", pt="Definições do projeto", ko="프로젝트 설정", fr="Réglages du projet")
+add(en="A chat started in this project begins with these. A chat keeps the choices you make in it.",
+    zh="在此项目中开始的对话以这些设置为准。每个对话都会保留你在其中所做的选择。", ja="このプロジェクトで開始したチャットはこの設定で始まります。チャットごとに選択内容が保たれます。", de="Ein in diesem Projekt begonnener Chat startet mit diesen Einstellungen. Ein Chat behält die Auswahl, die du in ihm triffst.", es="Un chat iniciado en este proyecto empieza con estos ajustes. Cada chat conserva las opciones que elijas en él.", ru="Чат, начатый в этом проекте, стартует с этих настроек. Каждый чат сохраняет сделанный в нём выбор.", pt="Um chat iniciado neste projeto começa com estas opções. Cada chat mantém as escolhas que fizer nele.", ko="이 프로젝트에서 시작한 채팅은 이 설정으로 시작합니다. 각 채팅은 그 안에서 고른 선택을 유지합니다.", fr="Un chat lancé dans ce projet commence avec ces réglages. Un chat garde les choix que vous y faites.")
+add(en="The model loaded in the app",
+    zh="应用中已加载的模型", ja="アプリで読み込んだモデル", de="Das in der App geladene Modell", es="El modelo cargado en la app", ru="Модель, загруженная в приложении", pt="O modelo carregado na app", ko="앱에 로드된 모델", fr="Le modèle chargé dans l’app")
+add(en="Connected tools run with the local model. They stay off while this project starts on an API model.",
+    zh="已连接的工具随本地模型运行。本项目改用 API 模型启动时，它们保持关闭。", ja="接続したツールはローカルモデルで動きます。このプロジェクトが API モデルで始まる間はオフのままです。", de="Verbundene Werkzeuge laufen mit dem lokalen Modell. Sie bleiben aus, solange dieses Projekt mit einem API-Modell startet.", es="Las herramientas conectadas funcionan con el modelo local. Quedan apagadas mientras este proyecto empiece con un modelo de API.", ru="Подключённые инструменты работают с локальной моделью. Они остаются выключенными, пока этот проект запускается на модели API.", pt="As ferramentas ligadas funcionam com o modelo local. Ficam desligadas enquanto este projeto começar com um modelo de API.", ko="연결된 도구는 로컬 모델로 실행됩니다. 이 프로젝트가 API 모델로 시작하는 동안에는 꺼진 상태로 유지됩니다.", fr="Les outils connectés fonctionnent avec le modèle local. Ils restent désactivés tant que ce projet démarre sur un modèle d’API.")
+add(en="Use connected tools",
+    zh="使用已连接的工具", ja="接続したツールを使う", de="Verbundene Werkzeuge verwenden", es="Usar herramientas conectadas", ru="Использовать подключённые инструменты", pt="Usar ferramentas ligadas", ko="연결된 도구 사용", fr="Utiliser les outils connectés")
+add(en="Collapse all",
+    zh="全部收起", ja="すべて折りたたむ", de="Alle einklappen", es="Plegar todo", ru="Свернуть всё", pt="Recolher tudo", ko="모두 접기", fr="Tout replier")
+add(en="Expand all",
+    zh="全部展开", ja="すべて展開", de="Alle ausklappen", es="Desplegar todo", ru="Развернуть всё", pt="Expandir tudo", ko="모두 펼치기", fr="Tout déplier")
+
+# Deleting several chats at once, from a project's own menu
+add(en="Delete chats…",
+    zh="删除对话…", ja="チャットを削除…", de="Chats löschen…", es="Eliminar chats…",
+    ru="Удалить чаты…", pt="Excluir conversas…", ko="대화 삭제…", fr="Supprimer des chats…")
+add(en="Choose the chats to delete",
+    zh="选择要删除的对话", ja="削除するチャットを選択", de="Wähle die Chats zum Löschen", es="Elige los chats que quieres eliminar",
+    ru="Выберите чаты для удаления", pt="Escolha as conversas que quer excluir", ko="삭제할 대화를 선택하세요", fr="Choisissez les chats à supprimer")
+add(en="Select all",
+    zh="全选", ja="すべて選択", de="Alle auswählen", es="Seleccionar todo",
+    ru="Выбрать все", pt="Selecionar tudo", ko="전체 선택", fr="Tout sélectionner")
+add(en="Delete {0} chats",
+    zh="删除 {0} 个对话", ja="{0} 件のチャットを削除", de="{0} Chats löschen", es="Eliminar {0} chats",
+    ru="Удалить чаты: {0}", pt="Excluir {0} conversas", ko="대화 {0}개 삭제", fr="Supprimer {0} chats")
+add(en="Delete these chats?",
+    zh="删除这些对话？", ja="これらのチャットを削除しますか？", de="Diese Chats löschen?", es="¿Eliminar estos chats?",
+    ru="Удалить эти чаты?", pt="Excluir estas conversas?", ko="이 대화를 삭제할까요?", fr="Supprimer ces chats?")
+add(en="The chats are removed for good. Files in the project stay on your computer.",
+    zh="对话将被永久删除。项目中的文件仍保留在你的电脑上。", ja="チャットは完全に削除されます。プロジェクト内のファイルはパソコンに残ります。",
+    de="Die Chats werden endgültig entfernt. Die Dateien im Projekt bleiben auf deinem Computer.", es="Los chats se eliminan para siempre. Los archivos del proyecto quedan en tu computadora.",
+    ru="Чаты удаляются навсегда. Файлы проекта остаются на компьютере.", pt="As conversas são excluídas de vez. Os arquivos do projeto ficam no seu computador.",
+    ko="대화는 완전히 삭제됩니다. 프로젝트의 파일은 컴퓨터에 그대로 남습니다.", fr="Les chats sont supprimés définitivement. Les fichiers du projet restent sur votre ordinateur.")
+
 only_once(entry["en"] for entry in S)
 
 
