@@ -39,6 +39,9 @@ test('start asks Control to end the engine with this host; cleanup asks it to en
   ]);
 });
 
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => { /* left to the OS */ });
+
 async function startHost(extraEnv = {}, spawnOptions = {}) {
   const home = await mkdtemp(join(tmpdir(), 'nostroma-host-life-'));
   const port = await freePort();
@@ -48,7 +51,9 @@ async function startHost(extraEnv = {}, spawnOptions = {}) {
     env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_MODELS_DIR: join(home, 'models'), NOSTROMA_PORT: String(port), NOSTROMA_SHARE_PORT: String(await freePort()), NOSTROMA_TUNNEL_PORT: String(await freePort()), NOSTROMA_REAL_ENGINE: '1', ...extraEnv },
   });
   await waitForHost({ probe: async () => (await fetch(`${base}/api/health`)).ok, child: host, log: null, intervalMs: 100, what: `${base}/api/health` });
-  return { host, port, home, done: () => rm(home, { recursive: true, force: true }) };
+  // The host goes first and the scratch folder after it, whatever order the hooks were registered in: a file still
+  // locked on Windows must not throw here and leave the host holding the whole test file open.
+  return { host, port, home, done: async () => { if (host.exitCode === null && host.signalCode === null) { host.kill('SIGKILL'); await new Promise(r => host.once('exit', r)); } await removeScratch(home); } };
 }
 
 test('SIGTERM and SIGHUP end the host through the clean shutdown (exit 0)', { skip: process.platform === 'win32' && 'Windows has no SIGTERM/SIGHUP to send' }, async t => {
@@ -66,7 +71,6 @@ test('SIGTERM and SIGHUP end the host through the clean shutdown (exit 0)', { sk
 test('Started by the shell (NOSTROMA_EXIT_WITH_PARENT=1), the host leaves when its parent is killed', async t => {
   // a stand-in shell: it starts the host and then waits to be killed hard
   const home = await mkdtemp(join(tmpdir(), 'nostroma-host-parent-'));
-  t.after(() => rm(home, { recursive: true, force: true }));
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const shell = spawn(process.execPath, ['-e', `
@@ -76,7 +80,7 @@ test('Started by the shell (NOSTROMA_EXIT_WITH_PARENT=1), the host leaves when i
     setInterval(()=>{},1000);
   `], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
   const hostPid = await new Promise(r => shell.stdout.once('data', c => r(Number(String(c).trim()))));
-  t.after(() => { try { process.kill(hostPid, 'SIGKILL'); } catch { /* gone */ } shell.kill('SIGKILL'); });
+  t.after(async () => { try { process.kill(hostPid, 'SIGKILL'); } catch { /* gone */ } shell.kill('SIGKILL'); await removeScratch(home); });
   await waitFor({
     probe: async () => {
       let answered = false;
@@ -106,7 +110,6 @@ test('Without NOSTROMA_EXIT_WITH_PARENT a host started from a source checkout do
 test('a restart inside the app hands the successor the app\u2019s pid, and it stays while the host that started it ends', async t => {
   // A stand-in app: it starts the host (NOSTROMA_EXIT_WITH_PARENT=1) and says which pid it got and how it ended.
   const home = await mkdtemp(join(tmpdir(), 'nostroma-host-restart-'));
-  t.after(() => rm(home, { recursive: true, force: true }));
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const healthy = async () => {
@@ -129,7 +132,7 @@ test('a restart inside the app hands the successor the app\u2019s pid, and it st
     }
     return null;
   };
-  t.after(() => { try { shell.kill('SIGKILL'); } catch { /* gone */ } });
+  t.after(async () => { try { shell.kill('SIGKILL'); } catch { /* gone */ } await removeScratch(home); });
 
   await waitFor({ probe: async () => ({ up: await healthy() }), done: seen => seen.up, what: `${base}/api/health from the host the app started`, intervalMs: 100 });
   const first = said(/^pid (\d+)$/);
