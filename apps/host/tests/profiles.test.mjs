@@ -2,14 +2,19 @@
  * Profiles: the default one, a new one with its own folder, the password and the lock, and choosing who works the next
  * time Nostroma opens. Every test writes under its own temporary folder: no real profile is read or written.
  */
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createProfiles, hashPassword, LEAST_PASSWORD, matchesPassword, waitWords } from '../server/profiles.mjs';
 
-const scratch = () => mkdtempSync(join(tmpdir(), 'nostroma-profiles-'));
+/* Every folder this file makes is its own: they are removed once, when the file is done. */
+const scratchDirs = [];
+const scratch = () => { const dir = mkdtempSync(join(tmpdir(), 'nostroma-profiles-')); scratchDirs.push(dir); return dir; };
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = folder => { try { rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
+after(() => { for (const folder of scratchDirs) removeScratch(folder); });
 
 test('an install with no file has only the default profile, in the folder it already uses', () => {
   const root = scratch();
