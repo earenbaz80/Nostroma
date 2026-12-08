@@ -35,6 +35,21 @@ def _pruned(name: str) -> bool:
     return name in PRUNED or name.startswith("build-")
 
 
+#: Folders at the top of the checkout that are not part of it: an old release's copy, and the linked worktrees git keeps beside it
+#: (`git worktree add`), which is where a second copy of this very test file lives.
+ROOT_SKIPPED = {"history", ".worktrees"}
+
+
+def _nested_checkout(path: str) -> bool:
+    """Whether this folder is a checkout of its own: a `.git` entry, the directory a clone has or the file a linked worktree has.
+
+    A second working tree carries its own copies of every file, so reading it finds that copy's old text and never this checkout's;
+    that is how the worktree in .worktrees/ failed the walk on any machine that uses git worktrees. The walk stays out of all of them,
+    whatever they are called and wherever they sit.
+    """
+    return os.path.exists(os.path.join(path, ".git"))
+
+
 @unittest.skipIf(os.name == "nt" or not (shutil.which("sh") and shutil.which("curl")), "needs POSIX sh and curl")
 class InstallFetch(unittest.TestCase):
     def fetch(self, url, timeout=120):
@@ -94,7 +109,8 @@ class DocumentedLines(unittest.TestCase):
         me = Path(__file__).resolve()
         for dirpath, dirnames, filenames in os.walk(ROOT):
             at_root = Path(dirpath) == ROOT
-            dirnames[:] = [d for d in dirnames if not _pruned(d) and not (at_root and d == "history")]
+            dirnames[:] = [d for d in dirnames if not _pruned(d) and not (at_root and d in ROOT_SKIPPED)
+                           and not _nested_checkout(os.path.join(dirpath, d))]
             for name in filenames:
                 p = Path(dirpath) / name
                 if p.suffix.lower() not in (".md", ".ps1", ".sh", ".txt", ".json", ".ts", ".tsx", ".mjs", ".py", ".html"):
