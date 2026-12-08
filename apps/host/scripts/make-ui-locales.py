@@ -601,6 +601,12 @@ add(en="Delete {0} chat",
     zh="删除 {0} 个对话", ja="{0} 件のチャットを削除", de="{0} Chat löschen", es="Eliminar {0} chat",
     ru="Удалить {0} чат", pt="Excluir {0} conversa", ko="대화 {0}개 삭제", fr="Supprimer {0} chat")
 
+# The rail's chat tiles carry only a title as their label; this says, in words, what the dot means, so a screen reader
+# announces the chat as unread instead of reading the same name as every other tile.
+add(en="{0} (unread)",
+    zh="{0}（未读）", ja="{0}（未読）", de="{0} (ungelesen)", es="{0} (sin leer)",
+    ru="{0} (не прочитано)", pt="{0} (não lida)", ko="{0} (읽지 않음)", fr="{0} (non lu)")
+
 only_once(entry["en"] for entry in S)
 
 

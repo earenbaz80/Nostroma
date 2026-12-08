@@ -135,5 +135,6 @@
  "ui134": "{0} Chats löschen",
  "ui135": "Diese Chats löschen?",
  "ui136": "Die Chats werden endgültig entfernt. Die Dateien im Projekt bleiben auf deinem Computer.",
- "ui137": "{0} Chat löschen"
+ "ui137": "{0} Chat löschen",
+ "ui138": "{0} (ungelesen)"
 }
