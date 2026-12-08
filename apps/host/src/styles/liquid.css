@@ -774,7 +774,9 @@ body {
 /* A chat that has a turn running: a small ring turns BEFORE the chat's name (GUI feedback 2, item 6). It is an SVG circle, not a bordered box: a border-radius
    on a 12px box at 90% interface size lands on fractional pixels and the turning corners looked square; a stroked circle with round caps stays round at
    any size and any angle. The unread dot keeps the gutter at the right. Reduced motion holds it still (a quarter arc). */
-.ws__session .navsession__working {
+/* The ring lives in two places now: before the name of an expanded row, and in the corner of a rail tile where the
+   unread dot goes. Its own rules carry no row prefix, so both draw the same circle. */
+.navsession__working {
   flex: none;
   position: relative;
   display: inline-grid;
@@ -785,7 +787,7 @@ body {
 }
 /* A soft disc behind the ring, breathing once every two seconds: at 14 px the ring alone was hard to find in a long tree, and a glow that grows and fades
    reads as "something is happening here" from further away than a 2 px stroke does. Flat, like every surface: the breathing is what makes it read as light. */
-.ws__session .navsession__working::after {
+.navsession__working::after {
   content: '';
   position: absolute;
   inset: -4px;
@@ -804,7 +806,7 @@ body {
     transform: scale(1.1);
   }
 }
-.ws__session .navsession__working svg {
+.navsession__working svg {
   position: relative;
   display: block;
   width: 100%;
@@ -846,10 +848,10 @@ body {
   color: var(--ns-ink);
 }
 @media (prefers-reduced-motion: reduce) {
-  .ws__session .navsession__working svg {
+  .navsession__working svg {
     animation: none;
   }
-  .ws__session .navsession__working::after {
+  .navsession__working::after {
     animation: none;
     opacity: .5;
     transform: none;
@@ -858,10 +860,10 @@ body {
     animation: none;
   }
 }
-html[data-motion='reduced'] .ws__session .navsession__working svg {
+html[data-motion='reduced'] .navsession__working svg {
   animation: none;
 }
-html[data-motion='reduced'] .ws__session .navsession__working::after {
+html[data-motion='reduced'] .navsession__working::after {
   animation: none;
   opacity: .5;
   transform: none;

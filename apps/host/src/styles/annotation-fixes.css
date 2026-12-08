@@ -419,6 +419,18 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
    shortcut badge owns the bottom-right corner, so the dot takes the top-right one, at the same size and accent as the
    dot in the expanded list. Both fit whether the tile is 40px (a pointer) or 50px (a finger). */
 .nav-chat-unread { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--ns-accent); }
+/* The same ring the expanded list puts before the name, in the corner where the dot goes: a chat that is answering says
+   so here. It is the row's rule that has to give way — `.navsession__working` is `position: relative`, and the rail
+   widget needs it out of the flow, so this selector is the more specific one and not merely the later one. 16px reached
+   the chat glyph in both sizes: a pointer's tile is 40px with a 20px glyph, so the free corner is exactly 10px, and a
+   finger's 50px tile takes 14 with air around it. */
+.nav-recent__chat .nav-chat-working { position: absolute; top: 0; right: 0; width: 10px; height: 10px; }
+@media (hover: none) {
+  .nav-recent__chat .nav-chat-working { width: 14px; height: 14px; }
+}
+/* `.navitem svg` paints every glyph of the rail in the icon colour; the ring's arc is `currentColor`, so it has to take
+   the ring's own colour (the info tone) or it draws in the muted brown of the chat glyph. */
+.nav-recent__chat .nav-chat-working svg { color: inherit; }
 
 .key-stage__choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .serving-key-dialog .tunnel-stage { min-height: 0; }

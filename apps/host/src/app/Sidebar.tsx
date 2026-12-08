@@ -380,13 +380,13 @@ function RecentChatLink({ session, active, slot, unread, busy }: {
         return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
     }, [open]);
     return <>
-    <a ref={anchor} className="navitem nav-recent__chat" href={href('chat', session.id)} aria-label={marked ? tr('{0} (unread)', [sessionTitle(session)]) : sessionTitle(session)} aria-current={active ? 'page' : undefined} aria-describedby={open ? id : undefined} onClick={() => { setOpen(false); selectSession(session.id); }} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={event => {
+    <a ref={anchor} className="navitem nav-recent__chat" href={href('chat', session.id)} aria-label={busy ? tr('{0} (working)', [sessionTitle(session)]) : marked ? tr('{0} (unread)', [sessionTitle(session)]) : sessionTitle(session)} aria-current={active ? 'page' : undefined} aria-describedby={open ? id : undefined} onClick={() => { setOpen(false); selectSession(session.id); }} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={event => {
             if (event.key === 'Escape' && open) {
                 event.preventDefault();
                 event.stopPropagation();
                 setOpen(false);
             }
-        }}><Icon name="chat"/>{tr(marked ? <span className="nav-chat-unread" aria-hidden="true"/> : null)}<span className="nav-chat-number" aria-hidden="true">{tr(slot)}</span></a>
+        }}><Icon name="chat"/>{tr(busy ? <span className="navsession__working nav-chat-working" aria-hidden="true"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle className="navsession__track" cx="8" cy="8" r="6"/><circle className="navsession__arc" cx="8" cy="8" r="6" pathLength="100"/></svg></span> : marked ? <span className="nav-chat-unread" aria-hidden="true"/> : null)}<span className="nav-chat-number" aria-hidden="true">{tr(slot)}</span></a>
     {open ? createPortal(<div ref={tooltip} id={id} role="tooltip" className="nav-chat-tooltip" style={position}><strong>{sessionTitle(session)}</strong><span>{session.messages.length ? recentChatDescription(session) : tr(recentChatDescription(session))}</span>{tr(binding ? <kbd className="nav-chat-shortcut">{tr(keys.join(" "))}</kbd> : null)}</div>, document.body) : null}
   </>;
 }
