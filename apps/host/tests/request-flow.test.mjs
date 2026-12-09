@@ -11,6 +11,8 @@ import { RequestQueue } from '../server/request-queue.mjs';
 import { selectSkills, skillInstructions } from '../server/skill-selection.mjs';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+/** Wait for the first answer of `check` that is truthy, and null after `ms`: a loaded computer must not turn a wait into a failure. */
+const until = async (check, ms = 20_000) => { const end = Date.now() + ms; for (;;) { const found = await check(); if (found) return found; if (Date.now() >= end) return null; await wait(50); } };
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
 const close = server => new Promise(resolve => server.close(resolve));
 
@@ -96,14 +98,17 @@ test('Serving cancellation stops active and queued demo requests; test keys enfo
     for (let i = 0; i < 600 && !up; i++) { try { up = (await call('/api/health')).status === 200; } catch {} if (!up) await wait(50); }
     assert.ok(up, 'the host did not start listening within 30 s');
     const stream = () => fetch(base + '/api/chat/stream', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: 'Explain this test in detail' }) }).then(r => r.text());
-    const first = stream(); await wait(100); const second = stream(); await wait(100);
-    let rows = (await call('/api/serving')).data.requests;
-    const active = rows.find(r => r.state === 'generating'), queued = rows.find(r => r.state === 'queued');
-    assert.ok(active); assert.ok(queued);
+    const serving = async () => (await call('/api/serving')).data.requests;
+    const first = stream();
+    const active = await until(async () => (await serving()).find(r => r.state === 'generating'));
+    assert.ok(active, 'the first request is generating');
+    const second = stream();
+    const queued = await until(async () => (await serving()).find(r => r.state === 'queued'));
+    assert.ok(queued, 'the second request waits in the queue');
     await call(`/api/serving/requests/${queued.id}/cancel`, 'POST');
     const secondFrames = (await second).trim().split('\n').map(JSON.parse);
     assert.equal(secondFrames.some(f => f.type === 'done'), false); assert.ok(secondFrames.some(f => f.type === 'error'));
-    rows = (await call('/api/serving')).data.requests;
+    let rows = (await call('/api/serving')).data.requests;
     assert.equal(rows.find(r => r.id === active.id).state, 'generating');
     await call(`/api/serving/requests/${active.id}/cancel`, 'POST');
     const firstFrames = (await first).trim().split('\n').map(JSON.parse);
