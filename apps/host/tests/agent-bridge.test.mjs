@@ -14,12 +14,16 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, mkdirSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { startScriptedWorker } from './helpers/scripted-worker.mjs';
 import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import { resolveHarness } from '../server/agent/harness-runtime.mjs';
 
 const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
 const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
+// One Harness boots in about two seconds alone and took over ten when three test files ran at once, so the waits below
+// use the bridge's own start budget rather than a time that only holds on an idle machine: 800 × 50 ms = 40 s.
+const BOOT_WAIT = 800;
 
 function cleanup(dir) {
   // The Harness's Windows sandbox adds access entries under the directories it works in, which can make a
@@ -74,7 +78,7 @@ test('A09 the bridge announces its turn: running first, ended last, and nothing 
   const { frames, promise } = r.run('chat-a09', 'SCRIPT:echo hello');
   assert.deepEqual(turns, ['chat-a09:running'], 'the request is announced as soon as it is accepted, before anything runs');
   assert.ok(Number.isFinite(starts[0]) && starts[0] >= before && starts[0] <= Date.now(), 'and the news carries when the turn was born: ' + starts[0]);
-  for (let i = 0; i < 200 && !frames.some(f => f.type === 'start'); i++) await new Promise(x => setTimeout(x, 50));
+  for (let i = 0; i < BOOT_WAIT && !frames.some(f => f.type === 'start'); i++) await new Promise(x => setTimeout(x, 50));
   assert.deepEqual(pairs(turns), ['chat-a09:running'], 'the birth says it again, and a repeated state is all that repeats');
   assert.deepEqual(r.bridge.runningTurns().map(x => x.chatId), ['chat-a09'], 'the bridge lists it while it runs');
 
@@ -157,7 +161,7 @@ test('A05 Stop cancels exactly that chat, waits for the turn to end, and leaves 
   const slowA = r.run('chat-a05-a', 'SCRIPT:slow 400');
   const slowB = r.run('chat-a05-b', 'SCRIPT:slow 60');
   // wait until A is demonstrably live
-  for (let i = 0; i < 200 && slowA.frames.filter(f => f.type === 'delta').length < 3; i++) await new Promise(x => setTimeout(x, 50));
+  for (let i = 0; i < BOOT_WAIT && slowA.frames.filter(f => f.type === 'delta').length < 3; i++) await new Promise(x => setTimeout(x, 50));
   assert.ok(slowA.frames.filter(f => f.type === 'delta').length >= 3, 'the turn must be live before Stop, or the test proves nothing');
   const stopped = await r.bridge.stop('chat-a05-a');
   assert.equal(stopped.stopped, true); assert.equal(stopped.ended, 'aborted');
@@ -178,7 +182,7 @@ test('A05 Stop cancels exactly that chat, waits for the turn to end, and leaves 
 test('A05b Stop while an approval is pending denies it and ends the turn', { skip }, async t => {
   const r = await rig(t);
   const { frames, promise } = r.run('chat-a05b', 'SCRIPT:tool never.txt x');
-  for (let i = 0; i < 200 && !states(frames).includes('proposed'); i++) await new Promise(x => setTimeout(x, 50));
+  for (let i = 0; i < BOOT_WAIT && !states(frames).includes('proposed'); i++) await new Promise(x => setTimeout(x, 50));
   assert.ok(states(frames).includes('proposed'));
   const stopped = await r.bridge.stop('chat-a05b');
   assert.equal(stopped.stopped, true);
@@ -216,7 +220,7 @@ test('A06 reopening a chat resumes its Harness session without replaying a tool'
 test('A08 two chats run independently, each with its own session and approval', { skip }, async t => {
   const r = await rig(t);
   const a = r.run('chat-a08-a', 'SCRIPT:tool a.txt A');        // will wait on approval
-  for (let i = 0; i < 200 && !states(a.frames).includes('proposed'); i++) await new Promise(x => setTimeout(x, 50));
+  for (let i = 0; i < BOOT_WAIT && !states(a.frames).includes('proposed'); i++) await new Promise(x => setTimeout(x, 50));
   assert.ok(states(a.frames).includes('proposed'));
   const b = r.run('chat-a08-b', 'SCRIPT:hello');
   await b.promise;                                             // B finishes while A is parked on an approval
@@ -238,7 +242,7 @@ test('A08 two chats run independently, each with its own session and approval', 
 test('a second send to a chat that is mid-turn is refused', { skip }, async t => {
   const r = await rig(t);
   const first = r.run('chat-busy', 'SCRIPT:slow 80');
-  for (let i = 0; i < 100 && !first.frames.some(f => f.type === 'delta'); i++) await new Promise(x => setTimeout(x, 50));
+  for (let i = 0; i < BOOT_WAIT && !first.frames.some(f => f.type === 'delta'); i++) await new Promise(x => setTimeout(x, 50));
   await assert.rejects(r.run('chat-busy', 'SCRIPT:hello').promise, /still working/);
   await first.promise;
 });
@@ -302,6 +306,40 @@ test('A05c Stop pressed while the agent is still starting cancels the start, and
   // The chat is usable afterwards.
   const again = r.run('chat-a05c', 'SCRIPT:echo fine'); await again.promise;
   assert.equal(text(again.frames), 'fine');
+});
+
+/* The Harness launches with `--patch <file>`, so this file's unique name is how a scan finds the process it started. */
+function harnessPids(needle) {
+  const parse = out => out.split(/\s+/).filter(Boolean).map(Number).filter(pid => pid !== process.pid);
+  if (process.platform === 'win32') {
+    const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+      `Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like '*${needle}*' } | ForEach-Object { $_.ProcessId }`],
+      { encoding: 'utf8', windowsHide: true, timeout: 30_000 });
+    return parse(out);
+  }
+  try { return parse(execFileSync('pgrep', ['-f', needle], { encoding: 'utf8' })); }
+  catch (e) { if (e.status === 1) return []; throw e; }   // pgrep exits 1 when nothing matches
+}
+
+/* Closing the app while the Harness is still booting used to publish the runtime after close() had read it: the process stayed
+   alive, its pipes kept the host's process open, and `node --test` never exited. The start must stop the Harness it owns. */
+test('a close during the Harness start stops the Harness and settles the turn', { skip }, async t => {
+  const r = await rig(t);
+  const turn = r.run('chat-close', 'SCRIPT:slow 2000');
+  // The start of the Harness is in flight, and the process it spawned is already up.
+  assert.equal(r.bridge.status().state, 'starting', 'the close must land while the Harness boots, or this test proves nothing');
+  const patch = readdirSync(join(r.dir, 'agent')).find(n => /^profile-.*\.patch\.yml$/.test(n));
+  assert.ok(patch, 'the start got as far as writing the Harness profile');
+
+  await r.bridge.close();
+  await assert.rejects(turn.promise, err => err.code === 'closed', 'the turn fails closed instead of running on a runtime nobody owns');
+  assert.notEqual(r.bridge.status().state, 'ready', 'no runtime is published after the close');
+  assert.equal(r.bridge._debug().rt, null);
+
+  // taskkill is synchronous and close() waits for the exit, but a retry never hurts on Windows.
+  let alive = [];
+  for (let i = 0; i < 20 && (alive = harnessPids(patch)).length; i++) await new Promise(x => setTimeout(x, 100));
+  assert.deepEqual(alive, [], 'the Harness the close interrupted is not left running');
 });
 
 test('a leftover agent from a host that died is stopped at the next start, and an unrelated PID is never touched', { skip }, async t => {
