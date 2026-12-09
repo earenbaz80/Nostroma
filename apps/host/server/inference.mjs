@@ -37,9 +37,14 @@ let checkedAt = 0;
  * checklist row U12 asks for ("no success path using demo responses/metrics").
  */
 export function requiresRealEngine() {
-  if (envVar('FORCE_DEMO') === '1' && envVar('PACKAGED') !== '1') return false;
+  if (forcedDemo()) return false;
   if (envVar('REAL_ENGINE') === '1') return true;
   return envVar('PACKAGED') === '1';
+}
+
+/** True when this unpackaged run was told to use the demo engine (`NOSTROMA_FORCE_DEMO=1`). */
+function forcedDemo() {
+  return envVar('FORCE_DEMO') === '1' && envVar('PACKAGED') !== '1';
 }
 
 /** Where the Nostroma API worker is, if it was named explicitly. */
@@ -83,6 +88,13 @@ async function probeNostroma(baseUrl) {
 }
 
 export async function detectBackend({ force = false } = {}) {
+  // A run that was told to use the demo engine never adopts a server on this computer: another
+  // program's listener (LM Studio, Ollama) must not replace the labelled demo output the run asked for.
+  if (forcedDemo()) {
+    backend = { kind: 'demo', name: 'Nostroma demo engine', baseUrl: null, models: [], binary: null, simulated: true };
+    checkedAt = Date.now();
+    return backend;
+  }
   // 1. Nostroma's own engine, always first: it is the product's inference path.
   const nostroma = await probeNostroma(nostromaUrl());
   if (nostroma) {

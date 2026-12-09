@@ -13,7 +13,7 @@ test('HTTP gateway lists all models, routes both protocols exactly, and isolates
  const home=await mkdtemp(join(tmpdir(),'nostroma-multiple-model-test-'));await mkdir(join(home,'data'));
  await writeFile(join(home,'data','state.json'),JSON.stringify({installed:{'qwen38-q4_k_m':{installedAt:'2026-10-14',simulated:true},'qwen36-q4_k_m':{installedAt:'2026-10-14',simulated:true}}}));
  const port=await freePort(),base=`http://127.0.0.1:${port}`;
- const host=spawn(process.execPath,['server/index.mjs'],{cwd:fileURLToPath(new URL('..',import.meta.url)),env:{...process.env,NOSTROMA_HOME:home,NOSTROMA_MODELS_DIR:join(home,'models'),NOSTROMA_REAL_ENGINE:'0',NOSTROMA_TEST_HARDWARE:ROOMY_HOST,NOSTROMA_PORT:String(port),NOSTROMA_BIND:'127.0.0.1'},stdio:'ignore'});
+ const host=spawn(process.execPath,['server/index.mjs'],{cwd:fileURLToPath(new URL('..',import.meta.url)),env:{...process.env,NOSTROMA_HOME:home,NOSTROMA_MODELS_DIR:join(home,'models'),NOSTROMA_REAL_ENGINE:'0',NOSTROMA_TEST_HARDWARE:ROOMY_HOST,NOSTROMA_FORCE_DEMO:'1',NOSTROMA_PORT:String(port),NOSTROMA_BIND:'127.0.0.1'},stdio:'ignore'});
  async function call(path,body){const response=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{'content-type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:response.status,body:await response.json()};}
  try{
   let ready=false;for(let i=0;i<80;i++){try{ready=(await call('/api/runtime')).status===200;if(ready)break;}catch{}await delay(100);}assert.ok(ready,'test host started');
