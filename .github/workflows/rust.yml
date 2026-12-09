@@ -1,0 +1,79 @@
+name: Rust desktop shell
+
+# The desktop shell lives in apps/desktop, not in the engine or the host. Its
+# tests and lints run here so an engine change does not compile the Tauri shell,
+# and a shell change does not run the Python, CMake or host suites.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/rust.yml
+      - apps/desktop/**
+  pull_request:
+    paths:
+      - .github/workflows/rust.yml
+      - apps/desktop/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    # Linux and Windows: the Windows-only Job Object code is under cfg(windows), so the Windows leg compiles, tests
+    # and lints it. The desktop shell ships with the app, so its unit tests and lints belong in CI. Linux installs
+    # WebKitGTK plus the AppIndicator, TLS and xdo packages Tauri compiles and links against; the tests do not start
+    # the tray. Bundling tools such as patchelf are not installed. Windows needs no Linux packages; both legs build
+    # the host UI, because `tauri::generate_context!` reads apps/host/dist. The cache keeps the build.
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, name: 'Linux / desktop shell test + clippy' }
+          - { os: windows-2022, name: 'Windows / desktop shell test + clippy' }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: apps/host/package-lock.json
+      # `tauri::generate_context!` reads apps/host/dist while compiling. The folder
+      # is gitignored, so a clean runner must build the host UI first.
+      - name: Build the host UI
+        run: |
+          npm --prefix apps/host ci --no-audit --no-fund
+          npm --prefix apps/host run build
+      - name: Install the Linux desktop build package
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Cache the Tauri build
+        uses: actions/cache@v4
+        with:
+          path: |
+            apps/desktop/src-tauri/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: rust-checks-${{ runner.os }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
+          restore-keys: rust-checks-${{ runner.os }}-
+      - name: Test
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --all-targets
+      - name: Clippy
+        working-directory: apps/desktop/src-tauri
+        run: cargo clippy --all-targets -- -D warnings
