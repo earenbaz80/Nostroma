@@ -96,7 +96,6 @@ test('a message typed while a goal without points runs is queued, can be taken b
   let a = null;
   for (let i = 0; i < 150 && !a; i++) { try { a = r.bridge.queueMessage({ chatId: 'q1', text: 'first thing' }); } catch { await wait(100); } }
   assert.ok(a, 'the goal was running');
-  await wait(500);
   const b = r.bridge.queueMessage({ chatId: 'q1', text: 'second thing' });
   assert.equal(a.message.deliverAt, 'end'); assert.deepEqual(b.queue.map(m => m.text), ['first thing', 'second thing']);
   const back = r.bridge.cancelQueued({ chatId: 'q1', id: b.message.id });
@@ -120,7 +119,6 @@ test('Stop in the middle of a plan pauses it with the finished steps kept; Resum
   const out = [];
   const run = r.bridge.planGoal({ ...r.base('p4', f => out.push(f)), planId: plan.id });
   for (let i = 0; i < 100 && !out.some(f => f.type === 'plan-step' && f.index === 2 && f.state === 'running'); i++) await wait(100);
-  await wait(1500);
   assert.equal((await r.bridge.stop('p4')).stopped, true);
   await run;
   const paused = r.bridge.planState('p4');
@@ -132,7 +130,6 @@ test('Stop in the middle of a plan pauses it with the finished steps kept; Resum
   const second = r.bridge.goalCommand({ ...r.base('p4', f => again.push(f)), line: 'resume' });
   for (let i = 0; i < 100 && !again.some(f => f.type === 'plan' && f.event === 'step'); i++) await wait(100);
   assert.equal(r.bridge.planState('p4').state, 'running'); assert.equal(r.bridge.planState('p4').steps[1].state, 'running');
-  await wait(1000);
   await r.bridge.stop('p4'); await second;
   assert.equal(r.bridge.planState('p4').state, 'paused');
 });

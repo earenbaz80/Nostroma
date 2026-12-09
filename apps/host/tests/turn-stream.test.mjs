@@ -23,7 +23,6 @@ const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HA
 const HOST = resolve(import.meta.dirname, '..', 'server', 'index.mjs');
 
 const freePort = () => new Promise(r => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** Every complete `event: turn` block written so far, in order. A half-written block at the end is left alone. */
 function turnFrames(text) {
@@ -84,7 +83,9 @@ test('a turn is announced on /api/events as running, then as ended, while the ch
       }
     } catch { /* the test closed the stream */ }
   })();
-  await sleep(300);
+  // Wait for the host's own line on the stream (hub.add writes `: connected` before it adds the client), not a fixed 300 ms.
+  for (let i = 0; i < 200 && !text.includes(': connected'); i++) await new Promise(r => setTimeout(r, 10));
+  assert.ok(text.includes(': connected'), 'the events stream is connected');
 
   // The turn itself, over HTTP: a slow answer, so the running frame has time to arrive first.
   const res = await fetch(`${base}/api/chat/stream`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: 'chat-h-turn', message: 'SCRIPT:slow 120', remoteModel, workspaceId: null, history: [] }) });

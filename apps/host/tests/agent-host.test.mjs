@@ -29,6 +29,7 @@ const HOST = resolve(import.meta.dirname, '..', 'server', 'index.mjs');
 const freePort = () => new Promise(r => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 const cleanup = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* the Harness sandbox leaves access entries; best effort */ } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (check, what, ms = 30_000) => { const end = Date.now() + ms; for (;;) { const found = await check(); if (found) return found; if (Date.now() >= end) throw new Error(`never happened: ${what}`); await sleep(100); } };
 
 async function startHost(t, { home, ws, harness = HARNESS } = {}) {
   const port = await freePort();
@@ -153,10 +154,10 @@ test('a client that disconnects does not stop the turn; the tool still waits for
   while (!seen.includes('"proposed"')) { const { value, done } = await reader.read(); if (done) break; seen += new TextDecoder().decode(value); }
   assert.match(seen, /"proposed"/);
   controller.abort();                                            // the tab closes
-  await sleep(500);
+  const pendingUrl = `${s.host.base}/api/agent/pending?chatId=chat-h-detach`;
+  // Wait for the real state: the turn is still waiting on its approval. A disconnect that approved the tool would leave no card.
+  const pending = await until(async () => { const p = await (await fetch(pendingUrl)).json(); return p.pending.length === 1 ? p : null; }, 'the approval waits for someone');
   assert.equal(existsSync(join(s.ws, 'detach.txt')), false, 'a closed tab is not an approval');
-  const pending = await (await fetch(`${s.host.base}/api/agent/pending?chatId=chat-h-detach`)).json();
-  assert.equal(pending.pending.length, 1, 'the approval is still waiting for someone');
   // Someone comes back and answers it; the turn finishes in the background.
   const r = await s.host.post('/api/chat/approval', { sessionId: 'chat-h-detach', toolId: pending.pending[0].callId, decision: 'approve' });
   assert.equal(r.status, 200);
