@@ -15,7 +15,8 @@ import { createAgentTaskRunner } from './agent/task-run.mjs';
 import { migrateSetup } from './setup.mjs';
 import { auditLine, auditValue } from './audit-details.mjs';
 import { skillEdit } from './skill-edits.mjs';
-import { materializeSkills, parseSkillFile, skillSlug, writeCreatedSkill } from './skill-files.mjs';
+import { materializeSkills, skillSlug, writeCreatedSkill } from './skill-files.mjs';
+import { scanSkills } from './skills-catalog.mjs';
 import { systemFonts } from './fonts.mjs';
 import { tuningDir } from './platform-paths.mjs';
 import { createAgentBridge, plainTurnFailure } from './agent/agent-bridge.mjs';
@@ -28,6 +29,8 @@ import { lookup as lookupMcpServer } from './mcp-directory.mjs';
 import { withPlainStatus } from './agent/status.mjs';
 import { findBrowser, findPlaywrightMcp } from './agent/browser-probe.mjs';
 import { parseRepo } from './github-repo.mjs';
+import { chatsOfWorkspace, projectMarkdown } from './workspace-export.mjs';
+import { readableCandidates } from './workspace-candidates.mjs';
 import { handleGithub, matchGithub } from './github-route.mjs';
 import { COMMUNITY_SKILLS, COMMUNITY_PLUGINS, COMMUNITY_SOURCE, COMMUNITY_LICENSE, COMMUNITY_REPO, communityInstallPlan, findSkillFolders, installCommunitySkill, searchSkillRepos } from './community.mjs';
 /**
@@ -58,6 +61,7 @@ import * as store from './store.mjs';
 import { waitWords } from './profiles.mjs';
 import { createChatStore } from './chat-store.mjs';
 import { handleChats, matchChats } from './chats.mjs';
+import { createOpenAI } from './routes/openai.mjs';
 import { createStatic } from './static.mjs';
 import { makePrivateDir } from './private-file.mjs';
 import * as supervisor from './supervisor.mjs';
@@ -343,103 +347,8 @@ const CREATED_SKILLS = join(store.DATA_DIR, 'skills');
 const AGENT_SKILLS = join(store.DATA_DIR, 'agent', 'skills-live');
 
 function skills() {
-  const bundled = [
-    {
-      id: 'commit-messages',
-      body: `Write the commit message for the staged change.
-
-Subject line: conventional commits, imperative mood, at most 72 characters.
-Body: one paragraph explaining why the change was made, not what changed —
-the diff already says what changed. Wrap at 72 columns.
-
-If the diff contains more than one unrelated change, say so instead of
-inventing a single narrative for it.`,
-      name: 'Commit messages',
-      description: 'Writes conventional-commit messages from a diff, with a scope line and a why-paragraph.',
-      source: 'bundled',
-      enabled: true,
-      triggers: ['commit', 'git message', 'stage these changes'],
-      sizeKb: 3.2,
-    },
-    {
-      id: 'code-review',
-      body: `Review the code that follows and report findings.
-
-Correctness first: wrong results, unhandled cases, races, resource leaks.
-Then security. Then clarity. Style last, and only where it hides a bug.
-
-For each finding give the line, what is wrong, and what would fix it. If the
-code is fine, say that plainly rather than inventing minor notes to seem
-useful. Never restate what the code does.`,
-      name: 'Code review',
-      description: 'Reviews a file or diff for correctness first, style second, and reports findings with line numbers.',
-      source: 'bundled',
-      enabled: true,
-      triggers: ['review this', 'find bugs', 'check my code'],
-      sizeKb: 5.6,
-    },
-    {
-      id: 'release-notes',
-      body: `Turn the merged commits into release notes a user would understand.
-
-Group by Feature, Fix, and Breaking change. Write for someone who uses the
-product, not someone who wrote it: no commit hashes, no internal file names,
-no "refactored X".
-
-Omit anything with no user-visible effect. If nothing user-visible shipped,
-say so in one line rather than padding.`,
-      name: 'Release notes',
-      description: 'Turns merged commits into user-facing release notes grouped by feature, fix and breaking change.',
-      source: 'bundled',
-      enabled: false,
-      triggers: ['release notes', 'changelog', 'what shipped'],
-      sizeKb: 2.8,
-    },
-    {
-      id: 'hardware-report',
-      body: `Explain what this machine can run, in plain language.
-
-Lead with the verdict: which model classes will run comfortably, which will be
-tight, which will not fit. Then the evidence — CPU, accelerator, memory — in
-that order of importance to the reader.
-
-Avoid jargon a non-technical person would not know: "unified memory", not
-"UMA"; "graphics memory", not "VRAM". Give sizes in GB and say what they mean
-for the choice being made.`,
-      name: 'Hardware report',
-      description: 'Explains what this machine can run, in plain language, from the detected CPU, GPU and memory.',
-      source: 'bundled',
-      enabled: true,
-      triggers: ['can this run', 'my hardware', 'how fast'],
-      sizeKb: 2.1,
-    },
-  ];
-
-  // Two places hold skills a person brought or wrote: the app's own folder (written in the Skills page) and the workspace's skills folder (added
-  // with "Add skill"). Both are plain `<name>/SKILL.md` folders; the frontmatter (name, description) is optional.
-  const extra = [];
-  for (const [dir, source, prefix] of [[CREATED_SKILLS, 'created', 'my-'], [join(WORKSPACE, 'skills'), 'workspace', 'ws-']]) {
-    if (!existsSync(dir) || !statSync(dir).isDirectory()) continue;
-    for (const name of readdirSync(dir)) {
-      const full = join(dir, name);
-      try { if (!statSync(full).isDirectory()) continue; } catch { continue; }
-      let text = '', sizeKb = 1;
-      const md = join(full, 'SKILL.md');
-      try { text = readFileSync(md, 'utf8'); sizeKb = Math.max(0.1, statSync(md).size / 1024); } catch { /* a folder with no SKILL.md is listed but has nothing to show */ }
-      const parsed = parseSkillFile(text);
-      extra.push({
-        id: `${prefix}${name}`,
-        name: parsed.title ?? name.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase()),
-        description: parsed.description ?? (source === 'created' ? 'A skill you wrote.' : `Workspace skill loaded from ${name}/SKILL.md`),
-        source,
-        enabled: true,
-        triggers: [name.replace(/-/g, ' ')],
-        body: parsed.body,
-        sizeKb: Number(sizeKb.toFixed(1)),
-      });
-    }
-  }
-  return [...bundled, ...extra].map(s => ({ ...s, ...store.get().skillEdits?.[s.id] }));
+  return scanSkills({ createdDir: CREATED_SKILLS, workspaceDir: join(WORKSPACE, 'skills') })
+    .map(s => ({ ...s, ...store.get().skillEdits?.[s.id] }));
 }
 
 let skillState = skills().map((s) => ({
@@ -511,35 +420,6 @@ const SYSTEM_PROMPT = `You are Nostroma, a local inference assistant running ent
 Answer plainly and briefly. Use only tools actually offered to you. Ask for file content when no file tool is available.
 Say when you do not know. Never claim to have done something you have not done.`;
 
-/**
- * Files a tool proposal could plausibly name.
- *
- * Scanned from the workspace so the demo proposes something that exists — it
- * used to name `README.md` unconditionally, including on machines with none.
- */
-function readableCandidates(root = WORKSPACE, depth = 3) {
-  const out = [];
-  const walk = (dir, at) => {
-    if (at > depth || out.length > 60) return;
-    let entries;
-    try {
-      entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const e of entries) {
-      if (out.length > 60) return;
-      if (e.name.startsWith('.') || e.name === 'node_modules') continue;
-      const full = join(dir, e.name);
-      const rel = full.slice(root.length + 1);
-      if (e.isDirectory()) walk(full, at + 1);
-      else if (/\.(md|txt|json|ts|tsx|mjs|js|css)$/.test(e.name)) out.push(rel);
-    }
-  };
-  walk(root, 0);
-  return out;
-}
-
 /* ------------------------------------------------------------- workspaces ---
    The host used to expose exactly one root, taken from the environment. A
    sidebar that offers "add a workspace" over a single-root host would be a lie,
@@ -576,53 +456,7 @@ function sweepWorkspaceDefaults() {
 }
 sweepWorkspaceDefaults();
 
-/* Sharing a project is a file on this computer: its chats as Markdown, written
-   into the profile so the path can be copied and sent however the person already
-   sends things. Nothing leaves the machine, and no server is asked for anything. */
-function chatsOfWorkspace(ws) {
-  const norm = value => String(value ?? '').replace(/\\/g, '/').replace(/\/+$/, '');
-  const paths = [ws.path, ...(ws.aliases ?? [])].map(norm);
-  const same = value => paths.some(p => (/^[a-z]:\//i.test(p) ? p.toLowerCase() === norm(value).toLowerCase() : p === norm(value)));
-  const out = [];
-  let names = [];
-  try { names = readdirSync(chatStore.root); } catch (e) { console.warn('[chats] cannot list the chat folder:', e.message); return out; }
-  for (const name of names) {
-    if (!name.endsWith('.json') || name === 'index.json') continue;
-    let session;
-    try { session = JSON.parse(readFileSync(join(chatStore.root, name), 'utf8'))?.session; } catch (e) { console.warn(`[chats] cannot read ${name}:`, e.message); continue; }
-    if (!session || !same(session.workspace)) continue;
-    out.push(session);
-  }
-  return out.sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')));
-}
-
-function projectMarkdown(ws, sessions) {
-  const lines = [`# ${ws.name}`, '', `\`${ws.path}\``, '', `${sessions.length} chats, ${new Date().toISOString()}`, ''];
-  for (const session of sessions) {
-    lines.push(`## ${session.title || 'Chat'}`, '', `_${session.createdAt ?? ''}_`, '');
-    for (const message of session.messages ?? []) {
-      const text = typeof message.content === 'string' ? message.content
-        : Array.isArray(message.content) ? message.content.map(part => part?.text ?? '').join('\n') : '';
-      if (!String(text).trim()) continue;
-      const who = message.role === 'user' ? 'You' : message.role === 'assistant' ? 'Nostroma' : message.role;
-      lines.push(`**${who}**`, '', String(text).trim(), '');
-    }
-  }
-  return lines.join('\n');
-}
-
 /* ----------------------------------------------------------------- chat io --- */
-
-function clientName(req) {
-  const ua = req.headers['user-agent'] ?? '';
-  const header = req.headers['x-nostroma-client'];
-  if (typeof header === 'string' && header) return header;
-  if (/curl/i.test(ua)) return 'curl';
-  if (/python|httpx|requests/i.test(ua)) return 'Python client';
-  if (/node|undici|axios/i.test(ua)) return 'Node client';
-  if (/nostroma/i.test(ua)) return 'Nostroma chat';
-  return 'Local client';
-}
 
 async function runRemoteTurn({ selection, message, history, images = [], thinking, onFrame, signal, workspaceId }) {
   const controller = new AbortController();
@@ -748,7 +582,7 @@ async function runTurn({ message, history = [], onFrame, signal, client, workspa
           history,
           systemPrompt,
           modelLabel: v.label,
-          candidates: readableCandidates(),
+          candidates: readableCandidates(WORKSPACE),
           onFrame: (frame) => {
             if(frame.type==='stats'||frame.type==='done')modelMonitor.progressOutput(frame.tokensOut);
             // Time to first *token*. A `tool` frame is a proposal, not generated
@@ -995,6 +829,8 @@ taskTimer.unref();
 // The share and tunnel listeners take a free port (the next ones above the host's own) instead of a fixed PORT+1 / PORT+2 that Docker, WSL or Hyper-V may hold or reserve.
 // The probe listens on the loopback address only: a probe on 0.0.0.0 made Windows Defender Firewall ask "Allow Node.js to communicate on these networks?" on the
 // first start of every new install path (QA 0213). Reserved or taken ports are caught on any address; the share listener itself binds 0.0.0.0 only when the person turns sharing on.
+/* The OpenAI-compatible API lives in routes/openai.mjs; it reads the host's live runtime and turn function. */
+const openai = createOpenAI({ native, runtimeState, runtimeModels, runTurn });
 const sharePort = await findFreePort(Number(envVar('SHARE_PORT') ?? PORT + 1), '127.0.0.1', { skip: [PORT] });
 const localShare = createLocalShare({ handle: openai, hasKey: () => !!store.get().serving?.apiKey, port: sharePort, changed: () => serving.setSharing(localShare.state()) });
 const tunnelPort = await findFreePort(Number(envVar('TUNNEL_PORT') ?? PORT + 2), '127.0.0.1', { skip: [PORT, sharePort] });
@@ -2351,7 +2187,7 @@ async function api(req, res, path, method, url) {
   if (/^\/api\/workspaces\/[^/]+\/share$/.test(path) && method === 'POST') {
     const ws = workspaces.find(w => w.id === path.split('/')[3]);
     if (!ws) return error(res, 404, 'That workspace is not in your list.');
-    const sessions = chatsOfWorkspace(ws);
+    const sessions = chatsOfWorkspace({ root: chatStore.root, ws });
     const folder = join(store.DATA_DIR, 'exports');
     try { mkdirSync(folder, { recursive: true }); } catch { /* it is already there */ }
     const base = `${String(ws.name).replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'project'}-${new Date().toISOString().slice(0, 10)}`;
@@ -2704,147 +2540,6 @@ async function api(req, res, path, method, url) {
       images,useTools:body.useTools===true,thinking:body.thinking??'high',thinkingBudget:Number.isInteger(body.thinkingBudget)&&body.thinkingBudget>0?Math.min(body.thinkingBudget,262144):0,
     });
     res.end();
-    return undefined;
-  }
-
-  return error(res, 404, `No route for ${method} ${path}`);
-}
-
-/* -------------------------------------------------- OpenAI-compatible API --- */
-
-async function openai(req, res, path, method) {
-  if (!serving.authorized(req)) return error(res, 401, 'Invalid API key');
-  if(native.state().instances.length){
-    if(path==='/v1/models'&&method==='GET')return json(res,200,{object:'list',data:native.state().instances.filter(i=>i.status==='ready').map(i=>({id:i.apiModelId,object:'model',owned_by:'nostroma',meta:{instanceId:i.id,gpus:i.gpus,label:i.label,aliases:i.aliases}}))});
-    if(method==='POST'&&['/v1/chat/completions','/v1/messages','/v1/responses'].includes(path)){if(store.get().serving?.pauseServing)return error(res,503,'New API requests are paused.');if(path==='/v1/responses'&&!native.state().capabilities.responses)return error(res,501,'Update the native Nostroma installation to use the Responses API.');return nativeGateway({req,res,path,body:await readBody(req,12*1024*1024),control:native,serving});}
-  }
-  if(path==='/v1/responses'&&method==='POST')return error(res,503,'Load a native Nostroma model to use the Responses API.');
-
-  if (path === '/v1/models' && method === 'GET') {
-    const runtime=runtimeState();
-    return json(res,200,{object:'list',data:runtime.instances.map(i=>({id:i.apiModelId,object:'model',created:Math.floor(new Date(i.loadedAt).getTime()/1000),owned_by:'nostroma',meta:{label:i.family,context:i.memory.context,instanceId:i.id,gpuIds:i.gpuIds,mode:runtime.mode}}))});
-  }
-
-  if ((path === '/v1/chat/completions' || path === '/v1/messages') && method === 'POST') {
-    if (store.get().serving?.pauseServing) return error(res, 503, 'New API requests are paused. Resume them in Serving.');
-    const body = await readBody(req);
-    const client = clientName(req);
-    const anthropic = path === '/v1/messages';
-    // An API client can say which workspace it is acting for; without it, a
-    // skill narrowed to one project does not fire.
-    const workspaceId = typeof body.workspaceId === 'string' ? body.workspaceId : null;
-
-    const messages = anthropic
-      ? [
-          ...(body.system ? [{ role: 'system', content: body.system }] : []),
-          ...(body.messages ?? []),
-        ]
-      : (body.messages ?? []);
-    const last = [...messages].reverse().find((m) => m.role === 'user');
-    const text =
-      typeof last?.content === 'string'
-        ? last.content
-        : Array.isArray(last?.content)
-          ? last.content.map((c) => c.text ?? '').join(' ')
-          : '';
-
-    if (!text) return error(res, 400, 'No user message found');
-
-    runtimeState();
-    let loaded;
-    try{loaded=runtimeModels.resolve(body.model);}
-    catch(err){return error(res,409,err.message);}
-    loaded={...loaded,id:loaded.apiModelId};
-
-    const id = uid('chatcmpl');
-    const created = Math.floor(Date.now() / 1000);
-    const wantsStream = body.stream === true;
-    const started = Date.now();
-    const controller = new AbortController();
-    res.on('close', () => { if (!res.writableEnded) controller.abort(); });
-
-    if (!wantsStream) {
-      let out = '';
-      let usage = { tokensIn: null, tokensOut: null };
-      const result = await runTurn({
-        message: text,
-        runtimeModelId:loaded.apiModelId,
-        history: messages.slice(0, -1),
-        onFrame: (frame) => {
-          if (frame.type === 'delta') out += frame.text;
-          if (frame.type === 'done') usage = { tokensIn: frame.tokensIn, tokensOut: frame.tokensOut };
-        },
-        client,
-        req,
-        workspaceId,
-        signal: controller.signal,
-      });
-      if (result?.error) return error(res, 500, result.error);
-      return anthropic
-        ? json(res, 200, {
-            id,
-            type: 'message',
-            role: 'assistant',
-            model: loaded.id,
-            content: [{ type: 'text', text: out }],
-            usage: { input_tokens: usage.tokensIn, output_tokens: usage.tokensOut },
-          })
-        : json(res, 200, {
-            id,
-            object: 'chat.completion',
-            created,
-            model: loaded.id,
-            choices: [{ index: 0, message: { role: 'assistant', content: out }, finish_reason: 'stop' }],
-            usage: { prompt_tokens: usage.tokensIn, completion_tokens: usage.tokensOut, total_tokens: Number.isFinite(usage.tokensIn) && Number.isFinite(usage.tokensOut) ? usage.tokensIn + usage.tokensOut : null },
-          });
-    }
-
-    res.writeHead(200, {
-      'content-type': 'text/event-stream; charset=utf-8',
-      'cache-control': 'no-cache, no-transform',
-      connection: 'keep-alive',
-    });
-    const write = (payload) => res.write(`data: ${JSON.stringify(payload)}\n\n`);
-
-    if (!anthropic) {
-      write({ id, object: 'chat.completion.chunk', created, model: loaded.id, choices: [{ index: 0, delta: { role: 'assistant' }, finish_reason: null }] });
-    } else {
-      res.write(`event: message_start\ndata: ${JSON.stringify({ type: 'message_start', message: { id, role: 'assistant', model: loaded.id } })}\n\n`);
-    }
-
-    await runTurn({
-      message: text,
-      runtimeModelId:loaded.apiModelId,
-      history: messages.slice(0, -1),
-      workspaceId,
-      onFrame: (frame) => {
-        if (frame.type === 'delta') {
-          if (anthropic) {
-            res.write(`event: content_block_delta\ndata: ${JSON.stringify({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: frame.text } })}\n\n`);
-          } else {
-            write({ id, object: 'chat.completion.chunk', created, model: loaded.id, choices: [{ index: 0, delta: { content: frame.text }, finish_reason: null }] });
-          }
-        }
-        if (frame.type === 'done' && !anthropic) {
-          write({ id, object: 'chat.completion.chunk', created, model: loaded.id, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: frame.tokensIn, completion_tokens: frame.tokensOut } });
-        }
-        if (frame.type === 'error') {
-          if (anthropic) res.write(`event: error\ndata: ${JSON.stringify({ type: 'error', error: { type: 'api_error', message: frame.message } })}\n\n`);
-          else write({ error: { message: frame.message, type: 'server_error' } });
-        }
-      },
-      signal: controller.signal,
-      client,
-      req,
-    });
-
-    if (anthropic) {
-      res.write(`event: message_stop\ndata: ${JSON.stringify({ type: 'message_stop' })}\n\n`);
-    } else {
-      res.write('data: [DONE]\n\n');
-    }
-    res.end();
-    void started;
     return undefined;
   }
 

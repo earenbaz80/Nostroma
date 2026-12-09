@@ -545,6 +545,8 @@ fn start_host(app: &tauri::AppHandle) -> Result<u16, String> {
 /// How long the host gets to stop the engines this app started (drain, then end) before it is ended. The host's own
 /// deadline is shorter; whatever is still running when the shell exits is ended by the job object / the owners.
 const HOST_STOP_SECONDS: u64 = 60;
+/* The host ends itself after 45 s (server/index.mjs); the shell must wait longer than that, but not for ever. */
+const _: () = assert!(HOST_STOP_SECONDS > 45 && HOST_STOP_SECONDS <= 90);
 
 /// Stop the App Host, and with it the engines this app started.
 ///
@@ -1392,12 +1394,6 @@ mod tests {
             let _ = child.kill();
         }
         assert!(ended, "closing the job must end its processes");
-    }
-
-    #[test]
-    fn the_shells_wait_for_the_host_exceeds_the_hosts_own_deadline_and_stays_bounded() {
-        // the host ends itself after 45 s (server/index.mjs); the shell must wait longer than that, but not for ever
-        const _: () = assert!(HOST_STOP_SECONDS > 45 && HOST_STOP_SECONDS <= 90);
     }
 
     #[test]
