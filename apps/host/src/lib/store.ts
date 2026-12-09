@@ -2298,12 +2298,14 @@ export async function refreshActiveChats(): Promise<ActiveTurn[]> {
  * makes. One more read is left: coming back to the window, which is when frames were missed. Returns the way to stop it.
  *
  * A host that does not send the event says so in its answer (no `turnEvents`): only then, and never otherwise, the page asks
- * again on a slow timer, so a turn in another window still shows while it runs.
+ * again on a slow timer, so a turn in another window still shows while it runs. The timer asks only while the window can be
+ * seen and the profile has a chat in it: with no chats there is nothing to mark, so the read would be made for nobody.
  */
 export function startActiveChatsWatch(): () => void {
   const ask = () => { if (document.visibilityState === 'visible') void refreshActiveChats(); };
   document.addEventListener('visibilitychange', ask);
-  const timer: ReturnType<typeof setInterval> = setInterval(() => { if (hostTurnEvents === false) ask(); }, FALLBACK_ACTIVE_POLL_MS);
+  const tick = () => { if (hostTurnEvents === false && state.sessions.length) ask(); };
+  const timer: ReturnType<typeof setInterval> = setInterval(tick, FALLBACK_ACTIVE_POLL_MS);
   /* Node runs this store in the tests: a timer that holds the process open would stall them. */
   (timer as unknown as { unref?: () => void }).unref?.();
   return () => { document.removeEventListener('visibilitychange', ask); clearInterval(timer); };

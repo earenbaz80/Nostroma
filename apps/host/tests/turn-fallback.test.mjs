@@ -25,10 +25,14 @@ globalThis.document ??= {
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.navigator ??= { language: 'en' };
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
-/* The chat list is read through `fetch`, not through the client: the boot only reaches the turn read once the chats are in. */
+/* The chat list is read through `fetch`, not through the client: the boot only reaches the turn read once the chats are in.
+   One chat is in the profile, because the fallback timer only asks while there is a chat to mark. */
+const at = new Date(Date.now() - 60_000).toISOString();
 globalThis.fetch = async (url) => {
   const path = String(url).replace(/^https?:\/\/[^/]+/, '');
-  if (path === '/api/chats') return new Response(JSON.stringify({ v: 1, chats: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  const send = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+  if (path === '/api/chats') return send({ v: 1, chats: [{ id: 'chat-one', rev: 1 }] });
+  if (path === '/api/chats/chat-one') return send({ rev: 1, session: { id: 'chat-one', title: 'One', defaultTitle: false, workspace: 'root', createdAt: at, updatedAt: at, messages: [{ id: 'm1', role: 'user', content: 'Hola', at }] } });
   return new Response(JSON.stringify({ error: 'offline' }), { status: 503 });
 };
 globalThis.__activeReads = 0;
