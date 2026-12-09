@@ -69,6 +69,7 @@ Object.assign(store.bootstrapTiming, { timeoutMs: 150, tries: 2, backoffMs: 20 }
 
 const reset = () => { globalThis.__hang.clear(); globalThis.__calls = {}; globalThis.__flaky = {}; };
 const snapshot = () => store.getState();
+const until = async (check, what, ms = 10_000) => { const end = Date.now() + ms; for (;;) { if (await check()) return; if (Date.now() >= end) throw new Error(`never happened: ${what}`); await new Promise(r => setTimeout(r, 25)); } };
 
 test('an optional GET that never answers does not hold back live; the others still fill in', async () => {
   reset();
@@ -76,10 +77,10 @@ test('an optional GET that never answers does not hold back live; the others sti
   await store.bootstrap();
   // Live while the hung read is still waiting: had bootstrap waited for it, it could not have resolved (the read never answers).
   assert.equal(snapshot().connection, 'live', 'live without waiting for the hung read');
-  await new Promise(r => setTimeout(r, 50));
+  await until(() => snapshot().hardware, 'the optional reads fill in');
   assert.deepEqual(snapshot().hardware, answers['/api/hardware']);
   assert.equal(globalThis.__calls['/api/skills'], 1, 'the hung read is still waiting for its first answer');
-  await new Promise(r => setTimeout(r, 400));
+  await until(() => globalThis.__calls['/api/skills'] === 2, 'the hung read is tried again');
   assert.equal(globalThis.__calls['/api/skills'], 2, 'and is tried again, then given up');
 });
 
