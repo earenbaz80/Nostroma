@@ -121,11 +121,12 @@ test('9: a chat that is working shows it on its sidebar row, and the model chip 
   assert.match(bar, /!\(location\.route === 'chat' && id === activeSession\)/, 'no line for the chat that is in front of the person');
   // a stroked SVG circle (round caps), not a bordered box: it stays round at fractional sizes and turning angles
   assert.match(bar, /<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle className="navsession__track" cx="8" cy="8" r="6"\/>/);
-  assert.match(css, /\.ws__session \.navsession__working svg \{[^}]*animation: st-spin 1\.1s linear infinite;/, 'one turn, existing keyframes');
+  // The ring's own rules carry no row prefix since the rail draws the same circle: one rule serves both places.
+  assert.match(css, /\.navsession__working svg \{[^}]*animation: st-spin 1\.1s linear infinite;/, 'one turn, existing keyframes');
   assert.match(css, /\.navsession__arc \{[^}]*stroke-linecap: round;/);
-  assert.doesNotMatch(css, /\.ws__session \.navsession__working \{[^}]*border-radius/, 'no bordered box');
-  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.ws__session \.navsession__working svg \{\s*animation: none;/, 'reduced motion holds it still');
-  assert.match(css, /html\[data-motion='reduced'\] \.ws__session \.navsession__working svg \{\s*animation: none;/);
+  assert.doesNotMatch(css, /\.navsession__working \{[^}]*border-radius/, 'no bordered box');
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.navsession__working svg \{\s*animation: none;/, 'reduced motion holds it still');
+  assert.match(css, /html\[data-motion='reduced'\] \.navsession__working svg \{\s*animation: none;/);
 });
 
 test('10 (visual): the reply stays still while it streams, one live cue per step, a slot for the host to feed live output, a slower preview panel', async () => {
