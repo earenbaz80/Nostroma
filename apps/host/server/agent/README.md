@@ -27,6 +27,32 @@ and talks to its Gateway. Nothing here downloads or builds anything.
 `running | proposed | done | denied | error`), `done` (usage, `finishReason`, `cancelled`), `error`, and `notice`
 (why a chat is not using the agent). The chat UI renders them with its existing components.
 
+## Events sent on `/api/events`
+
+`/api/events` is the host's event stream (SSE). The page listens for `monitor`, `engine`, `engine-install`, `models`,
+`native`, `image-models`, `runtime`, `providers`, `serving`, `download`, `log`, `setup`, `skills`, `task`, `goal`,
+`timeskip`, `plan`, `queue`, `chats` and `turn`.
+
+`turn` says which chats are answering, so another window does not have to ask:
+
+```
+event: turn
+data: {"chatId":"<chat id>","state":"running"}
+```
+
+- `chatId`: the chat, with the same id the chat routes use.
+- `state`: `running` when a turn is born, `ended` when it dies.
+- Sent from `agent-bridge.mjs` in the two places where a turn changes: `onTurn(chatId, 'running')` right after
+  `c.turn = turn`, and `onTurn(chatId, 'ended')` right after `c.turn = null` in `finishTurn`. `index.mjs` hands that
+  callback to the bridge as `onTurn: (chatId, state) => hub.send('turn', { chatId, state })`.
+- Every way a turn can end goes through `finishTurn`: an answer that finished, a Stop, a failure, a context cut, or a
+  turn the page walked away from. So after a `running` there is exactly one `ended`, and it is sent after the chat's last
+  frame of that turn.
+- It is per change, not the whole list: `GET /api/chat/active` still answers `{turns: [...]}` on demand, and the page
+  reads it when it opens, when the window comes back and when its connection comes back.
+- Hosts older than the event send none. The page then learns the list only from those reads, so a turn started in
+  another window shows there when the page opens, not while it runs.
+
 ## Routes
 
 - `GET /api/agent/status`: component, routes, active turns, pending approvals (no tokens, no keys)
