@@ -112,10 +112,14 @@ export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model =
       for (let i = 0; i < argsJson.length; i += 17) { send({ tool_calls: [{ index: 0, function: { arguments: argsJson.slice(i, i + 17) } }] }); await delay(5); }
       return finish('tool_calls', 30);
     };
+    // An engine stops at the room the request leaves for the answer (`max_completion_tokens`); this worker counts a reply the
+    // same way it counts a prompt. A fixture that repeated a 100 KB prompt whole was not an engine, and it hid the chat's real limit.
+    const replyChars = Number(body.max_completion_tokens) > 0 ? Number(body.max_completion_tokens) * (charsPerToken || 4) : Infinity;
     const say = async (parts, tokens) => {
       send({ role: 'assistant', content: '' });
-      for (const p of parts) { if (closed) return; send({ content: p }); await delay(chunkDelayMs); }
-      if (!closed) finish('stop', tokens ?? parts.length);
+      let left = replyChars;
+      for (const p of parts) { if (closed || left <= 0) break; const cut = p.length > left ? p.slice(0, left) : p; left -= cut.length; send({ content: cut }); await delay(chunkDelayMs); }
+      if (!closed) finish(left <= 0 ? 'length' : 'stop', tokens ?? parts.length);
     };
 
     // A model that read "[sandbox: escalation available ...]" retries the exact call once with the narrowest wider mode.
