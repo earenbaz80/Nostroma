@@ -225,14 +225,6 @@ body {
   padding-left: 26px;
 }
 
-/* The theme switch shared a row with "More" but was 42px tall against a 36px
-   row, so the pair sat three pixels out of line. It matches the row now, and the
-   two icon-only window controls at either end of the sidebar take the same
-   shape — the kit makes a control a capsule, and at 36×36 that is a circle. */
-.nav__bottom .theme-switch {
-  width: 36px;
-  height: 36px;
-}
 .nav__top .nav__collapse {
   border-radius: var(--ns-r-pill);
 }
