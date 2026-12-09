@@ -20,16 +20,20 @@ const answer = body => ({ ok: true, status: 200, statusText: 'OK', text: async (
 
 test('a slow forced read never holds the light poll: a running download keeps moving', async () => {
   const seen = [];
+  let releaseForced;
+  const forced = new Promise(resolve => { releaseForced = resolve; });
   globalThis.fetch = async url => {
     seen.push(url);
-    if (String(url).includes('refresh=1')) { await new Promise(r => setTimeout(r, 400)); return answer(stateWith([job({ download: { done_gb: 1, total_gb: 10 } })])); }
+    if (String(url).includes('refresh=1')) { await forced; return answer(stateWith([job({ download: { done_gb: 1, total_gb: 10 } })])); }
     return answer(stateWith([job({ download: { done_gb: 5, total_gb: 10 } })]));
   };
   const slow = lib.refreshNative(true);
-  const t0 = Date.now();
-  await lib.refreshNative();
-  assert.ok(Date.now() - t0 < 200, 'the light read answered while the forced one was still running');
-  assert.equal(lib.nativeState().jobs[0].result.install.download.done_gb, 5);
+  let expires;
+  try {
+    // The light read must answer while the forced one is still waiting; if it joined it, it would never answer.
+    await Promise.race([lib.refreshNative(), new Promise((_, reject) => { expires = setTimeout(() => reject(new Error('the light read waited for the forced one')), 5000); })]);
+    assert.equal(lib.nativeState().jobs[0].result.install.download.done_gb, 5, 'the light answer was applied');
+  } finally { clearTimeout(expires); releaseForced(); }
   await slow;
   assert.ok(seen.some(u => String(u).includes('refresh=1')) && seen.some(u => !String(u).includes('refresh=1')));
 });
