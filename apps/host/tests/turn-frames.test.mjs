@@ -44,7 +44,8 @@ const mockClient = {
       };
       export const api = {
         get: async (path) => {
-          if (path === '/api/chat/active') { globalThis.__activeReads++; return { turns: [] }; }
+          // The host says it sends the event, so the page must not fall back to asking on a timer.
+          if (path === '/api/chat/active') { globalThis.__activeReads++; return { turns: [], turnEvents: true }; }
           if (boot[path]) return boot[path];
           throw new Error('offline');
         },
@@ -68,6 +69,8 @@ const until = async (check, what) => {
 
 test('a turn frame marks the chat while it runs and clears it when it ends, and the host is not asked', async () => {
   store.bootOnce();
+  // The page starts this watch on its first render (startActiveChatsWatch in App.tsx), so a test about timers starts it too.
+  store.startActiveChatsWatch();
   await until(() => typeof globalThis.__handler === 'function', 'the store to subscribe to the event stream');
   const handler = globalThis.__handler;
 
