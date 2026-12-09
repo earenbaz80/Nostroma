@@ -1253,8 +1253,10 @@ export async function bootstrap() {
       if (status === 'offline') reconnect = true;
       if (status === 'live' && reconnect) {
         reconnect = false;
-        // The restarted host may have new logs, config or readiness. Refresh
-        // those facts in place while retaining conversations and unsent drafts.
+        // Frames were missed while the stream was down, so the list of answering chats is read once here. The restarted
+        // host may also have new logs, config or readiness: those facts are refreshed in place, keeping conversations
+        // and unsent drafts.
+        void refreshActiveChats();
         void bootstrap();
         return;
       }
@@ -2246,8 +2248,8 @@ export const FALLBACK_ACTIVE_POLL_MS = 5000;
  * Which chats the host has a turn running for, as it answers now, and the records themselves. This is the page's one read of
  * that list: `takeOverTurns` uses the same answer to take a running turn over again, so the two never ask twice at start-up.
  * A turn in another window is not in `liveTurns`; the stream's `turn` events keep the set current in between (see
- * `applyEvent`). The state is only touched when the set changes. Quiet on failure: an older host, or none reachable, answers
- * an empty list and that is not an error to show.
+ * `applyEvent`). The state is only touched when the set changes. Quiet on failure: a host that cannot be reached answers
+ * nothing and that is not an error to show, so the marks stay as the last answer left them.
  */
 export async function refreshActiveChats(): Promise<ActiveTurn[]> {
   let answer: ActiveTurnsAnswer;
@@ -2277,8 +2279,7 @@ export function startActiveChatsWatch(): () => void {
   document.addEventListener('visibilitychange', ask);
   const timer: ReturnType<typeof setInterval> = setInterval(() => { if (hostTurnEvents === false) ask(); }, FALLBACK_ACTIVE_POLL_MS);
   /* Node runs this store in the tests: a timer that holds the process open would stall them. */
-  const unref = (timer as unknown as { unref?: () => void }).unref;
-  if (typeof unref === 'function') unref.call(timer);
+  (timer as unknown as { unref?: () => void }).unref?.();
   return () => { document.removeEventListener('visibilitychange', ask); clearInterval(timer); };
 }
 export function loopChatIds(): string[] { return loopScheduler.ids(); }

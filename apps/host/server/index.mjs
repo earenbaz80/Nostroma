@@ -78,7 +78,7 @@ import { createLlmProxy, samplingFromExpert } from './agent/llm-shape.mjs';
 import { checkUpdates, checkComponentUpdates, engineFirstRun } from './updates.mjs';
 import { plainNoModel } from './no-model-text.mjs';
 import { createAppUi } from './app-ui.mjs';
-import { appVersionFrom, appVersionToShow } from './app-version.mjs';
+import { appVersionFrom, appVersionToShow, hostVersionFrom } from './app-version.mjs';
 import { createImageModels } from './image-models.mjs';
 import { createRuntimeModels } from './runtime-models.mjs';
 import { createNativeControl } from './native-control.mjs';
@@ -1553,6 +1553,14 @@ async function api(req, res, path, method, url) {
       ? auditLine('{0} chats, {1} unreadable', [chats.chats.length, chats.damaged.length])
       : auditLine('{0} chats', [chats.chats.length]));
 
+    /* The app and this host ship together, so two different versions mean one of them was left behind. It is said here,
+       in the audit, and nowhere else: not as a badge in the rail and not as a card on the board. */
+    const appNow = appVersion();
+    const hostNow = hostVersionFrom({ here: HERE });
+    if (appNow === 'dev') add('version', 'unknown', auditLine('This host does not run inside the app, so there is no app version to compare.'));
+    else if (appNow === hostNow) add('version', 'ok', auditLine('The app and the host are both {0}.', [appNow]));
+    else add('version', 'warn', auditLine('The app is {0} and the host is {1}: the two versions should be the same.', [appNow, hostNow]));
+
     const git = await askGit(process.cwd(), ['--version']);
     add('git', git.ok ? 'ok' : 'warn', git.ok ? auditValue(git.out) : auditLine('git is not installed: cloning and linking a repository need it.'));
 
@@ -2712,7 +2720,9 @@ async function api(req, res, path, method, url) {
   /* A page that has just loaded asks which chats have a turn running (a reload does not stop a turn), and takes one over again: the catch-up
      of what was said while no page was there, then the live frames, as on /api/chat/stream. A turn that ended while the page was away
      (the page names it by requestId) is sent once, whole. 404 when there is nothing to take over. */
-  if (path === '/api/chat/active' && method === 'GET') return json(res, 200, { turns: agent.runningTurns() });
+  /* `turnEvents` is the host saying it also sends the `turn` event on /api/events, so a page knows whether it can wait for frames or
+     has to ask again on a timer. A host older than the event answers only `turns`. */
+  if (path === '/api/chat/active' && method === 'GET') return json(res, 200, { turns: agent.runningTurns(), turnEvents: true });
   if (path === '/api/chat/attach' && method === 'POST') {
     const b = await readBody(req);
     if (typeof b.sessionId !== 'string' || !b.sessionId) return error(res, 400, 'sessionId is required');
