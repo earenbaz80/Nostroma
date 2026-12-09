@@ -11,6 +11,7 @@ import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import { resolveHarness } from '../server/agent/harness-runtime.mjs';
 import { buildProfile } from '../server/agent/profile.mjs';
 import { clipMessage, densityOf, estimateMessage, isContextOverflow, pressureNow, promptTokensOf, splitMessages, summaryBudget, usageOfEvent, SUMMARY_LANGUAGE_RULE, withSummaryLanguage } from '../server/agent/context-budget.mjs';
+import { apply as applyContextPlugin } from '../server/agent/plugins/nostroma-context.mjs';
 
 const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
 const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
@@ -63,6 +64,58 @@ test('a refusal for the context window is recognised by its code and by the engi
   assert.ok(isContextOverflow(new Error('400: {"type":"invalid_request_error","message":"request exceeds the context window: prompt (70141 tokens) leaves no room to answer in the context (65536); requests are never truncated"}')));
   assert.ok(!isContextOverflow(new Error('fetch failed')));
   assert.ok(!isContextOverflow(null));
+});
+
+/** A small stand-in for the Harness adapter, to drive the retry guard with a measured price. */
+function guardRig() {
+  const handlers = [], seen = [];
+  const adapter = {
+    modelOf: () => ({ contextWindow: 32768 }),
+    streamWithSnapshot: async (options) => { seen.push(options); return { done: true }; },
+  };
+  const llm = {
+    adapters: new Map([['nostroma-local', { adapter }]]),
+    stream: async function* () {},
+    prepareCall: async () => {},
+    modelOf: () => ({ contextWindow: 32768 }),
+  };
+  const meter = { measure: () => ({ totalTokens: 0, surfaceTokens: 0, nodes: [] }) };
+  applyContextPlugin({
+    tokenMeter: meter,
+    llm,
+    logger: { info() {}, warn() {} },
+    on: (name, fn) => { if (name === 'session/event') handlers.push(fn); },
+    inject: () => {},
+  });
+  const emit = (session, event) => { for (const fn of handlers) fn(session, event); };
+  const prompt = (id, text = 'where is it?') => {
+    emit({ id }, { type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text }] } });
+    emit({ id }, { type: 'compaction/end', data: {} });
+  };
+  return { llm, adapter, seen, prompt };
+}
+
+test('the retry guard asks for 256 tokens of answer room, not the whole requested maxTokens', async () => {
+  // 29,500 tokens of prompt + 9,000 asked for the answer is over the window, but the engine can answer in 256 tokens.
+  const rig = guardRig();
+  rig.prompt('guard-fits');
+  await rig.llm.prepareCall({ provider: 'nostroma-local', model: 'm' });
+  const options = { sessionId: 'guard-fits', provider: 'nostroma-local', model: 'm', maxTokens: 9000,
+    messages: [{ role: 'system', content: [{ type: 'text', text: 's'.repeat(118000) }] }],
+    tools: [{ type: 'function', function: { name: 'read' } }] };
+  await rig.adapter.streamWithSnapshot(options, {});
+  assert.equal(rig.seen.length, 1, 'the request was sent');
+  assert.equal(rig.seen[0].messages.at(-1).content[0].text, 'where is it?', 'the person\'s message is back');
+
+  // The same guard still stops a prompt that leaves less than 256 tokens (plus the window slack) to answer.
+  const full = guardRig();
+  full.prompt('guard-full');
+  await full.llm.prepareCall({ provider: 'nostroma-local', model: 'm' });
+  await assert.rejects(
+    async () => full.adapter.streamWithSnapshot({ ...options, sessionId: 'guard-full', messages: [{ role: 'system', content: [{ type: 'text', text: 's'.repeat(126000) }] }] }, {}),
+    (error) => error.code === 'CONTEXT_WINDOW_EXCEEDED',
+  );
+  assert.equal(full.seen.length, 0, 'a request with no room for a short answer is not sent');
 });
 
 test('a summary request is split into pieces that fit, each message whole when it can be, a huge one cut in the middle', () => {
@@ -132,18 +185,22 @@ test('a chat the model server refused once is not stuck: the next message compac
   const { worker, send } = await rig(t, { noCount: true });
   assert.equal((await send(`SCRIPT:echo one ${dense.repeat(300)}`)).at(-1).type, 'done');
   const huge = await send(`SCRIPT:echo two ${dense.repeat(7000)}`);
-  assert.equal(huge.at(-1).type, 'done', 'the Harness compacted after the refusal and asked again: ' + JSON.stringify(huge.at(-1)).slice(0, 200));
+  assert.equal(huge.at(-1).type, 'error', 'a message that leaves no room to answer ends with the context error: ' + JSON.stringify(huge.at(-1)).slice(0, 200));
+  assert.equal(huge.at(-1).code, 'CONTEXT_WINDOW_EXCEEDED');
   const small = await send('SCRIPT:echo three please');
   assert.equal(small.at(-1).type, 'done', JSON.stringify(small.at(-1)).slice(0, 300));
   assert.match(answerOf(small), /three/);
   const again = await send('SCRIPT:echo four please');
   assert.equal(again.at(-1).type, 'done');
-  // The recovery may ask again more than once while it puts the message back; every refusal must be a prompt that is
-  // over the window, never a fitted one.
+  // The huge prompt is refused once: the recovery does not send it again. The next message may need its
+  // own compaction because the huge prompt is still in the history; those compactions are not this refusal.
   const refused = worker.requests.filter(r => r.refused);
-  assert.ok(refused.length >= 1, 'the too-large prompt was refused');
-  assert.ok(refused.every(r => r.refused > 32768 - 64), `only over-full prompts were refused: ${refused.map(r => r.refused).join(', ')}`);
-  assert.ok(worker.requests.filter(r => r.summary).every(r => Math.round(r.promptChars / 3) < 32768 - 64), 'every summary request fitted the window');
+  const hugeRefused = refused.filter(r => !r.summary && /^SCRIPT:echo two\b/.test(r.lastUser ?? ''));
+  assert.equal(hugeRefused.length, 1, `the huge prompt was refused once: ${refused.map(r => `${r.refused} (${r.lastUser?.slice(0, 20)})`).join(', ')}`);
+  assert.ok(hugeRefused[0].refused > 32768 - 64, `the refused prompt was over the window: ${hugeRefused[0].refused}`);
+  const summaries = worker.requests.filter(r => r.summary);
+  assert.ok(summaries.some(r => r.raw.includes('SCRIPT:echo two')), 'the huge message stays in the history and is summarised for later turns');
+  assert.ok(summaries.every(r => Math.round(r.promptChars / 3) < 32768 - 64), 'every summary request fitted the window');
 });
 
 test('a reply that overruns the limit does not make the next message vanish: the recovery puts the message back', { skip }, async (t) => {
@@ -153,7 +210,7 @@ test('a reply that overruns the limit does not make the next message vanish: the
   // it back, or the model answers its summary and the person sees a wrong answer instead of their message.
   const { worker, send } = await rig(t, { noCount: true });
   assert.equal((await send(`SCRIPT:echo one ${dense.repeat(300)}`)).at(-1).type, 'done');
-  const huge = await send(`SCRIPT:big two ${dense.repeat(7000)}`);
+  const huge = await send('SCRIPT:overrun 7000');
   assert.equal(huge.at(-1).type, 'done', 'the overrunning reply was accepted: ' + JSON.stringify(huge.at(-1)).slice(0, 200));
   const small = await send('SCRIPT:echo three please');
   assert.equal(small.at(-1).type, 'done', JSON.stringify(small.at(-1)).slice(0, 300));
