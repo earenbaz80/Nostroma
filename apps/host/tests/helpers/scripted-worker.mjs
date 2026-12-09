@@ -29,6 +29,7 @@
  *   SCRIPT:multi <json>             {"calls":[[tool,args],...],"say":"final text"}: all the calls in one reply, then the text once their results are in
  *   SCRIPT:searchloop               a model that never stops: every reply rewrites a numbered plan and calls web_search again with a new query
  *   SCRIPT:bloat <prompt tokens>    a reply that is only thinking (no answer text), with usage reporting that many prompt tokens (a context at 100%)
+ *   SCRIPT:big <text>               replies with <text> without stopping at max_completion_tokens: a server that overruns the reply limit
  *
  * A request whose last message is a tool result is answered with a text that quotes the result.
  */
@@ -115,9 +116,9 @@ export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model =
     // An engine stops at the room the request leaves for the answer (`max_completion_tokens`); this worker counts a reply the
     // same way it counts a prompt. A fixture that repeated a 100 KB prompt whole was not an engine, and it hid the chat's real limit.
     const replyChars = Number(body.max_completion_tokens) > 0 ? Number(body.max_completion_tokens) * (charsPerToken || 4) : Infinity;
-    const say = async (parts, tokens) => {
+    const say = async (parts, tokens, ignoreCap = false) => {
       send({ role: 'assistant', content: '' });
-      let left = replyChars;
+      let left = ignoreCap ? Infinity : replyChars;
       for (const p of parts) { if (closed || left <= 0) break; const cut = p.length > left ? p.slice(0, left) : p; left -= cut.length; send({ content: cut }); await delay(chunkDelayMs); }
       if (!closed) finish(left <= 0 ? 'length' : 'stop', tokens ?? parts.length);
     };
@@ -218,6 +219,7 @@ export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model =
     }
     if (name === 'hang') { send({ role: 'assistant', content: '' }); return; }   // headers sent, then silence: a model server that went quiet
     if (name === 'echo') return say([args]);
+    if (name === 'big') return say([args], 20, true);
     if (name === 'retrywrite' || name === 'retryshell') {
       const [file, ...rest] = args.split(/\s+/);
       const value = rest.join(' ') || 'run';

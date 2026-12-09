@@ -11,10 +11,15 @@
  *      summary is now asked for in pieces that fit: a message bigger than a piece is cut for the request (the conversation keeps it until
  *      the summary replaces it), the pieces are summarised one after the other, each building on the summary before it, and a piece the
  *      server still refuses is halved and tried again.
+ *   3. The person's message could vanish from a turn after the Harness recovered from a refused request: the overflow compaction keeps
+ *      every older node and the newest one, and the newest one is its own runtime-context message, not the prompt. The retry had no
+ *      prompt, so the model answered a summary (or a greeting) and the message was gone. It is put back after the runtime context, so
+ *      the model reads it last and answers it; a message that cannot fit even then ends with the context error, never a wrong answer.
  *
- * How. It wraps `tokenMeter.measure` and `llm.stream` in place, once each (the same way nostroma-models wraps the subagent tools). Only a
- * request the Harness marks `purpose: 'compaction'` is touched in `llm.stream`. Nothing in the Harness is rewritten: a Harness update
- * that renames either leaves compaction as it was, and the test that runs the real Harness fails.
+ * How. It wraps `tokenMeter.measure`, `llm.stream` (only the request the Harness marks `purpose: 'compaction'`) and the adapter's
+ * `streamWithSnapshot`, once per adapter: there the missing prompt is restored, and the reply ceiling is raised for a local route.
+ * Nothing in the Harness is rewritten: a Harness update that renames them leaves compaction as it was, and the test that runs the real
+ * Harness fails.
  */
 import { replyCap } from '../reply-cut.mjs';
 import { densityOf, estimateMessage, estimateTools, isContextOverflow, MAX_DENSITY, pressureNow, promptTokensOf, splitMessages, summaryBudget, usageOfEvent, WINDOW_SLACK, withSummaryLanguage } from '../context-budget.mjs';
@@ -31,6 +36,9 @@ const bySessionId = new Map();
 const wrapped = new WeakSet();
 /** Densities that made a summary request fail on this server, per session id (the next request starts from a more careful one). */
 const careful = new Map();
+/** The person's newest message per session id, and the sessions whose surface lost it to a compaction. */
+const lastPrompt = new Map();
+const lostPrompt = new Set();
 
 export function apply(ctx) {
   const meter = ctx.tokenMeter;
@@ -52,6 +60,19 @@ export function apply(ctx) {
       return { ...m, totalTokens: total, nodes: m.nodes.map(n => ({ ...n, tokens: Math.ceil(n.tokens * density) })) };
     };
     ctx.on('session/event', (session, event) => {
+      // The Harness's own context messages are user messages too (runtime context, skills, time); only the person's own
+      // message has source kind 'user'. Keep the newest one, so a compaction that drops it can put it back.
+      if (event.type === 'user/message' && event.data?.source?.kind === 'user') {
+        const text = messageText(event.data);
+        if (text.trim() && !text.trim().startsWith('/') && session.id) {
+          const id = String(session.id);
+          lastPrompt.delete(id);                  // keep the map in insertion order: the newest session goes last
+          lastPrompt.set(id, { text, content: event.data.content });
+          lostPrompt.delete(id);
+          if (lastPrompt.size > 64) lastPrompt.delete(lastPrompt.keys().next().value);
+        }
+      }
+      if (event.type === 'compaction/end' && !event.data?.error && session.id) lostPrompt.add(String(session.id));
       if (event.type !== 'assistant/message') return;
       const real = promptTokensOf(usageOfEvent(event));
       if (!(real > 0)) return;
@@ -84,39 +105,59 @@ export function apply(ctx) {
   // turn ended with no file and no word. The header (and so compaction) stays as it is; the request that goes to the model server may produce up
   // to half the window, at most 64K tokens (replyCap), and pi-ai still clamps it to what the window has left after the prompt. The agent loop
   // dispatches through the adapter's `streamWithSnapshot`, after the loop has checked the request against its header, so that is where the ceiling
-  // is raised, once per adapter, the first time a local route is prepared. A Harness that renames it leaves the ceiling as it was (the test that
-  // runs the real Harness fails).
+  // is raised, once per adapter, the first time the route is prepared, together with the missing-prompt repair above (that one applies to
+  // every route, local or remote). A Harness that renames either leaves the behaviour as it was (the test that runs the real Harness fails).
   if (llm && typeof llm.prepareCall === 'function' && !wrapped.has(llm.prepareCall)) {
     const original = llm.prepareCall;
-    const raised = new WeakSet();
+    const preparedAdapters = new WeakSet();
     const prepare = async function prepareCall(config, signal, configure) {
-      try { raiseReplyCeiling(config?.provider, raised); } catch (e) { log('warn', `could not raise the reply ceiling: ${e.message}`); }
+      try { prepareAdapter.call(this, config?.provider, preparedAdapters); } catch (e) { log('warn', `could not prepare the adapter: ${e.message}`); }
       return original.call(this, config, signal, configure);
     };
     wrapped.add(prepare);
     llm.prepareCall = prepare;
   }
-  function raiseReplyCeiling(provider, raised) {
-    if (!isLocalRoute(provider)) return;
+
+  /** Wrap an adapter's `streamWithSnapshot` once: the missing prompt after a compaction, and the local reply ceiling. */
+  function prepareAdapter(provider, preparedAdapters) {
     const adapter = llm.adapters?.get?.(provider)?.adapter;
-    if (!adapter || raised.has(adapter) || typeof adapter.streamWithSnapshot !== 'function' || typeof adapter.modelOf !== 'function') return;
-    raised.add(adapter);
+    if (!adapter || preparedAdapters.has(adapter) || typeof adapter.streamWithSnapshot !== 'function') return;
+    preparedAdapters.add(adapter);
     const stream = adapter.streamWithSnapshot;
     adapter.streamWithSnapshot = function streamWithSnapshot(options, snapshot) {
       let next = options;
-      try {
-        if (isLocalRoute(options?.provider)) {
-          const model = this.modelOf(snapshot, options.provider, options.model);
-          const asked = options.maxTokens ?? model.maxTokens ?? 0;
-          // Only the agent's own reply budget is raised: a summary or a title asks for far less and keeps what it asked.
-          if (model.contextWindow > 0 && asked >= Math.floor(model.contextWindow * 0.25)) {
-            const cap = replyCap(model.contextWindow, asked);
-            if (cap > asked) next = { ...options, maxTokens: cap };
-          }
-        }
-      } catch { next = options; }
+      try { next = restorePrompt(next); } catch (e) { log('warn', `could not put the person's message back: ${e.message}`); next = options; }
+      try { if (isLocalRoute(next?.provider) && typeof this.modelOf === 'function') next = raiseReplyCeiling.call(this, next, snapshot); } catch { /* leave the ceiling as it was */ }
       return stream.call(this, next, snapshot);
     };
+  }
+
+  // The Harness's overflow recovery compacts every surface node (retainTokens 0) except the newest one, and the
+  // newest one is its own runtime-context message, not the person's prompt. The retry then has no prompt, so the
+  // model answers its summary (or a greeting) and the person's message is gone from that turn. Put it back after
+  // the runtime context: the model reads it last and answers it. If the message still cannot fit, the retry is
+  // refused again and the turn ends with the context error, which is true; a wrong answer is not.
+  function restorePrompt(options) {
+    const id = String(options?.sessionId ?? '');
+    const saved = lastPrompt.get(id);
+    if (!saved || !lostPrompt.has(id) || !(options?.tools?.length)) return options;
+    const messages = options.messages ?? [];
+    if (messages.some(m => m.role === 'user' && messageText(m).trim() === saved.text.trim())) return options;
+    log('info', `the compaction dropped the person's message; adding it back (${saved.text.length} characters)`);
+    // The whole content goes back, not only its text: a message may carry a picture.
+    return { ...options, messages: [...messages, { role: 'user', content: saved.content }] };
+  }
+
+  function raiseReplyCeiling(options, snapshot) {
+    let next = options;
+    const model = this.modelOf(snapshot, options.provider, options.model);
+    const asked = options.maxTokens ?? model.maxTokens ?? 0;
+    // Only the agent's own reply budget is raised: a summary or a title asks for far less and keeps what it asked.
+    if (model.contextWindow > 0 && asked >= Math.floor(model.contextWindow * 0.25)) {
+      const cap = replyCap(model.contextWindow, asked);
+      if (cap > asked) next = { ...options, maxTokens: cap };
+    }
+    return next;
   }
 
   // The host asks, with /nostroma-context, how much of the window the chat holds right now: the same measured number compaction decides on
@@ -138,6 +179,12 @@ export function apply(ctx) {
       },
     });
   });
+
+  /** The plain text of a message or of one event's message. */
+  function messageText(message) {
+    const content = message?.content;
+    return Array.isArray(content) ? content.map(block => block?.text ?? '').join(' ') : String(content ?? '');
+  }
 
   /** A finished stream: its chunks, the text it wrote and why it ended. */
   async function drain(iterable) {
