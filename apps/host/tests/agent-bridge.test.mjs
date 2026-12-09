@@ -29,12 +29,12 @@ function cleanup(dir) {
 
 const lines = file => readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean).length;
 
-async function rig(t, { connections = [], dataDir } = {}) {
+async function rig(t, { connections = [], dataDir, onTurn } = {}) {
   const worker = await startScriptedWorker({});
   const dir = dataDir ?? mkdtempSync(join(tmpdir(), 'nostroma-agent-'));
   const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
   const local = [{ id: 'inst-1', label: 'Scripted', baseUrl: worker.url, modelId: 'scripted-model', context: 32768 }];
-  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => connections, env: process.env, startTimeoutMs: 90_000 });
+  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => connections, env: process.env, startTimeoutMs: 90_000, ...(onTurn ? { onTurn } : {}) });
   t.after(async () => { await bridge.close(); await worker.close(); if (!dataDir) cleanup(dir); });
   const run = (chatId, message, opts = {}) => {
     const frames = [];
@@ -57,6 +57,31 @@ async function rig(t, { connections = [], dataDir } = {}) {
 
 const states = (frames, id) => frames.filter(f => f.type === 'agent-tool' && (!id || f.tool.id === id)).map(f => f.tool.state);
 const text = frames => frames.filter(f => f.type === 'delta').map(f => f.text).join('');
+
+/* The host tells the other windows which chats are answering, and when one stops, so no window has to guess it from the
+   saves. The callback index.mjs wires to the event stream is the place: one "running" when the turn is born, one "ended"
+   when it dies, and the bridge's own list of running turns empty afterwards. */
+test('A09 the bridge announces its turn: running first, ended last, and nothing left running', { skip }, async t => {
+  const turns = [];
+  const r = await rig(t, { onTurn: (chatId, state) => turns.push(`${chatId}:${state}`) });
+  assert.deepEqual(turns, [], 'nothing is announced before a turn exists');
+
+  const { frames, promise } = r.run('chat-a09', 'SCRIPT:echo hello');
+  for (let i = 0; i < 200 && !frames.some(f => f.type === 'start'); i++) await new Promise(x => setTimeout(x, 50));
+  assert.deepEqual(turns, ['chat-a09:running'], 'the chat is announced as running when it starts, and only once');
+  assert.deepEqual(r.bridge.runningTurns().map(x => x.chatId), ['chat-a09'], 'the bridge lists it while it runs');
+
+  await promise;
+  assert.deepEqual(turns, ['chat-a09:running', 'chat-a09:ended'], 'the end is announced once, after the run');
+  assert.deepEqual(r.bridge.runningTurns(), [], 'no turn is left running');
+  assert.equal(frames.at(-1).type, 'done', 'the turn itself finished');
+
+  // A second turn on the same chat is announced again: the callback follows every turn, not the first one.
+  const again = r.run('chat-a09', 'SCRIPT:echo again');
+  await again.promise;
+  assert.deepEqual(turns, ['chat-a09:running', 'chat-a09:ended', 'chat-a09:running', 'chat-a09:ended'], 'every turn is announced in its own pair');
+  assert.deepEqual(r.bridge.runningTurns(), [], 'nothing is left running after the second turn');
+});
 
 test('A01/A02 a turn streams reasoning and text, then finishes with usage', { skip }, async t => {
   const r = await rig(t);
