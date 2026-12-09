@@ -5351,87 +5351,10 @@ textarea.config-editor.st-input {
   border-radius: var(--ns-r-md);
   color: var(--ns-accent-text);
 }
-.recommendation-grid, .profile-choice {
+ .profile-choice {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-}
-.recommendation-card {
-  background: var(--ns-surface);
-  border: 1px solid var(--ns-line);
-  border-radius: var(--ns-r-xl);
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-.recommendation-card[data-selected='true'] {
-  border-color: var(--ns-accent);
-}
-.recommendation-profile {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 700;
-}
-.recommendation-purpose {
-  min-height: 40px;
-}
-.recommendation-name {
-  min-height: 72px;
-  overflow-wrap: anywhere;
-}
-.recommendation-name h3 { margin: 0; }
-.recommendation-name code {
-  display: inline-block;
-  margin-top: 8px;
-  color: var(--ns-ink-muted);
-  font-size: 12px;
-}
-.recommendation-stat > strong {
-  font-size: 30px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.recommendation-stat > span {
-  margin-left: 6px;
-  font-size: 12px;
-  color: var(--ns-ink-muted);
-}
-.recommendation-stat > p { margin-top: 4px; }
-.recommendation-facts {
-  display: grid;
-  gap: 8px;
-}
-.recommendation-facts > span {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--ns-ink-muted);
-}
-.recommendation-facts b { color: var(--ns-ink); font-weight: 500; }
-.recommendation-action { margin-top: auto; }
-.recommendation-empty {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: center;
-  gap: 16px;
-  padding: 32px 0;
-}
-.recommendation-update {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 16px;
-  background: var(--ns-info-tint);
-  color: var(--ns-info-text);
-  border-radius: var(--ns-r-md);
-  font-size: 13px;
 }
 .profile-option {
   position: relative;
@@ -5521,16 +5444,10 @@ textarea.config-editor.st-input {
 @media (max-width: 1190px) {
   .instrument-layout { grid-template-columns: minmax(0, 1fr); }
   .instrument-controls { max-width: 680px; }
-  .recommendation-card { padding: 20px; }
-  .recommendation-card .row--between { flex-wrap: wrap; }
   .variant-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .variant-actions { grid-column: 2 / -1; justify-content: flex-end; }
 }
 @media (max-width: 900px) {
-  .recommendation-grid { grid-template-columns: minmax(0, 1fr); }
-  .recommendation-card { gap: 12px; }
-  .recommendation-name, .recommendation-purpose { min-height: 0; }
-  .recommendation-empty { padding: 12px 0; }
   .running-model { flex-wrap: wrap; }
   .running-model > .row { width: 100%; }
   .family-count { display: none; }
@@ -5551,7 +5468,6 @@ textarea.config-editor.st-input {
   .profile-option > svg:last-child:not(:first-child) { top: 16px; }
   .computer-capacity > strong { flex-wrap: wrap; justify-content: center; }
   .computer-specs { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .recommendation-update { flex-direction: column; align-items: flex-start; }
 }
 @media (forced-colors: active) {
   .memory-strip span { outline: 1px solid CanvasText; }
@@ -5565,7 +5481,7 @@ textarea.config-editor.st-input {
   .dialog-surface--wide { width: 100%; }
   .dialog-surface--wide .variant-comparison { grid-template-columns: minmax(0, 1fr); }
 }
- .performance-preview p, .recommendation-card p{ margin: 0; }
+ .performance-preview p{ margin: 0; }
 @media (max-width: 767px) {
    .main__body:has(.tuning) .wrap { padding: 0 0 88px; }
 }
@@ -5590,15 +5506,7 @@ textarea.config-editor.st-input {
 .config-savebar > .lifecycle-notice { flex-basis: 100%; }
 .config-savebar > .row { margin-inline-start: auto; }
 .parameter-toolbar { flex-wrap: wrap; }
-.recommendation-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
-.recommendation-name { min-height: 0; }
 .profile-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.recommendation-profile { padding: 4px 8px; border-radius: var(--ns-r-pill); background: var(--ns-surface-2); font-size: var(--ns-fs-sm); }
-.recommendation-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.recommendation-card .speed-pair { max-width: 440px; }
-.recommendation-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; border-top: 1px solid var(--ns-line); padding-top: 16px; }
-.recommendation-missing > div { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; }
-.recommendation-missing > details { flex-basis: 100%; }
 .profile-guide { line-height: 1.7; }
 .comparison-controls { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .comparison-facts { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; grid-template-rows: repeat(10, auto); column-gap: 24px; margin-top: 24px; }
@@ -5618,30 +5526,6 @@ textarea.config-editor.st-input {
   .config-savebar { position: static; }
   .config-savebar > .row { margin: 0; width: 100%; }
 }
-.recommendation-facts { max-width: 440px; }
-.recommendation-facts > span { display: grid; justify-content: start; gap: 4px; font-size: var(--ns-fs-sm); }
-.recommendation-facts b { font-weight: 700; }
-@media (min-width: 1050px) {
-  .recommendation-grid:has(> article:only-child) > .recommendation-card {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: 'profiles profiles' 'name facts' 'fit speeds' 'review action' 'details details';
-    align-items: start;
-    gap: 16px 32px;
-  }
-  .recommendation-grid:has(> article:only-child) .profile-chips { grid-area: profiles; }
-  .recommendation-grid:has(> article:only-child) .recommendation-name { grid-area: name; }
-  .recommendation-grid:has(> article:only-child) .recommendation-fit { grid-area: fit; }
-  .recommendation-grid:has(> article:only-child) .recommendation-facts { grid-area: facts; }
-  .recommendation-grid:has(> article:only-child) .speed-summary { grid-area: speeds; }
-  .recommendation-grid:has(> article:only-child) .recommendation-review { grid-area: review; }
-  .recommendation-grid:has(> article:only-child) .recommendation-action { grid-area: action; margin: 0; }
-  .recommendation-grid:has(> article:only-child) .recommendation-card > details { grid-area: details; }
-}
-.recommendation-missing > details { flex-basis: auto; }
-.recommendation-missing > details[open] { flex-basis: 100%; }
-.recommendation-missing > details > summary { display: flex; align-items: center; min-height: 40px; }
-.recommendation-card .speed-pair > div { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .comparison-controls > .select { flex: 1; width: auto; min-width: min(240px, 100%); }
 
 @media (max-width: 900px) {
@@ -6545,87 +6429,8 @@ textarea {
 
 
 
-.version-ladder {
-   display:flex;
-   flex-direction:column;
-   gap:5px;
-   
-}
-.version-rung {
-   display:flex;
-   gap:12px;
-   align-items:center;
-   width:100%;
-   text-align:left;
-   padding:13px;
-   background:var(--ns-surface);
-   border:1px solid var(--ns-line);
-   border-radius:12px;
-   font:inherit;
-   color:var(--ns-ink);
-   cursor:pointer;
-   
-}
 
-.version-rung[aria-pressed='true'] {
-   border-color:var(--ns-accent-text);
-   background:var(--ns-accent-surface);
-   
-}
-.version-rung small {
-   display:block;
-   color:var(--ns-ink-muted);
-   font-size:12px;
-   margin-top:4px;
-   
-}
-.version-rung__node {
-   color:var(--ns-accent-text);
-   
-}
-.version-rung__state {
-   margin-left:auto;
-   font-size:11px;
-   color:var(--ns-ink-soft);
-   text-align:right;
-   
-}
-.version-rung[data-fit='too-big'] .version-rung__node {
-   color:var(--ns-ink-muted);
-   
-}
 
-.version-detail {
-   border:1px solid var(--ns-line);
-   border-radius:20px;
-   padding:24px;
-   background:var(--ns-surface);
-   position:sticky;
-   top:12px;
-   
-}
-.version-detail h2 {
-   font-size:30px;
-   margin:20px 0 4px;
-   
-}
-.version-numbers {
-   display:flex;
-   gap:28px;
-   margin:24px 0;
-   
-}
-.version-numbers strong {
-   font-size:22px;
-   
-}
-.version-numbers span {
-   display:block;
-   font-size:12px;
-   color:var(--ns-ink-muted);
-   margin-top:6px;
-   
-}
 .installed-version {
    display:flex;
    justify-content:space-between;
@@ -6641,13 +6446,6 @@ textarea {
    
 }
 
-@media(max-width:850px) {
-.version-detail {
-   position:static;
-   
-}
- 
-}
 
 
 .simple-engine {
@@ -7053,7 +6851,6 @@ textarea {
 /* The version list: one row per version, 14px names, 13px detail, small tags; the technical line is behind "Show details". */
 .version-menu { display: flex; flex-direction: column; max-height: min(70vh, 560px); overflow: auto; padding: 6px; }
 .version-section + .version-section { margin-top: 6px; padding-top: 4px; border-top: 1px solid var(--ns-hairline); }
-.version-section__title { padding: 8px 10px 4px; font-size: var(--ns-fs-xs); font-weight: 600; color: var(--ns-ink-muted); }
 .version-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 8px; align-items: start; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--ns-r-sm); background: transparent; color: var(--ns-ink); font: inherit; font-size: var(--ns-fs-md); text-align: left; cursor: pointer; }
 .version-row:hover, .version-row:focus-visible { background: var(--ns-surface-2); }
 .version-row.is-on { background: var(--ns-accent-tint); }
@@ -7061,7 +6858,6 @@ textarea {
 .version-row__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .version-row__title { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
 .version-row__title strong { font-weight: 600; overflow-wrap: anywhere; }
-.version-row__word { font-size: var(--ns-fs-sm); color: var(--ns-ink-muted); }
 .version-row__tech { font-size: var(--ns-fs-sm); line-height: 1.4; color: var(--ns-ink-muted); }
 .version-row__size { font-size: var(--ns-fs-sm); line-height: 20px; color: var(--ns-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .version-row__fit { font-size: var(--ns-fs-sm); line-height: 1.4; color: var(--ns-ink-muted); }
