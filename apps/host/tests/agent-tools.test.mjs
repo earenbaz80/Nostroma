@@ -180,7 +180,8 @@ test('a tool from each family runs and shows a card the page can render', { skip
   assert.equal(last(await r.call('fam-j', 'job_list', {})).state, 'done');
   // plan / list family
   assert.equal(last(await r.call('fam-t', 'todo_write', { todos: [{ content: 'check the build', status: 'pending' }] })).state, 'done');
-  const goal = last(await r.call('fam-goal', 'create_goal', { objective: 'finish the notes' }));
+  // One round at most: the goal runner must not keep this test working after its card is checked.
+  const goal = last(await r.call('fam-goal', 'create_goal', { objective: 'finish the notes', max_goal_rounds: 1 }));
   assert.equal(goal.state, 'done'); assert.equal(goal.effect, 'Sets a goal to work towards.');
   // write family (Bypass: no card asks)
   const wrote = await r.call('fam-fs', 'write', { file_path: fwd(join(r.ws, 'new.txt')), content: 'made\n' });

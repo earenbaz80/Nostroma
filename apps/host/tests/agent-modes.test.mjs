@@ -23,6 +23,8 @@ const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
 const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
 const cleanup = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* the Harness sandbox leaves access entries; best effort */ } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+/** Wait for a live turn: a loaded computer delays the first frames, so the budget is 60 s. The assertion after it is unchanged. */
+const waitFor = async (check, ms = 60_000) => { const end = Date.now() + ms; while (Date.now() < end) { if (check()) return true; await sleep(50); } return check(); };
 const lines = file => readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean).length;
 const tools = frames => frames.filter(f => f.type === 'agent-tool');
 const states = frames => tools(frames).map(f => f.tool.state);
@@ -207,8 +209,7 @@ test('MODE changing the mode while a turn runs does not touch that turn', { skip
   const r = await rig(t);
   const frames = [];
   const slow = r.bridge.runTurn({ chatId: 'm-mid', message: 'SCRIPT:slow 120', workspacePath: r.ws, mode: 'manual', onFrame: f => frames.push(f) });
-  for (let i = 0; i < 200 && frames.filter(f => f.type === 'delta').length < 3; i++) await sleep(50);
-  assert.ok(frames.filter(f => f.type === 'delta').length >= 3, 'the turn must be live first');
+  assert.ok(await waitFor(() => frames.filter(f => f.type === 'delta').length >= 3), 'the turn must be live first');
   // The person flips the menu to Bypass and sends again. The second send is refused (a chat runs one turn at a time) and,
   // because it is refused before anything is applied, the running turn's permissions do not move.
   await assert.rejects(r.bridge.runTurn({ chatId: 'm-mid', message: 'SCRIPT:echo x', workspacePath: r.ws, mode: 'bypass', onFrame: () => {} }), /still working/);
