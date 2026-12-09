@@ -684,8 +684,9 @@ function savePrefs() {
   };
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify(snapshot));
-  } catch {
+  } catch (e) {
     /* a full quota must not break the UI */
+    console.warn('prefs · cannot save:', e instanceof Error ? e.message : e);
   }
   applyPrefs();
 }
@@ -1211,7 +1212,7 @@ export async function bootstrap() {
     await Promise.race([
       loadChatsFromHost(),
       new Promise<never>((_, reject) => { chatsTimer = setTimeout(() => reject(new Error('The chats did not load in time')), bootstrapTiming.timeoutMs); }),
-    ]).catch(() => { sessionWriter.enable(); }).finally(() => clearTimeout(chatsTimer));
+    ]).catch((e) => { console.warn('chats · cannot load from the host:', e instanceof Error ? e.message : e); sessionWriter.enable(); }).finally(() => clearTimeout(chatsTimer));
     // Only what the first screen cannot do without holds up 'live'; the rest is read at the same time and fills in when it arrives.
     const soft = <T,>(path: string) => getWithRetry<T>(path).catch(() => null);
     const late = {
@@ -1646,7 +1647,7 @@ export async function applyChatChange(id: string, rev: number | null, deleted: b
   }
   if (rev !== null && sessionWriter.rev(id) >= rev) return;
   if (here && (liveTurns.has(id) || sessionWriter.dirty(here))) return;   // this window's own work wins; its next save keeps the displaced version on the host
-  const got = await chatTransport.get(id).catch(() => null);
+  const got = await chatTransport.get(id).catch((e) => { console.warn(`chats · cannot read ${id}:`, e instanceof Error ? e.message : e); return null; });
   if (!got) return;
   const fresh = state.sessions.find(s => s.id === id);
   if (fresh && (liveTurns.has(id) || sessionWriter.dirty(fresh))) return;
@@ -1657,7 +1658,7 @@ export async function applyChatChange(id: string, rev: number | null, deleted: b
 
 /** After the host was away: take over what other windows saved or removed meanwhile. */
 async function syncChatsFromHost() {
-  const list = await chatTransport.list().catch(() => null);
+  const list = await chatTransport.list().catch((e) => { console.warn('chats · cannot list the host chats:', e instanceof Error ? e.message : e); return null; });
   if (!list) return;
   const onHost = new Set(list.chats.map(c => c.id));
   for (const entry of list.chats) await applyChatChange(entry.id, entry.rev, false);
@@ -1977,7 +1978,7 @@ export async function followTimeSkip(sessionId: string, runId: string) {
 /** Ask the host to stop a running trial. The saved version stays. */
 export async function stopTimeSkip(sessionId: string, runId: string) {
   const id = state.sessions.find(s => s.id === sessionId)?.timeSkips?.find(r => r.id === runId)?.job?.id;
-  if (id) await api.post('/api/timeskip/stop', { id }).catch(() => undefined);
+  if (id) await api.post('/api/timeskip/stop', { id }).catch((e) => console.warn('time-skip · cannot stop:', e instanceof Error ? e.message : e));
 }
 
 /** Put the update into the person's files, or put the original back. Both are checked and undoable. */

@@ -1586,7 +1586,7 @@ async function api(req, res, path, method, url) {
      nowhere else, and it stages only that folder's own files. */
   if (path === '/api/audit/commit' && method === 'POST') {
     if (!req.headers['x-nostroma-client']) return error(res, 403, 'Not allowed.');
-    const body = await readBody(req).catch(() => ({}));
+    const body = await readBody(req).catch((e) => { console.warn('[audit] cannot read the commit request:', e.message); return {}; });
     const folder = typeof body.project === 'string' ? body.project.trim() : '';
     const message = typeof body.message === 'string' ? body.message.trim().slice(0, 400) : '';
     if (!folder || !message) return error(res, 400, 'A folder and a commit message are needed.');
@@ -2185,7 +2185,8 @@ async function api(req, res, path, method, url) {
     let st;
     try {
       st = statSync(target);
-    } catch {
+    } catch (e) {
+      if (e.code !== 'ENOENT') console.warn('[workspace] cannot inspect', target, e.message);
       return error(res, 404, "That file doesn't exist any more.");
     }
     if (!st.isFile()) return error(res, 400, "That's a folder, not a file.");
@@ -2196,7 +2197,8 @@ async function api(req, res, path, method, url) {
     let text = '';
     try {
       text = readFileSync(target, 'utf8');
-    } catch {
+    } catch (e) {
+      console.warn('[workspace] cannot read', target, e.message);
       return json(res, 200, { path: rel, binary: true, sizeKb: st.size / 1024, text: '' });
     }
     // A NUL byte in the first block is the usual signal for a binary file.
