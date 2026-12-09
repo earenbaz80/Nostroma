@@ -16,7 +16,7 @@ test('a silent model ends the turn with a plain message, and the chat works agai
   const bridge = createAgentBridge({ dataDir: dir, localInstances: () => [{ id: 'i', label: 'S', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots: 2 }], connections: () => [], env: process.env, startTimeoutMs: 90_000, stallMs: 2500, stallToolMs: 6000 });
   t.after(async () => { await bridge.close(); await worker.close(); try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } });
   const out = [];
-  // A watchdog that never fires leaves this promise pending, so the test fails instead of this line passing on its own.
+  // A watchdog that never fires leaves this promise pending, so the test fails by timeout.
   await bridge.runTurn({ chatId: 'w1', message: 'SCRIPT:hang', workspacePath: ws, mode: 'bypass', onFrame: f => out.push(f) });
   const err = out.find(f => f.type === 'error');
   assert.match(err.message, /stopped answering/); assert.match(err.message, /Send your message again/);

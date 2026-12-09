@@ -160,8 +160,7 @@ const until = async (fn, ms = 8000) => { const end = Date.now() + ms; while (Dat
 
 test('route: a silent API model gets beats; a client that leaves cancels the model request', { timeout: 40_000 }, async t => {
   const s = await setup(t, 300);
-  let first = null;
-  const quiet = s.chat('chat-beat-a', 'SCRIPT:hang', f => { if (f.type === 'beat' && first === null) first = Date.now(); });
+  const quiet = s.chat('chat-beat-a', 'SCRIPT:hang');
   assert.ok(await until(() => quiet.frames.filter(f => f.type === 'beat').length >= 2), 'two beats while the model says nothing');
   const framesBefore = quiet.frames.length;
   quiet.abort();
