@@ -36,9 +36,8 @@ const bySessionId = new Map();
 const wrapped = new WeakSet();
 /** Densities that made a summary request fail on this server, per session id (the next request starts from a more careful one). */
 const careful = new Map();
-/** The person's newest message per session id, and the sessions whose surface lost it to a compaction. */
+/** The person's newest message per session id, with whether a compaction lost it. */
 const lastPrompt = new Map();
-const lostPrompt = new Set();
 /** The least room an answer needs. The requested maxTokens is a ceiling, not a floor: the engine can answer in fewer tokens. */
 const MIN_ANSWER_TOKENS = 256;
 
@@ -69,12 +68,14 @@ export function apply(ctx) {
         if (text.trim() && !text.trim().startsWith('/') && session.id) {
           const id = String(session.id);
           lastPrompt.delete(id);                  // keep the map in insertion order: the newest session goes last
-          lastPrompt.set(id, { text, content: event.data.content });
-          lostPrompt.delete(id);
+          lastPrompt.set(id, { role: 'user', content: event.data.content, lost: false });
           if (lastPrompt.size > 64) lastPrompt.delete(lastPrompt.keys().next().value);
         }
       }
-      if (event.type === 'compaction/end' && !event.data?.error && session.id) lostPrompt.add(String(session.id));
+      if (event.type === 'compaction/end' && !event.data?.error && session.id) {
+        const saved = lastPrompt.get(String(session.id));
+        if (saved) saved.lost = true;
+      }
       if (event.type !== 'assistant/message') return;
       const real = promptTokensOf(usageOfEvent(event));
       if (!(real > 0)) return;
@@ -147,9 +148,10 @@ export function apply(ctx) {
   function restorePrompt(options, snapshot) {
     const id = String(options?.sessionId ?? '');
     const saved = lastPrompt.get(id);
-    if (!saved || !lostPrompt.has(id) || !(options?.tools?.length)) return options;
+    if (!saved?.lost || !(options?.tools?.length)) return options;
     const messages = options.messages ?? [];
-    const present = messages.some(m => m.role === 'user' && messageText(m).trim() === saved.text.trim());
+    const savedText = messageText(saved);
+    const present = messages.some(m => m.role === 'user' && messageText(m).trim() === savedText.trim());
     // The retry must have room for the message and a short answer. The requested maxTokens is the most the
     // answer may use, not the least: using it here cut turns the engine would have answered with fewer tokens.
     const window = Number(this.modelOf?.(snapshot, options.provider, options.model)?.contextWindow) || 0;
@@ -157,11 +159,11 @@ export function apply(ctx) {
     const density = sample ? densityOf(sample.real, sample.estimated) : 1;
     const priced = messages.reduce((n, m) => n + estimateMessage(m), 0) + estimateTools({ tools: options.tools });
     const price = (priced + (present ? 0 : estimateMessage(saved))) * density;
-    if (window > 0 && price + MIN_ANSWER_TOKENS > window - WINDOW_SLACK) {
+    if (window > 0 && price + MIN_ANSWER_TOKENS + WINDOW_SLACK > window) {
       throw Object.assign(new Error("This conversation no longer fits the model's context window, and summarizing the older messages did not make enough room."), { code: 'CONTEXT_WINDOW_EXCEEDED' });
     }
     if (present) return options;
-    log('info', `the compaction dropped the person's message; adding it back (${saved.text.length} characters)`);
+    log('info', `the compaction dropped the person's message; adding it back (${savedText.length} characters)`);
     // The whole content goes back, not only its text: a message may carry a picture.
     return { ...options, messages: [...messages, { role: 'user', content: saved.content }] };
   }
