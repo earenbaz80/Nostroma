@@ -68,6 +68,10 @@ const stubs = new Map([
     export const renameSession = () => {};
     export const deleteSession = () => {};
     export const deleteSessions = () => 0;
+    // The rail's Stop of a chat that is answering: the test reads the id it was asked to stop.
+    export const stopChat = (id) => { globalThis.__sidebarTestStopped = id; };
+    // When each turn was born, as the host says: the tile's tooltip turns it into "how long it has run".
+    export const turnStartedAt = (id) => (globalThis.__sidebarTestSince ?? {})[id] ?? null;
     export const selectSession = () => {};
     export const setActiveWorkspace = () => {};
     export const setNavOpen = () => {};
@@ -203,6 +207,8 @@ test('a chat that is answering draws no unread dot and says only its name, and g
   });
   globalThis.__sidebarTestLive = ['s_b'];
   globalThis.__sidebarTestUnread = ['s_b'];
+  // The host says this turn was born four minutes ago, so a window opened in the middle of it can say that.
+  globalThis.__sidebarTestSince = { s_b: Date.now() - 4 * 60_000 };
   await flush(async () => { root_.render(element()); });
 
   const answering = tile('Beta');
@@ -211,12 +217,27 @@ test('a chat that is answering draws no unread dot and says only its name, and g
   assert.ok(answering.querySelector('.navsession__working'), 'while it answers the tile draws the same ring the expanded list does');
   assert.equal(answering.getAttribute('aria-label'), 'Beta (working)', 'while it answers the label says so, instead of "(unread)"');
 
+  // A turn this window did not start can be stopped from the rail, like the board's "Stop chat".
+  const stop = answering.parentElement.querySelector('.nav-chat-stop');
+  assert.ok(stop, 'while it answers the tile offers Stop');
+  assert.equal(stop.getAttribute('aria-label'), 'Stop chat', 'the button says what it does');
+  await flush(async () => { stop.click(); });
+  assert.equal(globalThis.__sidebarTestStopped, 's_b', 'the rail stops that chat, not another one');
+
+  // The tooltip says how long the turn has been running, from the host's own start time.
+  await flush(async () => { answering.focus(); });
+  const tooltip = document.querySelector('.nav-chat-tooltip');
+  assert.ok(tooltip, 'focusing the tile opens its tooltip');
+  assert.match(tooltip.textContent ?? '', /Working · 4 min/, 'the tooltip says the turn has run 4 min: ' + (tooltip.textContent ?? ''));
+  await flush(async () => { answering.blur(); });
+
   __set({ liveChats: 0 });
   globalThis.__sidebarTestLive = [];
   await flush(async () => { root_.render(element()); });
 
   const done = tile('Beta');
   assert.equal(done.querySelector('.navsession__working'), null, 'the turn ended, so the ring is gone');
+  assert.equal(done.parentElement.querySelector('.nav-chat-stop'), null, 'and the Stop is gone with it');
   assert.ok(done.querySelector('.nav-chat-unread'), 'the turn ended, so the dot is back');
   assert.equal(done.getAttribute('aria-label'), 'Beta (unread)', 'the turn ended, so the label says unread');
   assert.equal(tile('Alfa').querySelector('.nav-chat-unread'), null, 'a chat with no news has no dot');

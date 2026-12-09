@@ -431,6 +431,39 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 /* `.navitem svg` paints every glyph of the rail in the icon colour; the ring's arc is `currentColor`, so it has to take
    the ring's own colour (the info tone) or it draws in the muted brown of the chat glyph. */
 .nav-recent__chat .nav-chat-working svg { color: inherit; }
+/* The tile is a link, so the Stop of a chat that is answering cannot live inside it: the tile sits in a slot and the button
+   is the slot's own child, in the corner the ring uses. It waits for the pointer (or the keyboard) so the rail stays quiet,
+   and it takes the ring's place while it is there: two marks in one 10px corner would read as neither. */
+.nav-recent__slot { position: relative; display: flex; }
+.nav-chat-stop {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--ns-line);
+  border-radius: 50%;
+  background: var(--ns-surface);
+  color: var(--ns-ink);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ns-t-control) var(--ns-ease-standard);
+}
+.nav-recent__slot:hover .nav-chat-stop,
+.nav-recent__slot:focus-within .nav-chat-stop { opacity: 1; pointer-events: auto; }
+.nav-recent__slot:hover .nav-chat-working,
+.nav-recent__slot:focus-within .nav-chat-working { opacity: 0; }
+.nav-chat-stop:hover { background: var(--ns-fill-hover); }
+.nav-chat-stop:focus-visible { outline: 2px solid var(--ns-accent); outline-offset: 1px; }
+/* A finger has no hover: the button is always there, and big enough to hit. */
+@media (hover: none) {
+  .nav-chat-stop { opacity: 1; pointer-events: auto; width: 24px; height: 24px; top: -4px; right: -4px; }
+  .nav-recent__slot .nav-chat-working { opacity: 0; }
+}
 
 .key-stage__choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .serving-key-dialog .tunnel-stage { min-height: 0; }

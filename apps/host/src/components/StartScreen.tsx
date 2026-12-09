@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
 import { tr } from '../lib/i18n';
 import { Icon } from './ui';
-import { addWorkspaceAndActivate, go, liveChatIds, pickWorkspace, selectSession, useStore } from '../lib/store';
+import { addWorkspaceAndActivate, go, liveChatIds, pickWorkspace, selectSession, turnStartedAt, useStore } from '../lib/store';
 import { useNative } from '../lib/native';
 import { recentChats, recentChatDescription } from '../lib/recent-chats';
 import { sessionTitle } from '../lib/session-title';
 import { compactTokens } from '../lib/chat-metrics';
 import { relTime } from '../lib/format';
+import { sinceWords } from '../lib/working-time';
+import { useLiveNow } from '../lib/live-clock';
 
 /**
  * The start of a conversation in this app: what the machine is doing, the three
@@ -24,6 +26,8 @@ export function StartScreen({ onAsk, onMission }: { onAsk: () => void; onMission
   const live = useStore(s => s.liveChats);
   const native = useNative();
   const working = new Set(live ? liveChatIds() : []);
+  // A turn another window started is in that list: its birth time comes from the host, so the row can say how long it has run.
+  const now = useLiveNow(working.size > 0);
 
   const current = library?.variants.find(v => v.id === library.loaded);
   const nativeCurrent = native?.instances.find(i => i.id === native.defaultId);
@@ -100,7 +104,7 @@ export function StartScreen({ onAsk, onMission }: { onAsk: () => void; onMission
       {recent.map(session => <button key={session.id} type="button" className="start__recent" onClick={() => { selectSession(session.id); go('chat', session.id); }}>
         <span className="start__recent-title">{sessionTitle(session)}</span>
         <span className="start__recent-note">{recentChatDescription(session)}</span>
-        <span className="start__recent-time" data-working={working.has(session.id) || undefined}>{working.has(session.id) ? tr('Working') : relTime(session.updatedAt)}</span>
+        <span className="start__recent-time" data-working={working.has(session.id) || undefined}>{working.has(session.id) ? (() => { const since = turnStartedAt(session.id); return !since ? tr('Working') : <>{tr('Working')} · {sinceWords(now - since)}</>; })() : relTime(session.updatedAt)}</span>
       </button>)}
     </div> : null}
   </section>;

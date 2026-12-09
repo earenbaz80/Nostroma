@@ -360,10 +360,21 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     if (c.turn || c.starting) throw new AgentUnavailable('This chat is still working. Stop it or wait for it to finish.', 'turn-active');
     // From here until the Harness has the prompt, Stop has no session to cancel; it cancels the start.
     c.starting = true; c.cancelStart = false;
-    try { return await runTurnInner(c, options); } finally { c.starting = false; }
+    // The request is accepted, so the chat is answering now: said before the assistant or the model is started, because
+    // that start can take seconds and another window should not wait for it. The birth says it once more, since a page
+    // that opened in between has nothing else to learn it from. A start that fails says `ended` below without a birth.
+    // The time travels with the news, so a window that opens in the middle of the turn can say how long it has run.
+    c.turnStartedAt = Date.now();
+    onTurn(options.chatId, 'running', c.turnStartedAt);
+    let born = false;
+    try { return await runTurnInner(c, options, () => { born = true; }); }
+    finally {
+      c.starting = false;
+      if (!born) onTurn(options.chatId, 'ended');
+    }
   }
 
-  async function runTurnInner(c, { chatId, message, workspacePath, choice = null, mode = null, history = [], onFrame, requestId = `req-${randomUUID()}`, signal, goal = null, thinking = null, thinkingBudget = 0, images = [], planTask = null, planRun = null, researchTopic = null }) {
+  async function runTurnInner(c, { chatId, message, workspacePath, choice = null, mode = null, history = [], onFrame, requestId = `req-${randomUUID()}`, signal, goal = null, thinking = null, thinkingBudget = 0, images = [], planTask = null, planRun = null, researchTopic = null }, onBorn = () => {}) {
     let send = onFrame; let attached = true;
     // A research run gathers first; what the assistant writes while gathering is notes, not the answer, so it is not shown.
     let hideDeltas = !!researchTopic;
@@ -459,7 +470,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     if (!goal) guard = new TurnGuard({ plan: !!planTask, contextMax: route.kind === 'local' ? route.contextWindow : 0 });   // a saved connection's window is often only assumed: never judged by a guess
     projector.onStatus = update => { if (!turn?.parentOpen && turn?.children.size && [...turn.children.values()].some(h => !h.done) && update.phase === 'waiting') return; reporter.set(update); };
     const turn = {
-      sessionId, projector, route, requestId, live: false, lastSeq: -1,
+      sessionId, projector, route, requestId, startedAt: c.turnStartedAt ?? Date.now(), live: false, lastSeq: -1,
       ended: deferred(), follow: null, snapshot: deferred(), finished: false, prompted: false, stopBeforePrompt: false,
       abortFromRuntime: reason => finishTurn(reason), finish: failure => finishTurn(failure),
       // Helper agents (subagents) the Harness started for this chat, and the state of the run around them.
@@ -468,8 +479,10 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
       research: researchTopic ? { phase: 'gather', nudged: false, waitingStart: false } : null,
     };
     c.turn = turn;
-    // What the other windows need to mark the chat as answering: the one place a turn is born.
-    onTurn(chatId, 'running');
+    onBorn();
+    // What the other windows need to mark the chat as answering: the one place a turn is born, said again in case a
+    // window opened while this one was still starting.
+    onTurn(chatId, 'running', turn.startedAt);
     if (workspacePath) folderClaims.begin(workspacePath, chatId);
     /**
      * A page that comes back (a reload, a new window) takes the running turn over again. Everything that was said while no page was there is
@@ -1432,7 +1445,7 @@ ${note.text}
   function turnOf(chatId) {
     const t = chats.get(chatId)?.turn;
     if (!t || t.finished) return null;
-    return { chatId, sessionId: t.sessionId, requestId: t.requestId, mode: t.mode, stopping: !!t.stopping, pending: pendingFor(chatId) };
+    return { chatId, sessionId: t.sessionId, requestId: t.requestId, startedAt: t.startedAt ?? null, mode: t.mode, stopping: !!t.stopping, pending: pendingFor(chatId) };
   }
   /** Every chat with a turn running. */
   function runningTurns() { return [...chats.keys()].map(turnOf).filter(Boolean); }

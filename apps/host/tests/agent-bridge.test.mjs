@@ -59,28 +59,50 @@ const states = (frames, id) => frames.filter(f => f.type === 'agent-tool' && (!i
 const text = frames => frames.filter(f => f.type === 'delta').map(f => f.text).join('');
 
 /* The host tells the other windows which chats are answering, and when one stops, so no window has to guess it from the
-   saves. The callback index.mjs wires to the event stream is the place: one "running" when the turn is born, one "ended"
-   when it dies, and the bridge's own list of running turns empty afterwards. */
+   saves. The callback index.mjs wires to the event stream is the place: "running" as soon as the request is accepted
+   (before the assistant starts) and again when the turn is born, one "ended" when it dies, and the bridge's own list of
+   running turns empty afterwards. */
+const pairs = turns => turns.filter((entry, at) => entry !== turns[at - 1]);
+
 test('A09 the bridge announces its turn: running first, ended last, and nothing left running', { skip }, async t => {
   const turns = [];
-  const r = await rig(t, { onTurn: (chatId, state) => turns.push(`${chatId}:${state}`) });
+  const starts = [];
+  const r = await rig(t, { onTurn: (chatId, state, startedAt) => { turns.push(`${chatId}:${state}`); starts.push(startedAt); } });
   assert.deepEqual(turns, [], 'nothing is announced before a turn exists');
 
+  const before = Date.now();
   const { frames, promise } = r.run('chat-a09', 'SCRIPT:echo hello');
+  assert.deepEqual(turns, ['chat-a09:running'], 'the request is announced as soon as it is accepted, before anything runs');
+  assert.ok(Number.isFinite(starts[0]) && starts[0] >= before && starts[0] <= Date.now(), 'and the news carries when the turn was born: ' + starts[0]);
   for (let i = 0; i < 200 && !frames.some(f => f.type === 'start'); i++) await new Promise(x => setTimeout(x, 50));
-  assert.deepEqual(turns, ['chat-a09:running'], 'the chat is announced as running when it starts, and only once');
+  assert.deepEqual(pairs(turns), ['chat-a09:running'], 'the birth says it again, and a repeated state is all that repeats');
   assert.deepEqual(r.bridge.runningTurns().map(x => x.chatId), ['chat-a09'], 'the bridge lists it while it runs');
 
   await promise;
-  assert.deepEqual(turns, ['chat-a09:running', 'chat-a09:ended'], 'the end is announced once, after the run');
+  assert.deepEqual(pairs(turns), ['chat-a09:running', 'chat-a09:ended'], 'the end is announced once, after the run');
   assert.deepEqual(r.bridge.runningTurns(), [], 'no turn is left running');
   assert.equal(frames.at(-1).type, 'done', 'the turn itself finished');
 
   // A second turn on the same chat is announced again: the callback follows every turn, not the first one.
   const again = r.run('chat-a09', 'SCRIPT:echo again');
   await again.promise;
-  assert.deepEqual(turns, ['chat-a09:running', 'chat-a09:ended', 'chat-a09:running', 'chat-a09:ended'], 'every turn is announced in its own pair');
+  assert.deepEqual(pairs(turns), ['chat-a09:running', 'chat-a09:ended', 'chat-a09:running', 'chat-a09:ended'], 'every turn is announced in its own pair');
   assert.deepEqual(r.bridge.runningTurns(), [], 'nothing is left running after the second turn');
+});
+
+test('A09 a start that fails before the turn is born says running, then ended, and leaves the chat free', { skip }, async t => {
+  const turns = [];
+  const r = await rig(t, { onTurn: (chatId, state) => turns.push(`${chatId}:${state}`) });
+  // A model that is not there: the failure comes before the turn exists.
+  const failed = r.run('chat-a09-fail', 'SCRIPT:echo hi', { choice: { instanceId: 'no-such-instance' } });
+  assert.deepEqual(turns, ['chat-a09-fail:running'], 'the request is announced before the failure is known');
+  await assert.rejects(failed.promise);
+  assert.deepEqual(turns, ['chat-a09-fail:running', 'chat-a09-fail:ended'], 'the failed start ends the mark it made');
+  assert.deepEqual(r.bridge.runningTurns(), [], 'and nothing is left running');
+  // Nothing was left "starting": the same chat can run a turn at once.
+  const again = r.run('chat-a09-fail', 'SCRIPT:echo fine');
+  await again.promise;
+  assert.deepEqual(pairs(turns).slice(-2), ['chat-a09-fail:running', 'chat-a09-fail:ended'], 'the next turn announces its own pair');
 });
 
 test('A01/A02 a turn streams reasoning and text, then finishes with usage', { skip }, async t => {
