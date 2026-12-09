@@ -29,7 +29,7 @@
  *   SCRIPT:multi <json>             {"calls":[[tool,args],...],"say":"final text"}: all the calls in one reply, then the text once their results are in
  *   SCRIPT:searchloop               a model that never stops: every reply rewrites a numbered plan and calls web_search again with a new query
  *   SCRIPT:bloat <prompt tokens>    a reply that is only thinking (no answer text), with usage reporting that many prompt tokens (a context at 100%)
- *   SCRIPT:big <text>               replies with <text> without stopping at max_completion_tokens: a server that overruns the reply limit
+ *   SCRIPT:overrun <count>          replies with 16 x <count> characters without stopping at max_completion_tokens: a server that overruns the reply limit
  *
  * A request whose last message is a tool result is answered with a text that quotes the result.
  */
@@ -81,7 +81,7 @@ export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model =
       toolNames: (body.tools ?? []).map(t => t.function?.name),
       // everything the client sent besides the conversation (sampling, limits, stream options)
       params: Object.fromEntries(Object.entries(body).filter(([k]) => !['messages', 'tools', 'model'].includes(k))),
-      lastRole: last.role, directive: directive?.[1] ?? null, messageCount: messages.length,
+      lastRole: last.role, directive: directive?.[1] ?? null, lastUser: text(last).slice(0, 120), messageCount: messages.length,
       authorization: req.headers.authorization ? 'present' : 'absent',
       authSha: req.headers.authorization ? createHash('sha256').update(req.headers.authorization).digest('hex') : null,
       promptChars: raw.length, raw,
@@ -219,7 +219,10 @@ export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model =
     }
     if (name === 'hang') { send({ role: 'assistant', content: '' }); return; }   // headers sent, then silence: a model server that went quiet
     if (name === 'echo') return say([args]);
-    if (name === 'big') return say([args], 20, true);
+    if (name === 'overrun') {
+      const text = '0123456789abcdef'.repeat(Math.max(1, Math.min(12000, Math.floor(Number(args) || 0))));
+      return say([text], Math.ceil(text.length / 3), true);
+    }
     if (name === 'retrywrite' || name === 'retryshell') {
       const [file, ...rest] = args.split(/\s+/);
       const value = rest.join(' ') || 'run';

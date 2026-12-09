@@ -39,6 +39,8 @@ const careful = new Map();
 /** The person's newest message per session id, and the sessions whose surface lost it to a compaction. */
 const lastPrompt = new Map();
 const lostPrompt = new Set();
+/** The least room an answer needs. The requested maxTokens is a ceiling, not a floor: the engine can answer in fewer tokens. */
+const MIN_ANSWER_TOKENS = 256;
 
 export function apply(ctx) {
   const meter = ctx.tokenMeter;
@@ -126,7 +128,12 @@ export function apply(ctx) {
     const stream = adapter.streamWithSnapshot;
     adapter.streamWithSnapshot = function streamWithSnapshot(options, snapshot) {
       let next = options;
-      try { next = restorePrompt(next); } catch (e) { log('warn', `could not put the person's message back: ${e.message}`); next = options; }
+      try { next = restorePrompt.call(this, next, snapshot); } catch (e) {
+        // A message that cannot fit must end the turn with the real context error, not be dropped again
+        // (the model would answer its summary) and not be swallowed as a harmless failure.
+        if (isContextOverflow(e)) throw e;
+        log('warn', `could not put the person's message back: ${e.message}`); next = options;
+      }
       try { if (isLocalRoute(next?.provider) && typeof this.modelOf === 'function') next = raiseReplyCeiling.call(this, next, snapshot); } catch { /* leave the ceiling as it was */ }
       return stream.call(this, next, snapshot);
     };
@@ -135,14 +142,25 @@ export function apply(ctx) {
   // The Harness's overflow recovery compacts every surface node (retainTokens 0) except the newest one, and the
   // newest one is its own runtime-context message, not the person's prompt. The retry then has no prompt, so the
   // model answers its summary (or a greeting) and the person's message is gone from that turn. Put it back after
-  // the runtime context: the model reads it last and answers it. If the message still cannot fit, the retry is
-  // refused again and the turn ends with the context error, which is true; a wrong answer is not.
-  function restorePrompt(options) {
+  // the runtime context: the model reads it last and answers it. The retry is measured before it is sent;
+  // if the message and an answer cannot fit, the turn ends with the context error here, never with a wrong answer.
+  function restorePrompt(options, snapshot) {
     const id = String(options?.sessionId ?? '');
     const saved = lastPrompt.get(id);
     if (!saved || !lostPrompt.has(id) || !(options?.tools?.length)) return options;
     const messages = options.messages ?? [];
-    if (messages.some(m => m.role === 'user' && messageText(m).trim() === saved.text.trim())) return options;
+    const present = messages.some(m => m.role === 'user' && messageText(m).trim() === saved.text.trim());
+    // The retry must have room for the message and a short answer. The requested maxTokens is the most the
+    // answer may use, not the least: using it here cut turns the engine would have answered with fewer tokens.
+    const window = Number(this.modelOf?.(snapshot, options.provider, options.model)?.contextWindow) || 0;
+    const sample = bySessionId.get(id);
+    const density = sample ? densityOf(sample.real, sample.estimated) : 1;
+    const priced = messages.reduce((n, m) => n + estimateMessage(m), 0) + estimateTools({ tools: options.tools });
+    const price = (priced + (present ? 0 : estimateMessage(saved))) * density;
+    if (window > 0 && price + MIN_ANSWER_TOKENS > window - WINDOW_SLACK) {
+      throw Object.assign(new Error("This conversation no longer fits the model's context window, and summarizing the older messages did not make enough room."), { code: 'CONTEXT_WINDOW_EXCEEDED' });
+    }
+    if (present) return options;
     log('info', `the compaction dropped the person's message; adding it back (${saved.text.length} characters)`);
     // The whole content goes back, not only its text: a message may carry a picture.
     return { ...options, messages: [...messages, { role: 'user', content: saved.content }] };
