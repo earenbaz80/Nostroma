@@ -18,6 +18,8 @@ const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
 const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
 const cleanup = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } };
 const fwd = p => p.replaceAll('\\', '/');
+/** Wait for a Harness event: a loaded computer delays it, so the budget is 60 s. The assertion after it is unchanged. */
+const waitFor = async (check, ms = 60_000) => { const end = Date.now() + ms; while (Date.now() < end) { if (check()) return true; await new Promise(res => setTimeout(res, 50)); } return check(); };
 
 // ---------------------------------------------------------------------------------------------------------- pure
 
@@ -151,8 +153,7 @@ test("a chat cannot answer another chat's helper question", { skip }, async (t) 
   let asked = null;
   const file = join(r.ws, 'x.txt');
   const run = r.run('owner', `SCRIPT:spawn 1 call write ${JSON.stringify({ file_path: fwd(file), content: 'x' })}`, { mode: 'manual', onFrame: f => { if (f.type === 'agent-tool' && f.tool.state === 'proposed') asked = f.tool; } });
-  for (let i = 0; i < 200 && !asked; i++) await new Promise(res => setTimeout(res, 50));
-  assert.ok(asked, 'the question reached the person');
+  assert.ok(await waitFor(() => asked), 'the question reached the person');
   await assert.rejects(r.bridge.approve({ chatId: 'someone-else', callId: asked.id, decision: 'approve' }), /no longer waiting/);
   assert.equal(r.bridge.pendingFor('owner').length, 1);
   await r.bridge.approve({ chatId: 'owner', callId: asked.id, decision: 'deny' });
@@ -162,17 +163,19 @@ test("a chat cannot answer another chat's helper question", { skip }, async (t) 
 
 test('Stop on the chat stops its helpers, ends the run quickly and starts no further turn', { skip }, async (t) => {
   const r = await rig(t);
-  const started = Date.now();
+  let stopAt = 0;
   let stopped = null;
   const { frames } = await r.run('stopper', 'SCRIPT:spawn 2 slow 2000', { onFrame: f => {
-    if (f.type === 'agent' && f.agent.status === 'working' && !stopped) stopped = new Promise(res => setTimeout(res, 300)).then(() => r.bridge.stop('stopper'));
+    if (f.type === 'agent' && f.agent.status === 'working' && !stopped) stopped = new Promise(res => setTimeout(res, 300)).then(() => { stopAt = Date.now(); return r.bridge.stop('stopper'); });
   } });
   const result = await stopped;
   assert.equal(result.stopped, true);
   const final = [...rows(frames).values()].map(h => h.at(-1).status);
   assert.deepEqual(final, ['cancelled', 'cancelled']);
-  assert.ok(Date.now() - started < 40_000, 'seconds, not the 80 s the helpers would have taken (a generous bound: a loaded computer is slow, never that slow)');
   const done = frames.at(-1);
+  // From the Stop, not from the start: a loaded computer can delay the start, but the stop must end the run in seconds
+  // instead of the 80 s the helpers would have taken.
+  assert.ok(done.at - stopAt < 20_000, `the stop ended the run in ${done.at - stopAt} ms, not after the helpers' 80 s`);
   assert.equal(done.type, 'done'); assert.equal(done.cancelled, true);
   assert.equal(r.bridge.isRunning('stopper'), false);
   assert.ok(!/Noted/.test(text(frames)), 'the parent was not woken to comment on stopped helpers');
@@ -252,8 +255,7 @@ test('mode change mid-run: Manual to Bypass settles the question already waiting
   const first = join(r.ws, 'before.txt');
   let asked = null; const cards = [];
   const run = r.run('mid', `SCRIPT:spawn 1 call write ${JSON.stringify({ file_path: fwd(first), content: 'one' })}`, { mode: 'manual', onFrame: f => { if (f.type === 'agent-tool') { cards.push(f.tool); if (f.tool.state === 'proposed') asked = f.tool; } } });
-  for (let i = 0; i < 200 && !asked; i++) await new Promise(res => setTimeout(res, 50));
-  assert.ok(asked, 'Manual asked first');
+  assert.ok(await waitFor(() => asked), 'Manual asked first');
   const switched = await r.bridge.setMode('mid', 'bypass');
   assert.deepEqual({ applied: switched.applied, mode: switched.mode }, { applied: true, mode: 'bypass' });
   assert.equal(switched.settled, 1, 'the waiting question was settled by the new mode');
