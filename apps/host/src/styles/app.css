@@ -133,7 +133,7 @@
     animation-iteration-count: 1 !important;
   }
   /* Loops that carry no state (a scan sweep, a ripple) simply stop. */
-  .checks[data-scanning='true']::after{
+  .checks[data-scanning='true']::after {
     animation: none !important;
   }
 }
@@ -155,7 +155,7 @@
   --ns-to-x: 0px !important;
   --ns-to-y: 0px !important;
 }
-[data-motion='reduced'] .checks[data-scanning='true']::after{
+[data-motion='reduced'] .checks[data-scanning='true']::after {
   animation: none !important;
 }
 
@@ -1259,7 +1259,7 @@ button {
 .app[data-rail='true'] .navgroup__label,
 .app[data-rail='true'] .nav__rail-hide,
 .app[data-rail='true'] .navsession__title,
-.app[data-rail='true'] .ws__tools{
+.app[data-rail='true'] .ws__tools {
   display: none;
 }
 
@@ -3748,7 +3748,7 @@ textarea.st-input {
 .row {
   min-width: 0;
 }
-.section-toolbar{
+.section-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -5449,7 +5449,7 @@ textarea {
 
 
 /* Expert chrome stays compact enough to keep multiple groups in view. */
-.tuning[data-mode='expert']{
+.tuning[data-mode='expert'] {
   gap: 12px;
 }
 
