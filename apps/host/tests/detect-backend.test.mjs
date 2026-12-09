@@ -41,7 +41,7 @@ test('NOSTROMA_FORCE_DEMO=1 does not adopt a server on port 1234 or 11434', asyn
   const restoreEnv = useEnv({ NOSTROMA_FORCE_DEMO: '1', NOSTROMA_PACKAGED: undefined, NOSTROMA_REAL_ENGINE: undefined, NOSTROMA_SERVER_URL: undefined });
   t.after(() => { globalThis.fetch = realFetch; restoreEnv(); });
 
-  const backend = await detectBackend({ force: true });
+  const backend = await detectBackend();
 
   assert.equal(backend.kind, 'demo', 'the run keeps its labelled demo engine');
   assert.equal(backend.simulated, true);
@@ -61,6 +61,6 @@ test('without NOSTROMA_FORCE_DEMO, detectBackend still probes port 11434 and por
   assert.equal(backend.name, 'LM Studio');
   assert.equal(backend.baseUrl, 'http://127.0.0.1:1234/v1');
   assert.deepEqual(backend.models, ['lm-studio-model']);
-  assert.ok(seen.includes('http://127.0.0.1:11434/v1/models'), 'Ollama was probed first');
+  assert.ok(seen.includes('http://127.0.0.1:11434/v1/models'), 'Ollama was probed');
   assert.ok(seen.includes('http://127.0.0.1:1234/v1/models'), 'LM Studio was probed');
 });
