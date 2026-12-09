@@ -36,11 +36,12 @@ test('changed words are marked, unchanged text is identical on both sides, and n
 });
 
 test('a huge pair of texts does not freeze the page: the work is capped', () => {
+  // 4,000 words give about 8,000 tokens a side, far past the 6,000,000-work cap of the word diff: the whole text is one changed
+  // segment instead of a word-by-word table, and that shape is what says the cap was taken (no stopwatch).
   const big = Array.from({ length: 4000 }, (_, i) => `word${i}`).join(' ');
-  const t = Date.now();
-  const d = cmp.wordDiff(big, big + ' extra');
-  assert.ok(Date.now() - t < 3000);
-  assert.ok(d.updated.length >= 1);
+  const d = cmp.wordDiff(big, `${big} extra`);
+  assert.deepEqual(d.original, [{ text: big, changed: true }]);
+  assert.deepEqual(d.updated, [{ text: `${big} extra`, changed: true }]);
 });
 
 test('code and other files get a short line diff with the unchanged stretches folded', () => {
