@@ -22,7 +22,7 @@
 
 ## What it is
 
-Nostroma runs a large Qwen model on your own computer. One model family, one engine built for it, and three ways to use
+Nostroma runs a large Qwen model on your own computer. Two model families, one engine built for them, and three ways to use
 it: the app, the Terminal and an API. MIT licensed, no account, no per-token bill. It answers on `127.0.0.1` unless you
 ask for more.
 

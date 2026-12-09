@@ -19,6 +19,7 @@
 //!   - the shell is killed, crashes, or the user logs off: on Windows the shell owns a kill-on-close Job Object that
 //!     contains the host, Control, the owner host, the server and the engine, so they end with it; everywhere the host
 //!     watches its parent and each engine's owner is told to follow the host (`--die-with-pid`).
+//!
 //! Engines the Terminal started are not in any of this and are left alone.
 //!
 //! Ownership stays where the architecture puts it. The App Host owns the local client API and the
@@ -1379,7 +1380,7 @@ mod tests {
         use std::os::windows::io::AsRawHandle;
         let job = job::Job::kill_on_close().expect("a job object");
         let mut child = Command::new("ping").args(["-n", "120", "127.0.0.1"]).stdout(Stdio::null()).spawn().expect("ping");
-        assert!(job.assign_raw(child.as_raw_handle() as *mut std::ffi::c_void), "the child joins the job");
+        assert!(job.assign_raw(child.as_raw_handle()), "the child joins the job");
         assert!(child.try_wait().unwrap().is_none(), "it runs while the job is open");
         drop(job); // what the system does when the app ends, by any route
         let deadline = Instant::now() + Duration::from_secs(10);
@@ -1396,7 +1397,7 @@ mod tests {
     #[test]
     fn the_shells_wait_for_the_host_exceeds_the_hosts_own_deadline_and_stays_bounded() {
         // the host ends itself after 45 s (server/index.mjs); the shell must wait longer than that, but not for ever
-        assert!(HOST_STOP_SECONDS > 45 && HOST_STOP_SECONDS <= 90);
+        const _: () = assert!(HOST_STOP_SECONDS > 45 && HOST_STOP_SECONDS <= 90);
     }
 
     #[test]

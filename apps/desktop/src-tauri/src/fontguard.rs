@@ -240,8 +240,8 @@ mod tests {
         std::fs::write(fonts.join("noto/NotoColorEmoji.ttf"), b"bitmap").unwrap();
         std::fs::write(fonts.join("noto/NotoEmoji-Regular.ttf"), b"outline").unwrap();
         std::fs::write(fonts.join("noto/NotoSansArabic-Regular.ttf"), b"arabic").unwrap();
-        assert_eq!(colrv1_font_present(&[fonts.clone()]), None);
-        assert_eq!(config_for(&env_from(&[]), &dir.join("out"), &[fonts.clone()], &system), None);
+        assert_eq!(colrv1_font_present(std::slice::from_ref(&fonts)), None);
+        assert_eq!(config_for(&env_from(&[]), &dir.join("out"), std::slice::from_ref(&fonts), &system), None);
         assert!(!dir.join("out").exists(), "nothing is written");
         std::fs::write(fonts.join("noto/Noto-COLRv1.ttf"), b"colour").unwrap();
         assert!(colrv1_font_present(&[fonts]).is_some());
