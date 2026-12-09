@@ -145,11 +145,12 @@ html[data-motion='reduced'] .tunnel-automatic .tunnel-stage__symbol .st-icon, ht
 .st-composer__bar > .composer__send { width: 32px; min-width: 32px; padding-inline: 0; }
 /* Every icon in the chat answers the pointer the way the navigation does: a slow
    swell and a halo in the icon's own colour. The rule covers the conversation,
-   its composer, the preview panel and the toolbar; the floating menus keep their
-   own look. A disabled control stays still, and the app's Motion switch and the
-   system setting both still the rest. */
+   its composer, the preview panel, the toolbar and the action icon of each chat
+   in the sidebar's list; the task rows, the other sidebar controls and the
+   floating menus keep their own look. A disabled control stays still, and the
+   app's Motion switch and the system setting both still the rest. */
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion='reduced']) :is(.chatsplit, .chat-toolbar) button:not(:disabled):is(:hover, :focus-visible) svg.st-icon {
+  :root:not([data-motion='reduced']) :is(.chatsplit, .chat-toolbar, .ws__group .ws__session) button:not(:disabled):is(:hover, :focus-visible) svg.st-icon {
     animation: st-nav-led 1.8s var(--ns-ease-standard) infinite;
   }
 }
