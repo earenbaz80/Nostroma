@@ -273,9 +273,9 @@ test('#3723 a first start opens in the first of the computer\'s languages that N
 });
 
 test('#3723 only a first start is detected: a saved language, even English, is kept; the first screens carry the choice', () => {
-  const store = src('lib/store.ts');
-  assert.match(store, /language: validLanguage\(parsed\.language\) \? parsed\.language : 'en'/, 'a saved value is read as before');
-  assert.match(store, /return \{ \.\.\.PREFS_DEFAULTS, language: detectLanguage\(tags\) \?\? 'en' \};/);
+  const storage = src('lib/store-storage.ts');
+  assert.match(storage, /language: validLanguage\(parsed\.language\) \? parsed\.language : 'en'/, 'a saved value is read as before');
+  assert.match(storage, /return \{ \.\.\.PREFS_DEFAULTS, language: detectLanguage\(tags\) \?\? 'en' \};/);
   assert.match(src('components/EngineFirstRun.tsx'), /<FirstRunLanguage\/>/);
   assert.match(src('components/GuidedSetup.tsx'), /step === 1 \? <FirstRunLanguage\/> : null/);
   assert.match(src('components/FirstRunLanguage.tsx'), /setLanguage\(value as Language\)/);
@@ -371,9 +371,9 @@ test('#4783 the composer acts on the choice, the default keeps today\'s behaviou
   assert.match(chat, /if \(plan === 'goal'\) \{ clearQuotes\(session\.id\); parkMessage\(session\.id, out\); return; \}/);
   assert.match(chat, /pushToast\('info', tr\('The assistant is still answering'\)/, 'Wait still says so');
   assert.match(chat, /if \(!session \|\| !parkedReady\(session\.id, activeId, streaming, parked\?\.length \?\? 0\)\)\s*return;\s*const next = takeParked\(session\.id\);/);
-  const store = src('lib/store.ts');
-  assert.match(store, /whileBusy: validWhileBusy\(parsed\.whileBusy\) \? parsed\.whileBusy : 'wait'/, 'an old or invalid saved value reads as Wait');
-  assert.match(store, /\n  whileBusy: 'wait',\n/);
+  const storage = src('lib/store-storage.ts');
+  assert.match(storage, /whileBusy: validWhileBusy\(parsed\.whileBusy\) \? parsed\.whileBusy : 'wait'/, 'an old or invalid saved value reads as Wait');
+  assert.match(storage, /\n  whileBusy: 'wait',\n/);
   assert.match(src('screens/Settings.tsx'), /setWhileBusy\(value as typeof prefs\.whileBusy\)/);
 });
 
@@ -496,5 +496,5 @@ test('#3818 the transcript lets go of the newest token while the reader has word
 test('#4244 a goal, a plan step and a loop run without anyone there, so a question is declined at once instead of waiting', () => {
   const bridge = readFileSync(new URL('../server/agent/agent-bridge.mjs', import.meta.url), 'utf8');
   assert.match(bridge, /if \(!turn \|\| turn\.finished \|\| turn\.stopping \|\| turn\.goalRun \|\| turn\.plan \|\| !turn\.announceQuestion \|\| !items\.length\) \{\s*void runtime\.gw\.answerEvent\(\{ clientId: runtime\.clientId, eventId: value\.eventId, outcome: 'next' \}\)/);
-  assert.match(src('lib/store.ts'), /if \(ask && loopScheduler\.isRunning\(sessionId\)\) \{ void answerAgentAsk\(sessionId, ask\.callId, null\)\.catch\(\(\) => \{\}\); return; \}/);
+  assert.match(src('lib/store-conversation.ts'), /if \(ask && loopRunning\(sessionId\)\) \{ void answerAgentAsk\(sessionId, ask\.callId, null\)\.catch\(\(e\) => console\.warn\('loop · cannot skip the agent question:', e instanceof Error \? e\.message : e\)\); return; \}/);
 });

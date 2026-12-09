@@ -9,9 +9,10 @@ const MIN = 10, MAX = 22;
 test('the defaults are a 12 px reading size and a 90 percent interface', () => {
   assert.equal(DEFAULT_CONTENT_FS, 12);
   assert.equal(DEFAULT_UI_SCALE, 0.9);
+  const storage = src('src/lib/store-storage.ts');
+  assert.match(storage, /contentFontSize: DEFAULT_CONTENT_FS,/);
+  assert.match(storage, /uiScale: DEFAULT_UI_SCALE,/);
   const store = src('src/lib/store.ts');
-  assert.match(store, /contentFontSize: DEFAULT_CONTENT_FS,/);
-  assert.match(store, /uiScale: DEFAULT_UI_SCALE,/);
   assert.match(store, /contentFontSize: PREFS_DEFAULTS\.contentFontSize,[\s\S]*uiScale: PREFS_DEFAULTS\.uiScale,/, 'Reset appearance returns to the defaults, whatever they are');
   assert.doesNotMatch(src('src/styles/app.css'), /--ns-content-fs, 14px/, 'the stylesheet fallbacks follow the new default');
 });

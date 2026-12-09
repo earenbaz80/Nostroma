@@ -63,16 +63,14 @@ export default defineConfig({
        NOSTROMA_STAGE adds them as entries; a normal build never sets the
        variable, and nothing extra is written. */
     rollupOptions: {
-      ...(process.env.NOSTROMA_STAGE
+      input: process.env.NOSTROMA_STAGE
         ? {
-            input: {
-              main: 'index.html',
-              stage: 'nono-stage.html',
-              pills: 'status-pills.html',
-              badges: 'monitor-badges.html',
-            },
+            main: 'index.html',
+            stage: 'nono-stage.html',
+            pills: 'status-pills.html',
+            badges: 'monitor-badges.html',
           }
-        : {}),
+        : undefined,
       /* React and its scheduler change less often than the app. A chunk of their
          own keeps them in the browser's cache across app deploys; the rest of
          the bundle keeps the dynamic imports it already had. */

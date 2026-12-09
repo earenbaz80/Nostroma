@@ -2,18 +2,18 @@ import { sameFolder } from './paths';
 import { workspaceIdForSession } from './session-workspace';
 import { workspaceStart } from './workspace-defaults';
 import { shortTitle } from './title-text';
-import { DEFAULT_CONTENT_FS, DEFAULT_UI_SCALE, SIZE_DEFAULTS_VERSION, savedSizes } from './default-sizes';
-import { detectLanguage } from './language-detect';
+import { SIZE_DEFAULTS_VERSION } from './default-sizes';
 import { validWhileBusy, type WhileBusy } from './while-busy';
-import { addToQuotes, type Quote } from './quotes';
-import { readAsk, type AgentAnswer, type AgentAsk } from './agent-ask';
+import type { Quote } from './quotes';
+import type { AgentAsk } from './agent-ask';
 import { plainFailure, plainFailureText } from './plain-errors';
 import { showcaseMessages, SHOWCASE_AGENTS } from './chat-showcase';
-import { settleAgents, updateAgent } from './agents';
+import { updateAgent } from './agents';
 import { LOOP_USAGE, parseLoop, type LoopCommand } from './loop';
 import { LoopScheduler } from './loop-runner';
 import { applyStatusFrame, clearStatus } from './live-status';
-import { approvalNeeded, questionAsked, workFinished } from './attention';
+import { approvalNeeded, workFinished } from './attention';
+import { createConversationAids } from './store-conversation';
 import { applyGoalFrame } from './goal';
 import { tidyAnswer } from './answer-text';
 import { appendText, mergeDeliverable, readDeliverable, readGroup, readSkills, upsertGroup } from './deliverables';
@@ -29,7 +29,8 @@ import { noModelNotice } from './no-model';
 import { taskHandoverMessage, taskHandoverTitle, chatHandoverMessage, chatHandoverTitle } from './task-handover';
 import type { Task } from './tasks';
 import { postWithFolderFallback } from './folder-pick';
-import { createSessionWriter, exportSessions, readBrowserSessions, HOST_FLAG_KEY, PENDING_KEY, type SaveResult, type StorageLike } from './session-persist';
+import { createSessionWriter, exportSessions, type SaveResult } from './session-persist';
+import { browserStorage, clearPending, CONTENT_FS_MAX, CONTENT_FS_MIN, fixSessions, loadBrowserCopy, loadPrefs, loadSessions, PREFS_DEFAULTS, PREFS_KEY, readTabs, saveTabs, TABS_MAX } from './store-storage';
 import { createHttpTransport, hydrateChats, keepLastMomentCopy, WINDOW_ID } from './chat-sync';
 import { copyText } from './clipboard';
 import { catalogLoaded, loadCatalog, setTranslationLanguage, tr, validLanguage, type Language } from './i18n';
@@ -42,6 +43,9 @@ import { catalogLoaded, loadCatalog, setTranslationLanguage, tr, validLanguage, 
  */
 import { useSyncExternalStore } from 'react';
 import { api, ApiError, onEvent, streamPost, type StreamEvent } from './client';
+import { createToasts, type Toast } from './store-toasts';
+export type { Toast } from './store-toasts';
+export { toastWindowMs } from './store-toasts';
 import type {
   Workspace,
   ChatMessage,
@@ -67,16 +71,6 @@ import type {
 import { navigate, type Route } from './router';
 import { noteRecent } from './palette-recents';
 import { estimate, execution, contextTokens } from './experience';
-
-export interface Toast {
-  id: string;
-  tone: 'info' | 'success' | 'warn' | 'error';
-  title: string;
-  body?: string;
-  leaving?: boolean;
-  /** A button under the text. A toast with one stays until it is dismissed. */
-  action?: { label: string; run: () => void };
-}
 
 export type Theme = 'dark' | 'light' | 'system' | 'matrix' | 'solarized' | 'commander' | 'eink';
 export type ThemeSkin = Exclude<Theme, 'dark' | 'light' | 'system'>;
@@ -183,14 +177,8 @@ export interface AppState {
   sessionSave: { failedIds: string[]; reason: 'disk-full' | 'permission' | 'other' } | null;
 }
 
-const PREFS_KEY = 'nostroma.prefs.v2';
 /** What the model has been allowed to read, kept across restarts. */
 const TOUCHED_KEY = 'nostroma.touched.v1';
-/** Kept one release so downgrading does not lose the theme and sidebar state. */
-const PREFS_KEY_V1 = 'nostroma.prefs.v1';
-
-const CONTENT_FS_MIN = 10;
-const CONTENT_FS_MAX = 22;
 
 export interface Prefs {
   /** Which default sizes this save was made with (see SIZE_DEFAULTS_VERSION). */
@@ -219,116 +207,8 @@ export interface Prefs {
   shareTelemetry: boolean;
 }
 
-const PREFS_DEFAULTS: Prefs = {
-  language: 'en',
-  fontFamily: '',
-  wallpaper: 'default',
-  theme: 'system',
-  contrast: 'standard',
-  rail: false,
-  focus: false,
-  contentFontSize: DEFAULT_CONTENT_FS,
-  density: 'comfortable',
-  motion: 'system',
-  transparency: 'translucent',
-  crt: true,
-  uiScale: DEFAULT_UI_SCALE,
-  electricityPrice: 0,
-  electricityCurrency: '',
-  doneSound: false,
-  approvalNotify: false,
-  whileBusy: 'wait',
-  shareTelemetry: false,
-};
-
 function uid(prefix = 'id'): string {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
-}
-
-/** The chats left open as tabs, kept apart from the chat files: closing a tab is not deleting a chat. */
-const TABS_KEY = 'nostroma.tabs.v1';
-const TABS_MAX = 12;
-function readTabs(): string[] {
-  try {
-    if (typeof localStorage === 'undefined') return [];
-    const saved = JSON.parse(localStorage.getItem(TABS_KEY) ?? 'null');
-    return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string').slice(0, TABS_MAX) : [];
-  } catch { return []; }
-}
-function saveTabs(tabs: string[]) {
-  try { localStorage.setItem(TABS_KEY, JSON.stringify(tabs)); } catch { /* Private mode: the tabs last the session. */ }
-}
-
-/** localStorage, looked up at each call (it may not exist when this file is loaded outside a browser). */
-const browserStorage: StorageLike = {
-  getItem: key => localStorage.getItem(key),
-  setItem: (key, value) => localStorage.setItem(key, value),
-  removeItem: key => localStorage.removeItem(key),
-  key: index => localStorage.key(index),
-  get length() { return localStorage.length; },
-};
-/** A chat as the page works with it: a reply that was streaming when the page went away is marked interrupted, not left running. */
-function fixSession(session: Session): Session {
-  return {
-    ...session,
-    ...(session.showcase && !session.showcaseAgentStates ? {agents:SHOWCASE_AGENTS,showcaseAgentStates:true}:{}),
-    ...(!session.showcase && session.agents ? { agents: settleAgents(session.agents) } : {}),
-    messages: (session.messages ?? []).map(message => message.streaming ? {
-      ...message,
-      streaming: false,
-      error: message.error ?? 'Response interrupted. Ask again to retry; the partial answer is kept.',
-    } : message),
-  };
-}
-
-/**
- * The chats shown before the host has answered. Once the browser's chats were handed to the host (the flag) the host's files are the only
- * truth and the page starts empty until it has read them (the boot screen is up until then); before that, and when the host cannot be
- * asked, the browser's old copy is shown. It is only ever read.
- */
-function loadSessions(): Session[] {
-  try {
-    if (browserStorage.getItem(HOST_FLAG_KEY) === '1') return [];
-    return readBrowserSessions(browserStorage).sessions.map(fixSession);
-  } catch {
-    return [];
-  }
-}
-
-/**
- * v2 adds focus, reading size, density and the motion override. A v1 blob (only
- * theme and rail) is read as-is and upgraded on the next write, so the first run
- * after this change keeps the user's theme instead of resetting it.
- */
-function loadPrefs(): Prefs {
-  for (const key of [PREFS_KEY, PREFS_KEY_V1]) {
-    try {
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw) as Partial<Prefs>;
-      return {
-        ...PREFS_DEFAULTS,
-        ...parsed,
-        language: validLanguage(parsed.language) ? parsed.language : 'en',
-        fontFamily: typeof parsed.fontFamily === 'string' ? parsed.fontFamily.slice(0,128).replace(/[\x00-\x1f]/g,'') : '',
-        wallpaper: parsed.wallpaper === 'default' || (typeof parsed.wallpaper === 'string' && /^[^\\/:*?"<>|\x00-\x1f]{1,120}$/.test(parsed.wallpaper)) ? parsed.wallpaper : 'default',
-        ...savedSizes(parsed, CONTENT_FS_MIN, CONTENT_FS_MAX),
-        sizeDefaults: SIZE_DEFAULTS_VERSION,
-        electricityPrice: Number.isFinite(Number(parsed.electricityPrice)) && Number(parsed.electricityPrice) > 0 && Number(parsed.electricityPrice) < 1000 ? Number(parsed.electricityPrice) : 0,
-        electricityCurrency: typeof parsed.electricityCurrency === 'string' && /^[A-Za-z]{3}$/.test(parsed.electricityCurrency) ? parsed.electricityCurrency.toUpperCase() : '',
-        doneSound: parsed.doneSound === true,
-        approvalNotify: parsed.approvalNotify === true,
-        /* On by default, and on for a blob written before this setting existed: only an explicit false turns it off. */
-        crt: parsed.crt !== false,
-        whileBusy: validWhileBusy(parsed.whileBusy) ? parsed.whileBusy : 'wait',
-      };
-    } catch {
-      /* fall through to the next key */
-    }
-  }
-  // Nothing saved: a first start. It opens in the language of the computer; a choice made on the first screen is saved like any other.
-  const tags = typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language];
-  return { ...PREFS_DEFAULTS, language: detectLanguage(tags) ?? 'en' };
 }
 
 /** The base a theme paints on. Matrix, Solarized and Commander sit on the dark CRT; e-ink is
@@ -493,6 +373,14 @@ function libraryResponse(data: ModelLibrary): ModelLibrary {
   return data;
 }
 
+/* ------------------------------------------------------------------ toasts */
+
+const toastApi = createToasts({ get: () => state, set, makeId: uid });
+export const pushToast = toastApi.pushToast;
+export const holdToast = toastApi.holdToast;
+export const releaseToast = toastApi.releaseToast;
+export const dismissToast = toastApi.dismissToast;
+
 export function lifecycleStatus(s = state) {
   return lifecyclePolicy({ connected: s.connection === 'live', streaming: !!s.streaming || s.liveChats > 0, stats: s.serving?.stats, busy: s.busy });
 }
@@ -516,93 +404,6 @@ export function useStore<T>(selector: (s: AppState) => T): T {
     () => selector(state),
     () => selector(state),
   );
-}
-
-/* ------------------------------------------------------------------ toasts */
-
-/** Dismissal timers, held so a hovered toast can be paused rather than lost. */
-const toastTimers = new Map<string, ReturnType<typeof setTimeout>>();
-/** How long each toast stands once its clock runs, so one paused by a pointer resumes with its own window. */
-const toastWindows = new Map<string, number>();
-/** Notices a pointer or the keyboard is on: the stack cap leaves these alone, whatever arrives after them. */
-const heldToasts = new Set<string>();
-const TOAST_MS = 5200;
-/** About 200 words a minute, which is 17 characters a second: a long notice needs more than the 5.2 s a short one stands. */
-const TOAST_CHARS_PER_SECOND = 17;
-
-/**
- * How long a notice stands: the 5.2 s floor, or the time its own text takes to read when that is longer, so a long
- * notice is not taken away mid-sentence. A notice that carries an action has no window at all: it waits for the reader.
- */
-export function toastWindowMs(title: string, body?: string): number {
-  const characters = `${title ?? ''} ${body ?? ''}`.trim().length;
-  return Math.max(TOAST_MS, Math.round((characters / TOAST_CHARS_PER_SECOND) * 1000));
-}
-
-/**
- * Shows a notice. It stands for `ms` milliseconds (as long as its text takes to read, at least five seconds, and never
- * for one that carries an action: those wait for the reader). A notice that offers something to do can still pass its
- * own window, and is then held and resumed by the same clock as every other notice, so pointing at it, focusing it or
- * keeping a finger on it stops it going while it is being read.
- */
-export function pushToast(tone: Toast['tone'], title: string, body?: string, action?: Toast['action'], ms = action ? 0 : toastWindowMs(title, body)): string {
-  const id = uid('toast');
-  // Cap the stack: past three, the oldest notice that nobody is reading and that carries no action collapses,
-  // rather than pushing the rest off-screen. A notice being read, or one whose action is the only way back
-  // (the unsaved chats), stays even if that makes the stack taller: dropping it is the cut this cap exists
-  // to avoid, and its id is remembered by its caller, so it would not come back.
-  const next = [...state.toasts, { id, tone, title, body, ...(action ? { action } : {}) }];
-  let kept = next;
-  if (next.length > 3) {
-    const removable = next.filter((t) => !t.action && !heldToasts.has(t.id));
-    const drop = new Set(removable.slice(0, Math.min(next.length - 3, removable.length)).map((t) => t.id));
-    for (const gone of next) {
-      if (!drop.has(gone.id)) continue;
-      const t = toastTimers.get(gone.id);
-      if (t) clearTimeout(t);
-      toastTimers.delete(gone.id);
-      toastWindows.delete(gone.id);
-    }
-    kept = next.filter((t) => !drop.has(t.id));
-  }
-  set({ toasts: kept });
-  if (ms > 0) {
-    toastWindows.set(id, ms);
-    toastTimers.set(id, setTimeout(() => dismissToast(id), ms));
-  }
-  return id;
-}
-
-/**
- * Stops a toast's clock while the pointer is over it, so reading one does not
- * race its own dismissal. Restarting gives a full window rather than the
- * remainder — the intent is "I am reading this", and a resumed half-second is
- * not enough to act on.
- */
-export function holdToast(id: string) {
-  heldToasts.add(id);
-  const t = toastTimers.get(id);
-  if (t) clearTimeout(t);
-  toastTimers.delete(id);
-}
-
-export function releaseToast(id: string) {
-  heldToasts.delete(id);
-  if (toastTimers.has(id)) return;
-  if (!state.toasts.some((t) => t.id === id && !t.leaving)) return;
-  const ms = toastWindows.get(id);
-  if (!ms) return; // a notice with no window of its own waits for the reader
-  toastTimers.set(id, setTimeout(() => dismissToast(id), ms));
-}
-
-export function dismissToast(id: string) {
-  heldToasts.delete(id);
-  const t = toastTimers.get(id);
-  if (t) clearTimeout(t);
-  toastTimers.delete(id);
-  toastWindows.delete(id);
-  set((s) => ({ toasts: s.toasts.map((x) => (x.id === id ? { ...x, leaving: true } : x)) }));
-  setTimeout(() => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })), 340);
 }
 
 /* ------------------------------------------------------------------- prefs */
@@ -818,67 +619,15 @@ export function setWhileBusy(whileBusy: WhileBusy) {
   savePrefs();
 }
 
-/** A message sent while an answer is being written waits here; the chat sends it when the answer is done (it is also where Interrupt leaves it). */
-export function parkMessage(sessionId: string, text: string) {
-  const clean = text.trim();
-  if (!clean) return;
-  set({ parked: { ...state.parked, [sessionId]: [...(state.parked[sessionId] ?? []), clean] } });
-}
-function setAsks(sessionId: string, list: AgentAsk[]) {
-  const next = { ...state.agentAsks };
-  if (list.length) next[sessionId] = list; else delete next[sessionId];
-  set({ agentAsks: next });
-}
-/** The agent asked the person something (a frame of the host), or the question ended without an answer. */
-export function addAgentAsk(sessionId: string, frame: { callId?: unknown; questions?: unknown }) {
-  const ask = readAsk(frame);
-  // A /loop runs without anyone there: the question is skipped at once, so the loop never waits for an answer.
-  if (ask && loopScheduler.isRunning(sessionId)) { void answerAgentAsk(sessionId, ask.callId, null).catch(() => {}); return; }
-  if (!ask) return;
-  const known = (state.agentAsks[sessionId] ?? []).some(a => a.callId === ask.callId);
-  setAsks(sessionId, [...(state.agentAsks[sessionId] ?? []).filter(a => a.callId !== ask.callId), ask]);
-  // #5617: a question waits for the person like an approval does: the same opt-in notification, once per question
-  if (!known) void questionAsked(state.approvalNotify);
-}
-export function removeAgentAsk(sessionId: string, callId?: string) {
-  const rest = callId === undefined ? [] : (state.agentAsks[sessionId] ?? []).filter(a => a.callId !== callId);
-  if ((state.agentAsks[sessionId]?.length ?? 0) !== rest.length) setAsks(sessionId, rest);
-}
-/** Sends the person's answer to the agent, or a skip (answers null). A refusal comes back as an error for the card to say in words. */
-export async function answerAgentAsk(sessionId: string, callId: string, answers: AgentAnswer[] | null) {
-  await api.post('/api/chat/answer', { sessionId, callId, ...(answers ? { answers } : { skip: true }) });
-  removeAgentAsk(sessionId, callId);
-}
-
-/** Puts a turn or a selected passage above the message box. */
-export function addQuote(sessionId: string, text: string, messageId: string, role: 'user' | 'assistant') {
-  const list = state.quotes[sessionId] ?? [];
-  const next = addToQuotes(list, { text, messageId, role });
-  if (next.length !== list.length) set({ quotes: { ...state.quotes, [sessionId]: next } });
-}
-export function removeQuote(sessionId: string, id: string) {
-  const rest = (state.quotes[sessionId] ?? []).filter(q => q.id !== id);
-  const next = { ...state.quotes };
-  if (rest.length) next[sessionId] = rest; else delete next[sessionId];
-  set({ quotes: next });
-}
-export function clearQuotes(sessionId: string) {
-  if (!state.quotes[sessionId]) return;
-  const next = { ...state.quotes };
-  delete next[sessionId];
-  set({ quotes: next });
-}
-
-/** The first parked message of a chat, taken out of the list (to send it, or to give it back to the box). */
-export function takeParked(sessionId: string, index = 0): string | undefined {
-  const list = state.parked[sessionId] ?? [];
-  if (index < 0 || index >= list.length) return undefined;
-  const rest = list.filter((_, i) => i !== index);
-  const next = { ...state.parked };
-  if (rest.length) next[sessionId] = rest; else delete next[sessionId];
-  set({ parked: next });
-  return list[index];
-}
+const conversation = createConversationAids({ get: () => state, set, loopRunning: id => loopScheduler.isRunning(id) });
+export const parkMessage = conversation.parkMessage;
+export const addAgentAsk = conversation.addAgentAsk;
+export const removeAgentAsk = conversation.removeAgentAsk;
+export const answerAgentAsk = conversation.answerAgentAsk;
+export const addQuote = conversation.addQuote;
+export const removeQuote = conversation.removeQuote;
+export const clearQuotes = conversation.clearQuotes;
+export const takeParked = conversation.takeParked;
 
 export function setDoneSound(doneSound: boolean) {
   set({ doneSound });
@@ -1555,7 +1304,7 @@ const sessionWriter = createSessionWriter({
   // tried again. A host that does not answer is retried quietly: that is the app being down, not a full disk.
   onResult: (result: SaveResult) => {
     if (result.ok) {
-      try { browserStorage.removeItem(PENDING_KEY); } catch { /* removed at the next start */ }
+      clearPending();
       if (state.sessionSave) set({ sessionSave: null });
       if (saveToast) { dismissToast(saveToast); saveToast = null; }
       return;
@@ -1620,13 +1369,13 @@ export async function loadChatsFromHost() {
   });
   if (result.offline) {
     // Show the browser's old copy so the person can still read; saves are retried until the host answers.
-    if (!state.sessions.length) { try { set({ sessions: readBrowserSessions(browserStorage).sessions.map(fixSession) }); } catch { /* none */ } }
+    if (!state.sessions.length) { const copy = loadBrowserCopy(); if (copy) set({ sessions: copy }); }
     for (const s of state.sessions) sessionWriter.adopt(s, null);
     sessionWriter.enable();
     return;
   }
   chatsRead = true;
-  const sessions = result.sessions.map(fixSession);
+  const sessions = fixSessions(result.sessions);
   for (const s of sessions) { const rev = result.revs.get(s.id); if (rev !== undefined && !result.recovered.includes(s.id)) sessionWriter.adopt(s, rev); }
   set({ sessions });
   // Whatever the host does not have yet (a chat it refused during the move, a last-moment copy) is sent now; a refusal raises the notice.
