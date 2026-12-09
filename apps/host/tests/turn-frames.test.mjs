@@ -99,8 +99,9 @@ test('a turn frame marks the chat while it runs and clears it when it ends, and 
   handler({ event: 'turn', data: { chatId: 'chat-a', state: 'ended' } });
   assert.deepEqual(store.liveChatIds(), ['chat-b']);
 
-  // Nothing above asked the host, and nothing asks later on a timer.
+  // Nothing above asked the host, and nothing asks later on a timer: the wait is longer than the fallback's own tick, or
+  // a host with no flag would look the same as one that sends the event.
   assert.equal(globalThis.__activeReads, readsAtStart, 'no /api/chat/active read after the frames');
-  await new Promise(r => setTimeout(r, 4500));
+  await new Promise(r => setTimeout(r, store.FALLBACK_ACTIVE_POLL_MS + 1500));
   assert.equal(globalThis.__activeReads, readsAtStart, 'no timer asks the host while nothing happens');
 });

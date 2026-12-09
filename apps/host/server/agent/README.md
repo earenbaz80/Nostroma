@@ -49,8 +49,9 @@ data: {"chatId":"<chat id>","state":"running"}
   turn the page walked away from. So after a `running` there is exactly one `ended`, and it is sent after the chat's last
   frame of that turn.
 - It is per change, not the whole list: `GET /api/chat/active` still answers the records on demand
-  (`{turns: [...], turnEvents: true}`), and the page reads it when it opens, when the window comes back and when its
-  connection comes back.
+  (`{turns: [...], turnEvents: true}`), and the page reads it when it opens, when the window comes back and after the
+  stream reconnects — the moments frames can be missed. A frame that repeats a state the page already has changes
+  nothing.
 - `turnEvents: true` is the host saying it sends this event. A host older than the event answers `{turns: [...]}` with no
   flag; a page that reads that asks again on a slow timer (5 s, only while the window is visible), so a turn started in
   another window still shows while it runs. A host that sends the event is never asked on a timer.
