@@ -264,5 +264,5 @@
  "fx900": "Application et hôte",
  "fx901": "L’application et l’hôte sont tous deux en {0}.",
  "fx902": "L’application est en {0} et l’hôte en {1} : les deux devraient avoir la même version.",
- "fx903": "Cet hôte ne tourne pas dans l’application : il n’y a pas de version d’application à comparer."
+ "fx903": "Cet hôte ne tourne pas dans l’application : il n’y a pas de version d’application à comparer."
 }
