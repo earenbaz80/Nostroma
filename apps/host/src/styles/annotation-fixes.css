@@ -251,9 +251,6 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 .serving-access-row dt { white-space: nowrap; min-width: 110px; }
 .serving-access-row dd { width: auto; flex: 1; min-width: 0; }
 .serving-access-status { justify-content: flex-start; }
-.version-detail__title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px; margin: 20px 0 24px; }
-.version-detail__title h2, .version-detail__title p { margin: 0; }
-.version-detail__title p { min-width: 0; overflow-wrap: anywhere; }
 .installed-version { padding-block: 14px; }
 .gpu-sensors { display: grid; gap: 8px; margin: 16px 0 0; font-size: 12px; }
 .gpu-sensors > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; }
