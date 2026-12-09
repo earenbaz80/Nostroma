@@ -1493,6 +1493,7 @@ ${note.text}
     if (starting) await starting.catch(() => {});
     const r = rt; rt = null;
     if (r) { r.events?.close(); r.gw.close(); await r.hp.stop(); }
+    lastError = null;           // the start this close cut is not a failure the next page should see
   }
 
   /** Let go of a chat's Harness session mapping (a task starts every run in a session of its own). */

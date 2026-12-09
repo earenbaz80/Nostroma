@@ -310,7 +310,7 @@ test('A05c Stop pressed while the agent is still starting cancels the start, and
 
 /* The Harness launches with `--patch <file>`, so this file's unique name is how a scan finds the process it started. */
 function harnessPids(needle) {
-  const parse = out => out.split(/\s+/).filter(Boolean).map(Number).filter(pid => pid !== process.pid);
+  const parse = out => out.split(/\s+/).filter(Boolean).map(Number);
   if (process.platform === 'win32') {
     const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
       `Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like '*${needle}*' } | ForEach-Object { $_.ProcessId }`],
@@ -325,7 +325,7 @@ function harnessPids(needle) {
    alive, its pipes kept the host's process open, and `node --test` never exited. The start must stop the Harness it owns. */
 test('a close during the Harness start stops the Harness and settles the turn', { skip }, async t => {
   const r = await rig(t);
-  const turn = r.run('chat-close', 'SCRIPT:slow 2000');
+  const turn = r.run('chat-close', 'SCRIPT:hello');
   // The start of the Harness is in flight, and the process it spawned is already up.
   assert.equal(r.bridge.status().state, 'starting', 'the close must land while the Harness boots, or this test proves nothing');
   const patch = readdirSync(join(r.dir, 'agent')).find(n => /^profile-.*\.patch\.yml$/.test(n));
@@ -333,13 +333,10 @@ test('a close during the Harness start stops the Harness and settles the turn', 
 
   await r.bridge.close();
   await assert.rejects(turn.promise, err => err.code === 'closed', 'the turn fails closed instead of running on a runtime nobody owns');
-  assert.notEqual(r.bridge.status().state, 'ready', 'no runtime is published after the close');
-  assert.equal(r.bridge._debug().rt, null);
-
-  // taskkill is synchronous and close() waits for the exit, but a retry never hurts on Windows.
-  let alive = [];
-  for (let i = 0; i < 20 && (alive = harnessPids(patch)).length; i++) await new Promise(x => setTimeout(x, 100));
-  assert.deepEqual(alive, [], 'the Harness the close interrupted is not left running');
+  assert.equal(r.bridge.status().runtime, null, 'no runtime is published after the close');
+  assert.equal(r.bridge.status().state, 'idle', 'a close is not an error state');
+  // close() waited for the start, and the start stopped its own Harness before it returned.
+  assert.deepEqual(harnessPids(patch), [], 'the Harness the close interrupted is not left running');
 });
 
 test('a leftover agent from a host that died is stopped at the next start, and an unrelated PID is never touched', { skip }, async t => {
