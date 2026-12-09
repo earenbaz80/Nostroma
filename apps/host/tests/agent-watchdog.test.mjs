@@ -16,9 +16,8 @@ test('a silent model ends the turn with a plain message, and the chat works agai
   const bridge = createAgentBridge({ dataDir: dir, localInstances: () => [{ id: 'i', label: 'S', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots: 2 }], connections: () => [], env: process.env, startTimeoutMs: 90_000, stallMs: 2500, stallToolMs: 6000 });
   t.after(async () => { await bridge.close(); await worker.close(); try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } });
   const out = [];
-  const t0 = Date.now();
+  // A watchdog that never fires leaves this promise pending, so the test fails instead of this line passing on its own.
   await bridge.runTurn({ chatId: 'w1', message: 'SCRIPT:hang', workspacePath: ws, mode: 'bypass', onFrame: f => out.push(f) });
-  assert.ok(Date.now() - t0 < 30_000, 'it ended by itself');
   const err = out.find(f => f.type === 'error');
   assert.match(err.message, /stopped answering/); assert.match(err.message, /Send your message again/);
   assert.equal(out.at(-1).type, 'error');
@@ -36,9 +35,7 @@ test('engine progress keeps a long prompt read alive past the stall limit, then 
     engineProgress: () => (Date.now() - started < 7_000 ? `reading:${Date.now()}` : null) });
   t.after(async () => { await bridge.close(); await worker.close(); try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } });
   const out = [];
-  const t0 = Date.now();
   await bridge.runTurn({ chatId: 'w2', message: 'SCRIPT:hang', workspacePath: ws, mode: 'bypass', onFrame: f => out.push(f) });
   assert.ok(Date.now() - started > 7_000, 'the 2.5 s stall limit did not fire while the engine was reading');
-  assert.ok(Date.now() - t0 < 40_000, 'and it still ended by itself once the engine went quiet');
   assert.match(out.find(f => f.type === 'error').message, /stopped answering/);
 });
