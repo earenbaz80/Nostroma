@@ -420,6 +420,9 @@ const listeners = new Set<() => void>();
 
 /** Chats with a turn in flight: the abort handle, and whether the host is running it as an agent turn. */
 const liveTurns = new Map<string, { abort: AbortController; agent: boolean }>();
+/** Chats the host reports a turn for, whether or not this window started it: another window's turn, or one that began
+    before this page opened. Nothing here can be aborted from this window; it is what to draw. */
+const hostTurns = new Set<string>();
 
 function set(patch: Partial<AppState> | ((s: AppState) => Partial<AppState>)) {
   const before = state.activeSession;
@@ -1153,6 +1156,16 @@ function applyEvent(e: StreamEvent) {
       // Another window saved or removed a chat (this window's own saves carry its name and are ignored).
       if (typeof data.id === 'string' && data.from !== WINDOW_ID) void applyChatChange(data.id, typeof data.rev === 'number' ? data.rev : null, data.deleted === true);
       break;
+    case 'turn': {
+      // A turn began or ended in this or another window: the host says which, so no window guesses it from saves.
+      const id = typeof data.chatId === 'string' ? data.chatId : null;
+      if (!id) break;
+      const running = data.state === 'running';
+      if (running === hostTurns.has(id)) break;
+      if (running) hostTurns.add(id); else hostTurns.delete(id);
+      set({ liveChats: liveChatIds().length });
+      break;
+    }
     case 'agent':
       if (typeof data.sessionId === 'string') patchSession(data.sessionId, s => ({ ...s, agents: updateAgent(s.agents ?? [], data.agent) }));
       break;
@@ -1997,7 +2010,7 @@ function startTimeSkipDemo(prompt: string) {
 
 function markTurn(sessionId: string, turn: { abort: AbortController; agent: boolean } | null) {
   if (turn) liveTurns.set(sessionId, turn); else liveTurns.delete(sessionId);
-  set({ streaming: !!state.activeSession && liveTurns.has(state.activeSession), liveChats: liveTurns.size });
+  set({ streaming: !!state.activeSession && liveTurns.has(state.activeSession), liveChats: liveChatIds().length });
   document.documentElement.dataset.streaming = liveTurns.size ? 'true' : 'false';
 }
 
@@ -2216,16 +2229,48 @@ export function loopIsRunning(sessionId: string | null): boolean { return loopSc
 /* ------------------------------------------------------------- task board */
 
 /** The chats with a turn going, and the chats with a loop going: what the board needs besides the sessions themselves. */
-export function liveChatIds(): string[] { return [...liveTurns.keys()]; }
+export function liveChatIds(): string[] { return [...new Set([...liveTurns.keys(), ...hostTurns])]; }
+
+/**
+ * Which chats the host has a turn running for, as it answers now. A turn in another window is not in `liveTurns`; the stream's
+ * `turn` events keep this set current in between (see `applyEvent`), and this read covers a turn that began before this page
+ * opened, a host that says nothing, and the moment after a stop. The state is only touched when the set changes. Quiet on
+ * failure: an older host, or none reachable, is not an error to show.
+ */
+export async function refreshActiveChats(): Promise<void> {
+  let turns: { chatId?: string }[] = [];
+  try { turns = (await api.get<{ turns: { chatId?: string }[] }>('/api/chat/active')).turns ?? []; }
+  catch { return; }
+  const next = new Set(turns.map(turn => turn.chatId).filter((id): id is string => !!id));
+  if (next.size === hostTurns.size && [...next].every(id => hostTurns.has(id))) return;
+  hostTurns.clear();
+      for (const id of next) hostTurns.add(id);
+  set({ liveChats: liveChatIds().length });
+}
+
+/**
+ * Which chats are answering, for the rail, the board and the start screen. The stream's `turn` events carry every start and
+ * every end, so nothing is asked on a timer: one read at mount (a turn may have begun before this page opened, and a host too
+ * old to send the event says nothing) and one on coming back to the window, which is when events were missed. Returns the way
+ * to stop it.
+ */
+export function startActiveChatsWatch(): () => void {
+  const ask = () => { if (document.visibilityState === 'visible') void refreshActiveChats(); };
+  void refreshActiveChats();
+  document.addEventListener('visibilitychange', ask);
+  return () => document.removeEventListener('visibilitychange', ask);
+}
 export function loopChatIds(): string[] { return loopScheduler.ids(); }
 
 /** Stop any chat's turn, not only the open one (the board's Stop). Same two-step as stopStreaming. */
 export function stopChat(id: string) {
   const turn = liveTurns.get(id);
-  if (!turn) return;
-  const abort = () => { turn.abort.abort(); };
+  // A turn this window took over aborts its own request; one the host runs for another window has no handle here, and the
+  // host's own stop is the only way to end it. Either way the board's Stop is the chat's Stop, not a no-op.
+  if (!turn && !hostTurns.has(id)) return;
+  const abort = () => { turn?.abort.abort(); };
   void api.post<{ stopped: boolean }>('/api/chat/stop', { sessionId: id }).then(
-    result => { if (!result.stopped) abort(); else setTimeout(() => { if (liveTurns.get(id) === turn) abort(); }, 30000); },
+    result => { if (!result.stopped) abort(); else setTimeout(() => { if (turn && liveTurns.get(id) === turn) abort(); }, 30000); void refreshActiveChats(); },
     abort,
   );
 }
@@ -2696,6 +2741,8 @@ async function takeOverTurns() {
   let running: { chatId: string }[] = [];
   try { running = (await api.get<{ turns: { chatId: string }[] }>('/api/chat/active')).turns; } catch { /* an older host, or none reachable: nothing to take over */ }
   const live = new Set(running.map(t => t.chatId));
+  hostTurns.clear();
+  for (const id of live) hostTurns.add(id);
   for (const id of live) if (state.sessions.some(s => s.id === id) && !liveTurns.has(id)) void sendMessage('', { reattach: id });
   // Cut-off replies of chats with no turn running: the most recent few, asked once each.
   const cut = state.sessions.filter(s => !live.has(s.id) && !liveTurns.has(s.id)).slice().sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).slice(0, 12).flatMap(s => {

@@ -4,7 +4,7 @@ import { useNative } from '../lib/native';
 import { Component, Suspense, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSurfaceFocus } from '../lib/focus';
 import { closeSettings, reopenGuide, useLocation } from '../lib/router';
-import { bootOnce, bootstrap, setNavOpen, setFocus, setSettingsSection, useStore, } from '../lib/store';
+import { bootOnce, bootstrap, setNavOpen, setFocus, setSettingsSection, startActiveChatsWatch, useStore, } from '../lib/store';
 import { Sidebar } from './Sidebar';
 import { CommandPalette } from './CommandPalette';
 import { ShortcutsDialog } from './Shortcuts';
@@ -41,6 +41,9 @@ function AppShell() {
     const setupRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
         bootOnce();
+        // Which chats are answering: the rail, the board and the start screen all read it, and a turn in another window
+        // is in none of this window's own lists.
+        return startActiveChatsWatch();
     }, []);
     useEffect(() => {
         window.addEventListener('keydown', handleAppShortcut);
