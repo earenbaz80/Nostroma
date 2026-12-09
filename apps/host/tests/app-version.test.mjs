@@ -4,7 +4,7 @@ import { readFile, mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { appVersionFrom } from '../server/app-version.mjs';
+import { appVersionFrom, hostVersionFrom } from '../server/app-version.mjs';
 
 const here = fileURLToPath(new URL('../server', import.meta.url));
 
@@ -13,6 +13,20 @@ test('the shell passes the version; a bad value is ignored', () => {
   assert.equal(appVersionFrom({ env: { NOSTROMA_APP_VERSION: ' 1.2.3 ' }, here: '/nowhere/a/b' }), '1.2.3');
   assert.equal(appVersionFrom({ env: { NOSTROMA_APP_VERSION: 'latest' }, here: '/nowhere/a/b' }), 'dev');
   assert.equal(appVersionFrom({ env: {}, here: '/nowhere/a/b' }), 'dev');
+});
+
+test('the host reports its own package version, which the audit sets beside the app\'s', async () => {
+  const declared = JSON.parse(await readFile(join(here, '..', 'package.json'), 'utf8')).version;
+  assert.equal(hostVersionFrom({ here }), declared);
+  assert.equal(hostVersionFrom({ here: '/nowhere/a/b' }), 'dev', 'no package file is not a version');
+  const dir = await mkdtemp(join(tmpdir(), 'nostroma-hostver-'));
+  try {
+    await mkdir(join(dir, 'host', 'server'), { recursive: true });
+    await writeFile(join(dir, 'host', 'package.json'), JSON.stringify({ name: 'nostroma', version: '7.6.5' }));
+    assert.equal(hostVersionFrom({ here: join(dir, 'host', 'server') }), '7.6.5');
+    await writeFile(join(dir, 'host', 'package.json'), JSON.stringify({ name: 'nostroma', version: 'latest' }));
+    assert.equal(hostVersionFrom({ here: join(dir, 'host', 'server') }), 'dev', 'a value that is not a version is not shown as one');
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
 test('in a checkout the same file the shell is built from is read, so there is one source', async () => {

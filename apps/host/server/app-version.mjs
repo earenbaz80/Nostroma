@@ -18,6 +18,15 @@ export function appVersionFrom({ env = process.env, here }) {
   return 'dev';
 }
 
+/** The host's own version, from the package file it was built from: what this code is, beside the app that started it. */
+export function hostVersionFrom({ here }) {
+  try {
+    const found = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8')).version;
+    if (typeof found === 'string' && VERSION.test(found)) return found;
+  } catch { /* not a checkout, or no package file */ }
+  return 'dev';
+}
+
 /** The version "Nostroma" means on screen and in the update check: the app's own, not Nostroma Control's (see src/lib/app-version.ts). */
 export function appVersionToShow(app, control) {
   const real = value => (typeof value === 'string' && value.trim() && value.trim().toLowerCase() !== 'dev' ? value.trim() : null);

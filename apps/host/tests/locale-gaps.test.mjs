@@ -158,7 +158,7 @@ test('every word the general audit dialog shows resolves to a key all nine catal
     'Checked {0}', 'The audit could not run: {0}',
     'Project folder', 'Project changes',
     'Profile folder', 'Free space for the profile', 'Free space for models', 'Engine', 'Model',
-    'Projects', 'Chats', 'git', 'Graphics card',
+    'Projects', 'Chats', 'git', 'Graphics card', 'App and host',
   ];
   for (const word of words) {
     const id = idOf.get(word);

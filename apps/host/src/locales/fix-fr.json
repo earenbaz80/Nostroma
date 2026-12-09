@@ -260,5 +260,9 @@
  "fxof6": "Plus de détails dans docs/OFFLINE.md, dans les sources de Nostroma.",
  "fxof7": "Pas de Python sur cet ordinateur ? L’étape 1 ne peut alors pas s’exécuter. Copiez quand même le moteur : Nostroma vérifie chaque fichier du paquet du moteur à chaque démarrage et refuse un paquet modifié ou incomplet.",
  "fxof8": "\"{0}\" est l’ancien nom de ce réglage avant le renommage, donc plus rien ne le lit. Écrivez \"{1}\".",
- "fxof9": "\"{0}\" n’est pas un réglage que Nostroma lit, il est donc ignoré. Écrivez \"{1}\" : le préfixe NOSTROMA_ est ajouté par le programme."
+ "fxof9": "\"{0}\" n’est pas un réglage que Nostroma lit, il est donc ignoré. Écrivez \"{1}\" : le préfixe NOSTROMA_ est ajouté par le programme.",
+ "fx900": "Application et hôte",
+ "fx901": "L’application et l’hôte sont tous deux en {0}.",
+ "fx902": "L’application est en {0} et l’hôte en {1} : les deux devraient avoir la même version.",
+ "fx903": "Cet hôte ne tourne pas dans l’application : il n’y a pas de version d’application à comparer."
 }

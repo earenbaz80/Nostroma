@@ -28,6 +28,7 @@ const LABELS: Record<string, string> = {
   model: 'Model',
   workspaces: 'Projects',
   chats: 'Chats',
+  version: 'App and host',
   git: 'git',
   gpus: 'Graphics card',
 };

@@ -260,5 +260,9 @@
  "fxof6": "Mais detalhes em docs/OFFLINE.md, no código-fonte do Nostroma.",
  "fxof7": "Sem Python neste computador? Então o passo 1 não pode ser executado. Copie o motor mesmo assim: o Nostroma confere cada arquivo do pacote do motor a cada início e recusa um pacote alterado ou incompleto.",
  "fxof8": "\"{0}\" é o nome que esta definição tinha antes da mudança, por isso agora nada a lê. Escreve \"{1}\".",
- "fxof9": "\"{0}\" não é uma definição que a Nostroma leia, por isso é ignorada. Escreve \"{1}\": o prefixo NOSTROMA_ é adicionado pelo programa."
+ "fxof9": "\"{0}\" não é uma definição que a Nostroma leia, por isso é ignorada. Escreve \"{1}\": o prefixo NOSTROMA_ é adicionado pelo programa.",
+ "fx900": "Aplicativo e host",
+ "fx901": "O aplicativo e o host estão ambos em {0}.",
+ "fx902": "O aplicativo é {0} e o host é {1}: as duas versões deveriam ser iguais.",
+ "fx903": "Este host não roda dentro do aplicativo, então não há versão do aplicativo para comparar."
 }
