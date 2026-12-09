@@ -158,6 +158,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   let generation = 0;
   let lastError = null;
   let starting = null;
+  let closed = false;             // the host is closing: a start in flight stops its own process instead of publishing it
   const chats = new Map();         // chatId -> { turn, route, routeGeneration }
   const plans = new PlanStore(join(root, 'plans.json'));
   /** chatId -> messages the person typed while a goal ran: [{ id, text, at, deliverAt }]; delivered between steps or when the goal ends */
@@ -229,8 +230,11 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
       },
     });
     const info = await hp.start({ timeoutMs: startTimeoutMs });
+    // close() may have run while this start waited: stop here, or the process outlives the close that asked for it
+    if (closed) { await hp.stop(); throw new AgentUnavailable('The host is shutting down.', 'closed'); }
     const gw = new GatewayClient({ baseUrl: info.baseUrl, token: info.token });
     await gw.connect();
+    if (closed) { gw.close(); await hp.stop(); throw new AgentUnavailable('The host is shutting down.', 'closed'); }
     const next = { hp, gw, profile, clientId: null, generation: ++generation, events: null };
     next.events = gw.openStream('$events', {}, {
       onItem: value => onHostEvent(next, value),
@@ -1483,6 +1487,10 @@ ${note.text}
   }
 
   async function close() {
+    closed = true;
+    /* A start in flight publishes its runtime after close() read rt, and then nothing would stop it: wait for the start,
+       which stops its own Harness, and close whatever it managed to publish. */
+    if (starting) await starting.catch(() => {});
     const r = rt; rt = null;
     if (r) { r.events?.close(); r.gw.close(); await r.hp.stop(); }
   }
