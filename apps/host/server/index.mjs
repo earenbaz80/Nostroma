@@ -27,7 +27,8 @@ import { probeMcpServer, probeSearchKey } from './agent/tools-probe.mjs';
 import { lookup as lookupMcpServer } from './mcp-directory.mjs';
 import { withPlainStatus } from './agent/status.mjs';
 import { findBrowser, findPlaywrightMcp } from './agent/browser-probe.mjs';
-import { parseRepo, cloneArgs, tokenEnv, cloneFailure } from './github-repo.mjs';
+import { parseRepo } from './github-repo.mjs';
+import { handleGithub, matchGithub } from './github-route.mjs';
 import { COMMUNITY_SKILLS, COMMUNITY_PLUGINS, COMMUNITY_SOURCE, COMMUNITY_LICENSE, COMMUNITY_REPO, communityInstallPlan, findSkillFolders, installCommunitySkill, searchSkillRepos } from './community.mjs';
 /**
  * Nostroma engine host.
@@ -56,7 +57,7 @@ import * as serving from './serving.mjs';
 import * as store from './store.mjs';
 import { waitWords } from './profiles.mjs';
 import { createChatStore } from './chat-store.mjs';
-import { handleChats } from './routes/chats.mjs';
+import { handleChats, matchChats } from './chats.mjs';
 import { createStatic } from './static.mjs';
 import { makePrivateDir } from './private-file.mjs';
 import * as supervisor from './supervisor.mjs';
@@ -610,32 +611,6 @@ function projectMarkdown(ws, sessions) {
   return lines.join('\n');
 }
 
-/* ----------------------------------------------------------------- GitHub ---
-   A personal token is the whole of the GitHub access: it is what lets a clone
-   read a private repository. It stays in the host's state file, on this
-   computer, and no route sends it back out. */
-const githubStatus = () => ({ connected: !!store.get().github?.token, login: store.get().github?.login ?? '' });
-
-/** One shallow clone into Projects. The token reaches git through the environment, never the arguments. */
-function cloneRepository(repo, token) {
-  const target = join(PROJECTS_DIR, repo.name);
-  return new Promise((done, fail) => {
-    const child = spawn('git', cloneArgs(repo, target), {
-      windowsHide: true,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...tokenEnv(token) },
-    });
-    let tail = '';
-    const stop = setTimeout(() => { child.kill(); fail(Object.assign(new Error('timeout'), { timeout: true })); }, 15 * 60 * 1000);
-    child.stderr.on('data', chunk => { tail = (tail + chunk).slice(-4000); });
-    child.on('error', cause => { clearTimeout(stop); fail(cause); });
-    child.on('close', code => {
-      clearTimeout(stop);
-      if (code === 0) done(tail);
-      else fail(Object.assign(new Error('clone failed'), { stderr: tail }));
-    });
-  });
-}
-
 /* ----------------------------------------------------------------- chat io --- */
 
 function clientName(req) {
@@ -1121,8 +1096,8 @@ async function api(req, res, path, method, url) {
     return undefined;
   }
   // --- chats: one file each in the data folder -----------------------------
-  const chatsRoute = /^\/api\/chats(?:\/([^/]+))?$/.exec(path);
-  if (chatsRoute) return handleChats({ req, res, method, chatsRoute, chatStore, hub });
+  const chatsRoute = matchChats(path);
+  if (chatsRoute) return handleChats({ req, res, method, rawId: chatsRoute[1], chatStore, hub });
   if (storageChanging && !['GET', 'OPTIONS'].includes(method)) return error(res, 409, 'Wait for the model folder check to finish.');
   // --- events -------------------------------------------------------------
   if (path === '/api/events') return hub.add(res);
@@ -2507,58 +2482,9 @@ async function api(req, res, path, method, url) {
     }
   }
 
-  /* --- GitHub -------------------------------------------------------------
-     The token is checked against github.com once, when it is saved, so a bad
-     one is refused there instead of surfacing later as a failed clone. */
-  if (path === '/api/github' && method === 'GET') return json(res, 200, githubStatus());
-
-  if (path === '/api/github' && method === 'POST') {
-    const token = String((await readBody(req)).token ?? '').trim();
-    if (!token) return error(res, 400, 'Paste a GitHub token first.');
-    let login = '';
-    try {
-      const answer = await fetch('https://api.github.com/user', {
-        headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'nostroma' },
-        signal: AbortSignal.timeout(20000),
-      });
-      if (answer.status === 401) return error(res, 400, 'GitHub did not accept that token.');
-      if (!answer.ok) return error(res, 400, `GitHub answered ${answer.status} instead of the account details.`);
-      login = String((await answer.json()).login ?? '');
-    } catch {
-      return error(res, 400, 'Nostroma could not reach github.com. Check your connection and try again.');
-    }
-    store.update({ github: { token, login } });
-    return json(res, 200, githubStatus());
-  }
-
-  if (path === '/api/github' && method === 'DELETE') {
-    store.update({ github: null });
-    return json(res, 200, githubStatus());
-  }
-
-  /* A repository becomes a workspace where it was cloned, with its own folder. */
-  if (path === '/api/workspaces/github' && method === 'POST') {
-    const repo = parseRepo((await readBody(req)).repo);
-    if (!repo) return error(res, 400, 'Type a repository as owner/name, or paste its github.com address.');
-    const target = join(PROJECTS_DIR, repo.name);
-    const known = workspaces.find(w => w.path === target);
-    if (known) return json(res, 200, known);
-    if (existsSync(target)) return error(res, 400, `A folder called "${repo.name}" is already in ${PROJECTS_DIR}.`);
-    const token = store.get().github?.token ?? '';
-    try { mkdirSync(PROJECTS_DIR, { recursive: true }); } catch { /* the clone says what failed */ }
-    try {
-      await cloneRepository(repo, token);
-    } catch (e) {
-      try { rmSync(target, { recursive: true, force: true }); } catch { /* a partial clone is best-effort removed */ }
-      if (e?.code === 'ENOENT') return error(res, 400, 'Git is not installed on this computer.');
-      if (e?.timeout) return error(res, 400, 'The clone took too long and was stopped.');
-      if (e?.stderr) return error(res, 400, cloneFailure(e.stderr, { hasToken: !!token }));
-      return error(res, 400, e?.message ?? 'The repository could not be cloned.');
-    }
-    const ws = { id: `ws_${Math.random().toString(36).slice(2, 8)}`, name: repo.name, path: target, repo: `${repo.owner}/${repo.repo}` };
-    workspaces.push(ws);
-    saveWorkspaces();
-    return json(res, 200, ws);
+  if (matchGithub(path)) {
+    const handled = await handleGithub({ req, res, method, path, store, workspaces, saveWorkspaces, projectsDir: PROJECTS_DIR });
+    if (handled !== false) return handled;
   }
 
   // --- agent --------------------------------------------------------------

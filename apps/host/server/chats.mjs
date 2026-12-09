@@ -5,13 +5,16 @@
  * models. A page must name itself (x-nostroma-client), which a web page from
  * another site cannot do without the browser asking the host first.
  */
-import { storeFailure } from '../chat-store.mjs';
-import { error, json, readRaw } from '../util.mjs';
+import { storeFailure } from './chat-store.mjs';
+import { error, json, readRaw } from './util.mjs';
 
-export async function handleChats({ req, res, method, chatsRoute, chatStore, hub }) {
+/** The path this module answers, or the match whose first group is the raw id. */
+export const matchChats = path => /^\/api\/chats(?:\/([^/]+))?$/.exec(path);
+
+export async function handleChats({ req, res, method, rawId, chatStore, hub }) {
   if (!req.headers['x-nostroma-client']) return error(res, 403, 'Not allowed.');
   let id = null;
-  try { id = chatsRoute[1] ? decodeURIComponent(chatsRoute[1]) : null; } catch { return error(res, 400, 'That is not a chat id.', { code: 'bad-id' }); }
+  try { id = rawId ? decodeURIComponent(rawId) : null; } catch { return error(res, 400, 'That is not a chat id.', { code: 'bad-id' }); }
   const from = typeof req.headers['x-nostroma-window'] === 'string' ? req.headers['x-nostroma-window'].slice(0, 64) : null;
   try {
     if (!id && method === 'GET') return json(res, 200, chatStore.list());
