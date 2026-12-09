@@ -190,6 +190,14 @@ test('one chat ticked reads "Delete 1 chat", and two read "Delete 2 chats"', asy
 
   await tick('Dos');
   assert.equal(confirmLabel(), 'Delete 2 chats', 'two chats are plural');
+
+  /* Close the dialog before the next case: its focus effect has an 80 ms fallback,
+     and leaving it open lets that fallback take focus from the next case's tile. */
+  const cancel = [...surface().querySelectorAll('.dialog-actions button')]
+    .find(button => button.textContent.trim() === 'Cancel');
+  assert.ok(cancel, 'the dialog can be closed');
+  await flush(async () => { cancel.click(); });
+  assert.equal(surface(), null, 'closing the dialog removes it');
 });
 
 /* Collapsed, the sidebar lists a chat as a tile and says whether it has news. A chat that is answering is the one
