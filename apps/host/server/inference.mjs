@@ -47,6 +47,11 @@ function forcedDemo() {
   return envVar('FORCE_DEMO') === '1' && envVar('PACKAGED') !== '1';
 }
 
+/** The labelled demo engine: the only backend a run with `NOSTROMA_FORCE_DEMO=1` may use. */
+function demoBackend() {
+  return { kind: 'demo', name: 'Nostroma demo engine', baseUrl: null, models: [], binary: null, simulated: true };
+}
+
 /** Where the Nostroma API worker is, if it was named explicitly. */
 function nostromaUrl() {
   const raw = envVar('SERVER_URL')?.trim();
@@ -91,7 +96,7 @@ export async function detectBackend({ force = false } = {}) {
   // A run that was told to use the demo engine never adopts a server on this computer: another
   // program's listener (LM Studio, Ollama) must not replace the labelled demo output the run asked for.
   if (forcedDemo()) {
-    backend = { kind: 'demo', name: 'Nostroma demo engine', baseUrl: null, models: [], binary: null, simulated: true };
+    backend = demoBackend();
     checkedAt = Date.now();
     return backend;
   }
@@ -155,21 +160,14 @@ export async function detectBackend({ force = false } = {}) {
     return backend;
   }
 
-  backend = {
-    kind: 'demo',
-    name: 'Nostroma demo engine',
-    baseUrl: null,
-    models: [],
-    binary: null,
-    // Every demo frame is labelled for the UI; nothing here may be recorded as a real result.
-    simulated: true,
-  };
+  // Every demo frame is labelled for the UI; nothing here may be recorded as a real result.
+  backend = demoBackend();
   checkedAt = Date.now();
   return backend;
 }
 
 export function currentBackend() {
-  if (supervisor.isRunning()) {
+  if (!forcedDemo() && supervisor.isRunning()) {
     const status = supervisor.status();
     return {
       kind: 'engine',
