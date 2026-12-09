@@ -78,12 +78,14 @@ test('a turn frame marks the chat while it runs and clears it when it ends, and 
   const readsAtStart = globalThis.__activeReads;
   assert.deepEqual(store.liveChatIds(), [], 'nothing is marked before a turn exists');
 
-  handler({ event: 'turn', data: { chatId: 'chat-turn', state: 'running' } });
+  handler({ event: 'turn', data: { chatId: 'chat-turn', state: 'running', startedAt: 1_700_000_000_000 } });
   assert.deepEqual(store.liveChatIds(), ['chat-turn'], 'the chat is marked when the turn starts');
   assert.equal(store.getState().liveChats, 1, 'the count the views read follows');
+  assert.equal(store.turnStartedAt('chat-turn'), 1_700_000_000_000, 'the frame says when the turn was born, so any window can say how long it has run');
 
   handler({ event: 'turn', data: { chatId: 'chat-turn', state: 'ended' } });
   assert.deepEqual(store.liveChatIds(), [], 'the chat is cleared when the turn ends');
+  assert.equal(store.turnStartedAt('chat-turn'), null, 'and the time goes with the mark');
   assert.equal(store.getState().liveChats, 0, 'and the count is back to zero');
 
   // A repeated end and a frame with no chat are ignored, not turned into a marked chat.

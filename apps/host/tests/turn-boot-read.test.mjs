@@ -55,7 +55,7 @@ const mockClient = {
             globalThis.__activeReads++;
             globalThis.__activePaths.push(path);
             // The host says it sends the event, so nothing here falls back to a timer.
-            return { turns: [{ chatId: 'chat-boot', sessionId: 'sess-1', requestId: 'req-1' }], turnEvents: true };
+            return { turns: [{ chatId: 'chat-boot', sessionId: 'sess-1', requestId: 'req-1', startedAt: 1_700_000_000_000 }], turnEvents: true };
           }
           if (boot[path]) return boot[path];
           throw new Error('offline');
@@ -89,6 +89,8 @@ test('start-up reads /api/chat/active once, and that answer marks the chat the h
   assert.deepEqual(globalThis.__activePaths, ['/api/chat/active'], 'and nothing else asked for it');
   assert.deepEqual(store.liveChatIds(), ['chat-boot'], 'the chat the host reported as running is marked');
   assert.equal(store.getState().liveChats, 1, 'the count the rail, the board and the start screen read follows');
+  // A window that opened in the middle of the turn reads when it was born, and can say how long it has been running.
+  assert.equal(store.turnStartedAt('chat-boot'), 1_700_000_000_000, 'the record carries the turn\'s own start time');
 
   // Nothing asked again while the page sits there: no timer, and no second reader that lost the boot answer. The wait is
   // longer than the fallback's own tick, or a host with no flag would look the same as one that sends the event.
@@ -98,5 +100,6 @@ test('start-up reads /api/chat/active once, and that answer marks the chat the h
   // The stream still owns the mark from here: the end clears what the boot read set.
   globalThis.__handler({ event: 'turn', data: { chatId: 'chat-boot', state: 'ended' } });
   assert.deepEqual(store.liveChatIds(), [], 'the ended frame clears the chat the boot read marked');
+  assert.equal(store.turnStartedAt('chat-boot'), null, 'and its start time goes with it');
   assert.equal(globalThis.__activeReads, 1, 'and the frame needed no read');
 });

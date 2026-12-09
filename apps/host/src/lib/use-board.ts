@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from './client';
 import { boardCards, type BoardPending, type BoardResult } from './board';
-import { liveChatIds, loopChatIds, useStore } from './store';
+import { liveChatIds, liveTurnSince, loopChatIds, useStore } from './store';
 import type { Task } from './tasks';
 
 /**
@@ -56,7 +56,7 @@ export function useBoard(): { board: BoardResult; ready: boolean; error: string;
   const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60_000));
   useEffect(() => { const t = setInterval(() => setMinute(Math.floor(Date.now() / 60_000)), 30_000); return () => clearInterval(t); }, []);
   const board = useMemo(
-    () => boardCards({ tasks: shared.tasks, sessions, liveChats: liveChatIds(), loopChats: loopChatIds(), pending: shared.pending, activeSession, now: Date.now() }),
+    () => boardCards({ tasks: shared.tasks, sessions, liveChats: liveChatIds(), liveSince: liveTurnSince(), loopChats: loopChatIds(), pending: shared.pending, activeSession, now: Date.now() }),
     // `live` (how many chats are mid-turn) changes whenever a turn starts or ends; the shared snapshot changes by object identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [shared, sessions, activeSession, live, minute],

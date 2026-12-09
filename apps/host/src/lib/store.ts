@@ -418,11 +418,13 @@ let state: AppState = {
 
 const listeners = new Set<() => void>();
 
-/** Chats with a turn in flight: the abort handle, and whether the host is running it as an agent turn. */
-const liveTurns = new Map<string, { abort: AbortController; agent: boolean }>();
+/** Chats with a turn in flight: the abort handle, whether the host is running it as an agent turn, and when it started here. */
+const liveTurns = new Map<string, { abort: AbortController; agent: boolean; since?: number }>();
 /** Chats the host reports a turn for, whether or not this window started it: another window's turn, or one that began
     before this page opened. Nothing here can be aborted from this window; it is what to draw. */
 const hostTurns = new Set<string>();
+/** When the host says each of those turns was born: the host's clock, so every window says the same time. */
+const hostTurnSince = new Map<string, number>();
 
 function set(patch: Partial<AppState> | ((s: AppState) => Partial<AppState>)) {
   const before = state.activeSession;
@@ -1157,10 +1159,13 @@ function applyEvent(e: StreamEvent) {
       if (typeof data.id === 'string' && data.from !== WINDOW_ID) void applyChatChange(data.id, typeof data.rev === 'number' ? data.rev : null, data.deleted === true);
       break;
     case 'turn': {
-      // A turn began or ended in this or another window: the host says which, so no window guesses it from saves.
+      // A turn began or ended in this or another window: the host says which, and when it was born, so no window guesses it
+      // from saves and every window can say how long it has been running.
       const id = typeof data.chatId === 'string' ? data.chatId : null;
       if (!id) break;
       const running = data.state === 'running';
+      if (running) { if (typeof data.startedAt === 'number') hostTurnSince.set(id, data.startedAt); }
+      else hostTurnSince.delete(id);
       if (running === hostTurns.has(id)) break;
       if (running) hostTurns.add(id); else hostTurns.delete(id);
       set({ liveChats: liveChatIds().length });
@@ -2011,7 +2016,7 @@ function startTimeSkipDemo(prompt: string) {
 }
 
 function markTurn(sessionId: string, turn: { abort: AbortController; agent: boolean } | null) {
-  if (turn) liveTurns.set(sessionId, turn); else liveTurns.delete(sessionId);
+  if (turn) liveTurns.set(sessionId, { ...turn, since: Date.now() }); else liveTurns.delete(sessionId);
   set({ streaming: !!state.activeSession && liveTurns.has(state.activeSession), liveChats: liveChatIds().length });
   document.documentElement.dataset.streaming = liveTurns.size ? 'true' : 'false';
 }
@@ -2233,9 +2238,27 @@ export function loopIsRunning(sessionId: string | null): boolean { return loopSc
 /** The chats with a turn going, and the chats with a loop going: what the board needs besides the sessions themselves. */
 export function liveChatIds(): string[] { return [...new Set([...liveTurns.keys(), ...hostTurns])]; }
 
+/**
+ * When the turn a chat is running was born, or null when nothing says: the host's own time (from its frames and from the read of
+ * its list) or the moment this window started the turn. A window opened in the middle of a turn reads the host's time, so it
+ * can say how long that turn has been running.
+ */
+export function turnStartedAt(chatId: string): number | null {
+  // The host's time comes first: a turn this window took over has a `since` of the moment it attached, which is not the
+  // moment the turn began. Both windows of one turn have to say the same age.
+  return hostTurnSince.get(chatId) ?? liveTurns.get(chatId)?.since ?? null;
+}
+
+/** The same for every chat answering at once, the shape the board reads. */
+export function liveTurnSince(): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const id of liveChatIds()) { const at = turnStartedAt(id); if (at) out[id] = at; }
+  return out;
+}
+
 /** What the host answers: one record per chat with a turn, the shape `runningTurns()` sends, and whether it also sends the
  *  `turn` event. A host that started before the event answers the records alone. */
-type ActiveTurn = { chatId?: string; sessionId?: string; requestId?: string };
+type ActiveTurn = { chatId?: string; sessionId?: string; requestId?: string; startedAt?: number };
 type ActiveTurnsAnswer = { turns: ActiveTurn[]; turnEvents?: boolean };
 
 /** Whether this host sends `turn` events, as its last answer said. Null until an answer says anything. */
@@ -2259,6 +2282,9 @@ export async function refreshActiveChats(): Promise<ActiveTurn[]> {
   hostTurnEvents = answer.turnEvents === true;
   const turns = answer.turns ?? [];
   const next = new Set(turns.map(turn => turn.chatId).filter((id): id is string => !!id));
+  // When each turn was born: what a window that opened in the middle of one needs to say how long it has been running.
+  hostTurnSince.clear();
+  for (const turn of turns) if (turn.chatId && typeof turn.startedAt === 'number') hostTurnSince.set(turn.chatId, turn.startedAt);
   if (next.size === hostTurns.size && [...next].every(id => hostTurns.has(id))) return turns;
   hostTurns.clear();
   for (const id of next) hostTurns.add(id);

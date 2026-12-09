@@ -111,10 +111,13 @@ test('a turn is announced on /api/events as running, then as ended, while the ch
   await reading;
 
   const turns = turnFrames(text);
-  assert.deepEqual(turns, [
-    { chatId: 'chat-h-turn', state: 'running' },
-    { chatId: 'chat-h-turn', state: 'ended' },
-  ], 'one running frame then one ended frame, and no frame for a chat that has no turn');
+  /* `running` comes when the request is accepted and again when the turn is born; a page ignores the repeat, so the states
+     are compared with consecutive duplicates folded. */
+  assert.deepEqual(turns.map(f => f.state).filter((state, at, all) => state !== all[at - 1]), ['running', 'ended'],
+    'running before the answer is done, then one ended');
+  assert.deepEqual([...new Set(turns.map(f => f.chatId))], ['chat-h-turn'], 'and every frame is for that chat');
+  assert.ok(Number.isFinite(turns[0].startedAt), 'the running frame says when the turn was born: ' + turns[0].startedAt);
+  assert.ok(Math.abs(Date.now() - turns[0].startedAt) < 10 * 60_000, 'and that time is this turn, not an old one');
   assert.ok(runningAt !== null, 'the running frame arrived while the chat was still streaming');
   assert.ok(runningAt <= lastDeltaAt, `the running frame came before the last delta (${runningAt - lastDeltaAt} ms)`);
   assert.ok(!text.includes('sk-turn-stream'), 'the stream carries no key');

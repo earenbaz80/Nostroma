@@ -18,9 +18,11 @@ import { recentChats, recentChatDescription } from '../lib/recent-chats';
 import type { ChatMode, Session, Workspace } from '../lib/types';
 import { MOD, runCommand } from '../lib/commands';
 import { bindingFor, bindingKeys, useBindings } from '../lib/shortcut-bindings';
+import { sinceWords } from '../lib/working-time';
+import { useLiveNow } from '../lib/live-clock';
 import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
-import { addWorkspace, connectWorkspaceGit, deleteSession, deleteSessions, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, setSettingsSection, shareWorkspace, startChatInWorkspace, toggleArchive, togglePin, toggleRail, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
+import { addWorkspace, connectWorkspaceGit, deleteSession, deleteSessions, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, setSettingsSection, shareWorkspace, startChatInWorkspace, stopChat, toggleArchive, turnStartedAt, togglePin, toggleRail, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
 import { PROFILE_CHANGED, profileState } from '../lib/profiles';
 import { CopyBtn } from '../components/CopyBtn';
 import { projectDefaults } from '../lib/workspace-defaults';
@@ -114,6 +116,8 @@ export function Sidebar({ containerRef }: {
     // The chats that have a turn running now (the board reads the same list). The count is what makes this redraw when one starts or ends.
     const liveCount = useStore(s => s.liveChats);
     const working = new Set(liveCount ? liveChatIds() : []);
+    // How long each turn has been running, moved on while one is: the rail's tooltip says it next to the chat's description.
+    const now = useLiveNow(working.size > 0);
     const [query, setQuery] = useState('');
     const [searchOpen, setSearchOpen] = useState(false);
     const searchInput = useRef<HTMLInputElement>(null);
@@ -187,7 +191,7 @@ export function Sidebar({ containerRef }: {
       <div className="nav__scroll">
         <button className="st-btn st-btn--primary nav-new" aria-label={tr("New chat")} title={tr("New chat")} onClick={() => runCommand('new')}><Icon name="new-chat" size={18}/><span className="nav__rail-hide">{tr("New chat")}</span></button>
         <TaskTree collapsed={collapsed}/>
-        {tr(collapsed ? <div className="nav-recent" aria-label={tr("Recent chats")}>{tr(recentChats(sessions, activeSession).map((session, index) => <RecentChatLink key={session.id} session={session} slot={index + 1} active={activeSession === session.id && location.route === 'chat'} unread={isUnread(session, activeSession)} busy={working.has(session.id)}/>))}</div> : null)}
+        {tr(collapsed ? <div className="nav-recent" aria-label={tr("Recent chats")}>{tr(recentChats(sessions, activeSession).map((session, index) => <RecentChatLink key={session.id} session={session} slot={index + 1} active={activeSession === session.id && location.route === 'chat'} unread={isUnread(session, activeSession)} busy={working.has(session.id)} now={now}/>))}</div> : null)}
         {!collapsed ? <div className="ws">
           <div className="ws__head">{tr(searchOpen ? <div className="nav-search"><Icon name="search" size={16}/><input ref={searchInput} className="st-input st-input--bare" type="search" placeholder={tr("Search chats…")} aria-label={tr("Search chats")} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => {
                     if (e.key === 'Escape') {
@@ -346,11 +350,13 @@ function archiveChatWithUndo(session: Pick<Session, 'id' | 'title' | 'messages' 
     const id = pushToast('info', tr('Chat archived'), sessionTitle(session), { label: tr('Undo'), run: () => { toggleArchive(session.id); dismissToast(id); } }, 9000);
 }
 
-function RecentChatLink({ session, active, slot, unread, busy }: {
+function RecentChatLink({ session, active, slot, unread, busy, now }: {
     session: Session;
     active: boolean;
     slot: number;
     unread: boolean;
+    /* The clock the tile's tooltip reads when the chat is answering: when the turn was born, it says how long it has run. */
+    now: number;
     /* A turn running in this chat. The expanded list hides its unread dot behind a working ring, so the tile does the
        same: the answer arriving is the news, and the dot comes back when the turn ends. */
     busy: boolean;
@@ -380,6 +386,8 @@ function RecentChatLink({ session, active, slot, unread, busy }: {
         return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
     }, [open]);
     return <>
+    {/* The slot carries the Stop of a chat that is answering: the tile is a link, and a button cannot go inside a link. */}
+    <div className="nav-recent__slot">
     <a ref={anchor} className="navitem nav-recent__chat" href={href('chat', session.id)} aria-label={busy ? tr('{0} (working)', [sessionTitle(session)]) : marked ? tr('{0} (unread)', [sessionTitle(session)]) : sessionTitle(session)} aria-current={active ? 'page' : undefined} aria-describedby={open ? id : undefined} onClick={() => { setOpen(false); selectSession(session.id); }} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={event => {
             if (event.key === 'Escape' && open) {
                 event.preventDefault();
@@ -387,7 +395,9 @@ function RecentChatLink({ session, active, slot, unread, busy }: {
                 setOpen(false);
             }
         }}><Icon name="chat"/>{tr(busy ? <span className="navsession__working nav-chat-working" aria-hidden="true"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle className="navsession__track" cx="8" cy="8" r="6"/><circle className="navsession__arc" cx="8" cy="8" r="6" pathLength="100"/></svg></span> : marked ? <span className="nav-chat-unread" aria-hidden="true"/> : null)}<span className="nav-chat-number" aria-hidden="true">{tr(slot)}</span></a>
-    {open ? createPortal(<div ref={tooltip} id={id} role="tooltip" className="nav-chat-tooltip" style={position}><strong>{sessionTitle(session)}</strong><span>{session.messages.length ? recentChatDescription(session) : tr(recentChatDescription(session))}</span>{tr(binding ? <kbd className="nav-chat-shortcut">{tr(keys.join(" "))}</kbd> : null)}</div>, document.body) : null}
+    {tr(busy ? <button type="button" className="nav-chat-stop" aria-label={tr('Stop chat')} title={tr('Stop chat')} onClick={event => { event.preventDefault(); event.stopPropagation(); stopChat(session.id); setOpen(false); }}><Icon name="stop" size={10}/></button> : null)}
+    </div>
+    {open ? createPortal(<div ref={tooltip} id={id} role="tooltip" className="nav-chat-tooltip" style={position}><strong>{sessionTitle(session)}</strong><span>{session.messages.length ? recentChatDescription(session) : tr(recentChatDescription(session))}</span>{busy ? <span>{(() => { const since = turnStartedAt(session.id); return !since ? tr('Working') : <>{tr('Working')} · {sinceWords(now - since)}</>; })()}</span> : null}{tr(binding ? <kbd className="nav-chat-shortcut">{tr(keys.join(" "))}</kbd> : null)}</div>, document.body) : null}
   </>;
 }
 function NavLink({ route, label, icon, current, meta }: {
