@@ -221,6 +221,15 @@ continue action. A larger context needs more memory. In the Terminal, restart yo
 `--context`, such as `64k`; keep its family, model and other choices. In a source checkout, run `SETUP.bat` and pick more
 context. Do not look for `SETUP.bat` in an app install.
 
+**After a very large answer, the assistant ignores my next message.**
+The app's coding assistant frees space by summarising older messages. When the answer before your message was very large,
+its recovery step for a request that no longer fits can keep only its own runtime note and drop the message you sent. The
+assistant then answers its summary with a short generic line. This is a known defect in the bundled assistant, not in the
+model or the engine, and it is not fixed in this version. Send the message again: the summary keeps the earlier work. For
+long work, start a new chat or choose a smaller context. Seen on 9 December 2026 with a 32K context and a model server that
+repeated a 70 KB prompt as its answer (it ignored the reply limit); ten rounds of 20,000-character messages did not
+reproduce it when the server obeyed `max_completion_tokens`.
+
 **It is slower than the tables.**
 The monitor plugged into the graphics card and other GPU programs take VRAM from the expert cache; RAM running below its
 rated speed (enable EXPO/XMP in the BIOS) slows the CPU half.
