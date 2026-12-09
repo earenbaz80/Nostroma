@@ -2231,34 +2231,55 @@ export function loopIsRunning(sessionId: string | null): boolean { return loopSc
 /** The chats with a turn going, and the chats with a loop going: what the board needs besides the sessions themselves. */
 export function liveChatIds(): string[] { return [...new Set([...liveTurns.keys(), ...hostTurns])]; }
 
+/** What the host answers: one record per chat with a turn, the shape `runningTurns()` sends, and whether it also sends the
+ *  `turn` event. A host that started before the event answers the records alone. */
+type ActiveTurn = { chatId?: string; sessionId?: string; requestId?: string };
+type ActiveTurnsAnswer = { turns: ActiveTurn[]; turnEvents?: boolean };
+
+/** Whether this host sends `turn` events, as its last answer said. Null until an answer says anything. */
+let hostTurnEvents: boolean | null = null;
+
+/** How often a page asks the host when it does not send `turn` events (an older host): slow, because it is a fallback. */
+export const FALLBACK_ACTIVE_POLL_MS = 5000;
+
 /**
- * Which chats the host has a turn running for, as it answers now. A turn in another window is not in `liveTurns`; the stream's
- * `turn` events keep this set current in between (see `applyEvent`), and this read covers a turn that began before this page
- * opened, a host that says nothing, and the moment after a stop. The state is only touched when the set changes. Quiet on
- * failure: an older host, or none reachable, is not an error to show.
+ * Which chats the host has a turn running for, as it answers now, and the records themselves. This is the page's one read of
+ * that list: `takeOverTurns` uses the same answer to take a running turn over again, so the two never ask twice at start-up.
+ * A turn in another window is not in `liveTurns`; the stream's `turn` events keep the set current in between (see
+ * `applyEvent`). The state is only touched when the set changes. Quiet on failure: an older host, or none reachable, answers
+ * an empty list and that is not an error to show.
  */
-export async function refreshActiveChats(): Promise<void> {
-  let turns: { chatId?: string }[] = [];
-  try { turns = (await api.get<{ turns: { chatId?: string }[] }>('/api/chat/active')).turns ?? []; }
-  catch { return; }
+export async function refreshActiveChats(): Promise<ActiveTurn[]> {
+  let answer: ActiveTurnsAnswer;
+  try { answer = await api.get<ActiveTurnsAnswer>('/api/chat/active'); }
+  catch { return []; }
+  /* An answer without the flag is an older host: it sends no event, so the watch asks on a timer instead. */
+  hostTurnEvents = answer.turnEvents === true;
+  const turns = answer.turns ?? [];
   const next = new Set(turns.map(turn => turn.chatId).filter((id): id is string => !!id));
-  if (next.size === hostTurns.size && [...next].every(id => hostTurns.has(id))) return;
+  if (next.size === hostTurns.size && [...next].every(id => hostTurns.has(id))) return turns;
   hostTurns.clear();
-      for (const id of next) hostTurns.add(id);
+  for (const id of next) hostTurns.add(id);
   set({ liveChats: liveChatIds().length });
+  return turns;
 }
 
 /**
  * Which chats are answering, for the rail, the board and the start screen. The stream's `turn` events carry every start and
- * every end, so nothing is asked on a timer: one read at mount (a turn may have begun before this page opened, and a host too
- * old to send the event says nothing) and one on coming back to the window, which is when events were missed. Returns the way
- * to stop it.
+ * every end, so nothing is asked on a timer, and the read this page makes when it opens is the one `takeOverTurns` already
+ * makes. One more read is left: coming back to the window, which is when frames were missed. Returns the way to stop it.
+ *
+ * A host that does not send the event says so in its answer (no `turnEvents`): only then, and never otherwise, the page asks
+ * again on a slow timer, so a turn in another window still shows while it runs.
  */
 export function startActiveChatsWatch(): () => void {
   const ask = () => { if (document.visibilityState === 'visible') void refreshActiveChats(); };
-  void refreshActiveChats();
   document.addEventListener('visibilitychange', ask);
-  return () => document.removeEventListener('visibilitychange', ask);
+  const timer: ReturnType<typeof setInterval> = setInterval(() => { if (hostTurnEvents === false) ask(); }, FALLBACK_ACTIVE_POLL_MS);
+  /* Node runs this store in the tests: a timer that holds the process open would stall them. */
+  const unref = (timer as unknown as { unref?: () => void }).unref;
+  if (typeof unref === 'function') unref.call(timer);
+  return () => { document.removeEventListener('visibilitychange', ask); clearInterval(timer); };
 }
 export function loopChatIds(): string[] { return loopScheduler.ids(); }
 
@@ -2738,11 +2759,9 @@ async function resumeSessions() {
  * going away is asked about too: if its turn ended meanwhile, the host still holds the end of it and shows it whole; if not, nothing changes.
  */
 async function takeOverTurns() {
-  let running: { chatId: string }[] = [];
-  try { running = (await api.get<{ turns: { chatId: string }[] }>('/api/chat/active')).turns; } catch { /* an older host, or none reachable: nothing to take over */ }
-  const live = new Set(running.map(t => t.chatId));
-  hostTurns.clear();
-  for (const id of live) hostTurns.add(id);
+  // One read for both jobs: the chats to take over here, and the set every view draws from (set inside `refreshActiveChats`).
+  const running = await refreshActiveChats();
+  const live = new Set(running.map(t => t.chatId).filter((id): id is string => !!id));
   for (const id of live) if (state.sessions.some(s => s.id === id) && !liveTurns.has(id)) void sendMessage('', { reattach: id });
   // Cut-off replies of chats with no turn running: the most recent few, asked once each.
   const cut = state.sessions.filter(s => !live.has(s.id) && !liveTurns.has(s.id)).slice().sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).slice(0, 12).flatMap(s => {
