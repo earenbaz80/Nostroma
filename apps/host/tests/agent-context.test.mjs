@@ -138,9 +138,32 @@ test('a chat the model server refused once is not stuck: the next message compac
   assert.match(answerOf(small), /three/);
   const again = await send('SCRIPT:echo four please');
   assert.equal(again.at(-1).type, 'done');
+  // The recovery may ask again more than once while it puts the message back; every refusal must be a prompt that is
+  // over the window, never a fitted one.
   const refused = worker.requests.filter(r => r.refused);
-  assert.equal(refused.length, 1, `only the first, too large, prompt was refused: ${refused.map(r => r.refused).join(', ')}`);
+  assert.ok(refused.length >= 1, 'the too-large prompt was refused');
+  assert.ok(refused.every(r => r.refused > 32768 - 64), `only over-full prompts were refused: ${refused.map(r => r.refused).join(', ')}`);
   assert.ok(worker.requests.filter(r => r.summary).every(r => Math.round(r.promptChars / 3) < 32768 - 64), 'every summary request fitted the window');
+});
+
+test('a reply that overruns the limit does not make the next message vanish: the recovery puts the message back', { skip }, async (t) => {
+  // A model server that ignores max_completion_tokens (a proxy in front of the engine, or a buggy one) can answer with
+  // more than the window has room for. The next message then overflows, and the Harness's overflow recovery compacts
+  // every node but its own runtime context, so the message it was asked to answer is gone. The context plugin must put
+  // it back, or the model answers its summary and the person sees a wrong answer instead of their message.
+  const { worker, send } = await rig(t, { noCount: true });
+  assert.equal((await send(`SCRIPT:echo one ${dense.repeat(300)}`)).at(-1).type, 'done');
+  const huge = await send(`SCRIPT:big two ${dense.repeat(7000)}`);
+  assert.equal(huge.at(-1).type, 'done', 'the overrunning reply was accepted: ' + JSON.stringify(huge.at(-1)).slice(0, 200));
+  const small = await send('SCRIPT:echo three please');
+  assert.equal(small.at(-1).type, 'done', JSON.stringify(small.at(-1)).slice(0, 300));
+  assert.match(answerOf(small), /three/, 'the message was answered, not replaced by a greeting');
+  // A request can be refused only when it is over the window: the recovery may try a few times, and a message
+  // that never fits ends with a context error rather than an answer.
+  const refused = worker.requests.filter(r => r.refused);
+  assert.ok(refused.length >= 1, 'the over-full requests were refused');
+  assert.ok(refused.every(r => Math.round(r.promptChars / 3) > 32768 - 64), 'only an over-full prompt was refused');
+  assert.ok(worker.requests.some(r => r.summary), 'the history was summarised');
 });
 
 // ------------------------------------------------------------------------------------------------ the message is checked before it is sent
