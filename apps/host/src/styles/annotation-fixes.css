@@ -141,6 +141,8 @@ html[data-motion='reduced'] .tunnel-automatic .tunnel-stage__symbol .st-icon, ht
 .st-composer__bar > .spacer, .chatsplit[data-preview='true'] .st-composer__bar > .spacer { display: block; flex: 1; min-width: 0; }
 /* Stop and Send are the same height: Stop (secondary) was 38px and Send (primary) 32px, so the whole message box moved 5px every time a reply started or ended. */
 .st-composer__bar > .st-btn:not(.st-btn--icon) { height: 32px; min-height: 32px; box-sizing: border-box; }
+/* Send carries no word: the arrow is enough in a chat. It stays the primary button and keeps the square size. */
+.st-composer__bar > .composer__send { width: 32px; min-width: 32px; padding-inline: 0; }
 .composer-mic { display: grid; place-items: center; flex: none; width: 32px; height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--ns-ink-muted); cursor: pointer; }
 .composer-mic:hover, .composer-mic[aria-pressed='true'] { color: var(--ns-accent-text); background: var(--ns-surface-2); }
 .composer-mode { max-width: 170px; }
