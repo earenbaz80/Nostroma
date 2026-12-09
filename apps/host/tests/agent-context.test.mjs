@@ -77,7 +77,6 @@ function guardRig() {
     adapters: new Map([['nostroma-local', { adapter }]]),
     stream: async function* () {},
     prepareCall: async () => {},
-    modelOf: () => ({ contextWindow: 32768 }),
   };
   const meter = { measure: () => ({ totalTokens: 0, surfaceTokens: 0, nodes: [] }) };
   applyContextPlugin({
@@ -108,14 +107,11 @@ test('the retry guard asks for 256 tokens of answer room, not the whole requeste
   assert.equal(rig.seen[0].messages.at(-1).content[0].text, 'where is it?', 'the person\'s message is back');
 
   // The same guard still stops a prompt that leaves less than 256 tokens (plus the window slack) to answer.
-  const full = guardRig();
-  full.prompt('guard-full');
-  await full.llm.prepareCall({ provider: 'nostroma-local', model: 'm' });
   await assert.rejects(
-    async () => full.adapter.streamWithSnapshot({ ...options, sessionId: 'guard-full', messages: [{ role: 'system', content: [{ type: 'text', text: 's'.repeat(126000) }] }] }, {}),
+    async () => rig.adapter.streamWithSnapshot({ ...options, messages: [{ role: 'system', content: [{ type: 'text', text: 's'.repeat(126000) }] }] }, {}),
     (error) => error.code === 'CONTEXT_WINDOW_EXCEEDED',
   );
-  assert.equal(full.seen.length, 0, 'a request with no room for a short answer is not sent');
+  assert.equal(rig.seen.length, 1, 'a request with no room for a short answer is not sent');
 });
 
 test('a summary request is split into pieces that fit, each message whole when it can be, a huge one cut in the middle', () => {
@@ -201,6 +197,23 @@ test('a chat the model server refused once is not stuck: the next message compac
   const summaries = worker.requests.filter(r => r.summary);
   assert.ok(summaries.some(r => r.raw.includes('SCRIPT:echo two')), 'the huge message stays in the history and is summarised for later turns');
   assert.ok(summaries.every(r => Math.round(r.promptChars / 3) < 32768 - 64), 'every summary request fitted the window');
+});
+
+test('a near-full prompt that leaves about 2,000 tokens is answered, not blocked by the retry guard', { skip }, async (t) => {
+  // The engine cannot count the message before it is sent (noCount), so a near-full one is refused once and the
+  // Harness compacts. On the retry the guard must keep only a short answer's room: this prompt leaves about 2,000
+  // tokens, and the answer budget is larger than the room, so the old guard (the whole maxTokens) would have thrown.
+  const { worker, send } = await rig(t, { noCount: true });
+  const near = await send(`SCRIPT:echo near ${dense.repeat(6450)}`);
+  assert.equal(near.at(-1).type, 'done', JSON.stringify(near.at(-1)).slice(0, 300));
+  assert.match(answerOf(near), /near/, 'the engine answered the restored message');
+  const refused = worker.requests.find(r => r.refused && r.raw.includes('SCRIPT:echo near'));
+  assert.ok(refused, 'the first send was over the window and left its recovery to the compaction');
+  const answered = worker.requests.filter(r => !r.summary && !r.refused && r.toolNames.length && r.directive === 'echo' && r.raw.includes('SCRIPT:echo near')).at(-1);
+  assert.ok(answered, 'the restored message was sent again');
+  const room = 32768 - Math.round(answered.promptChars / 3);
+  assert.ok(room > 1700 && room < 2200, `the answered prompt left ${room} tokens, not about 2,000`);
+  assert.ok(Number(answered.params.max_completion_tokens) > room - 256, 'the whole requested answer budget would not fit; only the 256-token guard allows it');
 });
 
 test('a reply that overruns the limit does not make the next message vanish: the recovery puts the message back', { skip }, async (t) => {
