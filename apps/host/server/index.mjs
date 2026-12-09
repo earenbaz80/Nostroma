@@ -254,6 +254,8 @@ const agent = createAgentBridge({
   engineProgress: instanceId => engineProgressMark(native.readyInstances().find(i => i.id === instanceId)),
   onPlan: (chatId, event, plan) => hub.send('plan', { chatId, event, plan }),
   onQueue: (chatId, queue) => hub.send('queue', { chatId, queue }),
+  // Which chats are answering, and when one stops, for every other window's rail, board and start screen.
+  onTurn: (chatId, state) => hub.send('turn', { chatId, state }),
   dataDir: store.DATA_DIR,
   componentsDir: componentsDirectory(),
   // The installer ships the Harness next to the host (<install>/host/server -> <install>/harness).
