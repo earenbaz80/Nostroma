@@ -119,7 +119,7 @@ test('every sentence the general audit can say has a key in every catalog (#4803
   const english = Object.values(await read('fix-en'));
   for (const key of AUDIT_KEYS) assert.ok(english.includes(key), `fix-en has no key for: ${key}`);
   // The route may only say what the list declares: a new sentence without a key fails here, not in a Spanish dialog.
-  const route = await readFile('server/index.mjs', 'utf8');
+  const route = await readFile('server/audit-route.mjs', 'utf8');
   const used = [...route.matchAll(/auditLine\(\s*'([^']+)'/g)].map(match => match[1]);
   assert.ok(used.length >= 10, 'the audit builds its lines through auditLine');
   assert.deepEqual(used.filter(key => !AUDIT_KEYS.includes(key)), []);
