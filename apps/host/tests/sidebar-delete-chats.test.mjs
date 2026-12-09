@@ -222,3 +222,80 @@ test('a chat that is answering draws no unread dot and says only its name, and g
   assert.equal(tile('Alfa').querySelector('.nav-chat-unread'), null, 'a chat with no news has no dot');
   assert.equal(tile('Alfa').getAttribute('aria-label'), 'Alfa', 'a chat with no news says only its name');
 });
+
+
+
+/* The model chip under the projects says what has the model busy: the chat's title when one chat is working, a count when
+
+   more than one. A turn another window runs is in the same list, and the chat in front of the person is not counted (it is
+
+   not away: its own screen shows the answer). */
+
+const chip = () => document.querySelector('.enginechip');
+
+const chipLine = () => chip()?.querySelector('.enginechip__sub')?.textContent.trim();
+
+
+
+test('the chip says "Working · {0}" for a turn the host reports, and "{0} chats working" for two', async () => {
+
+  __set({
+
+    rail: false,
+
+    activeSession: 's_a',
+
+    liveChats: 1,
+
+    sessions: [chat('s_b', 'Beta', 'G:/con-chats'), chat('s_a', 'Alfa', 'G:/con-chats'), chat('s_c', 'Gamma', 'G:/con-chats')],
+
+  });
+
+  globalThis.__sidebarTestLive = ['s_b'];
+
+  globalThis.__sidebarTestUnread = [];
+
+  await flush(async () => { root_.render(element()); });
+
+
+
+  assert.ok(chip(), 'the sidebar draws the model chip');
+
+  assert.equal(chipLine(), 'Working · Beta', 'one chat is answering, so the chip names it');
+
+  assert.ok((chip().getAttribute('title') ?? '').includes('Working · Beta'), 'the tooltip names it too: ' + chip().getAttribute('title'));
+
+
+
+  __set({ liveChats: 2 });
+
+  globalThis.__sidebarTestLive = ['s_b', 's_c'];
+
+  await flush(async () => { root_.render(element()); });
+
+  assert.equal(chipLine(), '2 chats working', 'two chats answering are counted, not named');
+
+
+
+  // Two chats answering, but one of them is the one on screen: only the other is away, so it is named.
+
+  __set({ activeSession: 's_b' });
+
+  await flush(async () => { root_.render(element()); });
+
+  assert.equal(chipLine(), 'Working · Gamma', 'the chat in front is not counted as away');
+
+
+
+  // The turns end: the chip goes back to what it says with the model idle (there is no model here, so the version line).
+
+  __set({ liveChats: 0, activeSession: 's_a' });
+
+  globalThis.__sidebarTestLive = [];
+
+  await flush(async () => { root_.render(element()); });
+
+  assert.equal(chipLine(), 'View model versions', 'with no turn the chip says nothing about chats');
+
+});
+
