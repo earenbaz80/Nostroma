@@ -52,7 +52,7 @@ Comments are for this document only; actual feed files must be strict JSON.
   "dsv41": {"packages": []}                 // optional: kept frozen for Nostroma 0.2.13 and earlier; this Nostroma does not read it
   "drafters": {"packages": [{               // optional: DFlash2 drafter files Nostroma hosts (one pinned file each, not an archive)
     "name": "qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack", "version": "1", "url": "qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack",
-    "size": 339694592, "sha256": "4df2e5ab...", "backends": ["metal"], "base": "incoai/Qwen3.8-Flash-Next-DFlash2@a22a1744", "licence": "Apache-2.0"}]}
+    "size": 339694592, "sha256": "0c0d563b...", "backends": ["metal"], "base": "incoai/Qwen3.8-Flash-Next-DFlash2@a22a1744", "licence": "Apache-2.0"}]}
 }
 ```
 
@@ -107,7 +107,7 @@ model keeps the MTP. Make the entry with `feed_tool.py pack-drafter PACK --out R
 `<name>.entry.json`) and pass the folder to `build-feed --drafters RELEASE/drafters`; upload the pack beside the feed in the same release. Older Controls ignore the member.
 
 The member holds two entries (one `pack-drafter` call each, both folders' `.entry.json` files in the same `--drafters` folder): `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` (339,694,592 bytes) with
-`--backends metal,cuda,hip`, and `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` (522,458,112 bytes, sha256 34ca17fe...) with `--backends sycl` for the Intel Arc engine, which reads only bf16
+`--backends metal,cuda,hip`, and `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` (522,458,112 bytes, sha256 4a187d5b...) with `--backends sycl` for the Intel Arc engine, which reads only bf16
 selector codebooks. Control asks the feed for the file name its table entry (`SET_DEFAULTS`) names and for its own backend, so no platform fetches the other's file.
 
 `url` is relative to the feed's own location (or an absolute `https://` address; a loopback `http://` is allowed so a local test

@@ -225,20 +225,22 @@ CONVERTED_NAME = "qwen3.8-flash-next-dflash2.q4_0-selq4.pack"
 CONVERTED_BYTES = 339694592
 CONVERTED_SHA256 = "4a42b98220ea7880664002c8edda1563aecbae754b762a2e2f31b2b91ee93ecd"
 _MARK_SELQ4 = b"selector codebooks: Q4_0 rows"      # text of an engine that reads such a pack (src/core/dflash2.cpp)
-# The tuned drafter (round 0216, DF-SHIP; phaseA-tests/round0215/RESULTS-DF2WS.md sections 15-20): the published weights, fine-tuned by Nostroma on the 4-bit targets' own
-# outputs and packed as the Q4_0 + Q4_0-selector pack (the same format and size as CONVERTED_NAME, so no engine change). +11.4% accepted drafts on UD-Q4_K_XL and UD-IQ4_XS-v31;
-# on Metal +4.5% / +3.4% output tokens per second against the stock pack at 0.5, greedy identity 120 of 120 per set, WITH --draft-conf 0.7 (at 0.5 it is a wash, and the
-# stock pack is 5% worse at 0.7: the setting belongs to the pack). It is a file Nostroma hosts (the repository publishes only the bf16 file).
+# The tuned drafter (rebuilt on this PC on 2026-12-10: the round-0216 bytes are in no release and on no machine, so 3,000 steps were run again, 9,000 passages
+# drawn from 88,011 rows of Nostroma's own text with IQ3_S as the target (the twelfth chunk held out), from the published stock weights; packed as the Q4_0 +
+# Q4_0-selector pack, the same format and size as CONVERTED_NAME, so no engine change). A/B in the engine, greedy, --spec 6 --draft-conf 0.35, stock and tuned packs interleaved on 1,998-token passages: +6.0% / +7.2% output tokens per
+# second on IQ3_S (repository docs), +5.9% / +6.2% on IQ3_XXS, +7.2% / +6.0% on IQ3_S text outside the training corpus; accepted drafts 38.2% -> 45.5% (IQ3_S docs),
+# 37.6% -> 46.1% (IQ3_XXS), 48.7% -> 58.6% (outside the corpus). Measured on CUDA (RTX 5060 Ti) only: the Metal and Arc confidences (BACKEND_CONF, SET_DEFAULTS)
+# were not re-measured with these bytes. It is a file Nostroma hosts (the repository publishes only the bf16 file).
 # Apache-2.0, modified by Nostroma: data/dflash2-tuned/ (LICENSE, NOTICE.md) ships with Nostroma and is copied beside the file when it is fetched.
 TUNED_NAME = "qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack"
 TUNED_BYTES = 339694592
-TUNED_SHA256 = "4df2e5ab2b47c064afbe662e16e4f06569877125c2d0e2123a4ac755266c664c"
+TUNED_SHA256 = "0c0d563b23172bc12b2a6cde1d9432cdc077bafe9a4a8b34096cc2707283f0e5"
 TUNED_GB = 0.34
 # The same tuned weights for an engine that reads only the bf16 selector codebooks (the SYCL 0.2.11 engine refuses the Q4_0-selector pack above): the Q4_0 pack of tools/dflash2_pack.py
 # --q4_0 (the tool reproduces the stock Arc pack cda40d62... exactly from the stock weights). Its own name, size and SHA-256; the feed lists it for ["sycl"] only.
 TUNED_BF16_NAME = "qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack"
 TUNED_BF16_BYTES = 522458112
-TUNED_BF16_SHA256 = "34ca17fee701ff088b6069acc35a26661d237953f5d114be0a3f7dae3ec5cda9"
+TUNED_BF16_SHA256 = "4a187d5b37a2d606b4ccbe74c1938389704a5ac7805918ae8f5859dffb4afb56"
 TUNED_BF16_GB = 0.52
 #: Where it is hosted (owner 11-06, recommendation of the coordinator): a GitHub release asset of earenbaz80/Nostroma, listed in the signed feed (nostroma-feed.json, feed key 5d1bc23a) as a
 #: `drafters` entry (packaging/feed_tool.py pack-drafter, build-feed --drafters), so the app gets the feed's signature, offline handling and updates the same way as engine packages.
