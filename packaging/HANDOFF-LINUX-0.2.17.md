@@ -222,7 +222,7 @@ the member out makes it fall back to the stock pack without a word.
 ## Not in this hand-off
 
 - The two DFlash2 drafter packs (`tools/dflash2_pack.py`, then `feed_tool.py pack-drafter`).
-- `RELEASE/upload/` exists with 17 assets, including `install.sh`, `install.ps1`, `install-manifest.txt` and
+- `RELEASE/upload/` exists with 18 assets, including `install.sh`, `install.ps1`, `install-manifest.txt` and
   `SHA256SUMS.txt`. These 12 are still missing: the 11 engines in the table above and the Linux ARM64 Control
   (`nostroma-control-0.1.62-linux-aarch64.tar.gz`). 0.2.17 does not carry the five `dsv41` packages: the last published
   feed has no `dsv41` member, so there is nothing to copy.

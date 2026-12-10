@@ -84,7 +84,7 @@ there is nothing to copy. They were for Nostroma 0.2.13 and earlier.
 
 ## What this release contains
 
-`RELEASE/upload/` holds 17 files: the two installers, the two Control packages, the two Windows CUDA engines, the two
+`RELEASE/upload/` holds 18 files: the two installers, the two Control packages, the two Windows CUDA engines, the two
 drafters, the two feeds, `install.sh`, `install.ps1`, `install-manifest.txt` and `SHA256SUMS.txt`. The Linux ARM64
 Control and the other 11 engine packages are still missing. The CUDA 13 variant is separate and is not an upload asset.
 
@@ -114,5 +114,5 @@ Control and the other 11 engine packages are still missing. The CUDA 13 variant 
 ## Publishing
 
 No 0.2.17 file is published. The two private keys are outside this repository, in `nostroma-keys/`; do not add them to
-git. The tag `v0.2.17` names `9dd725c4`, and `RELEASE/upload/` holds 17 files with `SHA256SUMS.txt`. Publishing also
+git. The tag `v0.2.17` names `9dd725c4`, and `RELEASE/upload/` holds 18 files with `SHA256SUMS.txt`. Publishing also
 needs the 12 missing assets. See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
