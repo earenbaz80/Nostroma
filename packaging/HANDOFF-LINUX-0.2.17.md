@@ -1,8 +1,8 @@
 # Hand-off: the rest of 0.2.17 on Linux boxes
 
-This page is for the person who builds the 0.2.17 files that are still missing. They are the 11 engine packages, the two
-Linux Control packages and the Linux AppImage. Nothing here is published. Signing and uploading stay on the release PC
-(`RELEASE_CHECKLIST.md`).
+This page is for the person who builds the 0.2.17 files that are still missing. They are the 11 engine packages and the
+Linux ARM64 Control package. The Linux x86_64 Control and the AppImage are built. Nothing here is published. Signing
+and uploading stay on the release PC (`RELEASE_CHECKLIST.md`).
 
 The 11 engines do not all build on one Linux box. Eight build on Linux and three build on a Windows box. The table below
 says which box builds each one.
@@ -34,22 +34,22 @@ name a commit"). It must print no problem before any file of this release is sig
 
 ## What is already built
 
-The two Windows CUDA engine packages are built, signed and packed in `RELEASE/engine`. `10ce359c` touches only Python
-pins and feed code, so they stay:
+The two Windows CUDA engine packages are rebuilt from `9dd725c4` too, not kept as they were: `check_release_hygiene.py`
+fails while their build id names another commit. They are built, signed and packed in `RELEASE/engine`:
 
 | Engine package | Bytes | SHA-256 |
 | --- | --- | --- |
-| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` | 847,894,658 | `1d03cb54ac8fdd68639ce19c2757ad2497014eb74cc27c5898bc5b1429928831` |
-| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | 578,118,886 | `a148057cc3a6b9b1bf3410aef22e03c610f1859d63a70fc95236f16f02c009b1` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` | 847,894,658 | `18e86abbee5902a3a270bcefd1c5f4ec8c15f7a44bffc1cc0be8e01e3070a7b9` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | 578,118,951 | `5578476b1c5c89cde2c5876135ecff419f7edceed6f5a6e65cf921adfdbab349` |
 
-Both are signed, with build id `addfe9de7ae7+cuda12.9` and `addfe9de7ae7+cuda13.0`.
+Both are signed, with build id `9dd725c44760+cuda12.9` and `9dd725c44760+cuda13.0`.
 
 The Windows Control and the general Windows installer are rebuilt here from `9dd725c4`. The Control is
 `RELEASE/control/nostroma-control-0.1.62-windows-x86_64.zip`: 72,507,254 bytes, SHA-256
 `0474481568417fc816727ef0d906f10071b0241b66a36bbb366646fcb47e3250`, with `TUNED_SHA256 = 0c0d563b…` inside;
 `RELEASE/0.2.17/control` holds the same file. The general installer is
-`RELEASE/0.2.17/Nostroma-0.2.17-windows-x64-setup.exe`: 112,379,844 bytes, SHA-256
-`73e9e1036a9ca269aca0c18323135ba7ba6c47f07e32a9377a66c5d066ad8c90`, signed again with `--app-version 0.2.17`. If your
+`RELEASE/0.2.17/Nostroma-0.2.17-windows-x64-setup.exe`: 112,373,128 bytes, SHA-256
+`61dcb2e7a18cc356b0a4658222905e590968aa42ed1e7f97b86cb1fccf7e5880`, signed again with `--app-version 0.2.17`. If your
 copy still has the 72,499,229-byte Control or the 112,380,939-byte installer, rebuild it from `9dd725c4`. The CUDA 13
 variant still embeds the old Control; it is not an asset of this release, and it needs the same rebuild only if it is
 published.
@@ -64,8 +64,7 @@ published.
 | The same box with Intel oneAPI DPC++ 2026.1 and `patchelf` | the SYCL package (engine 8) |
 | DGX Spark or another arm64 Linux box, CUDA 13, glibc 2.39 | the aarch64 package (engine 3) |
 | Windows box with Visual Studio 2022 C++ tools, Python 3.10+ | the three Windows HIP packages (engines 9 to 11) |
-| Linux x86_64 (the same one) | the AppImage |
-| Linux x86_64 and Linux arm64, one box each | the two Control packages |
+| Linux x86_64 and Linux arm64, one box each | the Linux ARM64 Control package (the x86_64 one is built) |
 
 Each engine build needs a Python 3 venv with `requirements.txt` and `requirements-build.txt`. `ggml` comes from
 `third_party/nostroma-ggml`; nothing is downloaded.
@@ -136,6 +135,12 @@ folder, check it, sign it and pack it with the same two `feed_tool.py` commands.
 Control is 0.1.62, not 0.2.17. Build each package on its own OS: `stage-control.py` packs the terminal bundle for the host
 platform.
 
+The Linux x86_64 package is built from `9dd725c4`: `RELEASE/control/nostroma-control-0.1.62-linux-x86_64.tar.gz`,
+97,570,987 bytes, SHA-256 `9558367f7d3bafcfbb0bcbce87192baba7b6745ea2f2015f40a54e3255978af9`. `stage-control.py --check`
+ran (`nostroma 0.2.17`, `installer ok: 22 models, 6 families`), the archive holds `bin/nostroma`, and
+`check_control_pins.py` reports both pins PASS. The arm64 package is still to build on an arm64 box: qemu-user on
+x86_64 does not get past `package_terminal.py`'s own check ("linux-aarch64 must be built on linux-aarch64").
+
 ```sh
 # on Linux x86_64
 python3 apps/desktop/scripts/stage-control.py            # builds the bundle into src-tauri/resources/control
@@ -155,7 +160,10 @@ package in the wrong format out of `install-manifest.txt` and says so.
 
 ## The AppImage
 
-The AppImage carries no engine, like the Windows installers.
+The AppImage carries no engine, like the Windows installers. It is built from `9dd725c4`:
+`RELEASE/0.2.17/Nostroma-0.2.17-linux-x86_64.AppImage`, 241,183,224 bytes, SHA-256
+`c5220f5ddd2e10ea8b62fec44b6d55634dac2bf7ba5dfbddf4c293227f925292`, signed with `--app-version 0.2.17` and in the
+app JSON. It was not started (WSL has no display or FUSE).
 
 ```sh
 cd apps/desktop
@@ -186,8 +194,8 @@ checks the `.sig` against the public key before it writes the entry.
 | --- | --- |
 | `cuda13`, Linux x86_64 and arm64 | NVIDIA `580.65` (`docs/INSTALL.md` says 580 or newer; the packages declare 580.65) |
 | `cuda12`, Linux x86_64 | NVIDIA `575.51` |
-| `cuda12`, Windows (already built) | NVIDIA `576.02` |
-| `cuda13`, Windows (already built) | NVIDIA `580.65` |
+| `cuda12`, Windows (built from `9dd725c4`) | NVIDIA `576.02` |
+| `cuda13`, Windows (built from `9dd725c4`) | NVIDIA `580.65` |
 | every `hip` package | no number in the package: the AMD graphics driver, plus the kernel `amdgpu` module on Linux |
 | `sycl` | no number in the package: the Intel graphics driver, `libze1` and `intel-opencl-icd` on the PC |
 
