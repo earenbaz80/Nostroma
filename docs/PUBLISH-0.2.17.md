@@ -48,8 +48,11 @@ Before the feed is built:
 - Rebuild the three Control packages (Windows x86_64, Linux x86_64, Linux aarch64) from a commit that has the new pins
   and the feed work (`10ce359c` and `9dd725c4`). The fixed build commit in `HANDOFF-LINUX-0.2.17.md` is `9dd725c4`:
   `addfe9de` is earlier and has the old pins. The tag `v0.2.17` must name the commit the Control is built from.
-- The general Windows installer here is already rebuilt from `9dd725c4` and signed again (112,379,844 bytes,
-  `73e9e103…`). If your copy still has the 112,380,939-byte installer, rebuild it and sign it with
+  Windows and Linux x86_64 are done: the Linux x86_64 package is
+  `RELEASE/control/nostroma-control-0.1.62-linux-x86_64.tar.gz`, 97,570,987 bytes, `9558367f…`. Linux aarch64 still
+  needs an arm64 box.
+- The general Windows installer here is already rebuilt from `9dd725c4` and signed again (112,373,128 bytes,
+  `61dcb2e7…`). If your copy still has the 112,380,939-byte installer, rebuild it and sign it with
   `npx tauri signer sign -f <tauri-updater.key> --app-version 0.2.17 <installer>`. The CUDA 13 variant is not an asset
   of this release; it still carries the old Control, so rebuild it only if it is published.
 - If `RELEASE/control` still holds the 72,499,229-byte Windows package, replace it with the new build.
@@ -68,6 +71,10 @@ Both must print PASS for `TUNED_SHA256 = 0c0d563b…` and `TUNED_BF16_SHA256 = 4
 ## 2. Build both feeds
 
 Do not start this until the Control check in section 1 passes.
+
+Both feeds are built in `RELEASE`: `nostroma-feed.json` (sequence 2, two engines, two Control packages, app, two
+drafters) and `nostroma-feed-linux-aarch64.json` (sequence 2, two drafters; its engine and Control are not built yet).
+Both passed `check_published_drafters.py` against a local HTTP server. The commands below rebuild them.
 
 The key is outside the repo (on the release PC: `G:/Proyectos AI/nostroma-keys/feed-key.json`).
 

@@ -1,7 +1,7 @@
 # Nostroma 0.2.17
 
-The general Windows installer is rebuilt with the new drafter pins and signed; the CUDA 13 variant and the two Windows
-CUDA engine packages are built and signed locally. No 0.2.17 asset is published.
+The general Windows installer and the Linux AppImage are rebuilt with the new drafter pins and signed; the CUDA 13
+variant and the two Windows CUDA engine packages are built and signed locally. No 0.2.17 asset is published.
 
 The app and Terminal are 0.2.17. Control and the engines are 0.1.62. The release covers Windows x86_64, Linux x86_64,
 Linux ARM64 for Control and the engine, the AMD and Intel Arc engines, and the two DFlash2 drafter packs. macOS is not
@@ -11,12 +11,13 @@ part of it.
 
 | Installer | Bytes | SHA-256 | Signature SHA-256 |
 | --- | --- | --- | --- |
-| `Nostroma-0.2.17-windows-x64-setup.exe` | 112,379,844 | `73e9e1036a9ca269aca0c18323135ba7ba6c47f07e32a9377a66c5d066ad8c90` | `0cb833b29d7f0b3c87d1269b89bedc26d98be8991d1172ecf38cca7ae6d0c4f3` |
+| `Nostroma-0.2.17-windows-x64-setup.exe` | 112,373,128 | `61dcb2e7a18cc356b0a4658222905e590968aa42ed1e7f97b86cb1fccf7e5880` | `e694f73ab9fa8eb368c22590fcefe69f1cd5c07a83f18245936d5af951ab030c` |
 | `Nostroma-0.2.17-windows-x64-cuda13-setup.exe` | 656,928,826 | `475455704e1f54db715e3a6816fa565e2777965c5576184e67ff67ff85e3f0e0` | `073bfcc3b135f3a98f1c3e4838069d48d9f139e7a1f9218e320f24bbb1c30be5` |
+| `Nostroma-0.2.17-linux-x86_64.AppImage` | 241,183,224 | `c5220f5ddd2e10ea8b62fec44b6d55634dac2bf7ba5dfbddf4c293227f925292` | `678514e4645844afd22ac10eac98f93d225883564c95846bd90c189863f437a3` |
 
-The general installer carries the app and Control, without an engine. The CUDA 13 variant carries engine 0.1.62 with
-its own `nostroma-vision.exe`. Both signatures were verified with `feed_tool.py set-app-platform`. No speed or
-quality measurement is published for 0.2.17.
+The general installer and the AppImage carry the app and Control, without an engine. The CUDA 13 variant carries
+engine 0.1.62 with its own `nostroma-vision.exe`. All three signatures were verified with `feed_tool.py
+set-app-platform`. No speed or quality measurement is published for 0.2.17.
 
 The CUDA 13 installer was installed end to end on the Windows PC with the RTX 5060 Ti. 7-Zip shows all six files in
 its `engine-bundle` match the signed package byte for byte, including `nostroma-vision.exe`
@@ -47,12 +48,12 @@ The two Windows CUDA engine packages are built, signed and in `RELEASE/engine`:
 
 | Engine package | Bytes | SHA-256 | Build id | Architectures |
 | --- | --- | --- | --- | --- |
-| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` | 847,894,658 | `1d03cb54ac8fdd68639ce19c2757ad2497014eb74cc27c5898bc5b1429928831` | `addfe9de7ae7+cuda12.9` | `sm_60`, `sm_61`, `sm_70`, `sm_75`, `sm_80`, `sm_86`, `sm_89` |
-| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | 578,118,886 | `a148057cc3a6b9b1bf3410aef22e03c610f1859d63a70fc95236f16f02c009b1` | `addfe9de7ae7+cuda13.0` | `sm_75`, `sm_86`, `sm_89`, `sm_120` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` | 847,894,658 | `18e86abbee5902a3a270bcefd1c5f4ec8c15f7a44bffc1cc0be8e01e3070a7b9` | `9dd725c44760+cuda12.9` | `sm_60`, `sm_61`, `sm_70`, `sm_75`, `sm_80`, `sm_86`, `sm_89` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | 578,118,951 | `5578476b1c5c89cde2c5876135ecff419f7edceed6f5a6e65cf921adfdbab349` | `9dd725c44760+cuda13.0` | `sm_75`, `sm_86`, `sm_89`, `sm_120` |
 
 Each `.tar.gz` has its `.entry.json` next to it. `package_engine.py --verify`, `binary_deps.py` and the Ed25519
 signature check pass for both. The CUDA 13 package carries its own image reader, `nostroma-vision.exe`, built from
-commit `addfe9de7ae7` for `sm_75`, `sm_86`, `sm_89` and `sm_120`. Both packages start on Windows with no model
+commit `9dd725c4` for `sm_75`, `sm_86`, `sm_89` and `sm_120`. Both packages start on Windows with no model
 loaded: `nostroma.exe --version` prints `nostroma 0.1.62` and `--help` prints the usage, each with exit 0, and the two
 picture readers also start and answer (RTX 5060 Ti, driver 621.47; this did not run a GPU kernel).
 
@@ -76,11 +77,11 @@ These files are not built for the release and are not in a publishable upload fo
 | `nostroma-engine-0.1.62-windows-x86_64-hip-rdna2.tar.gz` | not built |
 | `nostroma-engine-0.1.62-windows-x86_64-hip-rdna3.tar.gz` | not built |
 | `nostroma-engine-0.1.62-windows-x86_64-hip-rx9070.tar.gz` | not built |
-| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` | not built |
-| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` | not built |
-| `nostroma-feed.json` and `.sig` | not built |
-| `nostroma-feed-linux-aarch64.json` and `.sig` | not built |
-| `install-manifest.txt` | not built |
+| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` | built: 339,694,592 bytes, SHA-256 `0c0d563b…` |
+| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` | built: 522,458,112 bytes, SHA-256 `4a187d5b…` |
+| `nostroma-feed.json` and `.sig` | built: sequence 2, 2 engines, 2 Control packages, app, 2 drafters |
+| `nostroma-feed-linux-aarch64.json` and `.sig` | built: sequence 2, 2 drafters |
+| `install-manifest.txt` | built: linux-x86_64 and windows-x86_64 Control |
 | `install.sh` | not built |
 | `install.ps1` | not built |
 | `SHA256SUMS.txt` | not built |
@@ -89,7 +90,7 @@ A local test folder, `RELEASE/upload-0.2.17-test/`, already holds the support fi
 `nostroma-feed.json` with its `.sig`, `install-manifest.txt`, `install.sh`, `install.ps1` and `SHA256SUMS.txt`, next to
 the general installer, the new Windows Control and the two Windows CUDA engines. The test feed has `sequence 999999`
 and the real key's signature, so the engines accept it. It exists to test the feed and the flat folder layout. Nothing
-in that folder is published, and the rows above stay "not built" because no file of a real 0.2.17 upload exists.
+in that folder is published. The files the table marks as built are in `RELEASE`, not in an upload folder.
 
 The five frozen `dsv41` packages are carried from the previous release, not rebuilt:
 
