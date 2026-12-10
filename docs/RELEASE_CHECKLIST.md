@@ -116,7 +116,8 @@ The five frozen `dsv41` packages are carried from the previous release, not rebu
    and `install-manifest.txt` into one upload folder. Run `packaging/check_assets.py` and `packaging/sha256sums.py`.
    Upload as a draft, then download it again and verify `SHA256SUMS.txt`.
 8. **Publish as Latest.** 0.2.17 is the release that resolves the plain `latest/download` addresses. Upload the feed
-   and its signature last, then publish it as the latest release.
+   and its signature last, then publish it as the latest release. The two drafter packs, the two feeds, the sequence
+   and the HTTPS check are in [PUBLISH-0.2.17.md](PUBLISH-0.2.17.md).
 
 ## What remains
 
