@@ -18,6 +18,13 @@ The general installer carries the app and Control, without an engine. The CUDA 1
 its own `nostroma-vision.exe`. Both signatures were verified with `feed_tool.py set-app-platform`. No speed or
 quality measurement is published for 0.2.17.
 
+The CUDA 13 installer was installed end to end on the Windows PC with the RTX 5060 Ti. 7-Zip shows all six files in
+its `engine-bundle` match the signed package byte for byte, including `nostroma-vision.exe`
+(`51951f42aaca9c7a9123ce0ceb6bb6fee11106325913587797ba753b7e132872`). The silent install (`/S`) to
+`%LOCALAPPDATA%\Programs\Nostroma` exits 0, and the first start unpacks that engine into the component store
+(`engine-component.json` `6d1399edb0486360b1dd7de205d9c95b4e7e9e7534d5afd8add933572073a541`, six files) and opens
+the app window. No model was loaded.
+
 The Windows Control package is also built and verified: `nostroma-control-0.1.62-windows-x86_64.zip`, 72,506,815
 bytes, SHA-256 `82131b509658aebc75701b06887575fe66f8df2a2d6e9447553ce618a13b44eb`.
 
