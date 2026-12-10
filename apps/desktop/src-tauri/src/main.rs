@@ -40,6 +40,8 @@ use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 mod updater;
 mod desktoplog;
+// Windows and macOS hook renderer failures; Linux has no such hook, but the decisions are tested everywhere.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 mod recovery;
 mod shell;
 // Plain std, built on every platform so its decisions are tested everywhere; only the Linux window process uses it.
@@ -997,10 +999,10 @@ fn open_window(app: &tauri::App, port: u16, shell_token: &str) -> Result<(), Box
         window.on_webview_event(move |event| {
             if let tauri::WebviewEvent::DragDrop(drag) = event {
                 match drag {
-                    tauri::DragDropEvent::Enter { .. } => { let _ = target.eval(&drag_script("enter")); }
-                    tauri::DragDropEvent::Leave => { let _ = target.eval(&drag_script("leave")); }
+                    tauri::DragDropEvent::Enter { .. } => { let _ = target.eval(drag_script("enter")); }
+                    tauri::DragDropEvent::Leave => { let _ = target.eval(drag_script("leave")); }
                     tauri::DragDropEvent::Drop { paths, .. } => {
-                        let _ = target.eval(&drag_script("leave"));
+                        let _ = target.eval(drag_script("leave"));
                         let paths: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
                         hand_over_drop(target.clone(), port, token.clone(), paths);
                     }
@@ -1127,7 +1129,7 @@ fn hook_linux_drops(window: &tauri::WebviewWindow, port: u16, token: &str) {
                 if list.is_empty() { return; }
                 *paths.borrow_mut() = list;
                 generation.set(generation.get() + 1);
-                if !hovering.replace(true) { let _ = target.eval(&drag_script("enter")); }
+                if !hovering.replace(true) { let _ = target.eval(drag_script("enter")); }
             });
         }
         {
@@ -1149,7 +1151,7 @@ fn hook_linux_drops(window: &tauri::WebviewWindow, port: u16, token: &str) {
                 if list.is_empty() { return false; }   // not a file: the page deals with it
                 hovering.set(false);
                 ctx.drop_finish(true, time);
-                let _ = target.eval(&drag_script("leave"));
+                let _ = target.eval(drag_script("leave"));
                 hand_over_drop(target.clone(), port, token.clone(), list);
                 true
             });
@@ -1163,7 +1165,7 @@ fn hook_linux_drops(window: &tauri::WebviewWindow, port: u16, token: &str) {
                 if hovering.get() && !paths.borrow().is_empty() && pointer_buttons_up(widget) {
                     let list = std::mem::take(&mut *paths.borrow_mut());
                     hovering.set(false);
-                    let _ = target.eval(&drag_script("leave"));
+                    let _ = target.eval(drag_script("leave"));
                     hand_over_drop(target.clone(), port, token.clone(), list);
                 }
             });
@@ -1175,7 +1177,7 @@ fn hook_linux_drops(window: &tauri::WebviewWindow, port: u16, token: &str) {
             gtk::glib::idle_add_local_once(move || {
                 if generation.get() == seen && hovering.replace(false) {
                     paths.borrow_mut().clear();
-                    let _ = target.eval(&drag_script("leave"));
+                    let _ = target.eval(drag_script("leave"));
                 }
             });
         });
@@ -1222,7 +1224,7 @@ fn hand_over_drop(window: tauri::WebviewWindow, port: u16, token: String, paths:
             Err(e) => { eprintln!("[nostroma] the dropped files could not be handed to the host: {e}"); None }
         };
         let json = files.map(|f| f.to_string()).unwrap_or_else(|| "[]".to_string());
-        let _ = window.eval(&drop_script(&json));
+        let _ = window.eval(drop_script(&json));
     });
 }
 
