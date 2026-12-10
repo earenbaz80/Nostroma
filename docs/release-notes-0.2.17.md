@@ -1,6 +1,7 @@
 # Nostroma 0.2.17: the full platform release
 
-These notes describe the planned 0.2.17 release. **No 0.2.17 asset is built, signed or published yet.**
+These notes describe the planned 0.2.17 release. The general Windows installer and the CUDA 13 variant are built
+and signed. No 0.2.17 asset is published yet.
 
 The app and the Terminal are 0.2.17. Control and the engine packages are 0.1.62. 0.2.17 extends 0.2.16 from
 Windows on NVIDIA to Windows and Linux, with Linux ARM64 for Control and the engine. It also adds the AMD (HIP) and
@@ -10,8 +11,8 @@ Intel Arc (SYCL) engines and the two DFlash2 drafter packs.
 
 - **More systems are covered.** The release adds the Linux x86_64 app and Control package, the Linux ARM64 Control
   package and engine, the AMD and Intel Arc engines, and the two drafter packs.
-- **The app installers still carry no engine.** The app downloads the engine for the card on first start, or installs
-  a file the user already has.
+- **The general app installers still carry no engine.** The app downloads the engine for the card on first start, or
+  installs a file the user already has. The separate CUDA 13 variant carries the engine for NVIDIA cards.
 - **The app is only for Windows x86_64 and Linux x86_64.** Linux ARM64 gets Control and the engine, not the app.
 - **The app and Terminal move to 0.2.17.** Control and the engines stay at 0.1.62. The version numbers differ on
   purpose.
@@ -26,20 +27,28 @@ Intel Arc (SYCL) engines and the two DFlash2 drafter packs.
 
 macOS and Metal are not part of this release.
 
-## What was measured
+## What was built and signed
 
-Nothing for 0.2.17. No 0.2.17 installer, Control package, engine package or drafter pack has been built or run.
-There is no size, SHA-256, signature or speed number for them yet.
+Two Windows installers are built and signed locally. They are not in an upload folder.
 
-The 0.2.16 measurements stay with the [0.2.16 notes](release-notes-0.2.16.md). They do not describe 0.2.17.
+| Installer | Bytes | SHA-256 | Signature SHA-256 |
+| --- | --- | --- | --- |
+| `Nostroma-0.2.17-windows-x64-setup.exe` | 112,380,939 | `887e6742ef58eccab9bca2bec8cb0f500f855ff7d19b0b35bd1eae78ac549d7d` | `5b4a2d1edad6406c4f83492197d4e26055a0d9f9534f4d493e5052a3f6174151` |
+| `Nostroma-0.2.17-windows-x64-cuda13-setup.exe` | 656,924,894 | `dea9800721cf9543db14515fa033c39a54205190976fd3035280817a2331c40b` | `13ee3be967fa72e307dfa684ec3c4b4deec2c37a63be76031c7a20d67b1b837b` |
+
+The general installer carries the app and Control, without an engine. The CUDA 13 variant carries engine 0.1.62 for
+Windows x86_64. Both signatures were verified against the key in `tauri.conf.json` with `feed_tool.py
+set-app-platform`.
+
+No speed, quality or first-token number is measured for 0.2.17. The 0.2.16 measurements stay with the
+[0.2.16 notes](release-notes-0.2.16.md). They do not describe 0.2.17.
 
 ## What is not built yet
 
-None of these files is in an upload folder:
+The rest of the release is not built and is not in an upload folder:
 
 | Asset | Status |
 | --- | --- |
-| `Nostroma-0.2.17-windows-x64-setup.exe` and `.sig` | not built |
 | `Nostroma-0.2.17-linux-x86_64.AppImage` and `.sig` | not built |
 | `nostroma-control-0.1.62-windows-x86_64.zip` | not built |
 | `nostroma-control-0.1.62-linux-x86_64.tar.gz` | not built |
@@ -77,21 +86,22 @@ The five frozen `dsv41` packages are carried from the previous release, not rebu
 ## What this release contains
 
 The release is the app and Terminal 0.2.17, Control and the engines at 0.1.62, the five frozen `dsv41` packages at
-0.1.59, the two DFlash2 drafter packs, and the feed. The table and the list above are the complete asset set.
+0.1.59, the two DFlash2 drafter packs, and the feed. The general Windows installer is one of its assets. The CUDA 13
+variant is built separately and is not an upload asset.
 
 When `RELEASE/upload/` exists, `python tools/release_page.py --write` writes the file table here from
 `SHA256SUMS.txt` and the signed feed. Until then, this section has no files to list.
 
 ## Updating and signing
 
-Do not give a user a 0.2.17 file name yet. Nothing exists at that name.
+No 0.2.17 file is published. The two local installers are not downloadable.
 
 The two private keys are on the release PC, outside this repository: `feed-key.json` and `tauri-updater.key` in
 `nostroma-keys/`. Do not add them to git.
 
-A release is signable only after these exist:
+The release can be published only after these exist:
 
-- every asset above, built and checked on its target;
+- the Linux installer, the Control packages, the remaining engine packages, the drafters, the feeds and the support files;
 - a fixed build commit and the `v0.2.17` tag;
 - the next feed `sequence`, higher than the published one;
 - this notes page with its file table filled from `SHA256SUMS.txt`.
