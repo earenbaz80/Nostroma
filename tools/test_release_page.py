@@ -147,17 +147,7 @@ class TheFeed(unittest.TestCase):
 
 
 class TheBlockOnAPage(unittest.TestCase):
-    def test_it_is_added_at_the_end_of_its_section_and_stays_there(self):
-        page = "# Notes\n\n## What this release contains\n\n- one file\n\n## What was measured\n\n- 37 tokens\n"
-        block = rp.files_block([{"name": APP, "size": 11, "sha256": "a" * 64}])
-        once, problems = rp.put_block(page, block, rp.NOTES_ANCHOR)
-        self.assertEqual(problems, [])
-        self.assertLess(once.index(rp.END), once.index("## What was measured"))
-        self.assertIn("- one file", once)
-        twice, _ = rp.put_block(once, block, rp.NOTES_ANCHOR)
-        self.assertEqual(twice, once, "a second write changed the page")
-
-    def test_the_full_release_heading_is_accepted(self):
+    def test_the_full_release_heading_is_accepted_and_the_block_stays_there(self):
         page = "# Notes\n\n## What this release contains\n\n- one file\n\n## What was measured\n\n- 37 tokens\n"
         block = rp.files_block([{"name": APP, "size": 11, "sha256": "a" * 64}])
         once, problems = rp.put_block(page, block, rp.NOTES_ANCHOR)
