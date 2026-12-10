@@ -12,10 +12,11 @@ part of it.
 | Installer | Bytes | SHA-256 | Signature SHA-256 |
 | --- | --- | --- | --- |
 | `Nostroma-0.2.17-windows-x64-setup.exe` | 112,380,939 | `887e6742ef58eccab9bca2bec8cb0f500f855ff7d19b0b35bd1eae78ac549d7d` | `5b4a2d1edad6406c4f83492197d4e26055a0d9f9534f4d493e5052a3f6174151` |
-| `Nostroma-0.2.17-windows-x64-cuda13-setup.exe` | 656,924,894 | `dea9800721cf9543db14515fa033c39a54205190976fd3035280817a2331c40b` | `13ee3be967fa72e307dfa684ec3c4b4deec2c37a63be76031c7a20d67b1b837b` |
+| `Nostroma-0.2.17-windows-x64-cuda13-setup.exe` | 656,928,826 | `475455704e1f54db715e3a6816fa565e2777965c5576184e67ff67ff85e3f0e0` | `073bfcc3b135f3a98f1c3e4838069d48d9f139e7a1f9218e320f24bbb1c30be5` |
 
-The general installer carries the app and Control, without an engine. The CUDA 13 variant carries engine 0.1.62. Both
-signatures were verified with `feed_tool.py set-app-platform`. No speed or quality measurement is published for 0.2.17.
+The general installer carries the app and Control, without an engine. The CUDA 13 variant carries engine 0.1.62 with
+its own `nostroma-vision.exe`. Both signatures were verified with `feed_tool.py set-app-platform`. No speed or
+quality measurement is published for 0.2.17.
 
 The Windows Control package is also built and verified: `nostroma-control-0.1.62-windows-x86_64.zip`, 72,506,815
 bytes, SHA-256 `82131b509658aebc75701b06887575fe66f8df2a2d6e9447553ce618a13b44eb`.
@@ -29,7 +30,9 @@ The two Windows CUDA engine packages are built, signed and in `RELEASE/engine`:
 
 Each `.tar.gz` has its `.entry.json` next to it. `package_engine.py --verify`, `binary_deps.py` and the Ed25519
 signature check pass for both. The CUDA 13 package carries its own image reader, `nostroma-vision.exe`, built from
-commit `addfe9de7ae7` for `sm_75`, `sm_86`, `sm_89` and `sm_120`.
+commit `addfe9de7ae7` for `sm_75`, `sm_86`, `sm_89` and `sm_120`. Both packages start on Windows with no model
+loaded: `nostroma.exe --version` prints `nostroma 0.1.62` and `--help` prints the usage, each with exit 0, and the two
+picture readers also start and answer (RTX 5060 Ti, driver 621.47; this did not run a GPU kernel).
 
 ## Not built
 
