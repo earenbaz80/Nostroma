@@ -48,7 +48,7 @@ The two Windows CUDA engine packages are built, signed and in `RELEASE/engine`:
 
 `package_engine.py --verify`, `binary_deps.py` and the Ed25519 signature check pass for both. The CUDA 13 package
 carries `nostroma-vision.exe` built from commit `9dd725c4`. Both were rebuilt from `9dd725c4` and signed, and
-`check_release_hygiene.py` passes. No 0.2.17 upload folder exists yet.
+`check_release_hygiene.py` passes. `RELEASE/upload` holds 17 assets; 17 are still missing.
 
 `packaging/sha256sums.py` and `tools/release_page.py --write` fill the upload table from `RELEASE/upload/` after the
 rest of the assets are built and signed.
@@ -76,15 +76,15 @@ installers take their bytes, hashes and signatures from the block above.
 | `nostroma-feed.json`, `nostroma-feed.json.sig` | `packaging/feed_tool.py build-feed` | The signed feed every client reads | built: sequence 2, 2 engines, 2 Control packages, app yes, 2 drafters; signature verified locally |
 | `nostroma-feed-linux-aarch64.json`, `.sig` | A second `build-feed` with only the `linux-aarch64` entries, plus `--drafters` | Its own `sequence`, which must never go down; the Spark (`sm_121`) is a tuned set | built: sequence 2, 2 drafters; no engine or Control until the ARM64 builds exist; signature verified locally |
 | `install-manifest.txt` | `build-feed`, from `RELEASE/control/*.entry.json` | One line per Control package | built: linux-x86_64 and windows-x86_64 Control |
-| `install.sh`, `install.ps1` | Copies of `packaging/install.sh` and `packaging/install.ps1` | Their built-in address is the release folder | not built |
+| `install.sh`, `install.ps1` | Copies of `packaging/install.sh` and `packaging/install.ps1` | Their built-in address is the release folder | in `RELEASE/upload` |
 | `nostroma-control-<control version>-<platform>.zip` / `.tar.gz` | `apps/desktop/scripts/stage-control.py`, then `feed_tool.py pack-control` | `--format zip` for `windows-x86_64`; the archive must hold `bin/nostroma` | Windows and Linux x86_64 built; see the block; Linux aarch64 not built |
 | `nostroma-engine-<engine version>-<platform>-<backend>[-<variant>].tar.gz` | The build script for the box, then `packaging/package_engine.py`, `feed_tool.py sign-package` and `feed_tool.py pack-engine` | One package per target and backend | Windows CUDA 12 and 13 built and signed; the other 11 not built |
 | `Nostroma-<product version>-windows-x64-setup.exe` (+ `.sig`) | `npx tauri build --bundles nsis --config src-tauri/tauri.update.conf.json`, then `npx tauri signer sign --app-version <product version>` | No engine inside; it embeds Control | built and signed; see the block; the CUDA 13 variant is not an asset |
 | `Nostroma-<product version>-linux-x86_64.AppImage` (+ `.sig`) | `npx tauri build --bundles appimage --config src-tauri/tauri.update.conf.json`, then `npx tauri signer sign --app-version <product version>` | No engine inside | built and signed; see the block |
-| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` | `tools/dflash2_pack.py --q4_0 --q4_0-selector`, then `feed_tool.py pack-drafter` | `--backends metal,cuda,hip`; 339,694,592 bytes, SHA-256 `0c0d563b…f0e5` | built locally |
-| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` | `tools/dflash2_pack.py --q4_0`, then `feed_tool.py pack-drafter` | `--backends sycl`; 522,458,112 bytes, SHA-256 `4a187d5b…fb56` | built locally |
+| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` | `tools/dflash2_pack.py --q4_0 --q4_0-selector`, then `feed_tool.py pack-drafter` | `--backends metal,cuda,hip`; 339,694,592 bytes, SHA-256 `0c0d563b…f0e5` | built; in `RELEASE/upload` |
+| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` | `tools/dflash2_pack.py --q4_0`, then `feed_tool.py pack-drafter` | `--backends sycl`; 522,458,112 bytes, SHA-256 `4a187d5b…fb56` | built; in `RELEASE/upload` |
 | `nostroma-dsv41-<version>-<platform>-<backend>[-<variant>].tar.gz` | `build-feed --carry-dsv41 <previous feed> --carry-dsv41-base <URL>` | Only for 0.2.13 and earlier clients | carry from previous |
-| `SHA256SUMS.txt` | `packaging/sha256sums.py` | Run it last: it lists every file in the folder | not built |
+| `SHA256SUMS.txt` | `packaging/sha256sums.py` | Run it last: it lists every file in the folder | written: 17 files |
 
 An installer that carries the engine is built per card or per set, never for every card. The CUDA 13 variant is built
 and signed locally, with engine 0.1.62, but it is not an asset of this release; its bytes are in the block above. See
@@ -106,9 +106,8 @@ The five frozen `dsv41` packages are carried from the previous release, not rebu
    `npx tauri build --bundles appimage --config src-tauri/tauri.update.conf.json`, then add it with
    `feed_tool.py set-app-platform`.
 4. **Build and pack the two drafters.** Use `tools/dflash2_pack.py`, then `feed_tool.py pack-drafter` into
-   `RELEASE/drafters`. The two tuned packs are in no release: no asset, tag or folder holds them, so they cannot be
-   downloaded. Bring the bytes, check them against `data/dflash2-tuned/NOTICE.md`, and put them in `RELEASE/drafters`
-   before step 5, because the feed lists them.
+   `RELEASE/drafters`. The two tuned packs are built and in `RELEASE/upload`; check them against
+   `data/dflash2-tuned/NOTICE.md`. The feed lists them.
 5. **Build the feed.** Use a `sequence` above the last published feed. Pass `--engine`, `--control`, `--app-json` and
    `--drafters`. Carry the `dsv41` packages from the previous feed only if an older client still needs them. The
    second `build-feed` for aarch64 (the file `nostroma-feed-linux-aarch64.json`) takes the same `--drafters`
@@ -124,12 +123,31 @@ The five frozen `dsv41` packages are carried from the previous release, not rebu
 
 ## What remains
 
-- The Linux ARM64 Control package, the other 11 engine packages and the support files are not built.
-- The two tuned DFlash2 packs are built locally but are in no release. Put them in `RELEASE/drafters` and upload them
-  before the feed is built.
-- No `RELEASE/upload/` folder or `SHA256SUMS.txt` exists for 0.2.17.
+- The Linux ARM64 Control package and the other 11 engine packages are not built.
+- `RELEASE/upload/` holds 17 assets, including `install.sh`, `install.ps1`, `install-manifest.txt` and
+  `SHA256SUMS.txt` (17 files). `check_assets.py` reports 17 missing and 0 extra. The 17 missing assets are:
+  - `nostroma-control-0.1.62-linux-aarch64.tar.gz`
+  - `nostroma-engine-0.1.62-linux-aarch64-cuda-cuda13.tar.gz`
+  - `nostroma-engine-0.1.62-linux-x86_64-cuda-cuda12.tar.gz`
+  - `nostroma-engine-0.1.62-linux-x86_64-cuda-cuda13.tar.gz`
+  - `nostroma-engine-0.1.62-linux-x86_64-hip-halo.tar.gz`
+  - `nostroma-engine-0.1.62-linux-x86_64-hip-rx6000.tar.gz`
+  - `nostroma-engine-0.1.62-linux-x86_64-hip-rx7900.tar.gz`
+  - `nostroma-engine-0.1.62-linux-x86_64-hip-rx9070.tar.gz`
+  - `nostroma-engine-0.1.62-linux-x86_64-sycl.tar.gz`
+  - `nostroma-engine-0.1.62-windows-x86_64-hip-rdna2.tar.gz`
+  - `nostroma-engine-0.1.62-windows-x86_64-hip-rdna3.tar.gz`
+  - `nostroma-engine-0.1.62-windows-x86_64-hip-rx9070.tar.gz`
+  - `nostroma-dsv41-0.1.59-linux-aarch64-cuda-cuda13.tar.gz`
+  - `nostroma-dsv41-0.1.59-linux-x86_64-cuda-cuda13.tar.gz`
+  - `nostroma-dsv41-0.1.59-linux-x86_64-hip-rx9070.tar.gz`
+  - `nostroma-dsv41-0.1.59-windows-x86_64-cuda-cuda13.tar.gz`
+  - `nostroma-dsv41-0.1.59-windows-x86_64-hip-rdna3.tar.gz`
+
+  The 12 are built; the five `dsv41` are carried from the previous release. The two tuned DFlash2 packs are in
+  `RELEASE/upload` and the shared feed lists them.
 - The two 0.2.17 feeds use sequence 2, above the published feed. The aarch64 feed lists the drafters only until its
   engine and Control exist.
-- The fixed build commit is `9dd725c4` (it includes `10ce359c` and the feed work); the `v0.2.17` tag does not exist
-  yet. `python tools/check_release_hygiene.py --tag v0.2.17 --built-commit 9dd725c4…` must pass before signing.
-- Until the upload exists and the notes' file table is filled, `python tools/release_page.py --check` cannot pass.
+- The fixed build commit is `9dd725c4` (it includes `10ce359c` and the feed work). The annotated tag `v0.2.17`
+  names it, and `python tools/check_release_hygiene.py --tag v0.2.17 --built-commit 9dd725c4…` passes.
+- Until the notes' file table is filled, `python tools/release_page.py --check` cannot pass.

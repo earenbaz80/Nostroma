@@ -222,6 +222,13 @@ the member out makes it fall back to the stock pack without a word.
 ## Not in this hand-off
 
 - The two DFlash2 drafter packs (`tools/dflash2_pack.py`, then `feed_tool.py pack-drafter`).
-- `install.sh`, `install.ps1`, `install-manifest.txt`, `SHA256SUMS.txt` and `RELEASE/upload/`; they come after the feed.
-- The upload and the `v0.2.17` publication. The release PC does both.
+- `RELEASE/upload/` exists with 17 assets, including `install.sh`, `install.ps1`, `install-manifest.txt` and
+  `SHA256SUMS.txt`. These 17 are still missing: the 11 engines in the table above, the Linux ARM64 Control
+  (`nostroma-control-0.1.62-linux-aarch64.tar.gz`) and the five `dsv41` packages
+  (`nostroma-dsv41-0.1.59-linux-aarch64-cuda-cuda13.tar.gz`,
+  `nostroma-dsv41-0.1.59-linux-x86_64-cuda-cuda13.tar.gz`,
+  `nostroma-dsv41-0.1.59-linux-x86_64-hip-rx9070.tar.gz`,
+  `nostroma-dsv41-0.1.59-windows-x86_64-cuda-cuda13.tar.gz`,
+  `nostroma-dsv41-0.1.59-windows-x86_64-hip-rdna3.tar.gz`).
+- The `v0.2.17` publication. The release PC does it.
 - The three Windows HIP packages need a Windows box. A Linux box can make the other eight.
