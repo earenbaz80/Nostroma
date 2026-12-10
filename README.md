@@ -87,7 +87,7 @@ UD-Q4_K_XL, UD-Q6_K_XL and Q8_0, the documented packs for this model. [Model gui
 
 **[Download Nostroma for Windows or Linux →](https://github.com/earenbaz80/Nostroma/releases/latest)**
 
-<sub>`Nostroma-0.2.16-windows-x64-setup.exe` · `Nostroma-0.2.16-linux-x86_64.AppImage`</sub>
+<sub>`Nostroma-0.2.17-windows-x64-setup.exe` · `Nostroma-0.2.17-linux-x86_64.AppImage`</sub>
 
 Install the app, choose a model, start chatting. The installer carries no engine: on first start the app downloads the one
 for your graphics card. [Help with the installer](docs/INSTALL.md#the-app)
@@ -114,8 +114,8 @@ curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/earenbaz80/Nos
 irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex
 ```
 
-0.2.16 is a pre-release, so `releases/latest` does not resolve it yet: replace `latest` with `download/v0.2.16` in
-both commands until 0.2.17 is published as the latest release.
+0.2.17 is not published yet, so `releases/latest` does not serve it. Once the release exists, replace `latest` with
+`download/v0.2.17` in both commands until 0.2.17 is published as the latest release.
 
 ```sh
 nostroma launch

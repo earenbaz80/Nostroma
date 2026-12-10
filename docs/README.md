@@ -1,6 +1,6 @@
 # Nostroma guides
 
-**New here? Start with [Install Nostroma](INSTALL.md).** Download the one installer for your system (Windows, Linux or Mac), or install the Terminal with one line. Both use released engine packages. This documentation is for version 0.2.16.
+**New here? Start with [Install Nostroma](INSTALL.md).** Download the one installer for your system (Windows, Linux or Mac), or install the Terminal with one line. Both use released engine packages. This documentation is for version 0.2.17.
 
 ## Use Nostroma
 
@@ -43,7 +43,7 @@ Use the guide for your GPU and operating system. Model and feature support can d
 - [App development](../apps/host/README.md) and [packaging](../packaging/README.md)
 - [Audit roadmap](AUDIT_ROADMAP.md): what the security scan and the UI backlog still have open, and the command that
   proves each item
-- [Roadmap after 0.2.16](ROADMAP.md): the 18 ideas that follow this release, 8 of them done, in the order they were
+- [Roadmap after 0.2.16](ROADMAP.md): the 18 ideas that follow this release, 16 of them done, in the order they were
   proposed, with what is true today and what done looks like
 - [Releasing a version](RELEASE_CHECKLIST.md): the assets, the script that builds each one and the order
 

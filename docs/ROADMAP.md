@@ -9,7 +9,7 @@ done looks like. A number is only written where it was measured, and it says wha
 was measured, the item says so.
 
 > **State of the release this page starts from:** 0.2.16, release id `465260162`, published as a pre-release on
-> 1 December 2026 with 10 assets. The installer is `Nostroma-0.2.16-windows-x64-setup.exe` (112,064,846 B), the
+> 1 December 2026 with 10 assets. The 0.2.16 Windows installer is 112,064,846 B, the
 > Terminal script is `install.ps1` (14,651 B) and the feed is `nostroma-feed.json` (2,760 B). The three URLs of the
 > tag answered 302 and then 200 when they were fetched by hand, and `releases/latest/download/...` answered 404,
 > which is what a pre-release does. The measurements below come from one RTX 5060 Ti with 16 GB.
@@ -22,7 +22,7 @@ was measured, the item says so.
 | 4 | `install.ps1 -Version` | done |
 | 5 | The audit to zero | done |
 | 6 | The keys the host ignores | done |
-| 7 | Preheat the first prompt | open |
+| 7 | Preheat the first prompt | blocked by 3 |
 | 8 | 0.2.17, one platform at a time | done |
 | 9 | Let the app tune the expert cache | done |
 | 10 | A table for the card in front of you | done |
@@ -56,7 +56,7 @@ wrong size.
 ## 2. Release notes and the checklist from the release's own files
 
 The numbers in the notes and in the checklist are typed by hand and checked afterwards with
-`python tools/release_manifest.py --check`, which reads `ok (0.2.16, engine 0.1.62)`. A typed number can disagree
+`python tools/release_manifest.py --check`, which read `ok (0.2.16, engine 0.1.62)` for that release. A typed number can disagree
 with the release until someone runs the check.
 
 Done when the notes and the checklist rows are written from the release itself (the manifest and the feed that the

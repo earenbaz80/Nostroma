@@ -2,10 +2,10 @@
 #
 #     irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex
 #
-# A release other than the newest one (an older one that worked, or this pre-release) is named with -Version, or with
+# A release other than the newest one (an older one that worked, or one that is not Latest) is named with -Version, or with
 # $env:NOSTROMA_VERSION when the script is piped into iex, which cannot pass a parameter:
-#     .\install.ps1 -Version 0.2.16
-#     $env:NOSTROMA_VERSION = '0.2.16'; irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex
+#     .\install.ps1 -Version 0.2.17
+#     $env:NOSTROMA_VERSION = '0.2.17'; irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex
 # The Terminal, its archive, the signed feed and the engine `nostroma launch` installs all come from that release's folder.
 #
 # What it does, in order (and nothing else):
@@ -23,7 +23,7 @@
 # Set $env:NOSTROMA_FEED to another folder (a URL) to use that instead, for example a local test feed:  $env:NOSTROMA_FEED='http://127.0.0.1:8099'; irm http://127.0.0.1:8099/install.ps1 | iex
 # Optional: $env:NOSTROMA_DATA_DIR (default %LOCALAPPDATA%\Nostroma), $env:NOSTROMA_INSTALL_TEST_TRUST='1' (a test feed: trust only
 # its test-trust.json for step 4), $env:NOSTROMA_NO_PATH='1' (do not change the user PATH).
-# -Version: the release to install (0.2.16, or v0.2.16). Empty: the latest release, which is what the address below names.
+# -Version: the release to install (0.2.17, or v0.2.17). Empty: the latest release, which is what the address below names.
 param([string]$Version = '')
 & {   # a child scope: `irm | iex` runs in the caller's scope, and this script's variables must not overwrite the caller's
 $ErrorActionPreference = 'Stop'
@@ -42,7 +42,7 @@ if ($Version -and $env:NOSTROMA_VERSION) { Die 'the version is named twice: pass
 $wantVersion = if ($Version) { $Version } else { $env:NOSTROMA_VERSION }
 if ($wantVersion) {
     $wantVersion = $wantVersion.Trim().TrimStart('vV')
-    if ($wantVersion -notmatch '^\d+(\.\d+)+$') { Die "the version must be a release number such as 0.2.16 (got '$wantVersion')." }
+    if ($wantVersion -notmatch '^\d+(\.\d+)+$') { Die "the version must be a release number such as 0.2.17 (got '$wantVersion')." }
     if ($feed -notmatch 'latest/download$') { Die "-Version names the release folder, and this one is already named: $feed. Drop -Version, or point $env:NOSTROMA_FEED at the folder of that version." }
     $feed = $feed -replace 'latest/download$', ('download/v' + $wantVersion)
 }
