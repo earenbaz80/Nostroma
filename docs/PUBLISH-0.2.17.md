@@ -38,31 +38,32 @@ https://github.com/earenbaz80/Nostroma/releases/download/<DSV41-TAG>/`; do not u
 
 ### Rebuild Control and the general installer with the new pins
 
-The Windows Control package in the release output (`nostroma-control-0.1.62-windows-x86_64.zip`, 72,506,815 bytes)
-carries `nostroma_control/drafting.py` with the old pins: `TUNED_SHA256 = 4df2e5ab…` and `TUNED_BF16_SHA256 =
-34ca17fe…`. The 0.2.17 packs are `0c0d563b…` and `4a187d5b…`. A client with that Control asks the feed for the old
-bytes, `tuned_from_feed` refuses the new ones, and setup falls back to the stock drafter without a word.
+A Control built before `10ce359c` carries `nostroma_control/drafting.py` with the old pins: `TUNED_SHA256 =
+4df2e5ab…` and `TUNED_BF16_SHA256 = 34ca17fe…` (the Windows package built on 2026-12-01 is 72,506,815 bytes).
+The 0.2.17 packs are `0c0d563b…` and `4a187d5b…`. A client with that Control asks the feed for the old bytes,
+`tuned_from_feed` refuses the new ones, and setup falls back to the stock drafter without a word.
 
 Before the feed is built:
 
 - Rebuild the three Control packages (Windows x86_64, Linux x86_64, Linux aarch64) from a commit that has the new pins
-  and the feed work (`10ce359c` and `9dd725c4`). The build commit in `HANDOFF-LINUX-0.2.17.md`, `addfe9de`, is earlier:
-  it has the old pins. The tag `v0.2.17` must name the commit the Control is built from.
+  and the feed work (`10ce359c` and `9dd725c4`). The fixed build commit in `HANDOFF-LINUX-0.2.17.md` is `9dd725c4`:
+  `addfe9de` is earlier and has the old pins. The tag `v0.2.17` must name the commit the Control is built from.
 - Rebuild the general Windows installer from that commit, then sign it again with
   `npx tauri signer sign -f <tauri-updater.key> --app-version 0.2.17 <installer>`: it embeds Control, so a new Control
   means a new installer and a new signature. Do the same for the CUDA 13 variant if it carries Control. The installers
   in `RELEASE/0.2.17/` carry the old Control inside.
-- Replace the package in `RELEASE/control` with the new one; the old Windows pack (72,499,229 bytes) is still there.
+- If `RELEASE/control` still holds the 72,499,229-byte Windows package, replace it with the new build.
 
 Check the pins inside each package before building the feed:
 
 ```sh
-python -c "import zipfile;print([l for l in zipfile.ZipFile('RELEASE/control/nostroma-control-0.1.62-windows-x86_64.zip').read('nostroma_control/drafting.py').decode().splitlines() if l.startswith(('TUNED_SHA256','TUNED_BF16_SHA256'))])"
-tar -xzOf RELEASE/control/nostroma-control-0.1.62-linux-x86_64.tar.gz nostroma_control/drafting.py | grep -E '^TUNED_(BF16_)?SHA256'
+python packaging/check_control_pins.py RELEASE/control/nostroma-control-0.1.62-windows-x86_64.zip
+python packaging/check_control_pins.py RELEASE/control/nostroma-control-0.1.62-linux-x86_64.tar.gz
 ```
 
-Each line must name `0c0d563b…` for the tuned pack and `4a187d5b…` for the bf16 one. A line with `4df2e5ab…` or
-`34ca17fe…` is the old package: do not build the feed with it.
+Both must print PASS for `TUNED_SHA256 = 0c0d563b…` and `TUNED_BF16_SHA256 = 4a187d5b…`. A FAIL that names
+`4df2e5ab…` or `34ca17fe…` is the old package: do not build the feed with it. The format is not part of this check;
+`build-feed` rejects a Windows Control packed as a `.tar.gz`.
 
 ## 2. Build both feeds
 
