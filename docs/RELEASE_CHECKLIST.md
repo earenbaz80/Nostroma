@@ -73,18 +73,18 @@ installers take their bytes, hashes and signatures from the block above.
 
 | Asset | Made by | Notes | In 0.2.17 |
 | --- | --- | --- | --- |
-| `nostroma-feed.json`, `nostroma-feed.json.sig` | `packaging/feed_tool.py build-feed` | The signed feed every client reads | built: sequence 2, 2 engines, 2 Control packages, app yes, 2 drafters; signature verified locally |
-| `nostroma-feed-linux-aarch64.json`, `.sig` | A second `build-feed` with only the `linux-aarch64` entries, plus `--drafters` | Its own `sequence`, which must never go down; the Spark (`sm_121`) is a tuned set | built: sequence 2, 2 drafters; no engine or Control until the ARM64 builds exist; signature verified locally |
-| `install-manifest.txt` | `build-feed`, from `RELEASE/control/*.entry.json` | One line per Control package | built: linux-x86_64 and windows-x86_64 Control |
-| `install.sh`, `install.ps1` | Copies of `packaging/install.sh` and `packaging/install.ps1` | Their built-in address is the release folder | in `RELEASE/upload` |
-| `nostroma-control-<control version>-<platform>.zip` / `.tar.gz` | `apps/desktop/scripts/stage-control.py`, then `feed_tool.py pack-control` | `--format zip` for `windows-x86_64`; the archive must hold `bin/nostroma` | Windows and Linux x86_64 built; see the block; Linux aarch64 not built |
-| `nostroma-engine-<engine version>-<platform>-<backend>[-<variant>].tar.gz` | The build script for the box, then `packaging/package_engine.py`, `feed_tool.py sign-package` and `feed_tool.py pack-engine` | One package per target and backend | Windows CUDA 12 and 13 built and signed; the other 11 not built |
-| `Nostroma-<product version>-windows-x64-setup.exe` (+ `.sig`) | `npx tauri build --bundles nsis --config src-tauri/tauri.update.conf.json`, then `npx tauri signer sign --app-version <product version>` | No engine inside; it embeds Control | built and signed; see the block; the CUDA 13 variant is not an asset |
-| `Nostroma-<product version>-linux-x86_64.AppImage` (+ `.sig`) | `npx tauri build --bundles appimage --config src-tauri/tauri.update.conf.json`, then `npx tauri signer sign --app-version <product version>` | No engine inside | built and signed; see the block |
-| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` | `tools/dflash2_pack.py --q4_0 --q4_0-selector`, then `feed_tool.py pack-drafter` | `--backends metal,cuda,hip`; 339,694,592 bytes, SHA-256 `0c0d563b…f0e5` | built; in `RELEASE/upload` |
-| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` | `tools/dflash2_pack.py --q4_0`, then `feed_tool.py pack-drafter` | `--backends sycl`; 522,458,112 bytes, SHA-256 `4a187d5b…fb56` | built; in `RELEASE/upload` |
-| `nostroma-dsv41-<version>-<platform>-<backend>[-<variant>].tar.gz` | `build-feed --carry-dsv41 <previous feed> --carry-dsv41-base <URL>` | Only for 0.2.13 and earlier clients | carry from previous |
-| `SHA256SUMS.txt` | `packaging/sha256sums.py` | Run it last: it lists every file in the folder | written: 17 files |
+| `nostroma-feed.json`, `nostroma-feed.json.sig` | `packaging/feed_tool.py build-feed` | The signed feed every client reads | yes |
+| `nostroma-feed-linux-aarch64.json`, `.sig` | A second `build-feed` with only the `linux-aarch64` entries, plus `--drafters` | Its own `sequence`, which must never go down; the Spark (`sm_121`) is a tuned set | yes |
+| `install-manifest.txt` | `build-feed`, from `RELEASE/control/*.entry.json` | One line per Control package | yes |
+| `install.sh`, `install.ps1` | Copies of `packaging/install.sh` and `packaging/install.ps1` | Their built-in address is the release folder | yes |
+| `nostroma-control-<control version>-<platform>.zip` / `.tar.gz` | `apps/desktop/scripts/stage-control.py`, then `feed_tool.py pack-control` | `--format zip` for `windows-x86_64`; the archive must hold `bin/nostroma` | yes: `nostroma-control-<control version>-<platform>.zip` |
+| `nostroma-engine-<engine version>-<platform>-<backend>[-<variant>].tar.gz` | The build script for the box, then `packaging/package_engine.py`, `feed_tool.py sign-package` and `feed_tool.py pack-engine` | One package per target and backend | yes |
+| `Nostroma-<product version>-windows-x64-setup.exe` (+ `.sig`) | `npx tauri build --bundles nsis --config src-tauri/tauri.update.conf.json`, then `npx tauri signer sign --app-version <product version>` | No engine inside; it embeds Control | yes |
+| `Nostroma-<product version>-linux-x86_64.AppImage` (+ `.sig`) | `npx tauri build --bundles appimage --config src-tauri/tauri.update.conf.json`, then `npx tauri signer sign --app-version <product version>` | No engine inside | yes |
+| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` | `tools/dflash2_pack.py --q4_0 --q4_0-selector`, then `feed_tool.py pack-drafter` | `--backends metal,cuda,hip`; 339,694,592 bytes, SHA-256 `0c0d563b…f0e5` | yes |
+| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` | `tools/dflash2_pack.py --q4_0`, then `feed_tool.py pack-drafter` | `--backends sycl`; 522,458,112 bytes, SHA-256 `4a187d5b…fb56` | yes |
+| `nostroma-dsv41-<version>-<platform>-<backend>[-<variant>].tar.gz` | `build-feed --carry-dsv41 <previous feed> --carry-dsv41-base <URL>` | Only for 0.2.13 and earlier clients | no |
+| `SHA256SUMS.txt` | `packaging/sha256sums.py` | Run it last: it lists every file in the folder | yes |
 
 An installer that carries the engine is built per card or per set, never for every card. The CUDA 13 variant is built
 and signed locally, with engine 0.1.62, but it is not an asset of this release; its bytes are in the block above. See
@@ -120,6 +120,33 @@ The five frozen `dsv41` packages are carried from the previous release, not rebu
 8. **Publish as Latest.** 0.2.17 is the release that resolves the plain `latest/download` addresses. Upload the feed
    and its signature last, then publish it as the latest release. The two drafter packs, the two feeds, the sequence
    and the HTTPS check are in [PUBLISH-0.2.17.md](PUBLISH-0.2.17.md).
+
+## What the upload holds
+
+The 17 files in `RELEASE/upload/`, with their sizes and SHA-256. `SHA256SUMS.txt` is the last one.
+
+<!-- release:files -->
+| Asset | Bytes | SHA-256 |
+| --- | --- | --- |
+| `Nostroma-0.2.17-linux-x86_64.AppImage` | 241,183,224 | `c5220f5ddd2e10ea8b62fec44b6d55634dac2bf7ba5dfbddf4c293227f925292` |
+| `Nostroma-0.2.17-linux-x86_64.AppImage.sig` | 452 | `678514e4645844afd22ac10eac98f93d225883564c95846bd90c189863f437a3` |
+| `Nostroma-0.2.17-windows-x64-setup.exe` | 112,373,128 | `61dcb2e7a18cc356b0a4658222905e590968aa42ed1e7f97b86cb1fccf7e5880` |
+| `Nostroma-0.2.17-windows-x64-setup.exe.sig` | 452 | `e694f73ab9fa8eb368c22590fcefe69f1cd5c07a83f18245936d5af951ab030c` |
+| `SHA256SUMS.txt` | 1,747 | `3c313d9c06a98c5aac531688afff237a2c57b28eadc72693802946fc36debf7f` |
+| `install-manifest.txt` | 277 | `74c2aae394ebfffe3d3466c156d90ee2f77c28a8b3198ca7eb73de901c6ff76f` |
+| `install.ps1` | 16,217 | `e7b4aa7344440b70ca05a0fa405f39c272ff73d37f102cca77ea8a4d9aa91ed4` |
+| `install.sh` | 11,937 | `9cbf5d70beff3f4179ac30748e0affb0c626a6e4a6d566a166ba3bf92fa0cbc5` |
+| `nostroma-control-0.1.62-linux-x86_64.tar.gz` | 97,570,987 | `9558367f7d3bafcfbb0bcbce87192baba7b6745ea2f2015f40a54e3255978af9` |
+| `nostroma-control-0.1.62-windows-x86_64.zip` | 72,507,254 | `0474481568417fc816727ef0d906f10071b0241b66a36bbb366646fcb47e3250` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` | 847,894,658 | `18e86abbee5902a3a270bcefd1c5f4ec8c15f7a44bffc1cc0be8e01e3070a7b9` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | 578,118,951 | `5578476b1c5c89cde2c5876135ecff419f7edceed6f5a6e65cf921adfdbab349` |
+| `nostroma-feed-linux-aarch64.json` | 1,160 | `19a8a540ffb0fc4c920216aef2fb52ff404603f33adb193f588db2672592dcdd` |
+| `nostroma-feed-linux-aarch64.json.sig` | 151 | `dcbc0d3b24e9ae0c627b4bcb0a1350d34482d84d4310c39ab13d5e84fa93951e` |
+| `nostroma-feed.json` | 4,757 | `d884fcf52d4ec1befb10ce4e9a4971855da889d881691c96488705e1aed12cd1` |
+| `nostroma-feed.json.sig` | 151 | `2d79b0663584646d7542607b50e088e5190ce4685dd1eac747bc2475c2edaa03` |
+| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` | 522,458,112 | `4a187d5b37a2d606b4ccbe74c1938389704a5ac7805918ae8f5859dffb4afb56` |
+| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` | 339,694,592 | `0c0d563b23172bc12b2a6cde1d9432cdc077bafe9a4a8b34096cc2707283f0e5` |
+<!-- /release:files -->
 
 ## What remains
 
