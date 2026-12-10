@@ -92,7 +92,7 @@ export function BootScreen({ ready }: { ready: boolean }) {
             <span className="boot__track" aria-hidden="true"><span style={{ transform: `scaleX(${progress})` }} /></span>
         </div>
         <div className="boot__foot">
-            <span className="boot__version">0.2.16</span>
+            <span className="boot__version">0.2.17</span>
             {wayOut && !ready ? <button type="button" className="boot__way" onClick={() => setLeaving(true)}>{tr('Go to the chat anyway')}</button> : null}
         </div>
     </div>;

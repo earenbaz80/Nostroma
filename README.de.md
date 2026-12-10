@@ -70,7 +70,7 @@ Zwei Modelle, eine Engine. Beide sind Qwen, und das erste ist das, um das es auf
 
 **[Nostroma für Windows oder Linux herunterladen →](https://github.com/earenbaz80/Nostroma/releases/latest)**
 
-<sub>`Nostroma-0.2.16-windows-x64-setup.exe` · `Nostroma-0.2.16-linux-x86_64.AppImage`</sub>
+<sub>`Nostroma-0.2.17-windows-x64-setup.exe` · `Nostroma-0.2.17-linux-x86_64.AppImage`</sub>
 
 Installiere die App, wähle ein Modell und leg mit dem Chat los. Der Installer bringt keine Engine mit: beim ersten Start lädt die App die passende für deine Grafikkarte. [Hilfe zum Installer](docs/INSTALL.md#the-app)
 

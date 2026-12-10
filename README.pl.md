@@ -70,7 +70,7 @@ Dwa modele, jeden silnik. Oba to Qwen, a pierwszy jest tym, o którym jest ta st
 
 **[Pobierz Nostromę dla Windows lub Linux →](https://github.com/earenbaz80/Nostroma/releases/latest)**
 
-<sub>`Nostroma-0.2.16-windows-x64-setup.exe` · `Nostroma-0.2.16-linux-x86_64.AppImage`</sub>
+<sub>`Nostroma-0.2.17-windows-x64-setup.exe` · `Nostroma-0.2.17-linux-x86_64.AppImage`</sub>
 
 Zainstaluj aplikację, wybierz model i zacznij rozmawiać. Instalator nie zawiera silnika: przy pierwszym starcie aplikacja pobiera ten dla Twojej karty graficznej. [Pomoc z instalatorem](docs/INSTALL.md#the-app)
 

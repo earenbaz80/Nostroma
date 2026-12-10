@@ -36,8 +36,8 @@ Comments are for this document only; actual feed files must be strict JSON.
   "sequence": 12,                           // goes up with every feed; an older one than the last accepted is refused
   "generated_at": "2026-10-20T10:00:00Z", "expires_at": "2027-10-20T10:00:00Z",   // expires_at may be null
   "app": {                                  // exactly Tauri's static updater JSON, plus sha256/size per platform
-    "version": "0.2.16", "notes": "...", "pub_date": "2026-10-20T10:00:00Z",
-    "platforms": {"windows-x86_64": {"url": "app/Nostroma-0.2.16-windows-x64-setup.exe", "signature": "<minisign, base64>", "sha256": "...", "size": 71000000}}
+    "version": "0.2.17", "notes": "...", "pub_date": "2026-10-20T10:00:00Z",
+    "platforms": {"windows-x86_64": {"url": "app/Nostroma-0.2.17-windows-x64-setup.exe", "signature": "<minisign, base64>", "sha256": "...", "size": 71000000}}
   },
   "control": {"version": "0.1.62", "packages": [{"platform": "linux-x86_64", "format": "tar.gz", "url": "control/...tar.gz",
                                                   "size": 0, "sha256": "...", "installed_bytes": 0, "entry": "nostroma.py"}]},
@@ -189,8 +189,8 @@ All signing happens on the release PC, on the finished files.
 
 **What is built (per OS)**
 
-* *The installer*, one per OS (0.2.16). The Windows and Linux ones have no engine inside: built with `--config src-tauri/tauri.update.conf.json`, which drops `engine-bundle`.
-  Windows: `Nostroma-0.2.16-windows-x64-setup.exe`; Linux: `Nostroma-0.2.16-linux-x86_64.AppImage`. Both are the first download and the
+* *The installer*, one per OS (0.2.17). The Windows and Linux ones have no engine inside: built with `--config src-tauri/tauri.update.conf.json`, which drops `engine-bundle`.
+  Windows: `Nostroma-0.2.17-windows-x64-setup.exe`; Linux: `Nostroma-0.2.17-linux-x86_64.AppImage`. Both are the first download and the
   file the feed's app member names; the first start of the app downloads the engine for the card (the first-run card), or installs a file the person already has.
   Why: an app update must not carry an engine, and the right engine depends on the card. Engines come per card from the signed feed
   (`feed.select_engine`: platform, backend, CUDA `archs` and `min_driver`, HIP `archs`; `tests/terminal/test_release_matrix.py`).
@@ -209,8 +209,8 @@ All signing happens on the release PC, on the finished files.
     # version (the CLI only warns) is refused by every updater that reads it. `tauri build` fills it in by itself.
     # on the release PC, per updater artifact (Windows setup .exe, Linux .AppImage):
     npx tauri signer sign -f <path to tauri-updater.key> --app-version <product version> <artifact>  # writes <artifact>.sig
-    python packaging/feed_tool.py set-app-platform --app-json RELEASE/tauri-latest.json --target windows-x86_64 --version 0.2.16 --archive Nostroma-0.2.16-windows-x64-setup.exe --sig Nostroma-0.2.16-windows-x64-setup.exe.sig --notes "..."
-    python packaging/feed_tool.py set-app-platform --app-json RELEASE/tauri-latest.json --target linux-x86_64   --version 0.2.16 --archive Nostroma-0.2.16-linux-x86_64.AppImage --sig Nostroma-0.2.16-linux-x86_64.AppImage.sig
+    python packaging/feed_tool.py set-app-platform --app-json RELEASE/tauri-latest.json --target windows-x86_64 --version 0.2.17 --archive Nostroma-0.2.17-windows-x64-setup.exe --sig Nostroma-0.2.17-windows-x64-setup.exe.sig --notes "..."
+    python packaging/feed_tool.py set-app-platform --app-json RELEASE/tauri-latest.json --target linux-x86_64   --version 0.2.17 --archive Nostroma-0.2.17-linux-x86_64.AppImage --sig Nostroma-0.2.17-linux-x86_64.AppImage.sig
     python packaging/feed_tool.py build-feed --out RELEASE --sequence N --key <feed-key.json> --engine RELEASE/engine --control RELEASE/control --app-json RELEASE/tauri-latest.json (--carry-dsv41 <the last nostroma-feed.json> --carry-dsv41-base https://github.com/earenbaz80/Nostroma/releases/download/<DSV41-TAG>/ | --no-dsv41-carry) [--shapes RELEASE/shapes] [--drafters RELEASE/drafters]
     python packaging/feed_tool.py verify-feed RELEASE --pub <feed-key.pub.json>
 
