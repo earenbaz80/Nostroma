@@ -57,14 +57,12 @@ commit `9dd725c4` for `sm_75`, `sm_86`, `sm_89` and `sm_120`. Both packages star
 loaded: `nostroma.exe --version` prints `nostroma 0.1.62` and `--help` prints the usage, each with exit 0, and the two
 picture readers also start and answer (RTX 5060 Ti, driver 621.47; this did not run a GPU kernel).
 
-## Not built
+## Still to build
 
-These files are not built for the release and are not in a publishable upload folder:
+These 17 files are not built for the release and are not in `RELEASE/upload/`:
 
 | Asset | Status |
 | --- | --- |
-| `Nostroma-0.2.17-linux-x86_64.AppImage` and `.sig` | not built |
-| `nostroma-control-0.1.62-linux-x86_64.tar.gz` | not built |
 | `nostroma-control-0.1.62-linux-aarch64.tar.gz` | not built |
 | `nostroma-engine-0.1.62-linux-aarch64-cuda-cuda13.tar.gz` | not built |
 | `nostroma-engine-0.1.62-linux-x86_64-cuda-cuda12.tar.gz` | not built |
@@ -77,20 +75,14 @@ These files are not built for the release and are not in a publishable upload fo
 | `nostroma-engine-0.1.62-windows-x86_64-hip-rdna2.tar.gz` | not built |
 | `nostroma-engine-0.1.62-windows-x86_64-hip-rdna3.tar.gz` | not built |
 | `nostroma-engine-0.1.62-windows-x86_64-hip-rx9070.tar.gz` | not built |
-| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` | built: 339,694,592 bytes, SHA-256 `0c0d563b…` |
-| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` | built: 522,458,112 bytes, SHA-256 `4a187d5b…` |
-| `nostroma-feed.json` and `.sig` | built: sequence 2, 2 engines, 2 Control packages, app, 2 drafters |
-| `nostroma-feed-linux-aarch64.json` and `.sig` | built: sequence 2, 2 drafters |
-| `install-manifest.txt` | built: linux-x86_64 and windows-x86_64 Control |
-| `install.sh` | not built |
-| `install.ps1` | not built |
-| `SHA256SUMS.txt` | not built |
+| `nostroma-dsv41-0.1.59-linux-aarch64-cuda-cuda13.tar.gz` | carry from the previous release |
+| `nostroma-dsv41-0.1.59-linux-x86_64-cuda-cuda13.tar.gz` | carry from the previous release |
+| `nostroma-dsv41-0.1.59-linux-x86_64-hip-rx9070.tar.gz` | carry from the previous release |
+| `nostroma-dsv41-0.1.59-windows-x86_64-cuda-cuda13.tar.gz` | carry from the previous release |
+| `nostroma-dsv41-0.1.59-windows-x86_64-hip-rdna3.tar.gz` | carry from the previous release |
 
-A local test folder, `RELEASE/upload-0.2.17-test/`, already holds the support files and a feed:
-`nostroma-feed.json` with its `.sig`, `install-manifest.txt`, `install.sh`, `install.ps1` and `SHA256SUMS.txt`, next to
-the general installer, the new Windows Control and the two Windows CUDA engines. The test feed has `sequence 999999`
-and the real key's signature, so the engines accept it. It exists to test the feed and the flat folder layout. Nothing
-in that folder is published. The files the table marks as built are in `RELEASE`, not in an upload folder.
+`RELEASE/upload-0.2.17-test/` is an earlier test folder with a test feed (`sequence 999999`); `RELEASE/upload/` is the
+real one. Nothing in either folder is published.
 
 The five frozen `dsv41` packages are carried from the previous release, not rebuilt:
 
@@ -102,12 +94,36 @@ The five frozen `dsv41` packages are carried from the previous release, not rebu
 
 ## What this release contains
 
-The complete release also needs the Linux installer, the two remaining Control packages, the 11 remaining engine
-packages, the two drafters, the feeds and the support files. The CUDA 13 variant is separate and is not an upload
-asset. The file table goes here when `RELEASE/upload/` exists.
+`RELEASE/upload/` holds 17 files: the two installers, the two Control packages, the two Windows CUDA engines, the two
+drafters, the two feeds, `install.sh`, `install.ps1`, `install-manifest.txt` and `SHA256SUMS.txt`. The Linux ARM64
+Control, the other 11 engine packages and the five `dsv41` packages are still missing. The CUDA 13 variant is separate
+and is not an upload asset.
+
+<!-- release:files -->
+| Asset | Bytes | SHA-256 |
+| --- | --- | --- |
+| `Nostroma-0.2.17-linux-x86_64.AppImage` | 241,183,224 | `c5220f5ddd2e10ea8b62fec44b6d55634dac2bf7ba5dfbddf4c293227f925292` |
+| `Nostroma-0.2.17-linux-x86_64.AppImage.sig` | 452 | `678514e4645844afd22ac10eac98f93d225883564c95846bd90c189863f437a3` |
+| `Nostroma-0.2.17-windows-x64-setup.exe` | 112,373,128 | `61dcb2e7a18cc356b0a4658222905e590968aa42ed1e7f97b86cb1fccf7e5880` |
+| `Nostroma-0.2.17-windows-x64-setup.exe.sig` | 452 | `e694f73ab9fa8eb368c22590fcefe69f1cd5c07a83f18245936d5af951ab030c` |
+| `SHA256SUMS.txt` | 1,747 | `3c313d9c06a98c5aac531688afff237a2c57b28eadc72693802946fc36debf7f` |
+| `install-manifest.txt` | 277 | `74c2aae394ebfffe3d3466c156d90ee2f77c28a8b3198ca7eb73de901c6ff76f` |
+| `install.ps1` | 16,217 | `e7b4aa7344440b70ca05a0fa405f39c272ff73d37f102cca77ea8a4d9aa91ed4` |
+| `install.sh` | 11,937 | `9cbf5d70beff3f4179ac30748e0affb0c626a6e4a6d566a166ba3bf92fa0cbc5` |
+| `nostroma-control-0.1.62-linux-x86_64.tar.gz` | 97,570,987 | `9558367f7d3bafcfbb0bcbce87192baba7b6745ea2f2015f40a54e3255978af9` |
+| `nostroma-control-0.1.62-windows-x86_64.zip` | 72,507,254 | `0474481568417fc816727ef0d906f10071b0241b66a36bbb366646fcb47e3250` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` | 847,894,658 | `18e86abbee5902a3a270bcefd1c5f4ec8c15f7a44bffc1cc0be8e01e3070a7b9` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | 578,118,951 | `5578476b1c5c89cde2c5876135ecff419f7edceed6f5a6e65cf921adfdbab349` |
+| `nostroma-feed-linux-aarch64.json` | 1,160 | `19a8a540ffb0fc4c920216aef2fb52ff404603f33adb193f588db2672592dcdd` |
+| `nostroma-feed-linux-aarch64.json.sig` | 151 | `dcbc0d3b24e9ae0c627b4bcb0a1350d34482d84d4310c39ab13d5e84fa93951e` |
+| `nostroma-feed.json` | 4,757 | `d884fcf52d4ec1befb10ce4e9a4971855da889d881691c96488705e1aed12cd1` |
+| `nostroma-feed.json.sig` | 151 | `2d79b0663584646d7542607b50e088e5190ce4685dd1eac747bc2475c2edaa03` |
+| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` | 522,458,112 | `4a187d5b37a2d606b4ccbe74c1938389704a5ac7805918ae8f5859dffb4afb56` |
+| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` | 339,694,592 | `0c0d563b23172bc12b2a6cde1d9432cdc077bafe9a4a8b34096cc2707283f0e5` |
+<!-- /release:files -->
 
 ## Publishing
 
 No 0.2.17 file is published. The two private keys are outside this repository, in `nostroma-keys/`; do not add them to
-git. Publishing also needs the remaining assets, a fixed commit and the `v0.2.17` tag, the next feed `sequence`, the
-upload, and `SHA256SUMS.txt`. See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+git. The tag `v0.2.17` names `9dd725c4`, and `RELEASE/upload/` holds 17 files with `SHA256SUMS.txt`. Publishing also
+needs the 17 missing assets. See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
