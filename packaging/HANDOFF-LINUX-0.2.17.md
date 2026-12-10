@@ -1,0 +1,208 @@
+# Hand-off: the rest of 0.2.17 on Linux boxes
+
+This page is for the person who builds the 0.2.17 files that are still missing. They are the 11 engine packages, the two
+Linux Control packages and the Linux AppImage. Nothing here is published. Signing and uploading stay on the release PC
+(`RELEASE_CHECKLIST.md`).
+
+The 11 engines do not all build on one Linux box. Eight build on Linux and three build on a Windows box. The table below
+says which box builds each one.
+
+## The fixed commit
+
+Build every artifact from this commit:
+
+```
+addfe9de7ae7405490ece2dac971b70aa8e8c31e     [Docs] align the 0.2.17 release status
+```
+
+The tag `v0.2.17` must name that commit. The branch `nostroma-journal-order` has documentation commits after it; they are
+not part of the release. On the build box:
+
+```sh
+git fetch origin
+git checkout addfe9de7ae7405490ece2dac971b70aa8e8c31e
+git tag -s v0.2.17 -m "Nostroma 0.2.17"        # or a signed tag made on the release PC
+python tools/check_release_hygiene.py --tag v0.2.17 --built-commit addfe9de7ae7405490ece2dac971b70aa8e8c31e
+```
+
+`check_release_hygiene.py` fails with one problem while the tag does not exist ("tag v0.2.17 does not exist, or does not
+name a commit"). It must print no problem before any file of this release is signed.
+
+## What is already built
+
+These five files exist. Their bytes and hashes were checked; do not rebuild them.
+
+| File | Bytes | SHA-256 | Where |
+| --- | --- | --- | --- |
+| `Nostroma-0.2.17-windows-x64-setup.exe` | 112,380,939 | `887e6742ef58eccab9bca2bec8cb0f500f855ff7d19b0b35bd1eae78ac549d7d` | build output |
+| `Nostroma-0.2.17-windows-x64-cuda13-setup.exe` | 656,928,826 | `475455704e1f54db715e3a6816fa565e2777965c5576184e67ff67ff85e3f0e0` | build output |
+| `nostroma-control-0.1.62-windows-x86_64.zip` | 72,506,815 | `82131b509658aebc75701b06887575fe66f8df2a2d6e9447553ce618a13b44eb` | `RELEASE/0.2.17/control` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` | 847,894,658 | `1d03cb54ac8fdd68639ce19c2757ad2497014eb74cc27c5898bc5b1429928831` | `RELEASE/engine` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | 578,118,886 | `a148057cc3a6b9b1bf3410aef22e03c610f1859d63a70fc95236f16f02c009b1` | `RELEASE/engine` |
+
+The two installers carry signatures (`5b4a2d1e…` and `073bfcc3…`). Both engine packages are signed and packed, with
+build id `addfe9de7ae7+cuda12.9` and `addfe9de7ae7+cuda13.0`.
+
+`RELEASE/control` still holds the older Windows Control pack (72,499,229 bytes, `be622dc0…`). Copy the entry and the
+zip from `RELEASE/0.2.17/control` over it before the feed is built, or the feed will carry the old package.
+
+## The boxes
+
+| Box | Builds |
+| --- | --- |
+| Linux x86_64, glibc 2.35 chroot, CUDA 12.9 toolkit | `cuda12` (engine 2) |
+| The same box with the CUDA 13.0 toolkit | `cuda13` (engine 1) |
+| The same box with ROCm (TheRock wheels are enough) | the four HIP packages (engines 4 to 7) |
+| The same box with Intel oneAPI DPC++ 2026.1 and `patchelf` | the SYCL package (engine 8) |
+| DGX Spark or another arm64 Linux box, CUDA 13, glibc 2.39 | the aarch64 package (engine 3) |
+| Windows box with Visual Studio 2022 C++ tools, Python 3.10+ | the three Windows HIP packages (engines 9 to 11) |
+| Linux x86_64 (the same one) | the AppImage |
+| Linux x86_64 and Linux arm64, one box each | the two Control packages |
+
+Each engine build needs a Python 3 venv with `requirements.txt` and `requirements-build.txt`. `ggml` comes from
+`third_party/nostroma-ggml`; nothing is downloaded.
+
+## The 11 engine packages
+
+| # | Package name | Recipe | GPU code | Driver floor in the package |
+| --- | --- | --- | --- | --- |
+| 1 | `nostroma-engine-0.1.62-linux-x86_64-cuda-cuda13.tar.gz` | `VARIANT=cuda13 packaging/build_cuda_linux.sh` | `sm_75`, `sm_86`, `sm_89`, `sm_120` (+ `compute_120`) | NVIDIA `580.65` |
+| 2 | `nostroma-engine-0.1.62-linux-x86_64-cuda-cuda12.tar.gz` | `VARIANT=cuda12 packaging/build_cuda_linux.sh` | `sm_60`, `sm_61`, `sm_70`, `sm_75`, `sm_80`, `sm_86`, `sm_89` (+ `compute_89`) | NVIDIA `575.51` |
+| 3 | `nostroma-engine-0.1.62-linux-aarch64-cuda-cuda13.tar.gz` | `COMMIT=<sha> packaging/build_cuda_linux_aarch64.sh` | `sm_121` (+ `compute_121`) | NVIDIA `580.65`, glibc 2.39 |
+| 4 | `nostroma-engine-0.1.62-linux-x86_64-hip-rx9070.tar.gz` | `VARIANT=rx9070 packaging/build_hip_linux.sh` | `gfx1200`, `gfx1201` | none declared; AMD graphics driver only |
+| 5 | `nostroma-engine-0.1.62-linux-x86_64-hip-rx7900.tar.gz` | `VARIANT=rx7900 …` | `gfx1100`, `gfx1101`, `gfx1102` | same |
+| 6 | `nostroma-engine-0.1.62-linux-x86_64-hip-rx6000.tar.gz` | `VARIANT=rx6000 …` | `gfx1030`, `gfx1031` | same |
+| 7 | `nostroma-engine-0.1.62-linux-x86_64-hip-halo.tar.gz` | `VARIANT=halo …` | `gfx1151` | same |
+| 8 | `nostroma-engine-0.1.62-linux-x86_64-sycl.tar.gz` | `packaging/build_sycl_linux.sh` | `intel-arc` (JIT from SPIR-V) | none declared; needs level-zero and the Intel compute runtime on the PC |
+| 9 | `nostroma-engine-0.1.62-windows-x86_64-hip-rdna2.tar.gz` | `tools\hip\build_windows.bat` with `NOSTROMA_HIP_ARCHS=gfx1030;gfx1031`, then `package_engine.py --variant rdna2` | `gfx1030`, `gfx1031` | none declared; AMD graphics driver only |
+| 10 | `nostroma-engine-0.1.62-windows-x86_64-hip-rdna3.tar.gz` | same script, `gfx1100;gfx1101;gfx1102;gfx1151`, `--variant rdna3` | `gfx1100`, `gfx1101`, `gfx1102`, `gfx1151` | same |
+| 11 | `nostroma-engine-0.1.62-windows-x86_64-hip-rx9070.tar.gz` | same script, `gfx1200;gfx1201`, `--variant rx9070` | `gfx1200`, `gfx1201` | same |
+
+The HIP packages carry the ROCm runtime and the tuning tables. On Linux only the kernel `amdgpu` driver is needed; no
+ROCm install. The SYCL package bundles the oneAPI runtime but not the Intel driver or the level-zero loader: that PC
+installs `libze1` and `intel-opencl-icd`.
+
+`rx6000` is built and not tested on a real card. Say that in its notes, as `docs/AMD_HIP.md` does.
+
+## Steps on the Linux x86_64 box
+
+Every engine build ends with the same four commands. `package_engine.py` and `binary_deps.py` must pass before signing.
+
+```sh
+# 1. CUDA 13, then CUDA 12.9 in a second checkout of the same commit with the other toolkit
+VARIANT=cuda13 packaging/build_cuda_linux.sh          # -> out-engine-cuda13/0.1.62-linux-x86_64-cuda-cuda13
+VARIANT=cuda12 packaging/build_cuda_linux.sh          # -> out-engine-cuda12/0.1.62-linux-x86_64-cuda-cuda12
+
+# 2. the four HIP packages, each with its ROCm roots (HP= devel, CORE=, LIBW=; TheRock layouts differ)
+for v in rx9070 rx7900 rx6000 halo; do
+  VARIANT=$v HP=<rocm-devel> CORE=<rocm-core> LIBW=<rocm-libraries> \
+    PKGVER=0.1.62 COMMIT=addfe9de7ae7405490ece2dac971b70aa8e8c31e \
+    OUT=$PWD/out-hip-$v packaging/build_hip_linux.sh
+done                                   # -> out-hip-<v>/components/engine/0.1.62-linux-x86_64-hip-<v>
+
+# 3. the SYCL package
+packaging/build_sycl_linux.sh          # -> out-engine-sycl/0.1.62-linux-x86_64-sycl
+
+# 4. sign and pack each package folder (the folder holds engine-component.json)
+for d in out-engine-cuda13/0.1.62-* out-engine-cuda12/0.1.62-* out-hip-*/components/engine/0.1.62-* out-engine-sycl/0.1.62-*; do
+  python3 packaging/feed_tool.py sign-package "$d" --key <feed-key.json>
+  python3 packaging/feed_tool.py pack-engine  "$d" --out RELEASE/engine --url-prefix=
+done
+```
+
+`--url-prefix=` must be written with the `=`: PowerShell 5.1 drops an empty argument.
+
+The arm64 box runs one command:
+
+```sh
+COMMIT=addfe9de7ae7405490ece2dac971b70aa8e8c31e PYTHON=<venv>/bin/python packaging/build_cuda_linux_aarch64.sh
+# -> out-engine-cuda13-aarch64/0.1.62-linux-aarch64-cuda-cuda13
+```
+
+The Windows box builds the three HIP packages. The script makes `dist\nostroma-windows-x64-hip.zip`; unpack it, then run
+`packaging\package_engine.py --backend hip --version 0.1.62 --platform windows-x86_64 --variant <name>` on the unpacked
+folder, check it, sign it and pack it with the same two `feed_tool.py` commands.
+
+## The two Control packages
+
+Control is 0.1.62, not 0.2.17. Build each package on its own OS: `stage-control.py` packs the terminal bundle for the host
+platform.
+
+```sh
+# on Linux x86_64
+python3 apps/desktop/scripts/stage-control.py            # builds the bundle into src-tauri/resources/control
+python3 apps/desktop/scripts/stage-control.py --check
+python3 packaging/feed_tool.py pack-control src-tauri/resources/control \
+    --version 0.1.62 --platform linux-x86_64 --out RELEASE/control --url-prefix=
+
+# on Linux arm64
+python3 apps/desktop/scripts/stage-control.py
+python3 apps/desktop/scripts/stage-control.py --check
+python3 packaging/feed_tool.py pack-control src-tauri/resources/control \
+    --version 0.1.62 --platform linux-aarch64 --out RELEASE/control --url-prefix=
+```
+
+Pack them as `tar.gz` (the Windows one is the only `zip`). The archive must hold `bin/nostroma`; `build-feed` leaves a
+package in the wrong format out of `install-manifest.txt` and says so.
+
+## The AppImage
+
+The AppImage carries no engine, like the Windows installers.
+
+```sh
+cd apps/desktop
+./scripts/fetch-node.sh --target linux-x64 --check      # run without --check to fetch the pinned Node
+npm install --prefix ../host && npm --prefix ../host run build
+npx tauri build --bundles appimage --config src-tauri/tauri.update.conf.json
+# -> src-tauri/target/release/bundle/appimage/Nostroma_0.2.17_amd64.AppImage
+mv src-tauri/target/release/bundle/appimage/Nostroma_0.2.17_amd64.AppImage \
+   Nostroma-0.2.17-linux-x86_64.AppImage
+```
+
+Signing is a release-PC step:
+
+```sh
+npx tauri signer sign -f <tauri-updater.key> --app-version 0.2.17 Nostroma-0.2.17-linux-x86_64.AppImage
+python packaging/feed_tool.py set-app-platform --app-json RELEASE/tauri-latest.json \
+    --target linux-x86_64 --version 0.2.17 \
+    --archive Nostroma-0.2.17-linux-x86_64.AppImage \
+    --sig Nostroma-0.2.17-linux-x86_64.AppImage.sig
+```
+
+`--app-version 0.2.17` is required: the app refuses a signature that does not carry its version. `set-app-platform`
+checks the `.sig` against the public key before it writes the entry.
+
+## Driver floors, in one place
+
+| Package group | Floor |
+| --- | --- |
+| `cuda13`, Linux x86_64 and arm64 | NVIDIA `580.65` (`docs/INSTALL.md` says 580 or newer; the packages declare 580.65) |
+| `cuda12`, Linux x86_64 | NVIDIA `575.51` |
+| `cuda12`, Windows (already built) | NVIDIA `576.02` |
+| `cuda13`, Windows (already built) | NVIDIA `580.65` |
+| every `hip` package | no number in the package: the AMD graphics driver, plus the kernel `amdgpu` module on Linux |
+| `sycl` | no number in the package: the Intel graphics driver, `libze1` and `intel-opencl-icd` on the PC |
+
+CUDA 12.8 and older crashed on `sm_120` (#220, #224). An RTX 50 card needs a `cuda13` package.
+
+## After the builds
+
+```sh
+python packaging/feed_tool.py build-feed --out RELEASE --sequence 2 --key <feed-key.json> \
+    --engine RELEASE/engine --control RELEASE/control --app-json RELEASE/tauri-latest.json
+python packaging/feed_tool.py verify-feed RELEASE --pub <feed-key.pub.json>
+python packaging/check_assets.py
+python packaging/sha256sums.py
+python tools/check_release_hygiene.py --tag v0.2.17 --built-commit addfe9de7ae7405490ece2dac971b70aa8e8c31e
+```
+
+The last feed in `RELEASE` is `sequence` 1, so 2 is the first usable number here; it must also be above the last
+*published* feed. The aarch64 feed is a second `build-feed` with only the `linux-aarch64` entries and its own sequence,
+which must never go down.
+
+## Not in this hand-off
+
+- The two DFlash2 drafter packs (`tools/dflash2_pack.py`, then `feed_tool.py pack-drafter`).
+- `install.sh`, `install.ps1`, `install-manifest.txt`, `SHA256SUMS.txt` and `RELEASE/upload/`; they come after the feed.
+- The upload and the `v0.2.17` publication. The release PC does both.
+- The three Windows HIP packages need a Windows box. A Linux box can make the other eight.
