@@ -155,6 +155,29 @@ async function openMenu(name) {
   await flush(async () => { button.click(); });
 }
 
+test('each chat actions button says it opens a menu and whether that menu is open', async () => {
+  const buttons = [...document.querySelectorAll('.ws__session .session-overflow')];
+  assert.ok(buttons.length >= 2, 'the sidebar lists the chats');
+  for (const button of buttons) {
+    assert.equal(button.getAttribute('aria-haspopup'), 'menu', 'each button says it opens a menu');
+    assert.equal(button.getAttribute('aria-expanded'), 'false', 'each menu starts closed');
+  }
+
+  const button = buttons.find(node => (node.getAttribute('aria-label') ?? '').includes('Uno'));
+  assert.ok(button, 'Uno has an actions button');
+  await flush(async () => { button.click(); });
+  assert.equal(button.getAttribute('aria-expanded'), 'true', 'the open menu is announced');
+  const other = buttons.find(node => node !== button);
+  assert.ok(other, 'the sidebar has another chat');
+  assert.equal(other.getAttribute('aria-expanded'), 'false', 'opening one chat leaves the others closed');
+
+  const menu = document.querySelector('.menu[role="menu"]');
+  assert.ok(menu, 'the menu opened');
+  await flush(async () => { menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+  assert.equal(button.getAttribute('aria-expanded'), 'false', 'the closed menu is announced');
+  assert.equal(document.querySelector('.menu[role="menu"]'), null, 'Escape removes the menu');
+});
+
 test('a project with no chats does not offer "Delete chats…", and a project with chats does', async () => {
   await openMenu('Sin chats');
   assert.ok(items().length > 0, 'the menu opened');
