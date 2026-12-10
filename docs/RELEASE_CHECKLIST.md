@@ -28,7 +28,7 @@ Two Windows installers are built and signed locally, but they are not in an uplo
 | Installer | Bytes | SHA-256 | Signature SHA-256 |
 | --- | --- | --- | --- |
 | `Nostroma-0.2.17-windows-x64-setup.exe` | 112,380,939 | `887e6742ef58eccab9bca2bec8cb0f500f855ff7d19b0b35bd1eae78ac549d7d` | `5b4a2d1edad6406c4f83492197d4e26055a0d9f9534f4d493e5052a3f6174151` |
-| `Nostroma-0.2.17-windows-x64-cuda13-setup.exe` | 656,924,894 | `dea9800721cf9543db14515fa033c39a54205190976fd3035280817a2331c40b` | `13ee3be967fa72e307dfa684ec3c4b4deec2c37a63be76031c7a20d67b1b837b` |
+| `Nostroma-0.2.17-windows-x64-cuda13-setup.exe` | 656,928,826 | `475455704e1f54db715e3a6816fa565e2777965c5576184e67ff67ff85e3f0e0` | `073bfcc3b135f3a98f1c3e4838069d48d9f139e7a1f9218e320f24bbb1c30be5` |
 
 Both signatures were verified with `feed_tool.py set-app-platform`. The Windows Control package is also built and
 verified: `nostroma-control-0.1.62-windows-x86_64.zip`, 72,506,815 bytes, SHA-256
