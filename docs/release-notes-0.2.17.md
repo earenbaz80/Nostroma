@@ -23,7 +23,13 @@ its `engine-bundle` match the signed package byte for byte, including `nostroma-
 (`51951f42aaca9c7a9123ce0ceb6bb6fee11106325913587797ba753b7e132872`). The silent install (`/S`) to
 `%LOCALAPPDATA%\Programs\Nostroma` exits 0, and the first start unpacks that engine into the component store
 (`engine-component.json` `6d1399edb0486360b1dd7de205d9c95b4e7e9e7534d5afd8add933572073a541`, six files) and opens
-the app window. No model was loaded.
+the app window.
+
+That unpacked engine then served a model. The app loaded Qwen3.8-Flash-Next IQ3_XXS at a 32k context with int8 KV and
+answered "What is 17 times 3?" with `51` (`finish_reason: stop`) on the same PC. The serving process was
+`%LOCALAPPDATA%\Nostroma\components\engine\0.1.62-windows-x86_64-cuda-cuda13\nostroma.exe`, the copy the installer
+unpacked. Decoding ran at 46.0 tokens a second (34 tokens in 739.7 ms), the prompt at 59.6 (67 tokens in 1,124.1 ms),
+17 of 23 drafted words were accepted and the expert cache hit 66.9%. The request took 2.13 s.
 
 The Windows Control package is also built and verified: `nostroma-control-0.1.62-windows-x86_64.zip`, 72,506,815
 bytes, SHA-256 `82131b509658aebc75701b06887575fe66f8df2a2d6e9447553ce618a13b44eb`.
