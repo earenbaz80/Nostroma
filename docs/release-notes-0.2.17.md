@@ -31,6 +31,13 @@ answered "What is 17 times 3?" with `51` (`finish_reason: stop`) on the same PC.
 unpacked. Decoding ran at 46.0 tokens a second (34 tokens in 739.7 ms), the prompt at 59.6 (67 tokens in 1,124.1 ms),
 17 of 23 drafted words were accepted and the expert cache hit 66.9%. The request took 2.13 s.
 
+The same unpacked engine read a picture. Vision was on and the app sent a 720x220 PNG with the text
+"NOSTROMA 4242". The app answered `NOSTROMA 4242`, exactly the text in the picture. The serving process was
+`%LOCALAPPDATA%\Nostroma\components\engine\0.1.62-windows-x86_64-cuda-cuda13\nostroma-vision.exe`, the same copy the
+installer unpacked (`51951f42aaca9c7a9123ce0ceb6bb6fee11106325913587797ba753b7e132872`). The prompt was 228 tokens in
+2,151.3 ms (106.0 tokens a second), the answer 59 tokens in 1,632.8 ms (36.1 tokens a second), and the expert cache hit
+62.9%. The request took 6.05 s.
+
 The Windows Control package is also built and verified: `nostroma-control-0.1.62-windows-x86_64.zip`, 72,506,815
 bytes, SHA-256 `82131b509658aebc75701b06887575fe66f8df2a2d6e9447553ce618a13b44eb`.
 
