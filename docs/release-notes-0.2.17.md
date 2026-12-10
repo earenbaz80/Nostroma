@@ -56,7 +56,7 @@ picture readers also start and answer (RTX 5060 Ti, driver 621.47; this did not 
 
 ## Not built
 
-These files are not built and are not in an upload folder:
+These files are not built for the release and are not in a publishable upload folder:
 
 | Asset | Status |
 | --- | --- |
@@ -82,6 +82,12 @@ These files are not built and are not in an upload folder:
 | `install.sh` | not built |
 | `install.ps1` | not built |
 | `SHA256SUMS.txt` | not built |
+
+A local test folder, `RELEASE/upload-0.2.17-test/`, already holds the support files and a feed:
+`nostroma-feed.json` with its `.sig`, `install-manifest.txt`, `install.sh`, `install.ps1` and `SHA256SUMS.txt`, next to
+the general installer, the new Windows Control and the two Windows CUDA engines. The test feed has `sequence 999999`
+and the real key's signature, so the engines accept it. It exists to test the feed and the flat folder layout. Nothing
+in that folder is published, and the rows above stay "not built" because no file of a real 0.2.17 upload exists.
 
 The five frozen `dsv41` packages are carried from the previous release, not rebuilt:
 
