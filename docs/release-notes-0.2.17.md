@@ -1,7 +1,7 @@
 # Nostroma 0.2.17
 
-The general Windows installer, the CUDA 13 variant and the two Windows CUDA engine packages are built and signed
-locally. No 0.2.17 asset is published.
+The general Windows installer is rebuilt with the new drafter pins and signed; the CUDA 13 variant and the two Windows
+CUDA engine packages are built and signed locally. No 0.2.17 asset is published.
 
 The app and Terminal are 0.2.17. Control and the engines are 0.1.62. The release covers Windows x86_64, Linux x86_64,
 Linux ARM64 for Control and the engine, the AMD and Intel Arc engines, and the two DFlash2 drafter packs. macOS is not
@@ -11,7 +11,7 @@ part of it.
 
 | Installer | Bytes | SHA-256 | Signature SHA-256 |
 | --- | --- | --- | --- |
-| `Nostroma-0.2.17-windows-x64-setup.exe` | 112,380,939 | `887e6742ef58eccab9bca2bec8cb0f500f855ff7d19b0b35bd1eae78ac549d7d` | `5b4a2d1edad6406c4f83492197d4e26055a0d9f9534f4d493e5052a3f6174151` |
+| `Nostroma-0.2.17-windows-x64-setup.exe` | 112,379,844 | `73e9e1036a9ca269aca0c18323135ba7ba6c47f07e32a9377a66c5d066ad8c90` | `0cb833b29d7f0b3c87d1269b89bedc26d98be8991d1172ecf38cca7ae6d0c4f3` |
 | `Nostroma-0.2.17-windows-x64-cuda13-setup.exe` | 656,928,826 | `475455704e1f54db715e3a6816fa565e2777965c5576184e67ff67ff85e3f0e0` | `073bfcc3b135f3a98f1c3e4838069d48d9f139e7a1f9218e320f24bbb1c30be5` |
 
 The general installer carries the app and Control, without an engine. The CUDA 13 variant carries engine 0.1.62 with
@@ -38,8 +38,10 @@ installer unpacked (`51951f42aaca9c7a9123ce0ceb6bb6fee11106325913587797ba753b7e1
 2,151.3 ms (106.0 tokens a second), the answer 59 tokens in 1,632.8 ms (36.1 tokens a second), and the expert cache hit
 62.9%. The request took 6.05 s.
 
-The Windows Control package is also built and verified: `nostroma-control-0.1.62-windows-x86_64.zip`, 72,506,815
-bytes, SHA-256 `82131b509658aebc75701b06887575fe66f8df2a2d6e9447553ce618a13b44eb`.
+The Windows Control package is rebuilt from `9dd725c4` with the new drafter pins and verified:
+`nostroma-control-0.1.62-windows-x86_64.zip`, 72,507,254 bytes, SHA-256
+`0474481568417fc816727ef0d906f10071b0241b66a36bbb366646fcb47e3250` (`TUNED_SHA256 = 0c0d563b…`,
+`TUNED_BF16_SHA256 = 4a187d5b…`).
 
 The two Windows CUDA engine packages are built, signed and in `RELEASE/engine`:
 
