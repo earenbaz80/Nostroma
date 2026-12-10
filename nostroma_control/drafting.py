@@ -242,7 +242,7 @@ TUNED_BF16_NAME = "qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack"
 TUNED_BF16_BYTES = 522458112
 TUNED_BF16_SHA256 = "4a187d5b37a2d606b4ccbe74c1938389704a5ac7805918ae8f5859dffb4afb56"
 TUNED_BF16_GB = 0.52
-#: Where it is hosted (owner 11-06, recommendation of the coordinator): a GitHub release asset of earenbaz80/Nostroma, listed in the signed feed (nostroma-feed.json, feed key 5d1bc23a) as a
+#: Where it is hosted (owner 11-06, recommendation of the coordinator): a GitHub release asset of earenbaz80/Nostroma, listed in the signed feed (nostroma-feed.json, feed key b8b0027a10da6fb6) as a
 #: `drafters` entry (packaging/feed_tool.py pack-drafter, build-feed --drafters), so the app gets the feed's signature, offline handling and updates the same way as engine packages.
 #: The entry's url is relative to the feed (flat release assets); the size and SHA-256 above are pinned in the code as well, so the feed can move the file but never swap its bytes.
 #: Written alternative, not implemented: a Hugging Face repository under the owner's account (a resolve address of the pinned commit), fetched with the

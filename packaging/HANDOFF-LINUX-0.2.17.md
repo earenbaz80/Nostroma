@@ -189,7 +189,8 @@ CUDA 12.8 and older crashed on `sm_120` (#220, #224). An RTX 50 card needs a `cu
 
 ```sh
 python packaging/feed_tool.py build-feed --out RELEASE --sequence 2 --key <feed-key.json> \
-    --engine RELEASE/engine --control RELEASE/control --app-json RELEASE/tauri-latest.json
+    --engine RELEASE/engine --control RELEASE/control --app-json RELEASE/tauri-latest.json \
+    --drafters RELEASE/drafters
 python packaging/feed_tool.py verify-feed RELEASE --pub <feed-key.pub.json>
 python packaging/check_assets.py
 python packaging/sha256sums.py
@@ -198,7 +199,9 @@ python tools/check_release_hygiene.py --tag v0.2.17 --built-commit addfe9de7ae74
 
 The last feed in `RELEASE` is `sequence` 1, so 2 is the first usable number here; it must also be above the last
 *published* feed. The aarch64 feed is a second `build-feed` with only the `linux-aarch64` entries and its own sequence,
-which must never go down.
+which must never go down. Both feeds take `--drafters RELEASE/drafters` when the release PC has put the two packs there:
+the aarch64 box is the DGX Spark (`sm_121`), one of the sets that run the tuned drafter, and a second feed that leaves
+the member out makes it fall back to the stock pack without a word.
 
 ## Not in this hand-off
 

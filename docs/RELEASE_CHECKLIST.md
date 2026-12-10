@@ -72,7 +72,7 @@ the other rows are not built.
 | Asset | Made by | Notes | In 0.2.17 |
 | --- | --- | --- | --- |
 | `nostroma-feed.json`, `nostroma-feed.json.sig` | `packaging/feed_tool.py build-feed` | The signed feed every client reads | not built |
-| `nostroma-feed-linux-aarch64.json`, `.sig` | A second `build-feed` with only the `linux-aarch64` entries | Its own `sequence`, which must never go down | not built |
+| `nostroma-feed-linux-aarch64.json`, `.sig` | A second `build-feed` with only the `linux-aarch64` entries, plus `--drafters` | Its own `sequence`, which must never go down; the Spark (`sm_121`) is a tuned set | not built |
 | `install-manifest.txt` | `build-feed`, from `RELEASE/control/*.entry.json` | One line per Control package | not built |
 | `install.sh`, `install.ps1` | Copies of `packaging/install.sh` and `packaging/install.ps1` | Their built-in address is the release folder | not built |
 | `nostroma-control-<control version>-<platform>.tar.gz` | `apps/desktop/scripts/stage-control.py`, then `feed_tool.py pack-control` | `--format zip` for `windows-x86_64`; the archive must hold `bin/nostroma` | Windows built and verified; Linux not built |
@@ -107,7 +107,9 @@ The five frozen `dsv41` packages are carried from the previous release, not rebu
    downloaded. Bring the bytes, check them against `data/dflash2-tuned/NOTICE.md`, and put them in `RELEASE/drafters`
    before step 5, because the feed lists them.
 5. **Build the feed.** Use a `sequence` above the last published feed. Pass `--engine`, `--control`, `--app-json` and
-   `--drafters`. Carry the `dsv41` packages from the previous feed only if an older client still needs them.
+   `--drafters`. Carry the `dsv41` packages from the previous feed only if an older client still needs them. The
+   second `build-feed` for aarch64 (the file `nostroma-feed-linux-aarch64.json`) takes the same `--drafters`
+   folder, or the DGX Spark, which runs the tuned drafter, never gets it.
 6. **Verify.** Run `python packaging/feed_tool.py verify-feed RELEASE --pub nostroma_control/update_keys.json` and
    `python tools/release_manifest.py --check`. Check that the app entry points at `v0.2.17`, not `latest`.
 7. **Assemble and upload.** Copy the installers, Control packages, engines, drafters, feed, signatures, install scripts

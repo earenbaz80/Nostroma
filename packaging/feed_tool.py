@@ -568,7 +568,7 @@ def main(argv: list[str] | None = None) -> int:
         trusted = signing.load_trusted_keys(a.pub, environ={})
         loaded = feedmod.fetch(a.source, trusted)
         print(f"ok: sequence {loaded.sequence}, channel {loaded.channel}, signed by {loaded.key_id}, "
-              f"{len(loaded.engine)} engine packages, control {len(loaded.control)}, app {'yes' if loaded.app else 'no'}"
+              f"{len(loaded.engine)} engine packages, control {len(loaded.control)}, drafters {len(loaded.drafters)}, app {'yes' if loaded.app else 'no'}"
               + (f", {len(loaded.shape_engines)} shape engines ({', '.join(sorted({p.shape for p in loaded.shape_engines}))})" if loaded.shape_engines else "")
               + (f", {len(loaded.models)} models ({', '.join(m.id for m in loaded.models)})" if loaded.models else ""))
         if loaded.models_dropped:                 # Control would skip these: a signed feed must not carry them
