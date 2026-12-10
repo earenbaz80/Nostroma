@@ -16,6 +16,9 @@ part of it.
 The general installer carries the app and Control, without an engine. The CUDA 13 variant carries engine 0.1.62. Both
 signatures were verified with `feed_tool.py set-app-platform`. No speed or quality measurement is published for 0.2.17.
 
+The Windows Control package is also built and verified: `nostroma-control-0.1.62-windows-x86_64.zip`, 72,506,815
+bytes, SHA-256 `82131b509658aebc75701b06887575fe66f8df2a2d6e9447553ce618a13b44eb`.
+
 ## Not built
 
 These files are not built and are not in an upload folder:
@@ -23,7 +26,6 @@ These files are not built and are not in an upload folder:
 | Asset | Status |
 | --- | --- |
 | `Nostroma-0.2.17-linux-x86_64.AppImage` and `.sig` | not built |
-| `nostroma-control-0.1.62-windows-x86_64.zip` | not built |
 | `nostroma-control-0.1.62-linux-x86_64.tar.gz` | not built |
 | `nostroma-control-0.1.62-linux-aarch64.tar.gz` | not built |
 | `nostroma-engine-0.1.62-linux-aarch64-cuda-cuda13.tar.gz` | not built |
@@ -58,8 +60,8 @@ The five frozen `dsv41` packages are carried from the previous release, not rebu
 
 ## What this release contains
 
-The complete release also needs the Linux installer, the three Control packages, the engines, the two drafters, the
-feeds and the support files. The CUDA 13 variant is separate and is not an upload asset. The file table goes here when
+The complete release also needs the Linux installer, the two remaining Control packages, the 13 release engine
+packages, the two drafters, the feeds and the support files. The CUDA 13 variant is separate and is not an upload asset. The file table goes here when
 `RELEASE/upload/` exists.
 
 ## Publishing
