@@ -104,7 +104,9 @@ modified by Nostroma). Control fetches it for the desktop sets that have a measu
 `nostroma drafting fetch`: it reads this signed feed, takes the entry named TUNED_NAME, and downloads `url` (resumable) into `<data>/dflash2/`. The size and SHA-256
 are pinned in the code too, so the feed can move the file but a feed that lists other bytes is ignored. No feed answer (offline, host down) or no such entry: nothing is said and the
 model keeps the MTP. Make the entry with `feed_tool.py pack-drafter PACK --out RELEASE/drafters --version 1 --backends cuda,hip [--url-prefix ""]` (copies the file flat and writes
-`<name>.entry.json`) and pass the folder to `build-feed --drafters RELEASE/drafters`; upload the pack beside the feed in the same release. Older Controls ignore the member.
+`<name>.entry.json`) and pass the folder to `build-feed --drafters RELEASE/drafters`; upload the pack beside the feed in the same release. The entry's `url` is flat, so the pack must
+sit in the release root next to `nostroma-feed.json`, not in the `drafters/` folder that holds the entries: a 404 there makes setup fall back to the stock drafter without saying why.
+Older Controls ignore the member.
 
 The member holds two entries (one `pack-drafter` call each, both folders' `.entry.json` files in the same `--drafters` folder): `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` (339,694,592 bytes) with
 `--backends metal,cuda,hip`, and `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` (522,458,112 bytes, sha256 4a187d5b...) with `--backends sycl` for the Intel Arc engine, which reads only bf16
@@ -169,7 +171,7 @@ On an offline machine, outside any git checkout:
     npx tauri signer generate -w D:\nostroma-keys\tauri-updater.key      # asks for a password; prints the public key
 
 Back both up (a lost feed key means every installed PC needs a build with a new key; a lost Tauri key means the same for the app).
-Then, in git, once, in the commit that ships the first signed release (the release key id is `5d1bc23abbeffd0d`):
+Then, in git, once, in the commit that ships the first signed release (the release key id is `b8b0027a10da6fb6`):
 
 * the `keys` entry from `feed-key.pub.json` into `nostroma_control/update_keys.json`;
 * the Tauri public key into `apps/desktop/src-tauri/tauri.conf.json` (`plugins.updater.pubkey`) and into `update_keys.json` as `app_minisign_public`
