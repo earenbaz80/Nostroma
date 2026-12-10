@@ -17,8 +17,9 @@ The 0.2.16 record is [release-notes-0.2.16-checklist.md](release-notes-0.2.16-ch
 - the two DFlash2 drafter packs are in the release.
 
 The general Windows installer and the CUDA 13 variant are built and signed. The Windows Control package is built and
-verified. The Linux installer, the Linux Control packages, the engines, the drafters and the feed are not built. The
-0.2.16 installer in the build output is a different local build.
+verified. The two Windows CUDA engine packages are built, signed and in `RELEASE/engine`. The Linux installer, the
+Linux Control packages, the other 11 engine packages, the drafters and the feed are not built. The 0.2.16 installer
+in the build output is a different local build.
 
 ## What the upload holds
 
@@ -31,7 +32,18 @@ Two Windows installers are built and signed locally, but they are not in an uplo
 
 Both signatures were verified with `feed_tool.py set-app-platform`. The Windows Control package is also built and
 verified: `nostroma-control-0.1.62-windows-x86_64.zip`, 72,506,815 bytes, SHA-256
-`82131b509658aebc75701b06887575fe66f8df2a2d6e9447553ce618a13b44eb`. No 0.2.17 upload folder exists yet.
+`82131b509658aebc75701b06887575fe66f8df2a2d6e9447553ce618a13b44eb`. The two Windows CUDA engine packages are
+built, signed and in `RELEASE/engine`:
+
+| Engine package | Bytes | SHA-256 |
+| --- | --- | --- |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` | 847,894,658 | `1d03cb54ac8fdd68639ce19c2757ad2497014eb74cc27c5898bc5b1429928831` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | 578,118,886 | `a148057cc3a6b9b1bf3410aef22e03c610f1859d63a70fc95236f16f02c009b1` |
+
+`package_engine.py --verify`, `binary_deps.py` and the Ed25519 signature check pass for both. The CUDA 13 package
+carries `nostroma-vision.exe` built from commit `addfe9de7ae7` for the package's architectures. No 0.2.17 upload
+folder exists yet.
+
 `packaging/sha256sums.py` and `tools/release_page.py --write` fill the upload table from `RELEASE/upload/` after the
 rest of the assets are built and signed.
 
@@ -51,7 +63,8 @@ rest of the assets are built and signed.
 ## The assets
 
 Every name below is flat in the release. The last column is the release answer. The Windows installers are built and
-signed; the Windows Control package is built and verified; the other rows are not built.
+signed; the Windows Control package is built and verified; the two Windows CUDA engine packages are built and signed;
+the other rows are not built.
 
 | Asset | Made by | Notes | In 0.2.17 |
 | --- | --- | --- | --- |
@@ -60,7 +73,7 @@ signed; the Windows Control package is built and verified; the other rows are no
 | `install-manifest.txt` | `build-feed`, from `RELEASE/control/*.entry.json` | One line per Control package | not built |
 | `install.sh`, `install.ps1` | Copies of `packaging/install.sh` and `packaging/install.ps1` | Their built-in address is the release folder | not built |
 | `nostroma-control-<control version>-<platform>.tar.gz` | `apps/desktop/scripts/stage-control.py`, then `feed_tool.py pack-control` | `--format zip` for `windows-x86_64`; the archive must hold `bin/nostroma` | Windows built and verified; Linux not built |
-| `nostroma-engine-<engine version>-<platform>-<backend>[-<variant>].tar.gz` | The build script for the box, then `packaging/package_engine.py`, `feed_tool.py sign-package` and `feed_tool.py pack-engine` | One package per target and backend | not built |
+| `nostroma-engine-<engine version>-<platform>-<backend>[-<variant>].tar.gz` | The build script for the box, then `packaging/package_engine.py`, `feed_tool.py sign-package` and `feed_tool.py pack-engine` | One package per target and backend | Windows CUDA 12 and 13 built and signed; the other 11 not built |
 | `Nostroma-<product version>-windows-x64-setup.exe` (+ `.sig`) | `npx tauri build --bundles nsis --config src-tauri/tauri.update.conf.json`, then `npx tauri signer sign --app-version <product version>` | No engine inside | built and signed |
 | `Nostroma-<product version>-linux-x86_64.AppImage` (+ `.sig`) | `npx tauri build --bundles appimage --config src-tauri/tauri.update.conf.json`, then `npx tauri signer sign --app-version <product version>` | No engine inside | not built |
 | `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` | `tools/dflash2_pack.py --q4_0 --q4_0-selector`, then `feed_tool.py pack-drafter` | `--backends metal,cuda,hip` | not built |
@@ -78,6 +91,8 @@ The five frozen `dsv41` packages are carried from the previous release, not rebu
 
 1. **Build and sign the engines.** Build each target on its own box. Run `packaging/package_engine.py --verify` and
    `packaging/binary_deps.py`, then `feed_tool.py sign-package` and `feed_tool.py pack-engine` into `RELEASE/engine`.
+   The two Windows CUDA packages are done and in `RELEASE/engine`. The 11 remaining packages are the Linux x86_64 and
+   aarch64 CUDA ones, the four Linux HIP ones, the Linux SYCL one and the three Windows HIP ones.
 2. **Build, stage and pack Control for all three platforms.** The Windows package is built. Build the Linux x86_64
    and Linux ARM64 packages. Run `apps/desktop/scripts/stage-control.py` and `stage-control.py --check` on each target.
    Pack each folder with `feed_tool.py pack-control --version 0.1.62` into `RELEASE/control`.
@@ -99,8 +114,9 @@ The five frozen `dsv41` packages are carried from the previous release, not rebu
 ## What remains
 
 - The general Windows installer and the CUDA 13 variant are built and signed. The Windows Control package is built
-  and verified. The Linux installer, the Linux Control packages, all 13 release engine packages, the two drafters, the
-  feeds and the support files are not built.
+  and verified. The two Windows CUDA engine packages are built and signed in `RELEASE/engine`. The Linux installer,
+  the Linux Control packages, the other 11 engine packages, the two drafters, the feeds and the support files are not
+  built.
 - No `RELEASE/upload/` folder or `SHA256SUMS.txt` exists for 0.2.17.
 - The 0.2.17 feed has no `sequence` yet. It must be higher than the last published feed; the Linux aarch64 feed has its own sequence.
 - No fixed build commit or `v0.2.17` tag exists. `python tools/check_release_hygiene.py --tag v0.2.17 --built-commit <sha>` must pass before signing.

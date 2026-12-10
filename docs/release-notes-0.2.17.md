@@ -1,6 +1,7 @@
 # Nostroma 0.2.17
 
-The general Windows installer and the CUDA 13 variant are built and signed locally. No 0.2.17 asset is published.
+The general Windows installer, the CUDA 13 variant and the two Windows CUDA engine packages are built and signed
+locally. No 0.2.17 asset is published.
 
 The app and Terminal are 0.2.17. Control and the engines are 0.1.62. The release covers Windows x86_64, Linux x86_64,
 Linux ARM64 for Control and the engine, the AMD and Intel Arc engines, and the two DFlash2 drafter packs. macOS is not
@@ -19,6 +20,17 @@ signatures were verified with `feed_tool.py set-app-platform`. No speed or quali
 The Windows Control package is also built and verified: `nostroma-control-0.1.62-windows-x86_64.zip`, 72,506,815
 bytes, SHA-256 `82131b509658aebc75701b06887575fe66f8df2a2d6e9447553ce618a13b44eb`.
 
+The two Windows CUDA engine packages are built, signed and in `RELEASE/engine`:
+
+| Engine package | Bytes | SHA-256 | Build id | Architectures |
+| --- | --- | --- | --- | --- |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` | 847,894,658 | `1d03cb54ac8fdd68639ce19c2757ad2497014eb74cc27c5898bc5b1429928831` | `addfe9de7ae7+cuda12.9` | `sm_60`, `sm_61`, `sm_70`, `sm_75`, `sm_80`, `sm_86`, `sm_89` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | 578,118,886 | `a148057cc3a6b9b1bf3410aef22e03c610f1859d63a70fc95236f16f02c009b1` | `addfe9de7ae7+cuda13.0` | `sm_75`, `sm_86`, `sm_89`, `sm_120` |
+
+Each `.tar.gz` has its `.entry.json` next to it. `package_engine.py --verify`, `binary_deps.py` and the Ed25519
+signature check pass for both. The CUDA 13 package carries its own image reader, `nostroma-vision.exe`, built from
+commit `addfe9de7ae7` for `sm_75`, `sm_86`, `sm_89` and `sm_120`.
+
 ## Not built
 
 These files are not built and are not in an upload folder:
@@ -36,8 +48,6 @@ These files are not built and are not in an upload folder:
 | `nostroma-engine-0.1.62-linux-x86_64-hip-rx7900.tar.gz` | not built |
 | `nostroma-engine-0.1.62-linux-x86_64-hip-rx9070.tar.gz` | not built |
 | `nostroma-engine-0.1.62-linux-x86_64-sycl.tar.gz` | not built |
-| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` | not built |
-| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | not built |
 | `nostroma-engine-0.1.62-windows-x86_64-hip-rdna2.tar.gz` | not built |
 | `nostroma-engine-0.1.62-windows-x86_64-hip-rdna3.tar.gz` | not built |
 | `nostroma-engine-0.1.62-windows-x86_64-hip-rx9070.tar.gz` | not built |
@@ -60,9 +70,9 @@ The five frozen `dsv41` packages are carried from the previous release, not rebu
 
 ## What this release contains
 
-The complete release also needs the Linux installer, the two remaining Control packages, the 13 release engine
-packages, the two drafters, the feeds and the support files. The CUDA 13 variant is separate and is not an upload asset. The file table goes here when
-`RELEASE/upload/` exists.
+The complete release also needs the Linux installer, the two remaining Control packages, the 11 remaining engine
+packages, the two drafters, the feeds and the support files. The CUDA 13 variant is separate and is not an upload
+asset. The file table goes here when `RELEASE/upload/` exists.
 
 ## Publishing
 
