@@ -95,7 +95,8 @@ pub fn clean_text(text: &str, max: usize) -> String {
     text.chars().filter(|c| !c.is_control()).take(max).collect::<String>().trim().to_string()
 }
 
-/// The tray menu: (open, quit, tooltip), in the app's language.
+/// The tray menu: (open, quit, tooltip), in the app's language. Linux has no tray, but the labels are tested everywhere.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub fn tray_labels(language: &str) -> (&'static str, &'static str, &'static str) {
     match language {
         "zh" => ("打开 Nostroma", "退出 Nostroma", "Nostroma"),
