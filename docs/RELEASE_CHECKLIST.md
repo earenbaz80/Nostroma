@@ -102,7 +102,9 @@ The five frozen `dsv41` packages are carried from the previous release, not rebu
    Build and sign the Linux AppImage with `npx tauri build --bundles appimage --config src-tauri/tauri.update.conf.json`.
    Add the general Windows and Linux installers to the app JSON with `feed_tool.py set-app-platform`.
 4. **Build and pack the two drafters.** Use `tools/dflash2_pack.py`, then `feed_tool.py pack-drafter` into
-   `RELEASE/drafters`.
+   `RELEASE/drafters`. The two tuned packs are in no release: no asset, tag or folder holds them, so they cannot be
+   downloaded. Bring the bytes, check them against `data/dflash2-tuned/NOTICE.md`, and put them in `RELEASE/drafters`
+   before step 5, because the feed lists them.
 5. **Build the feed.** Use a `sequence` above the last published feed. Pass `--engine`, `--control`, `--app-json` and
    `--drafters`. Carry the `dsv41` packages from the previous feed only if an older client still needs them.
 6. **Verify.** Run `python packaging/feed_tool.py verify-feed RELEASE --pub nostroma_control/update_keys.json` and
@@ -119,6 +121,7 @@ The five frozen `dsv41` packages are carried from the previous release, not rebu
   and verified. The two Windows CUDA engine packages are built and signed in `RELEASE/engine`. The Linux installer,
   the Linux Control packages, the other 11 engine packages, the two drafters, the feeds and the support files are not
   built.
+- The two tuned DFlash2 packs are in no release. They must be uploaded before the feed is built.
 - No `RELEASE/upload/` folder or `SHA256SUMS.txt` exists for 0.2.17.
 - The 0.2.17 feed has no `sequence` yet. It must be higher than the last published feed; the Linux aarch64 feed has its own sequence.
 - No fixed build commit or `v0.2.17` tag exists. `python tools/check_release_hygiene.py --tag v0.2.17 --built-commit <sha>` must pass before signing.
