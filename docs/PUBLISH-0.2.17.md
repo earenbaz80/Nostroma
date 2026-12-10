@@ -48,10 +48,10 @@ Before the feed is built:
 - Rebuild the three Control packages (Windows x86_64, Linux x86_64, Linux aarch64) from a commit that has the new pins
   and the feed work (`10ce359c` and `9dd725c4`). The fixed build commit in `HANDOFF-LINUX-0.2.17.md` is `9dd725c4`:
   `addfe9de` is earlier and has the old pins. The tag `v0.2.17` must name the commit the Control is built from.
-- Rebuild the general Windows installer from that commit, then sign it again with
-  `npx tauri signer sign -f <tauri-updater.key> --app-version 0.2.17 <installer>`: it embeds Control, so a new Control
-  means a new installer and a new signature. Do the same for the CUDA 13 variant if it carries Control. The installers
-  in `RELEASE/0.2.17/` carry the old Control inside.
+- The general Windows installer here is already rebuilt from `9dd725c4` and signed again (112,379,844 bytes,
+  `73e9e103…`). If your copy still has the 112,380,939-byte installer, rebuild it and sign it with
+  `npx tauri signer sign -f <tauri-updater.key> --app-version 0.2.17 <installer>`. The CUDA 13 variant is not an asset
+  of this release; it still carries the old Control, so rebuild it only if it is published.
 - If `RELEASE/control` still holds the 72,499,229-byte Windows package, replace it with the new build.
 
 Check the pins inside each package before building the feed:

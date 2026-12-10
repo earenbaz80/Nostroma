@@ -62,9 +62,10 @@ def main() -> int:
     for variant in (None, "bf16sel"):
         pin = drafting.tuned_pack(variant)
         entry = entries.get(pin.name)
-        check(f"{pin.name}: listed", entry is not None)
         if entry is None:
+            check(f"{pin.name}: entry present", False, "the feed lists no such entry (built without --drafters, or an older feed)")
             continue
+        check(f"{pin.name}: entry present", True)
         check(f"{pin.name}: size and SHA-256 are the pins", (entry.size, entry.sha256) == (pin.size, pin.sha256),
               f"{entry.size} / {entry.sha256[:12]}")
         try:
@@ -79,8 +80,8 @@ def main() -> int:
         for backend, variant in (("cuda", None), ("hip", None), ("metal", None), ("sycl", "bf16sel")):
             got = drafting_fetch.tuned_from_feed(feed=url, backend=backend, variant=variant, components=work)
             pin = drafting.tuned_pack(variant)
-            check(f"the feed points a {backend} client at {pin.name}", got is not None,
-                  str(got)[:110] if got else "nothing")
+            detail = str(got)[:110] if got else "no entry the feed can use for this backend (not listed, or other bytes than the pins)"
+            check(f"the feed points a {backend} client at {pin.name}", got is not None, detail)
 
     if args.download:
         args.download.mkdir(parents=True, exist_ok=True)

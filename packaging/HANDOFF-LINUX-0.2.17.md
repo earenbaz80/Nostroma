@@ -44,17 +44,15 @@ pins and feed code, so they stay:
 
 Both are signed, with build id `addfe9de7ae7+cuda12.9` and `addfe9de7ae7+cuda13.0`.
 
-The Windows Control and the two installers were built before `10ce359c`, so they carry the old pins (`4df2e5ab…` and
-`34ca17fe…`) and refuse the 0.2.17 packs. The Windows Control is already rebuilt here from `9dd725c4`:
-`RELEASE/control/nostroma-control-0.1.62-windows-x86_64.zip` is 72,507,254 bytes, SHA-256
-`0474481568417fc816727ef0d906f10071b0241b66a36bbb366646fcb47e3250`, and `drafting.py` inside has
-`TUNED_SHA256 = 0c0d563b…`. `RELEASE/0.2.17/control` holds the same file. If your copy still has the 72,499,229-byte
-zip (`be622dc0…`), replace it with this one.
-
-The two installers still embed the old Control: rebuild each from `9dd725c4` (`npx tauri build --bundles nsis --config
-tauri.update.conf.json`) and sign it again (`npx tauri signer sign -f <tauri-updater.key> --app-version 0.2.17`). Their
-hash and signature change, so update the app entry with `set-app-platform`. The CUDA 13 variant is not an asset of this
-release; if it is published, it carries Control too and needs the same rebuild.
+The Windows Control and the general Windows installer are rebuilt here from `9dd725c4`. The Control is
+`RELEASE/control/nostroma-control-0.1.62-windows-x86_64.zip`: 72,507,254 bytes, SHA-256
+`0474481568417fc816727ef0d906f10071b0241b66a36bbb366646fcb47e3250`, with `TUNED_SHA256 = 0c0d563b…` inside;
+`RELEASE/0.2.17/control` holds the same file. The general installer is
+`RELEASE/0.2.17/Nostroma-0.2.17-windows-x64-setup.exe`: 112,379,844 bytes, SHA-256
+`73e9e1036a9ca269aca0c18323135ba7ba6c47f07e32a9377a66c5d066ad8c90`, signed again with `--app-version 0.2.17`. If your
+copy still has the 72,499,229-byte Control or the 112,380,939-byte installer, rebuild it from `9dd725c4`. The CUDA 13
+variant still embeds the old Control; it is not an asset of this release, and it needs the same rebuild only if it is
+published.
 
 ## The boxes
 
