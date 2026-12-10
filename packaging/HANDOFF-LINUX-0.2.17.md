@@ -12,17 +12,21 @@ says which box builds each one.
 Build every artifact from this commit:
 
 ```
-addfe9de7ae7405490ece2dac971b70aa8e8c31e     [Docs] align the 0.2.17 release status
+9dd725c44760ef8a7549a818c083f904e8ce6cd6     [Other] check the drafters feed against the rebuilt packs
 ```
 
-The tag `v0.2.17` must name that commit. The branch `nostroma-journal-order` has documentation commits after it; they are
-not part of the release. On the build box:
+It includes `10ce359c` (the rebuilt tuned packs and their new pins) and `9dd725c4` (the feed that lists them). Do not
+build from `addfe9de7ae7405490ece2dac971b70aa8e8c31e`: it is earlier, and its Control carries the old pins
+(`4df2e5ab…`/`34ca17fe…`), so it refuses the 0.2.17 packs and setup falls back to the stock drafter without a word.
+
+The tag `v0.2.17` must name that commit. The branch `nostroma-journal-order` has documentation and tool commits after
+it; they are not part of the release. On the build box:
 
 ```sh
 git fetch origin
-git checkout addfe9de7ae7405490ece2dac971b70aa8e8c31e
+git checkout 9dd725c44760ef8a7549a818c083f904e8ce6cd6
 git tag -s v0.2.17 -m "Nostroma 0.2.17"        # or a signed tag made on the release PC
-python tools/check_release_hygiene.py --tag v0.2.17 --built-commit addfe9de7ae7405490ece2dac971b70aa8e8c31e
+python tools/check_release_hygiene.py --tag v0.2.17 --built-commit 9dd725c44760ef8a7549a818c083f904e8ce6cd6
 ```
 
 `check_release_hygiene.py` fails with one problem while the tag does not exist ("tag v0.2.17 does not exist, or does not
@@ -30,21 +34,27 @@ name a commit"). It must print no problem before any file of this release is sig
 
 ## What is already built
 
-These five files exist. Their bytes and hashes were checked; do not rebuild them.
+The two Windows CUDA engine packages are built, signed and packed in `RELEASE/engine`. `10ce359c` touches only Python
+pins and feed code, so they stay:
 
-| File | Bytes | SHA-256 | Where |
-| --- | --- | --- | --- |
-| `Nostroma-0.2.17-windows-x64-setup.exe` | 112,380,939 | `887e6742ef58eccab9bca2bec8cb0f500f855ff7d19b0b35bd1eae78ac549d7d` | build output |
-| `Nostroma-0.2.17-windows-x64-cuda13-setup.exe` | 656,928,826 | `475455704e1f54db715e3a6816fa565e2777965c5576184e67ff67ff85e3f0e0` | build output |
-| `nostroma-control-0.1.62-windows-x86_64.zip` | 72,506,815 | `82131b509658aebc75701b06887575fe66f8df2a2d6e9447553ce618a13b44eb` | `RELEASE/0.2.17/control` |
-| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` | 847,894,658 | `1d03cb54ac8fdd68639ce19c2757ad2497014eb74cc27c5898bc5b1429928831` | `RELEASE/engine` |
-| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | 578,118,886 | `a148057cc3a6b9b1bf3410aef22e03c610f1859d63a70fc95236f16f02c009b1` | `RELEASE/engine` |
+| Engine package | Bytes | SHA-256 |
+| --- | --- | --- |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` | 847,894,658 | `1d03cb54ac8fdd68639ce19c2757ad2497014eb74cc27c5898bc5b1429928831` |
+| `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | 578,118,886 | `a148057cc3a6b9b1bf3410aef22e03c610f1859d63a70fc95236f16f02c009b1` |
 
-The two installers carry signatures (`5b4a2d1e…` and `073bfcc3…`). Both engine packages are signed and packed, with
-build id `addfe9de7ae7+cuda12.9` and `addfe9de7ae7+cuda13.0`.
+Both are signed, with build id `addfe9de7ae7+cuda12.9` and `addfe9de7ae7+cuda13.0`.
 
-`RELEASE/control` still holds the older Windows Control pack (72,499,229 bytes, `be622dc0…`). Copy the entry and the
-zip from `RELEASE/0.2.17/control` over it before the feed is built, or the feed will carry the old package.
+The Windows Control and the two installers were built before `10ce359c`, so they carry the old pins (`4df2e5ab…` and
+`34ca17fe…`) and refuse the 0.2.17 packs. The Windows Control is already rebuilt here from `9dd725c4`:
+`RELEASE/control/nostroma-control-0.1.62-windows-x86_64.zip` is 72,507,254 bytes, SHA-256
+`0474481568417fc816727ef0d906f10071b0241b66a36bbb366646fcb47e3250`, and `drafting.py` inside has
+`TUNED_SHA256 = 0c0d563b…`. `RELEASE/0.2.17/control` holds the same file. If your copy still has the 72,499,229-byte
+zip (`be622dc0…`), replace it with this one.
+
+The two installers still embed the old Control: rebuild each from `9dd725c4` (`npx tauri build --bundles nsis --config
+tauri.update.conf.json`) and sign it again (`npx tauri signer sign -f <tauri-updater.key> --app-version 0.2.17`). Their
+hash and signature change, so update the app entry with `set-app-platform`. The CUDA 13 variant is not an asset of this
+release; if it is published, it carries Control too and needs the same rebuild.
 
 ## The boxes
 
@@ -96,7 +106,7 @@ VARIANT=cuda12 packaging/build_cuda_linux.sh          # -> out-engine-cuda12/0.1
 # 2. the four HIP packages, each with its ROCm roots (HP= devel, CORE=, LIBW=; TheRock layouts differ)
 for v in rx9070 rx7900 rx6000 halo; do
   VARIANT=$v HP=<rocm-devel> CORE=<rocm-core> LIBW=<rocm-libraries> \
-    PKGVER=0.1.62 COMMIT=addfe9de7ae7405490ece2dac971b70aa8e8c31e \
+    PKGVER=0.1.62 COMMIT=9dd725c44760ef8a7549a818c083f904e8ce6cd6 \
     OUT=$PWD/out-hip-$v packaging/build_hip_linux.sh
 done                                   # -> out-hip-<v>/components/engine/0.1.62-linux-x86_64-hip-<v>
 
@@ -115,7 +125,7 @@ done
 The arm64 box runs one command:
 
 ```sh
-COMMIT=addfe9de7ae7405490ece2dac971b70aa8e8c31e PYTHON=<venv>/bin/python packaging/build_cuda_linux_aarch64.sh
+COMMIT=9dd725c44760ef8a7549a818c083f904e8ce6cd6 PYTHON=<venv>/bin/python packaging/build_cuda_linux_aarch64.sh
 # -> out-engine-cuda13-aarch64/0.1.62-linux-aarch64-cuda-cuda13
 ```
 
@@ -194,7 +204,7 @@ python packaging/feed_tool.py build-feed --out RELEASE --sequence 2 --key <feed-
 python packaging/feed_tool.py verify-feed RELEASE --pub <feed-key.pub.json>
 python packaging/check_assets.py
 python packaging/sha256sums.py
-python tools/check_release_hygiene.py --tag v0.2.17 --built-commit addfe9de7ae7405490ece2dac971b70aa8e8c31e
+python tools/check_release_hygiene.py --tag v0.2.17 --built-commit 9dd725c44760ef8a7549a818c083f904e8ce6cd6
 ```
 
 The last feed in `RELEASE` is `sequence` 1, so 2 is the first usable number here; it must also be above the last
