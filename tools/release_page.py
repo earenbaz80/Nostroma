@@ -38,8 +38,7 @@ BEGIN = "<!-- release:files -->"
 END = "<!-- /release:files -->"
 ASSETS_HEADING = "## The assets"
 # Where the generated block goes on a page that does not have it yet: at the end of this section.
-NOTES_ANCHOR = "## What this pre-release contains"
-NOTES_ANCHORS = ("## What this release contains", NOTES_ANCHOR)
+NOTES_ANCHOR = "## What this release contains"
 CHECKLIST_ANCHOR = "## What the upload holds"
 
 # The release.json key a feed member's version has to agree with.
@@ -191,14 +190,9 @@ def put_block(text, block, anchor):
         if end < 0:
             return text, ["%s is not closed by %s" % (BEGIN, END)]
         return text[:start] + block + text[end + len(END):], []
-    anchors = anchor if isinstance(anchor, (tuple, list)) else (anchor,)
-    heading = None
-    for candidate in anchors:
-        heading = re.search(r"^" + re.escape(candidate) + r"[ \t]*(?:\r)?$", text, re.M)
-        if heading:
-            break
+    heading = re.search(r"^" + re.escape(anchor) + r"[ \t]*(?:\r)?$", text, re.M)
     if not heading:
-        return text, ["the page has no %r heading to put the release's files under" % anchors[0]]
+        return text, ["the page has no %r heading to put the release's files under" % anchor]
     rest = text[heading.end():]
     following = re.search(r"^## ", rest, re.M)
     cut = heading.end() + (following.start() if following else len(rest))
@@ -303,7 +297,7 @@ def first_difference(current, desired):
 
 def pages(manifest):
     """The two pages this tool writes, with the section the block belongs to."""
-    return [("docs/release-notes-%s.md" % manifest["product_version"], NOTES_ANCHORS),
+    return [("docs/release-notes-%s.md" % manifest["product_version"], NOTES_ANCHOR),
             ("docs/RELEASE_CHECKLIST.md", CHECKLIST_ANCHOR)]
 
 

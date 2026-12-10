@@ -148,7 +148,17 @@ class TheFeed(unittest.TestCase):
 
 class TheBlockOnAPage(unittest.TestCase):
     def test_it_is_added_at_the_end_of_its_section_and_stays_there(self):
-        page = "# Notes\n\n## What this pre-release contains\n\n- one file\n\n## What was measured\n\n- 37 tokens\n"
+        page = "# Notes\n\n## What this release contains\n\n- one file\n\n## What was measured\n\n- 37 tokens\n"
+        block = rp.files_block([{"name": APP, "size": 11, "sha256": "a" * 64}])
+        once, problems = rp.put_block(page, block, rp.NOTES_ANCHOR)
+        self.assertEqual(problems, [])
+        self.assertLess(once.index(rp.END), once.index("## What was measured"))
+        self.assertIn("- one file", once)
+        twice, _ = rp.put_block(once, block, rp.NOTES_ANCHOR)
+        self.assertEqual(twice, once, "a second write changed the page")
+
+    def test_the_full_release_heading_is_accepted(self):
+        page = "# Notes\n\n## What this release contains\n\n- one file\n\n## What was measured\n\n- 37 tokens\n"
         block = rp.files_block([{"name": APP, "size": 11, "sha256": "a" * 64}])
         once, problems = rp.put_block(page, block, rp.NOTES_ANCHOR)
         self.assertEqual(problems, [])
@@ -158,7 +168,7 @@ class TheBlockOnAPage(unittest.TestCase):
         self.assertEqual(twice, once, "a second write changed the page")
 
     def test_the_page_keeps_its_line_endings(self):
-        page = "# Notes\r\n\r\n## What this pre-release contains\r\n\r\n- one\r\n"
+        page = "# Notes\r\n\r\n## What this release contains\r\n\r\n- one\r\n"
         block = rp.files_block([{"name": APP, "size": 11, "sha256": "a" * 64}])
         once, _ = rp.put_block(page, block, rp.NOTES_ANCHOR)
         self.assertEqual(once.replace("\r\n", "").count("\n"), 0, "a line ending is not CRLF")
@@ -167,12 +177,12 @@ class TheBlockOnAPage(unittest.TestCase):
     def test_a_page_without_the_section_or_with_an_unclosed_block_is_a_problem(self):
         block = rp.files_block([])
         self.assertTrue(rp.put_block("# Notes\n", block, rp.NOTES_ANCHOR)[1])
-        unclosed = "# Notes\n\n## What this pre-release contains\n\n" + rp.BEGIN + "\n| a |\n"
+        unclosed = "# Notes\n\n## What this release contains\n\n" + rp.BEGIN + "\n| a |\n"
         self.assertTrue(rp.put_block(unclosed, block, rp.NOTES_ANCHOR)[1])
 
     def test_a_wrong_number_is_reported_as_a_different_line(self):
         block = rp.files_block([{"name": APP, "size": 11, "sha256": "a" * 64}])
-        page = "# Notes\n\n## What this pre-release contains\n\n" + block + "\n"
+        page = "# Notes\n\n## What this release contains\n\n" + block + "\n"
         wrong = page.replace("| 11 |", "| 12 |")
         desired, _ = rp.put_block(wrong, block, rp.NOTES_ANCHOR)
         self.assertNotEqual(desired, wrong)
