@@ -48,7 +48,7 @@ The two Windows CUDA engine packages are built, signed and in `RELEASE/engine`:
 
 `package_engine.py --verify`, `binary_deps.py` and the Ed25519 signature check pass for both. The CUDA 13 package
 carries `nostroma-vision.exe` built from commit `9dd725c4`. Both were rebuilt from `9dd725c4` and signed, and
-`check_release_hygiene.py` passes. `RELEASE/upload` holds 17 assets; 12 are still missing.
+`check_release_hygiene.py` passes. `RELEASE/upload` holds 18 assets; 12 are still missing.
 
 `packaging/sha256sums.py` and `tools/release_page.py --write` fill the upload table from `RELEASE/upload/` after the
 rest of the assets are built and signed.
@@ -124,7 +124,7 @@ there is nothing to copy. They were for Nostroma 0.2.13 and earlier.
 
 ## What the upload holds
 
-The 17 files in `RELEASE/upload/`, with their sizes and SHA-256. `SHA256SUMS.txt` is the last one.
+The 18 files in `RELEASE/upload/`, with their sizes and SHA-256. `SHA256SUMS.txt` is the last one.
 
 <!-- release:files -->
 | Asset | Bytes | SHA-256 |
@@ -152,8 +152,8 @@ The 17 files in `RELEASE/upload/`, with their sizes and SHA-256. `SHA256SUMS.txt
 ## What remains
 
 - The Linux ARM64 Control package and the other 11 engine packages are not built.
-- `RELEASE/upload/` holds 17 assets, including `install.sh`, `install.ps1`, `install-manifest.txt` and
-  `SHA256SUMS.txt` (17 files). `check_assets.py` reports 12 missing and 0 extra. The 12 missing assets are:
+- `RELEASE/upload/` holds 18 assets, including `install.sh`, `install.ps1`, `install-manifest.txt` and
+  `SHA256SUMS.txt` (18 files). `check_assets.py` reports 12 missing and 0 extra. The 12 missing assets are:
   - `nostroma-control-0.1.62-linux-aarch64.tar.gz`
   - `nostroma-engine-0.1.62-linux-aarch64-cuda-cuda13.tar.gz`
   - `nostroma-engine-0.1.62-linux-x86_64-cuda-cuda12.tar.gz`
