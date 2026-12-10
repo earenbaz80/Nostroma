@@ -59,7 +59,7 @@ picture readers also start and answer (RTX 5060 Ti, driver 621.47; this did not 
 
 ## Still to build
 
-These 17 files are not built for the release and are not in `RELEASE/upload/`:
+These 12 files are not built for the release and are not in `RELEASE/upload/`:
 
 | Asset | Status |
 | --- | --- |
@@ -75,29 +75,18 @@ These 17 files are not built for the release and are not in `RELEASE/upload/`:
 | `nostroma-engine-0.1.62-windows-x86_64-hip-rdna2.tar.gz` | not built |
 | `nostroma-engine-0.1.62-windows-x86_64-hip-rdna3.tar.gz` | not built |
 | `nostroma-engine-0.1.62-windows-x86_64-hip-rx9070.tar.gz` | not built |
-| `nostroma-dsv41-0.1.59-linux-aarch64-cuda-cuda13.tar.gz` | carry from the previous release |
-| `nostroma-dsv41-0.1.59-linux-x86_64-cuda-cuda13.tar.gz` | carry from the previous release |
-| `nostroma-dsv41-0.1.59-linux-x86_64-hip-rx9070.tar.gz` | carry from the previous release |
-| `nostroma-dsv41-0.1.59-windows-x86_64-cuda-cuda13.tar.gz` | carry from the previous release |
-| `nostroma-dsv41-0.1.59-windows-x86_64-hip-rdna3.tar.gz` | carry from the previous release |
 
 `RELEASE/upload-0.2.17-test/` is an earlier test folder with a test feed (`sequence 999999`); `RELEASE/upload/` is the
 real one. Nothing in either folder is published.
 
-The five frozen `dsv41` packages are carried from the previous release, not rebuilt:
-
-- `nostroma-dsv41-0.1.59-linux-aarch64-cuda-cuda13.tar.gz`
-- `nostroma-dsv41-0.1.59-linux-x86_64-cuda-cuda13.tar.gz`
-- `nostroma-dsv41-0.1.59-linux-x86_64-hip-rx9070.tar.gz`
-- `nostroma-dsv41-0.1.59-windows-x86_64-cuda-cuda13.tar.gz`
-- `nostroma-dsv41-0.1.59-windows-x86_64-hip-rdna3.tar.gz`
+0.2.17 does not carry the five frozen `dsv41` packages: the last published feed (`v0.2.16`) has no `dsv41` member, so
+there is nothing to copy. They were for Nostroma 0.2.13 and earlier.
 
 ## What this release contains
 
 `RELEASE/upload/` holds 17 files: the two installers, the two Control packages, the two Windows CUDA engines, the two
 drafters, the two feeds, `install.sh`, `install.ps1`, `install-manifest.txt` and `SHA256SUMS.txt`. The Linux ARM64
-Control, the other 11 engine packages and the five `dsv41` packages are still missing. The CUDA 13 variant is separate
-and is not an upload asset.
+Control and the other 11 engine packages are still missing. The CUDA 13 variant is separate and is not an upload asset.
 
 <!-- release:files -->
 | Asset | Bytes | SHA-256 |
@@ -126,4 +115,4 @@ and is not an upload asset.
 
 No 0.2.17 file is published. The two private keys are outside this repository, in `nostroma-keys/`; do not add them to
 git. The tag `v0.2.17` names `9dd725c4`, and `RELEASE/upload/` holds 17 files with `SHA256SUMS.txt`. Publishing also
-needs the 17 missing assets. See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+needs the 12 missing assets. See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
