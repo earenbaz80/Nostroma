@@ -5,6 +5,8 @@ builds, signs or uploads anything by itself.
 
 The 0.2.16 record is [release-notes-0.2.16-checklist.md](release-notes-0.2.16-checklist.md).
 
+The Linux build steps for the missing files are in [packaging/HANDOFF-LINUX-0.2.17.md](../packaging/HANDOFF-LINUX-0.2.17.md).
+
 ## Scope of 0.2.17
 
 0.2.17 is the next full release:
