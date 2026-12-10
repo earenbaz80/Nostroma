@@ -20,7 +20,8 @@ The Linux build steps for the missing files are in [packaging/HANDOFF-LINUX-0.2.
 
 The general Windows installer and the CUDA 13 variant are built and signed. The Windows Control package is built and
 verified. The two Windows CUDA engine packages are built, signed and in `RELEASE/engine`. The Linux installer, the
-Linux Control packages, the other 11 engine packages, the drafters and the feed are not built. The 0.2.16 installer
+Linux Control packages, the other 11 engine packages and the feed are not built. The two tuned DFlash2 drafters were rebuilt
+on 2026-12-10 (the earlier bytes exist in no release), with new sizes and SHA-256; see the asset table. The 0.2.16 installer
 in the build output is a different local build.
 
 ## What the upload holds
@@ -78,8 +79,8 @@ the other rows are not built.
 | `nostroma-engine-<engine version>-<platform>-<backend>[-<variant>].tar.gz` | The build script for the box, then `packaging/package_engine.py`, `feed_tool.py sign-package` and `feed_tool.py pack-engine` | One package per target and backend | Windows CUDA 12 and 13 built and signed; the other 11 not built |
 | `Nostroma-<product version>-windows-x64-setup.exe` (+ `.sig`) | `npx tauri build --bundles nsis --config src-tauri/tauri.update.conf.json`, then `npx tauri signer sign --app-version <product version>` | No engine inside | built and signed |
 | `Nostroma-<product version>-linux-x86_64.AppImage` (+ `.sig`) | `npx tauri build --bundles appimage --config src-tauri/tauri.update.conf.json`, then `npx tauri signer sign --app-version <product version>` | No engine inside | not built |
-| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` | `tools/dflash2_pack.py --q4_0 --q4_0-selector`, then `feed_tool.py pack-drafter` | `--backends metal,cuda,hip` | not built |
-| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` | `tools/dflash2_pack.py --q4_0`, then `feed_tool.py pack-drafter` | `--backends sycl` | not built |
+| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` | `tools/dflash2_pack.py --q4_0 --q4_0-selector`, then `feed_tool.py pack-drafter` | `--backends metal,cuda,hip`; 339,694,592 bytes, SHA-256 `0c0d563b…f0e5` | built locally |
+| `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` | `tools/dflash2_pack.py --q4_0`, then `feed_tool.py pack-drafter` | `--backends sycl`; 522,458,112 bytes, SHA-256 `4a187d5b…fb56` | built locally |
 | `nostroma-dsv41-<version>-<platform>-<backend>[-<variant>].tar.gz` | `build-feed --carry-dsv41 <previous feed> --carry-dsv41-base <URL>` | Only for 0.2.13 and earlier clients | carry from previous |
 | `SHA256SUMS.txt` | `packaging/sha256sums.py` | Run it last: it lists every file in the folder | not built |
 
