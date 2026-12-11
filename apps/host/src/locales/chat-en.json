@@ -86,5 +86,9 @@
   "chat88": "{0} put back, {1} removed.",
   "chat89": "Learn a skill",
   "chat90": "{0} files",
-  "chat91": "Open a conversation with messages first."
+  "chat91": "Open a conversation with messages first.",
+  "chat119": "This chat has no restore points.",
+  "chat120": "That restore point is no longer there.",
+  "chat121": "“{0}” could not be put back: {1}",
+  "chat122": "Nothing in that restore point could be put back."
 }

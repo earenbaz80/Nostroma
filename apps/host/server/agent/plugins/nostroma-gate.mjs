@@ -21,9 +21,11 @@
  * start (a Manual chat with no gate would be a chat with the sandbox open and nobody asking).
  */
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { createGitSpecs } from '../git-commands.mjs';
+import { shellDeleteTargets } from '../../shell-deletes.mjs';
+import { pruneCheckpoints } from '../../checkpoints.mjs';
 
 export const name = 'nostroma-gate';
 export const inject = ['approval', 'permissionPresets', 'sessions', 'tools'];
@@ -482,44 +484,89 @@ export function planDecision(exec) {
  */
 export function apply(ctx, config = {}) {
   const web = config.web ?? {};
-  /** Where a file is copied before a write or an edit, and how many sets one session keeps. */
+  /** Where a file is copied before a write or an edit. The shared prune keeps the newest points. */
   const checkpoints = config.checkpoints ?? null;
   const CHECKPOINT_MAX_BYTES = 8 * 1024 * 1024;
-  const CHECKPOINT_KEEP = 12;
+  const CHECKPOINT_MAX_FILES = 2000;
+  const CHECKPOINT_MAX_TOTAL = 64 * 1024 * 1024;
   /**
-   * Copy the file a write or edit is about to change, before it changes. A new file is recorded as absent, so a restore
-   * removes it. A file too large to copy is recorded without a copy and is left out of a restore. The function never
-   * throws: a restore point is a safety net, not a reason a change must fail.
+   * Copy the files a write, edit or shell command is about to change, before it runs. A new file is recorded as absent,
+   * so a restore removes it. A file too large to copy is recorded without a copy and is left out of a restore. The
+   * function never throws: a restore point is a safety net, not a reason a change must fail.
    */
   function snapshotFile(exec, agent) {
-    if (!checkpoints?.dir || (exec.name !== 'write' && exec.name !== 'edit')) return;
+    if (!checkpoints?.dir) return;
     try {
       const args = exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
-      const raw = args.file_path ?? args.path;
       // A helper edits through its own session; the restore point belongs to the chat that started it.
       const sessionId = agent?.session ? chatOf(agent.session) : null;
-      if (!raw || !sessionId) return;
+      if (!sessionId) return;
       const workspace = workspaceOf(agent, checkpoints.sessionsFile, ctx.sessions);
-      const path = resolve(workspace ?? process.cwd(), String(raw));
+      const targets = [];
+      let allowMissing = false;
+      if (exec.name === 'write' || exec.name === 'edit') {
+        const raw = args.file_path ?? args.path;
+        if (!raw) return;
+        targets.push(resolve(workspace ?? process.cwd(), String(raw)));
+        allowMissing = true;
+      } else if (SHELL_TOOLS.has(exec.name)) {
+        const command = String(args.command ?? '');
+        if (!command.trim()) return;
+        // A redirect, `sed -i` or a copy can create the file it writes, so an absent target is recorded too.
+        allowMissing = true;
+        const workdir = typeof args.workdir === 'string' ? resolve(workspace ?? process.cwd(), args.workdir)
+          : typeof args.cwd === 'string' ? resolve(workspace ?? process.cwd(), args.cwd)
+            : workspace ?? process.cwd();
+        targets.push(...shellDeleteTargets(command, workdir));
+        if (!targets.length) return;
+      } else return;
+
+      const files = [];
+      const seen = new Set();
+      const budget = { bytes: 0 };
+      const add = (path, existed = true) => {
+        const absolute = resolve(path);
+        // Never copy a whole drive or filesystem because a command said `rm -rf /`; that is not a restore point anyone can use.
+        if (absolute === resolve(dirname(absolute))) return;
+        if (seen.has(pathKey(absolute))) return;
+        seen.add(pathKey(absolute));
+        let stat;
+        try { stat = lstatSync(absolute); } catch { stat = null; }
+        if (!existed || !stat) {
+          if (allowMissing) files.push({ path: absolute, existed: false, size: 0, bytes: 0 });
+          return;
+        }
+        if (stat.isSymbolicLink()) return;
+        if (stat.isFile()) {
+          if (stat.size > CHECKPOINT_MAX_BYTES || budget.bytes + stat.size > CHECKPOINT_MAX_TOTAL || files.length >= CHECKPOINT_MAX_FILES) {
+            files.push({ path: absolute, existed: true, size: stat.size, bytes: 0, skipped: 'too large' });
+            return;
+          }
+          files.push({ path: absolute, existed: true, size: stat.size, bytes: stat.size });
+          budget.bytes += stat.size;
+          return;
+        }
+        if (!stat.isDirectory() || files.length >= CHECKPOINT_MAX_FILES) return;
+        let entries = [];
+        try { entries = readdirSync(absolute, { withFileTypes: true }); } catch { return; }
+        for (const entry of entries) add(join(absolute, entry.name));
+      };
+      for (const path of targets) add(path);
+      if (!files.length) return;
+
       const at = new Date().toISOString();
       const id = `${at.replace(/[:.]/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
       const folder = join(checkpoints.dir, sessionId, id);
       mkdirSync(folder, { recursive: true });
-      const files = [];
-      if (existsSync(path)) {
-        const stat = statSync(path);
-        if (stat.isFile() && stat.size <= CHECKPOINT_MAX_BYTES) {
-          copyFileSync(path, join(folder, 'blob'));
-          files.push({ path, existed: true, size: stat.size, bytes: stat.size, stored: 'blob' });
-        } else {
-          files.push({ path, existed: true, size: stat.size, bytes: 0, skipped: 'too large' });
-        }
-      } else {
-        files.push({ path, existed: false, size: 0, bytes: 0 });
-      }
+      files.forEach((file, index) => {
+        if (!file.bytes) return;
+        const stored = files.length === 1 ? 'blob' : `blob-${index}`;
+        try { copyFileSync(file.path, join(folder, stored)); file.stored = stored; }
+        catch { file.bytes = 0; file.skipped = 'could not copy'; }
+      });
       writeFileSync(join(folder, 'meta.json'), JSON.stringify({ at, sessionId, files }, null, 2));
-      const all = readdirSync(join(checkpoints.dir, sessionId)).sort();
-      for (const old of all.slice(0, Math.max(0, all.length - CHECKPOINT_KEEP))) rmSync(join(checkpoints.dir, sessionId, old), { recursive: true, force: true });
+      // Undo copies are not counted as restore points; the shared prune writes the cut marker before it deletes.
+      pruneCheckpoints({ dir: checkpoints.dir, sessionId });
     } catch { /* a restore point that cannot be written does not block the change */ }
   }
   /** Chats (their first session) where the person said yes to the web. One yes holds for the rest of the chat. */
