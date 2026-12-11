@@ -46,6 +46,38 @@ export class AgentUnavailable extends Error {
   constructor(message, code = 'agent-unavailable', details = null) { super(message); this.name = 'AgentUnavailable'; this.code = code; this.details = details; }
 }
 
+/**
+ * The time each start attempt gets: 60 % for the first, the rest (never under 15 s) for the retry. The two add up to at
+ * most startTimeoutMs, so a person who waits for a start waits one budget, never two.
+ */
+export function startBudgets(startTimeoutMs = 120_000) {
+  const firstMs = Math.round(startTimeoutMs * 0.6);
+  return [firstMs, Math.max(15_000, startTimeoutMs - firstMs)];
+}
+
+/**
+ * Start the Harness, and start it once more when an attempt printed no address in its time.
+ *
+ * A start that prints no address can be a child that stalled while the disk was busy (the model was just loaded, a
+ * virus scanner reads every file it wrote); the next one usually starts in seconds. Any other failure is thrown as it
+ * came: a missing component or a child that exited will not do better a second time.
+ */
+export async function startWithRetry(start, { startTimeoutMs = 120_000, log = () => {} } = {}) {
+  const budgets = startBudgets(startTimeoutMs);
+  for (let attempt = 1; ; attempt++) {
+    const timeoutMs = budgets[attempt - 1];
+    try {
+      return await start(timeoutMs, attempt);
+    } catch (error) {
+      if (!/did not print its address/.test(String(error?.message ?? ''))) throw error;
+      const left = budgets[attempt];
+      // Both attempts timed out: say what happened instead of "could not start", which sounds like a broken install.
+      if (left === undefined) throw new AgentUnavailable('The coding assistant took too long to start. Try again in a moment.', 'agent-timeout', String(error?.message ?? error));
+      log(`agent · the Harness printed no address in ${Math.round(timeoutMs / 1000)} s; starting it again (${Math.round(left / 1000)} s at most)`);
+    }
+  }
+}
+
 /** The plain sentence for a raw agent failure text, whatever produced it. */
 export function plainAgentFailure(raw) {
   const text = String(raw ?? '');
@@ -221,13 +253,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     const patchFile = join(root, `profile-${profile.signature}.patch.yml`);
     writeFileSync(patchFile, profile.patch);
     const workdir = join(root, 'run');
-    // A start that prints no address in time is tried once more. The first child can stall while the disk is busy (the model
-    // was just loaded, a virus scanner reads every file it wrote); the next one usually starts in seconds.
-    // The two attempts share one budget, so the person waits at most startTimeoutMs (120 s by default), never twice that.
-    const firstMs = Math.round(startTimeoutMs * 0.6);
-    const retryMs = Math.max(15_000, startTimeoutMs - firstMs);
-    const budgetOf = attempt => (attempt === 1 ? firstMs : retryMs);
-    const startAttempt = async attempt => {
+    const startAttempt = async timeoutMs => {
       announce();
       const hp = new HarnessProcess({
         harness: h, home, patchFile, cwd: workdir, env: profile.env, nodePath, logFile: join(root, 'harness.log'), pidFile: join(root, 'harness.pid'),
@@ -237,20 +263,9 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
           for (const c of chats.values()) c.turn?.abortFromRuntime('The agent process stopped before this turn finished.');
         },
       });
-      try {
-        return { hp, info: await hp.start({ timeoutMs: budgetOf(attempt) }) };
-      } catch (error) {
-        if (attempt >= 2 || !/did not print its address/.test(String(error?.message ?? ''))) throw error;
-        log(`agent · the Harness printed no address in ${Math.round(budgetOf(attempt) / 1000)} s; starting it again (${Math.round(retryMs / 1000)} s at most)`);
-        return startAttempt(attempt + 1);
-      }
+      return { hp, info: await hp.start({ timeoutMs }) };
     };
-    const started = await startAttempt(1).catch(error => {
-      // Both attempts timed out: say what happened instead of "could not start", which sounds like a broken install.
-      if (!/did not print its address/.test(String(error?.message ?? ''))) throw error;
-      throw new AgentUnavailable('The coding assistant took too long to start. Try again in a moment.', 'agent-timeout', String(error?.message ?? error));
-    });
-    const { hp, info } = started;
+    const { hp, info } = await startWithRetry(startAttempt, { startTimeoutMs, log });
     // close() may have run while this start waited: stop here, or the process outlives the close that asked for it
     if (closed) { await hp.stop(); throw new AgentUnavailable('The host is shutting down.', 'closed'); }
     const gw = new GatewayClient({ baseUrl: info.baseUrl, token: info.token });
