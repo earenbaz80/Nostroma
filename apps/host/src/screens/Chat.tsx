@@ -388,8 +388,11 @@ export function ChatScreen() {
             updateDraft(action === 'plan' ? '/plan ' : action === 'goal' ? '/goal ' : '/compact ');
             requestAnimationFrame(() => textarea.current?.focus());
         }
-        else if (action === 'newchat')
-            startNewChat();
+        else if (action === 'newchat') {
+            // A reply still arriving keeps its chat: the new one would take the answer away. A bubble left open from before the reply waits for the click after it ends.
+            if (!streaming)
+                startNewChat();
+        }
         else if (action === 'workbench')
             window.dispatchEvent(new Event('nostroma:toggle-workbench'));
         else if (action === 'audit')
@@ -417,7 +420,7 @@ export function ChatScreen() {
             if (file && session)
                 void previewOf(session.id, file).then(item => openPreview(item), () => { });
         }
-    }, [session?.messages, session?.id, scrollToLatest, goToFailedStep]);
+    }, [session?.messages, session?.id, scrollToLatest, goToFailedStep, streaming]);
     /**
      * Keeps a pinned transcript pinned.
      *
