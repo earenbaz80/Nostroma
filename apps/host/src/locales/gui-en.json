@@ -6,5 +6,8 @@
  "gf05": "Working folder",
  "gf06": "{0} files",
  "gf07": "Minimize",
- "gf08": "Maximize"
+ "gf08": "Maximize",
+ "gf09": "The window did not close",
+ "gf10": "The window did not minimize",
+ "gf11": "The window did not change size"
 }

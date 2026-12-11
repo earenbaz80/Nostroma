@@ -6,5 +6,8 @@
  "gf05": "Arbeitsordner",
  "gf06": "{0} Dateien",
  "gf07": "Minimieren",
- "gf08": "Maximieren"
+ "gf08": "Maximieren",
+ "gf09": "Das Fenster wurde nicht geschlossen",
+ "gf10": "Das Fenster wurde nicht minimiert",
+ "gf11": "Die Fenstergröße hat sich nicht geändert"
 }

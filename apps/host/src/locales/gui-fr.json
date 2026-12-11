@@ -6,5 +6,8 @@
  "gf05": "Dossier de travail",
  "gf06": "{0} fichiers",
  "gf07": "Réduire",
- "gf08": "Agrandir"
+ "gf08": "Agrandir",
+ "gf09": "La fenêtre n’a pas été fermée",
+ "gf10": "La fenêtre n’a pas été réduite",
+ "gf11": "La taille de la fenêtre n’a pas changé"
 }

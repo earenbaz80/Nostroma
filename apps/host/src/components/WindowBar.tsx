@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { tr } from '../lib/i18n';
 import { useAppMode } from '../lib/app-mode';
+import { pushToast } from '../lib/store';
 
 /**
  * The top strip of the app window, and its three controls.
@@ -16,15 +17,28 @@ import { useAppMode } from '../lib/app-mode';
  */
 type Action = 'minimize' | 'maximize' | 'close' | 'drag';
 
-/** Ask for one window action; the answer says whether the window is maximized afterwards. */
-async function ask(action: Action): Promise<boolean | null> {
+/** What one window action answered: the state afterwards, or that it did not happen. */
+type Answer = { ok: true; maximized: boolean } | { ok: false };
+
+/**
+ * Ask for one window action. A failure is said out loud: the window has no system frame, so a control that does nothing
+ * otherwise looks broken. A close can fail with an answer too: the shell asked, and the window stayed (no tray icon).
+ */
+async function ask(action: Action): Promise<Answer> {
   try {
     // The header is what a page on another site cannot send without the browser asking this host first (the same rule as Quit).
     const response = await fetch('/api/app/window', { method: 'POST', headers: { 'x-nostroma-client': 'ui', 'content-type': 'application/json' }, body: JSON.stringify({ action }) });
-    if (!response.ok) return null;
+    if (!response.ok) return { ok: false };
     const state = await response.json() as { maximized?: boolean };
-    return typeof state.maximized === 'boolean' ? state.maximized : null;
-  } catch { return null; }
+    return typeof state.maximized === 'boolean' ? { ok: true, maximized: state.maximized } : { ok: false };
+  } catch { return { ok: false }; }
+}
+
+/** The sentence for a control that did nothing: it names the control. The middle button is maximize or restore. */
+function failedTitle(action: Exclude<Action, 'drag'>) {
+  return action === 'close' ? tr('The window did not close')
+    : action === 'minimize' ? tr('The window did not minimize')
+    : tr('The window did not change size');
 }
 
 export function WindowBar() {
@@ -60,7 +74,14 @@ export function WindowBar() {
   if (!frameless) return null;
 
   const act = (action: Action) => {
-    void ask(action).then(next => { if (next !== null) setMaximized(next); });
+    void ask(action).then(result => {
+      // Moving the window is its own feedback (it moves or it does not); the three controls say when they did nothing.
+      if (!result.ok) {
+        if (action !== 'drag') pushToast('error', failedTitle(action), tr('Try again'));
+        return;
+      }
+      setMaximized(result.maximized);
+    });
   };
 
   return (<header className="winbar" onMouseDown={(event) => {
