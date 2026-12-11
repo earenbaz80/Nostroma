@@ -1604,6 +1604,102 @@ button {
   margin: 0;
   overflow-wrap: anywhere;
 }
+/* Restore points of one turn: the person's words, then the points that can go back together. */
+.restore-turn {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--ns-line);
+  border-radius: 10px;
+  background: var(--ns-surface-2);
+}
+.restore-turn__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.restore-turn__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.restore-turn__title {
+  margin: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.restore-turn .skill-row {
+  padding-left: 0;
+  padding-right: 0;
+}
+.restore-turn__partial {
+  color: var(--ns-warn-text);
+  font-weight: 600;
+}
+.restore-turn__note {
+  margin: 0;
+}
+.restore-retention {
+  margin: 10px 0 0;
+}
+/* A restore point, reviewed before it is put back: one file per line, with what will happen to it. */
+.restore-all {
+  gap: 8px;
+  margin: 4px 0 2px;
+}
+.restore-list {
+  display: grid;
+  border-top: 1px solid var(--ns-line);
+}
+.restore-file {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--ns-line-soft);
+  cursor: pointer;
+}
+.restore-file input {
+  margin: 0;
+  flex: none;
+}
+.restore-file__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.restore-file__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.restore-file__path {
+  font-size: var(--ns-fs-xs);
+  color: var(--ns-ink-muted);
+  overflow-wrap: anywhere;
+}
+.restore-file__action {
+  font-size: var(--ns-fs-xs);
+  color: var(--ns-ink-muted);
+  white-space: nowrap;
+}
+.restore-file--remove .restore-file__action {
+  color: var(--ns-danger-text);
+}
+@media (max-width: 600px) {
+  .restore-file {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .restore-file__action {
+    grid-column: 2;
+  }
+  .restore-turn__head {
+    flex-wrap: wrap;
+  }
+}
 .col {
   display: flex;
   flex-direction: column;

@@ -63,5 +63,19 @@
   "chat65": "buscando el motor local",
   "chat66": "abriendo el proyecto",
   "chat67": "casi listo",
-  "chat68": "Ir al chat igual"
+  "chat68": "Ir al chat igual",
+  "chat76": "Restaurar archivos",
+  "chat77": "Recupera un archivo que el asistente cambió",
+  "chat79": "Archivos restaurados",
+  "chat80": "El asistente copia un archivo antes de cambiarlo. Elige un punto para recuperar los archivos.",
+  "chat81": "Buscando puntos de restauración…",
+  "chat82": "Aún no hay puntos de restauración",
+  "chat83": "El asistente crea uno antes de cambiar un archivo.",
+  "chat84": "Restaurando…",
+  "chat86": "Antes",
+  "chat88": "{0} recuperados, {1} eliminados.",
+  "chat119": "Este chat no tiene puntos de restauración.",
+  "chat120": "Ese punto de restauración ya no está.",
+  "chat121": "No se pudo recuperar «{0}»: {1}",
+  "chat122": "No se pudo recuperar nada de ese punto de restauración."
 }

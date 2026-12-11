@@ -17,7 +17,7 @@ import { skillEdit } from './skill-edits.mjs';
 import { materializeSkills, skillSlug, writeCreatedSkill } from './skill-files.mjs';
 import { scanSkills } from './skills-catalog.mjs';
 import { addMemory, memoryList, removeMemory, updateMemory } from './memory.mjs';
-import { listCheckpoints, restoreCheckpoint } from './checkpoints.mjs';
+import { CHECKPOINT_KEEP, latestUndoCopy, listCheckpoints, restoreCheckpoint, restoreTurn, retentionForChat, turnForPoint, turnsFromMessages } from './checkpoints.mjs';
 import { systemFonts } from './fonts.mjs';
 import { tuningDir } from './platform-paths.mjs';
 import { createAgentBridge, plainTurnFailure } from './agent/agent-bridge.mjs';
@@ -1733,15 +1733,32 @@ async function api(req, res, path, method, url) {
   // --- restore points ------------------------------------------------------
   // The gate copies one file before a write or edit; this lists the copies for one chat and puts them back.
   if (path === '/api/checkpoints' && method === 'GET') {
-    try { return json(res, 200, { checkpoints: listCheckpoints({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId: url.searchParams.get('chatId') ?? '' }) }); }
-    catch (e) { return error(res, 400, e.message); }
+    try {
+      const chatId = url.searchParams.get('chatId') ?? '';
+      // The saved chat gives each point its turn. A chat that is not saved yet still lists its points, without a turn.
+      let messages = [];
+      try { messages = JSON.parse(await chatStore.read(chatId) ?? 'null')?.session?.messages ?? []; } catch { /* the points are still worth showing */ }
+      const turns = turnsFromMessages(messages);
+      const checkpoints = listCheckpoints({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId })
+        .map(point => ({ ...point, turn: turnForPoint(point.at, turns) }));
+      const undo = latestUndoCopy({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId });
+      const retention = retentionForChat({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId });
+      return json(res, 200, { checkpoints, undo, retention: { points: CHECKPOINT_KEEP, prunedAt: retention?.at ?? null } });
+    } catch (e) { return error(res, 400, e.message); }
   }
   if (path === '/api/checkpoints/restore' && method === 'POST') {
     try {
       const body = await readBody(req);
       const result = restoreCheckpoint({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId: String(body.chatId ?? ''), checkpointId: String(body.checkpointId ?? ''), files: Array.isArray(body.files) ? body.files : null });
       return json(res, 200, result);
-    } catch (e) { return error(res, 400, e.message); }
+    } catch (e) { return error(res, 400, e.message, typeof e?.backupId === 'string' ? { backupId: e.backupId } : {}); }
+  }
+  if (path === '/api/checkpoints/restore-turn' && method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const result = restoreTurn({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId: String(body.chatId ?? ''), checkpointIds: Array.isArray(body.checkpointIds) ? body.checkpointIds : [], files: Array.isArray(body.files) ? body.files : null });
+      return json(res, 200, result);
+    } catch (e) { return error(res, 400, e.message, typeof e?.backupId === 'string' ? { backupId: e.backupId } : {}); }
   }
 
   /* The Workbench terminal: one real shell command at a time, only from this computer. */
