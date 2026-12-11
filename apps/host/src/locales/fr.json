@@ -3770,5 +3770,6 @@
   "s9436": "Les vérifications ont échoué avec le code {0}. Voici la fin de ce qu’elles ont affiché :\n\n{1}\n\nTrouve la cause et corrige-la.",
   "s9437": "Une conversation s’est terminée pendant ton absence.",
   "s9438": "{0} conversations se sont terminées pendant ton absence.",
-  "s9439": "Démarrage de l’assistant de code… Le premier démarrage peut prendre une minute."
+  "s9439": "Démarrage de l’assistant de code… Le premier démarrage peut prendre une minute.",
+  "s9440": "L’assistant de code démarre de nouveau… Cela peut prendre une minute."
 }

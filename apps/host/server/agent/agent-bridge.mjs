@@ -253,8 +253,8 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     const patchFile = join(root, `profile-${profile.signature}.patch.yml`);
     writeFileSync(patchFile, profile.patch);
     const workdir = join(root, 'run');
-    const startAttempt = async timeoutMs => {
-      announce();
+    const startAttempt = async (timeoutMs, attempt) => {
+      announce(attempt);
       const hp = new HarnessProcess({
         harness: h, home, patchFile, cwd: workdir, env: profile.env, nodePath, logFile: join(root, 'harness.log'), pidFile: join(root, 'harness.pid'),
         onExit: exit => {
@@ -456,7 +456,10 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     emit({ type: 'queued', requestId });
     reporter.set({ phase: 'starting', code: 'starting', text: 'Starting…' });
     // The page says what the wait is for while the Harness starts (it can take a minute on a first run), not just "Starting…".
-    const announcing = () => reporter.set({ phase: 'starting', code: 'assistant-booting', text: 'Starting the coding assistant… The first start can take a minute.' });
+    // A start that had to be started again says so: the words of the first try for another 48 s would hide that it failed.
+    const announcing = attempt => reporter.set(attempt > 1
+      ? { phase: 'starting', code: 'assistant-booting-again', text: 'Starting the coding assistant again… This can take a minute.' }
+      : { phase: 'starting', code: 'assistant-booting', text: 'Starting the coding assistant… The first start can take a minute.' });
     const { rt: runtime, route } = await ensureRuntime(choice, signal, announcing);
     const made = await sessionFor(c, workspacePath, runtime, { onWait: () => reporter.set({ phase: 'starting', code: 'assistant-starting', text: 'Starting the assistant…' }) });
     const { sessionId, fresh } = made ?? {};
