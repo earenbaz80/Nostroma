@@ -5,6 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
+import { createServer as createHttpServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { EventEmitter } from 'node:events';
 import { createAppUi, openInBrowser, startOpener, APP_UPDATE_UNAVAILABLE, BROWSER_UPDATE_MESSAGE } from '../server/app-ui.mjs';
@@ -34,6 +35,43 @@ test('window mode: no Quit entry (closing the window ends everything), the updat
   assert.ok(ui.updater);
   assert.throws(() => ui.setBridge({ url: 'http://example.com:1', token: 'b'.repeat(32) }), /not a bridge/);
   assert.throws(() => ui.setBridge({ url: 'http://127.0.0.1:6001', token: 'short' }), /not a bridge/);
+});
+
+test('window actions go over the bridge: a good answer, the shell\'s error, and no bridge at all', async () => {
+  const seen = [];
+  const shell = createHttpServer((req, res) => {
+    seen.push({ method: req.method, url: req.url, auth: req.headers.authorization });
+    const action = new URL(req.url, 'http://127.0.0.1').searchParams.get('action');
+    res.setHeader('content-type', 'application/json');
+    if (action === 'minimize') { res.statusCode = 409; res.end(JSON.stringify({ ok: false, error: 'the window is still open' })); return; }
+    res.end(JSON.stringify({ ok: true, maximized: action === 'maximize' }));
+  });
+  await new Promise(r => shell.listen(0, '127.0.0.1', r));
+  const token = 'a'.repeat(32);
+  const ui = createAppUi({ env: { NOSTROMA_SHELL_FRAME: 'none', NOSTROMA_SHELL_BRIDGE: `http://127.0.0.1:${shell.address().port}`, NOSTROMA_SHELL_TOKEN: token } });
+  try {
+    assert.deepEqual(await ui.windowAction('maximize'), { ok: true, status: 200, maximized: true });
+    assert.deepEqual(await ui.windowAction('close'), { ok: true, status: 200, maximized: false });
+    assert.deepEqual(await ui.windowState(), { ok: true, status: 200, maximized: false });
+    assert.deepEqual(seen, [
+      { method: 'POST', url: '/shell/window?action=maximize', auth: `Bearer ${token}` },
+      { method: 'POST', url: '/shell/window?action=close', auth: `Bearer ${token}` },
+      { method: 'GET', url: '/shell/window', auth: `Bearer ${token}` },
+    ]);
+    // the shell answers, and says the close did not happen: the page shows it
+    assert.deepEqual(await ui.windowAction('minimize'), { ok: false, status: 502, error: 'the window is still open' });
+  } finally {
+    await new Promise(r => shell.close(r));
+  }
+  // no bridge: a browser tab, or a host nobody started, has no window to ask
+  const none = createAppUi({ env: { NOSTROMA_SHELL_FRAME: 'none' } });
+  assert.deepEqual(await none.windowAction('close'), { ok: false, status: 409, error: 'The Nostroma window has its own title bar.' });
+  assert.deepEqual(await none.windowState(), { ok: false, status: 409, error: 'The Nostroma window has its own title bar.' });
+  // a bridge that does not answer: the window process is gone or the address is wrong
+  const dead = await freePort();
+  const gone = createAppUi({ env: { NOSTROMA_SHELL_FRAME: 'none', NOSTROMA_SHELL_BRIDGE: `http://127.0.0.1:${dead}`, NOSTROMA_SHELL_TOKEN: 'a'.repeat(32) } });
+  assert.deepEqual(await gone.windowAction('close'), { ok: false, status: 502, error: 'The Nostroma window did not answer.' });
+  assert.deepEqual(await gone.windowState(), { ok: false, status: 502, error: 'The Nostroma window did not answer.' });
 });
 
 test('browser mode (chosen): Quit works once and the app updater says why it is not available', async () => {
