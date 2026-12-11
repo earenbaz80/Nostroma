@@ -60,6 +60,10 @@ export function readNonoPrefs(
 
 const sameMuted = (a: string[], b: string[]) => a.length === b.length && a.every((one, i) => one === b[i]);
 
+/** Every field compared in one place: a new flag is saved without another condition. */
+const samePrefs = (a: NonoPrefs, b: NonoPrefs) => (Object.keys(a) as (keyof NonoPrefs)[])
+  .every((key) => key === 'muted' ? sameMuted(a.muted, b.muted) : a[key] === b[key]);
+
 let current = readNonoPrefs();
 const listeners = new Set<() => void>();
 
@@ -73,9 +77,7 @@ export function subscribeNonoPrefs(fn: () => void): () => void {
 /** Set one or more flags, and say nothing when the browser will not keep them. */
 export function setNonoPrefs(patch: Partial<NonoPrefs>): void {
   const next = { ...current, ...patch };
-  if (next.hidden === current.hidden && next.quiet === current.quiet && next.silentUntil === current.silentUntil
-    && next.quietFrom === current.quietFrom && next.quietTo === current.quietTo && next.corner === current.corner
-    && sameMuted(next.muted, current.muted)) return;
+  if (samePrefs(next, current)) return;
   current = next;
   try { localStorage.setItem(NONO_PREFS_KEY, JSON.stringify(current)); } catch { /* Private mode: it still applies to this window. */ }
   for (const fn of listeners) fn();
