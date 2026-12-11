@@ -3771,5 +3771,18 @@
   "s9437": "Une conversation s’est terminée pendant ton absence.",
   "s9438": "{0} conversations se sont terminées pendant ton absence.",
   "s9439": "Démarrage de l’assistant de code… Le premier démarrage peut prendre une minute.",
-  "s9440": "L’assistant de code démarre de nouveau… Cela peut prendre une minute."
+  "s9440": "L’assistant de code démarre de nouveau… Cela peut prendre une minute.",
+  "s9441": "Écrire /plan",
+  "s9442": "Écrire /goal",
+  "s9443": "Écrire /compact",
+  "s9444": "Ouvrir le Workbench",
+  "s9445": "Lancer l'audit",
+  "s9446": "Écrire un message",
+  "s9447": "Aller au dernier message",
+  "s9448": "Ouvrir le terminal",
+  "s9449": "Le contexte est presque plein. Résume les messages plus anciens.",
+  "s9450": "Ce chat est long. Un nouveau chat commence avec un contexte vide.",
+  "s9451": "Masquer Nono",
+  "s9452": "Nono, l'assistant : cliquez pour un conseil, faites glisser pour le déplacer, clic droit pour le masquer",
+  "s9454": "L'assistant à côté du champ de message, avec deux yeux qui suivent le travail et donnent un conseil à la fois. Vous pouvez aussi le masquer avec un clic droit et le réafficher avec le bouton de l'en-tête du chat."
 }

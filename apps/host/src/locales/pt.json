@@ -3771,5 +3771,18 @@
   "s9437": "Um chat terminou enquanto você estava fora.",
   "s9438": "{0} chats terminaram enquanto você estava fora.",
   "s9439": "Iniciando o assistente de código… O primeiro arranque pode levar um minuto.",
-  "s9440": "Iniciando o assistente de código de novo… Isto pode levar um minuto."
+  "s9440": "Iniciando o assistente de código de novo… Isto pode levar um minuto.",
+  "s9441": "Escrever /plan",
+  "s9442": "Escrever /goal",
+  "s9443": "Escrever /compact",
+  "s9444": "Abrir o Workbench",
+  "s9445": "Executar a auditoria",
+  "s9446": "Escrever uma mensagem",
+  "s9447": "Ir para a última mensagem",
+  "s9448": "Abrir o terminal",
+  "s9449": "O contexto está quase cheio. Resuma as mensagens antigas.",
+  "s9450": "Este chat é longo. Um chat novo começa com o contexto limpo.",
+  "s9451": "Ocultar o Nono",
+  "s9452": "Nono, o assistente: clique para uma dica, arraste para mover, clique com o botão direito para ocultar",
+  "s9454": "O assistente ao lado da caixa de mensagem, com dois olhos que seguem o trabalho e mostram uma dica de cada vez. Você também pode ocultá-lo com um clique com o botão direito e mostrá-lo de novo com o botão no cabeçalho do chat."
 }

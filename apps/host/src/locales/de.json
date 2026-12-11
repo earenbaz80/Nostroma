@@ -3771,5 +3771,18 @@
   "s9437": "Ein Chat ist fertig geworden, während du weg warst.",
   "s9438": "{0} Chats sind fertig geworden, während du weg warst.",
   "s9439": "Der Programmierassistent startet… Der erste Start kann eine Minute dauern.",
-  "s9440": "Der Programmierassistent startet erneut… Das kann eine Minute dauern."
+  "s9440": "Der Programmierassistent startet erneut… Das kann eine Minute dauern.",
+  "s9441": "/plan schreiben",
+  "s9442": "/goal schreiben",
+  "s9443": "/compact schreiben",
+  "s9444": "Workbench öffnen",
+  "s9445": "Audit starten",
+  "s9446": "Nachricht schreiben",
+  "s9447": "Zur letzten Nachricht",
+  "s9448": "Terminal öffnen",
+  "s9449": "Der Kontext ist fast voll. Fasse die älteren Nachrichten zusammen.",
+  "s9450": "Dieser Chat ist lang. Ein neuer Chat beginnt mit einem leeren Kontext.",
+  "s9451": "Nono ausblenden",
+  "s9452": "Nono, der Assistent: Klick für einen Tipp, ziehen zum Verschieben, Rechtsklick zum Ausblenden",
+  "s9454": "Der Assistent neben dem Eingabefeld, mit zwei Augen, die der Arbeit folgen und jeweils einen Tipp geben. Du kannst ihn auch mit einem Rechtsklick ausblenden und mit der Schaltfläche in der Chat-Kopfzeile wieder einblenden."
 }

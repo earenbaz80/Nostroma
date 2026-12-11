@@ -4,7 +4,7 @@ import { answerAgentAsk, getState, useStore, workspaceEntries, workspaceGit, wor
 import { sameFolder } from '../lib/paths';
 import { useSandboxAlert } from '../lib/sandbox-alerts';
 import { clearCheckRun, useCheckRun } from '../lib/check-run';
-import { useNonoPrefs } from '../lib/nono-prefs';
+import { setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 import { useQueue } from '../lib/plan';
 import { runningAgents } from '../lib/agents';
 import { Icon } from './ui';
@@ -30,18 +30,25 @@ import { Icon } from './ui';
  * never blinks reads as broken — and only the person's own Quiet switch stops
  * the blink.
  */
-const tips = () => [
-  tr('Run a shell block from an answer in the Workbench terminal, instead of copying it.'),
-  tr('An HTML or JavaScript block opens in the sandbox from its Sandbox button.'),
-  tr('Type /plan to agree on the approach before any file changes.'),
-  tr('Type /goal to start a Mission that keeps working until it is done.'),
-  tr('The console under a preview says why a page is blank.'),
-  tr('Drag the Workbench edge to widen it, or press Home on it to reset.'),
+/**
+ * One tip and the one thing it can do. The sentence says what to do and the
+ * button beside it does it, so a tip is not only read: a tip with no action is
+ * advice the person has to carry out by hand.
+ */
+export type Tip = { text: string; action?: CueAction; detail?: string };
+
+export const tips = (): Tip[] => [
+  { text: tr('Run a shell block from an answer in the Workbench terminal, instead of copying it.'), action: 'shell' },
+  { text: tr('An HTML or JavaScript block opens in the sandbox from its Sandbox button.'), action: 'workbench' },
+  { text: tr('Type /plan to agree on the approach before any file changes.'), action: 'plan' },
+  { text: tr('Type /goal to start a Mission that keeps working until it is done.'), action: 'goal' },
+  { text: tr('The console under a preview says why a page is blank.'), action: 'explain' },
+  { text: tr('Drag the Workbench edge to widen it, or press Home on it to reset.'), action: 'workbench' },
   /* The code moves, beside the interface ones: what a programmer does with an
      answer — quote it, branch it, review it. */
-  tr('Select part of an answer to quote it in your next message.'),
-  tr('Branch from a message to try another direction and keep this one.'),
-  tr('Run the general audit before you commit, to see what changed.'),
+  { text: tr('Select part of an answer to quote it in your next message.'), action: 'ask' },
+  { text: tr('Branch from a message to try another direction and keep this one.'), action: 'jump' },
+  { text: tr('Run the general audit before you commit, to see what changed.'), action: 'audit' },
 ];
 
 /**
@@ -51,8 +58,10 @@ const tips = () => [
  * would never be reached. The caller remembers what was said, so the same
  * situation is said once and the general tips go on where they were.
  */
-export function situationalTip(state: { tight: boolean }): string | null {
-  if (state.tight) return tr('The context is almost full. /compact summarises the older messages.');
+export function situationalTip(state: { tight: boolean; full?: boolean; messages?: number }): Tip | null {
+  if (state.full) return { text: tr('The context is nearly full. Summarise the older messages.'), action: 'compact' };
+  if (state.tight) return { text: tr('The context is almost full. /compact summarises the older messages.'), action: 'compact' };
+  if ((state.messages ?? 0) >= 40) return { text: tr('This chat is long. A new chat starts with a clean context.'), action: 'newchat' };
   return null;
 }
 
@@ -350,7 +359,10 @@ export function checkCommand(files: Manifests | string | null, manager: PackageM
  * true it falls back to the general tips, so the button never answers with nothing.
  */
 export type CueId = 'problem' | 'waiting' | 'other' | 'checks' | 'rerun' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied' | 'changes';
-export type CueAction = 'retry' | 'jump' | 'step' | 'copy' | 'ask' | 'explain' | 'show' | 'review' | 'checks' | 'terminal' | 'chat' | 'answer' | 'checkerror';
+export type CueAction = 'retry' | 'jump' | 'step' | 'copy' | 'ask' | 'explain' | 'show' | 'review' | 'checks' | 'terminal' | 'chat' | 'answer' | 'checkerror'
+  /* A tip writes a command, opens a place or starts the next step, so it does
+     not leave the person to carry its advice out by hand. */
+  | 'plan' | 'goal' | 'compact' | 'newchat' | 'workbench' | 'audit' | 'shell';
 export type Cue = { id: CueId; action?: CueAction; /* How many files, for the one cue that counts. */ count?: number; /* What the action needs, for the run that is older than the code. */ detail?: string };
 
 /** Everything a cue can be drawn from, in one object so it can be kept in one ref. */
@@ -442,9 +454,9 @@ const CUE_TEXT: Record<Exclude<CueId, 'model' | 'other' | 'checks'>, string> = {
 
 const ACTION_TEXT: Record<CueAction, string> = {
   retry: 'Ask again',
-  jump: 'Scroll to the latest message',
+  jump: 'Go to the last message',
   copy: 'Copy',
-  ask: 'Answer',
+  ask: 'Write a message',
   explain: 'Sandbox',
   show: 'Show',
   /* The step that went wrong is a place in the reply, not the end of it: the
@@ -459,6 +471,13 @@ const ACTION_TEXT: Record<CueAction, string> = {
   answer: 'Answer it',
   /* A failed run can be handed to the chat: what it printed becomes the ask. */
   checkerror: 'Look into it',
+  plan: 'Write /plan',
+  goal: 'Write /goal',
+  compact: 'Write /compact',
+  newchat: 'Start a new chat',
+  workbench: 'Open the Workbench',
+  audit: 'Run the audit',
+  shell: 'Open the terminal',
 };
 
 /** How long an answer has to be for the face to let itself down once it has
@@ -1177,6 +1196,15 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
     return !!(last?.contextUsed && last?.contextMax && last.contextUsed / last.contextMax >= 0.75);
   });
+  /* The same numbers, read at the edge: a window this full has to be summarised
+     now, not after the next answer. */
+  const full = useStore((s) => {
+    const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
+    return !!(last?.contextUsed && last?.contextMax && last.contextUsed / last.contextMax >= 0.9);
+  });
+  /* How many messages the chat holds: a long one is worth starting again, and
+     the face is the only place that says so when nothing is wrong. */
+  const messageCount = useStore((s) => s.sessions.find((x) => x.id === s.activeSession)?.messages.length ?? 0);
 
   /* The last answer's own clock, and the files it changed: together they say
      whether a green is older than the code it was meant to cover. */
@@ -1863,10 +1891,10 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     } else {
       /* What just happened comes first — a failed step, a window almost full —
          once, so the same situation does not repeat itself on every click. */
-      const situational = situationalTip({ tight });
-      if (situational && !said.situations.includes(situational)) {
-        remember({ situations: [...said.situations, situational].slice(-SAID_SITUATIONS) });
-        setSpeech({ kind: 'tip', text: situational });
+      const situational = situationalTip({ tight, full, messages: messageCount });
+      if (situational && !said.situations.includes(situational.text)) {
+        remember({ situations: [...said.situations, situational.text].slice(-SAID_SITUATIONS) });
+        setSpeech({ kind: 'tip', text: situational.text, action: situational.action, detail: situational.detail });
       } else if (offer) {
         /* The project itself: the branch and the work that is not committed, or
            the command that checks it. The offer writes the request, so the next
@@ -1877,7 +1905,8 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
         const step = nextTipIndex(list.length, tipState.current);
         tipState.current = step.state;
         writeTipState(step.state);
-        setSpeech({ kind: 'tip', text: list[step.index] });
+        const next = list[step.index];
+        setSpeech({ kind: 'tip', text: next.text, action: next.action, detail: next.detail });
       }
     }
     readRepo();
@@ -2142,11 +2171,14 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
           : tr('Nono, the assistant')}
       aria-expanded={shown !== null}
       aria-controls={shown !== null ? 'nono-tip' : undefined}
-      title={tr('Nono, the assistant: click for a tip, drag to move')}
+      title={tr('Nono, the assistant: click for a tip, drag to move, right-click to hide')}
       onClick={() => {
         if (dragged.current) { dragged.current = false; return; }
         speak();
       }}
+      /* A right-click puts the face away without a trip to Settings: the header's
+         button and the switch in Settings both bring it back. */
+      onContextMenu={(event) => { event.preventDefault(); setSpeech(null); setNonoPrefs({ hidden: true }); }}
       onPointerDown={startDrag}
       onPointerMove={moveDrag}
       onPointerUp={endDrag}
