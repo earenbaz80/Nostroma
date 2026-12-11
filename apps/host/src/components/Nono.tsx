@@ -1165,8 +1165,17 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      to what the assistant always was: visible, blinking, following the work. */
   const prefs = useNonoPrefs();
   const { hidden, quiet } = prefs;
-  /* Silent until a time the person chose: the face stays, and nothing is said. */
-  const silent = isNonoSilent(prefs);
+  /* Silent until a time the person chose: the face stays, and nothing is said.
+     The end of that hour is a moment the screen has to reach on its own, so one
+     timer wakes the face at it; a reload is not part of the contract. */
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const left = prefs.silentUntil - Date.now();
+    if (left <= 0) return;
+    const id = window.setTimeout(() => setNow(Date.now()), left + 20);
+    return () => window.clearTimeout(id);
+  }, [prefs.silentUntil]);
+  const silent = isNonoSilent(prefs, now);
 
   /* The chat and the project are read here rather than passed down: Nono is the
      companion of the whole conversation, not of the composer alone. */
@@ -2196,10 +2205,24 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
           ? { kind: 'checks', text: checksText, action: 'checks', detail: checks }
           : null;
 
-  /* Silent until the chosen time: the face stays, and every word is held back. */
+  /* Silent until the chosen time: the face stays, and every word is held back.
+     A tip that was open is kept, not thrown away: when the hour ends it comes
+     back by itself, so silence is a pause and not a dismissal. */
+  const heldSpeech = useRef<Speech | null>(null);
+  const wasSilent = useRef(false);
   useEffect(() => {
-    if (silent) setSpeech(null);
-  }, [silent]);
+    if (silent) {
+      if (speech) {
+        heldSpeech.current = speech;
+        setSpeech(null);
+      }
+    } else if (wasSilent.current && heldSpeech.current) {
+      const back = heldSpeech.current;
+      heldSpeech.current = null;
+      setSpeech(back);
+    }
+    wasSilent.current = silent;
+  }, [silent, speech]);
 
   /* Hidden, with something waiting: a dot on the header's switch says so, so
      hiding the face hides the tips and not a failed reply or a waiting answer.

@@ -1434,6 +1434,82 @@ test('the tip arms its own clock, holds it while it is being read, and hands it 
   });
 });
 
+/* Silence is a pause, not a dismissal. The tip that was open when the hour
+   starts is held, and the screen has to bring it back by itself when that hour
+   ends: no reload, no click. This one runs on real timers, not the fake clock
+   above, because what it checks is the component's own wait: a short pause is
+   the same code path as the hour, and real time is what React and the browser
+   timer use. */
+test('a tip closed by silence comes back by itself when the hour ends, without a reload', async () => {
+  const jsdom = await import('jsdom');
+  const { JSDOM } = jsdom.default ?? jsdom;
+  const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost/' });
+  const w = dom.window;
+  const waited = (ms) => new Promise((done) => setTimeout(done, ms));
+  const names = ['Element', 'Node', 'HTMLElement', 'Event', 'MouseEvent', 'FocusEvent', 'getComputedStyle', 'localStorage', 'MessageChannel'];
+  const had = {};
+  for (const name of names) {
+    had[name] = Object.prototype.hasOwnProperty.call(globalThis, name) ? globalThis[name] : undefined;
+    if (w[name] !== undefined) globalThis[name] = w[name];
+  }
+  const hadWindow = globalThis.window;
+  const hadDocument = globalThis.document;
+  const hadActEnv = globalThis.IS_REACT_ACT_ENVIRONMENT;
+  globalThis.window = w;
+  globalThis.document = w.document;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+
+  /* No act() here: the wait is real, and what the test wants to see is a
+     browser doing nothing and then a bubble. A poll after each step is enough. */
+  const until = async (yes, ms) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (yes()) return true;
+      await waited(20);
+    }
+    return yes();
+  };
+
+  let root = null;
+  try {
+    /* The component from the moments bundle, so it reads the same prefs stub
+       `prefsLive` writes, not the real browser store of the other bundle. */
+    root = moments.createRoot(w.document.getElementById('root'));
+    root.render(moments.React.createElement(moments.Nono, {}));
+    const tip = () => w.document.querySelector('.nono__tip');
+    const face = () => w.document.querySelector('.nono__face');
+    await until(face, 2000);
+
+    face().click();
+    assert.ok(await until(tip, 2000), 'a tip is open before the pause starts');
+    const said = tip().textContent;
+
+    /* A third of a second stands in for the chosen hour: the code path is the
+       same one wait, and a real hour of real time would take an hour. */
+    const pause = 400;
+    prefsLive.set({ silentUntil: Date.now() + pause });
+    assert.ok(await until(() => !tip(), 2000), 'the pause closes what was open');
+
+    face().click();
+    await waited(60);
+    assert.equal(tip(), null, 'and nothing opens while the pause runs');
+    await waited(pause - 160);
+    assert.equal(tip(), null, 'still silent a moment before the end');
+    assert.ok(await until(tip, 3000), 'the pause is over: the tip is back with no reload');
+    assert.equal(tip().textContent, said, 'the same tip comes back, not a new one');
+  } finally {
+    prefsLive.reset();
+    if (root) root.unmount();
+    for (const name of names) {
+      if (had[name] === undefined) delete globalThis[name]; else globalThis[name] = had[name];
+    }
+    globalThis.window = hadWindow;
+    globalThis.document = hadDocument;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = hadActEnv;
+    w.close();
+  }
+});
+
 /* The sleep is wiring, not arithmetic: a clock that says 75 s have gone by, no
    message, no answer and no pointer, and the lids rest; then one gesture and they
    are up. It mounts the real component on the fake clock of withLiveNono above,
