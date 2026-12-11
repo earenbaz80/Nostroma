@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, tips, writesFiles, searchSteps, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, tips, writesFiles, searchSteps, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT, TIP_TIRED, readSnoozed, writeSnoozed } from './src/components/Nono.tsx';",
   "import * as checkRuns from './src/lib/check-run'; export const checkStore = checkRuns;",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
@@ -73,7 +73,7 @@ const entry = [
   "export { writesFiles };",
   "export const situation = situationalTip;",
   "export { tips };",
-  "export { repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT };",
+  "export { repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT, TIP_TIRED, readSnoozed, writeSnoozed };",
 ].join('\n');
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
    here, so its neighbours are stubbed; ChatToolbar itself is the real one. */
@@ -142,7 +142,7 @@ const momentModules = new Map([
   ['store', momentStore],
   ['plan', 'export const useQueue = () => [];'],
   ['sandbox', 'export const useSandboxAlert = () => null;'],
-  ['prefs', 'export const useNonoPrefs = () => ({ hidden: false, quiet: false }); export const setNonoPrefs = () => {};'],
+  ['prefs', 'export const useNonoPrefs = () => ({ hidden: false, quiet: false, muted: [], silentUntil: 0 }); export const setNonoPrefs = () => {}; export const isTipMuted = (prefs, text) => (prefs.muted ?? []).includes(text); export const isNonoSilent = (prefs, now = Date.now()) => (prefs.silentUntil ?? 0) > now;'],
   ['ui', 'export const Icon = () => null;'],
 ]);
 const momentsBundle = await build({
@@ -171,7 +171,7 @@ const momentsBundle = await build({
 const momentsFile = join(dir, 'nono-moments.cjs');
 writeFileSync(momentsFile, momentsBundle.outputFiles[0].text);
 const moments = createRequire(import.meta.url)(momentsFile);
-const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, tips, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, tips, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT, TIP_TIRED, readSnoozed, writeSnoozed } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -1162,12 +1162,13 @@ test('a cue for what needs the person comes before being away, and a copy offers
 });
 
 test('Nono is visible and moving unless the person said otherwise, and only the two flags count', () => {
-  assert.deepEqual(readNono({ getItem: () => null }), { hidden: false, quiet: false }, 'nothing saved: the assistant as it always was');
-  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: true, quiet: true }) }), { hidden: true, quiet: true });
-  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: 'yes', quiet: 1 }) }), { hidden: false, quiet: false }, 'only booleans count');
-  assert.deepEqual(readNono({ getItem: () => '{not json' }), { hidden: false, quiet: false });
-  assert.deepEqual(readNono(null), { hidden: false, quiet: false }, 'private mode, or no browser at all');
-  assert.deepEqual(nonoDefaults, { hidden: false, quiet: false }, 'the default path is the one that already shipped');
+  assert.deepEqual(readNono({ getItem: () => null }), { hidden: false, quiet: false, muted: [], silentUntil: 0 }, 'nothing saved: the assistant as it always was');
+  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: true, quiet: true }) }), { hidden: true, quiet: true, muted: [], silentUntil: 0 });
+  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: 'yes', quiet: 1 }) }), { hidden: false, quiet: false, muted: [], silentUntil: 0 }, 'only booleans count');
+  assert.deepEqual(readNono({ getItem: () => '{not json' }), { hidden: false, quiet: false, muted: [], silentUntil: 0 });
+  assert.deepEqual(readNono(null), { hidden: false, quiet: false, muted: [], silentUntil: 0 }, 'private mode, or no browser at all');
+  assert.deepEqual(nonoDefaults, { hidden: false, quiet: false, muted: [], silentUntil: 0 }, 'the default path is the one that already shipped');
+  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ muted: ['old tip', 7, ''], silentUntil: 'soon' }) }).muted, ['old tip'], 'only sentences are tips');
   assert.equal(nonoKey, 'nostroma.nono.prefs.v1', 'the key is the one the browser keeps');
 });
 
@@ -1205,33 +1206,62 @@ test('an answer that touched files speaks about them before calling itself long'
 });
 
 test('a window almost full has a tip of its own, said before the pool', () => {
-  assert.deepEqual(situation({ tight: true }), { text: 'The context is almost full. /compact summarises the older messages.', action: 'compact' });
+  assert.deepEqual(situation({ tight: true }), { text: 'The context is almost full. /compact summarises the older messages.', action: 'compact', why: 'The window is above 75% full.' });
   assert.equal(situation({ tight: false }), null, 'nothing happened: the general tips have the floor');
   assert.deepEqual(situation({ tight: false, full: true }),
-    { text: 'The context is nearly full. Summarise the older messages.', action: 'compact' }, 'a window at its edge says to summarise now');
+    { text: 'The context is nearly full. Summarise the older messages.', action: 'compact', why: 'The window is above 90% full.' }, 'a window at its edge says to summarise now');
   assert.equal(situation({ tight: false, messages: 39 }), null, 'a chat that is still short says nothing');
   assert.deepEqual(situation({ tight: false, messages: 40 }),
-    { text: 'This chat is long. A new chat starts with a clean context.', action: 'newchat' }, 'a long chat offers a clean one');
+    { text: 'This chat is long. A new chat starts with a clean context.', action: 'newchat', why: 'This chat has 40 messages.' }, 'a long chat offers a clean one');
 });
 
 test('a long chat keeps its new-chat offer until the reply has finished', () => {
   assert.equal(situation({ tight: false, messages: 60, busy: true }), null,
     'a reply still arriving is not cut off by a new chat');
   assert.deepEqual(situation({ tight: false, messages: 60, busy: false }),
-    { text: 'This chat is long. A new chat starts with a clean context.', action: 'newchat' },
+    { text: 'This chat is long. A new chat starts with a clean context.', action: 'newchat', why: 'This chat has 60 messages.' },
     'once the answer is finished, the offer comes back');
   assert.deepEqual(situation({ tight: true, busy: true })?.action, 'compact',
     'the window almost full is still said while an answer arrives');
 });
 
-test('each of the nine tips carries the action it talks about', () => {
+test('each of the thirteen tips carries the action it talks about', () => {
   const list = tips();
-  assert.equal(list.length, 9, 'the rotation is nine tips');
+  assert.equal(list.length, 13, 'the rotation is thirteen tips');
   for (const one of list)
     assert.ok(one.action, `"${one.text}" has an action`);
   assert.equal(list.find(one => one.text.includes('/plan')).action, 'plan', 'the /plan tip writes the command');
   assert.equal(list.find(one => one.text.includes('/goal')).action, 'goal', 'the /goal tip writes the command');
   assert.equal(list.find(one => one.text.includes('general audit')).action, 'audit', 'the audit tip opens the audit');
+  assert.equal(list.find(one => one.text.startsWith('Drop a file')).action, 'ask', 'the attachment tip brings the caret to the box');
+  assert.equal(list.find(one => one.text.includes('/research')).action, 'research', 'the research tip writes the command');
+});
+
+test('a tip that is ignored three times stops coming back', () => {
+  const state = { last: 0, seen: [0], ignored: { two: TIP_TIRED } };
+  const list = ['one', 'two', 'three'];
+  const step = tip(list.length, state, () => 0, (i) => (state.ignored[list[i]] ?? 0) >= TIP_TIRED);
+  assert.notEqual(list[step.index], 'two', 'the tired tip is not chosen');
+  const all = { last: 0, seen: [], ignored: { one: TIP_TIRED, two: TIP_TIRED, three: TIP_TIRED } };
+  const back = tip(list.length, all, () => 0, () => true);
+  assert.notEqual(back.index, 0, 'with every tip tired the rotation still moves');
+});
+
+test('a tip says why it came, and the long-chat one counts the messages', () => {
+  assert.match(situation({ tight: true }).why, /75%/, 'the window says how full it is');
+  assert.match(situation({ tight: false, full: true }).why, /90%/, 'and the edge says the same');
+  assert.equal(situation({ tight: false, messages: 40 }).why, 'This chat has 40 messages.');
+  assert.equal(situation({ tight: false, messages: 40, busy: true }), null, 'and still waits for the answer');
+});
+
+test('a snoozed cue stays snoozed across a reload', () => {
+  const store = new Map();
+  const at = Date.now() + SNOOZE_MS;
+  writeSnoozed({ problem: at }, { setItem: (k, v) => store.set(k, v) });
+  const read = readSnoozed({ getItem: (k) => store.get(k) ?? null });
+  assert.equal(read.problem, at, 'the wait was written');
+  writeSnoozed({ problem: Date.now() - 1 }, { setItem: (k, v) => store.set(k, v) });
+  assert.deepEqual(readSnoozed({ getItem: (k) => store.get(k) ?? null }), {}, 'a wait that passed is gone');
 });
 
 test('a right-click hides the face, and the header brings it back', () => {
@@ -1286,11 +1316,11 @@ test('the tips go through the unseen ones first, never repeat the one on screen,
 test('the tip state survives a reload in the browser store and ignores junk', () => {
   const memory = new Map();
   const store = { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); } };
-  assert.deepEqual(readTips(store), { last: -1, seen: [] });
+  assert.deepEqual(readTips(store), { last: -1, seen: [], ignored: {} });
   saveTips({ last: 3, seen: [1, 3] }, store);
-  assert.deepEqual(readTips(store), { last: 3, seen: [1, 3] });
+  assert.deepEqual(readTips(store), { last: 3, seen: [1, 3], ignored: {} });
   store.setItem('nostroma.nono.tips.v1', '{"last":"x","seen":[1,"a"]}');
-  assert.deepEqual(readTips(store), { last: -1, seen: [1] }, 'junk is dropped, what still makes sense is kept');
+  assert.deepEqual(readTips(store), { last: -1, seen: [1], ignored: {} }, 'junk is dropped, what still makes sense is kept');
 });
 
 test('a tip closes itself; a cue waits for the person to close it', () => {

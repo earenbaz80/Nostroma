@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { tr } from '../lib/i18n';
-import { setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
+import { isNonoSilent, setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 import { Btn, Dialog } from './ui';
-import { markFor, resetNonoPlace, type Mood } from './Nono';
+import { markFor, resetNonoPlace, tips, type Mood } from './Nono';
 
 /** Every expression Nono has, with the words the dialog uses for it. A record of
  *  the component's own Mood makes a new expression fail to typecheck until it is
@@ -123,6 +123,7 @@ const LOOK_MS = 2060;
  *  asks for one breath with a tap. */
 export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const prefs = useNonoPrefs();
+  const silent = isNonoSilent(prefs);
   const breaths = useRef(new Map<HTMLElement, number>());
   /* How many times each expression was asked for: pointing at a tile or touching
      it is what starts the pair in the resting pose, and the count is that ask
@@ -179,6 +180,31 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
         </div>
         <Btn size="sm" onClick={resetNonoPlace}>{tr('Put Nono back')}</Btn>
       </div>
+      <div className="nono-settings__switch">
+        <div>
+          <div className="field__label">{tr('Silence for an hour')}</div>
+          <p className="field__hint">{silent
+            ? tr('Nono is silent until {0}.', [new Date(prefs.silentUntil).toLocaleTimeString()])
+            : tr('Nono says nothing for an hour, and keeps its face.')}</p>
+        </div>
+        {silent
+          ? <Btn size="sm" onClick={() => setNonoPrefs({ silentUntil: 0 })}>{tr('Resume Nono')}</Btn>
+          : <Btn size="sm" onClick={() => setNonoPrefs({ silentUntil: Date.now() + 60 * 60 * 1000 })}>{tr('Silence for an hour')}</Btn>}
+      </div>
+    </div>
+    <h3 className="h4 nono-settings__title">{tr('Every tip')}</h3>
+    <p className="small muted">{tr('A tip you hide is never shown again.')}</p>
+    <div className="nono-settings__tips">
+      {tips().map((tip) => {
+        const muted = prefs.muted.includes(tip.text);
+        return <div className="nono-settings__tip" key={tip.text}>
+          <span className="small">{tr(tip.text)}</span>
+          <button type="button" className="st-btn st-btn--ghost st-btn--sm" aria-pressed={muted}
+            onClick={() => setNonoPrefs({ muted: muted ? prefs.muted.filter((one) => one !== tip.text) : [...prefs.muted, tip.text] })}>
+            {tr(muted ? 'Show this tip' : 'Hide this tip')}
+          </button>
+        </div>;
+      })}
     </div>
     <h3 className="h4 nono-settings__title">{tr('Expressions')}</h3>
     <p className="small muted">{tr('Nono changes its eyes with what the chat is doing. This is every face it can make.')}</p>
