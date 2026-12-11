@@ -1278,6 +1278,17 @@ async function api(req, res, path, method, url) {
     const verdict = appUi.quit();
     return verdict.ok ? json(res, verdict.status, { stopping: true }) : error(res, verdict.status, verdict.error);
   }
+  // The app window has no system frame (Windows, macOS): its own bar asks for the window controls here (components/WindowBar.tsx).
+  if (path === '/api/app/window' && method === 'GET') {
+    const asked = await appUi.windowState();
+    return asked.ok ? json(res, 200, { frame: appUi.state().frame, maximized: asked.maximized }) : error(res, asked.status, asked.error);
+  }
+  if (path === '/api/app/window' && method === 'POST') {
+    // The same header rule as Quit: a page on another site cannot send it without the browser asking this host first.
+    if (!req.headers['x-nostroma-client']) return error(res, 403, 'Not allowed.');
+    const asked = await appUi.windowAction(String((await readBody(req)).action ?? ''));
+    return asked.ok ? json(res, 200, { maximized: asked.maximized }) : error(res, asked.status, asked.error);
+  }
   // The shell: the window process registers its updater; or the window could not run and everything moves to a browser tab.
   if (path === '/api/control/ui' && method === 'POST') {
     if (!fromShell()) return error(res, 403, 'Not allowed.');

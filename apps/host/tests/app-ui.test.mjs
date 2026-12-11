@@ -19,7 +19,7 @@ const bridgeEnv = { NOSTROMA_SHELL_BRIDGE: 'http://127.0.0.1:5555', NOSTROMA_SHE
 
 test('a host nobody started has no window mode, no Quit and no updater', () => {
   const ui = createAppUi({ env: {} });
-  assert.deepEqual(ui.state(), { mode: null, reason: null, canQuit: false, appUpdate: 'unavailable' });
+  assert.deepEqual(ui.state(), { mode: null, reason: null, canQuit: false, appUpdate: 'unavailable', frame: 'native' });
   assert.equal(ui.updater, null);
   assert.equal(ui.quit().ok, false);
 });
@@ -39,7 +39,7 @@ test('window mode: no Quit entry (closing the window ends everything), the updat
 test('browser mode (chosen): Quit works once and the app updater says why it is not available', async () => {
   let stopped = 0;
   const ui = createAppUi({ env: { NOSTROMA_UI_MODE: 'browser' }, shutdown: () => { stopped++; } });
-  assert.deepEqual(ui.state(), { mode: 'browser', reason: 'chosen', canQuit: true, appUpdate: 'unavailable' });
+  assert.deepEqual(ui.state(), { mode: 'browser', reason: 'chosen', canQuit: true, appUpdate: 'unavailable', frame: 'native' });
   assert.equal(ui.updater.unavailable, BROWSER_UPDATE_MESSAGE);
   await assert.rejects(ui.updater.check(), error => error.code === APP_UPDATE_UNAVAILABLE && error.message === BROWSER_UPDATE_MESSAGE);
   assert.equal(ui.quit().status, 202);

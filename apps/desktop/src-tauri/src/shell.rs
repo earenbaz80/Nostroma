@@ -14,6 +14,7 @@
 use std::path::PathBuf;
 
 use serde_json::Value;
+use tauri::Manager;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Prefs {
@@ -79,6 +80,37 @@ pub fn percent_decode(text: &str) -> String {
         i += 1;
     }
     String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The app window's own controls: the page's bar asks for these through the host, and the host asks here over the bridge.
+/// The window has no system frame on Windows and macOS (apps/host WindowBar.tsx draws the bar). Returns whether the window is
+/// maximized afterwards, which the bar draws as "restore" instead of "maximize".
+pub fn window_action(app: &tauri::AppHandle, action: &str) -> Result<bool, String> {
+    let window = app.get_webview_window("main").ok_or_else(|| "the window is not open".to_string())?;
+    match action {
+        // Moving: the system's own move loop, started while the person holds the button down on the bar.
+        "drag" => window.start_dragging().map_err(|e| e.to_string())?,
+        "minimize" => window.minimize().map_err(|e| e.to_string())?,
+        "maximize" => {
+            if window.is_maximized().unwrap_or(false) {
+                window.unmaximize().map_err(|e| e.to_string())?
+            } else {
+                window.maximize().map_err(|e| e.to_string())?
+            }
+        }
+        "close" => {
+            // The same close as the frame's cross: the tray preference and the host's clean stop still apply.
+            window.close().map_err(|e| e.to_string())?;
+            return Ok(false);
+        }
+        other => return Err(format!("not a window action: {other}")),
+    }
+    Ok(window.is_maximized().unwrap_or(false))
+}
+
+/// Whether the window is maximized now (None when it is not open), for the bar's glyph.
+pub fn window_state(app: &tauri::AppHandle) -> Option<bool> {
+    app.get_webview_window("main").and_then(|window| window.is_maximized().ok())
 }
 
 /// The value of `key` in the query of a request path (`/shell/notify?title=..&body=..`).

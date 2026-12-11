@@ -238,6 +238,18 @@ fn handle(mut stream: TcpStream, app: &AppHandle, token: &str, progress: &Arc<Mu
             let shown = false;
             respond(&mut stream, "200 OK", &serde_json::json!({ "shown": shown }))
         }
+        // The page's own window controls, which the host asks for: the window has no system frame (see shell::window_action).
+        ("POST", p) if p.starts_with("/shell/window") => {
+            let action = crate::shell::query_value(p, "action").unwrap_or_default();
+            match crate::shell::window_action(app, &action) {
+                Ok(maximized) => respond(&mut stream, "200 OK", &serde_json::json!({ "ok": true, "maximized": maximized })),
+                Err(e) => respond(&mut stream, "409 Conflict", &serde_json::json!({ "ok": false, "error": e })),
+            }
+        }
+        ("GET", "/shell/window") => match crate::shell::window_state(app) {
+            Some(maximized) => respond(&mut stream, "200 OK", &serde_json::json!({ "ok": true, "maximized": maximized })),
+            None => respond(&mut stream, "409 Conflict", &serde_json::json!({ "ok": false, "error": "the window is not open" })),
+        },
         _ => respond(&mut stream, "404 Not Found", &serde_json::json!({ "error": "unknown route" })),
     }
 }

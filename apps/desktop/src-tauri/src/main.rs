@@ -32,6 +32,7 @@
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::AtomicBool;
 #[cfg(not(target_os = "linux"))]
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -49,6 +50,12 @@ mod shell;
 mod fontguard;
 #[cfg(target_os = "linux")]
 mod supervisor;
+
+/// Whether the one window has no system frame. Set when the shell starts the host: the bridge it holds is what lets the page
+/// move, minimize, maximize and close the window, so a start without that bridge keeps the frame. The Linux window process
+/// never sets it: its GTK window keeps its frame (an undecorated one cannot be resized).
+#[cfg_attr(target_os = "linux", allow(dead_code))]
+static FRAMELESS: AtomicBool = AtomicBool::new(false);
 
 /// The kill-on-close Job Object that holds everything this app starts (Windows). Its only handle is this process's,
 /// which the system closes however the process ends; closing the last handle ends every process in the job.
@@ -502,6 +509,7 @@ fn host_command(res: &Path, port: u16, shutdown_token: &str) -> Result<Command, 
 /// Windows and macOS: start the App Host from inside the app process and return the port it serves on.
 #[cfg(not(target_os = "linux"))]
 fn start_host(app: &tauri::AppHandle) -> Result<u16, String> {
+    // (see FRAMELESS: this start also decides whether the one window has a system frame)
     let res = resource_dir(app)?;
     let port = pick_stable_port()?;
     let token = random_token();
@@ -509,6 +517,12 @@ fn start_host(app: &tauri::AppHandle) -> Result<u16, String> {
     // The signed app updater (Tauri) is reached by the host through a token-protected loopback bridge.
     let bridge = updater::start(app, random_token());
     updater::apply_env(&mut cmd, app, bridge.as_ref());
+    // The window has no system frame when that bridge is there: the page draws its own bar and asks the host for moving,
+    // minimizing, maximizing and closing the window, and the host passes each request over the bridge (server/app-ui.mjs).
+    // No bridge means no way for the page to close the window, so the window keeps its frame then.
+    let frameless = bridge.is_some();
+    FRAMELESS.store(frameless, std::sync::atomic::Ordering::Relaxed);
+    cmd.env("NOSTROMA_SHELL_FRAME", if frameless { "none" } else { "native" });
     *app.state::<ShutdownToken>().0.lock().unwrap() = Some(token);
 
     let node = node_binary(&res)?;
@@ -976,6 +990,10 @@ fn open_window(app: &tauri::App, port: u16, shell_token: &str) -> Result<(), Box
     let origin = format!("http://127.0.0.1:{port}");
     let url = origin.parse().expect("a valid loopback URL");
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url)).title("Nostroma").inner_size(1440.0, 920.0).min_inner_size(900.0, 600.0);
+    // No system frame on Windows and macOS: the page draws the top strip with its own three controls (apps/host
+    // WindowBar.tsx). Linux keeps its GTK frame, because an undecorated GTK window cannot be resized by its edges.
+    #[cfg(not(target_os = "linux"))]
+    let builder = if FRAMELESS.load(std::sync::atomic::Ordering::Relaxed) { builder.decorations(false) } else { builder };
     // Dropping pictures on the chat (QA report 1, item 4). Windows: the shell's own file-drop handler is off, because with it on the system hands
     // the dropped file to the shell and the page never sees it; with it off the page gets ordinary drag and drop events (apps/host DropZone), as
     // in a browser. Linux and macOS: the page gets the drag events but WebKit gives it no files, so the handler stays on and the shell passes the
