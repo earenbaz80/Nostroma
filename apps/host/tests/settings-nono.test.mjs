@@ -184,8 +184,8 @@ test('the two faces with something beside them draw the corner\'s own mark', () 
 test('the settings list every tip with the switch that hides it', () => {
   const dialog = src('components/NonoSettings.tsx');
   assert.match(dialog, /\{tips\(\)\.map\(\(tip\) => \{/, 'the list is the rotation itself, not a copy');
-  assert.match(dialog, /prefs\.muted\.includes\(tip\.text\)/, 'each row reads its own mute');
-  assert.match(dialog, /setNonoPrefs\(\{ muted: muted \? prefs\.muted\.filter[^}]*: \[\.\.\.prefs\.muted, tip\.text\] \}\)/, 'and writes only that tip');
+  assert.match(dialog, /prefs\.muted\.includes\(tip\.key\)/, 'each row reads its own mute by the English key');
+  assert.match(dialog, /setNonoPrefs\(\{ muted: muted \? prefs\.muted\.filter[^}]*: \[\.\.\.prefs\.muted, tip\.key\] \}\)/, 'and writes only that tip');
   assert.match(dialog, /tr\(muted \? 'Show this tip' : 'Hide this tip'\)/, 'the button says which way it goes');
   assert.match(dialog, /A tip you hide is never shown again\./, 'and the list says what hiding means');
 });

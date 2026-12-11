@@ -196,11 +196,13 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
     <p className="small muted">{tr('A tip you hide is never shown again.')}</p>
     <div className="nono-settings__tips">
       {tips().map((tip) => {
-        const muted = prefs.muted.includes(tip.text);
-        return <div className="nono-settings__tip" key={tip.text}>
-          <span className="small">{tr(tip.text)}</span>
+        /* The English sentence keys the tip, so the switch keeps its state in
+           every language; only the words beside it are translated. */
+        const muted = prefs.muted.includes(tip.key);
+        return <div className="nono-settings__tip" key={tip.key}>
+          <span className="small">{tip.text}</span>
           <button type="button" className="st-btn st-btn--ghost st-btn--sm" aria-pressed={muted}
-            onClick={() => setNonoPrefs({ muted: muted ? prefs.muted.filter((one) => one !== tip.text) : [...prefs.muted, tip.text] })}>
+            onClick={() => setNonoPrefs({ muted: muted ? prefs.muted.filter((one) => one !== tip.key) : [...prefs.muted, tip.key] })}>
             {tr(muted ? 'Show this tip' : 'Hide this tip')}
           </button>
         </div>;
