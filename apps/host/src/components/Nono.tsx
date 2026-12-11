@@ -54,7 +54,7 @@ const tipFor = (key: string, action?: CueAction, extra: Partial<Tip> = {}): Tip 
  *  advice, and the chat's tips stay in the chat. */
 export type NonoSurface = 'chat' | 'tasks' | 'models' | 'workbench';
 
-const CHAT_TIPS = (): Tip[] => [
+export const tips = (): Tip[] => [
   tipFor('Run a shell block from an answer in the Workbench terminal, instead of copying it.', 'shell'),
   tipFor('An HTML or JavaScript block opens in the sandbox from its Sandbox button.', 'workbench'),
   tipFor('Type /plan to agree on the approach before any file changes.', 'plan'),
@@ -92,12 +92,9 @@ export const SURFACE_TIPS: Record<Exclude<NonoSurface, 'chat'>, Tip[]> = {
 
 export const surfaceTips = (surface: Exclude<NonoSurface, 'chat'>): Tip[] => SURFACE_TIPS[surface];
 
-/** The chat's rotation, unchanged: the settings list shows these first. */
-export const tips = (): Tip[] => CHAT_TIPS();
-
 /** Every tip the person can meet, the chat's and the other screens': the
  *  settings list uses this so no tip is beyond its switch. */
-export const allTips = (): Tip[] => [...CHAT_TIPS(), ...Object.values(SURFACE_TIPS).flat()];
+export const allTips = (): Tip[] => [...tips(), ...Object.values(SURFACE_TIPS).flat()];
 
 /**
  * A tip about what just happened, said ahead of the rotation: the window almost
@@ -474,22 +471,17 @@ export type CueSignals = {
  * one `cueFor` picks, so the first is never a surprise.
  */
 export function liveCues(state: CueSignals): Cue[] {
-  const ids: CueId[] = ['problem', 'waiting', 'other', 'checks', 'rerun', 'tool', 'model', 'console', 'queued', 'away', 'changes', 'long', 'finished', 'copied'];
-  const alone = { ...state, problem: false, waiting: false, other: false, checks: false, rerun: false, tool: false, model: false, console: false, queued: false, away: false, changes: 0, long: false, finished: false, copied: false } as CueSignals;
+  /* `cueFor` already knows the order. Ask it again with the cue just taken out,
+     so this list can never disagree with the one the face says first. */
+  const rest = { ...state };
   const out: Cue[] = [];
-  for (const id of ids) {
-    /* Only the cues the conversation is asking for: the order is a priority,
-       not a list of everything the face could ever say. */
-    const on = id === 'changes' ? state.changes > 0 : id === 'rerun' ? !!state.rerun : state[id] === true;
-    if (!on) continue;
-    const only = { ...alone, [id]: true } as CueSignals;
-    const cue = cueFor(only);
-    if (!cue) continue;
-    /* The two cues that carry a detail from the conversation: the files a reply
-       changed, and the command a green ran before them. */
-    if (id === 'changes') out.push({ ...cue, count: state.changes });
-    else if (id === 'rerun') out.push({ ...cue, detail: state.rerunCommand });
-    else out.push(cue);
+  for (let cue = cueFor(rest); cue; cue = cueFor(rest)) {
+    out.push(cue);
+    switch (cue.id) {
+      case 'changes': rest.changes = 0; break;
+      case 'rerun': rest.rerun = false; break;
+      default: rest[cue.id] = false;
+    }
   }
   return out;
 }
@@ -651,14 +643,13 @@ type Speech =
   | { kind: 'tip'; /* The English sentence that keys the tip, stable across languages. */ key?: string; text: string; action?: CueAction; /* What the action needs: the words the offer writes, or the command it runs. */ detail?: string; /* Why the tip came now. */ why?: string; /* A command was written into the box: the bubble waits for the one click that sends it. */ sentReady?: boolean; /* A tip was just hidden: the bubble offers to bring it back. */ undo?: boolean };
 
 /**
- * Whether the bubble's reason is over: the cue it was opened for is gone, and no
- * live cue carries it. `current` is the one that has the turn, `live` the ones
- * waiting behind it: Next walks those, and walking to one must not close the
- * bubble as if its reason had ended. A tip has no reason of this kind and is
- * never on this rule, and the closing is never a clock — see `closesItself`.
+ * Whether the bubble's reason is over: the cue it was opened for is not among
+ * the ones still waiting. Next walks those, and walking to one must not close
+ * the bubble as if its reason had ended. A tip has no reason of this kind and
+ * is never on this rule, and the closing is never a clock — see `closesItself`.
  */
-export function cueEnded(shown: CueId | null, current: CueId | null, live: readonly CueId[] = []): boolean {
-  return shown !== null && shown !== current && !live.includes(shown);
+export function cueEnded(shown: CueId | null, live: readonly CueId[]): boolean {
+  return shown !== null && !live.includes(shown);
 }
 
 /** How long a tip stays on screen before it closes itself. */
@@ -1216,7 +1207,13 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
   /* Nothing has happened for a while: the lids rest and the blink slows until
      the first gesture or the next message. */
   const [asleep, setAsleep] = useState(false);
-  const [shift, setShift] = useState(readShift);
+  /* The screens' face belongs at its own corner. A place kept for the draggable
+     chat face must not push it out over a header control: only travel to the
+     left is taken, which never covers the dock's close button. */
+  const [shift, setShift] = useState(() => {
+    const kept = readShift();
+    return surface === 'chat' ? kept : { ...kept, x: Math.min(0, kept.x) };
+  });
   /* The place React last committed. A fit reads it rather than a value already
      queued, so running twice before the first update lands computes the same
      target both times instead of adding the correction twice. */
@@ -1278,30 +1275,19 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
     return () => window.clearTimeout(id);
   }, [prefs.silentUntil, prefs.quietFrom, prefs.quietTo, now]);
   const silent = isNonoSilent(prefs, now);
-  /* A place dragged in one corner means nothing in the other: the bottom's
-     vertical offset would put the top face over the transcript. Choosing a
-     corner is a move, so it starts from that corner's own edge. */
-  const cornerSeen = useRef(prefs.corner);
-  /* A shift saved in the other corner is not this corner's place. The mount
-     reads it once: the top face must not start over the transcript because the
-     bottom one was dragged up. */
+  /* A shift saved in the other corner is not this corner's place: a drag at the
+     bottom would put the top face over the transcript. Read on mount and when
+     the corner changes; a shift from before the corner was kept counts as the
+     bottom one, which is where it was saved. */
   useEffect(() => {
     let kept: string | null = null;
     try { kept = localStorage.getItem(SHIFT_CORNER_KEY); } catch { /* Private mode. */ }
-    if ((kept ?? 'bottom') !== prefs.corner && (shift.x !== 0 || shift.y !== 0)) {
+    if ((kept ?? 'bottom') !== prefs.corner) {
       shiftCommitted.current = { x: 0, y: 0 };
       setShift({ x: 0, y: 0 });
       try { localStorage.removeItem(SHIFT_KEY); } catch { /* Private mode. */ }
     }
     try { localStorage.setItem(SHIFT_CORNER_KEY, prefs.corner); } catch { /* Private mode. */ }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => {
-    if (cornerSeen.current === prefs.corner) return;
-    cornerSeen.current = prefs.corner;
-    shiftCommitted.current = { x: 0, y: 0 };
-    setShift({ x: 0, y: 0 });
-    try { localStorage.removeItem(SHIFT_KEY); localStorage.setItem(SHIFT_CORNER_KEY, prefs.corner); } catch { /* Private mode: nothing was kept. */ }
   }, [prefs.corner]);
 
   /* The chat and the project are read here rather than passed down: Nono is the
@@ -1414,7 +1400,9 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
   };
   /* The first cue that is not put off: snoozing the one on screen must hand
      the turn to the next one, not leave the face with nothing to say. */
-  const syncCue = () => setCue(liveCues(signals.current).find((one) => !heldBack(snoozedNow.current[one.id], Date.now())) ?? null);
+  const firstCue = (putOff: Partial<Record<CueId, number>>) =>
+    liveCues(signals.current).find((one) => !heldBack(putOff[one.id], Date.now())) ?? null;
+  const syncCue = () => setCue(firstCue(snoozedNow.current));
   const lastAnswer = useStore((s) => {
     const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
     return last?.role === 'assistant' ? last.content.length : 0;
@@ -2097,7 +2085,7 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
     setSnoozed(next);
     /* The wait outlives the page: a reload must not bring back what was put off. */
     writeSnoozed(next);
-    setCue(liveCues(signals.current).find((one) => !heldBack(next[one.id], Date.now())) ?? null);
+    setCue(firstCue(next));
     later(() => {
       setSnoozed((was) => {
         const back = { ...was };
@@ -2116,20 +2104,24 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
     const urgent = !!liveCue && (liveCue.id === 'problem' || liveCue.id === 'waiting');
     if (!live.current || (silent && !urgent)) return;
     left.current = TIP_LIFETIME;
-    if (liveCue) {
-      setSpeech(cueSpeechOf(liveCue));
-    } else if (screen) {
-      /* The other screens rotate their own advice: the chat's tips would point
-         at a composer that is not here. */
-      const only = surfaceTips(surface);
-      const pool = only.filter((one) => !isTipMuted(prefs, one.key));
-      const usable = pool.length ? pool : only;
+    /* One rotation for the chat and the other screens: the pool changes, the
+       way a tip is chosen, counted and put away does not. */
+    const sayTip = (pool: Tip[]) => {
+      const open = pool.filter((one) => !isTipMuted(prefs, one.key));
+      const usable = open.length ? open : pool;
       const ignored = tipState.current.ignored ?? {};
       const step = nextTipIndex(usable.length, tipState.current, Math.random, (i) => (ignored[usable[i].key] ?? 0) >= TIP_TIRED || tipResting(tipState.current, usable[i].key));
       const next = usable[step.index];
       tipState.current = { ...step.state, ignored: { ...ignored, [next.key]: (ignored[next.key] ?? 0) + 1 } };
       writeTipState(tipState.current);
       setSpeech({ kind: 'tip', key: next.key, text: next.text, action: next.action, detail: next.detail, why: next.why });
+    };
+    if (liveCue) {
+      setSpeech(cueSpeechOf(liveCue));
+    } else if (screen) {
+      /* The other screens rotate their own advice: the chat's tips would point
+         at a composer that is not here. */
+      sayTip(surfaceTips(surface));
     } else {
       /* What just happened comes first — a failed step, a window almost full —
          once, so the same situation does not repeat itself on every click. */
@@ -2146,15 +2138,7 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
       } else {
         /* A tip the person put away, or ignored three times, is not said again:
            the rotation reads what is left, and comes back only if nothing is. */
-        const chatTips = CHAT_TIPS();
-        const pool = chatTips.filter((tip) => !isTipMuted(prefs, tip.key));
-        const usable = pool.length ? pool : chatTips;
-        const ignored = tipState.current.ignored ?? {};
-        const step = nextTipIndex(usable.length, tipState.current, Math.random, (i) => (ignored[usable[i].key] ?? 0) >= TIP_TIRED || tipResting(tipState.current, usable[i].key));
-        const next = usable[step.index];
-        tipState.current = { ...step.state, ignored: { ...ignored, [next.key]: (ignored[next.key] ?? 0) + 1 } };
-        writeTipState(tipState.current);
-        setSpeech({ kind: 'tip', key: next.key, text: next.text, action: next.action, detail: next.detail, why: next.why });
+        sayTip(tips());
       }
     }
     readRepo();
@@ -2331,15 +2315,16 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
   const liveIds = waitingCues.map((one) => one.id);
 
   /* The reason the bubble was opened for. When it ends — the reply is retried
-     and succeeds, the download finishes, the sandbox error is dismissed — or
-     when another cue takes its turn, the bubble closes: a tip says itself and
-     goes on its own clock, but a cue is about a state, and a stale one is a lie.
-     This is the only thing that closes a cue; there is no lifetime for it. */
+     and succeeds, the download finishes, the sandbox error is dismissed — the
+     bubble closes: a tip says itself and goes on its own clock, but a cue is
+     about a state, and a stale one is a lie. A cue still waiting behind the one
+     on screen keeps its own turn. This is the only thing that closes a cue;
+     there is no lifetime for it. */
   const reason = shown?.kind === 'cue' ? shown.cueId : null;
   useEffect(() => {
-    if (cueEnded(reason, liveCue?.id ?? null, liveIds)) setSpeech(null);
+    if (cueEnded(reason, liveIds)) setSpeech(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reason, liveCue?.id, liveIds.join('|')]);
+  }, [reason, liveIds.join('|')]);
 
   /* A tip closes itself only while nobody is reading it: the countdown holds
      while the pointer is on the bubble (or on the face it sits on) and while the

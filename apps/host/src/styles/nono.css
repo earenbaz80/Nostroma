@@ -28,7 +28,7 @@
    screens that are not the chat. The bubble opens towards the room it has, so a
    face at the top never covers itself with its own words. */
 .chatcol > .nono[data-corner='top'] { inset-block-start: 10px; }
-.nono[data-corner='top'] .nono__tip{
+.nono[data-corner='top'] .nono__tip {
   inset-block-start: calc(100% + 10px);
   inset-block-end: auto;
 }
@@ -42,6 +42,11 @@
 .nono[data-surface]:not([data-surface='chat'])[data-corner='top'] {
   inset-block-start: 24px;
   inset-block-end: auto;
+}
+/* The dock's header keeps its close button: at the top the face sits beside it,
+   in the empty stretch before the control, not over it. */
+.nono[data-surface='workbench'][data-corner='top'] {
+  inset-inline-end: 58px;
 }
 /* One face at a time: the Workbench carries its own while it is open, and the
    chat's waits behind it. */

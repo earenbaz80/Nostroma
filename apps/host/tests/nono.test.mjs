@@ -222,7 +222,8 @@ test('a question mark or a bulb stands beside the face when there is something t
 
 test('the mark is a bulb for words and a question mark for an answer, in the ink and still', () => {
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
-  const rules = css.slice(css.indexOf('.nono__mark {'), css.indexOf('.nono__tip {'));
+  const markAt = css.indexOf('.nono__mark {');
+  const rules = css.slice(markAt, css.indexOf('.nono__tip {', markAt));
   assert.match(rules, /display: none;/, 'a face with nothing to say draws nothing beside it');
   assert.match(rules, /\.nono\[data-mark='say'\] \.nono__mark::before \{[\s\S]*?mask: radial-gradient\(closest-side, transparent/, 'the glass is a ring cut with a mask, since the app zeroes every radius');
   assert.match(rules, /\.nono\[data-mark='say'\] \.nono__mark::before \{[\s\S]*?clip-path: circle\(closest-side at 50% 50%\);/, 'the glass is a disc, so the square corners stop reading as a padlock');
@@ -1198,16 +1199,15 @@ test('Nono is visible and moving unless the person said otherwise, and only the 
   assert.equal(nonoKey, 'nostroma.nono.prefs.v1', 'the key is the one the browser keeps');
 });
 
-test('a cue bubble closes when its reason ends or another takes its turn, never on a clock', () => {
-  assert.equal(reasonEnded('problem', 'problem'), false, 'the reason still stands, so the bubble stays');
-  assert.equal(reasonEnded('problem', null), true, 'the reply was retried and worked: nothing left to say');
-  assert.equal(reasonEnded('problem', 'waiting'), true, 'another cue took the turn');
-  assert.equal(reasonEnded('tool', 'problem'), true);
-  assert.equal(reasonEnded('away', 'problem', ['problem', 'away']), false, 'Next walked to a cue that is still waiting');
-  assert.equal(reasonEnded('away', 'problem', ['problem']), true, 'the cue the bubble shows is gone, so it closes');
-  assert.equal(reasonEnded('problem', 'problem', ['problem', 'away']), false);
-  assert.equal(reasonEnded(null, 'problem'), false, 'a tip is not about a reason, so this rule never closes it');
-  assert.equal(reasonEnded(null, null), false);
+test('a cue bubble closes when its reason is no longer waiting, never on a clock', () => {
+  assert.equal(reasonEnded('problem', ['problem']), false, 'the reason still stands, so the bubble stays');
+  assert.equal(reasonEnded('problem', []), true, 'the reply was retried and worked: nothing left to say');
+  assert.equal(reasonEnded('problem', ['problem', 'waiting']), false, 'another cue can wait behind it without taking its bubble');
+  assert.equal(reasonEnded('tool', ['problem']), true);
+  assert.equal(reasonEnded('away', ['problem', 'away']), false, 'Next walked to a cue that is still waiting');
+  assert.equal(reasonEnded('away', ['problem']), true, 'the cue the bubble shows is gone, so it closes');
+  assert.equal(reasonEnded(null, ['problem']), false, 'a tip is not about a reason, so this rule never closes it');
+  assert.equal(reasonEnded(null, []), false);
   assert.equal(closes('cue'), false, 'a cue still has no lifetime of its own');
 });
 
@@ -1560,7 +1560,10 @@ test('the face sits in the corner the person chose, in the chat and on the scree
   assert.match(bench, /<Nono surface="workbench" \/>/, 'the dock has its own');
   assert.match(bench, /data-workbench-open/, 'and the chat waits behind it');
   const css = readFileSync(join(root, 'src/styles/nono.css'), 'utf8');
+  const tsx = readFileSync(join(root, 'src/components/Nono.tsx'), 'utf8');
   assert.ok(css.includes(".app[data-focus='true'] .nono:not([data-surface='chat']) { display: none; }"), 'focus keeps the chat face and puts away the other screens');
+  assert.match(tsx, /return surface === 'chat' \? kept : \{ \.\.\.kept, x: Math\.min\(0, kept\.x\) \};/, 'a place kept for the chat does not push the dock face over its close button');
+  assert.match(css, /\.nono\[data-surface='workbench'\]\[data-corner='top'\] \{\s*inset-inline-end: 58px;/, 'the dock\'s top face sits beside its close button');
 });
 
 test('a tip closed by silence comes back by itself when the hour ends, without a reload', async () => {
