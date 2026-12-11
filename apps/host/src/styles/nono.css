@@ -23,6 +23,30 @@
   pointer-events: none;
 }
 
+/* Where the person keeps the face: the bottom edge above the composer (the
+   default), the top edge under the toolbar, or the window's corner on the
+   screens that are not the chat. The bubble opens towards the room it has, so a
+   face at the top never covers itself with its own words. */
+.chatcol > .nono[data-corner='top'] { inset-block-start: 10px; }
+.nono[data-corner='top'] .nono__tip{
+  inset-block-start: calc(100% + 10px);
+  inset-block-end: auto;
+}
+.nono[data-surface]:not([data-surface='chat']) {
+  position: fixed;
+  inset-block-start: auto;
+  inset-block-end: 24px;
+  inset-inline-end: 24px;
+  z-index: 40;
+}
+.nono[data-surface]:not([data-surface='chat'])[data-corner='top'] {
+  inset-block-start: 24px;
+  inset-block-end: auto;
+}
+/* One face at a time: the Workbench carries its own while it is open, and the
+   chat's waits behind it. */
+html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none; }
+
 .nono__face {
   display: inline-flex;
   align-items: center;
@@ -1055,10 +1079,10 @@
 
 .nono__close:hover { background: var(--ns-surface-2); color: var(--ns-ink); }
 
-/* Reading mode exists to remove everything but the conversation. A phone keeps
-   Nono, because the assistant is the same help there: it moves in from the corner
-   and the bubble keeps to the width the screen has. */
-.app[data-focus='true'] .nono { display: none; }
+/* Reading mode removes the chrome, but not the assistant beside the composer:
+   the face is the same help that reads the conversation. The dock's own face
+   leaves with the dock, which focus mode already takes off screen. */
+.app[data-focus='true'] .nono:not([data-surface='chat']) { display: none; }
 
 @media (max-width: 640px) {
   .nono { inset-inline-end: 12px; }
@@ -1082,6 +1106,17 @@
 .nono-settings__switch:last-child { border-bottom: 0; }
 .nono-settings__switch > div { flex: 1; min-width: 0; }
 .nono-settings__switch .field__hint { margin: 3px 0 0; }
+/* The quiet window: two times in one row, sharing the switch's right side. */
+.nono-settings__times {
+  display: flex;
+  flex: none !important;
+  gap: 10px;
+}
+.nono-settings__times .input-field { min-width: 104px; }
+@media (max-width: 520px) {
+  .nono-settings__switch { flex-wrap: wrap; }
+  .nono-settings__times { width: 100%; }
+}
 .nono-settings__title { margin: 26px 0 4px; }
 /* Every tip with the switch that puts it away, in one list: discovery and the
    per-tip silence live together, so a noisy tip never costs the whole face. */

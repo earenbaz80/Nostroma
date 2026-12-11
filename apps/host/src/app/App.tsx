@@ -18,6 +18,7 @@ import { Workbench } from '../components/Workbench';
 import { BootScreen } from '../components/BootScreen';
 import { ProfileGate } from '../components/Profiles';
 import { ChatScreen } from '../screens/Chat';
+import { Nono } from '../components/Nono';
 import { lazyScreen, useLoadedModule } from '../lib/lazy-screen';
 // A reload is not a decision, and the App guide is a page being read: it comes
 // back before React reads the hash (see reopenGuide), so this session's close
@@ -95,6 +96,10 @@ function AppShell() {
         <ActionError />
         {tr(focus && location.route === 'chat' ? <FocusBar /> : null)}
         {tr(!ready ? <BootSkeleton /> : <Suspense fallback={<BootSkeleton />}><RouteView route={routeShown}/></Suspense>)}
+        {/* The face follows the person to the screens beside the chat, with the
+            advice of each screen. It hides itself with the same switch. */}
+        {routeShown === 'tasks' ? <Nono surface="tasks" /> : null}
+        {routeShown === 'models' || routeShown === 'tuning' ? <Nono surface="models" /> : null}
       </main>
       <Workbench />
       <CommandPalette open={paletteOpen}/>

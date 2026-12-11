@@ -20,12 +20,23 @@ export type NonoPrefs = {
   muted: string[];
   /* A time in milliseconds until which Nono says nothing: 0 is not silent. */
   silentUntil: number;
+  /* A quiet window in minutes of the day: -1 turns it off. The window may cross
+     midnight, so 22:00 to 08:00 is quiet all night. */
+  quietFrom: number;
+  quietTo: number;
+  /* The corner of the chat Nono sits in: the bottom one, above the composer, or
+     the top one, under the toolbar. */
+  corner: 'bottom' | 'top';
 };
 
 export const NONO_PREFS_KEY = 'nostroma.nono.prefs.v1';
 
 /** Visible, and moving: the assistant as it has always been. */
-export const NONO_DEFAULTS: NonoPrefs = { hidden: false, quiet: false, muted: [], silentUntil: 0 };
+export const NONO_DEFAULTS: NonoPrefs = { hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom' };
+
+/** A minute of the day a quiet window may start or end at, or -1 for none. */
+const quietMinute = (value: unknown): number =>
+  Number.isInteger(value) && (value as number) >= 0 && (value as number) < 24 * 60 ? value as number : -1;
 
 /**
  * What was saved, and nothing else: the two flags as booleans, the tips as
@@ -42,7 +53,7 @@ export function readNonoPrefs(
       ? value.muted.filter((one: unknown): one is string => typeof one === 'string' && one.length > 0 && one.length <= 240).slice(-80)
       : [];
     const silentUntil = Number.isFinite(value?.silentUntil) && value.silentUntil > 0 ? value.silentUntil : 0;
-    return { hidden: value?.hidden === true, quiet: value?.quiet === true, muted, silentUntil };
+    return { hidden: value?.hidden === true, quiet: value?.quiet === true, muted, silentUntil, quietFrom: quietMinute(value?.quietFrom), quietTo: quietMinute(value?.quietTo), corner: value?.corner === 'top' ? 'top' : 'bottom' };
   } catch { /* Private mode, or a value someone edited by hand. */ }
   return { ...NONO_DEFAULTS, muted: [] };
 }
@@ -63,6 +74,7 @@ export function subscribeNonoPrefs(fn: () => void): () => void {
 export function setNonoPrefs(patch: Partial<NonoPrefs>): void {
   const next = { ...current, ...patch };
   if (next.hidden === current.hidden && next.quiet === current.quiet && next.silentUntil === current.silentUntil
+    && next.quietFrom === current.quietFrom && next.quietTo === current.quietTo && next.corner === current.corner
     && sameMuted(next.muted, current.muted)) return;
   current = next;
   try { localStorage.setItem(NONO_PREFS_KEY, JSON.stringify(current)); } catch { /* Private mode: it still applies to this window. */ }
@@ -74,12 +86,65 @@ export function isTipMuted(prefs: Pick<NonoPrefs, 'muted'>, text: string): boole
   return prefs.muted.includes(text);
 }
 
-/** Whether Nono was asked to keep quiet until the given moment. */
-export function isNonoSilent(prefs: Pick<NonoPrefs, 'silentUntil'>, now = Date.now()): boolean {
-  return prefs.silentUntil > now;
+/** Whether the clock is inside the quiet window, midnight or not. */
+export function inQuietHours(prefs: Pick<NonoPrefs, 'quietFrom' | 'quietTo'>, now = Date.now()): boolean {
+  const from = prefs.quietFrom;
+  const to = prefs.quietTo;
+  if (from < 0 || to < 0 || from === to) return false;
+  const date = new Date(now);
+  const minute = date.getHours() * 60 + date.getMinutes();
+  return from < to ? minute >= from && minute < to : minute >= from || minute < to;
+}
+
+/** Whether Nono was asked to keep quiet until the given moment, or right now by the quiet window. */
+export function isNonoSilent(prefs: Pick<NonoPrefs, 'silentUntil' | 'quietFrom' | 'quietTo'>, now = Date.now()): boolean {
+  return prefs.silentUntil > now || inQuietHours(prefs, now);
+}
+
+/** The moment a quiet window opens or closes next, from a moment it does not. */
+function nextQuietEdge(prefs: Pick<NonoPrefs, 'quietFrom' | 'quietTo'>, now: number): number | null {
+  const from = prefs.quietFrom;
+  const to = prefs.quietTo;
+  if (from < 0 || to < 0 || from === to) return null;
+  let best = Infinity;
+  for (const minute of [from, to]) {
+    const date = new Date(now);
+    date.setHours(0, 0, 0, 0);
+    let at = date.getTime() + minute * 60_000;
+    if (at <= now) at += 24 * 60 * 60_000;
+    best = Math.min(best, at);
+  }
+  return Number.isFinite(best) ? best : null;
+}
+
+/** The next moment silence starts or ends, so the face can wake at it. */
+export function nextSilenceChange(prefs: Pick<NonoPrefs, 'silentUntil' | 'quietFrom' | 'quietTo'>, now = Date.now()): number | null {
+  const quiet = nextQuietEdge(prefs, now);
+  const until = prefs.silentUntil > now ? prefs.silentUntil : Infinity;
+  const best = Math.min(until, quiet ?? Infinity);
+  return Number.isFinite(best) ? best : null;
 }
 
 /** The server snapshot is the default: the page that is drawn before the browser reads its key is the one everybody else gets. */
 export function useNonoPrefs(): NonoPrefs {
   return useSyncExternalStore(subscribeNonoPrefs, nonoPrefsOf, () => NONO_DEFAULTS);
+}
+
+/* The cue the hidden face is carrying, for the switch in the header: the dot is
+   drawn by the stylesheet, and this is what its label says besides "Show". */
+let cueNow: string | null = null;
+const cueListeners = new Set<() => void>();
+
+export function setNonoCue(id: string | null): void {
+  if (id === cueNow) return;
+  cueNow = id;
+  for (const fn of cueListeners) fn();
+}
+
+export function useNonoCue(): string | null {
+  return useSyncExternalStore(
+    (fn) => { cueListeners.add(fn); return () => { cueListeners.delete(fn); }; },
+    () => cueNow,
+    () => null,
+  );
 }

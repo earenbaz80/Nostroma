@@ -149,7 +149,7 @@ test('every moment Nono makes is in the catalogue and in the nine languages', ()
 
 test('the Nono settings can put the face back at the chat\'s edge', () => {
   const dialog = src('components/NonoSettings.tsx');
-  assert.match(dialog, /import \{ markFor, resetNonoPlace, tips, type Mood \} from '\.\/Nono';/, 'the dialogue takes the corner\'s reset');
+  assert.match(dialog, /import \{ allTips, markFor, resetNono, resetNonoPlace, type Mood \} from '\.\/Nono';/, 'the dialogue takes the corner\'s reset');
   assert.match(dialog, /<Btn size="sm" onClick=\{resetNonoPlace\}>\{tr\('Put Nono back'\)\}<\/Btn>/, 'and draws the button');
   const english = JSON.parse(src('locales/en.json'));
   for (const [text, why] of [
@@ -173,7 +173,7 @@ test('the two faces with something beside them draw the corner\'s own mark', () 
      draw nothing — a reader scanning the grid is not told that every face has a
      bubble. scripts/nono-gallery.mjs measures the two in the browser. */
   const dialog = src('components/NonoSettings.tsx');
-  assert.match(dialog, /import \{ markFor, resetNonoPlace, tips, type Mood \} from '\.\/Nono';/, 'the dialogue takes the corner\'s rule');
+  assert.match(dialog, /import \{ allTips, markFor, resetNono, resetNonoPlace, type Mood \} from '\.\/Nono';/, 'the dialogue takes the corner\'s rule');
   assert.match(dialog, /mark=\{markFor\(\{ waiting: mood === 'waiting', open: false, offer: false \}\)\}/, 'the face that waits is the one that asks');
   assert.match(dialog, /<NonoPreview mood="idle" offer mark=\{markFor\(\{ waiting: false, open: false, offer: true \}\)\}\/>/, 'and the offer is the one with words');
   assert.equal([...dialog.matchAll(/\bmark=\{markFor\(/g)].length, 2, 'only those two carry a mark');
@@ -183,7 +183,7 @@ test('the two faces with something beside them draw the corner\'s own mark', () 
 
 test('the settings list every tip with the switch that hides it', () => {
   const dialog = src('components/NonoSettings.tsx');
-  assert.match(dialog, /\{tips\(\)\.map\(\(tip\) => \{/, 'the list is the rotation itself, not a copy');
+  assert.match(dialog, /\{allTips\(\)\.map\(\(tip\) => \{/, 'the list is every rotation, not a copy');
   assert.match(dialog, /prefs\.muted\.includes\(tip\.key\)/, 'each row reads its own mute by the English key');
   assert.match(dialog, /setNonoPrefs\(\{ muted: muted \? prefs\.muted\.filter[^}]*: \[\.\.\.prefs\.muted, tip\.key\] \}\)/, 'and writes only that tip');
   assert.match(dialog, /tr\(muted \? 'Show this tip' : 'Hide this tip'\)/, 'the button says which way it goes');
@@ -216,6 +216,11 @@ test('every line about tips and silence is translated in the nine languages', ()
     ['Nono is silent until {0}.', 'the silence state'],
     ['Send it', 'the send button'],
     ['Your message is still in the box', 'the kept draft'],
+    ['Corner', 'the corner label'],
+    ['Bottom', 'the bottom corner'],
+    ['Top', 'the top corner'],
+    ['Put Nono at the top corner of the chat instead of the bottom.', 'the corner hint'],
+    ['A model’s context is shared by the chats that use it.', 'a screen tip'],
   ]) {
     const ids = Object.entries(english).filter(([, value]) => value === text).map(([id]) => id);
     assert.equal(ids.length, 1, `${why} has one key`);
