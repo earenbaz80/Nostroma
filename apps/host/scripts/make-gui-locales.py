@@ -43,6 +43,18 @@ add("Minimize",
     "最小化", "最小化", "Minimieren", "Minimizar", "Свернуть", "Minimizar", "최소화", "Réduire")
 add("Maximize",
     "最大化", "最大化", "Maximieren", "Maximizar", "Развернуть", "Maximizar", "최대화", "Agrandir")
+# The bar's controls answer through the host and the shell. When one fails the window stays as it is, so the page names the control
+# that did nothing: a close that was asked for and did not happen ("minimise to tray" with no tray icon to bring it back), a
+# minimize, or the middle button, which is maximize or restore.
+add("The window did not close",
+    "窗口没有关闭", "ウィンドウを閉じられませんでした", "Das Fenster wurde nicht geschlossen", "La ventana no se cerró",
+    "Окно не закрылось", "A janela não fechou", "창이 닫히지 않았습니다", "La fenêtre n'a pas été fermée")
+add("The window did not minimize",
+    "窗口没有最小化", "ウィンドウを最小化できませんでした", "Das Fenster wurde nicht minimiert", "La ventana no se minimizó",
+    "Окно не свернулось", "A janela não minimizou", "창이 최소화되지 않았습니다", "La fenêtre n'a pas été réduite")
+add("The window did not change size",
+    "窗口大小没有改变", "ウィンドウの大きさが変わりませんでした", "Die Fenstergröße hat sich nicht geändert", "El tamaño de la ventana no cambió",
+    "Размер окна не изменился", "O tamanho da janela não mudou", "창 크기가 바뀌지 않았습니다", "La taille de la fenêtre n'a pas changé")
 here = Path(__file__).resolve().parent.parent / "src" / "locales"
 NBSP = " "
 

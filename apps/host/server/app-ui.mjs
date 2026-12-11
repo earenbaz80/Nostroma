@@ -81,6 +81,14 @@ async function windowAnswer(response) {
   return { ok: true, status: 200, maximized: !!body.maximized };
 }
 
+/** Ask the shell over the bridge. A bridge that does not answer is the same failure as an answer that says no. */
+async function askShell(verdict, path, init = {}) {
+  try {
+    const response = await fetch(`${verdict.base}${path}`, { ...init, headers: { authorization: `Bearer ${verdict.token}` }, signal: AbortSignal.timeout(5000) });
+    return windowAnswer(response);
+  } catch { return { ok: false, status: 502, error: 'The Nostroma window did not answer.' }; }
+}
+
 export function createAppUi({ env = process.env, shutdown = () => {}, open = openInBrowser, notify = sendNotification, createUpdater = createAppUpdater } = {}) {
   let mode = MODES.has((env.NOSTROMA_UI_MODE)) ? (env.NOSTROMA_UI_MODE) : null;
   // Whether the app window has a system frame. The shell says so when it starts this host (NOSTROMA_SHELL_FRAME=none: it drew no
@@ -115,19 +123,13 @@ export function createAppUi({ env = process.env, shutdown = () => {}, open = ope
     async windowAction(action) {
       const verdict = windowTarget(action, frame, env);
       if (verdict.error) return verdict;
-      try {
-        const response = await fetch(`${verdict.base}/shell/window?action=${encodeURIComponent(action)}`, { method: 'POST', headers: { authorization: `Bearer ${verdict.token}` }, signal: AbortSignal.timeout(5000) });
-        return windowAnswer(response);
-      } catch { return { ok: false, status: 502, error: 'The Nostroma window did not answer.' }; }
+      return askShell(verdict, `/shell/window?action=${encodeURIComponent(action)}`, { method: 'POST' });
     },
     /** Whether the window is maximized now (the bar asks again when the window changes size). */
     async windowState() {
       const verdict = windowTarget('', frame, env);
       if (verdict.error) return verdict;
-      try {
-        const response = await fetch(`${verdict.base}/shell/window`, { headers: { authorization: `Bearer ${verdict.token}` }, signal: AbortSignal.timeout(5000) });
-        return windowAnswer(response);
-      } catch { return { ok: false, status: 502, error: 'The Nostroma window did not answer.' }; }
+      return askShell(verdict, '/shell/window');
     },
     /** The window process hands over its updater bridge (a loopback address and a token) and says whether its window has a system frame. */
     setBridge({ url, token, frame: shape } = {}) {
