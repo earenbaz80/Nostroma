@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, writesFiles, searchSteps, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, tips, writesFiles, searchSteps, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT } from './src/components/Nono.tsx';",
   "import * as checkRuns from './src/lib/check-run'; export const checkStore = checkRuns;",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
@@ -72,6 +72,7 @@ const entry = [
   "export const mark = markFor;",
   "export { writesFiles };",
   "export const situation = situationalTip;",
+  "export { tips };",
   "export { repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT };",
 ].join('\n');
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
@@ -141,7 +142,7 @@ const momentModules = new Map([
   ['store', momentStore],
   ['plan', 'export const useQueue = () => [];'],
   ['sandbox', 'export const useSandboxAlert = () => null;'],
-  ['prefs', 'export const useNonoPrefs = () => ({ hidden: false, quiet: false });'],
+  ['prefs', 'export const useNonoPrefs = () => ({ hidden: false, quiet: false }); export const setNonoPrefs = () => {};'],
   ['ui', 'export const Icon = () => null;'],
 ]);
 const momentsBundle = await build({
@@ -170,7 +171,7 @@ const momentsBundle = await build({
 const momentsFile = join(dir, 'nono-moments.cjs');
 writeFileSync(momentsFile, momentsBundle.outputFiles[0].text);
 const moments = createRequire(import.meta.url)(momentsFile);
-const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, tips, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT } = createRequire(import.meta.url)(file);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -180,7 +181,7 @@ test('idle Nono has two eyes and no tip open', () => {
   assert.doesNotMatch(html, /nono__tip/);
   assert.doesNotMatch(html, /data-mark=/, 'nothing stands beside an idle face');
   assert.match(html, /aria-label="Nono, the assistant"/);
-  assert.match(html, /title="Nono, the assistant: click for a tip, drag to move"/, 'the corner says it can be picked up');
+  assert.match(html, /title="Nono, the assistant: click for a tip, drag to move, right-click to hide"/, 'the corner says it can be picked up, and put away');
 });
 
 test('a question mark or a bulb stands beside the face when there is something to say', () => {
@@ -299,6 +300,13 @@ test('the real chat header button carries the class Nono uses to find it', () =>
   assert.match(html, /<header[^>]*class="chat-toolbar"/);
   assert.match(html, /<button[^>]*class="chat-workbench-toggle"/);
   assert.equal((html.match(/class="chat-workbench-toggle"/g) ?? []).length, 1);
+});
+
+test('the chat header has the switch that hides and shows Nono', () => {
+  const html = toolbar();
+  assert.match(html, /<button[^>]*class="st-btn st-btn--icon nono-switch"/, 'the switch is beside the other chat controls');
+  assert.match(html, /title="Hide Nono"/, 'it says what a press does while the face is up');
+  assert.match(html, /aria-pressed="true"/, 'and says the face is up');
 });
 
 test('the project gaze uses the active row, and the Workbench button when the sidebar is collapsed', () => {
@@ -1197,8 +1205,33 @@ test('an answer that touched files speaks about them before calling itself long'
 });
 
 test('a window almost full has a tip of its own, said before the pool', () => {
-  assert.equal(situation({ tight: true }), 'The context is almost full. /compact summarises the older messages.');
+  assert.deepEqual(situation({ tight: true }), { text: 'The context is almost full. /compact summarises the older messages.', action: 'compact' });
   assert.equal(situation({ tight: false }), null, 'nothing happened: the general tips have the floor');
+  assert.deepEqual(situation({ tight: false, full: true }),
+    { text: 'The context is nearly full. Summarise the older messages.', action: 'compact' }, 'a window at its edge says to summarise now');
+  assert.equal(situation({ tight: false, messages: 39 }), null, 'a chat that is still short says nothing');
+  assert.deepEqual(situation({ tight: false, messages: 40 }),
+    { text: 'This chat is long. A new chat starts with a clean context.', action: 'newchat' }, 'a long chat offers a clean one');
+});
+
+test('each of the nine tips carries the action it talks about', () => {
+  const list = tips();
+  assert.equal(list.length, 9, 'the rotation is nine tips');
+  for (const one of list)
+    assert.ok(one.action, `"${one.text}" has an action`);
+  assert.equal(list.find(one => one.text.includes('/plan')).action, 'plan', 'the /plan tip writes the command');
+  assert.equal(list.find(one => one.text.includes('/goal')).action, 'goal', 'the /goal tip writes the command');
+  assert.equal(list.find(one => one.text.includes('general audit')).action, 'audit', 'the audit tip opens the audit');
+});
+
+test('a right-click hides the face, and the header brings it back', () => {
+  const tsx = readFileSync(resolve(root, 'src/components/Nono.tsx'), 'utf8');
+  assert.match(tsx, /onContextMenu=\{\(event\) => \{ event\.preventDefault\(\); setSpeech\(null\); setNonoPrefs\(\{ hidden: true \}\); \}\}/,
+    'the face handles the right-click itself');
+  const header = readFileSync(resolve(root, 'src/components/ChatToolbar.tsx'), 'utf8');
+  assert.match(header, /useNonoPrefs\(\)/, 'the header reads the switch');
+  assert.match(header, /setNonoPrefs\(\{ hidden: !nono\.hidden \}\)/, 'and flips it');
+  assert.match(header, /tr\(nono\.hidden \? 'Show Nono' : 'Hide Nono'\)/, 'saying which way it goes');
 });
 
 test('the project has a sentence of its own: its branch and the work not committed', () => {
@@ -1942,7 +1975,7 @@ test('the check offer hands Chat the command, and Chat runs it in the project fo
   const chat = readFileSync(join(root, 'src/screens/Chat.tsx'), 'utf8');
   assert.match(chat, /action === 'checks' && detail/);
   assert.match(chat, /runInTerminal\(detail, state\.workspaces\.find\(workspace => workspace\.id === state\.activeWorkspace\)\?\.path, 'checks'\)/, 'the command runs in the project, not in whatever folder the terminal was left in, and the result comes back');
-  assert.match(chat, /action === 'terminal'\)\s+openTerminal\(\)/, 'the outcome opens the output without starting anything');
+  assert.match(chat, /action === 'terminal' \|\| action === 'shell'\)\s+openTerminal\(\)/, 'the outcome, and a tip about a shell block, open the terminal without starting anything');
   assert.match(readFileSync(join(root, 'src/components/Workbench.tsx'), 'utf8'), /runCommand\(pending\.command, pending\.cwd, pending\.source\)/, 'the dock passes the folder and the source along');
   assert.match(readFileSync(join(root, 'src/lib/workbench-bridge.ts'), 'utf8'), /runInTerminal\(command: string, cwd\?: string, source\?: 'checks'\)/, 'the hand-off carries the folder and the source');
 });

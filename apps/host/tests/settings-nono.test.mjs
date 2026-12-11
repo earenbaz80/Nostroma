@@ -37,6 +37,31 @@ test('every line of the Nono settings row is translated in the nine languages', 
   }
 });
 
+test('the Show Nono switch says it can be right-clicked away and brought back from the header', () => {
+  const page = src('screens/Settings.tsx');
+  const row = /label: 'Show Nono', hint: '([^']*)'/.exec(page);
+  assert.ok(row, 'the row has its hint');
+  assert.match(row[1], /right-click/, 'the right-click is named');
+  assert.match(row[1], /button in the chat header/, 'and the way back');
+  const english = JSON.parse(src('locales/en.json'));
+  const ids = Object.entries(english).filter(([, value]) => value === row[1]).map(([id]) => id);
+  assert.equal(ids.length, 1, 'the hint has one key');
+  for (const language of LANGUAGES) {
+    const catalog = JSON.parse(src(`locales/${language}.json`));
+    assert.ok(catalog[ids[0]] && catalog[ids[0]] !== '', `the hint is translated in ${language}`);
+  }
+});
+
+test('the profile row is edited with a pencil, not the Settings gear again', () => {
+  /* The Settings row above it already has the gear: a second one on the profile
+     row said the same thing twice. The row edits the profile, so it takes the
+     pencil. */
+  const sidebar = src('app/Sidebar.tsx');
+  const profile = sidebar.slice(sidebar.indexOf('function ProfileLink'));
+  assert.doesNotMatch(profile, /settings-cog/, 'the gear is gone from the profile row');
+  assert.match(profile, /<Icon name="pencil" size=\{14\} className="navitem__meta"\/>/, 'the pencil takes its place');
+});
+
 test('every label and hint of the catalogue has a key, in the nine languages', () => {
   /* The labels of the expressions used to be plain English words with no key
      (Curious, Happy, Oops, Sad, Annoyed), so the nine catalogues showed them

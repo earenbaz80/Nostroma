@@ -3771,5 +3771,18 @@
   "s9437": "A chat finished while you were away.",
   "s9438": "{0} chats finished while you were away.",
   "s9439": "Starting the coding assistant… The first start can take a minute.",
-  "s9440": "Starting the coding assistant again… This can take a minute."
+  "s9440": "Starting the coding assistant again… This can take a minute.",
+  "s9441": "Write /plan",
+  "s9442": "Write /goal",
+  "s9443": "Write /compact",
+  "s9444": "Open the Workbench",
+  "s9445": "Run the audit",
+  "s9446": "Write a message",
+  "s9447": "Go to the last message",
+  "s9448": "Open the terminal",
+  "s9449": "The context is nearly full. Summarise the older messages.",
+  "s9450": "This chat is long. A new chat starts with a clean context.",
+  "s9451": "Hide Nono",
+  "s9452": "Nono, the assistant: click for a tip, drag to move, right-click to hide",
+  "s9454": "The assistant beside the composer, with two eyes that follow the work and hand over one tip at a time. You can also hide it with a right-click, and show it again with the button in the chat header."
 }

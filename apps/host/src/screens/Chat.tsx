@@ -53,7 +53,7 @@ import { Btn, Icon, IconBtn, ErrorNotice, type IconName } from '../components/ui
 import { composerCap, scrollBehavior } from '../lib/responsive';
 import { relTime, cx, duration, tokens, tps } from '../lib/format';
 import { outgoingMessage } from '../lib/chat-options';
-import { addQuote, clearQuotes, go, getState, removeQuote, createSubagentExample, parkMessage, takeParked, pushToast, setPreviewTabClosed, branchFrom, continueLast, markRead, retryLast, selectSession, rewindTo, sendMessage, stopStreaming, useStore, } from '../lib/store';
+import { addQuote, clearQuotes, go, getState, removeQuote, createSubagentExample, parkMessage, takeParked, pushToast, setPreviewTabClosed, branchFrom, continueLast, markRead, retryLast, selectSession, rewindTo, sendMessage, startNewChat, stopStreaming, useStore, } from '../lib/store';
 import { CopyBtn, CopyMenuItem, MenuCloseContext } from '../components/CopyBtn';
 import { KEYS_UP, PILL_DISTANCE, distanceFromBottom, followAfterScroll, wheelLeavesBottom } from '../lib/follow-scroll';
 import { getSlashCommands } from '../lib/commands';
@@ -381,8 +381,19 @@ export function ChatScreen() {
             const state = getState();
             runInTerminal(detail, state.workspaces.find(workspace => workspace.id === state.activeWorkspace)?.path, 'checks');
         }
-        else if (action === 'terminal')
+        else if (action === 'terminal' || action === 'shell')
             openTerminal();
+        else if (action === 'plan' || action === 'goal' || action === 'compact') {
+            // A tip about a command writes the command itself: the person reads it and finishes it, and nothing is sent.
+            updateDraft(action === 'plan' ? '/plan ' : action === 'goal' ? '/goal ' : '/compact ');
+            requestAnimationFrame(() => textarea.current?.focus());
+        }
+        else if (action === 'newchat')
+            startNewChat();
+        else if (action === 'workbench')
+            window.dispatchEvent(new Event('nostroma:toggle-workbench'));
+        else if (action === 'audit')
+            setAuditOpen(true);
         else if (action === 'checkerror' && detail) {
             // What the run printed goes into the box as the next request: it can be read and changed first, and nothing is spent until it is sent.
             updateDraft(detail);

@@ -450,5 +450,5 @@ function ProfileLink() {
     }, []);
     if (!name)
         return null;
-    return <button type="button" className="navitem" title={tr("Profile settings for {0}", [name])} aria-label={tr("Profile settings for {0}", [name])} onClick={() => { setNavOpen(false); setSettingsSection('Profiles'); go('settings'); }}><Icon name="user"/><span className="navitem__text">{name}</span><Icon name="settings-cog" size={14} className="navitem__meta"/></button>;
+    return <button type="button" className="navitem" title={tr("Profile settings for {0}", [name])} aria-label={tr("Profile settings for {0}", [name])} onClick={() => { setNavOpen(false); setSettingsSection('Profiles'); go('settings'); }}><Icon name="user"/><span className="navitem__text">{name}</span><Icon name="pencil" size={14} className="navitem__meta"/></button>;
 }
