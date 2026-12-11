@@ -3770,5 +3770,6 @@
   "s9436": "The checks failed with exit {0}. This is the end of what they printed:\n\n{1}\n\nFind the cause and fix it.",
   "s9437": "A chat finished while you were away.",
   "s9438": "{0} chats finished while you were away.",
-  "s9439": "Starting the coding assistant… The first start can take a minute."
+  "s9439": "Starting the coding assistant… The first start can take a minute.",
+  "s9440": "Starting the coding assistant again… This can take a minute."
 }

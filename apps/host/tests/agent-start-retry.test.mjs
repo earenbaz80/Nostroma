@@ -126,6 +126,11 @@ test('a real fake Harness that prints no address is started again, and the secon
   const booting = frames.filter(f => f.type === 'status' && f.code === 'assistant-booting');
   assert.ok(booting.length >= 1, 'the page must hear that the assistant is starting');
   assert.equal(booting[0].text, 'Starting the coding assistant… The first start can take a minute.');
+  // The retry must not repeat the first words: they would hide that the first start failed.
+  const again = frames.filter(f => f.type === 'status' && f.code === 'assistant-booting-again');
+  assert.equal(again.length, 1, 'the page must hear that the assistant is starting again');
+  assert.equal(again[0].text, 'Starting the coding assistant again… This can take a minute.');
+  assert.ok(frames.indexOf(again[0]) > frames.indexOf(booting[0]));
 });
 
 test('a start that fails for another reason is not started again', async () => {
