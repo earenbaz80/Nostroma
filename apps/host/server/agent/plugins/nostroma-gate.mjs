@@ -21,7 +21,8 @@
  * start (a Manual chat with no gate would be a chat with the sandbox open and nobody asking).
  */
 
-import { readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { createGitSpecs } from '../git-commands.mjs';
 
 export const name = 'nostroma-gate';
@@ -44,6 +45,8 @@ export const READ_ONLY_TOOLS = new Set([
   'read', 'glob', 'grep', 'read_image', 'working_directory', 'todo_write', 'skill', 'present', 'lsp',
   'get_goal', 'create_goal', 'update_goal', 'list_agents', 'list_subagent_models', 'job_list', 'job_output',
   'ask_user_question', 'exit_plan_mode',
+  // The app's own agent tools: chat recall only reads. Remembering and learning a skill ask below.
+  'mcp__nostroma-agent__search_chats',
   // (web_search and web_fetch are not here: the first use in a chat asks, see webDecision.)
   // Delegation: the child it starts is governed by this same gate.
   'subagent', 'subagent_fork', 'send_message', 'interrupt_agent', 'workflow',
@@ -433,6 +436,13 @@ export function manualDecision(exec, options = {}) {
     return { kind: 'ask', reason: change ? `${verb} ${name}\n${change}` : `${verb} ${name}` };
   }
   if (tool === 'job_kill') return { kind: 'ask', reason: 'Stop a background task' };
+  if (tool === 'mcp__nostroma-agent__remember') return { kind: 'ask', reason: `Remember this note: ${clip(args.text, 240)}` };
+  if (tool === 'mcp__nostroma-agent__forget') return { kind: 'ask', reason: `Forget the note ${clip(args.id ?? args.text, 180)}` };
+  if (tool === 'mcp__nostroma-agent__save_skill') {
+    const change = changePreview('write', { content: args.instructions });
+    const name = clip(args.name, 80), description = clip(args.description, 180);
+    return { kind: 'ask', reason: `Save the skill “${name}”${description ? `: ${description}` : ''}${change ? `\n${change}` : ''}` };
+  }
   if (tool.startsWith(LOOK_ONLY_SERVER)) return null;
   if (tool.startsWith(BROWSER_SERVER)) return browserDecision(tool.slice(BROWSER_SERVER.length), args);
   if (tool.startsWith(COMMANDS_SERVER)) return { kind: 'ask', reason: `Run your tool “${tool.slice(COMMANDS_SERVER.length).replace(/_/g, ' ')}”${args.input ? ` with: ${clip(args.input, 120)}` : ''}` };
@@ -460,6 +470,8 @@ function browserDecision(name, args) {
 export function planDecision(exec) {
   const tool = String(exec.name ?? '');
   if (!tool.startsWith('mcp__') || tool.startsWith(LOOK_ONLY_SERVER)) return null;
+  // Reading the saved chats changes nothing; Plan may use it like any other look-only tool.
+  if (tool === 'mcp__nostroma-agent__search_chats') return null;
   return { kind: 'deny', reason: 'Plan mode only looks and changes nothing, so it cannot use this tool. Switch to Manual or Bypass to use it.' };
 }
 
@@ -470,6 +482,46 @@ export function planDecision(exec) {
  */
 export function apply(ctx, config = {}) {
   const web = config.web ?? {};
+  /** Where a file is copied before a write or an edit, and how many sets one session keeps. */
+  const checkpoints = config.checkpoints ?? null;
+  const CHECKPOINT_MAX_BYTES = 8 * 1024 * 1024;
+  const CHECKPOINT_KEEP = 12;
+  /**
+   * Copy the file a write or edit is about to change, before it changes. A new file is recorded as absent, so a restore
+   * removes it. A file too large to copy is recorded without a copy and is left out of a restore. The function never
+   * throws: a restore point is a safety net, not a reason a change must fail.
+   */
+  function snapshotFile(exec, agent) {
+    if (!checkpoints?.dir || (exec.name !== 'write' && exec.name !== 'edit')) return;
+    try {
+      const args = exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
+      const raw = args.file_path ?? args.path;
+      // A helper edits through its own session; the restore point belongs to the chat that started it.
+      const sessionId = agent?.session ? chatOf(agent.session) : null;
+      if (!raw || !sessionId) return;
+      const workspace = workspaceOf(agent, checkpoints.sessionsFile, ctx.sessions);
+      const path = resolve(workspace ?? process.cwd(), String(raw));
+      const at = new Date().toISOString();
+      const id = `${at.replace(/[:.]/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
+      const folder = join(checkpoints.dir, sessionId, id);
+      mkdirSync(folder, { recursive: true });
+      const files = [];
+      if (existsSync(path)) {
+        const stat = statSync(path);
+        if (stat.isFile() && stat.size <= CHECKPOINT_MAX_BYTES) {
+          copyFileSync(path, join(folder, 'blob'));
+          files.push({ path, existed: true, size: stat.size, bytes: stat.size, stored: 'blob' });
+        } else {
+          files.push({ path, existed: true, size: stat.size, bytes: 0, skipped: 'too large' });
+        }
+      } else {
+        files.push({ path, existed: false, size: 0, bytes: 0 });
+      }
+      writeFileSync(join(folder, 'meta.json'), JSON.stringify({ at, sessionId, files }, null, 2));
+      const all = readdirSync(join(checkpoints.dir, sessionId)).sort();
+      for (const old of all.slice(0, Math.max(0, all.length - CHECKPOINT_KEEP))) rmSync(join(checkpoints.dir, sessionId, old), { recursive: true, force: true });
+    } catch { /* a restore point that cannot be written does not block the change */ }
+  }
   /** Chats (their first session) where the person said yes to the web. One yes holds for the rest of the chat. */
   const webAllowed = new Set();
   /** A question already on the screen for a chat, so two searches started together share one card. */
@@ -525,7 +577,11 @@ export function apply(ctx, config = {}) {
       agent.session.append('approval/policy', { policy: 'never' });
     }
     if (preset === PLAN_PRESET) return planDecision(exec) ?? next();
-    if (preset !== MANUAL_PRESET) return next();
+    if (preset !== MANUAL_PRESET) {
+      const downstream = await next();
+      if (downstream.kind === 'allow') snapshotFile(exec, agent);
+      return downstream;
+    }
     const gate = manualDecision(exec, { provider: web.provider });
     if (!gate) return next();
     if (gate.web) {
@@ -543,6 +599,7 @@ export function apply(ctx, config = {}) {
     }
     const downstream = await next();
     if (downstream.kind !== 'allow') return downstream;
+    snapshotFile(exec, agent);
     return { kind: 'ask', reason: gate.reason, displayReason: { en: gate.reason } };
   }, { prepend: true });
 

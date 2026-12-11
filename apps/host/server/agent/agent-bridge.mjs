@@ -28,6 +28,7 @@ import { ChildProjector } from './children.mjs';
 import { nearestBudget } from './llm-shape.mjs';
 import { DeliverableTracker, ActivityGroups, FolderClaims } from './deliverables.mjs';
 import { SkillsUsed, skillInfoFrom } from './skills-used.mjs';
+import { memoryPrompt } from '../memory.mjs';
 import { turnEngineSpeed } from './engine-speed.mjs';
 import { TurnGuard, guardNote, GUARD_NOTES } from './turn-guard.mjs';
 import { cutNotice, cutNudge } from './reply-cut.mjs';
@@ -159,6 +160,20 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   const home = join(root, 'home');
   const sessionsFile = join(root, 'sessions.json');
   mkdirSync(root, { recursive: true });
+  /* Where the app's own agent tools may write. The server reads this file once per call, so a chat started before a
+     settings change still points at the same folders. */
+  const agentToolsFile = join(root, 'nostroma-tools.json');
+  try {
+    mkdirSync(join(dataDir, 'chats'), { recursive: true });
+    mkdirSync(join(dataDir, 'skills'), { recursive: true });
+    mkdirSync(join(root, 'skills-live'), { recursive: true });
+    writeFileSync(agentToolsFile, JSON.stringify({
+      memoryFile: join(dataDir, 'memory.json'),
+      chatsDir: join(dataDir, 'chats'),
+      createdSkillsDir: join(dataDir, 'skills'),
+      liveSkillsDir: join(root, 'skills-live'),
+    }, null, 2));
+  } catch (e) { log(`agent · could not write its tool settings: ${e?.message ?? e}`); }
   /** Which chat's file tools wrote which file, for chats that share a folder (#5008). */
   const folderClaims = new FolderClaims();
 
@@ -215,7 +230,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   /** The agent's profile now, plus where its shaped routes really lead (read by the forwarding endpoint). */
   let shapeTargets = {};
   function buildProfileNow() {
-    const profile = buildProfile({ local: localInstances(), connections: connections(), gate, tools: tools(), skillsDir: skillsDir(), proxyBase, searchMock, defaultLocalId: defaultLocalId() });
+    const profile = buildProfile({ local: localInstances(), connections: connections(), gate, tools: tools(), skillsDir: skillsDir(), proxyBase, searchMock, defaultLocalId: defaultLocalId(), memory: memoryPrompt(join(dataDir, 'memory.json')), agentToolsFile, checkpointDir: join(dataDir, 'checkpoints') });
     shapeTargets = profile.shapeTargets ?? {};
     return profile;
   }
@@ -1152,6 +1167,22 @@ ${note.text}
   }
 
   /**
+   * "/learn [focus]": turn what this chat already did into a skill. The agent calls save_skill with a short name, a
+   * one-line description and the steps; the approval gate asks before it writes in Manual mode.
+   */
+  async function learnCommand(options) {
+    const focus = String(options.line ?? '').trim();
+    const message = [
+      'Learn a reusable skill from what this conversation has already done.',
+      'Call mcp__nostroma-agent__save_skill with a short name, one line that says when it is useful, and numbered steps a future chat can follow without this conversation.',
+      'Keep only the repeatable parts. Leave out secrets, one-off paths and details that only make sense here.',
+      focus ? `The person wants the skill to focus on: ${focus}` : '',
+      'After it is saved, say in one sentence what the skill does and that it is in Skills, where the person can edit or remove it.',
+    ].filter(Boolean).join('\n');
+    return runTurn({ ...options, message });
+  }
+
+  /**
    * "/research <topic>": the assistant searches the web, opens and reads pages, and writes a short structured answer (Summary, Key findings,
    * Sources). The host also sends the sources as a `research` frame before the end of the turn. Needs web search turned on.
    */
@@ -1540,7 +1571,7 @@ ${note.text}
   /** Let go of a chat's Harness session mapping (a task starts every run in a session of its own). */
   function forget(chatId) { if (chats.get(chatId)?.turn) return; delete sessionMap[chatId]; chats.delete(chatId); persist(); }
 
-  return { compactCommand, messageHelper, answerQuestion, goalState, goalControl, harnessDir, status, turnOf, runningTurns, attach, runTurn, goalCommand, planCommand, researchCommand, llmTarget, setPlanBriefing, resetSession, reopenPlan, skipStep, planGoal, planControl, planState, queueMessage, cancelQueued, takeQueue, forget, approve, setMode, stop, pendingFor, pendingAll, close, sessionOf: chatId => sessionMap[chatId]?.sessionId ?? null, workingFolder: chatId => sessionMap[chatId]?.cwd ?? null, isRunning: chatId => !!chats.get(chatId)?.turn, _debug: () => ({ rt, sessionMap }) };
+  return { compactCommand, messageHelper, answerQuestion, goalState, goalControl, harnessDir, status, turnOf, runningTurns, attach, runTurn, goalCommand, planCommand, researchCommand, learnCommand, llmTarget, setPlanBriefing, resetSession, reopenPlan, skipStep, planGoal, planControl, planState, queueMessage, cancelQueued, takeQueue, forget, approve, setMode, stop, pendingFor, pendingAll, close, sessionOf: chatId => sessionMap[chatId]?.sessionId ?? null, workingFolder: chatId => sessionMap[chatId]?.cwd ?? null, isRunning: chatId => !!chats.get(chatId)?.turn, _debug: () => ({ rt, sessionMap }) };
 }
 
 /** A goal that stopped by itself, in words. */

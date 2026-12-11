@@ -204,6 +204,14 @@ export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model =
       if (done === 1) return toolCall('edit', { file_path: 'hello.txt', old_string: 'Nothing has changed yet.', new_string: 'The agent changed this file.' });
       return say(['The file is changed.']);
     }
+    // The app's /learn command asks the model to call save_skill. Answer it like a model that read the instruction, so the
+    // real Harness and the app's MCP tool are exercised; this is still a scripted model, not a quality test.
+    const learnAt = messages.findLastIndex(m => m.role === 'user' && /Learn a reusable skill/.test(text(m)));
+    if (learnAt >= 0) {
+      const done = messages.slice(learnAt + 1).filter(m => m.role === 'tool').length;
+      if (!done) return toolCall('mcp__nostroma-agent__save_skill', { name: 'Conversation recap', description: 'Summarises a finished conversation', instructions: '1. Read the conversation.\n2. Write five lines.' });
+      return say(['Saved the skill Conversation recap. It is in Skills.']);
+    }
     if (last.role === 'tool') {
       const result = text(last).replace(/\s+/g, ' ').slice(0, 120);
       return say(['Tool finished. ', `Result: ${result}`]);

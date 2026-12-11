@@ -16,6 +16,8 @@ import { migrateSetup } from './setup.mjs';
 import { skillEdit } from './skill-edits.mjs';
 import { materializeSkills, skillSlug, writeCreatedSkill } from './skill-files.mjs';
 import { scanSkills } from './skills-catalog.mjs';
+import { addMemory, memoryList, removeMemory, updateMemory } from './memory.mjs';
+import { listCheckpoints, restoreCheckpoint } from './checkpoints.mjs';
 import { systemFonts } from './fonts.mjs';
 import { tuningDir } from './platform-paths.mjs';
 import { createAgentBridge, plainTurnFailure } from './agent/agent-bridge.mjs';
@@ -338,6 +340,10 @@ function setupState() {
 const CREATED_SKILLS = join(store.DATA_DIR, 'skills');
 /** What the agent scans: the whole current list, written out by syncAgentSkills (the Harness watches it, so no restart). */
 const AGENT_SKILLS = join(store.DATA_DIR, 'agent', 'skills-live');
+/** What the assistant remembers between chats, and where a file is copied before an edit. */
+const MEMORY_FILE = join(store.DATA_DIR, 'memory.json');
+const CHECKPOINTS_DIR = join(store.DATA_DIR, 'checkpoints');
+const AGENT_SESSIONS = join(store.DATA_DIR, 'agent', 'sessions.json');
 
 function skills() {
   return scanSkills({ createdDir: CREATED_SKILLS, workspaceDir: join(WORKSPACE, 'skills') })
@@ -360,7 +366,15 @@ let skillState = skills().map((s) => ({
  * switched off is written as hidden. Called after every change to the list.
  */
 function syncAgentSkills() {
-  try { materializeSkills(AGENT_SKILLS, skillState.filter(s => !s.onlyIn)); } catch (e) { console.warn('skills · could not write the agent skills folder:', e.message); }
+  try {
+    // A skill the agent learned is written straight to CREATED_SKILLS by the app's tool server. It is not in the list held
+    // here yet, so a change to another skill would write the live folder without it and take it away. Pick up anything new
+    // on disk first; preferences (when one was switched off or narrowed) still win on the next GET.
+    const known = new Set(skillState.map(s => s.id));
+    const fresh = skills().filter(s => !known.has(s.id)).map(s => ({ ...s, enabled: s.enabled !== false, onlyIn: null, useCount: 0, lastUsedAt: null }));
+    if (fresh.length) skillState = [...skillState, ...fresh];
+    materializeSkills(AGENT_SKILLS, skillState.filter(s => !s.onlyIn));
+  } catch (e) { console.warn('skills · could not write the agent skills folder:', e.message); }
 }
 syncAgentSkills();
 
@@ -507,12 +521,14 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
     const goalLine = /^\/goal(?:\s+([\s\S]*))?$/i.exec(message.trim());
     const planLine = /^\/plan(?:\s+([\s\S]*))?$/i.exec(message.trim());
     const researchLine = /^\/research(?:\s+([\s\S]*))?$/i.exec(message.trim());
+    const learnLine = /^\/learn(?:\s+([\s\S]*))?$/i.exec(message.trim());
     // "/compact" summarises the older messages of this chat now (it used to go to the model as text, which answered it as a question).
     const compactLine = /^\/compact\s*$/i.test(message.trim());
     const turnOptions = { chatId, message, workspacePath: cwd, choice, images, mode: typeof body.mode === 'string' ? body.mode : null, thinking: typeof body.thinking === 'string' ? body.thinking : null, thinkingBudget: Number.isFinite(body.thinkingBudget) ? body.thinkingBudget : 0, history: Array.isArray(body.history) ? body.history : [], onFrame: write, signal: controller.signal };
     const result = typeof body.planId === 'string' && body.message === '/plan start' ? await agent.planGoal({ ...turnOptions, planId: body.planId })
       : compactLine ? await agent.compactCommand(turnOptions)
       : researchLine ? await agent.researchCommand({ ...turnOptions, line: researchLine[1] ?? '' })
+      : learnLine ? await agent.learnCommand({ ...turnOptions, line: learnLine[1] ?? '' })
       : planLine ? await agent.planCommand({ ...turnOptions, line: planLine[1] ?? '' })
       : goalLine ? await agent.goalCommand({ ...turnOptions, line: goalLine[1] ?? '' }) : await agent.runTurn(turnOptions);
     if (result?.detached) void result.ended.then(r => settle(r?.tokensOut ?? null), () => settle(null));
@@ -1695,6 +1711,37 @@ async function api(req, res, path, method, url) {
     syncAgentSkills();
     hub.send('skills', skillState);
     return json(res, 200, skillState);
+  }
+
+  // --- memory --------------------------------------------------------------
+  // What the assistant remembers between chats. A note is short and bounded; the screen can edit or remove any of them.
+  if (path === '/api/memory' && method === 'GET') return json(res, 200, memoryList(MEMORY_FILE));
+  if (path === '/api/memory' && method === 'POST') {
+    try { const body = await readBody(req); return json(res, 200, addMemory(MEMORY_FILE, body.text)); }
+    catch (e) { return error(res, 400, e.message); }
+  }
+  const memoryMatch = /^\/api\/memory\/([^/]+)$/.exec(path);
+  if (memoryMatch && method === 'PATCH') {
+    try { const body = await readBody(req); const id = decodeURIComponent(memoryMatch[1]); return json(res, 200, updateMemory(MEMORY_FILE, id, body.text)); }
+    catch (e) { return error(res, 400, e.message); }
+  }
+  if (memoryMatch && method === 'DELETE') {
+    try { return json(res, 200, removeMemory(MEMORY_FILE, decodeURIComponent(memoryMatch[1]))); }
+    catch (e) { return error(res, 404, e.message); }
+  }
+
+  // --- restore points ------------------------------------------------------
+  // The gate copies one file before a write or edit; this lists the copies for one chat and puts them back.
+  if (path === '/api/checkpoints' && method === 'GET') {
+    try { return json(res, 200, { checkpoints: listCheckpoints({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId: url.searchParams.get('chatId') ?? '' }) }); }
+    catch (e) { return error(res, 400, e.message); }
+  }
+  if (path === '/api/checkpoints/restore' && method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const result = restoreCheckpoint({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId: String(body.chatId ?? ''), checkpointId: String(body.checkpointId ?? ''), files: Array.isArray(body.files) ? body.files : null });
+      return json(res, 200, result);
+    } catch (e) { return error(res, 400, e.message); }
   }
 
   /* The Workbench terminal: one real shell command at a time, only from this computer. */
