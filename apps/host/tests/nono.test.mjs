@@ -26,11 +26,12 @@ const entry = [
   "import * as checkRuns from './src/lib/check-run'; export const checkStore = checkRuns;",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
+  "export { setTranslationLanguage as setLanguage } from './src/lib/i18n';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
   "import { act } from 'react'; import { createRoot } from 'react-dom/client';",
   "export const node = (props) => React.createElement(Nono, props);",
   "export const flush = act;",
-  "export const mount = (el) => createRoot(el);",
+        "export const mount = (el) => createRoot(el);",
   "export const toolbar = () => renderToStaticMarkup(React.createElement(ChatToolbar, { session: null, items: [], selected: null, onSelect() {}, onClose() {}, onCloseTab() {}, inline: false, expanded: false, onExpand() {} }));",
   "export const look = gaze;",
   "export const shift = eyeShift;",
@@ -142,7 +143,16 @@ const momentModules = new Map([
   ['store', momentStore],
   ['plan', 'export const useQueue = () => [];'],
   ['sandbox', 'export const useSandboxAlert = () => null;'],
-  ['prefs', 'export const useNonoPrefs = () => ({ hidden: false, quiet: false, muted: [], silentUntil: 0 }); export const setNonoPrefs = () => {}; export const isTipMuted = (prefs, text) => (prefs.muted ?? []).includes(text); export const isNonoSilent = (prefs, now = Date.now()) => (prefs.silentUntil ?? 0) > now;'],
+  ['prefs', `import { useSyncExternalStore } from 'react';
+let state = { hidden: false, quiet: false, muted: [], silentUntil: 0 };
+const subs = new Set();
+const emit = () => { for (const fn of [...subs]) fn(); };
+const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
+export const useNonoPrefs = () => useSyncExternalStore(subscribe, () => state, () => state);
+export const setNonoPrefs = (patch) => { state = { ...state, ...patch }; emit(); };
+export const isTipMuted = (prefs, text) => (prefs.muted ?? []).includes(text);
+export const isNonoSilent = (prefs, now = Date.now()) => (prefs.silentUntil ?? 0) > now;
+export const prefsLive = { set(patch) { state = { ...state, ...patch }; emit(); }, reset() { state = { hidden: false, quiet: false, muted: [], silentUntil: 0 }; emit(); } };`],
   ['ui', 'export const Icon = () => null;'],
 ]);
 const momentsBundle = await build({
@@ -153,7 +163,8 @@ const momentsBundle = await build({
       "import { Nono } from './src/components/Nono.tsx';",
       "import { setTestState, setTestGit, setTestPkg, setTestListing, takeAnswers } from './src/lib/store';",
       "import * as checkRuns from './src/lib/check-run';",
-      "export { React, act, createRoot, Nono, setTestState, setTestGit, setTestPkg, setTestListing, takeAnswers, checkRuns };",
+      "import { prefsLive } from './src/lib/nono-prefs';",
+      "export { React, act, createRoot, Nono, setTestState, setTestGit, setTestPkg, setTestListing, takeAnswers, checkRuns, prefsLive };",
     ].join('\n'),
     resolveDir: root,
     loader: 'ts',
@@ -171,7 +182,8 @@ const momentsBundle = await build({
 const momentsFile = join(dir, 'nono-moments.cjs');
 writeFileSync(momentsFile, momentsBundle.outputFiles[0].text);
 const moments = createRequire(import.meta.url)(momentsFile);
-const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, tips, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT, TIP_TIRED, readSnoozed, writeSnoozed } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, tips, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT, TIP_TIRED, readSnoozed, writeSnoozed, setLanguage } = createRequire(import.meta.url)(file);
+const { prefsLive } = createRequire(import.meta.url)(momentsFile);
 
 test('idle Nono has two eyes and no tip open', () => {
   const html = page({});
@@ -1206,20 +1218,20 @@ test('an answer that touched files speaks about them before calling itself long'
 });
 
 test('a window almost full has a tip of its own, said before the pool', () => {
-  assert.deepEqual(situation({ tight: true }), { text: 'The context is almost full. /compact summarises the older messages.', action: 'compact', why: 'The window is above 75% full.' });
+  assert.deepEqual(situation({ tight: true }), { key: 'The context is almost full. /compact summarises the older messages.', text: 'The context is almost full. /compact summarises the older messages.', action: 'compact', why: 'The window is above 75% full.' });
   assert.equal(situation({ tight: false }), null, 'nothing happened: the general tips have the floor');
   assert.deepEqual(situation({ tight: false, full: true }),
-    { text: 'The context is nearly full. Summarise the older messages.', action: 'compact', why: 'The window is above 90% full.' }, 'a window at its edge says to summarise now');
+    { key: 'The context is nearly full. Summarise the older messages.', text: 'The context is nearly full. Summarise the older messages.', action: 'compact', why: 'The window is above 90% full.' }, 'a window at its edge says to summarise now');
   assert.equal(situation({ tight: false, messages: 39 }), null, 'a chat that is still short says nothing');
   assert.deepEqual(situation({ tight: false, messages: 40 }),
-    { text: 'This chat is long. A new chat starts with a clean context.', action: 'newchat', why: 'This chat has 40 messages.' }, 'a long chat offers a clean one');
+    { key: 'This chat is long. A new chat starts with a clean context.', text: 'This chat is long. A new chat starts with a clean context.', action: 'newchat', why: 'This chat has 40 messages.' }, 'a long chat offers a clean one');
 });
 
 test('a long chat keeps its new-chat offer until the reply has finished', () => {
   assert.equal(situation({ tight: false, messages: 60, busy: true }), null,
     'a reply still arriving is not cut off by a new chat');
   assert.deepEqual(situation({ tight: false, messages: 60, busy: false }),
-    { text: 'This chat is long. A new chat starts with a clean context.', action: 'newchat', why: 'This chat has 60 messages.' },
+    { key: 'This chat is long. A new chat starts with a clean context.', text: 'This chat is long. A new chat starts with a clean context.', action: 'newchat', why: 'This chat has 60 messages.' },
     'once the answer is finished, the offer comes back');
   assert.deepEqual(situation({ tight: true, busy: true })?.action, 'compact',
     'the window almost full is still said while an answer arrives');
@@ -1230,11 +1242,23 @@ test('each of the thirteen tips carries the action it talks about', () => {
   assert.equal(list.length, 13, 'the rotation is thirteen tips');
   for (const one of list)
     assert.ok(one.action, `"${one.text}" has an action`);
+  assert.equal(new Set(list.map(one => one.key)).size, 13, 'every tip has its own key');
   assert.equal(list.find(one => one.text.includes('/plan')).action, 'plan', 'the /plan tip writes the command');
   assert.equal(list.find(one => one.text.includes('/goal')).action, 'goal', 'the /goal tip writes the command');
   assert.equal(list.find(one => one.text.includes('general audit')).action, 'audit', 'the audit tip opens the audit');
   assert.equal(list.find(one => one.text.startsWith('Drop a file')).action, 'ask', 'the attachment tip brings the caret to the box');
   assert.equal(list.find(one => one.text.includes('/research')).action, 'research', 'the research tip writes the command');
+});
+
+test('a tip is keyed by its English sentence, so hiding it survives a language change', async () => {
+  const english = tips();
+  assert.ok(english.every(one => one.key.length > 0), 'every tip carries a key');
+  await setLanguage('es');
+  const spanish = tips();
+  await setLanguage('en');
+  assert.deepEqual(spanish.map(one => one.key), english.map(one => one.key), 'the key does not change with the language');
+  assert.notDeepEqual(spanish.map(one => one.text), english.map(one => one.text), 'the sentence does change; it is the translated one');
+  assert.equal(english[0].key, 'Run a shell block from an answer in the Workbench terminal, instead of copying it.');
 });
 
 test('a tip that is ignored three times stops coming back', () => {

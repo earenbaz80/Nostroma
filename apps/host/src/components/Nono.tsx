@@ -35,24 +35,37 @@ import { Icon } from './ui';
  * button beside it does it, so a tip is not only read: a tip with no action is
  * advice the person has to carry out by hand.
  */
-export type Tip = { text: string; action?: CueAction; detail?: string; /* Why this tip came now, when something in the chat caused it. */ why?: string };
+export type Tip = {
+  /* The sentence in English. It never changes with the language, so it is the
+     key a hidden tip and its ignored count are stored under: switching to
+     Spanish must not bring back a tip the person already put away. */
+  key: string;
+  text: string;
+  action?: CueAction;
+  detail?: string;
+  /* Why this tip came now, when something in the chat caused it. */
+  why?: string;
+};
+
+/** One tip: the English sentence keys it, `tr` says it in the person's language. */
+const tipFor = (key: string, action?: CueAction, extra: Partial<Tip> = {}): Tip => ({ key, text: tr(key), action, ...extra });
 
 export const tips = (): Tip[] => [
-  { text: tr('Run a shell block from an answer in the Workbench terminal, instead of copying it.'), action: 'shell' },
-  { text: tr('An HTML or JavaScript block opens in the sandbox from its Sandbox button.'), action: 'workbench' },
-  { text: tr('Type /plan to agree on the approach before any file changes.'), action: 'plan' },
-  { text: tr('Type /goal to start a Mission that keeps working until it is done.'), action: 'goal' },
-  { text: tr('The console under a preview says why a page is blank.'), action: 'explain' },
-  { text: tr('Drag the Workbench edge to widen it, or press Home on it to reset.'), action: 'workbench' },
+  tipFor('Run a shell block from an answer in the Workbench terminal, instead of copying it.', 'shell'),
+  tipFor('An HTML or JavaScript block opens in the sandbox from its Sandbox button.', 'workbench'),
+  tipFor('Type /plan to agree on the approach before any file changes.', 'plan'),
+  tipFor('Type /goal to start a Mission that keeps working until it is done.', 'goal'),
+  tipFor('The console under a preview says why a page is blank.', 'explain'),
+  tipFor('Drag the Workbench edge to widen it, or press Home on it to reset.', 'workbench'),
   /* The code moves, beside the interface ones: what a programmer does with an
      answer — quote it, branch it, review it. */
-  { text: tr('Select part of an answer to quote it in your next message.'), action: 'ask' },
-  { text: tr('Branch from a message to try another direction and keep this one.'), action: 'jump' },
-  { text: tr('Run the general audit before you commit, to see what changed.'), action: 'audit' },
-  { text: tr('Drop a file on the message box to attach it.'), action: 'ask' },
-  { text: tr('Type /research to search the web before the answer.'), action: 'research' },
-  { text: tr('Type /time-skip to try another way and keep this one.'), action: 'ask' },
-  { text: tr('Ask for a helper: a subagent works beside this chat.'), action: 'ask' },
+  tipFor('Select part of an answer to quote it in your next message.', 'ask'),
+  tipFor('Branch from a message to try another direction and keep this one.', 'jump'),
+  tipFor('Run the general audit before you commit, to see what changed.', 'audit'),
+  tipFor('Drop a file on the message box to attach it.', 'ask'),
+  tipFor('Type /research to search the web before the answer.', 'research'),
+  tipFor('Type /time-skip to try another way and keep this one.', 'ask'),
+  tipFor('Ask for a helper: a subagent works beside this chat.', 'ask'),
 ];
 
 /**
@@ -63,11 +76,11 @@ export const tips = (): Tip[] => [
  * situation is said once and the general tips go on where they were.
  */
 export function situationalTip(state: { tight: boolean; full?: boolean; messages?: number; busy?: boolean }): Tip | null {
-  if (state.full) return { text: tr('The context is nearly full. Summarise the older messages.'), action: 'compact', why: tr('The window is above 90% full.') };
-  if (state.tight) return { text: tr('The context is almost full. /compact summarises the older messages.'), action: 'compact', why: tr('The window is above 75% full.') };
+  if (state.full) return tipFor('The context is nearly full. Summarise the older messages.', 'compact', { why: tr('The window is above 90% full.') });
+  if (state.tight) return tipFor('The context is almost full. /compact summarises the older messages.', 'compact', { why: tr('The window is above 75% full.') });
   /* A reply still arriving keeps its chat: a new one would take the answer away
      while it is being written. The offer waits for the click after it ends. */
-  if (!state.busy && (state.messages ?? 0) >= 40) return { text: tr('This chat is long. A new chat starts with a clean context.'), action: 'newchat', why: tr('This chat has {0} messages.', [state.messages ?? 0]) };
+  if (!state.busy && (state.messages ?? 0) >= 40) return tipFor('This chat is long. A new chat starts with a clean context.', 'newchat', { why: tr('This chat has {0} messages.', [state.messages ?? 0]) });
   return null;
 }
 
@@ -574,7 +587,7 @@ export function markFor(state: { waiting: boolean; open: boolean; offer: boolean
  */
 type Speech =
   | { kind: 'cue'; cueId: CueId; text: string; action?: CueAction; /* The chat the cue points at. */ detail?: string; /* A question the bubble answers in place. */ ask?: SpeechAsk; /* The words a failed run goes to the chat with. */ error?: string }
-  | { kind: 'tip'; text: string; action?: CueAction; /* What the action needs: the words the offer writes, or the command it runs. */ detail?: string; /* Why the tip came now. */ why?: string; /* A command was written into the box: the bubble waits for the one click that sends it. */ sentReady?: boolean };
+  | { kind: 'tip'; /* The English sentence that keys the tip, stable across languages. */ key?: string; text: string; action?: CueAction; /* What the action needs: the words the offer writes, or the command it runs. */ detail?: string; /* Why the tip came now. */ why?: string; /* A command was written into the box: the bubble waits for the one click that sends it. */ sentReady?: boolean };
 
 /**
  * Whether the bubble's reason is over: the cue it was opened for is gone, or a
@@ -1939,26 +1952,26 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       /* What just happened comes first — a failed step, a window almost full —
          once, so the same situation does not repeat itself on every click. */
       const situational = situationalTip({ tight, full, messages: messageCount, busy: streaming });
-      if (situational && !isTipMuted(prefs, situational.text) && !said.situations.includes(situational.text)) {
-        remember({ situations: [...said.situations, situational.text].slice(-SAID_SITUATIONS) });
-        setSpeech({ kind: 'tip', text: situational.text, action: situational.action, detail: situational.detail, why: situational.why });
+      if (situational && !isTipMuted(prefs, situational.key) && !said.situations.includes(situational.key)) {
+        remember({ situations: [...said.situations, situational.key].slice(-SAID_SITUATIONS) });
+        setSpeech({ kind: 'tip', key: situational.key, text: situational.text, action: situational.action, detail: situational.detail, why: situational.why });
       } else if (offer) {
         /* The project itself: the branch and the work that is not committed, or
            the command that checks it. The offer writes the request, so the next
            step starts from what is really there. */
         remember(offer.kind === 'repo' ? { repo: offer.text } : { checks: offer.text });
-        setSpeech({ kind: 'tip', text: offer.text, action: offer.action, detail: offer.detail });
+        setSpeech({ kind: 'tip', key: offer.kind, text: offer.text, action: offer.action, detail: offer.detail });
       } else {
         /* A tip the person put away, or ignored three times, is not said again:
            the rotation reads what is left, and comes back only if nothing is. */
-        const pool = list.filter((tip) => !isTipMuted(prefs, tip.text));
+        const pool = list.filter((tip) => !isTipMuted(prefs, tip.key));
         const usable = pool.length ? pool : list;
         const ignored = tipState.current.ignored ?? {};
-        const step = nextTipIndex(usable.length, tipState.current, Math.random, (i) => (ignored[usable[i].text] ?? 0) >= TIP_TIRED);
+        const step = nextTipIndex(usable.length, tipState.current, Math.random, (i) => (ignored[usable[i].key] ?? 0) >= TIP_TIRED);
         const next = usable[step.index];
-        tipState.current = { ...step.state, ignored: { ...ignored, [next.text]: (ignored[next.text] ?? 0) + 1 } };
+        tipState.current = { ...step.state, ignored: { ...ignored, [next.key]: (ignored[next.key] ?? 0) + 1 } };
         writeTipState(tipState.current);
-        setSpeech({ kind: 'tip', text: next.text, action: next.action, detail: next.detail, why: next.why });
+        setSpeech({ kind: 'tip', key: next.key, text: next.text, action: next.action, detail: next.detail, why: next.why });
       }
     }
     readRepo();
@@ -2306,7 +2319,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
                its count said when it was drawn. */
             if (shown.kind === 'tip') {
               const rest = { ...(tipState.current.ignored ?? {}) };
-              delete rest[shown.text];
+              delete rest[shown.key ?? shown.text];
               tipState.current = { ...tipState.current, ignored: rest };
               writeTipState(tipState.current);
             }
@@ -2334,7 +2347,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
         {shown.kind === 'tip' ? <button
           type="button"
           className="nono__later"
-          onClick={() => { setNonoPrefs({ muted: [...prefs.muted, shown.text] }); setSpeech(null); }}
+          onClick={() => { setNonoPrefs({ muted: [...prefs.muted, shown.key ?? shown.text] }); setSpeech(null); }}
         >{tr('Hide this tip')}</button> : null}
         {shown.kind === 'cue' ? <button
           type="button"
