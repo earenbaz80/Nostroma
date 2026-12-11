@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,19 +44,28 @@ function start(configFile) {
   return { child, ask };
 }
 
-test('the agent MCP server lists its tools and saves memory, finds a chat and writes a skill', async () => {
+test('the agent MCP server lists its tools, offers suggestions only with the review on, and saves memory, finds a chat and writes a skill', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'nostroma-agent-mcp-'));
   const configFile = join(dir, 'tools.json');
   const chats = join(dir, 'chats');
   mkdirSync(chats, { recursive: true });
   writeFileSync(join(chats, 's1.json'), JSON.stringify({ v: 1, session: { id: 's1', title: 'Trip', updatedAt: '2026-12-01T00:00:00.000Z', messages: [{ id: 'm1', role: 'user', content: 'The trip is in April.' }] } }));
-  writeFileSync(configFile, JSON.stringify({ memoryFile: join(dir, 'memory.json'), chatsDir: chats, createdSkillsDir: join(dir, 'skills'), liveSkillsDir: join(dir, 'live') }));
+  const settings = { memoryFile: join(dir, 'memory.json'), chatsDir: chats, createdSkillsDir: join(dir, 'skills'), liveSkillsDir: join(dir, 'live') };
+  const saveSettings = extra => writeFileSync(configFile, JSON.stringify({ ...settings, ...extra }));
+  saveSettings({ reviewTurn: true });
   const { child, ask } = start(configFile);
   try {
     const init = await ask('initialize', { protocolVersion: '2024-11-05' });
     assert.equal(init.result.serverInfo.name, 'nostroma-agent');
     const list = await ask('tools/list', {});
-    assert.deepEqual(list.result.tools.map(tool => tool.name).sort(), ['forget', 'remember', 'save_skill', 'search_chats']);
+    assert.deepEqual(list.result.tools.map(tool => tool.name).sort(), ['forget', 'propose_memory', 'propose_skill', 'remember', 'save_skill', 'search_chats']);
+    // A suggestion saves nothing: no memory file and no skill folder yet.
+    const suggested = await ask('tools/call', { name: 'propose_memory', arguments: { text: 'Prefers short answers.' } });
+    assert.match(suggested.result.content[0].text, /Nothing was saved/);
+    assert.equal(existsSync(join(dir, 'memory.json')), false, 'propose_memory wrote no file');
+    const suggestedSkill = await ask('tools/call', { name: 'propose_skill', arguments: { name: 'Weekly review', description: 'Summarises the week', instructions: '1. Read the notes.' } });
+    assert.match(suggestedSkill.result.content[0].text, /Nothing was saved/);
+    assert.equal(existsSync(join(dir, 'skills')), false, 'propose_skill wrote no folder');
     const remembered = await ask('tools/call', { name: 'remember', arguments: { text: 'Prefers short answers.' } });
     assert.match(remembered.result.content[0].text, /Remembered/);
     assert.match(readFileSync(join(dir, 'memory.json'), 'utf8'), /short answers/);
@@ -68,8 +77,39 @@ test('the agent MCP server lists its tools and saves memory, finds a chat and wr
     assert.match(readFileSync(join(dir, 'live', 'weekly-review', 'SKILL.md'), 'utf8'), /Write five lines/);
     const forgotten = await ask('tools/call', { name: 'forget', arguments: { text: 'short answers' } });
     assert.match(forgotten.result.content[0].text, /Forgot/);
+
+    saveSettings({ reviewTurn: false });
+    const withoutReview = await ask('tools/list', {});
+    assert.deepEqual(withoutReview.result.tools.map(tool => tool.name).sort(), ['forget', 'remember', 'save_skill', 'search_chats'], 'the propose tools are not offered when the review is off');
+    for (const name of ['propose_memory', 'propose_skill']) {
+      const refused = await ask('tools/call', { name, arguments: name === 'propose_memory' ? { text: 'A note.' } : { name: 'A skill', description: 'When needed', instructions: 'Do it.' } });
+      assert.equal(refused.result.isError, true, `${name} cannot run with the review off`);
+      assert.match(refused.result.content[0].text, /review is off/i);
+    }
   } finally {
     child.kill('SIGKILL');
+    clean(dir);
+  }
+});
+
+test('the bridge writes the review choice where the agent MCP server reads it', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nostroma-agent-review-'));
+  let reviewTurn = true;
+  const bridge = createAgentBridge({
+    dataDir: dir,
+    localInstances: () => [],
+    connections: () => [],
+    tools: () => ({ reviewTurn }),
+  });
+  try {
+    const file = join(dir, 'agent', 'nostroma-tools.json');
+    bridge.syncTools();
+    assert.equal(JSON.parse(readFileSync(file, 'utf8')).reviewTurn, true);
+    reviewTurn = false;
+    bridge.syncTools();
+    assert.equal(JSON.parse(readFileSync(file, 'utf8')).reviewTurn, false);
+  } finally {
+    await bridge.close();
     clean(dir);
   }
 });

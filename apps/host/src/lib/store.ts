@@ -1267,6 +1267,28 @@ export async function loadSkills() {
   set({ skills: await api.get<Skill[]>('/api/skills') });
 }
 
+/** The person approved a note the end-of-turn review suggested. Nothing was written before this call. */
+export async function saveMemoryNote(text: string) {
+  await api.post('/api/memory', { text });
+}
+
+/** The person approved a skill the end-of-turn review suggested. It starts off, so they can read it in Skills first. */
+export async function saveProposedSkill(skill: { name: string; description: string; instructions: string }) {
+  await api.post('/api/skills', { name: skill.name, description: skill.description, body: skill.instructions, enabled: false, triggers: [] });
+  await loadSkills();
+}
+
+/** Remember what the person did with a suggestion, so a reload does not ask again. */
+export function setToolProposalState(sessionId: string, messageId: string, toolId: string, proposalState: 'saved' | 'dismissed') {
+  patchSession(sessionId, s => ({
+    ...s,
+    messages: s.messages.map(m => m.id !== messageId ? m : {
+      ...m,
+      tools: (m.tools ?? []).map(t => t.id === toolId ? { ...t, proposalState } : t),
+    }),
+  }));
+}
+
 /** Re-reads the workspace tree from disk, for the same reason. */
 export async function loadWorkspaceFiles() {
   const data = await api.get<{ path: string; entries: WorkspaceFile[] }>(`/api/workspace${state.activeWorkspace ? '?root=' + encodeURIComponent(state.activeWorkspace) : ''}`);

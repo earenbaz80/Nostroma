@@ -2253,7 +2253,11 @@ async function api(req, res, path, method, url) {
   }
   if (path === '/api/agent/tools' && method === 'GET') return json(res, 200, agentTools.view());
   if (path === '/api/agent/tools' && method === 'PUT') {
-    try { return json(res, 200, agentTools.update(await readBody(req))); } catch (e) { return error(res, 400, e.message); }
+    try {
+      const updated = agentTools.update(await readBody(req));
+      agent.syncTools();
+      return json(res, 200, updated);
+    } catch (e) { return error(res, 400, e.message); }
   }
   if (path === '/api/agent/tools/test' && method === 'POST') {
     const body = await readBody(req);

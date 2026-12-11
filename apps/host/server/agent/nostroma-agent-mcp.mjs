@@ -5,13 +5,14 @@
  * The Harness starts this file as a stdio MCP server (the same transport as the person's own tools). The host writes a
  * small JSON file with the folders this server may touch:
  *
- *   { memoryFile, chatsDir, createdSkillsDir, liveSkillsDir }
+ *   { memoryFile, chatsDir, createdSkillsDir, liveSkillsDir, reviewTurn }
  *
  * The tools are deliberately plain:
  *   remember       add one lasting note (bounded, editable in Skills)
  *   forget         remove one note by id or by words
  *   search_chats   read the saved chats and return short snippets
  *   save_skill     write a SKILL.md the person can review in Skills
+ *   propose_memory and propose_skill are listed and accepted only when reviewTurn is true
  *
  * Nothing here talks to a model. A write is one file operation; the approval gate asks the person in Manual mode
  * before it runs. Errors are returned as text, never printed to stdout (stdout is the JSON-RPC channel).
@@ -19,9 +20,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { addMemory, memoryList, removeMemory } from '../memory.mjs';
+import { addMemory, memoryList, readMemory, removeMemory } from '../memory.mjs';
 import { chatSearchText, searchChats } from '../chat-search.mjs';
 import { skillFileText, skillSlug, writeCreatedSkill } from '../skill-files.mjs';
+import { PROPOSE_MEMORY, PROPOSE_SKILL, proposalFor, proposalReply } from './turn-review.mjs';
 
 const [configFile] = process.argv.slice(2);
 if (!configFile) { console.error('usage: nostroma-agent-mcp.mjs <config.json>'); process.exit(2); }
@@ -38,8 +40,12 @@ const clip = (value, max) => {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 };
 
+const PROPOSE_MEMORY_TOOL = 'propose_memory';
+const PROPOSE_SKILL_TOOL = 'propose_skill';
+const PROPOSE_TOOLS = new Set([PROPOSE_MEMORY_TOOL, PROPOSE_SKILL_TOOL]);
+
 function toolList() {
-  return [
+  const tools = [
     {
       name: 'remember',
       description: 'Save one short, lasting fact about the person or how they like to work. Use it only when the person asks you to remember something, or when a preference is clearly worth keeping for later chats. Do not save secrets, one-off task details or file contents.',
@@ -79,6 +85,32 @@ function toolList() {
       annotations: { readOnlyHint: true },
     },
     {
+      name: PROPOSE_MEMORY_TOOL,
+      description: 'Suggest one short, lasting fact about the person for the chat card. This saves nothing: the person presses Save there. Use it only in an end-of-turn review, not when the person asked you to remember something (use remember for that).',
+      inputSchema: {
+        type: 'object',
+        properties: { text: { type: 'string', description: 'One sentence, at most 600 characters.' } },
+        required: ['text'],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: true },
+    },
+    {
+      name: PROPOSE_SKILL_TOOL,
+      description: 'Suggest a reusable skill for the chat card. This saves nothing: the person presses Save there. Use it only in an end-of-turn review, not when the person asked you to learn or save a procedure.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'A short name, at most 80 characters.' },
+          description: { type: 'string', description: 'One line that says when the skill is useful.' },
+          instructions: { type: 'string', description: 'The steps, at most 20,000 characters.' },
+        },
+        required: ['name', 'description', 'instructions'],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: true },
+    },
+    {
       name: 'save_skill',
       description: 'Save a reusable skill the person can review in Skills. Use it when the person asks you to learn, save or remember a procedure. Write the steps so a future chat can follow them without this conversation. Do not include secrets or one-off paths.',
       inputSchema: {
@@ -94,10 +126,14 @@ function toolList() {
       annotations: { readOnlyHint: false },
     },
   ];
+  return config().reviewTurn === true ? tools : tools.filter(tool => !PROPOSE_TOOLS.has(tool.name));
 }
 
 async function call(name, args = {}) {
   const cfg = config();
+  if (PROPOSE_TOOLS.has(name) && cfg.reviewTurn !== true) {
+    throw new Error('The end-of-turn review is off. Turn it on in Settings, Tools.');
+  }
   if (name === 'remember') {
     if (!cfg.memoryFile) throw new Error('Memory is not available in this install.');
     const result = addMemory(cfg.memoryFile, args.text);
@@ -118,6 +154,24 @@ async function call(name, args = {}) {
     const query = String(args.query ?? '').trim();
     const results = searchChats({ dir: cfg.chatsDir, query, limit: Number(args.limit) || 5 });
     return chatSearchText(results, query);
+  }
+  if (name === PROPOSE_MEMORY_TOOL) {
+    const proposal = proposalFor(PROPOSE_MEMORY, args);
+    if (!proposal) throw new Error('Write one short note, at most 600 characters.');
+    if (cfg.memoryFile && readMemory(cfg.memoryFile).entries.some(entry => entry.text.toLowerCase() === proposal.text.toLowerCase())) {
+      return 'That note is already remembered, so there is nothing to suggest.';
+    }
+    return proposalReply(proposal);
+  }
+  if (name === PROPOSE_SKILL_TOOL) {
+    const proposal = proposalFor(PROPOSE_SKILL, args);
+    if (!proposal) throw new Error('Give the skill a name, say when it is useful, and write its steps.');
+    const id = skillSlug(proposal.name);
+    if (!id) throw new Error('Give the skill a name with letters.');
+    if (cfg.createdSkillsDir && existsSync(join(cfg.createdSkillsDir, id))) {
+      return 'A skill with that name is already saved, so there is nothing to suggest.';
+    }
+    return proposalReply(proposal);
   }
   if (name === 'save_skill') {
     if (!cfg.createdSkillsDir || !cfg.liveSkillsDir) throw new Error('Skills are not available in this install.');
