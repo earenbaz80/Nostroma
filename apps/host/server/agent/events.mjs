@@ -14,8 +14,8 @@ import { isContextOverflow } from './context-budget.mjs';
 import { ToolDraft, cutCalls } from './reply-cut.mjs';
 
 const SHELL = new Set(['pwsh', 'bash', 'job_kill', 'job_output', 'job_list']);
-const WRITE = new Set(['write', 'edit']);
-const READ = new Set(['read', 'glob', 'grep', 'read_image', 'working_directory', 'todo_write', 'get_goal', 'list_agents', 'skill', 'present']);
+const WRITE = new Set(['write', 'edit', 'mcp__nostroma-agent__remember', 'mcp__nostroma-agent__forget', 'mcp__nostroma-agent__save_skill']);
+const READ = new Set(['read', 'glob', 'grep', 'read_image', 'working_directory', 'todo_write', 'get_goal', 'list_agents', 'skill', 'present', 'mcp__nostroma-agent__search_chats']);
 
 /** Delegation tools have no card: the helper agents show as rows, and the tool's raw reply ("started subagent <id>") is not for the person. */
 export const NO_CARD = new Set(['subagent', 'subagent_fork', 'send_message', 'interrupt_agent', 'list_agents']);
@@ -63,6 +63,10 @@ const WORDS = {
   job_output: a => ['Reads what a background task printed.', a.job_id ?? a.id],
   job_kill: a => ['Stops a background task.', a.job_id ?? a.id],
   lsp: a => ['Looks up how the code fits together.', a.file_path],
+  'mcp__nostroma-agent__remember': a => ['Saves a note for later.', a.text],
+  'mcp__nostroma-agent__forget': a => ['Forgets a note.', a.text ?? a.id],
+  'mcp__nostroma-agent__search_chats': a => ['Searches your earlier chats.', a.query],
+  'mcp__nostroma-agent__save_skill': a => ['Saves a skill from this work.', a.name],
 };
 
 /**
@@ -90,6 +94,10 @@ const VERBS = {
   job_list: ['Checking background tasks', 'Checked background tasks', "Couldn't check background tasks"],
   job_output: ['Reading a background task', 'Read a background task', "Couldn't read the background task"],
   job_kill: ['Stopping a background task', 'Stopped a background task', "Couldn't stop the background task"],
+  'mcp__nostroma-agent__remember': ['Remembering this for later', 'Remembered this for later', "Couldn't remember it"],
+  'mcp__nostroma-agent__forget': ['Forgetting a note', 'Forgot the note', "Couldn't forget the note"],
+  'mcp__nostroma-agent__search_chats': ['Searching your earlier chats', 'Searched your earlier chats', "Couldn't search your chats"],
+  'mcp__nostroma-agent__save_skill': ['Saving a skill', 'Saved a skill', "Couldn't save the skill"],
 };
 const GENERIC_VERBS = ['Using a tool', 'Used a tool', 'The tool failed'];
 /** The browser tool server's tools (Settings -> Tools): the card says what happened to the page, not the tool's internal name. */

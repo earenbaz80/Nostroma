@@ -83,9 +83,10 @@ export function agentPromptFor(platform = process.platform) {
  * @param {{platform?: string, search?: boolean, off?: Set<string>, skillsDir?: string|null, compaction?: Array, projectInstructions?: boolean}} [options]
  * @returns {object} the `config` of the `preset-standard` row
  */
-export function standardPreset({ platform = process.platform, search = false, off = new Set(), skillsDir = null, compaction = [], projectInstructions = false, checksAfterEdit = false } = {}) {
+export function standardPreset({ platform = process.platform, search = false, off = new Set(), skillsDir = null, compaction = [], projectInstructions = false, checksAfterEdit = false, memory = '' } = {}) {
   const windows = platform === 'win32';
-  const prefix = checksAfterEdit ? `${agentPromptFor(platform)}\n\n${CHECKS_AFTER_EDIT}` : agentPromptFor(platform);
+  const remembered = String(memory ?? '').trim();
+  const prefix = [agentPromptFor(platform), remembered, checksAfterEdit ? CHECKS_AFTER_EDIT : ''].filter(Boolean).join('\n\n');
   const plugins = [
     { id: 'persona', name: '@deepseek-ai/dsh-persona', config: { prefix, complete: true, includeRuntimeContext: false } },
     ...(projectInstructions ? [{ id: 'agent-instructions', name: '@deepseek-ai/dsh-agent-instructions', config: { maxBytes: 65536 } }] : []),

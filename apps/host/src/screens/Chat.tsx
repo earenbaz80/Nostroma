@@ -138,6 +138,13 @@ export function ChatScreen() {
             selectSession(session.id);
     }, [draftKey]);
     const updateDraft = (value: string) => { setDraft(value); sessionStorage.setItem(draftKey, value); };
+    /* The chat options menu asks for a skill learned from this conversation. The slash command stays in the box so the
+       person can add a focus, or press Send as it is. */
+    useEffect(() => {
+        const learn = () => { updateDraft('/learn '); requestAnimationFrame(() => textarea.current?.focus()); };
+        window.addEventListener('nostroma:learn', learn);
+        return () => window.removeEventListener('nostroma:learn', learn);
+    }, [draftKey]);
     /* A file opens in the sidebar: the face reads down its first lines once, on
        its own clock. The number rises with every file, so opening another one
        asks again, and the chat never keeps the turn's length. */

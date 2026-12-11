@@ -1,10 +1,11 @@
 import { tr } from '../lib/i18n';
 import { skillDescription as descriptionOf, skillName as nameOf, skillRows } from '../lib/skill-list';
 /** Quiet skill rows; all editing lives in one focused dialog. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Btn, Dialog, Empty, Icon, IconBtn, Select, ErrorNotice } from '../components/ui';
 import { SkillHelp } from '../components/SkillHelp';
 import { CommunitySkills } from '../components/CommunitySkills';
+import { MemoryPanel } from '../components/MemoryPanel';
 import { Screen } from '../components/layout';
 import { api } from '../lib/client';
 import { pageIsOnThisComputer, postWithFolderFallback } from '../lib/folder-pick';
@@ -23,6 +24,9 @@ export function SkillsScreen({ embedded = false }: { embedded?: boolean } = {}) 
     const [editing, setEditing] = useState<Skill | null>(null);
     const [triggers, setTriggers] = useState('');
     const { visible, visibleRecommended, searching, hasResults } = skillRows(skills, query);
+    /* A skill the assistant learned is written on disk during a chat. Opening this page reads the folder again, so it is
+       here without a restart or a press of Refresh. */
+    useEffect(() => { void loadSkills().catch(() => { /* the list on screen stays; Refresh says what failed */ }); }, []);
     async function action(id: string, fn: () => Promise<void>) {
         setPending(id);
         setError('');
@@ -96,7 +100,7 @@ export function SkillsScreen({ embedded = false }: { embedded?: boolean } = {}) 
       </section> : null}
       {tr((['bundled', 'added'] as const).map(group => { const rows = visible.filter(s => group === 'bundled' ? s.source === 'bundled' : s.source !== 'bundled'); return rows.length ? <section className="skill-group" aria-label={tr(group === 'bundled' ? 'Built-in skills' : 'Added skills')} key={group}>{tr(group === 'added' ? <h3 className="h4">{tr("Added skills")}</h3> : null)}<div>{tr(rows.map(s => <article className="skill-row" key={s.id}><span className="skill-symbol"><Icon name="skills" size={26}/></span><div className="skill-copy"><h3 className="h4">{nameOf(s)}</h3><p className="small muted">{descriptionOf(s)}</p>{tr(s.onlyIn ? <span className="xs muted">{tr(s.onlyIn === workspace ? 'This workspace' : `Only in ${workspaces.find(w => w.id === s.onlyIn)?.name ?? 'another workspace'}`)}</span> : null)}</div><div className="skill-row-actions"><SkillHelp name={nameOf(s)} description={descriptionOf(s)} triggers={s.triggers} installed scope={s.onlyIn ? workspaces.find(w => w.id === s.onlyIn)?.name ?? 'another workspace' : null}/><IconBtn name="pencil" title={tr("Edit {0}", [s.name])} disabled={!!pending} onClick={() => openEditor(s)}/><button className="st-toggle" role="switch" aria-checked={s.enabled} aria-label={tr("Enable {0}", [s.name])} disabled={!!pending} onClick={() => void action(s.id, () => toggleSkill(s.id, !s.enabled))}/></div></article>))}</div></section> : null; }))}
       {tr(!hasResults ? <Empty icon="skills" title={tr(searching ? 'No matching skills' : 'No skills yet')} body={tr(searching ? 'Try another search.' : 'Add a folder containing SKILL.md.')} action={tr(<Btn variant={searching ? undefined : 'primary'} onClick={() => searching ? setQuery('') : void action('add', add)}>{tr(searching ? 'Clear search' : 'Add skill')}</Btn>)}/> : null)}
-      
+      <MemoryPanel/>
     </div>
     <Dialog open={!!editing} title={tr(editing && !editing.id ? 'New skill' : 'Edit skill')} onClose={closeEditor} actions={<><Btn disabled={!!pending} onClick={closeEditor}>{tr("Cancel")}</Btn><Btn variant="primary" disabled={!!pending || !editing?.name.trim() || !editing?.body?.trim()} onClick={() => void action(editing!.id, save)}>{tr(pending ? 'Saving…' : editing && !editing.id ? 'Save skill' : 'Save changes')}</Btn></>}>
       {tr(editing ? <><div className="editor-tabs" role="tablist" aria-label={tr("Skill editor sections")}>{tr((['details', 'instructions'] as const).map(t => <button key={t} id={`skill-tab-${t}`} role="tab" aria-selected={tab === t} aria-controls={`skill-panel-${t}`} tabIndex={tab === t ? 0 : -1} onClick={() => setTab(t)} onKeyDown={e => {

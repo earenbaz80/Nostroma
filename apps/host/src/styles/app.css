@@ -1578,6 +1578,32 @@ button {
 .row--between {
   justify-content: space-between;
 }
+
+/* What Nono remembers: a small list of notes under Skills, with the add box above it. */
+.memory-add {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+.memory-add .st-input {
+  width: 100%;
+  resize: vertical;
+}
+.memory-list {
+  display: grid;
+  gap: 8px;
+}
+.memory-row {
+  align-items: flex-start;
+}
+.memory-row .skill-copy {
+  flex: 1;
+  min-width: 0;
+}
+.memory-row .skill-copy > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .col {
   display: flex;
   flex-direction: column;
