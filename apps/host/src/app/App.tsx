@@ -13,6 +13,7 @@ import { MOD, handleAppShortcut, runCommand } from '../lib/commands';
 import { useMedia } from '../lib/responsive';
 import { ActionError, Btn, Dialog, IconBtn, Toasts } from '../components/ui';
 import { Brand } from '../components/Brand';
+import { WindowBar } from '../components/WindowBar';
 import { Workbench } from '../components/Workbench';
 import { BootScreen } from '../components/BootScreen';
 import { ProfileGate } from '../components/Profiles';
@@ -75,7 +76,9 @@ function AppShell() {
         if (settingsSection) setSettingsSection(settingsSection as Parameters<typeof setSettingsSection>[0]);
     }, [settingsSection]);
     const routeShown = useDeferredValue(location.route);
-    return (<div className="app" data-rail={mobile ? !navOpen : rail} data-layout={mobile ? 'mobile' : undefined} data-nav-open={navOpen || undefined} data-focus={focus && location.route === 'chat' || undefined}>
+    return (<>
+      <WindowBar />
+      <div className="app" data-rail={mobile ? !navOpen : rail} data-layout={mobile ? 'mobile' : undefined} data-nav-open={navOpen || undefined} data-focus={focus && location.route === 'chat' || undefined}>
       <Sidebar containerRef={navRef}/>
       <BootScreen ready={ready}/>
       {tr(navOpen && mobile ? <button className="nav-scrim" tabIndex={-1} aria-hidden="true" aria-label={tr("Close navigation")} onClick={() => setNavOpen(false)}/> : null)}
@@ -105,7 +108,8 @@ function AppShell() {
           </div>
         </div>) : null)}
       <Toasts />
-    </div>);
+      </div>
+    </>);
 }
 /**
  * Says when the host is not answering.

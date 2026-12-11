@@ -14,7 +14,9 @@
  * What needs the Tauri bridge and what happens without it (browser mode):
  *   folder picker        works: the host runs zenity / kdialog / the desktop portal itself (folder-dialog.mjs), else the page asks for the path
  *   open a file / folder works: the host runs xdg-open itself (chat-files.mjs, artifacts.mjs)
- *   window controls      none to offer: the browser has its own tab and window; the page never called the shell for them
+ *   window controls      the app window has no system frame on Windows and macOS: the page draws its own bar and asks for
+ *                        minimize, maximize, close and move (POST /api/app/window), which the host passes to the shell over
+ *                        the bridge. A browser tab has the browser's own controls, so there is nothing to offer there.
  *   notifications        the page does not use the shell for them; the host sends the one desktop notification it needs (notify-send)
  *   app updater          NOT available: Tauri's updater lives in the window process. Settings says so in plain words and the
  *                        engine and component updates (Nostroma Control) still work.
@@ -61,8 +63,29 @@ export function sendNotification(message, { run = execFile, env = externalEnviro
   });
 }
 
+export const WINDOW_ACTIONS = new Set(['minimize', 'maximize', 'close', 'drag']);
+
+/** Where a window request goes, or why there is no window to ask (a browser tab, a host nobody started). */
+function windowTarget(action, frame, env) {
+  if (action && !WINDOW_ACTIONS.has(action)) return { ok: false, status: 400, error: 'That is not a window action.' };
+  const base = (env.NOSTROMA_SHELL_BRIDGE), token = (env.NOSTROMA_SHELL_TOKEN);
+  if (frame !== 'none' || !base || !token) return { ok: false, status: 409, error: 'The Nostroma window has its own title bar.' };
+  return { base, token };
+}
+
+/** The shell's own answer: { ok, status, maximized } or the reason it is not one. */
+async function windowAnswer(response) {
+  let body = null;
+  try { body = await response.json(); } catch { /* no body */ }
+  if (!response.ok || !body?.ok) return { ok: false, status: 502, error: body?.error ?? 'The Nostroma window did not answer.' };
+  return { ok: true, status: 200, maximized: !!body.maximized };
+}
+
 export function createAppUi({ env = process.env, shutdown = () => {}, open = openInBrowser, notify = sendNotification, createUpdater = createAppUpdater } = {}) {
   let mode = MODES.has((env.NOSTROMA_UI_MODE)) ? (env.NOSTROMA_UI_MODE) : null;
+  // Whether the app window has a system frame. The shell says so when it starts this host (NOSTROMA_SHELL_FRAME=none: it drew no
+  // frame, so the page draws the bar and its controls). Every other case, a browser tab included, has the window's own frame.
+  let frame = env.NOSTROMA_SHELL_FRAME === 'none' ? 'none' : 'native';
   let reason = mode === 'browser' ? ((env.NOSTROMA_UI_REASON) || 'chosen') : null;
   let bridge = null;
   const originalBridge = createUpdater({ env });   // the older way: the shell passed the bridge in the environment
@@ -83,11 +106,34 @@ export function createAppUi({ env = process.env, shutdown = () => {}, open = ope
     updater,
     get mode() { return mode; },
     /** What the page reads to decide what to show. */
-    state: () => ({ mode, reason, canQuit: mode === 'browser', appUpdate: mode === 'browser' || mode === null ? 'unavailable' : 'available' }),
-    /** The window process hands over its updater bridge (a loopback address and a token). */
-    setBridge({ url, token } = {}) {
+    state: () => ({ mode, reason, canQuit: mode === 'browser', appUpdate: mode === 'browser' || mode === null ? 'unavailable' : 'available', frame: mode === 'browser' ? 'native' : frame }),
+    /**
+     * One of the page's own window controls: 'minimize', 'maximize' (or restore), 'close', or 'drag' (a move started while the
+     * button is held on the bar). The shell does it; this host only passes the request over its bridge. The answer says
+     * whether the window is maximized afterwards, which the bar draws as "restore" instead of "maximize".
+     */
+    async windowAction(action) {
+      const verdict = windowTarget(action, frame, env);
+      if (verdict.error) return verdict;
+      try {
+        const response = await fetch(`${verdict.base}/shell/window?action=${encodeURIComponent(action)}`, { method: 'POST', headers: { authorization: `Bearer ${verdict.token}` }, signal: AbortSignal.timeout(5000) });
+        return windowAnswer(response);
+      } catch { return { ok: false, status: 502, error: 'The Nostroma window did not answer.' }; }
+    },
+    /** Whether the window is maximized now (the bar asks again when the window changes size). */
+    async windowState() {
+      const verdict = windowTarget('', frame, env);
+      if (verdict.error) return verdict;
+      try {
+        const response = await fetch(`${verdict.base}/shell/window`, { headers: { authorization: `Bearer ${verdict.token}` }, signal: AbortSignal.timeout(5000) });
+        return windowAnswer(response);
+      } catch { return { ok: false, status: 502, error: 'The Nostroma window did not answer.' }; }
+    },
+    /** The window process hands over its updater bridge (a loopback address and a token) and says whether its window has a system frame. */
+    setBridge({ url, token, frame: shape } = {}) {
       if (typeof url !== 'string' || !BRIDGE_URL.test(url) || typeof token !== 'string' || token.length < 16) throw new Error('That is not a bridge address.');
       bridge = createUpdater({ env: childEnv({ NOSTROMA_SHELL_BRIDGE: url, NOSTROMA_SHELL_TOKEN: token }) });
+      if (shape === 'none' || shape === 'native') frame = shape;
       return true;
     },
     /** Open the page in the default browser without changing the mode (a second start while Nostroma runs). */

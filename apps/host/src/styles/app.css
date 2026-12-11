@@ -49,6 +49,7 @@
   --ns-nav-w: 268px;
   --ns-nav-w-rail: 64px;
   --ns-header-h: 64px;
+  --ns-winbar-h: 32px;
   --ns-content-max: 1160px;
   /* Comfortable prose measure. Assistant text ran at ~103 characters per line,
      which is ~40% wider than long-form reading wants; 56ch renders as roughly
@@ -955,6 +956,65 @@ button {
 }
 .app[data-rail='true'] {
   grid-template-columns: var(--ns-nav-w-rail) minmax(0, 1fr);
+}
+
+/* ------------------------------------------------------------- window bar ---
+   The app window has no system frame on Windows and macOS, so the page draws the
+   top strip and its three controls (components/WindowBar.tsx). The bar sits
+   outside the grid, which is why #root becomes a column while it is there. It
+   stays above every surface, dialogs and the boot window included: with no frame
+   of its own, the window must always keep a way to close. */
+[data-frame='none'] #root {
+  display: flex;
+  flex-direction: column;
+}
+[data-frame='none'] .app {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+.winbar {
+  position: relative;
+  z-index: 90;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--ns-winbar-h);
+  padding: 0 6px 0 12px;
+  background: var(--ns-bg);
+  border-bottom: 1px solid var(--ns-line);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.winbar__spacer {
+  flex: 1;
+  height: 100%;
+}
+.winbar__btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ns-r-sm);
+  background: transparent;
+  color: var(--ns-ink-muted);
+  cursor: default;
+  transition: background var(--ns-t-micro) var(--ns-ease-standard), color var(--ns-t-micro) var(--ns-ease-standard);
+}
+.winbar__btn:hover {
+  background: var(--ns-line-soft);
+  color: var(--ns-ink);
+}
+.winbar__btn--close:hover {
+  background: var(--ns-danger-tint);
+  color: var(--ns-danger);
+}
+.winbar__btn:focus-visible {
+  outline: 2px solid var(--ns-focus);
+  outline-offset: -2px;
 }
 
 .main {

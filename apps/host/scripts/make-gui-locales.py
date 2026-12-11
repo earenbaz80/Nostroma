@@ -38,6 +38,11 @@ add("Working folder",
     "工作文件夹", "作業フォルダー", "Arbeitsordner", "Carpeta de trabajo", "Рабочая папка", "Pasta de trabalho", "작업 폴더", "Dossier de travail")
 add("{0} files",
     "{0} 个文件", "{0} 個のファイル", "{0} Dateien", "{0} archivos", "Файлов: {0}", "{0} arquivos", "파일 {0}개", "{0} fichiers")
+# The app window's own bar (the window has no system frame): its minimize and maximize controls. "Restore" and "Close" already have an id.
+add("Minimize",
+    "最小化", "最小化", "Minimieren", "Minimizar", "Свернуть", "Minimizar", "최소화", "Réduire")
+add("Maximize",
+    "最大化", "最大化", "Maximieren", "Maximizar", "Развернуть", "Maximizar", "최대화", "Agrandir")
 here = Path(__file__).resolve().parent.parent / "src" / "locales"
 NBSP = " "
 
