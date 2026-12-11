@@ -1214,6 +1214,16 @@ test('a window almost full has a tip of its own, said before the pool', () => {
     { text: 'This chat is long. A new chat starts with a clean context.', action: 'newchat' }, 'a long chat offers a clean one');
 });
 
+test('a long chat keeps its new-chat offer until the reply has finished', () => {
+  assert.equal(situation({ tight: false, messages: 60, busy: true }), null,
+    'a reply still arriving is not cut off by a new chat');
+  assert.deepEqual(situation({ tight: false, messages: 60, busy: false }),
+    { text: 'This chat is long. A new chat starts with a clean context.', action: 'newchat' },
+    'once the answer is finished, the offer comes back');
+  assert.deepEqual(situation({ tight: true, busy: true })?.action, 'compact',
+    'the window almost full is still said while an answer arrives');
+});
+
 test('each of the nine tips carries the action it talks about', () => {
   const list = tips();
   assert.equal(list.length, 9, 'the rotation is nine tips');

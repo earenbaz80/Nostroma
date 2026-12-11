@@ -58,10 +58,12 @@ export const tips = (): Tip[] => [
  * would never be reached. The caller remembers what was said, so the same
  * situation is said once and the general tips go on where they were.
  */
-export function situationalTip(state: { tight: boolean; full?: boolean; messages?: number }): Tip | null {
+export function situationalTip(state: { tight: boolean; full?: boolean; messages?: number; busy?: boolean }): Tip | null {
   if (state.full) return { text: tr('The context is nearly full. Summarise the older messages.'), action: 'compact' };
   if (state.tight) return { text: tr('The context is almost full. /compact summarises the older messages.'), action: 'compact' };
-  if ((state.messages ?? 0) >= 40) return { text: tr('This chat is long. A new chat starts with a clean context.'), action: 'newchat' };
+  /* A reply still arriving keeps its chat: a new one would take the answer away
+     while it is being written. The offer waits for the click after it ends. */
+  if (!state.busy && (state.messages ?? 0) >= 40) return { text: tr('This chat is long. A new chat starts with a clean context.'), action: 'newchat' };
   return null;
 }
 
@@ -1891,7 +1893,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     } else {
       /* What just happened comes first — a failed step, a window almost full —
          once, so the same situation does not repeat itself on every click. */
-      const situational = situationalTip({ tight, full, messages: messageCount });
+      const situational = situationalTip({ tight, full, messages: messageCount, busy: streaming });
       if (situational && !said.situations.includes(situational.text)) {
         remember({ situations: [...said.situations, situational.text].slice(-SAID_SITUATIONS) });
         setSpeech({ kind: 'tip', text: situational.text, action: situational.action, detail: situational.detail });
