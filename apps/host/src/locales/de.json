@@ -3769,5 +3769,6 @@
   "s9435": "Später",
   "s9436": "Die Checks sind mit {0} fehlgeschlagen. Das ist das Ende ihrer Ausgabe:\n\n{1}\n\nFinde die Ursache und behebe sie.",
   "s9437": "Ein Chat ist fertig geworden, während du weg warst.",
-  "s9438": "{0} Chats sind fertig geworden, während du weg warst."
+  "s9438": "{0} Chats sind fertig geworden, während du weg warst.",
+  "s9439": "Der Programmierassistent startet… Der erste Start kann eine Minute dauern."
 }

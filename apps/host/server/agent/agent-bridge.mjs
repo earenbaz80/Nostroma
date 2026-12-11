@@ -212,7 +212,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     };
   }
 
-  async function startRuntime(profile) {
+  async function startRuntime(profile, announce = () => {}) {
     const h = harnessInfo();
     if (!h.ok) throw new AgentUnavailable('The coding assistant isn’t installed on this computer yet. Chat works without it.', 'component-missing', h.reason);
     mkdirSync(home, { recursive: true });
@@ -221,15 +221,36 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     const patchFile = join(root, `profile-${profile.signature}.patch.yml`);
     writeFileSync(patchFile, profile.patch);
     const workdir = join(root, 'run');
-    const hp = new HarnessProcess({
-      harness: h, home, patchFile, cwd: workdir, env: profile.env, nodePath, logFile: join(root, 'harness.log'), pidFile: join(root, 'harness.pid'),
-      onExit: exit => {
-        log(`agent · the Harness process exited (code ${exit.code})`);
-        if (rt?.hp === hp) { lastError = 'The agent process stopped.'; rt = null; }
-        for (const c of chats.values()) c.turn?.abortFromRuntime('The agent process stopped before this turn finished.');
-      },
+    // A start that prints no address in time is tried once more. The first child can stall while the disk is busy (the model
+    // was just loaded, a virus scanner reads every file it wrote); the next one usually starts in seconds.
+    // The two attempts share one budget, so the person waits at most startTimeoutMs (120 s by default), never twice that.
+    const firstMs = Math.round(startTimeoutMs * 0.6);
+    const retryMs = Math.max(15_000, startTimeoutMs - firstMs);
+    const budgetOf = attempt => (attempt === 1 ? firstMs : retryMs);
+    const startAttempt = async attempt => {
+      announce();
+      const hp = new HarnessProcess({
+        harness: h, home, patchFile, cwd: workdir, env: profile.env, nodePath, logFile: join(root, 'harness.log'), pidFile: join(root, 'harness.pid'),
+        onExit: exit => {
+          log(`agent · the Harness process exited (code ${exit.code})`);
+          if (rt?.hp === hp) { lastError = 'The agent process stopped.'; rt = null; }
+          for (const c of chats.values()) c.turn?.abortFromRuntime('The agent process stopped before this turn finished.');
+        },
+      });
+      try {
+        return { hp, info: await hp.start({ timeoutMs: budgetOf(attempt) }) };
+      } catch (error) {
+        if (attempt >= 2 || !/did not print its address/.test(String(error?.message ?? ''))) throw error;
+        log(`agent · the Harness printed no address in ${Math.round(budgetOf(attempt) / 1000)} s; starting it again (${Math.round(retryMs / 1000)} s at most)`);
+        return startAttempt(attempt + 1);
+      }
+    };
+    const started = await startAttempt(1).catch(error => {
+      // Both attempts timed out: say what happened instead of "could not start", which sounds like a broken install.
+      if (!/did not print its address/.test(String(error?.message ?? ''))) throw error;
+      throw new AgentUnavailable('The coding assistant took too long to start. Try again in a moment.', 'agent-timeout', String(error?.message ?? error));
     });
-    const info = await hp.start({ timeoutMs: startTimeoutMs });
+    const { hp, info } = started;
     // close() may have run while this start waited: stop here, or the process outlives the close that asked for it
     if (closed) { await hp.stop(); throw new AgentUnavailable('The host is shutting down.', 'closed'); }
     const gw = new GatewayClient({ baseUrl: info.baseUrl, token: info.token });
@@ -253,8 +274,8 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     return turnEngineSpeed({ baseUrl: inst.baseUrl, key: inst.key, since: projector.startedAt, attempts: projector.streams.size, timeoutMs: 800 });
   }
 
-  /** Make sure a runtime exists that knows the route this turn needs. */
-  async function ensureRuntime(choice, signal) {
+  /** Make sure a runtime exists that knows the route this turn needs. `announce` tells the page a start has begun. */
+  async function ensureRuntime(choice, signal, announce = () => {}) {
     for (;;) {
       if (starting) { await starting.catch(() => {}); continue; }
       const profile = buildProfileNow();
@@ -272,7 +293,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
           const old = rt; rt = null;
           old.events?.close(); old.gw.close(); await old.hp.stop();
         }
-        try { return await startRuntime(profile); } catch (e) {
+        try { return await startRuntime(profile, announce); } catch (e) {
           lastError = redact(String(e.message ?? e), Object.values(profile.env));
           throw e instanceof AgentUnavailable ? e : new AgentUnavailable(plainAgentFailure(lastError) === lastError ? 'The coding assistant could not start. Try again. If it keeps happening, close and reopen Nostroma.' : plainAgentFailure(lastError), 'agent-start-failed', lastError);
         }
@@ -419,7 +440,9 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
 
     emit({ type: 'queued', requestId });
     reporter.set({ phase: 'starting', code: 'starting', text: 'Starting…' });
-    const { rt: runtime, route } = await ensureRuntime(choice, signal);
+    // The page says what the wait is for while the Harness starts (it can take a minute on a first run), not just "Starting…".
+    const announcing = () => reporter.set({ phase: 'starting', code: 'assistant-booting', text: 'Starting the coding assistant… The first start can take a minute.' });
+    const { rt: runtime, route } = await ensureRuntime(choice, signal, announcing);
     const made = await sessionFor(c, workspacePath, runtime, { onWait: () => reporter.set({ phase: 'starting', code: 'assistant-starting', text: 'Starting the assistant…' }) });
     const { sessionId, fresh } = made ?? {};
     const cancelled = () => { reporter.clear(); emit({ type: 'done', finishReason: 'aborted', cancelled: true, tokensIn: null, tokensOut: null, usageSource: 'unavailable', durationMs: 0, model: route.name, contextMax: route.contextWindow }); return { cancelled: true }; };

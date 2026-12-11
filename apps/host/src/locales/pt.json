@@ -3769,5 +3769,6 @@
   "s9435": "Depois",
   "s9436": "As verificações falharam com saída {0}. Este é o fim do que imprimiram:\n\n{1}\n\nEncontre a causa e corrija.",
   "s9437": "Um chat terminou enquanto você estava fora.",
-  "s9438": "{0} chats terminaram enquanto você estava fora."
+  "s9438": "{0} chats terminaram enquanto você estava fora.",
+  "s9439": "Iniciando o assistente de código… O primeiro arranque pode levar um minuto."
 }
