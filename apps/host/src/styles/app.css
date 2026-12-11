@@ -4661,8 +4661,22 @@ button.menu__item:disabled { opacity: .5; cursor: default; }
 }
 /* The header's Nono switch: dim while the face is hidden, so the button says
    which way it goes without a word. */
-.nono-switch { flex: none; color: var(--ns-ink-muted); }
+.nono-switch { flex: none; color: var(--ns-ink-muted); position: relative; }
 .nono-switch[data-off] { opacity: .5; }
+/* The face is hidden and something waits: a dot on the switch says so, so
+   hiding the tips does not hide a failed reply or a question. The mark is one
+   element drawn by the stylesheet, and only while the attribute is present. */
+html[data-nono-cue] .nono-switch::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline-end: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ns-warn);
+  box-shadow: 0 0 0 2px var(--ns-surface);
+}
 .theme-switch { flex: none; color: var(--ns-ink-muted); }
 .theme-switch__icon { display: grid; place-items: center; animation: theme-reveal var(--ns-t-local) var(--ns-ease-enter); }
 @keyframes theme-reveal { from { opacity: 0; transform: rotate(-70deg) scale(.8); } to { opacity: 1; transform: rotate(0) scale(1); } }

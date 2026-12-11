@@ -383,10 +383,20 @@ export function ChatScreen() {
         }
         else if (action === 'terminal' || action === 'shell')
             openTerminal();
-        else if (action === 'plan' || action === 'goal' || action === 'compact') {
+        else if (action === 'plan' || action === 'goal' || action === 'compact' || action === 'research') {
             // A tip about a command writes the command itself: the person reads it and finishes it, and nothing is sent.
-            updateDraft(action === 'plan' ? '/plan ' : action === 'goal' ? '/goal ' : '/compact ');
+            // The box is never emptied for it: an unsent message stays where it is, and the tip says why nothing was written.
+            if (draft.trim()) {
+                pushToast('info', tr('Your message is still in the box'), tr('Clear the box first: it already has a message.'));
+                return;
+            }
+            updateDraft(action === 'plan' ? '/plan ' : action === 'goal' ? '/goal ' : action === 'compact' ? '/compact ' : '/research ');
             requestAnimationFrame(() => textarea.current?.focus());
+        }
+        else if (action === 'send') {
+            // The command is in the box and the person asked for the click that sends it: the composer's own send runs it, with every check it already makes.
+            if (!streaming)
+                window.dispatchEvent(new Event('nostroma:nono-send'));
         }
         else if (action === 'newchat') {
             // A reply still arriving keeps its chat: the new one would take the answer away. A bubble left open from before the reply waits for the click after it ends.
@@ -399,7 +409,8 @@ export function ChatScreen() {
             setAuditOpen(true);
         else if (action === 'checkerror' && detail) {
             // What the run printed goes into the box as the next request: it can be read and changed first, and nothing is spent until it is sent.
-            updateDraft(detail);
+            // Anything already typed stays above it.
+            updateDraft(draft.trim() ? `${draft.trimEnd()}\n\n${detail}` : detail);
             requestAnimationFrame(() => textarea.current?.focus());
         }
         else if (action === 'answer') {
@@ -410,7 +421,7 @@ export function ChatScreen() {
         }
         else if (action === 'review' && detail) {
             // The offer becomes the request, in the box: it can be changed before it is sent, and it costs nothing until the person sends it.
-            updateDraft(detail);
+            updateDraft(draft.trim() ? `${draft.trimEnd()}\n\n${detail}` : detail);
             requestAnimationFrame(() => textarea.current?.focus());
         }
         else if (action === 'show' && last) {
@@ -420,7 +431,7 @@ export function ChatScreen() {
             if (file && session)
                 void previewOf(session.id, file).then(item => openPreview(item), () => { });
         }
-    }, [session?.messages, session?.id, scrollToLatest, goToFailedStep, streaming]);
+    }, [session?.messages, session?.id, scrollToLatest, goToFailedStep, streaming, draft]);
     /**
      * Keeps a pinned transcript pinned.
      *
@@ -617,6 +628,14 @@ export function ChatScreen() {
     function onComposerKey(_e: React.KeyboardEvent) { }
     /* The start screen's first and third verbs: one brings the caret to the
        composer, the other also writes the command that starts a mission. */
+    /* The bubble's "Send it": the send is the composer's own, so every check it
+       makes stays, and no second send path exists. It listens on every render so
+       the click always reads the message that is in the box now. */
+    useEffect(() => {
+        const send = () => submit();
+        window.addEventListener('nostroma:nono-send', send);
+        return () => window.removeEventListener('nostroma:nono-send', send);
+    });
     const focusComposer = () => textarea.current?.focus();
     const startMission = () => { updateDraft('/goal '); focusComposer(); };
     if (!session) {

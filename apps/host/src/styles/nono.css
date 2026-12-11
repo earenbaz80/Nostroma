@@ -924,6 +924,21 @@
 
 .nono__tip > span { min-width: 0; flex: 1; }
 
+/* Why the tip came now: one quiet line under the sentence, so the interruption
+   explains itself without the bubble growing by a paragraph. */
+.nono__why {
+  flex: 1 0 100%;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--ns-ink-muted);
+}
+
+/* A cue is about the work, not a tip about the app: the edge tells the two
+   apart before the sentence is read. A failure or a question waiting is the
+   loud one of the two. */
+.nono__tip[data-kind="cue"] { border-inline-start: 2px solid var(--ns-accent); }
+.nono__tip[data-kind="cue"][data-urgent] { border-inline-start: 3px solid var(--ns-warn); }
+
 /* The bubble also holds the one thing Nono asks for: the line keeps the whole
    width, and the button sits on its own row so the sentence is not squeezed
    into the space the button leaves. */
@@ -1068,6 +1083,25 @@
 .nono-settings__switch > div { flex: 1; min-width: 0; }
 .nono-settings__switch .field__hint { margin: 3px 0 0; }
 .nono-settings__title { margin: 26px 0 4px; }
+/* Every tip with the switch that puts it away, in one list: discovery and the
+   per-tip silence live together, so a noisy tip never costs the whole face. */
+.nono-settings__tips {
+  display: grid;
+  gap: 2px;
+  margin-top: 10px;
+  border-top: 1px solid var(--ns-line-soft);
+}
+.nono-settings__tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ns-line-soft);
+}
+.nono-settings__tip > span { flex: 1; min-width: 0; }
+.nono-settings__tip button { flex: none; }
+.nono-settings__tip button[aria-pressed="true"] { color: var(--ns-ink-muted); }
 .nono-settings__expressions {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

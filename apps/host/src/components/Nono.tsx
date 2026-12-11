@@ -4,7 +4,7 @@ import { answerAgentAsk, getState, useStore, workspaceEntries, workspaceGit, wor
 import { sameFolder } from '../lib/paths';
 import { useSandboxAlert } from '../lib/sandbox-alerts';
 import { clearCheckRun, useCheckRun } from '../lib/check-run';
-import { setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
+import { isNonoSilent, isTipMuted, setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 import { useQueue } from '../lib/plan';
 import { runningAgents } from '../lib/agents';
 import { Icon } from './ui';
@@ -35,7 +35,7 @@ import { Icon } from './ui';
  * button beside it does it, so a tip is not only read: a tip with no action is
  * advice the person has to carry out by hand.
  */
-export type Tip = { text: string; action?: CueAction; detail?: string };
+export type Tip = { text: string; action?: CueAction; detail?: string; /* Why this tip came now, when something in the chat caused it. */ why?: string };
 
 export const tips = (): Tip[] => [
   { text: tr('Run a shell block from an answer in the Workbench terminal, instead of copying it.'), action: 'shell' },
@@ -49,6 +49,10 @@ export const tips = (): Tip[] => [
   { text: tr('Select part of an answer to quote it in your next message.'), action: 'ask' },
   { text: tr('Branch from a message to try another direction and keep this one.'), action: 'jump' },
   { text: tr('Run the general audit before you commit, to see what changed.'), action: 'audit' },
+  { text: tr('Drop a file on the message box to attach it.'), action: 'ask' },
+  { text: tr('Type /research to search the web before the answer.'), action: 'research' },
+  { text: tr('Type /time-skip to try another way and keep this one.'), action: 'ask' },
+  { text: tr('Ask for a helper: a subagent works beside this chat.'), action: 'ask' },
 ];
 
 /**
@@ -59,11 +63,11 @@ export const tips = (): Tip[] => [
  * situation is said once and the general tips go on where they were.
  */
 export function situationalTip(state: { tight: boolean; full?: boolean; messages?: number; busy?: boolean }): Tip | null {
-  if (state.full) return { text: tr('The context is nearly full. Summarise the older messages.'), action: 'compact' };
-  if (state.tight) return { text: tr('The context is almost full. /compact summarises the older messages.'), action: 'compact' };
+  if (state.full) return { text: tr('The context is nearly full. Summarise the older messages.'), action: 'compact', why: tr('The window is above 90% full.') };
+  if (state.tight) return { text: tr('The context is almost full. /compact summarises the older messages.'), action: 'compact', why: tr('The window is above 75% full.') };
   /* A reply still arriving keeps its chat: a new one would take the answer away
      while it is being written. The offer waits for the click after it ends. */
-  if (!state.busy && (state.messages ?? 0) >= 40) return { text: tr('This chat is long. A new chat starts with a clean context.'), action: 'newchat' };
+  if (!state.busy && (state.messages ?? 0) >= 40) return { text: tr('This chat is long. A new chat starts with a clean context.'), action: 'newchat', why: tr('This chat has {0} messages.', [state.messages ?? 0]) };
   return null;
 }
 
@@ -321,6 +325,24 @@ export function checksRanBefore(run: { at: number } | null, at: string, files: n
 /** How long a cue the person put off stays off: it comes back by itself. */
 export const SNOOZE_MS = 10 * 60 * 1000;
 
+const SNOOZED_KEY = 'nostroma.nono.snoozed.v1';
+
+/** The cues that were put off, by when they may come back. A wait that has
+ *  passed is dropped on the next read, so a closed window never holds one. */
+export function readSnoozed(store: Pick<Storage, 'getItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): Partial<Record<CueId, number>> {
+  try {
+    const value = JSON.parse(store?.getItem(SNOOZED_KEY) ?? 'null');
+    if (!value || typeof value !== 'object') return {};
+    const now = Date.now();
+    return Object.fromEntries(Object.entries(value).filter(([, at]) => typeof at === 'number' && at > now)) as Partial<Record<CueId, number>>;
+  } catch { /* Private mode, or a value someone edited by hand. */ }
+  return {};
+}
+
+export function writeSnoozed(state: Partial<Record<CueId, number>>, store: Pick<Storage, 'setItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): void {
+  try { store?.setItem(SNOOZED_KEY, JSON.stringify(state)); } catch { /* Private mode: it still holds in this window. */ }
+}
+
 /** Whether a cue's wait is still running at `now`. A missing wait is no wait. */
 export function heldBack(until: number | undefined, now: number): boolean {
   return (until ?? 0) > now;
@@ -364,7 +386,7 @@ export type CueId = 'problem' | 'waiting' | 'other' | 'checks' | 'rerun' | 'tool
 export type CueAction = 'retry' | 'jump' | 'step' | 'copy' | 'ask' | 'explain' | 'show' | 'review' | 'checks' | 'terminal' | 'chat' | 'answer' | 'checkerror'
   /* A tip writes a command, opens a place or starts the next step, so it does
      not leave the person to carry its advice out by hand. */
-  | 'plan' | 'goal' | 'compact' | 'newchat' | 'workbench' | 'audit' | 'shell';
+  | 'plan' | 'goal' | 'compact' | 'research' | 'send' | 'newchat' | 'workbench' | 'audit' | 'shell';
 export type Cue = { id: CueId; action?: CueAction; /* How many files, for the one cue that counts. */ count?: number; /* What the action needs, for the run that is older than the code. */ detail?: string };
 
 /** Everything a cue can be drawn from, in one object so it can be kept in one ref. */
@@ -476,6 +498,8 @@ const ACTION_TEXT: Record<CueAction, string> = {
   plan: 'Write /plan',
   goal: 'Write /goal',
   compact: 'Write /compact',
+  research: 'Write /research',
+  send: 'Send it',
   newchat: 'Start a new chat',
   workbench: 'Open the Workbench',
   audit: 'Run the audit',
@@ -550,7 +574,7 @@ export function markFor(state: { waiting: boolean; open: boolean; offer: boolean
  */
 type Speech =
   | { kind: 'cue'; cueId: CueId; text: string; action?: CueAction; /* The chat the cue points at. */ detail?: string; /* A question the bubble answers in place. */ ask?: SpeechAsk; /* The words a failed run goes to the chat with. */ error?: string }
-  | { kind: 'tip'; text: string; action?: CueAction; /* What the action needs: the words the offer writes, or the command it runs. */ detail?: string };
+  | { kind: 'tip'; text: string; action?: CueAction; /* What the action needs: the words the offer writes, or the command it runs. */ detail?: string; /* Why the tip came now. */ why?: string; /* A command was written into the box: the bubble waits for the one click that sends it. */ sentReady?: boolean };
 
 /**
  * Whether the bubble's reason is over: the cue it was opened for is gone, or a
@@ -904,16 +928,22 @@ export function isLongReply(element: Pick<Element, 'scrollHeight'> | null, viewp
 }
 
 /** Which tip was shown last and which ones were already seen; it survives a reload. */
-export type TipState = { last: number; seen: number[] };
+export type TipState = { last: number; seen: number[]; ignored?: Record<string, number> };
+
+/** How many times a tip may be shown without its button being used before it stops coming back. */
+export const TIP_TIRED = 3;
 
 export function readTipState(store: Pick<Storage, 'getItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): TipState {
   try {
     const value = JSON.parse(store?.getItem(TIPS_KEY) ?? 'null');
     const seen = Array.isArray(value?.seen) ? value.seen.filter((i: unknown) => Number.isInteger(i)) : [];
     const last = Number.isInteger(value?.last) ? value.last : -1;
-    return { last, seen };
+    const ignored = value?.ignored && typeof value.ignored === 'object'
+      ? Object.fromEntries(Object.entries(value.ignored).filter(([, n]) => Number.isFinite(n) && (n as number) > 0) as [string, number][])
+      : {};
+    return { last, seen, ignored };
   } catch { /* Private mode, or a value someone edited by hand. */ }
-  return { last: -1, seen: [] };
+  return { last: -1, seen: [], ignored: {} };
 }
 
 /** Write the tip state, and say nothing when the browser will not keep it. */
@@ -950,11 +980,14 @@ export function writeSaid(state: SaidState, store: Pick<Storage, 'setItem'> | nu
  * has been seen the pool is all of them but the last, so it stays a shuffle
  * rather than going back to the same order. `random` is injectable for the test.
  */
-export function nextTipIndex(total: number, state: TipState, random: () => number = Math.random): { index: number; state: TipState } {
+export function nextTipIndex(total: number, state: TipState, random: () => number = Math.random, skip: (i: number) => boolean = () => false): { index: number; state: TipState } {
   const seen = state.seen.filter(i => i >= 0 && i < total);
-  const usable = Array.from({ length: total }, (_, i) => i).filter(i => i !== state.last);
-  const unseen = usable.filter(i => !seen.includes(i));
-  const pool = unseen.length ? unseen : usable;
+  const all = Array.from({ length: total }, (_, i) => i);
+  const usable = all.filter(i => i !== state.last && !skip(i));
+  /* Every tip tired: the rotation comes back rather than going dumb. */
+  const pool0 = usable.length ? usable : all.filter(i => i !== state.last);
+  const unseen = pool0.filter(i => !seen.includes(i));
+  const pool = unseen.length ? unseen : pool0;
   const index = pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] ?? 0;
   const nextSeen = seen.includes(index) ? seen : [...seen, index].slice(-total);
   return { index, state: { last: index, seen: nextSeen } };
@@ -1047,7 +1080,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   /* A cue the person put off for a while is not the cue any more until the wait
      is over: it keeps its place in the order, so it comes back as itself rather
      than as a tip. */
-  const [snoozed, setSnoozed] = useState<Partial<Record<CueId, number>>>({});
+  const [snoozed, setSnoozed] = useState<Partial<Record<CueId, number>>>(readSnoozed);
   const liveCue = cue && !heldBack(snoozed[cue.id], Date.now()) ? cue : null;
   const [blink, setBlink] = useState(false);
   const [wink, setWink] = useState(false);
@@ -1117,7 +1150,10 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
 
   /* Whether the person wants Nono at all, and whether it may move. Both default
      to what the assistant always was: visible, blinking, following the work. */
-  const { hidden, quiet } = useNonoPrefs();
+  const prefs = useNonoPrefs();
+  const { hidden, quiet } = prefs;
+  /* Silent until a time the person chose: the face stays, and nothing is said. */
+  const silent = isNonoSilent(prefs);
 
   /* The chat and the project are read here rather than passed down: Nono is the
      companion of the whole conversation, not of the composer alone. */
@@ -1869,13 +1905,22 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
 
   /* Put a cue off for a while: it comes back as itself, with the same button. */
   function snoozeFor(id: CueId) {
-    setSnoozed((was) => ({ ...was, [id]: Date.now() + SNOOZE_MS }));
-    later(() => setSnoozed((was) => ({ ...was })), SNOOZE_MS + 50);
+    setSnoozed((was) => {
+      const next = { ...was, [id]: Date.now() + SNOOZE_MS };
+      /* The wait outlives the page: a reload must not bring back what was put off. */
+      writeSnoozed(next);
+      return next;
+    });
+    later(() => setSnoozed((was) => {
+      const next = { ...was };
+      writeSnoozed(next);
+      return next;
+    }), SNOOZE_MS + 50);
   }
 
   /* A cue about the conversation when there is one, a general tip otherwise. */
   function speak() {
-    if (!live.current) return;
+    if (!live.current || silent) return;
     left.current = TIP_LIFETIME;
     if (liveCue) {
       const base = liveCue.id === 'other' ? elsewhereLine(otherWaiting) : cueText(liveCue.id, liveCue.count);
@@ -1894,9 +1939,9 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       /* What just happened comes first — a failed step, a window almost full —
          once, so the same situation does not repeat itself on every click. */
       const situational = situationalTip({ tight, full, messages: messageCount, busy: streaming });
-      if (situational && !said.situations.includes(situational.text)) {
+      if (situational && !isTipMuted(prefs, situational.text) && !said.situations.includes(situational.text)) {
         remember({ situations: [...said.situations, situational.text].slice(-SAID_SITUATIONS) });
-        setSpeech({ kind: 'tip', text: situational.text, action: situational.action, detail: situational.detail });
+        setSpeech({ kind: 'tip', text: situational.text, action: situational.action, detail: situational.detail, why: situational.why });
       } else if (offer) {
         /* The project itself: the branch and the work that is not committed, or
            the command that checks it. The offer writes the request, so the next
@@ -1904,11 +1949,16 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
         remember(offer.kind === 'repo' ? { repo: offer.text } : { checks: offer.text });
         setSpeech({ kind: 'tip', text: offer.text, action: offer.action, detail: offer.detail });
       } else {
-        const step = nextTipIndex(list.length, tipState.current);
-        tipState.current = step.state;
-        writeTipState(step.state);
-        const next = list[step.index];
-        setSpeech({ kind: 'tip', text: next.text, action: next.action, detail: next.detail });
+        /* A tip the person put away, or ignored three times, is not said again:
+           the rotation reads what is left, and comes back only if nothing is. */
+        const pool = list.filter((tip) => !isTipMuted(prefs, tip.text));
+        const usable = pool.length ? pool : list;
+        const ignored = tipState.current.ignored ?? {};
+        const step = nextTipIndex(usable.length, tipState.current, Math.random, (i) => (ignored[usable[i].text] ?? 0) >= TIP_TIRED);
+        const next = usable[step.index];
+        tipState.current = { ...step.state, ignored: { ...ignored, [next.text]: (ignored[next.text] ?? 0) + 1 } };
+        writeTipState(tipState.current);
+        setSpeech({ kind: 'tip', text: next.text, action: next.action, detail: next.detail, why: next.why });
       }
     }
     readRepo();
@@ -2093,7 +2143,13 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      panel closes: the X is no longer the only way out. */
   useEffect(() => {
     if (!open) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setSpeech(null); };
+    /* Esc closes it and hands the keyboard back to the face: a bubble that
+       vanishes under the focus leaves the person nowhere. */
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setSpeech(null);
+      face.current?.focus();
+    };
     const onDown = (event: PointerEvent) => {
       const el = root.current;
       if (el && event.target instanceof Node && el.contains(event.target)) return;
@@ -2126,6 +2182,21 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
         : !streaming && checks && checksText && checksText !== said.checks
           ? { kind: 'checks', text: checksText, action: 'checks', detail: checks }
           : null;
+
+  /* Silent until the chosen time: the face stays, and every word is held back. */
+  useEffect(() => {
+    if (silent) setSpeech(null);
+  }, [silent]);
+
+  /* Hidden, with something waiting: a dot on the header's switch says so, so
+     hiding the face hides the tips and not a failed reply or a waiting answer.
+     The stylesheet draws it; the attribute is the only state it needs. */
+  useEffect(() => {
+    const element = document.documentElement;
+    if (hidden && liveCue) element.dataset.nonoCue = liveCue.id;
+    else delete element.dataset.nonoCue;
+    return () => { delete element.dataset.nonoCue; };
+  }, [hidden, liveCue?.id]);
 
   /* Hidden: the person asked for the corner back. Nothing is drawn, and with it
      no bubble, no cue and no drag target; the switches in Settings bring it back. */
@@ -2200,6 +2271,8 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     <span className="nono__mark" aria-hidden="true" />
     {shown !== null ? <div
       className="nono__tip"
+      data-kind={shown.kind}
+      data-urgent={shown.kind === 'cue' && (shown.cueId === 'problem' || shown.cueId === 'waiting') ? true : undefined}
       id="nono-tip"
       /* A failure is said at once; a tip can wait for a pause in the reading. */
       role={shown.kind === 'cue' && shown.cueId === 'problem' ? 'alert' : 'status'}
@@ -2209,6 +2282,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}
     >
       <span>{line}</span>
+      {shown.kind === 'tip' && shown.why ? <small className="nono__why">{shown.why}</small> : null}
       {inline ? <div className="nono__asks">
         {inline.options.map((option) => <button
           key={option.label}
@@ -2228,7 +2302,20 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
           type="button"
           className="nono__act"
           onClick={() => {
-            setSpeech(null);
+            /* The button was used: the tip is not one of the tired ones, whatever
+               its count said when it was drawn. */
+            if (shown.kind === 'tip') {
+              const rest = { ...(tipState.current.ignored ?? {}) };
+              delete rest[shown.text];
+              tipState.current = { ...tipState.current, ignored: rest };
+              writeTipState(tipState.current);
+            }
+            /* A command writer leaves its work half-done: the bubble stays with
+               the one click that finishes it. */
+            if (shown.kind === 'tip' && (act === 'plan' || act === 'goal' || act === 'compact' || act === 'research')) {
+              setSpeech({ ...shown, sentReady: true });
+              left.current = TIP_LIFETIME;
+            } else setSpeech(null);
             /* The outcome has been read and acted on: the cue does not come back. */
             if (shown.kind === 'cue' && shown.cueId === 'checks') clearCheckRun();
             onCue?.(act, shown.detail);
@@ -2239,6 +2326,16 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
           className="nono__later"
           onClick={() => { const words = shown.error as string; setSpeech(null); onCue?.('checkerror', words); }}
         >{tr('Look into it')}</button> : null}
+        {shown.kind === 'tip' && shown.sentReady ? <button
+          type="button"
+          className="nono__act"
+          onClick={() => { setSpeech(null); onCue?.('send'); }}
+        >{tr('Send it')}</button> : null}
+        {shown.kind === 'tip' ? <button
+          type="button"
+          className="nono__later"
+          onClick={() => { setNonoPrefs({ muted: [...prefs.muted, shown.text] }); setSpeech(null); }}
+        >{tr('Hide this tip')}</button> : null}
         {shown.kind === 'cue' ? <button
           type="button"
           className="nono__later"

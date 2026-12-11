@@ -149,7 +149,7 @@ test('every moment Nono makes is in the catalogue and in the nine languages', ()
 
 test('the Nono settings can put the face back at the chat\'s edge', () => {
   const dialog = src('components/NonoSettings.tsx');
-  assert.match(dialog, /import \{ markFor, resetNonoPlace, type Mood \} from '\.\/Nono';/, 'the dialogue takes the corner\'s reset');
+  assert.match(dialog, /import \{ markFor, resetNonoPlace, tips, type Mood \} from '\.\/Nono';/, 'the dialogue takes the corner\'s reset');
   assert.match(dialog, /<Btn size="sm" onClick=\{resetNonoPlace\}>\{tr\('Put Nono back'\)\}<\/Btn>/, 'and draws the button');
   const english = JSON.parse(src('locales/en.json'));
   for (const [text, why] of [
@@ -173,10 +173,55 @@ test('the two faces with something beside them draw the corner\'s own mark', () 
      draw nothing — a reader scanning the grid is not told that every face has a
      bubble. scripts/nono-gallery.mjs measures the two in the browser. */
   const dialog = src('components/NonoSettings.tsx');
-  assert.match(dialog, /import \{ markFor, resetNonoPlace, type Mood \} from '\.\/Nono';/, 'the dialogue takes the corner\'s rule');
+  assert.match(dialog, /import \{ markFor, resetNonoPlace, tips, type Mood \} from '\.\/Nono';/, 'the dialogue takes the corner\'s rule');
   assert.match(dialog, /mark=\{markFor\(\{ waiting: mood === 'waiting', open: false, offer: false \}\)\}/, 'the face that waits is the one that asks');
   assert.match(dialog, /<NonoPreview mood="idle" offer mark=\{markFor\(\{ waiting: false, open: false, offer: true \}\)\}\/>/, 'and the offer is the one with words');
   assert.equal([...dialog.matchAll(/\bmark=\{markFor\(/g)].length, 2, 'only those two carry a mark');
   assert.match(dialog, /data-mark=\{mark \?\? undefined\}/, 'the face carries the mark the dialogue gives it');
   assert.match(dialog, /<span className="nono__mark" aria-hidden="true" \/>/, 'and the stylesheet has the shape to draw');
+});
+
+test('the settings list every tip with the switch that hides it', () => {
+  const dialog = src('components/NonoSettings.tsx');
+  assert.match(dialog, /\{tips\(\)\.map\(\(tip\) => \{/, 'the list is the rotation itself, not a copy');
+  assert.match(dialog, /prefs\.muted\.includes\(tip\.text\)/, 'each row reads its own mute');
+  assert.match(dialog, /setNonoPrefs\(\{ muted: muted \? prefs\.muted\.filter[^}]*: \[\.\.\.prefs\.muted, tip\.text\] \}\)/, 'and writes only that tip');
+  assert.match(dialog, /tr\(muted \? 'Show this tip' : 'Hide this tip'\)/, 'the button says which way it goes');
+  assert.match(dialog, /A tip you hide is never shown again\./, 'and the list says what hiding means');
+});
+
+test('the settings can silence Nono for an hour, and bring it back', () => {
+  const dialog = src('components/NonoSettings.tsx');
+  assert.match(dialog, /silentUntil: Date\.now\(\) \+ 60 \* 60 \* 1000/, 'the hour is set from now');
+  assert.match(dialog, /setNonoPrefs\(\{ silentUntil: 0 \}\)/, 'and cleared by the way back');
+  assert.match(dialog, /Nono is silent until \{0\}\./, 'the row says until when');
+});
+
+test('a tip that writes a command never empties a message already typed', () => {
+  const chat = src('screens/Chat.tsx');
+  assert.match(chat, /if \(draft\.trim\(\)\) \{\n\s+pushToast\('info', tr\('Your message is still in the box'\)/, 'the box is kept and the tip says so');
+  assert.match(chat, /nostroma:nono-send/, 'Send it goes through the composer');
+  assert.match(chat, /\$\{draft\.trimEnd\(\)\}\\n\\n\$\{detail\}/, 'a prose offer is added under what is typed');
+});
+
+test('every line about tips and silence is translated in the nine languages', () => {
+  const english = JSON.parse(src('locales/en.json'));
+  for (const [text, why] of [
+    ['Every tip', 'the list heading'],
+    ['A tip you hide is never shown again.', 'the list hint'],
+    ['Hide this tip', 'the hide button'],
+    ['Show this tip', 'the show button'],
+    ['Silence for an hour', 'the silence control'],
+    ['Resume Nono', 'the way back'],
+    ['Nono is silent until {0}.', 'the silence state'],
+    ['Send it', 'the send button'],
+    ['Your message is still in the box', 'the kept draft'],
+  ]) {
+    const ids = Object.entries(english).filter(([, value]) => value === text).map(([id]) => id);
+    assert.equal(ids.length, 1, `${why} has one key`);
+    for (const language of LANGUAGES) {
+      const catalog = JSON.parse(src(`locales/${language}.json`));
+      assert.ok(catalog[ids[0]] && catalog[ids[0]] !== '', `${why} is translated in ${language}`);
+    }
+  }
 });
