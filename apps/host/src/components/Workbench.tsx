@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { OPEN_IN_FILES, OPEN_IN_SANDBOX, OPEN_TERMINAL, RUN_IN_TERMINAL, locateInWorkspaces, openInFiles, sandboxDocument, type FilesOpen, type SandboxOpen, type TerminalRun } from '../lib/workbench-bridge';
 import { checkOutcome, publishCheckRun } from '../lib/check-run';
 import { markConsoleSeen, useLiveConsole, withSandboxConsole } from '../lib/sandbox-console';
+import { Nono } from './Nono';
 import { isLiveAnswer, isLivePlace, liveState, previewAddress, projectPath, sameDocument, type LiveState } from '../lib/live-frame';
 import { publishSandboxAlert, setSandboxOpener } from '../lib/sandbox-alerts';
 import { publishColumnWidth, storedColumnWidth, workbenchCeiling, WORKBENCH_COLUMN } from '../lib/column-width';
@@ -171,6 +172,14 @@ export function Workbench() {
   /* Nothing of the dock belongs on screen during focus mode or setup, and a dock
      that opened itself there would be waiting when they end. */
   const hidden = focus || setupOpen || (!!setup && !setup.complete && !setup.dismissed);
+  /* One face at a time: while the dock is open the stylesheet hides the chat's,
+     and the dock carries its own advice. Focus mode and setup close the dock, so
+     the chat's face comes back with them instead of waiting behind an attribute
+     for a panel that is not on screen. */
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-workbench-open', open && !hidden);
+    return () => document.documentElement.removeAttribute('data-workbench-open');
+  }, [open, hidden]);
   /* The pages this session has already opened the dock for, kept across the dock
      closing and the project being looked at again. */
   const watched = useRef<PageWatch>(firstLook);
@@ -459,6 +468,9 @@ export function Workbench() {
       <BrowserPane active={tab === 'browser'} />
       <FilesPane active={tab === 'files'} pending={pendingFile} onOpened={() => setPendingFile(null)} />
     </div>
+    {/* The dock's own corner of the same assistant: its tips are about the tools
+        beside it, not about a chat that may be in another tab. */}
+    <Nono surface="workbench" />
   </aside>;
 }
 

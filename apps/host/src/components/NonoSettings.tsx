@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { tr } from '../lib/i18n';
-import { isNonoSilent, setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
+import { inQuietHours, setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 import { Btn, Dialog } from './ui';
-import { markFor, resetNonoPlace, tips, type Mood } from './Nono';
+import { allTips, markFor, resetNono, resetNonoPlace, type Mood } from './Nono';
 
 /** Every expression Nono has, with the words the dialog uses for it. A record of
  *  the component's own Mood makes a new expression fail to typecheck until it is
@@ -117,13 +117,21 @@ function NonoPreview({ mood, offer = false, mark, moment, asked = 0 }: { mood: M
  *  whole crossing and the whole turn, and the tile waits again after it. */
 const LOOK_MS = 2060;
 
+/** A minute of the day as the time field shows it, or nothing when it is off. */
+const clockOf = (minute: number) => minute < 0 ? '' : `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+const minuteOf = (value: string) => {
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : -1;
+};
+
 /** Settings → Reading & focus → Nono settings: the two switches that decide what
  *  Nono does, the button that puts a dragged face back, and every expression it
  *  can make. A pointer plays the tile it is over; a finger, which cannot hover,
  *  asks for one breath with a tap. */
 export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const prefs = useNonoPrefs();
-  const silent = isNonoSilent(prefs);
+  const quietNow = inQuietHours(prefs);
+  const until = prefs.silentUntil > Date.now();
   const breaths = useRef(new Map<HTMLElement, number>());
   /* How many times each expression was asked for: pointing at a tile or touching
      it is what starts the pair in the resting pose, and the count is that ask
@@ -183,19 +191,51 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
       <div className="nono-settings__switch">
         <div>
           <div className="field__label">{tr('Silence for an hour')}</div>
-          <p className="field__hint">{silent
+          <p className="field__hint">{until
             ? tr('Nono is silent until {0}.', [new Date(prefs.silentUntil).toLocaleTimeString()])
-            : tr('Nono says nothing for an hour, and keeps its face.')}</p>
+            : quietNow
+              ? tr('Nono is silent during its quiet hours.')
+              : tr('Nono says nothing for an hour, and keeps its face.')}</p>
         </div>
-        {silent
+        {until
           ? <Btn size="sm" onClick={() => setNonoPrefs({ silentUntil: 0 })}>{tr('Resume Nono')}</Btn>
           : <Btn size="sm" onClick={() => setNonoPrefs({ silentUntil: Date.now() + 60 * 60 * 1000 })}>{tr('Silence for an hour')}</Btn>}
+      </div>
+      <div className="nono-settings__switch">
+        <div>
+          <div className="field__label">{tr('Quiet hours')}</div>
+          <p className="field__hint">{tr('Nono says nothing between these times, and keeps its face. Leave both empty to turn them off.')}</p>
+        </div>
+        <div className="nono-settings__times">
+          <label className="input-field"><span>{tr('From')}</span><input className="st-input" type="time" value={clockOf(prefs.quietFrom)}
+            onChange={(event) => setNonoPrefs({ quietFrom: minuteOf(event.target.value) })}/></label>
+          <label className="input-field"><span>{tr('To')}</span><input className="st-input" type="time" value={clockOf(prefs.quietTo)}
+            onChange={(event) => setNonoPrefs({ quietTo: minuteOf(event.target.value) })}/></label>
+        </div>
+      </div>
+      <div className="nono-settings__switch">
+        <div>
+          <div className="field__label">{tr('Corner')}</div>
+          <p className="field__hint">{tr('Put Nono at the top corner of the chat instead of the bottom.')}</p>
+        </div>
+        <div className="nono-settings__times" role="group" aria-label={tr('Corner')}>
+          {(['bottom', 'top'] as const).map((corner) => <button key={corner} type="button" className="st-btn st-btn--sm"
+            aria-pressed={prefs.corner === corner}
+            onClick={() => setNonoPrefs({ corner })}>{tr(corner === 'bottom' ? 'Bottom' : 'Top')}</button>)}
+        </div>
+      </div>
+      <div className="nono-settings__switch">
+        <div>
+          <div className="field__label">{tr('Reset Nono')}</div>
+          <p className="field__hint">{tr('Forget the tips Nono hid or used, what it already said, and where it sits.')}</p>
+        </div>
+        <Btn size="sm" onClick={resetNono}>{tr('Reset Nono')}</Btn>
       </div>
     </div>
     <h3 className="h4 nono-settings__title">{tr('Every tip')}</h3>
     <p className="small muted">{tr('A tip you hide is never shown again.')}</p>
     <div className="nono-settings__tips">
-      {tips().map((tip) => {
+      {allTips().map((tip) => {
         /* The English sentence keys the tip, so the switch keeps its state in
            every language; only the words beside it are translated. */
         const muted = prefs.muted.includes(tip.key);

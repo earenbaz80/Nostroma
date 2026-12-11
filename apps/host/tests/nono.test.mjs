@@ -22,10 +22,10 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, tips, writesFiles, searchSteps, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT, TIP_TIRED, readSnoozed, writeSnoozed } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, tips, writesFiles, searchSteps, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT, TIP_TIRED, readSnoozed, writeSnoozed, liveCues, tipResting, TIP_REST, surfaceTips, allTips } from './src/components/Nono.tsx';",
   "import * as checkRuns from './src/lib/check-run'; export const checkStore = checkRuns;",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
-  "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY } from './src/lib/nono-prefs';",
+  "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY, isNonoSilent, inQuietHours, nextSilenceChange } from './src/lib/nono-prefs';",
   "export { setTranslationLanguage as setLanguage } from './src/lib/i18n';",
   "export const page = (props) => renderToStaticMarkup(React.createElement(Nono, props));",
   "import { act } from 'react'; import { createRoot } from 'react-dom/client';",
@@ -51,6 +51,14 @@ const entry = [
   "export const cue = cueFor;",
   "export const mood = moodFor;",
   "export const tip = nextTipIndex;",
+  "export const cueQueue = liveCues;",
+  "export const screenTips = surfaceTips;",
+  "export const everyTip = allTips;",
+  "export const tipRest = tipResting;",
+  "export const tipRestFor = TIP_REST;",
+  "export const silentWith = isNonoSilent;",
+  "export const quietIn = inQuietHours;",
+  "export const nextSilent = nextSilenceChange;",
   "export const readTips = readTipState;",
   "export const saveTips = writeTipState;",
   "export const longEnough = isLongReply;",
@@ -61,6 +69,7 @@ const entry = [
   "export const leftOf = whatIsLeft;",
   "export const waits = tipWait;",
   "export const readNono = readNonoPrefs;",
+  "import { setNonoPrefs } from './src/lib/nono-prefs'; export const writeNono = setNonoPrefs;",
   "export const nonoDefaults = NONO_DEFAULTS;",
   "export const nonoKey = NONO_PREFS_KEY;",
   "export const tipLife = TIP_LIFETIME;",
@@ -152,6 +161,8 @@ export const useNonoPrefs = () => useSyncExternalStore(subscribe, () => state, (
 export const setNonoPrefs = (patch) => { state = { ...state, ...patch }; emit(); };
 export const isTipMuted = (prefs, text) => (prefs.muted ?? []).includes(text);
 export const isNonoSilent = (prefs, now = Date.now()) => (prefs.silentUntil ?? 0) > now;
+export const nextSilenceChange = (prefs, now = Date.now()) => (prefs.silentUntil ?? 0) > now ? prefs.silentUntil : null;
+export const setNonoCue = () => {};
 export const prefsLive = { set(patch) { state = { ...state, ...patch }; emit(); }, reset() { state = { hidden: false, quiet: false, muted: [], silentUntil: 0 }; emit(); } };`],
   ['ui', 'export const Icon = () => null;'],
 ]);
@@ -182,7 +193,7 @@ const momentsBundle = await build({
 const momentsFile = join(dir, 'nono-moments.cjs');
 writeFileSync(momentsFile, momentsBundle.outputFiles[0].text);
 const moments = createRequire(import.meta.url)(momentsFile);
-const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, tips, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT, TIP_TIRED, readSnoozed, writeSnoozed, setLanguage } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, tips, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT, TIP_TIRED, readSnoozed, writeSnoozed, setLanguage, cueQueue, tipRest, tipRestFor, silentWith, quietIn, nextSilent, writeNono, screenTips, everyTip } = createRequire(import.meta.url)(file);
 const { prefsLive } = createRequire(import.meta.url)(momentsFile);
 
 test('idle Nono has two eyes and no tip open', () => {
@@ -1174,13 +1185,16 @@ test('a cue for what needs the person comes before being away, and a copy offers
 });
 
 test('Nono is visible and moving unless the person said otherwise, and only the two flags count', () => {
-  assert.deepEqual(readNono({ getItem: () => null }), { hidden: false, quiet: false, muted: [], silentUntil: 0 }, 'nothing saved: the assistant as it always was');
-  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: true, quiet: true }) }), { hidden: true, quiet: true, muted: [], silentUntil: 0 });
-  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: 'yes', quiet: 1 }) }), { hidden: false, quiet: false, muted: [], silentUntil: 0 }, 'only booleans count');
-  assert.deepEqual(readNono({ getItem: () => '{not json' }), { hidden: false, quiet: false, muted: [], silentUntil: 0 });
-  assert.deepEqual(readNono(null), { hidden: false, quiet: false, muted: [], silentUntil: 0 }, 'private mode, or no browser at all');
-  assert.deepEqual(nonoDefaults, { hidden: false, quiet: false, muted: [], silentUntil: 0 }, 'the default path is the one that already shipped');
+  const quiet = { quietFrom: -1, quietTo: -1, corner: 'bottom' };
+  assert.deepEqual(readNono({ getItem: () => null }), { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet }, 'nothing saved: the assistant as it always was');
+  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: true, quiet: true }) }), { hidden: true, quiet: true, muted: [], silentUntil: 0, ...quiet });
+  assert.deepEqual(readNono({ getItem: () => JSON.stringify({ hidden: 'yes', quiet: 1 }) }), { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet }, 'only booleans count');
+  assert.deepEqual(readNono({ getItem: () => '{not json' }), { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet });
+  assert.deepEqual(readNono(null), { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet }, 'private mode, or no browser at all');
+  assert.deepEqual(nonoDefaults, { hidden: false, quiet: false, muted: [], silentUntil: 0, ...quiet }, 'the default path is the one that already shipped');
   assert.deepEqual(readNono({ getItem: () => JSON.stringify({ muted: ['old tip', 7, ''], silentUntil: 'soon' }) }).muted, ['old tip'], 'only sentences are tips');
+  assert.equal(readNono({ getItem: () => JSON.stringify({ corner: 'top' }) }).corner, 'top', 'the top corner is kept');
+  assert.equal(readNono({ getItem: () => JSON.stringify({ corner: 'left' }) }).corner, 'bottom', 'anything else is the bottom corner');
   assert.equal(nonoKey, 'nostroma.nono.prefs.v1', 'the key is the one the browser keeps');
 });
 
@@ -1189,6 +1203,9 @@ test('a cue bubble closes when its reason ends or another takes its turn, never 
   assert.equal(reasonEnded('problem', null), true, 'the reply was retried and worked: nothing left to say');
   assert.equal(reasonEnded('problem', 'waiting'), true, 'another cue took the turn');
   assert.equal(reasonEnded('tool', 'problem'), true);
+  assert.equal(reasonEnded('away', 'problem', ['problem', 'away']), false, 'Next walked to a cue that is still waiting');
+  assert.equal(reasonEnded('away', 'problem', ['problem']), true, 'the cue the bubble shows is gone, so it closes');
+  assert.equal(reasonEnded('problem', 'problem', ['problem', 'away']), false);
   assert.equal(reasonEnded(null, 'problem'), false, 'a tip is not about a reason, so this rule never closes it');
   assert.equal(reasonEnded(null, null), false);
   assert.equal(closes('cue'), false, 'a cue still has no lifetime of its own');
@@ -1248,6 +1265,17 @@ test('each of the thirteen tips carries the action it talks about', () => {
   assert.equal(list.find(one => one.text.includes('general audit')).action, 'audit', 'the audit tip opens the audit');
   assert.equal(list.find(one => one.text.startsWith('Drop a file')).action, 'ask', 'the attachment tip brings the caret to the box');
   assert.equal(list.find(one => one.text.includes('/research')).action, 'research', 'the research tip writes the command');
+});
+
+test('each screen beside the chat has its own advice, and no detour', () => {
+  for (const surface of ['tasks', 'models', 'workbench']) {
+    const list = screenTips(surface);
+    assert.ok(list.length >= 2, `${surface} has advice of its own`);
+    assert.ok(list.every(one => one.key.length > 0 && one.text.length > 0), 'each tip is keyed and said');
+    assert.ok(list.every(one => one.action === undefined), 'the advice stays on the screen it talks about');
+  }
+  assert.notEqual(screenTips('tasks')[0].key, screenTips('models')[0].key, 'the screens do not repeat each other');
+  assert.ok(everyTip().length > tips().length, 'the settings list meets every screen');
 });
 
 test('a tip is keyed by its English sentence, so hiding it survives a language change', async () => {
@@ -1337,14 +1365,41 @@ test('the tips go through the unseen ones first, never repeat the one on screen,
   assert.deepEqual(tip(1, { last: 0, seen: [0] }, () => 0.9), { index: 0, state: { last: 0, seen: [0] } }, 'one tip only repeats itself');
 });
 
+test('a tip whose button was used rests for a month', () => {
+  const now = Date.now();
+  assert.equal(tipRest({ last: -1, seen: [] }, 'one', now), false, 'a tip never used is not resting');
+  assert.equal(tipRest({ last: -1, seen: [], used: { one: now - 1000 } }, 'one', now), true, 'a used tip rests');
+  assert.equal(tipRest({ last: -1, seen: [], used: { one: now - tipRestFor - 1 } }, 'one', now), false, 'and comes back after the rest');
+});
+
+test('every cue queues in the order of the one on screen, and the first is what the face picks', () => {
+  const state = { problem: true, waiting: true, other: true, checks: true, rerun: true, tool: true, model: true, console: true, queued: true, away: true, changes: 2, long: true, finished: true, copied: true };
+  const all = cueQueue(state);
+  assert.deepEqual(all.map((one) => one.id), ['problem', 'waiting', 'other', 'checks', 'rerun', 'tool', 'model', 'console', 'queued', 'away', 'changes', 'long', 'finished', 'copied'], 'the queue is the priority, without a gap');
+  assert.deepEqual(all[0], cue(state), 'the first of the queue is the one cueFor returns');
+  assert.deepEqual(cueQueue({ ...state, problem: false, waiting: false, other: false, checks: false, rerun: false, tool: false, model: false, console: false, queued: false, away: false, long: false, finished: false, copied: false }), [{ id: 'changes', action: 'show', count: 2 }], 'the files count comes with its cue');
+});
+
+test('quiet hours cross midnight and wake the face at both edges', () => {
+  const at = (h, m) => new Date(2026, 0, 5, h, m).getTime();
+  assert.equal(quietIn({ quietFrom: 22 * 60, quietTo: 8 * 60 }, at(23, 0)), true, 'night is inside 22:00-08:00');
+  assert.equal(quietIn({ quietFrom: 22 * 60, quietTo: 8 * 60 }, at(7, 59)), true, 'and so is the early morning');
+  assert.equal(quietIn({ quietFrom: 22 * 60, quietTo: 8 * 60 }, at(8, 0)), false, 'the window ends at 08:00');
+  assert.equal(quietIn({ quietFrom: 9 * 60, quietTo: 17 * 60 }, at(12, 0)), true, 'a window inside one day works too');
+  assert.equal(quietIn({ quietFrom: -1, quietTo: 8 * 60 }, at(2, 0)), false, 'off when one edge is empty');
+  assert.equal(silentWith({ quietFrom: 22 * 60, quietTo: 8 * 60, silentUntil: 0 }, at(23, 0)), true, 'the window silences Nono');
+  assert.equal(nextSilent({ quietFrom: 22 * 60, quietTo: 8 * 60, silentUntil: 0 }, at(12, 0)), at(22, 0), 'the next edge is tonight');
+  assert.equal(nextSilent({ quietFrom: 22 * 60, quietTo: 8 * 60, silentUntil: 0 }, at(23, 0)), new Date(2026, 0, 6, 8, 0).getTime(), 'and after midnight it is the morning');
+});
+
 test('the tip state survives a reload in the browser store and ignores junk', () => {
   const memory = new Map();
   const store = { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); } };
-  assert.deepEqual(readTips(store), { last: -1, seen: [], ignored: {} });
+  assert.deepEqual(readTips(store), { last: -1, seen: [], ignored: {}, used: {} });
   saveTips({ last: 3, seen: [1, 3] }, store);
-  assert.deepEqual(readTips(store), { last: 3, seen: [1, 3], ignored: {} });
+  assert.deepEqual(readTips(store), { last: 3, seen: [1, 3], ignored: {}, used: {} });
   store.setItem('nostroma.nono.tips.v1', '{"last":"x","seen":[1,"a"]}');
-  assert.deepEqual(readTips(store), { last: -1, seen: [1], ignored: {} }, 'junk is dropped, what still makes sense is kept');
+  assert.deepEqual(readTips(store), { last: -1, seen: [1], ignored: {}, used: {} }, 'junk is dropped, what still makes sense is kept');
 });
 
 test('a tip closes itself; a cue waits for the person to close it', () => {
@@ -1440,6 +1495,74 @@ test('the tip arms its own clock, holds it while it is being read, and hands it 
    above, because what it checks is the component's own wait: a short pause is
    the same code path as the hour, and real time is what React and the browser
    timer use. */
+test('hiding a tip offers an Undo, and Undo brings the same tip back', async () => {
+  await withLiveNono(async ({ w, render }) => {
+    await render({});
+    const tip = () => w.document.querySelector('.nono__tip');
+    const face = () => w.document.querySelector('.nono__face');
+    const click = (el) => flush(() => { el.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    const button = (text) => [...tip().querySelectorAll('button')].find((one) => one.textContent === text);
+
+    await click(face());
+    const said = tip().textContent;
+    assert.ok(button('Hide this tip'), 'the tip can be put away');
+
+    await click(button('Hide this tip'));
+    assert.match(tip().textContent, /Tip hidden/, 'the bubble says it was hidden');
+    assert.ok(button('Undo'), 'and offers to take the click back');
+
+    await click(button('Undo'));
+    assert.equal(tip().textContent, said, 'the same tip comes back');
+  });
+});
+
+/* A failure and a question to answer are what silence cannot hold: they are the
+   two things that need a person. The face still stays; the bubble does not. */
+test('a failed reply keeps its bubble and its Explain it during silence', async () => {
+  await withLiveNono(async ({ w, render }) => {
+    await render({});
+    writeNono({ silentUntil: Date.now() + 60_000 });
+    await render({ problem: true, failure: 'the engine stopped' });
+
+    const tip = w.document.querySelector('.nono__tip');
+    assert.ok(tip, 'the failure is said during the silence');
+    assert.match(tip.textContent, /That reply failed/, 'with its own line');
+    assert.match(tip.textContent, /The last reply failed/, 'and the reason under it');
+    const explain = [...tip.querySelectorAll('button')].find((one) => one.textContent === 'Explain it');
+    assert.ok(explain, 'the failure can be handed to the chat as a question');
+    writeNono({ silentUntil: 0 });
+  });
+});
+
+test('a screen beside the chat says its own advice', async () => {
+  await withLiveNono(async ({ w, render, flush }) => {
+    await render({ surface: 'tasks' });
+    const face = w.document.querySelector('.nono__face');
+    assert.ok(face, 'the face is on the tasks screen too');
+    assert.equal(face.closest('.nono').dataset.surface, 'tasks');
+    await flush(() => { face.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); });
+    const tip = w.document.querySelector('.nono__tip');
+    assert.ok(tip, 'a click opens advice');
+    assert.ok(screenTips('tasks').some((one) => tip.textContent.includes(one.text)), 'and it is the tasks advice');
+    assert.equal(tip.querySelector('.nono__act'), null, 'with no button that would leave the screen');
+  });
+});
+
+test('the face sits in the corner the person chose, in the chat and on the screens', () => {
+  const chat = readFileSync(join(root, 'src/screens/Chat.tsx'), 'utf8');
+  assert.match(chat, /const nonoCorner = useNonoPrefs\(\)\.corner;/, 'the chat reads the chosen corner');
+  assert.match(chat, /\{nonoCorner === 'top' \? face : null\}/, 'top draws it under the toolbar');
+  assert.match(chat, /\{nonoCorner === 'bottom' \? face : null\}/, 'bottom draws it above the composer');
+  const app = readFileSync(join(root, 'src/app/App.tsx'), 'utf8');
+  assert.match(app, /<Nono surface="tasks" \/>/, 'tasks has the face');
+  assert.match(app, /<Nono surface="models" \/>/, 'models has the face');
+  const bench = readFileSync(join(root, 'src/components/Workbench.tsx'), 'utf8');
+  assert.match(bench, /<Nono surface="workbench" \/>/, 'the dock has its own');
+  assert.match(bench, /data-workbench-open/, 'and the chat waits behind it');
+  const css = readFileSync(join(root, 'src/styles/nono.css'), 'utf8');
+  assert.ok(css.includes(".app[data-focus='true'] .nono:not([data-surface='chat']) { display: none; }"), 'focus keeps the chat face and puts away the other screens');
+});
+
 test('a tip closed by silence comes back by itself when the hour ends, without a reload', async () => {
   const jsdom = await import('jsdom');
   const { JSDOM } = jsdom.default ?? jsdom;
@@ -2287,6 +2410,9 @@ test('how many chats wait is on the face, and a cue can be put off for a while',
     moments.setTestGit(null);
     moments.setTestPkg(null);
     moments.setTestListing(null);
+    /* An earlier test can leave a failed check behind, which is a cue of its
+       own; this test is about the two chats, so that one is taken away. */
+    await moments.act(() => moments.checkRuns.clearCheckRun());
     const idle = { id: 'a', messages: [{ id: 'a1', role: 'assistant', content: '', tools: [], agents: [] }], agents: [] };
     const one = { id: 'b', title: 'Tides', messages: [{ tools: [{ state: 'proposed' }] }] };
     const two = { id: 'c', title: 'Sand', messages: [{ tools: [{ state: 'proposed' }] }] };

@@ -8,6 +8,7 @@ import { measureFrame } from '../lib/overlay-place';
 import { timeSkipPrompt, timeSkipTabId, type TimeSkipRun } from '../lib/time-skip';
 import { ChatToolbar } from '../components/ChatToolbar';
 import { Nono, type CueAction, checkSteps, writesFiles } from '../components/Nono';
+import { useNonoPrefs } from '../lib/nono-prefs';
 import { finishedReplies, replyProgress } from '../lib/reply-progress';
 import { GeneralAudit } from '../components/GeneralAudit';
 import { Vitals } from '../components/Vitals';
@@ -407,6 +408,15 @@ export function ChatScreen() {
             window.dispatchEvent(new Event('nostroma:toggle-workbench'));
         else if (action === 'audit')
             setAuditOpen(true);
+        else if (action === 'explainfail' && detail) {
+            // A failed reply is a question the person can ask about without retyping the error: it goes into the box, and nothing is sent.
+            if (draft.trim()) {
+                pushToast('info', tr('Your message is still in the box'), tr('Clear the box first: it already has a message.'));
+                return;
+            }
+            updateDraft(tr('Explain why this reply failed and what I can do about it. The error was: {0}', [detail]));
+            requestAnimationFrame(() => textarea.current?.focus());
+        }
         else if (action === 'checkerror' && detail) {
             // What the run printed goes into the box as the next request: it can be read and changed first, and nothing is spent until it is sent.
             // Anything already typed stays above it.
@@ -638,6 +648,11 @@ export function ChatScreen() {
     });
     const focusComposer = () => textarea.current?.focus();
     const startMission = () => { updateDraft('/goal '); focusComposer(); };
+    /* One face for both branches: the corner decides whether it sits above the
+       composer or under the toolbar, and it is the same assistant either way. */
+    const nonoCorner = useNonoPrefs().corner;
+    const lastError = session?.messages.at(-1)?.error;
+    const face = <Nono streaming={streaming} problem={!!lastError} failure={typeof lastError === 'string' ? lastError : ''} away={awayFromBottom} done={justFinished} progress={replyFill} read={filesRead} writing={writingFiles} check={check} modelNotice={modelNotice} canAsk={readyForChat} onCue={nonoAction}/>;
     if (!session) {
         return (<>
         <ChatToolbar previewWidth={paneWidth} extraTabs={extraTabs} session={session} items={previews} onCloseTab={closeTab} selected={setupVisible ? null : selectedPreview} onSelect={selectPreview} onClose={() => { setSelectedPreview(null); setExpanded(false); }} inline={inlinePreview} expanded={expanded} onExpand={() => setExpanded(v => !v)}/>
@@ -650,8 +665,9 @@ export function ChatScreen() {
               <UsageDashboard loaded={!!loaded} onAsk={focusComposer} onMission={startMission}/>
             </div>
           </div>
+          {nonoCorner === 'top' ? face : null}
           <div className="chatfoot">
-            <Nono streaming={streaming} away={awayFromBottom} progress={replyFill} read={filesRead} writing={writingFiles} check={check} modelNotice={modelNotice} canAsk={readyForChat} onCue={nonoAction}/>
+            {nonoCorner === 'bottom' ? face : null}
             <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}/>
           </div>
          </DropZone>
@@ -697,10 +713,11 @@ export function ChatScreen() {
               <QueuedMessages chatId={session.id}/>
             </div>
           </div>
+          {nonoCorner === 'top' ? face : null}
           <div className="jumplatest-row">{tr(awayFromBottom ? (<button type="button" className="jumplatest" data-finished={justFinished || undefined} aria-label={tr("Scroll to the latest message")} title={tr("Scroll to the latest message")} onClick={() => scrollToLatest()}>
                 <Icon name="chevron" size={18}/></button>) : null)}</div>
           <div className="chatfoot">
-            <Nono streaming={streaming} problem={!!session?.messages.at(-1)?.error} away={awayFromBottom} done={justFinished} progress={replyFill} read={filesRead} writing={writingFiles} check={check} modelNotice={modelNotice} canAsk={readyForChat} onCue={nonoAction}/>
+            {nonoCorner === 'bottom' ? face : null}
             <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}/>
           </div>
         </DropZone>
