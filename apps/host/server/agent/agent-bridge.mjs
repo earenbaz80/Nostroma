@@ -161,19 +161,28 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   const sessionsFile = join(root, 'sessions.json');
   mkdirSync(root, { recursive: true });
   /* Where the app's own agent tools may write. The server reads this file once per call, so a chat started before a
-     settings change still points at the same folders. */
+     settings change still points at the same folders. The review flag travels here too: the server offers the two
+     propose tools only while it is true. */
   const agentToolsFile = join(root, 'nostroma-tools.json');
-  try {
-    mkdirSync(join(dataDir, 'chats'), { recursive: true });
-    mkdirSync(join(dataDir, 'skills'), { recursive: true });
-    mkdirSync(join(root, 'skills-live'), { recursive: true });
-    writeFileSync(agentToolsFile, JSON.stringify({
-      memoryFile: join(dataDir, 'memory.json'),
-      chatsDir: join(dataDir, 'chats'),
-      createdSkillsDir: join(dataDir, 'skills'),
-      liveSkillsDir: join(root, 'skills-live'),
-    }, null, 2));
-  } catch (e) { log(`agent · could not write its tool settings: ${e?.message ?? e}`); }
+  let agentToolsReview = null;
+  function syncAgentTools(reviewTurn = tools()?.reviewTurn === true) {
+    if (reviewTurn === agentToolsReview) return;
+    try {
+      mkdirSync(join(dataDir, 'chats'), { recursive: true });
+      mkdirSync(join(dataDir, 'skills'), { recursive: true });
+      mkdirSync(join(root, 'skills-live'), { recursive: true });
+      const temp = `${agentToolsFile}.tmp`;
+      writeFileSync(temp, JSON.stringify({
+        memoryFile: join(dataDir, 'memory.json'),
+        chatsDir: join(dataDir, 'chats'),
+        createdSkillsDir: join(dataDir, 'skills'),
+        liveSkillsDir: join(root, 'skills-live'),
+        reviewTurn,
+      }, null, 2));
+      renameSync(temp, agentToolsFile);
+      agentToolsReview = reviewTurn;
+    } catch (e) { log(`agent · could not write its tool settings: ${e?.message ?? e}`); }
+  }
   /** Which chat's file tools wrote which file, for chats that share a folder (#5008). */
   const folderClaims = new FolderClaims();
 
@@ -230,7 +239,9 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   /** The agent's profile now, plus where its shaped routes really lead (read by the forwarding endpoint). */
   let shapeTargets = {};
   function buildProfileNow() {
-    const profile = buildProfile({ local: localInstances(), connections: connections(), gate, tools: tools(), skillsDir: skillsDir(), proxyBase, searchMock, defaultLocalId: defaultLocalId(), memory: memoryPrompt(join(dataDir, 'memory.json')), agentToolsFile, checkpointDir: join(dataDir, 'checkpoints') });
+    const toolsView = tools();
+    syncAgentTools(toolsView?.reviewTurn === true);
+    const profile = buildProfile({ local: localInstances(), connections: connections(), gate, tools: toolsView, skillsDir: skillsDir(), proxyBase, searchMock, defaultLocalId: defaultLocalId(), memory: memoryPrompt(join(dataDir, 'memory.json')), agentToolsFile, checkpointDir: join(dataDir, 'checkpoints') });
     shapeTargets = profile.shapeTargets ?? {};
     return profile;
   }
@@ -1571,7 +1582,7 @@ ${note.text}
   /** Let go of a chat's Harness session mapping (a task starts every run in a session of its own). */
   function forget(chatId) { if (chats.get(chatId)?.turn) return; delete sessionMap[chatId]; chats.delete(chatId); persist(); }
 
-  return { compactCommand, messageHelper, answerQuestion, goalState, goalControl, harnessDir, status, turnOf, runningTurns, attach, runTurn, goalCommand, planCommand, researchCommand, learnCommand, llmTarget, setPlanBriefing, resetSession, reopenPlan, skipStep, planGoal, planControl, planState, queueMessage, cancelQueued, takeQueue, forget, approve, setMode, stop, pendingFor, pendingAll, close, sessionOf: chatId => sessionMap[chatId]?.sessionId ?? null, workingFolder: chatId => sessionMap[chatId]?.cwd ?? null, isRunning: chatId => !!chats.get(chatId)?.turn, _debug: () => ({ rt, sessionMap }) };
+  return { compactCommand, messageHelper, answerQuestion, goalState, goalControl, harnessDir, status, turnOf, runningTurns, attach, runTurn, goalCommand, planCommand, researchCommand, learnCommand, llmTarget, setPlanBriefing, resetSession, reopenPlan, skipStep, planGoal, planControl, planState, queueMessage, cancelQueued, takeQueue, forget, approve, setMode, stop, pendingFor, pendingAll, syncTools: syncAgentTools, close, sessionOf: chatId => sessionMap[chatId]?.sessionId ?? null, workingFolder: chatId => sessionMap[chatId]?.cwd ?? null, isRunning: chatId => !!chats.get(chatId)?.turn, _debug: () => ({ rt, sessionMap }) };
 }
 
 /** A goal that stopped by itself, in words. */

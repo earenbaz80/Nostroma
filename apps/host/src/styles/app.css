@@ -2668,6 +2668,25 @@ html[data-motion='reduced'] .loop-dots__run {
   width: 100%;
 }
 
+/* ---- end-of-turn suggestions -------------------------------------------- */
+.review-proposal {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 14px 16px;
+  border-left: 3px solid var(--ns-accent);
+}
+.review-proposal__head,
+.review-proposal__saved {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.review-proposal p { margin: 0; overflow-wrap: anywhere; }
+.review-proposal__name { font-weight: 600; }
+.review-proposal__steps summary { cursor: pointer; font-size: var(--ns-fs-sm); color: var(--ns-ink-muted); }
+.review-proposal__steps pre { margin: 8px 0 0; padding: 10px 12px; max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--ns-font-mono); font-size: 12px; background: var(--ns-surface-2); border: 1px solid var(--ns-line); border-radius: var(--ns-r-sm); }
+
 /* ---- tool calls ---------------------------------------------------------- */
 .toolcard {
   border: 1px solid var(--ns-line);

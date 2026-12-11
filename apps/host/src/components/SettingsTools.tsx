@@ -58,6 +58,8 @@ export interface ToolsState {
   projectInstructions: boolean;
   /** Run the project's own checks after the assistant changes a file. Off unless the person turned it on. */
   checksAfterEdit: boolean;
+  /** Review each turn at its end and suggest a memory or a skill. Off unless the person turned it on. */
+  reviewTurn: boolean;
   browser: { enabled: boolean; found: boolean; name: string | null; onlyIn: string | null; missing?: 'component' };
   custom: CustomTool[];
 }
@@ -426,6 +428,14 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
       <Collapse id="project-checks" title="Project checks" summary={tr(state.checksAfterEdit ? 'On' : 'Off')}>
         <Field label={tr('Run the project’s checks after an edit')} hint={tr('After the assistant changes a file, run the checks your project already defines. Off unless you turn it on.')}>
           <button className="st-toggle" role="switch" aria-checked={state.checksAfterEdit} aria-label={tr('Run the project’s checks after an edit')} disabled={busy} onClick={() => void save({ checksAfterEdit: !state.checksAfterEdit })} />
+        </Field>
+      </Collapse>
+    </section>
+
+    <section className="settings-section">
+      <Collapse id="turn-review" title="Review after each turn" summary={tr(state.reviewTurn ? 'On' : 'Off')}>
+        <Field label={tr('Review after each turn')} hint={tr('At the end of an answer, the assistant checks whether something is worth keeping. It can suggest a memory or a skill; nothing is saved until you press Save.')}>
+          <button className="st-toggle" role="switch" aria-checked={state.reviewTurn} aria-label={tr('Review after each turn')} disabled={busy} onClick={() => void save({ reviewTurn: !state.reviewTurn })} />
         </Field>
       </Collapse>
     </section>
