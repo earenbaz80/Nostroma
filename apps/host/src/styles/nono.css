@@ -43,10 +43,29 @@
   inset-block-start: 24px;
   inset-block-end: auto;
 }
+/* The desktop window draws its own bar above the app. A face pinned to the
+   window's top corner would sit under that bar, so it starts below it. */
+[data-frame='none'] .nono[data-surface]:not([data-surface='chat'])[data-corner='top'] {
+  inset-block-start: calc(var(--ns-winbar-h) + 24px);
+}
 /* The dock's header keeps its close button: at the top the face sits beside it,
    in the empty stretch before the control, not over it. */
 .nono[data-surface='workbench'][data-corner='top'] {
   inset-inline-end: 58px;
+}
+/* Tasks and Models keep their header controls to the left of the face: the
+   reserved strip is the face's width plus the corner margin. The face sits in
+   that empty strip, so it never covers the search, the view switch or Expert
+   mode, at every width. */
+.app:has(.nono[data-surface='tasks'][data-corner='top']) .main__head,
+.app:has(.nono[data-surface='models'][data-corner='top']) .main__head {
+  padding-inline-end: 72px;
+}
+/* The mobile bar carries New chat at its right: the face takes the same empty
+   strip there, or it would cover the button on a narrow screen. */
+.app:has(.nono[data-surface='tasks'][data-corner='top']) .mobile-bar,
+.app:has(.nono[data-surface='models'][data-corner='top']) .mobile-bar {
+  padding-inline-end: 64px;
 }
 /* One face at a time: the Workbench carries its own while it is open, and the
    chat's waits behind it. */
@@ -957,7 +976,7 @@ html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none;
    explains itself without the bubble growing by a paragraph. */
 .nono__why {
   flex: 1 0 100%;
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.4;
   color: var(--ns-ink-muted);
 }
