@@ -340,11 +340,21 @@ class SyntheticSets(unittest.TestCase):
         self.assertTrue(any("Q2_K" in b for b in v["blockers"]), v["blockers"])
 
     def test_an_unknown_pre_tokenizer_is_case_c(self):
-        r = analyse(files_for("fn_unsloth_ud_q4_k_xl", "pre", lambda fs: fs[0]["metadata"].__setitem__("tokenizer.ggml.pre", "qwen4")),
+        r = analyse(files_for("fn_unsloth_ud_q4_k_xl", "pre", lambda fs: fs[0]["metadata"].__setitem__("tokenizer.ggml.pre", "qwen5")),
                     build_tokenizer=True)
         v = r["verdict"]
         self.assertEqual(v["case"], "C")
-        self.assertTrue(any("'qwen4'" in b and "pre" in b for b in v["blockers"]), v["blockers"])
+        self.assertTrue(any("'qwen5'" in b and "pre" in b for b in v["blockers"]), v["blockers"])
+
+    def test_qwen4_pre_tokenizer_builds_and_the_file_stays_case_a(self):
+        """`qwen4` is the qwen35 split plus whole-piece-first (llama.cpp PR #33626): known, so not a blocker."""
+        r = analyse(files_for("fn_unsloth_ud_q4_k_xl", "pre4",
+                              lambda fs: fs[0]["metadata"].__setitem__("tokenizer.ggml.pre", "qwen4")),
+                    build_tokenizer=True)
+        self.assertEqual(r["tokenizer"]["pre"], "qwen4")
+        self.assertEqual(r["tokenizer"]["problems"], [])
+        self.assertTrue(r["tokenizer"]["builds"]["ok"], r["tokenizer"]["builds"])
+        self.assertEqual(r["verdict"]["case"], "A", r["verdict"]["blockers"])
 
     def test_known_layers_under_a_new_architecture_name_are_case_b(self):
         def rename(files):
@@ -383,6 +393,51 @@ class SyntheticSets(unittest.TestCase):
         v = r["verdict"]
         self.assertEqual(v["case"], "B", v["blockers"])
         self.assertEqual([d["key"] for d in v["shape_fields_that_differ"]], ["qwen35moe.attention.key_length"])
+
+
+class InFileMtp(unittest.TestCase):
+    """Qwen4-35B-A3B carries its MTP draft block inside the file: block_count 41, blk.40 is the draft block.
+    block_count counts it; the layer pattern and compress_ratios describe the 40 trunk layers only."""
+
+    def md(self) -> dict:
+        return copy.deepcopy(load_fixture("fn_unsloth_ud_q4_k_xl")["files"][0]["metadata"])
+
+    @staticmethod
+    def ratios(n: int) -> list:
+        return [4 if l % 4 == 3 else 0 for l in range(n)]
+
+    def test_the_mtp_block_is_counted_and_the_trunk_is_what_the_pattern_describes(self):
+        md = self.md()
+        md["qwen4exp.block_count"] = 41
+        md["qwen4exp.nextn_predict_layers"] = 1
+        md["qwen4exp.attention.compress_ratios"] = self.ratios(41)
+        g, problems = Q.geometry_qwen4(md, "qwen4exp", 248320)
+        self.assertEqual(problems, [])
+        self.assertEqual((g.n_layers, g.n_mtp_layers), (40, 1))
+
+    def test_compress_ratios_must_cover_the_mtp_blocks_entry(self):
+        md = self.md()
+        md["qwen4exp.block_count"] = 41
+        md["qwen4exp.nextn_predict_layers"] = 1
+        md["qwen4exp.attention.compress_ratios"] = self.ratios(40)
+        g, problems = Q.geometry_qwen4(md, "qwen4exp", 248320)
+        self.assertTrue(any("compress_ratios" in p and "41" in p for p in problems), problems)
+
+    def test_the_mtp_entry_is_not_part_of_the_trunk_pattern(self):
+        md = self.md()
+        md["qwen4exp.block_count"] = 41
+        md["qwen4exp.nextn_predict_layers"] = 1
+        ratios = self.ratios(41)
+        ratios[40] = 8                        # whatever the draft block carries: the trunk's split is unchanged
+        md["qwen4exp.attention.compress_ratios"] = ratios
+        g, problems = Q.geometry_qwen4(md, "qwen4exp", 248320)
+        self.assertEqual(problems, [])
+
+    def test_nextn_that_is_not_smaller_than_block_count_is_refused(self):
+        md = self.md()
+        md["qwen4exp.nextn_predict_layers"] = int(md["qwen4exp.block_count"])
+        g, problems = Q.geometry_qwen4(md, "qwen4exp", 248320)
+        self.assertTrue(any("nextn_predict_layers" in p for p in problems), problems)
 
 
 class Output(unittest.TestCase):

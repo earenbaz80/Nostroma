@@ -69,6 +69,9 @@ inline bool geometry_from_gguf(const nostroma::GgufFile& meta, ModelGeometry& g,
         num("hyper_connection.low_rank", g.hc_lr);
         num("attention.indexer.head_count", g.idx_q_heads);
         num("attention.indexer.key_length", g.idx_key_dim);
+        // a Qwen4 file with its MTP draft block inside the file (Qwen4-35B-A3B: blk.40, block_count 41);
+        // absent in every Flash-Next file, which keeps 0
+        num("nextn_predict_layers", g.n_mtp_layers);
     }
     g.n_layers = block_count - g.n_mtp_layers;
     g.ssm_conv_channels = 2 * g.ssm_state_size * g.ssm_k_heads + g.ssm_value_dim;
@@ -81,6 +84,8 @@ inline bool geometry_from_gguf(const nostroma::GgufFile& meta, ModelGeometry& g,
         err = buf;
         return false;
     };
+    if (g.n_mtp_layers < 0 || g.n_mtp_layers >= block_count)
+        return bad("nextn_predict_layers is not smaller than block_count");
     if (g.n_layers <= 0 || g.n_embd <= 0 || g.n_head <= 0 || g.n_head_kv <= 0 || g.head_dim <= 0 || g.n_expert <= 0 ||
         top_k <= 0 || top_k > g.n_expert || g.n_ff <= 0 || g.ssm_state_size <= 0 || g.ssm_k_heads <= 0 ||
         g.ssm_v_heads <= 0 || g.ssm_d_conv <= 0 || g.qsa_interval < 2)
