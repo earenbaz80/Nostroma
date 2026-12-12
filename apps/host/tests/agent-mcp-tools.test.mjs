@@ -71,6 +71,9 @@ test('the agent MCP server lists its tools, offers suggestions only with the rev
     assert.match(readFileSync(join(dir, 'memory.json'), 'utf8'), /short answers/);
     const found = await ask('tools/call', { name: 'search_chats', arguments: { query: 'April' } });
     assert.match(found.result.content[0].text, /Trip/);
+    assert.equal(found.result.structuredContent.kind, 'search_chats');
+    assert.equal(found.result.structuredContent.results[0].chatId, 's1');
+    assert.equal(found.result.structuredContent.results[0].matches.find(match => match.messageId)?.messageId, 'm1');
     const skill = await ask('tools/call', { name: 'save_skill', arguments: { name: 'Weekly review', description: 'Summarises the week', instructions: '1. Read the notes.\n2. Write five lines.' } });
     assert.match(skill.result.content[0].text, /Saved the skill/);
     assert.match(readFileSync(join(dir, 'skills', 'weekly-review', 'SKILL.md'), 'utf8'), /Read the notes/);
@@ -86,6 +89,30 @@ test('the agent MCP server lists its tools, offers suggestions only with the rev
       assert.equal(refused.result.isError, true, `${name} cannot run with the review off`);
       assert.match(refused.result.content[0].text, /review is off/i);
     }
+  } finally {
+    child.kill('SIGKILL');
+    clean(dir);
+  }
+});
+
+test('GitHub tools appear only with a saved token, and a bad repository is refused before a request', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nostroma-agent-github-'));
+  const configFile = join(dir, 'tools.json');
+  writeFileSync(configFile, JSON.stringify({ githubToken: 'secret', githubLogin: 'ada', githubWorkspaces: [] }));
+  const { child, ask } = start(configFile);
+  try {
+    await ask('initialize', { protocolVersion: '2024-11-05' });
+    const list = await ask('tools/list', {});
+    assert.deepEqual(list.result.tools.map(tool => tool.name).sort(), [
+      'forget', 'github_create_pull_request', 'github_get_issue', 'github_list_issues', 'github_push_branch',
+      'remember', 'save_skill', 'search_chats',
+    ]);
+    const refused = await ask('tools/call', { name: 'github_list_issues', arguments: { repo: 'not a repository' } });
+    assert.equal(refused.result.isError, true);
+    assert.match(refused.result.content[0].text, /owner\/name/);
+    writeFileSync(configFile, JSON.stringify({ githubToken: '', githubWorkspaces: [] }));
+    const without = await ask('tools/list', {});
+    assert.equal(without.result.tools.some(tool => tool.name.startsWith('github_')), false, 'no token, no GitHub tools');
   } finally {
     child.kill('SIGKILL');
     clean(dir);
@@ -153,6 +180,34 @@ test('the real Harness calls the app tools and the gate leaves a restore point',
   assert.equal(points[0].sessionId, sessionId);
   restoreCheckpoint({ dir: join(dir, 'checkpoints'), sessionsFile: join(dir, 'agent', 'sessions.json'), chatId: 'c1', checkpointId: points[0].id });
   assert.equal(readFileSync(join(ws, 'note.txt'), 'utf8'), 'old text\n');
+});
+
+test('a shell deletion leaves a restore point that puts the files back', { skip: harness }, async (t) => {
+  const worker = await startScriptedWorker({});
+  const dir = mkdtempSync(join(tmpdir(), 'nostroma-shell-restore-'));
+  const ws = join(dir, 'ws');
+  mkdirSync(ws, { recursive: true });
+  const notes = join(ws, 'notes');
+  mkdirSync(notes);
+  const one = join(notes, 'one.txt'), two = join(notes, 'two.txt');
+  writeFileSync(one, 'keep one\n');
+  writeFileSync(two, 'keep two\n');
+  const bridge = createAgentBridge({
+    dataDir: dir,
+    localInstances: () => [{ id: 'inst-1', label: 'Scripted', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots: 2 }],
+    connections: () => [], skillsDir: () => join(dir, 'agent', 'skills-live'), env: process.env, startTimeoutMs: 90_000,
+  });
+  t.after(async () => { await bridge.close(); await worker.close(); clean(dir); });
+  const shell = process.platform === 'win32' ? 'pwsh' : 'bash';
+  const command = process.platform === 'win32' ? 'Remove-Item -Recurse notes' : 'rm -rf notes';
+  await bridge.runTurn({ chatId: 'delete1', message: `SCRIPT:call ${shell} ${JSON.stringify({ command, description: 'Remove the notes folder' })}`, workspacePath: ws, mode: 'bypass', onFrame: () => {} });
+  assert.equal(existsSync(notes), false, 'the shell removed the folder');
+  const points = listCheckpoints({ dir: join(dir, 'checkpoints'), sessionsFile: join(dir, 'agent', 'sessions.json'), chatId: 'delete1' });
+  const point = points.find(item => item.files.some(file => file.path === one) && item.files.some(file => file.path === two));
+  assert.ok(point, 'a restore point holds both deleted files');
+  restoreCheckpoint({ dir: join(dir, 'checkpoints'), sessionsFile: join(dir, 'agent', 'sessions.json'), chatId: 'delete1', checkpointId: point.id });
+  assert.equal(readFileSync(one, 'utf8'), 'keep one\n');
+  assert.equal(readFileSync(two, 'utf8'), 'keep two\n');
 });
 
 test('the learn command saves a skill through the real Harness (scripted model)', { skip: harness }, async (t) => {

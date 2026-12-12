@@ -5,6 +5,7 @@ import { Component, Suspense, useDeferredValue, useEffect, useRef, useState, typ
 import { useSurfaceFocus } from '../lib/focus';
 import { closeSettings, reopenGuide, useLocation } from '../lib/router';
 import { bootOnce, bootstrap, setNavOpen, setFocus, setSettingsSection, startActiveChatsWatch, useStore, } from '../lib/store';
+import { installRetroSounds, setRetroSoundsEnabled } from '../lib/retro-sound';
 import { Sidebar } from './Sidebar';
 import { CommandPalette } from './CommandPalette';
 import { ShortcutsDialog } from './Shortcuts';
@@ -51,6 +52,9 @@ function AppShell() {
         window.addEventListener('keydown', handleAppShortcut);
         return () => window.removeEventListener('keydown', handleAppShortcut);
     }, []);
+    const retroSounds = useStore(s => s.retroSounds);
+    useEffect(() => { setRetroSoundsEnabled(retroSounds); }, [retroSounds]);
+    useEffect(() => installRetroSounds(), []);
     /* The only layout the CSS names is the phone's: from 768px up the sidebar is
        the grid's first column at every width, so there is no compact mode. */
     const mobile = useMedia('(max-width: 767px)');

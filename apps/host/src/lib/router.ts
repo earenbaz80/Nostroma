@@ -176,6 +176,11 @@ export function href(route: Route, param?: string): string {
   return route === 'settings' ? settingsHref(window.location.hash) : `#/${route}${param ? `/${param}` : ''}`;
 }
 
+/** A chat, and optionally the one message to bring into view (the chat search cards link both). */
+export function chatHref(chatId: string, messageId?: string | null): string {
+  return `${href('chat', chatId)}${messageId ? `?message=${encodeURIComponent(messageId)}` : ''}`;
+}
+
 function locationHref(location: Location) {
   const query = location.query.toString();
   return `#/${location.route}${location.param ? `/${location.param}` : ''}${query ? `?${query}` : ''}`;

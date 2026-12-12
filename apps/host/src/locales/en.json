@@ -3827,6 +3827,8 @@
   "s9499": "The same model can answer several chats at once.",
   "s9500": "The Workbench stays open while the chat works, so you can watch the page change.",
   "s9501": "The terminal in the Workbench starts in the project folder.",
+  "s9502": "Retro sounds",
+  "s9503": "Short retro sounds for clicks, menus, actions and Nono’s expressions. Off until you turn them on.",
   "s9504": "Review after each turn",
   "s9505": "At the end of an answer, the assistant checks whether something is worth keeping. It can suggest a memory or a skill; nothing is saved until you press Save.",
   "s9506": "Saved",
@@ -3851,5 +3853,16 @@
   "s9525": "Undo a restore",
   "s9526": "Undo the last restore to put the files it replaced back.",
   "s9527": "Undo this restore",
-  "s9528": "Undo restore"
+  "s9528": "Undo restore",
+  "s9529": "An undo copy can use up to {0}. A single file over {1} is not copied.",
+  "s9530": "Some files were not saved.",
+  "s9531": "These files cannot be put back:",
+  "s9532": "A restore point can list a file it did not save. The dialog names the files that cannot be put back; the other files still go back. The point is marked incomplete.",
+  "s9533": "Incomplete",
+  "s9534": "Cannot undo",
+  "s9535": "System health",
+  "s9536": "First token",
+  "s9537": "Tokens generated",
+  "s9538": "Cache",
+  "s9539": "Backend"
 }

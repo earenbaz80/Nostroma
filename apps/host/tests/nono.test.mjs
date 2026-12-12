@@ -22,7 +22,7 @@ const root = resolve(import.meta.dirname, '..');
 const entry = [
   "import { setTranslationLanguage } from './src/lib/i18n'; setTranslationLanguage('en');",
   "import React from 'react'; import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, tips, writesFiles, searchSteps, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT, TIP_TIRED, readSnoozed, writeSnoozed, liveCues, tipResting, TIP_REST, surfaceTips, allTips } from './src/components/Nono.tsx';",
+  "import { Nono, gaze, eyeShift, leanTilt, pointerLean, aimedLook, sideOf, idleGlance, nextBlinkDelay, blinkPattern, idleBlink, projectAnchor, trackTimeout, gazePriority, scheduleLater, cueFor, moodFor, nextTipIndex, readTipState, writeTipState, isLongReply, LONG_SCREENS, closesItself, TIP_LIFETIME, toolWentWrong, cueEnded, whatIsLeft, tipWait, SLEEP_AFTER, SLEEP_SLOW, sleepsAt, sleepyDelay, PAIR_SETTLE, pairSettles, markFor, situationalTip, tips, writesFiles, searchSteps, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT, TIP_TIRED, readSnoozed, writeSnoozed, liveCues, tipResting, TIP_REST, surfaceTips, allTips, soundForMood } from './src/components/Nono.tsx';",
   "import * as checkRuns from './src/lib/check-run'; export const checkStore = checkRuns;",
   "import { ChatToolbar } from './src/components/ChatToolbar.tsx';",
   "import { readNonoPrefs, NONO_DEFAULTS, NONO_PREFS_KEY, isNonoSilent, inQuietHours, nextSilenceChange } from './src/lib/nono-prefs';",
@@ -50,6 +50,7 @@ const entry = [
   "export const priority = gazePriority;",
   "export const cue = cueFor;",
   "export const mood = moodFor;",
+  "export const moodSound = soundForMood;",
   "export const tip = nextTipIndex;",
   "export const cueQueue = liveCues;",
   "export const screenTips = surfaceTips;",
@@ -88,7 +89,7 @@ const entry = [
 /* The toolbar pulls in the whole chat chrome. Only the header button matters
    here, so its neighbours are stubbed; ChatToolbar itself is the real one. */
 const stubs = new Map([
-  ['./ui', 'export const Icon = () => null; export const IconBtn = () => null; export const Select = () => null;'],
+  ['./ui', 'export const Icon = () => null; export const IconBtn = () => null; export const Select = () => null; export const Btn = () => null; export const Dialog = () => null; export const Empty = () => null; export const ErrorNotice = () => null;'],
   ['./Brand', 'export const Brand = () => null;'],
   ['./ChatModelPicker', 'export const ChatModelPicker = () => null;'],
   ['./ArtifactPanel', 'export const ArtifactTabs = () => null;'],
@@ -193,7 +194,7 @@ const momentsBundle = await build({
 const momentsFile = join(dir, 'nono-moments.cjs');
 writeFileSync(momentsFile, momentsBundle.outputFiles[0].text);
 const moments = createRequire(import.meta.url)(momentsFile);
-const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, tips, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT, TIP_TIRED, readSnoozed, writeSnoozed, setLanguage, cueQueue, tipRest, tipRestFor, silentWith, quietIn, nextSilent, writeNono, screenTips, everyTip } = createRequire(import.meta.url)(file);
+const { page, toolbar, look, shift, tilt, pointerTilt, aimed, side, glance, blink, doubleBlink, oneBlink, anchor, track, schedule, priority, cue, mood, moodSound, tip, readTips, saveTips, longEnough, longScreens, closes, tipLife, toolBad, readNono, nonoDefaults, nonoKey, reasonEnded, leftOf, waits, sleepAfter, sleepSlow, sleeps, sleepy, settle, settles, mark, node, mount, flush, situation, tips, writesFiles, searches, repoLine, reviewPrompt, lastFault, digestOf, digestLine, waitingElsewhere, waitsHere, answerable, checkCommand, packageManager, checksRanBefore, finishedElsewhere, elsewhereDigestLine, heldBack, SNOOZE_MS, readSaid, writeSaid, STALE_WAIT, TIP_TIRED, readSnoozed, writeSnoozed, setLanguage, cueQueue, tipRest, tipRestFor, silentWith, quietIn, nextSilent, writeNono, screenTips, everyTip } = createRequire(import.meta.url)(file);
 const { prefsLive } = createRequire(import.meta.url)(momentsFile);
 
 test('idle Nono has two eyes and no tip open', () => {
@@ -1148,6 +1149,20 @@ test('the face follows one order: fault, question, finished answer, reply, atten
   assert.equal(mood({ ...off, attentive: true, content: true }), 'curious');
 });
 
+test('the expressions that are moments make one sound each, and the ambient ones stay quiet', () => {
+  assert.equal(moodSound('oops'), 'error', 'a failed reply');
+  assert.equal(moodSound('annoyed'), 'warn', 'a refused or failed step');
+  assert.equal(moodSound('waiting'), 'info', 'a question for the person');
+  assert.equal(moodSound('done'), 'success', 'the answer just ended');
+  assert.equal(moodSound('sad'), 'stop', 'a long answer let the face down');
+  for (const quiet of ['idle', 'curious', 'happy', 'thinking']) {
+    assert.equal(moodSound(quiet), null, `${quiet} follows the pointer or says itself, so it stays quiet`);
+  }
+  const source = readFileSync(resolve(import.meta.dirname, '..', 'src', 'components', 'Nono.tsx'), 'utf8');
+  assert.match(source, /const sound = soundForMood\(mood\);\s*if \(sound\) playRetroSound\(sound\);/, 'a change of expression reaches the retro player');
+  assert.match(source, /if \(hidden\) \{ lastMood\.current = null; return; \}/, 'a hidden face announces nothing when it comes back');
+});
+
 test('a refused step makes the face cross, and a long answer lets it down', () => {
   const root = resolve(import.meta.dirname, '..');
   const css = readFileSync(resolve(root, 'src', 'styles', 'nono.css'), 'utf8');
@@ -1563,6 +1578,9 @@ test('the face sits in the corner the person chose, in the chat and on the scree
   const tsx = readFileSync(join(root, 'src/components/Nono.tsx'), 'utf8');
   assert.ok(css.includes(".app[data-focus='true'] .nono:not([data-surface='chat']) { display: none; }"), 'focus keeps the chat face and puts away the other screens');
   assert.match(tsx, /return surface === 'chat' \? kept : \{ \.\.\.kept, x: Math\.min\(0, kept\.x\) \};/, 'a place kept for the chat does not push the dock face over its close button');
+  assert.match(css, /\.app:has\(\.nono\[data-surface='tasks'\]\[data-corner='top'\]\) \.main__head,\s*\.app:has\(\.nono\[data-surface='models'\]\[data-corner='top'\]\) \.main__head \{\s*padding-inline-end: 72px;/, 'the screens keep their header controls left of the top face');
+  assert.match(css, /\.app:has\(\.nono\[data-surface='tasks'\]\[data-corner='top'\]\) \.mobile-bar,\s*\.app:has\(\.nono\[data-surface='models'\]\[data-corner='top'\]\) \.mobile-bar \{\s*padding-inline-end: 64px;/, 'and the mobile bar keeps New chat left of it');
+  assert.match(css, /\[data-frame='none'\] \.nono\[data-surface\]:not\(\[data-surface='chat'\]\)\[data-corner='top'\] \{\s*inset-block-start: calc\(var\(--ns-winbar-h\) \+ 24px\);/, 'the desktop window bar does not cut the top face');
   assert.match(css, /\.nono\[data-surface='workbench'\]\[data-corner='top'\] \{\s*inset-inline-end: 58px;/, 'the dock\'s top face sits beside its close button');
 });
 

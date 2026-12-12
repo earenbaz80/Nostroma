@@ -8,6 +8,7 @@ import { isNonoSilent, isTipMuted, nextSilenceChange, setNonoCue, setNonoPrefs, 
 import { useQueue } from '../lib/plan';
 import { runningAgents } from '../lib/agents';
 import { Icon } from './ui';
+import { playRetroSound, type RetroSound } from '../lib/retro-sound';
 
 /**
  * Nono, the assistant: two narrow rectangles that say what the app is doing and
@@ -578,6 +579,27 @@ export const LONG_ANSWER = 1400;
 
 /** The face, in the order it matters. Pure, so the order is testable on its own. */
 export type Mood = 'oops' | 'annoyed' | 'waiting' | 'done' | 'thinking' | 'sad' | 'curious' | 'happy' | 'idle';
+
+/**
+ * The sound a change of expression makes, when it is one worth hearing. The
+ * ambient moods stay quiet: `curious` follows the pointer and the typing,
+ * `happy` a hover, and `thinking` a reply that is already saying it; a chirp on
+ * every one of those would be noise. The rest are moments: a failed reply, a
+ * refused step, a question for the person, an answer that just ended, and a
+ * long one that let the face down.
+ */
+const MOOD_SOUND: Partial<Record<Mood, RetroSound>> = {
+  oops: 'error',
+  annoyed: 'warn',
+  waiting: 'info',
+  done: 'success',
+  sad: 'stop',
+};
+
+/** The sound for a mood, or null when that expression is quiet. */
+export function soundForMood(mood: Mood): RetroSound | null {
+  return MOOD_SOUND[mood] ?? null;
+}
 
 export function moodFor(state: {
   /* A reply failed. */
@@ -2366,6 +2388,7 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
        vanishes under the focus leaves the person nowhere. */
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      event.preventDefault();
       setSpeech(null);
       face.current?.focus();
     };
@@ -2438,12 +2461,27 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
     return () => { delete element.dataset.nonoCue; setNonoCue(null); };
   }, [hidden, liveCue?.id]);
 
+  const mood = moodFor({ problem: !screen && problem, waiting: !screen && waiting, done, streaming, tool: toolFault, check: checkFault, long: lastAnswer >= LONG_ANSWER, attentive: typingActive || curious, content: open || near });
+  /* A change of expression is a moment, not a loop: one sound when the face turns
+     to a mood that has something to say. The first render is silent, and so are a
+     hidden face and a silence the person asked for; a hidden face forgets the one
+     it had, so coming back is not a change it announces. */
+  const lastMood = useRef<Mood | null>(null);
+  useEffect(() => {
+    if (hidden) { lastMood.current = null; return; }
+    if (silent) { lastMood.current = mood; return; }
+    const before = lastMood.current;
+    lastMood.current = mood;
+    if (before === null || before === mood) return;
+    const sound = soundForMood(mood);
+    if (sound) playRetroSound(sound);
+  }, [mood, hidden, silent]);
+
   /* Hidden: the person asked for the corner back. Nothing is drawn, and with it
      no bubble, no cue and no drag target; the switches in Settings bring it back. */
   if (hidden) return null;
 
   const top = prefs.corner === 'top';
-  const mood = moodFor({ problem: !screen && problem, waiting: !screen && waiting, done, streaming, tool: toolFault, check: checkFault, long: lastAnswer >= LONG_ANSWER, attentive: typingActive || curious, content: open || near });
   const line = shown?.text ?? '';
   /* A cue asks for what it says; a tip asks for something only when the project
      gave it an offer, and the same button serves both. */

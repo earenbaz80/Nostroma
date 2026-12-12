@@ -66,7 +66,8 @@ test('the chat hands the fill to both faces it draws', () => {
   const chat = readFileSync(join(root, 'src', 'screens', 'Chat.tsx'), 'utf8');
   assert.match(chat, /import \{ finishedReplies, replyProgress \} from '\.\.\/lib\/reply-progress'/, 'the chat reads the rule');
   assert.match(chat, /const replyFill = replyProgress\(\{ content: lastReply\?\.content \?\? '', streaming: !!lastReply\?\.streaming, previous: finishedReplies\(session\?\.messages \?\? \[\], lastReply\?\.id\) \}\)/, 'from the reply in flight and the finished ones');
-  const fed = chat.match(/<Nono [^>]*progress=\{replyFill\}[^>]*\/>/g) ?? [];
-  assert.equal(fed.length, 2, 'both the plain chat and the chat with a problem pass it');
+  assert.match(chat, /const face = <Nono [^>]*progress=\{replyFill\}/, 'the face carries the fill');
+  assert.equal((chat.match(/nonoCorner === 'top' \? face : null/g) ?? []).length, 2, 'the top corner in both branches');
+  assert.equal((chat.match(/nonoCorner === 'bottom' \? face : null/g) ?? []).length, 2, 'the bottom corner in both branches');
   assert.doesNotMatch(chat, /<Nono [^>]*\n/, 'the face is still rendered on one line');
 });

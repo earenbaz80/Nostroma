@@ -46,6 +46,14 @@ test('the GitHub routes say what is saved, refuse an empty token, and refuse any
   assert.equal(empty.status, 400);
   assert.match(empty.body.error, /Paste a GitHub token/);
 
+  const noToken = await call('GET', '/api/github/repos');
+  assert.equal(noToken.status, 400);
+  assert.match(noToken.body.error, /Connect GitHub first/);
+  const workspaces = (await call('GET', '/api/workspaces')).body.workspaces;
+  const noTokenProject = await call('POST', '/api/github/projects', { workspaceId: workspaces[0].id, mode: 'create', name: 'notes' });
+  assert.equal(noTokenProject.status, 400);
+  assert.match(noTokenProject.body.error, /Connect GitHub first/);
+
   for (const repo of ['', 'Nostroma', 'https://gitlab.com/a/b', '../outside', 'owner/name/extra']) {
     const answer = await call('POST', '/api/workspaces/github', { repo });
     assert.equal(answer.status, 400, JSON.stringify(repo));

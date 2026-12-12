@@ -41,6 +41,7 @@ export const PREFS_DEFAULTS: Prefs = {
   electricityPrice: 0,
   electricityCurrency: '',
   doneSound: false,
+  retroSounds: false,
   approvalNotify: false,
   whileBusy: 'wait',
   shareTelemetry: false,
@@ -135,6 +136,7 @@ export function loadPrefs(): Prefs {
         electricityPrice: Number.isFinite(Number(parsed.electricityPrice)) && Number(parsed.electricityPrice) > 0 && Number(parsed.electricityPrice) < 1000 ? Number(parsed.electricityPrice) : 0,
         electricityCurrency: typeof parsed.electricityCurrency === 'string' && /^[A-Za-z]{3}$/.test(parsed.electricityCurrency) ? parsed.electricityCurrency.toUpperCase() : '',
         doneSound: parsed.doneSound === true,
+        retroSounds: parsed.retroSounds === true,
         approvalNotify: parsed.approvalNotify === true,
         /* On by default, and on for a blob written before this setting existed: only an explicit false turns it off. */
         crt: parsed.crt !== false,

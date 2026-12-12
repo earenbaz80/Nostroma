@@ -150,7 +150,7 @@ test('"Leave room for my work" everywhere the old name was, and the new words in
   assert.match(src('src/lib/plain-errors.ts'), /choose “Leave room for my work”/);
   const cat = Object.fromEntries(LANGS.map(l => [l, JSON.parse(src(`src/locales/gui-${l}.json`))]));
   const keys = Object.keys(cat.en);
-  assert.equal(keys.length, 6);
+  assert.equal(keys.length, 12);
   for (const l of LANGS) {
     assert.deepEqual(Object.keys(cat[l]), keys, l);
     for (const k of keys) {
@@ -161,4 +161,6 @@ test('"Leave room for my work" everywhere the old name was, and the new words in
   }
   assert.equal(cat.en.gf01, 'Leave room for my work');
   assert.equal(cat.en.gf02, 'Keeps 5-8 GB of memory free for other programs.');
+  assert.equal(cat.en.gf12, '{0} file');
+  assert.equal(cat.de.gf12, '{0} Datei');
 });

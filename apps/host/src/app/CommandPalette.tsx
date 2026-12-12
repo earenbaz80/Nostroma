@@ -4,6 +4,7 @@ import { bindingKeys, useBindings } from '../lib/shortcut-bindings';
 /** ⌘K palette — jump to a screen or run an engine action. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSurfaceFocus } from '../lib/focus';
+import { playRetroSound } from '../lib/retro-sound';
 import { cx } from '../lib/format';
 import { go, selectSession, setActiveWorkspace, setPalette, useStore } from '../lib/store';
 import { highlight, parseScope, rank } from '../lib/fuzzy';
@@ -132,7 +133,11 @@ export function CommandPalette({ open }: {
         else if (e.key === 'Enter') {
             e.preventDefault();
             setPalette(false);
-            flat[cursor]?.run();
+            const picked = flat[cursor];
+            if (picked) {
+                picked.run();
+                playRetroSound('tap');
+            }
         }
     };
     let index = -1;

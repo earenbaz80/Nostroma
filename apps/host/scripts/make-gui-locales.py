@@ -55,6 +55,9 @@ add("The window did not minimize",
 add("The window did not change size",
     "窗口大小没有改变", "ウィンドウの大きさが変わりませんでした", "Die Fenstergröße hat sich nicht geändert", "El tamaño de la ventana no cambió",
     "Размер окна не изменился", "O tamanho da janela não mudou", "창 크기가 바뀌지 않았습니다", "La taille de la fenêtre n'a pas changé")
+# The restore dialog counts one file with a singular noun: "1 Datei", not "1 Dateien". The plural above stays for two or more.
+add("{0} file",
+    "{0} 个文件", "{0} ファイル", "{0} Datei", "{0} archivo", "{0} файл", "{0} arquivo", "파일 {0}개", "{0} fichier")
 here = Path(__file__).resolve().parent.parent / "src" / "locales"
 NBSP = " "
 

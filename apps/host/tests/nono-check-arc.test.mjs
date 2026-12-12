@@ -126,5 +126,7 @@ test('a check that failed turns the face to oops and leaves the arc down', () =>
 test('the chat feeds the arc from the last message, on both faces', () => {
   assert.match(chat, /import \{ Nono, type CueAction, checkSteps, writesFiles \} from '\.\.\/components\/Nono'/, 'the chat reads the rule');
   assert.match(chat, /const check = checkSteps\(session\?\.messages\.at\(-1\)\)/, 'from the step the conversation holds');
-  assert.equal((chat.match(/<Nono [^>]*check=\{check\}[^>]*\/>/g) ?? []).length, 2, 'both faces draw it');
+  assert.match(chat, /const face = <Nono [^>]*check=\{check\}/, 'the face carries the arc');
+  assert.equal((chat.match(/nonoCorner === 'top' \? face : null/g) ?? []).length, 2, 'the top corner in both branches');
+  assert.equal((chat.match(/nonoCorner === 'bottom' \? face : null/g) ?? []).length, 2, 'the bottom corner in both branches');
 });

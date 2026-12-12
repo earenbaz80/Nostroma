@@ -17,7 +17,8 @@ import { skillEdit } from './skill-edits.mjs';
 import { materializeSkills, skillSlug, writeCreatedSkill } from './skill-files.mjs';
 import { scanSkills } from './skills-catalog.mjs';
 import { addMemory, memoryList, removeMemory, updateMemory } from './memory.mjs';
-import { CHECKPOINT_KEEP, latestUndoCopy, listCheckpoints, restoreCheckpoint, restoreTurn, retentionForChat, turnForPoint, turnsFromMessages } from './checkpoints.mjs';
+import { CHECKPOINT_KEEP, UNDO_MAX_BYTES, UNDO_TOTAL_MAX_BYTES, latestUndoCopy, listCheckpoints, restoreCheckpoint, restoreTurn, retentionForChat, turnForPoint, turnsFromMessages } from './checkpoints.mjs';
+import { partialRestoreDetails, restoreReply, sendRestoreReply } from './checkpoint-route.mjs';
 import { systemFonts } from './fonts.mjs';
 import { tuningDir } from './platform-paths.mjs';
 import { createAgentBridge, plainTurnFailure } from './agent/agent-bridge.mjs';
@@ -247,6 +248,10 @@ async function pictureRefusal(connection, model) {
 }
 const agent = createAgentBridge({
   tools: () => agentTools.profileView(),
+  // The agent's own MCP server reads these on its next call: issues, a branch push
+  // with the saved token, and pull requests. The renderer never sees the token.
+  github: () => store.get().github ?? null,
+  workspaces: () => workspaces.map(w => ({ id: w.id, name: w.name, path: w.path, repo: w.repo ?? null })),
   skillsDir: () => AGENT_SKILLS,
   onGoal: (chatId, goal) => hub.send('goal', { chatId, goal }),
   // The person's Response settings (thinking budget, Expert sampling) reach the agent's model through this host's own forwarding endpoint.
@@ -344,7 +349,6 @@ const AGENT_SKILLS = join(store.DATA_DIR, 'agent', 'skills-live');
 const MEMORY_FILE = join(store.DATA_DIR, 'memory.json');
 const CHECKPOINTS_DIR = join(store.DATA_DIR, 'checkpoints');
 const AGENT_SESSIONS = join(store.DATA_DIR, 'agent', 'sessions.json');
-
 function skills() {
   return scanSkills({ createdDir: CREATED_SKILLS, workspaceDir: join(WORKSPACE, 'skills') })
     .map(s => ({ ...s, ...store.get().skillEdits?.[s.id] }));
@@ -1743,22 +1747,21 @@ async function api(req, res, path, method, url) {
         .map(point => ({ ...point, turn: turnForPoint(point.at, turns) }));
       const undo = latestUndoCopy({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId });
       const retention = retentionForChat({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId });
-      return json(res, 200, { checkpoints, undo, retention: { points: CHECKPOINT_KEEP, prunedAt: retention?.at ?? null } });
+      return json(res, 200, { checkpoints, undo, retention: { points: CHECKPOINT_KEEP, prunedAt: retention?.at ?? null }, undoLimit: UNDO_TOTAL_MAX_BYTES, undoFileLimit: UNDO_MAX_BYTES });
     } catch (e) { return error(res, 400, e.message); }
   }
   if (path === '/api/checkpoints/restore' && method === 'POST') {
     try {
       const body = await readBody(req);
-      const result = restoreCheckpoint({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId: String(body.chatId ?? ''), checkpointId: String(body.checkpointId ?? ''), files: Array.isArray(body.files) ? body.files : null });
-      return json(res, 200, result);
-    } catch (e) { return error(res, 400, e.message, typeof e?.backupId === 'string' ? { backupId: e.backupId } : {}); }
+      return sendRestoreReply(res, restoreReply({ body, restore: restoreCheckpoint, dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS }));
+    } catch (e) { return error(res, 400, e.message, partialRestoreDetails(e)); }
   }
   if (path === '/api/checkpoints/restore-turn' && method === 'POST') {
     try {
       const body = await readBody(req);
       const result = restoreTurn({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId: String(body.chatId ?? ''), checkpointIds: Array.isArray(body.checkpointIds) ? body.checkpointIds : [], files: Array.isArray(body.files) ? body.files : null });
       return json(res, 200, result);
-    } catch (e) { return error(res, 400, e.message, typeof e?.backupId === 'string' ? { backupId: e.backupId } : {}); }
+    } catch (e) { return error(res, 400, e.message, partialRestoreDetails(e)); }
   }
 
   /* The Workbench terminal: one real shell command at a time, only from this computer. */

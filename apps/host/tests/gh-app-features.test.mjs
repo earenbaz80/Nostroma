@@ -71,7 +71,8 @@ test('the readings strip lists only what this PC can read and the Settings has t
   const monitor = readFileSync(new URL('../src/screens/Monitor.tsx', import.meta.url), 'utf8');
   for (const label of ['Energy since start', 'Cost since start', 'GPU fan', 'GPU clock', 'CPU temperature', 'SSD temperature']) assert.ok(monitor.includes(`'${label}'`), label);
   assert.match(monitor, /\.filter\(\(line\): line is/);
-  assert.match(monitor, /readingsStrip\.length \? <section className="st-card monitor-readings"/, 'the whole strip is left out when no reading is available');
+  // The readings moved into Details > Model: an empty list draws no row, so nothing is shown when the PC gives no reading.
+  assert.match(monitor, /readingsStrip\.map\(item => <div key=\{item\.label\}>/, 'the strip lists only the readings this PC gave');
   assert.doesNotMatch(monitor, /lines=\{/, 'the Power card keeps its old height');
   const settings = readFileSync(new URL('../src/screens/Settings.tsx', import.meta.url), 'utf8');
   assert.match(settings, /label: 'Electricity price'/);

@@ -32,5 +32,16 @@
  "gh31": "Change currency",
  "gh32": "Automatic ({0})",
  "gh33": "Currency",
- "gh34": "less than {0}"
+ "gh34": "less than {0}",
+ "gh35": "Your repositories",
+ "gh36": "No repositories found.",
+ "gh37": "Create a repository for a project",
+ "gh38": "Repository name",
+ "gh39": "Private repository",
+ "gh40": "Create repository",
+ "gh41": "Nostroma starts Git and pushes the folder to GitHub. Check that the folder has no secrets first.",
+ "gh42": "Link a project to an existing repository",
+ "gh43": "Link repository",
+ "gh44": "The project is linked.",
+ "gh45": "Repository created and the project pushed."
 }

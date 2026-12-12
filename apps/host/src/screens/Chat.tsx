@@ -44,6 +44,7 @@ import { contextRecovery } from '../lib/context-recovery';
 import { useLiveStatus } from '../lib/live-status';
 import { ApprovalDock, SCOPE } from '../components/ApprovalCard';
 import { ReviewProposalCard, visibleProposals } from '../components/ReviewProposalCard';
+import { SEARCH_CHATS, SearchChatsCard, searchChatsData, searchChatsDataFromText } from '../components/SearchChatsCard';
 import { artifactFromUrl, type PreviewArtifact } from '../lib/artifacts';
 import { openExternal } from '../lib/open-external';
 import { busyPlan, parkedReady } from '../lib/while-busy';
@@ -62,12 +63,14 @@ import { getSlashCommands } from '../lib/commands';
 import { openTerminal, runInTerminal } from '../lib/workbench-bridge';
 import { useLocation } from '../lib/router';
 import { composerSends } from '../lib/shortcut-bindings';
+import { playRetroSound } from '../lib/retro-sound';
 import type { ChatMessage, Session, ToolCall } from '../lib/types';
 // The Time-skip panel and its progress card are only drawn in a chat that has a Time-skip run: their code loads then (and a few seconds after start, see main.tsx).
 const TimeSkipPanel = lazyScreen(() => import('../components/TimeSkipPanel'), (m) => m.TimeSkipPanel);
 const TimeSkipWorking = lazyScreen(() => import('../components/TimeSkipWorking'), (m) => m.TimeSkipWorking);
 export function ChatScreen() {
     const location = useLocation();
+    const focusMessage = location.query.get('message');
     const sessions = useStore((s) => s.sessions);
     const activeId = useStore((s) => s.activeSession);
     const library = useStore((s) => s.library);
@@ -523,6 +526,32 @@ export function ChatScreen() {
         // would fight the follow-the-stream effect above.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [session?.id]);
+    // A chat-search card links to one message: the chat opens, and that message comes into view (the card's own href has
+    // ?message=<id>). It happens once per link, so a reply that keeps growing does not pull the reader back to it.
+    const focusedSearchHit = useRef('');
+    useEffect(() => {
+        if (!focusMessage) { focusedSearchHit.current = ''; return undefined; }
+        if (!session)
+            return undefined;
+        const key = `${session.id}:${focusMessage}`;
+        if (focusedSearchHit.current === key)
+            return undefined;
+        const show = () => {
+            const target = scroller.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(focusMessage)}"]`);
+            if (!target)
+                return false;
+            pinned.current = false;
+            target.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+            target.classList.add('st-msg--search-hit');
+            window.setTimeout(() => target.classList.remove('st-msg--search-hit'), 1800);
+            focusedSearchHit.current = key;
+            return true;
+        };
+        if (show())
+            return undefined;
+        const retry = window.setTimeout(show, 120);
+        return () => window.clearTimeout(retry);
+    }, [focusMessage, session?.id, session?.messages.length]);
     // The box grows with the draft but never past 30% of the window, and scrolls inside after that, so Send and the toolbar stay on screen (QA F08).
     useEffect(() => {
         const fit = () => {
@@ -625,7 +654,7 @@ export function ChatScreen() {
                 return;
             }
             updateDraft('');
-            void queueMessage(session.id, out).then(ok => { if (ok) { clearQuotes(session.id); return; } if (!ok) { if (plan === 'goal') { clearQuotes(session.id); parkMessage(session.id, out); return; } updateDraft(text); pushToast('info', tr('The assistant is still answering'), tr('Send your message when it has finished.')); } }, e => { updateDraft(text); pushToast('error', tr('The message was not queued'), plainFailureText(e instanceof Error ? e.message : String(e)).message); });
+            void queueMessage(session.id, out).then(ok => { if (ok) { playRetroSound('send'); clearQuotes(session.id); return; } if (!ok) { if (plan === 'goal') { clearQuotes(session.id); parkMessage(session.id, out); return; } updateDraft(text); pushToast('info', tr('The assistant is still answering'), tr('Send your message when it has finished.')); } }, e => { updateDraft(text); pushToast('error', tr('The message was not queued'), plainFailureText(e instanceof Error ? e.message : String(e)).message); });
             return;
         }
         const timeSkip = timeSkipPrompt(text);
@@ -641,6 +670,7 @@ export function ChatScreen() {
         updateDraft('');
         if (session) clearQuotes(session.id);
         const outgoing = session ? quotedMessage(quotes, text) : text;
+        playRetroSound('send');
         void sendMessage(outgoingMessage(text, outgoing, session?.preferences?.mission === true));
     }
     function onComposerKey(_e: React.KeyboardEvent) { }
@@ -879,6 +909,7 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
                     setSlashOpen(false);
                     setSlashDismissed(true);
                     matches[cursor].run();
+                    playRetroSound('tap');
                     return;
                 }
             }
@@ -966,7 +997,7 @@ function MessageView({ message: m, isLast, onEditPrompt, onPreview, onClosePrevi
 
       {/* In a reply with activity lines the line is the one live cue for a running or finished tool (and the status line below says what it is doing now); the
           card stays only for what needs the person: a question waiting, a denied or failed call. A card that came and went above the text moved the whole reply. */}
-      {tr((m.tools ?? []).filter(t => !grouped || t.state === 'proposed' || t.state === 'denied' || t.state === 'error').map((t) => (<ToolCard key={t.id} tool={t}/>)))}
+      {tr((m.tools ?? []).filter(t => !t.proposal && (!grouped || t.state === 'proposed' || t.state === 'denied' || t.state === 'error' || (t.name === SEARCH_CHATS && t.state === 'done' && !!(searchChatsData(t.data) ?? searchChatsDataFromText(t.result))))).map((t) => (<ToolCard key={t.id} tool={t}/>)))}
 
       {tr(!(m.timeSkipId && timeSkipReal && !timeSkipDone) && (m.content || m.error || !m.streaming || !liveStatus || !!m.drafts?.length) ? <div className="st-bubble">
         {tr(planCard ? <PlanCard chatId={activeSession} planId={m.planId!}/> : null)}
@@ -1030,6 +1061,9 @@ function MessageMenu({ label, children }: {
 function ToolCard({ tool: t }: {
     tool: ToolCall;
 }) {
+    const search = t.name === SEARCH_CHATS && t.state === 'done' ? searchChatsData(t.data) ?? searchChatsDataFromText(t.result) : null;
+    if (search)
+        return <SearchChatsCard data={search} fallbackQuery={String(t.args.query ?? '')}/>;
     const scope = SCOPE[t.scope];
     const pending = t.state === 'proposed';
     if (!pending && t.state !== 'running')

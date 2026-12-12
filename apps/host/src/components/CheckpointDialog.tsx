@@ -15,6 +15,8 @@ interface RestoreFile {
     name: string;
     existed: boolean;
     size: number | null;
+    /** False when this copy has no saved file, so it cannot be put back or undone. */
+    undoable?: boolean;
 }
 
 interface RestorePoint {
@@ -22,6 +24,8 @@ interface RestorePoint {
     at: string | null;
     turn: Turn | null;
     files: RestoreFile[];
+    /** True when at least one file has no saved copy, or its saved copy is missing or the wrong size. */
+    incomplete?: boolean;
 }
 
 interface RestoreTarget {
@@ -31,6 +35,7 @@ interface RestoreTarget {
     at: string | null;
     title?: string;
     files: RestoreFile[];
+    incomplete?: boolean;
 }
 
 interface TurnGroup {
@@ -57,6 +62,78 @@ const when = (at: string | null) => {
         return at;
     }
 };
+
+/** One file gets the singular noun: German shows "1 Datei", not "1 Dateien". */
+const fileCount = (count: number) => count === 1 ? tr('{0} file', [count]) : tr('{0} files', [count]);
+
+/** A whole number of megabytes, for the fixed undo-copy limits shown in the dialog. */
+const sizeText = (bytes: number) => `${Math.round(bytes / (1024 * 1024))} MB`;
+
+/** The API says when a point is incomplete; older responses fall back to the per-file marks. */
+const isIncomplete = (point: RestorePoint) => point.incomplete ?? point.files.some(file => file.undoable === false);
+
+const TARGET = {
+    point: {
+        title: 'Restore files',
+        action: 'Restore files',
+        done: 'Files restored',
+        note: 'The files that are there now are saved first, so you can undo.',
+    },
+    turn: {
+        title: 'Undo this turn',
+        action: 'Undo turn',
+        done: 'Turn undone',
+        note: 'Every file this turn changed goes back to how it was before the turn. The current files are saved first, so you can undo.',
+    },
+    undo: {
+        title: 'Undo this restore',
+        action: 'Undo restore',
+        done: 'Restore undone',
+        note: 'The files in this undo copy go back to how they were before the restore.',
+    },
+} as const;
+
+/** The files the undo copy lists but did not save: the person must see them here, not only in a notice. */
+function NotCopied({ files }: { files: RestoreFile[] }) {
+    const skipped = files.filter(file => file.undoable === false);
+    if (!skipped.length)
+        return null;
+    return <p className="small restore-turn__note">
+      <strong>{tr('Not copied for undo')}:</strong> {skipped.map(file => file.name).join(', ')}
+    </p>;
+}
+
+/** Files a point or turn lists but did not save: name every one that cannot go back. */
+function MissingFiles({ files }: { files: RestoreFile[] }) {
+    const missing = files.filter(file => file.undoable === false);
+    if (!missing.length)
+        return null;
+    return <div className="restore-missing small">
+      <p><strong>{tr('Some files were not saved.')}</strong></p>
+      <p>{tr('These files cannot be put back:')}</p>
+      <ul>{missing.map((file, index) => <li key={`${file.path}-${index}`} className="mono" title={file.path}>{file.path}</li>)}</ul>
+    </div>;
+}
+
+function RestoreRow({ at, files, icon, action, disabled, incomplete, onAction }: {
+    at: string | null;
+    files: RestoreFile[];
+    icon: 'clock' | 'refresh';
+    action: string;
+    disabled: boolean;
+    incomplete?: boolean;
+    onAction: () => void;
+}) {
+    const names = files.slice(0, 4).map(file => file.name).join(', ');
+    return <article className="skill-row">
+      <span className="skill-symbol"><Icon name={icon} size={icon === 'refresh' ? 20 : 22}/></span>
+      <div className="skill-copy">
+        <p><strong>{when(at)}</strong></p>
+        <p className="small muted">{fileCount(files.length)} · {names}{files.length > 4 ? '…' : ''}{incomplete ? <> · <span className="restore-turn__partial">{tr('Incomplete')}</span></> : null}</p>
+      </div>
+      <div className="skill-row-actions"><Btn size="sm" disabled={disabled} onClick={onAction}>{action}</Btn></div>
+    </article>;
+}
 
 /** One group for each person's message. A point made before the first message (an old chat) keeps its own group. */
 function groupsOf(points: RestorePoint[], prunedAt: string | null): TurnGroup[] {
@@ -106,21 +183,25 @@ export function CheckpointDialog({ open, chatId, onClose }: { open: boolean; cha
     const [undoCopy, setUndoCopy] = useState<RestorePoint | null>(null);
     const [retention, setRetention] = useState<number | null>(null);
     const [prunedAt, setPrunedAt] = useState<string | null>(null);
+    const [undoLimit, setUndoLimit] = useState<number | null>(null);
+    const [undoFileLimit, setUndoFileLimit] = useState<number | null>(null);
     const [preview, setPreview] = useState<RestoreTarget | null>(null);
-    const [picked, setPicked] = useState<Set<string>>(() => new Set());
-    const [busy, setBusy] = useState('');
+    const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [partialUndo, setPartialUndo] = useState<string | null>(null);
+    const [partialFiles, setPartialFiles] = useState<string[]>([]);
 
     const load = (quiet = false) => {
         if (!quiet)
             setError('');
-        return api.get<{ checkpoints: RestorePoint[]; undo?: RestorePoint | null; retention?: { points?: number; prunedAt?: string | null } }>(`/api/checkpoints?chatId=${encodeURIComponent(chatId)}`)
+        return api.get<{ checkpoints: RestorePoint[]; undo?: RestorePoint | null; retention?: { points?: number; prunedAt?: string | null }; undoLimit?: number; undoFileLimit?: number }>(`/api/checkpoints?chatId=${encodeURIComponent(chatId)}`)
             .then(r => {
                 setItems(r.checkpoints);
                 setUndoCopy(r.undo ?? null);
                 setRetention(Number(r.retention?.points) || null);
                 setPrunedAt(typeof r.retention?.prunedAt === 'string' ? r.retention.prunedAt : null);
+                setUndoLimit(Number(r.undoLimit) || null);
+                setUndoFileLimit(Number(r.undoFileLimit) || null);
             }, e => {
                 if (!quiet)
                     setError(e instanceof Error ? e.message : String(e));
@@ -134,99 +215,82 @@ export function CheckpointDialog({ open, chatId, onClose }: { open: boolean; cha
         setUndoCopy(null);
         setRetention(null);
         setPrunedAt(null);
+        setUndoLimit(null);
+        setUndoFileLimit(null);
         setPreview(null);
-        setPicked(new Set());
-        setBusy('');
+        setBusy(false);
         setError('');
         setPartialUndo(null);
+        setPartialFiles([]);
         void load();
     }, [open, chatId]);
 
-    function review(point: RestorePoint) {
+    function review(point: RestorePoint, kind: 'point' | 'undo' = 'point') {
         setError('');
         setPartialUndo(null);
-        setPreview({ kind: 'point', checkpointId: point.id, at: point.at, files: point.files });
-        setPicked(new Set(point.files.map(file => file.path)));
+        setPartialFiles([]);
+        setPreview({ kind, checkpointId: point.id, at: point.at, files: point.files, incomplete: kind === 'point' ? isIncomplete(point) : undefined });
     }
 
     function undoTurn(group: TurnGroup) {
         const files = filesOfTurn(group);
         setError('');
         setPartialUndo(null);
+        setPartialFiles([]);
         setPreview({
             kind: 'turn',
             checkpointIds: group.points.map(point => point.id),
             at: group.at,
             title: group.turn?.title || tr('Earlier changes'),
             files,
-        });
-        setPicked(new Set(files.map(file => file.path)));
-    }
-
-    function reviewUndo(copy: RestorePoint) {
-        setError('');
-        setPartialUndo(null);
-        setPreview({ kind: 'undo', checkpointId: copy.id, at: copy.at, files: copy.files });
-        setPicked(new Set(copy.files.map(file => file.path)));
-    }
-
-    function toggle(path: string, checked: boolean) {
-        setPicked(current => {
-            const next = new Set(current);
-            if (checked)
-                next.add(path);
-            else
-                next.delete(path);
-            return next;
+            incomplete: group.points.some(isIncomplete),
         });
     }
 
     async function restore() {
-        if (!preview || !picked.size)
+        if (!preview || !preview.files.some(file => file.undoable !== false))
             return;
-        setBusy(preview.kind === 'turn' ? 'turn' : preview.checkpointId ?? 'point');
+        setBusy(true);
         setError('');
         setPartialUndo(null);
         try {
             const result = preview.kind === 'turn'
-                ? await api.post<RestoreResult>('/api/checkpoints/restore-turn', { chatId, checkpointIds: preview.checkpointIds, files: [...picked] })
-                : await api.post<RestoreResult>('/api/checkpoints/restore', { chatId, checkpointId: preview.checkpointId, files: [...picked] });
-            pushToast('success', tr(preview.kind === 'turn' ? 'Turn undone' : preview.kind === 'undo' ? 'Restore undone' : 'Files restored'), tr('{0} put back, {1} removed.', [result.restored, result.removed]), result.backupId
+                ? await api.post<RestoreResult>('/api/checkpoints/restore-turn', { chatId, checkpointIds: preview.checkpointIds })
+                : await api.post<RestoreResult>('/api/checkpoints/restore', { chatId, checkpointId: preview.checkpointId });
+            pushToast('success', tr(TARGET[preview.kind].done), tr('{0} put back, {1} removed.', [result.restored, result.removed]), result.backupId
                 ? { label: tr('Undo'), run: () => void undo(result.backupId!) }
                 : undefined);
             setPreview(null);
-            setPicked(new Set());
             // The success notice carries Undo, and a dialog over it would take the click. Close the dialog so the person can use it.
             onClose();
             await load();
         }
         catch (e) {
             const body = e instanceof ApiError && e.body && typeof e.body === 'object'
-                ? e.body as { backupId?: unknown }
+                ? e.body as { backupId?: unknown; files?: unknown }
                 : null;
             setPartialUndo(typeof body?.backupId === 'string' ? body.backupId : null);
+            setPartialFiles(Array.isArray(body?.files) ? body.files.filter((file): file is string => typeof file === 'string') : []);
             setError(e instanceof Error ? e.message : String(e));
             // A failed turn can have changed some files. Go back to the list and reload, so the copy made before the
             // restore appears as an Undo card even when the error notice is missed.
             setPreview(null);
-            setPicked(new Set());
             void load(true);
         }
         finally {
-            setBusy('');
+            setBusy(false);
         }
     }
 
     /** Put back the copy made before a restore, or before a failed restore. The server then removes the copy. */
     async function undo(backupId: string) {
-        setBusy(backupId);
+        setBusy(true);
         setError('');
         setPartialUndo(null);
         try {
             const result = await api.post<RestoreResult>('/api/checkpoints/restore', { chatId, checkpointId: backupId });
             pushToast('success', tr('Restore undone'), tr('{0} put back, {1} removed.', [result.restored, result.removed]));
             setPreview(null);
-            setPicked(new Set());
             await load();
         }
         catch (e) {
@@ -240,7 +304,7 @@ export function CheckpointDialog({ open, chatId, onClose }: { open: boolean; cha
                 pushToast('error', tr('Could not undo the restore'), message);
         }
         finally {
-            setBusy('');
+            setBusy(false);
         }
     }
 
@@ -249,32 +313,42 @@ export function CheckpointDialog({ open, chatId, onClose }: { open: boolean; cha
             return;
         if (preview) {
             setPreview(null);
-            setPicked(new Set());
             setError('');
             setPartialUndo(null);
+            setPartialFiles([]);
             void load();
             return;
         }
         onClose();
     };
 
-    const allPicked = !!preview && preview.files.length > 0 && picked.size === preview.files.length;
+    const canRestore = !!preview && preview.files.some(file => file.undoable !== false);
     const groups = items ? groupsOf(items, prunedAt) : [];
+    const target = preview ? TARGET[preview.kind] : TARGET.point;
+    const limitNote = undoLimit && undoFileLimit
+        ? tr('An undo copy can use up to {0}. A single file over {1} is not copied.', [sizeText(undoLimit), sizeText(undoFileLimit)])
+        : '';
 
     return <Dialog
       open={open}
-      title={tr(preview ? (preview.kind === 'turn' ? 'Undo this turn' : preview.kind === 'undo' ? 'Undo this restore' : 'Choose the files to put back') : 'Restore files')}
+      title={tr(preview ? target.title : 'Restore files')}
       onClose={close}
       actions={preview
-        ? <><Btn disabled={!!busy} onClick={close}>{tr('Back')}</Btn><Btn variant="primary" disabled={!!busy || !picked.size} onClick={() => void restore()}>{tr(busy ? 'Restoring…' : preview.kind === 'turn' ? 'Undo turn' : preview.kind === 'undo' ? 'Undo restore' : 'Restore selected')}</Btn></>
+        ? <><Btn disabled={busy} onClick={close}>{tr('Back')}</Btn><Btn variant="primary" disabled={busy || !canRestore} onClick={() => void restore()}>{tr(busy ? 'Restoring…' : target.action)}</Btn></>
         : <Btn onClick={onClose}>{tr('Close')}</Btn>}
     >
       {tr(error ? <ErrorNotice message={error}
         action={tr(partialUndo ? 'Undo changed files' : 'Retry')}
         onRetry={partialUndo ? () => void undo(partialUndo) : () => preview ? void restore() : void load()}
-      /> : null)}
+      >
+        {partialFiles.length ? <div className="restore-partial-files">
+          <p className="small"><strong>{tr('Files changed before the failure')}</strong></p>
+          <ul className="small">{partialFiles.map(file => <li key={file} className="mono">{file}</li>)}</ul>
+        </div> : null}
+      </ErrorNotice> : null)}
       {!preview ? <>
         <p className="small muted">{tr('The assistant copies a file before it changes it. Choose a point to put the files back.')}</p>
+        {limitNote ? <p className="small muted restore-limit">{limitNote}</p> : null}
         {items === null && !error ? <p className="small muted">{tr('Looking for restore points…')}</p> : null}
         {items?.length === 0 && !undoCopy ? <Empty icon="clock" title={tr('No restore points yet')} body={tr('The assistant makes one before it changes a file.')}/> : null}
         {items?.length || undoCopy ? <>
@@ -286,14 +360,7 @@ export function CheckpointDialog({ open, chatId, onClose }: { open: boolean; cha
                   <p className="small muted">{tr('Undo the last restore to put the files it replaced back.')}</p>
                 </div>
               </div>
-              <div className="stack"><article className="skill-row">
-                <span className="skill-symbol"><Icon name="refresh" size={20}/></span>
-                <div className="skill-copy">
-                  <p><strong>{when(undoCopy.at)}</strong></p>
-                  <p className="small muted">{tr('{0} files', [undoCopy.files.length])} · {undoCopy.files.map(file => file.name).slice(0, 4).join(', ')}{undoCopy.files.length > 4 ? '…' : ''}</p>
-                </div>
-                <div className="skill-row-actions"><Btn size="sm" disabled={!!busy} onClick={() => reviewUndo(undoCopy)}>{tr('Undo')}</Btn></div>
-              </article></div>
+              <div className="stack"><RestoreRow at={undoCopy.at} files={undoCopy.files} icon="refresh" action={tr('Undo')} disabled={busy} onAction={() => review(undoCopy, 'undo')}/><NotCopied files={undoCopy.files}/></div>
             </section> : null}
             {groups.map(group => <section className="restore-turn" key={group.key}>
             <div className="restore-turn__head">
@@ -301,39 +368,33 @@ export function CheckpointDialog({ open, chatId, onClose }: { open: boolean; cha
                 <p className="restore-turn__title" title={group.turn?.title}>{group.turn?.title || tr('Earlier changes')}</p>
                 <p className="small muted">{when(group.at)} · {group.points.length === 1 ? tr('1 restore point') : tr('{0} restore points', [group.points.length])}{group.incomplete ? <> · <span className="restore-turn__partial">{tr('Incomplete turn')}</span></> : null}</p>
               </div>
-              {group.turn && !group.incomplete ? <Btn size="sm" disabled={!!busy} onClick={() => undoTurn(group)}>{tr('Undo turn')}</Btn> : null}
+              {group.turn && !group.incomplete ? <Btn size="sm" disabled={busy} onClick={() => undoTurn(group)}>{tr('Undo turn')}</Btn> : null}
             </div>
             {group.incomplete ? <p className="small muted restore-turn__note">{tr('Some restore points from this turn were deleted. Undo the remaining points one by one.')}</p> : null}
-            <div className="stack">{group.points.map(point => <article className="skill-row" key={point.id}>
-              <span className="skill-symbol"><Icon name="clock" size={22}/></span>
-              <div className="skill-copy">
-                <p><strong>{when(point.at)}</strong></p>
-                <p className="small muted">{tr('{0} files', [point.files.length])} · {point.files.map(file => file.name).slice(0, 4).join(', ')}{point.files.length > 4 ? '…' : ''}</p>
-              </div>
-              <div className="skill-row-actions"><Btn size="sm" disabled={!!busy} onClick={() => review(point)}>{tr('Review')}</Btn></div>
-            </article>)}</div>
+            <div className="stack">{group.points.map(point => <div className="restore-point" key={point.id}>
+              <RestoreRow at={point.at} files={point.files} icon="clock" action={tr('Review')} disabled={busy} incomplete={isIncomplete(point)} onAction={() => review(point)}/>
+              <MissingFiles files={point.files}/>
+            </div>)}</div>
           </section>)}
           </div>
           {retention ? <p className="small muted restore-retention">{tr('Nostroma keeps up to {0} restore points. A turn with deleted points is marked incomplete.', [retention])}</p> : null}
         </> : null}
       </> : <>
-        {preview.kind === 'turn'
-            ? <p className="small muted"><strong>{preview.title || tr('Earlier changes')}</strong> · {when(preview.at)} · {tr('{0} files', [preview.files.length])}</p>
-            : <p className="small muted"><strong>{when(preview.at)}</strong> · {tr('{0} files', [preview.files.length])}</p>}
-        <p className="small muted">{tr(preview.kind === 'turn'
-            ? 'Every file this turn changed goes back to how it was before the turn. The current files are saved first, so you can undo.'
-            : preview.kind === 'undo'
-                ? 'The files in this undo copy go back to how they were before the restore.'
-                : 'The files that are there now are saved first, so you can undo.')}</p>
-        <label className="row small restore-all"><input type="checkbox" disabled={preview.kind === 'undo'} checked={allPicked} onChange={e => setPicked(e.target.checked ? new Set(preview.files.map(file => file.path)) : new Set())}/>{tr('Select all')}</label>
-        <div className="restore-list">{preview.files.map(file => <label className={`restore-file${file.existed ? '' : ' restore-file--remove'}`} key={file.path}>
-          <input type="checkbox" disabled={preview.kind === 'undo'} checked={picked.has(file.path)} onChange={e => toggle(file.path, e.target.checked)}/>
-          <span className="restore-file__copy">
-            <span className="restore-file__name">{file.name}</span>
-            <span className="restore-file__path" title={file.path}>{file.path}</span>
-          </span>
-          <span className="restore-file__action">{tr(file.existed ? 'Will put back' : 'Will remove')}</span>
-        </label>)}</div>
+        <p className="small muted"><strong>{preview.kind === 'turn' ? preview.title || tr('Earlier changes') : when(preview.at)}</strong>{preview.kind === 'turn' ? ` · ${when(preview.at)}` : null} · {fileCount(preview.files.length)}{preview.incomplete ? <> · <span className="restore-turn__partial">{tr('Incomplete')}</span></> : null}</p>
+        <p className="small muted">{tr(target.note)}</p>
+        {limitNote ? <p className="small muted restore-limit">{limitNote}</p> : null}
+        {preview.kind === 'undo' ? <NotCopied files={preview.files}/> : <MissingFiles files={preview.files}/>}
+        <div className="restore-list">{preview.files.map(file => {
+          const undoable = file.undoable !== false;
+          return <div className={`restore-file${file.existed ? '' : ' restore-file--remove'}`} key={file.path}>
+            <span className="restore-file__mark" aria-hidden="true">{undoable ? <Icon name="check" size={14}/> : null}</span>
+            <span className="restore-file__copy">
+              <span className="restore-file__name">{file.name}</span>
+              <span className="restore-file__path" title={file.path}>{file.path}</span>
+            </span>
+            <span className="restore-file__action">{tr(!undoable ? 'Cannot undo' : file.existed ? 'Will put back' : 'Will remove')}</span>
+          </div>;
+        })}</div>
       </>}
     </Dialog>;
 }

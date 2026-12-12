@@ -7,6 +7,7 @@ import { createServer } from 'node:net';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { UNDO_MAX_BYTES, UNDO_TOTAL_MAX_BYTES } from '../server/checkpoints.mjs';
 
 const CHAT = 'chat-http';
 const SESSION = 'sess-http';
@@ -145,6 +146,8 @@ test('GET /api/checkpoints groups points by turn and reports retention', { timeo
     const response = await fetch(`${base}/api/checkpoints?chatId=${CHAT}`);
     assert.equal(response.status, 200);
     const body = await response.json();
+    assert.equal(body.undoLimit, UNDO_TOTAL_MAX_BYTES, 'the dialog receives the total undo-copy limit');
+    assert.equal(body.undoFileLimit, UNDO_MAX_BYTES, 'the dialog receives the per-file undo limit');
     assert.equal(body.checkpoints.length, 4);
     const byId = Object.fromEntries(body.checkpoints.map(entry => [entry.id, entry]));
     assert.equal(byId.p0.turn, null, 'a point before the first message has no turn');
@@ -153,6 +156,36 @@ test('GET /api/checkpoints groups points by turn and reports retention', { timeo
     assert.equal(byId.p3.turn?.id, 'u2');
     assert.deepEqual(body.checkpoints.filter(entry => entry.turn?.id === 'u1').map(entry => entry.id).sort(), ['p1', 'p2'], 'the two points of one turn share its id');
     assert.deepEqual(body.retention, { points: 12, prunedAt: '2026-12-11T10:00:30.000Z' });
+});
+
+test('POST /api/checkpoints/restore names the files changed before a partial failure and keeps its undo copy', { timeout: 60000 }, async t => {
+    const messages = [{ id: 'u1', role: 'user', content: 'Change both files', at: '2026-12-11T10:00:00.000Z' }];
+    const { base, home } = await startHost(t, home => {
+        const changed = join(home, 'work', 'changed.txt');
+        const nested = join(home, 'work', 'blocked', 'child.txt');
+        return {
+            messages,
+            points: [{
+                id: 'p1',
+                at: '2026-12-11T10:00:01.000Z',
+                files: [
+                    { path: changed, existed: true, size: 6, bytes: 6, stored: 'blob-0', blob: 'before' },
+                    { path: nested, existed: true, size: 13, bytes: 13, stored: 'blob-1', blob: 'nested before' },
+                ],
+            }],
+        };
+    });
+    const changed = join(home, 'work', 'changed.txt');
+    writeFileSync(changed, 'after');
+    writeFileSync(join(home, 'work', 'blocked'), 'not a folder');
+    const response = await post(base, '/api/checkpoints/restore', { chatId: CHAT, checkpointId: 'p1' });
+    assert.equal(response.status, 400);
+    const failure = await response.json();
+    assert.ok(failure.backupId, 'the failed restore returns its undo copy id');
+    assert.deepEqual(failure.files, [changed], 'the error names the file changed before the failure');
+    assert.equal(readFileSync(changed, 'utf8'), 'before');
+    const list = await (await fetch(`${base}/api/checkpoints?chatId=${CHAT}`)).json();
+    assert.equal(list.undo?.id, failure.backupId, 'the undo copy is listed for the dialog after the failure');
 });
 
 test('POST /api/checkpoints/restore-turn restores a turn and returns its undo copy', { timeout: 60000 }, async t => {

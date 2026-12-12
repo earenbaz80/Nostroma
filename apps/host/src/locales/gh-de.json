@@ -32,5 +32,16 @@
  "gh31": "Währung ändern",
  "gh32": "Automatisch ({0})",
  "gh33": "Währung",
- "gh34": "weniger als {0}"
+ "gh34": "weniger als {0}",
+ "gh35": "Deine Repositorys",
+ "gh36": "Keine Repositorys gefunden.",
+ "gh37": "Ein Repository für ein Projekt erstellen",
+ "gh38": "Repository-Name",
+ "gh39": "Privates Repository",
+ "gh40": "Repository erstellen",
+ "gh41": "Nostroma startet Git und überträgt den Ordner zu GitHub. Prüfe vorher, ob der Ordner Geheimnisse enthält.",
+ "gh42": "Ein Projekt mit einem vorhandenen Repository verknüpfen",
+ "gh43": "Repository verknüpfen",
+ "gh44": "Das Projekt ist verknüpft.",
+ "gh45": "Repository erstellt und Projekt übertragen."
 }

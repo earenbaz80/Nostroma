@@ -25,7 +25,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSy
 import { dirname, join, resolve } from 'node:path';
 import { createGitSpecs } from '../git-commands.mjs';
 import { shellDeleteTargets } from '../../shell-deletes.mjs';
-import { pruneCheckpoints } from '../../checkpoints.mjs';
+import { CHECKPOINT_MAX_BYTES, CHECKPOINT_MAX_TOTAL_BYTES, pruneCheckpoints } from '../../checkpoints.mjs';
 
 export const name = 'nostroma-gate';
 export const inject = ['approval', 'permissionPresets', 'sessions', 'tools'];
@@ -488,9 +488,7 @@ export function apply(ctx, config = {}) {
   const web = config.web ?? {};
   /** Where a file is copied before a write or an edit. The shared prune keeps the newest points. */
   const checkpoints = config.checkpoints ?? null;
-  const CHECKPOINT_MAX_BYTES = 8 * 1024 * 1024;
   const CHECKPOINT_MAX_FILES = 2000;
-  const CHECKPOINT_MAX_TOTAL = 64 * 1024 * 1024;
   /**
    * Copy the files a write, edit or shell command is about to change, before it runs. A new file is recorded as absent,
    * so a restore removes it. A file too large to copy is recorded without a copy and is left out of a restore. The
@@ -540,7 +538,7 @@ export function apply(ctx, config = {}) {
         }
         if (stat.isSymbolicLink()) return;
         if (stat.isFile()) {
-          if (stat.size > CHECKPOINT_MAX_BYTES || budget.bytes + stat.size > CHECKPOINT_MAX_TOTAL || files.length >= CHECKPOINT_MAX_FILES) {
+          if (stat.size > CHECKPOINT_MAX_BYTES || budget.bytes + stat.size > CHECKPOINT_MAX_TOTAL_BYTES || files.length >= CHECKPOINT_MAX_FILES) {
             files.push({ path: absolute, existed: true, size: stat.size, bytes: 0, skipped: 'too large' });
             return;
           }

@@ -3827,6 +3827,8 @@
   "s9499": "El mismo modelo puede responder a varios chats a la vez.",
   "s9500": "El Workbench sigue abierto mientras el chat trabaja, así ves cambiar la página.",
   "s9501": "La terminal del Workbench empieza en la carpeta del proyecto.",
+  "s9502": "Sonidos retro",
+  "s9503": "Sonidos retro breves para clics, menús, acciones y las expresiones de Nono. Están apagados hasta que los actives.",
   "s9504": "Revisar al final de cada turno",
   "s9505": "Al terminar una respuesta, el asistente revisa si algo vale la pena guardar. Puede proponer una memoria o una habilidad; no se guarda nada hasta que pulses Guardar.",
   "s9506": "Guardado",
@@ -3851,5 +3853,16 @@
   "s9525": "Deshacer una restauración",
   "s9526": "Deshacer la última restauración para recuperar los archivos que reemplazó.",
   "s9527": "Deshacer esta restauración",
-  "s9528": "Deshacer restauración"
+  "s9528": "Deshacer restauración",
+  "s9529": "Una copia para deshacer puede usar hasta {0}. Un archivo de más de {1} no se copia.",
+  "s9530": "No se guardaron todos los archivos.",
+  "s9531": "Estos archivos no se podrán poner de vuelta:",
+  "s9532": "Un punto de restauración puede incluir un archivo que no se guardó. El diálogo indica qué archivos no se podrán poner de vuelta; los demás sí vuelven. El punto se marca como incompleto.",
+  "s9533": "Incompleto",
+  "s9534": "No se puede deshacer",
+  "s9535": "Salud del sistema",
+  "s9536": "Primer token",
+  "s9537": "Tokens generados",
+  "s9538": "Caché",
+  "s9539": "Backend"
 }
