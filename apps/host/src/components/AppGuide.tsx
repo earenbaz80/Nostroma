@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Icon } from './ui';
 import { currentLanguage, tr } from '../lib/i18n';
-import { GUIDE_ES } from './AppGuide.es';
+import { GUIDE_TRANSLATIONS } from './AppGuide.i18n';
 
 /**
  * The app's own manual, opened from Settings.
@@ -204,13 +204,15 @@ export function AppGuideContent({ embedded = false }: { embedded?: boolean } = {
     fold(id, false);
     requestAnimationFrame(() => document.getElementById(`guide-${id}`)?.scrollIntoView({ block: 'start' }));
   };
-  /* The guide's long rows are not interface strings, so Spanish carries its own
-     copy. Search still keeps the English source and the words on screen. */
-  const guideText = (source: string, spanish?: string) => currentLanguage() === 'es' && spanish ? spanish : tr(source);
+  /* The guide's long rows are not interface strings, so each translated guide
+     carries its own copy. Search still keeps the English source and the words
+     on screen. */
+  const guide = GUIDE_TRANSLATIONS[currentLanguage()];
+  const guideText = (source: string, translated?: string) => translated || tr(source);
   const matches = (section: GuideSection, item: GuideItem) => {
     if (!q) return true;
-    const spanish = GUIDE_ES[section.id]?.items[item.name];
-    return `${item.name} ${item.text} ${spanish?.name ?? ''} ${spanish?.text ?? ''} ${tr(item.name)} ${tr(item.text)}`.toLowerCase().includes(q);
+    const translated = guide?.[section.id]?.items[item.name];
+    return `${item.name} ${item.text} ${translated?.name ?? ''} ${translated?.text ?? ''} ${tr(item.name)} ${tr(item.text)}`.toLowerCase().includes(q);
   };
   const sections = GUIDE
     .map(section => ({ ...section, items: section.items.filter(item => matches(section, item)) }))
@@ -225,7 +227,7 @@ export function AppGuideContent({ embedded = false }: { embedded?: boolean } = {
           ? <p className="xs muted" role="status">{tr(count === 1 ? '{0} entry matches.' : '{0} entries match.', [count])}</p>
             : <div className="appguide__indexrow">
                 <nav className="appguide__index" aria-label={tr("Guide sections")}>{GUIDE.map(section =>
-                  <button key={section.id} type="button" className="st-btn st-btn--ghost st-btn--sm" onClick={() => goTo(section.id)}>{guideText(section.title, GUIDE_ES[section.id]?.title)}</button>)}</nav>
+                  <button key={section.id} type="button" className="st-btn st-btn--ghost st-btn--sm" onClick={() => goTo(section.id)}>{guideText(section.title, guide?.[section.id]?.title)}</button>)}</nav>
                 <button type="button" className="st-btn st-btn--ghost st-btn--sm appguide__toggle-all" onClick={() => foldAll(!allFolded)}>{tr(allFolded ? "Expand all" : "Collapse all")}</button>
               </div>}
       </div>
@@ -235,17 +237,17 @@ export function AppGuideContent({ embedded = false }: { embedded?: boolean } = {
           <details className="st-collapse appguide__fold" open={q ? true : !folded[section.id]}
             onToggle={event => { if (!q) fold(section.id, !event.currentTarget.open); }}>
             <summary className="appguide__summary" onClick={event => { if (q) event.preventDefault(); }}>
-              <span className="h3">{guideText(section.title, GUIDE_ES[section.id]?.title)}</span>
+              <span className="h3">{guideText(section.title, guide?.[section.id]?.title)}</span>
               <Icon name="chevron" size={14} className="st-chev" />
             </summary>
             <div className="st-collapse__body">
-              {section.intro ? <p className="small muted appguide__intro">{guideText(section.intro, GUIDE_ES[section.id]?.intro)}</p> : null}
+              {section.intro ? <p className="small muted appguide__intro">{guideText(section.intro, guide?.[section.id]?.intro)}</p> : null}
               <div className="st-card st-card--flush appguide__items">
                 {section.items.map(item => {
-                  const spanish = GUIDE_ES[section.id]?.items[item.name];
+                  const translated = guide?.[section.id]?.items[item.name];
                   return <div className="appguide__item" key={item.name}>
-                    <strong>{guideText(item.name, spanish?.name)}</strong>
-                    <span>{guideText(item.text, spanish?.text)}</span>
+                    <strong>{guideText(item.name, translated?.name)}</strong>
+                    <span>{guideText(item.text, translated?.text)}</span>
                   </div>;
                 })}
               </div>

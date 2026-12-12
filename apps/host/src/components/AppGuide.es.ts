@@ -1,16 +1,11 @@
 /**
- * The App guide in Spanish. It lives beside the guide because those long rows
- * are not interface strings: no English catalogue gives them an id. The keys
- * match the English section ids and item names; the audit and the type check
- * catch a row that loses its translation.
+ * The App guide in Spanish. It lives beside the guide because most long rows
+ * are not interface strings: the English catalogue has no id for them. The keys
+ * match the English section ids and item names.
  */
-export type GuideEsSection = {
-  title: string;
-  intro: string;
-  items: Record<string, { name: string; text: string }>;
-};
+import type { GuideTranslation } from './AppGuide.types';
 
-export const GUIDE_ES: Record<string, GuideEsSection> = {
+export const GUIDE_ES: GuideTranslation = {
   around: {
     title: 'Cómo moverte',
     intro: 'El marco que comparten todas las pantallas.',
@@ -433,7 +428,7 @@ export const GUIDE_ES: Record<string, GuideEsSection> = {
       },
       'Appearance: Reset': {
         name: 'Apariencia: Restablecer',
-        text: 'Restablecer los valores predeterminados de una sección devuelve sus campos a los valores de fábrica. Restablecer todos los ajustes hace lo mismo con Apariencia, Lectura y concentración y General; la confirmación indica qué no toca: los chats, los modelos y las claves de API se quedan.',
+        text: 'Restablecer valores predeterminados dentro de una sección devuelve los campos de esa sección a sus valores de fábrica. Restablecer todos los ajustes hace lo mismo con Apariencia, Lectura y concentración, y General; la confirmación indica qué no cambia: los chats, los modelos y las claves de API se mantienen.',
       },
       'Models provider': {
         name: 'Proveedor de modelos',
