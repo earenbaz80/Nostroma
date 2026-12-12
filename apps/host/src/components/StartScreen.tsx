@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { tr } from '../lib/i18n';
-import { Icon } from './ui';
+import { modelFamilyIcon } from '../lib/model-icons';
+import { Btn, Icon } from './ui';
 import { addWorkspaceAndActivate, go, liveChatIds, pickWorkspace, selectSession, turnStartedAt, useStore } from '../lib/store';
 import { useNative } from '../lib/native';
 import { recentChats, recentChatDescription } from '../lib/recent-chats';
@@ -33,22 +34,24 @@ export function StartScreen({ onAsk, onMission }: { onAsk: () => void; onMission
   const nativeCurrent = native?.instances.find(i => i.id === native.defaultId);
   /* A dash instead of "no model loaded" in three wrapped lines: the engine gauge
      and the header already say there is no model; this is a reading, not a note. */
-  const model = nativeCurrent?.label ?? (current?.local ? current.name : current?.family) ?? '—';
-  const modelTitle = model === '—' ? tr('No model loaded') : model;
+  const model = nativeCurrent?.label ?? (current?.local ? current.name : current?.family) ?? tr('No model loaded');
+  const modelTitle = model;
   const phase = nativeCurrent ? (nativeCurrent.status === 'ready' ? nativeCurrent.phase : nativeCurrent.status) : monitor?.phase ?? 'idle';
   const state = phase === 'unavailable' ? tr('Status unavailable') : phase === 'error' ? tr('Error') : phase === 'loading' ? tr('Loading')
     : phase === 'reading' ? tr('Reading prompt') : phase === 'thinking' ? tr('Thinking')
     : phase === 'generating' ? tr('Generating') : tr('Idle');
-  const busy = phase === 'reading' || phase === 'thinking' || phase === 'generating';
+  const busy = phase === 'loading' || phase === 'reading' || phase === 'thinking' || phase === 'generating';
   const context = monitor?.context?.maxTokens ? compactTokens(monitor.context.maxTokens) : tr('Not reported');
+  /* With nothing loaded the last reading of another session is not this card's: it says what there is now. */
+  const contextReading = nativeCurrent || current || remote ? context : tr('Not reported');
 
-  const gauges = [
-    { label: tr('Engine'), value: nativeCurrent ? tr('Local engine') : remote ? tr('Remote model') : tr('No engine'), state: nativeCurrent || remote ? 'on' : 'off' },
-    { label: tr('Model'), value: model, title: modelTitle, state: model === '—' ? 'off' : 'on' },
-    { label: tr('State'), value: state, state: phase === 'error' ? 'error' : busy ? 'working' : 'on' },
-    { label: tr('Context'), value: context, state: context === tr('Not reported') ? 'off' : 'on' },
-    ...(nativeCurrent?.gpus.length ? [{ label: tr('GPU'), value: nativeCurrent.gpus.map(g => `GPU ${g + 1}`).join(' + '), state: 'on' }] : []),
-  ];
+  const engineLabel = nativeCurrent ? tr('Local engine') : remote ? tr('Remote model') : tr('No engine');
+  const stateTone = phase === 'error' ? 'error' : busy ? 'working' : phase === 'unavailable' ? 'off' : 'on';
+  const hasModel = !!(nativeCurrent || current || remote);
+  const cardTone = phase === 'error' ? 'error' : busy ? 'working' : hasModel ? 'on' : 'off';
+  const modelIcon = modelFamilyIcon(current?.family ?? nativeCurrent?.label);
+  const gpuLabel = nativeCurrent?.gpus.length ? nativeCurrent.gpus.map(g => `GPU ${g + 1}`).join(' + ') : '';
+  const versionLabel = nativeCurrent ? nativeCurrent.model.toUpperCase() : current?.quant ?? '';
 
   async function openFolder() {
     const path = await pickWorkspace();
@@ -84,11 +87,30 @@ export function StartScreen({ onAsk, onMission }: { onAsk: () => void; onMission
     .slice(0, 3);
 
   return <section className="start" aria-label={tr('Start here')}>
-    <div className="start__machine" role="group" aria-label={tr('Machine')}>
-      {gauges.map(gauge => <div className="start__gauge" key={gauge.label}>
-        <span className="start__gauge-label">{gauge.label}</span>
-        <span className="start__gauge-value" data-state={gauge.state} title={'title' in gauge ? gauge.title : gauge.value}>{gauge.value}</span>
-      </div>)}
+    <div className="start__machine" role="group" aria-label={tr('Model summary')} data-state={cardTone} data-empty={!hasModel || undefined}>
+      <span className="start__machine-aura" aria-hidden="true"/>
+      <div className="start__machine-model">
+        <span className="start__machine-icon" aria-hidden="true"><Icon name={hasModel ? modelIcon : 'models'} size={26}/></span>
+        <div className="start__machine-copy">
+          <span className="start__machine-kicker">{tr('Model')}</span>
+          <span className="start__machine-headline">
+            <strong className="start__machine-name" title={modelTitle}>{model}</strong>
+            {versionLabel ? <span className="start__machine-version">{versionLabel}</span> : null}
+          </span>
+          <span className="start__machine-meta">
+            <span className="start__machine-state" data-state={stateTone} aria-label={`${tr('State')}: ${state}`}><i aria-hidden="true"/>{state}</span>
+            <span className="start__machine-chip"><Icon name="engine" size={12}/>{engineLabel}</span>
+            {gpuLabel ? <span className="start__machine-chip"><Icon name="gpu" size={12}/>{gpuLabel}</span> : null}
+          </span>
+        </div>
+      </div>
+      <div className="start__machine-context">
+        <span className="start__machine-kicker">{tr('Context')}</span>
+        <strong data-empty={contextReading === tr('Not reported') || undefined} title={contextReading !== tr('Not reported') && monitor?.context?.maxTokens ? `${monitor.context.maxTokens} tokens` : contextReading}>{contextReading}</strong>
+      </div>
+      {!hasModel ? <div className="start__machine-cta">
+        <Btn variant="primary" onClick={() => go('models')}>{tr('Choose a model')}</Btn>
+      </div> : null}
     </div>
 
     <div className="start__verbs">

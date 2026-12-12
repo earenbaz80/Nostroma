@@ -92,6 +92,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Seletor de modelo',
         text: 'Mostra quem vai responder: um modelo local (Local) ou um modelo de API. Ao abrir, lista os modelos que podem responder agora e um caminho para Modelos para os demais. Trocar no meio do chat muda quem responde à próxima mensagem; as respostas anteriores ficam como estavam.',
       },
+      'Model summary': {
+        name: 'Resumo do modelo',
+        text: 'A caixa no topo de um chat vazio informa o modelo carregado, sua versão, seu estado, o motor que o serve, as placas de vídeo usadas e a janela de contexto. Sem nada carregado, ela oferece Escolha um modelo, que abre a página Modelos; o seletor de modelo na caixa de mensagem troca o modelo carregado.',
+      },
       'Send and Stop': {
         name: 'Enviar e Parar',
         text: 'Enviar mostra só o ícone; o nome fica em uma dica. Ele envia a mensagem e os anexos. Enquanto uma resposta é escrita, o mesmo botão é Parar: encerra a resposta onde está e mantém o que já chegou. Em uma janela estreita, Parar também mostra só o ícone.',
