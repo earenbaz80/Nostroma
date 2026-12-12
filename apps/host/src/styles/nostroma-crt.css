@@ -675,23 +675,6 @@ a.navsession:active {
 [data-skin='eink'] .ws__row.has-color .st-icon { filter: grayscale(1); }
 [data-skin='eink'] .usage-home { filter: grayscale(1); }
 
-/* The heatmap's five steps are fixed blues in annotation-fixes.css and are used
-   in more than one card, so they are repainted here rather than filtered: on
-   paper the scale runs from the page to the ink, and a busier day is a darker
-   cell instead of a lighter blue. Level 0 already reads --ns-surface-2. */
-[data-skin='eink'] .usage-heatmap [data-level='1'],
-[data-skin='eink'] .usage-heatmap__legend [data-level='1'] { background: color-mix(in srgb, var(--ns-ink) 14%, transparent); }
-[data-skin='eink'] .usage-heatmap [data-level='2'],
-[data-skin='eink'] .usage-heatmap__legend [data-level='2'] { background: color-mix(in srgb, var(--ns-ink) 32%, transparent); }
-[data-skin='eink'] .usage-heatmap [data-level='3'],
-[data-skin='eink'] .usage-heatmap__legend [data-level='3'] { background: color-mix(in srgb, var(--ns-ink) 55%, transparent); }
-[data-skin='eink'] .usage-heatmap [data-level='4'],
-[data-skin='eink'] .usage-heatmap__legend [data-level='4'] { background: color-mix(in srgb, var(--ns-ink) 82%, transparent); }
-
-/* The model chart picks its series colours in TS, so the chart loses the hue and
-   keeps its steps of lightness the way the other charts do. */
-[data-skin='eink'] .usage-model-chart { filter: grayscale(1); }
-
 /* The eight folder colours the sidebar offers are picked in the menu; on paper
    they keep their place and their accessible names (each swatch is labelled
    with the colour it sets) and lose the hue, like the folders they paint. */
