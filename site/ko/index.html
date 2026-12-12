@@ -4,18 +4,18 @@
   <meta name="color-scheme" content="light">
   <title>Nostroma — 내 컴퓨터에서 쓰는 22개의 로컬 모델 팩</title>
   <meta name="description" content="Nostroma에서 Qwen3.8-Flash-Next와 Qwen3.6-35B-A3B를 로컬로 실행하세요: 문서화된 22개 팩, 해당 모델의 기존 GGUF 파일, 원할 때 쓰는 API 모델. 채팅, 코딩, 그림 읽기, 도구 사용. Windows 사전 공개 0.2.16.">
-  <meta property="og:title" content="Nostroma — 내가 가진 기계에서 쓰는 22개의 로컬 팩">
+  <meta property="og:title" content="Nostroma — 내 컴퓨터에서 쓰는 22개의 로컬 팩">
   <meta property="og:description" content="두 Qwen 계열, 문서화된 22개 팩, 필요할 때 쓰는 API 모델. 계정도, 로컬 추론의 토큰당 청구도 없습니다.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Nostroma">
   <meta property="og:locale" content="ko_KR">
-  <meta property="og:image" content="../assets/images/app-chat.png">
+  <meta property="og:image" content="https://earenbaz80.github.io/Nostroma/assets/images/app-chat.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#f2e9d7">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="../assets/images/app-chat.png" as="image">
+  <link rel="preload" href="../assets/images/app-chat-1200.avif" as="image" type="image/avif" imagesrcset="../assets/images/app-chat-600.avif 600w, ../assets/images/app-chat-750.avif 750w, ../assets/images/app-chat-1200.avif 1200w" imagesizes="(max-width: 760px) 90vw, 590px">
   <link rel="stylesheet" href="../styles.css">
-<meta property="og:locale:alternate" content="en_US"><meta property="og:locale:alternate" content="zh_CN"><meta property="og:locale:alternate" content="ja_JP"><meta property="og:locale:alternate" content="de_DE"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="es_ES"><meta property="og:locale:alternate" content="ru_RU"><meta property="og:locale:alternate" content="pt_BR"></head>
+<meta property="og:locale:alternate" content="en_US"><meta property="og:locale:alternate" content="zh_CN"><meta property="og:locale:alternate" content="ja_JP"><meta property="og:locale:alternate" content="de_DE"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="es_ES"><meta property="og:locale:alternate" content="ru_RU"><meta property="og:locale:alternate" content="pt_BR"><link rel="canonical" href="https://earenbaz80.github.io/Nostroma/ko/"><meta property="og:url" content="https://earenbaz80.github.io/Nostroma/ko/"><link rel="alternate" hreflang="en" href="https://earenbaz80.github.io/Nostroma/"><link rel="alternate" hreflang="zh-CN" href="https://earenbaz80.github.io/Nostroma/zh/"><link rel="alternate" hreflang="ja" href="https://earenbaz80.github.io/Nostroma/ja/"><link rel="alternate" hreflang="de" href="https://earenbaz80.github.io/Nostroma/de/"><link rel="alternate" hreflang="fr" href="https://earenbaz80.github.io/Nostroma/fr/"><link rel="alternate" hreflang="es" href="https://earenbaz80.github.io/Nostroma/es/"><link rel="alternate" hreflang="ru" href="https://earenbaz80.github.io/Nostroma/ru/"><link rel="alternate" hreflang="pt" href="https://earenbaz80.github.io/Nostroma/pt/"><link rel="alternate" hreflang="ko" href="https://earenbaz80.github.io/Nostroma/ko/"><link rel="alternate" hreflang="x-default" href="https://earenbaz80.github.io/Nostroma/"></head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
 
@@ -107,7 +107,7 @@
 
           <h1 id="hero-title" data-reveal="">
             22개의 로컬 팩.<br>
-            <span class="highlight">하나의 기계.</span>
+            <span class="highlight">한 대의 컴퓨터.</span>
           </h1>
 
           <p class="hero-lead" data-reveal="">
@@ -137,11 +137,14 @@
           <div class="instrument__top">
             <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
             <span>Nostroma / 데스크톱</span>
-            <span>장치 01</span>
+            <span>유닛 01</span>
           </div>
           <div class="instrument__screen">
-            <img src="../assets/images/app-chat.png" width="1440" height="900" alt="채팅 목록, 새 대화, 메시지 입력창이 있는 Nostroma 데스크톱 앱." decoding="async">
-            <span class="screen-tag">앱 미리 보기 · 모델 로드 안 됨</span>
+            <picture>
+              <source type="image/avif" srcset="../assets/images/app-chat-600.avif 600w, ../assets/images/app-chat-750.avif 750w, ../assets/images/app-chat-1200.avif 1200w" sizes="(max-width: 760px) 90vw, 590px">
+              <source type="image/webp" srcset="../assets/images/app-chat-600.webp 600w, ../assets/images/app-chat-750.webp 750w, ../assets/images/app-chat-1200.webp 1200w" sizes="(max-width: 760px) 90vw, 590px">
+              <img src="../assets/images/app-chat.png" width="1200" height="750" alt="작업과 대화하세요" decoding="async">
+            </picture>
             <span class="screen-corner screen-corner--tl" aria-hidden="true"></span>
             <span class="screen-corner screen-corner--br" aria-hidden="true"></span>
           </div>
@@ -195,7 +198,7 @@
 
         <div class="why-grid">
           <div class="why-intro" data-reveal="">
-            <h2 id="why-title">대여가 아닙니다.<br><span class="ink-mark">하나의 기계.</span></h2>
+            <h2 id="why-title">대여가 아닙니다.<br><span class="ink-mark">한 대의 컴퓨터.</span></h2>
             <p class="lede">
               AI의 쓸모가 구독이 끝날 때 멈추면 안 됩니다. Nostroma는 모델, 파일, 작업을 직접 통제하는 하드웨어에 둡니다.
             </p>
@@ -205,7 +208,7 @@
             <li data-reveal="">
               <span class="why-num">01</span>
               <div>
-                <h3>계정도, 사용량 미터도 없습니다.</h3>
+                <h3>계정도, 종량제도 없습니다.</h3>
                 <p>앱을 다운로드하고 로컬 모델을 실행하세요. 가입, 크레딧 잔액, 로컬 추론의 토큰당 청구가 없습니다. 코드는 MIT 라이선스입니다.</p>
               </div>
             </li>
@@ -219,7 +222,7 @@
             <li data-reveal="">
               <span class="why-num">03</span>
               <div>
-                <h3>두 로컬 계열. 더 필요하면 추가.</h3>
+                <h3>두 가지 로컬 계열. 더 원하면 추가할 수 있습니다.</h3>
                 <p>앱과 터미널은 지원되는 Qwen 모델을 설치합니다. 같은 앱에서 OpenAI 또는 Anthropic 호환 API의 모델도 쓸 수 있으며, 다른 컴퓨터의 서버도 포함됩니다.</p>
               </div>
             </li>
@@ -229,8 +232,8 @@
         <div class="architecture" data-reveal="">
           <div class="architecture__head">
             <div>
-              <p class="eyebrow">모델을 나누면</p>
-              <h3 id="arch-title">GPU. RAM. SSD. 하나의 기계.</h3>
+              <p class="eyebrow">모델 분할</p>
+              <h3 id="arch-title">GPU. RAM. SSD. 한 대의 컴퓨터.</h3>
             </div>
             <span class="diagram-note">간단한 도식</span>
           </div>
@@ -275,9 +278,37 @@
         </header>
 
         <div class="models-head" data-reveal="">
-          <h2 id="models-title">모든 로컬 팩.<br><span class="ink-mark">한눈에.</span></h2>
+          <h2 id="models-title">모든 로컬 팩을<br><span class="ink-mark">한눈에.</span></h2>
           <p class="lede">
             두 Qwen 계열, 문서화된 22개 팩, 해당 계열의 기존 파일을 지원합니다. 아래 각 팩에는 가이드가 제시한 메모리가 적혀 있습니다. API 모델은 별개이며 제공자에서 실행되고 해당 계정에 청구됩니다.
+          </p>
+        </div>
+
+        <div class="fit-band" data-reveal="">
+          <div class="fit-band__head">
+            <p class="eyebrow">여기서 시작하세요</p>
+            <h3>카드가 아니라 RAM부터 보세요.</h3>
+          </div>
+          <div class="fit-grid">
+            <div>
+              <strong>64 GB RAM</strong>
+              <p class="fit-pick"><span class="pack-tag">권장</span> <span class="fit-pick__name">IQ3_S</span></p>
+              <p>모든 원본 Qwen3.8 크기가 들어갑니다. IQ3_S는 다른 프로그램을 거의 열지 않아야 합니다.</p>
+            </div>
+            <div>
+              <strong>48 GB RAM</strong>
+              <p class="fit-pick"><span class="pack-tag">권장</span> <span class="fit-pick__name">Q2_0</span></p>
+              <p>Q2_0과 IQ2_XS가 들어갑니다. 더 큰 카드는 빠르지만 필요한 RAM은 줄지 않습니다.</p>
+            </div>
+            <div>
+              <strong>32 GB RAM + 24 GB 카드</strong>
+              <p class="fit-pick"><span class="pack-tag">권장</span> <span class="fit-pick__name">Q2_0</span></p>
+              <p>Q2_0, IQ2_XS, Coder는 저메모리 모드로 실행됩니다. 카드에 들어가지 않는 전문가는 RAM과 SSD에서 읽으며 답변은 훨씬 느립니다.</p>
+            </div>
+          </div>
+          <p class="fit-note">
+            수치는 RAM과 VRAM을 합친 모델 가중치입니다. OS, 컨텍스트, 작업을 위해 메모리를 남겨 두세요. 다운로드 크기, 디스크 사용량, 메모리 사용량은 서로 다른 수치입니다.
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">전체 크기 가이드 <span aria-hidden="true">↗</span></a>
           </p>
         </div>
 
@@ -325,8 +356,8 @@
               </header>
               <ul class="pack-list" role="table" aria-label="Unsloth Qwen3.8-Flash-Next 팩">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">팩</span><span role="columnheader">모든 전문가용 RAM</span><span role="columnheader">다운로드</span><span role="columnheader">쉬운 설명</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-IQ4_XS</span><span role="cell">~72 GB</span><span role="cell">94 GB</span><span role="cell">가장 작은 Unsloth 팩. 이 그룹에서 설정의 첫 선택입니다.</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">~88 GB</span><span role="cell">111 GB</span><span role="cell">비트가 많아 품질이 높습니다. 큰 기계가 필요합니다.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-IQ4_XS</span><span role="cell">~72 GB</span><span role="cell">94 GB</span><span role="cell">가장 작은 Unsloth 팩입니다. 이 그룹에서 설정이 가장 먼저 선택합니다.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">~88 GB</span><span role="cell">111 GB</span><span role="cell">비트가 많아 품질이 높습니다. 큰 컴퓨터가 필요합니다.</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q5_K_XL</span><span role="cell">~108 GB</span><span role="cell">158 GB</span><span role="cell">전체 모델에 더 가깝지만 더 느리고 큽니다.</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q6_K_XL</span><span role="cell">~118 GB</span><span role="cell">169 GB</span><span role="cell">전체 모델에 매우 가깝습니다. 디스크를 계획하세요.</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">~136 GB</span><span role="cell">188 GB</span><span role="cell">기준 팩. 다운로드와 메모리 비용이 가장 큽니다.</span></li>
@@ -340,7 +371,7 @@
               </header>
               <ul class="pack-list" role="table" aria-label="Gyro Qwen3.8-Flash-Next 팩">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">팩</span><span role="columnheader">메모리</span><span role="columnheader">다운로드</span><span role="columnheader">쉬운 설명</span></li>
-                <li role="row" class="pack-row"><span role="cell" class="pack-name">Gyro-S</span><span role="cell">27.6 GB</span><span role="cell">58.5 GB</span><span role="cell">전체에서 가장 작지만 품질이 낮습니다. 속도용이 아닌 대안입니다.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">Gyro-S</span><span role="cell">27.6 GB</span><span role="cell">58.5 GB</span><span role="cell">전체에서 가장 작지만 품질이 낮습니다. 빠른 선택이 아닌 대안입니다.</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Gyro-M</span><span role="cell">35 GB</span><span role="cell">92.0 GB</span><span role="cell">IQ3_XXS에 가까운 품질을 더 적은 GPU 메모리로 냅니다. 측정한 카드에서 Q2_0보다 16–21% 느립니다.</span></li>
               </ul>
             </section>
@@ -352,7 +383,7 @@
               </header>
               <ul class="pack-list">
                 <li class="pack-row"><span class="pack-name">IQ2_XS</span><span>ISTA IQ2_XS와 동일</span><span class="pack-muted">명시되지 않음</span><span>답변 전에 훨씬 적게 생각하며 품질은 비슷합니다. 자체 라이선스가 적용됩니다.</span></li>
-                <li class="pack-row"><span class="pack-name">IQ3_XXS</span><span>ISTA IQ3_XXS와 동일</span><span class="pack-muted">명시되지 않음</span><span>같은 장단점을 더 높은 정밀도로.</span></li>
+                <li class="pack-row"><span class="pack-name">IQ3_XXS</span><span>ISTA IQ3_XXS와 동일</span><span class="pack-muted">명시되지 않음</span><span>같은 균형을 더 높은 정밀도로.</span></li>
                 <li class="pack-row"><span class="pack-name">IQ3_S</span><span>ISTA IQ3_S와 동일</span><span class="pack-muted">명시되지 않음</span><span>가장 큰 Swift 크기.</span></li>
               </ul>
             </section>
@@ -398,7 +429,7 @@
                 <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QWEN36.md" target="_blank" rel="noreferrer">Qwen3.6 가이드 <span aria-hidden="true">↗</span></a></p>
               </header>
               <ul class="pack-list" role="table" aria-label="Unsloth Qwen3.6-35B-A3B 팩">
-                <li role="row" class="pack-row pack-row--head"><span role="columnheader">팩</span><span role="columnheader">RAM 구성 계획:</span><span role="columnheader">다운로드</span><span role="columnheader">쉬운 설명</span></li>
+                <li role="row" class="pack-row pack-row--head"><span role="columnheader">팩</span><span role="columnheader">RAM 구성 계획</span><span role="columnheader">다운로드</span><span role="columnheader">쉬운 설명</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">32 GB</span><span role="cell">22.9 GB</span><span role="cell">4비트, 가장 작습니다. R9700에서 117.8토큰/초, RTX 3060에서 59.7토큰/초로 측정했습니다(디코드 전용).</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q6_K_XL</span><span role="cell">44 GB</span><span role="cell">32.6 GB</span><span role="cell">6비트, 전체 모델에 더 가깝습니다.</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">52 GB</span><span role="cell">37.8 GB</span><span role="cell">8비트, 전체 모델에 가장 가깝습니다.</span></li>
@@ -408,27 +439,11 @@
           </article>
         </div>
 
-        <div class="fit-band" data-reveal="">
-          <div class="fit-band__head">
-            <p class="eyebrow">들어갈까요?</p>
-            <h3>카드가 아니라 RAM부터 보세요.</h3>
-          </div>
-          <div class="fit-grid">
-            <div><strong>64 GB RAM</strong><p>모든 원본 Qwen3.8 크기가 들어갑니다. IQ3_S는 다른 프로그램을 거의 열지 않아야 합니다.</p></div>
-            <div><strong>48 GB RAM</strong><p>Q2_0과 IQ2_XS가 들어갑니다. 더 큰 카드는 빠르지만 필요한 RAM은 줄지 않습니다.</p></div>
-            <div><strong>32 GB RAM + 24 GB 카드</strong><p>Q2_0, IQ2_XS, Coder는 저메모리 모드로 실행됩니다. 카드에 들어가지 않는 전문가는 RAM과 SSD에서 읽으며 답변은 훨씬 느립니다.</p></div>
-          </div>
-          <p class="fit-note">
-            수치는 RAM과 VRAM을 합친 모델 가중치입니다. OS, 컨텍스트, 작업을 위해 메모리를 남겨 두세요. 다운로드 크기, 디스크 사용량, 메모리 사용량은 서로 다른 수치입니다.
-            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">전체 크기 가이드 <span aria-hidden="true">↗</span></a>
-          </p>
-        </div>
-
         <div class="model-facts">
           <article class="model-fact" data-reveal="">
             <p class="mono-label">내 파일</p>
             <h3>이미 가진 GGUF 파일</h3>
-            <p>터미널에서 폴더나 <code>.gguf</code> 파일을 지정하세요. 지원되는 계열만 됩니다. 먼저 계획으로 확인하세요. 아무것도 복사되거나 변경되지 않습니다.</p>
+            <p>터미널에서 폴더나 <code>.gguf</code> 파일을 지정하세요. 지원되는 계열의 파일이어야 합니다. 먼저 미리 보세요. 아무것도 복사되거나 변경되지 않습니다.</p>
             <pre><code>nostroma launch --model-path /models/IQ3_XXS --plan
 nostroma models import /models/IQ3_XXS --plan</code></pre>
             <p class="model-fact__note">지원되는 계열만 됩니다. 임의의 GGUF가 로드된다고 보장하지 않습니다.</p>
@@ -456,7 +471,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         </div>
 
         <p class="catalog-note" data-reveal="">
-          제공자 순서는 권장 사항이며 속도나 품질 순위가 아닙니다: ISTA-DASLab, Unsloth, Gyro, 그다음 나머지. Gyro는 메모리를 아끼지만 더 느립니다. 낮은 메모리 등급에서는 설정이 다른 크기를 미리 고를 수 있으니 다운로드 전에 계획을 읽으세요. 릴리스마다 목록이 다를 수 있습니다. 앱의 모델 페이지와 <code>nostroma launch --plan</code> 이 기준입니다. 일부 팩 파일과 모델 가중치는 자체 라이선스를 따릅니다.
+          제공자 순서는 권장 사항이며 속도나 품질 순위가 아닙니다: ISTA-DASLab, Unsloth, Gyro, 그다음 나머지. Gyro는 메모리를 아끼지만 더 느립니다. 낮은 메모리 등급에서는 설정이 다른 크기를 미리 고를 수 있으니 다운로드 전에 계획을 읽으세요. 릴리스마다 목록이 다를 수 있습니다. 앱의 모델 페이지와 <code>nostroma launch --plan</code> 명령이 기준입니다. 일부 팩 파일과 모델 가중치는 자체 라이선스를 따릅니다.
         </p>
       </div>
     </section>
@@ -472,8 +487,23 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         <div class="features-head" data-reveal="">
           <h2 id="features-title">채팅 상자<br><span class="ink-mark">그 이상.</span></h2>
           <p class="lede">
-            앱은 대화를 파일, 도구, 기계 옆에 둡니다. 아래는 공개된 0.2.16 빌드에 있는 기능과 중요한 한계입니다.
+            앱은 대화를 파일, 도구, 컴퓨터 곁에 둡니다. 아래는 공개된 0.2.16 빌드에 있는 기능과 중요한 한계입니다.
           </p>
+        </div>
+
+        <div class="app-gallery" data-reveal="">
+          <figure class="app-gallery__item">
+            <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <figcaption>내 것으로 만드세요</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <img src="../assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <figcaption>조건에 맞으면 실행되는 스킬</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <img src="../assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <figcaption>브레이크가 있는 에이전트</figcaption>
+          </figure>
         </div>
 
         <div class="feature-grid">
@@ -533,7 +563,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
 
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">06</span>
-            <h3>안전하게 시도</h3>
+            <h3>안심하고 시도</h3>
             <p>Time-skip은 복사본에서 변경을 시도하고 확인한 뒤, 수락할 때만 유지합니다.</p>
             <ul class="fact-list">
               <li>수정본을 수락할 때까지 원본이 유지됩니다</li>
@@ -570,7 +600,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <ul class="fact-list">
               <li>집중 모드는 테두리를 숨깁니다</li>
               <li>트레이로 최소화</li>
-              <li>작은 동반자 Nono는 숨기거나 조용하게 만들 수 있습니다</li>
+              <li>작은 동반자 Nono는 숨기거나 소리를 끌 수 있습니다</li>
             </ul>
           </article>
 
@@ -588,10 +618,10 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">11</span>
             <h3>모델 관리</h3>
-            <p>모델 페이지는 이 기계에 가장 맞는 팩을 표시하고, 일시 정지와 재개로 다운로드하며, 완료된 파일을 확인하고, 아무것도 지우지 않고 로드하거나 내립니다. 로컬 모델과 API 모델이 같은 선택기에 나타납니다.</p>
+            <p>모델 페이지는 이 컴퓨터에 가장 맞는 팩을 표시하고, 일시 정지와 재개로 다운로드하며, 완료된 파일을 확인하고, 아무것도 지우지 않고 로드하거나 내립니다. 로컬 모델과 API 모델이 같은 선택기에 나타납니다.</p>
             <ul class="fact-list">
               <li>설치된 모델마다 크기를 보여 주는 행 하나</li>
-              <li>너무 큰 모델도 숨기지 않고 표시하며, 경고에 비용을 적습니다</li>
+              <li>너무 큰 모델도 숨기지 않고 표시하며, 경고에 비용을 표시합니다</li>
               <li>모델 폴더를 다른 드라이브로 옮길 수 있습니다</li>
             </ul>
           </article>
@@ -599,7 +629,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">12</span>
             <h3>무엇이든 찾기</h3>
-            <p>Ctrl+K(Mac에서는 Cmd+K)를 누르면 대화, 화면, 작업을 하나의 입력창에서 찾을 수 있습니다. 입력: <code>&gt;</code> 명령어 <code>#</code> , 대화 <code>@</code> , 작업공간. 별도 필드는 제목으로 채팅 목록을 필터링합니다.</p>
+            <p>Ctrl+K(Mac에서는 Cmd+K)를 누르면 대화, 화면, 작업을 하나의 입력창에서 찾을 수 있습니다. 다음 기호를 입력하세요: <code>&gt;</code> 명령어, <code>#</code> 대화, <code>@</code> 작업공간입니다. 별도 필드는 제목으로 채팅 목록을 필터링합니다.</p>
             <ul class="fact-list">
               <li>명령 팔레트</li>
               <li>입력하면서 채팅 검색</li>
@@ -626,7 +656,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         </header>
 
         <div class="interface-head" data-reveal="">
-          <h2 id="interfaces-title">세 가지 방법.<br><span class="ink-mark">하나의 기계.</span></h2>
+          <h2 id="interfaces-title">세 가지 사용 방법.<br><span class="ink-mark">한 대의 컴퓨터.</span></h2>
           <p class="lede">창을 쓰거나, 터미널에 머물거나, 코딩 도구를 로컬 서버로 연결하세요. 모델은 같습니다.</p>
         </div>
 
@@ -637,7 +667,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
               <h3>데스크톱 앱</h3>
               <p>대화하고, 프로젝트를 열고, 파일을 살피고, 대화 옆에서 실시간 미리 보기를 유지하세요. 현재는 Windows이며 Linux AppImage는 0.2.17에 예정되어 있습니다.</p>
             </div>
-            <span class="interface-row__tag">Windows 지원 중</span>
+            <span class="interface-row__tag">현재 Windows 지원</span>
             <a class="interface-row__link" href="#install" aria-label="다운로드 섹션으로 이동">설치 <span aria-hidden="true">↓</span></a>
           </article>
 
@@ -645,9 +675,9 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <span class="interface-row__num">02</span>
             <div class="interface-row__copy">
               <h3>터미널</h3>
-              <p><code>nostroma launch</code> 엔진과 모델을 설치하고, 맞는 구성을 묻고, 서버를 시작합니다. 스크립트와 에이전트도 같은 명령을 씁니다. <code>--plan</code> 아무것도 바꾸지 않습니다.</p>
+              <p><code>nostroma launch</code> 명령은 엔진과 모델을 설치하고, 맞는 구성을 묻고, 서버를 시작합니다. 스크립트와 에이전트도 같은 명령을 씁니다. <code>--plan</code> 옵션은 아무것도 바꾸지 않습니다.</p>
             </div>
-            <span class="interface-row__tag">Windows 지원 중 · Linux 0.2.17</span>
+            <span class="interface-row__tag">현재 Windows 지원 · Linux 0.2.17</span>
             <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer" aria-label="터미널 가이드 읽기">문서 <span aria-hidden="true">↗</span></a>
           </article>
 
@@ -666,7 +696,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <div class="terminal-plate__bar">
             <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
             <span>터미널 / 로컬</span>
-            <button type="button" class="copy-button" data-copy="nostroma launch --plan --family qwen --model q2_0" data-copy-ok="클립보드에 복사했습니다." data-copy-fail="명령을 선택해 직접 복사하세요." aria-label="nostroma 실행 계획 명령 복사">복사 <span aria-hidden="true">⧉</span></button>
+            <button type="button" class="copy-button" data-copy="nostroma launch --plan --family qwen --model q2_0" data-copy-ok="클립보드에 복사했습니다." data-copy-fail="명령을 선택해 직접 복사하세요." aria-label="nostroma launch --plan 명령 복사">복사 <span aria-hidden="true">⧉</span></button>
           </div>
           <div class="terminal-plate__body">
             <pre><code><span class="prompt">$</span> <span data-command="">nostroma launch --plan --family qwen --model q2_0</span>
@@ -719,7 +749,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
 
         <div class="hardware-head" data-reveal="">
           <div>
-            <h2 id="hardware-title">이미 가진<br><span class="ink-mark">그래픽 카드를 위해.</span></h2>
+            <h2 id="hardware-title">이미 가진 GPU에<br><span class="ink-mark">맞춰 만들었습니다.</span></h2>
           </div>
           <p class="lede">
             지원되는 데스크톱 시스템마다 설치 프로그램이 하나이며, GPU에 맞춰 엔진을 고릅니다. 첫 실행 시 앱이 찾은 카드에 맞는 엔진을 다운로드합니다. 공개된 0.2.16은 NVIDIA CUDA만 지원하는 Windows x64이며, 다른 패키지는 0.2.17에 예정되어 있습니다. Intel Arc와 DGX Spark는 터미널을 사용합니다.
@@ -734,7 +764,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <div class="hardware-silicon">
               <span class="hardware-brand">NVIDIA</span>
               <strong>GeForce RTX 20 / 30 / 40 / 50</strong>
-              <small>Windows 지원 중 · Linux는 0.2.17</small>
+              <small>현재 Windows 지원 · Linux는 0.2.17</small>
             </div>
             <div class="hardware-system"><span>Windows</span><span>Linux</span></div>
             <div class="hardware-engine"><code>CUDA 12 / 13</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md#what-you-need" target="_blank" rel="noreferrer" aria-label="NVIDIA 설치 가이드">가이드 <span aria-hidden="true">↗</span></a></div>
@@ -795,7 +825,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         <div class="install-head" data-reveal="">
           <div>
             <p class="eyebrow eyebrow--amber">지원 시스템마다 설치 프로그램 하나</p>
-            <h2 id="install-title">이제<br><span class="amber-text">집에서 시작하세요.</span></h2>
+            <h2 id="install-title">이제<br><span class="amber-text">집으로 가져가세요.</span></h2>
           </div>
           <p class="install-intro">
             설치 프로그램에는 엔진이 없습니다. 첫 실행 시 Nostroma가 찾은 그래픽 카드용 엔진을 진행 표시와 재개 기능으로 다운로드합니다. 그다음 모델을 고르고 대화하세요. 0.2.16은 Windows x64 사전 공개판이며 Linux와 AMD/Intel 패키지는 0.2.17에 예정되어 있습니다.
@@ -816,6 +846,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
               0.2.16 다운로드 <span class="button__meta">112 MB · ↓</span>
             </a>
             <p class="download-file"><span>파일</span> <code>Nostroma-0.2.16-windows-x64-setup.exe</code></p>
+            <p class="download-file"><span>SHA-256</span> <code>b58b908859a4cc7b612cdf79bd865ac989a0cc97a9baab2292de168b8e0db644</code></p>
             <div class="download-links">
               <a href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16/SHA256SUMS.txt" target="_blank" rel="noreferrer">SHA-256 체크섬 <span aria-hidden="true">↗</span></a>
               <a href="https://github.com/earenbaz80/Nostroma/releases/tag/v0.2.16" target="_blank" rel="noreferrer">릴리스 노트 <span aria-hidden="true">↗</span></a>
@@ -835,9 +866,9 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
               x86_64 AppImage는 0.2.17에 예정되어 있으며 아직 공개되지 않았습니다. 릴리스 페이지에서 지금 받을 수 있는 것을 확인하세요.
             </p>
             <a class="button button--outline button--wide" href="https://github.com/earenbaz80/Nostroma/releases" target="_blank" rel="noreferrer">
-              릴리스 열기 <span class="button__meta">↗</span>
+              릴리스 페이지 열기 <span class="button__meta">↗</span>
             </a>
-            <p class="download-file"><span>예정 파일</span> <code>Nostroma-0.2.17-linux-x86_64.AppImage</code></p>
+            <p class="download-file"><span>출시 예정 파일</span> <code>Nostroma-0.2.17-linux-x86_64.AppImage</code></p>
             <div class="download-links">
               <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">설치 가이드 <span aria-hidden="true">↗</span></a>
               <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noreferrer">Linux 도움말 <span aria-hidden="true">↗</span></a>
@@ -850,7 +881,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
 
         <div class="install-terminal" data-reveal="">
           <div>
-            <p class="mono-label">터미널을 선호하세요?</p>
+            <p class="mono-label">터미널이 더 편한가요?</p>
             <h3>앱 없이 설치하세요.</h3>
             <p>Windows PowerShell, 0.2.16 릴리스용입니다. 관리자 권한이 필요 없습니다. 0.2.16이 사전 공개라서 피드를 해당 태그로 설정합니다. 그다음 다운로드 전에 계획을 확인하세요.</p>
           </div>
@@ -878,7 +909,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
         </ol>
 
         <div class="install-foot" data-reveal="">
-          <p>터미널을 선호하세요? <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer">실행 가이드 읽기 <span aria-hidden="true">↗</span></a></p>
+          <p>터미널이 더 편한가요? <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer">실행 가이드 읽기 <span aria-hidden="true">↗</span></a></p>
           <p>직접 빌드하시겠어요? <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/SOURCE_INSTALL.md" target="_blank" rel="noreferrer">소스 설치 <span aria-hidden="true">↗</span></a></p>
           <a class="text-link text-link--amber" href="https://github.com/earenbaz80/Nostroma/releases" target="_blank" rel="noreferrer">모든 릴리스 <span aria-hidden="true">↗</span></a>
         </div>
@@ -911,7 +942,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             </details>
             <details>
               <summary><span>내 GGUF 파일을 쓸 수 있나요?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>예, 지원되는 계열만 됩니다. 터미널에서 폴더나 <code>.gguf</code> 파일을 지정하고 <code>--plan</code> 을 먼저 추가하세요. 모든 GGUF가 호환되는 것은 아니므로 계획이 확인입니다.</p>
+              <p>예, 지원되는 계열만 가능합니다. 터미널에서 폴더나 <code>.gguf</code> 파일을 지정한 뒤 <code>--plan</code> 옵션을 먼저 추가하세요. 모든 GGUF가 호환되는 것은 아니므로 계획으로 확인하세요.</p>
             </details>
             <details>
               <summary><span>OpenAI, Claude 또는 다른 제공자를 쓸 수 있나요?</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -944,7 +975,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
       <div class="footer-top">
         <div class="footer-brand">
           <a href="#top" aria-label="Nostroma 홈"><img src="../assets/nostroma-lockup-dark.svg" width="186" height="48" alt="Nostroma"></a>
-          <p>모델을 실행하세요.<br>기계는 그대로.</p>
+          <p>모델을 실행하세요.<br>컴퓨터는 그대로.</p>
         </div>
         <div class="footer-nav">
           <div>
