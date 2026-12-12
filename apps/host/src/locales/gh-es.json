@@ -43,5 +43,18 @@
  "gh42": "Enlazar un proyecto con un repositorio existente",
  "gh43": "Enlazar repositorio",
  "gh44": "El proyecto está enlazado.",
- "gh45": "Repositorio creado y proyecto subido."
+ "gh45": "Repositorio creado y proyecto subido.",
+ "gh46": "Aplicación OAuth de Nostroma",
+ "gh47": "ID de cliente de la OAuth App",
+ "gh48": "El ID de cliente de la OAuth App registrada para Nostroma. Activa Device Flow en esa aplicación. No pegues el secreto de cliente.",
+ "gh49": "Guardar ID de cliente",
+ "gh50": "ID de cliente de la OAuth App guardado.",
+ "gh51": "Crear una OAuth App",
+ "gh52": "Nostroma necesita su propia OAuth App de GitHub antes de poder conectar. Crea una con Device Flow activado y pega su ID de cliente aquí.",
+ "gh53": "Introduce este código en GitHub",
+ "gh54": "Copiar código",
+ "gh55": "Abrir GitHub",
+ "gh56": "El código de inicio de sesión de GitHub caducó. Conecta de nuevo.",
+ "gh57": "GitHub canceló el inicio de sesión.",
+ "gh58": "El inicio de sesión con GitHub se detuvo. Conecta de nuevo."
 }

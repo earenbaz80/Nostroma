@@ -3,9 +3,10 @@ import { join } from 'node:path';
 import { cloneArgs, tokenEnv } from './github-repo.mjs';
 
 /* ----------------------------------------------------------------- GitHub ---
-   A personal token is the whole of the GitHub access: it is what lets a clone
-   read a private repository. It stays in the host's state file, on this
-   computer, and no route sends it back out. */
+   The saved token is the whole of the GitHub access: the guided sign-in or a
+   personal token puts it there, and it is what lets a clone read a private
+   repository. It stays in the host's state file, on this computer, and no route
+   sends it back out. */
 export const githubStatus = store => ({ connected: !!store.get().github?.token, login: store.get().github?.login ?? '' });
 
 /** One shallow clone into Projects. The token reaches git through the environment, never the arguments. */

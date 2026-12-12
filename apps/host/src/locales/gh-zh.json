@@ -43,5 +43,18 @@
  "gh42": "将项目关联到现有仓库",
  "gh43": "关联仓库",
  "gh44": "项目已关联。",
- "gh45": "仓库已创建，项目已推送。"
+ "gh45": "仓库已创建，项目已推送。",
+ "gh46": "Nostroma OAuth 应用",
+ "gh47": "OAuth 应用客户端 ID",
+ "gh48": "为 Nostroma 注册的 OAuth 应用的客户端 ID。请在该应用中启用 Device Flow。不要粘贴客户端密钥。",
+ "gh49": "保存客户端 ID",
+ "gh50": "OAuth 应用客户端 ID 已保存。",
+ "gh51": "创建 OAuth 应用",
+ "gh52": "Nostroma 需要自己的 GitHub OAuth 应用才能连接。请创建一个并启用 Device Flow，然后在此粘贴其客户端 ID。",
+ "gh53": "在 GitHub 上输入此代码",
+ "gh54": "复制代码",
+ "gh55": "打开 GitHub",
+ "gh56": "GitHub 登录代码已过期。请重新连接。",
+ "gh57": "GitHub 已取消登录。",
+ "gh58": "GitHub 登录已停止。请重新连接。"
 }

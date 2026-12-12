@@ -43,5 +43,18 @@
  "gh42": "Ein Projekt mit einem vorhandenen Repository verknüpfen",
  "gh43": "Repository verknüpfen",
  "gh44": "Das Projekt ist verknüpft.",
- "gh45": "Repository erstellt und Projekt übertragen."
+ "gh45": "Repository erstellt und Projekt übertragen.",
+ "gh46": "Nostroma-OAuth-App",
+ "gh47": "Client-ID der OAuth-App",
+ "gh48": "Die Client-ID der für Nostroma registrierten OAuth-App. Aktiviere Device Flow in dieser App. Füge das Client-Geheimnis nicht ein.",
+ "gh49": "Client-ID speichern",
+ "gh50": "Client-ID der OAuth-App gespeichert.",
+ "gh51": "OAuth-App erstellen",
+ "gh52": "Nostroma braucht eine eigene GitHub-OAuth-App, bevor es verbinden kann. Erstelle eine mit aktiviertem Device Flow und füge ihre Client-ID hier ein.",
+ "gh53": "Gib diesen Code auf GitHub ein",
+ "gh54": "Code kopieren",
+ "gh55": "GitHub öffnen",
+ "gh56": "Der GitHub-Anmeldecode ist abgelaufen. Verbinde erneut.",
+ "gh57": "GitHub hat die Anmeldung abgebrochen.",
+ "gh58": "Die GitHub-Anmeldung wurde beendet. Verbinde erneut."
 }

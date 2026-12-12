@@ -43,5 +43,18 @@
  "gh42": "Vincular um projeto a um repositório existente",
  "gh43": "Vincular repositório",
  "gh44": "O projeto está vinculado.",
- "gh45": "Repositório criado e projeto enviado."
+ "gh45": "Repositório criado e projeto enviado.",
+ "gh46": "Aplicativo OAuth da Nostroma",
+ "gh47": "ID do cliente do aplicativo OAuth",
+ "gh48": "O ID do cliente do aplicativo OAuth registrado para a Nostroma. Ative o Device Flow nesse aplicativo. Não cole o segredo do cliente.",
+ "gh49": "Salvar ID do cliente",
+ "gh50": "ID do cliente do aplicativo OAuth salvo.",
+ "gh51": "Criar um aplicativo OAuth",
+ "gh52": "A Nostroma precisa do próprio aplicativo OAuth do GitHub antes de conectar. Crie um com o Device Flow ativado e cole o ID do cliente aqui.",
+ "gh53": "Digite este código no GitHub",
+ "gh54": "Copiar código",
+ "gh55": "Abrir o GitHub",
+ "gh56": "O código de login do GitHub expirou. Conecte novamente.",
+ "gh57": "O GitHub cancelou o login.",
+ "gh58": "O login do GitHub foi interrompido. Conecte novamente."
 }
