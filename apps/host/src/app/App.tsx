@@ -5,6 +5,7 @@ import { Component, Suspense, useDeferredValue, useEffect, useRef, useState, typ
 import { useSurfaceFocus } from '../lib/focus';
 import { closeSettings, reopenGuide, useLocation } from '../lib/router';
 import { bootOnce, bootstrap, setNavOpen, setFocus, setSettingsSection, startActiveChatsWatch, useStore, } from '../lib/store';
+import { APP_TOUR_EVENT, markTourDone, tourDone } from '../lib/app-tour';
 import { installRetroSounds, setRetroSoundsEnabled } from '../lib/retro-sound';
 import { Sidebar } from './Sidebar';
 import { CommandPalette } from './CommandPalette';
@@ -29,6 +30,7 @@ reopenGuide();
 // The start screen is Chat. Every other screen loads the first time it is opened (7.1), so the first start reads and runs less code.
 const loadSetup = () => import('../screens/Setup');
 const loadSettings = () => import('../screens/Settings');
+const loadTour = () => import('../components/AppTour');
 const ModelRunScreen = lazyScreen(() => import('../screens/ModelRun'), (m) => m.ModelRunScreen);
 const MonitorScreen = lazyScreen(() => import('../screens/Monitor'), (m) => m.MonitorScreen);
 const TasksScreen = lazyScreen(() => import('../screens/Tasks'), (m) => m.TasksScreen);
@@ -41,6 +43,7 @@ function AppShell() {
     const paletteOpen = useStore((s) => s.paletteOpen);
     const focus = useStore((s) => s.focus);
     const firstRunOpen = useStore((s) => s.setupOpen);
+    const [tourOpen, setTourOpen] = useState(false);
     const setupRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
         bootOnce();
@@ -75,6 +78,25 @@ function AppShell() {
     useSurfaceFocus(setupShown, setupRef);
     const settingsWanted = location.query.get('settings') === '1';
     const settingsCode = useLoadedModule(loadSettings, settingsWanted);
+    const tourCode = useLoadedModule(loadTour, tourOpen);
+    /* Replay comes from Settings or the palette; the shell owns the surface so
+       the tour can open over whichever screen the person was reading. */
+    useEffect(() => {
+        const show = () => setTourOpen(true);
+        window.addEventListener(APP_TOUR_EVENT, show);
+        return () => window.removeEventListener(APP_TOUR_EVENT, show);
+    }, []);
+    /* First run: wait until setup is out of the way, then give the chat one
+       quiet moment before Nono speaks. A settings deep link is not an invite. */
+    useEffect(() => {
+        if (!ready || tourOpen || !setup || !(setup.complete || setup.dismissed) || setupOpen || settingsWanted || tourDone()) return;
+        const timer = window.setTimeout(() => setTourOpen(true), 700);
+        return () => window.clearTimeout(timer);
+    }, [ready, setup, setupOpen, settingsWanted, tourOpen]);
+    const closeTour = () => {
+        markTourDone();
+        setTourOpen(false);
+    };
     // A retired route opens the Settings section that holds it (router.ts's RETIRED): #/serving is Settings → Server.
     const settingsSection = location.settingsSection;
     useEffect(() => {
@@ -116,6 +138,7 @@ function AppShell() {
             {setupCode ? <setupCode.SetupScreen /> : null}
           </div>
         </div>) : null)}
+      {tourOpen && tourCode ? <tourCode.AppTour onClose={closeTour}/> : null}
       <Toasts />
       </div>
     </>);
