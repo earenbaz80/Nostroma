@@ -3,19 +3,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>Nostroma — 22 个本地模型包，在你自己的电脑上</title>
-  <meta name="description" content="在本地运行 Qwen3.8-Flash-Next 和 Qwen3.6-35B-A3B：22 个已记录的包、你已有的这些模型的 GGUF 文件，以及需要时使用的 API 模型。聊天、写代码、读图并使用工具。Windows 预发布 0.2.16。">
+  <meta name="description" content="在本地运行 Qwen3.8-Flash-Next 和 Qwen3.6-35B-A3B：22 个有文档的模型包、你已有的这些模型的 GGUF 文件，以及需要时使用的 API 模型。聊天、写代码、读图并使用工具。Windows 预发布 0.2.16。">
   <meta property="og:title" content="Nostroma — 22 个本地包，在你拥有的机器上">
-  <meta property="og:description" content="两个 Qwen 系列、22 个已记录的包，需要时使用 API 模型。没有账户，也没有本地推理的按 token 计费。">
+  <meta property="og:description" content="两个 Qwen 系列、22 个有文档的模型包，需要时使用 API 模型。没有账户，也没有本地推理的按 token 计费。">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Nostroma">
   <meta property="og:locale" content="zh_CN">
-  <meta property="og:image" content="../assets/images/app-chat.png">
+  <meta property="og:image" content="https://earenbaz80.github.io/Nostroma/assets/images/app-chat.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#f2e9d7">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="../assets/images/app-chat.png" as="image">
+  <link rel="preload" href="../assets/images/app-chat-1200.avif" as="image" type="image/avif" imagesrcset="../assets/images/app-chat-600.avif 600w, ../assets/images/app-chat-750.avif 750w, ../assets/images/app-chat-1200.avif 1200w" imagesizes="(max-width: 760px) 90vw, 590px">
   <link rel="stylesheet" href="../styles.css">
-<meta property="og:locale:alternate" content="en_US"><meta property="og:locale:alternate" content="ja_JP"><meta property="og:locale:alternate" content="de_DE"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="es_ES"><meta property="og:locale:alternate" content="ru_RU"><meta property="og:locale:alternate" content="pt_BR"><meta property="og:locale:alternate" content="ko_KR"></head>
+<meta property="og:locale:alternate" content="en_US"><meta property="og:locale:alternate" content="ja_JP"><meta property="og:locale:alternate" content="de_DE"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="es_ES"><meta property="og:locale:alternate" content="ru_RU"><meta property="og:locale:alternate" content="pt_BR"><meta property="og:locale:alternate" content="ko_KR"><link rel="canonical" href="https://earenbaz80.github.io/Nostroma/zh/"><meta property="og:url" content="https://earenbaz80.github.io/Nostroma/zh/"><link rel="alternate" hreflang="en" href="https://earenbaz80.github.io/Nostroma/"><link rel="alternate" hreflang="zh-CN" href="https://earenbaz80.github.io/Nostroma/zh/"><link rel="alternate" hreflang="ja" href="https://earenbaz80.github.io/Nostroma/ja/"><link rel="alternate" hreflang="de" href="https://earenbaz80.github.io/Nostroma/de/"><link rel="alternate" hreflang="fr" href="https://earenbaz80.github.io/Nostroma/fr/"><link rel="alternate" hreflang="es" href="https://earenbaz80.github.io/Nostroma/es/"><link rel="alternate" hreflang="ru" href="https://earenbaz80.github.io/Nostroma/ru/"><link rel="alternate" hreflang="pt" href="https://earenbaz80.github.io/Nostroma/pt/"><link rel="alternate" hreflang="ko" href="https://earenbaz80.github.io/Nostroma/ko/"><link rel="alternate" hreflang="x-default" href="https://earenbaz80.github.io/Nostroma/"></head>
 <body>
   <a class="skip-link" href="#main">跳到内容</a>
 
@@ -140,8 +140,11 @@
             <span>单元 01</span>
           </div>
           <div class="instrument__screen">
-            <img src="../assets/images/app-chat.png" width="1440" height="900" alt="Nostroma 桌面应用，包含聊天列表、新对话和消息框。" decoding="async">
-            <span class="screen-tag">应用预览 · 未加载模型</span>
+            <picture>
+              <source type="image/avif" srcset="../assets/images/app-chat-600.avif 600w, ../assets/images/app-chat-750.avif 750w, ../assets/images/app-chat-1200.avif 1200w" sizes="(max-width: 760px) 90vw, 590px">
+              <source type="image/webp" srcset="../assets/images/app-chat-600.webp 600w, ../assets/images/app-chat-750.webp 750w, ../assets/images/app-chat-1200.webp 1200w" sizes="(max-width: 760px) 90vw, 590px">
+              <img src="../assets/images/app-chat.png" width="1200" height="750" alt="边工作，边聊天" decoding="async">
+            </picture>
             <span class="screen-corner screen-corner--tl" aria-hidden="true"></span>
             <span class="screen-corner screen-corner--br" aria-hidden="true"></span>
           </div>
@@ -176,9 +179,9 @@
       <div class="tape__track">
         <span>Qwen3.8-Flash-Next</span><i></i>
         <span>Qwen3.6-35B-A3B</span><i></i>
-        <span>22 个已记录的模型包</span><i></i>
+        <span>22 个有文档的模型包</span><i></i>
         <span>你自己的 GGUF 文件</span><i></i>
-        <span>欢迎 API 模型</span><i></i>
+        <span>支持 API 模型</span><i></i>
         <span>无需账户</span><i></i>
         <span>采用 MIT 许可证</span><i></i>
         <span>OpenAI / Anthropic API</span><i></i>
@@ -197,7 +200,7 @@
           <div class="why-intro" data-reveal="">
             <h2 id="why-title">不是租来的。<br><span class="ink-mark">一台机器。</span></h2>
             <p class="lede">
-              AI 中有用的部分不应在订阅结束时停止。Nostroma 把模型、文件和工作放在你控制的硬件上。
+              AI 真正有用的部分，不应该随着订阅到期而停止。Nostroma 把模型、文件和工作放在你能控制的硬件上。
             </p>
           </div>
 
@@ -205,7 +208,7 @@
             <li data-reveal="">
               <span class="why-num">01</span>
               <div>
-                <h3>无需账户。没有计量。</h3>
+                <h3>无需账户。不按用量计费。</h3>
                 <p>下载应用并运行本地模型。无需注册、没有余额，也没有本地推理的按 token 计费。代码采用 MIT 许可证。</p>
               </div>
             </li>
@@ -213,14 +216,14 @@
               <span class="why-num">02</span>
               <div>
                 <h3>本地推理留在本地。</h3>
-                <p>提示和文件在你的电脑上处理。下载、更新、API 模型和你启用的网络工具是分开的决定。</p>
+                <p>提示词和文件都在你的电脑上处理。下载、更新、API 模型和你启用的网络工具是分开的决定。</p>
               </div>
             </li>
             <li data-reveal="">
               <span class="why-num">03</span>
               <div>
                 <h3>两个本地系列。需要更多时再添加。</h3>
-                <p>应用和终端会安装支持的 Qwen 模型。同一个应用也可以使用来自 OpenAI 或 Anthropic 兼容 API 的模型，包括另一台电脑上的服务器。</p>
+                <p>应用和终端都可以安装受支持的 Qwen 模型。同一个应用也可以使用来自 OpenAI 或 Anthropic 兼容 API 的模型，包括另一台电脑上的服务器。</p>
               </div>
             </li>
           </ol>
@@ -229,7 +232,7 @@
         <div class="architecture" data-reveal="">
           <div class="architecture__head">
             <div>
-              <p class="eyebrow">模型，如何拆分</p>
+              <p class="eyebrow">拆开看模型</p>
               <h3 id="arch-title">GPU。RAM。SSD。一台机器。</h3>
             </div>
             <span class="diagram-note">简化示意图</span>
@@ -241,14 +244,14 @@
               <div class="arch-blocks arch-blocks--gpu" aria-hidden="true">
                 <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
               </div>
-              <span class="arch-layer__meta">活跃专家</span>
+              <span class="arch-layer__meta">热专家</span>
             </div>
             <div class="arch-layer">
               <span class="arch-layer__label">系统 <small>RAM</small></span>
               <div class="arch-blocks arch-blocks--ram" aria-hidden="true">
                 <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
               </div>
-              <span class="arch-layer__meta">温热专家</span>
+              <span class="arch-layer__meta">温专家</span>
             </div>
             <div class="arch-layer">
               <span class="arch-layer__label">存储 <small>SSD</small></span>
@@ -260,7 +263,7 @@
           </div>
 
           <p class="architecture__note">
-            Nostroma 使用稀疏专家混合模型。每个 token 只有部分专家工作；引擎把繁忙的专家放在近处，并按需读取其余专家。放置位置取决于模型、包和内存。RAM 很少且显卡较小时，大部分专家来自 SSD，回答会慢很多。
+            Nostroma 使用稀疏混合专家模型。每个 token 只有部分专家工作；引擎把繁忙的专家放在近处，并按需读取其余专家。放置位置取决于模型、包和内存。RAM 很少且显卡较小时，大部分专家来自 SSD，回答会慢很多。
           </p>
         </div>
       </div>
@@ -275,9 +278,37 @@
         </header>
 
         <div class="models-head" data-reveal="">
-          <h2 id="models-title">每个本地包。<br><span class="ink-mark">全部列出。</span></h2>
+          <h2 id="models-title">所有本地包。<br><span class="ink-mark">全部列出。</span></h2>
           <p class="lede">
-            两个 Qwen 系列、22 个已记录的包，以及这些系列你自己的文件。下面每个包都列出指南给出的内存。API 模型是分开的：它们在提供方运行，并向该账户收费。
+            两个 Qwen 系列、22 个有文档的模型包，以及这些系列你自己的文件。下面每个包都列出指南给出的内存需求。API 模型是分开的：它们在提供方运行，并向该账户收费。
+          </p>
+        </div>
+
+        <div class="fit-band" data-reveal="">
+          <div class="fit-band__head">
+            <p class="eyebrow">从这里开始</p>
+            <h3>先看 RAM，而不是显卡。</h3>
+          </div>
+          <div class="fit-grid">
+            <div>
+              <strong>64 GB RAM</strong>
+              <p class="fit-pick"><span class="pack-tag">推荐</span> <span class="fit-pick__name">IQ3_S</span></p>
+              <p>所有原始 Qwen3.8 规格都能装下。IQ3_S 几乎不需要同时打开其他程序。</p>
+            </div>
+            <div>
+              <strong>48 GB RAM</strong>
+              <p class="fit-pick"><span class="pack-tag">推荐</span> <span class="fit-pick__name">Q2_0</span></p>
+              <p>Q2_0 和 IQ2_XS 能装下。更大的显卡更快，但不会降低 RAM 需求。</p>
+            </div>
+            <div>
+              <strong>32 GB RAM + 24 GB 显卡</strong>
+              <p class="fit-pick"><span class="pack-tag">推荐</span> <span class="fit-pick__name">Q2_0</span></p>
+              <p>Q2_0、IQ2_XS 和 Coder 在低内存模式下运行：放不进显卡的专家从 RAM 和 SSD 读取，回答会慢很多。</p>
+            </div>
+          </div>
+          <p class="fit-note">
+            数字是模型权重占用的 RAM 加 VRAM。要给操作系统、上下文和你的工作留出内存。下载大小、磁盘占用和内存占用是不同的数字。
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">完整容量指南 <span aria-hidden="true">↗</span></a>
           </p>
         </div>
 
@@ -289,7 +320,7 @@
                 <h3 class="family-name">Qwen3.8-Flash-Next</h3>
               </div>
               <p class="family-copy">
-                一个大型专家混合模型。四个 ISTA-DASLab 规格是原始版本；其他组是同一模型的变体或不同包。安装器菜单中的包在安装了图片读取器后可读图。
+                一个大型混合专家模型。四个 ISTA-DASLab 规格是原始版本；其他组是同一模型的变体或不同包。安装器菜单中的包在安装了图片读取器后可读图。
               </p>
             </header>
 
@@ -314,7 +345,7 @@
                 <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#coder" target="_blank" rel="noreferrer">Coder 指南 <span aria-hidden="true">↗</span></a></p>
               </header>
               <ul class="pack-list">
-                <li class="pack-row"><span class="pack-name">IQ1_M</span><span>~32 GB RAM 方案</span><span class="pack-muted">未注明</span><span>减少一半专家，按代码选择。它在代码之外和非英文文本中表现较弱。作者报告达到完整模型 SWE-bench Verified 分数的 91%。</span></li>
+                <li class="pack-row"><span class="pack-name">IQ1_M</span><span>~32 GB RAM 配置</span><span class="pack-muted">未注明</span><span>减少一半专家，按代码选择。它在代码之外和非英文文本中表现较弱。作者报告达到完整模型 SWE-bench Verified 分数的 91%。</span></li>
               </ul>
             </section>
 
@@ -365,7 +396,7 @@
               <ul class="pack-list">
                 <li class="pack-row"><span class="pack-name">NVFP4</span><span>~80 GB RAM</span><span>128 GB</span><span>Nostroma 自己的转换。三者中质量最好。</span></li>
                 <li class="pack-row"><span class="pack-name">NVFP4-NVIDIA</span><span>~80 GB RAM</span><span>128 GB</span><span>NVIDIA 的检查点，已为 Nostroma 转换。大小和速度与 NVFP4 相同。</span></li>
-                <li class="pack-row"><span class="pack-name">NVFP4-QAD</span><span>~80 GB RAM</span><span>102 GB 下载 + 需要 110 GB 可用磁盘空间来准备</span><span>NVIDIA 为 FP4 训练的模型。短提示下略快。转换需要 20–40 分钟和临时磁盘空间。</span></li>
+                <li class="pack-row"><span class="pack-name">NVFP4-QAD</span><span>~80 GB RAM</span><span>下载 102 GB + 准备需要 110 GB 可用磁盘空间</span><span>NVIDIA 为 FP4 训练的模型。短提示词时略快。转换需要 20–40 分钟和临时磁盘空间。</span></li>
               </ul>
               <p class="pack-foot">仅 NVIDIA。RTX 50 显卡原生运行 FP4；其他 NVIDIA 显卡以 8-bit 精度运行 NVFP4。</p>
             </section>
@@ -408,27 +439,11 @@
           </article>
         </div>
 
-        <div class="fit-band" data-reveal="">
-          <div class="fit-band__head">
-            <p class="eyebrow">能装下吗？</p>
-            <h3>从你的 RAM 开始，而不是显卡。</h3>
-          </div>
-          <div class="fit-grid">
-            <div><strong>64 GB RAM</strong><p>所有原始 Qwen3.8 规格都能装下。IQ3_S 几乎不需要同时打开其他程序。</p></div>
-            <div><strong>48 GB RAM</strong><p>Q2_0 和 IQ2_XS 能装下。更大的显卡更快，但不会降低 RAM 需求。</p></div>
-            <div><strong>32 GB RAM + 24 GB 显卡</strong><p>Q2_0、IQ2_XS 和 Coder 在低内存模式下运行：放不进显卡的专家从 RAM 和 SSD 读取，回答会慢很多。</p></div>
-          </div>
-          <p class="fit-note">
-            数字是模型权重占用的 RAM 加 VRAM。要给操作系统、上下文和你的工作留出内存。下载大小、磁盘占用和内存占用是不同的数字。
-            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">完整容量指南 <span aria-hidden="true">↗</span></a>
-          </p>
-        </div>
-
         <div class="model-facts">
           <article class="model-fact" data-reveal="">
             <p class="mono-label">你自己的文件</p>
             <h3>你已有的 GGUF 文件</h3>
-            <p>把终端指向一个文件夹或一个 <code>.gguf</code> 文件。先预览；不会复制或更改任何内容。</p>
+            <p>把终端指向一个文件夹或一个 <code>.gguf</code> 文件（仅限受支持的系列）。先预览；不会复制或更改任何内容。</p>
             <pre><code>nostroma launch --model-path /models/IQ3_XXS --plan
 nostroma models import /models/IQ3_XXS --plan</code></pre>
             <p class="model-fact__note">仅限受支持的系列。不保证任意 GGUF 都能加载。</p>
@@ -443,13 +458,13 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
               <li>OpenAI Responses</li>
               <li>Anthropic Messages</li>
             </ul>
-            <p class="model-fact__note">提供方会向该账户收费。提示会离开你的电脑。图片和推理支持取决于模型。</p>
+            <p class="model-fact__note">提供方会向该账户收费。提示词会离开你的电脑。图片和推理支持取决于模型。</p>
           </article>
 
           <article class="model-fact" data-reveal="">
             <p class="mono-label">可选</p>
             <h3>图片模型</h3>
-            <p>Qwen-Image-2.1-Turbo 可以根据提示生成图片：Q4_K_M、Q6_K 或 Q8_0（4.2–7.6 GB），一个 5.1 GB 的文本编码器和一个 0.7 GB 的 VAE。</p>
+            <p>Qwen-Image-2.1-Turbo 可以根据提示词生成图片：Q4_K_M、Q6_K 或 Q8_0（4.2–7.6 GB），一个 5.1 GB 的文本编码器和一个 0.7 GB 的 VAE。</p>
             <p class="model-fact__note">源码安装可以构建它；图片生成不属于普通应用安装。Qwen Research License。</p>
             <a class="text-link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/IMAGES.md" target="_blank" rel="noreferrer">图片指南 <span aria-hidden="true">↗</span></a>
           </article>
@@ -476,10 +491,25 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </p>
         </div>
 
+        <div class="app-gallery" data-reveal="">
+          <figure class="app-gallery__item">
+            <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <figcaption>按你的方式定制</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <img src="../assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <figcaption>会触发的技能</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <img src="../assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <figcaption>有约束的智能体</figcaption>
+          </figure>
+        </div>
+
         <div class="feature-grid">
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">01</span>
-            <h3>与你的工作聊天</h3>
+            <h3>边工作，边聊天</h3>
             <p>附加文件和照片、引用消息的一部分、创建对话分支、编辑并重新发送，或再次询问。安装图片读取器后，支持的 Qwen 模型可处理图片。</p>
             <ul class="fact-list">
               <li>语音听写（Ctrl+Shift+D）</li>
@@ -492,7 +522,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">02</span>
             <h3>项目和任务</h3>
-            <p>工作区是一个文件夹。它的聊天、模型选择和文件都放在一起。任务是一条提示、一个文件夹和一个时间表：一次、每小时、每天或指定的日期。</p>
+            <p>工作区是一个文件夹。它的聊天、模型选择和文件都放在一起。任务是一条提示词、一个文件夹和一个时间表：一次、每小时、每天或在选定的日期。</p>
             <ul class="fact-list">
               <li>任务板和列表，立即运行</li>
               <li>将聊天分享为 Markdown</li>
@@ -513,18 +543,18 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">04</span>
             <h3>计划、目标和助手</h3>
-            <p>先写一份计划开始，或设定目标，让助手持续工作直到完成。一个对话可以启动子智能体，并在一个列表中显示每个助手的状态。</p>
+            <p>先写一份计划，或设定目标，让助手持续工作直到完成。一个对话可以启动子智能体，并在一个列表中显示每个助手的状态。</p>
             <ul class="fact-list">
               <li>带步骤和开始按钮的计划卡片</li>
               <li>子智能体失败时的日志</li>
-              <li>回复运行期间排队消息</li>
+              <li>回复生成期间消息可排队</li>
             </ul>
           </article>
 
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">05</span>
             <h3>会触发的技能</h3>
-            <p>技能是一条指令，当你的消息匹配时，助手会自动应用它。写一条。如果某条规则不应跟随你到其他工作区，就把它限制在一个工作区。</p>
+            <p>技能是一条指令，当你的消息匹配时，助手会自动应用它。写一个技能。如果某条规则不应跟随你到其他工作区，就把它限制在一个工作区。</p>
             <ul class="fact-list">
               <li>触发词和描述</li>
               <li>启用或禁用每个技能</li>
@@ -544,7 +574,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">07</span>
             <h3>Workbench</h3>
-            <p>右侧停靠栏包含实时预览、项目文件夹中的终端、窗口内浏览器和文件树。徽章会计数页面错误，所以预览损坏时不用一直盯着也能看到。</p>
+            <p>右侧停靠栏包含实时预览、项目文件夹中的终端、窗口内浏览器和文件树。徽章会统计页面错误数量，所以即使不盯着，也能发现预览出错。</p>
             <ul class="fact-list">
               <li>预览会跟随正在编辑的文件</li>
               <li>从 GitHub 添加文件夹或项目</li>
@@ -577,7 +607,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">10</span>
             <h3>服务和连接</h3>
-            <p>同一个模型通过本地 OpenAI 和 Anthropic 兼容 API 回答。把 Claude Code、Codex CLI、OpenCode 或其他客户端指向它。超出这台电脑的隧道或共享需要 API 密钥；Nostroma 可以生成一个。</p>
+            <p>同一个模型通过本地 OpenAI 和 Anthropic 兼容 API 回答。把 Claude Code、Codex CLI、OpenCode 或其他客户端指向它。要在本机之外使用隧道或共享，需要 API 密钥；Nostroma 可以生成一个。</p>
             <ul class="fact-list">
               <li>OpenAI Chat Completions 和 Responses</li>
               <li>Anthropic Messages</li>
@@ -599,7 +629,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">12</span>
             <h3>查找任何内容</h3>
-            <p>Ctrl+K（Mac 上为 Cmd+K）打开一个覆盖聊天、页面和操作的输入框。输入 <code>&gt;</code> 用于命令， <code>#</code> 用于对话，或 <code>@</code> 用于工作区。另一个字段按标题筛选聊天列表。</p>
+            <p>Ctrl+K（Mac 上为 Cmd+K）打开一个覆盖聊天、页面和操作的输入框。输入 <code>&gt;</code> 筛选命令， <code>#</code> 筛选对话，或 <code>@</code> 筛选工作区。另一个字段按标题筛选聊天列表。</p>
             <ul class="fact-list">
               <li>命令面板</li>
               <li>输入时搜索聊天</li>
@@ -608,7 +638,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </article>
         </div>
 
-        <p class="features-next" data-reveal=""><strong>在 0.2.17 源码中：</strong> GitHub issue 和 pull request、从聊天中学到的技能、社区技能、还原点，以及带可选锁的用户档案。0.2.17 尚未发布。</p>
+        <p class="features-next" data-reveal=""><strong>在 0.2.17 源码中：</strong> GitHub 问题和拉取请求、从聊天中学到的技能、社区技能、还原点，以及可加锁的用户档案。0.2.17 尚未发布。</p>
 
         <p class="features-note" data-reveal="">
           本地推理不代表所有功能都在离线运行。下载、更新、API 模型、隧道和网络工具是分开的。
@@ -645,7 +675,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <span class="interface-row__num">02</span>
             <div class="interface-row__copy">
               <h3>终端</h3>
-              <p><code>nostroma launch</code> 会安装引擎和模型，询问什么适合，并启动服务器。脚本和智能体使用同一条命令。 <code>--plan</code> 不会更改任何内容。</p>
+              <p><code>nostroma launch</code> 会安装引擎和模型，询问合适的配置，并启动服务器。脚本和智能体使用同一条命令。 <code>--plan</code> 不会更改任何内容。</p>
             </div>
             <span class="interface-row__tag">Windows 现已支持 · Linux 0.2.17</span>
             <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer" aria-label="阅读终端指南">文档 <span aria-hidden="true">↗</span></a>
@@ -666,7 +696,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <div class="terminal-plate__bar">
             <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
             <span>终端 / 本地</span>
-            <button type="button" class="copy-button" data-copy="nostroma launch --plan --family qwen --model q2_0" data-copy-ok="已复制到剪贴板。" data-copy-fail="选择命令并手动复制。" aria-label="复制 nostroma launch 计划命令">复制 <span aria-hidden="true">⧉</span></button>
+            <button type="button" class="copy-button" data-copy="nostroma launch --plan --family qwen --model q2_0" data-copy-ok="已复制到剪贴板。" data-copy-fail="选择命令并手动复制。" aria-label="复制 nostroma launch --plan 命令">复制 <span aria-hidden="true">⧉</span></button>
           </div>
           <div class="terminal-plate__body">
             <pre><code><span class="prompt">$</span> <span data-command="">nostroma launch --plan --family qwen --model q2_0</span>
@@ -697,12 +727,12 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
 
         <div class="made-copy" data-reveal="">
           <p class="eyebrow">演示 <span class="slash">/</span> 不是基准测试</p>
-          <h2 id="made-title">工作旁边的<br><span class="ink-mark">世界。</span></h2>
+          <h2 id="made-title">世界就在<br><span class="ink-mark">工作旁边。</span></h2>
           <p class="lede">
             应用把对话放在工作旁边：文件、预览和模型，全在同一台电脑上。
           </p>
           <p class="made-note">
-            这是演示图片，不是基准测试。输出取决于模型、包、硬件和提示。
+            这是演示图片，不是基准测试。输出取决于模型、包、硬件和提示词。
           </p>
           <a class="text-link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MEDIA_KIT.md" target="_blank" rel="noreferrer">媒体资料和演示说明 <span aria-hidden="true">↗</span></a>
         </div>
@@ -719,7 +749,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
 
         <div class="hardware-head" data-reveal="">
           <div>
-            <h2 id="hardware-title">为你的显卡<br><span class="ink-mark">而打造。</span></h2>
+            <h2 id="hardware-title">为你已有的<br><span class="ink-mark">显卡而打造。</span></h2>
           </div>
           <p class="lede">
             每个受支持的桌面系统一个安装程序；引擎会根据你的 GPU 选择。首次启动时，应用会下载与检测到的显卡匹配的引擎。已发布的 0.2.16 仅支持 Windows x64 和 NVIDIA CUDA；其他包计划在 0.2.17 提供。Intel Arc 和 DGX Spark 使用终端。
@@ -816,6 +846,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
               下载 0.2.16 <span class="button__meta">112 MB · ↓</span>
             </a>
             <p class="download-file"><span>文件</span> <code>Nostroma-0.2.16-windows-x64-setup.exe</code></p>
+            <p class="download-file"><span>SHA-256</span> <code>b58b908859a4cc7b612cdf79bd865ac989a0cc97a9baab2292de168b8e0db644</code></p>
             <div class="download-links">
               <a href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16/SHA256SUMS.txt" target="_blank" rel="noreferrer">SHA-256 校验和 <span aria-hidden="true">↗</span></a>
               <a href="https://github.com/earenbaz80/Nostroma/releases/tag/v0.2.16" target="_blank" rel="noreferrer">发行说明 <span aria-hidden="true">↗</span></a>
@@ -850,9 +881,9 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
 
         <div class="install-terminal" data-reveal="">
           <div>
-            <p class="mono-label">更喜欢终端？</p>
+            <p class="mono-label">想用终端？</p>
             <h3>不用应用，直接安装。</h3>
-            <p>Windows PowerShell，适用于 0.2.16 版本。不需要管理员权限。因为 0.2.16 是预发布版，更新源指向该标签。然后在任何下载发生前检查计划。</p>
+            <p>Windows PowerShell，适用于 0.2.16 版本。不需要管理员权限。因为 0.2.16 是预发布版，更新源已设为该标签。然后在开始下载前检查计划。</p>
           </div>
           <pre><code>$env:NOSTROMA_FEED = 'https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16'
 irm -TimeoutSec 120 "$env:NOSTROMA_FEED/install.ps1" | iex
@@ -878,7 +909,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
         </ol>
 
         <div class="install-foot" data-reveal="">
-          <p>更喜欢终端？ <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer">阅读启动指南 <span aria-hidden="true">↗</span></a></p>
+          <p>想用终端？ <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer">阅读启动指南 <span aria-hidden="true">↗</span></a></p>
           <p>想自己构建？ <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/SOURCE_INSTALL.md" target="_blank" rel="noreferrer">源码安装 <span aria-hidden="true">↗</span></a></p>
           <a class="text-link text-link--amber" href="https://github.com/earenbaz80/Nostroma/releases" target="_blank" rel="noreferrer">所有版本 <span aria-hidden="true">↗</span></a>
         </div>
@@ -895,15 +926,15 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
 
         <div class="faq-grid">
           <div class="faq-intro" data-reveal="">
-            <h2 id="faq-title">安装<br><span class="ink-mark">之前。</span></h2>
-            <p class="lede">简短回答。其余内容在指南中。</p>
+            <h2 id="faq-title">在安装<br><span class="ink-mark">之前。</span></h2>
+            <p class="lede">简短回答。详细内容见指南。</p>
             <a class="text-link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">完整安装指南 <span aria-hidden="true">↗</span></a>
           </div>
 
           <div class="faq-list" data-reveal="">
             <details>
               <summary><span>它能运行哪些模型？</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>本地支持 Qwen3.8-Flash-Next 和 Qwen3.6-35B-A3B，共有 22 个已记录的包。你也可以让它使用这些模型系列已有的 GGUF 文件。另外，你可以添加支持 OpenAI Chat Completions、OpenAI Responses 或 Anthropic Messages 的 API 模型。</p>
+              <p>本地支持 Qwen3.8-Flash-Next 和 Qwen3.6-35B-A3B，共有 22 个有文档的模型包。你也可以让它使用这些模型系列已有的 GGUF 文件。另外，你可以添加支持 OpenAI Chat Completions、OpenAI Responses 或 Anthropic Messages 的 API 模型。</p>
             </details>
             <details>
               <summary><span>我需要 37.6 GB 的 VRAM 吗？</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -911,15 +942,15 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             </details>
             <details>
               <summary><span>我可以使用自己的 GGUF 文件吗？</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>可以，但仅限受支持的系列。把终端指向一个文件夹或一个 <code>.gguf</code> 文件，并先加上 <code>--plan</code> 。并非每个 GGUF 都兼容，所以计划就是检查。</p>
+              <p>可以，但仅限受支持的系列。把终端指向一个文件夹或一个 <code>.gguf</code> 文件，并先加上 <code>--plan</code> 检查一下。并非每个 GGUF 都兼容，所以计划就是检查。</p>
             </details>
             <details>
               <summary><span>我可以使用 OpenAI、Claude 或其他提供方吗？</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>可以。在设置 → 模型提供方中添加提供方或自定义地址。提供方会向该账户收费，提示会离开你的电脑。图片和推理支持取决于模型。</p>
+              <p>可以。在设置 → 模型提供方中添加提供方或自定义地址。提供方会向该账户收费，提示词会离开你的电脑。图片和推理支持取决于模型。</p>
             </details>
             <details>
               <summary><span>需要联网吗？</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>安装程序、引擎、模型下载和更新需要联网。这些都在机器上之后，本地推理不需要连接。API 模型、隧道和你启用的网络工具需要联网。</p>
+              <p>需要。安装程序、引擎、模型下载和更新都要联网。这些都装到机器上之后，本地推理不需要连接。API 模型、隧道和你启用的网络工具需要联网。</p>
             </details>
             <details>
               <summary><span>真的免费吗？</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -931,7 +962,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             </details>
             <details>
               <summary><span>模型下载有多大？</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>从 Qwen3.6 UD-Q4_K_XL 的 22.9 GB 到 Qwen3.8 Q8_0 的 188 GB。三个较小的原始 ISTA-DASLab 规格下载 66–76 GB；Gyro-S 下载 58.5 GB。下载大小、磁盘占用和内存占用是不同的数字。给上下文和临时文件留出空间。</p>
+              <p>从 Qwen3.6 UD-Q4_K_XL 的 22.9 GB 到 Qwen3.8 Q8_0 的 188 GB。三个较小的原始 ISTA-DASLab 规格合计下载 66–76 GB；Gyro-S 下载 58.5 GB。下载大小、磁盘占用和内存占用是不同的数字。给上下文和临时文件留出空间。</p>
             </details>
           </div>
         </div>
@@ -981,7 +1012,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
       <div class="footer-bottom">
         <span>Nostroma 0.2.16 · 引擎 0.1.62 · 预发布</span>
         <span><a href="https://github.com/earenbaz80/Nostroma/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT 许可证</a> · 模型权重有各自的许可证</span>
-        <span class="footer-status"><i aria-hidden="true"></i> 本地优先设计</span>
+        <span class="footer-status"><i aria-hidden="true"></i> 本地为本</span>
       </div>
     </div>
   </footer>
