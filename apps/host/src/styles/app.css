@@ -1605,6 +1605,16 @@ button {
   overflow-wrap: anywhere;
 }
 /* Restore points of one turn: the person's words, then the points that can go back together. */
+.restore-partial-files {
+  margin-top: 8px;
+}
+.restore-partial-files ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.restore-partial-files li {
+  overflow-wrap: anywhere;
+}
 .restore-turn {
   display: grid;
   gap: 10px;
@@ -1642,14 +1652,40 @@ button {
 .restore-turn__note {
   margin: 0;
 }
+.restore-point {
+  display: grid;
+  gap: 8px;
+}
+.restore-missing {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--ns-warn);
+  border-radius: var(--ns-r-sm);
+  background: var(--ns-warn-tint);
+  color: var(--ns-warn-text);
+}
+.restore-missing p {
+  margin: 0;
+}
+.restore-missing ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.restore-missing li {
+  overflow-wrap: anywhere;
+}
 .restore-retention {
   margin: 10px 0 0;
 }
-/* A restore point, reviewed before it is put back: one file per line, with what will happen to it. */
-.restore-all {
-  gap: 8px;
-  margin: 4px 0 2px;
+.restore-limit {
+  margin: 2px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--ns-line-soft);
+  border-radius: var(--ns-r-sm);
+  background: var(--ns-surface-2);
 }
+/* A restore point, reviewed before it is put back: one file per line, with what will happen to it. */
 .restore-list {
   display: grid;
   border-top: 1px solid var(--ns-line);
@@ -1661,11 +1697,13 @@ button {
   gap: 12px;
   padding: 12px 0;
   border-bottom: 1px solid var(--ns-line-soft);
-  cursor: pointer;
 }
-.restore-file input {
-  margin: 0;
-  flex: none;
+.restore-file__mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  color: var(--ns-accent-text);
 }
 .restore-file__copy {
   display: grid;
@@ -1970,6 +2008,14 @@ button {
   width: 14px;
   flex: none;
   color: var(--ns-accent-text);
+}
+/* An option can carry its model's or provider's own icon in the tick's place;
+   the same width keeps every label on one line. */
+.select__option-icon {
+  display: inline-flex;
+  width: 14px;
+  flex: none;
+  color: var(--ns-ink-muted);
 }
 /* accent-color gives the filled track; color-scheme gives the empty one a
    matching neutral in each theme. */
@@ -2687,6 +2733,40 @@ html[data-motion='reduced'] .loop-dots__run {
 .review-proposal__steps summary { cursor: pointer; font-size: var(--ns-fs-sm); color: var(--ns-ink-muted); }
 .review-proposal__steps pre { margin: 8px 0 0; padding: 10px 12px; max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--ns-font-mono); font-size: 12px; background: var(--ns-surface-2); border: 1px solid var(--ns-line); border-radius: var(--ns-r-sm); }
 
+/* ---- earlier-chat search: one card per chat, one link per message -------- */
+.searchchats {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--ns-line);
+  border-radius: var(--ns-r-lg);
+  background: var(--ns-surface);
+  animation: st-enter var(--ns-t-surface) var(--ns-ease-enter) both;
+}
+.searchchats__head { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ns-ink-soft); font-size: var(--ns-fs-sm); }
+.searchchats__head > svg { flex: none; color: var(--ns-icon); }
+.searchchats__head strong { color: var(--ns-ink); font-weight: 600; }
+.searchchats__query { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ns-ink-muted); }
+.searchchats__count { margin-left: auto; padding: 1px 7px; border-radius: var(--ns-r-pill); background: var(--ns-surface-2); color: var(--ns-ink-muted); font-size: var(--ns-fs-xs); font-variant-numeric: tabular-nums; }
+.searchchats__list, .searchchats__matches { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.searchchats__chat { min-width: 0; padding: 10px 12px; border: 1px solid var(--ns-line-soft); border-radius: var(--ns-r-md); background: var(--ns-surface-2); }
+.searchchats__top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.searchchats__title { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--ns-ink); font-weight: 600; text-decoration: none; }
+.searchchats__title span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.searchchats__title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.searchchats__date { flex: none; color: var(--ns-ink-muted); font-size: var(--ns-fs-xs); }
+.searchchats__open { flex: none; margin-left: auto; color: var(--ns-accent-text); font-size: var(--ns-fs-xs); font-weight: 600; text-decoration: none; }
+.searchchats__open:hover { text-decoration: underline; text-underline-offset: 3px; }
+.searchchats__matches { margin-top: 8px; }
+.searchchats__match { display: flex; align-items: flex-start; gap: 7px; min-width: 0; padding: 6px 8px; border-radius: var(--ns-r-sm); color: var(--ns-ink-soft); font-size: var(--ns-fs-sm); line-height: 1.5; text-decoration: none; }
+.searchchats__match > svg { flex: none; margin-top: 2px; color: var(--ns-ink-muted); }
+.searchchats__match > span { min-width: 0; overflow-wrap: anywhere; }
+.searchchats__match:hover { background: var(--ns-surface); color: var(--ns-ink); }
+.searchchats__match[data-title-hit='true'] { color: var(--ns-ink-muted); }
+.searchchats__empty { margin: 0; color: var(--ns-ink-muted); font-size: var(--ns-fs-sm); }
+.st-msg--search-hit { outline: 2px solid var(--ns-accent); outline-offset: 4px; border-radius: var(--ns-r-md); }
+
 /* ---- tool calls ---------------------------------------------------------- */
 .toolcard {
   border: 1px solid var(--ns-line);
@@ -3058,7 +3138,7 @@ html[data-motion='reduced'] .loop-dots__run {
 .bulk-chats__all input[type='checkbox']:focus-visible {
   outline: 2px solid var(--ns-focus);
   outline-offset: 2px;
-  border-radius: 3px;
+  border-radius: 2px;
 }
 /* The workspace's own menu: rename, a new chat in it, archive, colour, remove.
    The button appears when the row is hovered or focused, like a chat's. */

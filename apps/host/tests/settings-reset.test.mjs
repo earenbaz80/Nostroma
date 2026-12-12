@@ -18,7 +18,8 @@ test('the blocks, the marks and the section resets', () => {
   // One `changed` and one `resetSection` per section, instead of the same
   // query written at each reset: the row marks and the reset offer share them.
   assert.match(page, /const changed = fields\.some\(f => f\.section === section && isChanged\(f\.label\)\);/);
-  assert.match(page, /const resetSection = section === 'General' \? \(\) => void resetGeneral\(\)\n\s+: section === 'Reading & focus' \? \(\) => \{ resetAppearance\(\); setFocus\(false\); \}\n\s+: null;/);
+  assert.match(page, /const resetSection = section === 'General' \? \(\) => void resetGeneral\(\)\n\s+: section === 'Reading & focus' \? resetReading\n\s+: null;/);
+  assert.match(page, /function resetReading\(\) \{\n        resetAppearance\(\);\n        setFocus\(false\);\n        setNonoPrefs\(\{ hidden: false, quiet: false \}\);\n    \}/, 'and the section reset also brings the companion back');
   assert.match(page, /action=\{changed && resetSection \? <Btn size="sm" onClick=\{resetSection\}>\{tr\("Reset defaults"\)\}<\/Btn> : null\}/, 'the fold title holds the reset');
   assert.match(page, /\{changed && resetSection \? <Btn size="sm" onClick=\{resetSection\}>\{tr\("Reset defaults"\)\}<\/Btn> : null\}<\/div><div className="st-card st-card--flush">/, 'and the other panels hold it in the toolbar');
   const css = src('styles/app.css');
@@ -36,6 +37,10 @@ test('General resets every row it shows, shell rows included, and says when one 
 test('the General rows are marked when they differ, too', () => {
   const page = src('screens/Settings.tsx');
   for (const clause of [
+    "label === 'Font' ? !!prefs.fontFamily",
+    "label === 'Background' ? prefs.wallpaper !== 'default'",
+    "label === 'Show Nono' ? nono.hidden",
+    "label === 'Quiet Nono' ? nono.quiet",
     "label === 'Sound when work finishes' ? prefs.doneSound",
     "label === 'Notify me when Nostroma needs an answer' ? prefs.approvalNotify",
     "label === 'Minimise to tray' ? !!shell?.minimizeToTray",
@@ -47,7 +52,7 @@ test('the General rows are marked when they differ, too', () => {
 
 test('the global reset runs both halves and says what it leaves alone', () => {
   const page = src('screens/Settings.tsx');
-  assert.match(page, /async function resetAll\(\) \{\n        resetAppearance\(\);\n        setFocus\(false\);\n        await resetGeneral\(\);/);
+  assert.match(page, /async function resetAll\(\) \{\n        resetReading\(\);\n        await resetGeneral\(\);/);
   assert.match(page, /onClick=\{\(\) => setResetAllOpen\(true\)\}>\{tr\("Reset all settings"\)\}/);
   assert.match(page, /title=\{tr\("Reset every setting\?"\)\}/);
   assert.ok(page.includes('Chats, models and API keys are not touched, and your privacy choice is kept.'));

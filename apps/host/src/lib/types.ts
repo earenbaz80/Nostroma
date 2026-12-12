@@ -450,6 +450,8 @@ export interface ToolCall {
   ask?: { id: string; params?: (string | number)[]; why?: string; detail?: string };
   state: ToolState;
   result?: string;
+  /** Extra data a connected tool returned for its card (the chat search keeps its links here). */
+  data?: unknown;
   durationMs?: number;
   /** Reported by the agent runtime: an approval answers a real request. Absent for design-build examples. */
   live?: boolean;

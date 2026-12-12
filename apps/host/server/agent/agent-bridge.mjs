@@ -155,7 +155,7 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
  * @param {string} [options.nodePath]                   the Node runtime that runs the Harness
  * @param {(line:string)=>void} [options.log]
  */
-export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = null, gate = true, localInstances, connections, tools = () => undefined, defaultLocalId = () => null, skillsDir = () => null, onGoal = () => {}, onPlan = () => {}, onQueue = () => {}, onTurn = () => {}, proxyBase = null, searchMock = null, expertSampling = () => null, engineProgress = () => null, engineGraceMs = 30 * 60_000, stallMs = 4 * 60_000, stallToolMs = 20 * 60_000, env = process.env, nodePath = process.execPath, log = () => {}, startTimeoutMs = 120_000, sessionReadyMs = 60_000, sessionRetryMs = 1_500 }) {
+export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = null, gate = true, localInstances, connections, tools = () => undefined, github = () => null, workspaces = () => [], defaultLocalId = () => null, skillsDir = () => null, onGoal = () => {}, onPlan = () => {}, onQueue = () => {}, onTurn = () => {}, proxyBase = null, searchMock = null, expertSampling = () => null, engineProgress = () => null, engineGraceMs = 30 * 60_000, stallMs = 4 * 60_000, stallToolMs = 20 * 60_000, env = process.env, nodePath = process.execPath, log = () => {}, startTimeoutMs = 120_000, sessionReadyMs = 60_000, sessionRetryMs = 1_500 }) {
   const root = join(dataDir, 'agent');
   const home = join(root, 'home');
   const sessionsFile = join(root, 'sessions.json');
@@ -164,9 +164,12 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
      settings change still points at the same folders. The review flag travels here too: the server offers the two
      propose tools only while it is true. */
   const agentToolsFile = join(root, 'nostroma-tools.json');
-  let agentToolsReview = null;
+  let agentToolsKey = null;
   function syncAgentTools(reviewTurn = tools()?.reviewTurn === true) {
-    if (reviewTurn === agentToolsReview) return;
+    const account = github() ?? null;
+    const projects = (workspaces() ?? []).map(w => ({ id: w.id, name: w.name ?? '', path: w.path, repo: w.repo ?? null }));
+    const key = JSON.stringify([reviewTurn, account?.token ?? '', account?.login ?? '', projects]);
+    if (key === agentToolsKey) return;
     try {
       mkdirSync(join(dataDir, 'chats'), { recursive: true });
       mkdirSync(join(dataDir, 'skills'), { recursive: true });
@@ -178,9 +181,14 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
         createdSkillsDir: join(dataDir, 'skills'),
         liveSkillsDir: join(root, 'skills-live'),
         reviewTurn,
-      }, null, 2));
+        // The token lets the agent's own MCP server call GitHub. It stays in this
+        // per-profile file, outside the folders the model can browse instructions from.
+        githubToken: account?.token ?? '',
+        githubLogin: account?.login ?? '',
+        githubWorkspaces: projects,
+      }, null, 2), { mode: 0o600 });
       renameSync(temp, agentToolsFile);
-      agentToolsReview = reviewTurn;
+      agentToolsKey = key;
     } catch (e) { log(`agent · could not write its tool settings: ${e?.message ?? e}`); }
   }
   /** Which chat's file tools wrote which file, for chats that share a folder (#5008). */

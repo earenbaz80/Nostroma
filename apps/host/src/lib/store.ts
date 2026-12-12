@@ -13,6 +13,7 @@ import { LOOP_USAGE, parseLoop, type LoopCommand } from './loop';
 import { LoopScheduler } from './loop-runner';
 import { applyStatusFrame, clearStatus } from './live-status';
 import { approvalNeeded, workFinished } from './attention';
+import { playRetroSound } from './retro-sound';
 import { createConversationAids } from './store-conversation';
 import { applyGoalFrame } from './goal';
 import { tidyAnswer } from './answer-text';
@@ -120,6 +121,8 @@ export interface AppState {
   electricityCurrency: string;
   /** Opt-in: a short sound when a task finishes (#3586). */
   doneSound: boolean;
+  /** Opt-in: short retro sounds for clicks, menus and other interface actions. */
+  retroSounds: boolean;
   /** Opt-in: a desktop notification when Manual mode waits for an approval (#3477). */
   approvalNotify: boolean;
   /** What Enter does while an answer is being written: wait, send after, or interrupt (#4783). */
@@ -199,6 +202,7 @@ export interface Prefs {
   electricityPrice: number;
   electricityCurrency: string;
   doneSound: boolean;
+  retroSounds: boolean;
   approvalNotify: boolean;
   /** What Enter does while an answer is being written: wait, send after, or interrupt (#4783). */
   whileBusy: WhileBusy;
@@ -252,6 +256,7 @@ let state: AppState = {
   electricityPrice: prefs.electricityPrice,
   electricityCurrency: prefs.electricityCurrency,
   doneSound: prefs.doneSound,
+  retroSounds: prefs.retroSounds,
   approvalNotify: prefs.approvalNotify,
   whileBusy: prefs.whileBusy,
   parked: {},
@@ -376,7 +381,13 @@ function libraryResponse(data: ModelLibrary): ModelLibrary {
 /* ------------------------------------------------------------------ toasts */
 
 const toastApi = createToasts({ get: () => state, set, makeId: uid });
-export const pushToast = toastApi.pushToast;
+const pushToastPlain = toastApi.pushToast;
+/** Every notice also has a short sound; the preference decides whether it is heard. */
+export function pushToast(tone: Toast['tone'], title: string, body?: string, action?: Toast['action'], ms?: number): string {
+  const id = pushToastPlain(tone, title, body, action, ms);
+  playRetroSound(tone === 'success' ? 'success' : tone === 'error' ? 'error' : tone === 'warn' ? 'warn' : 'info');
+  return id;
+}
 export const holdToast = toastApi.holdToast;
 export const releaseToast = toastApi.releaseToast;
 export const dismissToast = toastApi.dismissToast;
@@ -479,6 +490,7 @@ function savePrefs() {
     electricityPrice: state.electricityPrice,
     electricityCurrency: state.electricityCurrency,
     doneSound: state.doneSound,
+    retroSounds: state.retroSounds,
     approvalNotify: state.approvalNotify,
     whileBusy: state.whileBusy,
     shareTelemetry: state.shareTelemetry,
@@ -634,6 +646,11 @@ export function setDoneSound(doneSound: boolean) {
   savePrefs();
 }
 
+export function setRetroSounds(retroSounds: boolean) {
+  set({ retroSounds });
+  savePrefs();
+}
+
 export function setApprovalNotify(approvalNotify: boolean) {
   set({ approvalNotify });
   savePrefs();
@@ -785,6 +802,11 @@ export async function workspaceEntries(id: string): Promise<{ path: string }[]> 
   } catch {
     return [];
   }
+}
+
+/** Put a workspace the host just changed (a new repository, a new origin) back in the list. */
+export function replaceWorkspace(ws: Workspace) {
+  set({ workspaces: state.workspaces.map(w => (w.id === ws.id ? ws : w)) });
 }
 
 export async function connectWorkspaceGit(id: string, remote: string): Promise<WorkspaceGit | null> {

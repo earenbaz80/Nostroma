@@ -32,5 +32,16 @@
  "gh31": "Changer de devise",
  "gh32": "Automatique ({0})",
  "gh33": "Devise",
- "gh34": "moins de {0}"
+ "gh34": "moins de {0}",
+ "gh35": "Vos dépôts",
+ "gh36": "Aucun dépôt trouvé.",
+ "gh37": "Créer un dépôt pour un projet",
+ "gh38": "Nom du dépôt",
+ "gh39": "Dépôt privé",
+ "gh40": "Créer le dépôt",
+ "gh41": "Nostroma lance Git et envoie le dossier vers GitHub. Vérifiez d’abord que le dossier ne contient pas de secrets.",
+ "gh42": "Lier un projet à un dépôt existant",
+ "gh43": "Lier le dépôt",
+ "gh44": "Le projet est lié.",
+ "gh45": "Dépôt créé et projet envoyé."
 }

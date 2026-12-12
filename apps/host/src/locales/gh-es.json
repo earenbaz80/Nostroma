@@ -32,5 +32,16 @@
  "gh31": "Cambiar moneda",
  "gh32": "Automática ({0})",
  "gh33": "Moneda",
- "gh34": "menos de {0}"
+ "gh34": "menos de {0}",
+ "gh35": "Tus repositorios",
+ "gh36": "No se encontraron repositorios.",
+ "gh37": "Crear un repositorio para un proyecto",
+ "gh38": "Nombre del repositorio",
+ "gh39": "Repositorio privado",
+ "gh40": "Crear repositorio",
+ "gh41": "Nostroma inicia Git y sube la carpeta a GitHub. Comprueba antes que la carpeta no tenga secretos.",
+ "gh42": "Enlazar un proyecto con un repositorio existente",
+ "gh43": "Enlazar repositorio",
+ "gh44": "El proyecto está enlazado.",
+ "gh45": "Repositorio creado y proyecto subido."
 }

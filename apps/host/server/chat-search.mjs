@@ -72,13 +72,18 @@ export function searchChats({ dir, query, limit = 5, perChat = 3 }) {
   return found.slice(0, Math.max(1, Math.min(20, Number(limit) || 5)));
 }
 
+/** The same results in a shape the app's chat card can link: every chat and every message keeps its id. */
+export function chatSearchData(results, query) {
+  return { kind: 'search_chats', query: flatten(query), results };
+}
+
 /** What the agent reads: a compact list, with no model call and no invented summary. */
 export function chatSearchText(results, query) {
   if (!results.length) return `No chats contain “${flatten(query)}”.`;
   const lines = [`Found ${results.length} chat${results.length === 1 ? '' : 's'} for “${flatten(query)}”:`];
   for (const chat of results) {
     lines.push(`\n${chat.title}${chat.updatedAt ? ` (${chat.updatedAt.slice(0, 10)})` : ''} [${chat.chatId}]`);
-    for (const match of chat.matches) lines.push(`- ${match.role}: ${match.snippet}`);
+    for (const match of chat.matches) lines.push(`- ${match.role}${match.messageId ? ` [${match.messageId}]` : ''}: ${match.snippet}`);
   }
   return lines.join('\n');
 }

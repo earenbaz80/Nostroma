@@ -542,12 +542,14 @@ export function MetricGrid({ children, min = 200 }: {
     </div>);
 }
 /** Shared, announced error with a cause and a concrete recovery action. */
-export function ErrorNotice({ message, next, action, onRetry, detail, secondary }: {
+export function ErrorNotice({ message, next, action, onRetry, detail, secondary, children }: {
     message: string;
     next?: string;
     action?: string;
     onRetry?: () => void;
     detail?: string;
+    /** Extra content inside the notice, such as the files a partial restore already changed. */
+    children?: ReactNode;
     /** A second way out, beside the first (a context error offers two). */
     secondary?: { label: string; onClick: () => void };
 }) {
@@ -559,6 +561,6 @@ export function ErrorNotice({ message, next, action, onRetry, detail, secondary 
     // An unrecognised failure still goes through plainFailure: it peels an
     // `{"error":"…"}` body down to the sentence, where userError only capitalised
     // the JSON and showed an object to the person.
-    return <div className="error-notice" role="alert"><Icon name="error" size={18}/><div><strong>{tr(plain.message)}</strong>{tr(nextStep ? <p>{tr(nextStep)}</p> : null)}{tr(raw ? <details className="error-detail"><summary className="small">{tr("Details")}</summary><pre className="small muted">{raw}</pre></details> : null)}</div>{tr(onRetry ? (secondary ? <div className="row"><Btn size="sm" onClick={onRetry}>{tr(action ?? 'Try again')}</Btn><Btn size="sm" variant="ghost" onClick={secondary.onClick}>{tr(secondary.label)}</Btn></div> : <Btn size="sm" onClick={onRetry}>{tr(action ?? 'Try again')}</Btn>) : null)}</div>;
+    return <div className="error-notice" role="alert"><Icon name="error" size={18}/><div><strong>{tr(plain.message)}</strong>{tr(nextStep ? <p>{tr(nextStep)}</p> : null)}{tr(raw ? <details className="error-detail"><summary className="small">{tr("Details")}</summary><pre className="small muted">{raw}</pre></details> : null)}{children}</div>{tr(onRetry ? (secondary ? <div className="row"><Btn size="sm" onClick={onRetry}>{tr(action ?? 'Try again')}</Btn><Btn size="sm" variant="ghost" onClick={secondary.onClick}>{tr(secondary.label)}</Btn></div> : <Btn size="sm" onClick={onRetry}>{tr(action ?? 'Try again')}</Btn>) : null)}</div>;
 }
 export function PreviewBadge() { const demo = useStore(s => s.library?.mode === 'simulated'); return demo ? <span className="preview-badge">{tr("Preview build")}</span> : null; }

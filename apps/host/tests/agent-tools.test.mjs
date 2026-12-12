@@ -163,8 +163,9 @@ test('the agent is offered exactly these tools: everything useful including web 
   const r = await rig(t);
   await r.run('inv', 'SCRIPT:echo hi');
   const offered = [...r.worker.requests].reverse().find(q => q.toolNames.length)?.toolNames.sort();
-  assert.deepEqual(offered, ['ask_user_question', 'create_goal', 'edit', 'get_goal', 'glob', 'grep', 'interrupt_agent', 'job_kill', 'job_list', 'job_output', 'list_agents', 'list_subagent_models', 'present', 'pwsh', 'read', 'read_image', 'send_message', 'skill', 'subagent', 'subagent_fork', 'todo_write', 'update_goal', 'web_fetch', 'web_search', 'workflow', 'working_directory', 'write'].sort());
+  assert.deepEqual(offered, ['ask_user_question', 'create_goal', 'edit', 'get_goal', 'glob', 'grep', 'interrupt_agent', 'job_kill', 'job_list', 'job_output', 'list_agents', 'list_mcp_resource_templates', 'list_mcp_resources', 'list_subagent_models', 'mcp__nostroma-agent__forget', 'mcp__nostroma-agent__remember', 'mcp__nostroma-agent__save_skill', 'mcp__nostroma-agent__search_chats', 'present', 'pwsh', 'read', 'read_image', 'read_mcp_resource', 'send_message', 'skill', 'subagent', 'subagent_fork', 'todo_write', 'update_goal', 'web_fetch', 'web_search', 'workflow', 'working_directory', 'write'].sort());
   assert.ok(!offered.some(n => n.startsWith('schedule_')) && offered.includes('web_search') && offered.includes('ask_user_question') && !offered.includes('exit_plan_mode'));
+  assert.ok(!offered.includes('mcp__nostroma-agent__propose_memory') && !offered.includes('mcp__nostroma-agent__propose_skill'), 'the review tools are off by default');
 });
 
 test('a tool from each family runs and shows a card the page can render', { skip }, async (t) => {

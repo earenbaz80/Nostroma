@@ -2,10 +2,15 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { cloneFailure, parseRepo } from './github-repo.mjs';
 import { cloneRepository, githubStatus } from './github-clone.mjs';
+import { GithubError, githubAccount, githubRepositories } from './github-api.mjs';
+import { createProjectRepository, linkProject } from './github-project.mjs';
 import { error, json, readBody } from './util.mjs';
 
 /** The paths this module answers. */
-export const matchGithub = path => path === '/api/github' || path === '/api/workspaces/github';
+export const matchGithub = path => path === '/api/github'
+  || path === '/api/github/repos'
+  || path === '/api/github/projects'
+  || path === '/api/workspaces/github';
 
 export async function handleGithub({ req, res, method, path, store, workspaces, saveWorkspaces, projectsDir }) {
   /* --- GitHub -------------------------------------------------------------
@@ -16,25 +21,64 @@ export async function handleGithub({ req, res, method, path, store, workspaces, 
   if (path === '/api/github' && method === 'POST') {
     const token = String((await readBody(req)).token ?? '').trim();
     if (!token) return error(res, 400, 'Paste a GitHub token first.');
-    let login = '';
     try {
-      const answer = await fetch('https://api.github.com/user', {
-        headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'nostroma' },
-        signal: AbortSignal.timeout(20000),
-      });
-      if (answer.status === 401) return error(res, 400, 'GitHub did not accept that token.');
-      if (!answer.ok) return error(res, 400, `GitHub answered ${answer.status} instead of the account details.`);
-      login = String((await answer.json()).login ?? '');
-    } catch {
+      const account = await githubAccount(token);
+      store.update({ github: { token, ...account } });
+    } catch (e) {
+      if (e instanceof GithubError) return error(res, 400, e.message);
       return error(res, 400, 'Nostroma could not reach github.com. Check your connection and try again.');
     }
-    store.update({ github: { token, login } });
     return json(res, 200, githubStatus(store));
   }
 
   if (path === '/api/github' && method === 'DELETE') {
     store.update({ github: null });
     return json(res, 200, githubStatus(store));
+  }
+
+  /* The account's own repositories, for choosing a project to clone or link. */
+  if (path === '/api/github/repos' && method === 'GET') {
+    const token = store.get().github?.token ?? '';
+    if (!token) return error(res, 400, 'Connect GitHub first.');
+    try {
+      return json(res, 200, { repos: await githubRepositories(token) });
+    } catch (e) {
+      return error(res, e instanceof GithubError ? e.status : 400, e?.message ?? 'GitHub could not list the repositories.');
+    }
+  }
+
+  /* Link a folder to an existing repository, or create a repository for a folder
+     and push its first commit. The token never leaves the host. */
+  if (path === '/api/github/projects' && method === 'POST') {
+    const body = await readBody(req);
+    const ws = workspaces.find(w => w.id === String(body.workspaceId ?? ''));
+    if (!ws) return error(res, 404, 'That workspace is not in your list.');
+    const token = store.get().github?.token ?? '';
+    if (!token) return error(res, 400, 'Connect GitHub first.');
+    const mode = body.mode === 'create' ? 'create' : 'link';
+    try {
+      if (mode === 'create') {
+        const created = await createProjectRepository({
+          cwd: ws.path,
+          token,
+          login: store.get().github?.login ?? '',
+          name: body.name,
+          private: body.private !== false,
+          description: body.description,
+        });
+        ws.repo = created.repo.fullName;
+        saveWorkspaces();
+        return json(res, 200, { repo: created.repo, branch: created.branch, workspace: ws });
+      }
+      const repo = parseRepo(body.repo);
+      if (!repo) return error(res, 400, 'Type a repository as owner/name, or paste its github.com address.');
+      const linked = await linkProject(ws.path, repo);
+      ws.repo = `${repo.owner}/${repo.repo}`;
+      saveWorkspaces();
+      return json(res, 200, { repo: { fullName: ws.repo, url: `https://github.com/${ws.repo}` }, initialized: linked.initialized, workspace: ws });
+    } catch (e) {
+      return error(res, e instanceof GithubError ? e.status : 400, e?.message ?? 'GitHub could not prepare that project.');
+    }
   }
 
   /* A repository becomes a workspace where it was cloned, with its own folder. */

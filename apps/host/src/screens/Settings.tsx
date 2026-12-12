@@ -19,10 +19,10 @@ import { NativeOperations } from '../components/NativeOperations';
 import { FontChoice } from '../components/FontChoice';
 import { WallpaperSetting } from '../components/WallpaperSetting';
 import { ElectricityPrice } from '../components/ElectricityPrice';
-import { ApprovalNotifySetting, DoneSoundSetting, PortSetting, TraySetting, useShellState } from '../components/ShellSettings';
+import { ApprovalNotifySetting, DoneSoundSetting, PortSetting, RetroSoundSetting, TraySetting, useShellState } from '../components/ShellSettings';
 import { LANGUAGES } from '../lib/i18n';
 import { setLanguage, setWhileBusy, type Theme } from '../lib/store';
-import { resetAppearance, setApprovalNotify, setDoneSound, setElectricity } from '../lib/store';
+import { resetAppearance, setApprovalNotify, setDoneSound, setElectricity, setRetroSounds } from '../lib/store';
 import { resetBindings, useBindings } from '../lib/shortcut-bindings';
 import { DEFAULT_CONTENT_FS, DEFAULT_UI_SCALE } from '../lib/default-sizes';
 import { CONTENT_FONT_RANGE, setContentFontSize, setCrt, setDensity, setFocus, setMotion, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection, SETTINGS_PANELS as PANELS } from '../lib/store';
@@ -83,6 +83,7 @@ export function SettingsScreen() {
     const prefs = useStore(s => s);
     const [shell, saveShell] = useShellState();
     const bindings = useBindings();
+    const nono = useNonoPrefs();
     const [resetProblem, setResetProblem] = useState('');
     const [resetAllOpen, setResetAllOpen] = useState(false);
     const [nonoSettingsOpen, setNonoSettingsOpen] = useState(false);
@@ -102,6 +103,7 @@ export function SettingsScreen() {
         { section: 'General', label: 'Language', hint: 'Choose the language used throughout Nostroma.', control: <Select translateLabels={false} ariaLabel={tr("Language")} value={prefs.language} options={[...LANGUAGES]} onChange={value => setLanguage(value as typeof prefs.language)}/> },
         { section: 'General', label: 'While an answer is being written', hint: 'What Enter does when you send a message while the assistant is still answering.', aliases: 'interrupt wait queue interject busy send after stop enter', control: <Select value={prefs.whileBusy} ariaLabel={tr("While an answer is being written")} options={[{ value: 'wait', label: 'Wait for the answer' }, { value: 'queue', label: 'Send after the answer' }, { value: 'interject', label: 'Interrupt the answer' }]} onChange={value => setWhileBusy(value as typeof prefs.whileBusy)}/> },
         { section: 'General', label: 'Sound when work finishes', hint: 'Plays a short sound when an answer or task that took a while is finished, or when Nostroma is in the background.', aliases: 'audio chime done complete notification', control: <DoneSoundSetting /> },
+        { section: 'General', label: 'Retro sounds', hint: 'Short retro sounds for clicks, menus, actions and Nono’s expressions. Off until you turn them on.', aliases: 'audio sfx beep click blip game chiptune interface nono', control: <RetroSoundSetting /> },
         { section: 'General', label: 'Notify me when Nostroma needs an answer', hint: 'In Manual mode, shows a desktop notification when the assistant waits for your approval and Nostroma is in the background.', aliases: 'approval permission alert notification manual', control: <ApprovalNotifySetting /> },
         ...(shell?.tray ? [{ section: 'General', label: 'Minimise to tray', hint: 'Closing the window keeps Nostroma running in the tray, next to the clock. Choose Quit in the tray menu to stop it. Applies the next time Nostroma starts.', aliases: 'tray background close notification area', control: <TraySetting shell={shell} save={saveShell} /> }] : []),
         ...(shell?.desktop ? [{ section: 'General', label: 'App port', hint: 'The port Nostroma’s window and local address use. Leave it empty to let Nostroma choose (47831 when it is free). Applies the next time Nostroma starts.', aliases: 'network address 47831 localhost api', control: <PortSetting shell={shell} save={saveShell} /> }] : []),
@@ -126,6 +128,10 @@ export function SettingsScreen() {
     const isChanged = (label: string) => label === 'Language' ? prefs.language !== 'en'
         : label === 'While an answer is being written' ? prefs.whileBusy !== 'wait'
         : label === 'Appearance' ? prefs.theme !== 'system'
+        : label === 'Font' ? !!prefs.fontFamily
+        : label === 'Background' ? prefs.wallpaper !== 'default'
+        : label === 'Show Nono' ? nono.hidden
+        : label === 'Quiet Nono' ? nono.quiet
         : label === 'Reading size' ? prefs.contentFontSize !== DEFAULT_CONTENT_FS
         : label === 'Interface size' ? prefs.uiScale !== DEFAULT_UI_SCALE
         : label === 'Spacing' ? prefs.density !== 'comfortable'
@@ -134,6 +140,7 @@ export function SettingsScreen() {
         : label === 'CRT effect' ? !prefs.crt
         : label === 'Focus reading' ? prefs.focus
         : label === 'Sound when work finishes' ? prefs.doneSound
+        : label === 'Retro sounds' ? prefs.retroSounds
         : label === 'Notify me when Nostroma needs an answer' ? prefs.approvalNotify
         : label === 'Minimise to tray' ? !!shell?.minimizeToTray
         : label === 'App port' ? !!shell?.pinnedPort
@@ -147,6 +154,7 @@ export function SettingsScreen() {
         setLanguage('en');
         setWhileBusy('wait');
         setDoneSound(false);
+        setRetroSounds(false);
         setApprovalNotify(false);
         setElectricity(0, '');
         resetBindings();
@@ -156,11 +164,16 @@ export function SettingsScreen() {
                 setResetProblem(problem);
         }
     }
+    /** Reading & focus, back to its shipped values: the page's own appearance and the companion's two switches. */
+    function resetReading() {
+        resetAppearance();
+        setFocus(false);
+        setNonoPrefs({ hidden: false, quiet: false });
+    }
     /** The whole of Settings (plan 08, item 6): appearance and reading, then General. A privacy choice is not a
      *  preference, so telemetry is left where the person put it. */
     async function resetAll() {
-        resetAppearance();
-        setFocus(false);
+        resetReading();
         await resetGeneral();
         setResetAllOpen(false);
     }
@@ -187,7 +200,7 @@ export function SettingsScreen() {
           {tr(panel.sections.map(section => {
             const changed = fields.some(f => f.section === section && isChanged(f.label));
             const resetSection = section === 'General' ? () => void resetGeneral()
-                : section === 'Reading & focus' ? () => { resetAppearance(); setFocus(false); }
+                : section === 'Reading & focus' ? resetReading
                 : null;
             const content = <>
               {tr(section === 'About' ? <div className="settings-about-brand"><Brand variant="lockup" height={28}/><AboutVersions/></div> : null)}

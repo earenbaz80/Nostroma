@@ -86,10 +86,13 @@ export function handleAppShortcut(e: KeyboardEvent) {
     if (e.key === '?' && !typing) { e.preventDefault(); setShortcuts(true); }
     if (e.key === 'Escape') {
       const state = getState();
+      let closed = true;
       if (state.paletteOpen) setPalette(false);
       else if (state.shortcutsOpen) setShortcuts(false);
       else if (state.navOpen) setNavOpen(false);
       else if (state.focus) setFocus(false);
+      else closed = false;
+      if (closed) e.preventDefault();
     }
     return;
   }

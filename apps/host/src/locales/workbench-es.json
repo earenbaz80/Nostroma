@@ -25,7 +25,7 @@
   "wb25": "Abrir en el navegador",
   "wb26": "Recargar",
   "wb27": "Actualizar archivos",
-  "wb28": "Espacio de trabajo",
+  "wb28": "Área",
   "wb29": "Ruta de la carpeta",
   "wb30": "Este espacio de trabajo está vacío.",
   "wb31": "Añade una carpeta desde la barra lateral para explorarla aquí.",
@@ -47,6 +47,7 @@
   "wb49": "Detenido.",
   "wb50": "Detenido al llegar al límite de tiempo.",
   "wb51": "Salida cortada después de 200.000 caracteres.",
+  "wb52": "La página se detuvo con errores.",
   "wb53": "Página a ejecutar",
   "wb54": "La más nueva"
 }

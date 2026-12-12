@@ -8,7 +8,7 @@
  *
  * A copy set is one folder with `meta.json` and one `blob` per file. A file that did not exist before the call is
  * recorded as `existed: false`; restoring it removes the file the assistant created. The gate keeps a small number of
- * sets per session and skips a file larger than its own limit.
+ * sets per session and skips a file larger than the shared limit.
  *
  * A restore copies the selected files as they are first. That undo copy is kept beside the points, so the page can offer
  * Undo after the notice is gone. If a restore stops after changing some files, its error carries the copy's id, so those
@@ -21,6 +21,13 @@ import { dirname, isAbsolute, join } from 'node:path';
 export const CHECKPOINT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
 /** The gate's target. It may keep more when it cannot mark a cut safely. */
 export const CHECKPOINT_KEEP = 12;
+/** The largest single file a restore point or its undo copy saves. */
+export const CHECKPOINT_MAX_BYTES = 8 * 1024 * 1024;
+/** All files in one restore point or undo copy must fit in this total. */
+export const CHECKPOINT_MAX_TOTAL_BYTES = 64 * 1024 * 1024;
+/** The undo copy uses the same limits; these names are kept for existing callers. */
+export const UNDO_MAX_BYTES = CHECKPOINT_MAX_BYTES;
+export const UNDO_TOTAL_MAX_BYTES = CHECKPOINT_MAX_TOTAL_BYTES;
 
 /** A restore leaves one undo copy. Its name starts with this prefix, which also keeps it out of the point list. */
 const UNDO_PREFIX = 'backup-';
@@ -104,6 +111,27 @@ function readMeta(root, id) {
   } catch { return null; }
 }
 
+/**
+ * A stored copy that is there and has the size the point recorded. A skipped file has no copy; a missing or truncated
+ * copy is not safe to put back, so both return null.
+ * @returns {{blob:string, size:number}|null}
+ */
+function storedCopy(root, id, file) {
+  if (!file || file.existed === false || typeof file.stored !== 'string') return null;
+  let expected = null;
+  for (const value of [file.size, file.bytes]) {
+    if (value === null || value === undefined || value === '') continue;
+    const size = Number(value);
+    if (Number.isFinite(size) && size >= 0) { expected = size; break; }
+  }
+  if (expected === null) return null;
+  const blob = join(root, String(id), file.stored);
+  try {
+    const stat = lstatSync(blob);
+    return stat.isFile() && stat.size === expected ? { blob, size: stat.size } : null;
+  } catch { return null; }
+}
+
 /** The first words of a message, for the line that names a turn. */
 function turnTitle(content) {
   const line = String(content ?? '').split(/\r?\n/).find(text => text.trim()) ?? '';
@@ -148,13 +176,14 @@ export function turnForPoint(at, turns) {
 /**
  * Copy the files as they are now, before a restore changes them. A file that is absent is recorded as absent, so undoing
  * the restore removes the file the restore put there. There is only one undo copy: a new restore replaces the old one.
- * @param {{dir:string, sessionId:string, paths:string[], at:string}} input
+ * @param {{dir:string, sessionId:string, paths:string[], at:string, maxTotalBytes?:number}} input
  * @returns {string} the copy's id
  */
-function createUndoCopy({ dir, sessionId, paths, at }) {
+function createUndoCopy({ dir, sessionId, paths, at, maxTotalBytes = CHECKPOINT_MAX_TOTAL_BYTES }) {
   const id = `${UNDO_PREFIX}${at.replace(/[:.]/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
   const folder = join(dir, sessionId, id);
   const files = [];
+  let copiedBytes = 0;
   for (const path of paths) {
     if (!isAbsolute(path)) continue;
     let stat = null;
@@ -167,6 +196,14 @@ function createUndoCopy({ dir, sessionId, paths, at }) {
       try { rmSync(folder, { recursive: true, force: true }); } catch { /* a folder that was never made is already gone */ }
       throw new Error(`“${baseName(path)}” is not a regular file, so nothing was restored.`);
     }
+    if (stat.size > CHECKPOINT_MAX_BYTES) {
+      files.push({ path, existed: true, size: stat.size, bytes: 0, skipped: 'too large' });
+      continue;
+    }
+    if (copiedBytes + stat.size > maxTotalBytes) {
+      files.push({ path, existed: true, size: stat.size, bytes: 0, skipped: 'space limit' });
+      continue;
+    }
     const stored = `blob-${files.length}`;
     try {
       mkdirSync(folder, { recursive: true });
@@ -176,6 +213,7 @@ function createUndoCopy({ dir, sessionId, paths, at }) {
       throw new Error(`“${baseName(path)}” could not be copied, so nothing was restored.`);
     }
     files.push({ path, existed: true, size: stat.size, bytes: stat.size, stored });
+    copiedBytes += stat.size;
   }
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, 'meta.json'), JSON.stringify({ at, sessionId, files }, null, 2));
@@ -199,17 +237,22 @@ function readSets({ dir, sessionsFile, chatId }) {
     if (!CHECKPOINT_ID.test(id)) continue;
     const meta = readMeta(root, id);
     if (!meta) continue;
-    const files = meta.files.filter(file => file && typeof file.path === 'string' && (file.existed === false || typeof file.stored === 'string')).map(file => {
-      const stored = Number(file.bytes) || 0;
+    const undo = id.startsWith(UNDO_PREFIX);
+    const files = meta.files.filter(file => file && typeof file.path === 'string'
+      && (file.existed === false || typeof file.stored === 'string' || typeof file.skipped === 'string')).map(file => {
+      const bytes = Number(file.bytes) || 0;
+      const saved = file.existed === false || !!storedCopy(root, id, file);
       return {
         path: file.path,
         name: baseName(file.path),
         existed: file.existed !== false,
-        size: Number.isFinite(Number(file.size)) ? Number(file.size) : (file.existed === false ? 0 : stored),
+        size: Number.isFinite(Number(file.size)) ? Number(file.size) : (file.existed === false ? 0 : bytes),
+        undoable: saved,
       };
     });
     if (!files.length) continue;
-    out.push({ id, at: typeof meta.at === 'string' ? meta.at : null, sessionId, files, undo: id.startsWith(UNDO_PREFIX) });
+    const incomplete = files.some(file => file.undoable === false);
+    out.push({ id, at: typeof meta.at === 'string' ? meta.at : null, sessionId, files, undo, incomplete });
   }
   out.sort((a, b) => String(b.at ?? '').localeCompare(String(a.at ?? '')) || b.id.localeCompare(a.id));
     return out;
@@ -234,13 +277,13 @@ export function latestUndoCopy(input) {
 
 /**
  * Put the chosen files back and make one undo copy first.
- * @param {{dir:string, sessionId:string, entries:{path:string, existed:boolean, blob:string|null}[], backup:boolean}} input
+ * @param {{dir:string, sessionId:string, entries:{path:string, existed:boolean, blob:string|null}[], backup:boolean, undoLimitBytes?:number}} input
  * @returns {{restored:number, removed:number, files:string[], backupId:string|null}}
  */
-function applyEntries({ dir, sessionId, entries, backup }) {
+function applyEntries({ dir, sessionId, entries, backup, undoLimitBytes = CHECKPOINT_MAX_TOTAL_BYTES }) {
   if (!entries.length) throw new Error('Nothing in that restore point could be put back.');
   const backupId = backup
-    ? createUndoCopy({ dir, sessionId, paths: entries.map(entry => entry.path), at: new Date().toISOString() })
+    ? createUndoCopy({ dir, sessionId, paths: entries.map(entry => entry.path), at: new Date().toISOString(), maxTotalBytes: undoLimitBytes })
     : null;
   let restored = 0, removed = 0;
   const touched = [];
@@ -256,8 +299,10 @@ function applyEntries({ dir, sessionId, entries, backup }) {
       touched.push(entry.path);
     } catch (error) {
       const failure = new Error(`“${baseName(entry.path)}” could not be put back: ${error.message}`);
-      // Keep the undo copy, so the files changed before the failure can still be put back.
+      // Keep the undo copy, so the files changed before the failure can still be put back,
+      // and name those files for the dialog's partial-restore notice.
       failure.backupId = backupId;
+      failure.files = touched;
       throw failure;
     }
   }
@@ -268,10 +313,11 @@ function applyEntries({ dir, sessionId, entries, backup }) {
 /**
  * Put the selected files back. With no `files`, every file in the set goes back. Before anything changes, the selected
  * files are copied as they are now, and that copy's id is returned so the person can undo the restore. Undoing a copy
- * removes it, so the same restore cannot be applied twice.
+ * removes it, so the same restore cannot be applied twice. The fixed undo-copy space limit is used; tests can pass
+ * `undoLimitBytes` to exercise it with small files.
  * @returns {{restored:number, removed:number, files:string[], backupId:string|null}}
  */
-export function restoreCheckpoint({ dir, sessionsFile, chatId, checkpointId, files = null }) {
+export function restoreCheckpoint({ dir, sessionsFile, chatId, checkpointId, files = null, undoLimitBytes = CHECKPOINT_MAX_TOTAL_BYTES }) {
   const sessionId = sessionForChat(sessionsFile, chatId);
   if (!sessionId) throw new Error('This chat has no restore points.');
   const root = join(dir, sessionId);
@@ -288,12 +334,13 @@ export function restoreCheckpoint({ dir, sessionsFile, chatId, checkpointId, fil
       if (existsSync(file.path)) entries.push({ path: file.path, existed: false, blob: null });
       continue;
     }
-    const blob = join(root, String(checkpointId), String(file.stored ?? 'blob'));
-    if (existsSync(blob)) entries.push({ path: file.path, existed: true, blob });
+    // A skipped, missing or truncated copy is not safe to put back.
+    const copy = storedCopy(root, checkpointId, file);
+    if (copy) entries.push({ path: file.path, existed: true, blob: copy.blob });
   }
   if (!entries.length) throw new Error('Nothing in that restore point could be put back.');
   const isUndo = checkpointId.startsWith(UNDO_PREFIX);
-  const result = applyEntries({ dir, sessionId, entries, backup: !isUndo });
+  const result = applyEntries({ dir, sessionId, entries, backup: !isUndo, undoLimitBytes });
   if (isUndo) {
     try { rmSync(join(root, checkpointId), { recursive: true, force: true }); } catch { /* it is gone or cannot be removed */ }
   }
@@ -303,6 +350,7 @@ export function restoreCheckpoint({ dir, sessionsFile, chatId, checkpointId, fil
 /**
  * Undo every restore point of one turn as a single change. Files that appear in more than one point use the oldest
  * record, so a file the turn made and then edited is removed, and one it only edited is put back as it was before the turn.
+ * The same fixed undo-copy space limit applies.
  * @returns {{restored:number, removed:number, files:string[], backupId:string|null}}
  */
 export function restoreTurn({ dir, sessionsFile, chatId, checkpointIds, files = null }) {
@@ -327,7 +375,7 @@ export function restoreTurn({ dir, sessionsFile, chatId, checkpointIds, files = 
   for (const { id, meta } of points) {
     for (const file of meta.files) {
       if (!file || typeof file.path !== 'string' || !isAbsolute(file.path)) continue;
-      if (file.existed !== false && typeof file.stored !== 'string') continue;
+      // A skipped file is still the oldest record: a later copy is not the state before the turn.
       if (!oldest.has(file.path)) oldest.set(file.path, { file, sourceId: id });
     }
   }
@@ -338,8 +386,8 @@ export function restoreTurn({ dir, sessionsFile, chatId, checkpointIds, files = 
       if (existsSync(file.path)) entries.push({ path: file.path, existed: false, blob: null });
       continue;
     }
-    const blob = join(root, sourceId, String(file.stored ?? 'blob'));
-    if (existsSync(blob)) entries.push({ path: file.path, existed: true, blob });
+    const copy = storedCopy(root, sourceId, file);
+    if (copy) entries.push({ path: file.path, existed: true, blob: copy.blob });
   }
   if (!entries.length) throw new Error('Nothing in that turn could be put back.');
   return applyEntries({ dir, sessionId, entries, backup: true });

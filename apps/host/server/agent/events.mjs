@@ -391,8 +391,10 @@ export class TurnProjector {
         this.#afterTool();
         const isError = d.message?.isError === true;
         const denied = this.denied.has(callId);
+        const structured = d.message?.structuredContent;
         const frame = this.#card(callId, {
           state: denied ? 'denied' : isError ? 'error' : 'done',
+          ...(structured && typeof structured === 'object' ? { data: structured } : {}),
           // A card the person (or the mode) refused keeps its plain sentence; the model's own error text ("the user rejected ...") is not for them.
           result: this.byPolicy.has(callId) ? NOT_IN_MODE : denied ? (entry.card.result ?? 'Denied. Nothing ran.') : isError ? withPlain(resultText(d.message)) : outcomeText(entry.card.name, resultText(d.message), entry.card.args),
           durationMs: Math.max(0, (e.time ?? 0) - entry.calledAt),

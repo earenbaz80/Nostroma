@@ -418,7 +418,7 @@ test('#4785 quoting is wired: the menu, the selection, the box above the compose
   assert.match(chat, /document\.addEventListener\('selectionchange', read\)/);
   assert.match(chat, /data-message-id=\{m\.id\}/);
   assert.match(chat, /return quotes\.length && !text\.startsWith\('\/'\) \? composeQuoted\(quotes\.map\(q => q\.text\), text\) : text;/, 'a command goes out as typed');
-  assert.match(chat, /const outgoing = session \? quotedMessage\(quotes, text\) : text;\s*void sendMessage\(outgoingMessage\(text, outgoing, session\?\.preferences\?\.mission === true\)\);/, 'the quotes are in the message that is sent, mission or not');
+  assert.match(chat, /const outgoing = session \? quotedMessage\(quotes, text\) : text;\s*playRetroSound\('send'\);\s*void sendMessage\(outgoingMessage\(text, outgoing, session\?\.preferences\?\.mission === true\)\);/, 'the quotes are in the message that is sent, mission or not');
   assert.match(chat, /const sentQuote = m\.role === 'user' \? parseQuoted\(m\.content\) : null;/);
 });
 
