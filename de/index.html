@@ -1,0 +1,1025 @@
+<!DOCTYPE html><html lang="de" style="--label-memory: 'Speicher'; --label-download: 'Herunterladen';"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Nostroma — 22 lokale Modellpakete, auf deinem eigenen Computer</title>
+  <meta name="description" content="Führe Qwen3.8-Flash-Next und Qwen3.6-35B-A3B lokal aus: 22 dokumentierte Pakete, deine eigenen GGUF-Dateien für diese Modelle und API-Modelle, wenn du sie willst. Chatte, programmiere, lies Bilder und nutze Werkzeuge. Windows-Vorabversion 0.2.16.">
+  <meta property="og:title" content="Nostroma — 22 lokale Pakete, auf deiner eigenen Maschine">
+  <meta property="og:description" content="Zwei Qwen-Familien, 22 dokumentierte Pakete, API-Modelle, wenn du sie brauchst. Kein Konto und keine Gebühr pro Token für lokale Inferenz.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Nostroma">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:image" content="https://earenbaz80.github.io/Nostroma/assets/images/app-chat.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#f2e9d7">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="../assets/images/app-chat-1200.avif" as="image" type="image/avif" imagesrcset="../assets/images/app-chat-600.avif 600w, ../assets/images/app-chat-750.avif 750w, ../assets/images/app-chat-1200.avif 1200w" imagesizes="(max-width: 760px) 90vw, 590px">
+  <link rel="stylesheet" href="../styles.css">
+<meta property="og:locale:alternate" content="en_US"><meta property="og:locale:alternate" content="zh_CN"><meta property="og:locale:alternate" content="ja_JP"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="es_ES"><meta property="og:locale:alternate" content="ru_RU"><meta property="og:locale:alternate" content="pt_BR"><meta property="og:locale:alternate" content="ko_KR"><link rel="canonical" href="https://earenbaz80.github.io/Nostroma/de/"><meta property="og:url" content="https://earenbaz80.github.io/Nostroma/de/"><link rel="alternate" hreflang="en" href="https://earenbaz80.github.io/Nostroma/"><link rel="alternate" hreflang="zh-CN" href="https://earenbaz80.github.io/Nostroma/zh/"><link rel="alternate" hreflang="ja" href="https://earenbaz80.github.io/Nostroma/ja/"><link rel="alternate" hreflang="de" href="https://earenbaz80.github.io/Nostroma/de/"><link rel="alternate" hreflang="fr" href="https://earenbaz80.github.io/Nostroma/fr/"><link rel="alternate" hreflang="es" href="https://earenbaz80.github.io/Nostroma/es/"><link rel="alternate" hreflang="ru" href="https://earenbaz80.github.io/Nostroma/ru/"><link rel="alternate" hreflang="pt" href="https://earenbaz80.github.io/Nostroma/pt/"><link rel="alternate" hreflang="ko" href="https://earenbaz80.github.io/Nostroma/ko/"><link rel="alternate" hreflang="x-default" href="https://earenbaz80.github.io/Nostroma/"></head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+
+  <header class="site-header" data-header="">
+    <div class="header-bar shell">
+      <a class="brand" href="#top" aria-label="Nostroma-Startseite">
+        <img src="../assets/nostroma-lockup-light.svg" width="186" height="48" alt="Nostroma">
+      </a>
+
+      <nav class="desktop-nav" aria-label="Primär">
+        <a href="#why">Warum lokal</a>
+        <a href="#models">Modelle</a>
+        <a href="#features">Funktionen</a>
+        <a href="#hardware">Hardware</a>
+        <a href="#install">Installieren</a>
+        <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Doku <span aria-hidden="true">↗</span></a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="github-link" href="https://github.com/earenbaz80/Nostroma" target="_blank" rel="noreferrer" aria-label="Nostroma auf GitHub">GitHub <span aria-hidden="true">↗</span></a>
+        <select class="language-select" data-language="" data-no-translate="" aria-label="Sprache">
+          <option value="../" lang="en">English</option>
+          <option value="../zh/" lang="zh-CN">中文（简体）</option>
+          <option value="../ja/" lang="ja">日本語</option>
+          <option value="../de/" lang="de" selected="">Deutsch</option>
+          <option value="../fr/" lang="fr">Français</option>
+          <option value="../es/" lang="es">Español</option>
+          <option value="../ru/" lang="ru">Русский</option>
+          <option value="../pt/" lang="pt">Português</option>
+          <option value="../ko/" lang="ko">한국어</option>
+        </select>
+        <a class="button button--small" href="#install">Herunterladen</a>
+      </div>
+
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Menü öffnen" data-menu-toggle="" data-menu-open-label="Menü" data-menu-close-label="Schließen" data-menu-open-aria="Menü öffnen" data-menu-close-aria="Menü schließen">
+        <span class="menu-button__label">Menü</span>
+        <span class="menu-button__lines" aria-hidden="true"><i></i><i></i></span>
+      </button>
+    </div>
+
+    <div class="mobile-menu" id="site-menu" data-menu="" hidden="">
+      <nav aria-label="Mobil">
+        <a href="#why">Warum lokal <span>01</span></a>
+        <a href="#models">Modelle <span>02</span></a>
+        <a href="#features">Funktionen <span>03</span></a>
+        <a href="#interfaces">Schnittstellen <span>04</span></a>
+        <a href="#hardware">Hardware <span>05</span></a>
+        <a href="#install">Installieren <span>06</span></a>
+        <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Dokumentation <span>↗</span></a>
+      </nav>
+      <label class="mobile-menu__language">
+        <span>Sprache</span>
+        <select data-language="" data-no-translate="" aria-label="Sprache">
+          <option value="../" lang="en">English</option>
+          <option value="../zh/" lang="zh-CN">中文（简体）</option>
+          <option value="../ja/" lang="ja">日本語</option>
+          <option value="../de/" lang="de" selected="">Deutsch</option>
+          <option value="../fr/" lang="fr">Français</option>
+          <option value="../es/" lang="es">Español</option>
+          <option value="../ru/" lang="ru">Русский</option>
+          <option value="../pt/" lang="pt">Português</option>
+          <option value="../ko/" lang="ko">한국어</option>
+        </select>
+      </label>
+      <div class="mobile-menu__foot">
+        <a class="button button--amber" href="#install">Für Windows herunterladen <span aria-hidden="true">↓</span></a>
+        <a class="text-link" href="https://github.com/earenbaz80/Nostroma" target="_blank" rel="noreferrer">Auf GitHub ansehen <span aria-hidden="true">↗</span></a>
+      </div>
+      <p class="mobile-menu__meta">Nostroma 0.2.16 · Engine 0.1.62 · Windows-x64-Vorabversion<br>Linux-AppImage für 0.2.17 geplant</p>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="hero-mark" aria-hidden="true">
+        <svg viewBox="4 6 40 36" role="presentation">
+          <rect x="4" y="6" width="10" height="36"></rect>
+          <rect x="34" y="6" width="10" height="36"></rect>
+          <polygon points="14,6 22,6 34,42 26,42"></polygon>
+        </svg>
+      </div>
+
+      <div class="hero-grid shell">
+        <div class="hero-copy">
+          <p class="eyebrow eyebrow--status" data-reveal="">
+            <span class="status-dot" aria-hidden="true"></span>
+            Lokale Inferenz <span class="slash">/</span> Vorabversion 0.2.16
+          </p>
+
+          <h1 id="hero-title" data-reveal="">
+            22 lokale Pakete.<br>
+            <span class="highlight">Eine Maschine.</span>
+          </h1>
+
+          <p class="hero-lead" data-reveal="">
+            Nostroma führt Qwen3.8-Flash-Next und Qwen3.6-35B-A3B auf Hardware aus, die dir gehört. Die Engine kann Grafikkarte, Systemspeicher und SSD zusammen nutzen, damit ein großes Modell nicht alle Gewichte im VRAM braucht. Chatte, programmiere, lies Bilder und führe Werkzeuge aus. Verbinde API-Modelle, wenn du mehr willst.
+          </p>
+
+          <div class="hero-actions" data-reveal="">
+            <a class="button button--primary" href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16/Nostroma-0.2.16-windows-x64-setup.exe" target="_blank" rel="noreferrer">
+              Für Windows herunterladen <span class="button__arrow" aria-hidden="true">↓</span>
+            </a>
+            <a class="button button--ghost" href="#models">
+              Alle Pakete ansehen <span aria-hidden="true">↓</span>
+            </a>
+          </div>
+
+          <p class="hero-file" data-reveal="">
+            <span>v0.2.16 · 112 MB · Windows x64</span>
+            <span class="hero-file__note">Vorabversion. Linux ist für 0.2.17 geplant.</span>
+          </p>
+
+          <p class="hero-caveat" data-reveal="">
+            Das kleinste originale Qwen3.8-Paket, Q2_0, braucht 37.6 GB Gewichte in RAM und VRAM zusammen, nicht 37.6 GB VRAM. Gyro-S, die kleinste Option, braucht 27.6 GB. 64 GB Systemspeicher reichen für jede Originalgröße; 48 GB reichen für Q2_0 und IQ2_XS. Lass Reserve für System und Kontext.
+          </p>
+        </div>
+
+        <figure class="instrument" data-reveal="">
+          <div class="instrument__top">
+            <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span>Nostroma / Desktop</span>
+            <span>Einheit 01</span>
+          </div>
+          <div class="instrument__screen">
+            <picture>
+              <source type="image/avif" srcset="../assets/images/app-chat-600.avif 600w, ../assets/images/app-chat-750.avif 750w, ../assets/images/app-chat-1200.avif 1200w" sizes="(max-width: 760px) 90vw, 590px">
+              <source type="image/webp" srcset="../assets/images/app-chat-600.webp 600w, ../assets/images/app-chat-750.webp 750w, ../assets/images/app-chat-1200.webp 1200w" sizes="(max-width: 760px) 90vw, 590px">
+              <img src="../assets/images/app-chat.png" width="1200" height="750" alt="Chatte mit deiner Arbeit" decoding="async">
+            </picture>
+            <span class="screen-corner screen-corner--tl" aria-hidden="true"></span>
+            <span class="screen-corner screen-corner--br" aria-hidden="true"></span>
+          </div>
+          <figcaption class="instrument__bottom">
+            <span>Lokaler Arbeitsbereich</span>
+            <span>Chat / Dateien / Vorschau</span>
+          </figcaption>
+        </figure>
+      </div>
+
+      <dl class="spec-strip shell" data-reveal="">
+        <div>
+          <dt>Laufzeit</dt>
+          <dd>CUDA <span>·</span> HIP <span>·</span> SYCL <span>·</span> Metal</dd>
+        </div>
+        <div>
+          <dt>Systeme</dt>
+          <dd>Windows <span>·</span> Linux 0.2.17 <span>·</span> macOS aus Quellcode</dd>
+        </div>
+        <div>
+          <dt>Lizenz</dt>
+          <dd>MIT</dd>
+        </div>
+        <div>
+          <dt>Aktueller Build</dt>
+          <dd>0.2.16 <span class="badge-inline">Vorabversion</span></dd>
+        </div>
+      </dl>
+    </section>
+
+    <div class="tape" aria-hidden="true">
+      <div class="tape__track">
+        <span>Qwen3.8-Flash-Next</span><i></i>
+        <span>Qwen3.6-35B-A3B</span><i></i>
+        <span>22 dokumentierte Pakete</span><i></i>
+        <span>Deine eigenen GGUF-Dateien</span><i></i>
+        <span>API-Modelle willkommen</span><i></i>
+        <span>Kein Konto</span><i></i>
+        <span>MIT-lizenziert</span><i></i>
+        <span>OpenAI / Anthropic API</span><i></i>
+      </div>
+    </div>
+
+    <section class="section" id="why" aria-labelledby="why-title">
+      <div class="shell">
+        <header class="section-head" data-reveal="">
+          <span class="section-index">01</span>
+          <span class="section-kicker">Warum lokal</span>
+          <span class="section-rule" aria-hidden="true"></span>
+        </header>
+
+        <div class="why-grid">
+          <div class="why-intro" data-reveal="">
+            <h2 id="why-title">Kein Mietmodell.<br><span class="ink-mark">Eine Maschine.</span></h2>
+            <p class="lede">
+              Der nützliche Teil von KI sollte nicht enden, nur weil ein Abo endet. Nostroma legt das Modell, die Dateien und die Arbeit auf Hardware, die du kontrollierst.
+            </p>
+          </div>
+
+          <ol class="why-list">
+            <li data-reveal="">
+              <span class="why-num">01</span>
+              <div>
+                <h3>Kein Konto. Kein Zähler.</h3>
+                <p>Lade die App herunter und führe ein lokales Modell aus. Es gibt keine Anmeldung, kein Guthaben und keine Gebühr pro Token für lokale Inferenz. Der Code ist MIT-lizenziert.</p>
+              </div>
+            </li>
+            <li data-reveal="">
+              <span class="why-num">02</span>
+              <div>
+                <h3>Lokale Inferenz bleibt lokal.</h3>
+                <p>Prompts und Dateien werden auf deinem Computer verarbeitet. Downloads, Updates, API-Modelle und die von dir aktivierten Netzwerkwerkzeuge sind getrennte Entscheidungen.</p>
+              </div>
+            </li>
+            <li data-reveal="">
+              <span class="why-num">03</span>
+              <div>
+                <h3>Zwei lokale Familien. Mehr, wenn du fragst.</h3>
+                <p>Die App und das Terminal installieren unterstützte Qwen-Modelle. Dieselbe App kann auch Modelle aus einer OpenAI- oder Anthropic-kompatiblen API nutzen, einschließlich eines Servers auf einem anderen Computer.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <div class="architecture" data-reveal="">
+          <div class="architecture__head">
+            <div>
+              <p class="eyebrow">Das Modell, aufgeteilt</p>
+              <h3 id="arch-title">GPU. RAM. SSD. Eine Maschine.</h3>
+            </div>
+            <span class="diagram-note">Vereinfachtes Diagramm</span>
+          </div>
+
+          <div class="architecture__layers" aria-labelledby="arch-title">
+            <div class="arch-layer">
+              <span class="arch-layer__label">GPU <small>VRAM</small></span>
+              <div class="arch-blocks arch-blocks--gpu" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+              <span class="arch-layer__meta">Heiße Experten</span>
+            </div>
+            <div class="arch-layer">
+              <span class="arch-layer__label">System <small>RAM</small></span>
+              <div class="arch-blocks arch-blocks--ram" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+              <span class="arch-layer__meta">Warme Experten</span>
+            </div>
+            <div class="arch-layer">
+              <span class="arch-layer__label">Massenspeicher <small>SSD</small></span>
+              <div class="arch-blocks arch-blocks--ssd" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+              <span class="arch-layer__meta">Kalte Experten</span>
+            </div>
+          </div>
+
+          <p class="architecture__note">
+            Nostroma nutzt Mixture-of-Experts-Modelle, bei denen nur ein Teil der Experten aktiv ist. Nur einige Experten arbeiten an jedem Token; die Engine hält die aktiven nah und liest den Rest bei Bedarf. Die Platzierung hängt vom Modell, dem Paket und dem Speicher ab. Bei wenig RAM und einer kleinen Karte kommen die meisten Experten von der SSD und Antworten sind viel langsamer.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="models" aria-labelledby="models-title">
+      <div class="shell">
+        <header class="section-head" data-reveal="">
+          <span class="section-index">02</span>
+          <span class="section-kicker">Modelle</span>
+          <span class="section-rule" aria-hidden="true"></span>
+        </header>
+
+        <div class="models-head" data-reveal="">
+          <h2 id="models-title">Jedes lokale Paket.<br><span class="ink-mark">Aufgelistet.</span></h2>
+          <p class="lede">
+            Zwei Qwen-Familien, 22 dokumentierte Pakete und deine eigenen Dateien für diese Familien. Jedes Paket unten nennt den Speicher, den die Anleitungen angeben. API-Modelle sind getrennt: Sie laufen beim Anbieter und werden dort abgerechnet.
+          </p>
+        </div>
+
+        <div class="fit-band" data-reveal="">
+          <div class="fit-band__head">
+            <p class="eyebrow">Hier starten</p>
+            <h3>Beginne mit deinem RAM, nicht mit deiner Karte.</h3>
+          </div>
+          <div class="fit-grid">
+            <div>
+              <strong>64 GB RAM</strong>
+              <p class="fit-pick"><span class="pack-tag">Empfohlen</span> <span class="fit-pick__name">IQ3_S</span></p>
+              <p>Jede originale Qwen3.8-Größe passt. Bei IQ3_S muss kaum etwas anderes geöffnet sein.</p>
+            </div>
+            <div>
+              <strong>48 GB RAM</strong>
+              <p class="fit-pick"><span class="pack-tag">Empfohlen</span> <span class="fit-pick__name">Q2_0</span></p>
+              <p>Q2_0 und IQ2_XS passen. Eine größere Karte ist schneller, senkt aber nicht den RAM-Bedarf.</p>
+            </div>
+            <div>
+              <strong>32 GB RAM + 24-GB-Grafikkarte</strong>
+              <p class="fit-pick"><span class="pack-tag">Empfohlen</span> <span class="fit-pick__name">Q2_0</span></p>
+              <p>Q2_0, IQ2_XS und Coder laufen im Low-RAM-Modus: Die Experten, die nicht auf die Karte passen, werden aus RAM und SSD gelesen, und Antworten sind viel langsamer.</p>
+            </div>
+          </div>
+          <p class="fit-note">
+            Die Zahlen geben die Modellgewichte in RAM plus VRAM an. Lass Speicher für das System, den Kontext und deine Arbeit. Downloadgröße, Festplattenbelegung und Speicherbedarf sind unterschiedliche Zahlen.
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">Vollständige Größenanleitung <span aria-hidden="true">↗</span></a>
+            <a href="http://localhost:5199/#/models" target="_blank" rel="noreferrer">Modelle in der App öffnen <span aria-hidden="true">↗</span></a>
+            <span class="fit-note__hint">Die App muss laufen.</span>
+          </p>
+        </div>
+
+        <div class="catalog">
+          <article class="family" id="qwen38" data-reveal="">
+            <header class="family-head">
+              <div>
+                <p class="overline">Hauptfamilie</p>
+                <h3 class="family-name">Qwen3.8-Flash-Next</h3>
+              </div>
+              <p class="family-copy">
+                Ein großes Mixture-of-Experts-Modell. Die vier ISTA-DASLab-Größen sind das Original; die anderen Gruppen sind Varianten oder andere Pakete desselben Modells. Die Pakete im Installer-Menü lesen Bilder, wenn der Bildleser installiert ist.
+              </p>
+            </header>
+
+            <section class="pack-group">
+              <header class="pack-group__head">
+                <h4>ISTA-DASLab <span class="pack-tag">Empfohlen</span></h4>
+                <p>Originalgewichte. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#pick-by-memory" target="_blank" rel="noreferrer">Nach Speicher wählen <span aria-hidden="true">↗</span></a></p>
+              </header>
+              <ul class="pack-list" role="table" aria-label="ISTA-DASLab-Pakete für Qwen3.8-Flash-Next">
+                <li role="row" class="pack-row pack-row--head"><span role="columnheader">Paket</span><span role="columnheader">RAM + VRAM</span><span role="columnheader">Herunterladen</span><span role="columnheader">Einfach gesagt</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">Q2_0</span><span role="cell">37.6 GB</span><span role="cell" class="pack-muted">66–76 GB</span><span role="cell">Das schnellste der vier; gute Qualität. Beginne hier, wenn der Speicher knapp ist.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">IQ2_XS</span><span role="cell">39.2 GB</span><span role="cell" class="pack-muted">66–76 GB</span><span role="cell">Schnell; bessere Qualität als Q2_0.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">IQ3_XXS</span><span role="cell">47.0 GB</span><span role="cell" class="pack-muted">66–76 GB</span><span role="cell">Langsamer; sehr gute Qualität.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">IQ3_S</span><span role="cell">54.8 GB</span><span role="cell" class="pack-muted">Nicht angegeben</span><span role="cell">Am langsamsten; am besten. Entspricht dem vollständigen Modell in den veröffentlichten Tests.</span></li>
+              </ul>
+              <p class="pack-foot">Die Anleitung nennt 66–76 GB Download für die ersten drei Größen als Gruppe; IQ3_S wird dort nicht genannt.</p>
+            </section>
+
+            <section class="pack-group">
+              <header class="pack-group__head">
+                <h4>Coder <span class="pack-tag pack-tag--quiet">Fokus auf Code</span></h4>
+                <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#coder" target="_blank" rel="noreferrer">Coder-Anleitung <span aria-hidden="true">↗</span></a></p>
+              </header>
+              <ul class="pack-list">
+                <li class="pack-row"><span class="pack-name">IQ1_M</span><span>~32 GB RAM-Plan</span><span class="pack-muted">Nicht angegeben</span><span>Die Hälfte der Experten, anhand von Code ausgewählt. Außerhalb von Code und bei nicht englischem Text schwächer. Die Autoren melden 91 % des SWE-bench-Verified-Ergebnisses des vollständigen Modells.</span></li>
+              </ul>
+            </section>
+
+            <section class="pack-group">
+              <header class="pack-group__head">
+                <h4>Unsloth <span class="pack-tag pack-tag--quiet">Mehr Bits</span></h4>
+                <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QUANTS.md" target="_blank" rel="noreferrer">Hinweise zu Qualität und Geschwindigkeit <span aria-hidden="true">↗</span></a></p>
+              </header>
+              <ul class="pack-list" role="table" aria-label="Unsloth-Pakete für Qwen3.8-Flash-Next">
+                <li role="row" class="pack-row pack-row--head"><span role="columnheader">Paket</span><span role="columnheader">RAM für alle Experten</span><span role="columnheader">Herunterladen</span><span role="columnheader">Einfach gesagt</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-IQ4_XS</span><span role="cell">~72 GB</span><span role="cell">94 GB</span><span role="cell">Das kleinste Unsloth-Paket. Erste Wahl von Setup in dieser Gruppe.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">~88 GB</span><span role="cell">111 GB</span><span role="cell">Mehr Bits, höhere Qualität. Braucht eine große Maschine.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q5_K_XL</span><span role="cell">~108 GB</span><span role="cell">158 GB</span><span role="cell">Näher am vollständigen Modell; langsamer und größer.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q6_K_XL</span><span role="cell">~118 GB</span><span role="cell">169 GB</span><span role="cell">Sehr nah am vollständigen Modell; plane genug Plattenplatz ein.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">~136 GB</span><span role="cell">188 GB</span><span role="cell">Die Referenz. Größter Download und höchster Speicherbedarf.</span></li>
+              </ul>
+            </section>
+
+            <section class="pack-group">
+              <header class="pack-group__head">
+                <h4>Gyro <span class="pack-tag pack-tag--quiet">Speichersparer</span></h4>
+                <p>von agentionai. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/GYRO.md" target="_blank" rel="noreferrer">Gyro-Anleitung <span aria-hidden="true">↗</span></a></p>
+              </header>
+              <ul class="pack-list" role="table" aria-label="Gyro-Pakete für Qwen3.8-Flash-Next">
+                <li role="row" class="pack-row pack-row--head"><span role="columnheader">Paket</span><span role="columnheader">Speicher</span><span role="columnheader">Herunterladen</span><span role="columnheader">Einfach gesagt</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">Gyro-S</span><span role="cell">27.6 GB</span><span role="cell">58.5 GB</span><span role="cell">Die kleinste Option insgesamt; geringere Qualität. Ein Fallback, nicht die schnelle Wahl.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">Gyro-M</span><span role="cell">35 GB</span><span role="cell">92.0 GB</span><span role="cell">Etwa IQ3_XXS-Qualität mit weniger GPU-Speicher. 16–21 % langsamer als Q2_0 auf den gemessenen Karten.</span></li>
+              </ul>
+            </section>
+
+            <section class="pack-group">
+              <header class="pack-group__head">
+                <h4>Swift 1.5 <span class="pack-tag pack-tag--quiet">Feinabstimmung</span></h4>
+                <p>von UkisAI. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#swift-15" target="_blank" rel="noreferrer">Swift-Anleitung <span aria-hidden="true">↗</span></a></p>
+              </header>
+              <ul class="pack-list">
+                <li class="pack-row"><span class="pack-name">IQ2_XS</span><span>Wie ISTA IQ2_XS</span><span class="pack-muted">Nicht angegeben</span><span>Denkt vor der Antwort viel weniger nach; etwa gleiche Qualität. Dafür gilt eine eigene Lizenz.</span></li>
+                <li class="pack-row"><span class="pack-name">IQ3_XXS</span><span>Wie ISTA IQ3_XXS</span><span class="pack-muted">Nicht angegeben</span><span>Derselbe Kompromiss mit höherer Präzision.</span></li>
+                <li class="pack-row"><span class="pack-name">IQ3_S</span><span>Wie ISTA IQ3_S</span><span class="pack-muted">Nicht angegeben</span><span>Die größte Swift-Größe.</span></li>
+              </ul>
+            </section>
+
+            <section class="pack-group">
+              <header class="pack-group__head">
+                <h4>NVFP4 <span class="pack-tag pack-tag--quiet">Nur NVIDIA</span></h4>
+                <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/NVFP4.md" target="_blank" rel="noreferrer">NVFP4-Anleitung <span aria-hidden="true">↗</span></a></p>
+              </header>
+              <ul class="pack-list">
+                <li class="pack-row"><span class="pack-name">NVFP4</span><span>~80 GB RAM</span><span>128 GB</span><span>Nostromas eigene Konvertierung. Beste Qualität der drei.</span></li>
+                <li class="pack-row"><span class="pack-name">NVFP4-NVIDIA</span><span>~80 GB RAM</span><span>128 GB</span><span>NVIDIAs Checkpoint, für Nostroma konvertiert. Gleiche Größe und Geschwindigkeit wie NVFP4.</span></li>
+                <li class="pack-row"><span class="pack-name">NVFP4-QAD</span><span>~80 GB RAM</span><span>102 GB Download + 110 GB freier Speicherplatz zum Vorbereiten</span><span>NVIDIAs für FP4 trainiertes Modell. Auf kurzen Prompts etwas schneller. Die Konvertierung dauert 20–40 Minuten und braucht temporären Speicherplatz.</span></li>
+              </ul>
+              <p class="pack-foot">Nur NVIDIA. RTX-50-Karten führen FP4 nativ aus; andere NVIDIA-Karten führen NVFP4 mit 8-Bit-Präzision aus.</p>
+            </section>
+
+            <section class="pack-group">
+              <header class="pack-group__head">
+                <h4>OrcaRouter Uncensored <span class="pack-tag pack-tag--quiet">Manuell</span></h4>
+                <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ORCA.md" target="_blank" rel="noreferrer">Einrichtungsschritte <span aria-hidden="true">↗</span></a></p>
+              </header>
+              <ul class="pack-list">
+                <li class="pack-row"><span class="pack-name">IQ3_XXS</span><span>~50 GiB RAM + Puffer</span><span>85.2 GB</span><span>Manuelle Konvertierung aus dem Quellcode. Der VRAM-Cache richtet sich nach der Karte. Keine Auswahl im Installer-Menü.</span></li>
+              </ul>
+            </section>
+          </article>
+
+          <article class="family" id="qwen36" data-reveal="">
+            <header class="family-head">
+              <div>
+                <p class="overline">Zweite Familie</p>
+                <h3 class="family-name">Qwen3.6-35B-A3B</h3>
+              </div>
+              <p class="family-copy">
+                35 Milliarden Parameter, 3 Milliarden aktiv pro Token, 256 Experten, Apache 2.0. Nostroma führt Unsloths GGUFs mit der MTP-Draft-Schicht auf seinem eigenen Engine-Pfad aus. Es liest Bilder und kann bis zu acht Anfragen gleichzeitig bedienen, wenn der Speicher es zulässt. Nur NVIDIA und AMD.
+              </p>
+            </header>
+
+            <section class="pack-group">
+              <header class="pack-group__head">
+                <h4>Unsloth <span class="pack-tag">Einziger Anbieter</span></h4>
+                <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QWEN36.md" target="_blank" rel="noreferrer">Qwen3.6-Anleitung <span aria-hidden="true">↗</span></a></p>
+              </header>
+              <ul class="pack-list" role="table" aria-label="Unsloth-Pakete für Qwen3.6-35B-A3B">
+                <li role="row" class="pack-row pack-row--head"><span role="columnheader">Paket</span><span role="columnheader">RAM-Pläne für</span><span role="columnheader">Herunterladen</span><span role="columnheader">Einfach gesagt</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">32 GB</span><span role="cell">22.9 GB</span><span role="cell">4-Bit, das kleinste. Gemessen mit 117.8 Tokens/s auf einer R9700 und 59.7 auf einer RTX 3060 (nur Dekodierung).</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q6_K_XL</span><span role="cell">44 GB</span><span role="cell">32.6 GB</span><span role="cell">6-Bit, näher am vollständigen Modell.</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">52 GB</span><span role="cell">37.8 GB</span><span role="cell">8-Bit, am nächsten am vollständigen Modell.</span></li>
+              </ul>
+              <p class="pack-foot">Geschwindigkeiten wurden mit Engine 0.1.45 gemessen, nur Dekodierung. Der Bildleser braucht 0.9 GB zusätzlich. Die Engine hält jeden Experten, den sie kann, auf der Karte und berechnet den Rest auf der CPU.</p>
+            </section>
+          </article>
+        </div>
+
+        <div class="model-facts">
+          <article class="model-fact" data-reveal="">
+            <p class="mono-label">Deine eigenen Dateien</p>
+            <h3>GGUF-Dateien, die du schon hast</h3>
+            <p>Gib dem Terminal einen Ordner oder eine Datei im Format <code>.gguf</code> für eine unterstützte Familie an. Prüfe sie zuerst; nichts wird kopiert oder geändert.</p>
+            <pre><code>nostroma launch --model-path /models/IQ3_XXS --plan
+nostroma models import /models/IQ3_XXS --plan</code></pre>
+            <p class="model-fact__note">Nur unterstützte Familien. Ein beliebiges GGUF ist nicht garantiert ladbar.</p>
+          </article>
+
+          <article class="model-fact" data-reveal="">
+            <p class="mono-label">API-Modelle</p>
+            <h3>Modelle von einem Anbieter</h3>
+            <p>Füge in Einstellungen → Modellanbieter eine Verbindung hinzu. Die Liste kommt von <a href="https://models.dev" target="_blank" rel="noreferrer">models.dev</a>, oder gib eine eigene Adresse und Modell-ID ein.</p>
+            <ul class="fact-list">
+              <li>OpenAI Chat Completions</li>
+              <li>OpenAI Responses</li>
+              <li>Anthropic Messages</li>
+            </ul>
+            <p class="model-fact__note">Der Anbieter berechnet dieses Konto. Prompts verlassen deinen Computer. Bild- und Denkfunktionen hängen vom Modell ab.</p>
+          </article>
+
+          <article class="model-fact" data-reveal="">
+            <p class="mono-label">Optional</p>
+            <h3>Bildmodell</h3>
+            <p>Qwen-Image-2.1-Turbo kann Bilder aus einem Prompt erzeugen: Q4_K_M, Q6_K oder Q8_0 (4.2–7.6 GB), ein 5.1-GB-Textencoder und ein 0.7-GB-VAE.</p>
+            <p class="model-fact__note">Die Einrichtung aus dem Quellcode kann es bauen; die Bilderzeugung ist nicht Teil einer normalen App-Installation. Qwen Research License.</p>
+            <a class="text-link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/IMAGES.md" target="_blank" rel="noreferrer">Bildanleitung <span aria-hidden="true">↗</span></a>
+          </article>
+        </div>
+
+        <p class="catalog-note" data-reveal="">
+          Die Anbieterreihenfolge ist eine Empfehlung, keine Geschwindigkeits- oder Qualitätsrangliste: ISTA-DASLab, Unsloth, Gyro, dann andere Anbieter. Gyro spart Speicher und ist langsamer. Die Einrichtung kann bei wenig Speicher eine andere Größe vorauswählen; lies deshalb den Plan vor einem Download. Eine Version kann eine andere Liste anbieten: die Seite Modelle der App und <code>nostroma launch --plan</code> sind maßgeblich. Einige Paketdateien und Modellgewichte haben eigene Lizenzen.
+        </p>
+      </div>
+    </section>
+
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="shell">
+        <header class="section-head" data-reveal="">
+          <span class="section-index">03</span>
+          <span class="section-kicker">Funktionen</span>
+          <span class="section-rule" aria-hidden="true"></span>
+        </header>
+
+        <div class="features-head" data-reveal="">
+          <h2 id="features-title">Mehr als<br><span class="ink-mark">eine Chat-Box.</span></h2>
+          <p class="lede">
+            Die App hält die Unterhaltung neben den Dateien, den Werkzeugen und der Maschine. Das sind die Teile im veröffentlichten Build 0.2.16, mit den wichtigen Grenzen.
+          </p>
+        </div>
+
+        <div class="app-gallery" data-reveal="">
+          <figure class="app-gallery__item">
+            <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <figcaption>Mach es zu deinem</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <img src="../assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <figcaption>Skills, die auslösen</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <img src="../assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <figcaption>Ein Agent mit Bremsen</figcaption>
+          </figure>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">01</span>
+            <h3>Chatte mit deiner Arbeit</h3>
+            <p>Dateien und Fotos anhängen, einen Teil einer Nachricht zitieren, eine Unterhaltung verzweigen, bearbeiten und erneut senden oder erneut fragen. Bilder funktionieren mit den unterstützten Qwen-Modellen, wenn der Bildleser installiert ist.</p>
+            <ul class="fact-list">
+              <li>Sprachdiktat (Ctrl+Shift+D)</li>
+              <li>Chat-Tabs, zitierter Text, Sitzungsprotokoll</li>
+              <li>Eine alte Unterhaltung verdichten, wenn der Kontext voll wird</li>
+              <li>Neun Oberflächensprachen</li>
+            </ul>
+          </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">02</span>
+            <h3>Projekte und Aufgaben</h3>
+            <p>Ein Arbeitsbereich ist ein Ordner. Seine Chats, die Modellwahl und die Dateien bleiben zusammen. Eine Aufgabe ist ein Prompt, ein Ordner und ein Zeitplan: einmal, stündlich, täglich oder an ausgewählten Tagen.</p>
+            <ul class="fact-list">
+              <li>Aufgabenboard und -liste, jetzt ausführen</li>
+              <li>Chats als Markdown teilen</li>
+            </ul>
+          </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">03</span>
+            <h3>Ein Agent mit Bremsen</h3>
+            <p>Build führt die nötigen Werkzeuge aus. Plan schreibt zuerst einen Plan und wartet auf die Freigabe. Bypass permissions führt verbundene Werkzeuge aus, ohne bei jedem Schritt zu fragen. Im manuellen Modus wartet jeder ändernde Aufruf auf Genehmigen oder Ablehnen.</p>
+            <ul class="fact-list">
+              <li>Werkzeugkarten zeigen, was lief und was zurückkam</li>
+              <li>Lokale Programme und HTTP-Toolserver</li>
+              <li>MCP-Server und lokale Programme</li>
+            </ul>
+          </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">04</span>
+            <h3>Pläne, Ziele und Helfer</h3>
+            <p>Beginne mit einem schriftlichen Plan oder setze ein Ziel und lass den Assistenten weiterarbeiten, bis es erreicht ist. Eine Unterhaltung kann Subagenten starten und den Zustand jedes Helfers in einer Liste zeigen.</p>
+            <ul class="fact-list">
+              <li>Plan-Karte mit Schritten und Startknopf</li>
+              <li>Subagenten-Protokoll, wenn einer fehlschlägt</li>
+              <li>Nachrichten in der Warteschlange, während eine Antwort läuft</li>
+            </ul>
+          </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">05</span>
+            <h3>Skills, die auslösen</h3>
+            <p>Ein Skill ist eine Anweisung, die der Assistent selbst anwendet, wenn deine Nachricht dazu passt. Schreibe einen. Beschränke ihn auf einen Arbeitsbereich, wenn eine Regel nicht überall gelten soll.</p>
+            <ul class="fact-list">
+              <li>Auslösewörter und eine Beschreibung</li>
+              <li>Jeden Skill aktivieren oder deaktivieren</li>
+            </ul>
+          </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">06</span>
+            <h3>Sicher zum Ausprobieren</h3>
+            <p>Time-skip probiert eine Änderung auf einer Kopie aus, prüft sie und behält sie nur, wenn du sie annimmst.</p>
+            <ul class="fact-list">
+              <li>Das Original bleibt, bis du die Überarbeitung annimmst</li>
+              <li>Vergleiche die Kopie mit dem Original</li>
+            </ul>
+          </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">07</span>
+            <h3>Die Workbench</h3>
+            <p>Das rechte Dock enthält eine Live-Vorschau, ein Terminal im Projektordner, einen Browser im Fenster und den Dateibaum. Die Anzeige zählt Seitenfehler, damit eine kaputte Vorschau sichtbar ist, ohne ständig hinzusehen.</p>
+            <ul class="fact-list">
+              <li>Die Vorschau folgt der bearbeiteten Datei</li>
+              <li>Einen Ordner oder ein Projekt von GitHub hinzufügen</li>
+              <li>Der Dateibaum bleibt neben dem Chat</li>
+            </ul>
+          </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">08</span>
+            <h3>Sieh, was es kostet</h3>
+            <p>Der Monitor zeigt Generierungs- und Eingabegeschwindigkeit, VRAM, Temperatur, Leistung, Kontext, Cache und die letzten Anfragen. Wenn du einen Strompreis setzt, zeigt er auch, was die Karte seit dem Start der App gekostet hat.</p>
+            <ul class="fact-list">
+              <li>Systemwerte: CPU, GPU und RAM</li>
+              <li>Allgemeine Prüfung: ein schreibgeschützter Systemcheck</li>
+              <li>Kontextgröße, GPU-Schichten und gespeicherte Engine-Einstellungen</li>
+            </ul>
+          </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">09</span>
+            <h3>Mach es zu deinem</h3>
+            <p>Sieben Themes (darunter E-Ink und Norton Commander), getrennte Lese- und Oberflächengrößen, Fokusmodus, Schriften und Hintergrundbilder, ein Abschlussgeräusch und änderbare Tastenkürzel.</p>
+            <ul class="fact-list">
+              <li>Fokusmodus blendet den Rahmen aus</li>
+              <li>In den Infobereich minimieren</li>
+              <li>Ein kleiner Begleiter, Nono, kann ausgeblendet oder leise gestellt werden</li>
+            </ul>
+          </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">10</span>
+            <h3>Bereitstellen und verbinden</h3>
+            <p>Dasselbe Modell antwortet über eine lokale, OpenAI- und Anthropic-kompatible API. Verbinde Claude Code, Codex CLI, OpenCode oder einen anderen Client damit. Ein Tunnel oder Teilen über diesen Computer hinaus braucht einen API-Schlüssel; Nostroma kann einen erzeugen.</p>
+            <ul class="fact-list">
+              <li>OpenAI Chat Completions und Responses</li>
+              <li>Anthropic Messages</li>
+              <li>DeepSeek Harness ist in die App integriert</li>
+            </ul>
+          </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">11</span>
+            <h3>Modelle, verwaltet</h3>
+            <p>Die Seite Modelle markiert das Paket, das am besten zu dieser Maschine passt, lädt mit Pause und Fortsetzen herunter, prüft jede Datei nach dem Abschluss und lädt oder entlädt, ohne etwas zu löschen. Lokale und API-Modelle erscheinen im selben Auswahlfeld.</p>
+            <ul class="fact-list">
+              <li>Eine Zeile pro installiertem Modell, mit seiner Größe</li>
+              <li>Ein zu großes Modell wird angezeigt, nicht versteckt; die Warnung nennt die Kosten</li>
+              <li>Der Modellordner kann auf ein anderes Laufwerk verschoben werden</li>
+            </ul>
+          </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">12</span>
+            <h3>Finde alles</h3>
+            <p>Ctrl+K (Cmd+K auf einem Mac) öffnet ein Feld über Chats, Ansichten und Aktionen. Tippe <code>&gt;</code> für Befehle, <code>#</code> für Unterhaltungen oder <code>@</code> für Arbeitsbereiche. Ein separates Feld filtert die Chatliste nach Titel.</p>
+            <ul class="fact-list">
+              <li>Befehlspalette</li>
+              <li>Chats während der Eingabe durchsuchen</li>
+              <li>Befehlskürzel lassen sich ändern</li>
+            </ul>
+          </article>
+        </div>
+
+        <p class="features-next" data-reveal=""><strong>Im Quellcode von 0.2.17:</strong> GitHub-Issues und Pull Requests, aus einem Chat gelernte Skills, Community-Skills, Wiederherstellungspunkte und Profile mit optionaler Sperre. 0.2.17 ist noch nicht veröffentlicht.</p>
+
+        <p class="features-note" data-reveal="">
+          Lokale Inferenz heißt nicht, dass jede Funktion offline ist. Downloads, Updates, API-Modelle, Tunnel und Netzwerkwerkzeuge sind getrennte Entscheidungen.
+          <a class="text-link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/SAFETY.md" target="_blank" rel="noreferrer">Datenschutz und Sicherheit <span aria-hidden="true">↗</span></a>
+        </p>
+      </div>
+    </section>
+
+    <section class="section" id="interfaces" aria-labelledby="interfaces-title">
+      <div class="shell">
+        <header class="section-head" data-reveal="">
+          <span class="section-index">04</span>
+          <span class="section-kicker">Schnittstellen</span>
+          <span class="section-rule" aria-hidden="true"></span>
+        </header>
+
+        <div class="interface-head" data-reveal="">
+          <h2 id="interfaces-title">Drei Zugänge.<br><span class="ink-mark">Eine Maschine.</span></h2>
+          <p class="lede">Nutze das Fenster, bleib im Terminal oder verbinde ein Programmierwerkzeug mit dem lokalen Server. Das Modell ist dasselbe.</p>
+        </div>
+
+        <div class="interface-rows">
+          <article class="interface-row" data-reveal="">
+            <span class="interface-row__num">01</span>
+            <div class="interface-row__copy">
+              <h3>Desktop-App</h3>
+              <p>Chatte, öffne ein Projekt, sieh dir Dateien an und behalte eine Live-Vorschau neben der Unterhaltung. Windows heute; das Linux-AppImage ist für 0.2.17 geplant.</p>
+            </div>
+            <span class="interface-row__tag">Jetzt für Windows</span>
+            <a class="interface-row__link" href="#install" aria-label="Zum Downloadbereich">Installieren <span aria-hidden="true">↓</span></a>
+          </article>
+
+          <article class="interface-row" data-reveal="">
+            <span class="interface-row__num">02</span>
+            <div class="interface-row__copy">
+              <h3>Terminal</h3>
+              <p><code>nostroma launch</code> installiert Engine und Modell, fragt, was passt, und startet den Server. Skripte und Agenten nutzen denselben Befehl. <code>--plan</code> ändert nichts.</p>
+            </div>
+            <span class="interface-row__tag">Jetzt für Windows · Linux 0.2.17</span>
+            <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer" aria-label="Terminal-Anleitung lesen">Doku <span aria-hidden="true">↗</span></a>
+          </article>
+
+          <article class="interface-row" data-reveal="">
+            <span class="interface-row__num">03</span>
+            <div class="interface-row__copy">
+              <h3>Lokale API</h3>
+              <p>Ein OpenAI- und Anthropic-kompatibler Endpunkt für die Programme, die du schon nutzt. Verbinde den Client mit <code>127.0.0.1:8080</code>.</p>
+            </div>
+            <span class="interface-row__tag">OpenAI · Anthropic</span>
+            <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/DETAILS.md#using-it" target="_blank" rel="noreferrer" aria-label="API-Details lesen">Doku <span aria-hidden="true">↗</span></a>
+          </article>
+        </div>
+
+        <div class="terminal-plate" data-reveal="">
+          <div class="terminal-plate__bar">
+            <span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span>Terminal / lokal</span>
+            <button type="button" class="copy-button" data-copy="nostroma launch --plan --family qwen --model q2_0" data-copy-ok="In die Zwischenablage kopiert." data-copy-fail="Wähle den Befehl und kopiere ihn manuell." aria-label="Befehl nostroma launch --plan kopieren">Kopieren <span aria-hidden="true">⧉</span></button>
+          </div>
+          <div class="terminal-plate__body">
+            <pre><code><span class="prompt">$</span> <span data-command="">nostroma launch --plan --family qwen --model q2_0</span>
+<span class="comment"># nothing is downloaded; it prints the plan</span>
+<span class="prompt">$</span> nostroma launch --family qwen --model q2_0 --yes --no-tui
+<span class="prompt">$</span> nostroma connect</code></pre>
+            <p class="terminal-plate__status" data-copy-status="" aria-live="polite"></p>
+          </div>
+          <div class="terminal-plate__foot">
+            <span>Lokaler Endpunkt</span>
+            <code>http://127.0.0.1:8080/v1</code>
+            <span class="terminal-plate__tools">Claude Code · Codex CLI · OpenCode · oh-my-pi · pi.dev · Hermes Agent · OpenClaw · DeepSeek Harness</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section made" id="made" aria-labelledby="made-title">
+      <div class="made-grid shell">
+        <figure class="made-figure" data-reveal="">
+          <div class="made-frame">
+            <img src="../assets/images/pagoda-preview.jpg" width="720" height="414" alt="Ein Voxel-Garten mit einer Pagode, Kirschbäumen und einem kleinen Teich." loading="lazy" decoding="async">
+            <span class="made-frame__tag">Demo-Material</span>
+            <span class="made-frame__index">ABB. 01</span>
+          </div>
+          <figcaption>Voxel-Garten-Demo · Vorhandenes Produktmaterial · Keine Geschwindigkeitsmessung.</figcaption>
+        </figure>
+
+        <div class="made-copy" data-reveal="">
+          <p class="eyebrow">Demo <span class="slash">/</span> Kein Benchmark</p>
+          <h2 id="made-title">Eine Welt neben<br><span class="ink-mark">der Arbeit.</span></h2>
+          <p class="lede">
+            Die App hält die Unterhaltung neben der Arbeit: Dateien, eine Vorschau und das Modell, alles auf demselben Computer.
+          </p>
+          <p class="made-note">
+            Dies ist ein Demonstrationsbild, kein Benchmark. Die Ausgabe hängt von Modell, Paket, Hardware und Prompt ab.
+          </p>
+          <a class="text-link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MEDIA_KIT.md" target="_blank" rel="noreferrer">Media-Kit und Demo-Hinweise <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="hardware" aria-labelledby="hardware-title">
+      <div class="shell">
+        <header class="section-head" data-reveal="">
+          <span class="section-index">05</span>
+          <span class="section-kicker">Hardware</span>
+          <span class="section-rule" aria-hidden="true"></span>
+        </header>
+
+        <div class="hardware-head" data-reveal="">
+          <div>
+            <h2 id="hardware-title">Gebaut für die Grafikkarte,<br><span class="ink-mark">die du schon hast.</span></h2>
+          </div>
+          <p class="lede">
+            Ein Installer pro unterstütztem Desktop-System; die Engine wird für deine GPU gewählt. Beim ersten Start lädt die App die Engine herunter, die zur gefundenen Karte passt. Die veröffentlichte 0.2.16 ist Windows x64 mit ausschließlich NVIDIA CUDA; die anderen Pakete sind für 0.2.17 geplant. Intel Arc und DGX Spark nutzen das Terminal.
+          </p>
+        </div>
+
+        <div class="hardware-list" role="list" aria-label="Unterstützte Hardware">
+          <div class="hardware-row hardware-row--head">
+            <span>Chip</span><span>System</span><span>Engine</span>
+          </div>
+          <article class="hardware-row" role="listitem" data-reveal="">
+            <div class="hardware-silicon">
+              <span class="hardware-brand">NVIDIA</span>
+              <strong>GeForce RTX 20 / 30 / 40 / 50</strong>
+              <small>Jetzt für Windows · Linux in 0.2.17</small>
+            </div>
+            <div class="hardware-system"><span>Windows</span><span>Linux</span></div>
+            <div class="hardware-engine"><code>CUDA 12 / 13</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md#what-you-need" target="_blank" rel="noreferrer" aria-label="NVIDIA-Installationsanleitung">Anleitung <span aria-hidden="true">↗</span></a></div>
+          </article>
+          <article class="hardware-row" role="listitem" data-reveal="">
+            <div class="hardware-silicon">
+              <span class="hardware-brand">AMD</span>
+              <strong>Radeon RX 6000 / 7000 / 9000</strong>
+              <small>RX-6000-Validierung weicht ab · R9700 · 0.2.17</small>
+            </div>
+            <div class="hardware-system"><span>Windows</span><span>Linux</span></div>
+            <div class="hardware-engine"><code>HIP</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/AMD_HIP.md" target="_blank" rel="noreferrer" aria-label="AMD-HIP-Anleitung">Anleitung <span aria-hidden="true">↗</span></a></div>
+          </article>
+          <article class="hardware-row" role="listitem" data-reveal="">
+            <div class="hardware-silicon">
+              <span class="hardware-brand">AMD</span>
+              <strong>Ryzen AI Max</strong>
+              <small>Experimentell · Strix Halo · 0.2.17</small>
+            </div>
+            <div class="hardware-system"><span>Windows</span><span>Linux</span></div>
+            <div class="hardware-engine"><code>HIP</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/STRIX_HALO.md" target="_blank" rel="noreferrer" aria-label="Strix-Halo-Anleitung">Anleitung <span aria-hidden="true">↗</span></a></div>
+          </article>
+          <article class="hardware-row" role="listitem" data-reveal="">
+            <div class="hardware-silicon">
+              <span class="hardware-brand">Intel</span>
+              <strong>Arc A / B-Serie</strong>
+              <small>Nur Linux · kein Desktop-Installer · 0.2.17</small>
+            </div>
+            <div class="hardware-system"><span>Linux</span></div>
+            <div class="hardware-engine"><code>SYCL</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INTEL_ARC.md" target="_blank" rel="noreferrer" aria-label="Intel-Arc-Anleitung">Anleitung <span aria-hidden="true">↗</span></a></div>
+          </article>
+          <article class="hardware-row" role="listitem" data-reveal="">
+            <div class="hardware-silicon">
+              <span class="hardware-brand">NVIDIA</span>
+              <strong>DGX Spark</strong>
+              <small>Linux ARM64 · nur Terminal</small>
+            </div>
+            <div class="hardware-system"><span>Linux</span></div>
+            <div class="hardware-engine"><code>CUDA</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/DGX_SPARK_LINUX.md" target="_blank" rel="noreferrer" aria-label="DGX-Spark-Anleitung">Anleitung <span aria-hidden="true">↗</span></a></div>
+          </article>
+        </div>
+
+        <div class="hardware-note">
+          <p><strong>Welches Modell läuft wo.</strong> Qwen3.8-Flash-Next läuft auf NVIDIA (Windows und Linux), AMD (Windows und Linux), Intel Arc (Linux) und DGX Spark. Ein Quellcode-Build führt es und Gyro auch auf Apple Silicon aus. Der App-Installer unterstützt Apple Silicon nicht. Qwen3.6-35B-A3B läuft auf NVIDIA und AMD; auf Intel Arc und Apple Silicon läuft es nicht. Das DGX-Spark-Paket für Qwen3.6 ist vorhanden, aber nicht getestet.</p>
+          <p>Eine unterstützte GPU bedeutet nicht, dass jedes Modell, jedes Paket oder jede Funktion läuft. Prüfe die Anleitung für deine Grafikkarte. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MAC.md" target="_blank" rel="noreferrer">Hinweise zu macOS aus Quellcode <span aria-hidden="true">↗</span></a></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="install" id="install" aria-labelledby="install-title">
+      <div class="shell">
+        <header class="section-head section-head--dark" data-reveal="">
+          <span class="section-index">06</span>
+          <span class="section-kicker">Installieren</span>
+          <span class="section-rule" aria-hidden="true"></span>
+        </header>
+
+        <div class="install-head" data-reveal="">
+          <div>
+            <p class="eyebrow eyebrow--amber">Ein Installer pro unterstütztem System</p>
+            <h2 id="install-title">Nimm es<br><span class="amber-text">mit nach Hause.</span></h2>
+          </div>
+          <p class="install-intro">
+            Der Installer enthält keine Engine. Beim ersten Start lädt Nostroma die Engine für die gefundene Grafikkarte herunter, mit Fortschritt und Fortsetzen. Wähle dann ein Modell und chatte. 0.2.16 ist eine Windows-x64-Vorabversion; die Linux- und AMD/Intel-Pakete sind für 0.2.17 geplant.
+          </p>
+        </div>
+
+        <div class="download-grid">
+          <article class="download-panel download-panel--primary" data-reveal="">
+            <div class="download-top">
+              <span class="mono-label">Windows / x64</span>
+              <span class="status-tag">Vorabversion</span>
+            </div>
+            <h3 class="download-platform">Windows 10 / 11</h3>
+            <p class="download-copy">
+              Installiere für deinen Benutzer. Keine Administratorrechte nötig. Der aktuelle Build ist eine Windows-x64-Vorabversion.
+            </p>
+            <a class="button button--amber button--wide" href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16/Nostroma-0.2.16-windows-x64-setup.exe" target="_blank" rel="noreferrer">
+              0.2.16 herunterladen <span class="button__meta">112 MB · ↓</span>
+            </a>
+            <p class="download-file"><span>Datei</span> <code>Nostroma-0.2.16-windows-x64-setup.exe</code></p>
+            <p class="download-file"><span>SHA-256</span> <code>b58b908859a4cc7b612cdf79bd865ac989a0cc97a9baab2292de168b8e0db644</code></p>
+            <div class="download-links">
+              <a href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16/SHA256SUMS.txt" target="_blank" rel="noreferrer">SHA-256-Prüfsummen <span aria-hidden="true">↗</span></a>
+              <a href="https://github.com/earenbaz80/Nostroma/releases/tag/v0.2.16" target="_blank" rel="noreferrer">Versionshinweise <span aria-hidden="true">↗</span></a>
+            </div>
+            <p class="download-note">
+              Der Installer ist nicht digital signiert. Windows kann deshalb eine SmartScreen-Warnung oder einen Hinweis auf einen unbekannten Herausgeber zeigen. Prüfe die Datei mit den veröffentlichten Prüfsummen.
+            </p>
+          </article>
+
+          <article class="download-panel" data-reveal="">
+            <div class="download-top">
+              <span class="mono-label">Linux / x86_64</span>
+              <span class="status-tag status-tag--muted">0.2.17</span>
+            </div>
+            <h3 class="download-platform">Linux</h3>
+            <p class="download-copy">
+              Das x86_64-AppImage ist für 0.2.17 geplant. Es ist noch nicht veröffentlicht. Öffne die Releases-Seite, um zu sehen, was jetzt verfügbar ist.
+            </p>
+            <a class="button button--outline button--wide" href="https://github.com/earenbaz80/Nostroma/releases" target="_blank" rel="noreferrer">
+              Releases öffnen <span class="button__meta">↗</span>
+            </a>
+            <p class="download-file"><span>Geplante Datei</span> <code>Nostroma-0.2.17-linux-x86_64.AppImage</code></p>
+            <div class="download-links">
+              <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Installationsanleitung <span aria-hidden="true">↗</span></a>
+              <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noreferrer">Linux-Hilfe <span aria-hidden="true">↗</span></a>
+            </div>
+            <p class="download-note">
+              AMD, Intel Arc, ARM64 und das Linux-AppImage sind für 0.2.17 geplant. Die Releases-Seite listet die Datei, sobald sie existiert.
+            </p>
+          </article>
+        </div>
+
+        <div class="install-terminal" data-reveal="">
+          <div>
+            <p class="mono-label">Lieber das Terminal?</p>
+            <h3>Installiere es ohne die App.</h3>
+            <p>Windows PowerShell, für Version 0.2.16. Es braucht keine Administratorrechte. Der Feed ist auf das Tag gesetzt, weil 0.2.16 eine Vorabversion ist. Prüfe dann den Plan, bevor etwas heruntergeladen wird.</p>
+          </div>
+          <pre><code>$env:NOSTROMA_FEED = 'https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16'
+irm -TimeoutSec 120 "$env:NOSTROMA_FEED/install.ps1" | iex
+nostroma launch --plan --family qwen --model q2_0</code></pre>
+        </div>
+
+        <ol class="install-steps">
+          <li data-reveal="">
+            <span>01</span>
+            <h3>Herunterladen</h3>
+            <p>Hole den Installer für dein System.</p>
+          </li>
+          <li data-reveal="">
+            <span>02</span>
+            <h3>Engine holen</h3>
+            <p>Beim ersten Start lädt Nostroma sie für eine unterstützte NVIDIA-Karte unter Windows herunter. Andere Systeme kommen in 0.2.17.</p>
+          </li>
+          <li data-reveal="">
+            <span>03</span>
+            <h3>Wähle ein Modell</h3>
+            <p>Lade ein Paket herunter und öffne dann einen Chat.</p>
+          </li>
+        </ol>
+
+        <div class="install-foot" data-reveal="">
+          <p>Lieber das Terminal? <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer">Startanleitung lesen <span aria-hidden="true">↗</span></a></p>
+          <p>Willst du es selbst bauen? <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/SOURCE_INSTALL.md" target="_blank" rel="noreferrer">Installation aus dem Quellcode <span aria-hidden="true">↗</span></a></p>
+          <a class="text-link text-link--amber" href="https://github.com/earenbaz80/Nostroma/releases" target="_blank" rel="noreferrer">Alle Releases <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq" aria-labelledby="faq-title">
+      <div class="shell">
+        <header class="section-head" data-reveal="">
+          <span class="section-index">07</span>
+          <span class="section-kicker">Fragen</span>
+          <span class="section-rule" aria-hidden="true"></span>
+        </header>
+
+        <div class="faq-grid">
+          <div class="faq-intro" data-reveal="">
+            <h2 id="faq-title">Bevor du<br><span class="ink-mark">installierst.</span></h2>
+            <p class="lede">Die kurzen Antworten. Der Rest steht in den Anleitungen.</p>
+            <a class="text-link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Vollständige Installationsanleitung <span aria-hidden="true">↗</span></a>
+          </div>
+
+          <div class="faq-list" data-reveal="">
+            <details>
+              <summary><span>Welche Modelle kann es ausführen?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Lokal: Qwen3.8-Flash-Next und Qwen3.6-35B-A3B, mit 22 dokumentierten Paketen. Du kannst es auch mit GGUF-Dateien nutzen, die du bereits für diese Familien hast. Zusätzlich kannst du API-Modelle hinzufügen, die OpenAI Chat Completions, OpenAI Responses oder Anthropic Messages sprechen.</p>
+            </details>
+            <details>
+              <summary><span>Brauche ich 37.6 GB VRAM?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Nein. 37.6 GB sind die Q2_0-Gewichte in RAM und VRAM zusammen. Gyro-S, das kleinste Paket, braucht 27.6 GB. Eine 24-GB-Karte mit 32 GB RAM betreibt die kleinsten Pakete im Low-RAM-Modus, wobei die meisten Experten aus RAM oder SSD gelesen werden; Antworten sind langsamer. 64 GB RAM reichen für jede Originalgröße.</p>
+            </details>
+            <details>
+              <summary><span>Kann ich meine eigenen GGUF-Dateien verwenden?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Ja, für die unterstützten Familien. Gib dem Terminal einen Ordner oder eine Datei im Format <code>.gguf</code> an und füge <code>--plan</code> zuerst hinzu. Nicht jedes GGUF ist kompatibel, deshalb zeigt der Plan, ob es passt.</p>
+            </details>
+            <details>
+              <summary><span>Kann ich OpenAI, Claude oder einen anderen Anbieter verwenden?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Ja. Füge in Einstellungen → Modellanbieter einen Anbieter oder eine eigene Adresse hinzu. Der Anbieter berechnet dieses Konto, und die Prompts verlassen deinen Computer. Bild- und Denkfunktionen hängen vom Modell ab.</p>
+            </details>
+            <details>
+              <summary><span>Braucht es eine Internetverbindung?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Ja, für Installer, Engine, Modelldownloads und Updates. Wenn diese auf der Maschine sind, braucht lokale Inferenz keine Verbindung. API-Modelle, Tunnel und die von dir aktivierten Netzwerkwerkzeuge brauchen sie.</p>
+            </details>
+            <details>
+              <summary><span>Ist es wirklich kostenlos?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Nostromas Code ist MIT-lizenziert. Es gibt kein Konto und keine Gebühr pro Token für lokale Inferenz. Modellgewichte und andere Komponenten haben eigene Lizenzen und Bedingungen. Strom zahlst du selbst.</p>
+            </details>
+            <details>
+              <summary><span>Warum ist der Linux-Build noch nicht da?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Der aktuelle öffentliche Build 0.2.16 ist eine Windows-x64-Vorabversion mit ausschließlich NVIDIA CUDA. Linux-, AMD-, Intel-Arc- und ARM64-Pakete sind für 0.2.17 geplant. Bis dahin ist die Releases-Seite die maßgebliche Quelle.</p>
+            </details>
+            <details>
+              <summary><span>Wie groß ist der Modelldownload?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Von 22.9 GB für Qwen3.6 UD-Q4_K_XL bis 188 GB für Qwen3.8 Q8_0. Die drei kleineren originalen ISTA-DASLab-Größen laden 66–76 GB herunter; Gyro-S lädt 58.5 GB. Downloadgröße, Festplattenbelegung und Speicherbedarf sind unterschiedliche Zahlen. Lass Platz für den Kontext und temporäre Dateien.</p>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <a href="#top" aria-label="Nostroma-Startseite"><img src="../assets/nostroma-lockup-dark.svg" width="186" height="48" alt="Nostroma"></a>
+          <p>Starte das Modell.<br>Behalte deine Maschine.</p>
+        </div>
+        <div class="footer-nav">
+          <div>
+            <span class="footer-label">Produkt</span>
+            <a href="#why">Warum lokal</a>
+            <a href="#models">Modelle</a>
+            <a href="#features">Funktionen</a>
+            <a href="#hardware">Hardware</a>
+            <a href="#install">Installieren</a>
+          </div>
+          <div>
+            <span class="footer-label">Ressourcen</span>
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Installationsanleitung</a>
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">Modellanleitung</a>
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer">Terminal</a>
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/SAFETY.md" target="_blank" rel="noreferrer">Datenschutz und Sicherheit</a>
+            <a href="https://github.com/earenbaz80/Nostroma" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+      </div>
+
+      <nav class="footer-langs" data-no-translate="" aria-label="Sprachen">
+        <a href="../" hreflang="en" lang="en">English</a>
+        <a href="../zh/" hreflang="zh-CN" lang="zh-CN">中文（简体）</a>
+        <a href="../ja/" hreflang="ja" lang="ja">日本語</a>
+        <a href="../de/" hreflang="de" lang="de" aria-current="page">Deutsch</a>
+        <a href="../fr/" hreflang="fr" lang="fr">Français</a>
+        <a href="../es/" hreflang="es" lang="es">Español</a>
+        <a href="../ru/" hreflang="ru" lang="ru">Русский</a>
+        <a href="../pt/" hreflang="pt" lang="pt">Português</a>
+        <a href="../ko/" hreflang="ko" lang="ko">한국어</a>
+      </nav>
+
+      <div class="footer-bottom">
+        <span>Nostroma 0.2.16 · Engine 0.1.62 · Vorabversion</span>
+        <span><a href="https://github.com/earenbaz80/Nostroma/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT-Lizenz</a> · Modellgewichte haben eigene Lizenzen</span>
+        <span class="footer-status"><i aria-hidden="true"></i> Von Grund auf lokal</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../script.js"></script>
+
+
+</body></html>
