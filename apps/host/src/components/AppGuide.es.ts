@@ -92,6 +92,10 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Selector de modelo',
         text: 'Muestra qué va a responder: un modelo local (Local) o un modelo de API. Al abrirlo aparecen los modelos que pueden responder ahora y un acceso a Modelos para el resto. Cambiar a mitad del chat cambia quién responde al siguiente mensaje; las respuestas anteriores quedan como estaban.',
       },
+      'Model summary': {
+        name: 'Resumen del modelo',
+        text: 'El cuadro de la parte superior de un chat vacío indica el modelo cargado, su versión, su estado, el motor que lo sirve, las tarjetas gráficas que usa y su ventana de contexto. Si no hay nada cargado, ofrece Elegir un modelo y abre la página Modelos; el selector de modelo del cuadro de mensaje cambia el modelo cargado.',
+      },
       'Send and Stop': {
         name: 'Enviar y Detener',
         text: 'Enviar muestra solo su icono; su nombre está en una información emergente. Publica el mensaje y sus adjuntos. Mientras se escribe una respuesta, el mismo botón es Detener: termina la respuesta donde está y conserva lo que ya llegó. En una ventana estrecha, Detener también muestra solo su icono.',

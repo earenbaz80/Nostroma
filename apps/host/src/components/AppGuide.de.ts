@@ -87,6 +87,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Modellauswahl',
         text: 'Zeigt, wer antwortet: ein lokales Modell (Lokal) oder ein API-Modell. Beim Öffnen erscheinen die Modelle, die jetzt antworten können, und ein Weg zu Modelle für die übrigen. Ein Wechsel mitten im Chat ändert, wer die nächste Nachricht beantwortet; frühere Antworten bleiben, wie sie waren.',
       },
+      'Model summary': {
+        name: 'Modellübersicht',
+        text: 'Das Feld oben in einem leeren Chat nennt das geladene Modell, seine Version, seinen Zustand, die Engine, die es bedient, die verwendeten Grafikkarten und sein Kontextfenster. Ohne geladenes Modell bietet es „Modell auswählen“ an, das die Seite Modelle öffnet; die Modellauswahl im Nachrichtenfeld wechselt ein geladenes Modell.',
+      },
       'Send and Stop': {
         name: 'Senden und Stoppen',
         text: 'Senden zeigt nur sein Symbol; sein Name steht in einem Tooltip. Es sendet die Nachricht und ihre Anhänge. Während eine Antwort geschrieben wird, ist dieselbe Schaltfläche Stopp: Sie beendet die Antwort an der aktuellen Stelle und behält, was angekommen ist. In einem schmalen Fenster zeigt Stopp ebenfalls nur sein Symbol.',
