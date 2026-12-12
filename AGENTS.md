@@ -75,6 +75,9 @@ Source setup does not make an unsupported model or backend compatible. Nostroma'
   the packages and the update feed: [packaging/README.md](packaging/README.md) and [packaging/UPDATES.md](packaging/UPDATES.md).
 - AMD (HIP) build and validation: [docs/AMD_HIP.md](docs/AMD_HIP.md); multi-GPU: [docs/MULTI_GPU.md](docs/MULTI_GPU.md);
   Mac source build (Metal): [docs/MAC.md](docs/MAC.md).
+- When a change affects what a person sees or presses in the app, update the App guide
+  (`apps/host/src/components/AppGuide.tsx`) in the same change. Add or edit the row for that control, and use the same
+  words the screen shows.
 - Tests: the Terminal and Control tests are in `tests/terminal` (`python -m pytest tests/terminal`). The app's UI
   tests run with `npm test` in `apps/host`. Setup's own tests run without a GPU or downloads:
   `python tools/test_setup_<name>.py` (for example `tools/test_setup_amd.py`, `tools/test_setup_choices.py`).

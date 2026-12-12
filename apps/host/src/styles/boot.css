@@ -4,8 +4,8 @@
       A full window over the shell while the host answers: a still pixel-art
    wordmark, a line of what it is doing, and the way out of it. It is the CRT at
    its dimmest, drawn flat from the palette — a frame around the mark, not a
-   picture behind it. The wordmark does not move; the bar makes one move while
-   the host is asked, and the fade out is the last motion.
+   picture behind it. The wordmark does not move; the bar sweeps while the host
+   is asked and fills when it answers, and the fade out is the last motion.
    ========================================================================== */
 
 .boot {
@@ -97,6 +97,13 @@
   transform-origin: left center;
   transition: transform var(--ns-t-local) var(--ns-ease);
 }
+/* No progress figure reaches this screen, so the bar does not invent one: while
+   the host is asked it is an activity sweep, not a nearly-full bar. */
+.boot__track[data-waiting] > span {
+  width: 34%;
+  animation: st-slide 1.4s var(--ns-ease-in-out) infinite;
+  transition: none;
+}
 
 .boot__foot {
   position: absolute;
@@ -129,4 +136,5 @@
 @media (prefers-reduced-motion: reduce) {
   .boot { transition: none; }
   .boot__track > span { transition: none; }
+  .boot__track[data-waiting] > span { animation: none; width: 100%; opacity: .35; }
 }

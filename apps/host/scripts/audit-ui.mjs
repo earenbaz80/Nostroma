@@ -403,6 +403,9 @@ for (const name of referenced) {
     // Any quoted class-shaped token, wherever it appears — className literals,
     // cx() arguments, ternaries. Missing a spelling is what caused the bug.
     for (const m of text.matchAll(/['"`]([a-z][a-z0-9_-]*(?:__|--)[a-z0-9_-]+)['"`]/g)) {
+      /* An MCP tool id is spelled like a class (`mcp__server__tool`) but it is
+         the name the server answers to, not markup: no stylesheet can define it. */
+      if (m[1].startsWith('mcp__')) continue;
       used.set(m[1], String(file));
     }
   }

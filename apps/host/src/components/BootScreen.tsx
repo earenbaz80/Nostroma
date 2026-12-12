@@ -8,7 +8,9 @@
  * line is in the reader's own language.
  *
  * The name is drawn as a still pixel-art wordmark: no noise, no glitch and no
- * font, so the only movement left is the bar and the step line.
+ * font, so the only movement left is the bar. The bar does not report a
+ * percentage: the host sends no progress, so it sweeps while the answer is
+ * awaited and fills only when the answer is here.
  */
 import { tr } from '../lib/i18n';
 import { useEffect, useState } from 'react';
@@ -29,9 +31,6 @@ const PIXEL_ROWS = Array.from({ length: 7 }, (_, row) =>
     WORD.split('').map(letter => GLYPHS[letter][row]).join(' '));
 const PIXEL_WIDTH = PIXEL_ROWS[0].length;
 
-const STEPS = ['reading your profile', 'reaching the local engine', 'opening the project', 'nearly there'];
-/** After this the bar has made its one move and waits for the host with the rest of the screen. */
-const CREEP = 900;
 /** How long the window stays at least: a start that blinks past looks broken.
  *  The title is static, so 700 leaves the whole mark visible without stretching
  *  the wait. */
@@ -41,24 +40,14 @@ const OFFER_WAY_OUT = 6000;
 const FADE = 420;
 
 export function BootScreen({ ready }: { ready: boolean }) {
-    const [crept, setCrept] = useState(false);
-    const [step, setStep] = useState(0);
     const [leaving, setLeaving] = useState(false);
     const [gone, setGone] = useState(false);
     const [wayOut, setWayOut] = useState(false);
 
-    /* The bar moves once, early, and then holds: it is a sign that the start is
-       running, not a measurement of what the host is doing. */
-    useEffect(() => {
-        const wait = window.setTimeout(() => setCrept(true), CREEP);
-        return () => window.clearTimeout(wait);
-    }, []);
-
     useEffect(() => {
         if (ready || gone) return;
-        const tick = window.setInterval(() => setStep(value => Math.min(STEPS.length - 1, value + 1)), 2600);
         const offer = window.setTimeout(() => setWayOut(true), OFFER_WAY_OUT);
-        return () => { window.clearInterval(tick); window.clearTimeout(offer); };
+        return () => { window.clearTimeout(offer); };
     }, [ready, gone]);
 
     /* A window that is ready when it opens still shows the name for a moment:
@@ -77,9 +66,6 @@ export function BootScreen({ ready }: { ready: boolean }) {
 
     if (gone) return null;
 
-    /* The bar is written as a scale, not as a width: a width the compositor
-       would lay out again is the one thing the design system forbids animating. */
-    const progress = (ready ? 100 : crept ? 92 : 12) / 100;
     return <div className="boot" data-leaving={leaving || undefined} role="status" aria-live="polite" aria-label={tr('Nostroma is starting')}>
         <div className="boot__mark">
             <svg className="boot__name" viewBox={`0 0 ${PIXEL_WIDTH} ${PIXEL_ROWS.length}`} aria-hidden="true" focusable="false">
@@ -88,8 +74,8 @@ export function BootScreen({ ready }: { ready: boolean }) {
                     : null))}
             </svg>
             <span className="boot__said">{tr('Nostroma is starting')}</span>
-            <span className="boot__step">{tr(STEPS[ready ? STEPS.length - 1 : step])}…</span>
-            <span className="boot__track" aria-hidden="true"><span style={{ transform: `scaleX(${progress})` }} /></span>
+            <span className="boot__step">{tr(ready ? 'Ready' : 'Starting…')}</span>
+            <span className="boot__track" data-waiting={!ready || undefined} aria-hidden="true"><span /></span>
         </div>
         <div className="boot__foot">
             <span className="boot__version">0.2.17</span>
