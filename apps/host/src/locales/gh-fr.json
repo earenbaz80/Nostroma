@@ -43,5 +43,18 @@
  "gh42": "Lier un projet à un dépôt existant",
  "gh43": "Lier le dépôt",
  "gh44": "Le projet est lié.",
- "gh45": "Dépôt créé et projet envoyé."
+ "gh45": "Dépôt créé et projet envoyé.",
+ "gh46": "Application OAuth Nostroma",
+ "gh47": "ID client de l’application OAuth",
+ "gh48": "L’ID client de l’application OAuth enregistrée pour Nostroma. Activez Device Flow dans cette application. Ne collez pas le secret client.",
+ "gh49": "Enregistrer l’ID client",
+ "gh50": "ID client de l’application OAuth enregistré.",
+ "gh51": "Créer une application OAuth",
+ "gh52": "Nostroma a besoin de sa propre application OAuth GitHub avant de pouvoir se connecter. Créez-en une avec Device Flow activé, puis collez son ID client ici.",
+ "gh53": "Saisissez ce code sur GitHub",
+ "gh54": "Copier le code",
+ "gh55": "Ouvrir GitHub",
+ "gh56": "Le code de connexion GitHub a expiré. Reconnectez-vous.",
+ "gh57": "GitHub a annulé la connexion.",
+ "gh58": "La connexion GitHub s’est arrêtée. Reconnectez-vous."
 }
