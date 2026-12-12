@@ -102,11 +102,18 @@ class UnknownPreTokenizer(ValueError):
 
 
 def pre_tokenizer_kind(pre) -> str | None:
-    """The splitting rule `pre` (the GGUF's tokenizer.ggml.pre, or a pack's tokenizer.json "pre") stands for: "qwen35", "deepseek3", or
-    None for a type this file does not know.  An empty or missing value is the qwen35 default, as it always was."""
+    """The splitting rule `pre` (the GGUF's tokenizer.ggml.pre, or a pack's tokenizer.json "pre") stands for: "qwen35", "qwen4",
+    "deepseek3", or None for a type this file does not know.  An empty or missing value is the qwen35 default, as it always was.
+
+    `qwen4` (Qwen4-35B-A3B and later Qwen4 files) splits text with the qwen35 rules and then looks the whole piece up in
+    the vocabulary before the merges: llama.cpp's `ignore_merges = true` (src/llama-vocab.cpp, the `tokenizer_pre ==
+    "qwen4"` case, PR #33626).  Qwen4's vocabulary and merges are the same as Flash-Next's; the rule is what differs.
+    """
     p = "qwen35" if pre is None or pre == "" else str(pre)
     if p == "qwen35":
         return "qwen35"
+    if p == "qwen4":
+        return "qwen4"
     if p.startswith("deepseek"):
         return "deepseek3"
     return None
@@ -117,7 +124,11 @@ class Tokenizer:
                  pre: str = "qwen35", special_ids: dict[str, int] | None = None):
         self.tokens = tokens
         self.pre = pre
-        if pre_tokenizer_kind(pre) is None:
+        kind = pre_tokenizer_kind(pre)
+        # `qwen4`: a piece that is itself a token becomes that one token, without the merge loop (llama.cpp's
+        # ignore_merges).  False for every other kind, which is the path every existing file takes.
+        self.ignore_merges = kind == "qwen4"
+        if kind is None:
             # Not a fallback: another model's pre-tokenizer splits text differently, so encoding with the qwen35 rule would
             # change every prompt without any error (llama.cpp has one rule per `tokenizer.ggml.pre` type for the same reason).
             raise UnknownPreTokenizer("This model splits text with a rule Nostroma doesn't have yet (%r), so it isn't loaded: "
@@ -139,7 +150,7 @@ class Tokenizer:
             if parts[0] not in self.ids or parts[1] not in self.ids:
                 raise ValueError("merge %d names a token outside the vocabulary: %r" % (i, m))
             self.ranks[(parts[0], parts[1])] = i
-        if pre_tokenizer_kind(pre) == "deepseek3":
+        if kind == "deepseek3":
             seq = [regex.compile(x) for x in DEEPSEEK3_PATTERNS]
             self._split = lambda text: _sequence_findall(seq, text)
         else:
@@ -283,12 +294,16 @@ class Tokenizer:
             got = cache.get(piece)
             if got is None:
                 mapped = "".join(BYTE_TO_UNICODE[b] for b in piece.encode("utf-8"))
-                got = []
-                for tok in self._bpe(mapped):
-                    i = self.ids.get(tok)
-                    if i is None:
-                        raise KeyError("BPE produced a token outside the vocabulary: %r" % tok)
-                    got.append(i)
+                one = self.ids.get(mapped) if self.ignore_merges else None
+                if one is not None:
+                    got = [one]                    # qwen4: the piece is a token of its own; no merges are tried
+                else:
+                    got = []
+                    for tok in self._bpe(mapped):
+                        i = self.ids.get(tok)
+                        if i is None:
+                            raise KeyError("BPE produced a token outside the vocabulary: %r" % tok)
+                        got.append(i)
                 if len(cache) < self.PIECE_CACHE_MAX:
                     cache[piece] = got
             out.extend(got)

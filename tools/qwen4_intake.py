@@ -136,7 +136,7 @@ PINNED = [
     ("attention.indexer.head_count", "idx_q_heads"), ("attention.indexer.key_length", "idx_key_dim"),
     ("attention.compress_ratios", "idx_block"), ("attention.indexer.top_k", "idx_top_k"),
     ("hyper_connection.count", "hc"), ("hyper_connection.low_rank", "hc_lr"), ("expert_feed_forward_length", "n_ff"),
-    ("expert_shared_feed_forward_length", "n_ff_shexp"),
+    ("expert_shared_feed_forward_length", "n_ff_shexp"), ("nextn_predict_layers", "n_mtp_layers"),
 ]
 QWEN35_REQUIRED = [
     "block_count", "embedding_length", "attention.head_count", "attention.head_count_kv", "attention.key_length",
@@ -204,13 +204,24 @@ def geometry_qwen4(md: dict, arch: str, ntokens: int | None) -> tuple[Geometry, 
                         % (p, g.n_expert_used, min(g.n_expert, 64), g.n_expert))
     if g.n_rot > g.head_dim or g.n_rot > g.idx_key_dim or g.n_rot % 2:
         problems.append("%srope.dimension_count = %d is not an even slice of the head widths" % (p, g.n_rot))
+    # An in-file MTP draft block is part of block_count, not of the trunk (Qwen4-35B-A3B: blk.40,
+    # nextn_predict_layers = 1).  The layer pattern and compress_ratios describe the trunk only.
+    mtp = md.get(p + "nextn_predict_layers")
+    if mtp is not None:
+        if not isinstance(mtp, int) or isinstance(mtp, bool) or mtp < 0:
+            problems.append(p + "nextn_predict_layers is not a count")
+        elif mtp >= g.n_layers:
+            problems.append("%snextn_predict_layers = %d is not smaller than %sblock_count = %d" % (p, mtp, p, g.n_layers))
+        else:
+            g.n_mtp_layers, g.n_layers = mtp, g.n_layers - mtp
     ratios = md.get(p + "attention.compress_ratios")
     if ratios is not None:
-        if not isinstance(ratios, list) or len(ratios) != g.n_layers:
-            problems.append("%sattention.compress_ratios must list one entry for each of the %d layers" % (p, g.n_layers))
+        if not isinstance(ratios, list) or len(ratios) != g.n_layers + g.n_mtp_layers:
+            problems.append("%sattention.compress_ratios must list one entry for each of the %d layers"
+                            % (p, g.n_layers + g.n_mtp_layers))
         elif any(ratios):                       # an all-zero list is a converter's placeholder (#2396): treated as absent
             block = 0
-            for l, r in enumerate(ratios):
+            for l, r in enumerate(ratios[:g.n_layers]):     # the MTP blocks' entries are not the trunk's pattern
                 if (r != 0) != g.is_qsa(l) or r < 0 or (block and r and r != block):
                     problems.append("%sattention.compress_ratios[%d] = %d, but full_attention_interval = %d makes layer %d %s"
                                     % (p, l, r, g.qsa_interval, l, "full attention" if g.is_qsa(l) else "linear attention"))

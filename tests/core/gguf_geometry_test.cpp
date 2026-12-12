@@ -266,6 +266,27 @@ int main(int argc, char** argv) {
               "another architecture is refused by name, by the reader and the guard");
     }
     {
+        // Qwen4-35B-A3B carries its MTP draft block inside the file: block_count 49 with one nextn block makes 48
+        // trunk layers, and the pattern and compress_ratios describe the trunk (the block's own entry is ignored).
+        const fixture::Kv bc = fixture::u32(p + "block_count", 49);
+        const fixture::Kv mtp = fixture::u32(p + "nextn_predict_layers", 1);
+        std::vector<uint64_t> r49 = ratios(48, 4, 4);
+        r49.push_back(8);
+        const fixture::Kv cr = fixture::u32s(p + "attention.compress_ratios", r49);
+        const Result r = run(d.path, with(with(with(full_keys(), bc.key, &bc), mtp.key, &mtp), cr.key, &cr));
+        check(r.read_err.empty() && r.g.n_layers == 48 && r.g.n_mtp_layers == 1,
+              "nextn_predict_layers 1 of 49 blocks: 48 trunk layers + 1 MTP block" +
+                  (r.read_err.empty() ? "" : ": " + r.read_err));
+        check(has(r.guard, "nextn_predict_layers = 1"), "  and the kernels refuse the MTP block: " + r.guard);
+        const fixture::Kv short_cr = fixture::u32s(p + "attention.compress_ratios", ratios(48, 4, 4));
+        check(has(run(d.path, with(with(with(full_keys(), bc.key, &bc), mtp.key, &mtp), short_cr.key, &short_cr)).read_err,
+                   "one entry for each of the 49"),
+              "compress_ratios must list the MTP block's entry too");
+        const fixture::Kv too_many = fixture::u32(p + "nextn_predict_layers", 48);
+        check(has(run(d.path, with(full_keys(), too_many.key, &too_many)).read_err, "not smaller than"),
+              "nextn_predict_layers that is not smaller than block_count is refused");
+    }
+    {
         // Qwen3.8-27B's own keys (qwen35, dense): the reader names the architecture, not the first qwen4exp key it
         // misses (which is what generate printed before the reader checked the name)
         const std::vector<fixture::Kv> dense = {
