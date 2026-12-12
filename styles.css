@@ -1234,7 +1234,8 @@ body.menu-open {
 
 .interface-row__tag {
   align-self: start;
-  width: max-content;
+  width: fit-content;
+  max-width: 100%;
   padding: 5px 8px;
   border: 1px solid var(--rule);
   color: var(--muted);
@@ -1353,6 +1354,8 @@ body.menu-open {
 }
 
 .terminal-plate__foot code {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--paper);
   font-size: 10px;
 }
@@ -2104,6 +2107,12 @@ body.menu-open {
   }
 }
 
+@media (min-width: 1021px) and (max-width: 1180px) {
+  html[lang="ja"] .hero h1 {
+    font-size: 6.65vw;
+  }
+}
+
 @media (max-width: 1020px) {
   .desktop-nav,
   .header-actions .github-link,
@@ -2815,6 +2824,7 @@ body.menu-open {
 .model-fact {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: 10px;
   padding: 24px 22px 26px;
   border-right: 1px solid var(--rule);
@@ -2842,6 +2852,7 @@ body.menu-open {
 }
 
 .model-fact pre {
+  max-width: 100%;
   margin: 2px 0;
   padding: 12px;
   overflow-x: auto;
@@ -3072,7 +3083,7 @@ body.menu-open {
   }
 
   .model-facts {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .model-fact {
@@ -3269,5 +3280,11 @@ body.menu-open {
     display: inline-flex;
     align-items: center;
     min-height: 32px;
+  }
+}
+
+@media (max-width: 340px) {
+  .terminal-plate__foot {
+    grid-template-columns: 1fr;
   }
 }

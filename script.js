@@ -83,10 +83,75 @@
     window.addEventListener("scroll", setHeaderState, { passive: true });
   }
 
+  /* Language preference */
+  const languageStorageKey = "nostroma-language";
+  const supportedLanguages = new Set(["en", "zh", "ja", "de", "fr", "es", "ru", "pt", "ko"]);
+
+  function normaliseLanguage(value) {
+    const code = String(value || "").toLowerCase().split("-")[0];
+    return supportedLanguages.has(code) ? code : "";
+  }
+
+  function storedLanguage() {
+    try {
+      const raw = window.localStorage.getItem(languageStorageKey);
+      const code = normaliseLanguage(raw);
+      if (raw && !code) window.localStorage.removeItem(languageStorageKey);
+      return code;
+    } catch {
+      return "";
+    }
+  }
+
+  function rememberLanguage(value) {
+    const code = normaliseLanguage(value);
+    if (!code) return;
+    try {
+      window.localStorage.setItem(languageStorageKey, code);
+    } catch {
+      // Storage can be blocked. Language detection still runs on the next visit.
+    }
+  }
+
+  function browserLanguage() {
+    const candidates = navigator.languages?.length
+      ? navigator.languages
+      : [navigator.language];
+    for (const candidate of candidates) {
+      const code = normaliseLanguage(candidate);
+      if (code) return code;
+    }
+    return "en";
+  }
+
+  function languageTarget(code) {
+    const url = new URL(window.location.href);
+    let pathname = url.pathname.replace(/index\.html$/i, "");
+    if (!pathname.endsWith("/")) pathname += "/";
+    url.pathname = `${pathname}${code}/`;
+    return url.href;
+  }
+
+  const pageLanguage = normaliseLanguage(document.documentElement.lang);
+  if (pageLanguage === "en") {
+    const saved = storedLanguage();
+    const choice = saved || browserLanguage();
+    if (!saved) rememberLanguage(choice);
+    if (choice !== "en") window.location.replace(languageTarget(choice));
+  }
+
   /* Language selector */
   $$("[data-language]").forEach((select) => {
     select.addEventListener("change", () => {
+      const option = select.options[select.selectedIndex];
+      rememberLanguage(option?.lang || option?.value);
       if (select.value) window.location.assign(select.value + window.location.hash);
+    });
+  });
+
+  $$("a[hreflang]").forEach((link) => {
+    link.addEventListener("click", () => {
+      rememberLanguage(link.getAttribute("lang") || link.getAttribute("hreflang"));
     });
   });
 

@@ -307,10 +307,9 @@
             </div>
           </div>
           <p class="fit-note">
-            数字是模型权重占用的 RAM 加 VRAM。要给操作系统、上下文和你的工作留出内存。下载大小、磁盘占用和内存占用是不同的数字。
+            这些数字是模型权重在 RAM 和 VRAM 中占用的总量。给操作系统、上下文和你的工作留出内存。下载大小、磁盘占用和内存占用不是一回事。
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">完整容量指南 <span aria-hidden="true">↗</span></a>
-            <a href="http://localhost:5199/#/models" target="_blank" rel="noreferrer">在应用中打开模型页面 <span aria-hidden="true">↗</span></a>
-            <span class="fit-note__hint">应用必须保持运行。</span>
+            <a href="#install">获取适合你系统的安装程序。 <span aria-hidden="true">↓</span></a>
           </p>
         </div>
 
@@ -702,7 +701,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </div>
           <div class="terminal-plate__body">
             <pre><code><span class="prompt">$</span> <span data-command="">nostroma launch --plan --family qwen --model q2_0</span>
-<span class="comment"># nothing is downloaded; it prints the plan</span>
+<span class="comment"># 不会下载任何内容；只显示计划</span>
 <span class="prompt">$</span> nostroma launch --family qwen --model q2_0 --yes --no-tui
 <span class="prompt">$</span> nostroma connect</code></pre>
             <p class="terminal-plate__status" data-copy-status="" aria-live="polite"></p>

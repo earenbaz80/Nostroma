@@ -286,31 +286,30 @@
 
         <div class="fit-band" data-reveal="">
           <div class="fit-band__head">
-            <p class="eyebrow">Hier starten</p>
-            <h3>Beginne mit deinem RAM, nicht mit deiner Karte.</h3>
+            <p class="eyebrow">Hier beginnen</p>
+            <h3>Beginne mit deinem RAM, nicht mit deiner Grafikkarte.</h3>
           </div>
           <div class="fit-grid">
             <div>
               <strong>64 GB RAM</strong>
               <p class="fit-pick"><span class="pack-tag">Empfohlen</span> <span class="fit-pick__name">IQ3_S</span></p>
-              <p>Jede originale Qwen3.8-Größe passt. Bei IQ3_S muss kaum etwas anderes geöffnet sein.</p>
+              <p>Jede Originalgröße von Qwen3.8 passt. Bei IQ3_S müssen kaum andere Programme geöffnet sein.</p>
             </div>
             <div>
               <strong>48 GB RAM</strong>
               <p class="fit-pick"><span class="pack-tag">Empfohlen</span> <span class="fit-pick__name">Q2_0</span></p>
-              <p>Q2_0 und IQ2_XS passen. Eine größere Karte ist schneller, senkt aber nicht den RAM-Bedarf.</p>
+              <p>Q2_0 und IQ2_XS passen. Eine größere Grafikkarte ist schneller, senkt aber nicht den RAM-Bedarf.</p>
             </div>
             <div>
               <strong>32 GB RAM + 24-GB-Grafikkarte</strong>
               <p class="fit-pick"><span class="pack-tag">Empfohlen</span> <span class="fit-pick__name">Q2_0</span></p>
-              <p>Q2_0, IQ2_XS und Coder laufen im Low-RAM-Modus: Die Experten, die nicht auf die Karte passen, werden aus RAM und SSD gelesen, und Antworten sind viel langsamer.</p>
+              <p>Q2_0, IQ2_XS und Coder laufen im Low-RAM-Modus: Die Experten, die nicht auf die Grafikkarte passen, werden aus RAM und SSD gelesen, und Antworten dauern viel länger.</p>
             </div>
           </div>
           <p class="fit-note">
-            Die Zahlen geben die Modellgewichte in RAM plus VRAM an. Lass Speicher für das System, den Kontext und deine Arbeit. Downloadgröße, Festplattenbelegung und Speicherbedarf sind unterschiedliche Zahlen.
+            Die Zahlen geben die Modellgewichte in RAM plus VRAM an. Lass Speicher für das System, den Kontext und deine Arbeit frei. Downloadgröße, Festplattenbelegung und Speicherbedarf sind nicht dasselbe.
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">Vollständige Größenanleitung <span aria-hidden="true">↗</span></a>
-            <a href="http://localhost:5199/#/models" target="_blank" rel="noreferrer">Modelle in der App öffnen <span aria-hidden="true">↗</span></a>
-            <span class="fit-note__hint">Die App muss laufen.</span>
+            <a href="#install">Hole den Installer für dein System. <span aria-hidden="true">↓</span></a>
           </p>
         </div>
 
@@ -702,7 +701,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </div>
           <div class="terminal-plate__body">
             <pre><code><span class="prompt">$</span> <span data-command="">nostroma launch --plan --family qwen --model q2_0</span>
-<span class="comment"># nothing is downloaded; it prints the plan</span>
+<span class="comment"># Es wird nichts heruntergeladen; der Plan wird nur angezeigt</span>
 <span class="prompt">$</span> nostroma launch --family qwen --model q2_0 --yes --no-tui
 <span class="prompt">$</span> nostroma connect</code></pre>
             <p class="terminal-plate__status" data-copy-status="" aria-live="polite"></p>

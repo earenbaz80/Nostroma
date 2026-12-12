@@ -287,30 +287,29 @@
         <div class="fit-band" data-reveal="">
           <div class="fit-band__head">
             <p class="eyebrow">Comece aqui</p>
-            <h3>Comece pela sua RAM, não pela placa.</h3>
+            <h3>Comece pela sua RAM, não pela placa de vídeo.</h3>
           </div>
           <div class="fit-grid">
             <div>
               <strong>64 GB de RAM</strong>
               <p class="fit-pick"><span class="pack-tag">Recomendado</span> <span class="fit-pick__name">IQ3_S</span></p>
-              <p>Todos os tamanhos originais do Qwen3.8 cabem. O IQ3_S precisa de pouca coisa aberta.</p>
+              <p>Todos os tamanhos originais do Qwen3.8 cabem. O IQ3_S quase não precisa de outros programas abertos.</p>
             </div>
             <div>
               <strong>48 GB de RAM</strong>
               <p class="fit-pick"><span class="pack-tag">Recomendado</span> <span class="fit-pick__name">Q2_0</span></p>
-              <p>Q2_0 e IQ2_XS cabem. Uma placa maior é mais rápida, mas não reduz a necessidade de RAM.</p>
+              <p>Q2_0 e IQ2_XS cabem. Uma placa de vídeo maior é mais rápida, mas não reduz a necessidade de RAM.</p>
             </div>
             <div>
-              <strong>32 GB de RAM + 24 GB de placa</strong>
+              <strong>32 GB de RAM + placa de vídeo de 24 GB</strong>
               <p class="fit-pick"><span class="pack-tag">Recomendado</span> <span class="fit-pick__name">Q2_0</span></p>
-              <p>Q2_0, IQ2_XS e Coder rodam em modo de pouca RAM: os especialistas que não cabem na placa são lidos da RAM e do SSD, e as respostas são bem mais lentas.</p>
+              <p>Q2_0, IQ2_XS e Coder rodam em modo de pouca RAM: os especialistas que não cabem na placa de vídeo são lidos da RAM e do SSD, e as respostas são bem mais lentas.</p>
             </div>
           </div>
           <p class="fit-note">
-            Os números são os pesos do modelo em RAM mais VRAM. Deixe memória para o sistema, o contexto e seu trabalho. Tamanho do download, uso de disco e uso de memória são números diferentes.
-            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">Guia completo de dimensionamento <span aria-hidden="true">↗</span></a>
-            <a href="http://localhost:5199/#/models" target="_blank" rel="noreferrer">Abrir Modelos no app <span aria-hidden="true">↗</span></a>
-            <span class="fit-note__hint">O app deve estar aberto.</span>
+            Os números representam os pesos do modelo em RAM e VRAM. Deixe memória para o sistema, o contexto e seu trabalho. Tamanho do download, uso de disco e uso de memória não são a mesma coisa.
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">Guia completa de tamanhos <span aria-hidden="true">↗</span></a>
+            <a href="#install">Baixe o instalador para o seu sistema. <span aria-hidden="true">↓</span></a>
           </p>
         </div>
 
@@ -702,7 +701,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </div>
           <div class="terminal-plate__body">
             <pre><code><span class="prompt">$</span> <span data-command="">nostroma launch --plan --family qwen --model q2_0</span>
-<span class="comment"># nothing is downloaded; it prints the plan</span>
+<span class="comment"># Nada é baixado; apenas o plano é exibido</span>
 <span class="prompt">$</span> nostroma launch --family qwen --model q2_0 --yes --no-tui
 <span class="prompt">$</span> nostroma connect</code></pre>
             <p class="terminal-plate__status" data-copy-status="" aria-live="polite"></p>

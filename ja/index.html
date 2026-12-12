@@ -106,12 +106,12 @@
           </p>
 
           <h1 id="hero-title" data-reveal="">
-            22 パック。<br>
+            22 ローカル。<br>
             <span class="highlight">1 台のマシン。</span>
           </h1>
 
           <p class="hero-lead" data-reveal="">
-            Nostroma は Qwen3.8-Flash-Next と Qwen3.6-35B-A3B をお手持ちのハードウェアで実行します。エンジンは GPU、システムメモリ、SSD をまとめて使えるため、大きなモデルでも重みのすべてを VRAM に置く必要はありません。チャット、コード、画像の読み取り、ツールの実行ができます。さらに使いたいときは API モデルも接続できます。
+            Nostroma は、22 種のローカルパックで Qwen3.8-Flash-Next と Qwen3.6-35B-A3B をお手持ちのハードウェア上で実行します。エンジンは GPU、システムメモリ、SSD をまとめて使えるため、大きなモデルでも重みのすべてを VRAM に置く必要はありません。チャット、コード、画像の読み取り、ツールの実行ができます。さらに使いたいときは API モデルも接続できます。
           </p>
 
           <div class="hero-actions" data-reveal="">
@@ -278,7 +278,7 @@
         </header>
 
         <div class="models-head" data-reveal="">
-          <h2 id="models-title">全パックを<br><span class="ink-mark">掲載中。</span></h2>
+          <h2 id="models-title">ローカルパックを<br><span class="ink-mark">すべて掲載。</span></h2>
           <p class="lede">
             2 つの Qwen ファミリー、22 種のパック、これらのファミリー用のお手持ちのファイル。各パックにはガイドに記載されたメモリを表示します。API モデルは別で、プロバイダーで実行され、そのアカウントに請求されます。
           </p>
@@ -287,30 +287,29 @@
         <div class="fit-band" data-reveal="">
           <div class="fit-band__head">
             <p class="eyebrow">ここから始める</p>
-            <h3>カードではなく RAM から始めよう。</h3>
+            <h3>グラフィックカードではなく RAM から始めよう。</h3>
           </div>
           <div class="fit-grid">
             <div>
               <strong>64 GB RAM</strong>
               <p class="fit-pick"><span class="pack-tag">推奨</span> <span class="fit-pick__name">IQ3_S</span></p>
-              <p>オリジナルの Qwen3.8 はすべて収まります。IQ3_S は他にほとんどアプリを開かずに済みます。</p>
+              <p>Qwen3.8 のオリジナルサイズはすべて収まります。IQ3_S は他のアプリをほとんど開かずに済みます。</p>
             </div>
             <div>
               <strong>48 GB RAM</strong>
               <p class="fit-pick"><span class="pack-tag">推奨</span> <span class="fit-pick__name">Q2_0</span></p>
-              <p>Q2_0 と IQ2_XS が収まります。カードを大きくすると速くなりますが、必要な RAM は減りません。</p>
+              <p>Q2_0 と IQ2_XS が収まります。グラフィックカードを大きくすると速くなりますが、必要な RAM は減りません。</p>
             </div>
             <div>
-              <strong>32 GB RAM + 24 GB カード</strong>
+              <strong>32 GB RAM + 24 GB グラフィックカード</strong>
               <p class="fit-pick"><span class="pack-tag">推奨</span> <span class="fit-pick__name">Q2_0</span></p>
-              <p>Q2_0、IQ2_XS、Coder は低 RAM モードで実行されます。カードに載らないエキスパートは RAM と SSD から読むため、回答はかなり遅くなります。</p>
+              <p>Q2_0、IQ2_XS、Coder は低 RAM モードで実行されます。グラフィックカードに載らないエキスパートは RAM と SSD から読むため、回答はかなり遅くなります。</p>
             </div>
           </div>
           <p class="fit-note">
-            数値はモデルの重みを RAM と VRAM に合計したものです。OS、コンテキスト、作業用のメモリを残してください。ダウンロードサイズ、ディスク使用量、メモリ使用量は別の数値です。
+            数値は、モデルの重みが RAM と VRAM にまたがって占める量です。OS、コンテキスト、作業用のメモリを残してください。ダウンロードサイズ、ディスク使用量、メモリ使用量はそれぞれ別のものです。
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">サイズガイド全文 <span aria-hidden="true">↗</span></a>
-            <a href="http://localhost:5199/#/models" target="_blank" rel="noreferrer">アプリでモデルページを開く <span aria-hidden="true">↗</span></a>
-            <span class="fit-note__hint">アプリが起動している必要があります。</span>
+            <a href="#install">お使いのシステム用インストーラーを入手します。 <span aria-hidden="true">↓</span></a>
           </p>
         </div>
 
@@ -702,7 +701,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </div>
           <div class="terminal-plate__body">
             <pre><code><span class="prompt">$</span> <span data-command="">nostroma launch --plan --family qwen --model q2_0</span>
-<span class="comment"># nothing is downloaded; it prints the plan</span>
+<span class="comment"># 何もダウンロードされません。計画を表示するだけです</span>
 <span class="prompt">$</span> nostroma launch --family qwen --model q2_0 --yes --no-tui
 <span class="prompt">$</span> nostroma connect</code></pre>
             <p class="terminal-plate__status" data-copy-status="" aria-live="polite"></p>

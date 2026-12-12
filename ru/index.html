@@ -287,7 +287,7 @@
         <div class="fit-band" data-reveal="">
           <div class="fit-band__head">
             <p class="eyebrow">Начните здесь</p>
-            <h3>Начните с RAM, а не с карты.</h3>
+            <h3>Начните с RAM, а не с видеокарты.</h3>
           </div>
           <div class="fit-grid">
             <div>
@@ -298,19 +298,18 @@
             <div>
               <strong>48 ГБ RAM</strong>
               <p class="fit-pick"><span class="pack-tag">Рекомендуется</span> <span class="fit-pick__name">Q2_0</span></p>
-              <p>Q2_0 и IQ2_XS помещаются. Более мощная карта быстрее, но не снижает потребность в RAM.</p>
+              <p>Q2_0 и IQ2_XS помещаются. Более мощная видеокарта быстрее, но не снижает потребность в RAM.</p>
             </div>
             <div>
               <strong>32 ГБ RAM + 24 ГБ видеопамяти</strong>
               <p class="fit-pick"><span class="pack-tag">Рекомендуется</span> <span class="fit-pick__name">Q2_0</span></p>
-              <p>Q2_0, IQ2_XS и Coder работают в режиме низкой памяти: эксперты, которые не помещаются на карту, читаются из RAM и SSD, и ответы намного медленнее.</p>
+              <p>Q2_0, IQ2_XS и Coder работают в режиме низкой памяти: эксперты, которые не помещаются на видеокарту, читаются из RAM и SSD, и ответы намного медленнее.</p>
             </div>
           </div>
           <p class="fit-note">
-            Цифры — это веса модели в RAM и VRAM вместе. Оставьте память для ОС, контекста и вашей работы. Размер загрузки, место на диске и использование памяти — разные числа.
+            Цифры показывают суммарный объём весов модели в RAM и VRAM. Оставьте память для ОС, контекста и вашей работы. Размер загрузки, место на диске и использование памяти — разные вещи.
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">Полное руководство по размерам <span aria-hidden="true">↗</span></a>
-            <a href="http://localhost:5199/#/models" target="_blank" rel="noreferrer">Открыть модели в приложении <span aria-hidden="true">↗</span></a>
-            <span class="fit-note__hint">Приложение должно быть запущено.</span>
+            <a href="#install">Скачайте установщик для своей системы. <span aria-hidden="true">↓</span></a>
           </p>
         </div>
 
@@ -702,7 +701,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </div>
           <div class="terminal-plate__body">
             <pre><code><span class="prompt">$</span> <span data-command="">nostroma launch --plan --family qwen --model q2_0</span>
-<span class="comment"># nothing is downloaded; it prints the plan</span>
+<span class="comment"># Ничего не загружается; показывается только план</span>
 <span class="prompt">$</span> nostroma launch --family qwen --model q2_0 --yes --no-tui
 <span class="prompt">$</span> nostroma connect</code></pre>
             <p class="terminal-plate__status" data-copy-status="" aria-live="polite"></p>

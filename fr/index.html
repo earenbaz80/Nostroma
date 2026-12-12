@@ -287,30 +287,29 @@
         <div class="fit-band" data-reveal="">
           <div class="fit-band__head">
             <p class="eyebrow">Commencez ici</p>
-            <h3>Commencez par votre RAM, pas par votre carte.</h3>
+            <h3>Commencez par votre RAM, pas par votre carte graphique.</h3>
           </div>
           <div class="fit-grid">
             <div>
               <strong>64 GB de RAM</strong>
               <p class="fit-pick"><span class="pack-tag">Recommandé</span> <span class="fit-pick__name">IQ3_S</span></p>
-              <p>Toutes les tailles d’origine de Qwen3.8 tiennent. IQ3_S ne demande presque rien d’autre d’ouvert.</p>
+              <p>Toutes les tailles d’origine de Qwen3.8 tiennent. IQ3_S ne nécessite presque aucune autre application ouverte.</p>
             </div>
             <div>
               <strong>48 GB de RAM</strong>
               <p class="fit-pick"><span class="pack-tag">Recommandé</span> <span class="fit-pick__name">Q2_0</span></p>
-              <p>Q2_0 et IQ2_XS tiennent. Une plus grande carte est plus rapide mais ne réduit pas le besoin de RAM.</p>
+              <p>Q2_0 et IQ2_XS tiennent. Une carte graphique plus grande est plus rapide mais ne réduit pas le besoin de RAM.</p>
             </div>
             <div>
               <strong>32 GB de RAM + 24 GB de carte graphique</strong>
               <p class="fit-pick"><span class="pack-tag">Recommandé</span> <span class="fit-pick__name">Q2_0</span></p>
-              <p>Q2_0, IQ2_XS et Coder fonctionnent en mode faible RAM : les experts qui ne tiennent pas sur la carte sont lus depuis la RAM et le SSD, et les réponses sont beaucoup plus lentes.</p>
+              <p>Q2_0, IQ2_XS et Coder fonctionnent en mode faible RAM : les experts qui ne tiennent pas sur la carte graphique sont lus depuis la RAM et le SSD, et les réponses sont beaucoup plus lentes.</p>
             </div>
           </div>
           <p class="fit-note">
-            Les chiffres correspondent aux poids du modèle en RAM plus VRAM. Laissez de la mémoire pour le système, le contexte et votre travail. La taille du téléchargement, l’espace disque et la mémoire utilisée sont des nombres différents.
+            Les chiffres indiquent les poids du modèle répartis entre la RAM et la VRAM. Laissez de la mémoire pour le système, le contexte et votre travail. La taille du téléchargement, l’espace disque et la mémoire utilisée ne mesurent pas la même chose.
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">Guide complet des tailles <span aria-hidden="true">↗</span></a>
-            <a href="http://localhost:5199/#/models" target="_blank" rel="noreferrer">Ouvrir les modèles dans l’application <span aria-hidden="true">↗</span></a>
-            <span class="fit-note__hint">L’application doit être ouverte.</span>
+            <a href="#install">Obtenez l’installateur pour votre système. <span aria-hidden="true">↓</span></a>
           </p>
         </div>
 
@@ -702,7 +701,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </div>
           <div class="terminal-plate__body">
             <pre><code><span class="prompt">$</span> <span data-command="">nostroma launch --plan --family qwen --model q2_0</span>
-<span class="comment"># nothing is downloaded; it prints the plan</span>
+<span class="comment"># Rien n’est téléchargé ; seul le plan est affiché</span>
 <span class="prompt">$</span> nostroma launch --family qwen --model q2_0 --yes --no-tui
 <span class="prompt">$</span> nostroma connect</code></pre>
             <p class="terminal-plate__status" data-copy-status="" aria-live="polite"></p>
