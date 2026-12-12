@@ -1303,15 +1303,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* The dashboard's “Favorite model” is the only stat that can be longer than its
-   tile. Values are single-line ellipsed; the model may use two lines at a hyphen
-   rather than losing its identity to “Qwen3.8-Flash-…”. */
-.usage-stats > div:last-child dd {
-  white-space: normal;
-  text-overflow: clip;
-  line-height: 1.2;
-  padding-top: 2px;
-}
+
 
 /* ------------------------------------------------ 33. the motion system -----
    One scale (app.css section 1: micro 100, control 160, local 240, surface 320,
