@@ -14,8 +14,8 @@
  * Usage:
  *   node site/build.mjs --extract   Write site/i18n/source.json.
  *   node site/build.mjs             Build the English page and the eight language pages.
- *   node site/build.mjs --check     Check the release data, the generated English
- *                                   page and every language.
+ *   node site/build.mjs --check     Check the release data, source strings and
+ *                                   the generated English and language pages.
  *
  * The canonical, og:url, absolute image and hreflang links use the GitHub
  * Pages address by default. Set SITE_URL=https://example.com for another
@@ -41,16 +41,17 @@ const SOURCE_RELEASE = {
 };
 
 const languages = [
-  { code: "en", htmlLang: "en", locale: "en_US", name: "English" },
-  { code: "zh", htmlLang: "zh-CN", locale: "zh_CN", name: "中文（简体）" },
-  { code: "ja", htmlLang: "ja", locale: "ja_JP", name: "日本語" },
-  { code: "de", htmlLang: "de", locale: "de_DE", name: "Deutsch" },
-  { code: "fr", htmlLang: "fr", locale: "fr_FR", name: "Français" },
-  { code: "es", htmlLang: "es", locale: "es_ES", name: "Español" },
-  { code: "ru", htmlLang: "ru", locale: "ru_RU", name: "Русский" },
-  { code: "pt", htmlLang: "pt", locale: "pt_BR", name: "Português" },
-  { code: "ko", htmlLang: "ko", locale: "ko_KR", name: "한국어" },
+  { code: "en", htmlLang: "en", locale: "en_US" },
+  { code: "zh", htmlLang: "zh-CN", locale: "zh_CN" },
+  { code: "ja", htmlLang: "ja", locale: "ja_JP" },
+  { code: "de", htmlLang: "de", locale: "de_DE" },
+  { code: "fr", htmlLang: "fr", locale: "fr_FR" },
+  { code: "es", htmlLang: "es", locale: "es_ES" },
+  { code: "ru", htmlLang: "ru", locale: "ru_RU" },
+  { code: "pt", htmlLang: "pt", locale: "pt_BR" },
+  { code: "ko", htmlLang: "ko", locale: "ko_KR" },
 ];
+const translatedLanguages = languages.filter((item) => item.code !== "en");
 
 const skipTags = new Set(["script", "style", "svg", "pre", "code"]);
 const translatableAttrs = new Set([
@@ -429,6 +430,80 @@ function checkLanguage(lang) {
   return true;
 }
 
+const sameDocument = (actual, expected) =>
+  actual.replace(/\r\n?/g, "\n") === expected.replace(/\r\n?/g, "\n");
+
+function checkPage(label, file, expected) {
+  const relative = path.relative(process.cwd(), file).split(path.sep).join("/");
+  let actual;
+  try {
+    actual = fs.readFileSync(file, "utf8");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    console.log(`${label}: ${relative} is missing; run node site/build.mjs`);
+    return false;
+  }
+  if (!sameDocument(actual, expected)) {
+    console.log(`${label}: ${relative} is stale; run node site/build.mjs`);
+    return false;
+  }
+  return true;
+}
+
+function releaseVersionPattern(release) {
+  const families = new Set(
+    [SOURCE_RELEASE.version, SOURCE_RELEASE.nextVersion, release.version, release.nextVersion]
+      .map((value) => value.split(".").slice(0, 2).join(".")),
+  );
+  return new RegExp(`(?:${[...families].map(escapeRegExp).join("|")})\\.\\d+`, "g");
+}
+
+function checkAbsoluteUrls(label, html) {
+  const doc = parse(html);
+  const canonicals = findAll(doc, (node) => node.tagName === "link" && attr(node, "rel") === "canonical");
+  const images = findAll(doc, (node) => node.tagName === "meta" && attr(node, "property") === "og:image");
+  let ok = true;
+
+  const check = (kind, value) => {
+    let absolute = false;
+    try {
+      const url = new URL(value);
+      absolute = url.protocol === "http:" || url.protocol === "https:";
+    } catch {
+      absolute = false;
+    }
+    if (!absolute) {
+      console.log(`${label}: ${kind} is not an absolute URL: ${JSON.stringify(value)}`);
+      ok = false;
+    }
+  };
+
+  if (!canonicals.length) {
+    console.log(`${label}: canonical link is missing`);
+    ok = false;
+  }
+  for (const node of canonicals) check("canonical", attr(node, "href") || "");
+
+  if (!images.length) {
+    console.log(`${label}: og:image is missing`);
+    ok = false;
+  }
+  for (const node of images) check("og:image", attr(node, "content") || "");
+
+  return ok;
+}
+
+function checkPages(release, english) {
+  let ok = checkPage("en", path.join(root, "index.html"), english);
+  ok = checkAbsoluteUrls("en", english) && ok;
+  for (const lang of translatedLanguages) {
+    const { html } = renderLanguage(lang, release);
+    ok = checkPage(lang.code, path.join(root, lang.code, "index.html"), html) && ok;
+    ok = checkAbsoluteUrls(lang.code, html) && ok;
+  }
+  return ok;
+}
+
 function checkRelease(release) {
   let ok = true;
   const fail = (message) => {
@@ -492,20 +567,22 @@ try {
   }
 
   const release = loadRelease();
+  const english = renderEnglish(release);
 
   if (process.argv.includes("--check")) {
-    let ok = checkRelease(release);
-    for (const lang of languages.filter((item) => item.code !== "en")) ok = checkLanguage(lang) && ok;
+    let ok = checkRelease(release, english);
+    for (const lang of translatedLanguages) ok = checkLanguage(lang) && ok;
+    ok = checkPages(release, english) && ok;
     process.exit(ok ? 0 : 1);
   }
 
-  if (!checkRelease(release)) process.exit(1);
+  if (!checkRelease(release, english)) process.exit(1);
 
-  fs.writeFileSync(path.join(root, "index.html"), renderEnglish(release), "utf8");
+  fs.writeFileSync(path.join(root, "index.html"), english, "utf8");
   console.log("en: built");
 
   let ok = true;
-  for (const lang of languages.filter((item) => item.code !== "en")) {
+  for (const lang of translatedLanguages) {
     const missing = buildLanguage(lang, release);
     if (missing.size) {
       ok = false;
