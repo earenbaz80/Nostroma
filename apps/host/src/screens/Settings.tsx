@@ -1,7 +1,8 @@
 import { tr } from '../lib/i18n';
 /** Settings panels share the existing preference controls. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { rememberGuide } from '../lib/router';
+import { closeSettings, rememberGuide } from '../lib/router';
+import { replayTour } from '../lib/app-tour';
 import { Btn, Dialog, Field, Icon, Select, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
 import { SettingsModels } from '../components/SettingsModels';
@@ -239,6 +240,11 @@ function SettingsProfiles() {
 function SettingsAppGuide() {
     return <div className="stack stack--lg settings-body settings-guide">
       <div><h2 className="h3">{tr("App guide")}</h2><p className="small muted settings-models__intro">{tr("What every screen, button and option does, and how to use it.")}</p></div>
+      <div className="settings-guide__tour">
+        <span className="settings-guide__tour-icon"><Icon name="nono" size={22}/></span>
+        <div className="settings-guide__tour-copy"><strong>{tr("Tour with Nono")}</strong><span>{tr("The first-run tour, guided by Nono.")}</span></div>
+        <Btn size="sm" icon="play" onClick={() => { closeSettings(); window.setTimeout(replayTour, 0); }}>{tr("Replay the tour")}</Btn>
+      </div>
       <AppGuideContent embedded/>
     </div>;
 }
