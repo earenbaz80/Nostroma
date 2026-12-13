@@ -3876,7 +3876,7 @@
   "s9548": "Persönliches Zugriffstoken verwenden",
   "s9549": "Für dieses Profil ist kein GitHub-Konto verbunden.",
   "s9550": "GitHub getrennt.",
-  "s9551": "GitHub verbinden öffnet github.com im Browser und speichert das Konto nur für dieses Profil. Ein persönliches Zugriffstoken ist ebenfalls verfügbar. Ohne beides funktioniert alles andere; nur die GitHub-Aktionen sind nicht verfügbar.",
+  "s9551": "GitHub verbinden öffnet die Geräteseite von GitHub im Browser und zeigt einen kurzen Code, der dort einzugeben ist. Das Konto gehört nur zu diesem Profil. Ein persönliches Zugriffstoken ist ebenfalls verfügbar. Ohne beides funktioniert alles andere; nur die GitHub-Aktionen sind nicht verfügbar.",
   "s9552": "Rundgang mit Nono",
   "s9553": "Nono, dein Guide",
   "s9554": "Schritt {0} von {1}",
