@@ -1,12 +1,13 @@
 /**
- * A host of one test, on a port that belongs to that host.
+ * A process of one test, on a port that belongs to that process.
  *
- * A port free a moment ago can belong to another host by the time this one starts:
+ * A port free a moment ago can belong to another process by the time this one starts:
  * the whole suite starts many hosts at once. The test would then talk to the wrong
  * host, with the wrong mode, the wrong secret or the wrong profile. `prepare` builds
- * one attempt (its folder, its port, its env); `identify` says whether the host that
- * answers on the port is this attempt's. When it is not, or the child never came up,
- * the attempt is cleaned up and the next one takes a new port.
+ * one attempt (its folder, its port, its env); `start` runs the thing that must answer;
+ * `identify` says whether what answers on the port is this attempt's. When it is not,
+ * or the process never came up, the attempt is cleaned up and the next one takes a
+ * new port.
  */
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
@@ -21,35 +22,47 @@ export async function freePort() {
   return port;
 }
 
-export async function startOwnHost({ root, prepare, identify = async () => true, attempts = 4, waitMs = 60000 }) {
+/** Runs one attempt at a time until `identify` accepts the process on the port. `start` returns `gone` and `stop`. */
+export async function startOwnProcess({ prepare, start, identify = async () => true, attempts = 4, waitMs = 60000 }) {
   for (let attempt = 0; attempt < attempts; attempt++) {
     const made = await prepare(attempt);
     const base = `http://127.0.0.1:${made.port}`;
-    const host = spawn(process.execPath, ['server/index.mjs'], { cwd: root, stdio: 'ignore', ...made.spawnOptions, env: made.env });
-    const exited = new Promise(resolve => host.once('exit', (code, signal) => resolve({ code, signal })));
+    const run = await start({ ...made, base });
+    const gone = run.gone ?? (() => false);
     let up = false;
     const until = Date.now() + waitMs;
-    while (!up && Date.now() < until && host.exitCode === null) {
+    while (!up && Date.now() < until && !gone()) {
       try { up = (await fetch(`${base}/api/health`)).ok; } catch { /* not up yet */ }
       if (!up) await delay(100);
     }
     let ours = false;
-    if (up && host.exitCode === null) {
-      try { ours = await identify(base); } catch { ours = false; }
-      ours = ours && host.exitCode === null;
+    if (up && !gone()) {
+      try { ours = await identify(base, run); } catch { ours = false; }
+      ours = ours && !gone();
     }
     if (ours) {
       return {
-        host, port: made.port, base, home: made.home, exited,
-        stop: async () => {
-          if (host.exitCode === null && host.signalCode === null) { host.kill('SIGKILL'); await exited; }
-          await made.cleanup?.();
-        },
+        ...run, ...made, base,
+        stop: async () => { await run.stop?.(); await made.cleanup?.(); },
       };
     }
-    if (host.exitCode === null) host.kill('SIGKILL');
-    await exited;
+    await run.stop?.();
     await made.cleanup?.();
   }
-  throw new Error('no host of this test could take a port of its own');
+  throw new Error('no process of this test could take a port of its own');
+}
+
+export async function startOwnHost({ root, prepare, identify, attempts = 4, waitMs = 60000 }) {
+  return startOwnProcess({
+    prepare, identify, attempts, waitMs,
+    start: ({ env, spawnOptions }) => {
+      const host = spawn(process.execPath, ['server/index.mjs'], { cwd: root, stdio: 'ignore', ...spawnOptions, env });
+      const exited = new Promise(resolve => host.once('exit', (code, signal) => resolve({ code, signal })));
+      const gone = () => host.exitCode !== null || host.signalCode !== null;
+      return {
+        host, exited, gone,
+        stop: async () => { if (!gone()) { host.kill('SIGKILL'); await exited; } },
+      };
+    },
+  });
 }
