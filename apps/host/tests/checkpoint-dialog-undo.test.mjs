@@ -30,6 +30,13 @@ async function freePort() {
     return port;
 }
 
+/* The boot window covers the whole app until the host answers, and the first-run
+   tour opens over the chat by itself. Neither is the subject here: wait for the
+   first to leave, and mark the second as seen before the page loads. */
+async function booted(page) {
+    await page.locator('.boot').waitFor({ state: 'detached', timeout: 60000 });
+}
+
 async function waitFor(check, ms = 30000) {
     const until = Date.now() + ms;
     while (Date.now() < until) {
@@ -168,8 +175,10 @@ test('a restore keeps its copy in the dialog after the notice is dismissed, and 
         await page.addInitScript(() => {
             localStorage.setItem('nostroma.prefs.v2', JSON.stringify({ language: 'en', onboardingSeen: true }));
             localStorage.setItem('nostroma.chats.host.v1', '1');
+            localStorage.setItem('nostroma.app-tour.v1', 'done');
         });
         await page.goto(base + `/#/chat/${CHAT}`, { waitUntil: 'domcontentloaded' });
+        await booted(page);
 
         const options = page.getByRole('button', { name: 'Chat options', exact: true });
         await options.waitFor({ timeout: 30000 });
@@ -293,8 +302,10 @@ test('a partial restore names the files it changed and keeps its undo copy in th
         await page.addInitScript(() => {
             localStorage.setItem('nostroma.prefs.v2', JSON.stringify({ language: 'en', onboardingSeen: true }));
             localStorage.setItem('nostroma.chats.host.v1', '1');
+            localStorage.setItem('nostroma.app-tour.v1', 'done');
         });
         await page.goto(base + `/#/chat/${CHAT}`, { waitUntil: 'domcontentloaded' });
+        await booted(page);
 
         const options = page.getByRole('button', { name: 'Chat options', exact: true });
         await options.waitFor({ timeout: 30000 });
