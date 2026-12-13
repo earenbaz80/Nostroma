@@ -230,6 +230,16 @@ add("Drafting: none in parallel slots (one token per request and step); a single
     "Previsão: nenhuma em vagas paralelas (um token por pedido e por passo); um único pedido ainda faz previsão",
     "초안 예측: 병렬 슬롯에서는 없음(요청당 한 단계에 토큰 하나); 요청이 하나뿐이면 초안 예측을 합니다",
     "Anticipation : aucune dans les emplacements parallèles (un token par requête et par étape) ; une requête unique anticipe toujours")
+# nostroma_control/drafting.py MTP_MISMATCH: the engine dropped the MTP layer and serves without a drafter
+add("Drafting: off (the MTP draft layer does not match this model)",
+    "预测草稿：关闭（MTP 草稿层与此模型不匹配）",
+    "先読み：オフ（MTP のドラフト層がこのモデルと一致しません）",
+    "Vorausraten: aus (die MTP-Entwurfsschicht passt nicht zu diesem Modell)",
+    "Predicción: desactivada (el MTP no coincide con este modelo)",
+    "Предсказание: выключено (черновой слой MTP не соответствует этой модели)",
+    "Previsão: desativada (a camada de rascunho MTP não corresponde a este modelo)",
+    "초안 예측: 꺼짐(MTP 초안 층이 이 모델과 맞지 않습니다)",
+    "Anticipation : désactivée (la couche de brouillon MTP ne correspond pas à ce modèle)")
 here = Path(__file__).resolve().parent.parent / "src" / "locales"
 NBSP = " "
 
