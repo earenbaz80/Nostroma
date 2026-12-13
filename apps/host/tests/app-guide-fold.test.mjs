@@ -52,7 +52,7 @@ test.after(() => {
    currentLanguage follows the test, so the Spanish copy can be mounted too. */
 const stubs = new Map([
   ['./ui', 'import React from "react";\nexport const Icon = () => null;'],
-  ['../lib/i18n', 'export const tr = (text, values) => {\n  if (!values) return (globalThis.__guideTr ?? {})[text] ?? text;\n  return String(text).replace(/\\{(\\d+)\\}/g, (_, n) => String(values[Number(n)] ?? ""));\n};\nexport const trId = (id) => (globalThis.__guideCatalog ?? {})[id] ?? "";\nexport const currentLanguage = () => globalThis.__guideLanguage ?? "en";'],
+  ['../lib/i18n', 'export const tr = (text, values) => values ? String(text).replace(/\\{(\\d+)\\}/g, (_, n) => String(values[Number(n)] ?? "")) : text;\nexport const trId = (id) => (globalThis.__guideCatalog ?? {})[id] ?? "";\nexport const currentLanguage = () => globalThis.__guideLanguage ?? "en";'],
 ]);
 const entry = [
   'import React from "react";',
@@ -141,7 +141,7 @@ async function searchFor(text) {
   assert.equal(input.value, text, 'the search field carries what was typed');
 }
 
-test.beforeEach(() => { globalThis.__guideLanguage = 'en'; delete globalThis.__guideTr; w.localStorage.clear(); });
+test.beforeEach(() => { globalThis.__guideLanguage = 'en'; w.localStorage.clear(); });
 
 test('each of the ten sections folds and opens on its own, and only that section changes', async () => {
   const guide = await openGuide();
@@ -239,7 +239,6 @@ test('clearing the search brings the index and the fold control back with the sa
 
 test('the Spanish reset row is found by its Spanish and English words', async () => {
   globalThis.__guideLanguage = 'es';
-  globalThis.__guideTr = { 'Appearance: Reset': 'Apariencia: Restablecer' };
   const guide = await openGuide();
   try {
     for (const query of ['Apariencia', 'restablecer', 'Appearance', 'Reset defaults']) {
@@ -257,7 +256,6 @@ test('the Spanish reset row is found by its Spanish and English words', async ()
    language proves the rows are read from the file that matches the language. */
 test('the German reset row is found by its German words', async () => {
   globalThis.__guideLanguage = 'de';
-  globalThis.__guideTr = { 'Appearance: Reset': 'Darstellung: Zurücksetzen' };
   const guide = await openGuide();
   try {
     for (const query of ['Darstellung', 'Zurücksetzen']) {
@@ -273,7 +271,6 @@ test('the German reset row is found by its German words', async () => {
 
 test('the Spanish guide shows Apariencia: Restablecer, and its search finds it', async () => {
   globalThis.__guideLanguage = 'es';
-  globalThis.__guideTr = { 'Appearance: Reset': 'Apariencia: Restablecer' };
   const guide = await openGuide();
   try {
     const row = [...w.document.querySelectorAll('.appguide__item')]
