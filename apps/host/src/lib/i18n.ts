@@ -106,6 +106,12 @@ export function tr<T>(value:T,values?:readonly unknown[]):T{
  return (leading+brandName(text)+trailing) as T;
 }
 
+/** The catalogue's words for an id: the guide names a row by id so the screen and the catalogue cannot drift apart. */
+export function trId(id:string):string{
+ const dictionary=catalogs[language]??english;
+ return brandName(decode(dictionary[id]??english[id]??''));
+}
+
 /** The catalogue's words for a line the host wrote, or null when it has none: a log keeps engine output and paths exactly as they are, with no brand swap. */
 export function knownTranslation(value:string):string|null{
  if(!value.trim())return null;

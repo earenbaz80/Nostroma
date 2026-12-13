@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Icon } from './ui';
-import { currentLanguage, tr } from '../lib/i18n';
+import { currentLanguage, tr, trId } from '../lib/i18n';
 import { GUIDE_TRANSLATIONS } from './AppGuide.i18n';
 
 /**
@@ -11,7 +11,7 @@ import { GUIDE_TRANSLATIONS } from './AppGuide.i18n';
  * same words the buttons carry — so it reads as an answer to \"what is this?\"
  * rather than as a tour.
  */
-type GuideItem = { name: string; text: string };
+type GuideItem = { name: string; text: string; catalogId?: string };
 type GuideSection = { id: string; title: string; intro?: string; items: GuideItem[] };
 
 const FOLDED_KEY = 'nostroma.settings-guide.folded.';
@@ -158,10 +158,10 @@ export const GUIDE: GuideSection[] = [
       { name: 'Appearance → Reading & focus: Motion, Transparency', text: 'How much the interface animates, and whether surfaces are solid or let the wall through. Reduced motion also quiets the composer’s own transitions.' },
       { name: 'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono', text: 'Focus reading is what focus mode leaves on screen. Show Nono hides or shows the assistant’s small companion, and Quiet Nono stops it from commenting while you work.' },
       { name: 'Appearance → Reading & focus: Nono settings', text: 'Opens a dialog with the Show Nono and Quiet Nono switches, and every expression Nono can make: idle, curious, thinking, waiting, done, happy, oops, and the halo when it has something to say.' },
-      { name: 'Appearance: Reset', text: 'Reset defaults under a section returns the fields in that section to their shipped values. Reset all settings does the same for Appearance, Reading & focus and General; the confirmation names what it leaves alone: chats, models and API keys stay.' },
+      { name: 'Appearance: Reset', catalogId: 's9541', text: 'Reset defaults under a section returns the fields in that section to their shipped values. Reset all settings does the same for Appearance, Reading & focus and General; the confirmation names what it leaves alone: chats, models, API keys and your privacy choice stay.' },
       { name: 'Models provider', text: 'The model connections and their keys. Each connection adds its models to the chat picker, where the model for a chat is chosen. A key is stored on this computer and never shown again in full; replacing it is a paste over the mask.' },
       { name: 'Tools', text: 'The local programs and HTTP servers the assistant may call as tools, each switched on or off. A tool reaches only the folders and addresses named in its own configuration.' },
-      { name: 'GitHub', text: 'Connect GitHub opens GitHub’s device page and shows a short code to enter there. Nostroma’s own OAuth App handles the sign-in, so Git Credential Manager is not used. A personal access token is also available. Without either, everything else works; only the GitHub actions are unavailable.' },
+      { name: 'GitHub', catalogId: 's9551', text: 'Connect GitHub opens GitHub\'s device page in your browser and shows a device code to enter on GitHub. The account belongs to this profile only. A personal access token is also available. Without either, everything else works; only the GitHub actions are unavailable.' },
       { name: 'GitHub: OAuth App client ID', text: 'The client ID of the OAuth App registered for Nostroma. Enable Device Flow in that app; the client secret is not used and is never stored. Each profile keeps its own sign-in.' },
       { name: 'Storage', text: 'Where models, chats and downloaded files live, how much room they take, and how to move them to another folder or drive. Moving copies first and switches over when the copy is complete.' },
       { name: 'Engine', text: 'The installed engine, its backend and the update check. Installing for another graphics card, or reinstalling after a driver change, happens here.' },
@@ -214,7 +214,7 @@ export function AppGuideContent({ embedded = false }: { embedded?: boolean } = {
   const matches = (section: GuideSection, item: GuideItem) => {
     if (!q) return true;
     const translated = guide?.[section.id]?.items[item.name];
-    return `${item.name} ${item.text} ${translated?.name ?? ''} ${translated?.text ?? ''} ${tr(item.name)} ${tr(item.text)}`.toLowerCase().includes(q);
+    return `${item.name} ${item.text} ${item.catalogId ? trId(item.catalogId) : ''} ${translated?.name ?? ''} ${translated?.text ?? ''} ${tr(item.name)} ${tr(item.text)}`.toLowerCase().includes(q);
   };
   const sections = GUIDE
     .map(section => ({ ...section, items: section.items.filter(item => matches(section, item)) }))
@@ -249,7 +249,7 @@ export function AppGuideContent({ embedded = false }: { embedded?: boolean } = {
                   const translated = guide?.[section.id]?.items[item.name];
                   return <div className="appguide__item" key={item.name}>
                     <strong>{guideText(item.name, translated?.name)}</strong>
-                    <span>{guideText(item.text, translated?.text)}</span>
+                    <span>{item.catalogId ? trId(item.catalogId) : guideText(item.text, translated?.text)}</span>
                   </div>;
                 })}
               </div>
