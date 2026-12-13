@@ -3876,7 +3876,7 @@
   "s9548": "Utiliser un jeton d’accès personnel",
   "s9549": "Aucun compte GitHub n’est connecté pour ce profil.",
   "s9550": "GitHub déconnecté.",
-  "s9551": "Connecter GitHub ouvre github.com dans votre navigateur et conserve le compte pour ce profil uniquement. Un jeton d’accès personnel est aussi disponible. Sans l’un ou l’autre, tout le reste fonctionne ; seules les actions GitHub sont indisponibles.",
+  "s9551": "Connecter GitHub ouvre la page de l’appareil de GitHub dans votre navigateur et affiche un code court à y saisir. Le compte reste propre à ce profil. Un jeton d’accès personnel est aussi disponible. Sans l’un ou l’autre, tout le reste fonctionne ; seules les actions GitHub sont indisponibles.",
   "s9552": "Visite avec Nono",
   "s9553": "Nono, votre guide",
   "s9554": "Étape {0} sur {1}",

@@ -3876,7 +3876,7 @@
   "s9548": "Usar um token de acesso pessoal",
   "s9549": "Nenhuma conta do GitHub está conectada para este perfil.",
   "s9550": "GitHub desconectado.",
-  "s9551": "Conectar o GitHub abre github.com no navegador e guarda a conta apenas para este perfil. Também é possível usar um token de acesso pessoal. Sem nenhum dos dois, todo o resto funciona; apenas as ações do GitHub ficam indisponíveis.",
+  "s9551": "Conectar o GitHub abre a página de dispositivo do GitHub no navegador e mostra um código curto para digitar ali. A conta pertence apenas a este perfil. Também é possível usar um token de acesso pessoal. Sem nenhum dos dois, todo o resto funciona; apenas as ações do GitHub ficam indisponíveis.",
   "s9552": "Tour com Nono",
   "s9553": "Nono, seu guia",
   "s9554": "Passo {0} de {1}",
