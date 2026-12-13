@@ -359,7 +359,8 @@
     border-right: 0;
     border-bottom: 1px solid var(--ns-line-soft);
     font-size: 8px;
-    letter-spacing: .04em;
+    /* No tracking: "NAVIGATEUR" is 10 letters and the rail is 48px wide. */
+    letter-spacing: 0;
   }
 
   :root .workbench__tabs button[data-active] {
