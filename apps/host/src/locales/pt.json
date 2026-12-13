@@ -3866,7 +3866,7 @@
   "s9538": "Cache",
   "s9539": "Backend",
   "s9540": "Aparência: Redefinir",
-  "s9541": "“Redefinir padrões” numa secção restaura os campos dessa secção aos valores de fábrica. “Repor todas as definições” faz o mesmo para Aparência, Leitura e foco, e Geral; a confirmação indica o que permanece intacto: os chats, os modelos e as chaves de API são mantidos.",
+  "s9541": "“Redefinir padrões” numa secção restaura os campos dessa secção aos valores de fábrica. “Repor todas as definições” faz o mesmo para Aparência, Leitura e foco, e Geral; a confirmação indica o que permanece intacto: os chats, os modelos, as chaves de API e a sua escolha de privacidade mantêm-se.",
   "s9542": "Conectar o GitHub",
   "s9543": "Aguardando o GitHub…",
   "s9544": "Reconectar",

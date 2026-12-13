@@ -3866,7 +3866,7 @@
   "s9538": "Cache",
   "s9539": "Backend",
   "s9540": "Apparence\u00a0: Réinitialiser",
-  "s9541": "Rétablir les valeurs par défaut dans une section remet les champs de cette section à leurs valeurs d’origine. Réinitialiser tous les réglages fait de même pour Apparence, Lecture et concentration, et Général\u00a0; la confirmation indique ce qui n’est pas modifié\u00a0: les conversations, les modèles et les clés d’API restent.",
+  "s9541": "Rétablir les valeurs par défaut dans une section remet les champs de cette section à leurs valeurs d’origine. Réinitialiser tous les réglages fait de même pour Apparence, Lecture et concentration, et Général\u00a0; la confirmation indique ce qui n’est pas modifié\u00a0: les conversations, les modèles, les clés d’API et votre choix de confidentialité restent.",
   "s9542": "Connecter GitHub",
   "s9543": "En attente de GitHub…",
   "s9544": "Reconnecter",

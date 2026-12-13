@@ -3866,7 +3866,7 @@
   "s9538": "Cache",
   "s9539": "Backend",
   "s9540": "Appearance: Reset",
-  "s9541": "Reset defaults under a section returns the fields in that section to their shipped values. Reset all settings does the same for Appearance, Reading & focus and General; the confirmation names what it leaves alone: chats, models and API keys stay.",
+  "s9541": "Reset defaults under a section returns the fields in that section to their shipped values. Reset all settings does the same for Appearance, Reading & focus and General; the confirmation names what it leaves alone: chats, models, API keys and your privacy choice stay.",
   "s9542": "Connect GitHub",
   "s9543": "Waiting for GitHub…",
   "s9544": "Reconnect",
