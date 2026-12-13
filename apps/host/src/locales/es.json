@@ -3866,7 +3866,7 @@
   "s9538": "Caché",
   "s9539": "Backend",
   "s9540": "Apariencia: Restablecer",
-  "s9541": "Restablecer valores predeterminados dentro de una sección devuelve los campos de esa sección a sus valores de fábrica. Restablecer todos los ajustes hace lo mismo con Apariencia, Lectura y concentración, y General; la confirmación indica qué no cambia: los chats, los modelos y las claves de API se mantienen.",
+  "s9541": "Restablecer valores predeterminados dentro de una sección devuelve los campos de esa sección a sus valores de fábrica. Restablecer todos los ajustes hace lo mismo con Apariencia, Lectura y concentración, y General; la confirmación indica qué no cambia: los chats, los modelos, las claves de API y tu elección de privacidad se mantienen.",
   "s9542": "Conectar GitHub",
   "s9543": "Esperando a GitHub…",
   "s9544": "Volver a conectar",
