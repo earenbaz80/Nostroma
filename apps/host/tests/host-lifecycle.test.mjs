@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createControl } from '../server/control-runtime.mjs';
 import { waitFor } from './helpers/host-ready.mjs';
-import { freePort, startOwnHost } from './helpers/own-host.mjs';
+import { freePort, startOwnHost, startOwnProcess } from './helpers/own-host.mjs';
 
 /**
  * The host's side of "closing always ends what this app started":
@@ -79,33 +79,51 @@ test('SIGTERM and SIGHUP end the host through the clean shutdown (exit 0)', { sk
 });
 
 test('Started by the shell (NOSTROMA_EXIT_WITH_PARENT=1), the host leaves when its parent is killed', async t => {
-  // a stand-in shell: it starts the host and then waits to be killed hard
-  const home = await mkdtemp(join(tmpdir(), 'nostroma-host-parent-'));
-  const port = await freePort();
-  const base = `http://127.0.0.1:${port}`;
-  const shell = spawn(process.execPath, ['-e', `
-    const {spawn}=require('node:child_process');
-    const h=spawn(process.execPath,['server/index.mjs'],{cwd:${JSON.stringify(root)},stdio:'ignore',env:{...process.env,NOSTROMA_EXIT_WITH_PARENT:'1',NOSTROMA_HOME:${JSON.stringify(home)},NOSTROMA_MODELS_DIR:${JSON.stringify(join(home, 'models'))},NOSTROMA_PORT:'${port}',NOSTROMA_SHARE_PORT:'${await freePort()}',NOSTROMA_TUNNEL_PORT:'${await freePort()}',NOSTROMA_REAL_ENGINE:'1'}});
-    console.log(h.pid);
-    setInterval(()=>{},1000);
-  `], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
-  const hostPid = await new Promise(r => shell.stdout.once('data', c => r(Number(String(c).trim()))));
-  t.after(async () => { try { process.kill(hostPid, 'SIGKILL'); } catch { /* gone */ } shell.kill('SIGKILL'); await removeScratch(home); });
-  await waitFor({
-    probe: async () => {
-      let answered = false;
-      try { answered = (await fetch(`${base}/api/health`)).ok; } catch { /* not up yet */ }
-      return { answered, hostPid, hostAlive: alive(hostPid), shellExit: shell.exitCode };
+  // A stand-in shell: it starts the host and then waits to be killed hard. Its host must prove it is this test's.
+  const h = await startOwnProcess({
+    prepare: async () => {
+      const home = await mkdtemp(join(tmpdir(), 'nostroma-host-parent-'));
+      const port = await freePort();
+      return { home, port, cleanup: () => removeScratch(home) };
     },
-    done: seen => seen.answered,
-    what: `${base}/api/health from the host the shell started`,
-    intervalMs: 100,
+    start: async ({ home, port }) => {
+      const shell = spawn(process.execPath, ['-e', `
+        const {spawn}=require('node:child_process');
+        const h=spawn(process.execPath,['server/index.mjs'],{cwd:${JSON.stringify(root)},stdio:'ignore',env:{...process.env,NOSTROMA_EXIT_WITH_PARENT:'1',NOSTROMA_HOME:${JSON.stringify(home)},NOSTROMA_MODELS_DIR:${JSON.stringify(join(home, 'models'))},NOSTROMA_PORT:'${port}',NOSTROMA_SHARE_PORT:'${await freePort()}',NOSTROMA_TUNNEL_PORT:'${await freePort()}',NOSTROMA_REAL_ENGINE:'1',NOSTROMA_SHUTDOWN_TOKEN:'${secret}'}});
+        console.log(h.pid);
+        setInterval(()=>{},1000);
+      `      ], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
+      const exited = new Promise(done => shell.once('exit', done));
+      let log = '';
+      shell.stdout.on('data', chunk => { log += chunk; });
+      const hostPid = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('the stand-in shell did not print its host pid')), 10000);
+        const check = () => {
+          const match = /^(\d+)/.exec(log.trim());
+          if (match) { clearTimeout(timer); resolve(Number(match[1])); }
+        };
+        shell.stdout.on('data', check);
+        check();
+        shell.once('exit', () => { clearTimeout(timer); reject(new Error('the stand-in shell ended before it started its host')); });
+      });
+      return {
+        shell, hostPid,
+        gone: () => !alive(hostPid) || shell.exitCode !== null,
+        stop: async () => {
+          try { process.kill(hostPid, 'SIGKILL'); } catch { /* gone */ }
+          if (shell.exitCode === null) shell.kill('SIGKILL');
+          await exited;
+        },
+      };
+    },
+    identify: asThisHost,
   });
-  assert.ok(alive(hostPid));
-  shell.kill('SIGKILL');                         // TerminateProcess on Windows: nothing is announced
-  await waitFor({ probe: () => ({ hostPid, alive: alive(hostPid) }), done: seen => !seen.alive, what: `the host ${hostPid} to leave its killed shell`, timeoutMs: 20000 });
+  t.after(h.stop);
+  assert.ok(alive(h.hostPid));
+  h.shell.kill('SIGKILL');                         // TerminateProcess on Windows: nothing is announced
+  await waitFor({ probe: () => ({ hostPid: h.hostPid, alive: alive(h.hostPid) }), done: seen => !seen.alive, what: `the host ${h.hostPid} to leave its killed shell`, timeoutMs: 20000 });
   let reachable = true;
-  try { await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(1500) }); } catch { reachable = false; }
+  try { await fetch(`http://127.0.0.1:${h.port}/api/health`, { signal: AbortSignal.timeout(1500) }); } catch { reachable = false; }
   assert.equal(reachable, false, 'the port is free again');
 });
 
@@ -119,30 +137,57 @@ test('Without NOSTROMA_EXIT_WITH_PARENT a host started from a source checkout do
 
 test('a restart inside the app hands the successor the app\u2019s pid, and it stays while the host that started it ends', async t => {
   // A stand-in app: it starts the host (NOSTROMA_EXIT_WITH_PARENT=1) and says which pid it got and how it ended.
-  const home = await mkdtemp(join(tmpdir(), 'nostroma-host-restart-'));
-  const port = await freePort();
-  const base = `http://127.0.0.1:${port}`;
+  // Its host must prove it is this test's.
+  const h = await startOwnProcess({
+    prepare: async () => {
+      const home = await mkdtemp(join(tmpdir(), 'nostroma-host-restart-'));
+      const port = await freePort();
+      return { home, port, cleanup: () => removeScratch(home) };
+    },
+    start: async ({ home, port }) => {
+      let log = '';
+      const shell = spawn(process.execPath, ['-e', `
+        const {spawn}=require('node:child_process');
+        const h=spawn(process.execPath,['server/index.mjs'],{cwd:${JSON.stringify(root)},stdio:'ignore',env:{...process.env,NOSTROMA_EXIT_WITH_PARENT:'1',NOSTROMA_HOME:${JSON.stringify(home)},NOSTROMA_MODELS_DIR:${JSON.stringify(join(home, 'models'))},NOSTROMA_PORT:'${port}',NOSTROMA_SHARE_PORT:'${await freePort()}',NOSTROMA_TUNNEL_PORT:'${await freePort()}',NOSTROMA_REAL_ENGINE:'1',NOSTROMA_SHUTDOWN_TOKEN:'${secret}'}});
+        console.log('pid ' + h.pid);
+        h.on('exit', code => console.log('exit ' + code));
+        setInterval(()=>{},1000);
+      `      ], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
+      const exited = new Promise(done => shell.once('exit', done));
+      shell.stdout.on('data', chunk => { log += chunk; });
+      const said = pattern => {
+        for (const line of log.split('\n')) {
+          const match = pattern.exec(line.trim());
+          if (match) return Number(match[1]);
+        }
+        return null;
+      };
+      const hostPid = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('the stand-in app did not say which host pid it started')), 10000);
+        const check = () => { const first = said(/^pid (\d+)$/); if (first) { clearTimeout(timer); resolve(first); } };
+        shell.stdout.on('data', check);
+        check();
+        shell.once('exit', () => { clearTimeout(timer); reject(new Error('the stand-in app ended before it started its host')); });
+      });
+      return {
+        shell, hostPid, said,
+        gone: () => !alive(hostPid) || shell.exitCode !== null,
+        stop: async () => {
+          try { process.kill(hostPid, 'SIGKILL'); } catch { /* gone */ }
+          if (shell.exitCode === null) shell.kill('SIGKILL');
+          await exited;
+        },
+      };
+    },
+    identify: asThisHost,
+  });
+  t.after(h.stop);
+  const base = h.base;
+  const said = h.said;
   const healthy = async () => {
     try { return (await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(1500) })).ok; }
     catch { return false; }
   };
-  let log = '';
-  const shell = spawn(process.execPath, ['-e', `
-    const {spawn}=require('node:child_process');
-    const h=spawn(process.execPath,['server/index.mjs'],{cwd:${JSON.stringify(root)},stdio:'ignore',env:{...process.env,NOSTROMA_EXIT_WITH_PARENT:'1',NOSTROMA_HOME:${JSON.stringify(home)},NOSTROMA_MODELS_DIR:${JSON.stringify(join(home, 'models'))},NOSTROMA_PORT:'${port}',NOSTROMA_SHARE_PORT:'${await freePort()}',NOSTROMA_TUNNEL_PORT:'${await freePort()}',NOSTROMA_REAL_ENGINE:'1'}});
-    console.log('pid ' + h.pid);
-    h.on('exit', code => console.log('exit ' + code));
-    setInterval(()=>{},1000);
-  `], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
-  shell.stdout.on('data', chunk => { log += chunk; });
-  const said = pattern => {
-    for (const line of log.split('\n')) {
-      const match = pattern.exec(line.trim());
-      if (match) return Number(match[1]);
-    }
-    return null;
-  };
-  t.after(async () => { try { shell.kill('SIGKILL'); } catch { /* gone */ } await removeScratch(home); });
 
   await waitFor({ probe: async () => ({ up: await healthy() }), done: seen => seen.up, what: `${base}/api/health from the host the app started`, intervalMs: 100 });
   const first = said(/^pid (\d+)$/);
@@ -165,6 +210,6 @@ test('a restart inside the app hands the successor the app\u2019s pid, and it st
   await delay(3000);
   assert.equal(await healthy(), true, 'the successor stays while the app is alive, though the host that started it ended');
 
-  shell.kill('SIGKILL');   // TerminateProcess on Windows: nothing is announced
+  h.shell.kill('SIGKILL');   // TerminateProcess on Windows: nothing is announced
   await waitFor({ probe: async () => ({ up: await healthy() }), done: seen => !seen.up, what: 'the successor to leave with the app', intervalMs: 100, timeoutMs: 20000 });
 });
