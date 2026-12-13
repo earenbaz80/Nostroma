@@ -1395,5 +1395,43 @@ class GpuRolesFlag(unittest.TestCase):
         self.assertIsNone(cards_for_launch(S.LaunchSettings(family="qwen", model="IQ3_XXS"), catalog(HW_2X16), base=saved))
 
 
+class LocalPack(unittest.TestCase):
+    """A Qwen4 pack prepared before the launch knew the model: its geometry names the engine, and its own profile is
+    used as it is (a 41-row profile made from the GGUF's 40 layers plus the MTP layer is wrong for a 40-layer model)."""
+
+    def make(self, root: Path):
+        model = root / "Nostroma-data" / "models" / "Qwen4-35B-A3B" / "UD-Q4_K_XL"
+        model.mkdir(parents=True)
+        for i in (1, 2):
+            (model / f"Qwen4-35B-A3B-UD-Q4_K_XL-0000{i}-of-00002.gguf").write_bytes(b"GGUF")
+        pack = root / "Nostroma-data" / "packs" / "qwen4-ud-q4_k_xl"
+        (pack / "tokenizer").mkdir(parents=True)
+        (pack / "tokenizer" / "vocab.json").write_text("{}")
+        (pack / "index.txt").write_text("")
+        (pack / "expert-profile.bin").write_bytes(b"x")
+        (pack / "geometry-q4_lite.hpp").write_text('static const char *kGeometryName = "q4_lite";\n')
+        (pack / "compat-bf16.json").write_text(json.dumps({"source": str(model / "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf")}))
+        return model, pack
+
+    def test_the_pack_is_found_from_the_model_folder_and_from_the_pack(self):
+        from nostroma_control import local_pack
+        with Home() as h:
+            model, pack = self.make(h.base)
+            for path in (model, pack):
+                found = local_pack.detect(path, [h.base / "Nostroma-data"])
+                self.assertIsNotNone(found, path)
+                self.assertEqual((found["shape"], found["pack"], len(found["shards"])), ("q4_lite", pack, 2))
+                self.assertEqual(found["model_dir"], model)
+
+    def test_catalog_lists_the_prepared_pack_without_a_model_path(self):
+        with Home() as h:
+            model, _pack = self.make(h.base)
+            cat = catalog(HW_12)
+            listed = [(row.family, row.model) for row in cat.rows()]
+            self.assertIn(("qwen4exp_q4_lite", "ud-q4_k_xl"), listed)
+            self.assertEqual(cat.resolve("ud-q4_k_xl"), ("qwen4exp_q4_lite", "ud-q4_k_xl"))
+            self.assertEqual(cat.max_context("qwen4exp_q4_lite", "ud-q4_k_xl"), 32768)
+
+
 if __name__ == "__main__":
     unittest.main()
