@@ -20733,10 +20733,6 @@ int main(int argc, char** argv) {
                     keep_ms += std::chrono::duration<double, std::milli>(Clock::now() - tk0).count();
                 }
 #endif
-                if (!merged) {   // (a merged window's rows are prompt tokens, not drafts)
-                    draft_offered += T - 1;
-                    draft_accepted += a;
-                }
                 const bool initial_round = first_window;   // a single-row window: no proposal to learn from
                 first_window = false;
                 bool eos = false;
@@ -20772,6 +20768,12 @@ int main(int argc, char** argv) {
                 const bool drafted = !draft_on || eos || produced_n >= cap_now() ||
                                      (req_df2 ? ((!merged && defer_df2(a)) || draft_df2(a)) : mtp.draft_long(T, outv.data(), p, a, drafts.data(), err, dprob.data(), (float) req_spec_min_p,
                                                                                nullptr, gated_proposal ? &generation : nullptr));
+                // Only rows a drafter really proposed are drafts.  A window with no drafter still verifies T rows (the
+                // native pack's minimum is --spec 2), and counting those rows said "0 of 69" when nothing drafted.
+                const int offered = nostroma::spec::draft_rows_offered(merged,
+                    ((req_df2 || !o.mtp.empty()) && drafted) || from_sfx || chain_n > 0, T);
+                draft_offered += offered;
+                if (offered > 0) draft_accepted += a;
                 {
                     const Clock::time_point tw3 = Clock::now();
                     auto msd = [](Clock::time_point a0, Clock::time_point b0) { return std::chrono::duration<double, std::milli>(b0 - a0).count(); };
@@ -22716,8 +22718,11 @@ int main(int argc, char** argv) {
                 return 1;
             }
             ++rounds;
-            drafts_total += T - 1;
-            drafts_ok += a;
+            // Only a row a drafter proposed is a draft.  With no MTP (and no suffix/lookup proposal) the native pack's
+            // minimum --spec 2 still verifies two rows; counting the filler row reported "0 of 23" when nothing drafted.
+            const int offered = nostroma::spec::draft_rows_offered(false, from_sfx || chain_n > 0 || use_mtp || spec_uses_df2, T);
+            drafts_total += offered;
+            if (offered > 0) drafts_ok += a;
             ++accepted_hist[(size_t) a];
             if (from_sfx) { ++sfx_windows; sfx_drafts += T - 1; sfx_ok += a; }
             if (chain_n > 0) { ++chain_windows; chain_drafts += chain_n; chain_ok += std::max(0, a - (T_mtp - 1)); }
