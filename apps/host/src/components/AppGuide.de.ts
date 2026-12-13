@@ -365,6 +365,12 @@ export const GUIDE_DE: GuideTranslation = {
     title: 'Einstellungen',
     intro: 'Jeder Bereich und was seine Felder entscheiden. Der Dialog ohne Suche öffnet sich über Einstellungen in der Seitenleiste.',
     items: {
+      'Appearance: Reset': {
+        name: 'Darstellung: Zurücksetzen',
+      },
+      GitHub: {
+        name: 'GitHub',
+      },
       'Appearance → General: Language': {
         name: 'Darstellung → Allgemein: Sprache',
         text: 'Die Sprache der Oberfläche und der Formulierungen des Assistenten. Sie gilt sofort; eine Sprache, deren Katalog noch nicht geladen ist, zeigt Englisch, bis er ankommt.',
