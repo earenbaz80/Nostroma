@@ -253,6 +253,14 @@ def desc_matches(desc: dict, s: S.LaunchSettings) -> bool:
     want_kv = s.kv or ("int8" if (s.context or 32768) > 8192 else "fp16")
     if desc.get("kv") not in (None, want_kv) and (s.context or 32768) > 8192:
         return False
+    if s.low_ram == "off" and desc.get("low_ram"):
+        return False                                         # an explicit off is not the installed low-RAM mode
+    if s.low_ram in ("on", "resident", "mmap"):
+        mode = desc.get("low_ram_mode") or ("mmap" if desc.get("low_ram") else None)
+        if not desc.get("low_ram"):
+            return False                                     # an explicit on runs setup, which writes --mmap/--resident-experts
+        if s.low_ram in ("resident", "mmap") and mode != s.low_ram:
+            return False                                     # the two ways on mode uses are not the same
     images = desc.get("images") or "off"
     if s.vision is None:
         return True                                          # no preference yet: the run settles it before it compares

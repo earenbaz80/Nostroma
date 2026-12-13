@@ -323,6 +323,13 @@ class RunConfig(unittest.TestCase):
         self.assertFalse(desc_matches(d, S.LaunchSettings(context=32768, vision="on")))
         self.assertFalse(desc_matches({**d, "images": "cpu"}, S.LaunchSettings(context=32768, vision="off")))
         self.assertFalse(desc_matches(d, S.LaunchSettings(context=32768, kv="q4_0")))
+        self.assertFalse(desc_matches(d, S.LaunchSettings(context=32768, low_ram="on")))
+        self.assertTrue(desc_matches({**d, "low_ram": True}, S.LaunchSettings(context=32768, low_ram="on")))
+        self.assertFalse(desc_matches({**d, "low_ram": True}, S.LaunchSettings(context=32768, low_ram="off")))
+        self.assertFalse(desc_matches({**d, "low_ram": True, "low_ram_mode": "mmap"},
+                                      S.LaunchSettings(context=32768, low_ram="resident")))
+        self.assertTrue(desc_matches({**d, "low_ram": True, "low_ram_mode": "mmap"},
+                                     S.LaunchSettings(context=32768, low_ram="on")))
 
     def test_tune_words(self):
         self.assertEqual(tune_words({"outcome": "improved", "gain_pct": 4.2})[0], "faster")
