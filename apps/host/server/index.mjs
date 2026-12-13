@@ -66,6 +66,7 @@ import { createChatStore } from './chat-store.mjs';
 import { handleChats, matchChats } from './chats.mjs';
 import { createOpenAI } from './routes/openai.mjs';
 import { createStatic } from './static.mjs';
+import { zipFolder } from './project-archive.mjs';
 import { makePrivateDir } from './private-file.mjs';
 import * as supervisor from './supervisor.mjs';
 import * as engineInstall from './engine-install.mjs';
@@ -1815,6 +1816,34 @@ async function api(req, res, path, method, url) {
     // A stale id from a saved session falls back to the primary root rather than
     // erroring, so a removed folder cannot break the app.
     return json(res, 200, workspaceListing(found?.path ?? WORKSPACE));
+  }
+
+  // The project as one file: the folder's files packed into a .zip here, so a
+  // download of the project is a single archive instead of one request per file.
+  if (path === '/api/workspace/export' && method === 'GET') {
+    const found = workspaces.find((w) => w.id === url.searchParams.get('root'));
+    const folder = found?.path ?? WORKSPACE;
+    let archive;
+    try {
+      archive = zipFolder(folder);
+    } catch (e) {
+      return error(res, 400, `This project could not be packed: ${e.message}`);
+    }
+    /* A partial archive is not offered as the project: the cap is said, not hidden. */
+    if (archive.limited) return error(res, 413, 'This project is too large for one file. Export it in parts, or move its large folders out of the project.');
+    if (!archive.files || !archive.bytes) return error(res, 404, 'This project has no files to export yet.');
+    const stamp = new Date().toISOString().slice(0, 10);
+    const wanted = `${basename(folder) || 'project'}-${stamp}.zip`;
+    const plain = wanted.replace(/[^\w.-]+/g, '-');
+    res.writeHead(200, {
+      'content-type': 'application/zip',
+      'content-length': archive.bytes.length,
+      'content-disposition': `attachment; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(wanted)}`,
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+    });
+    res.end(archive.bytes);
+    return undefined;
   }
 
   // The page the Live view follows while this project is being worked on. Only

@@ -52,3 +52,6 @@ import './start.css';
 // The readings beside the composer, and the start's own window, over the shell.
 import './vitals.css';
 import './boot.css';
+
+// Phase 1 instrument shell: inert unless <html data-shell="instrument">.
+import './instrument-shell.css';

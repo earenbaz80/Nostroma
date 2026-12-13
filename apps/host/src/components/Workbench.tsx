@@ -1,10 +1,11 @@
 import { tr } from '../lib/i18n';
-import { api, postStream } from '../lib/client';
-import { addGithubWorkspace, addWorkspace, pickWorkspace, setActiveWorkspace, useStore } from '../lib/store';
+import { api, getBytes, postStream } from '../lib/client';
+import { addGithubWorkspace, addWorkspace, pickWorkspace, replaceWorkspace, setActiveWorkspace, useStore } from '../lib/store';
 import { openExternal } from '../lib/open-external';
+import { useNative } from '../lib/native';
 import { Brand } from './Brand';
 import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from './ui';
-import type { WorkspaceFile } from '../lib/types';
+import type { Workspace, WorkspaceFile } from '../lib/types';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { OPEN_IN_FILES, OPEN_IN_SANDBOX, OPEN_TERMINAL, RUN_IN_TERMINAL, locateInWorkspaces, openInFiles, sandboxDocument, type FilesOpen, type SandboxOpen, type TerminalRun } from '../lib/workbench-bridge';
 import { checkOutcome, publishCheckRun } from '../lib/check-run';
@@ -40,7 +41,7 @@ const CHAT_STRIP = 48;
    measured on the screen hid the chat at the dock's default width, where it is narrow but readable. */
 const STRIP_FLOOR = 200;
 
-type Tab = 'live' | 'terminal' | 'browser' | 'files';
+type Tab = 'live' | 'terminal' | 'browser' | 'files' | 'run';
 type Saved = { open?: boolean; tab?: Tab };
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
@@ -49,6 +50,12 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'browser', label: 'Browser', icon: 'link' },
   { id: 'files', label: 'Files', icon: 'folder' },
 ];
+
+/* Prototype, phase 2 of the instrument shell: a Run settings pane beside the
+   conversation, the way Google AI Studio keeps its model controls on the right.
+   The tab exists only while <html data-shell="instrument-2"> is on, so the app
+   without the attribute keeps its four panes and its saved tab. */
+const RUN_TAB: { id: Tab; label: string; icon: IconName } = { id: 'run', label: 'Run', icon: 'sliders' };
 
 const START_CODE = `<!doctype html>
 <html>
@@ -109,6 +116,13 @@ function terminalSession(): string {
   }
 }
 
+/** A repository name from a folder name, in the characters GitHub accepts. */
+function repoSlug(name: string): string {
+  const slug = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+  return slug || 'project';
+}
+
 function addressOf(value: string): string {
   const text = value.trim();
   if (!text) return '';
@@ -137,6 +151,21 @@ export function Workbench() {
   /* The page's errors nobody has looked at yet, from the Live strip. */
   const { unseen } = useLiveConsole();
   const [tab, setTab] = useState<Tab>(saved.tab ?? 'live');
+  /* The shell prototype is switched by an attribute on <html>, so the tab list
+     follows that attribute instead of a build flag. */
+  const [phase2, setPhase2] = useState(() => document.documentElement.dataset.shell === 'instrument-2');
+  useEffect(() => {
+    const root = document.documentElement;
+    const read = () => setPhase2(root.dataset.shell === 'instrument-2');
+    read();
+    const watch = new MutationObserver(read);
+    watch.observe(root, { attributes: true, attributeFilter: ['data-shell'] });
+    return () => watch.disconnect();
+  }, []);
+  const tabs = phase2 ? [...TABS, RUN_TAB] : TABS;
+  /* The tab cannot outlive the attribute: closing the prototype returns the
+     dock to Live, not to a pane that no longer exists. */
+  useEffect(() => { if (!phase2 && tab === 'run') setTab('live'); }, [phase2, tab]);
   /* null means "the width the stylesheet gives", so a window that was never
      resized keeps its responsive clamp. */
   const [width, setWidth] = useState<number | null>(() => storedColumnWidth(WORKBENCH_COLUMN));
@@ -436,7 +465,7 @@ export function Workbench() {
     </header>
 
     <div className="workbench__tabs" role="tablist" aria-label={tr('Workbench tools')}>
-      {TABS.map(item => <button
+      {tabs.map(item => <button
         key={item.id}
         type="button"
         role="tab"
@@ -449,11 +478,11 @@ export function Workbench() {
         onKeyDown={event => {
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
           event.preventDefault();
-          const at = TABS.findIndex(t => t.id === tab);
-          const next = event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1
-            : (at + (event.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length;
-          setTab(TABS[next].id);
-          document.getElementById(`workbench-tab-${TABS[next].id}`)?.focus();
+          const at = tabs.findIndex(t => t.id === tab);
+          const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+            : (at + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+          setTab(tabs[next].id);
+          document.getElementById(`workbench-tab-${tabs[next].id}`)?.focus();
         }}
       >
         <Icon name={item.icon} size={15} />
@@ -467,11 +496,61 @@ export function Workbench() {
       <TerminalPane active={tab === 'terminal'} pending={pendingRun} onRan={() => setPendingRun(null)} />
       <BrowserPane active={tab === 'browser'} />
       <FilesPane active={tab === 'files'} pending={pendingFile} onOpened={() => setPendingFile(null)} />
+      {phase2 ? <RunPane active={tab === 'run'} /> : null}
     </div>
     {/* The dock's own corner of the same assistant: its tips are about the tools
         beside it, not about a chat that may be in another tab. */}
     <Nono surface="workbench" />
   </aside>;
+}
+
+/**
+ * Prototype: Google AI Studio's Run settings, beside the conversation instead
+ * of in a dialog. The controls are visual only for now. They read the loaded
+ * model so the pane is not a picture of nothing, and they save nothing.
+ */
+function RunPane({ active }: { active: boolean }) {
+  /* The same name the sidebar's model chip shows: the native instance first,
+     then the managed library. */
+  const native = useNative();
+  const nativeModel = native?.instances.find(i => i.id === native.defaultId);
+  const library = useStore(s => s.library);
+  const loaded = library?.variants.find(v => v.id === library.loaded);
+  const name = nativeModel?.label ?? [loaded?.family, loaded?.quant].filter(Boolean).join(' · ');
+  return <Pane id="run" active={active}>
+    <div className="workbench__bar">
+      <span className="workbench__file"><Icon name="sliders" size={14} /><span className="workbench__file-text">{tr('Run settings')}</span></span>
+    </div>
+    <div className="workbench__settings">
+      <label className="input-field">
+        <span>{tr('Model')}</span>
+        <input className="st-input" value={name || tr('No model loaded')} readOnly />
+      </label>
+      <label className="input-field">
+        <span>{tr('System instructions')}</span>
+        <textarea className="st-input workbench__settings-text" rows={3} placeholder={tr('Optional tone and style rules for the model')} />
+      </label>
+      <div className="sampling-field">
+        <div className="row row--between"><label className="strong" htmlFor="run-temp">{tr('Temperature')}</label><output htmlFor="run-temp">0.70</output></div>
+        <input id="run-temp" type="range" className="st-slider" min={0} max={2} step={0.05} defaultValue={0.7} />
+        <p className="small muted">{tr('Lower is focused; higher is more varied.')}</p>
+      </div>
+      <div className="sampling-field">
+        <div className="row row--between"><label className="strong" htmlFor="run-topp">{tr('Top-p')}</label><output htmlFor="run-topp">0.90</output></div>
+        <input id="run-topp" type="range" className="st-slider" min={0} max={1} step={0.01} defaultValue={0.9} />
+        <p className="small muted">{tr('Limits sampling to the most likely vocabulary.')}</p>
+      </div>
+      <label className="input-field">
+        <span>{tr('Max output tokens')}</span>
+        <input className="st-input" type="number" min={0} placeholder={tr('0 uses the engine default')} />
+      </label>
+      <label className="input-field">
+        <span>{tr('Stop sequences')}</span>
+        <input className="st-input" placeholder={tr('One per line')} />
+      </label>
+      <p className="small muted">{tr('Prototype: these controls do not save yet.')}</p>
+    </div>
+  </Pane>;
 }
 
 function Pane({ id, active, children }: { id: Tab; active: boolean; children: ReactNode }) {
@@ -520,6 +599,19 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   const [codeFolded, setCodeFolded] = useState(saved.code);
   const [previewFolded, setPreviewFolded] = useState(saved.preview);
   const [follow, setFollow] = useState(saved.follow);
+  /* The preview's width, the way AI Studio shows a page at three sizes. */
+  const [device, setDevice] = useState<'desktop' | 'tablet' | 'phone'>('desktop');
+  /* What a control says when it is pressed: an export, a publish, a failure. */
+  const [note, setNote] = useState('');
+  /* A failed export or check reads as an alert, not as news. */
+  const [noteError, setNoteError] = useState(false);
+  /* Publish to GitHub: the host makes the repository and pushes the folder. */
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [publishLogin, setPublishLogin] = useState('');
+  const [publishName, setPublishName] = useState('');
+  const [publishPrivate, setPublishPrivate] = useState(true);
+  const [publishBusy, setPublishBusy] = useState(false);
+  const [publishError, setPublishError] = useState('');
   const [page, setPage] = useState<{ path: string; mtimeMs: number } | null>(null);
   /* The address the frame is on, which is not always the entry page: a link
      inside the page moves it, and the bridge is the only one that knows. */
@@ -736,11 +828,79 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
     } catch { /* the frame went away with the rewrite */ }
   }
 
+  /* The project as one file: the host packs the folder into a .zip and the
+     browser saves it, so the page on screen travels with the rest of the
+     project's files. */
+  async function exportProject() {
+    if (!root) { setNoteError(true); setNote(tr('There is no project to export yet.')); return; }
+    setNoteError(false);
+    setNote(tr('Packing the project…'));
+    try {
+      const blob = await getBytes(`/api/workspace/export?root=${encodeURIComponent(root)}`);
+      const folder = workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0];
+      const base = (folder?.name ?? 'project').replace(/[^\p{L}\p{N}._-]+/gu, '-').slice(0, 80) || 'project';
+      const name = `${base}-${new Date().toISOString().slice(0, 10)}.zip`;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setNote(tr('Exported {0} ({1}).', [name, sizeText(blob.size / 1024)]));
+    } catch (cause) {
+      setNoteError(true);
+      setNote(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
   function run() {
     if (follow) { reloadPage.current(); void keepFrame(); return; }
     if (timer.current) window.clearTimeout(timer.current);
     setRunning(code);
     setRevision(value => value + 1);
+  }
+
+  /* GitHub: ask who is connected, then offer the repository's name. A project
+     that already has one is not created twice: the dialog opens its page. */
+  async function openPublish() {
+    const project = workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0];
+    if (!project) { setNote(tr('There is no project to publish yet.')); return; }
+    setPublishError('');
+    setPublishName(repoSlug(project.name));
+    setPublishLogin('');
+    try {
+      const account = await api.get<{ connected?: boolean; login?: string }>('/api/github');
+      setPublishLogin(account.connected ? (account.login || 'GitHub') : '');
+    } catch (cause) {
+      /* A host that cannot answer is not an account that is missing. */
+      setNoteError(true);
+      setNote(cause instanceof Error ? cause.message : String(cause));
+      return;
+    }
+    setPublishOpen(true);
+  }
+
+  async function publishProject() {
+    const project = workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0];
+    if (!project) return;
+    const name = publishName.trim();
+    if (!name) { setPublishError(tr('Type a repository name.')); return; }
+    setPublishBusy(true);
+    setPublishError('');
+    try {
+      const answer = await api.post<{ repo?: { fullName?: string }; workspace?: Workspace }>('/api/github/projects', {
+        workspaceId: project.id, mode: 'create', name, private: publishPrivate,
+      });
+      if (answer.workspace) replaceWorkspace(answer.workspace);
+      setPublishOpen(false);
+      setNote(tr('Published to GitHub: {0}', [answer.repo?.fullName ?? name]));
+    } catch (cause) {
+      setPublishError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setPublishBusy(false);
+    }
   }
 
   /* The seam between the two panels: dragged, or moved with the arrow keys, and
@@ -765,6 +925,9 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   function endSplit() { splitDrag.current = null; }
   useEffect(() => endSplit, []);
 
+  /* The repository this project is already on, if any: publishing opens it
+     instead of creating another one. */
+  const projectOnGithub = (workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0])?.repo ?? '';
   const following = follow;
   /* The address the frame follows. The host serves the project's own folder, so a
      relative stylesheet, image or script resolves there, and the stamp in the
@@ -787,6 +950,45 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
       <button type="button" className="workbench__link live__follow" aria-pressed={follow} title={tr('Runs the page in this project, and again whenever it changes')} onClick={() => setFollow(value => !value)}><span className="workbench__link-text">{tr(follow ? 'Following project' : 'Follow project')}</span></button>
       <button type="button" className="workbench__run" onClick={run}><Icon name="play" size={14} /><span className="workbench__link-text">{tr('Run')}</span></button>
     </div>
+    {/* The project's own tools, the way AI Studio keeps them over the preview:
+        refresh, code, export and publish. */}
+    <div className="live__buildbar" role="toolbar" aria-label={tr('Project tools')}>
+      <span className="live__buildlabel">{tr('Project')}</span>
+      <span className="spacer" />
+      <button type="button" className="live__tool" title={tr('Refresh the preview')} aria-label={tr('Refresh the preview')} onClick={run}><Icon name="refresh" size={14} /></button>
+      <button type="button" className="live__tool" data-active={!codeFolded || undefined} title={tr(codeFolded ? 'Show the code' : 'Hide the code')} aria-label={tr(codeFolded ? 'Show the code' : 'Hide the code')} onClick={() => setCodeFolded(value => !value)}><Icon name="file" size={14} /></button>
+      <button type="button" className="live__tool" title={tr('Export the project as a ZIP')} aria-label={tr('Export the project as a ZIP')} onClick={() => void exportProject()}><Icon name="download" size={14} /></button>
+      <button type="button" className="live__tool" title={tr('Publish to GitHub')} aria-label={tr('Publish to GitHub')} onClick={() => void openPublish()}><Icon name="branch" size={14} /></button>
+    </div>
+    {note ? <p className="live__note" role={noteError ? 'alert' : 'status'}>{note}</p> : null}
+    {/* Publishing is the host's own GitHub route: it creates the repository,
+        commits this folder and pushes it. The token stays on the host. */}
+    <Dialog
+      open={publishOpen}
+      title={tr('Publish to GitHub')}
+      onClose={() => { if (!publishBusy) setPublishOpen(false); }}
+      actions={<>
+        <Btn onClick={() => setPublishOpen(false)} disabled={publishBusy}>{tr('Cancel')}</Btn>
+        {projectOnGithub
+          ? <Btn variant="primary" onClick={() => void openExternal(`https://github.com/${projectOnGithub}`)}>{tr('Open on GitHub')}</Btn>
+          : publishLogin
+            ? <Btn variant="primary" disabled={publishBusy || !publishName.trim()} onClick={() => void publishProject()}>{tr(publishBusy ? 'Publishing…' : 'Publish')}</Btn>
+            : null}
+      </>}
+    >
+      <div className="stack">
+        {projectOnGithub
+          ? <p className="small">{tr('This project is already on GitHub: {0}', [projectOnGithub])}</p>
+          : publishLogin
+            ? <>
+                <label className="input-field"><span>{tr('Repository name')}</span><input className="st-input" autoFocus value={publishName} disabled={publishBusy} onChange={event => setPublishName(event.target.value)}/></label>
+                <label className="row small"><input type="checkbox" checked={publishPrivate} disabled={publishBusy} onChange={event => setPublishPrivate(event.target.checked)}/>{tr('Private repository')}</label>
+                <p className="small muted">{tr('Nostroma creates the repository, commits this folder and pushes it. Signed in as {0}.', [publishLogin])}</p>
+              </>
+            : <p className="small muted">{tr('Connect a GitHub account in Settings, then publish this project from here.')}</p>}
+        {publishError ? <p className="small inline-error" role="alert">{publishError}</p> : null}
+      </div>
+    </Dialog>
     <div
       className="live-split"
       ref={splitBox}
@@ -845,10 +1047,21 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
           else if (event.key === 'End') { event.preventDefault(); setSplit(SPLIT_CEILING); }
         }}
       ><span /></div>
-      <section className="live__panel live__panel--preview" aria-label={tr('Preview')}>
+      <section className="live__panel live__panel--preview" aria-label={tr('Preview')} data-device={device}>
         <header className="live__head">
           <Icon name="play" size={13} />
           <span className="live__title">{tr('Preview')}</span>
+          <div className="live__devices" role="group" aria-label={tr('Preview size')}>
+            {(['desktop', 'tablet', 'phone'] as const).map(size => <button
+              key={size}
+              type="button"
+              className="live__device"
+              data-active={device === size || undefined}
+              aria-pressed={device === size}
+              title={tr(size === 'desktop' ? 'Desktop' : size === 'tablet' ? 'Tablet' : 'Phone')}
+              onClick={() => setDevice(size)}
+            >{tr(size === 'desktop' ? 'Desktop' : size === 'tablet' ? 'Tablet' : 'Phone')}</button>)}
+          </div>
           <span className="spacer" />
           <button type="button" className="live__fold" aria-expanded={!previewFolded} aria-label={tr(previewFolded ? 'Show the preview' : 'Hide the preview')} title={tr(previewFolded ? 'Show the preview' : 'Hide the preview')} onClick={() => setPreviewFolded(value => !value)}><Icon name="chevron" size={13} className={previewFolded ? 'live__chev' : undefined} /></button>
         </header>

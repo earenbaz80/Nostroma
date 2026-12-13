@@ -24,6 +24,16 @@ function readBody(text: string): unknown {
   try { return JSON.parse(text) as unknown; } catch { return undefined; }
 }
 
+/** The bytes of an answer that is not JSON: a download, such as a project archive. */
+export async function getBytes(path: string): Promise<Blob> {
+  const res = await fetch(`${BASE}${path}`);
+  if (!res.ok) {
+    const data = readBody(await res.text().catch(() => ''));
+    throw new ApiError(failure(res.status, res.statusText, data), res.status, data);
+  }
+  return res.blob();
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
