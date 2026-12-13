@@ -2,5 +2,5 @@
 export type GuideTranslation = Record<string, {
   title: string;
   intro: string;
-  items: Record<string, { name: string; text: string }>;
+  items: Record<string, { name: string; text?: string }>;
 }>;
