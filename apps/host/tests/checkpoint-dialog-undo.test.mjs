@@ -5,9 +5,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { createServer as createNetServer } from 'node:net';
+import { freePort, startOwnHost } from './helpers/own-host.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,14 +20,6 @@ const SESSION = 'sess-undo';
 const AT = '2026-12-11T10:00:00.000Z';
 const delay = ms => new Promise(done => setTimeout(done, ms));
 const chrome = findChromium();
-
-async function freePort() {
-    const server = createNetServer();
-    await new Promise(done => server.listen(0, '127.0.0.1', done));
-    const port = server.address().port;
-    await new Promise(done => server.close(done));
-    return port;
-}
 
 /* The boot window covers the whole app until the host answers, and the first-run
    tour opens over the chat by itself. Neither is the subject here: wait for the
@@ -119,44 +110,66 @@ const undoRequest = response => response.request().method() === 'POST'
         catch { return false; }
     })();
 
-test('a restore keeps its copy in the dialog after the notice is dismissed, and undo makes no new copy', { skip: !chrome && 'no Chromium here', timeout: 120000 }, async () => {
-    const home = await mkdtemp(join(tmpdir(), 'nostroma-checkpoint-dialog-'));
-    const work = join(home, 'work');
-    await mkdir(work, { recursive: true });
-    const seeded = await seed(home, work);
-    const hostPort = await freePort();
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => { /* left to the OS */ });
+
+/** The secret proves that the host on the port is the one this test started, not another file's. */
+const secret = 'c'.repeat(64);
+
+/** The host of one test: its folder, its seed, its port, and a check that the port is its own. */
+async function startHostTest({ partial = false } = {}) {
     const vitePort = await freePort();
-    const base = `http://127.0.0.1:${vitePort}`;
-    const host = spawn(process.execPath, ['server/index.mjs'], {
-        cwd: root,
-        stdio: 'ignore',
-        env: {
-            ...process.env,
-            NOSTROMA_HOME: home,
-            NOSTROMA_MODELS_DIR: join(home, 'models'),
-            NOSTROMA_WORKSPACE: work,
-            NOSTROMA_SETTINGS_FILE: join(home, 'settings.json'),
-            NOSTROMA_COMPONENTS_DIR: join(home, 'components'),
-            NOSTROMA_CONTROL_DIR: join(home, 'no-control'),
-            NOSTROMA_HARNESS_DIR: join(home, 'no-harness'),
-            NOSTROMA_NATIVE_REPO: join(home, 'no-repo'),
-            NOSTROMA_PORT: String(hostPort),
-            NOSTROMA_SHARE_PORT: String(await freePort()),
-            NOSTROMA_TUNNEL_PORT: String(await freePort()),
-            NOSTROMA_BIND: '127.0.0.1',
-            NOSTROMA_REAL_ENGINE: '0',
-            NOSTROMA_AGENT: 'off',
-            NOSTROMA_NO_ACQUIRE: '1',
-            NOSTROMA_NO_BUNDLED_ENGINE: '1',
-            NOSTROMA_ALLOWED_ORIGINS: `http://127.0.0.1:${vitePort},http://localhost:${vitePort}`,
+    let seeded = null;
+    const started = await startOwnHost({
+        root,
+        prepare: async () => {
+            const home = await mkdtemp(join(tmpdir(), 'nostroma-checkpoint-dialog-'));
+            const work = join(home, 'work');
+            await mkdir(work, { recursive: true });
+            seeded = await seed(home, work, { partial });
+            const port = await freePort();
+            return {
+                home, port,
+                cleanup: () => removeScratch(home),
+                env: {
+                    ...process.env,
+                    NOSTROMA_HOME: home,
+                    NOSTROMA_MODELS_DIR: join(home, 'models'),
+                    NOSTROMA_WORKSPACE: work,
+                    NOSTROMA_SETTINGS_FILE: join(home, 'settings.json'),
+                    NOSTROMA_COMPONENTS_DIR: join(home, 'components'),
+                    NOSTROMA_CONTROL_DIR: join(home, 'no-control'),
+                    NOSTROMA_HARNESS_DIR: join(home, 'no-harness'),
+                    NOSTROMA_NATIVE_REPO: join(home, 'no-repo'),
+                    NOSTROMA_PORT: String(port),
+                    NOSTROMA_SHARE_PORT: String(await freePort()),
+                    NOSTROMA_TUNNEL_PORT: String(await freePort()),
+                    NOSTROMA_BIND: '127.0.0.1',
+                    NOSTROMA_REAL_ENGINE: '0',
+                    NOSTROMA_AGENT: 'off',
+                    NOSTROMA_NO_ACQUIRE: '1',
+                    NOSTROMA_NO_BUNDLED_ENGINE: '1',
+                    NOSTROMA_SHUTDOWN_TOKEN: secret,
+                    NOSTROMA_ALLOWED_ORIGINS: `http://127.0.0.1:${vitePort},http://localhost:${vitePort}`,
+                },
+            };
         },
+        identify: async base => (await fetch(`${base}/api/control/ui`, {
+            method: 'POST', headers: { 'x-nostroma-shutdown': secret, 'content-type': 'application/json' }, body: '{}',
+        })).status === 200,
     });
+    return { ...started, seeded, vitePort };
+}
+
+test('a restore keeps its copy in the dialog after the notice is dismissed, and undo makes no new copy', { skip: !chrome && 'no Chromium here', timeout: 120000 }, async () => {
+    const started = await startHostTest();
+    const { seeded, port: hostPort, vitePort } = started;
+    const base = `http://127.0.0.1:${vitePort}`;
     let vite;
     let browser;
     const previousHost = process.env.NOSTROMA_HOST;
     try {
-        assert.ok(await waitFor(async () => (await fetch(`http://127.0.0.1:${hostPort}/api/health`)).ok), 'the throwaway host answers');
-        process.env.NOSTROMA_HOST = `http://127.0.0.1:${hostPort}`;
+        process.env.NOSTROMA_HOST = started.base;
         vite = await createViteServer({
             root,
             configFile: join(root, 'vite.config.ts'),
@@ -238,52 +251,21 @@ test('a restore keeps its copy in the dialog after the notice is dismissed, and 
     } finally {
         await browser?.close().catch(() => {});
         await vite?.close().catch(() => {});
-        host.kill();
-        await Promise.race([new Promise(done => host.once('exit', done)), delay(5000)]);
-        await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => {});
+        await started.stop();
         if (previousHost === undefined) delete process.env.NOSTROMA_HOST;
         else process.env.NOSTROMA_HOST = previousHost;
     }
 });
 
 test('a partial restore names the files it changed and keeps its undo copy in the dialog', { skip: !chrome && 'no Chromium here', timeout: 120000 }, async () => {
-    const home = await mkdtemp(join(tmpdir(), 'nostroma-checkpoint-dialog-'));
-    const work = join(home, 'work');
-    await mkdir(work, { recursive: true });
-    const seeded = await seed(home, work, { partial: true });
-    const hostPort = await freePort();
-    const vitePort = await freePort();
+    const started = await startHostTest({ partial: true });
+    const { seeded, port: hostPort, vitePort } = started;
     const base = `http://127.0.0.1:${vitePort}`;
-    const host = spawn(process.execPath, ['server/index.mjs'], {
-        cwd: root,
-        stdio: 'ignore',
-        env: {
-            ...process.env,
-            NOSTROMA_HOME: home,
-            NOSTROMA_MODELS_DIR: join(home, 'models'),
-            NOSTROMA_WORKSPACE: work,
-            NOSTROMA_SETTINGS_FILE: join(home, 'settings.json'),
-            NOSTROMA_COMPONENTS_DIR: join(home, 'components'),
-            NOSTROMA_CONTROL_DIR: join(home, 'no-control'),
-            NOSTROMA_HARNESS_DIR: join(home, 'no-harness'),
-            NOSTROMA_NATIVE_REPO: join(home, 'no-repo'),
-            NOSTROMA_PORT: String(hostPort),
-            NOSTROMA_SHARE_PORT: String(await freePort()),
-            NOSTROMA_TUNNEL_PORT: String(await freePort()),
-            NOSTROMA_BIND: '127.0.0.1',
-            NOSTROMA_REAL_ENGINE: '0',
-            NOSTROMA_AGENT: 'off',
-            NOSTROMA_NO_ACQUIRE: '1',
-            NOSTROMA_NO_BUNDLED_ENGINE: '1',
-            NOSTROMA_ALLOWED_ORIGINS: `http://127.0.0.1:${vitePort},http://localhost:${vitePort}`,
-        },
-    });
     let vite;
     let browser;
     const previousHost = process.env.NOSTROMA_HOST;
     try {
-        assert.ok(await waitFor(async () => (await fetch(`http://127.0.0.1:${hostPort}/api/health`)).ok), 'the throwaway host answers');
-        process.env.NOSTROMA_HOST = `http://127.0.0.1:${hostPort}`;
+        process.env.NOSTROMA_HOST = started.base;
         vite = await createViteServer({
             root,
             configFile: join(root, 'vite.config.ts'),
@@ -350,9 +332,7 @@ test('a partial restore names the files it changed and keeps its undo copy in th
     } finally {
         await browser?.close().catch(() => {});
         await vite?.close().catch(() => {});
-        host.kill();
-        await Promise.race([new Promise(done => host.once('exit', done)), delay(5000)]);
-        await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => {});
+        await started.stop();
         if (previousHost === undefined) delete process.env.NOSTROMA_HOST;
         else process.env.NOSTROMA_HOST = previousHost;
     }
