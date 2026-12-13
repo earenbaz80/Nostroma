@@ -4,9 +4,8 @@
 // The cue was first written into src/screens/Tuning.tsx, which this build never routes (#/tuning renders the Model
 // screen), and then into the expert mode of ModelRunScreen's legacy branch, which the app never mounts while the host
 // reports a native state (ModelRunScreen returns NativeModels first). Both versions passed their tests and were
-// invisible. It now lives in the native engine settings panel (src/components/NativeSettings.tsx), which the Expert
-// settings section of the Models screen opens for an installed model; tests/screens-reachability.test.mjs keeps a
-// screen from going unrouted again.
+// invisible. It now lives in the native engine settings panel (src/components/NativeSettings.tsx), which the Models
+// screen opens for an installed model; tests/screens-reachability.test.mjs keeps a screen from going unrouted again.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

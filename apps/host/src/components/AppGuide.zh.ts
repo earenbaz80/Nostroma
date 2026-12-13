@@ -231,7 +231,7 @@ export const GUIDE_ZH: GuideTranslation = {
     items: {
       "Native engine settings": {
         name: "原生引擎设置",
-        text: "这台电脑的引擎理解的参数，按影响分组（响应、GPU 与内存、服务、图像读取、工具、恢复）。留空的值使用引擎自己的默认值，与推荐设置不同的值会在顶部计数。",
+        text: "这台电脑的引擎理解的参数，按影响分组（响应、GPU 与内存、服务、图像读取、工具、恢复）。留空的值使用引擎自己的默认值，与推荐设置不同的值会在顶部计数。它位于“模型”页面的专家模式之外：调优模型会提供一组快速设置，而这个面板让你自己更改参数。",
       },
       "Parameters, JSON, MCP tools": {
         name: "参数、JSON、MCP 工具",
