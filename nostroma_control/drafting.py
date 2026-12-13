@@ -840,6 +840,10 @@ FETCH_HINT = "Run nostroma drafting fetch to get the DFlash2 drafter now."
 DIDNT_START = "DFlash2 didn't start"          # Auto picked DFlash2, the engine ended before it was ready, and the start was repeated once with the MTP (serve/server.py)
 NOT_SERVED = NOT_HERE
 SHORT_OF_VRAM = "the cards were short of memory"   # the engine ended before it was ready for lack of graphics memory: the start was repeated once with no drafter (serve/server.py), never with the MTP
+MTP_MISMATCH = "the MTP draft layer does not match this model"   # the engine's own guard dropped the --mtp layer and serves without a drafter (src/program/generate.cpp)
+#: The engine's line when it drops the MTP layer: the shape guard (capital T) and the short-of-VRAM walk (lowercase).
+#: The server reads it from the start's log, case-insensitively, to know what really serves.
+MTP_DROPPED_MARK = "runs without the draft layer"
 #: Request slots (2 or more requests at once) with the MTP layer loaded but no ``--batch-mtp``: the slots draft nothing and only a single request drafts. This reason is the whole line after
 #: "Drafting: " (``line`` prints it as it is, not inside "MTP (...)"); ``slots_draft_nothing`` says when it is true.
 NONE_IN_SLOTS = "none in parallel slots (one token per request and step); a single request still drafts"
@@ -1690,8 +1694,22 @@ def engine_info(args: list[Any], log_text: str = "", note: str = "") -> dict[str
     items = [str(a) for a in args]
     asked_dflash2 = any(items[i] == "--draft" and i + 1 < len(items) and items[i + 1] == "dflash2" for i in range(len(items)))
     fell_back = fallback_note(log_text) if asked_dflash2 else ""
+    lower_log = log_text.lower()
+    dropped_mtp = MTP_DROPPED_MARK in lower_log
     drafter = "mtp" if "--mtp" in items else "off"
     if asked_dflash2 and not fell_back:
         drafter = "dflash2"
+    if dropped_mtp and drafter != "dflash2":
+        drafter = "off"                          # the engine's guard cleared the MTP layer: the arguments still say --mtp
     text = fell_back or (line(drafter, note) if note else "")
-    return {"drafting": drafter, "drafting_note": text}
+    if dropped_mtp and drafter == "off":
+        if "does not match this model" in lower_log:
+            text = line("off", MTP_MISMATCH)
+        elif "short of gpu memory" in lower_log:
+            text = line("off", SHORT_OF_VRAM)
+        else:
+            text = line("off")
+    facts = {"drafting": drafter, "drafting_note": text}
+    if dropped_mtp:
+        facts["drafting_dropped"] = "mtp"
+    return facts
