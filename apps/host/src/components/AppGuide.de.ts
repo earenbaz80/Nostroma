@@ -231,7 +231,7 @@ export const GUIDE_DE: GuideTranslation = {
     items: {
       'Native engine settings': {
         name: 'Native Engine-Einstellungen',
-        text: 'Die Parameter, die die Engine dieser Maschine versteht, gruppiert nach ihrer Wirkung (Antworten, GPU und Speicher, Bereitstellung, Bildlesen, Werkzeuge, Wiederherstellung). Leere Werte nutzen die Standardwerte der Engine, und die vom empfohlenen Satz abweichenden werden oben gezählt.',
+        text: 'Die Parameter, die die Engine dieser Maschine versteht, gruppiert nach ihrer Wirkung (Antworten, GPU und Speicher, Bereitstellung, Bildlesen, Werkzeuge, Wiederherstellung). Leere Werte nutzen die Standardwerte der Engine, und die vom empfohlenen Satz abweichenden werden oben gezählt. Es steht auf der Seite Modelle außerhalb des Expertenmodus: Modell abstimmen liefert einen schnellen Satz, und in diesem Panel änderst du die Parameter selbst.',
       },
       'Parameters, JSON, MCP tools': {
         name: 'Parameter, JSON, MCP-Tools',

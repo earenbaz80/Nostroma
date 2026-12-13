@@ -99,7 +99,7 @@ export const GUIDE: GuideSection[] = [
   },
   {
     id: 'engine', title: 'Engine and tuning', intro: 'The program that runs the model, and the settings it is started with.', items: [
-      { name: 'Native engine settings', text: 'The parameters this machine’s engine understands, grouped by what they affect (Responses, GPU and memory, Serving, Image reading, Tools, Recovery). Values left blank use the engine’s own defaults, and the ones that differ from the recommended set are counted at the top.' },
+      { name: 'Native engine settings', text: 'The parameters this machine’s engine understands, grouped by what they affect (Responses, GPU and memory, Serving, Image reading, Tools, Recovery). Values left blank use the engine’s own defaults, and the ones that differ from the recommended set are counted at the top. It is on Models, outside Expert mode: Tune model gives a fast set, and this panel lets you change the parameters yourself.' },
       { name: 'Parameters, JSON, MCP tools', text: 'Three ways into the same settings: the labelled fields, the raw JSON for flags with no field, and the list of local programs and HTTP tool servers the engine may call. All three edit one configuration, so a change in one shows in the others.' },
       { name: 'Search parameters', text: 'Filters the labelled fields by name or group. It narrows what is shown, never what is saved.' },
       { name: 'Context size', text: 'How much of the conversation the model can hold at once. A larger window fits longer chats and takes more memory; a smaller one leaves memory for the model itself. The chat’s context chip reports against this number.' },

@@ -1,4 +1,4 @@
-// The 0.2.7 speed features have a switch in Expert settings (the model's "Native engine settings"). "Faster long prompts" (Qwen KVA) is OFF by default (owner
+// The 0.2.7 speed features have a switch in the model's "Native engine settings" panel on Models. "Faster long prompts" (Qwen KVA) is OFF by default (owner
 // decision, 26 October) and NOSTROMA_KVA=1 turns it on; the Radeon RX 9000 one is on by default and turning it off writes its entry.
 // Back in its default a switch removes its entries, so a default launch carries none of them. nostroma_control/speed_switches.py says the same for the
 // Terminal (tests/terminal/test_speed_switches.py).
@@ -247,7 +247,7 @@ test('through the host: a Qwen model on a PC the engine cannot speed up offers n
   } finally { await f.cleanup(); }
 });
 
-test('the Expert settings show the rows in the existing row layout with an On / Off choice (Off recommended for KVA), and the words are in all nine languages', () => {
+test('the native engine settings show the rows in the existing row layout with an On / Off choice (Off recommended for KVA), and the words are in all nine languages', () => {
   const screen = read('../src/components/NativeSettings.tsx');
   assert.match(screen, /<h3 className="h4">\{tr\("Speed"\)\}<\/h3>/);
   assert.match(screen, /<label className="native-setting-row" key=\{sw\.id\}><span><strong>\{tr\(sw\.label\)\}<\/strong><small>\{tr\(sw\.hint\)\}<\/small><\/span><Select /, 'the same row, the same Select');
