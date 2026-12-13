@@ -391,20 +391,22 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
       const groups = state.groups.filter(g => g.area === area.id);
       return <section className="settings-section" key={area.id}>
       <Collapse id={`area:${area.id}`} title={area.title} summary={`${groups.filter(g => g.enabled).length}/${groups.length}`}>
-        {groups.map(g => <Field key={g.id} label={tr(g.name)} hint={tr(g.about)}>
-          <div className="row">
-            <Help title="About these tools" name={tr(g.name)}>
-              <div className="help-copy">
-                <p>{tr("This group gives the assistant a set of related abilities in a chat. It does nothing until you turn the group on.")}</p>
-                <p><strong>{tr("What it does")}</strong><br/>{tr(g.about)}</p>
-                <p><strong>{tr("How to use it")}</strong><br/>{tr("The assistant uses it when it fits the task. Use the switch to turn it on or off.")}</p>
-                {g.asks ? <p className="xs muted">{tr("In Manual mode it asks before it changes anything.")}</p> : null}
-              </div>
-            </Help>
-            <button className="st-toggle" role="switch" aria-checked={g.enabled} aria-label={tr(g.name)} disabled={busy} onClick={() => toggle(g.id, !g.enabled)} />
-          </div>
-          {g.asks ? <div className="input-field" style={{ marginTop: 8 }}><span>{tr('Available in')}</span><Select ariaLabel={tr('Available in')} value={g.onlyIn ?? 'all'} options={[{ value: 'all', label: tr('All workspaces') }, ...workspaces.map(w => ({ value: w.id, label: w.name }))]} disabled={busy} onChange={value => void save({ onlyIn: { [g.id]: value === 'all' ? null : value } })} /></div> : null}
-        </Field>)}
+        {groups.map(g => <Fragment key={g.id}>
+          <Field label={tr(g.name)} hint={tr(g.about)}>
+            <div className="row">
+              <Help title="About these tools" name={tr(g.name)}>
+                <div className="help-copy">
+                  <p>{tr("This group gives the assistant a set of related abilities in a chat. It does nothing until you turn the group on.")}</p>
+                  <p><strong>{tr("What it does")}</strong><br/>{tr(g.about)}</p>
+                  <p><strong>{tr("How to use it")}</strong><br/>{tr("The assistant uses it when it fits the task. Use the switch to turn it on or off.")}</p>
+                  {g.asks ? <p className="xs muted">{tr("In Manual mode it asks before it changes anything.")}</p> : null}
+                </div>
+              </Help>
+              <button className="st-toggle" role="switch" aria-checked={g.enabled} aria-label={tr(g.name)} disabled={busy} onClick={() => toggle(g.id, !g.enabled)} />
+            </div>
+          </Field>
+          {g.asks ? <div className="input-field settings-tools__scope"><span>{tr('Available in')}</span><Select ariaLabel={tr('Available in')} value={g.onlyIn ?? 'all'} options={[{ value: 'all', label: tr('All workspaces') }, ...workspaces.map(w => ({ value: w.id, label: w.name }))]} disabled={busy} onChange={value => void save({ onlyIn: { [g.id]: value === 'all' ? null : value } })} /></div> : null}
+        </Fragment>)}
       </Collapse>
     </section>;
     })}

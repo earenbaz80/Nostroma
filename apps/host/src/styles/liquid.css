@@ -1142,6 +1142,38 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   font-size: var(--ns-fs-lg);
 }
 
+/* A tool group's "Available in" scope sat inside the field's 260px control,
+   beside the help and switch, so its select had 156px even in a full-width
+   window and "Todos los espacios de trabajo" was cut. It is its own field row
+   now: the select gets the row's full width, capped so it stays a control and
+   not a banner. */
+.settings-tools__scope {
+  width: 100%;
+  max-width: 360px;
+  padding: 0 20px 18px;
+}
+.settings-tools__scope .select {
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .settings-tools__scope .select__trigger {
+    height: auto;
+    min-height: 44px;
+    padding-block: 10px;
+  }
+  .settings-tools__scope .select__value {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+@media (max-width: 767px) {
+  .settings-tools__scope {
+    max-width: none;
+    padding: 0 16px 16px;
+  }
+}
+
 
 /* ---------------------------------------------- 27. the deliverable card ---
    The file-type badge ("MD", "TS") was a white chip with a hairline, sitting a
