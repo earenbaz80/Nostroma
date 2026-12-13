@@ -55,11 +55,10 @@ inline int df2_lookup_skip_min(int build_default) {
     return v;
 }
 
-/// The drafts a round offered: 0 with no drafter (a --spec window may still verify filler rows), 0 for a one-row
-/// window, and 0 for a merged prompt window.  `proposed`: this round had a drafter proposal (MTP, suffix lookup or
-/// chain), even if it ends up empty; `rows`: the verified window, whose first row is always the real token.
+/// The drafts a round offered: 0 when no drafter proposed that round or the window is a prompt merge; otherwise
+/// every row after the first is a draft.  `rows` is the verified window, whose first row is always the real token.
 inline int draft_rows_offered(bool merged, bool proposed, int rows) {
-    return (!merged && proposed && rows > 1) ? rows - 1 : 0;
+    return !merged && proposed ? rows - 1 : 0;
 }
 
 inline int choose_window(const WindowRuleIn& in) {
