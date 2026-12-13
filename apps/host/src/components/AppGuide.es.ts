@@ -178,6 +178,18 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'En vivo',
         text: 'La página o sitio que construye la conversación, servida desde la carpeta del proyecto. Recargar la vuelve a dibujar, y Seguir proyecto la mantiene en el archivo que estás editando.',
       },
+      Run: {
+        name: 'Ejecutar',
+        text: 'El muestreo con el que responde el modelo: Temperatura, Top-p y Máximo de tokens de salida. Guardar los escribe en el motor y la próxima petición los usa; Restablecer devuelve los recomendados.',
+      },
+      'Project bar': {
+        name: 'Barra del proyecto',
+        text: 'La fila sobre la vista previa: recarga la página, muestra u oculta su código, exporta todo el proyecto como un archivo ZIP y publica el proyecto en GitHub. Publicar crea el repositorio y sube la carpeta.',
+      },
+      'Preview size': {
+        name: 'Tamaño de la vista previa',
+        text: 'Escritorio, tableta o teléfono. La página se maqueta con el ancho de ese dispositivo y se reduce para caber en el panel, así se ve entera.',
+      },
       Terminal: {
         name: 'Terminal',
         text: 'Un shell que arranca en la carpeta del proyecto. Los comandos se ejecutan allí, en el espacio de trabajo, no en la carpeta de la app, para que la salida de compilación y los registros se queden con el proyecto.',
