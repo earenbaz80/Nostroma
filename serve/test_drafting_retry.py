@@ -1,5 +1,7 @@
 """GUI-FB3 item 2(b): an Auto start that picked DFlash2 and ended before the engine was ready is started once more with the MTP, in one quiet line. A start the person
 named DFlash2 for fails with the engine's own reason. A real process and a real pipe (a fake engine program), like serve/test_fatal_recovery.py."""
+import contextlib
+import io
 import os
 import sys
 import tempfile
@@ -116,6 +118,15 @@ class AutoRetriesWithTheMtp(unittest.TestCase):
         self.assertEqual(engine.info["drafting"], "off")
         self.assertEqual(engine.info["drafting_dropped"], "mtp")
         self.assertEqual(engine.info["drafting_note"], "Drafting: off (the cards were short of memory)")
+
+    def test_a_guard_dropped_mtp_prints_the_serving_line(self):
+        """The server says once at start that it serves without the drafter."""
+        args = ["--pack", "/d/packs/g", "--starts", str(self.starts), "--drop-mtp", "--mtp", "/d/mtp/rt", "--spec", "4"]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            engine = NostromaEngine(str(self.script), args, log=self.log)
+        self.addCleanup(engine.close)
+        self.assertIn("[nostroma] Drafting: off (the MTP draft layer does not match this model)", out.getvalue())
 
     def test_an_mtp_layer_the_engine_refuses_is_retried_without_a_drafter(self):
         """The installed engine (0.1.62) ends on its own `mtp:` error before the guard exists: detect that existing phrase and serve without it."""
