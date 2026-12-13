@@ -1329,6 +1329,8 @@ class NostromaEngine:
             self.info.update(drafting.engine_info(args, start_log_text(log, log_start), drafting.take_note()))
         except Exception:                               # noqa: BLE001 - a note must never stop a start
             pass
+        if self.info.get("drafting_dropped") and self.info.get("drafting") == "off":
+            print(f"[nostroma] {self.info.get('drafting_note')}", flush=True)
         self.ended = False                              # READY: alive from here (restart() set it True, #344)
         # the engine's stdout on a thread, so a request can wait with a timeout (heartbeats, cancel checks)
         self.gen = self.__dict__.get("gen", 0) + 1      # which engine process this is (a request notes its own); first, so
@@ -5933,6 +5935,8 @@ class Service:
             "structured_output": {"formats": ["json_object", "json_schema"], "method": "prompt_and_validate",
                                   "constrained_decoding": False, "stream_buffered": True},
             "engine": (getattr(self.engine, "info", {}) or {}).get("version"),
+            "drafting": {"mode": (getattr(self.engine, "info", {}) or {}).get("drafting"),
+                         "note": (getattr(self.engine, "info", {}) or {}).get("drafting_note")},
             "started": int(self.started_at), "uptime_s": int(time.time() - self.started_at),
             "cache_max_tokens": ctx,
             "context": {"native": ctx, "max_positions": ctx},
@@ -8255,7 +8259,9 @@ def make_handler(svc: Service):
                 if self._authorized():
                     loaded = svc.loaded()
                     model = {"id": svc.model, "object": "model", "status": {"value": "loaded"},
-                             "meta": {"n_ctx": svc.reported_ctx()},
+                             "meta": {"n_ctx": svc.reported_ctx(),
+                                      "drafting": (getattr(svc.engine, "info", {}) or {}).get("drafting"),
+                                      "drafting_note": (getattr(svc.engine, "info", {}) or {}).get("drafting_note")},
                              "architecture": {"input_modalities": ["text", "image"] if svc.vision is not None else ["text"],
                                               "output_modalities": ["text"]}}
                     if not loaded and (svc.idle_unload_s or getattr(svc.engine, "unloaded", False)):

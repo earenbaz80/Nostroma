@@ -28,6 +28,12 @@ if '--die-always' in args:
     sys.stderr.write('nostroma generate: something else is wrong\n')
     sys.stderr.flush()
     raise SystemExit(2)
+if '--drop-mtp' in args:
+    sys.stderr.write('nostroma generate: mtp: this draft layer does not match this model (wrong head). This start runs without the draft layer.\n')
+    sys.stderr.flush()
+if '--drop-mtp-vram' in args:
+    sys.stderr.write('nostroma generate: short of GPU memory: 0.5 GiB is free: this start runs without the draft layer (decode is slower)\n')
+    sys.stderr.flush()
 print('READY 4096 stop', flush=True)
 for line in sys.stdin:
     if line.startswith('QUIT'):
@@ -97,6 +103,25 @@ class AutoRetriesWithTheMtp(unittest.TestCase):
         self.addCleanup(engine.close)
         self.assertEqual(len(self.started()), 1)
         self.assertEqual(engine.info.get("drafting_note", ""), "")
+
+    def test_a_short_of_vram_mtp_drop_is_reported_as_serving_without_a_drafter(self):
+        """The short-of-VRAM walk prints the same sentence in lowercase: the server still reports off."""
+        args = ["--pack", "/d/packs/g", "--starts", str(self.starts), "--drop-mtp-vram", "--mtp", "/d/mtp/rt", "--spec", "4"]
+        engine = NostromaEngine(str(self.script), args, log=self.log)
+        self.addCleanup(engine.close)
+        self.assertEqual(engine.info["drafting"], "off")
+        self.assertEqual(engine.info["drafting_dropped"], "mtp")
+        self.assertEqual(engine.info["drafting_note"], "Drafting: off (the cards were short of memory)")
+
+    def test_a_guard_dropped_mtp_is_reported_as_serving_without_a_drafter(self):
+        """The engine's guard cleared --mtp and still serves: the server reports off, not the MTP the arguments name."""
+        args = ["--pack", "/d/packs/g", "--starts", str(self.starts), "--drop-mtp", "--mtp", "/d/mtp/rt", "--spec", "4"]
+        engine = NostromaEngine(str(self.script), args, log=self.log)
+        self.addCleanup(engine.close)
+        self.assertTrue(engine.alive())
+        self.assertEqual(engine.info["drafting"], "off")
+        self.assertEqual(engine.info["drafting_dropped"], "mtp")
+        self.assertEqual(engine.info["drafting_note"], "Drafting: off (the MTP draft layer does not match this model)")
 
     def test_a_start_that_ran_out_of_memory_is_repeated_with_no_drafter_never_with_the_mtp(self):
         """2 small cards on a layer split: the engine says a card has no room.  The old retry swapped DFlash2 for the MTP, which takes MORE memory from a card that is short."""

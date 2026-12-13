@@ -3968,6 +3968,16 @@ class UsageAndStatus(unittest.TestCase):
         self.assertEqual(s["last_timings"]["cache_n"], ClockedEngine.REUSED)
         self.assertIn("at", s["last_timings"])
 
+    def test_v1_status_says_which_drafter_serves(self):
+        """A guard-dropped MTP is served without a drafter, and the status says so."""
+        self.engine.info = {"drafting": "off", "drafting_dropped": "mtp",
+                            "drafting_note": "Drafting: off (the MTP draft layer does not match this model)"}
+        try:
+            self.assertEqual(self.svc.v1_status()["drafting"],
+                             {"mode": "off", "note": "Drafting: off (the MTP draft layer does not match this model)"})
+        finally:
+            self.engine.info = {}
+
     def test_no_clock(self):
         """An engine without a clock (MockEngine): no timings, nothing cached."""
         tok = ByteTokenizer()
