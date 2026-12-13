@@ -4,10 +4,10 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { createControl } from '../server/control-runtime.mjs';
-import { waitFor, waitForHost } from './helpers/host-ready.mjs';
+import { waitFor } from './helpers/host-ready.mjs';
+import { freePort, startOwnHost } from './helpers/own-host.mjs';
 
 /**
  * The host's side of "closing always ends what this app started":
@@ -18,7 +18,6 @@ import { waitFor, waitForHost } from './helpers/host-ready.mjs';
  */
 const root = fileURLToPath(new URL('..', import.meta.url));
 const delay = ms => new Promise(r => setTimeout(r, ms));
-async function freePort() { const s = createServer(); await new Promise(r => s.listen(0, '127.0.0.1', r)); const p = s.address().port; await new Promise(r => s.close(r)); return p; }
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
 test('start asks Control to end the engine with this host; cleanup asks it to end what a lost owner left', async () => {
@@ -42,18 +41,29 @@ test('start asks Control to end the engine with this host; cleanup asks it to en
 /** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
 const removeScratch = dir => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => { /* left to the OS */ });
 
+/** The secret is how a host proves it is this test's, not another file's on the same port. */
+const secret = 'a'.repeat(64);
+const asThisHost = async base => (await fetch(`${base}/api/control/ui`, {
+  method: 'POST', headers: { 'x-nostroma-shutdown': secret, 'content-type': 'application/json' }, body: '{}',
+})).status === 200;
+
 async function startHost(extraEnv = {}, spawnOptions = {}) {
-  const home = await mkdtemp(join(tmpdir(), 'nostroma-host-life-'));
-  const port = await freePort();
-  const base = `http://127.0.0.1:${port}`;
-  const host = spawn(process.execPath, ['server/index.mjs'], {
-    cwd: root, stdio: 'ignore', ...spawnOptions,
-    env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_MODELS_DIR: join(home, 'models'), NOSTROMA_PORT: String(port), NOSTROMA_SHARE_PORT: String(await freePort()), NOSTROMA_TUNNEL_PORT: String(await freePort()), NOSTROMA_REAL_ENGINE: '1', ...extraEnv },
+  const started = await startOwnHost({
+    root,
+    prepare: async () => {
+      const home = await mkdtemp(join(tmpdir(), 'nostroma-host-life-'));
+      const port = await freePort();
+      return {
+        home, port, spawnOptions,
+        cleanup: () => removeScratch(home),
+        env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_MODELS_DIR: join(home, 'models'), NOSTROMA_PORT: String(port), NOSTROMA_SHARE_PORT: String(await freePort()), NOSTROMA_TUNNEL_PORT: String(await freePort()), NOSTROMA_REAL_ENGINE: '1', NOSTROMA_SHUTDOWN_TOKEN: secret, ...extraEnv },
+      };
+    },
+    identify: asThisHost,
   });
-  await waitForHost({ probe: async () => (await fetch(`${base}/api/health`)).ok, child: host, log: null, intervalMs: 100, what: `${base}/api/health` });
   // The host goes first and the scratch folder after it, whatever order the hooks were registered in: a file still
   // locked on Windows must not throw here and leave the host holding the whole test file open.
-  return { host, port, home, done: async () => { if (host.exitCode === null && host.signalCode === null) { host.kill('SIGKILL'); await new Promise(r => host.once('exit', r)); } await removeScratch(home); } };
+  return { host: started.host, port: started.port, home: started.home, done: () => started.stop() };
 }
 
 test('SIGTERM and SIGHUP end the host through the clean shutdown (exit 0)', { skip: process.platform === 'win32' && 'Windows has no SIGTERM/SIGHUP to send' }, async t => {
@@ -142,9 +152,9 @@ test('a restart inside the app hands the successor the app\u2019s pid, and it st
   assert.equal(asked.status, 202, 'the host takes the request');
 
   await waitFor({
-    probe: () => ({ pid: said(/^pid (\d+)$/), gone: !alive(first) }),
-    done: seen => seen.gone && seen.pid !== null,
-    what: `the host ${first} to end`, timeoutMs: 20000,
+    probe: () => ({ pid: said(/^pid (\d+)$/), exit: said(/^exit (\d+)$/), gone: !alive(first) }),
+    done: seen => seen.gone && seen.pid !== null && seen.exit !== null,
+    what: `the host ${first} to end with its exit line and the app to start its successor`, timeoutMs: 20000,
   });
   assert.equal(said(/^exit (\d+)$/), 75, 'the app reads it as a restart and starts it again');
 
