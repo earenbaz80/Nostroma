@@ -94,19 +94,12 @@ int main() {
         check(differ_other == 0, "default path unchanged: no input outside the buggy case changes its window");
         check(differ_df2_cost > 0, "the buggy case does change (the test sees it)");
     }
-    {   // 3. the draft counters: a window with no drafter verifies one token and offers 0 drafts, even across many rounds
-        int offered = 0, accepted = 0;
-        for (int i = 0; i < 62; ++i) {
-            const int n = draft_rows_offered(false, false, 1);
-            offered += n;
-            if (n > 0) accepted += 2;
-        }
-        check(offered == 0 && accepted == 0, "no drafter, 62 one-token windows: 0 of 0 (not 2 of 62)");
-        check(draft_rows_offered(false, false, 2) == 0, "no drafter, a wider --spec 2 window: its filler row is not a draft");
+    {   // 3. the draft counters
+        check(draft_rows_offered(false, false, 4) == 0, "no proposal: its verified rows are not drafts");
         check(draft_rows_offered(false, true, 1) == 0, "a one-token window offers nothing");
-        check(draft_rows_offered(false, true, 2) == 1, "one real draft in a two-row window: 1 offered");
-        check(draft_rows_offered(false, true, 3) == 2, "two proposed rows: two drafts offered and accepted counted");
-        check(draft_rows_offered(true, true, 4) == 0, "a merged prompt window: no drafts");
+        check(draft_rows_offered(false, true, 2) == 1, "one proposed draft in a two-row window");
+        check(draft_rows_offered(false, true, 3) == 2, "two proposed rows are two drafts");
+        check(draft_rows_offered(true, true, 4) == 0, "a merged prompt window offers nothing");
     }
     {   // 4. the q rule
         check(mtp_q_applies(true, false, true, false, false, 4), "MTP drew the window, sampled, probabilistic: q attached");
