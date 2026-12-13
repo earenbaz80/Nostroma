@@ -163,6 +163,16 @@ std::vector<uint8_t> q8_0_of_bf16(const uint16_t* x, uint64_t n) {
     for (auto& th : pool) th.join();
     return out;
 }
+// Qwen4's GDN mixer stores qkv and gate in one Q8_0 matrix: blk.N.attn_qkv_gate.weight is [N, C+Z], and the
+// canonical layout wants attn_qkv [N, C] and attn_gate [N, Z].  ne0 (N) is the contiguous dimension, so each
+// part is a contiguous range of the GGUF rows: no repacking, the native kernels read both directly.
+bool fused_qkv_gate(const nostroma::TensorInfo& tensor) {
+    return tensor.type == 8 && tensor.shape.size() == 2 && tensor.name.ends_with(".attn_qkv_gate.weight");
+}
+std::string fused_part_name(const std::string& fused, const char* part) {
+    static const std::string tail = "attn_qkv_gate.weight";
+    return fused.substr(0, fused.size() - tail.size()) + part;
+}
 bool eligible(const nostroma::TensorInfo& tensor, bool include_ple_key) {
     const auto& name = tensor.name;
     if (name.rfind("blk.", 0) != 0) return false;
@@ -201,10 +211,15 @@ bool NativeDense::served_names(const std::vector<std::string>& shards, bool incl
     try {
         for (const auto& path : shards) {
             nostroma::GgufFile gguf(path);
-            for (const auto& tensor : gguf.tensors())
-                if (eligible(tensor, include_ple_key) && nostroma::kernels::native_mmvq_supported(tensor.type) &&
-                    tensor.shape.size() == 2)
+            for (const auto& tensor : gguf.tensors()) {
+                if (fused_qkv_gate(tensor)) {
+                    out.insert(fused_part_name(tensor.name, "attn_qkv.weight"));
+                    out.insert(fused_part_name(tensor.name, "attn_gate.weight"));
+                } else if (eligible(tensor, include_ple_key) && nostroma::kernels::native_mmvq_supported(tensor.type) &&
+                           tensor.shape.size() == 2) {
                     out.insert(tensor.name);
+                }
+            }
         }
         return true;
     } catch (const std::exception& error) {
@@ -243,6 +258,19 @@ bool NativeDense::weight_bytes_for(const std::vector<std::string>& shards, Weigh
                             tensor.shape[0] == (uint64_t) found->second.ne0 && tensor.shape[1] == (uint64_t) found->second.ne1)
                             total += alloc_bytes((uint64_t) found->second.ne0 / 32 * 34 * (uint64_t) found->second.ne1);
                     }
+                }
+                if (fused_qkv_gate(tensor)) {
+                    if (!in_stage(tensor.name)) continue;
+                    const std::string qn = fused_part_name(tensor.name, "attn_qkv.weight");
+                    const std::string gn = fused_part_name(tensor.name, "attn_gate.weight");
+                    const auto q = table.table_.find(qn), g = table.table_.find(gn);
+                    if (q == table.table_.end() || g == table.table_.end()) {
+                        err = "native dense: " + tensor.name + " has no canonical attn_qkv / attn_gate rows";
+                        return false;
+                    }
+                    for (const auto* r : {&q->second, &g->second})
+                        total += alloc_bytes((uint64_t) r->ne0 / 32 * 34 * (uint64_t) r->ne1);
+                    continue;
                 }
                 if (!eligible(tensor, include_ple_key)) continue;
                 if (tensor.name.rfind("blk.", 0) == 0 && tensor.name.find("ple") == std::string::npos) {   // `load` takes the PLE key on every stage
@@ -412,6 +440,51 @@ bool NativeDense::load(const std::vector<std::string>& shards, WeightTable& tabl
                     nostroma::platform::advise_willneed(gguf.tensor_data(tensor), bytes);
             }
             for (const auto& tensor : gguf.tensors()) {
+                if (fused_qkv_gate(tensor)) {
+                    if (outside(tensor.name) || !in_range(tensor.name)) continue;
+                    const std::string qn = fused_part_name(tensor.name, "attn_qkv.weight");
+                    const std::string gn = fused_part_name(tensor.name, "attn_gate.weight");
+                    auto q = table.table_.find(qn), g = table.table_.find(gn);
+                    if (q == table.table_.end() || g == table.table_.end()) {
+                        err = "native dense: " + tensor.name + " has no canonical attn_qkv / attn_gate rows";
+                        return false;
+                    }
+                    auto& qr = q->second;
+                    auto& gr = g->second;
+                    if (qr.native_data || gr.native_data) { err = "native dense: override already attached"; return false; }
+                    if (qr.ne0 <= 0 || qr.ne0 != gr.ne0 || qr.ne0 % 32 != 0 || qr.ne1 <= 0 || gr.ne1 <= 0 ||
+                        tensor.shape[0] != (uint64_t) qr.ne0 ||
+                        tensor.shape[1] != (uint64_t) (qr.ne1 + gr.ne1)) {
+                        err = "native dense: incompatible fused matrix " + tensor.name; return false;
+                    }
+                    if (!seen.insert(qn).second || !seen.insert(gn).second) {
+                        err = "native dense: duplicate tensor " + qn; return false;
+                    }
+                    const uint64_t row_bytes = (uint64_t) qr.ne0 / 32 * 34;
+                    const uint8_t* base = (const uint8_t*) gguf.tensor_data(tensor);
+                    const int64_t layer = layer_of(tensor.name);
+                    for (auto* item : {&qr, &gr}) {
+                        const uint64_t bytes = row_bytes * (uint64_t) item->ne1;
+                        void* allocation = nullptr;
+                        auto status = cudaMalloc(&allocation, bytes);
+                        DevicePtr data(allocation);
+                        if (status == cudaSuccess)
+                            status = cudaMemcpy(data.get(), base + (uint64_t) (item == &gr ? qr.ne1 : 0) * row_bytes, bytes,
+                                                cudaMemcpyHostToDevice);
+                        if (status != cudaSuccess) {
+                            err = "native dense upload " + tensor.name + ": " + cudaGetErrorString(status); return false;
+                        }
+                        max_in = (std::max)(max_in, (int) item->ne0);
+                        total += bytes;
+                        allocated += alloc_bytes(bytes);
+                        if (layer >= 0) {
+                            if (per_layer.size() <= (size_t) layer) per_layer.resize((size_t) layer + 1, 0);
+                            per_layer[(size_t) layer] += bytes;
+                        }
+                        pending.push_back(Pending{item, (int) tensor.type, bytes, std::move(data), DevicePtr()});
+                    }
+                    continue;
+                }
                 if (!eligible(tensor, include_ple_key) || outside(tensor.name)) continue;
                 if (!in_range(tensor.name) && tensor.name.find("ple") == std::string::npos) continue;
                 if (!seen.insert(tensor.name).second) {
