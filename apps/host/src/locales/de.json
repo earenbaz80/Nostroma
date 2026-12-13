@@ -3865,6 +3865,8 @@
   "s9537": "Erzeugte Tokens",
   "s9538": "Cache",
   "s9539": "Backend",
+  "s9540": "Darstellung: Zurücksetzen",
+  "s9541": "„Standardwerte zurücksetzen“ in einem Abschnitt setzt die Felder dieses Abschnitts auf ihre Werte ab Werk zurück. „Alle Einstellungen zurücksetzen“ macht dasselbe für Darstellung, Lesen und Fokus sowie Allgemein; die Bestätigung nennt, was unverändert bleibt: Chats, Modelle und API-Schlüssel bleiben erhalten.",
   "s9542": "GitHub verbinden",
   "s9543": "Warten auf GitHub…",
   "s9544": "Erneut verbinden",
