@@ -27,6 +27,13 @@ async function freePort() {
   return port;
 }
 
+/* The boot window covers the whole app until the host answers, and the first-run
+   tour opens over the chat by itself. Neither is the subject of this test: wait
+   for the first to leave, and mark the second as seen before the page loads. */
+async function booted(page) {
+  await page.locator('.boot').waitFor({ state: 'detached', timeout: 60000 });
+}
+
 async function waitFor(check, ms = 30000) {
   const until = Date.now() + ms;
   while (Date.now() < until) {
@@ -87,7 +94,9 @@ test('a reload with Settings on App guide reopens it with the same folded sectio
        a new window does, and each keeps its own session memory. */
     const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
     const page = await context.newPage();
+    await page.addInitScript(() => { localStorage.setItem('nostroma.app-tour.v1', 'done'); });
     await page.goto(base + '/#/chat', { waitUntil: 'domcontentloaded' });
+    await booted(page);
 
     await page.getByRole('link', { name: 'Settings', exact: true }).waitFor({ timeout: 30000 });
     await page.getByRole('link', { name: 'Settings', exact: true }).click();
@@ -112,6 +121,7 @@ test('a reload with Settings on App guide reopens it with the same folded sectio
     await page.waitForTimeout(250);
     assert.equal(await page.evaluate(() => location.hash), '#/chat', 'closing Settings in this session does not reopen it at once');
     await page.reload({ waitUntil: 'domcontentloaded' });
+    await booted(page);
 
     assert.ok(await waitFor(async () => (await page.evaluate(() => location.hash)).includes('settings=1')), 'Settings reopened by itself');
     assert.ok(await waitFor(async () => await page.locator('.settingsindex__item[aria-selected="true"]').textContent() === 'App guide'), 'Settings is on App guide');
@@ -133,6 +143,7 @@ test('a reload with Settings on App guide reopens it with the same folded sectio
        keeps its own (its session memory is not the new window's). */
     const fresh = await context.newPage();
     await fresh.goto(base + '/#/chat', { waitUntil: 'domcontentloaded' });
+    await booted(fresh);
     await fresh.getByRole('link', { name: 'Settings', exact: true }).waitFor({ timeout: 30000 });
     await fresh.waitForTimeout(250);
     assert.equal(await fresh.evaluate(() => location.hash), '#/chat', 'a new window does not reopen the guide');
@@ -148,6 +159,7 @@ test('a reload with Settings on App guide reopens it with the same folded sectio
     await page.getByRole('button', { name: 'Close Settings' }).click();
     await page.waitForFunction(() => location.hash === '#/chat');
     await page.reload({ waitUntil: 'domcontentloaded' });
+    await booted(page);
     await page.getByRole('link', { name: 'Settings', exact: true }).waitFor({ timeout: 30000 });
     await page.waitForTimeout(250);
     assert.equal(await page.evaluate(() => location.hash), '#/chat', 'a reload after another panel stays closed');
