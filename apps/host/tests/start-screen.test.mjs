@@ -194,6 +194,32 @@ test('a key pressed while a dialog is open runs nothing', async () => {
   }
 });
 
+test('a dialog left in the page but closed does not take the keys', async () => {
+  const screen = await openStart();
+  const hidden = w.document.createElement('div');
+  hidden.setAttribute('role', 'dialog');
+  hidden.setAttribute('hidden', '');
+  const covered = w.document.createElement('div');
+  covered.setAttribute('role', 'dialog');
+  covered.setAttribute('aria-hidden', 'true');
+  const wrapper = w.document.createElement('div');
+  wrapper.setAttribute('hidden', '');
+  wrapper.append(covered);
+  w.document.body.append(hidden, wrapper);
+  try {
+    await press('1');
+    await press('2');
+    await press('3');
+    assert.deepEqual(screen.asked, ['ask'], 'a hidden dialog does not block the chat key');
+    assert.equal(globalThis.__pick, 1, 'nor the folder key');
+    assert.deepEqual(screen.missions, ['mission'], 'nor the mission key');
+  } finally {
+    hidden.remove();
+    wrapper.remove();
+    await screen.close();
+  }
+});
+
 test('the key listener is added once and removed when the card goes', async () => {
   listenerLog.length = 0;
   const screen = await openStart();

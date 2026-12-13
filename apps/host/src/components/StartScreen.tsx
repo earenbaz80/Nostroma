@@ -71,8 +71,8 @@ export function StartScreen({ onAsk, onMission }: { onAsk: () => void; onMission
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return;
-      /* A dialog owns the keyboard while it is open: these numbers belong to the start screen, not to a panel drawn over it. */
-      if (document.querySelector('[role="dialog"]')) return;
+      /* A dialog owns the keyboard while it is open: these numbers belong to the start screen, not to a panel drawn over it. A closed dialog can stay mounted and hidden, and that one owns nothing. */
+      if ([...document.querySelectorAll('[role="dialog"]')].some(node => !node.closest('[hidden], [aria-hidden="true"]'))) return;
       const verb = verbs.find(v => v.key === event.key);
       if (!verb) return;
       event.preventDefault();
