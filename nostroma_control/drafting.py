@@ -844,6 +844,9 @@ MTP_MISMATCH = "the MTP draft layer does not match this model"   # the engine's 
 #: The engine's line when it drops the MTP layer: the shape guard (capital T) and the short-of-VRAM walk (lowercase).
 #: The server reads it from the start's log, case-insensitively, to know what really serves.
 MTP_DROPPED_MARK = "runs without the draft layer"
+#: The engine's own refusal of a --mtp layer ("mtp: ... is missing", "mtp: ... does not match..."), before it serves.
+#: An engine older than the guard ends before READY on it; the server starts again once without the layer.
+MTP_REFUSED_MARK = "mtp:"
 #: Request slots (2 or more requests at once) with the MTP layer loaded but no ``--batch-mtp``: the slots draft nothing and only a single request drafts. This reason is the whole line after
 #: "Drafting: " (``line`` prints it as it is, not inside "MTP (...)"); ``slots_draft_nothing`` says when it is true.
 NONE_IN_SLOTS = "none in parallel slots (one token per request and step); a single request still drafts"
@@ -1686,6 +1689,13 @@ def take_note() -> str:
     global _pending_note
     note, _pending_note = _pending_note, ""
     return note
+
+
+def mtp_load_failed(log_text: str) -> bool:
+    """Did this start's engine log name a refused --mtp layer before it ended? The engine prints ``mtp: <reason>`` for a layer it
+    cannot load and ``mtp: draft layer loaded`` when it does; only the first means the start has no MTP. Read from one start's log."""
+    low = str(log_text or "").lower()
+    return MTP_REFUSED_MARK in low and "draft layer loaded" not in low
 
 
 def engine_info(args: list[Any], log_text: str = "", note: str = "") -> dict[str, str]:

@@ -28,6 +28,10 @@ if '--die-always' in args:
     sys.stderr.write('nostroma generate: something else is wrong\n')
     sys.stderr.flush()
     raise SystemExit(2)
+if '--die-mtp-load' in args:
+    sys.stderr.write('nostroma generate: mtp: fc_embedding.weight is missing (q8_0)\n')
+    sys.stderr.flush()
+    raise SystemExit(1)
 if '--drop-mtp' in args:
     sys.stderr.write('nostroma generate: mtp: this draft layer does not match this model (wrong head). This start runs without the draft layer.\n')
     sys.stderr.flush()
@@ -112,6 +116,24 @@ class AutoRetriesWithTheMtp(unittest.TestCase):
         self.assertEqual(engine.info["drafting"], "off")
         self.assertEqual(engine.info["drafting_dropped"], "mtp")
         self.assertEqual(engine.info["drafting_note"], "Drafting: off (the cards were short of memory)")
+
+    def test_an_mtp_layer_the_engine_refuses_is_retried_without_a_drafter(self):
+        """The installed engine (0.1.62) ends on its own `mtp:` error before the guard exists: detect that existing phrase and serve without it."""
+        first = ["--pack", "/d/packs/g", "--starts", str(self.starts), "--die-mtp-load", "--mtp", "/d/mtp/rt", "--spec", "4"]
+        nodraft = ["--pack", "/d/packs/g", "--starts", str(self.starts)]
+        engine = NostromaEngine(str(self.script), first, log=self.log, retry_mtp_args=nodraft)
+        self.addCleanup(engine.close)
+        self.assertTrue(engine.alive())
+        starts = self.started()
+        self.assertEqual(len(starts), 2, "one refused start, one more without the layer")
+        self.assertIn("--mtp", starts[0])
+        self.assertNotIn("--mtp", starts[1])
+        self.assertEqual(engine.spawn[1], nodraft)
+        self.assertEqual(engine.info["drafting"], "off")
+        self.assertEqual(engine.info["drafting_note"], "Drafting: off (the MTP draft layer does not match this model)")
+        text = Path(self.log).read_text(encoding="utf-8")
+        self.assertIn("starting it again without a drafter", text)
+        self.assertIn("fc_embedding.weight is missing", text, "the engine's own reason stays in the log")
 
     def test_a_guard_dropped_mtp_is_reported_as_serving_without_a_drafter(self):
         """The engine's guard cleared --mtp and still serves: the server reports off, not the MTP the arguments name."""
