@@ -426,7 +426,7 @@ export const GUIDE_FR: GuideTranslation = {
         text: "Ouvre une boîte de dialogue avec les interrupteurs Afficher Nono et Nono au repos, et toutes les expressions que Nono peut faire : repos, curieux, réflexion, attente, terminé, heureux, oups, et le halo quand il a quelque chose à dire.",
       },
       'Appearance: Reset': {
-        name: "Apparence : Réinitialiser",
+        name: "Apparence : Réinitialiser",
         text: "Réinitialiser les valeurs par défaut sous une section remet les champs de cette section à leurs valeurs d’origine. Réinitialiser tous les réglages fait de même pour Apparence, Lecture et concentration et Général ; la confirmation précise ce qu’elle laisse intact : les conversations, les modèles et les clés API restent.",
       },
       'Models provider': {
