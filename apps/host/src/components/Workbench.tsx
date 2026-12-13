@@ -1,6 +1,7 @@
-import { tr } from '../lib/i18n';
+import { localeTag, tr } from '../lib/i18n';
+import { checkWholeNumber, numberProblem } from '../lib/number-field';
 import { api, getBytes, postStream } from '../lib/client';
-import { addGithubWorkspace, addWorkspace, pickWorkspace, replaceWorkspace, setActiveWorkspace, useStore } from '../lib/store';
+import { addGithubWorkspace, addWorkspace, pickWorkspace, replaceWorkspace, saveEngine, setActiveWorkspace, useStore } from '../lib/store';
 import { openExternal } from '../lib/open-external';
 import { useNative } from '../lib/native';
 import { Brand } from './Brand';
@@ -51,11 +52,12 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'files', label: 'Files', icon: 'folder' },
 ];
 
-/* Prototype, phase 2 of the instrument shell: a Run settings pane beside the
-   conversation, the way Google AI Studio keeps its model controls on the right.
-   The tab exists only while <html data-shell="instrument-2"> is on, so the app
-   without the attribute keeps its four panes and its saved tab. */
+/* A Run settings pane beside the conversation, the way Google AI Studio keeps
+   its model controls on the right. It writes the engine's sampling values. */
 const RUN_TAB: { id: Tab; label: string; icon: IconName } = { id: 'run', label: 'Run', icon: 'sliders' };
+
+/** Every pane, in the order the rail shows them. */
+const ALL_TABS = [...TABS, RUN_TAB];
 
 const START_CODE = `<!doctype html>
 <html>
@@ -94,7 +96,7 @@ const START_CODE = `<!doctype html>
 function readSaved(): Saved {
   try {
     const value = JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}') as Saved;
-    return { open: value.open === true, tab: TABS.some(t => t.id === value.tab) ? value.tab : 'live' };
+    return { open: value.open === true, tab: ALL_TABS.some(t => t.id === value.tab) ? value.tab : 'live' };
   } catch {
     return { open: false, tab: 'live' };
   }
@@ -151,21 +153,7 @@ export function Workbench() {
   /* The page's errors nobody has looked at yet, from the Live strip. */
   const { unseen } = useLiveConsole();
   const [tab, setTab] = useState<Tab>(saved.tab ?? 'live');
-  /* The shell prototype is switched by an attribute on <html>, so the tab list
-     follows that attribute instead of a build flag. */
-  const [phase2, setPhase2] = useState(() => document.documentElement.dataset.shell === 'instrument-2');
-  useEffect(() => {
-    const root = document.documentElement;
-    const read = () => setPhase2(root.dataset.shell === 'instrument-2');
-    read();
-    const watch = new MutationObserver(read);
-    watch.observe(root, { attributes: true, attributeFilter: ['data-shell'] });
-    return () => watch.disconnect();
-  }, []);
-  const tabs = phase2 ? [...TABS, RUN_TAB] : TABS;
-  /* The tab cannot outlive the attribute: closing the prototype returns the
-     dock to Live, not to a pane that no longer exists. */
-  useEffect(() => { if (!phase2 && tab === 'run') setTab('live'); }, [phase2, tab]);
+  const tabs = ALL_TABS;
   /* null means "the width the stylesheet gives", so a window that was never
      resized keeps its responsive clamp. */
   const [width, setWidth] = useState<number | null>(() => storedColumnWidth(WORKBENCH_COLUMN));
@@ -496,7 +484,7 @@ export function Workbench() {
       <TerminalPane active={tab === 'terminal'} pending={pendingRun} onRan={() => setPendingRun(null)} />
       <BrowserPane active={tab === 'browser'} />
       <FilesPane active={tab === 'files'} pending={pendingFile} onOpened={() => setPendingFile(null)} />
-      {phase2 ? <RunPane active={tab === 'run'} /> : null}
+      <RunPane active={tab === 'run'} />
     </div>
     {/* The dock's own corner of the same assistant: its tips are about the tools
         beside it, not about a chat that may be in another tab. */}
@@ -505,9 +493,10 @@ export function Workbench() {
 }
 
 /**
- * Prototype: Google AI Studio's Run settings, beside the conversation instead
- * of in a dialog. The controls are visual only for now. They read the loaded
- * model so the pane is not a picture of nothing, and they save nothing.
+ * Google AI Studio's Run settings, beside the conversation instead of in a
+ * dialog. The controls are the engine's own sampling defaults: the same values
+ * the Response settings dialog writes, saved through the same call, so a change
+ * here reaches the next request the same way.
  */
 function RunPane({ active }: { active: boolean }) {
   /* The same name the sidebar's model chip shows: the native instance first,
@@ -515,8 +504,52 @@ function RunPane({ active }: { active: boolean }) {
   const native = useNative();
   const nativeModel = native?.instances.find(i => i.id === native.defaultId);
   const library = useStore(s => s.library);
+  const engine = useStore(s => s.engine);
   const loaded = library?.variants.find(v => v.id === library.loaded);
   const name = nativeModel?.label ?? [loaded?.family, loaded?.quant].filter(Boolean).join(' · ');
+  /* The edits that are not saved yet, and the text typed into the token field:
+     a half-typed number is kept as text so the save stays off until it is right. */
+  const [local, setLocal] = useState<Record<string, number>>({});
+  const [typedMax, setTypedMax] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const param = (id: string) => engine?.expert.find(p => p.id === id);
+  const value = (id: string) => local[id] ?? Number(param(id)?.value ?? 0);
+  /* Save stays off while every field still holds the engine's own value. */
+  const dirty = Object.entries(local).some(([id, next]) => next !== Number(param(id)?.value ?? 0));
+  const maxCheck = checkWholeNumber(typedMax ?? String(value('sample.maxTokens')), 0, 1048576);
+  const maxProblem = typedMax === null ? null : numberProblem(maxCheck, 0, 1048576, n => n.toLocaleString(localeTag()));
+
+  function edit(id: string, next: number) {
+    setSaved(false);
+    setError('');
+    setLocal(prev => ({ ...prev, [id]: next }));
+  }
+
+  function reset() {
+    setSaved(false);
+    setError('');
+    setTypedMax(null);
+    setLocal(Object.fromEntries(['sample.temp', 'sample.topP', 'sample.maxTokens'].map(id => [id, Number(param(id)?.recommended ?? 0)])));
+  }
+
+  async function save() {
+    if (!dirty || pending || maxProblem) return;
+    setPending(true);
+    setError('');
+    try {
+      await saveEngine({ expert: Object.entries(local).map(([id, value]) => ({ id, value })) }, true);
+      setLocal({});
+      setTypedMax(null);
+      setSaved(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setPending(false);
+    }
+  }
+
   return <Pane id="run" active={active}>
     <div className="workbench__bar">
       <span className="workbench__file"><Icon name="sliders" size={14} /><span className="workbench__file-text">{tr('Run settings')}</span></span>
@@ -526,29 +559,46 @@ function RunPane({ active }: { active: boolean }) {
         <span>{tr('Model')}</span>
         <input className="st-input" value={name || tr('No model loaded')} readOnly />
       </label>
-      <label className="input-field">
-        <span>{tr('System instructions')}</span>
-        <textarea className="st-input workbench__settings-text" rows={3} placeholder={tr('Optional tone and style rules for the model')} />
-      </label>
       <div className="sampling-field">
-        <div className="row row--between"><label className="strong" htmlFor="run-temp">{tr('Temperature')}</label><output htmlFor="run-temp">0.70</output></div>
-        <input id="run-temp" type="range" className="st-slider" min={0} max={2} step={0.05} defaultValue={0.7} />
+        <div className="row row--between"><label className="strong" htmlFor="run-temp">{tr('Temperature')}</label><output htmlFor="run-temp">{value('sample.temp').toFixed(2)}</output></div>
+        <input id="run-temp" type="range" className="st-slider" min={0} max={2} step={0.05} value={value('sample.temp')} disabled={pending || !engine} onChange={event => edit('sample.temp', Number(event.target.value))} />
         <p className="small muted">{tr('Lower is focused; higher is more varied.')}</p>
       </div>
       <div className="sampling-field">
-        <div className="row row--between"><label className="strong" htmlFor="run-topp">{tr('Top-p')}</label><output htmlFor="run-topp">0.90</output></div>
-        <input id="run-topp" type="range" className="st-slider" min={0} max={1} step={0.01} defaultValue={0.9} />
+        <div className="row row--between"><label className="strong" htmlFor="run-topp">{tr('Top-p')}</label><output htmlFor="run-topp">{value('sample.topP').toFixed(2)}</output></div>
+        <input id="run-topp" type="range" className="st-slider" min={0} max={1} step={0.01} value={value('sample.topP')} disabled={pending || !engine} onChange={event => edit('sample.topP', Number(event.target.value))} />
         <p className="small muted">{tr('Limits sampling to the most likely vocabulary.')}</p>
       </div>
       <label className="input-field">
         <span>{tr('Max output tokens')}</span>
-        <input className="st-input" type="number" min={0} placeholder={tr('0 uses the engine default')} />
+        <input
+          className="st-input"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={1048576}
+          step={1}
+          disabled={pending || !engine}
+          value={typedMax ?? String(value('sample.maxTokens'))}
+          aria-invalid={maxProblem ? true : undefined}
+          aria-describedby="run-max-note"
+          onChange={event => {
+            const text = event.target.value;
+            setTypedMax(text);
+            setSaved(false);
+            setError('');
+            const check = checkWholeNumber(text, 0, 1048576);
+            if (check.ok) setLocal(prev => ({ ...prev, 'sample.maxTokens': check.value }));
+          }}
+        />
+        <small id="run-max-note" className={maxProblem ? 'field-problem' : 'muted'} role={maxProblem ? 'alert' : undefined}>{maxProblem ? tr(maxProblem.text, maxProblem.args) : tr('0 uses the engine default.')}</small>
       </label>
-      <label className="input-field">
-        <span>{tr('Stop sequences')}</span>
-        <input className="st-input" placeholder={tr('One per line')} />
-      </label>
-      <p className="small muted">{tr('Prototype: these controls do not save yet.')}</p>
+      <div className="row row--between">
+        <Btn disabled={pending || !engine} onClick={reset}>{tr('Reset defaults')}</Btn>
+        <Btn variant="primary" disabled={pending || !engine || !dirty || !!maxProblem} onClick={() => void save()}>{tr(pending ? 'Saving…' : 'Save')}</Btn>
+      </div>
+      {saved ? <p className="small muted" role="status">{tr('Saved. The change reaches the next request.')}</p> : null}
+      {error ? <p className="small inline-error" role="alert">{error}</p> : null}
     </div>
   </Pane>;
 }

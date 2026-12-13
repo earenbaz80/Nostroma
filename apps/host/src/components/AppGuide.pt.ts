@@ -178,6 +178,18 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Ao vivo',
         text: 'A página ou site que a conversa está construindo, servida da pasta do projeto. Recarregar a redesenha, e Seguir projeto a mantém no arquivo que você está editando.',
       },
+      Run: {
+        name: 'Executar',
+        text: 'A amostragem com que o modelo responde: temperatura, top-p e máximo de tokens de saída. Guardar escreve-os no motor e o pedido seguinte usa-os; Restaurar predefinições devolve os valores recomendados.',
+      },
+      'Project bar': {
+        name: 'Barra do projeto',
+        text: 'A linha acima da pré-visualização: recarrega a página, mostra ou oculta o código, exporta todo o projeto como ficheiro ZIP e publica o projeto no GitHub. Publicar cria o repositório e envia a pasta.',
+      },
+      'Preview size': {
+        name: 'Tamanho da pré-visualização',
+        text: 'Computador, tablet ou telefone. A página é composta com a largura desse dispositivo e reduzida para caber no painel, por isso vê-se inteira.',
+      },
       Terminal: {
         name: 'Terminal',
         text: 'Um shell que começa na pasta do projeto. Os comandos rodam ali, no espaço de trabalho, não na pasta do aplicativo, então a saída de compilação e os logs ficam com o projeto.',

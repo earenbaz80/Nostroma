@@ -1,69 +1,63 @@
 /* ============================================================================
-   Instrument shell — phase 1 and phase 2 prototypes
+   Instrument shell
    ----------------------------------------------------------------------------
-   CSS only, and only while <html data-shell> starts with "instrument":
+   The app's shell. These rules used to wait behind <html data-shell> while the
+   shape was a prototype; they are the shell now, so they apply to every page.
+   No component, route, store, shortcut or dock behaviour changes: the shell
+   keeps the same DOM, the same resizable columns and the same open/close
+   events.
 
-     data-shell="instrument"       phase 1: the broken top line, the numbered
-                                   sidebar, the paper gutter, the dock's spine;
-     data-shell="instrument-2"     phase 2: all of phase 1, plus the Workbench
-                                   with a vertical tab rail and no duplicated
-                                   header.
-
-   Without the attribute every rule below is inert. No component, route, store,
-   shortcut or dock behaviour changes: the shell keeps the same DOM, the same
-   resizable columns and the same open/close events.
-
-   Phase 1:
+   The top line and the sidebar:
    · the shared 64px top line is broken into 48 / 44 / 44px surfaces;
    · the sidebar starts at 248px (rail 56px), content at 1080px;
    · the sidebar gets a numbered index gutter;
    · the Workbench gets its own narrow spine and a smaller head;
    · the content gets a paper gutter on wide windows.
 
-   Phase 2:
-   · the Workbench stays the right-hand column, where it is today;
+   The Workbench:
+   · the dock stays the right-hand column, where it is;
    · its tabs leave the row under the head and become a vertical rail on the
      dock's left edge, so the panel keeps its width and its drag edge;
    · the dock's head is a 36px line with the page's errors and the close, and
      no title or mark: the conversation's bar is the only titled header left.
    ========================================================================== */
 
-html[data-shell^='instrument'] {
+:root {
   --ns-nav-w: 248px;
   --ns-nav-w-rail: 56px;
   --ns-content-max: 1080px;
 }
 
 /* ------------------------------------------------------------- the sidebar */
-html[data-shell^='instrument'] .nav__top {
+:root .nav__top {
   height: 48px;
   min-height: 48px;
   padding-left: 16px;
   border-bottom-color: transparent;
 }
 
-html[data-shell^='instrument'] .nav__brand {
+:root .nav__brand {
   min-height: 40px;
 }
 
-html[data-shell^='instrument'] .nav__scroll {
+:root .nav__scroll {
   padding-top: 8px;
 }
 
 /* The index mark: each group gets 01, 02, … in the sidebar's own margin.
    It is a pseudo-element, so no label or row is added to the DOM. */
-html[data-shell^='instrument'] .nav__scroll {
+:root .nav__scroll {
   counter-reset: shell-section;
 }
 
-html[data-shell^='instrument'] .navgroup__label {
+:root .navgroup__label {
   counter-increment: shell-section;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-html[data-shell^='instrument'] .navgroup__label::before {
+:root .navgroup__label::before {
   content: counter(shell-section, decimal-leading-zero);
   flex: none;
   width: 18px;
@@ -77,14 +71,14 @@ html[data-shell^='instrument'] .navgroup__label::before {
 /* ---------------------------------------------------------- the main head */
 /* The chat screen's own bar, and the one the other screens draw. Both were
    var(--ns-header-h); the instrument gives the conversation column 44px. */
-html[data-shell^='instrument'] .chat-toolbar {
+:root .chat-toolbar {
   height: 44px;
   min-height: 44px;
 }
 
 /* annotation-fixes.css fixes the old 64px bar with a plain class selector;
    the attribute in front of .main__head is what makes this a scoped override. */
-html[data-shell^='instrument'] .main__head {
+:root .main__head {
   height: auto;
   min-height: 44px;
   padding-block: 8px;
@@ -95,11 +89,11 @@ html[data-shell^='instrument'] .main__head {
   mask-image: none;
 }
 
-html[data-shell^='instrument'] .main__head .main__title {
+:root .main__head .main__title {
   font-size: 20px;
 }
 
-html[data-shell^='instrument'] .main__head .main__sub {
+:root .main__head .main__sub {
   margin-top: 0;
 }
 
@@ -107,7 +101,7 @@ html[data-shell^='instrument'] .main__head .main__sub {
    so the box reads as a plate. The border is not the element's own: it is drawn
    in two clipped layers, the line colour outside and the surface inside, so it
    turns along the diagonal instead of stopping where the cut begins. */
-html[data-shell^='instrument'] .composer .st-composer {
+:root .composer .st-composer {
   --cut: 16px;
   --cut-line: 1.5px;
   position: relative;
@@ -116,7 +110,7 @@ html[data-shell^='instrument'] .composer .st-composer {
 }
 
 /* The plate in the line colour. The box's own clip cuts it to the outline. */
-html[data-shell^='instrument'] .composer .st-composer::before {
+:root .composer .st-composer::before {
   content: '';
   position: absolute;
   inset: calc(-1 * var(--cut-line));
@@ -127,7 +121,7 @@ html[data-shell^='instrument'] .composer .st-composer::before {
 
 /* The surface, one border inside the plate: what stays between the two is the
    line, diagonals included. */
-html[data-shell^='instrument'] .composer .st-composer::after {
+:root .composer .st-composer::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -144,19 +138,19 @@ html[data-shell^='instrument'] .composer .st-composer::after {
   );
 }
 
-html[data-shell^='instrument'] .composer .st-composer > * {
+:root .composer .st-composer > * {
   position: relative;
   z-index: 1;
 }
 
-html[data-shell^='instrument'] .composer .st-composer:focus-within::before {
+:root .composer .st-composer:focus-within::before {
   background: var(--ns-focus);
 }
 
 /* A paper margin on wide screens. At 1024px the conversation already shares
    the window with both docks; the gutter waits until there is room. */
 @media (min-width: 1280px) {
-  html[data-shell^='instrument'] .wrap {
+  :root .wrap {
     padding-left: 88px;
     padding-right: 40px;
   }
@@ -166,12 +160,12 @@ html[data-shell^='instrument'] .composer .st-composer:focus-within::before {
 /* Phase 1: the dock remains the grid's third column. Only its head and edge
    change; its tabs, drag handle, state and open/close behaviour stay. */
 @media (min-width: 1024px) {
-  html[data-shell^='instrument'] .workbench {
+  :root .workbench {
     padding-left: 28px;
     border-left: 2px solid var(--ns-accent);
   }
 
-  html[data-shell^='instrument'] .workbench::before {
+  :root .workbench::before {
     content: 'WORKBENCH / LOCAL TOOLS';
     position: absolute;
     inset: 0 auto 0 0;
@@ -190,17 +184,17 @@ html[data-shell^='instrument'] .composer .st-composer:focus-within::before {
     pointer-events: none;
   }
 
-  html[data-shell^='instrument'] .workbench__head {
+  :root .workbench__head {
     height: 44px;
     min-height: 44px;
     padding-left: 12px;
   }
 
-  html[data-shell^='instrument'] .workbench__title {
+  :root .workbench__title {
     font-size: 20px;
   }
 
-  html[data-shell^='instrument'] .workbench__tabs button {
+  :root .workbench__tabs button {
     height: 42px;
   }
 }
@@ -286,31 +280,23 @@ html[data-shell^='instrument'] .composer .st-composer:focus-within::before {
 /* The page at the width of a tablet or a phone. The dock is narrower than both,
    so the frame keeps the device's layout width and is scaled down to fit: the
    page lays out at 768 or 390 pixels and is seen whole. */
-html[data-shell='instrument-2'] .live__panel--preview[data-device='tablet'] .sandbox__output iframe {
+:root .live__panel--preview[data-device='tablet'] .sandbox__output iframe {
   width: 768px;
   height: calc(100% / 0.36);
   zoom: 0.36;
   margin-inline: auto;
 }
 
-html[data-shell='instrument-2'] .live__panel--preview[data-device='phone'] .sandbox__output iframe {
+:root .live__panel--preview[data-device='phone'] .sandbox__output iframe {
   width: 390px;
   height: calc(100% / 0.7);
   zoom: 0.7;
   margin-inline: auto;
 }
 
-/* The project bar and the device switch belong to the prototype only: without
-   the attribute the dock keeps exactly the tools it has today. */
-html:not([data-shell='instrument-2']) .live__buildbar,
-html:not([data-shell='instrument-2']) .live__devices,
-html:not([data-shell='instrument-2']) .live__note {
-  display: none;
-}
-
 /* ------------------------------------------------------ the Run settings pane */
-/* Prototype: the fields the Response settings dialog already has, as one
-   column beside the conversation. Nothing here saves or sends yet. */
+/* The sampling fields the Response settings dialog also has, as one column
+   beside the conversation. Both write the same engine values. */
 .workbench__settings {
   display: flex;
   flex: 1;
@@ -337,7 +323,7 @@ html:not([data-shell='instrument-2']) .live__note {
    are siblings in the DOM, so the dock becomes a grid: a rail on the left,
    the head and the body on the right. */
 @media (min-width: 1024px) {
-  html[data-shell='instrument-2'] .workbench {
+  :root .workbench {
     display: grid;
     grid-template-columns: 48px minmax(0, 1fr);
     grid-template-rows: 36px minmax(0, 1fr);
@@ -346,13 +332,13 @@ html:not([data-shell='instrument-2']) .live__note {
   }
 
   /* The spine is the tab rail now. */
-  html[data-shell='instrument-2'] .workbench::before {
+  :root .workbench::before {
     content: none;
   }
 
   /* The tabs run down the dock's left edge, one above the other, and keep the
      same buttons, the same active state and the same keyboard order. */
-  html[data-shell='instrument-2'] .workbench__tabs {
+  :root .workbench__tabs {
     grid-column: 1;
     grid-row: 2;
     display: flex;
@@ -363,7 +349,7 @@ html:not([data-shell='instrument-2']) .live__note {
     background: var(--ns-surface-2);
   }
 
-  html[data-shell='instrument-2'] .workbench__tabs button {
+  :root .workbench__tabs button {
     flex: none;
     flex-direction: column;
     gap: 3px;
@@ -376,14 +362,14 @@ html:not([data-shell='instrument-2']) .live__note {
     letter-spacing: .04em;
   }
 
-  html[data-shell='instrument-2'] .workbench__tabs button[data-active] {
+  :root .workbench__tabs button[data-active] {
     background: var(--ns-accent-tint);
     box-shadow: inset 2px 0 0 var(--ns-accent);
   }
 
   /* One 36px line for the dock: the page's errors and the close. The title and
      the mark are gone; the conversation's bar is the only titled header left. */
-  html[data-shell='instrument-2'] .workbench__head {
+  :root .workbench__head {
     grid-column: 1 / -1;
     grid-row: 1;
     height: 36px;
@@ -392,26 +378,26 @@ html:not([data-shell='instrument-2']) .live__note {
     gap: 8px;
   }
 
-  html[data-shell='instrument-2'] .workbench__head > .brand,
-  html[data-shell='instrument-2'] .workbench__heading {
+  :root .workbench__head > .brand,
+  :root .workbench__heading {
     display: none;
   }
 
   /* A label, not a second title: the bar says which panel it belongs to and
      leaves the conversation's title as the only heading on screen. */
-  html[data-shell='instrument-2'] .workbench__head::before {
+  :root .workbench__head::before {
     content: 'WORKBENCH';
     color: var(--ns-ink-muted);
     font: 600 9px/1 var(--ns-font-mono);
     letter-spacing: .14em;
   }
 
-  html[data-shell='instrument-2'] .workbench__head .st-btn--icon {
+  :root .workbench__head .st-btn--icon {
     width: 28px;
     height: 28px;
   }
 
-  html[data-shell='instrument-2'] .workbench__body {
+  :root .workbench__body {
     grid-column: 2;
     grid-row: 2;
   }

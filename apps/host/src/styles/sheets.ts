@@ -53,5 +53,5 @@ import './start.css';
 import './vitals.css';
 import './boot.css';
 
-// Phase 1 instrument shell: inert unless <html data-shell="instrument">.
+// The app's shell, over the sheets above: the top line, the dock and the box.
 import './instrument-shell.css';
