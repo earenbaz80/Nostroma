@@ -71,6 +71,8 @@ export function StartScreen({ onAsk, onMission }: { onAsk: () => void; onMission
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return;
+      /* A dialog owns the keyboard while it is open: these numbers belong to the start screen, not to a panel drawn over it. */
+      if (document.querySelector('[role="dialog"]')) return;
       const verb = verbs.find(v => v.key === event.key);
       if (!verb) return;
       event.preventDefault();
@@ -78,7 +80,9 @@ export function StartScreen({ onAsk, onMission }: { onAsk: () => void; onMission
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+    /* The listener reads only these two: one per change of their identity, not
+       one per render, so a card that redraws does not stack key handlers. */
+  }, [onAsk, onMission]);
 
   /* Only work with something in it: a list of empty "New conversation" rows is
      not somewhere to continue from. */
