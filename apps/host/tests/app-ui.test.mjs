@@ -129,19 +129,43 @@ test('update check: the app row says updates are off, and the engine row still c
 
 async function freePort() { const s = createServer(); await new Promise(r => s.listen(0, '127.0.0.1', r)); const p = s.address().port; await new Promise(r => s.close(r)); return p; }
 
-async function startHost(extraEnv) {
-  const home = await mkdtemp(join(tmpdir(), 'nostroma-host-appui-'));
-  const port = await freePort();
-  const host = spawn(process.execPath, ['server/index.mjs'], {
-    cwd: root, stdio: 'ignore',
-    env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_MODELS_DIR: join(home, 'models'), NOSTROMA_PORT: String(port), NOSTROMA_SHARE_PORT: String(await freePort()), NOSTROMA_TUNNEL_PORT: String(await freePort()), NOSTROMA_NO_ACQUIRE: '1', NOSTROMA_NO_BUNDLED_ENGINE: '1', ...extraEnv },
-  });
-  let up = false;
-  for (let i = 0; i < 150 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
-  assert.ok(up, 'the host answers');
-  const exited = new Promise(resolve => host.on('exit', code => resolve(code)));
-  return { port, host, exited, home, base: `http://127.0.0.1:${port}` };
+/**
+ * A host of this test, on a port of its own. A port that was free a moment ago can
+ * belong to another host by the time this one starts (the whole suite starts many of
+ * them at once), and that other host would answer with its own mode and secret.
+ * `identify` says whether the host on the port is this one; when it is not, or the
+ * child never came up, the next attempt takes a new port.
+ */
+async function startHost(extraEnv, identify = async () => true) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const home = await mkdtemp(join(tmpdir(), 'nostroma-host-appui-'));
+    const port = await freePort();
+    // The mode and the secret belong to this call: nothing inherited from the test process may decide them.
+    const env = { ...process.env, NOSTROMA_HOME: home, NOSTROMA_MODELS_DIR: join(home, 'models'), NOSTROMA_PORT: String(port), NOSTROMA_SHARE_PORT: String(await freePort()), NOSTROMA_TUNNEL_PORT: String(await freePort()), NOSTROMA_NO_ACQUIRE: '1', NOSTROMA_NO_BUNDLED_ENGINE: '1' };
+    for (const name of ['NOSTROMA_UI_MODE', 'NOSTROMA_SHUTDOWN_TOKEN', 'NOSTROMA_OPENER']) delete env[name];
+    const host = spawn(process.execPath, ['server/index.mjs'], { cwd: root, stdio: 'ignore', env: { ...env, ...extraEnv } });
+    const exited = new Promise(resolve => host.on('exit', code => resolve(code)));
+    let up = false;
+    for (let i = 0; i < 150 && !up && host.exitCode === null; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
+    const base = `http://127.0.0.1:${port}`;
+    /* The health answer alone is not proof: the port may belong to another host
+       that started after freePort() closed its probe. Only a live child that
+       answers as this configuration is this test's host. */
+    if (up && host.exitCode === null) {
+      let ours = false;
+      try { ours = await identify(base); } catch { ours = false; }
+      if (ours && host.exitCode === null) return { port, host, exited, home, base };
+    }
+    await stop(host);
+    await removeScratch(home);
+  }
+  throw new Error('a host of this test could not take a port of its own');
 }
+
+/** Whether the host on this port is the one this test started: it knows the secret it was given. */
+const knowsSecret = async (base, secret) => (await fetch(`${base}/api/control/ui`, {
+  method: 'POST', headers: { 'x-nostroma-shutdown': secret, 'content-type': 'application/json' }, body: '{}',
+})).status === 200;
 
 /** Ends the host and waits for it: the exit is part of the cleanup, not something to hope for. */
 const stop = child => (child.exitCode !== null || child.signalCode !== null ? Promise.resolve()
@@ -150,7 +174,11 @@ const stop = child => (child.exitCode !== null || child.signalCode !== null ? Pr
 const removeScratch = dir => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => { /* left to the OS */ });
 
 test('browser-mode host over HTTP: mode, Quit needs the client header, then the host stops cleanly and only listens on 127.0.0.1', async () => {
-  const { port, host, exited, home, base } = await startHost({ NOSTROMA_UI_MODE: 'browser' });
+  /* The secret proves this is the host this test started: a browser-mode host of
+     another file would pass a mode check, and its port would leave this child out. */
+  const secret = 'b'.repeat(64);
+  const { port, host, exited, home, base } = await startHost({ NOSTROMA_UI_MODE: 'browser', NOSTROMA_SHUTDOWN_TOKEN: secret },
+    async base => (await (await fetch(`${base}/api/app/mode`)).json()).mode === 'browser' && await knowsSecret(base, secret));
   try {
     const mode = await (await fetch(`${base}/api/app/mode`)).json();
     assert.equal(mode.mode, 'browser'); assert.equal(mode.canQuit, true);
@@ -170,7 +198,8 @@ test('browser-mode host over HTTP: mode, Quit needs the client header, then the 
 
 test('window-mode host over HTTP: Quit is refused; the shell (with its secret) registers the bridge and can move the host to browser mode', async () => {
   const secret = 'c'.repeat(64);
-  const { host, home, base } = await startHost({ NOSTROMA_UI_MODE: 'window', NOSTROMA_SHUTDOWN_TOKEN: secret, NOSTROMA_OPENER: 'record' });
+  const { host, home, base } = await startHost({ NOSTROMA_UI_MODE: 'window', NOSTROMA_SHUTDOWN_TOKEN: secret, NOSTROMA_OPENER: 'record' },
+    base => knowsSecret(base, secret));
   try {
     assert.equal((await fetch(`${base}/api/app/quit`, { method: 'POST', headers: { 'x-nostroma-client': 'ui' } })).status, 409);
     const as = (body, token = secret) => fetch(`${base}/api/control/ui`, { method: 'POST', headers: { 'x-nostroma-shutdown': token, 'content-type': 'application/json' }, body: JSON.stringify(body) });
