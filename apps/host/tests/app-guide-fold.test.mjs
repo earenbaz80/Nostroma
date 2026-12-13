@@ -52,7 +52,7 @@ test.after(() => {
    currentLanguage follows the test, so the Spanish copy can be mounted too. */
 const stubs = new Map([
   ['./ui', 'import React from "react";\nexport const Icon = () => null;'],
-  ['../lib/i18n', 'export const tr = (text, values) => {\n  if (!values) return text;\n  return String(text).replace(/\\{(\\d+)\\}/g, (_, n) => String(values[Number(n)] ?? ""));\n};\nexport const currentLanguage = () => globalThis.__guideLanguage === "es" ? "es" : "en";'],
+  ['../lib/i18n', 'export const tr = (text, values) => {\n  if (!values) return text;\n  return String(text).replace(/\\{(\\d+)\\}/g, (_, n) => String(values[Number(n)] ?? ""));\n};\nexport const currentLanguage = () => globalThis.__guideLanguage ?? "en";'],
 ]);
 const entry = [
   'import React from "react";',
@@ -245,6 +245,23 @@ test('the Spanish reset row is found by its Spanish and English words', async ()
       await searchFor(query);
       const names = [...w.document.querySelectorAll('.appguide__item strong')].map((node) => node.textContent.trim());
       assert.ok(names.includes('Apariencia: Restablecer'), `"${query}" finds Apariencia: Restablecer`);
+    }
+  } finally {
+    globalThis.__guideLanguage = 'en';
+    await guide.close();
+  }
+});
+
+/* Spanish was the only translated guide the search was asked about; another
+   language proves the rows are read from the file that matches the language. */
+test('the German reset row is found by its German words', async () => {
+  globalThis.__guideLanguage = 'de';
+  const guide = await openGuide();
+  try {
+    for (const query of ['Darstellung', 'Zurücksetzen']) {
+      await searchFor(query);
+      const names = [...w.document.querySelectorAll('.appguide__item strong')].map((node) => node.textContent.trim());
+      assert.ok(names.includes('Darstellung: Zurücksetzen'), `"${query}" finds Darstellung: Zurücksetzen`);
     }
   } finally {
     globalThis.__guideLanguage = 'en';
