@@ -415,12 +415,25 @@ los anillos que vinieran después quedarían con los colores de oscuro. Por eso,
 los números de oscuro: 10,14:1 adentro, 15,76:1 afuera (está sobre una tarjeta) y 15,45:1 banda contra
 banda, y cambia 448 píxeles. Antes quedaba fuera de la cuenta; ya no.
 
+**El desborde.** Cada corrida mira si algo queda fuera de la ventana y si la página se corre de lado,
+dos veces: con el panel cerrado y con el panel abierto. Cuenta como falla un elemento que pase del
+borde o un ancho de página mayor que el de la ventana. No cuenta el panel cerrado, la cortina, lo fijo
+ni lo oculto, porque se guardan fuera del borde a propósito. Los datos quedan en `overflow.closed` y
+`overflow.open` de `report.json`, con el detalle de cada elemento que se pasa.
+
 Un detalle del orden: el botón de enviar se mide antes de revelar las otras vistas. Con tres vistas a
 la vez la columna del chat se angosta y, a 768 px, el botón se sale de la ventana y los dos recortes
 salen iguales. El primer intento marcó esa falla; se corrigió midiendo el botón primero.
 
 El recorrido de teclado de los seis casos sigue sin fallas: 0 paradas detrás de la cortina, el foco en
 el botón de cerrar al abrir y Escape lo devuelve a «Chat settings».
+
+**A 320 px.** La corrida del 14 de diciembre a 320 px, en los dos temas, mide los diez anillos y no da
+fallas: 15 controles con Tab, 0 fugas, el foco en `drawer-close` al abrir, 0 elementos fuera de la
+ventana y un ancho de página de 320 en los dos estados. Los contrastes son los mismos que a 390 px:
+5,79:1 y 10,14:1 adentro, 13,37:1 y 16,63:1 afuera, 15,11:1 y 15,45:1 banda contra banda, y el
+interruptor del tema 10,14:1, 15,76:1 y 15,45:1. El recorte con foco cambia entre 344 y 4.053 píxeles.
+Se corre con `--width 320`.
 
 **Qué cambió en los números.** `serve/web/app.css` ya no se parece a la de Strata: 0 % de líneas y
 0,5 % de orden. Pero la semejanza no desapareció, se mudó: `nostroma.css` conserva 323 de las 363
@@ -455,12 +468,13 @@ node serve/web/scripts/capture-keyboard.mjs --width 390 --theme dark
 | Opción | Qué hace | Valor por defecto |
 | --- | --- | --- |
 | `--out <dir>` | carpeta de salida | `.shots/kbd` |
-| `--width <px>` | un solo ancho: 1280, 768 o 390 | los tres |
+| `--width <px>` | un solo ancho, cualquiera desde 240 px (por ejemplo 320) | los tres: 1280, 768 y 390 |
 | `--theme both\|light\|dark` | tema claro, oscuro o los dos | `both` |
 | `--port <n>` | puerto fijo | uno libre |
 
-Deja `report.json` con el orden de Tab, los estilos que cambian con el foco, los diez anillos de cada
-corrida con sus tres contrastes y sus píxeles, y las fallas. Deja también la carpeta `clips/` con un
+Deja `report.json` con el orden de Tab, los estilos que cambian con el foco, el desborde del panel
+cerrado y del abierto, los diez anillos de cada corrida con sus tres contrastes y sus píxeles, y las
+fallas. Deja también la carpeta `clips/` con un
 recorte sin foco y otro con foco por control; el nombre empieza por ancho y tema
 (`1280-light-...`), y los botones que el Tab no alcanza llevan `amber` en el nombre
 (`1280-light-amber-save-focus.png`). En la consola imprime una línea por anillo con los tres
