@@ -97,13 +97,19 @@
 /* The same expressions the live face uses, drawn on the tour's larger eyes. */
 /* Curious: the pair leans in and scans the area being shown. */
 .apptour__nono[data-mood='curious'] .apptour__eyes { gap: 9px; rotate: -4deg; animation: apptour-look 5s var(--ns-ease) infinite; }
-.apptour__nono[data-mood='curious'] .apptour__eyes i { clip-path: none; }
 .apptour__nono[data-mood='curious'] .apptour__eyes i:first-child { scale: .7; }
 .apptour__nono[data-mood='curious'] .apptour__eyes i:last-child { scale: 1; }
 /* Thinking: the eyes cross into an X and the pair turns like a small wheel, so
    a wait is something you see move instead of a still amber X. */
 .apptour__nono[data-mood='thinking'] .apptour__eyes { animation: apptour-think 2.6s linear infinite; }
-.apptour__nono[data-mood='thinking'] .apptour__eyes i { background: var(--ns-warn); scale: 1 .62; clip-path: none; }
+.apptour__nono[data-mood='thinking'] .apptour__eyes i {
+  background: var(--ns-warn);
+  scale: 1 .62;
+  /* The same round cap the live face wears while it thinks: half the 17px
+     width, where the app's 8px eyes use 4px. Every other pose stays a square
+     bar, like the live face at rest. */
+  clip-path: inset(0 round 8.5px);
+}
 .apptour__nono[data-mood='thinking'] .apptour__eyes i:first-child { translate: 14px 0; rotate: 45deg; }
 .apptour__nono[data-mood='thinking'] .apptour__eyes i:last-child { translate: -14px 0; rotate: -45deg; }
 /* Happy: triangle eyes hop once when the line lands. */
@@ -115,7 +121,6 @@
 }
 /* Waiting: one eye long and one short, glancing from side to side. */
 .apptour__nono[data-mood='waiting'] .apptour__eyes { gap: 8px; rotate: -6deg; animation: apptour-wait 4.6s var(--ns-ease) infinite; }
-.apptour__nono[data-mood='waiting'] .apptour__eyes i { clip-path: none; }
 .apptour__nono[data-mood='waiting'] .apptour__eyes i:first-child { scale: 1 1.15; }
 .apptour__nono[data-mood='waiting'] .apptour__eyes i:last-child { scale: 1 .45; }
 /* Done: the eyes cross into a check and the pair settles. */
