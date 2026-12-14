@@ -11,6 +11,7 @@ import { highlight, parseScope, rank } from '../lib/fuzzy';
 import { Icon, type IconName } from '../components/ui';
 import { getCommands, runCommand, MOD } from '../lib/commands';
 import { useRecents } from '../lib/palette-recents';
+import { useMedia } from '../lib/responsive';
 interface Command {
     id: string;
     label: string;
@@ -36,6 +37,8 @@ export function CommandPalette({ open }: {
     const language = useStore(s => s.language);
     const [query, setQuery] = useState('');
     const [cursor, setCursor] = useState(0);
+    /* The head's placeholder is shorter on a phone: the long sentence does not fit it. */
+    const narrow = useMedia('(max-width: 767px)');
     const inputRef = useRef<HTMLInputElement>(null);
     const library = useStore((s) => s.library);
     const theme = useStore((s) => s.theme);
@@ -140,15 +143,6 @@ export function CommandPalette({ open }: {
             }
         }
     };
-    /* The placeholder has two wordings: the long one is the wide screen's, and the
-       short one fits the head on a phone. */
-    const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 767px)').matches);
-    useEffect(() => {
-        const media = window.matchMedia('(max-width: 767px)');
-        const onChange = () => setNarrow(media.matches);
-        media.addEventListener('change', onChange);
-        return () => media.removeEventListener('change', onChange);
-    }, []);
     let index = -1;
     return (<>
       <div className="scrim" data-open={open} onClick={() => setPalette(false)} aria-hidden="true"/>
