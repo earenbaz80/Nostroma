@@ -4,10 +4,10 @@
 // groups, and Escape.
 //
 // It also measures the ring of the amber buttons that the walk cannot reach
-// (Generate, Save, Load model, Connect) and of the switches that are on: the
-// outline's contrast against the fill, the outer band's against what is behind it,
-// and the two bands against each other, in both themes. No other script is needed
-// for those numbers.
+// (Generate, Save, Load model, Connect) and of the switches that are on, the theme
+// switch included: the outline's contrast against the fill, the outer band's
+// against what is behind it, and the two bands against each other, in both themes.
+// No other script is needed for those numbers.
 //
 // It serves serve/web on a free local port, answers /health and /api/requests with
 // fixed data, stops the page's timers, and runs the same walk at three widths and
@@ -475,6 +475,17 @@ for (const [width, height] of widths) {
     await ringCase(page, "switch", '.st-drawer .st-toggle[aria-checked="true"]');
     await page.keyboard.press("Escape");
     await page.waitForTimeout(200);
+
+    // The theme switch is amber only while the page is dark, and that is the state it turns
+    // on. It goes last: turning it on turns the page dark, so the rings measured after it
+    // would keep the dark colours.
+    await page.evaluate(() => {
+      if (typeof setTheme === "function") setTheme("dark", false);
+      document.documentElement.dataset.theme = "dark";
+      document.getElementById("dark-toggle").setAttribute("aria-checked", "true");
+    });
+    await page.waitForTimeout(200);
+    await ringCase(page, "theme-switch", "#dark-toggle");
 
     // the API Monitor is its own page: Load model and Connect live there
     const monitor = await ctx.newPage();
