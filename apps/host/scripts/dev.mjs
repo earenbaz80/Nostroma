@@ -67,6 +67,8 @@ run('host', process.execPath, ['--watch', join(ROOT, 'server', 'index.mjs')], {
   NOSTROMA_PORT: HOST_PORT,
   NOSTROMA_ALLOWED_ORIGINS: 'http://127.0.0.1:5199,http://localhost:5199',
 });
-run('web', process.execPath, [join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js')], {
+// --host 127.0.0.1: without it Vite binds only the IPv6 loopback on this machine,
+// and a browser that resolves localhost to 127.0.0.1 gets a refused connection.
+run('web', process.execPath, [join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js'), '--host', '127.0.0.1'], {
   NOSTROMA_HOST: `http://127.0.0.1:${HOST_PORT}`,
 });
