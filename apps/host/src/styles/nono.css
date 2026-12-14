@@ -136,23 +136,34 @@ html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none;
      the small size the composer leaves them. */
   width: 8px;
   height: 24px;
-  /* A square bar: no rounded corner, so the bottom edge stays straight as the
-     eye travels up and down inside its place. The skin zeroes every radius in
-     the app with one important rule on every element
-     (src/styles/nostroma-crt.css), so a curve here would compute to zero. */
+  /* The skin zeroes every radius in the app with one important rule on every
+     element (src/styles/nostroma-crt.css), so the corner is painted by the
+     clip-path below instead of by a radius here. */
   border-radius: 0;
-  /* Looking up rounds the top edge, looking down rounds the bottom one: the eye
-     stays square in the middle and curves on the side it is looking towards.
-     `--nono-look-y` is the travel the component writes, at most 6.4px a side,
-     read here as a corner: the limit is half this 8px bar, where the two
-     corners meet and the edge is a curve. The curve is painted by `clip-path`
-     rather than by a radius, because of that rule on every element: this is
-     paint, so nothing here re-layouts the composer, and the inset shadow is
-     clipped to the shape it draws. */
-  --nono-round-top: clamp(0px, calc(var(--nono-look-y, 0px) * -0.62), 4px);
-  --nono-round-bottom: clamp(0px, calc(var(--nono-look-y, 0px) * 0.62), 4px);
+  /* The eye rounds with the look: looking up rounds the top edge, looking down
+     the bottom one, and looking sideways rounds the two corners of that side,
+     so the bar follows the pointer in both axes instead of only up and down.
+     `--nono-point-x` and `--nono-point-y` are the direction the component
+     writes, at one 6.4px length in every direction, so a diagonal look rounds
+          both axes by the same amount; `--nono-look-*` is the travel, and it is
+     longer downwards. Both axes grow by 0.62 of it, so a 45deg look rounds the
+     top and the side equally and the corner stays at the pointer. Each edge
+     keeps its own limit: half the 8px width for the top and bottom (where the
+     two corners meet and the edge is a curve), 3px for a side (a cap, not the
+     whole 24px height). A corner takes the larger of its edge's radius and its
+     side's. The shape is painted by
+     `clip-path` rather than by a radius, because of that rule on every element:
+     this is paint, so nothing here re-layouts the composer, and the inset
+     shadow is clipped to the shape it draws. */
+  --nono-round-top: clamp(0px, calc(var(--nono-point-y, 0px) * -0.62), 4px);
+  --nono-round-bottom: clamp(0px, calc(var(--nono-point-y, 0px) * 0.62), 4px);
+  --nono-round-left: clamp(0px, calc(var(--nono-point-x, 0px) * -0.62), 3px);
+  --nono-round-right: clamp(0px, calc(var(--nono-point-x, 0px) * 0.62), 3px);
   clip-path: inset(0 round
-    var(--nono-round-top) var(--nono-round-top) var(--nono-round-bottom) var(--nono-round-bottom));
+    max(var(--nono-round-top), var(--nono-round-left))
+    max(var(--nono-round-top), var(--nono-round-right))
+    max(var(--nono-round-bottom), var(--nono-round-right))
+    max(var(--nono-round-bottom), var(--nono-round-left)));
   /* White is the default. A hairline dark rim keeps the white readable on the
      light theme's cream, where white on white would all but disappear; on the
      dark theme it only darkens the very edge. */
@@ -195,6 +206,9 @@ html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none;
    is allowed the lids travel there, and where it is not they are simply there. */
 .nono[data-asleep] .nono__eye {
   scale: 1.3 .2;
+  /* A closed lid is flat, whatever way the pointer moved before the sleep: the
+     look's corners would be most of the 4.8px height once the eye is squashed. */
+  --nono-round-top: 0px; --nono-round-bottom: 0px; --nono-round-left: 0px; --nono-round-right: 0px;
   transition: none;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -296,6 +310,10 @@ html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none;
 .nono[data-mood='thinking'] .nono__eye {
   scale: 1 .62;
   background: var(--ns-warn);
+  /* The eye turns a full circle, so a corner that follows the pointer would be
+     carried away from it: both ends are the same round cap instead, and the
+     turning bar reads as the working spinner it is. */
+  clip-path: inset(0 round 4px);
 }
 .nono[data-mood='thinking'] .nono__eye:first-child { translate: 7px 0; rotate: 45deg; }
 .nono[data-mood='thinking'] .nono__eye:last-child { translate: -7px 0; rotate: -45deg; }
