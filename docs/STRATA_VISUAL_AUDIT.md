@@ -1,0 +1,297 @@
+# Auditoría de identidad: Nostroma frente a su base Strata
+
+Fecha: 13 de diciembre de 2026.
+Referencia comparada: [`Niko1221/Strata`](https://github.com/Niko1221/Strata), commit
+`68d642db54d4e41054f74ff09d9d173dbcaa446d` (12 de diciembre de 2026).
+Alcance: app de escritorio, kit de interfaz, página web del servidor, Terminal, sitio, marca y capturas.
+
+Contexto: Nostroma era Strata. Strata es la base anterior; Nostroma es el sucesor. El objetivo no es
+parecerse a Strata, sino conservar su función o mejorarla con otro nombre y otra identidad visual.
+Este documento no es un dictamen legal.
+
+> **Estado actual, 14 de diciembre de 2026:** la Fase 1 de la web está aplicada. `serve/web` tiene la
+> marca N en la cabecera, IBM Plex Mono (400 y 600) en lugar de Outfit, papel ámbar y esquinas a cero.
+> La cabecera, el estado vacío y el composer están rediseñados, y la página usa hojas propias:
+> `nostroma.css` para chat, Ajustes, Monitor e Images, y `nostroma-monitor.css` para el Monitor suelto.
+> Outfit salió de `serve/web/fonts`; su licencia se sustituyó por `OFL-IBMPlexMono.txt`. Las mediciones
+> y descripciones de este informe son las del estado anterior y se conservan como registro.
+
+## 1. Resumen
+
+Strata no es un competidor separado ni un parecido casual: es la base anterior de Nostroma. Por eso
+comparte el mismo esqueleto de aplicación, el mismo kit de componentes y buena parte del CSS. La
+tarea es conservar o mejorar la función y separar el nombre y la identidad visual.
+
+La app de escritorio actual, sin embargo, ya tiene una identidad visible distinta: papel ámbar, esquinas
+rectas, IBM Plex Mono, VT323, textura CRT y la marca N. En una captura normal no se confunde con la
+captura blanca, verde y redondeada de Strata.
+
+La coincidencia que queda es sobre todo estructural:
+
+- la misma cáscara de tres columnas, barra lateral, cabecera y panel Workbench;
+- el mismo kit de tarjetas, pestañas, píldoras, tablas, formularios, composer y toasts;
+- la misma página web del servidor, que es la superficie más parecida a Strata;
+- el mismo vocabulario de iconos y los nombres de clase `st-`;
+- la misma retícula de 268 px de barra lateral, 64 px de cabecera y 1160 px de contenido.
+
+**Recomendación:** no hacer un rediseño completo. Hacer una pasada de diferenciación por prioridades.
+Primero la página web del servidor, después la estructura de la app de escritorio y al final los iconos,
+los nombres de clase y los materiales de documentación. La dirección actual es la correcta: la app ya
+lleva la identidad propia. El problema no es el color ámbar, sino la estructura compartida que queda
+debajo y que todavía aparece en la web del servidor.
+
+## 2. Método y límites
+
+Comparé el código y las capturas de Strata con estos archivos de Nostroma:
+
+- `apps/host/src/styles/kit/tokens.css` y `components.css`;
+- `apps/host/src/styles/app.css`, `liquid.css` y `nostroma-crt.css`;
+- `serve/web/tokens.css`, `components.css`, `app.css` e `index.html`;
+- `apps/host/public/icons/sprite.svg` y las marcas;
+- capturas de `docs/media` y `mockups`;
+- la app web viva en `http://127.0.0.1:8080/`, en tema claro y oscuro.
+
+Para comparar CSS cambié solo el prefijo de tokens (`--st-` por `--ns-`) y el nombre de marca
+(`Strata` por `Nostroma`). Después conté las líneas que quedaban iguales. Es una medida de estructura,
+no de píxeles ni una prueba de copia.
+
+Límites:
+
+- No abrí la app de escritorio en vivo. Usé las capturas versionadas y el CSS.
+- No comparé todas las pantallas de Strata en vivo; usé su captura y su código.
+- No hice una auditoría legal ni una auditoría completa de accesibilidad. El objetivo es la identidad
+del sucesor, no un litigio.
+- La Terminal es una interfaz de texto. Revisé sus colores, pero no la comparé pantalla por pantalla.
+- Las capturas de la app y de Strata muestran tareas distintas; no son una comparación pixel a pixel.
+
+## 3. Qué se parece
+
+| Superficie | Coincidencia | Evidencia | Nivel |
+| --- | --- | --- | --- |
+| Cáscara de la app | Tres columnas; barra lateral, cabecera, chat y Workbench a la derecha | `--ns-nav-w:268px`, `--ns-header-h:64px` y `--ns-content-max:1160px` son idénticos a `--st-nav-w`, `--st-header-h` y `--st-content-max` | Alta |
+| Kit de componentes | Tarjetas, pestañas, píldoras, tablas, drawers, toasts, composer y mensajes | 119 de 128 líneas del `components.css` remoto quedan iguales después de normalizar: 93 % | Alta |
+| CSS de la app | Misma estructura de sidebar, chat, Workbench, barra y estados | 5.238 de 7.828 líneas remotas quedan iguales: 66,9 %; la proporción de secuencia es 73,7 % | Alta |
+| Tokens | Colores, escala de espacio, radios, tipografía base y sombras | 83 de 90 líneas remotas quedan iguales: 92,2 % | Alta |
+| Web del servidor | Cabecera con marca, pestañas Chat/Monitor/About, estado, botón Unload, estado vacío y composer | `serve/web` conserva el 88 % del `index.html`, el 90 % del `app.css` y el 93 % del `components.css` remotos | Muy alta |
+| Tipografía web | En la auditoría: Outfit en Nostroma y en Strata. Ahora: IBM Plex Mono en Nostroma | `serve/web/tokens.css` cargaba Outfit; desde P0 carga IBM Plex Mono 400/600. Outfit salió de `serve/web/fonts` | Resuelta |
+| Iconos | Mismos nombres y misma familia visual | 56 de los 58 nombres remotos existen; solo 1 dibujo tiene el mismo `path`. Nostroma tiene 61 iconos | Media |
+| Movimiento | Duraciones, entradas, salida y elevación de controles | La capa `liquid.css` y los tokens de movimiento vienen del mismo sistema | Media |
+| Nombres visibles | Tasks, Workspaces, Skills, Monitor, Models, Settings, Workbench, Subagents | Misma jerarquía y mismo orden en la barra lateral y la cabecera | Media |
+| Código | Prefijo `st-` en clases y componentes | 110 clases únicas y 1.275 usos en contextos de clase en `apps/host/src` y `serve/web` | Media |
+
+### 3.1 La página web del servidor es el caso más claro
+
+En la auditoría, la página que sirve `serve/web` se veía como el kit de Strata con acento ámbar. Esa
+era la descripción de aquel día:
+
+- usaba Outfit, no IBM Plex Mono;
+- tenía la misma cabecera con el nombre como texto, las mismas pestañas, el mismo estado y el mismo
+  botón Unload;
+- tenía el mismo estado vacío centrado y el mismo compositor;
+- usaba esquinas rectas y ámbar, pero conservaba la estructura y la tipografía del kit.
+
+La abrí en `http://127.0.0.1:8080/` en claro y en oscuro. En claro es una página blanca, negra y ámbar,
+con Outfit y esquinas rectas. Strata es blanca, negra y verde, con Outfit y esquinas redondeadas. La
+diferencia de color es visible; la diferencia de estructura y de tipografía no.
+
+**Estado actual:** esta descripción corresponde a la auditoría. Hoy `serve/web` usa IBM Plex Mono
+400/600, papel ámbar y esquinas a cero; Outfit y su licencia ya no están en el paquete. La cabecera
+lleva la marca N, las pestañas con subrayado y el estado a la derecha. El estado vacío y el composer
+tienen composición propia, y las etiquetas en mono están a 11 px con contraste medido. El Monitor usa
+su hoja aparte (`nostroma-monitor.css`) y la vista Images tiene su sección en `nostroma.css`. No se
+repitió la comparación de líneas contra Strata.
+
+### 3.2 La app de escritorio se parece, pero ya no se confunde
+
+La app actual usa la capa `nostroma-crt.css`:
+
+- papel ámbar y fósforo ámbar en oscuro;
+- IBM Plex Mono para la interfaz y VT323 para la marca y Workbench;
+- cero radios, textura de líneas y viñeta;
+- marca N y mapa del mundo;
+- Workbench y Nono con un lenguaje propio.
+
+La captura de Strata es blanca, verde, con GT Walsheim, tarjetas redondeadas y una marca de tres barras.
+La app de Nostroma no es un calco visual de esa captura. Lo que comparte es la retícula y el repertorio
+de componentes.
+
+### 3.3 La marca y el sitio ya están separados
+
+- La marca N de Nostroma es propia. La de Strata son tres barras horizontales.
+- El sitio de Nostroma usa papel, ámbar, tipografía monoespaciada, diagramas de instrumento y la marca N.
+- No encontré texto visible "Strata" en la app, el sitio o las capturas. Solo aparece en el control de
+  nombres retirados y en un comentario interno sobre el antiguo panel compartido.
+- `.github/scripts/check-strata.sh` impide que vuelvan `STRATA_` y "Strata Models" al texto versionado.
+
+## 4. Qué no es un problema
+
+Estos elementos son funcionales o son parte de la identidad actual. No conviene cambiarlos solo para
+parecer distintos:
+
+- la barra lateral con Tasks y Workspaces;
+- el panel Workbench a la derecha;
+- la fila de estado del modelo;
+- el composer con adjuntos, Skills y envío;
+- las pestañas de Monitor, Models y Settings;
+- los colores semánticos de éxito, aviso y error;
+- la retícula de 4 puntos y la escala tipográfica.
+
+La familiaridad ayuda a usar la app. El objetivo es que Nostroma tenga una firma propia, no que cambie
+cada control.
+
+## 5. Plan de rediseño y mejoras
+
+### Decisión
+
+No hace falta un rediseño completo. La app ya tiene una identidad fuerte. Hace falta una **pasada de
+diferenciación** en tres capas: la web del servidor, la estructura de la app y el sistema de componentes.
+
+El objetivo es el que ya definiste: la misma función o mejor, un nombre distinto y una mirada distinta.
+No se trata de imitar a Strata ni de borrar la historia. Se trata de que Nostroma sea reconocible por sí
+mismo. Este plan cubre la parte visual y técnica.
+
+### Dirección recomendada: instrumento de papel
+
+Mantener el papel ámbar, el fósforo, la tipografía monoespaciada y las esquinas rectas. Cambiar la
+estructura para que no sea una cáscara de tres columnas genérica:
+
+- barra lateral más estrecha, con índice numerado y una sola acción principal;
+- cabecera reducida a migas de pan y estado;
+- Workbench como pestaña lateral o bandeja inferior, no como un tercer panel fijo;
+- conversación con texto y reglas, no con tarjetas de burbuja;
+- métricas como libro de cuentas, no como tarjetas de tres columnas.
+
+Es una evolución, no un cambio de producto. Conserva lo que ya funciona.
+
+### Fase 0: preparar, 1 o 2 días
+
+1. Congelar capturas de las pantallas principales en claro y oscuro.
+2. Añadir una prueba visual de regresión para la app y la web.
+3. Elegir la dirección y aprobar el alcance.
+4. Guardar la referencia de Strata y este informe como material interno.
+
+### Fase 1: web del servidor, 2 o 3 días
+
+Es la prioridad más alta porque es la superficie más parecida.
+
+1. Sustituir el texto "Nostroma" de la cabecera por la marca N y el lockup.
+2. Cargar IBM Plex Mono y VT323 en `serve/web`, no Outfit. Si se retira Outfit, borrar sus archivos y
+   su licencia del paquete web.
+3. Aplicar el papel ámbar y el fósforo ámbar de `nostroma-crt.css`; mantener las esquinas a cero.
+4. Cambiar la cabecera: marca a la izquierda, pestañas con subrayado y estado a la derecha. Evitar la
+   píldora de estado y el botón Unload con la forma del kit.
+5. Dar al estado vacío una composición propia: marca, una frase corta y una acción. No usar el mismo
+   titular centrado genérico.
+6. Rediseñar el composer como campo de papel con barra inferior; conservar adjuntos, dictado, ajustes y
+   envío.
+7. Probar 360, 768 y 1280 px, claro y oscuro, y teclado.
+
+**Estado:** los siete pasos están aplicados, el 7 en parte. La cabecera, el estado vacío y el composer
+se rediseñaron. La página tiene dos hojas propias: `serve/web/nostroma.css`, compartida por chat,
+Ajustes, Monitor e Images, y `serve/web/nostroma-monitor.css`, para la página suelta del Monitor. Se
+midió a 420, 640 y 1280 px, en claro y oscuro y con teclado, sin scroll horizontal ni controles
+cortados. Faltan 360 y 768 px.
+
+Criterio de aceptación: una captura de la web debe reconocerse como Nostroma sin leer el nombre.
+
+### Fase 2: cáscara y conversación, 1 o 2 semanas
+
+1. Reducir la barra lateral a 232–248 px. Numerar las secciones. Dejar una sola acción "Nueva nota" o
+   "Nueva conversación", no una píldora grande.
+2. Quitar la cabecera duplicada. El título de la conversación puede vivir en la barra lateral o en una
+   línea fina sobre el texto.
+3. Convertir Workbench en una pestaña vertical a la derecha o en una bandeja inferior. Si sigue a la
+   derecha, darle un lomo y un encabezado propios, no el mismo tratamiento de panel.
+4. Cambiar los mensajes: el asistente como texto sobre papel con una regla fina y una etiqueta de modelo;
+   el usuario como una hoja con borde, sin burbuja redondeada.
+5. Cambiar el composer: campo rectangular, barra de acciones separada por una línea, botón de envío
+   cuadrado. Mantener las teclas y el comportamiento actuales.
+6. Revisar el ancho de lectura y el espacio del Workbench a 1024, 1280 y 1440 px.
+
+### Fase 3: pantallas de datos, 2 semanas
+
+1. Models: lista o tabla con columnas de tamaño, memoria y ajuste; no una cuadrícula de tarjetas.
+2. Monitor: panel de instrumento con etiquetas verticales, cifras monoespaciadas y gráficas de línea.
+   Evitar las tarjetas de métricas y los cuadros de colores.
+3. Settings: página completa con índice a la izquierda y secciones numeradas; evitar el modal genérico.
+4. Onboarding: una guía de campo por pasos, con una sola acción principal y el mapa como fondo.
+5. Skills y Workbench: mantener la función, cambiar la jerarquía y el borde.
+
+### Fase 4: sistema y limpieza, 1 semana
+
+1. Convertir `nostroma-crt.css` en la base oficial. Hoy es una capa que se puede quitar; el comentario
+   "delete that one import line" deja una puerta abierta al look antiguo. La identidad no debe ser
+   opcional.
+2. Renombrar `st-` a `ns-` en 110 clases y 1.275 usos. Es un cambio mecánico, no visual. Hacerlo después
+   de cerrar el diseño y con pruebas.
+3. Separar el kit compartido en una capa `nostroma` propia. No editar el kit sincronizado sin actualizar
+   `npm run audit` y `sync:kit`.
+4. Sustituir los 61 iconos Anron por un juego propio de trazo de 1,5 px, o al menos redibujar los más
+   visibles. Los nombres compartidos y la familia duotone son una huella del sistema anterior.
+5. Actualizar `docs/MEDIA_KIT.md`, capturas de `docs/media`, `mockups` y textos de marca. Las capturas
+   actuales de la app son ámbar; no hay que blanquearlas.
+6. Añadir al CI una comprobación de marca visible y una prueba de captura de la web.
+
+### Fase 5: mejoras continuas
+
+- **Toasts:** la captura de la app muestra tres avisos apilados que cubren la conversación. Mostrar uno
+  a la vez, con una cola y un historial; no tapar el composer.
+- **Estado duplicado:** el modelo aparece en la barra lateral, la cabecera y el composer. Dejar una sola
+  fuente principal y un detalle secundario.
+- **Foco:** `annotation-fixes.css` quita el outline y usa una sombra interior. Comprobar el foco de botones,
+  enlaces, pestañas y campos con teclado; el anillo debe verse en claro y oscuro.
+- **Contraste:** ejecutar `npm run contrast` y `npm run audit`; revisar texto apagado, botones desactivados,
+  ámbar sobre papel y los estados de error.
+- **Movimiento:** conservar la elevación de teclas y el pulso del LED, pero respetar `prefers-reduced-motion`
+  y la opción de la app.
+- **Responsive:** probar 1024, 1280 y 1440 px; el Workbench fijo puede dejar el chat demasiado estrecho.
+- **Idiomas:** no añadir texto nuevo específico de marca a las nueve traducciones si se puede evitar.
+- **Web:** mostrar errores de conexión y de modelo en la propia página, no solo en la consola o en un toast.
+
+## 6. Prioridades
+
+| Prioridad | Trabajo | Coste | Motivo |
+| --- | --- | --- | --- |
+| P0 | Web del servidor con marca, tipografía y composición propias | Hecha | Es la superficie más parecida a Strata |
+| P1 | Cáscara, Workbench y conversación | 1–2 semanas | Rompe la retícula compartida sin perder funciones |
+| P2 | Models, Monitor, Settings y onboarding | 2 semanas | Elimina el repertorio de tarjetas del kit |
+| P3 | Iconos, clases `st-`, kit y capturas | 1 semana | Limpia la huella del sistema anterior |
+| P4 | Accesibilidad, toasts, foco y responsive | Continua | Mejora la app y evita que vuelva la apariencia de la etapa Strata |
+
+## 7. Criterios de aceptación
+
+- Una persona ve una captura de la web o de la app y dice "Nostroma", no "Strata".
+- La app conserva cada función de Strata o la mejora; no se pierde ninguna capacidad para diferenciarse.
+- La marca N aparece en la web, la app, el instalador y las capturas.
+- La web y la app comparten tipografía, paleta, geometría y tono.
+- La app no vuelve al look blanco, verde y redondeado al quitar una capa.
+- Claro y oscuro pasan contraste AA en texto y controles.
+- El foco de teclado se ve en todos los controles.
+- No hay avisos que tapen la conversación ni el composer.
+- 1024, 1280 y 1440 px no tienen scroll horizontal ni contenido cortado.
+- Las pruebas de comportamiento y las capturas de regresión pasan.
+
+## 8. Lo que no hay que hacer
+
+- No reutilizar la marca, las capturas ni el aspecto de la etapa Strata. El código funcional se conserva; la identidad se cambia.
+- No cambiar el motor, los modelos ni el comportamiento para "diferenciar".
+- No convertir la app en una imitación de su etapa Strata.
+- No hacer un rediseño completo solo por la similitud estructural.
+- No renombrar las clases antes de cerrar el diseño visual.
+- No quitar funciones conocidas para conseguir una firma visual.
+
+## 9. Evidencia reproducible
+
+- Strata: <https://github.com/Niko1221/Strata>
+- Captura de Strata: <https://raw.githubusercontent.com/Niko1221/Strata/main/docs/media/app-chat.png>
+- Tokens de Strata: <https://raw.githubusercontent.com/Niko1221/Strata/main/app/host/src/styles/kit/tokens.css>
+- Componentes de Strata: <https://raw.githubusercontent.com/Niko1221/Strata/main/app/host/src/styles/kit/components.css>
+- Web de Strata: <https://raw.githubusercontent.com/Niko1221/Strata/main/terminal/serve/web/app.css>
+- Captura local: `docs/media/app-chat.png` (1600 × 1000).
+- Captura de Strata: 3200 × 1910; SHA-256 `ba777d1b064820059a30aee0e833da3755f9a00c69192df547ffa3e264a1e5c9`.
+- Captura local: SHA-256 `7eb4104199be3c241504e1620c22ad34950ae6216655e059b51b3717b25ff29d`.
+- Iconos: 56 nombres compartidos de 58 remotos; 1 dibujo idéntico; 61 iconos locales.
+- `st-`: 110 clases únicas y 1.275 usos en contextos de clase en `apps/host/src` y `serve/web`.
+
+La comparación de líneas se hizo sobre el commit indicado de la base anterior. Si esa base cambia,
+hay que repetirla. Nostroma no debe volver a parecerse a ella.
