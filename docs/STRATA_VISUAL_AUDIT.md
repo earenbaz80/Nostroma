@@ -345,16 +345,77 @@ enlazado desde `index.html` para que una página en caché reciba una hoja vací
 no se reescribieron: entraron en su orden de antes, al principio de `nostroma.css`, que carga después.
 Así la cascada no cambia y ninguna regla gana donde antes perdía.
 
-**Cómo se comprobó.** Con un script de capturas (`.shots/web-capture.mjs`, fuera de git) saqué 20
+**Cómo se comprobó.** Con el script de capturas (`serve/web/scripts/capture-web.mjs`, ya versionado,
+levanta la página él mismo y sirve las hojas de un commit con `--rev`, sin tocar el árbol) saqué 20
 imágenes: chat, Monitor, About, Images y el panel de Ajustes, en 1280 y 390 px de ancho, en claro y en
-oscuro (después fueron 30, con 768 px). Reloj fijo, animaciones apagadas y el texto del indicador de servidor fijado, porque esa frase
-sale de la red y no del CSS. Primero capturé con las dos hojas del commit anterior y después con las
-nuevas; comparé píxel a píxel: **0 píxeles distintos en las 20 capturas**. Para no dar un falso «no
-cambió nada», agregué después `.st-header { height: 70px }` y el mismo comparador marcó las 20
-capturas. El servidor de prueba lee los archivos del disco, así que el antes y el después leyeron
-versiones distintas de verdad. Después agregué el ancho de 768 px: 10 capturas más, también con 0
-píxeles distintos entre el antes y el después, y la misma prueba de sensibilidad marcó 10 de 10. El
-foco con teclado no se probó.
+oscuro (después fueron 30, con 768 px). Reloj fijo, animaciones apagadas y el texto del indicador de
+servidor fijado, porque esa frase sale de la red y no del CSS. Primero capturé con las dos hojas del
+commit anterior y después con las nuevas; comparé píxel a píxel: **0 píxeles distintos en las 20
+capturas**. Para no dar un falso «no cambió nada», agregué después `.st-header { height: 70px }` y el
+mismo comparador marcó las 20 capturas. El script sirve las hojas del árbol o, con `--rev`, las de un
+commit, así que el antes y el después leyeron versiones distintas de verdad. Las cifras de arriba se
+repitieron con el script versionado, a los tres anchos, y volvieron a dar 0 en 30 de 30. Después agregué el ancho de 768 px: 10 capturas más, también con 0
+píxeles distintos entre el antes y el después, y la misma prueba de sensibilidad marcó 10 de 10.
+
+**Teclado.** El recorrido está en `serve/web/scripts/capture-keyboard.mjs`, con las mismas opciones
+que el de capturas (`--out`, `--width`, `--theme`, `--port`) y seis corridas: tres anchos por dos
+temas. Cuenta 15 controles con Tab en los tres anchos, un anillo de 2 px en cada uno, y comprueba que
+el panel cerrado no recibe foco, que Escape lo cierra, que el foco vuelve a «Chat settings» y que las
+flechas mueven y eligen en los grupos «Thinking» y «When busy». El panel es un diálogo modal:
+`role="dialog"`, `aria-modal="true"` e `inert` en la cabecera y en el cuerpo mientras está abierto, así
+que el foco no sale detrás de la cortina. Las seis corridas pasan sin fallos.
+
+**El foco al abrir el panel.** El botón «Chat settings» queda inerte al abrir, así que dejaba el foco
+en un botón que ya no responde. Ahora, en el mismo cuadro en que el panel se abre, el foco pasa al
+primer control de adentro, que es el botón de cerrar. Escape lo devuelve a «Chat settings». El script
+anota ese primer control como parte del recorrido: sin eso marcaba el botón de cerrar como no
+alcanzado. Las seis corridas dan el foco en `drawer-close` al abrir, 0 paradas detrás de la cortina y
+0 fallas.
+
+**El anillo de los controles con relleno ámbar.** Tienen relleno ámbar el botón de enviar, el de
+enviar de Images («Generate»), el «Save» de las opciones del modelo, el «Apply» del panel, los
+interruptores encendidos (el del tema y los de las opciones) y, en Monitor, «Load model» y
+«Connect». En todos, el anillo era del mismo ámbar: 1,0:1 contra el relleno, así que solo lo separaba
+la franja de 2 px del fondo. Ahora el anillo tiene dos bandas, una pegada al relleno y otra por fuera,
+en `nostroma.css` y en `nostroma-monitor.css`:
+
+| Banda | Claro | Oscuro |
+| --- | --- | --- |
+| De adentro, del color del texto del botón | `#fff6e2`, 5,79:1 contra el relleno `#8f5200` | `#1a1200`, 10,14:1 contra el relleno `#ffb000` |
+| De afuera, de la tinta de la página | `#2b1e0a`, 13,37:1 contra el fondo `#f3e8d2` | `#ffe7c2`, 16,63:1 contra el fondo `#0b0803` |
+| Banda contra banda | 15,11:1 | 15,45:1 |
+
+Los tres contrastes de cada tema pasan el 3:1 que pide la norma para el indicador de foco. Enfocados,
+esos botones pierden el resplandor y la línea clara de adentro que trae el kit: el anillo los reemplaza
+mientras tienen el foco. La regla lleva también `#view-images #img-go`, porque la hoja de la página le
+quita la sombra con un selector de dos identificadores y, sin eso, «Generate» se quedaba con una sola
+banda. La banda de afuera mide 14,81:1 contra la tarjeta en claro y 15,76:1 contra la tarjeta en oscuro,
+en los botones que están sobre una tarjeta.
+
+**Cómo se midió.** Ahora sale del mismo recorrido de teclado, sin prueba aparte. Después del
+recorrido, `capture-keyboard.mjs` enfoca cada control que el Tab no alcanza, lee el estilo calculado y
+guarda un recorte con foco y otro sin foco; el script cuenta los píxeles que difieren entre los dos.
+Para llegar a ellos revela las vistas que esperan su pestaña («Images», el Monitor de la página, la
+tarjeta de ajustes del modelo) y las dos filas de interruptores que el servidor de prueba no muestra.
+No cambia ningún estado de los controles.
+
+Cada corrida mide nueve anillos: enviar, «Generate», «Save», «Apply», los tres interruptores
+encendidos del panel («Show thinking», «Use tools from MCP servers», «Experimental speed
+projection»), «Load model» y «Connect». Los dos últimos están en `monitor.html`, que es otra página:
+el script la abre en la misma corrida, en el mismo ancho y tema, y la mide también. Son 54 casos: 3
+anchos por 2 temas por 9 anillos. En los 54, la banda de adentro mide 5,79:1 contra el relleno en claro
+y 10,14:1 en oscuro; la de afuera 14,81:1 sobre la tarjeta en claro y 15,76:1 en oscuro, y 13,37:1 y
+16,63:1 sobre el fondo de la página y del panel; banda contra banda 15,11:1 y 15,45:1. El recorte con
+foco cambia entre 448 y 4.473 píxeles respecto del que no tiene foco, así que el anillo se dibuja en
+todos. Las seis corridas dan 0 fallas. El interruptor del tema sigue la misma regla, pero en estas
+corridas está apagado, así que no entra en la cuenta.
+
+Un detalle del orden: el botón de enviar se mide antes de revelar las otras vistas. Con tres vistas a
+la vez la columna del chat se angosta y, a 768 px, el botón se sale de la ventana y los dos recortes
+salen iguales. El primer intento marcó esa falla; se corrigió midiendo el botón primero.
+
+El recorrido de teclado de los seis casos sigue sin fallas: 0 paradas detrás de la cortina, el foco en
+el botón de cerrar al abrir y Escape lo devuelve a «Chat settings».
 
 **Qué cambió en los números.** `serve/web/app.css` ya no se parece a la de Strata: 0 % de líneas y
 0,5 % de orden. Pero la semejanza no desapareció, se mudó: `nostroma.css` conserva 323 de las 363
