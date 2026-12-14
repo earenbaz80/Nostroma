@@ -2707,9 +2707,6 @@ html[data-motion='reduced'] .loop-dots__run {
   border-width: 1.5px;
   border-color: var(--ns-line);
 }
-.composer .st-composer:focus-within {
-  border-color: var(--ns-focus);
-}
 .composer .st-composer textarea {
   width: 100%;
 }
