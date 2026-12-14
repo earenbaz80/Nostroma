@@ -1,11 +1,12 @@
 ﻿# Which model? Sizes, versions and what fits
 
 This page helps you choose a model and check that your computer can run it. It covers
-Qwen3.8-Flash-Next (and its variants) and Qwen3.6-35B-A3B. For installing, see [INSTALL.md](INSTALL.md).
+Qwen3.8-Flash-Next (and its variants), Qwen3.6-35B-A3B, and the experimental Qwen4-35B-A3B. For installing, see [INSTALL.md](INSTALL.md).
 
 > **On this page:** [Quick start](#quick-start) · [Pick by memory](#pick-by-memory) ·
 > [Qwen3.8-Flash-Next](#qwen38-flash-next) ·
-> [Qwen3.6-35B-A3B](#qwen36-35b-a3b) · [Adding or switching models](#adding-or-switching-models) ·
+> [Qwen3.6-35B-A3B](#qwen36-35b-a3b) · [Qwen4-35B-A3B (experimental)](#qwen4-35b-a3b-experimental) ·
+> [Adding or switching models](#adding-or-switching-models) ·
 > [History](#history--older-measurements)
 
 ## Quick start
@@ -232,6 +233,36 @@ Pictures, parallel requests, full measurements and limits: [QWEN36.md](QWEN36.md
 ```sh
 nostroma launch --family qwen36 --model UD-Q4_K_XL
 ```
+
+## Qwen4-35B-A3B (experimental)
+
+[Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) has 35 billion parameters and 3 billion active per token
+(40 layers, 256 experts, Apache 2.0). It runs Unsloth's `UD-Q4_K_XL` files on its own `q4_lite` engine. It is a
+feed model, not one of the built-in setup choices, and it is not in the recommendation order. This first integration
+has no draft layer and runs text only; do not use the Qwen3.8 MTP draft layer with it.
+
+The download is 36.2 GB. In one local test on an RTX 5060 Ti (16 GB) with 64 GB of RAM, the pack loaded at 32K
+context with a 19.9 GiB expert arena and answered normally. That is one local run, not a public speed or compatibility
+claim. Keep the context at 32768 until other sizes are measured.
+
+For a pack you already prepared:
+
+```sh
+nostroma launch --model-path "G:/Nostroma Models/models/Qwen4-35B-A3B/UD-Q4_K_XL" --context 32768 --vision off
+```
+
+The feed entry is [packaging/qwen4-35b-a3b.entry.json](../packaging/qwen4-35b-a3b.entry.json); it pins revision
+`3260a77d6f04ad2a5b227b1915b6a1d148140fad`, both shard SHA-256 values and `drafter: none`.
+
+The local pack can be rebuilt from the pinned files with:
+
+```sh
+python tools/fetch_qwen4.py --rev 3260a77d6f04ad2a5b227b1915b6a1d148140fad --quant UD-Q4_K_XL --no-mmproj --dir "G:/Nostroma Models/models/Qwen4-35B-A3B" --yes
+python tools/iq_pack.py --gguf "G:/Nostroma Models/models/Qwen4-35B-A3B/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf" --out "G:/Nostroma Models/packs/qwen4-ud-q4_k_xl" --compat-bf16
+```
+
+The real Qwen4 load is the layout check: the engine read this pack's 932 index rows, the split tensors and the PLE
+table. `tools/test_iq_pack.py` checks the pack and split code.
 
 ## Adding or switching models
 
