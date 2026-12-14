@@ -22,6 +22,7 @@
     "probes": "node --test tests/probe-waits.test.mjs",
     "check": "npm run probes && npm run typecheck && npm run audit && npm run contrast && npm run nono:gallery && npm run nono:bubble && npm run measure && npm run luminance",
     "measure": "node scripts/measure.mjs",
+    "visual": "node scripts/visual.mjs",
     "luminance": "node scripts/luminance.mjs",
     "flows": "node scripts/flows.mjs",
     "motion:budget": "node scripts/motionbudget.mjs",
