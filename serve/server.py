@@ -7975,7 +7975,7 @@ def make_handler(svc: Service):
                 self.wfile.write(body)
                 return
             if path.startswith("/fonts/"):
-                # the web app's font (Outfit, OFL: serve/web/fonts); the page falls back to the system font
+                # the web app's font (IBM Plex Mono, OFL: serve/web/fonts); the page falls back to the system font
                 name = path[len("/fonts/"):]
                 f = ROOT / "serve" / "web" / "fonts" / name
                 if "/" in name or "\\" in name or not name.endswith(".woff2") or not f.is_file():

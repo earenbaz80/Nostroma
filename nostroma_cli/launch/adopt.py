@@ -68,9 +68,11 @@ def model_files(folder: Path, family: str, family_def: dict | None = None) -> li
 
 
 def plan(*, family: str, model: str, model_dir: Path, data_dir: Path, src: Path, context: int, kv: str | None, model_name: str, family_def: dict,
-         log: Path, backend: str | None, vram_gb: float = 0.0, notes: list | None = None, pack_name: str | None = None) -> tuple[dict | None, list[str]]:
+         log: Path, backend: str | None, vram_gb: float = 0.0, notes: list | None = None, pack_name: str | None = None,
+         pack_dir: Path | None = None) -> tuple[dict | None, list[str]]:
     """(config, problems): the config to write, or None with plain-words problems (what is missing). `pack_name`: the pack folder under
-    packs/ (default the model's name in lower case; Gyro's is its tag, gyro-gyro-s)."""
+    packs/ (default the model's name in lower case; Gyro's is its tag, gyro-gyro-s). `pack_dir`: a prepared pack the person named
+    or that discovery found (its geometry and profile decide the engine), instead of the one under packs/."""
     problems: list[str] = []
     feed = bool((family_def or {}).get("feed"))     # a model of the signed feed (Qwen4 day): the Unsloth layout, its own shape's engine when it has one
     if family not in FAMILIES and not feed:
@@ -80,18 +82,18 @@ def plan(*, family: str, model: str, model_dir: Path, data_dir: Path, src: Path,
     if not shards:
         problems.append(f"the model file is not in {model_dir}" if family == "gyro" else
                         f"the model files are not all in {model_dir} (every -0000N-of-0000N.gguf shard is needed)")
-    pack = Path(data_dir) / "packs" / (pack_name or model.lower())
+    pack = Path(pack_dir) if pack_dir is not None else Path(data_dir) / "packs" / (pack_name or model.lower())
     if not (pack / "experts.bin").exists() and not (pack / "index.txt").exists():
         problems.append(f"the prepared pack {pack} is missing (this installer cannot prepare it for this graphics card)")
     tokenizer = pack / "tokenizer"
     if not tokenizer.exists():
         problems.append(f"the tokenizer {tokenizer} is missing")
-    profile = src / "data" / (family_def.get("profile") or "expert-profile.bin")
+    profile = (pack / "expert-profile.bin") if (pack / "expert-profile.bin").is_file() else src / "data" / (family_def.get("profile") or "expert-profile.bin")
     if not profile.exists():
         problems.append(f"the expert profile {profile} is missing")
     if problems:
         return None, problems
-    if feed:
+    if feed and pack_dir is None:
         # a model of another shape than the shipped profile's (48 x 512) gets a neutral profile in its pack folder, as setup.py does for it (the owner's line)
         import sys
         tools = str(Path(src) / "tools")
@@ -102,16 +104,40 @@ def plan(*, family: str, model: str, model_dir: Path, data_dir: Path, src: Path,
         profile = neutral_profile_if_other_shape(profile, shards[0], pack, GGUFFile, (lambda line: notes.append(line.strip())) if notes is not None else (lambda line: None))
     mtp = Path(data_dir) / "mtp" / "rt"
     args = ["--pack", str(pack), "--native", str(shards[0])]
-    if family != "unsloth" and not feed and (len(shards) > 1 or family == "gyro"):            # Gyro's one file holds the n-gram table too
+    if feed and family_def.get("shape") and len(shards) > 1:
+        # a feed model on its own shape's engine has its n-gram table in one of its shards: setup names it from
+        # the tensor, and that engine needs it for a native pack.  Qwen4's UD sets keep it in the last shard.
+        # A feed model on the Nostroma engine finds the table by its tensor name, so it gets no --ple-gguf.
+        ple = shards[-1]
+        try:
+            import sys
+            tools = str(Path(src) / "tools")
+            if tools not in sys.path:
+                sys.path.insert(0, tools)
+            from gguf_reader import GGUFFile
+            for shard in shards:
+                if any(t.name == "per_layer_token_embd.weight" for t in GGUFFile(shard).tensors):
+                    ple = shard
+                    break
+        except Exception:                            # noqa: BLE001 - the last shard is the layout setup writes
+            pass
+        args += ["--ple-gguf", str(ple)]
+    elif family != "unsloth" and not feed and (len(shards) > 1 or family == "gyro"):            # Gyro's one file holds the n-gram table too
         args += ["--ple-gguf", str(shards[-1])]      # (Unsloth's 3-6 shards: the engine finds the n-gram table by its tensor name, as setup.py writes the config; it is shard 2, 3 or the last one by set)
     if backend == "metal":
         # a Mac: the Metal defaults metal/setup_mac.py writes for a model that streams from the SSD (one token per step, no draft layer, the GGUF mapped in place)
         args += ["--expert-profile", str(profile), "--expert-cache", "64", "--prefill", "auto", "--spec", "2", "--suffix-draft", "0",
                  "--max-context", str(context), "--mmap-experts"]
     else:
-        args += ["--expert-profile", str(profile), "--expert-cache", "auto", "--prefill", "auto", "--spec", "4", "--spec-min-p", "0.5"]
-        if mtp.exists() and not feed:                    # the Flash-Next draft layer is not a feed model's own (a feed entry carries no MTP head yet)
-            args += ["--mtp", str(mtp)]
+        if feed and family_def.get("drafter") == "none":
+            # a feed model whose entry says drafter: none: no MTP, no lookup/suffix drafts.  The native pack's
+            # minimum is --spec 2; a 4-row window only adds filler rows that no drafter proposed.
+            args += ["--expert-profile", str(profile), "--expert-cache", "auto", "--prefill", "auto", "--spec", "2",
+                     "--lookup-max-t", "0", "--suffix-draft", "0"]
+        else:
+            args += ["--expert-profile", str(profile), "--expert-cache", "auto", "--prefill", "auto", "--spec", "4", "--spec-min-p", "0.5"]
+            if mtp.exists() and not feed:                # the Flash-Next draft layer is not a feed model's own
+                args += ["--mtp", str(mtp)]
         args += ["--max-context", str(context), "--kv", kv or ("int8" if context > 8192 else "fp16")]
         if backend == "sycl":
             # an Intel Arc, as sycl/setup_intel.py writes it: an A-series card on i915 loads the experts into a RAM arena and the CPU computes the misses

@@ -493,10 +493,13 @@ class SetupArgs(unittest.TestCase):
         self.assertIn("--set-default-data-dir", a)             # a folder the person chose is the remembered one (the app and the next start use it)
 
     def test_a_mac_gets_only_the_options_its_setup_knows(self):
-        with mock.patch.object(sys, "platform", "darwin"):
+        with mock.patch.object(sys, "platform", "darwin"), \
+                mock.patch("nostroma_control.drafting.detect_hardware", return_value=("metal", [])):
             a = self.runner(data_dir="/d", gpus=[0])
+            mtp_off = self.runner(data_dir="/d", gpus=[0], mtp="off")
         self.assertEqual(a, ["--yes", "--no-start", "--family", "qwen", "--model", "IQ3_XXS", "--context", "32768", "--vision", "no", "--data-dir", "/d",
                              "--set-default-data-dir"])
+        self.assertNotIn("--mtp", mtp_off)
 
 
 class AdoptRules(unittest.TestCase):
@@ -1402,6 +1405,26 @@ class GpuRolesFlag(unittest.TestCase):
         self.assertIsNone(cards_for_launch(S.LaunchSettings(family="qwen", model="IQ3_XXS"), catalog(HW_2X16), base=saved))
 
 
+class SetupProfile(unittest.TestCase):
+    def test_the_neutral_profile_leaves_the_mtp_block_out(self):
+        """Qwen4's block_count is 41 (40 trunk layers + 1 MTP); a 41-row profile is for a different artifact."""
+        import struct
+        from nostroma_control.setup_config import neutral_profile_if_other_shape
+
+        class Gguf:
+            def __init__(self, path):
+                self.metadata = {"qwen4exp.block_count": 41, "qwen4exp.expert_count": 256, "qwen4exp.nextn_predict_layers": 1}
+
+        with Home() as h:
+            shipped = h.base / "expert-profile.bin"
+            shipped.write_bytes(b"STRP" + struct.pack("<5I", 1, 48, 512, 48 * 512, 48 * 512))
+            pack = h.base / "pack"
+            pack.mkdir()
+            out = neutral_profile_if_other_shape(shipped, h.base / "x.gguf", pack, Gguf, lambda line: None)
+            self.assertEqual(out.name, "expert-profile-40x256.bin")
+            self.assertEqual(struct.unpack_from("<3I", out.read_bytes(), 4)[1:], (40, 256))
+
+
 class LocalPack(unittest.TestCase):
     """A Qwen4 pack prepared before the launch knew the model: its geometry names the engine, and its own profile is
     used as it is (a 41-row profile made from the GGUF's 40 layers plus the MTP layer is wrong for a 40-layer model)."""
@@ -1430,6 +1453,22 @@ class LocalPack(unittest.TestCase):
                 self.assertEqual((found["shape"], found["pack"], len(found["shards"])), ("q4_lite", pack, 2))
                 self.assertEqual(found["model_dir"], model)
 
+    def test_the_run_settings_use_the_packs_own_profile_and_its_second_shard_for_ple(self):
+        from nostroma_cli.launch import adopt
+        with Home() as h:
+            model, pack = self.make(h.base)
+            cfg, problems = adopt.plan(family="qwen4exp_q4_lite", model="ud-q4_k_xl", model_dir=model, data_dir=h.base / "Nostroma-data",
+                                       src=Path(__file__).resolve().parents[2], context=4096, kv=None, model_name="qwen4-ud-q4_k_xl",
+                                       family_def={"feed": True, "shape": "q4_lite", "drafter": "none"}, log=h.base / "x.log",
+                                       backend="cuda", pack_dir=pack)
+            self.assertEqual(problems, [])
+            a = cfg["args"]
+            self.assertEqual(cfg["exe"], "component:nostroma-q4-lite")
+            self.assertEqual(a[a.index("--expert-profile") + 1], str(pack / "expert-profile.bin"))
+            self.assertEqual(a[a.index("--ple-gguf") + 1], str(model / "Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf"))
+            self.assertEqual((a[a.index("--spec") + 1], a[a.index("--lookup-max-t") + 1], a[a.index("--suffix-draft") + 1]), ("2", "0", "0"))
+            self.assertFalse(any(p.name.startswith("expert-profile-") and p.name != "expert-profile.bin" for p in pack.iterdir()))
+
     def test_catalog_lists_the_prepared_pack_without_a_model_path(self):
         with Home() as h:
             model, _pack = self.make(h.base)
@@ -1438,6 +1477,43 @@ class LocalPack(unittest.TestCase):
             self.assertIn(("qwen4exp_q4_lite", "ud-q4_k_xl"), listed)
             self.assertEqual(cat.resolve("ud-q4_k_xl"), ("qwen4exp_q4_lite", "ud-q4_k_xl"))
             self.assertEqual(cat.max_context("qwen4exp_q4_lite", "ud-q4_k_xl"), 32768)
+
+    def test_runner_starts_the_listed_pack_with_its_shape_engine(self):
+        with Home() as h, mock.patch("nostroma_control.engine_component.detect_backend", lambda environ=None: ("cuda", "test")):
+            model, pack = self.make(h.base)
+            cat = catalog(HW_12)
+            s = S.LaunchSettings(family="qwen4exp_q4_lite", model="ud-q4_k_xl", vision="off")
+            r = Runner(s, catalog=cat)
+            with mock.patch.object(Runner, "_spawn", side_effect=AssertionError("setup must not run for a listed prepared pack")):
+                path = r.ensure_model()
+            self.assertTrue(path.is_file())
+            cfg = json.loads(path.read_text(encoding="utf-8"))
+            a = cfg["args"]
+            self.assertEqual(cfg["exe"], "component:nostroma-q4-lite")
+            self.assertEqual(Path(a[a.index("--pack") + 1]), pack)
+            self.assertEqual(a[a.index("--max-context") + 1], "32768")
+            self.assertIsNone(s.model_path)
+
+    def test_runner_adopts_the_prepared_pack_without_manual_arguments(self):
+        """`nostroma launch --model-path <Qwen4 folder>` discovers the pack: it registers the shape family, writes the
+        shape engine's config with the pack's own profile and tokenizer, and never runs setup for a manual --pack/--native."""
+        with Home() as h, mock.patch("nostroma_control.engine_component.detect_backend", lambda environ=None: ("cuda", "test")):
+            model, pack = self.make(h.base)
+            s = S.LaunchSettings(model_path=str(model), vision="off")
+            seen: list[str] = []
+            r = Runner(s, catalog=catalog(HW_12), emit=lambda event: seen.append(event.text))
+            with mock.patch.object(Runner, "_spawn", side_effect=AssertionError("setup must not run for a prepared pack")):
+                path = r.ensure_model()
+            self.assertTrue(path.is_file())
+            cfg = json.loads(path.read_text(encoding="utf-8"))
+            a = cfg["args"]
+            self.assertEqual(cfg["exe"], "component:nostroma-q4-lite")
+            self.assertEqual(Path(a[a.index("--pack") + 1]), pack)
+            self.assertEqual(Path(a[a.index("--expert-profile") + 1]), pack / "expert-profile.bin")
+            self.assertEqual(cfg["tokenizer"], str(pack / "tokenizer"))
+            self.assertEqual((s.family, s.model, Path(s.model_path)), ("qwen4exp_q4_lite", "ud-q4_k_xl", model))
+            self.assertTrue(any("Found the prepared pack" in line for line in seen))
+            self.assertTrue(any("Used the prepared pack" in line for line in seen + r.notices))
 
 
 if __name__ == "__main__":

@@ -357,6 +357,10 @@ def ensure(shape: str, source: str, *, components: Path | None = None, hardware:
         emit(str(exc) if getattr(exc, "refused_why", None) else WORDS["fetch_failed"].format(model=name, why=str(exc).rstrip(".")))
         return None
     if result["status"] == "none-for-this-pc":
+        if have:                                              # an engine is installed: a feed without this shape must not disable it
+            if not quiet_when_current:
+                emit(WORDS["current"].format(model=name))
+            return find(shape, components, full=False, title=title).exe
         emit(result["note"])
         return None
     if result.get("changed") or not quiet_when_current:
