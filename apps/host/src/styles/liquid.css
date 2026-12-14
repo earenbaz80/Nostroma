@@ -519,29 +519,9 @@ body {
    a labelled primary button, using the string the header's + already carries. */
 .tasks-empty {
   min-height: clamp(360px, calc(100dvh - 240px), 900px);
-  gap: 18px;
 }
-.tasks-empty__art {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  margin-bottom: 2px;
-  border-radius: var(--ns-r-lg);
-  border: 1px solid color-mix(in srgb, var(--ns-accent) 18%, transparent);
-  background: color-mix(in srgb, var(--ns-accent) 7%, var(--ns-surface));
-  color: var(--ns-accent-text);
-}
-.tasks-empty h2,
-.tasks-empty p {
-  margin: 0;
-}
-.tasks-empty p {
-  font-size: var(--ns-fs-sm);
-}
-.tasks-empty .st-btn {
-  margin-top: 6px;
-}
+/* The icon, the title and the help line are the shared Empty's; only the action
+   stays primary, because on this screen it is the only way forward. */
 
 /* --------------------------------------------------- 14. the transcript -----
    Three things a long conversation needed:

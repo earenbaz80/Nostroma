@@ -4835,8 +4835,9 @@ textarea.st-input {
 .prompt-progress { display: flex; align-items: center; gap: 16px; }
 .prompt-progress > .st-bar { flex: 1; }
 .tasks-page { display: flex; flex-direction: column; gap: 20px; }
-.tasks-empty { min-height: 270px; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 16px; text-align: center; }
-.tasks-empty > svg { color: var(--ns-ink-muted); margin-bottom: 12px; }
+/* The shared Empty, centred in the working area (its own layout lives there). */
+.tasks-empty { min-height: 270px; display: flex; align-items: center; justify-content: center; }
+.tasks-empty > .empty { width: 100%; }
 .task-templates { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px 40px; border-top: 1px solid var(--ns-line); padding-top: 36px; }
 .task-icon { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border: 1px solid var(--ns-line); border-radius: 14px; color: var(--ns-ink-muted); background: var(--ns-surface); }
 .task-row { display: flex; align-items: center; gap: 16px; padding: 22px 0; border-bottom: 1px solid var(--ns-line); }
