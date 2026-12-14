@@ -17,8 +17,8 @@
 //   node serve/web/scripts/capture-keyboard.mjs --out .shots/kbd
 //   node serve/web/scripts/capture-keyboard.mjs --width 390 --theme dark
 //
-// Options: --out <dir> (.shots/kbd), --width <px> (all three: 1280, 768 and 390),
-// --theme both|light|dark, --port <n> (free port).
+// Options: --out <dir> (.shots/kbd), --width <px> (all three: 1280, 768 and 390, or
+// any one width, for example 320), --theme both|light|dark, --port <n> (free port).
 //
 // It writes report.json (the tab order, the styles that change on focus, the ring
 // measurements, the failures) and one padded picture per control, focused and not,
@@ -114,6 +114,23 @@ const LOOK = `(() => { const a = document.activeElement; const st = a && a !== d
 // styles of one numbered element, focused or not
 const lookOf = (i) => `(() => { const el = document.querySelector('[data-kbi="${i}"]'); if (!el) return null;
   const st = getComputedStyle(el); return [st.outlineStyle, st.outlineWidth, st.outlineColor, st.outlineOffset, st.boxShadow, st.borderTopWidth, st.borderTopColor].join('|'); })()`;
+
+// what sits outside the window, and whether the page scrolls sideways. The closed
+// panel shows itself off the right edge, so it and the scrim are not counted.
+const OVERFLOW = `(() => {
+  const vw = window.innerWidth;
+  const bad = [];
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.closest('#drawer') || el.closest('#scrim') || el.closest('[hidden]') || el.closest('#toasts')) continue;
+    const st = getComputedStyle(el);
+    if (st.visibility === 'hidden' || st.display === 'none' || Number(st.opacity) === 0 || st.position === 'fixed') continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) continue;
+    if (r.right > vw + 1 || r.left < -1) bad.push({ tag: el.tagName.toLowerCase(), id: el.id || null,
+      cls: String(el.className || '').split(' ')[0] || null, left: Math.round(r.left), right: Math.round(r.right) });
+  }
+  return { innerWidth: vw, scrollWidth: document.documentElement.scrollWidth, offenders: bad.slice(0, 40) };
+})()`;
 
 const FREEZE = "*,*::before,*::after{animation:none!important;transition:none!important}";
 const clipOf = async (page, loc, file) => {
@@ -227,9 +244,10 @@ const changedPixels = (a, b) => {
   return n;
 };
 
-const widths = [[1280, 900], [768, 900], [390, 800]].filter(([w]) => !onlyWidth || w === onlyWidth);
+const DEFAULT_WIDTHS = [[1280, 900], [768, 900], [390, 800]];
+const widths = onlyWidth ? [[onlyWidth, onlyWidth <= 420 ? 800 : 900]] : DEFAULT_WIDTHS;
 const themes = themePick === "both" ? ["light", "dark"] : [themePick];
-if (!widths.length) throw new Error(`--width ${onlyWidth} is not one of 1280, 768, 390.`);
+if (onlyWidth && (onlyWidth < 240 || onlyWidth > 3840)) throw new Error(`--width ${onlyWidth} is not a window width between 240 and 3840.`);
 if (!["light", "dark"].includes(themePick) && themePick !== "both") throw new Error(`--theme ${themePick} is not both, light or dark.`);
 
 const pw = await playwright();
@@ -267,6 +285,7 @@ for (const [width, height] of widths) {
       const s = document.getElementById("sidebar"); if (s) { s.hidden = false; s.dataset.open = "true"; }
     });
     await page.addStyleTag({ content: FREEZE });
+    const overflowClosed = await page.evaluate(OVERFLOW);
 
     // ---- panel closed
     const closedList = await page.evaluate(LIST);
@@ -313,6 +332,12 @@ for (const [width, height] of widths) {
       role: document.getElementById("drawer").getAttribute("role"),
       modal: document.getElementById("drawer").getAttribute("aria-modal"),
     }));
+    const overflowOpen = await page.evaluate(OVERFLOW);
+    for (const [when, o] of [["closed", overflowClosed], ["open", overflowOpen]]) {
+      const shown = o.offenders.slice(0, 4).map((x) => `${x.tag}${x.id ? `#${x.id}` : x.cls ? `.${x.cls}` : ""} ${x.left}..${x.right}`).join(", ");
+      if (o.scrollWidth > o.innerWidth + 1) failures.push({ test: `the page scrolls sideways with the panel ${when}`, detail: `${o.scrollWidth} > ${o.innerWidth}: ${shown}` });
+      if (o.offenders.length) failures.push({ test: `something sits outside the window with the panel ${when}`, detail: `${o.offenders.length}: ${shown}` });
+    }
     if (openState.open !== "true") failures.push({ test: "Enter did not open the panel", detail: JSON.stringify(openState) });
     // opening the panel puts the focus on its first control, not on the inert button
     const landed = await page.evaluate(LOOK);
@@ -506,7 +531,7 @@ for (const [width, height] of widths) {
     report[key] = { closedCount: closedList.filter((e) => !e.inside).length, order, arrows, openState,
                     drawerCount: drawerList.length, leaks, afterEscape,
                     focusStyle: { closed: { plain: plainStyle, focused: flatFocus }, open: { plain: openPlain, focused: openFocus } },
-                    rings, failures };
+                    overflow: { closed: overflowClosed, open: overflowOpen }, rings, failures };
     await ctx.close();
   }
 }
@@ -514,4 +539,10 @@ await browser.close();
 server.close();
 writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 2));
 if (ringLines.length) console.log(ringLines.join("\n"));
+for (const [key, r] of Object.entries(report)) {
+  for (const when of ["closed", "open"]) {
+    const o = r.overflow[when];
+    console.log(`${key} panel ${when}: ${o.offenders.length} outside the window, scroll ${o.scrollWidth} of ${o.innerWidth}`);
+  }
+}
 console.log(`${Object.keys(report).length} recorridos en ${out}`);
