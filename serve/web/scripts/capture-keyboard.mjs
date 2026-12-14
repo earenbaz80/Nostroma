@@ -11,14 +11,17 @@
 //
 // It serves serve/web on a free local port, answers /health and /api/requests with
 // fixed data, stops the page's timers, and runs the same walk at three widths and
-// in both themes. The page's JavaScript is not modified.
+// in both themes. The page's JavaScript is not modified, unless --inject adds a
+// script for a test.
 //
 // Usage:
 //   node serve/web/scripts/capture-keyboard.mjs --out .shots/kbd
 //   node serve/web/scripts/capture-keyboard.mjs --width 390 --theme dark
 //
 // Options: --out <dir> (.shots/kbd), --width <px> (all three: 1280, 768 and 390, or
-// any one width, for example 320), --theme both|light|dark, --port <n> (free port).
+// any one width, for example 320), --theme both|light|dark, --port <n> (free port),
+// --inject <file> (a script the main page runs after it loads, to test a failure;
+// see test-overflow-fixed.js).
 //
 // It writes report.json (the tab order, the styles that change on focus, the ring
 // measurements, the failures) and one padded picture per control, focused and not,
@@ -47,6 +50,8 @@ const out = normalize(join(REPO, option("out", ".shots/kbd")));
 const onlyWidth = Number(option("width", 0));
 const themePick = option("theme", "both");
 const portArg = Number(option("port", 0));
+const injectArg = option("inject", "");
+const injectSource = injectArg ? readFileSync(normalize(join(REPO, injectArg)), "utf8") : "";
 
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -288,6 +293,7 @@ for (const [width, height] of widths) {
       document.getElementById("tab-btn-images").hidden = false;
       const s = document.getElementById("sidebar"); if (s) { s.hidden = false; s.dataset.open = "true"; }
     });
+    if (injectSource) await page.addScriptTag({ content: injectSource });
     await page.addStyleTag({ content: FREEZE });
     const overflowClosed = await page.evaluate(OVERFLOW);
 
