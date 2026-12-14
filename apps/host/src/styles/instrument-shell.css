@@ -296,6 +296,53 @@
   z-index: 1;
 }
 
+/* The Monitor's panels and the Model screen's cards take the same edge. Like the
+   menus, the element itself is not clipped: only the line and the surface are,
+   so a shadow on the card would still show. */
+:root .mon-panel,
+:root .native-model-layout .st-card {
+  --cut: 16px;
+  --cut-line: 1px;
+  position: relative;
+  background: transparent;
+  border-color: transparent;
+}
+
+:root .mon-panel::before,
+:root .native-model-layout .st-card::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--cut-line));
+  z-index: 0;
+  pointer-events: none;
+  background: var(--ns-line);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+
+:root .mon-panel::after,
+:root .native-model-layout .st-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--ns-surface);
+  clip-path: polygon(
+    calc(var(--cut) - var(--cut-line)) 0,
+    100% 0,
+    100% calc(100% - var(--cut) + var(--cut-line)),
+    calc(100% - var(--cut) + var(--cut-line)) 100%,
+    0 100%,
+    0 calc(var(--cut) - var(--cut-line))
+  );
+}
+
+:root .mon-panel > *,
+:root .native-model-layout .st-card > * {
+  position: relative;
+  z-index: 1;
+}
+
 /* The plate turns the theme's own accent while someone writes in it: --ns-focus
    is the keyboard ring's colour, which on the amber base is a teal that reads as
    a blue line around an amber box. */
