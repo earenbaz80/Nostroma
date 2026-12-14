@@ -417,8 +417,10 @@ banda, y cambia 448 píxeles. Antes quedaba fuera de la cuenta; ya no.
 
 **El desborde.** Cada corrida mira si algo queda fuera de la ventana y si la página se corre de lado,
 dos veces: con el panel cerrado y con el panel abierto. Cuenta como falla un elemento que pase del
-borde o un ancho de página mayor que el de la ventana. No cuenta el panel cerrado, la cortina, lo fijo
-ni lo oculto, porque se guardan fuera del borde a propósito. Los datos quedan en `overflow.closed` y
+borde o un ancho de página mayor que el de la ventana. Cuenta también lo que está fijo en la ventana,
+como el panel y los avisos, porque un elemento fijo también se puede salir. Solo deja afuera lo que se
+esconde a propósito: el panel cerrado, que espera fuera del borde derecho, y lo oculto o transparente.
+Los datos quedan en `overflow.closed` y
 `overflow.open` de `report.json`, con el detalle de cada elemento que se pasa.
 
 Un detalle del orden: el botón de enviar se mide antes de revelar las otras vistas. Con tres vistas a
