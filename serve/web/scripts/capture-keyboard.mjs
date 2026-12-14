@@ -115,19 +115,23 @@ const LOOK = `(() => { const a = document.activeElement; const st = a && a !== d
 const lookOf = (i) => `(() => { const el = document.querySelector('[data-kbi="${i}"]'); if (!el) return null;
   const st = getComputedStyle(el); return [st.outlineStyle, st.outlineWidth, st.outlineColor, st.outlineOffset, st.boxShadow, st.borderTopWidth, st.borderTopColor].join('|'); })()`;
 
-// what sits outside the window, and whether the page scrolls sideways. The closed
-// panel shows itself off the right edge, so it and the scrim are not counted.
+// what sits outside the window, and whether the page scrolls sideways. A fixed
+// element counts too. Only what hides on purpose is left out: the closed panel,
+// which waits off the right edge, and anything hidden or transparent.
 const OVERFLOW = `(() => {
   const vw = window.innerWidth;
   const bad = [];
   for (const el of document.querySelectorAll('body *')) {
-    if (el.closest('#drawer') || el.closest('#scrim') || el.closest('[hidden]') || el.closest('#toasts')) continue;
+    const drawer = el.closest('#drawer');
+    if (drawer && drawer.dataset.open !== 'true') continue;
+    if (el.closest('[hidden]')) continue;
     const st = getComputedStyle(el);
-    if (st.visibility === 'hidden' || st.display === 'none' || Number(st.opacity) === 0 || st.position === 'fixed') continue;
+    if (st.visibility === 'hidden' || st.display === 'none' || Number(st.opacity) === 0) continue;
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) continue;
     if (r.right > vw + 1 || r.left < -1) bad.push({ tag: el.tagName.toLowerCase(), id: el.id || null,
-      cls: String(el.className || '').split(' ')[0] || null, left: Math.round(r.left), right: Math.round(r.right) });
+      cls: String(el.className || '').split(' ')[0] || null, fixed: st.position === 'fixed',
+      left: Math.round(r.left), right: Math.round(r.right) });
   }
   return { innerWidth: vw, scrollWidth: document.documentElement.scrollWidth, offenders: bad.slice(0, 40) };
 })()`;
