@@ -261,3 +261,69 @@ test('the focus outline is painted from its accent token', () => {
     assert.match(css, /:focus-visible\s*\{[^}]*outline: 2px solid var\(--ns-focus\)/, `${file} paints focus from --ns-focus`);
   }
 });
+
+// The palette's live row is the one the keyboard will open. It used to take
+// --ns-surface-2, the same fill its hover paints, so the two states marked one
+// row and the row read at 1.07:1 against the panel in dark. It paints an accent
+// tint and a left bar now; the fill is measured on the panel it sits on, and the
+// bar at the threshold for a control's non-text indicator.
+test('the palette\'s live row keeps a fill and a left bar that stand apart from the panel', () => {
+  const SELECTOR = ".palette__row[aria-selected='true']";
+  const fillText = app.declarationFor(SELECTOR, 'background');
+  const barText = app.declarationFor(SELECTOR, 'box-shadow');
+  assert.ok(fillText, 'a rule paints the live row');
+  assert.match(barText ?? '', /inset 3px 0 0 0 var\(--ns-accent\)/, 'the live row carries a 3px accent bar on its left edge');
+  const failures = [];
+  const lines = [];
+  for (const state of STATES) {
+    const fill = app.color(fillText, state);
+    const panel = app.color(app.token(state, '--ns-surface'), state);
+    const accent = app.color(app.token(state, '--ns-accent'), state);
+    if (!fill || !panel || !accent) {
+      failures.push(`${state.name}: the live row or its panel has no resolvable colour`);
+      continue;
+    }
+    // The row's fill is translucent: it is seen over the panel, so measure that.
+    const seen = over(fill, panel);
+    const fillRatio = contrast(seen.slice(0, 3), panel.slice(0, 3));
+    const barRatio = contrast(accent.slice(0, 3), panel.slice(0, 3));
+    lines.push(`${state.name.padEnd(18)} fill ${fillRatio.toFixed(2)}:1 (min 1.2)   bar ${barRatio.toFixed(2)}:1 (min 3)`);
+    if (fillRatio < 1.2) failures.push(`${state.name}, live row fill: ${fillRatio.toFixed(2)}:1 (min 1.2)`);
+    if (barRatio < 3) failures.push(`${state.name}, live row bar: ${barRatio.toFixed(2)}:1 (min 3)`);
+  }
+  assert.deepEqual(failures, [], `below the threshold\n${lines.join('\n')}`);
+  console.log(lines.join('\n'));
+});
+
+// A dialog's edge is drawn by a plate 1px outside the box, and the dialog's
+// overflow clips it: in light only the two cut diagonals kept a line, and the
+// straight edges fell back to the shadow (1.10:1 against the page). The surface
+// layer paints a 1px ring in --ns-dialog-line now. This reads that rule and
+// measures the tone on the surface it frames; dark keeps its own edge.
+test('a light dialog draws a 1px edge in the darker line tone', () => {
+  const liquid = readFileSync(resolve(SRC, 'styles/liquid.css'), 'utf8');
+  assert.match(liquid, /:root:not\(\[data-theme='dark'\]\)\s*\{\s*--ns-dialog-line:\s*color-mix\(in srgb, var\(--ns-line\) 60%, var\(--ns-ink\)\)/,
+    'the light dialog line is a darker tint of --ns-line');
+  assert.match(liquid, /:root:not\(\[data-theme='dark'\]\) \.dialog-surface::before,\s*:root:not\(\[data-theme='dark'\]\) \.modal::before\s*\{[^}]*background:\s*var\(--ns-dialog-line\)/,
+    'the cut diagonals take the same tone');
+  assert.match(liquid, /:root:not\(\[data-theme='dark'\]\) \.dialog-surface::after,\s*:root:not\(\[data-theme='dark'\]\) \.modal::after\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-dialog-line\)/,
+    'the straight edges paint a 1px ring');
+  const failures = [];
+  const lines = [];
+  for (const state of STATES.filter(s => !s.dark)) {
+    const tone = app.color('var(--ns-dialog-line)', state);
+    const surface = app.color(app.token(state, '--ns-surface'), state);
+    if (!tone || !surface) {
+      failures.push(`${state.name}: the dialog line has no resolvable colour`);
+      continue;
+    }
+    const ratio = contrast(tone.slice(0, 3), surface.slice(0, 3));
+    lines.push(`${state.name.padEnd(18)} dialog line ${ratio.toFixed(2)}:1 (min 3)`);
+    if (ratio < 3) failures.push(`${state.name}, dialog line: ${ratio.toFixed(2)}:1 (min 3)`);
+  }
+  assert.deepEqual(failures, [], `below the threshold\n${lines.join('\n')}`);
+  console.log(lines.join('\n'));
+  // The tone is the light theme's: dark resolves no value for it.
+  assert.equal(app.color('var(--ns-dialog-line)', { name: 'amber dark', skin: null, dark: true }), null,
+    'the dark theme keeps its own edge');
+});
