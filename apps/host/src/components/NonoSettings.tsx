@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { tr } from '../lib/i18n';
 import { inQuietHours, setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 import { Btn, Dialog } from './ui';
@@ -128,6 +128,10 @@ const minuteOf = (value: string) => {
  *  Nono does, the button that puts a dragged face back, and every expression it
  *  can make. A pointer plays the tile it is over; a finger, which cannot hover,
  *  asks for one breath with a tap. */
+/** The poses that turn the eye its own way: the pointer's corner would ride
+ *  with the turn, so those tiles keep their own shape. */
+const TURNED: Mood[] = ['thinking', 'done', 'happy'];
+
 export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const prefs = useNonoPrefs();
   const quietNow = inQuietHours(prefs);
@@ -144,6 +148,31 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
    *  length of its mood's loop and stops, and a second tap while one runs starts
    *  the wait again rather than a second breath. A mouse tap is left alone,
    *  because its pointer already plays the tile. */
+  /* A tile wears the same soft corner as the live face: the pointer's direction
+     is handed to the eye, which rounds towards it, and the expression stays as
+     it is. The three poses that turn the eye (thinking, done, happy) keep their
+     own clip: a pointer corner would be painted away from the pointer as the
+     eye turns. */
+  function aimCorner(event: ReactPointerEvent<HTMLElement>) {
+    const face = event.currentTarget.querySelector<HTMLElement>('.nono-preview');
+    if (!face) return;
+    if (TURNED.includes(face.dataset.mood as Mood)) {
+      face.style.setProperty('--nono-point-x', '0px');
+      face.style.setProperty('--nono-point-y', '0px');
+      return;
+    }
+    const box = face.getBoundingClientRect();
+    const dx = event.clientX - (box.left + box.width / 2);
+    const dy = event.clientY - (box.top + box.height / 2);
+    const reach = Math.hypot(dx, dy) || 1;
+    face.style.setProperty('--nono-point-x', `${((dx / reach) * 6.4).toFixed(2)}px`);
+    face.style.setProperty('--nono-point-y', `${((dy / reach) * 6.4).toFixed(2)}px`);
+  }
+  function straightCorner(event: ReactPointerEvent<HTMLElement>) {
+    const face = event.currentTarget.querySelector<HTMLElement>('.nono-preview');
+    face?.style.setProperty('--nono-point-x', '0px');
+    face?.style.setProperty('--nono-point-y', '0px');
+  }
   function lookOnce(figure: HTMLElement) {
     if (!window.matchMedia('(hover: none)').matches)
         return;
@@ -256,12 +285,14 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
         <figure className="nono-settings__expression" key={mood} data-expression={mood}
           onPointerEnter={() => ask(mood)}
           onPointerDown={() => ask(mood)}
+          onPointerMove={aimCorner}
+          onPointerLeave={straightCorner}
           onClick={(event) => lookOnce(event.currentTarget)}>
           <NonoPreview mood={mood} asked={asks[mood] ?? 0}
             mark={markFor({ waiting: mood === 'waiting', open: false, offer: false })}/>
           <figcaption><strong>{tr(expression.label)}</strong><span className="xs muted">{tr(expression.hint)}</span></figcaption>
         </figure>)}
-      <figure className="nono-settings__expression" onClick={(event) => lookOnce(event.currentTarget)}>
+      <figure className="nono-settings__expression" onPointerMove={aimCorner} onPointerLeave={straightCorner} onClick={(event) => lookOnce(event.currentTarget)}>
         <NonoPreview mood="idle" offer mark={markFor({ waiting: false, open: false, offer: true })}/>
         <figcaption><strong>{tr(OFFER.label)}</strong><span className="xs muted">{tr(OFFER.hint)}</span></figcaption>
       </figure>
@@ -270,7 +301,7 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
     <p className="small muted">{tr('Nono also blinks, sleeps, winks, reads, writes and checks on its own. These it makes, whatever the chat is doing.')}</p>
     <div className="nono-settings__expressions">
       {(Object.entries(MOMENTS) as [Moment, { label: string; hint: string }][]).map(([moment, words]) =>
-        <figure className="nono-settings__expression" key={moment} onClick={(event) => lookOnce(event.currentTarget)}>
+        <figure className="nono-settings__expression" key={moment} onPointerMove={aimCorner} onPointerLeave={straightCorner} onClick={(event) => lookOnce(event.currentTarget)}>
           <NonoPreview mood="idle" moment={moment}/>
           <figcaption><strong>{tr(words.label)}</strong><span className="xs muted">{tr(words.hint)}</span></figcaption>
         </figure>)}
