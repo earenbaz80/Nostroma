@@ -10,6 +10,12 @@ main { flex: 1; min-height: 0; display: flex; }
 .small { font-size: var(--ns-fs-xs); }
 .card-title { font-weight: var(--ns-fw-bold); font-size: var(--ns-fs-base); color: var(--ns-ink); }
 .st-header { position: relative; z-index: 2; flex: none; }
+.st-header__brand { display: inline-flex; align-items: center; gap: 9px; font-size: 20px; line-height: 1;
+                    font-weight: var(--ns-fw-bold); letter-spacing: .01em; white-space: nowrap; }
+.st-header__mark { width: 24px; height: 22px; flex: none; }
+.st-header__mark-ink { fill: var(--ns-ink); }
+.st-header__mark-accent { fill: var(--ns-accent); }
+.st-header__word { font-weight: var(--ns-fw-bold); }
 .st-pill__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ns-ink-muted); }
 .st-pill[data-state="generating"] .st-pill__dot { background: var(--ns-accent); box-shadow: 0 0 0 4px var(--ns-accent-tint); }
 .st-pill[data-state="reading"] .st-pill__dot { background: var(--ns-info); box-shadow: 0 0 0 4px var(--ns-info-tint); }
