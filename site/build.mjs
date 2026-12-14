@@ -4,8 +4,8 @@
  *
  * release.json is the one source for the public version, the next version,
  * the engine version, the download URLs and the SHA-256 values. The template
- * uses {{version}}, {{nextVersion}}, {{engine}}, {{repositoryUrl}} and
- * {{windowsSha256}}; this script fills them in.
+ * uses {{version}}, {{nextVersion}}, {{engine}}, {{repositoryUrl}},
+ * {{windowsSha256}} and {{linuxUrl}}; this script fills them in.
  *
  * The English page is generated too. Each language file in site/i18n maps one
  * exact English string to one translated string. Strings are matched by their
@@ -104,6 +104,18 @@ function walkAll(node, visit) {
   for (const child of node.childNodes || []) walkAll(child, visit);
 }
 
+function isCodeComment(node) {
+  if (node.tagName !== "span") return false;
+  const classes = (attr(node, "class") || "").split(/\s+/);
+  if (!classes.includes("comment")) return false;
+  let parent = node.parentNode;
+  while (parent) {
+    if (parent.tagName === "pre") return true;
+    parent = parent.parentNode;
+  }
+  return false;
+}
+
 function translatableAttribute(node, entry) {
   if (translatableAttrs.has(entry.name)) return true;
   if (node.tagName === "meta" && entry.name === "content") {
@@ -111,10 +123,6 @@ function translatableAttribute(node, entry) {
     return metaContentKeys.has(key);
   }
   return false;
-}
-
-function formatMegabytes(bytes) {
-  return `${Math.round(bytes / 1_000_000)} MB`;
 }
 
 function compareVersion(a, b) {
@@ -151,31 +159,17 @@ function loadRelease() {
   }
 
   const base = `https://github.com/${raw.repository}`;
-  const windowsFile = `Nostroma-${raw.version}-windows-x64-setup.exe`;
-  const linuxFile = `Nostroma-${raw.nextVersion}-linux-x86_64.AppImage`;
-  const windows = {
-    ...raw.windows,
-    file: windowsFile,
-    size: formatMegabytes(raw.windows.bytes),
-    url: `${base}/releases/download/v${raw.version}/${windowsFile}`,
-    checksumsUrl: `${base}/releases/download/v${raw.version}/SHA256SUMS.txt`,
-    notesUrl: `${base}/releases/tag/v${raw.version}`,
-  };
-  const linux = {
-    ...raw.linux,
-    file: linuxFile,
-    size: formatMegabytes(raw.linux.bytes),
-    url: raw.nextPublished
-      ? `${base}/releases/download/v${raw.nextVersion}/${linuxFile}`
-      : `${base}/releases`,
-  };
+  const linuxUrl = raw.nextPublished
+    ? `${base}/releases/download/v${raw.nextVersion}/Nostroma-${raw.nextVersion}-linux-x86_64.AppImage`
+    : `${base}/releases`;
 
   return {
     ...raw,
     base,
-    feedUrl: `${base}/releases/download/v${raw.version}`,
-    windows,
-    linux,
+    windowsUrl: `${base}/releases/download/v${raw.version}/Nostroma-${raw.version}-windows-x64-setup.exe`,
+    checksumsUrl: `${base}/releases/download/v${raw.version}/SHA256SUMS.txt`,
+    notesUrl: `${base}/releases/tag/v${raw.version}`,
+    linuxUrl,
   };
 }
 
@@ -186,11 +180,7 @@ function releaseTokens(release) {
     engine: release.engine,
     repositoryUrl: release.base,
     windowsSha256: release.windows.sha256,
-    windowsFile: release.windows.file,
-    windowsUrl: release.windows.url,
-    linuxFile: release.linux.file,
-    linuxUrl: release.linux.url,
-    feedUrl: release.feedUrl,
+    linuxUrl: release.linuxUrl,
   };
 }
 
@@ -201,11 +191,7 @@ function replaceTokens(value, tokens) {
 }
 
 function materializeSource(value) {
-  return replaceTokens(value, {
-    version: SOURCE_RELEASE.version,
-    nextVersion: SOURCE_RELEASE.nextVersion,
-    engine: SOURCE_RELEASE.engine,
-  });
+  return replaceTokens(value, SOURCE_RELEASE);
 }
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -249,6 +235,13 @@ function extract() {
       if (hasLetter(value)) strings.add(value);
     }
   });
+  for (const node of findAll(doc, isCodeComment)) {
+    for (const child of node.childNodes || []) {
+      if (child.nodeName !== "#text") continue;
+      const value = normalise(child.value);
+      if (hasLetter(value)) strings.add(value);
+    }
+  }
   fs.mkdirSync(i18nDir, { recursive: true });
   fs.writeFileSync(
     path.join(i18nDir, "source.json"),
@@ -281,6 +274,11 @@ function translateDocument(doc, dictionary, missing) {
       node.value = translateValue(node.value, dictionary, missing);
     }
   });
+  for (const node of findAll(doc, isCodeComment)) {
+    for (const child of node.childNodes || []) {
+      if (child.nodeName === "#text") child.value = translateValue(child.value, dictionary, missing);
+    }
+  }
 }
 
 function prefixSrcset(value, prefix) {
@@ -504,7 +502,7 @@ function checkPages(release, english) {
   return ok;
 }
 
-function checkRelease(release) {
+function checkRelease(release, html) {
   let ok = true;
   const fail = (message) => {
     console.log(`release: ${message}`);
@@ -512,7 +510,7 @@ function checkRelease(release) {
   };
 
   const template = fs.readFileSync(sourcePath, "utf8");
-  const hardcoded = [...new Set(template.match(/0\.2\.(?:16|17)|0\.1\.62/g) || [])];
+  const hardcoded = [...new Set(template.match(sourceVersionPattern) || [])];
   if (hardcoded.length) fail(`template has hardcoded release values: ${hardcoded.join(", ")}`);
 
   if (release.nextPublished && release.version !== release.nextVersion) {
@@ -530,19 +528,18 @@ function checkRelease(release) {
     fail(`app version ${packageVersion} is newer than nextVersion ${release.nextVersion}; update release.json`);
   }
 
-  const html = renderEnglish(release);
   const unresolved = [...new Set(html.match(/\{\{[a-zA-Z0-9]+\}\}/g) || [])];
   if (unresolved.length) fail(`generated English page has unresolved tokens: ${unresolved.join(", ")}`);
 
-  const versions = [...new Set(html.match(/0\.2\.\d+/g) || [])];
+  const versions = [...new Set(html.match(releaseVersionPattern(release)) || [])];
   const allowedVersions = new Set([release.version, release.nextVersion]);
   const staleVersions = versions.filter((version) => !allowedVersions.has(version));
   if (staleVersions.length) fail(`generated English page has stale versions: ${staleVersions.join(", ")}`);
 
   const required = [
-    ["Windows download URL", release.windows.url],
-    ["SHA-256 checksums URL", release.windows.checksumsUrl],
-    ["release notes URL", release.windows.notesUrl],
+    ["Windows download URL", release.windowsUrl],
+    ["SHA-256 checksums URL", release.checksumsUrl],
+    ["release notes URL", release.notesUrl],
     ["Windows SHA-256", release.windows.sha256],
   ];
   for (const [label, value] of required) {
