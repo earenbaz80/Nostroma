@@ -13,7 +13,9 @@ Este documento no es un dictamen legal.
 > marca N en la cabecera, IBM Plex Mono (400 y 600) en lugar de Outfit, papel ámbar y esquinas a cero.
 > La cabecera, el estado vacío y el composer están rediseñados, y la página usa hojas propias:
 > `nostroma.css` para chat, Ajustes, Monitor e Images, y `nostroma-monitor.css` para el Monitor suelto.
-> Outfit salió de `serve/web/fonts`; su licencia se sustituyó por `OFL-IBMPlexMono.txt`. Las mediciones
+> Outfit salió de `serve/web/fonts`; su licencia se sustituyó por `OFL-IBMPlexMono.txt`. Desde el
+> traslado del mismo día, todas las reglas viven en `nostroma.css` y `app.css` quedó como archivo vacío
+> (sección 10). Las mediciones
 > y descripciones de este informe son las del estado anterior y se conservan como registro.
 
 ## 1. Resumen
@@ -46,7 +48,7 @@ Comparé el código y las capturas de Strata con estos archivos de Nostroma:
 
 - `apps/host/src/styles/kit/tokens.css` y `components.css`;
 - `apps/host/src/styles/app.css`, `liquid.css` y `nostroma-crt.css`;
-- `serve/web/tokens.css`, `components.css`, `app.css` e `index.html`;
+- `serve/web/tokens.css`, `components.css`, `nostroma.css` (hoy con las reglas de `app.css`), `app.css` e `index.html`;
 - `apps/host/public/icons/sprite.svg` y las marcas;
 - capturas de `docs/media` y `mockups`;
 - la app web viva en `http://127.0.0.1:8080/`, en tema claro y oscuro.
@@ -72,7 +74,7 @@ del sucesor, no un litigio.
 | Kit de componentes | Tarjetas, pestañas, píldoras, tablas, drawers, toasts, composer y mensajes | 119 de 128 líneas del `components.css` remoto quedan iguales después de normalizar: 93 % | Alta |
 | CSS de la app | Misma estructura de sidebar, chat, Workbench, barra y estados | 5.238 de 7.828 líneas remotas quedan iguales: 66,9 %; la proporción de secuencia es 73,7 % | Alta |
 | Tokens | Colores, escala de espacio, radios, tipografía base y sombras | 83 de 90 líneas remotas quedan iguales: 92,2 % | Alta |
-| Web del servidor | Cabecera con marca, pestañas Chat/Monitor/About, estado, botón Unload, estado vacío y composer | `serve/web` conserva el 88 % del `index.html`, el 90 % del `app.css` y el 93 % del `components.css` remotos | Muy alta |
+| Web del servidor | Cabecera con marca, pestañas Chat/Monitor/About, estado, botón Unload, estado vacío y composer | `serve/web` conserva el 88 % del `index.html`, el 90 % del `app.css` y el 93 % del `components.css` remotos. Hoy esas reglas viven en `nostroma.css`; ver la sección 10 | Muy alta |
 | Tipografía web | En la auditoría: Outfit en Nostroma y en Strata. Ahora: IBM Plex Mono en Nostroma | `serve/web/tokens.css` cargaba Outfit; desde P0 carga IBM Plex Mono 400/600. Outfit salió de `serve/web/fonts` | Resuelta |
 | Iconos | Mismos nombres y misma familia visual | 56 de los 58 nombres remotos existen; solo 1 dibujo tiene el mismo `path`. Nostroma tiene 61 iconos (hoy: 62 iconos y 0 dibujos idénticos; sección 10) | Media |
 | Movimiento | Duraciones, entradas, salida y elevación de controles | La capa `liquid.css` y los tokens de movimiento vienen del mismo sistema | Media |
@@ -312,7 +314,10 @@ del cuadro es la que había entonces.
 solo el prefijo de tokens (`--st-` por `--ns-`) y el nombre de marca («Strata» por «Nostroma»).
 Después comparé línea por línea. «Iguales» cuenta las líneas de Strata que aparecen en el archivo de
 Nostroma; «orden» es la proporción de secuencia que da `difflib.SequenceMatcher` sobre las dos listas
-de líneas. Las líneas en blanco cuentan en los dos totales. Es una medida de estructura, no de píxeles.
+de líneas. Las líneas en blanco no cuentan, ni arriba ni abajo. Es una medida de estructura, no de
+píxeles. Las tres filas de la web del servidor se midieron con la misma regla el 14 de diciembre, por
+eso sus cifras difieren un poco de las que se publicaron esa mañana (339 de 377, 89,9 % y 90,4 %),
+calculadas con las líneas en blanco dentro.
 
 | Archivo de Strata → Nostroma | Iguales | % | Orden | Auditoría (13 dic) |
 | --- | --- | --- | --- | --- |
@@ -320,7 +325,9 @@ de líneas. Las líneas en blanco cuentan en los dos totales. Es una medida de e
 | `kit/tokens.css` → `serve/web/tokens.css` | 32 de 90 | 35,6 % | 35,6 % | 92,2 % |
 | `kit/components.css` → las dos copias del kit | 117 de 128 | 91,4 % | 94,0 % | 93 % |
 | `styles/app.css` → `apps/host/src/styles/app.css` | 6.595 de 7.828 | 84,2 % | 74,2 % | 66,9 % / 73,7 % |
-| `serve/web/app.css` → `serve/web/app.css` | 339 de 377 | 89,9 % | 90,4 % | 90 % |
+| `serve/web/app.css` → `serve/web/app.css` (antes del traslado, `5bc16352`) | 325 de 363 | 89,5 % | 88,4 % | 90 % |
+| `serve/web/app.css` → `serve/web/app.css` (después del traslado, `8ddaba84`) | 0 de 363 | 0,0 % | 0,0 % | — |
+| `serve/web/app.css` → `serve/web/nostroma.css` (después del traslado) | 323 de 363 | 89,0 % | 38,0 % | — |
 | `serve/web/index.html` → `serve/web/index.html` | 317 de 354 | 89,5 % | 91,6 % | 88 % |
 
 - **Iconos:** Strata tiene 58. Nostroma conserva 56 nombres, tiene 62 dibujos y ningún dibujo idéntico
@@ -330,9 +337,36 @@ de líneas. Las líneas en blanco cuentan en los dos totales. Es una medida de e
 - **Retícula de la app:** 248 px de barra lateral y 1.080 px de contenido (`instrument-shell.css`).
   Strata usa 268 y 1.160.
 
-**Qué dicen los números.** La página web sigue siendo lo más parecido: su `app.css` y su `index.html`
-conservan casi el 90 % de Strata, porque la hoja nueva (`nostroma.css`) se suma encima y no reescribe la
-estructura original. El kit de componentes casi no cambió: 91,4 % de líneas y 94 % en orden. Los tokens
-de la app siguen al 92,2 %; los de la web bajaron al 35,6 %, por las fuentes, los colores y los espacios
-propios. El CSS de la app se lee casi igual que antes en orden (74,2 % contra 73,7 %); la subida de
-«iguales» a 84,2 % viene de que hoy comparte más líneas sueltas con Strata, no de un rediseño.
+### El traslado del 14 de diciembre
+
+Ese mismo día, después de la comparación del cuadro, las reglas de `serve/web/app.css` pasaron a
+`serve/web/nostroma.css` (commit `8ddaba84`). `app.css` quedó en dos líneas de comentario: sigue
+enlazado desde `index.html` para que una página en caché reciba una hoja vacía y no un 404. Las reglas
+no se reescribieron: entraron en su orden de antes, al principio de `nostroma.css`, que carga después.
+Así la cascada no cambia y ninguna regla gana donde antes perdía.
+
+**Cómo se comprobó.** Con un script de capturas (`.shots/web-capture.mjs`, fuera de git) saqué 20
+imágenes: chat, Monitor, About, Images y el panel de Ajustes, en 1280 y 390 px de ancho, en claro y en
+oscuro (después fueron 30, con 768 px). Reloj fijo, animaciones apagadas y el texto del indicador de servidor fijado, porque esa frase
+sale de la red y no del CSS. Primero capturé con las dos hojas del commit anterior y después con las
+nuevas; comparé píxel a píxel: **0 píxeles distintos en las 20 capturas**. Para no dar un falso «no
+cambió nada», agregué después `.st-header { height: 70px }` y el mismo comparador marcó las 20
+capturas. El servidor de prueba lee los archivos del disco, así que el antes y el después leyeron
+versiones distintas de verdad. Después agregué el ancho de 768 px: 10 capturas más, también con 0
+píxeles distintos entre el antes y el después, y la misma prueba de sensibilidad marcó 10 de 10. El
+foco con teclado no se probó.
+
+**Qué cambió en los números.** `serve/web/app.css` ya no se parece a la de Strata: 0 % de líneas y
+0,5 % de orden. Pero la semejanza no desapareció, se mudó: `nostroma.css` conserva 323 de las 363
+líneas de Strata, el 89,0 %, y su orden bajó de 88,4 % a 38,0 % solo porque el traslado puso esas
+líneas delante de las que la página ya tenía. De las 1.338 líneas de la hoja de la página, 323 vienen
+de Strata: el 24,1 %. La hoja del kit viejo ya no existe, pero el contenido sigue ahí, y ese es el
+próximo trabajo.
+
+**Qué dicen los números.** La página web sigue siendo lo más parecido: dentro de su hoja
+(`nostroma.css`) quedan casi el 90 % de las líneas de la `app.css` de Strata, y su `index.html` conserva
+el 89,5 %, porque el marcado no cambió. El kit de componentes casi no cambió: 91,4 % de líneas y 94 %
+en orden. Los tokens de la app siguen al 92,2 %; los de la web bajaron al 35,6 %, por las fuentes, los
+colores y los espacios propios. El CSS de la app se lee casi igual que antes en orden (74,2 % contra
+73,7 %); la subida de «iguales» a 84,2 % viene de que hoy comparte más líneas sueltas con Strata, no
+de un rediseño.
