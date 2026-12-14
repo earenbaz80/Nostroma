@@ -279,6 +279,15 @@ body {
 :root:not([data-theme='dark']) .telepop {
   border-color: var(--ns-dialog-line);
 }
+/* The rest of the floats on that 1px edge: a chat's tooltip, Quote, the dictation
+   notice and the PDF bar. They read 1.57:1 in --ns-line (1.46:1 in dark), the
+   same pale line the popover had, and take the menu tone in both themes. */
+:root:not([data-theme='dark']) .nav-chat-tooltip,
+:root:not([data-theme='dark']) .quote-selection,
+:root:not([data-theme='dark']) .dictation-feedback,
+:root:not([data-theme='dark']) .pdf-controls {
+  border-color: var(--ns-dialog-line);
+}
 /* Dark had the same edge in --ns-line: 1.46:1 on the surface, and a menu's own
    scrolling clipped the plate outside its box, so only the shadow showed. The
    ring goes inside the box, where nothing clips it, and the line takes a step
@@ -295,6 +304,12 @@ body {
   border-color: var(--ns-menu-line);
 }
 [data-theme='dark'] .telepop {
+  border-color: var(--ns-menu-line);
+}
+[data-theme='dark'] .nav-chat-tooltip,
+[data-theme='dark'] .quote-selection,
+[data-theme='dark'] .dictation-feedback,
+[data-theme='dark'] .pdf-controls {
   border-color: var(--ns-menu-line);
 }
 .dialog-head {
