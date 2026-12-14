@@ -166,9 +166,14 @@ body {
 .navsession:active {
   background: var(--ns-fill-press);
 }
-.navitem[aria-current='page'] {
-  background: color-mix(in srgb, var(--ns-accent) 10%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ns-accent) 16%, transparent);
+/* Navigation items only. The collapsed rail draws its chat rows with the same
+   class (`.navitem.nav-recent__chat`), and a strong fill there would compete
+   with the section item above it. */
+.navitem:not(.nav-recent__chat)[aria-current='page'] {
+  /* The current section has to read without the bold: at 10% the fill was
+     1.15:1 against the rail. 45% lands near 1.8:1 and keeps the ink at 7:1. */
+  background: color-mix(in srgb, var(--ns-accent) 45%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ns-accent) 30%, transparent);
   color: var(--ns-ink);
 }
 .navsession[aria-current='page'],
