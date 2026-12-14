@@ -47,7 +47,9 @@ export function FloatingMenu({ anchor, above, title, onClose, children, width = 
         return () => { document.removeEventListener('pointerdown', outside); window.removeEventListener('resize', place); if (anchor?.isConnected)
             anchor.focus({ preventScroll: true }); };
     }, [anchor, width]);
-    return createPortal(<div className="menu" role="menu" aria-label={tr(title)} ref={ref} tabIndex={-1} style={{ ...placed, zIndex: anchor?.closest('[role="dialog"]') ? 'var(--layer-dialog-popover)' : 'var(--layer-popover)', width, maxWidth: placed.maxWidth ?? 'calc(100dvw - 24px)', maxHeight: placed.maxHeight ?? 'calc(100dvh - 24px)', overflowY: 'auto' }} onKeyDown={e => {
+    /* The plate carries the layer and the shadow: the menu itself is clipped to
+       its cut shape, so a click in the cut corner reaches the page behind. */
+    return createPortal(<div className="menu-plate" style={{ zIndex: anchor?.closest('[role="dialog"]') ? 'var(--layer-dialog-popover)' : 'var(--layer-popover)' }}><div className="menu" role="menu" aria-label={tr(title)} ref={ref} tabIndex={-1} style={{ ...placed, width, maxWidth: placed.maxWidth ?? 'calc(100dvw - 24px)', maxHeight: placed.maxHeight ?? 'calc(100dvh - 24px)', overflowY: 'auto' }} onKeyDown={e => {
             const nodes = Array.from(ref.current?.querySelectorAll<HTMLElement>(MENU_ITEMS) ?? []);
             const at = nodes.indexOf(document.activeElement as HTMLElement);
             if (['Escape', 'Tab'].includes(e.key)) {
@@ -59,5 +61,5 @@ export function FloatingMenu({ anchor, above, title, onClose, children, width = 
                 e.preventDefault();
                 nodes[e.key === 'Home' ? 0 : e.key === 'End' ? nodes.length - 1 : (at + (e.key === 'ArrowDown' ? 1 : -1) + nodes.length) % nodes.length]?.focus();
             }
-        }}>{tr(children)}</div>, document.body);
+        }}>{tr(children)}</div></div>, document.body);
 }
