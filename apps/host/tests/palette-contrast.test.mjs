@@ -388,3 +388,37 @@ test('the popover draws its edge in the menu tone, in light and in dark', () => 
   assert.deepEqual(failures, [], `below the threshold\n${lines.join('\n')}`);
   console.log(lines.join('\n'));
 });
+
+// The other floats on that 1px edge kept --ns-line: a chat's tooltip, Quote, the
+// dictation notice and the PDF bar measured 1.57:1 in light and 1.46:1 in dark,
+// the same pale line the popover had. They take the menu tone too. This reads the
+// four selectors in both themes and measures the tone on the surface they frame.
+const FLOATS = ['nav-chat-tooltip', 'quote-selection', 'dictation-feedback', 'pdf-controls'];
+
+test('the tooltip, Quote, dictation and the PDF bar draw the menu tone, in light and in dark', () => {
+  const liquid = readFileSync(resolve(SRC, 'styles/liquid.css'), 'utf8');
+  for (const name of FLOATS) {
+    assert.match(liquid, new RegExp(`:root:not\\(\\[data-theme='dark'\\]\\) \\.${name}[^{]*\\{[^}]*border-color:\\s*var\\(--ns-dialog-line\\)`),
+      `.${name} draws its light border in the dialog tone, as the menu does`);
+    assert.match(liquid, new RegExp(`\\[data-theme='dark'\\] \\.${name}[^{]*\\{[^}]*border-color:\\s*var\\(--ns-menu-line\\)`),
+      `.${name} draws its dark border in the dark menu tone`);
+  }
+  const failures = [];
+  const lines = [];
+  for (const state of STATES) {
+    const name = state.dark ? '--ns-menu-line' : '--ns-dialog-line';
+    const tone = app.color(`var(${name})`, state);
+    const surface = app.color(app.token(state, '--ns-surface'), state);
+    const pale = app.color(app.token(state, '--ns-line'), state);
+    if (!tone || !surface || !pale) {
+      failures.push(`${state.name}: the float edge has no resolvable colour`);
+      continue;
+    }
+    const ratio = contrast(tone.slice(0, 3), surface.slice(0, 3));
+    const paleRatio = contrast(pale.slice(0, 3), surface.slice(0, 3));
+    lines.push(`${state.name.padEnd(18)} float edge ${ratio.toFixed(2)}:1 (min 3)   --ns-line would be ${paleRatio.toFixed(2)}:1`);
+    if (ratio < 3) failures.push(`${state.name}, float edge: ${ratio.toFixed(2)}:1 (min 3)`);
+  }
+  assert.deepEqual(failures, [], `below the threshold\n${lines.join('\n')}`);
+  console.log(lines.join('\n'));
+});
