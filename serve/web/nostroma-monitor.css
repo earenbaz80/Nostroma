@@ -31,6 +31,15 @@ button:focus-visible,input:focus-visible,select:focus-visible {
   outline-offset: 2px;
 }
 
+/* An amber button carries the amber itself, so the amber ring sank into it. It
+   takes two bands instead: the button's own text colour on the edge of the fill,
+   and the page's ink outside it. Every band contrasts with what it touches. */
+button.primary:focus-visible {
+  outline: 2px solid var(--ns-accent-ink);
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--ns-ink);
+}
+
 [hidden] {
   display: none!important;
 }
