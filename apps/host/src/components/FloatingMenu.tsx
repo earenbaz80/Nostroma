@@ -33,7 +33,13 @@ export function FloatingMenu({ anchor, above, title, onClose, children, width = 
                 ? { left: rect.left, top: Math.min(rect.top, ceiling), right: rect.right, bottom: rect.bottom }
                 : rect;
             const p = placeAnchored({ anchor: box ?? home, size: { width: width * scale, height: natural }, viewport, scale });
-            setPlaced({ left: p.left, top: p.top, maxWidth: p.maxWidth, maxHeight: p.maxHeight });
+            /* Snap to the screen's own pixels, not to whole CSS pixels: the page may
+               be zoomed ("Interface size"), so one screen pixel is 1 / (scale * DPR)
+               of a CSS pixel. Half a pixel off, the menu's 1px edge ring spreads over
+               two screen pixels and the line reads 2.57:1 instead of 3.46:1. */
+            const step = 1 / (scale * (window.devicePixelRatio || 1));
+            const snap = (v: number) => Math.round(v / step) * step;
+            setPlaced({ left: snap(p.left), top: snap(p.top), maxWidth: p.maxWidth, maxHeight: p.maxHeight });
         };
         place();
         (ref.current?.querySelector<HTMLElement>(MENU_ITEMS) ?? ref.current)?.focus();
