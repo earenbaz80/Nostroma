@@ -202,7 +202,7 @@
   </symbol>
   <symbol id="i-plus" viewBox="0 0 24 24" fill="none">
     <g stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
-      <path d="M12 4v16M4 12h16"/>
+      <path d="M12 6v12M6 12h12"/>
     </g>
   </symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24" fill="none">
