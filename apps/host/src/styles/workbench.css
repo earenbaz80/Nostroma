@@ -96,7 +96,10 @@
     position: fixed;
     z-index: 40;
     inset: 0 0 0 auto;
-    width: min(560px, 100vw);
+    /* Interface size is a zoom on <html>, which scales a fixed box's width: the
+       drawer came out 10% short and left a strip of the page on its left. The
+       width is divided by the zoom, so 100vw reaches the window's edge. */
+    width: min(calc(560px / var(--ns-root-zoom, 1)), calc(100vw / var(--ns-root-zoom, 1)));
     border-left: 1px solid var(--ns-accent);
     box-shadow: var(--ns-sh-pop);
   }

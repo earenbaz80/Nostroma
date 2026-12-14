@@ -453,6 +453,10 @@ function applyPrefs() {
   // larger prose does not necessarily want larger buttons.
   root.style.setProperty('--ns-ui-scale', '1');
   root.style.setProperty('zoom', state.uiScale === 1 ? '' : String(state.uiScale));
+  /* The zoom scales a fixed box's width too: a drawer that should fill the window
+     came out 10% short and left a strip of the page beside it. The stylesheet
+     divides by this to get the width the window shows. */
+  root.style.setProperty('--ns-root-zoom', String(state.uiScale || 1));
 
   // "system" means the OS decides, so the attribute is absent rather than set
   // to a third value the stylesheet would have to special-case.
