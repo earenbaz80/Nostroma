@@ -98,8 +98,8 @@ diferencia de color es visible; la diferencia de estructura y de tipografía no.
 400/600, papel ámbar y esquinas a cero; Outfit y su licencia ya no están en el paquete. La cabecera
 lleva la marca N, las pestañas con subrayado y el estado a la derecha. El estado vacío y el composer
 tienen composición propia, y las etiquetas en mono están a 11 px con contraste medido. El Monitor usa
-su hoja aparte (`nostroma-monitor.css`) y la vista Images tiene su sección en `nostroma.css`. No se
-repitió la comparación de líneas contra Strata.
+su hoja aparte (`nostroma-monitor.css`) y la vista Images tiene su sección en `nostroma.css`. La
+comparación de líneas se repitió el 14 de diciembre; los números están en la sección 10.
 
 ### 3.2 La app de escritorio se parece, pero ya no se confunde
 
@@ -295,3 +295,39 @@ Criterio de aceptación: una captura de la web debe reconocerse como Nostroma si
 
 La comparación de líneas se hizo sobre el commit indicado de la base anterior. Si esa base cambia,
 hay que repetirla. Nostroma no debe volver a parecerse a ella.
+
+## 10. Comparación del 14 de diciembre de 2026
+
+Repetí la comparación contra el mismo commit de Strata,
+`68d642db54d4e41054f74ff09d9d173dbcaa446d`. **Los números son del 14 de diciembre de 2026** y
+corresponden al repo de ese día. No son los de la auditoría del 13 de diciembre; la última columna
+del cuadro es la que había entonces.
+
+**Método.** Bajé cada archivo de Strata desde `raw.githubusercontent.com` en ese commit. Les cambié
+solo el prefijo de tokens (`--st-` por `--ns-`) y el nombre de marca («Strata» por «Nostroma»).
+Después comparé línea por línea. «Iguales» cuenta las líneas de Strata que aparecen en el archivo de
+Nostroma; «orden» es la proporción de secuencia que da `difflib.SequenceMatcher` sobre las dos listas
+de líneas. Las líneas en blanco cuentan en los dos totales. Es una medida de estructura, no de píxeles.
+
+| Archivo de Strata → Nostroma | Iguales | % | Orden | Auditoría (13 dic) |
+| --- | --- | --- | --- | --- |
+| `kit/tokens.css` → `apps/host/src/styles/kit/tokens.css` | 83 de 90 | 92,2 % | 82,2 % | 92,2 % |
+| `kit/tokens.css` → `serve/web/tokens.css` | 32 de 90 | 35,6 % | 35,6 % | 92,2 % |
+| `kit/components.css` → las dos copias del kit | 117 de 128 | 91,4 % | 94,0 % | 93 % |
+| `styles/app.css` → `apps/host/src/styles/app.css` | 6.595 de 7.828 | 84,2 % | 74,2 % | 66,9 % / 73,7 % |
+| `serve/web/app.css` → `serve/web/app.css` | 339 de 377 | 89,9 % | 90,4 % | 90 % |
+| `serve/web/index.html` → `serve/web/index.html` | 317 de 354 | 89,5 % | 91,6 % | 88 % |
+
+- **Iconos:** Strata tiene 58. Nostroma conserva 56 nombres, tiene 62 dibujos y ningún dibujo idéntico
+  (en la auditoría había uno).
+- **Clases `st-`:** 105 únicas y 1.525 usos en `apps/host/src` y `serve/web`. En la auditoría eran 110
+  y 1.275.
+- **Retícula de la app:** 248 px de barra lateral y 1.080 px de contenido (`instrument-shell.css`).
+  Strata usa 268 y 1.160.
+
+**Qué dicen los números.** La página web sigue siendo lo más parecido: su `app.css` y su `index.html`
+conservan casi el 90 % de Strata, porque la hoja nueva (`nostroma.css`) se suma encima y no reescribe la
+estructura original. El kit de componentes casi no cambió: 91,4 % de líneas y 94 % en orden. Los tokens
+de la app siguen al 92,2 %; los de la web bajaron al 35,6 %, por las fuentes, los colores y los espacios
+propios. El CSS de la app se lee casi igual que antes en orden (74,2 % contra 73,7 %); la subida de
+«iguales» a 84,2 % viene de que hoy comparte más líneas sueltas con Strata, no de un rediseño.
