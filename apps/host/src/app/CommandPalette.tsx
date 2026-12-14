@@ -140,6 +140,15 @@ export function CommandPalette({ open }: {
             }
         }
     };
+    /* The placeholder has two wordings: the long one is the wide screen's, and the
+       short one fits the head on a phone. */
+    const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+    useEffect(() => {
+        const media = window.matchMedia('(max-width: 767px)');
+        const onChange = () => setNarrow(media.matches);
+        media.addEventListener('change', onChange);
+        return () => media.removeEventListener('change', onChange);
+    }, []);
     let index = -1;
     return (<>
       <div className="scrim" data-open={open} onClick={() => setPalette(false)} aria-hidden="true"/>
@@ -147,7 +156,7 @@ export function CommandPalette({ open }: {
       <div ref={modalRef} className="modal modal--palette" data-open={open} role="dialog" aria-modal="true" aria-label={tr("Command palette")} inert={!open}>
         <div className="modal__head">
           <Icon name="chat" size={18} style={{ color: 'var(--ns-ink-muted)' }}/>
-          <input ref={inputRef} className="st-input st-input--bare" style={{ flex: 1 }} placeholder={tr("Search chats, screens or actions…")} aria-label={tr("Search commands")} aria-activedescendant={flat[cursor] ? `command-${flat[cursor].id}` : undefined} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKeyDown}/>
+          <input ref={inputRef} className="st-input st-input--bare" style={{ flex: 1 }} placeholder={tr(narrow ? "Search chats, screens, actions…" : "Search chats, screens or actions…")} aria-label={tr("Search commands")} aria-activedescendant={flat[cursor] ? `command-${flat[cursor].id}` : undefined} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKeyDown}/>
           <kbd className="kbd">{tr("esc")}</kbd>
         </div>
         <div className="palette__list">

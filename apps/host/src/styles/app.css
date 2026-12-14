@@ -1336,14 +1336,15 @@ button {
   display: flex;
 }
 
-/* The search sentence is 277px wide in English and 294px in Spanish. Below 768px
-   the head had 242px for it, so it lost its last word. The esc hint in the head
-   is a duplicate of the footer's and goes first; the padding and the gaps give
-   back the rest, with room for the longer translation. */
+/* The palette has two placeholders: the long sentence runs from 277px in English
+   to 470px in French, and the short wording it uses below 768px is at most 302px.
+   That head had 242px for the long one, so it lost its last word. The esc hint in
+   the head is a duplicate of the footer's and goes first; the padding gives back
+   the rest. */
 @media (max-width: 767px) {
   .modal--palette .modal__head {
     gap: 8px;
-    padding-inline: 10px;
+    padding-inline: 8px;
   }
   .modal--palette .modal__head > .kbd {
     display: none;
