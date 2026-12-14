@@ -366,6 +366,21 @@ class FeedTool(unittest.TestCase):
         self.assertEqual(feed_tool.main(["verify-feed", str(broken), "--pub", str(pub)]), 3)
 
 
+class Qwen4FeedEntry(unittest.TestCase):
+    def test_the_published_qwen4_entry_is_valid_and_starts_without_a_drafter(self):
+        entry = json.loads((ROOT / "packaging" / "qwen4-35b-a3b.entry.json").read_text(encoding="utf-8"))
+        f = parse(doc(models={"packages": [entry]}))
+        self.assertEqual(f.models_dropped, ())
+        (m,) = f.models
+        self.assertEqual((m.id, m.family, m.shape, m.drafter, m.pictures, m.context, m.min_engine),
+                         ("qwen4-35b-a3b", "qwen4exp_q4_lite", "q4_lite", "none", False, 32768, "0.1.62"))
+        (q,) = m.quants
+        self.assertEqual((q.name, q.download_bytes), ("UD-Q4_K_XL", 36239364384))
+        self.assertEqual([f.sha256 for f in q.files],
+                         ["df7f699db92f4950ec820c89925eb40d912ea6a4c3f0388610b37ffe8a9421e6",
+                          "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"])
+
+
 if __name__ == "__main__":
     logging.basicConfig()
     unittest.main()

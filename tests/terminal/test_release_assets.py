@@ -29,14 +29,7 @@ CONTROL_PACKAGES = (
     ("linux-aarch64", "tar.gz"),
 )
 
-#: Carried frozen from the DeepSeek release (0.2.13 and earlier clients); no recipe builds them for this release.
-CARRIED_DSV41 = (
-    "nostroma-dsv41-0.1.59-linux-aarch64-cuda-cuda13.tar.gz",
-    "nostroma-dsv41-0.1.59-linux-x86_64-cuda-cuda13.tar.gz",
-    "nostroma-dsv41-0.1.59-linux-x86_64-hip-rx9070.tar.gz",
-    "nostroma-dsv41-0.1.59-windows-x86_64-cuda-cuda13.tar.gz",
-    "nostroma-dsv41-0.1.59-windows-x86_64-hip-rdna3.tar.gz",
-)
+#: The 0.2.17 release drops the dsv41 packages: no dsv41 bytes exist and the published feed has no member.
 
 #: The Linux/Windows installers tauri signer signs.
 SIGNED_INSTALLERS = ("windows-x64-setup.exe", "linux-x86_64.AppImage")
@@ -63,7 +56,7 @@ def expected_assets(release: dict) -> set[str]:
         *feeds, *(name + ".sig" for name in feeds),
         drafting.TUNED_NAME, drafting.TUNED_BF16_NAME,
     }
-    return engines | controls | app | helpers | set(CARRIED_DSV41)
+    return engines | controls | app | helpers
 
 
 class ReleaseAssets(unittest.TestCase):

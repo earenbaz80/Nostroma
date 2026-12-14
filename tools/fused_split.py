@@ -144,7 +144,7 @@ def plan(name: str, shape: list[int], type_name: str, g: Mapping[str, int], laye
     return Split(name, ne0, ne1, type_name, row_bytes, total, tuple(out))
 
 
-def _split_name(name: str) -> tuple[str, str]:
+def split_name(name: str) -> tuple[str, str]:
     """(the name without its layer prefix, the prefix): "blk.7.attn_qkv.weight" -> ("attn_qkv.weight", "blk.7.")."""
     if name.startswith("blk.") and name.count(".") >= 2:
         return name.split(".", 2)[2], "blk." + name.split(".")[1] + "."
@@ -161,7 +161,7 @@ def check(tensors: list, g: Mapping[str, int]) -> list[str]:
     names = {name for name, _, _ in tensors}
     problems = []
     for name, shape, type_name in tensors:
-        stem, prefix = _split_name(name)
+        stem, prefix = split_name(name)
         if stem not in PARTS:
             continue
         # the parts, as the engine would name them beside this fused tensor

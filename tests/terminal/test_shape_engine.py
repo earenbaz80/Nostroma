@@ -14,8 +14,10 @@ What these tests pin:
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import shutil
@@ -31,6 +33,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "packaging"))
 
 import feed_tool  # noqa: E402
+import make_local_feed  # noqa: E402
 import package_engine  # noqa: E402
 from nostroma_control import components, engine_component as ec, feed as feedmod, shape_engine, signing, updater  # noqa: E402
 from nostroma_control.targets import host_platform  # noqa: E402
@@ -281,6 +284,28 @@ class Feed(Base):
         self.assertIn("1 shape engines (q4_lite)", done.stdout)
 
 
+class LocalFeedBuilder(unittest.TestCase):
+    def test_shape_engine_and_model_entry_become_signed_feed_members(self):
+        """`make_local_feed --shape-engine --model-entry` writes both members and the feed verifies against its test key."""
+        with tempfile.TemporaryDirectory(prefix="nostroma-local-feed-") as tmp:
+            root = Path(tmp)
+            pkg = build(root / "pkg", "0.1.62", fx.make_key())
+            entry = root / "q4lite-test.entry.json"
+            entry.write_text(json.dumps(model_entry()), encoding="utf-8")
+            out = root / "feed"
+            with contextlib.redirect_stdout(io.StringIO()):
+                done = make_local_feed.main(["--out", str(out), "--shape-engine", str(pkg), "--model-entry", str(entry),
+                                             "--keys", str(root / "keys"), "--url", "http://127.0.0.1:8123", "--sequence", "3"])
+            self.assertEqual(done, 0)
+            document = json.loads((out / feedmod.FEED_NAME).read_text(encoding="utf-8"))
+            self.assertIn("shape_engines", document)
+            self.assertIn("models", document)
+            loaded = feedmod.fetch(str(out / feedmod.FEED_NAME), signing.load_trusted_keys(out / "test-trust.json"))
+            self.assertEqual([(p.shape, p.version) for p in loaded.shape_engines], [(SHAPE, "0.1.62")])
+            self.assertEqual([(m.id, m.shape) for m in loaded.models], [("q4lite-test", SHAPE)])
+            self.assertTrue((out / "models" / entry.name).is_file())
+
+
 class Install(Base):
     def test_the_engine_of_the_shape_is_fetched_beside_the_nostroma_engine(self):
         self.publish("0.1.59")
@@ -359,6 +384,16 @@ class Install(Base):
         self.assertIn("The update feed has no engine for q4_lite for this computer.", " ".join(lines))
         self.assertFalse((self.comp / "shapes" / SHAPE).exists())
         self.assertEqual(self.nostroma_before, tree(self.comp / "engine"))
+
+    def test_a_feed_without_the_shape_keeps_an_installed_engine(self):
+        """A signed feed that lists only another shape must not hide the engine already installed here."""
+        self.publish("0.1.59")
+        with mock.patch.object(shape_engine, "_test_start", return_value=(True, "x")):
+            self.assertTrue(self.ensure().is_file())
+        self.publish("0.1.60", shape="q4_mid", sequence=2)
+        lines = []
+        self.assertTrue(self.ensure(lines).is_file())
+        self.assertEqual(lines, [])
 
     def test_no_engine_for_this_pc_is_a_plain_line(self):
         self.publish("0.1.59")

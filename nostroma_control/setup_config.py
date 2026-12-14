@@ -88,6 +88,11 @@ def neutral_profile_if_other_shape(shipped, first_shard, pack, GGUFFile, say=pri
     try:
         meta = GGUFFile(first_shard).metadata
         n_layer = next(int(v) for k, v in meta.items() if k.endswith(".block_count"))
+        # block_count includes the MTP block (Qwen4-35B-A3B: 41 blocks = 40 trunk layers + 1 MTP); the
+        # expert profile is for the trunk only, so the engine's 41x256 profile was refused by a 40-layer model.
+        n_mtp = next((int(v) for k, v in meta.items() if k.endswith(".nextn_predict_layers")), 0)
+        if 0 < n_mtp < n_layer:
+            n_layer -= n_mtp
         n_expert = next(int(v) for k, v in meta.items() if k.endswith(".expert_count"))
         blob = Path(shipped).read_bytes()[:24]
         _ver, have_l, have_e, _slots, _n = struct.unpack_from("<5I", blob, 4)
@@ -214,10 +219,18 @@ def config_for(inp: SetupInputs, lib) -> SetupConfig:
     profile = ROOT / "data" / fam.get("profile", "expert-profile.bin")
     if fam.get("feed") and shards:
         profile = neutral_profile_if_other_shape(profile, shards[0], pack, GGUFFile, say)       # a feed model of another shape than the shipped profile's
-    args = [*model_args,
-            "--expert-profile", str(profile), "--expert-cache", "auto",
-            "--prefill", "auto", "--spec", "4", "--spec-min-p", "0.5", "--mtp", str(rt),
-            "--max-context", str(ctx)]
+    if getattr(a, "feed_no_drafter", False):
+        # a feed model whose entry says drafter: none (Qwen4-35B-A3B): the file's MTP head is not the Flash-Next
+        # draft layer, so no --mtp and no lookup/suffix drafts.  A 2-token verify window is the native pack's minimum.
+        args = [*model_args,
+                "--expert-profile", str(profile), "--expert-cache", "auto",
+                "--prefill", "auto", "--spec", "2", "--lookup-max-t", "0", "--suffix-draft", "0",
+                "--max-context", str(ctx)]
+    else:
+        args = [*model_args,
+                "--expert-profile", str(profile), "--expert-cache", "auto",
+                "--prefill", "auto", "--spec", "4", "--spec-min-p", "0.5", "--mtp", str(rt),
+                "--max-context", str(ctx)]
     if scaling is not None:     # the resolved config: explicit flags as given, or the automatic yarn+factor
         args += ["--rope-scaling", scaling, "--rope-scale", f"{rope_scale:g}"]
     if ctx > 8192:

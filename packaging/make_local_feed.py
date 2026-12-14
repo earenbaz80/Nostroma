@@ -4,12 +4,14 @@
 
     python packaging/make_local_feed.py --out FEED --terminal nostroma-terminal-0.1.45-linux-x86_64.tar.gz \
         --engine /path/to/components/engine/0.1.45-linux-x86_64-cuda [--engine ...] \
-        [--keys KEYDIR] [--url http://127.0.0.1:8099] [--sequence 1]
+        [--shape-engine /path/to/components/shapes/q4_lite/engine/0.2.30-windows-x86_64-cuda] \
+        [--model-entry qwen4.entry.json] [--keys KEYDIR] [--url http://127.0.0.1:8099] [--sequence 1]
     python -m http.server 8099 --bind 127.0.0.1 --directory FEED         # serve it (foreground; stop it with Ctrl+C)
 
 What it writes into FEED (the folder a person would host):
     nostroma-feed.json + .sig        the signed feed (Ed25519, the key in KEYDIR, made once, never inside a git checkout)
     control/*, engine/*            the Terminal (as a "control" package) and each engine package, archived
+    shapes/*, models/*             the engine of a model shape (feed member shape_engines) and the model entries (feed member models)
     install-manifest.txt           one line per platform for install.sh / install.ps1: platform version url sha256 size (written by feed_tool build-feed)
     install.sh, install.ps1        the one-line installers with this feed's address filled in (--url)
     test-trust.json                the PUBLIC test key: `NOSTROMA_UPDATE_TRUSTED_KEYS=<this file>` lets this build trust the feed
@@ -55,6 +57,10 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--terminal", type=Path, action="append", default=[], help="a terminal archive (.tar.gz or .zip); repeat per platform")
     ap.add_argument("--engine", type=Path, action="append", default=[], help="an engine package folder (with engine-component.json)")
+    ap.add_argument("--shape-engine", type=Path, action="append", default=[],
+                    help="an engine package folder of a model shape (made with package_engine.py --shape); it goes in the feed's shape_engines member")
+    ap.add_argument("--model-entry", type=Path, action="append", default=[],
+                    help="a model feed entry (<id>.entry.json); it goes in the feed's models member")
     ap.add_argument("--drafter", type=Path, action="append", default=[], help="a DFlash2 drafter file (the feed's drafters member), listed for metal, hosted flat beside the feed")
     ap.add_argument("--keys", type=Path, default=None, help="folder for the test key (default: <out>/../feed-test-keys)")
     ap.add_argument("--url", default="http://127.0.0.1:8099", help="the address this feed will be served at (baked into install.sh/.ps1)")
@@ -71,6 +77,10 @@ def main(argv=None) -> int:
     shutil.rmtree(out, ignore_errors=True)
     (out / "engine").mkdir(parents=True)
     (out / "control").mkdir(parents=True)
+    if a.shape_engine:
+        (out / "shapes").mkdir(parents=True)
+    if a.model_entry:
+        (out / "models").mkdir(parents=True)
     version = a.version
     with tempfile.TemporaryDirectory(prefix="nostroma-feed-") as tmp:
         tmpdir = Path(tmp)
@@ -93,12 +103,25 @@ def main(argv=None) -> int:
             entry = ft.pack_engine(copy, out / "engine")
             print(f"engine {entry['platform']}-{entry['backend']} {entry['version']}: {entry['size'] // 1048576} MB")
             shutil.rmtree(copy.parent, ignore_errors=True)
+        for n, pkg in enumerate(a.shape_engine):
+            copy = tmpdir / f"s{n}" / pkg.name
+            shutil.copytree(pkg, copy, symlinks=True)
+            ft.sign_package(copy, key)
+            entry = ft.pack_engine(copy, out / "shapes", url_prefix="shapes/")
+            print(f"shape engine {entry.get('shape')} {entry['platform']}-{entry['backend']} {entry['version']}: {entry['size'] // 1048576} MB")
+            shutil.rmtree(copy.parent, ignore_errors=True)
     for pack in a.drafter:
         entry = ft.pack_drafter(pack, out / "drafters", version="1", backends=["metal"], url_prefix="drafters/")
         print(f"drafter {entry['name']}: {entry['size'] // 1048576} MB")
+    for entry_file in a.model_entry:
+        entry_file = entry_file.resolve()
+        shutil.copy2(entry_file, out / "models" / entry_file.name)
+        print(f"model {entry_file.name}")
     ft.build_feed(out, key=key, sequence=a.sequence, channel=a.channel, engine_dir=out / "engine" if a.engine else None,
                   control_dir=out / "control" if a.terminal else None,
-                  drafters_dir=out / "drafters" if a.drafter else None)
+                  drafters_dir=out / "drafters" if a.drafter else None,
+                  models_dir=out / "models" if a.model_entry else None,
+                  shapes_dir=out / "shapes" if a.shape_engine else None)
     if any("linux-aarch64" in p.name for p in (out / "control").glob("*.entry.json")):       # the Linux ARM64 Terminal reads its own feed file (same bytes here)
         for suffix in ("", ".sig"):
             shutil.copy2(out / ("nostroma-feed.json" + suffix), out / ("nostroma-feed-linux-aarch64.json" + suffix))
