@@ -20,8 +20,8 @@
 //
 // Options: --out <dir> (.shots/kbd), --width <px> (all three: 1280, 768 and 390, or
 // any one width, for example 320), --theme both|light|dark, --port <n> (free port),
-// --inject <file> (a script the main page runs after it loads, to test a failure;
-// see test-overflow-fixed.js).
+// --inject <file> (a script every page runs after it loads, to test a failure; see
+// test-overflow-fixed.js and test-focus-stuck.js).
 //
 // It writes report.json (the tab order, the styles that change on focus, the ring
 // measurements, the failures) and one padded picture per control, focused and not,
@@ -282,6 +282,9 @@ for (const [width, height] of widths) {
     const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: theme });
     const page = await ctx.newPage();
     const failures = [];
+    // The page polls every second: a poll that lands during the run changes its pill and can
+    // clip its header. Stopping the timers before the page starts keeps the poll from re-arming.
+    await page.addInitScript(() => { window.setTimeout = () => 0; });
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
     await page.waitForTimeout(2500);
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
@@ -549,6 +552,7 @@ for (const [width, height] of widths) {
       document.getElementById("auth").hidden = false;
     });
     await monitor.addStyleTag({ content: FREEZE });
+    if (injectSource) await monitor.addScriptTag({ content: injectSource });
     await ringCase(monitor, "load-model", "#load");
     await ringCase(monitor, "connect", "#auth button.primary");
     await monitor.close();
