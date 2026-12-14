@@ -251,23 +251,30 @@ body {
   box-shadow: var(--ns-sh-pop), inset 0 1px 0 var(--ns-specular);
   animation: st-enter var(--ns-t-local) var(--ns-ease-enter);
 }
-/* The plate that draws a dialog's edge (instrument-shell.css) sits 1px outside
-   the box, and the dialog's overflow clips it: only the two cut diagonals kept
-   a line, and the straight edges fell back to the shadow alone — 1.10:1 against
-   the page in light. --ns-line was too pale to read at 1:1 (1.57:1 on the
-   surface), so a dialog takes a darker tint of it; the plate draws the cut
-   diagonals in the same tone, and the surface layer paints it as a 1px ring.
-   Dark keeps its own edge. */
+/* Every floated surface in light draws its 1px edge the same way. --ns-line was
+   too pale for it (1.57:1 against the surface), so the edge takes
+   --ns-dialog-line, a darker tint of the line. The plate (instrument-shell.css)
+   used to draw it 1px outside the box, but that band lands on a half pixel and
+   washes out (203,191,168 where the tone is 146,129,97), and a dialog's overflow
+   clips it anyway, leaving the straight edges on the shadow alone at 1.10:1.
+   So the plate stays clear and the surface layer paints a 1px ring inside the
+   box, on whole pixels, for dialogs and menus alike; the select popover draws a
+   real border in the same tone. Dark keeps its own edge. */
 :root:not([data-theme='dark']) {
   --ns-dialog-line: color-mix(in srgb, var(--ns-line) 60%, var(--ns-ink));
 }
 :root:not([data-theme='dark']) .dialog-surface::before,
-:root:not([data-theme='dark']) .modal::before {
-  background: var(--ns-dialog-line);
+:root:not([data-theme='dark']) .modal::before,
+:root:not([data-theme='dark']) .menu::before {
+  background: transparent;
 }
 :root:not([data-theme='dark']) .dialog-surface::after,
-:root:not([data-theme='dark']) .modal::after {
+:root:not([data-theme='dark']) .modal::after,
+:root:not([data-theme='dark']) .menu::after {
   box-shadow: inset 0 0 0 1px var(--ns-dialog-line);
+}
+:root:not([data-theme='dark']) .select__pop {
+  border-color: var(--ns-dialog-line);
 }
 .dialog-head {
   border-bottom: 1px solid var(--ns-hairline);
@@ -1032,6 +1039,17 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   color: var(--ns-ink);
 }
 .palette__row[aria-selected='true']:hover {
+  background: color-mix(in srgb, var(--ns-accent) 22%, transparent);
+}
+/* The select's highlighted option is the same promise as the palette's live
+   row: it is what Enter takes. It painted --ns-surface-2, which is 1.19:1
+   against the list in light and 1.07:1 in dark. Same treatment, one recipe. */
+.select__opt[data-active] {
+  background: color-mix(in srgb, var(--ns-accent) 16%, transparent);
+  box-shadow: inset 3px 0 0 0 var(--ns-accent);
+  color: var(--ns-ink);
+}
+.select__opt[data-active]:hover {
   background: color-mix(in srgb, var(--ns-accent) 22%, transparent);
 }
 .modal__head {
