@@ -410,6 +410,13 @@
 .st-drawer {
   background: var(--ns-bg);
   box-shadow: none;
+  /* A closed panel is off to the right, but the tab key still walks into it. It
+     leaves the page while it is closed and comes back for the slide. */
+  transition: transform 220ms var(--ns-ease), visibility 220ms var(--ns-ease);
+}
+
+.st-drawer:not([data-open="true"]) {
+  visibility: hidden;
 }
 
 .st-drawer__head {
