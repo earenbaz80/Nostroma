@@ -11,7 +11,12 @@ import { Btn, Dialog, Icon, type IconName } from './ui';
  * The dialog is deliberately self-contained. It does not navigate the shell or
  * highlight a control behind it, so skipping it leaves the app exactly where the
  * person found it. The final step opens the App guide for the full manual.
+ *
+ * Nono's line is written one character at a time, and the face changes with each
+ * stop; the progress bars and the arrow keys move through the tour.
  */
+type TourMood = 'curious' | 'thinking' | 'happy' | 'waiting' | 'done';
+
 type TourStop = {
   /** Nono's line for this stop. The English sentence is its catalogue key. */
   say: string;
@@ -22,6 +27,8 @@ type TourStop = {
   /** Three things worth knowing about the area, in plain sentences. */
   points?: string[];
   icon: IconName;
+  /** The expression Nono holds once the line is written. */
+  mood: TourMood;
   /** The first stop shows the whole map before the walk starts. */
   overview?: boolean;
   /** The last stop offers the guide instead of another area. */
@@ -34,6 +41,7 @@ export const TOUR_STOPS: TourStop[] = [
     title: 'Welcome to Nostroma',
     intro: "Your work stays on this computer. I'll show you the main areas and the controls you will use most.",
     icon: 'nono',
+    mood: 'happy',
     overview: true,
   },
   {
@@ -45,6 +53,7 @@ export const TOUR_STOPS: TourStop[] = [
       'Monitor, Models, Workbench and Settings stay at the foot of the sidebar.',
     ],
     icon: 'panel',
+    mood: 'curious',
   },
   {
     say: 'This is the conversation. Write here, add files, choose a mode and send.',
@@ -55,6 +64,7 @@ export const TOUR_STOPS: TourStop[] = [
       'Mode chooses Build, Plan or Bypass permissions, and the model picker chooses what answers.',
     ],
     icon: 'chat',
+    mood: 'happy',
   },
   {
     say: 'The Workbench is the dock on the right. It shows the live page, a terminal and the project files.',
@@ -65,6 +75,7 @@ export const TOUR_STOPS: TourStop[] = [
       'Files browses the workspace and opens a file beside the chat.',
     ],
     icon: 'expand',
+    mood: 'thinking',
   },
   {
     say: 'Models is where you download, load and unload what answers.',
@@ -75,6 +86,7 @@ export const TOUR_STOPS: TourStop[] = [
       'API models answer from a provider and do not load on this computer.',
     ],
     icon: 'models',
+    mood: 'curious',
   },
   {
     say: 'Engine and tuning set how the model runs on this computer.',
@@ -85,6 +97,7 @@ export const TOUR_STOPS: TourStop[] = [
       'Engine install and update keeps the runtime current for this graphics card.',
     ],
     icon: 'engine',
+    mood: 'thinking',
   },
   {
     say: 'Monitor shows what the machine is doing while it answers.',
@@ -95,6 +108,7 @@ export const TOUR_STOPS: TourStop[] = [
       'Details adds the model, cache and MCP panels, and Cost appears when you set an electricity price.',
     ],
     icon: 'activity',
+    mood: 'curious',
   },
   {
     say: 'Tasks run work on a schedule, even when you are not watching.',
@@ -105,6 +119,7 @@ export const TOUR_STOPS: TourStop[] = [
       'Each run keeps its answer and the files it changed, ready to open or continue in a chat.',
     ],
     icon: 'clock',
+    mood: 'waiting',
   },
   {
     say: 'Skills are instructions the assistant applies by itself when your message matches.',
@@ -115,6 +130,7 @@ export const TOUR_STOPS: TourStop[] = [
       'Limit a skill to one workspace when its rules belong to that project only.',
     ],
     icon: 'skills',
+    mood: 'happy',
   },
   {
     say: 'Settings holds the appearance, models, tools, storage, server and this guide.',
@@ -125,6 +141,7 @@ export const TOUR_STOPS: TourStop[] = [
       'The App guide lists every screen and control, and this tour can be replayed from it.',
     ],
     icon: 'settings',
+    mood: 'curious',
   },
   {
     say: 'Profiles keep separate chats, workspaces and settings on one install.',
@@ -135,15 +152,50 @@ export const TOUR_STOPS: TourStop[] = [
       'A password locks a profile before the app opens, and deleting a profile removes its folder.',
     ],
     icon: 'user',
+    mood: 'curious',
   },
   {
     say: "That's the whole app. The App guide has every button, and you can replay this tour there.",
     title: "You're ready",
     intro: 'The App guide explains every screen, button and option. Open it whenever you need the exact name of a control.',
     icon: 'check',
+    mood: 'done',
     finish: true,
   },
 ];
+
+/** Whether the app or the system asks for less motion. */
+function reducedMotion() {
+  if (typeof window === 'undefined') return true;
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+    || document.documentElement.dataset.motion === 'reduced';
+}
+
+/** Reveals a line one character at a time; reduced motion shows it at once. */
+function useTypewriter(text: string) {
+  const [shown, setShown] = useState(() => reducedMotion() ? text : '');
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    if (reducedMotion()) {
+      setShown(text);
+      setTyping(false);
+      return;
+    }
+    setShown('');
+    setTyping(true);
+    let index = 0;
+    const timer = window.setInterval(() => {
+      index += 1;
+      setShown(text.slice(0, index));
+      if (index >= text.length) {
+        window.clearInterval(timer);
+        setTyping(false);
+      }
+    }, 14);
+    return () => window.clearInterval(timer);
+  }, [text]);
+  return { shown, typing };
+}
 
 export function AppTour({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState(0);
@@ -152,10 +204,27 @@ export function AppTour({ onClose }: { onClose: () => void }) {
   const first = step === 0;
   const last = step === TOUR_STOPS.length - 1;
   const areas = TOUR_STOPS.slice(1, -1);
+  const speech = tr(stop.say);
+  const { shown, typing } = useTypewriter(speech);
+  const mood = typing ? 'thinking' : stop.mood;
 
   useEffect(() => {
     stage.current?.scrollTo({ top: 0 });
   }, [step]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest('input, textarea, [contenteditable="true"]')) return;
+      event.preventDefault();
+      setStep(value => event.key === 'ArrowRight'
+        ? Math.min(TOUR_STOPS.length - 1, value + 1)
+        : Math.max(0, value - 1));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   function openGuide() {
     onClose();
@@ -180,17 +249,30 @@ export function AppTour({ onClose }: { onClose: () => void }) {
   >
     <div className="apptour">
       <aside className="apptour__guide">
-        <div className="apptour__nono" aria-hidden="true">
+        <div className="apptour__nono" data-mood={mood} aria-hidden="true">
           <span className="apptour__eyes"><i/><i/></span>
         </div>
         <div className="apptour__speech">
           <span className="apptour__who">{tr('Nono, your guide')}</span>
-          <p aria-live="polite">{tr(stop.say)}</p>
+          <p className="apptour__speech-text" aria-live="polite">
+            <span aria-hidden="true">{shown}</span>
+            {typing ? <span className="apptour__caret" aria-hidden="true"/> : null}
+            <span className="sr-only">{speech}</span>
+          </p>
         </div>
         <div className="apptour__progress">
           <span>{tr('Step {0} of {1}', [step + 1, TOUR_STOPS.length])}</span>
-          <div className="apptour__bars" aria-hidden="true">
-            {TOUR_STOPS.map((item, index) => <i key={item.say} data-done={index < step} data-current={index === step}/>)}
+          <div className="apptour__bars" role="group" aria-label={tr('App areas')}>
+            {TOUR_STOPS.map((item, index) => <button
+              key={item.say}
+              type="button"
+              className="apptour__bar"
+              data-done={index < step}
+              data-current={index === step}
+              aria-label={tr('Step {0} of {1}', [index + 1, TOUR_STOPS.length])}
+              aria-current={index === step ? 'step' : undefined}
+              onClick={() => setStep(index)}
+            />)}
           </div>
         </div>
       </aside>
@@ -204,14 +286,14 @@ export function AppTour({ onClose }: { onClose: () => void }) {
           {stop.intro ? <p className="apptour__intro">{tr(stop.intro)}</p> : null}
 
           {stop.overview ? <div className="apptour__overview" role="group" aria-label={tr('App areas')}>
-            {areas.map((area, index) => <button key={area.title} type="button" className="apptour__area-card" onClick={() => setStep(index + 1)}>
+            {areas.map((area, index) => <button key={area.title} type="button" className="apptour__area-card" style={{ animationDelay: `${index * 35}ms` }} onClick={() => setStep(index + 1)}>
               <span className="apptour__area-icon"><Icon name={area.icon} size={19}/></span>
               <strong>{tr(area.title)}</strong>
             </button>)}
           </div> : null}
 
           {stop.points?.length ? <div className="apptour__points">
-            {stop.points.map((point) => <div className="apptour__point" key={point}>
+            {stop.points.map((point, index) => <div className="apptour__point" key={point} style={{ animationDelay: `${index * 55}ms` }}>
               <span className="apptour__bullet" aria-hidden="true"/>
               <span>{tr(point)}</span>
             </div>)}
