@@ -300,6 +300,12 @@ body {
 [data-theme='dark'] .menu::after {
   box-shadow: inset 0 0 0 1px var(--ns-menu-line);
 }
+/* The palette's modal clips the plate outside its box (overflow: hidden), so in
+   dark no line was drawn: the scrim met the fill at 1.08:1. The ring goes inside
+   the box, as the menu's does, in the same tone. */
+[data-theme='dark'] .modal::after {
+  box-shadow: inset 0 0 0 1px var(--ns-menu-line);
+}
 [data-theme='dark'] .select__pop {
   border-color: var(--ns-menu-line);
 }
