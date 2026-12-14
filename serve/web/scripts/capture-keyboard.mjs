@@ -462,13 +462,24 @@ for (const [width, height] of widths) {
                        width: Math.round(box.width + pad * 2), height: Math.round(box.height + pad * 2) };
         const plain = await pg.screenshot({ clip: area });
         writeFileSync(join(out, "clips", `${slug}-plain.png`), plain);
-        await loc.evaluate((e) => e.focus());
-        await pg.waitForTimeout(60);
-        const focused = await pg.screenshot({ clip: area });
+        // The page can disable the button again while the walk measures it, and a disabled
+        // button cannot take the focus. Take it, and if it did not land, enable the button
+        // and try again. If it never lands, that is a failure, not a missing ring.
+        let focused = null, info = null;
+        for (let attempt = 0; attempt < 3 && !info; attempt++) {
+          const landed = await loc.evaluate((e) => { if (e.disabled) e.disabled = false; e.focus(); return document.activeElement === e; });
+          if (!landed) { await pg.waitForTimeout(80); continue; }
+          await pg.waitForTimeout(60);
+          const shot = await pg.screenshot({ clip: area });
+          const seenFocus = await loc.evaluate(ringStyle);
+          const held = await loc.evaluate((e) => document.activeElement === e);
+          if (!held) { await pg.waitForTimeout(80); continue; }
+          focused = shot; info = seenFocus;
+        }
+        if (!focused || !info) { failures.push({ test: `the ring of ${name} cannot take the focus`, detail: selector }); continue; }
         writeFileSync(join(out, "clips", `${slug}-focus.png`), focused);
 
         // the ring exists only while the element has the focus, so the styles are read here
-        const info = await loc.evaluate(ringStyle);
         const changed = changedPixels(plain, focused);
         const inner = contrast(info.outline.color, info.fill);
         const outer = contrast(info.shadow.color, info.backdrop?.color);
@@ -524,6 +535,10 @@ for (const [width, height] of widths) {
 
     // the API Monitor is its own page: Load model and Connect live there
     const monitor = await ctx.newPage();
+    // The page polls every 2 s, and each refresh disables "Load model" because the walk's
+    // /health says the model is loaded. Stopping the timers before the page starts keeps
+    // that poll from re-arming at all, so the button stays as the walk sets it.
+    await monitor.addInitScript(() => { window.setTimeout = () => 0; });
     await monitor.goto(`http://127.0.0.1:${port}/monitor.html`, { waitUntil: "load" });
     await monitor.waitForTimeout(1200);
     await monitor.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
