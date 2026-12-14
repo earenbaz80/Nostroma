@@ -449,3 +449,29 @@ test('the palette rings itself inside its box in the menu tone, in light and in 
   assert.deepEqual(failures, [], `below the threshold\n${lines.join('\n')}`);
   console.log(lines.join('\n'));
 });
+
+// A dialog clips the same plate (the settings sheet is .dialog-surface with
+// overflow: hidden), so in dark it drew no line either: none of the 1200 pixels
+// over its top edge held the tone, against 1168 in light. The ring goes inside
+// the box with --ns-menu-line, as the palette's and the menu's do. The light ring
+// is the dialog group above.
+test('the dark dialog rings itself inside its box in the menu tone', () => {
+  const liquid = readFileSync(resolve(SRC, 'styles/liquid.css'), 'utf8');
+  assert.match(liquid, /\[data-theme='dark'\] \.dialog-surface::after\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-menu-line\)/,
+    'the dark dialog rings itself in the dark menu tone');
+  const failures = [];
+  const lines = [];
+  for (const state of STATES.filter(s => s.dark)) {
+    const tone = app.color('var(--ns-menu-line)', state);
+    const surface = app.color(app.token(state, '--ns-surface'), state);
+    if (!tone || !surface) {
+      failures.push(`${state.name}: the dialog edge has no resolvable colour`);
+      continue;
+    }
+    const ratio = contrast(tone.slice(0, 3), surface.slice(0, 3));
+    lines.push(`${state.name.padEnd(18)} dialog edge ${ratio.toFixed(2)}:1 (min 3)`);
+    if (ratio < 3) failures.push(`${state.name}, dialog edge: ${ratio.toFixed(2)}:1 (min 3)`);
+  }
+  assert.deepEqual(failures, [], `below the threshold\n${lines.join('\n')}`);
+  console.log(lines.join('\n'));
+});

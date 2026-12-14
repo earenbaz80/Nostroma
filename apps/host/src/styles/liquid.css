@@ -306,6 +306,12 @@ body {
 [data-theme='dark'] .modal::after {
   box-shadow: inset 0 0 0 1px var(--ns-menu-line);
 }
+/* A dialog clips the same plate: the settings sheet is .dialog-surface with
+   overflow: hidden, and in dark none of the 1200 pixels over its top edge held
+   the tone, so it drew no line either. Same ring, same tone. */
+[data-theme='dark'] .dialog-surface::after {
+  box-shadow: inset 0 0 0 1px var(--ns-menu-line);
+}
 [data-theme='dark'] .select__pop {
   border-color: var(--ns-menu-line);
 }
