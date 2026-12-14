@@ -1323,6 +1323,30 @@ button {
   display: none;
 }
 
+/* The command palette draws its rows with the sidebar's classes, but it is not
+   the rail: on a narrow window the rule above hid every label and the palette
+   read as a column of keys. The hint stays hidden — it is a sentence, and in a
+   window this narrow it left the label no room at all. */
+.app[data-rail='true'] .modal .navitem__text {
+  display: block;
+}
+
+/* The label is a row of its own: the index and the name need their gap back. */
+.app[data-rail='true'] .modal .navgroup__label {
+  display: flex;
+}
+
+/* The rail's 40×40 target is for the sidebar. Palette rows keep the full width
+   of their window, or the label has nowhere to go. */
+.app[data-rail='true'] .modal .navitem {
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 10px;
+  border-radius: var(--ns-r-sm);
+}
+
 
 /* One target, one shape. 40×40 with the icon centred means every glyph in the
    rail sits on the same vertical line and the hover states line up. */
