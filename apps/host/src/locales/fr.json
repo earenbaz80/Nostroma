@@ -3936,5 +3936,6 @@
   "s9608": "Un profil garde ses propres conversations, espaces de travail et paramètres dans son propre dossier.",
   "s9609": "Choisissez un profil dans la barre latérale ; le changement s’applique au prochain démarrage de Nostroma.",
   "s9610": "Un mot de passe verrouille un profil avant l’ouverture de l’application, et supprimer un profil supprime son dossier.",
-  "s9612": "Optimiser le modèle vous donne un jeu rapide de réglages pour cet ordinateur \u00a0; les réglages du moteur natif vous permettent de modifier les paramètres vous-même."
+  "s9612": "Optimiser le modèle vous donne un jeu rapide de réglages pour cet ordinateur \u00a0; les réglages du moteur natif vous permettent de modifier les paramètres vous-même.",
+  "s9901": "Rechercher chats, écrans ou actions…"
 }

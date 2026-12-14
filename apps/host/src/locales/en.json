@@ -3936,5 +3936,6 @@
   "s9608": "A profile keeps its own chats, workspaces and settings in its own folder.",
   "s9609": "Choose a profile in the sidebar; the switch applies the next time Nostroma starts.",
   "s9610": "A password locks a profile before the app opens, and deleting a profile removes its folder.",
-  "s9612": "Tune model gives you a fast set of settings for this computer; Native engine settings let you change the parameters yourself."
+  "s9612": "Tune model gives you a fast set of settings for this computer; Native engine settings let you change the parameters yourself.",
+  "s9901": "Search chats, screens, actions…"
 }

@@ -111,7 +111,8 @@
 :root .mon-panel,
 :root .native-model-layout .st-card,
 :root .start__machine,
-:root .start__verb {
+:root .start__verb,
+:root .usage-card {
   --cut: 16px;
   --cut-line: 1px;
 }
@@ -128,7 +129,8 @@
 :root .mon-panel,
 :root .native-model-layout .st-card,
 :root .start__machine,
-:root .start__verb {
+:root .start__verb,
+:root .usage-card {
   --cut-clip: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
   border-color: transparent;
   clip-path: var(--cut-clip);
@@ -150,7 +152,8 @@
 :root .mon-panel::before,
 :root .native-model-layout .st-card::before,
 :root .start__machine::before,
-:root .start__verb::before {
+:root .start__verb::before,
+:root .usage-card::before {
   content: '';
   position: absolute;
   inset: calc(-1 * var(--cut-line));
@@ -169,7 +172,8 @@
 :root .mon-panel::after,
 :root .native-model-layout .st-card::after,
 :root .start__machine::after,
-:root .start__verb::after {
+:root .start__verb::after,
+:root .usage-card::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -234,13 +238,30 @@
   background: color-mix(in srgb, var(--ns-accent) 13%, var(--ns-surface));
 }
 
+/* The usage card's soft border and its accent line move into the layers. */
+:root .usage-card {
+  background: var(--ns-surface);
+}
+
+:root .usage-card::before {
+  background: var(--ns-line-soft);
+}
+
+:root .usage-card::after {
+  background:
+    linear-gradient(90deg, transparent, color-mix(in srgb, var(--ns-accent) 50%, transparent), transparent) 22px 0 / calc(100% - 44px) 1px no-repeat,
+    radial-gradient(120% 70% at 0% 0%, color-mix(in srgb, var(--ns-accent) 7%, transparent), transparent 62%),
+    var(--ns-surface);
+}
+
 :root .composer .st-composer > *,
 :root .dialog-surface > *,
 :root .modal > *,
 :root .menu > *,
 :root .mon-panel > *,
 :root .native-model-layout .st-card > *,
-:root .start__verb > * {
+:root .start__verb > *,
+:root .usage-card > * {
   position: relative;
   z-index: 1;
 }

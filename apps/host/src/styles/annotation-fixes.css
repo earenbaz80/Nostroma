@@ -275,8 +275,8 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 .usage-home { width: 100%; max-width: 532px; margin: auto; padding: 26px 0 16px; text-align: left; }
 /* The panel is a ledger, not a board: hairlines, one accent line and figures in the mono face replace the grid
    of squares and the palette of blues the old dashboard shared with Strata. */
-.usage-card { position: relative; border: 1px solid var(--ns-line-soft); border-radius: 20px; padding: 2px 20px 16px; background: radial-gradient(120% 70% at 0% 0%, color-mix(in srgb, var(--ns-accent) 7%, transparent), transparent 62%), var(--ns-surface); }
-.usage-card::before { content: ''; position: absolute; inset-block-start: 0; inset-inline: 22px; height: 1px; background: linear-gradient(90deg, transparent, var(--ns-accent), transparent); opacity: .5; }
+.usage-card { position: relative; border: 1px solid var(--ns-line-soft); border-radius: 20px; padding: 2px 20px 16px; }
+/* Its background and its accent line live in the cut layers (instrument-shell.css). */
 .usage-card__toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; border-block-end: 1px solid var(--ns-line-soft); }
 .usage-card__tabs { display: flex; gap: 22px; }
 .usage-card__tabs button { position: relative; border: 0; background: transparent; color: var(--ns-ink-muted); font: inherit; font-size: 13px; padding: 12px 0 11px; cursor: pointer; }
