@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, relative, resolve, sep } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const repo = resolve(import.meta.dirname, '..', '..', '..');
+const site = join(repo, 'site');
+const build = join(site, 'build.mjs');
+
+const nextPatch = (version) => {
+  const parts = version.split('.').map(Number);
+  parts[parts.length - 1] += 1;
+  return parts.join('.');
+};
+
+test('a release bump fails --check until the site is rebuilt, then passes', async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'nostroma-site-check-'));
+  try {
+    await cp(site, join(scratch, 'site'), {
+      recursive: true,
+      filter(source) {
+        const path = relative(site, source).split(sep).join('/');
+        return path !== 'assets' && !path.startsWith('assets/');
+      },
+    });
+
+    const releasePath = join(scratch, 'site', 'release.json');
+    const release = JSON.parse(await readFile(releasePath, 'utf8'));
+
+    // The test supplies the one app value the site check reads.
+    await mkdir(join(scratch, 'apps', 'host'), { recursive: true });
+    await writeFile(
+      join(scratch, 'apps', 'host', 'package.json'),
+      JSON.stringify({ version: release.nextVersion }) + '\n',
+    );
+
+    const env = { ...process.env };
+    delete env.SITE_URL;
+    const run = (...args) => spawnSync(process.execPath, [build, ...args], {
+      cwd: scratch,
+      env,
+      encoding: 'utf8',
+    });
+
+    const before = run('--check');
+    assert.equal(before.status, 0, before.stdout + before.stderr);
+
+    // This is the 0.2.16 -> 0.2.17 case; deriving it keeps the test on the next bump.
+    const bumpedVersion = release.version === release.nextVersion ? nextPatch(release.nextVersion) : release.nextVersion;
+    const bumpedNext = nextPatch(bumpedVersion);
+    await writeFile(
+      releasePath,
+      JSON.stringify({
+        ...release,
+        version: bumpedVersion,
+        nextVersion: bumpedNext,
+        nextPublished: false,
+      }, null, 2) + '\n',
+    );
+
+    const stale = run('--check');
+    assert.equal(stale.status, 1, stale.stdout + stale.stderr);
+    assert.match(stale.stdout, /en: site\/index\.html is stale/);
+    assert.match(stale.stdout, /es: site\/es\/index\.html is stale/);
+
+    const built = run();
+    assert.equal(built.status, 0, built.stdout + built.stderr);
+    const html = await readFile(join(scratch, 'site', 'index.html'), 'utf8');
+    assert.ok(html.includes(`v${bumpedVersion} ·`), 'the rebuilt page uses the bumped version');
+
+    const after = run('--check');
+    assert.equal(after.status, 0, after.stdout + after.stderr);
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+});
+
+test('--check rejects a relative SITE_URL for canonical and og:image', async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'nostroma-site-url-'));
+  try {
+    await cp(site, join(scratch, 'site'), {
+      recursive: true,
+      filter(source) {
+        const path = relative(site, source).split(sep).join('/');
+        return path !== 'assets' && !path.startsWith('assets/');
+      },
+    });
+
+    const release = JSON.parse(await readFile(join(scratch, 'site', 'release.json'), 'utf8'));
+    await mkdir(join(scratch, 'apps', 'host'), { recursive: true });
+    await writeFile(
+      join(scratch, 'apps', 'host', 'package.json'),
+      JSON.stringify({ version: release.nextVersion }) + '\n',
+    );
+
+    const env = { ...process.env, SITE_URL: 'example.com' };
+    const run = (...args) => spawnSync(process.execPath, [build, ...args], {
+      cwd: scratch,
+      env,
+      encoding: 'utf8',
+    });
+
+    const built = run();
+    assert.equal(built.status, 0, built.stdout + built.stderr);
+
+    const checked = run('--check');
+    assert.equal(checked.status, 1, checked.stdout + checked.stderr);
+    for (const lang of ['en', 'zh', 'ja', 'de', 'fr', 'es', 'ru', 'pt', 'ko']) {
+      assert.match(checked.stdout, new RegExp(`${lang}: canonical is not an absolute URL`));
+      assert.match(checked.stdout, new RegExp(`${lang}: og:image is not an absolute URL`));
+    }
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+});

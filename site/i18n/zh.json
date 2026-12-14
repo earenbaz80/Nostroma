@@ -1,4 +1,5 @@
 {
+  "# nothing is downloaded; it prints the plan": "# 不会下载任何内容；只显示计划",
   ", or enter a custom address and model ID.": "，或输入自定义地址和模型 ID。",
   "· Model weights have separate licenses": "· 模型权重有各自的许可证",
   "~108 GB": "~108 GB",
@@ -123,7 +124,7 @@
   "Fastest of the four; good quality. Start here if memory is tight.": "四个中最快；质量好。内存紧张时从这里开始。",
   "Features": "功能",
   "FIG. 01": "图 01",
-  "Figures are the model's weights in RAM plus VRAM. Leave memory for the OS, the context and your work. Download size, disk use and memory use are different numbers.": "数字是模型权重占用的 RAM 加 VRAM。要给操作系统、上下文和你的工作留出内存。下载大小、磁盘占用和内存占用是不同的数字。",
+  "Figures are the model's weights in RAM plus VRAM. Leave memory for the OS, the context and your work. Download size, disk use and memory use are different numbers.": "这些数字是模型权重在 RAM 和 VRAM 中占用的总量。给操作系统、上下文和你的工作留出内存。下载大小、磁盘占用和内存占用不是一回事。",
   "File": "文件",
   "file and add": "文件，并先加上",
   "file for a supported family. Preview it first; nothing is copied or changed.": "文件（仅限受支持的系列）。先预览；不会复制或更改任何内容。",

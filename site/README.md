@@ -6,8 +6,8 @@ the generated pages by hand.
 
 The one source for the public version, the next version, the engine version,
 the download URLs and the SHA-256 values is `release.json`. The template uses
-`{{version}}`, `{{nextVersion}}`, `{{engine}}`, `{{repositoryUrl}}` and
-`{{windowsSha256}}`; the build fills them in.
+`{{version}}`, `{{nextVersion}}`, `{{engine}}`, `{{repositoryUrl}}`,
+`{{windowsSha256}}` and `{{linuxUrl}}`; the build fills them in.
 
 Translations live in `i18n/<language>.json`. Each key is the exact English text.
 The build script replaces text and translatable attributes, then writes
@@ -29,6 +29,9 @@ node site/build.mjs --extract   # refresh i18n/source.json after template change
 node site/build.mjs --check     # check release.json, the English page and every language
 node site/build.mjs             # write the English page and the eight translated pages
 ```
+
+The check also compares every generated page with the current template and
+release data. If a page is stale, run the build.
 
 The English text is the key. If a sentence changes, the old translation no
 longer matches. Run `--extract`, update each language file, then `--check`.
