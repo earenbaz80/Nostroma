@@ -143,6 +143,7 @@ export function CommandPalette({ open }: {
     let index = -1;
     return (<>
       <div className="scrim" data-open={open} onClick={() => setPalette(false)} aria-hidden="true"/>
+      <div className="modal-plate">
       <div ref={modalRef} className="modal" data-open={open} role="dialog" aria-modal="true" aria-label={tr("Command palette")} inert={!open}>
         <div className="modal__head">
           <Icon name="chat" size={18} style={{ color: 'var(--ns-ink-muted)' }}/>
@@ -185,6 +186,7 @@ export function CommandPalette({ open }: {
           <span className="spacer"/>
           <span className="palette__hint"><kbd className="kbd">esc</kbd>{tr("Close")}</span>
         </div>
+      </div>
       </div>
     </>);
 }
