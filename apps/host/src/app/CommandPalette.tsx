@@ -162,11 +162,7 @@ export function CommandPalette({ open }: {
                 index += 1;
                 const active = index === cursor;
                 const i = index;
-                return (<button key={c.id} id={`command-${c.id}`} type="button" className={cx('navitem', 'palette__row')} data-danger={c.danger || undefined} aria-selected={active} style={{
-                        height: 42,
-                        background: active ? 'var(--ns-surface-2)' : undefined,
-                        boxShadow: active ? 'inset 0 0 0 1px var(--ns-line)' : undefined,
-                    }} onMouseEnter={() => setCursor(i)} onClick={() => {
+                return (<button key={c.id} id={`command-${c.id}`} type="button" className={cx('navitem', 'palette__row')} data-danger={c.danger || undefined} aria-selected={active} style={{ height: 42 }} onMouseEnter={() => setCursor(i)} onClick={() => {
                         setPalette(false);
                         c.run();
                     }}>
