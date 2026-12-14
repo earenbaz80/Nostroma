@@ -304,10 +304,10 @@ test('a light dialog draws a 1px edge in the darker line tone', () => {
   const liquid = readFileSync(resolve(SRC, 'styles/liquid.css'), 'utf8');
   assert.match(liquid, /:root:not\(\[data-theme='dark'\]\)\s*\{\s*--ns-dialog-line:\s*color-mix\(in srgb, var\(--ns-line\) 60%, var\(--ns-ink\)\)/,
     'the light dialog line is a darker tint of --ns-line');
-  assert.match(liquid, /:root:not\(\[data-theme='dark'\]\) \.dialog-surface::before,\s*:root:not\(\[data-theme='dark'\]\) \.modal::before\s*\{[^}]*background:\s*var\(--ns-dialog-line\)/,
-    'the cut diagonals take the same tone');
-  assert.match(liquid, /:root:not\(\[data-theme='dark'\]\) \.dialog-surface::after,\s*:root:not\(\[data-theme='dark'\]\) \.modal::after\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-dialog-line\)/,
-    'the straight edges paint a 1px ring');
+  assert.match(liquid, /:root:not\(\[data-theme='dark'\]\) \.dialog-surface::before,\s*:root:not\(\[data-theme='dark'\]\) \.modal::before,\s*:root:not\(\[data-theme='dark'\]\) \.menu::before\s*\{[^}]*background:\s*transparent/,
+    'the plate outside the box stays clear: one edge recipe for dialogs and menus');
+  assert.match(liquid, /:root:not\(\[data-theme='dark'\]\) \.dialog-surface::after,\s*:root:not\(\[data-theme='dark'\]\) \.modal::after,\s*:root:not\(\[data-theme='dark'\]\) \.menu::after\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-dialog-line\)/,
+    'the rings paint a 1px line in the darker tone');
   const failures = [];
   const lines = [];
   for (const state of STATES.filter(s => !s.dark)) {
@@ -326,4 +326,35 @@ test('a light dialog draws a 1px edge in the darker line tone', () => {
   // The tone is the light theme's: dark resolves no value for it.
   assert.equal(app.color('var(--ns-dialog-line)', { name: 'amber dark', skin: null, dark: true }), null,
     'the dark theme keeps its own edge');
+});
+
+// Menus and the select popover painted their edge in --ns-line while the dialog
+// beside them had the darker tone: one family, two lines, and the pale one read
+// 1.57:1 on the surface. Both take --ns-dialog-line in light now, the menu
+// through the same 1px ring as a dialog and the popover through its own border.
+// This reads those two rules so a return to --ns-line fails here, and measures
+// the tone they paint on the surface it frames.
+test('a light menu and a light select draw their edge in the dialog tone', () => {
+  const liquid = readFileSync(resolve(SRC, 'styles/liquid.css'), 'utf8');
+  assert.match(liquid, /:root:not\(\[data-theme='dark'\]\) \.menu::after\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-dialog-line\)/,
+    'the menu rings itself in the dialog tone');
+  assert.match(liquid, /:root:not\(\[data-theme='dark'\]\) \.select__pop\s*\{[^}]*border-color:\s*var\(--ns-dialog-line\)/,
+    'the select popover draws its border in the dialog tone');
+  const failures = [];
+  const lines = [];
+  for (const state of STATES.filter(s => !s.dark)) {
+    const tone = app.color('var(--ns-dialog-line)', state);
+    const surface = app.color(app.token(state, '--ns-surface'), state);
+    const pale = app.color(app.token(state, '--ns-line'), state);
+    if (!tone || !surface || !pale) {
+      failures.push(`${state.name}: the menu edge has no resolvable colour`);
+      continue;
+    }
+    const ratio = contrast(tone.slice(0, 3), surface.slice(0, 3));
+    const paleRatio = contrast(pale.slice(0, 3), surface.slice(0, 3));
+    lines.push(`${state.name.padEnd(18)} menu/select edge ${ratio.toFixed(2)}:1 (min 3)   --ns-line would be ${paleRatio.toFixed(2)}:1`);
+    if (ratio < 3) failures.push(`${state.name}, menu/select edge: ${ratio.toFixed(2)}:1 (min 3)`);
+  }
+  assert.deepEqual(failures, [], `below the threshold\n${lines.join('\n')}`);
+  console.log(lines.join('\n'));
 });
