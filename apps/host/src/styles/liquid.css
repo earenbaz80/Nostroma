@@ -251,6 +251,24 @@ body {
   box-shadow: var(--ns-sh-pop), inset 0 1px 0 var(--ns-specular);
   animation: st-enter var(--ns-t-local) var(--ns-ease-enter);
 }
+/* The plate that draws a dialog's edge (instrument-shell.css) sits 1px outside
+   the box, and the dialog's overflow clips it: only the two cut diagonals kept
+   a line, and the straight edges fell back to the shadow alone — 1.10:1 against
+   the page in light. --ns-line was too pale to read at 1:1 (1.57:1 on the
+   surface), so a dialog takes a darker tint of it; the plate draws the cut
+   diagonals in the same tone, and the surface layer paints it as a 1px ring.
+   Dark keeps its own edge. */
+:root:not([data-theme='dark']) {
+  --ns-dialog-line: color-mix(in srgb, var(--ns-line) 60%, var(--ns-ink));
+}
+:root:not([data-theme='dark']) .dialog-surface::before,
+:root:not([data-theme='dark']) .modal::before {
+  background: var(--ns-dialog-line);
+}
+:root:not([data-theme='dark']) .dialog-surface::after,
+:root:not([data-theme='dark']) .modal::after {
+  box-shadow: inset 0 0 0 1px var(--ns-dialog-line);
+}
 .dialog-head {
   border-bottom: 1px solid var(--ns-hairline);
 }
@@ -1003,6 +1021,18 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+/* The row Enter will open. It used to take --ns-surface-2, the same fill the
+   hover uses, so the pointer and the keyboard marked one row: 1.19:1 against
+   the panel in light and 1.07:1 in dark. The accent fill and a left bar keep
+   the two apart, and the bar is what reads at a glance (5.7:1 in light). */
+.palette__row[aria-selected='true'] {
+  background: color-mix(in srgb, var(--ns-accent) 16%, transparent);
+  box-shadow: inset 3px 0 0 0 var(--ns-accent);
+  color: var(--ns-ink);
+}
+.palette__row[aria-selected='true']:hover {
+  background: color-mix(in srgb, var(--ns-accent) 22%, transparent);
 }
 .modal__head {
   border-bottom-color: var(--ns-hairline);
