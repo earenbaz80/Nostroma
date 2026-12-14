@@ -14,9 +14,8 @@
 :focus-visible { outline: none; }
 button:focus-visible, a:focus-visible { box-shadow: inset 0 0 0 1px var(--ns-ink-muted); }
 input:focus, textarea:focus, [contenteditable]:focus { outline: none; box-shadow: none; }
-.st-input:focus, .st-composer:focus-within, .composer .st-composer:focus-within { border-color: var(--ns-line); }
+.st-input:focus { border-color: var(--ns-line); }
 .st-input:focus, .st-input--bare:focus, .st-input--bare:focus-visible { outline: none; box-shadow: none; }
-.st-composer textarea:focus { border: none; }
 .main__head, .main__head.main__head--plain {
   background: var(--ns-surface);
   backdrop-filter: none;
