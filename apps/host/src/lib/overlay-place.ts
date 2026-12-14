@@ -101,6 +101,38 @@ export function placeAnchored(o: PlaceOptions): Placement {
     };
 }
 
+/**
+ * A panel's CSS position moved onto the screen's own pixel grid, so its 1px edge lands on whole screen pixels instead of spreading
+ * over two. One screen pixel is 1 / (scale × devicePixelRatio) of a CSS pixel: at "Interface size" 90% on a 2x screen that is 0.556,
+ * not 1, so rounding to whole CSS pixels would leave the edge on a half pixel (668 × 1.8 = 1202.4) and the line would read 2.57:1
+ * instead of 3.46:1. The move is never more than half a screen pixel.
+ */
+export function snapToScreenGrid(p: { left: number; top: number }, scale: number, dpr: number): { left: number; top: number } {
+    const density = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+    const step = 1 / (sane(scale) * density);
+    const snap = (v: number) => Math.round(v / step) * step;
+    return { left: snap(p.left), top: snap(p.top) };
+}
+
+/**
+ * Calls `place` again when the window moves to a screen with another density. A panel that keeps its CSS position from the old screen may
+then sit between two screen pixels, and its 1px edge spreads over both.
+ *
+ * A media query holds one density, so after each change the old query is let go and a new one watches the density it now has. Returns the
+ * stop function; every caller has to run it when the panel closes.
+ */
+export function watchDensity(place: () => void): () => void {
+    let density = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    const onDensity = () => {
+        density.removeEventListener('change', onDensity);
+        density = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+        density.addEventListener('change', onDensity);
+        place();
+    };
+    density.addEventListener('change', onDensity);
+    return () => density.removeEventListener('change', onDensity);
+}
+
 export type BesideSide = 'left' | 'right';
 
 export interface BesideOptions {

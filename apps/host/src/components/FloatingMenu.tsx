@@ -1,7 +1,7 @@
 import { tr } from '../lib/i18n';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { measureFrame, placeAnchored } from '../lib/overlay-place';
+import { measureFrame, placeAnchored, snapToScreenGrid, watchDensity } from '../lib/overlay-place';
 const MENU_ITEMS = '[role="menuitem"]:not(:disabled), [role="menuitemradio"]:not(:disabled), [role="menuitemcheckbox"]:not(:disabled)';
 export function FloatingMenu({ anchor, above, title, onClose, children, width = 232 }: {
     anchor: HTMLElement | null;
@@ -33,15 +33,12 @@ export function FloatingMenu({ anchor, above, title, onClose, children, width = 
                 ? { left: rect.left, top: Math.min(rect.top, ceiling), right: rect.right, bottom: rect.bottom }
                 : rect;
             const p = placeAnchored({ anchor: box ?? home, size: { width: width * scale, height: natural }, viewport, scale });
-            /* Snap to the screen's own pixels, not to whole CSS pixels: the page may
-               be zoomed ("Interface size"), so one screen pixel is 1 / (scale * DPR)
-               of a CSS pixel. Half a pixel off, the menu's 1px edge ring spreads over
-               two screen pixels and the line reads 2.57:1 instead of 3.46:1. */
-            const step = 1 / (scale * (window.devicePixelRatio || 1));
-            const snap = (v: number) => Math.round(v / step) * step;
-            setPlaced({ left: snap(p.left), top: snap(p.top), maxWidth: p.maxWidth, maxHeight: p.maxHeight });
+            // The screen's own pixel grid, not whole CSS pixels: see snapToScreenGrid.
+            setPlaced({ ...snapToScreenGrid({ left: p.left, top: p.top }, scale, window.devicePixelRatio || 1), maxWidth: p.maxWidth, maxHeight: p.maxHeight });
         };
         place();
+        // A window that moves to another screen may keep its CSS position between two screen pixels: place again (lib/overlay-place.ts).
+        const stopDensity = watchDensity(place);
         (ref.current?.querySelector<HTMLElement>(MENU_ITEMS) ?? ref.current)?.focus();
         const outside = (e: PointerEvent) => {
             const target = e.target as Node;
@@ -50,7 +47,7 @@ export function FloatingMenu({ anchor, above, title, onClose, children, width = 
         };
         document.addEventListener('pointerdown', outside);
         window.addEventListener('resize', place);
-        return () => { document.removeEventListener('pointerdown', outside); window.removeEventListener('resize', place); if (anchor?.isConnected)
+        return () => { document.removeEventListener('pointerdown', outside); window.removeEventListener('resize', place); stopDensity(); if (anchor?.isConnected)
             anchor.focus({ preventScroll: true }); };
     }, [anchor, width]);
     /* The plate carries the layer and the shadow: the menu itself is clipped to
