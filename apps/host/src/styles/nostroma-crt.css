@@ -1,10 +1,11 @@
 /* ============================================================================
    Nostroma — retro CRT layer
    ----------------------------------------------------------------------------
-   A skin on top of the kit, not a fork of it. Imported last from src/main.tsx,
+   A skin on top of the kit, not a fork of it. Imported from src/styles/sheets.ts,
    so every declaration here wins over the kit and app.css at equal specificity.
-   To go back to the original look, delete that one import line (and the brand
-   SVG recolour, below it in git).
+   This is the app's base, not an optional layer: tests/crt-base.test.mjs fails
+   if the import goes, or if the palette or the square corners stop overriding
+   the kit.
 
    What it changes:
      · the palette — amber phosphor, with CGA-era green/cyan/yellow/red accents
