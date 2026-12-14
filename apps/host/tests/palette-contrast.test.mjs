@@ -475,3 +475,38 @@ test('the dark dialog rings itself inside its box in the menu tone', () => {
   assert.deepEqual(failures, [], `below the threshold\n${lines.join('\n')}`);
   console.log(lines.join('\n'));
 });
+
+// The usage card was the weakest plate on the screen: its line is --ns-line-soft,
+// 1.15:1 in dark and 1.14:1 in light, and the plate around it reads as none. It
+// takes a ring inside the box in the menu tone, as the palette, the dialogs and
+// the menu do. This reads both rules and measures the tone on its surface.
+test('the usage card rings itself inside its box in the menu tone, in light and in dark', () => {
+  const liquid = readFileSync(resolve(SRC, 'styles/liquid.css'), 'utf8');
+  assert.match(liquid, /:root:not\(\[data-theme='dark'\]\) \.usage-card::after\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-dialog-line\)/,
+    'the light usage card rings itself in the dialog tone');
+  assert.match(liquid, /\[data-theme='dark'\] \.usage-card::after\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-menu-line\)/,
+    'the dark usage card rings itself in the dark menu tone');
+  // The plate lives in instrument-shell.css, which loads after liquid.css: the soft
+  // line has to be cleared there or it shows just outside the ring.
+  const shell = readFileSync(resolve(SRC, 'styles/instrument-shell.css'), 'utf8');
+  assert.match(shell, /:root \.usage-card::before\s*\{[^}]*background:\s*transparent/,
+    'the plate outside the box stays clear, so the pale soft line does not sit beside the ring');
+  const failures = [];
+  const lines = [];
+  for (const state of STATES) {
+    const name = state.dark ? '--ns-menu-line' : '--ns-dialog-line';
+    const tone = app.color(`var(${name})`, state);
+    const surface = app.color(app.token(state, '--ns-surface'), state);
+    const soft = app.color(app.token(state, '--ns-line-soft'), state);
+    if (!tone || !surface) {
+      failures.push(`${state.name}: the usage card edge has no resolvable colour`);
+      continue;
+    }
+    const ratio = contrast(tone.slice(0, 3), surface.slice(0, 3));
+    const softRatio = soft ? contrast(soft.slice(0, 3), surface.slice(0, 3)) : NaN;
+    lines.push(`${state.name.padEnd(18)} usage card edge ${ratio.toFixed(2)}:1 (min 3)   --ns-line-soft would be ${softRatio.toFixed(2)}:1`);
+    if (ratio < 3) failures.push(`${state.name}, usage card edge: ${ratio.toFixed(2)}:1 (min 3)`);
+  }
+  assert.deepEqual(failures, [], `below the threshold\n${lines.join('\n')}`);
+  console.log(lines.join('\n'));
+});

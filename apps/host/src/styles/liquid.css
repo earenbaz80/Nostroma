@@ -312,6 +312,15 @@ body {
 [data-theme='dark'] .dialog-surface::after {
   box-shadow: inset 0 0 0 1px var(--ns-menu-line);
 }
+/* The usage card is the weakest plate on the screen: its line is --ns-line-soft,
+   which reads 1.15:1 in dark and 1.30:1 in light. The ring gives it the menu
+   tone, as the palette, the dialogs and the menu have. */
+:root:not([data-theme='dark']) .usage-card::after {
+  box-shadow: inset 0 0 0 1px var(--ns-dialog-line);
+}
+[data-theme='dark'] .usage-card::after {
+  box-shadow: inset 0 0 0 1px var(--ns-menu-line);
+}
 [data-theme='dark'] .select__pop {
   border-color: var(--ns-menu-line);
 }
