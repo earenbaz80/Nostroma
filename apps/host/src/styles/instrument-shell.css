@@ -243,8 +243,10 @@
   background: var(--ns-surface);
 }
 
+/* The plate stays clear: the soft line it used to draw read 1.15:1 in dark and sat
+   just outside the ring liquid.css paints in the menu tone. */
 :root .usage-card::before {
-  background: var(--ns-line-soft);
+  background: transparent;
 }
 
 :root .usage-card::after {
