@@ -143,8 +143,11 @@
   z-index: 1;
 }
 
+/* The plate turns the theme's own accent while someone writes in it: --ns-focus
+   is the keyboard ring's colour, which on the amber base is a teal that reads as
+   a blue line around an amber box. */
 :root .composer .st-composer:focus-within::before {
-  background: var(--ns-focus);
+  background: var(--ns-accent);
 }
 
 /* A paper margin on wide screens. At 1024px the conversation already shares
