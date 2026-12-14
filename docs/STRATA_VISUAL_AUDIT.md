@@ -431,3 +431,55 @@ en orden. Los tokens de la app siguen al 92,2 %; los de la web bajaron al 35,6 %
 colores y los espacios propios. El CSS de la app se lee casi igual que antes en orden (74,2 % contra
 73,7 %); la subida de «iguales» a 84,2 % viene de que hoy comparte más líneas sueltas con Strata, no
 de un rediseño.
+
+### Cómo repetir las mediciones
+
+Los dos scripts están versionados en `serve/web/scripts/`. Se corren desde la raíz del repo. Los dos
+levantan la página ellos mismos en un puerto libre y contestan `/health` y `/api/requests` con datos
+fijos, así que no hace falta un servidor de Nostroma. Necesitan Node 20 o más, Chrome y Playwright:
+usan el Playwright de `apps/host/node_modules` cuando no está en el PATH. Si Chrome no arranca,
+`CHROME_PATH` apunta a su ejecutable.
+
+**El del teclado y los anillos.**
+
+```sh
+node serve/web/scripts/capture-keyboard.mjs --out .shots/kbd
+node serve/web/scripts/capture-keyboard.mjs --width 390 --theme dark
+```
+
+| Opción | Qué hace | Valor por defecto |
+| --- | --- | --- |
+| `--out <dir>` | carpeta de salida | `.shots/kbd` |
+| `--width <px>` | un solo ancho: 1280, 768 o 390 | los tres |
+| `--theme both\|light\|dark` | tema claro, oscuro o los dos | `both` |
+| `--port <n>` | puerto fijo | uno libre |
+
+Deja `report.json` con el orden de Tab, los estilos que cambian con el foco, los nueve anillos de cada
+corrida con sus tres contrastes y sus píxeles, y las fallas. Deja también la carpeta `clips/` con un
+recorte sin foco y otro con foco por control; el nombre empieza por ancho y tema
+(`1280-light-...`), y los botones que el Tab no alcanza llevan `amber` en el nombre
+(`1280-light-amber-save-focus.png`). En la consola imprime una línea por anillo con los tres
+contrastes y los píxeles que cambia el recorte. La consola no cuenta las fallas: están en `failures`
+de `report.json`, una lista vacía cuando la corrida pasa.
+
+**El de las capturas.**
+
+```sh
+node serve/web/scripts/capture-web.mjs --out .shots/web
+node serve/web/scripts/capture-web.mjs --out .shots/antes --rev 8ddaba84^ --width 768
+```
+
+| Opción | Qué hace | Valor por defecto |
+| --- | --- | --- |
+| `--out <dir>` | carpeta de salida | `.shots/web` |
+| `--rev <commit>` | sirve `app.css` y `nostroma.css` de ese commit, sin tocar el árbol | el árbol de trabajo |
+| `--width <px>` | un solo ancho: 1280, 768 o 390 | los tres |
+| `--theme both\|light\|dark` | tema claro, oscuro o los dos | `both` |
+| `--state both\|chat\|monitor\|about\|images\|drawer` | un solo estado, o las cinco | `both` |
+| `--port <n>` | puerto fijo | uno libre |
+
+Deja una imagen por estado, ancho y tema, con el nombre `1280-light-monitor.png`. Imprime cuántas
+capturas escribió. Para comparar dos versiones, dos carpetas distintas y un comparador de píxeles:
+`--rev` solo cambia las dos hojas que cubre.
+
+`.shots/` está fuera de git, así que las imágenes no se versionan.
