@@ -19,7 +19,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: stretch;
-  overflow: hidden;
   border: 1px solid var(--ns-line);
   border-radius: var(--ns-r-lg);
   background:
@@ -28,9 +27,11 @@
   isolation: isolate;
 }
 
-.start__machine::after {
-  content: '';
+/* The accent line along the top edge. It is a child, not ::after: the cut edge
+   uses both pseudo layers for its line and surface. */
+.start__machine-edge {
   position: absolute;
+  z-index: 1;
   inset-inline: 16%;
   inset-block-start: 0;
   height: 1px;
@@ -38,23 +39,9 @@
   pointer-events: none;
 }
 
-.start__machine[data-state='off'] { background: var(--ns-surface); }
-
-.start__machine[data-state='working'] {
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--ns-warn-tint) 80%, var(--ns-surface)) 0%, var(--ns-surface) 58%),
-    var(--ns-surface);
-}
-
-.start__machine[data-state='error'] {
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--ns-danger-tint) 80%, var(--ns-surface)) 0%, var(--ns-surface) 58%),
-    var(--ns-surface);
-}
-
 .start__machine-aura {
   position: absolute;
-  z-index: -1;
+  z-index: 1;
   inset-block-start: -96px;
   inset-inline-start: -40px;
   width: 300px;

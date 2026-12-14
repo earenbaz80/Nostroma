@@ -109,7 +109,9 @@
 :root .dialog-surface,
 :root .modal,
 :root .mon-panel,
-:root .native-model-layout .st-card {
+:root .native-model-layout .st-card,
+:root .start__machine,
+:root .start__verb {
   --cut: 16px;
   --cut-line: 1px;
 }
@@ -124,7 +126,9 @@
 :root .modal,
 :root .menu,
 :root .mon-panel,
-:root .native-model-layout .st-card {
+:root .native-model-layout .st-card,
+:root .start__machine,
+:root .start__verb {
   --cut-clip: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
   border-color: transparent;
   clip-path: var(--cut-clip);
@@ -144,7 +148,9 @@
 :root .modal::before,
 :root .menu::before,
 :root .mon-panel::before,
-:root .native-model-layout .st-card::before {
+:root .native-model-layout .st-card::before,
+:root .start__machine::before,
+:root .start__verb::before {
   content: '';
   position: absolute;
   inset: calc(-1 * var(--cut-line));
@@ -161,7 +167,9 @@
 :root .modal::after,
 :root .menu::after,
 :root .mon-panel::after,
-:root .native-model-layout .st-card::after {
+:root .native-model-layout .st-card::after,
+:root .start__machine::after,
+:root .start__verb::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -178,12 +186,61 @@
   );
 }
 
+/* The start screen's model card carries a gradient and a glow: its surface lives
+   in the clipped layer, and its content sits above it. */
+:root .start__machine {
+  background: var(--ns-surface);
+}
+
+:root .start__machine::after {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--ns-accent-tint) 60%, var(--ns-surface)) 0%, var(--ns-surface) 58%),
+    var(--ns-surface);
+}
+
+:root .start__machine[data-state='off']::after {
+  background: var(--ns-surface);
+}
+
+:root .start__machine[data-state='working']::after {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--ns-warn-tint) 80%, var(--ns-surface)) 0%, var(--ns-surface) 58%),
+    var(--ns-surface);
+}
+
+:root .start__machine[data-state='error']::after {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--ns-danger-tint) 80%, var(--ns-surface)) 0%, var(--ns-surface) 58%),
+    var(--ns-surface);
+}
+
+:root .start__machine > .start__machine-model,
+:root .start__machine > .start__machine-context,
+:root .start__machine > .start__machine-cta {
+  position: relative;
+  z-index: 1;
+}
+
+/* The verb cards turn their line and fill on hover; both live in the layers. */
+:root .start__verb:hover::before,
+:root .start__verb:focus-visible::before {
+  background: var(--ns-accent);
+}
+
+:root .start__verb:hover::after,
+:root .start__verb:focus-visible::after {
+  /* Opaque: the line plate below is solid accent, and a translucent fill would
+     let it show through the whole card. */
+  background: color-mix(in srgb, var(--ns-accent) 13%, var(--ns-surface));
+}
+
 :root .composer .st-composer > *,
 :root .dialog-surface > *,
 :root .modal > *,
 :root .menu > *,
 :root .mon-panel > *,
-:root .native-model-layout .st-card > * {
+:root .native-model-layout .st-card > *,
+:root .start__verb > * {
   position: relative;
   z-index: 1;
 }
@@ -191,8 +248,15 @@
 /* The layers are positioned against their plate. */
 :root .composer .st-composer,
 :root .mon-panel,
-:root .native-model-layout .st-card {
+:root .native-model-layout .st-card,
+:root .start__verb {
   position: relative;
+}
+
+/* The verb's fill lives in its clipped layer: a background on the button too
+   would double the tint on hover. */
+:root .start__verb {
+  background: transparent;
 }
 
 /* The menu's tint was translucent; the solid surface now lives in its clipped
