@@ -2,7 +2,7 @@ import { tr } from '../lib/i18n';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { IconBtn } from './ui';
-import { measureFrame, placePopover } from '../lib/overlay-place';
+import { measureFrame, placePopover, snapToScreenGrid, watchDensity } from '../lib/overlay-place';
 /** Anchored, non-modal surface. Focus and dismissal stay with its own trigger. */
 export function Popover({ anchor, title, detail, onClose, children, above = false, width = 360, align = 'start' }: {
     anchor: HTMLElement | null;
@@ -27,10 +27,13 @@ export function Popover({ anchor, title, detail, onClose, children, above = fals
             const h = (ref.current?.offsetHeight ?? 200) * scale;
             const beside = placePopover({ anchor: r ?? { left: 12, top: 12, right: 12, bottom: 12 }, size: { width: width * scale, height: h }, viewport, scale, align });
             const y = above ? (r?.top ?? h) - h - 10 : (r?.bottom ?? 12) + 8;
-            setPosition({ left: beside.left, top: Math.max(12, Math.min(y, viewport.height - h - 12)) / scale });
+            // Whole screen pixels, as the menu does: a panel half a pixel off spreads its 1px edge over two (see snapToScreenGrid).
+            setPosition(snapToScreenGrid({ left: beside.left, top: Math.max(12, Math.min(y, viewport.height - h - 12)) / scale }, scale, window.devicePixelRatio || 1));
             setMaxWidth(beside.maxWidth);
         };
         place();
+        // A window that moves to another screen may keep its CSS position between two screen pixels: place again (lib/overlay-place.ts).
+        const stopDensity = watchDensity(place);
         ref.current?.focus({ preventScroll: true });
         const outside = (e: PointerEvent) => {
             if (!ref.current?.contains(e.target as Node) && !anchor?.contains(e.target as Node))
@@ -41,7 +44,7 @@ export function Popover({ anchor, title, detail, onClose, children, above = fals
             resize.observe(ref.current);
         document.addEventListener('pointerdown', outside);
         window.addEventListener('resize', place);
-        return () => { resize.disconnect(); document.removeEventListener('pointerdown', outside); window.removeEventListener('resize', place); };
+        return () => { resize.disconnect(); stopDensity(); document.removeEventListener('pointerdown', outside); window.removeEventListener('resize', place); };
     }, [anchor, width, above, align]);
     function close() { onClose(); anchor?.focus({ preventScroll: true }); }
     return createPortal(<div ref={ref} role="dialog" aria-label={tr(title)} tabIndex={-1} className="telepop anchored-popover" style={{ ...position, zIndex: anchor?.closest('[role="dialog"]') ? 'var(--layer-dialog-popover)' : 'var(--layer-popover)', width, maxWidth }} onKeyDown={e => {
