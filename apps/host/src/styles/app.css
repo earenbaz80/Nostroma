@@ -1582,20 +1582,26 @@ button {
   flex-direction: column;
   gap: 2px;
 }
+/* Two lines before an ellipsis: in the 223px rail "Ningun modelo cargado"
+   and "Ver versiones del modelo" did not fit on one, and the cut landed in the
+   middle of a word. The chip grows with them. */
+.enginechip__title,
+.enginechip__sub {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
 .enginechip__title {
   font-size: var(--ns-fs-sm);
   font-weight: 700;
   color: var(--ns-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .enginechip__sub {
   font-size: var(--ns-fs-xs);
   color: var(--ns-ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 @keyframes st-pulse {
   0%,
