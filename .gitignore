@@ -36,6 +36,7 @@ td.log
 /run-*.bat
 /run-*.sh
 /nostroma-*.json
+/nostroma-*.json.bak
 /nostroma-*.log
 /build-nostroma.bat
 /build-nostroma-cuda12.bat
