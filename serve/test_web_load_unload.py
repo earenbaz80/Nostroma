@@ -22,7 +22,7 @@ class WebLoadUnloadMarkup(unittest.TestCase):
     def setUpClass(cls):
         cls.html = (WEB / "index.html").read_text(encoding="utf-8")
         cls.js = (WEB / "app.js").read_text(encoding="utf-8")
-        cls.css = (WEB / "app.css").read_text(encoding="utf-8")
+        cls.css = (WEB / "nostroma.css").read_text(encoding="utf-8")   # the page's rules moved there from app.css
 
     def test_header_button_and_monitor_badge(self):
         self.assertIn('id="unload-btn"', self.html)
