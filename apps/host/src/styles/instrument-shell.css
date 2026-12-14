@@ -143,6 +143,99 @@
   z-index: 1;
 }
 
+/* The windows take the same edge as the writing box: the dialogs and the
+   command palette cut the top-left and bottom-right corners, with the line drawn
+   between two clipped layers. The clip also cuts their own drop shadow, and the
+   scrim behind them already holds them apart from the page. */
+:root .dialog-surface,
+:root .modal {
+  --cut: 16px;
+  --cut-line: 1px;
+  border-color: transparent;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+
+:root .dialog-surface::before,
+:root .modal::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--cut-line));
+  z-index: 0;
+  pointer-events: none;
+  background: var(--ns-line);
+}
+
+:root .dialog-surface::after,
+:root .modal::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--ns-surface);
+  clip-path: polygon(
+    calc(var(--cut) - var(--cut-line)) 0,
+    100% 0,
+    100% calc(100% - var(--cut) + var(--cut-line)),
+    calc(100% - var(--cut) + var(--cut-line)) 100%,
+    0 100%,
+    0 calc(var(--cut) - var(--cut-line))
+  );
+}
+
+:root .dialog-surface > *,
+:root .modal > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* A clip cuts a box shadow too, so the depth comes from a drop shadow on the
+   wrapper around the clipped surface: the filter sees the cut shape and follows
+   its diagonals. The shades follow the skin's own shadows. */
+:root {
+  --ns-cut-shade: rgba(15, 23, 42, .16);
+  --ns-cut-shade-near: rgba(15, 23, 42, .10);
+}
+:root[data-theme='dark'] {
+  --ns-cut-shade: rgba(0, 0, 0, .62);
+  --ns-cut-shade-near: rgba(0, 0, 0, .45);
+}
+
+:root .dialog-plate,
+:root .modal-plate {
+  filter:
+    drop-shadow(0 10px 22px var(--ns-cut-shade))
+    drop-shadow(0 1px 3px var(--ns-cut-shade-near));
+}
+
+:root .dialog-plate {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  /* The wrapper is only a shadow surface: a click in the cut corner reaches the
+     scrim behind it, as it did before the windows were clipped. */
+  pointer-events: none;
+}
+
+:root .dialog-plate > .dialog-surface {
+  pointer-events: auto;
+}
+
+:root .modal-plate {
+  position: fixed;
+  inset: 0;
+  /* The filter makes this wrapper a stacking context; without a level of its
+     own it would sit under the scrim, and the palette would take no clicks. */
+  z-index: 61;
+  pointer-events: none;
+}
+
+:root .modal-plate > .modal {
+  pointer-events: auto;
+}
+
 /* The plate turns the theme's own accent while someone writes in it: --ns-focus
    is the keyboard ring's colour, which on the amber base is a teal that reads as
    a blue line around an amber box. */

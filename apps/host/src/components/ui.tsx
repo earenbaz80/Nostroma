@@ -441,11 +441,13 @@ export function Dialog({ open, title, onClose, children, actions, headerActions,
         return null;
     return createPortal(<div className="dialog-layer">
     <div className="dialog-scrim" onClick={onClose} aria-hidden="true"/>
+    <div className="dialog-plate">
     <section ref={ref} className={cx(`${sheet ? 'dialog-surface dialog-surface--sheet' : 'dialog-surface'}${wide ? ' dialog-surface--wide' : ''}${compact ? ' dialog-surface--compact' : ''}`, className)} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}>
       <header className="dialog-head"><h2 className={hideTitle ? 'sr-only' : 'h3'} id={id}>{tr(title)}</h2><div className="dialog-head__actions">{tr(headerActions)}{noClose ? null : <IconBtn name="x" title={typeof title === 'string' ? tr("Close {0}", [title]) : tr("Close")} onClick={onClose}/>}</div></header>
       <div className="dialog-body">{tr(children)}</div>
       {tr(actions ? <footer className="dialog-actions">{tr(actions)}</footer> : null)}
     </section>
+    </div>
   </div>, document.body);
 }
 /* ------------------------------------------------------------------- empty */
