@@ -422,3 +422,30 @@ test('the tooltip, Quote, dictation and the PDF bar draw the menu tone, in light
   assert.deepEqual(failures, [], `below the threshold\n${lines.join('\n')}`);
   console.log(lines.join('\n'));
 });
+
+// The command palette is a .modal, and a modal clips the plate outside its box
+// (overflow: hidden): in dark no line was drawn at all, so the scrim met the fill
+// at 1.08:1. The ring goes inside the box with --ns-menu-line, as the menu's does.
+// The light modal already rings itself in --ns-dialog-line. This reads the dark
+// rule and measures the tone each theme paints on the surface it frames.
+test('the palette rings itself inside its box in the menu tone, in light and in dark', () => {
+  const liquid = readFileSync(resolve(SRC, 'styles/liquid.css'), 'utf8');
+  assert.match(liquid, /\[data-theme='dark'\] \.modal::after\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-menu-line\)/,
+    'the dark palette rings itself in the dark menu tone');
+  const failures = [];
+  const lines = [];
+  for (const state of STATES) {
+    const name = state.dark ? '--ns-menu-line' : '--ns-dialog-line';
+    const tone = app.color(`var(${name})`, state);
+    const surface = app.color(app.token(state, '--ns-surface'), state);
+    if (!tone || !surface) {
+      failures.push(`${state.name}: the palette edge has no resolvable colour`);
+      continue;
+    }
+    const ratio = contrast(tone.slice(0, 3), surface.slice(0, 3));
+    lines.push(`${state.name.padEnd(18)} palette edge ${ratio.toFixed(2)}:1 (min 3)`);
+    if (ratio < 3) failures.push(`${state.name}, palette edge: ${ratio.toFixed(2)}:1 (min 3)`);
+  }
+  assert.deepEqual(failures, [], `below the threshold\n${lines.join('\n')}`);
+  console.log(lines.join('\n'));
+});
