@@ -93,6 +93,7 @@ export function StartScreen({ onAsk, onMission }: { onAsk: () => void; onMission
   return <section className="start" aria-label={tr('Start here')}>
     <div className="start__machine" role="group" aria-label={tr('Model summary')} data-state={cardTone} data-empty={!hasModel || undefined}>
       <span className="start__machine-aura" aria-hidden="true"/>
+      <span className="start__machine-edge" aria-hidden="true"/>
       <div className="start__machine-model">
         <span className="start__machine-icon" aria-hidden="true"><Icon name={hasModel ? modelIcon : 'models'} size={26}/></span>
         <div className="start__machine-copy">
