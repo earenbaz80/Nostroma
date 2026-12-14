@@ -1336,6 +1336,20 @@ button {
   display: flex;
 }
 
+/* The search sentence is 277px wide in English and 294px in Spanish. Below 768px
+   the head had 242px for it, so it lost its last word. The esc hint in the head
+   is a duplicate of the footer's and goes first; the padding and the gaps give
+   back the rest, with room for the longer translation. */
+@media (max-width: 767px) {
+  .modal--palette .modal__head {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  .modal--palette .modal__head > .kbd {
+    display: none;
+  }
+}
+
 /* The rail's 40×40 target is for the sidebar. Palette rows keep the full width
    of their window, or the label has nowhere to go. */
 .app[data-rail='true'] .modal .navitem {

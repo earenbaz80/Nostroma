@@ -144,7 +144,7 @@ export function CommandPalette({ open }: {
     return (<>
       <div className="scrim" data-open={open} onClick={() => setPalette(false)} aria-hidden="true"/>
       <div className="modal-plate">
-      <div ref={modalRef} className="modal" data-open={open} role="dialog" aria-modal="true" aria-label={tr("Command palette")} inert={!open}>
+      <div ref={modalRef} className="modal modal--palette" data-open={open} role="dialog" aria-modal="true" aria-label={tr("Command palette")} inert={!open}>
         <div className="modal__head">
           <Icon name="chat" size={18} style={{ color: 'var(--ns-ink-muted)' }}/>
           <input ref={inputRef} className="st-input st-input--bare" style={{ flex: 1 }} placeholder={tr("Search chats, screens or actions…")} aria-label={tr("Search commands")} aria-activedescendant={flat[cursor] ? `command-${flat[cursor].id}` : undefined} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKeyDown}/>
