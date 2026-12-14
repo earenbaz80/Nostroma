@@ -1433,15 +1433,33 @@ $("input").addEventListener("paste", (e) => {
 
 // ------------------------------------------------------------------ the chat settings drawer
 function openDrawer(open) {
-  $("drawer").dataset.open = String(open);
-  $("drawer").setAttribute("aria-hidden", String(!open));
+  const drawer = $("drawer");
+  // the button that opens the panel says so, and names the panel it controls
+  $("sampling-btn").setAttribute("aria-expanded", String(open));
+  // a close from inside the panel (Escape, the close button) puts the focus back on that button,
+  // so the next Tab continues from there and not from the top of the page
+  const fromInside = drawer.contains(document.activeElement);
+  drawer.dataset.open = String(open);
+  drawer.setAttribute("aria-hidden", String(!open));
   $("scrim").hidden = !open;
-  if (open) { loadDrawer(); loadShared(); loadMcp(); }
+  // a modal panel: while it is open the page behind it takes no focus and no clicks
+  for (const el of [document.querySelector("header"), document.querySelector("main")]) {
+    if (el) el.inert = open;
+  }
+  if (open) {
+    loadDrawer(); loadShared(); loadMcp();
+    // the button that opened the panel is inert now, so the focus goes to the panel's first control
+    requestAnimationFrame(() => {
+      const first = drawer.querySelector("button, [href], input, select, textarea");
+      if (first && drawer.dataset.open === "true") first.focus();
+    });
+  } else if (fromInside) $("sampling-btn").focus();
 }
 const checked = (id) => $(id).getAttribute("aria-checked") === "true";
 const segValue = (id) => { const b = [...$(id).children].find((x) => x.getAttribute("aria-checked") === "true"); return b ? b.dataset.v : null; };
 function loadDrawer(s = settings) {
   for (const b of $("s-thinking").children) b.setAttribute("aria-checked", String(b.dataset.v === s.thinking));
+  segSync("s-thinking");
   $("s-temp").value = s.temperature; $("s-topp").value = s.top_p; $("s-topk").value = s.top_k;
   $("s-max").value = s.max; $("s-seed").value = s.seed;
   $("s-math").setAttribute("aria-checked", String(!!s.math));
@@ -1453,6 +1471,7 @@ function loadDrawer(s = settings) {
   $("s-list").setAttribute("aria-checked", String(!!s.chatList));
   $("s-edit").setAttribute("aria-checked", String(!!s.chatEdit));
   for (const b of $("s-busy").children) b.setAttribute("aria-checked", String(b.dataset.v === (s.whileBusy || "wait")));
+  segSync("s-busy");
   outputs();
 }
 // "Use for other apps too": the server keeps these settings as every client's defaults (GET/POST /settings)
@@ -1502,8 +1521,39 @@ function outputs() {
     interject: tr("drawer.busyInterjectNote", "The answer stops where it is (what is written stays) and your message goes at once. A tool that is running finishes first.")}[busyMode] || "";
   for (const id of ["s-topp", "s-topk"]) $(id).disabled = t === 0;
 }
-for (const b of $("s-thinking").children) b.onclick = () => { for (const x of $("s-thinking").children) x.setAttribute("aria-checked", String(x === b)); outputs(); };
-for (const b of $("s-busy").children) b.onclick = () => { for (const x of $("s-busy").children) x.setAttribute("aria-checked", String(x === b)); outputs(); };
+// A radio group is one Tab stop: the checked option takes the Tab, and the arrows move the focus
+// and choose inside the group, as role="radiogroup" expects.
+function segSync(id) {
+  const items = [...$(id).children];
+  if (!items.some((b) => b.getAttribute("aria-checked") === "true")) items[0].setAttribute("aria-checked", "true");
+  for (const b of items) b.tabIndex = b.getAttribute("aria-checked") === "true" ? 0 : -1;
+}
+function segWire(id) {
+  const group = $(id);
+  const items = [...group.children];
+  const pick = (b) => {
+    for (const x of items) x.setAttribute("aria-checked", String(x === b));
+    segSync(id);
+    outputs();
+  };
+  for (const b of items) {
+    b.onclick = () => pick(b);
+    b.addEventListener("keydown", (e) => {
+      const i = items.indexOf(b);
+      const to = e.key === "ArrowRight" || e.key === "ArrowDown" ? items[(i + 1) % items.length]
+        : e.key === "ArrowLeft" || e.key === "ArrowUp" ? items[(i - 1 + items.length) % items.length]
+        : e.key === "Home" ? items[0]
+        : e.key === "End" ? items[items.length - 1] : null;
+      if (!to) return;
+      e.preventDefault();
+      to.focus();
+      pick(to);
+    });
+  }
+  segSync(id);
+}
+segWire("s-thinking");
+segWire("s-busy");
 for (const id of ["s-temp", "s-topp", "s-topk"]) $(id).oninput = outputs;
 for (const id of ["s-math", "s-show", "s-esp", "s-mcp", "s-share", "s-list", "s-edit"]) {
   $(id).onclick = () => $(id).setAttribute("aria-checked", String($(id).getAttribute("aria-checked") !== "true"));
