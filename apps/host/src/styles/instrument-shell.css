@@ -246,6 +246,22 @@
   border-color: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+  /* Clipped, so the cut corner takes no clicks; the wrapper below carries the
+     shadow the clip would otherwise cut. */
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+
+:root .menu-plate {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  filter:
+    drop-shadow(0 10px 22px var(--ns-cut-shade))
+    drop-shadow(0 1px 3px var(--ns-cut-shade-near));
+}
+
+:root .menu-plate > .menu {
+  pointer-events: auto;
 }
 
 :root .menu::before {
