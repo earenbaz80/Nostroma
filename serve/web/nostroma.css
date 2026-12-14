@@ -233,7 +233,6 @@
 
 .sidebar-search:focus {
   border-bottom-color: var(--ns-accent);
-  outline: 0;
 }
 
 .sidebar-search::placeholder {
@@ -791,4 +790,166 @@
 /* the cache section: two ruled columns of the same bars */
 .monitor .cc-bars {
   gap: 10px 32px;
+}
+/* ---------------------------------------------------------------- images */
+/* The prompt is a form on paper, the results are plates on a ruled grid: one
+   hairline per plate, the caption under the picture in mono. The ids, the words
+   and the script stay the page's own. */
+#view-images .img-form {
+  gap: 12px;
+  padding: 18px 20px 20px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+#view-images .img-prompt {
+  height: auto;
+  min-height: 84px;
+  padding: 10px 12px;
+  border: 1px solid var(--ns-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ns-ink);
+  font: var(--ns-fw-regular) 14px/1.55 var(--ns-font);
+  resize: vertical;
+}
+
+#view-images .img-prompt:focus {
+  border-color: var(--ns-accent);
+}
+
+#view-images .img-prompt::placeholder {
+  color: var(--ns-ink-muted);
+}
+
+#view-images .img-row {
+  gap: 10px;
+}
+
+#view-images .img-row .st-field {
+  gap: 4px;
+  min-width: 0;
+  color: var(--ns-ink-muted);
+  font: var(--ns-fw-medium) 11px/1.2 var(--ns-font-mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+#view-images .img-row .st-input {
+  height: 34px;
+  min-width: 150px;
+  padding: 0 10px;
+  border: 1px solid var(--ns-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ns-ink);
+  font: var(--ns-fw-regular) 12px/1 var(--ns-font-mono);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+#view-images .img-row .st-input:focus {
+  border-color: var(--ns-accent);
+}
+
+/* the button takes the accent and the mono face of the sheet's other actions */
+#view-images #img-go {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 0;
+  box-shadow: none;
+  font: var(--ns-fw-medium) 11px/1 var(--ns-font-mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+#view-images #img-go:disabled {
+  opacity: .5;
+}
+
+#view-images #img-hint {
+  color: var(--ns-ink-muted);
+  font: var(--ns-fw-regular) 11px/1.5 var(--ns-font-mono);
+}
+
+/* the grid of plates */
+#view-images .img-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  margin-top: 4px;
+}
+
+#view-images .img-results figure {
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--ns-line);
+  background: var(--ns-surface);
+}
+
+#view-images .img-results img {
+  width: 100%;
+  height: auto;
+  border-radius: 0;
+  display: block;
+  background: var(--ns-bg);
+}
+
+#view-images .img-results figcaption {
+  margin: 8px 0 0;
+  padding-top: 7px;
+  border-top: 1px solid var(--ns-line-soft);
+  color: var(--ns-ink-muted);
+  font: var(--ns-fw-regular) 11px/1.5 var(--ns-font-mono);
+  letter-spacing: .01em;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  #view-images .img-form {
+    padding: 14px;
+  }
+
+  #view-images .img-results {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  #view-images .img-results {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #view-images .img-row .st-input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  #view-images .img-row .st-field {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---------------------------------------------------------------- focus */
+/* A ring of the page's own accent on everything that can take focus. The amber
+   border is a thin change on cream, and a keyboard reader needs to see where they
+   are. The ring sits outside the box, so nothing moves when a field takes focus. */
+:focus-visible {
+  outline: 2px solid var(--ns-accent);
+  outline-offset: 2px;
+}
+
+/* The kit turns the ring off on an input's focus and leaves a teal glow. The
+   page's own ring goes back on, in amber, and the glow goes: the border alone is
+   a thin change on cream. Both rules sit after the kit's, so they win. */
+.st-input:focus {
+  border-color: var(--ns-accent);
+  box-shadow: none;
+}
+
+.st-input:focus-visible,
+textarea:focus-visible,
+.sidebar-search:focus-visible {
+  outline: 2px solid var(--ns-accent);
+  outline-offset: 2px;
 }
