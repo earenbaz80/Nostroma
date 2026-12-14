@@ -106,6 +106,19 @@
   .workbench__resize { display: none; }
 }
 
+/* From 768px the sidebar is on screen, 248px wide (56px as a rail). The drawer
+   stops at its right edge instead of riding over its inner margin: 560px at
+   these widths would start 15px before the sidebar ends. The sidebar's width is
+   taken from its own variable, so the rail follows too. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .app > .workbench {
+    width: min(calc(560px / var(--ns-root-zoom, 1)), calc(100vw / var(--ns-root-zoom, 1) - var(--ns-nav-w)));
+  }
+  .app[data-rail='true'] > .workbench {
+    width: min(calc(560px / var(--ns-root-zoom, 1)), calc(100vw / var(--ns-root-zoom, 1) - var(--ns-nav-w-rail)));
+  }
+}
+
 /* ------------------------------------------------------------------ the head */
 .workbench__head {
   display: flex;
