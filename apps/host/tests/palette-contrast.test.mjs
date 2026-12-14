@@ -352,8 +352,38 @@ test('a light menu and a light select draw their edge in the dialog tone', () =>
     }
     const ratio = contrast(tone.slice(0, 3), surface.slice(0, 3));
     const paleRatio = contrast(pale.slice(0, 3), surface.slice(0, 3));
-    lines.push(`${state.name.padEnd(18)} menu/select edge ${ratio.toFixed(2)}:1 (min 3)   --ns-line would be ${paleRatio.toFixed(2)}:1`);
+        lines.push(`${state.name.padEnd(18)} menu/select edge ${ratio.toFixed(2)}:1 (min 3)   --ns-line would be ${paleRatio.toFixed(2)}:1`);
     if (ratio < 3) failures.push(`${state.name}, menu/select edge: ${ratio.toFixed(2)}:1 (min 3)`);
+  }
+  assert.deepEqual(failures, [], `below the threshold\n${lines.join('\n')}`);
+  console.log(lines.join('\n'));
+});
+
+// The popover was the last of that family on --ns-line: its 1px border read
+// 1.57:1 against the surface, beside a menu at 3.46:1. It takes the menu's tone in
+// both themes now, --ns-dialog-line in light and --ns-menu-line in dark, and this
+// reads the two rules and measures the tone each paints on the surface it frames.
+test('the popover draws its edge in the menu tone, in light and in dark', () => {
+  const liquid = readFileSync(resolve(SRC, 'styles/liquid.css'), 'utf8');
+  assert.match(liquid, /:root:not\(\[data-theme='dark'\]\) \.telepop\s*\{[^}]*border-color:\s*var\(--ns-dialog-line\)/,
+    'the light popover draws its border in the dialog tone, as the menu does');
+  assert.match(liquid, /\[data-theme='dark'\] \.telepop\s*\{[^}]*border-color:\s*var\(--ns-menu-line\)/,
+    'the dark popover draws its border in the dark menu tone');
+  const failures = [];
+  const lines = [];
+  for (const state of STATES) {
+    const name = state.dark ? '--ns-menu-line' : '--ns-dialog-line';
+    const tone = app.color(`var(${name})`, state);
+    const surface = app.color(app.token(state, '--ns-surface'), state);
+    const pale = app.color(app.token(state, '--ns-line'), state);
+    if (!tone || !surface || !pale) {
+      failures.push(`${state.name}: the popover edge has no resolvable colour`);
+      continue;
+    }
+    const ratio = contrast(tone.slice(0, 3), surface.slice(0, 3));
+    const paleRatio = contrast(pale.slice(0, 3), surface.slice(0, 3));
+    lines.push(`${state.name.padEnd(18)} popover edge ${ratio.toFixed(2)}:1 (min 3)   --ns-line would be ${paleRatio.toFixed(2)}:1`);
+    if (ratio < 3) failures.push(`${state.name}, popover edge: ${ratio.toFixed(2)}:1 (min 3)`);
   }
   assert.deepEqual(failures, [], `below the threshold\n${lines.join('\n')}`);
   console.log(lines.join('\n'));
