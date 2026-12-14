@@ -302,11 +302,12 @@ test('the palette\'s live row keeps a fill and a left bar that stand apart from 
 // measures the tone on the surface it frames; dark keeps its own edge.
 test('a light dialog draws a 1px edge in the darker line tone', () => {
   const liquid = readFileSync(resolve(SRC, 'styles/liquid.css'), 'utf8');
+  const shell = readFileSync(resolve(SRC, 'styles/instrument-shell.css'), 'utf8');
   assert.match(liquid, /:root:not\(\[data-theme='dark'\]\)\s*\{\s*--ns-dialog-line:\s*color-mix\(in srgb, var\(--ns-line\) 60%, var\(--ns-ink\)\)/,
     'the light dialog line is a darker tint of --ns-line');
-  assert.match(liquid, /:root:not\(\[data-theme='dark'\]\) \.dialog-surface::before,\s*:root:not\(\[data-theme='dark'\]\) \.modal::before,\s*:root:not\(\[data-theme='dark'\]\) \.menu::before\s*\{[^}]*background:\s*transparent/,
+  assert.match(shell, /:root:not\(\[data-theme='dark'\]\) \.dialog-surface::before,\s*:root:not\(\[data-theme='dark'\]\) \.modal::before,\s*:root:not\(\[data-theme='dark'\]\) \.menu::before[^{]*\{[^}]*background:\s*transparent/,
     'the plate outside the box stays clear: one edge recipe for dialogs and menus');
-  assert.match(liquid, /:root:not\(\[data-theme='dark'\]\) \.dialog-surface::after,\s*:root:not\(\[data-theme='dark'\]\) \.modal::after,\s*:root:not\(\[data-theme='dark'\]\) \.menu::after\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-dialog-line\)/,
+  assert.match(shell, /:root:not\(\[data-theme='dark'\]\) \.dialog-surface::after,\s*:root:not\(\[data-theme='dark'\]\) \.modal::after,\s*:root:not\(\[data-theme='dark'\]\) \.menu::after[^{]*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-dialog-line\)/,
     'the rings paint a 1px line in the darker tone');
   const failures = [];
   const lines = [];
@@ -336,7 +337,8 @@ test('a light dialog draws a 1px edge in the darker line tone', () => {
 // the tone they paint on the surface it frames.
 test('a light menu and a light select draw their edge in the dialog tone', () => {
   const liquid = readFileSync(resolve(SRC, 'styles/liquid.css'), 'utf8');
-  assert.match(liquid, /:root:not\(\[data-theme='dark'\]\) \.menu::after\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-dialog-line\)/,
+  const shell = readFileSync(resolve(SRC, 'styles/instrument-shell.css'), 'utf8');
+  assert.match(shell, /:root:not\(\[data-theme='dark'\]\) \.menu::after[^{]*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-dialog-line\)/,
     'the menu rings itself in the dialog tone');
   assert.match(liquid, /:root:not\(\[data-theme='dark'\]\) \.select__pop\s*\{[^}]*border-color:\s*var\(--ns-dialog-line\)/,
     'the select popover draws its border in the dialog tone');
@@ -429,8 +431,8 @@ test('the tooltip, Quote, dictation and the PDF bar draw the menu tone, in light
 // The light modal already rings itself in --ns-dialog-line. This reads the dark
 // rule and measures the tone each theme paints on the surface it frames.
 test('the palette rings itself inside its box in the menu tone, in light and in dark', () => {
-  const liquid = readFileSync(resolve(SRC, 'styles/liquid.css'), 'utf8');
-  assert.match(liquid, /\[data-theme='dark'\] \.modal::after\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-menu-line\)/,
+  const shell = readFileSync(resolve(SRC, 'styles/instrument-shell.css'), 'utf8');
+  assert.match(shell, /\[data-theme='dark'\] \.modal::after[^{]*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-menu-line\)/,
     'the dark palette rings itself in the dark menu tone');
   const failures = [];
   const lines = [];
@@ -456,8 +458,8 @@ test('the palette rings itself inside its box in the menu tone, in light and in 
 // the box with --ns-menu-line, as the palette's and the menu's do. The light ring
 // is the dialog group above.
 test('the dark dialog rings itself inside its box in the menu tone', () => {
-  const liquid = readFileSync(resolve(SRC, 'styles/liquid.css'), 'utf8');
-  assert.match(liquid, /\[data-theme='dark'\] \.dialog-surface::after\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-menu-line\)/,
+  const shell = readFileSync(resolve(SRC, 'styles/instrument-shell.css'), 'utf8');
+  assert.match(shell, /\[data-theme='dark'\] \.dialog-surface::after[^{]*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-menu-line\)/,
     'the dark dialog rings itself in the dark menu tone');
   const failures = [];
   const lines = [];
@@ -477,18 +479,17 @@ test('the dark dialog rings itself inside its box in the menu tone', () => {
 });
 
 // The usage card was the weakest plate on the screen: its line is --ns-line-soft,
-// 1.15:1 in dark and 1.14:1 in light, and the plate around it reads as none. It
+// 1.15:1 in dark and 1.30:1 in light, and the plate around it reads as none. It
 // takes a ring inside the box in the menu tone, as the palette, the dialogs and
 // the menu do. This reads both rules and measures the tone on its surface.
 test('the usage card rings itself inside its box in the menu tone, in light and in dark', () => {
-  const liquid = readFileSync(resolve(SRC, 'styles/liquid.css'), 'utf8');
-  assert.match(liquid, /:root:not\(\[data-theme='dark'\]\) \.usage-card::after\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-dialog-line\)/,
-    'the light usage card rings itself in the dialog tone');
-  assert.match(liquid, /\[data-theme='dark'\] \.usage-card::after\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-menu-line\)/,
-    'the dark usage card rings itself in the dark menu tone');
-  // The plate lives in instrument-shell.css, which loads after liquid.css: the soft
-  // line has to be cleared there or it shows just outside the ring.
   const shell = readFileSync(resolve(SRC, 'styles/instrument-shell.css'), 'utf8');
+  assert.match(shell, /:root:not\(\[data-theme='dark'\]\) \.usage-card::after[^{]*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-dialog-line\)/,
+    'the light usage card rings itself in the dialog tone');
+  assert.match(shell, /\[data-theme='dark'\] \.usage-card::after[^{]*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-menu-line\)/,
+    'the dark usage card rings itself in the dark menu tone');
+  // The plate lives in instrument-shell.css too: the soft line has to be cleared
+  // there or it shows just outside the ring.
   assert.match(shell, /:root \.usage-card::before\s*\{[^}]*background:\s*transparent/,
     'the plate outside the box stays clear, so the pale soft line does not sit beside the ring');
   const failures = [];
@@ -509,4 +510,25 @@ test('the usage card rings itself inside its box in the menu tone, in light and 
   }
   assert.deepEqual(failures, [], `below the threshold\n${lines.join('\n')}`);
   console.log(lines.join('\n'));
+});
+
+// The edge of a plate was spread over two sheets: the plate and its fill in
+// instrument-shell.css, the ring and the clear plate in liquid.css, and the usage
+// card had to reach into the sheet that loads last to clear its own plate. One
+// sheet owns the whole recipe now, beside the layers it closes, and this holds it
+// there: no plate or ring selector is left in liquid.css, and the three rules
+// that finish the recipe each name all four surfaces.
+test('the plate and the ring live in one sheet, beside the layers they close', () => {
+  const liquid = readFileSync(resolve(SRC, 'styles/liquid.css'), 'utf8');
+  const shell = readFileSync(resolve(SRC, 'styles/instrument-shell.css'), 'utf8');
+  for (const surface of ['dialog-surface', 'modal', 'menu', 'usage-card'])
+    assert.doesNotMatch(liquid, new RegExp(`\\.${surface}::(before|after)`),
+      `liquid.css keeps no plate or ring rule for .${surface}`);
+  const rules = [
+    /:root:not\(\[data-theme='dark'\]\) \.dialog-surface::before,[\s\S]*?:root \.usage-card::before\s*\{[^}]*background:\s*transparent/,
+    /:root:not\(\[data-theme='dark'\]\) \.dialog-surface::after,[\s\S]*?:root:not\(\[data-theme='dark'\]\) \.usage-card::after\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-dialog-line\)/,
+    /\[data-theme='dark'\] \.menu::after,[\s\S]*?\[data-theme='dark'\] \.usage-card::after\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--ns-menu-line\)/,
+  ];
+  for (const rule of rules)
+    assert.match(shell, rule, 'one rule of the edge recipe, with all four surfaces, in instrument-shell.css');
 });
