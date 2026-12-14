@@ -97,76 +97,71 @@
   margin-top: 0;
 }
 
-/* The writing box: the top-left and bottom-right corners are cut, not rounded,
-   so the box reads as a plate. The border is not the element's own: it is drawn
-   in two clipped layers, the line colour outside and the surface inside, so it
-   turns along the diagonal instead of stopping where the cut begins. */
+/* The cut edge, one recipe for every plate: the top-left and bottom-right
+   corners are cut, and the border is drawn in two clipped layers — the line
+   outside, the surface inside — so it turns along the diagonal instead of
+   stopping where the cut begins. Each group sets its own cut size. */
 :root .composer .st-composer {
   --cut: 16px;
   --cut-line: 1.5px;
-  position: relative;
-  border-color: transparent;
-  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
 }
 
-/* The plate in the line colour. The box's own clip cuts it to the outline. */
-:root .composer .st-composer::before {
+:root .dialog-surface,
+:root .modal,
+:root .mon-panel,
+:root .native-model-layout .st-card {
+  --cut: 16px;
+  --cut-line: 1px;
+}
+
+:root .menu {
+  --cut: 10px;
+  --cut-line: 1px;
+}
+
+:root .composer .st-composer,
+:root .dialog-surface,
+:root .modal,
+:root .menu,
+:root .mon-panel,
+:root .native-model-layout .st-card {
+  --cut-clip: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  border-color: transparent;
+  clip-path: var(--cut-clip);
+}
+
+/* The cards keep their box: only their two layers are clipped, so a shadow on a
+   card would still show. */
+:root .mon-panel,
+:root .native-model-layout .st-card {
+  --cut-clip: none;
+  background: transparent;
+}
+
+/* The plate in the line colour. */
+:root .composer .st-composer::before,
+:root .dialog-surface::before,
+:root .modal::before,
+:root .menu::before,
+:root .mon-panel::before,
+:root .native-model-layout .st-card::before {
   content: '';
   position: absolute;
   inset: calc(-1 * var(--cut-line));
   z-index: 0;
   pointer-events: none;
   background: var(--ns-line);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
 }
 
 /* The surface, one border inside the plate: what stays between the two is the
    line, diagonals included. */
-:root .composer .st-composer::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: var(--ns-surface);
-  clip-path: polygon(
-    calc(var(--cut) - var(--cut-line)) 0,
-    100% 0,
-    100% calc(100% - var(--cut) + var(--cut-line)),
-    calc(100% - var(--cut) + var(--cut-line)) 100%,
-    0 100%,
-    0 calc(var(--cut) - var(--cut-line))
-  );
-}
-
-:root .composer .st-composer > * {
-  position: relative;
-  z-index: 1;
-}
-
-/* The windows take the same edge as the writing box: the dialogs and the
-   command palette cut the top-left and bottom-right corners, with the line drawn
-   between two clipped layers. The clip also cuts their own drop shadow, and the
-   scrim behind them already holds them apart from the page. */
-:root .dialog-surface,
-:root .modal {
-  --cut: 16px;
-  --cut-line: 1px;
-  border-color: transparent;
-  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
-}
-
-:root .dialog-surface::before,
-:root .modal::before {
-  content: '';
-  position: absolute;
-  inset: calc(-1 * var(--cut-line));
-  z-index: 0;
-  pointer-events: none;
-  background: var(--ns-line);
-}
-
+:root .composer .st-composer::after,
 :root .dialog-surface::after,
-:root .modal::after {
+:root .modal::after,
+:root .menu::after,
+:root .mon-panel::after,
+:root .native-model-layout .st-card::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -183,10 +178,29 @@
   );
 }
 
+:root .composer .st-composer > *,
 :root .dialog-surface > *,
-:root .modal > * {
+:root .modal > *,
+:root .menu > *,
+:root .mon-panel > *,
+:root .native-model-layout .st-card > * {
   position: relative;
   z-index: 1;
+}
+
+/* The layers are positioned against their plate. */
+:root .composer .st-composer,
+:root .mon-panel,
+:root .native-model-layout .st-card {
+  position: relative;
+}
+
+/* The menu's tint was translucent; the solid surface now lives in its clipped
+   layer, so the blur has nothing to do. */
+:root .menu {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 /* A clip cuts a box shadow too, so the depth comes from a drop shadow on the
@@ -202,7 +216,8 @@
 }
 
 :root .dialog-plate,
-:root .modal-plate {
+:root .modal-plate,
+:root .menu-plate {
   filter:
     drop-shadow(0 10px 22px var(--ns-cut-shade))
     drop-shadow(0 1px 3px var(--ns-cut-shade-near));
@@ -236,111 +251,14 @@
   pointer-events: auto;
 }
 
-/* Popover menus take the same corners. Their background was a translucent tint,
-   so the solid surface moves to the clipped layer; the menu itself keeps its own
-   box shadow, because it is not the element being clipped. */
-:root .menu {
-  --cut: 10px;
-  --cut-line: 1px;
-  background: transparent;
-  border-color: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  /* Clipped, so the cut corner takes no clicks; the wrapper below carries the
-     shadow the clip would otherwise cut. */
-  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
-}
-
 :root .menu-plate {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  filter:
-    drop-shadow(0 10px 22px var(--ns-cut-shade))
-    drop-shadow(0 1px 3px var(--ns-cut-shade-near));
 }
 
 :root .menu-plate > .menu {
   pointer-events: auto;
-}
-
-:root .menu::before {
-  content: '';
-  position: absolute;
-  inset: calc(-1 * var(--cut-line));
-  z-index: 0;
-  pointer-events: none;
-  background: var(--ns-line);
-  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
-}
-
-:root .menu::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: var(--ns-surface);
-  clip-path: polygon(
-    calc(var(--cut) - var(--cut-line)) 0,
-    100% 0,
-    100% calc(100% - var(--cut) + var(--cut-line)),
-    calc(100% - var(--cut) + var(--cut-line)) 100%,
-    0 100%,
-    0 calc(var(--cut) - var(--cut-line))
-  );
-}
-
-:root .menu > * {
-  position: relative;
-  z-index: 1;
-}
-
-/* The Monitor's panels and the Model screen's cards take the same edge. Like the
-   menus, the element itself is not clipped: only the line and the surface are,
-   so a shadow on the card would still show. */
-:root .mon-panel,
-:root .native-model-layout .st-card {
-  --cut: 16px;
-  --cut-line: 1px;
-  position: relative;
-  background: transparent;
-  border-color: transparent;
-}
-
-:root .mon-panel::before,
-:root .native-model-layout .st-card::before {
-  content: '';
-  position: absolute;
-  inset: calc(-1 * var(--cut-line));
-  z-index: 0;
-  pointer-events: none;
-  background: var(--ns-line);
-  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
-}
-
-:root .mon-panel::after,
-:root .native-model-layout .st-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: var(--ns-surface);
-  clip-path: polygon(
-    calc(var(--cut) - var(--cut-line)) 0,
-    100% 0,
-    100% calc(100% - var(--cut) + var(--cut-line)),
-    calc(100% - var(--cut) + var(--cut-line)) 100%,
-    0 100%,
-    0 calc(var(--cut) - var(--cut-line))
-  );
-}
-
-:root .mon-panel > *,
-:root .native-model-layout .st-card > * {
-  position: relative;
-  z-index: 1;
 }
 
 /* The plate turns the theme's own accent while someone writes in it: --ns-focus
