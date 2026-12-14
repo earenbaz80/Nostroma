@@ -120,6 +120,15 @@
   }
 }
 
+/* Below 768px there is no sidebar, and the drawer is the whole window, as it
+   already is at 390px. The 560px cap only left a strip of the page to its left
+   between 561px and 767px, too narrow to hold the composer. */
+@media (max-width: 767px) {
+  .app > .workbench {
+    width: calc(100vw / var(--ns-root-zoom, 1));
+  }
+}
+
 /* ------------------------------------------------------------------ the head */
 .workbench__head {
   display: flex;
