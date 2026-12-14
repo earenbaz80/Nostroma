@@ -687,8 +687,10 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 .native-spill-note { display:flex; align-items:center; gap:8px; margin:0; }
 .native-spill-note > svg { flex:none; }
 .native-path { display:block; font-size:11px; line-height:1.8; overflow-wrap:anywhere; margin:16px 0; }
-.native-settings { margin-top:24px; border-top:1px solid var(--ns-line-soft); padding-top:20px; }
+.native-settings { margin-top:24px; border-top:1px solid var(--ns-line); padding-top:20px; }
 .native-settings>summary, .native-progress summary,.native-generation>summary { font-size:13px; font-weight:600; cursor:pointer; }
+/* The summary is the whole row: the padding enlarges the hit area and the matching negative margin keeps the text in place. */
+.native-settings>summary { padding-block:12px; margin-block:-12px; }
 .native-settings>p { margin:16px 0; line-height:1.65; }
 .native-settings .editor-tabs { margin-block:16px; }
 .native-setting-row { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(120px,1fr); gap:20px; align-items:center; padding:14px 0; border-top:1px solid var(--ns-line-soft); font-size:12px; }
