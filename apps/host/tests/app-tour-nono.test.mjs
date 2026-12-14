@@ -29,7 +29,9 @@ test('the thinking X turns instead of standing still', () => {
 });
 
 test('the thinking pose is still the crossed amber eyes', () => {
-  assert.match(css, /\.apptour__nono\[data-mood='thinking'\] \.apptour__eyes i \{ background: var\(--ns-warn\);/, 'both eyes take the amber');
+  assert.match(css, /\.apptour__nono\[data-mood='thinking'\] \.apptour__eyes i \{\s+background: var\(--ns-warn\);/, 'both eyes take the amber');
+  assert.match(css, /\.apptour__nono\[data-mood='thinking'\] \.apptour__eyes i \{[\s\S]*?clip-path: inset\(0 round 8\.5px\);/, 'the turning eyes take the round cap, like the live face');
+  assert.match(css, /\.apptour__eyes i \{[\s\S]*?clip-path: none;/, 'every other pose stays a square bar');
   assert.match(css, /\.apptour__nono\[data-mood='thinking'\] \.apptour__eyes i:first-child \{ translate: 14px 0; rotate: 45deg; \}/, 'the first eye crosses to the middle');
   assert.match(css, /\.apptour__nono\[data-mood='thinking'\] \.apptour__eyes i:last-child \{ translate: -14px 0; rotate: -45deg; \}/, 'and the last one crosses from the other side');
 });
