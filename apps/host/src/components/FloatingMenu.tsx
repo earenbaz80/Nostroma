@@ -3,14 +3,20 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { measureFrame, placeAnchored } from '../lib/overlay-place';
 const MENU_ITEMS = '[role="menuitem"]:not(:disabled), [role="menuitemradio"]:not(:disabled), [role="menuitemcheckbox"]:not(:disabled)';
-export function FloatingMenu({ anchor, title, onClose, children, width = 232 }: {
+export function FloatingMenu({ anchor, above, title, onClose, children, width = 232 }: {
     anchor: HTMLElement | null;
+    /** Open above this element's top edge, not above the anchor: a menu whose button sits inside a box clears the box. */
+    above?: HTMLElement | null;
     title: string;
     onClose: () => void;
     children: React.ReactNode;
     width?: number;
 }) {
     const ref = useRef<HTMLDivElement>(null);
+    /* The box the panel must clear, read in the effect: a node written inline is a
+       new value on every render and would re-run the placement each time. */
+    const ceilingRef = useRef<HTMLElement | null>(null);
+    ceilingRef.current = above ?? null;
     const [placed, setPlaced] = useState<{ left: number; top: number; maxWidth?: number; maxHeight?: number }>({ left: 12, top: 12 });
     useLayoutEffect(() => {
         // Placed in visual pixels and written in the page's own pixels (lib/overlay-place.ts): the page may be scaled by "Interface size" (#4653).
@@ -18,9 +24,15 @@ export function FloatingMenu({ anchor, title, onClose, children, width = 232 }: 
             const el = ref.current;
             const { scale, viewport } = measureFrame();
             const rect = anchor?.getBoundingClientRect();
+            const ceiling = ceilingRef.current?.getBoundingClientRect().top;
             const natural = el ? Math.max(el.getBoundingClientRect().height, el.scrollHeight * scale) : 200 * scale;
             const home = { left: 12, top: 12, right: 12, bottom: 12 };
-            const p = placeAnchored({ anchor: rect ?? home, size: { width: width * scale, height: natural }, viewport, scale });
+            /* The panel keeps the anchor's left edge and its room below, but its room above starts at the box's top: opening above it clears the box. */
+            /* A DOMRect has no own properties: its fields are copied one by one. */
+            const box = rect && ceiling !== undefined
+                ? { left: rect.left, top: Math.min(rect.top, ceiling), right: rect.right, bottom: rect.bottom }
+                : rect;
+            const p = placeAnchored({ anchor: box ?? home, size: { width: width * scale, height: natural }, viewport, scale });
             setPlaced({ left: p.left, top: p.top, maxWidth: p.maxWidth, maxHeight: p.maxHeight });
         };
         place();
