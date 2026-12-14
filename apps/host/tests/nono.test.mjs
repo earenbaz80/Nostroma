@@ -813,17 +813,26 @@ test('the thinking ring fills with how far the reply has come', () => {
   assert.doesNotMatch(ring, /animation:/, 'the ring does not loop while it fills');
 });
 
-test('looking up rounds the top of the eyes, and looking down the bottom', () => {
+test('the eyes round with the look, on both axes', () => {
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
-  /* The corner follows the travel the component writes, so a look is drawn on the
-     side it is going: up rounds the top edge, down rounds the bottom one, and a
-     look straight ahead stays a square bar. Painted by clip-path, because the
-     skin zeroes every radius app-wide; the limit is half the eye's 8px width. */
-  assert.match(css, /--nono-round-top: clamp\(0px, calc\(var\(--nono-look-y, 0px\) \* -0\.62\), 4px\)/, 'up rounds the top');
-  assert.match(css, /--nono-round-bottom: clamp\(0px, calc\(var\(--nono-look-y, 0px\) \* 0\.62\), 4px\)/, 'down rounds the bottom');
-  assert.match(css, /clip-path: inset\(0 round\s+var\(--nono-round-top\) var\(--nono-round-top\) var\(--nono-round-bottom\) var\(--nono-round-bottom\)\)/, 'the two ends take the corners');
+  /* The corners follow the travel the component writes, so a look is drawn on the
+     side it is going: up rounds the top edge, down the bottom one, sideways
+     rounds the two corners of that side, and looking ahead leaves the bar
+     square. A corner takes the larger of its edge's radius and its side's.
+     Painted by clip-path, because the skin zeroes every radius app-wide; the
+     edges cap at half the eye's 8px width and a side at 3px. */
+  assert.match(css, /--nono-round-top: clamp\(0px, calc\(var\(--nono-point-y, 0px\) \* -0\.62\), 4px\)/, 'up rounds the top');
+  assert.match(css, /--nono-round-bottom: clamp\(0px, calc\(var\(--nono-point-y, 0px\) \* 0\.62\), 4px\)/, 'down rounds the bottom');
+  assert.match(css, /--nono-round-left: clamp\(0px, calc\(var\(--nono-point-x, 0px\) \* -0\.62\), 3px\)/, 'left rounds the left corners');
+  assert.match(css, /--nono-round-right: clamp\(0px, calc\(var\(--nono-point-x, 0px\) \* 0\.62\), 3px\)/, 'right rounds the right corners');
+  assert.match(css, /clip-path: inset\(0 round\s+max\(var\(--nono-round-top\), var\(--nono-round-left\)\)\s+max\(var\(--nono-round-top\), var\(--nono-round-right\)\)\s+max\(var\(--nono-round-bottom\), var\(--nono-round-right\)\)\s+max\(var\(--nono-round-bottom\), var\(--nono-round-left\)\)\)/, 'each corner takes the larger of its edge and its side');
   assert.match(css, /clip-path var\(--ns-t-control\) var\(--ns-ease\)/, 'the corner eases with the look');
   assert.match(css, /border-radius: 0;/, 'and the radius stays the skin\'s zero');
+  assert.match(css, /\.nono\[data-asleep\] \.nono__eye \{[\s\S]*?--nono-round-top: 0px; --nono-round-bottom: 0px; --nono-round-left: 0px; --nono-round-right: 0px;/, 'the closed lid stays flat');
+  const tsx = readFileSync(resolve(import.meta.dirname, '..', 'src', 'components', 'Nono.tsx'), 'utf8');
+  assert.match(tsx, /const reach = Math\.hypot\(dirX, dirY\);/, 'the component writes the direction, not only the travel');
+  assert.match(tsx, /setLook\(aimed\.x, aimed\.y, dir\.x, dir\.y\)/, 'a pointer look hands over its own direction');
+  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__eye \{[\s\S]*?clip-path: inset\(0 round 4px\);/, 'the turning eye keeps both ends equal, not the pointer\u2019s corner');
 });
 
 test('the curious expression mirrors with the side of the conversation', () => {

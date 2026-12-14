@@ -1560,12 +1560,19 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
     restartIdle.current?.();
   };
 
-  /* The eyes move by writing two lengths; the stylesheet does the travelling. */
-  const setLook = (x: number, y: number) => {
+  /* The eyes move by writing two lengths; the stylesheet does the travelling.
+     The corner reads a third pair: the direction the look is going, at one
+     length in every direction. The travel is longer downwards, so on its own a
+     45deg pointer would round the top of the eye twice as much as the side. */
+  const setLook = (x: number, y: number, dirX = x, dirY = y) => {
     const el = root.current;
     if (!el) return;
     el.style.setProperty('--nono-look-x', `${x.toFixed(2)}px`);
     el.style.setProperty('--nono-look-y', `${y.toFixed(2)}px`);
+    const reach = Math.hypot(dirX, dirY);
+    const unit = reach ? 6.4 / reach : 0;
+    el.style.setProperty('--nono-point-x', `${(dirX * unit).toFixed(2)}px`);
+    el.style.setProperty('--nono-point-y', `${(dirY * unit).toFixed(2)}px`);
   };
 
   /* A new message and a project change share one expression: the latest event extends it instead of an older timer ending it early. */
@@ -1914,7 +1921,8 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
          angle. */
       const tilt = source === 'pointer' ? pointerLean(look.x, look.y, weight) : leanTilt(look.x, weight);
       const aimed = aimedLook(shift, tilt);
-      setLook(aimed.x, aimed.y);
+      const dir = aimedLook({ x: x - centerX, y: y - (box.top + box.height / 2) }, tilt);
+      setLook(aimed.x, aimed.y, dir.x, dir.y);
       root.current?.style.setProperty('--nono-tilt', `${tilt}deg`);
       root.current?.style.setProperty('--nono-lean', `${Math.abs(tilt)}deg`);
       root.current?.style.setProperty('--nono-rise', `${((look.y / 5) * 2.2 * weight).toFixed(2)}px`);
