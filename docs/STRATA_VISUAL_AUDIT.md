@@ -409,6 +409,16 @@ y 10,14:1 en oscuro; la de afuera 14,81:1 sobre la tarjeta en claro y 15,76:1 en
 foco cambia entre 448 y 4.473 píxeles respecto del que no tiene foco, así que el anillo se dibuja en
 todos. Las seis corridas dan 0 fallas.
 
+**El foco de «Load model».** La página del monitor se sondea a sí misma cada 2 segundos, y cada
+refresco deshabilita «Load model» porque `/health` dice que el modelo está cargado. Un botón
+deshabilitado no toma el foco. Una corrida a 320 px en oscuro perdió ese anillo una vez por eso: un
+`setTimeout` de 2 s ya programado se ejecutó después de que el recorrido habilitó el botón y volvió a
+deshabilitarlo. Ahora el recorrido apaga el sondeo antes de cargar esa página, así no se vuelve a
+programar y el botón queda como el recorrido lo deja. Además, antes de medir mira que el foco haya
+quedado en el control y reintenta hasta tres veces; si no queda, la corrida lo marca como falla («the
+ring of … cannot take the focus») y no sigue con ese anillo. Los chequeos no bajaron: un botón con el
+foco y sin anillo sigue fallando como antes.
+
 El interruptor del tema es ámbar solo con la página oscura, que es el estado que enciende. El script lo
 enciende con la página y lo mide al final de la corrida, porque al encenderlo la página pasa a oscura y
 los anillos que vinieran después quedarían con los colores de oscuro. Por eso, en las seis corridas da
