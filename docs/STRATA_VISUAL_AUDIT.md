@@ -399,16 +399,21 @@ Para llegar a ellos revela las vistas que esperan su pestaña («Images», el Mo
 tarjeta de ajustes del modelo) y las dos filas de interruptores que el servidor de prueba no muestra.
 No cambia ningún estado de los controles.
 
-Cada corrida mide nueve anillos: enviar, «Generate», «Save», «Apply», los tres interruptores
-encendidos del panel («Show thinking», «Use tools from MCP servers», «Experimental speed
+Cada corrida mide diez anillos: enviar, «Generate», «Save», «Apply», el interruptor del tema, los tres
+interruptores encendidos del panel («Show thinking», «Use tools from MCP servers», «Experimental speed
 projection»), «Load model» y «Connect». Los dos últimos están en `monitor.html`, que es otra página:
-el script la abre en la misma corrida, en el mismo ancho y tema, y la mide también. Son 54 casos: 3
-anchos por 2 temas por 9 anillos. En los 54, la banda de adentro mide 5,79:1 contra el relleno en claro
+el script la abre en la misma corrida, en el mismo ancho y tema, y la mide también. Son 60 casos: 3
+anchos por 2 temas por 10 anillos. En los 60, la banda de adentro mide 5,79:1 contra el relleno en claro
 y 10,14:1 en oscuro; la de afuera 14,81:1 sobre la tarjeta en claro y 15,76:1 en oscuro, y 13,37:1 y
 16,63:1 sobre el fondo de la página y del panel; banda contra banda 15,11:1 y 15,45:1. El recorte con
 foco cambia entre 448 y 4.473 píxeles respecto del que no tiene foco, así que el anillo se dibuja en
-todos. Las seis corridas dan 0 fallas. El interruptor del tema sigue la misma regla, pero en estas
-corridas está apagado, así que no entra en la cuenta.
+todos. Las seis corridas dan 0 fallas.
+
+El interruptor del tema es ámbar solo con la página oscura, que es el estado que enciende. El script lo
+enciende con la página y lo mide al final de la corrida, porque al encenderlo la página pasa a oscura y
+los anillos que vinieran después quedarían con los colores de oscuro. Por eso, en las seis corridas da
+los números de oscuro: 10,14:1 adentro, 15,76:1 afuera (está sobre una tarjeta) y 15,45:1 banda contra
+banda, y cambia 448 píxeles. Antes quedaba fuera de la cuenta; ya no.
 
 Un detalle del orden: el botón de enviar se mide antes de revelar las otras vistas. Con tres vistas a
 la vez la columna del chat se angosta y, a 768 px, el botón se sale de la ventana y los dos recortes
@@ -454,7 +459,7 @@ node serve/web/scripts/capture-keyboard.mjs --width 390 --theme dark
 | `--theme both\|light\|dark` | tema claro, oscuro o los dos | `both` |
 | `--port <n>` | puerto fijo | uno libre |
 
-Deja `report.json` con el orden de Tab, los estilos que cambian con el foco, los nueve anillos de cada
+Deja `report.json` con el orden de Tab, los estilos que cambian con el foco, los diez anillos de cada
 corrida con sus tres contrastes y sus píxeles, y las fallas. Deja también la carpeta `clips/` con un
 recorte sin foco y otro con foco por control; el nombre empieza por ancho y tema
 (`1280-light-...`), y los botones que el Tab no alcanza llevan `amber` en el nombre
