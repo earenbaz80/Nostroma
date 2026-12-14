@@ -419,6 +419,13 @@ quedado en el control y reintenta hasta tres veces; si no queda, la corrida lo m
 ring of … cannot take the focus») y no sigue con ese anillo. Los chequeos no bajaron: un botón con el
 foco y sin anillo sigue fallando como antes.
 
+**El sondeo de la página principal.** La página principal también se sondea cada segundo. Ese sondeo
+no deshabilita ningún anillo: «enviar» se apaga solo al enviar o mientras se escribe una respuesta, y
+«Generate» solo al generar una imagen. Pero si una consulta caía a mitad de la corrida, cambiaba el
+cartel del encabezado y podía recortarlo. Ahora el recorrido apaga sus temporizadores antes de
+cargarla, igual que en el monitor, así no se vuelve a programar. Los números a 320 px en los dos temas
+no cambiaron: 10 anillos, 0 fallas, nada fuera de la ventana y los mismos contrastes.
+
 El interruptor del tema es ámbar solo con la página oscura, que es el estado que enciende. El script lo
 enciende con la página y lo mide al final de la corrida, porque al encenderlo la página pasa a oscura y
 los anillos que vinieran después quedarían con los colores de oscuro. Por eso, en las seis corridas da
@@ -483,7 +490,7 @@ node serve/web/scripts/capture-keyboard.mjs --width 390 --theme dark
 | `--width <px>` | un solo ancho, cualquiera desde 240 px (por ejemplo 320) | los tres: 1280, 768 y 390 |
 | `--theme both\|light\|dark` | tema claro, oscuro o los dos | `both` |
 | `--port <n>` | puerto fijo | uno libre |
-| `--inject <archivo>` | agrega un script a la página principal después de cargar, para probar una falla; `serve/web/scripts/test-overflow-fixed.js` pone un elemento fijo más ancho que la ventana | nada |
+| `--inject <archivo>` | agrega un script a cada página después de cargarla, para probar una falla; `serve/web/scripts/test-overflow-fixed.js` pone un elemento fijo más ancho que la ventana, y `test-focus-retry.js` y `test-focus-stuck.js` deshabilitan «Load model» para probar el foco | nada |
 
 Deja `report.json` con el orden de Tab, los estilos que cambian con el foco, el desborde del panel
 cerrado y del abierto, los diez anillos de cada corrida con sus tres contrastes y sus píxeles, y las
