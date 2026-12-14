@@ -74,10 +74,10 @@ del sucesor, no un litigio.
 | Tokens | Colores, escala de espacio, radios, tipografía base y sombras | 83 de 90 líneas remotas quedan iguales: 92,2 % | Alta |
 | Web del servidor | Cabecera con marca, pestañas Chat/Monitor/About, estado, botón Unload, estado vacío y composer | `serve/web` conserva el 88 % del `index.html`, el 90 % del `app.css` y el 93 % del `components.css` remotos | Muy alta |
 | Tipografía web | En la auditoría: Outfit en Nostroma y en Strata. Ahora: IBM Plex Mono en Nostroma | `serve/web/tokens.css` cargaba Outfit; desde P0 carga IBM Plex Mono 400/600. Outfit salió de `serve/web/fonts` | Resuelta |
-| Iconos | Mismos nombres y misma familia visual | 56 de los 58 nombres remotos existen; solo 1 dibujo tiene el mismo `path`. Nostroma tiene 61 iconos | Media |
+| Iconos | Mismos nombres y misma familia visual | 56 de los 58 nombres remotos existen; solo 1 dibujo tiene el mismo `path`. Nostroma tiene 61 iconos (hoy: 62 iconos y 0 dibujos idénticos; sección 10) | Media |
 | Movimiento | Duraciones, entradas, salida y elevación de controles | La capa `liquid.css` y los tokens de movimiento vienen del mismo sistema | Media |
 | Nombres visibles | Tasks, Workspaces, Skills, Monitor, Models, Settings, Workbench, Subagents | Misma jerarquía y mismo orden en la barra lateral y la cabecera | Media |
-| Código | Prefijo `st-` en clases y componentes | 110 clases únicas y 1.275 usos en contextos de clase en `apps/host/src` y `serve/web` | Media |
+| Código | Prefijo `st-` en clases y componentes | 110 clases únicas y 1.275 usos en contextos de clase en `apps/host/src` y `serve/web` (hoy: 105 y 1.525; sección 10) | Media |
 
 ### 3.1 La página web del servidor es el caso más claro
 
@@ -222,11 +222,11 @@ Criterio de aceptación: una captura de la web debe reconocerse como Nostroma si
 1. Convertir `nostroma-crt.css` en la base oficial. Hoy es una capa que se puede quitar; el comentario
    "delete that one import line" deja una puerta abierta al look antiguo. La identidad no debe ser
    opcional.
-2. Renombrar `st-` a `ns-` en 110 clases y 1.275 usos. Es un cambio mecánico, no visual. Hacerlo después
+2. Renombrar `st-` a `ns-` en 105 clases y 1.525 usos. Es un cambio mecánico, no visual. Hacerlo después
    de cerrar el diseño y con pruebas.
 3. Separar el kit compartido en una capa `nostroma` propia. No editar el kit sincronizado sin actualizar
    `npm run audit` y `sync:kit`.
-4. Sustituir los 61 iconos Anron por un juego propio de trazo de 1,5 px, o al menos redibujar los más
+4. Sustituir los 62 iconos Anron por un juego propio de trazo de 1,5 px, o al menos redibujar los más
    visibles. Los nombres compartidos y la familia duotone son una huella del sistema anterior.
 5. Actualizar `docs/MEDIA_KIT.md`, capturas de `docs/media`, `mockups` y textos de marca. Las capturas
    actuales de la app son ámbar; no hay que blanquearlas.
@@ -281,6 +281,11 @@ Criterio de aceptación: una captura de la web debe reconocerse como Nostroma si
 - No quitar funciones conocidas para conseguir una firma visual.
 
 ## 9. Evidencia reproducible
+
+**Los números de esta sección son del 13 de diciembre de 2026.** Son el registro de la auditoría. La
+comparación repetida el 14 de diciembre está en la sección 10, y sus cifras mandan: 105 clases `st-`
+con 1.525 usos, 62 iconos en Nostroma y ningún dibujo idéntico. Si las dos secciones no coinciden, la
+que vale es la 10.
 
 - Strata: <https://github.com/Niko1221/Strata>
 - Captura de Strata: <https://raw.githubusercontent.com/Niko1221/Strata/main/docs/media/app-chat.png>
