@@ -87,6 +87,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Sélecteur de modèle",
         text: "Indique ce qui va répondre : un modèle local (Local) ou un modèle API. L’ouvrir liste les modèles disponibles maintenant et un accès à Modèles pour les autres. Changer en cours de conversation modifie qui répond au message suivant ; les réponses précédentes restent telles quelles.",
       },
+      'Model summary': {
+        name: "Résumé du modèle",
+        text: "L’encadré en haut d’une conversation vide indique le modèle chargé, sa version, son état, le moteur qui le sert, les cartes graphiques utilisées et sa fenêtre de contexte. Quand rien n’est chargé, il propose Choisir un modèle, qui ouvre la page Modèles ; le sélecteur de modèle dans la zone de message change le modèle chargé.",
+      },
       'Send and Stop': {
         name: "Envoyer et Arrêter",
         text: "Envoyer n’affiche que son icône ; son nom est dans une infobulle. Il envoie le message et ses pièces jointes. Pendant qu’une réponse s’écrit, le même bouton devient Arrêter : il termine la réponse là où elle en est et garde ce qui est arrivé. Dans une fenêtre étroite, Arrêter n’affiche lui aussi que son icône.",
