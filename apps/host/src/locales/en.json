@@ -3685,5 +3685,7 @@
   "s9348": "Choose how Nono behaves, and see every expression it can make.",
   "s9349": "Expressions",
   "s9350": "Nono changes its eyes with what the chat is doing. This is every face it can make.",
-  "s9351": "Has something to say"
+  "s9351": "Has something to say",
+  "s9541": "Reset defaults under a section returns the fields in that section to their shipped values. Reset all settings does the same for Appearance, Reading & focus and General; the confirmation names what it leaves alone: chats, models, API keys and your privacy choice stay.",
+  "s9551": "Connect GitHub opens GitHub's device page in your browser and shows a device code to enter on GitHub. The account belongs to this profile only. A personal access token is also available. Without either, everything else works; only the GitHub actions are unavailable."
 }

@@ -3685,5 +3685,7 @@
   "s9348": "Choisissez le comportement de Nono et voyez toutes les expressions qu’il peut faire.",
   "s9349": "Expressions",
   "s9350": "Nono change les yeux selon ce que fait le chat. Voici tous les visages qu’il peut faire.",
-  "s9351": "A quelque chose à dire"
+  "s9351": "A quelque chose à dire",
+  "s9541": "Rétablir les valeurs par défaut dans une section remet les champs de cette section à leurs valeurs d’origine. Réinitialiser tous les réglages fait de même pour Apparence, Lecture et concentration, et Général ; la confirmation indique ce qui n’est pas modifié : les conversations, les modèles, les clés d’API et votre choix de confidentialité restent.",
+  "s9551": "Connecter GitHub ouvre la page de l’appareil de GitHub dans votre navigateur et affiche un code d’appareil à saisir sur GitHub. Le compte reste propre à ce profil. Un jeton d’accès personnel est aussi disponible. Sans l’un ou l’autre, tout le reste fonctionne ; seules les actions GitHub sont indisponibles."
 }

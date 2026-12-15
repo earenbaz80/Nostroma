@@ -3685,5 +3685,7 @@
   "s9348": "Escolha como o Nono se comporta e veja todas as expressões que ele pode fazer.",
   "s9349": "Expressões",
   "s9350": "O Nono muda os olhos conforme o que o chat está fazendo. Estes são todos os rostos que ele pode fazer.",
-  "s9351": "Tem algo a dizer"
+  "s9351": "Tem algo a dizer",
+  "s9541": "“Redefinir padrões” numa secção restaura os campos dessa secção aos valores de fábrica. “Repor todas as definições” faz o mesmo para Aparência, Leitura e foco, e Geral; a confirmação indica o que permanece intacto: os chats, os modelos, as chaves de API e a sua escolha de privacidade mantêm-se.",
+  "s9551": "Conectar o GitHub abre a página de dispositivo do GitHub no navegador e mostra um código de dispositivo para digitar no GitHub. A conta pertence apenas a este perfil. Também é possível usar um token de acesso pessoal. Sem nenhum dos dois, todo o resto funciona; apenas as ações do GitHub ficam indisponíveis."
 }
