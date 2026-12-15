@@ -3685,5 +3685,7 @@
   "s9348": "Elige cómo se comporta Nono y consulta todas las expresiones que puede hacer.",
   "s9349": "Expresiones",
   "s9350": "Nono cambia los ojos según lo que hace el chat. Estas son todas las caras que puede poner.",
-  "s9351": "Tiene algo que decir"
+  "s9351": "Tiene algo que decir",
+  "s9541": "Restablecer valores predeterminados dentro de una sección devuelve los campos de esa sección a sus valores de fábrica. Restablecer todos los ajustes hace lo mismo con Apariencia, Lectura y concentración, y General; la confirmación indica qué no cambia: los chats, los modelos, las claves de API y tu elección de privacidad se mantienen.",
+  "s9551": "Conectar GitHub abre la página de dispositivo de GitHub en el navegador y muestra un código de dispositivo para escribir en GitHub. La cuenta queda solo en este perfil. También puedes usar un token de acceso personal. Sin ninguno de los dos, todo lo demás funciona; solo las acciones de GitHub no están disponibles."
 }
