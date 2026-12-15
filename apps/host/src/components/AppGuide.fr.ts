@@ -183,7 +183,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Preview size': {
         name: "Taille de l’aperçu",
-        text: "Bureau, tablette ou téléphone. La page est mise en page à la largeur de cet appareil et réduite pour tenir dans le panneau.",
+        text: "Bureau, tablette ou téléphone. La page est mise en page à la largeur de cet appareil et réduite pour tenir dans le panneau, pour que toute la page soit visible.",
       },
       'Terminal': {
         name: "Terminal",

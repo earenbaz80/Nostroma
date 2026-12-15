@@ -183,7 +183,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Preview size': {
         name: 'Vorschaugröße',
-        text: 'Desktop, Tablet oder Telefon. Die Seite wird mit der Breite dieses Geräts gesetzt und verkleinert, damit sie in das Panel passt.',
+        text: 'Desktop, Tablet oder Telefon. Die Seite wird mit der Breite dieses Geräts gesetzt und verkleinert, damit sie in das Dock passt, sodass die ganze Seite sichtbar ist.',
       },
       Terminal: {
         name: 'Terminal',

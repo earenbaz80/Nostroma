@@ -433,7 +433,7 @@ export const GUIDE_KO: GuideTranslation = {
       },
       'Appearance → Reading & focus: Motion, Transparency': {
         name: '모양 → 읽기와 집중: 움직임, 투명도',
-        text: '인터페이스가 얼마나 움직이는지, 표면이 단색인지 벽을 비추는지입니다. 움직임 줄이기는 작성기의 전환도 조용하게 합니다.',
+        text: '인터페이스가 얼마나 움직이는지, 표면이 단색인지 벽이 비쳐 보이는지입니다. 움직임 줄이기는 작성기의 전환도 조용하게 합니다.',
       },
       'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono': {
         name: '모양 → 읽기와 집중: 집중 읽기, Nono 표시, 조용한 Nono',
