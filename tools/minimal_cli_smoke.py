@@ -21,14 +21,16 @@ from portable_monitor_smoke import _server
 
 
 ROOT = Path(__file__).resolve().parents[1]
+MISSING = "The coding assistant isn’t installed on this computer yet. Chat works without it."
 
 
-def _run(*args: str) -> subprocess.CompletedProcess[str]:
-    env = os.environ.copy()
-    env.pop("PYTHONPATH", None)
-    env.pop("PYTHONHOME", None)
-    env["PYTHONNOUSERSITE"] = "1"
-    return subprocess.run([sys.executable, "-S", *args], cwd=ROOT, env=env,
+def _run(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    base = os.environ.copy()
+    base.pop("PYTHONPATH", None)
+    base.pop("PYTHONHOME", None)
+    base["PYTHONNOUSERSITE"] = "1"
+    base.update(env or {})
+    return subprocess.run([sys.executable, "-S", *args], cwd=ROOT, env=base,
                           capture_output=True, text=True, timeout=20, check=False)
 
 
@@ -90,12 +92,20 @@ def smoke() -> dict:
                 "never install anything" not in serve.stderr):
             raise RuntimeError(f"serve without server packages did not stop in the preflight: "
                                f"exit {serve.returncode}, stderr {serve.stderr.strip()!r}")
-        code = _record(_run(str(ROOT / "nostroma.py"), "code", "run", "--prompt-file",
-                            str(Path(directory) / "missing-prompt.txt"), "--policy", "review",
-                            "--output", "jsonl"), 5)
+        project = Path(directory) / "project"
+        project.mkdir()
+        no_harness = {
+            "NOSTROMA_HARNESS_DIR": "",
+            "NOSTROMA_COMPONENTS_DIR": "",
+            "NOSTROMA_CODE_DEV_HARNESS": "0",
+            "NOSTROMA_CODE_RUNTIME": "",
+        }
+        code = _record(_run(str(ROOT / "nostroma.py"), "code", str(project), "--plan",
+                            "--output", "json", env=no_harness), 5)
+        error = code.get("error") or {}
         if (code.get("ok") is not False or
-                (code.get("error") or {}).get("code") != 5 or
-                "harness component" not in (code.get("error") or {}).get("message", "")):
+                error.get("code") != 5 or
+                error.get("message") != MISSING):
             raise RuntimeError("missing harness did not return actionable exit 5")
 
     return {"schema_version": 1, "scope": "source_cli_without_site_packages",
@@ -103,7 +113,7 @@ def smoke() -> dict:
             "optional_packages_visible": {"rich": False, "textual": False},
             "commands": ["--help", "status --json", "monitor --once --output json",
                          "serve --offline --output jsonl (server packages absent: preflight exit 5)",
-                         "code run --output jsonl (missing harness)"],
+                         "code --plan --output json (missing harness)"],
             "telemetry_gets": len(paths), "non_gets": 0,
             "actual_engine_started": False, "passed": True}
 
