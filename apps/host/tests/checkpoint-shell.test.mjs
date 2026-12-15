@@ -28,7 +28,10 @@ test('a real sed -i and redirect are copied, and restore puts them back', { skip
             on: (event, next) => { if (event === 'tools/pre-execute') handler = next; },
             inject: () => {},
         }, { checkpoints: { dir: checkpoints, sessionsFile }, sessionsFile });
-        const command = "sed -i 's/before/after/' note.txt && echo made > fresh.txt";
+        const sedEdit = process.platform === 'darwin'
+            ? "sed -i '' 's/before/after/' note.txt"
+            : "sed -i 's/before/after/' note.txt";
+        const command = `${sedEdit} && echo made > fresh.txt`;
         const result = await handler({
             name: 'bash',
             arguments: { command, description: 'Change the note and make a new file' },
