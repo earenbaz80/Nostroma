@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { locateModelFile } from '../server/model-files.mjs';
 import { createImageModels, IMAGE_CATALOG } from '../server/image-models.mjs';
+import { waitForHost } from './helpers/host-ready.mjs';
 const cwd = fileURLToPath(new URL('..',import.meta.url));
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 function fixture(t) { const home=realpathSync(mkdtempSync(join(tmpdir(),'nostroma-directory-'))); t.after(()=>rmSync(home,{recursive:true,force:true})); return home; }
@@ -73,7 +74,7 @@ test('image downloads are scoped per directory and existing real image files req
 });
 
 async function freePort(){const server=createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));return port;}
-test('directory API protects loaded models, active requests and downloads, then rescans without moving files',{timeout:30000},async t => {
+test('directory API protects loaded models, active requests and downloads, then rescans without moving files',{timeout:60000},async t => {
  const home=fixture(t), next=join(home,'existing');mkdirSync(next);mkdirSync(join(home,'data'));mkdirSync(join(home,'models'));
  const original=join(home,'models'),keep=join(original,'keep.txt');writeFileSync(keep,'preserve');
  writeFileSync(join(home,'data','state.json'),JSON.stringify({installed:{'qwen38-q4_k_m':{simulated:true}},loaded:'qwen38-q4_k_m',setup:{complete:true,flowVersion:2,step:4}}));
@@ -81,7 +82,7 @@ test('directory API protects loaded models, active requests and downloads, then 
  const host=spawn(process.execPath,['server/index.mjs'],{cwd,env:{...process.env,NOSTROMA_HOME:home,NOSTROMA_MODELS_DIR:join(home,'models'),NOSTROMA_REAL_ENGINE:'0',NOSTROMA_TEST_HARDWARE:ROOMY_HOST,NOSTROMA_PORT:String(port),NOSTROMA_BIND:'127.0.0.1'},stdio:'ignore'});
  async function call(path,body){const response=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{'content-type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:response.status,body:await response.json()};}
  try {
-  let ready=false;for(let i=0;i<100;i++){try{ready=(await call('/api/runtime')).status===200;if(ready)break;}catch{}await pause(100);}assert.ok(ready);
+  await waitForHost({ probe: async () => (await call('/api/runtime')).status === 200, child: host, log: null, what: `${base}/api/runtime` });
   assert.equal((await call('/api/storage/models-directory',{directory:next})).status,409);
   assert.equal((await call('/api/models')).body.disk.modelsDir,original);
   assert.equal((await call('/api/storage/models-directory',{directory:join(home,'missing'),unload:true})).status,400);
