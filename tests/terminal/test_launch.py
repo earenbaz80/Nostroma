@@ -497,9 +497,10 @@ class SetupArgs(unittest.TestCase):
                 mock.patch("nostroma_control.drafting.detect_hardware", return_value=("metal", [])):
             a = self.runner(data_dir="/d", gpus=[0])
             mtp_off = self.runner(data_dir="/d", gpus=[0], mtp="off")
-        self.assertEqual(a, ["--yes", "--no-start", "--family", "qwen", "--model", "IQ3_XXS", "--context", "32768", "--vision", "no", "--data-dir", "/d",
-                             "--set-default-data-dir"])
-        self.assertNotIn("--mtp", mtp_off)
+        self.assertEqual(a, ["--yes", "--no-start", "--family", "qwen", "--model", "IQ3_XXS", "--context", "32768", "--vision", "no",
+                             "--drafter", "dflash2", "--data-dir", "/d", "--set-default-data-dir"])
+        self.assertIn("--mtp", mtp_off)
+        self.assertEqual(mtp_off[mtp_off.index("--mtp") + 1], "off")
 
 
 class AdoptRules(unittest.TestCase):
