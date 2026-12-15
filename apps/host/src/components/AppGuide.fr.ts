@@ -31,7 +31,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Fixed destinations': {
         name: "Destinations fixes",
-        text: "Moniteur, Modèles, Workbench, Paramètres, le profil actuel et Quitter se trouvent en bas de la barre latérale et ne bougent pas pendant que les conversations défilent au-dessus. Chacun ouvre son écran ou, pour Workbench, le panneau de droite. Compétences, Profils et ce guide sont des panneaux dans Paramètres.",
+        text: 'Skills, Monitor, Modèles, Workbench, Réglages et Profils se trouvent au bas de la barre latérale et ne bougent pas pendant que les chats au-dessus défilent. Chacun ouvre son écran ou, pour Workbench, le panneau de droite.',
       },
       'Model chip': {
         name: "Pastille du modèle",
@@ -48,10 +48,6 @@ export const GUIDE_FR: GuideTranslation = {
       'Keyboard shortcuts': {
         name: "Raccourcis clavier",
         text: "Ctrl+/ (Cmd+/) liste toutes les associations. La même liste se modifie dans Paramètres, sous Raccourcis clavier, pour changer une combinaison qui entre en conflit avec une autre application.",
-      },
-      'Tour with Nono': {
-        name: "Visite avec Nono",
-        text: "Rejoue la visite de première utilisation. Nono présente chaque zone de l’application, et vous pouvez l’interrompre à tout moment. Elle s’ouvre aussi depuis Paramètres → Guide de l’application.",
       },
     },
   },
@@ -87,13 +83,9 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Sélecteur de modèle",
         text: "Indique ce qui va répondre : un modèle local (Local) ou un modèle API. L’ouvrir liste les modèles disponibles maintenant et un accès à Modèles pour les autres. Changer en cours de conversation modifie qui répond au message suivant ; les réponses précédentes restent telles quelles.",
       },
-      'Model summary': {
-        name: "Résumé du modèle",
-        text: "L’encadré en haut d’une conversation vide indique le modèle chargé, sa version, son état, le moteur qui le sert, les cartes graphiques utilisées et sa fenêtre de contexte. Quand rien n’est chargé, il propose Choisir un modèle, qui ouvre la page Modèles ; le sélecteur de modèle dans la zone de message change le modèle chargé.",
-      },
       'Send and Stop': {
         name: "Envoyer et Arrêter",
-        text: "Envoyer n’affiche que son icône ; son nom est dans une infobulle. Il envoie le message et ses pièces jointes. Pendant qu’une réponse s’écrit, le même bouton devient Arrêter : il termine la réponse là où elle en est et garde ce qui est arrivé. Dans une fenêtre étroite, Arrêter n’affiche lui aussi que son icône.",
+        text: 'Envoyer envoie le message et ses pièces jointes. Pendant qu’une réponse s’écrit, le même bouton est Arrêter : il termine la réponse là où elle en est et garde ce qui est arrivé. Dans une fenêtre étroite, les deux boutons n’affichent que leur icône, le nom étant dans une info-bulle.',
       },
       'Slash commands': {
         name: "Commandes slash",
@@ -127,29 +119,13 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Options de la conversation",
         text: "Le ⋯ à droite de la barre ouvre les réglages des réponses, le même tiroir d’échantillonnage que la température du modèle et les réglages associés, et Télécharger le journal de session, qui enregistre toute la conversation dans un fichier texte.",
       },
-      'Learn a skill': {
-        name: "Apprendre une compétence",
-        text: "Transforme cette conversation en compétence enregistrée",
-      },
-      'Restore files': {
-        name: "Restaurer des fichiers",
-        text: "Remet en place un fichier modifié par l’assistant",
-      },
-      'Not copied for undo': {
-        name: "Non copié pour l’annulation",
-        text: "Une copie d’annulation peut utiliser jusqu’à 64 Mo. Un fichier de plus de 8 Mo est listé dans la copie d’annulation, mais il n’est pas copié : ce fichier ne peut donc pas être annulé.",
-      },
-      'Some files were not saved.': {
-        name: "Certains fichiers n’ont pas été enregistrés.",
-        text: "Un point de restauration peut lister un fichier qu’il n’a pas enregistré. La boîte de dialogue nomme les fichiers qui ne peuvent pas être remis ; les autres reviennent quand même. Le point est marqué incomplet.",
-      },
       'Jump to latest': {
         name: "Aller au dernier message",
         text: "Quand vous remontez dans une longue réponse, un petit bouton apparaît en bas ; il ramène au message le plus récent. Il signale aussi qu’une réponse s’est terminée pendant que vous lisiez plus haut.",
       },
       'Readings under the box': {
         name: "Mesures sous la zone",
-        text: "Une pastille, à ouvrir pour le détail : le remplissage de la fenêtre de contexte, ce que cette conversation a consommé en entrée et en sortie, et où est passé le temps — réflexion, écriture et outils. Quand la fenêtre est presque pleine, elle propose Compacter la conversation. Elle apparaît après la première réponse, quand il y a quelque chose à mesurer.",
+        text: 'Trois pastilles, chacune ouvrable pour son détail : la pastille de vitesse montre les jetons par seconde et où le temps est passé ; celle des jetons montre ce que ce chat a utilisé en entrée et en sortie ; celle du contexte montre à quel point la fenêtre de contexte est remplie et propose Compacter la conversation dès qu’elle est presque pleine. Elles apparaissent après la première réponse, quand il y a quelque chose à mesurer.',
       },
       'Subagents': {
         name: "Sous-agents",
@@ -172,18 +148,6 @@ export const GUIDE_FR: GuideTranslation = {
       'Live': {
         name: "En direct",
         text: "La page ou le site que la conversation construit, servi depuis le dossier du projet. Recharger la redessine, et Suivre le projet la garde sur le fichier que vous modifiez.",
-      },
-      'Run': {
-        name: "Exécution",
-        text: "L’échantillonnage avec lequel le modèle répond : température, top-p et nombre maximal de jetons de sortie. Enregistrer les écrit dans le moteur et la requête suivante les utilise ; Réinitialiser remet les valeurs recommandées.",
-      },
-      'Project bar': {
-        name: "Barre du projet",
-        text: "La ligne au-dessus de l’aperçu : recharge la page, affiche ou masque son code, exporte tout le projet en fichier ZIP et publie le projet sur GitHub. Publier crée le dépôt et envoie le dossier.",
-      },
-      'Preview size': {
-        name: "Taille de l’aperçu",
-        text: "Bureau, tablette ou téléphone. La page est mise en page à la largeur de cet appareil et réduite pour tenir dans le panneau.",
       },
       'Terminal': {
         name: "Terminal",
@@ -343,33 +307,25 @@ export const GUIDE_FR: GuideTranslation = {
     title: "Moniteur",
     intro: "Ce que fait la machine pendant qu’elle répond.",
     items: {
-      'Now': {
-        name: "Maintenant",
-        text: "La bande du haut indique ce que fait le moteur en ce moment : sa phase, le modèle chargé et la carte sur laquelle il tourne, et les trois chiffres qui bougent le plus vite. La barre en dessous montre la part de la réponse déjà écrite. Quand rien ne tourne, elle indique qu’il attend une requête.",
+      Live: {
+        name: 'En direct',
+        text: 'La phase et la progression du moteur pour la réponse en cours, avec jetons par seconde, délai avant le premier jeton et contexte utilisé. Quand rien ne tourne, il montre ce qui est chargé au lieu d’un graphique vide.',
       },
-      'Speed': {
-        name: "Vitesse",
-        text: "La vitesse de génération et celle d’entrée sont les deux grands chiffres. Le graphique à côté garde la dernière minute des deux, et le survoler lit la valeur à cet instant. Premier jeton, cache réutilisé et nombre de requêtes se trouvent sous le graphique, avec la source des chiffres à côté du titre.",
+      Hardware: {
+        name: 'Matériel',
+        text: 'Utilisation de la carte graphique, mémoire, température et part du processeur. Un modèle qui déborde de la carte apparaît ici comme une utilisation du processeur pendant une réponse, ce qui explique souvent pourquoi une réponse paraît lente.',
       },
-      'System health': {
-        name: "Santé du système",
-        text: "Utilisation de la carte graphique, mémoire, température, puissance, contexte et cache dans un seul panneau. Chaque ligne a une barre et un repère pour la limite de la carte, pour qu’une mesure proche de la limite se voie avant de devenir un problème. Une valeur que la carte ne peut pas fournir affiche Indisponible, pas zéro. Détails ouvre les panneaux du modèle, du cache et MCP.",
+      Requests: {
+        name: 'Requêtes',
+        text: 'Chaque requête servie par le moteur, avec client, point d’accès, état, jetons en entrée et en sortie, vitesse et durée. Le filtre d’état réduit à Toutes, Actives, Terminées ou Erreurs, et le champ cherche par client, modèle ou identifiant de requête. Trier par heure ou durée se fait d’un clic sur la colonne.',
       },
-      'Recent requests': {
-        name: "Requêtes récentes",
-        text: "Chaque requête est une ligne : heure, état, jetons de sortie et vitesse. Choisissez une ligne pour l’ouvrir : jetons d’entrée et de sortie, jetons réutilisés, source des chiffres et, en cas d’échec, l’erreur. Tout et Erreurs filtrent la liste, et Tout afficher ajoute le reste.",
+      Cost: {
+        name: 'Coût',
+        text: 'Quand un prix de l’électricité est fixé dans Réglages, le moniteur ajoute ce que la carte graphique a coûté depuis le démarrage de l’application. Laissez le prix vide et le coût reste caché.',
       },
-      'This computer': {
-        name: "Cet ordinateur",
-        text: "La bande sous les requêtes indique l’utilisation du processeur, la mémoire système, les lectures disque et l’énergie consommée depuis le démarrage de l’application. Chacune vient de la même lecture que celle du panneau de santé.",
-      },
-      'Cost': {
-        name: "Coût",
-        text: "Quand un prix de l’électricité est défini dans Paramètres, Détails sous Modèle ajoute ce que la carte graphique a coûté depuis le démarrage de l’application. Laissez le prix vide et le coût reste masqué.",
-      },
-      'Screenshot': {
-        name: "Capture d’écran",
-        text: "L’appareil photo en haut à droite enregistre l’écran en image, avec le modèle, l’heure et les mêmes tableaux et chiffres.",
+      'History and graphs': {
+        name: 'Historique et graphiques',
+        text: 'Les petits graphiques gardent les dernières minutes de charge pour qu’un pic reste visible après coup ; en survolant, on lit la valeur à cet instant.',
       },
     },
   },
@@ -382,6 +338,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       GitHub: {
         name: 'GitHub',
+        text: 'Un jeton d’accès personnel, pour que l’assistant puisse lire les tickets et ouvrir des demandes de fusion pour un projet lié à un dépôt. Sans jeton, tout le reste fonctionne ; seules les actions GitHub sont indisponibles.',
       },
       'Appearance → General: Language': {
         name: "Apparence → Général : Langue",
@@ -439,10 +396,6 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Apparence → Lecture et concentration : Lecture ciblée, Afficher Nono, Nono au repos",
         text: "La lecture ciblée est ce que le mode concentration laisse à l’écran. Afficher Nono masque ou montre le petit compagnon de l’assistant, et Nono au repos l’empêche de commenter pendant que vous travaillez.",
       },
-      'Appearance → Reading & focus: Nono settings': {
-        name: "Apparence → Lecture et concentration : Réglages de Nono",
-        text: "Ouvre une boîte de dialogue avec les interrupteurs Afficher Nono et Nono au repos, et toutes les expressions que Nono peut faire : repos, curieux, réflexion, attente, terminé, heureux, oups, et le halo quand il a quelque chose à dire.",
-      },
       'Models provider': {
         name: "Fournisseur de modèles",
         text: "Les connexions aux modèles et leurs clés. Chaque connexion ajoute ses modèles au sélecteur de la conversation, où le modèle d’une conversation est choisi. Une clé est stockée sur cet ordinateur et n’est plus jamais affichée en entier ; la remplacer consiste à coller par-dessus le masque.",
@@ -450,10 +403,6 @@ export const GUIDE_FR: GuideTranslation = {
       'Tools': {
         name: "Outils",
         text: "Les programmes locaux et serveurs HTTP que l’assistant peut appeler comme outils, chacun activé ou désactivé. Un outil n’atteint que les dossiers et adresses nommés dans sa propre configuration.",
-      },
-      'GitHub: OAuth App client ID': {
-        name: "GitHub : ID client de l’application OAuth",
-        text: "L’ID client de l’application OAuth enregistrée pour Nostroma. Activez Device Flow dans cette application ; le secret client n’est pas utilisé et n’est jamais stocké. Chaque profil garde sa propre connexion.",
       },
       'Storage': {
         name: "Stockage",

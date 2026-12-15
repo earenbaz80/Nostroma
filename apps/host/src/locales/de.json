@@ -3686,6 +3686,5 @@
   "s9349": "Ausdrücke",
   "s9350": "Nono ändert seine Augen je nachdem, was der Chat gerade tut. Das sind alle Gesichter, die es machen kann.",
   "s9351": "Hat etwas zu sagen",
-  "s9541": "„Standardwerte zurücksetzen“ in einem Abschnitt setzt die Felder dieses Abschnitts auf ihre Werte ab Werk zurück. „Alle Einstellungen zurücksetzen“ macht dasselbe für Darstellung, Lesen und Fokus sowie Allgemein; die Bestätigung nennt, was unverändert bleibt: Chats, Modelle, API-Schlüssel und deine Datenschutzwahl bleiben erhalten.",
-  "s9551": "GitHub verbinden öffnet die Geräteseite von GitHub im Browser und zeigt einen Gerätecode, der auf GitHub einzugeben ist. Das Konto gehört nur zu diesem Profil. Ein persönliches Zugriffstoken ist ebenfalls verfügbar. Ohne beides funktioniert alles andere; nur die GitHub-Aktionen sind nicht verfügbar."
+  "s9541": "„Standardwerte zurücksetzen“ in einem Abschnitt setzt die Felder dieses Abschnitts auf ihre Werte ab Werk zurück. „Alle Einstellungen zurücksetzen“ macht dasselbe für Darstellung, Lesen und Fokus sowie Allgemein; die Bestätigung nennt, was unverändert bleibt: Chats, Modelle, API-Schlüssel und deine Datenschutzwahl bleiben erhalten."
 }
