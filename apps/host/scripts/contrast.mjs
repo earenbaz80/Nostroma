@@ -53,7 +53,7 @@ const LOADING_NATIVE = {
  *  to be dropped by the filter below, and a dropped row reads like a pass: with
  *  no engine the pill never renders, so that pair was never checked. Now it
  *  fails and says why. */
-const REQUIRED = new Set(['accent pill', 'monitor badge', 'monitor loading badge', 'monitor reading badge', 'monitor queued badge', 'monitor error badge']);
+const REQUIRED = new Set(['accent pill', 'monitor state', 'monitor loading state', 'monitor reading state', 'monitor queued state', 'monitor error state']);
 
 const executablePath = requireChromium();
 
@@ -107,32 +107,31 @@ const PROBE = (only) => {
     probe('assistant bubble', '.st-msg--assistant .st-bubble'),
     /* No 'generating badge' row: `.st-badge--generating` had one producer, the
        kit's `Pill`, and nothing in the app rendered it — the row measured a
-       colour no screen showed. The status a person sees is Monitor's own badge
-       below (`.st-badge[data-phase]`, painted by monitor.css), which is not
-       that class and not a pill. */
+       colour no screen showed. The status a person sees is Monitor's own state
+       below (`.mon-live[data-phase]` and the phase `<strong>`, painted by
+       monitor.css), which is not that class and not a pill. */
     probe('accent pill', '.st-pill--accent', 13),
-    /* The status the screen shows at rest: Monitor draws it on `#/monitor`, in
-       every theme, and monitor.css tints it from `data-phase`. It is probed on
-       the real screen so the row measures the cascade the app paints, not a
-       copy. Without an engine the phase is `idle`, the accent tint; reading,
-       queued and error need a request in flight (their tints are the pill's
-       info/warn/danger rows, already measured). */
-    probe('monitor badge', '.monitor-state__badges .st-badge[data-active="true"]'),
-    /* Monitor's other three tints. The screen draws one badge, so reading,
-       queued and error exist only while a request runs, and a machine with no
-       engine would never measure them. The stage mounts each phase with the
-       screen's own markup on the same card; every phase is `data-active` in its
-       own row, because the screen dims the ones that are not. `loading` is not
-       here: the screen can be handed a state with a model loading (see
-       `monitor-loading`), so it is measured live like `idle`. */
-    probe('monitor reading badge', '.monitor-state__badges [data-phase="reading"][data-active="true"]'),
-    probe('monitor queued badge', '.monitor-state__badges [data-phase="queued"][data-active="true"]'),
-    probe('monitor error badge', '.monitor-state__badges [data-phase="error"][data-active="true"]'),
-    /* A model start: `loading` has no tint in monitor.css, so the badge keeps the
-       kit's base badge, and that base paint is what this row holds at 4.5:1. It
-       is measured on the real screen with the host's answer seeded, because no
-       engine on a test machine ever reports this phase. */
-    probe('monitor loading badge', '.monitor-state__badges [data-phase="loading"][data-active="true"]'),
+    /* The status the screen shows at rest: Monitor draws `.mon-now__head` on
+       `#/monitor`, in every theme, with a `.mon-live` dot carrying `data-phase`
+       and the phase in `<strong>`. It is probed on the real screen so the row
+       measures the cascade the app paints, not a copy. Without an engine the
+       phase is `idle`; reading, queued and error need a request in flight. */
+    probe('monitor state', '.mon-now__head .mon-live[data-phase="idle"] + strong'),
+    /* Monitor's other phases. The screen draws one state, so reading, queued
+       and error exist only while a request runs, and a machine with no engine
+       would never measure them. The stage mounts each phase with the screen's
+       own markup and classes, on the card it draws them on, so their colours
+       come from the cascade and not from an engine. `loading` is not here: the
+       screen can be handed a state with a model loading (see `monitor-loading`),
+       so it is measured live like `idle`. */
+    probe('monitor reading state', '.mon-now__head .mon-live[data-phase="reading"] + strong'),
+    probe('monitor queued state', '.mon-now__head .mon-live[data-phase="queued"] + strong'),
+    probe('monitor error state', '.mon-now__head .mon-live[data-phase="error"] + strong'),
+    /* A model start: `loading` has no specific tint in monitor.css, so the
+       `.mon-live` dot keeps the accent paint and the phase `<strong>` its
+       normal ink. It is measured on the real screen with the host's answer
+       seeded, because no engine on a test machine ever reports this phase. */
+    probe('monitor loading state', '.mon-now__head .mon-live[data-phase="loading"] + strong'),
     probe('table header', '.st-table th', 11),
     probe('mono code', '.mono', 13),
     /* The file preview is the dock's Files pane: `.filepreview__body` belonged to
@@ -143,8 +142,8 @@ const PROBE = (only) => {
        `primary button` and `user bubble` above: probing them again under another
        label printed the same number twice. */
   /* A view that exists for one row measures only that row: the seeded loading
-     view also matches `monitor badge`, and printing the same element twice
-     under two names is how a duplicate used to hide here. */
+     view draws its own phase, so `monitor state` and `monitor loading state`
+     never name the same element and print the same number twice. */
   ].filter(Boolean).filter(r => !only || only.includes(r.label));
 };
 
@@ -318,26 +317,26 @@ async function measure(theme, hoverSelector, view, only = null) {
        added to make visible. The stage mounts the pill's own classes on the card
        Models draws them on, so the colours come from the cascade and not from
        the engine, and they are measured in every theme and skin like any other
-       row. Monitor's own badge does not need a stage: the screen draws it in
-       every phase, so `view === 'monitor'` measures it where it lives. */
+       row. Monitor's own live state does not need a stage: the screen draws it
+       on `#/monitor`, so `view === 'monitor'` measures it where it lives. */
     await page.goto(`${BASE}/status-pills.html?theme=${encodeURIComponent(theme)}`, { waitUntil: 'domcontentloaded' });
     await waitForScreen(page, '.st-pill--accent');
   }
   if (view === 'monitor') {
     await page.goto(`${BASE}/#/monitor`, { waitUntil: 'domcontentloaded' });
-    await waitForScreen(page, '.monitor-state__badges .st-badge[data-active="true"]');
+    await waitForScreen(page, '.mon-now__head .mon-live[data-phase="idle"] + strong');
   }
   if (view === 'monitor-loading') {
     /* A model loading, on the screen that draws it: the state is the host's
        answer, the markup and the colours are the app's. */
     await page.goto(`${BASE}/#/monitor`, { waitUntil: 'domcontentloaded' });
-    await waitForScreen(page, '.monitor-state__badges [data-phase="loading"][data-active="true"]');
+    await waitForScreen(page, '.mon-now__head .mon-live[data-phase="loading"] + strong');
   }
   if (view === 'monitor-badges') {
     /* The three phases the live screen cannot show without a request: the stage
-       mounts Monitor's own badge, class for class, on the card it draws it on. */
+       mounts Monitor's own state, class for class, on the card it draws it on. */
     await page.goto(`${BASE}/monitor-badges.html?theme=${encodeURIComponent(theme)}`, { waitUntil: 'domcontentloaded' });
-    await waitForScreen(page, '.monitor-state__badges [data-phase="reading"][data-active="true"]');
+    await waitForScreen(page, '.mon-now__head .mon-live[data-phase="reading"] + strong');
   }
   if (view === 'conversation') {
     await page.click('button.nav-new');
@@ -430,7 +429,7 @@ for (const run of RUNS) {
   for (const view of run.views) {
     /* The seeded loading view is only for its one row; the other probes have
        their own views and would report missing elements. */
-    const { results, errors } = await measure(run.theme, null, view, view === 'monitor-loading' ? ['monitor loading badge'] : null);
+    const { results, errors } = await measure(run.theme, null, view, view === 'monitor-loading' ? ['monitor loading state'] : null);
     console.log(`\n${run.name} · ${view}`);
     for (const r of results) {
       if (r.missing) continue;
