@@ -425,10 +425,6 @@ export const GUIDE_ZH: GuideTranslation = {
         name: "外观 → 阅读与专注：Nono 设置",
         text: "打开一个对话框，包含“显示 Nono”和“Nono 静止”开关，以及 Nono 能做出的每种表情：空闲、好奇、思考、等待、完成、开心、出错，以及它有话要说时的光环。",
       },
-      "Appearance: Reset": {
-        name: "外观：重置",
-        text: "分区下的“重置默认值”会把该分区的字段恢复为出厂值。“重置所有设置”对“外观”“阅读与专注”和“常规”执行同样操作；确认框会说明它不碰什么：聊天、模型和 API 密钥都会保留。",
-      },
       "Models provider": {
         name: "模型提供商",
         text: "模型连接及其密钥。每个连接会把模型加入聊天选择器，聊天使用的模型在那里选择。密钥存储在这台电脑上，之后不会完整显示；替换它就是在掩码上粘贴。",
@@ -436,10 +432,6 @@ export const GUIDE_ZH: GuideTranslation = {
       Tools: {
         name: "工具",
         text: "助手可以作为工具调用的本地程序和 HTTP 服务器，每项都可开启或关闭。工具只能访问其自身配置中指定的文件夹和地址。",
-      },
-      GitHub: {
-        name: "GitHub",
-        text: "“连接 GitHub”会打开 GitHub 的设备页面并显示一个短代码供输入。Nostroma 自己的 OAuth 应用处理登录，因此不使用 Git Credential Manager。也可以使用个人访问令牌。两者都没有时，其他一切仍可使用；只有 GitHub 操作不可用。",
       },
       "GitHub: OAuth App client ID": {
         name: "GitHub：OAuth 应用客户端 ID",
