@@ -27,6 +27,7 @@ class KeepAwake:
     def __init__(self, call=None):
         self._call = call
         self._count = 0
+        self._held = False
         self._cond = threading.Condition()
         self._closed = False
         self._thread = None
@@ -49,19 +50,20 @@ class KeepAwake:
         return ka
 
     def _loop(self):
-        held = False
         while True:
             with self._cond:
-                while not self._closed and (self._count > 0) == held:
+                while not self._closed and (self._count > 0) == self._held:
                     self._cond.wait()
                 if self._closed:
                     break
                 want = self._count > 0
             try:
                 self._call(ES_CONTINUOUS | ES_SYSTEM_REQUIRED if want else ES_CONTINUOUS)
-                held = want
             except Exception:         # noqa: BLE001  never fail a request over this
-                held = want
+                pass
+            with self._cond:
+                self._held = want
+                self._cond.notify_all()
         try:
             self._call(ES_CONTINUOUS)
         except Exception:             # noqa: BLE001
@@ -79,6 +81,10 @@ class KeepAwake:
             self._count += 1
             self._start()
             self._cond.notify_all()
+            # A request that finishes at once must still hold the PC awake before it
+            # starts: the call belongs to the worker thread, so wait for it there.
+            while not self._closed and not self._held:
+                self._cond.wait()
 
     def release(self):
         with self._cond:
