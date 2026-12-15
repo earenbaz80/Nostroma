@@ -24,7 +24,7 @@ async function startHost(home) {
   const host = spawn(process.execPath, ['server/index.mjs'], { cwd: root, stdio: 'ignore', env });
   const exit = new Promise(r => host.once('exit', (code, signal) => r({ code, signal })));
   let up = false;
-  for (let i = 0; i < 150 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
+  for (let i = 0; i < 300 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
   assert.ok(up, 'host started');
   const base = `http://127.0.0.1:${port}`;
   return { base, stop: async () => { host.kill('SIGKILL'); await exit; } };

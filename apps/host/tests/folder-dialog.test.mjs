@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chooseFolder, cleanChosenPath, typedFolder, windowsFolderScript } from '../server/folder-dialog.mjs';
+import { waitForHost } from './helpers/host-ready.mjs';
 
 const HOST_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const failure = (code) => Object.assign(new Error(`exit ${code}`), { code });
@@ -109,13 +110,14 @@ async function startHost() {
     cwd: HOST_ROOT, env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_WORKSPACE: home, NOSTROMA_PORT: String(port), NOSTROMA_REAL_ENGINE: '0' }, stdio: 'ignore',
   });
   const base = `http://127.0.0.1:${port}`;
-  for (let i = 0; i < 150; i++) {
-    try { if ((await fetch(`${base}/api/health`)).ok) return { child, base, home }; } catch { /* not up yet */ }
-    await new Promise(r => setTimeout(r, 100));
+  try {
+    await waitForHost({ probe: async () => (await fetch(`${base}/api/health`)).ok, child, log: null, what: `${base}/api/health` });
+  } catch (error) {
+    await stop(child);
+    await removeScratch(home);
+    throw error;
   }
-  await stop(child);
-  await removeScratch(home);
-  throw new Error('the host did not become healthy');
+  return { child, base, home };
 }
 
 /** Ends the host and waits for it: the exit is part of the cleanup, not something to hope for. */

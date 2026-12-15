@@ -146,7 +146,7 @@ async function startHost(extraEnv, identify = async () => true) {
     const host = spawn(process.execPath, ['server/index.mjs'], { cwd: root, stdio: 'ignore', env: { ...env, ...extraEnv } });
     const exited = new Promise(resolve => host.on('exit', code => resolve(code)));
     let up = false;
-    for (let i = 0; i < 150 && !up && host.exitCode === null; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
+    for (let i = 0; i < 300 && !up && host.exitCode === null; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
     const base = `http://127.0.0.1:${port}`;
     /* The health answer alone is not proof: the port may belong to another host
        that started after freePort() closed its probe. Only a live child that
