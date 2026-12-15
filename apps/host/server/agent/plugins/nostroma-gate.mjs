@@ -1,5 +1,5 @@
 /**
- * The Nostroma approval gate: a small Harness plugin (plain ESM, no imports, loaded by absolute path from the profile).
+ * The Nostroma approval gate: a small Harness plugin (plain ESM, Node builtins plus the sibling git table, loaded by absolute path from the profile).
  *
  * Why it exists. The Harness only asks a person when a tool escalates its sandbox. With the sandbox read-only that
  * produced a blocked attempt first (a card full of sandbox and PowerShell errors) and the real Approve/Deny card
@@ -21,6 +21,12 @@
  * start (a Manual chat with no gate would be a chat with the sandbox open and nobody asking).
  */
 
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { createGitSpecs } from '../git-commands.mjs';
+import { shellDeleteTargets } from '../../shell-deletes.mjs';
+import { CHECKPOINT_MAX_BYTES, CHECKPOINT_MAX_TOTAL_BYTES, pruneCheckpoints } from '../../checkpoints.mjs';
+
 export const name = 'nostroma-gate';
 export const inject = ['approval', 'permissionPresets', 'sessions', 'tools'];
 
@@ -41,12 +47,87 @@ export const READ_ONLY_TOOLS = new Set([
   'read', 'glob', 'grep', 'read_image', 'working_directory', 'todo_write', 'skill', 'present', 'lsp',
   'get_goal', 'create_goal', 'update_goal', 'list_agents', 'list_subagent_models', 'job_list', 'job_output',
   'ask_user_question', 'exit_plan_mode',
+  // The app's own agent tools: chat recall and the end-of-turn suggestions only read. Remembering and learning a
+  // skill ask below; a suggestion saves nothing until the person presses Save in its card.
+  'mcp__nostroma-agent__search_chats',
+  'mcp__nostroma-agent__propose_memory', 'mcp__nostroma-agent__propose_skill',
   // (web_search and web_fetch are not here: the first use in a chat asks, see webDecision.)
   // Delegation: the child it starts is governed by this same gate.
   'subagent', 'subagent_fork', 'send_message', 'interrupt_agent', 'workflow',
 ]);
 
 const SHELL_TOOLS = new Set(['pwsh', 'bash']);
+
+/** Which tool group a tool belongs to: the same groups Settings -> Tools calls sensitive. */
+const TOOL_GROUP = new Map([
+  ['pwsh', 'shell'], ['bash', 'shell'],
+  ['read', 'files'], ['write', 'files'], ['edit', 'files'],
+  ['glob', 'find'], ['grep', 'find'], ['read_image', 'find'],
+  ['web_fetch', 'fetch'], ['web_search', 'search'],
+]);
+
+const pathKey = value => {
+  const text = String(value ?? '').replace(/\\/g, '/').replace(/\/+$/, '');
+  return /^[a-z]:\//i.test(text) ? text.toLowerCase() : text;
+};
+
+/** What a chat's folder is, from its Harness session (a helper follows the chat that started it). */
+export function workspaceOf(agent, file, sessions) {
+  let session = agent?.session;
+  const seen = new Set();
+  while (session && !seen.has(session.id) && seen.size < 8) {
+    seen.add(session.id);
+    const direct = session.cwd ?? session.header?.cwd ?? session.meta?.cwd;
+    if (direct) return direct;
+    if (file) {
+      try {
+        const saved = JSON.parse(readFileSync(file, 'utf8')) ?? {};
+        const found = Object.values(saved).find(entry => entry?.sessionId === session.id);
+        if (found?.cwd) return found.cwd;
+      } catch { /* a missing list cannot prove a scope: the call is refused below */ }
+    }
+    if (session.header?.origin !== 'subagent' || !session.header?.parentSession) break;
+    const parentId = session.header.parentSession;
+    let parent = null;
+    try { parent = sessions?.get?.(parentId) ?? null; } catch { parent = null; }
+    if (parent) { session = parent; continue; }
+    if (file) {
+      try {
+        const saved = JSON.parse(readFileSync(file, 'utf8')) ?? {};
+        const found = Object.values(saved).find(entry => entry?.sessionId === parentId);
+        if (found?.cwd) return found.cwd;
+      } catch { /* no parent folder: the call is refused below */ }
+    }
+    break;
+  }
+  return null;
+}
+
+/**
+ * A narrowed tool (Settings -> Tools, "Available in") works only in its workspace. Every other mode also
+ * refuses it instead of quietly using it in another project.
+ * @param {{name:string}} exec
+ * @param {{scope?:{groups?:object, tools?:object}, workspace?:string|null}} [options]
+ * @returns {{kind:'deny', reason:string}|null}
+ */
+export function scopedDecision(exec, options = {}) {
+  const scope = options.scope;
+  if (!scope) return null;
+  const tool = String(exec.name ?? '');
+  const group = tool.startsWith(BROWSER_SERVER) ? 'browser' : TOOL_GROUP.get(tool) ?? (tool.startsWith('job_') ? 'jobs' : null);
+  /** @type {{name?:string, path?:string}|null} */
+  let at = group ? scope.groups?.[group] ?? null : null;
+  if (!at) {
+    at = scope.tools?.[tool] ?? null;
+    if (!at) for (const [prefix, found] of Object.entries(scope.tools ?? {})) {
+      if (prefix.startsWith('mcp__custom-') && tool.startsWith(`${prefix}__`)) { at = found; break; }
+    }
+  }
+  if (!at) return null;
+  if (!options.workspace) return { kind: 'deny', reason: `This tool is only available in the workspace “${at.name ?? 'you chose'}”. Open that folder to use it, or choose All workspaces in Settings, Tools.` };
+  if (pathKey(options.workspace) === pathKey(at.path)) return null;
+  return { kind: 'deny', reason: `This tool is only available in the workspace “${at.name ?? 'you chose'}”. Open that folder to use it, or choose All workspaces in Settings, Tools.` };
+}
 
 /**
  * Which shell commands run without a card in Manual mode, and with which options. Safe by construction (#3975): a command is on the list WITH the
@@ -160,34 +241,7 @@ add('tree', { f: 'adfilpsugDFqNQrtvxCnASUchJX', v: 'LPIHT', vn: '', l: 'help ver
 /** The names that run without a card (for the tests). */
 export const readOnlyCommandNames = () => [...SPECS.keys()];
 
-/** git subcommands that only read, with the options they may take. */
-const GIT_VIEW = 'oneline graph decorate no-decorate all branches tags remotes stat shortstat numstat dirstat name-only name-status patch no-patch raw summary compact-summary abbrev-commit no-abbrev-commit abbrev reverse follow no-merges merges first-parent full-history simplify-by-decoration simplify-merges ancestry-path left-right left-only right-only cherry-pick cherry-mark cherry topo-order date-order author-date-order relative-date all-match invert-grep regexp-ignore-case extended-regexp fixed-strings perl-regexp no-color color color-words word-diff word-diff-regex minimal patience histogram diff-algorithm check exit-code quiet cached staged merge-base no-index no-ext-diff no-textconv find-renames find-copies find-copies-harder no-renames ignore-space-change ignore-all-space ignore-space-at-eol ignore-blank-lines ignore-cr-at-eol function-context show-function unified inter-hunk-context src-prefix dst-prefix no-prefix full-index binary text source use-mailmap mailmap no-mailmap log-size notes no-notes show-signature diff-merges boundary children parents no-walk sparse date format pretty author committer grep since until after before max-count skip min-parents max-parents diff-filter encoding stat-width stat-name-width stat-graph-width stat-count count';
-const LISTING = ['l', 'list', 'contains', 'no-contains', 'merged', 'no-merged', 'points-at'];
-const GIT = new Map(Object.entries({
-  status: spec({ f: 'sbvz', o: 'u', l: 'short branch porcelain long ignored untracked-files ignore-submodules renames no-renames find-renames show-stash ahead-behind no-ahead-behind column no-column verbose null' }),
-  log: spec({ f: 'pswbMCizuacmrtqEFPR', vn: 'nU', v: 'SGL', n: true, l: GIT_VIEW }),
-  diff: spec({ f: 'pswbMCizuacmrtqEFPR', vn: 'nU', v: 'SGL', n: true, l: GIT_VIEW }),
-  show: spec({ f: 'pswbMCizuacmrtqEFPR', vn: 'nU', v: 'SGL', n: true, l: GIT_VIEW }),
-  'rev-list': spec({ f: 'pswbMCizuacmrtqEFPR', vn: 'nU', v: 'SGL', n: true, l: GIT_VIEW }),
-  shortlog: spec({ f: 'sneciw', n: false, l: `${GIT_VIEW} summary numbered email committer group` }),
-  // Listing forms only. A name with no list option would CREATE a branch or a tag, and the options that change things are not here.
-  branch: spec({ f: 'avri', l: 'list all remotes verbose show-current ignore-case contains no-contains merged no-merged points-at sort format abbrev no-abbrev color no-color column no-column omit-empty',
-    post: (seen, count) => count === 0 || LISTING.some(name => seen.has(name)) }),
-  tag: spec({ f: 'li', o: 'n', l: 'list sort contains no-contains merged no-merged points-at format column no-column ignore-case omit-empty color no-color',
-    post: (seen, count) => count === 0 || LISTING.some(name => seen.has(name)) }),
-  remote: spec({ f: 'v', l: 'verbose', max: 0 }),
-  // `git config KEY` reads and `git config KEY VALUE` writes, so a key is only taken with --get; no --edit, --add, --unset, --file.
-  config: spec({ f: 'lz', l: 'list get get-all get-regexp show-origin show-scope local global system worktree bool int bool-or-int path expiry-date type null name-only includes no-includes', lv: 'default',
-    post: (seen, count) => (count > 0 ? ['get', 'get-all', 'get-regexp'].some(name => seen.has(name)) : seen.has('list') || seen.has('l')) }),
-  'rev-parse': spec({ f: 'q', l: 'show-toplevel git-dir git-common-dir absolute-git-dir abbrev-ref symbolic symbolic-full-name short verify is-inside-work-tree is-inside-git-dir is-bare-repository is-shallow-repository show-prefix show-cdup show-superproject-working-tree all branches tags remotes quiet revs-only no-revs flags no-flags local-env-vars show-object-format path-format', lv: 'default git-path' }),
-  'ls-files': spec({ f: 'cdmoiskuzvtfD', l: 'cached deleted modified others ignored stage directory unmerged killed no-empty-directory error-unmatch exclude-standard exclude full-name eol deduplicate recurse-submodules sparse abbrev resolve-undo format' }),
-  'ls-tree': spec({ f: 'rtdlz', l: 'name-only name-status long full-name full-tree object-only abbrev format' }),
-  blame: spec({ f: 'wMCespltbfnc', v: 'L', l: 'porcelain line-porcelain incremental show-email show-name show-number date root abbrev' }),
-  describe: spec({ l: 'all tags always long dirty broken contains abbrev match exclude first-parent exact-match candidates' }),
-  'cat-file': spec({ f: 'tsep', l: 'batch batch-check batch-all-objects allow-unknown-type buffer unordered follow-symlinks mailmap use-mailmap' }), // no --textconv, --filters
-  // No -O / --open-files-in-pager: they run a program on the matches.
-  grep: spec({ f: 'aiIlLcnvwHhEFGPqpWrzUo', v: 'e', vn: 'ABCm', n: true, l: 'no-index untracked cached no-exclude-standard exclude-standard recurse-submodules text ignore-case word-regexp invert-match full-name extended-regexp basic-regexp perl-regexp fixed-strings line-number column files-with-matches name-only files-without-match count null only-matching quiet no-color color break heading show-function function-context all-match and or not max-depth max-count threads after-context before-context context recursive no-recursive' }),
-}));
+const GIT = createGitSpecs(spec);
 
 /**
  * One command's words against its spec: every option has to be one the spec knows (anything else is not understood, so it asks).
@@ -232,6 +286,22 @@ function argumentsAreSafe(sp, args) {
     }
   }
   return sp.post ? sp.post(seen, operands) : true;
+}
+
+/**
+ * Whether these words are a git command the read-only table allows.
+ *
+ * The audit uses this before it runs a git command for a person, so it reads
+ * through the same table and the same parser as the Manual gate. `add` and
+ * `commit` are not in the table, so they are never read as look-only.
+ * @param {string[]} args the words after `git`
+ * @returns {boolean}
+ */
+export function isReadOnlyGit(args) {
+  if (!Array.isArray(args) || !args.every(word => typeof word === 'string')) return false;
+  const [command, ...rest] = args;
+  const sp = GIT.get(command);
+  return !!sp && argumentsAreSafe(sp, rest.map(t => ({ t, q: false })));
 }
 
 const SAFE_VERSION = /^(node|python|python3|py|npm|pnpm|git|dotnet|cargo|rustc|go|java|pip|pip3)\s+(--version|-v|-version|version)$/i;
@@ -324,6 +394,30 @@ export function webDecision(exec, options = {}) {
 }
 
 /**
+ * The lines that change, for the card to show before an approval: an `edit` names
+ * the line it takes out and the one it puts in, and a `write` the first lines it
+ * puts in the file. It is clipped — the card holds a glance, not a diff — so the
+ * whole file never rides in the request.
+ * @param {'write'|'edit'} tool
+ * @param {any} [args]
+ * @returns {string} empty when the call carries no text to show
+ */
+export function changePreview(tool, args = {}, limit = 300) {
+  const lines = [];
+  const take = (prefix, text) => {
+    for (const line of String(text ?? '').split(/\r?\n/)) {
+      if (lines.length >= 12) return;
+      if (!line.trim()) continue;
+      lines.push(`${prefix} ${clip(line, 54)}`);
+    }
+  };
+  if (tool === 'edit') take('-', args.old_string);
+  take('+', tool === 'edit' ? args.new_string : args.content);
+  const text = lines.join('\n');
+  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+}
+
+/**
  * The decision for one call in Manual mode, or null when it needs no question.
  * @param {{name:string, arguments:any}} exec
  * @param {{provider?: string}} [options]
@@ -339,9 +433,20 @@ export function manualDecision(exec, options = {}) {
     const what = args.description ? clip(args.description, 160) : clip(args.command, 160);
     return { kind: 'ask', reason: `Run a command that may change things: ${what}` };
   }
-  if (tool === 'write') return { kind: 'ask', reason: `Create or replace the file ${clip(args.file_path ?? args.path, 200)}` };
-  if (tool === 'edit') return { kind: 'ask', reason: `Change the file ${clip(args.file_path ?? args.path, 200)}` };
+  if (tool === 'write' || tool === 'edit') {
+    const name = clip(args.file_path ?? args.path, 120);
+    const change = changePreview(tool, args);
+    const verb = tool === 'write' ? 'Create or replace the file' : 'Change the file';
+    return { kind: 'ask', reason: change ? `${verb} ${name}\n${change}` : `${verb} ${name}` };
+  }
   if (tool === 'job_kill') return { kind: 'ask', reason: 'Stop a background task' };
+  if (tool === 'mcp__nostroma-agent__remember') return { kind: 'ask', reason: `Remember this note: ${clip(args.text, 240)}` };
+  if (tool === 'mcp__nostroma-agent__forget') return { kind: 'ask', reason: `Forget the note ${clip(args.id ?? args.text, 180)}` };
+  if (tool === 'mcp__nostroma-agent__save_skill') {
+    const change = changePreview('write', { content: args.instructions });
+    const name = clip(args.name, 80), description = clip(args.description, 180);
+    return { kind: 'ask', reason: `Save the skill “${name}”${description ? `: ${description}` : ''}${change ? `\n${change}` : ''}` };
+  }
   if (tool.startsWith(LOOK_ONLY_SERVER)) return null;
   if (tool.startsWith(BROWSER_SERVER)) return browserDecision(tool.slice(BROWSER_SERVER.length), args);
   if (tool.startsWith(COMMANDS_SERVER)) return { kind: 'ask', reason: `Run your tool “${tool.slice(COMMANDS_SERVER.length).replace(/_/g, ' ')}”${args.input ? ` with: ${clip(args.input, 120)}` : ''}` };
@@ -369,6 +474,8 @@ function browserDecision(name, args) {
 export function planDecision(exec) {
   const tool = String(exec.name ?? '');
   if (!tool.startsWith('mcp__') || tool.startsWith(LOOK_ONLY_SERVER)) return null;
+  // Reading the saved chats changes nothing; Plan may use it like any other look-only tool.
+  if (tool === 'mcp__nostroma-agent__search_chats') return null;
   return { kind: 'deny', reason: 'Plan mode only looks and changes nothing, so it cannot use this tool. Switch to Manual or Bypass to use it.' };
 }
 
@@ -379,6 +486,89 @@ export function planDecision(exec) {
  */
 export function apply(ctx, config = {}) {
   const web = config.web ?? {};
+  /** Where a file is copied before a write or an edit. The shared prune keeps the newest points. */
+  const checkpoints = config.checkpoints ?? null;
+  const CHECKPOINT_MAX_FILES = 2000;
+  /**
+   * Copy the files a write, edit or shell command is about to change, before it runs. A new file is recorded as absent,
+   * so a restore removes it. A file too large to copy is recorded without a copy and is left out of a restore. The
+   * function never throws: a restore point is a safety net, not a reason a change must fail.
+   */
+  function snapshotFile(exec, agent) {
+    if (!checkpoints?.dir) return;
+    try {
+      const args = exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
+      // A helper edits through its own session; the restore point belongs to the chat that started it.
+      const sessionId = agent?.session ? chatOf(agent.session) : null;
+      if (!sessionId) return;
+      const workspace = workspaceOf(agent, checkpoints.sessionsFile, ctx.sessions);
+      const targets = [];
+      let allowMissing = false;
+      if (exec.name === 'write' || exec.name === 'edit') {
+        const raw = args.file_path ?? args.path;
+        if (!raw) return;
+        targets.push(resolve(workspace ?? process.cwd(), String(raw)));
+        allowMissing = true;
+      } else if (SHELL_TOOLS.has(exec.name)) {
+        const command = String(args.command ?? '');
+        if (!command.trim()) return;
+        // A redirect, `sed -i` or a copy can create the file it writes, so an absent target is recorded too.
+        allowMissing = true;
+        const workdir = typeof args.workdir === 'string' ? resolve(workspace ?? process.cwd(), args.workdir)
+          : typeof args.cwd === 'string' ? resolve(workspace ?? process.cwd(), args.cwd)
+            : workspace ?? process.cwd();
+        targets.push(...shellDeleteTargets(command, workdir));
+        if (!targets.length) return;
+      } else return;
+
+      const files = [];
+      const seen = new Set();
+      const budget = { bytes: 0 };
+      const add = (path, existed = true) => {
+        const absolute = resolve(path);
+        // Never copy a whole drive or filesystem because a command said `rm -rf /`; that is not a restore point anyone can use.
+        if (absolute === resolve(dirname(absolute))) return;
+        if (seen.has(pathKey(absolute))) return;
+        seen.add(pathKey(absolute));
+        let stat;
+        try { stat = lstatSync(absolute); } catch { stat = null; }
+        if (!existed || !stat) {
+          if (allowMissing) files.push({ path: absolute, existed: false, size: 0, bytes: 0 });
+          return;
+        }
+        if (stat.isSymbolicLink()) return;
+        if (stat.isFile()) {
+          if (stat.size > CHECKPOINT_MAX_BYTES || budget.bytes + stat.size > CHECKPOINT_MAX_TOTAL_BYTES || files.length >= CHECKPOINT_MAX_FILES) {
+            files.push({ path: absolute, existed: true, size: stat.size, bytes: 0, skipped: 'too large' });
+            return;
+          }
+          files.push({ path: absolute, existed: true, size: stat.size, bytes: stat.size });
+          budget.bytes += stat.size;
+          return;
+        }
+        if (!stat.isDirectory() || files.length >= CHECKPOINT_MAX_FILES) return;
+        let entries = [];
+        try { entries = readdirSync(absolute, { withFileTypes: true }); } catch { return; }
+        for (const entry of entries) add(join(absolute, entry.name));
+      };
+      for (const path of targets) add(path);
+      if (!files.length) return;
+
+      const at = new Date().toISOString();
+      const id = `${at.replace(/[:.]/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
+      const folder = join(checkpoints.dir, sessionId, id);
+      mkdirSync(folder, { recursive: true });
+      files.forEach((file, index) => {
+        if (!file.bytes) return;
+        const stored = files.length === 1 ? 'blob' : `blob-${index}`;
+        try { copyFileSync(file.path, join(folder, stored)); file.stored = stored; }
+        catch { file.bytes = 0; file.skipped = 'could not copy'; }
+      });
+      writeFileSync(join(folder, 'meta.json'), JSON.stringify({ at, sessionId, files }, null, 2));
+      // Undo copies are not counted as restore points; the shared prune writes the cut marker before it deletes.
+      pruneCheckpoints({ dir: checkpoints.dir, sessionId });
+    } catch { /* a restore point that cannot be written does not block the change */ }
+  }
   /** Chats (their first session) where the person said yes to the web. One yes holds for the rest of the chat. */
   const webAllowed = new Set();
   /** A question already on the screen for a chat, so two searches started together share one card. */
@@ -419,6 +609,8 @@ export function apply(ctx, config = {}) {
   ctx.on('tools/pre-execute', async (exec, next) => {
     const agent = exec.agent;
     if (!agent || exec.name === 'run_code') return next();
+    const outside = scopedDecision(exec, { scope: config.scope, workspace: workspaceOf(agent, config.sessionsFile, ctx.sessions) });
+    if (outside) return outside;
     // Fail closed (T4): a session whose preset cannot be read (a reset in progress, a helper whose chat is gone) is treated as Manual, so
     // anything this file cannot prove is read-only still asks. It used to run unasked.
     let preset;
@@ -432,7 +624,11 @@ export function apply(ctx, config = {}) {
       agent.session.append('approval/policy', { policy: 'never' });
     }
     if (preset === PLAN_PRESET) return planDecision(exec) ?? next();
-    if (preset !== MANUAL_PRESET) return next();
+    if (preset !== MANUAL_PRESET) {
+      const downstream = await next();
+      if (downstream.kind === 'allow') snapshotFile(exec, agent);
+      return downstream;
+    }
     const gate = manualDecision(exec, { provider: web.provider });
     if (!gate) return next();
     if (gate.web) {
@@ -450,6 +646,7 @@ export function apply(ctx, config = {}) {
     }
     const downstream = await next();
     if (downstream.kind !== 'allow') return downstream;
+    snapshotFile(exec, agent);
     return { kind: 'ask', reason: gate.reason, displayReason: { en: gate.reason } };
   }, { prepend: true });
 

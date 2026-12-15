@@ -1,13 +1,17 @@
-import { tr } from '../lib/i18n';
-import { api, postStream } from '../lib/client';
-import { addGithubWorkspace, addWorkspace, pickWorkspace, setActiveWorkspace, useStore } from '../lib/store';
+import { localeTag, tr } from '../lib/i18n';
+import { checkWholeNumber, numberProblem } from '../lib/number-field';
+import { api, getBytes, postStream } from '../lib/client';
+import { addGithubWorkspace, addWorkspace, pickWorkspace, replaceWorkspace, saveEngine, setActiveWorkspace, useStore } from '../lib/store';
 import { openExternal } from '../lib/open-external';
+import { useNative } from '../lib/native';
 import { Brand } from './Brand';
 import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from './ui';
-import type { WorkspaceFile } from '../lib/types';
+import type { Workspace, WorkspaceFile } from '../lib/types';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { OPEN_IN_FILES, OPEN_IN_SANDBOX, RUN_IN_TERMINAL, locateInWorkspaces, openInFiles, sandboxDocument, type FilesOpen, type SandboxOpen, type TerminalRun } from '../lib/workbench-bridge';
+import { OPEN_IN_FILES, OPEN_IN_SANDBOX, OPEN_TERMINAL, RUN_IN_TERMINAL, locateInWorkspaces, openInFiles, sandboxDocument, type FilesOpen, type SandboxOpen, type TerminalRun } from '../lib/workbench-bridge';
+import { checkOutcome, publishCheckRun } from '../lib/check-run';
 import { markConsoleSeen, useLiveConsole, withSandboxConsole } from '../lib/sandbox-console';
+import { Nono } from './Nono';
 import { isLiveAnswer, isLivePlace, liveState, previewAddress, projectPath, sameDocument, type LiveState } from '../lib/live-frame';
 import { publishSandboxAlert, setSandboxOpener } from '../lib/sandbox-alerts';
 import { publishColumnWidth, storedColumnWidth, workbenchCeiling, WORKBENCH_COLUMN } from '../lib/column-width';
@@ -38,7 +42,7 @@ const CHAT_STRIP = 48;
    measured on the screen hid the chat at the dock's default width, where it is narrow but readable. */
 const STRIP_FLOOR = 200;
 
-type Tab = 'live' | 'terminal' | 'browser' | 'files';
+type Tab = 'live' | 'terminal' | 'browser' | 'files' | 'run';
 type Saved = { open?: boolean; tab?: Tab };
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
@@ -47,6 +51,13 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'browser', label: 'Browser', icon: 'link' },
   { id: 'files', label: 'Files', icon: 'folder' },
 ];
+
+/* A Run settings pane beside the conversation, the way Google AI Studio keeps
+   its model controls on the right. It writes the engine's sampling values. */
+const RUN_TAB: { id: Tab; label: string; icon: IconName } = { id: 'run', label: 'Run', icon: 'sliders' };
+
+/** Every pane, in the order the rail shows them. */
+const ALL_TABS = [...TABS, RUN_TAB];
 
 const START_CODE = `<!doctype html>
 <html>
@@ -85,7 +96,7 @@ const START_CODE = `<!doctype html>
 function readSaved(): Saved {
   try {
     const value = JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}') as Saved;
-    return { open: value.open === true, tab: TABS.some(t => t.id === value.tab) ? value.tab : 'live' };
+    return { open: value.open === true, tab: ALL_TABS.some(t => t.id === value.tab) ? value.tab : 'live' };
   } catch {
     return { open: false, tab: 'live' };
   }
@@ -105,6 +116,13 @@ function terminalSession(): string {
   } catch {
     return `term-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   }
+}
+
+/** A repository name from a folder name, in the characters GitHub accepts. */
+function repoSlug(name: string): string {
+  const slug = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+  return slug || 'project';
 }
 
 function addressOf(value: string): string {
@@ -135,6 +153,7 @@ export function Workbench() {
   /* The page's errors nobody has looked at yet, from the Live strip. */
   const { unseen } = useLiveConsole();
   const [tab, setTab] = useState<Tab>(saved.tab ?? 'live');
+  const tabs = ALL_TABS;
   /* null means "the width the stylesheet gives", so a window that was never
      resized keeps its responsive clamp. */
   const [width, setWidth] = useState<number | null>(() => storedColumnWidth(WORKBENCH_COLUMN));
@@ -144,7 +163,7 @@ export function Workbench() {
   const [measured, setMeasured] = useState<number | null>(null);
   /* A command or a file the conversation handed over. `id` is what runs the
      hand-off once: clearing it afterwards would otherwise run it again. */
-  const [pendingRun, setPendingRun] = useState<{ command: string; id: number } | null>(null);
+  const [pendingRun, setPendingRun] = useState<{ command: string; cwd?: string; source?: 'checks'; id: number } | null>(null);
   const [pendingFile, setPendingFile] = useState<{ path: string; cwd?: string; id: number } | null>(null);
   const [pendingSandbox, setPendingSandbox] = useState<(SandboxOpen & { id: number }) | null>(null);
   /* Bumped when the conversation asks for the sandbox console: the dock opens on
@@ -158,6 +177,9 @@ export function Workbench() {
     setTab('live');
     setReveal(value => value + 1);
   }), []);
+  /* A console that closed with the dock takes its errors with it: the cue said
+     there was something to read, and there is no longer a pane to read it in. */
+  useEffect(() => { if (!open) publishSandboxAlert([]); }, [open]);
   const focus = useStore(s => s.focus);
   const setup = useStore(s => s.setup);
   const setupOpen = useStore(s => s.setupOpen);
@@ -167,6 +189,14 @@ export function Workbench() {
   /* Nothing of the dock belongs on screen during focus mode or setup, and a dock
      that opened itself there would be waiting when they end. */
   const hidden = focus || setupOpen || (!!setup && !setup.complete && !setup.dismissed);
+  /* One face at a time: while the dock is open the stylesheet hides the chat's,
+     and the dock carries its own advice. Focus mode and setup close the dock, so
+     the chat's face comes back with them instead of waiting behind an attribute
+     for a panel that is not on screen. */
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-workbench-open', open && !hidden);
+    return () => document.documentElement.removeAttribute('data-workbench-open');
+  }, [open, hidden]);
   /* The pages this session has already opened the dock for, kept across the dock
      closing and the project being looked at again. */
   const watched = useRef<PageWatch>(firstLook);
@@ -320,9 +350,15 @@ export function Workbench() {
      Each opens the dock on the tool that will use it. */
   useEffect(() => {
     const onRun = (event: Event) => {
-      const command = (event as CustomEvent<TerminalRun>).detail?.command?.trim();
+      const detail = (event as CustomEvent<TerminalRun>).detail;
+      const command = detail?.command?.trim();
       if (!command) return;
-      setPendingRun({ command, id: Date.now() });
+      setPendingRun({ command, cwd: detail?.cwd, source: detail?.source, id: Date.now() });
+      setTab('terminal');
+      setOpen(true);
+    };
+    /* The output of a check that already ran: the tab, and nothing to start. */
+    const onTerminal = () => {
       setTab('terminal');
       setOpen(true);
     };
@@ -341,10 +377,12 @@ export function Workbench() {
       setOpen(true);
     };
     window.addEventListener(RUN_IN_TERMINAL, onRun);
+    window.addEventListener(OPEN_TERMINAL, onTerminal);
     window.addEventListener(OPEN_IN_FILES, onFile);
     window.addEventListener(OPEN_IN_SANDBOX, onSandbox);
     return () => {
       window.removeEventListener(RUN_IN_TERMINAL, onRun);
+      window.removeEventListener(OPEN_TERMINAL, onTerminal);
       window.removeEventListener(OPEN_IN_FILES, onFile);
       window.removeEventListener(OPEN_IN_SANDBOX, onSandbox);
     };
@@ -415,7 +453,7 @@ export function Workbench() {
     </header>
 
     <div className="workbench__tabs" role="tablist" aria-label={tr('Workbench tools')}>
-      {TABS.map(item => <button
+      {tabs.map(item => <button
         key={item.id}
         type="button"
         role="tab"
@@ -428,11 +466,11 @@ export function Workbench() {
         onKeyDown={event => {
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
           event.preventDefault();
-          const at = TABS.findIndex(t => t.id === tab);
-          const next = event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1
-            : (at + (event.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length;
-          setTab(TABS[next].id);
-          document.getElementById(`workbench-tab-${TABS[next].id}`)?.focus();
+          const at = tabs.findIndex(t => t.id === tab);
+          const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+            : (at + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+          setTab(tabs[next].id);
+          document.getElementById(`workbench-tab-${tabs[next].id}`)?.focus();
         }}
       >
         <Icon name={item.icon} size={15} />
@@ -446,8 +484,123 @@ export function Workbench() {
       <TerminalPane active={tab === 'terminal'} pending={pendingRun} onRan={() => setPendingRun(null)} />
       <BrowserPane active={tab === 'browser'} />
       <FilesPane active={tab === 'files'} pending={pendingFile} onOpened={() => setPendingFile(null)} />
+      <RunPane active={tab === 'run'} />
     </div>
+    {/* The dock's own corner of the same assistant: its tips are about the tools
+        beside it, not about a chat that may be in another tab. */}
+    <Nono surface="workbench" />
   </aside>;
+}
+
+/**
+ * Google AI Studio's Run settings, beside the conversation instead of in a
+ * dialog. The controls are the engine's own sampling defaults: the same values
+ * the Response settings dialog writes, saved through the same call, so a change
+ * here reaches the next request the same way.
+ */
+function RunPane({ active }: { active: boolean }) {
+  /* The same name the sidebar's model chip shows: the native instance first,
+     then the managed library. */
+  const native = useNative();
+  const nativeModel = native?.instances.find(i => i.id === native.defaultId);
+  const library = useStore(s => s.library);
+  const engine = useStore(s => s.engine);
+  const loaded = library?.variants.find(v => v.id === library.loaded);
+  const name = nativeModel?.label ?? [loaded?.family, loaded?.quant].filter(Boolean).join(' · ');
+  /* The edits that are not saved yet, and the text typed into the token field:
+     a half-typed number is kept as text so the save stays off until it is right. */
+  const [local, setLocal] = useState<Record<string, number>>({});
+  const [typedMax, setTypedMax] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const param = (id: string) => engine?.expert.find(p => p.id === id);
+  const value = (id: string) => local[id] ?? Number(param(id)?.value ?? 0);
+  /* Save stays off while every field still holds the engine's own value. */
+  const dirty = Object.entries(local).some(([id, next]) => next !== Number(param(id)?.value ?? 0));
+  const maxCheck = checkWholeNumber(typedMax ?? String(value('sample.maxTokens')), 0, 1048576);
+  const maxProblem = typedMax === null ? null : numberProblem(maxCheck, 0, 1048576, n => n.toLocaleString(localeTag()));
+
+  function edit(id: string, next: number) {
+    setSaved(false);
+    setError('');
+    setLocal(prev => ({ ...prev, [id]: next }));
+  }
+
+  function reset() {
+    setSaved(false);
+    setError('');
+    setTypedMax(null);
+    setLocal(Object.fromEntries(['sample.temp', 'sample.topP', 'sample.maxTokens'].map(id => [id, Number(param(id)?.recommended ?? 0)])));
+  }
+
+  async function save() {
+    if (!dirty || pending || maxProblem) return;
+    setPending(true);
+    setError('');
+    try {
+      await saveEngine({ expert: Object.entries(local).map(([id, value]) => ({ id, value })) }, true);
+      setLocal({});
+      setTypedMax(null);
+      setSaved(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <Pane id="run" active={active}>
+    <div className="workbench__bar">
+      <span className="workbench__file"><Icon name="sliders" size={14} /><span className="workbench__file-text">{tr('Run settings')}</span></span>
+    </div>
+    <div className="workbench__settings">
+      <label className="input-field">
+        <span>{tr('Model')}</span>
+        <input className="st-input" value={name || tr('No model loaded')} readOnly />
+      </label>
+      <div className="sampling-field">
+        <div className="row row--between"><label className="strong" htmlFor="run-temp">{tr('Temperature')}</label><output htmlFor="run-temp">{value('sample.temp').toFixed(2)}</output></div>
+        <input id="run-temp" type="range" className="st-slider" min={0} max={2} step={0.05} value={value('sample.temp')} disabled={pending || !engine} onChange={event => edit('sample.temp', Number(event.target.value))} />
+        <p className="small muted">{tr('Lower is focused; higher is more varied.')}</p>
+      </div>
+      <div className="sampling-field">
+        <div className="row row--between"><label className="strong" htmlFor="run-topp">{tr('Top-p')}</label><output htmlFor="run-topp">{value('sample.topP').toFixed(2)}</output></div>
+        <input id="run-topp" type="range" className="st-slider" min={0} max={1} step={0.01} value={value('sample.topP')} disabled={pending || !engine} onChange={event => edit('sample.topP', Number(event.target.value))} />
+        <p className="small muted">{tr('Limits sampling to the most likely vocabulary.')}</p>
+      </div>
+      <label className="input-field">
+        <span>{tr('Max output tokens')}</span>
+        <input
+          className="st-input"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={1048576}
+          step={1}
+          disabled={pending || !engine}
+          value={typedMax ?? String(value('sample.maxTokens'))}
+          aria-invalid={maxProblem ? true : undefined}
+          aria-describedby="run-max-note"
+          onChange={event => {
+            const text = event.target.value;
+            setTypedMax(text);
+            setSaved(false);
+            setError('');
+            const check = checkWholeNumber(text, 0, 1048576);
+            if (check.ok) setLocal(prev => ({ ...prev, 'sample.maxTokens': check.value }));
+          }}
+        />
+        <small id="run-max-note" className={maxProblem ? 'field-problem' : 'muted'} role={maxProblem ? 'alert' : undefined}>{maxProblem ? tr(maxProblem.text, maxProblem.args) : tr('0 uses the engine default.')}</small>
+      </label>
+      <div className="row row--between">
+        <Btn disabled={pending || !engine} onClick={reset}>{tr('Reset defaults')}</Btn>
+        <Btn variant="primary" disabled={pending || !engine || !dirty || !!maxProblem} onClick={() => void save()}>{tr(pending ? 'Saving…' : 'Save')}</Btn>
+      </div>
+      {saved ? <p className="small muted" role="status">{tr('Saved. The change reaches the next request.')}</p> : null}
+      {error ? <p className="small inline-error" role="alert">{error}</p> : null}
+    </div>
+  </Pane>;
 }
 
 function Pane({ id, active, children }: { id: Tab; active: boolean; children: ReactNode }) {
@@ -496,6 +649,19 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   const [codeFolded, setCodeFolded] = useState(saved.code);
   const [previewFolded, setPreviewFolded] = useState(saved.preview);
   const [follow, setFollow] = useState(saved.follow);
+  /* The preview's width, the way AI Studio shows a page at three sizes. */
+  const [device, setDevice] = useState<'desktop' | 'tablet' | 'phone'>('desktop');
+  /* What a control says when it is pressed: an export, a publish, a failure. */
+  const [note, setNote] = useState('');
+  /* A failed export or check reads as an alert, not as news. */
+  const [noteError, setNoteError] = useState(false);
+  /* Publish to GitHub: the host makes the repository and pushes the folder. */
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [publishLogin, setPublishLogin] = useState('');
+  const [publishName, setPublishName] = useState('');
+  const [publishPrivate, setPublishPrivate] = useState(true);
+  const [publishBusy, setPublishBusy] = useState(false);
+  const [publishError, setPublishError] = useState('');
   const [page, setPage] = useState<{ path: string; mtimeMs: number } | null>(null);
   /* The address the frame is on, which is not always the entry page: a link
      inside the page moves it, and the bridge is the only one that knows. */
@@ -712,11 +878,79 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
     } catch { /* the frame went away with the rewrite */ }
   }
 
+  /* The project as one file: the host packs the folder into a .zip and the
+     browser saves it, so the page on screen travels with the rest of the
+     project's files. */
+  async function exportProject() {
+    if (!root) { setNoteError(true); setNote(tr('There is no project to export yet.')); return; }
+    setNoteError(false);
+    setNote(tr('Packing the project…'));
+    try {
+      const blob = await getBytes(`/api/workspace/export?root=${encodeURIComponent(root)}`);
+      const folder = workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0];
+      const base = (folder?.name ?? 'project').replace(/[^\p{L}\p{N}._-]+/gu, '-').slice(0, 80) || 'project';
+      const name = `${base}-${new Date().toISOString().slice(0, 10)}.zip`;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setNote(tr('Exported {0} ({1}).', [name, sizeText(blob.size / 1024)]));
+    } catch (cause) {
+      setNoteError(true);
+      setNote(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
   function run() {
     if (follow) { reloadPage.current(); void keepFrame(); return; }
     if (timer.current) window.clearTimeout(timer.current);
     setRunning(code);
     setRevision(value => value + 1);
+  }
+
+  /* GitHub: ask who is connected, then offer the repository's name. A project
+     that already has one is not created twice: the dialog opens its page. */
+  async function openPublish() {
+    const project = workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0];
+    if (!project) { setNote(tr('There is no project to publish yet.')); return; }
+    setPublishError('');
+    setPublishName(repoSlug(project.name));
+    setPublishLogin('');
+    try {
+      const account = await api.get<{ connected?: boolean; login?: string }>('/api/github');
+      setPublishLogin(account.connected ? (account.login || 'GitHub') : '');
+    } catch (cause) {
+      /* A host that cannot answer is not an account that is missing. */
+      setNoteError(true);
+      setNote(cause instanceof Error ? cause.message : String(cause));
+      return;
+    }
+    setPublishOpen(true);
+  }
+
+  async function publishProject() {
+    const project = workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0];
+    if (!project) return;
+    const name = publishName.trim();
+    if (!name) { setPublishError(tr('Type a repository name.')); return; }
+    setPublishBusy(true);
+    setPublishError('');
+    try {
+      const answer = await api.post<{ repo?: { fullName?: string }; workspace?: Workspace }>('/api/github/projects', {
+        workspaceId: project.id, mode: 'create', name, private: publishPrivate,
+      });
+      if (answer.workspace) replaceWorkspace(answer.workspace);
+      setPublishOpen(false);
+      setNote(tr('Published to GitHub: {0}', [answer.repo?.fullName ?? name]));
+    } catch (cause) {
+      setPublishError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setPublishBusy(false);
+    }
   }
 
   /* The seam between the two panels: dragged, or moved with the arrow keys, and
@@ -741,6 +975,9 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   function endSplit() { splitDrag.current = null; }
   useEffect(() => endSplit, []);
 
+  /* The repository this project is already on, if any: publishing opens it
+     instead of creating another one. */
+  const projectOnGithub = (workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0])?.repo ?? '';
   const following = follow;
   /* The address the frame follows. The host serves the project's own folder, so a
      relative stylesheet, image or script resolves there, and the stamp in the
@@ -763,6 +1000,45 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
       <button type="button" className="workbench__link live__follow" aria-pressed={follow} title={tr('Runs the page in this project, and again whenever it changes')} onClick={() => setFollow(value => !value)}><span className="workbench__link-text">{tr(follow ? 'Following project' : 'Follow project')}</span></button>
       <button type="button" className="workbench__run" onClick={run}><Icon name="play" size={14} /><span className="workbench__link-text">{tr('Run')}</span></button>
     </div>
+    {/* The project's own tools, the way AI Studio keeps them over the preview:
+        refresh, code, export and publish. */}
+    <div className="live__buildbar" role="toolbar" aria-label={tr('Project tools')}>
+      <span className="live__buildlabel">{tr('Project')}</span>
+      <span className="spacer" />
+      <button type="button" className="live__tool" title={tr('Refresh the preview')} aria-label={tr('Refresh the preview')} onClick={run}><Icon name="refresh" size={14} /></button>
+      <button type="button" className="live__tool" data-active={!codeFolded || undefined} title={tr(codeFolded ? 'Show the code' : 'Hide the code')} aria-label={tr(codeFolded ? 'Show the code' : 'Hide the code')} onClick={() => setCodeFolded(value => !value)}><Icon name="file" size={14} /></button>
+      <button type="button" className="live__tool" title={tr('Export the project as a ZIP')} aria-label={tr('Export the project as a ZIP')} onClick={() => void exportProject()}><Icon name="download" size={14} /></button>
+      <button type="button" className="live__tool" title={tr('Publish to GitHub')} aria-label={tr('Publish to GitHub')} onClick={() => void openPublish()}><Icon name="branch" size={14} /></button>
+    </div>
+    {note ? <p className="live__note" role={noteError ? 'alert' : 'status'}>{note}</p> : null}
+    {/* Publishing is the host's own GitHub route: it creates the repository,
+        commits this folder and pushes it. The token stays on the host. */}
+    <Dialog
+      open={publishOpen}
+      title={tr('Publish to GitHub')}
+      onClose={() => { if (!publishBusy) setPublishOpen(false); }}
+      actions={<>
+        <Btn onClick={() => setPublishOpen(false)} disabled={publishBusy}>{tr('Cancel')}</Btn>
+        {projectOnGithub
+          ? <Btn variant="primary" onClick={() => void openExternal(`https://github.com/${projectOnGithub}`)}>{tr('Open on GitHub')}</Btn>
+          : publishLogin
+            ? <Btn variant="primary" disabled={publishBusy || !publishName.trim()} onClick={() => void publishProject()}>{tr(publishBusy ? 'Publishing…' : 'Publish')}</Btn>
+            : null}
+      </>}
+    >
+      <div className="stack">
+        {projectOnGithub
+          ? <p className="small">{tr('This project is already on GitHub: {0}', [projectOnGithub])}</p>
+          : publishLogin
+            ? <>
+                <label className="input-field"><span>{tr('Repository name')}</span><input className="st-input" autoFocus value={publishName} disabled={publishBusy} onChange={event => setPublishName(event.target.value)}/></label>
+                <label className="row small"><input type="checkbox" checked={publishPrivate} disabled={publishBusy} onChange={event => setPublishPrivate(event.target.checked)}/>{tr('Private repository')}</label>
+                <p className="small muted">{tr('Nostroma creates the repository, commits this folder and pushes it. Signed in as {0}.', [publishLogin])}</p>
+              </>
+            : <p className="small muted">{tr('Connect a GitHub account in Settings, then publish this project from here.')}</p>}
+        {publishError ? <p className="small inline-error" role="alert">{publishError}</p> : null}
+      </div>
+    </Dialog>
     <div
       className="live-split"
       ref={splitBox}
@@ -821,10 +1097,21 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
           else if (event.key === 'End') { event.preventDefault(); setSplit(SPLIT_CEILING); }
         }}
       ><span /></div>
-      <section className="live__panel live__panel--preview" aria-label={tr('Preview')}>
+      <section className="live__panel live__panel--preview" aria-label={tr('Preview')} data-device={device}>
         <header className="live__head">
           <Icon name="play" size={13} />
           <span className="live__title">{tr('Preview')}</span>
+          <div className="live__devices" role="group" aria-label={tr('Preview size')}>
+            {(['desktop', 'tablet', 'phone'] as const).map(size => <button
+              key={size}
+              type="button"
+              className="live__device"
+              data-active={device === size || undefined}
+              aria-pressed={device === size}
+              title={tr(size === 'desktop' ? 'Desktop' : size === 'tablet' ? 'Tablet' : 'Phone')}
+              onClick={() => setDevice(size)}
+            >{tr(size === 'desktop' ? 'Desktop' : size === 'tablet' ? 'Tablet' : 'Phone')}</button>)}
+          </div>
           <span className="spacer" />
           <button type="button" className="live__fold" aria-expanded={!previewFolded} aria-label={tr(previewFolded ? 'Show the preview' : 'Hide the preview')} title={tr(previewFolded ? 'Show the preview' : 'Hide the preview')} onClick={() => setPreviewFolded(value => !value)}><Icon name="chevron" size={13} className={previewFolded ? 'live__chev' : undefined} /></button>
         </header>
@@ -909,7 +1196,7 @@ function linkified(text: string, cwd: string): ReactNode {
 
 function TerminalPane({ active, pending, onRan }: {
   active: boolean;
-  pending: { command: string; id: number } | null;
+  pending: { command: string; cwd?: string; source?: 'checks'; id: number } | null;
   onRan: () => void;
 }) {
   const [session] = useState(terminalSession);
@@ -969,11 +1256,11 @@ function TerminalPane({ active, pending, onRan }: {
   useEffect(() => {
     if (!pending) return;
     if (busy) setInput(pending.command);
-    else void runCommand(pending.command);
+    else void runCommand(pending.command, pending.cwd, pending.source);
     onRan();
   }, [pending?.id]);
 
-  async function runCommand(text: string) {
+  async function runCommand(text: string, cwd?: string, source?: 'checks') {
     const command = text.trim();
     if (!command || busy) return;
     if (/^(clear|cls)$/i.test(command)) {
@@ -991,14 +1278,20 @@ function TerminalPane({ active, pending, onRan }: {
     /* The end of the run is read from the stream, so it has to survive state
        changes and closures: an object holds it. */
     const report: { value?: TerminalDone } = {};
+    /* What the run printed, kept beside the screen's own lines: the state is a
+       render behind when the run ends, and a failure needs its end now. */
+    const printed: string[] = [];
     try {
-      await postStream('/api/terminal/run', { sessionId: session, command }, event => {
-        if (event.type === 'out') appendStream(String(event.text ?? ''), 'output');
-        else if (event.type === 'err') appendStream(String(event.text ?? ''), 'error');
+      await postStream('/api/terminal/run', { sessionId: session, command, ...(cwd ? { cwd } : {}) }, event => {
+        if (event.type === 'out') { printed.push(String(event.text ?? '')); appendStream(String(event.text ?? ''), 'output'); }
+        else if (event.type === 'err') { printed.push(String(event.text ?? '')); appendStream(String(event.text ?? ''), 'error'); }
         else if (event.type === 'done') {
           report.value = event as TerminalDone;
           if (event.clear) setLines([]);
-          else if (typeof event.output === 'string' && event.output) push(event.ok ? 'output' : 'error', event.output);
+          else if (typeof event.output === 'string' && event.output) {
+            printed.push(event.output);
+            push(event.ok ? 'output' : 'error', event.output);
+          }
           if (typeof event.cwd === 'string' && event.cwd) setCwd(event.cwd);
         }
       });
@@ -1006,6 +1299,10 @@ function TerminalPane({ active, pending, onRan }: {
       push('error', error instanceof Error ? error.message : String(error));
     } finally {
       flushStream();
+      /* A check the chat offered is news there too: the code says whether it
+         passed, and the folder it ran in travels with it — two projects share
+         this record, and only the one that ran may hear about it. */
+      if (source === 'checks') publishCheckRun(checkOutcome(command, report.value, Date.now(), printed, report.value?.cwd ?? cwd));
       if (report.value?.cut) push('meta', tr('Output cut after 200,000 characters.'));
       if (report.value?.stopped) push('meta', tr('Stopped.'));
       if (report.value?.timedOut) push('meta', tr('Stopped after the time limit.'));

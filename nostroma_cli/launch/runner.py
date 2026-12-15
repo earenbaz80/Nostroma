@@ -253,6 +253,14 @@ def desc_matches(desc: dict, s: S.LaunchSettings) -> bool:
     want_kv = s.kv or ("int8" if (s.context or 32768) > 8192 else "fp16")
     if desc.get("kv") not in (None, want_kv) and (s.context or 32768) > 8192:
         return False
+    if s.low_ram == "off" and desc.get("low_ram"):
+        return False                                         # an explicit off is not the installed low-RAM mode
+    if s.low_ram in ("on", "resident", "mmap"):
+        mode = desc.get("low_ram_mode") or ("mmap" if desc.get("low_ram") else None)
+        if not desc.get("low_ram"):
+            return False                                     # an explicit on runs setup, which writes --mmap/--resident-experts
+        if s.low_ram in ("resident", "mmap") and mode != s.low_ram:
+            return False                                     # the two ways on mode uses are not the same
     images = desc.get("images") or "off"
     if s.vision is None:
         return True                                          # no preference yet: the run settles it before it compares
@@ -618,6 +626,7 @@ class Runner:
         self.tune_result: dict | None = None
         self.config_path: Path | None = None
         self._own_checked = False
+        self._local_pack: dict | None = None       # a prepared pack of a shape model found beside --model-path
 
     # ---- small helpers
     def emit(self, stage: str, text: str, pct: float | None = None, level: str = "info", **data: Any) -> None:
@@ -802,6 +811,8 @@ class Runner:
 
     def model_shape(self) -> str | None:
         """The model shape whose own engine runs the chosen model (a feed model of a shape other than Flash-Next's: setup's FAMILIES entry has "shape"), or None."""
+        if isinstance(self._local_pack, dict):
+            return str(self._local_pack.get("shape") or "") or None
         try:
             fam = (getattr(self.catalog.nostroma.setup_module(), "FAMILIES", None) or {}).get(self.s.family) or {}
             shape = fam.get("shape")
@@ -811,6 +822,8 @@ class Runner:
 
     def model_title(self) -> str | None:
         """The chosen model's title ("Q4 Lite Shape"), which the lines about its engine name instead of the geometry's name; None when the table has none."""
+        if isinstance(self._local_pack, dict):
+            return str(self._local_pack.get("title") or "") or None
         try:
             title = ((getattr(self.catalog.nostroma.setup_module(), "FAMILIES", None) or {}).get(self.s.family) or {}).get("title")
             return title if isinstance(title, str) and title else None
@@ -1236,6 +1249,17 @@ class Runner:
     def ensure_model(self) -> Path:
         s, cat = self.s, self.catalog
         self.check_own_files()
+        if self._local_pack is None and s.family and s.model:
+            finder = getattr(cat, "local_pack_for", None)
+            found = finder(s.family, s.model, [s.data_dir] if s.data_dir else ()) if callable(finder) else None
+            if isinstance(found, dict):
+                self._local_pack = found
+                if s.context is None:
+                    s.context = 32768                     # a prepared pack carries no context; this is its safe start
+        if isinstance(self._local_pack, dict):
+            adopted = self.adopt_prepared_files("", chosen=True)
+            if adopted is not None:
+                return adopted
         self.resolved_vision()
         if not (s.family and s.model):
             raise LaunchError("No model was chosen.", "Choose a model, or use --model NAME (nostroma launch --help lists them).", 2)
@@ -1435,24 +1459,28 @@ class Runner:
 
     def adopt_prepared_files(self, setup_error: str, chosen: bool = False) -> Path | None:
         """The installer cannot set this graphics card up (Intel Arc, for one): if the model's files and prepared pack are already on disk,
-        write the run config here (nostroma_cli/launch/adopt.py); else say what is missing."""
+        write the run config here (nostroma_cli/launch/adopt.py); else say what is missing.
+
+        The same path serves a Qwen4 pack of its own shape that this launch found (`_local_pack`): its geometry names
+        the engine component and its profile and tokenizer are used where they are."""
         from nostroma_cli.launch import adopt
         from nostroma_control import engine_component
         s, cat = self.s, self.catalog
-        if not chosen and not adopt.setup_cannot_handle_this_card(setup_error):
+        local = self._local_pack
+        if local is None and not chosen and not adopt.setup_cannot_handle_this_card(setup_error):
             return None
         _models, families, _ctx, _src = cat.tables()
         fam = families.get(s.family or "", {})
         tag = cat.tag_of(s.family, s.model)
         data_dir = Path(s.data_dir) if s.data_dir else cat.data_dir()
-        model_dir = Path(s.model_path) if s.model_path else data_dir / "models" / (fam.get("tag", "") + s.model)
+        model_dir = Path(local["model_dir"]) if local else (Path(s.model_path) if s.model_path else data_dir / "models" / (fam.get("tag", "") + s.model))
         if model_dir.is_file():
             model_dir = model_dir.parent
         try:
             backend = engine_component.detect_backend()[0]
         except Exception:                                    # noqa: BLE001
             backend = None
-        pack_dir = data_dir / "packs" / tag.lower()
+        pack_dir = Path(local["pack"]) if local else data_dir / "packs" / tag.lower()
         files = adopt.model_files(model_dir, s.family or "", fam) if fam.get("feed") else adopt.find_shards(model_dir)   # a feed model can be one GGUF
         if backend == "sycl" and files and not (pack_dir / "experts.bin").exists() and not (
                 (pack_dir / "index.txt").exists() and (pack_dir / "tokenizer" / "vocab.json").exists()):
@@ -1460,8 +1488,13 @@ class Runner:
         cfg, problems = adopt.plan(family=s.family, model=s.model, model_dir=model_dir, data_dir=data_dir, src=cat.src,
                                    context=s.context or 32768, kv=s.kv, model_name=f"{fam.get('name', s.family)}-{s.model.lower()}", family_def=fam,
                                    log=cat.root / f"nostroma-{tag}.log", backend=backend,
-                                   vram_gb=float(cat.computer().main_vram_gb or 0), notes=self.notices, pack_name=tag.lower())
+                                   vram_gb=float(cat.computer().main_vram_gb or 0), notes=self.notices, pack_name=tag.lower(),
+                                   pack_dir=pack_dir)
         if cfg is None:
+            if local is not None:
+                raise LaunchError("Nostroma found the prepared pack " + str(pack_dir) + ", but its settings cannot be written: "
+                                  + "; ".join(problems) + ".",
+                                  "Check that the pack has index.txt, tokenizer/ and expert-profile.bin, and that every GGUF shard it names is on disk.", 5)
             if backend == "sycl":
                 raise LaunchError("Nostroma cannot start this model on the Intel Arc card yet: " + "; ".join(problems) + ".",
                                   "Give the folder that holds the model's .gguf files with --model-path (Nostroma prepares them itself). "
@@ -1471,9 +1504,15 @@ class Runner:
                               "Use model files that were prepared on this computer already (folder + pack): for an Intel Arc card the steps are in docs/INTEL_ARC.md (the Terminal carries tools/iq_pack.py for the pack). Or install on a computer with an NVIDIA or AMD card.", 5)
         path = cat.root / f"nostroma-{tag}.json"
         adopt.write(path, cfg)
-        self.notices.append("The downloader built into this Terminal sets up NVIDIA and AMD cards only (Intel Arc cards have a separate installer), so Nostroma wrote the "
-                            f"run settings itself from the prepared model files already on this computer ({path.name}). No model files were downloaded.")
-        self.emit("model", f"Used your prepared model files and wrote the run settings ({path.name}); this card is not one the built-in downloader sets up.", 100, level="warn")
+        if local is not None:
+            text = (f"Used the prepared pack {pack_dir.name} and wrote the run settings ({path.name}): the pack's geometry "
+                    f"{local['shape']} runs on its own engine. No model files were downloaded.")
+            self.notices.append(text)
+            self.emit("model", text, 100)
+        else:
+            self.notices.append("The downloader built into this Terminal sets up NVIDIA and AMD cards only (Intel Arc cards have a separate installer), so Nostroma wrote the "
+                                f"run settings itself from the prepared model files already on this computer ({path.name}). No model files were downloaded.")
+            self.emit("model", f"Used your prepared model files and wrote the run settings ({path.name}); this card is not one the built-in downloader sets up.", 100, level="warn")
         return path
 
     def check_own_files(self) -> None:
@@ -1489,13 +1528,32 @@ class Runner:
         takes the files of that model out of the folder by name, as it always did (0.1.45), and says what is wrong when it cannot."""
         from nostroma_control import models
         s = self.s
+        given = bool(s.family and s.model)
+        if not given:
+            # A prepared pack of a model shape (Qwen4 q4_lite, for one): its geometry and its own profile/tokenizer
+            # are enough to write the run settings, so --model-path may name the pack or the folder of its shards.
+            try:
+                from nostroma_control import local_pack
+                roots = [s.data_dir, self.catalog.data_dir()]
+                found = local_pack.detect(s.model_path, roots)
+                if isinstance(found, dict):
+                    self._local_pack = found
+                    family, model = local_pack.register(self.catalog, found)
+                    s.family, s.model = family, model
+                    s.model_path = str(found["model_dir"])
+                    if s.context is None:
+                        s.context = 32768                    # the pack carries no context; this is a safe start, and --context changes it
+                    self.emit("model", f"Found the prepared pack {Path(found['pack']).name} for {found['shape']}; "
+                                        f"it runs on the engine of that model shape.", None)
+                    return
+            except Exception:                                # noqa: BLE001 - no pack is not a reason to refuse the files
+                pass
         problem = models.own_path_problem(s.model_path)
         if problem:                                          # before the engine or setup are touched, with the path as typed
             raise LaunchError(problem[0], problem[1], 2)
         from nostroma_control import retired
         if retired.folder_reason(models.absolute(s.model_path)):   # DeepSeek files: named, never used (nostroma_control/retired.py)
             raise LaunchError(retired.own_files(models.absolute(s.model_path)), "", 2)
-        given = bool(s.family and s.model)
         try:
             plan = models.plan_import(models.absolute(s.model_path))
         except Exception as e:                               # noqa: BLE001

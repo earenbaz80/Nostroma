@@ -732,9 +732,9 @@ class Arc(Fetch):
         self.assertTrue(drafting.tuned_pack("selq4").selector_q4 and not drafting.tuned_pack("bf16sel").selector_q4)
 
     def test_the_real_pins(self):
-        with mock.patch.multiple(drafting, TUNED_BF16_BYTES=522458112, TUNED_BF16_SHA256="34ca17fee701ff088b6069acc35a26661d237953f5d114be0a3f7dae3ec5cda9"):
+        with mock.patch.multiple(drafting, TUNED_BF16_BYTES=522458112, TUNED_BF16_SHA256="4a187d5b37a2d606b4ccbe74c1938389704a5ac7805918ae8f5859dffb4afb56"):
             pin = drafting.tuned_pack("bf16sel")
-            self.assertEqual((pin.size, pin.sha256, pin.gb), (522458112, "34ca17fee701ff088b6069acc35a26661d237953f5d114be0a3f7dae3ec5cda9", 0.52))
+            self.assertEqual((pin.size, pin.sha256, pin.gb), (522458112, "4a187d5b37a2d606b4ccbe74c1938389704a5ac7805918ae8f5859dffb4afb56", 0.52))
             self.assertEqual(pin.size, drafting.PACK_BYTES, "the same format and size as the stock Q4_0 pack (bf16 selector)")
             self.assertNotEqual(pin.sha256, drafting.PACK_SHA256, "other weights: not the stock pack")
             self.assertNotEqual(pin.sha256, drafting.tuned_pack("selq4").sha256)
@@ -930,7 +930,7 @@ class Pins(unittest.TestCase):
     def test_the_pinned_numbers_are_the_final_pack(self):
         self.assertEqual(drafting.TUNED_BYTES, 339694592)
         self.assertEqual(drafting.TUNED_BYTES, drafting.CONVERTED_BYTES, "the same format and size as the stock Q4_0-selector pack")
-        self.assertEqual(drafting.TUNED_SHA256, "4df2e5ab2b47c064afbe662e16e4f06569877125c2d0e2123a4ac755266c664c")
+        self.assertEqual(drafting.TUNED_SHA256, "0c0d563b23172bc12b2a6cde1d9432cdc077bafe9a4a8b34096cc2707283f0e5")
         self.assertNotEqual(drafting.TUNED_SHA256, drafting.CONVERTED_SHA256)
         self.assertNotEqual(drafting.TUNED_NAME, drafting.CONVERTED_NAME)
 

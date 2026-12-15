@@ -33,6 +33,45 @@ class CapabilityTable(unittest.TestCase):
         problems = ct.validate(cap, self.release)
         self.assertTrue(any("no package for it" in p for p in problems), problems)
 
+    def test_the_model_memory_tables_are_what_the_generator_writes(self):
+        for p in ct.MEM_PAGES:
+            text = ct.read(p)
+            self.assertTrue(ct.MEM_MARK_RE.search(text), p)
+            self.assertEqual(ct.render_memory(self.cap, text), text, p)
+
+    def test_a_crlf_page_keeps_its_own_line_endings(self):
+        for p in ct.MEM_PAGES:
+            crlf = ct.read(p).replace("\r\n", "\n").replace("\n", "\r\n")
+            self.assertEqual(ct.render_memory(self.cap, crlf), crlf, p)
+
+    def test_a_size_without_a_speed_is_reported(self):
+        cap = copy.deepcopy(self.cap)
+        cap["memory"]["families"]["qwen38"]["sizes"][0].pop("speed")
+        problems = ct.validate(cap, self.release)
+        self.assertTrue(any("needs a speed and a quality word" in p for p in problems), problems)
+
+    def test_the_card_table_lists_what_fits_from_the_published_numbers(self):
+        text = ct.fit_table(self.cap)
+        self.assertIn("### With 32 GB of system memory", text)
+        self.assertIn("| 8 GB | none | UD-Q4_K_XL |", text)
+        self.assertIn("| 16 GB | Q2_0 | UD-Q4_K_XL, UD-Q6_K_XL |", text)
+        self.assertIn("| 24 GB | Q2_0, IQ2_XS | all |", text)
+        self.assertIn("Source: [MODELS.md](MODELS.md#pick-by-memory).", text)
+
+    def test_a_changed_model_size_changes_the_card_table(self):
+        before = ct.page(self.cap, self.release)
+        cap = copy.deepcopy(self.cap)
+        cap["memory"]["families"]["qwen38"]["sizes"][0]["memory_gb"] = 70
+        after = ct.page(cap, self.release)
+        self.assertNotEqual(before, after)
+        self.assertNotIn("| 24 GB | Q2_0, IQ2_XS | all |", after)
+
+    def test_a_missing_memory_family_is_reported(self):
+        cap = copy.deepcopy(self.cap)
+        del cap["memory"]["families"]["qwen36"]
+        problems = ct.validate(cap, self.release)
+        self.assertTrue(any("no sizes for qwen36" in p for p in problems), problems)
+
     def test_qwen36_packages_are_the_cuda_and_hip_engines_only(self):
         fam = {f["id"]: f for f in self.cap["families"]}["qwen36"]
         pk = ct.packages(self.release, fam)

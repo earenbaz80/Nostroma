@@ -63,10 +63,13 @@ In this order, each refusal names the cause; none of them starts anything and no
 
 If a package fails (5) or (4) and no other package fits this PC, the start ends with `EngineIntegrityError`
 (exit code 5): "The engine package failed its integrity check, so it was not started: 0.1.50 linux-x86_64-cuda:
-libcudart.so.13 does not match its recorded SHA-256. Repair or reinstall the engine component with Update engine in the app's
-Settings or `nostroma update` in the Terminal". A package
-for another GPU or an older driver is `EngineMissing` with its reason. A tampered newer package never falls back silently
-to nothing: a good older package is used and the tampered one is listed under `problems` in `nostroma components engine`.
+libcublas.so.13 does not match its recorded SHA-256. Repair or reinstall the engine component with Update engine in the
+app's Settings or `nostroma update` in the Terminal". The file it names is one every package carries, and
+`libcudart` is not a file the default package carries: the default Linux engine links cudart statically and ships
+no `libcudart`, and only the `NOSTROMA_CUDA_RUNTIME_SHARED=1` build carries it. A package for another GPU or an
+older driver is
+`EngineMissing` with its reason. A tampered newer package never falls back silently to nothing: a good older package is
+used and the tampered one is listed under `problems` in `nostroma components engine`.
 
 ## Signature
 
@@ -117,34 +120,35 @@ the SYCL packages, and (0.2.7.1) Linux ARM64 `cuda13` for the NVIDIA DGX Spark.
 
 | Package | Built on | Contents | Notes |
 |---|---|---|---|
-| `windows-x86_64` cuda, variant `cuda13` | the owner PC, the same cmake line as the release zips (CUDA 13.0, `75;86;89;120` real + `120` PTX, `NOSTROMA_PORTABLE=ON`) | `nostroma.exe`, `nostroma_kq.dll`, `nostroma-vision.exe` (built for this variant's archs by `packaging/build_vision_windows.bat cuda13 <stage>`, which writes `vision_archs` into BUILD.json), `BUILD.json` | `min_driver` nvidia 580.65 |
-| `windows-x86_64` cuda, variant `cuda12` | the owner PC (CUDA 12.9, `60;61;70;75;80;86;89` real + `89` PTX, `NOSTROMA_EXPERIMENTAL_SM60=ON`) | the same four files, with its own `nostroma-vision.exe` (`packaging/build_vision_windows.bat cuda12 <stage>`: sm_60 .. sm_89; the CUDA 13 reader has no Pascal code) | experimental, `min_driver` nvidia 575.51; the CUDA 13 build wins when both fit |
-| `windows-x86_64` hip | the owner PC, `tools/hip/build_windows.bat` (ROCm 10.2 nightly wheels) then `tools/hip/package_windows.py` | `nostroma.exe`, `nostroma-device.exe`, the ROCm DLLs and the rocBLAS/hipBLASLt kernels of the zip (`--tree`) | with `NOSTROMA_NO_VISION` unset it also builds the two picture readers (`nostroma-vision.exe` on the CPU, `nostroma-vision-hip.exe` on the GPU) |
-| `linux-x86_64` cuda, variant `cuda13` | a Linux box with the CUDA 13 toolkit, `VARIANT=cuda13 packaging/build_cuda_linux.sh` | `nostroma`, `libnostroma_kq.so`, `nostroma-vision` (built by the same script for the same archs, `BUILD_VISION=0` for a text-only package), `libcudart/libcublas/libcublasLt` (13.x) | the GPU driver's `libcuda` stays the PC's |
-| `linux-x86_64` cuda, variant `cuda12` | a Linux box with CUDA 12.9, `VARIANT=cuda12 packaging/build_cuda_linux.sh` (`60;61;70;75;80;86;89` real + `89` PTX, `NOSTROMA_EXPERIMENTAL_SM60=ON`) | the same files with the 12.x libraries (the reader has sm_60 / 61 / 70 too) | experimental, `min_driver` nvidia 575.51; the Pascal and Volta package; `package_engine.py` refuses a cuda12 package without them |
-| `linux-aarch64` cuda, variant `cuda13` (NVIDIA DGX Spark, GB10, `sm_121` + `compute_121`) | the Spark itself (Ubuntu 24.04, CUDA 13.0; glibc 2.39), `COMMIT=<hex> packaging/build_cuda_linux_aarch64.sh` (runs `spark/build_engine.sh`: `NOSTROMA_PORTABLE=ON`, ggml-cpu `armv8.2-a+dotprod+fp16+i8mm`, RUNPATH `$ORIGIN`) | `nostroma`, `libnostroma_kq.so`, `nostroma-vision`, cuBLAS / cuBLASLt / cudart. Driver 580.65 or newer | built and tested on one DGX Spark only; no other arm64 box has been tried. No HIP, SYCL or CPU engine and no desktop app for arm64 Linux |
-| `linux-x86_64` hip | a box with ROCm (the Python wheels are enough) | `nostroma`, the HIP runtime, hipBLAS/hipBLASLt/rocBLAS, comgr + libLLVM, `rocblas/library` and `hipblaslt/library` for the listed gfx archs; `packaging/build_hip_linux.sh` builds it with both picture readers |
-| `linux-x86_64` hip, variant `rx6000` (RX 6000, gfx1030 / gfx1031) | `VARIANT=rx6000 packaging/build_hip_linux.sh` in the jammy chroot, ROCm 7.13.0a20260515 `gfx103X-all` wheels | the same set as the other HIP packages, with `rocblas/library` for gfx1030 / gfx1031; no `hipblaslt/library` kernels exist for them and no `tuning/` table | built, not tested on a real RX 6000 card (the manifest notes say so). `windows-x86_64` hip, variant `rdna2`: the same archs from `tools/hip/build_windows.bat` with `NOSTROMA_HIP_ARCHS=gfx1030;gfx1031`, packaged with `--variant rdna2`. A PC with an RX 7000 / 9000 card beside an RX 6000 one never takes it (`engine_component.hip_preference`) |
-| `linux-x86_64` hip, gfx1103 (Radeon 780M / Phoenix iGPU) | `packaging/build_hip_gfx1103.sh` on the mini PC (TheRock gfx110X-all SDK) | the same set as the gfx1200/1201 package, with `rocblas/library` and `hipblaslt/library` for gfx1103 (600 MiB) | experimental, unvalidated: the iGPU resets now and then (MES REMOVE_QUEUE); never kill the engine mid-request; run configs set `NOSTROMA_NO_ARENA_THP=1`. `engine_component.resolve` picks a HIP package only when its `archs` list a gfx target the Linux kfd topology reports |
-| `linux-x86_64` sycl, `archs` `intel-arc` | a Linux box with oneAPI DPC++ 2026.1 and `patchelf`, `packaging/build_sycl_linux.sh` (JIT from SPIR-V; ocloc cannot build the Alchemist FP64 kernels ahead of time, so one JIT package serves A-series and B-series) | `nostroma`, libsycl, the Unified Runtime adapters, the oneMKL SYCL libraries, libimf / libsvml / libirng / libintlc (about 650 MiB); every ELF file has RUNPATH `$ORIGIN` (Intel's libraries ship without it), so `env -i ./nostroma --version` runs | the Level Zero loader and compute runtime are the PC's driver; the user must be in the `render` group (`nostroma doctor` warns). No Windows package: `BACKEND_MATRIX` allows sycl on `linux-x86_64` only |
+| `windows-x86_64` cuda, variant `cuda13` | the owner PC, the same cmake line as the release zips (CUDA 13.0, `75;86;89;120` real + `120` PTX, `NOSTROMA_PORTABLE=ON`; a build with `ARCHS=` ships only the listed archs, e.g. `ARCHS=120` for the sm120 test builds) | `nostroma.exe`, `nostroma-vision.exe` (built for this variant's archs by `packaging/build_vision_windows.bat cuda13 <stage>`, which writes `vision_archs` into BUILD.json), `cublas64_13.dll`, `cublasLt64_13.dll`, `BUILD.json` (no `nostroma_kq.dll`: the release passes `-DNOSTROMA_MMQ=OFF`, so the build tree has no such target) | links the CUDA runtime statically (CMake's default; only the `cuda12` track sets `Shared`), so it carries no `cudart64_13.dll` (CUDA 13 on Windows ships no cudart DLL); `min_driver` nvidia 580.65 |
+| `windows-x86_64` cuda, variant `cuda12` | the owner PC (CUDA 12.9, `60;61;70;75;80;86;89` real + `89` PTX, `NOSTROMA_EXPERIMENTAL_SM60=ON`) | the same files plus `cublas64_12.dll` and `cudart64_12.dll` (its own shared runtime), with its own `nostroma-vision.exe` (`packaging/build_vision_windows.bat cuda12 <stage>`: sm_60 .. sm_89; the CUDA 13 reader has no Pascal code) | experimental, `min_driver` nvidia 576.02 (the Linux package keeps 575.51); the CUDA 13 build wins when both fit |
+| `windows-x86_64` hip | the owner PC, `tools/hip/build_windows.bat` (ROCm 10.2 nightly wheels) then `tools/hip/package_windows.py` | `nostroma.exe`, `nostroma-device.exe`, `BUILD.json`, the ROCm DLLs and the rocBLAS/hipBLASLt kernels of the zip (`--tree`) | with `NOSTROMA_NO_VISION` unset it also builds the two picture readers (`nostroma-vision.exe` on the CPU, `nostroma-vision-hip.exe` on the GPU) |
+| `linux-x86_64` cuda, variant `cuda13` | a Linux box with the CUDA 13 toolkit, `VARIANT=cuda13 packaging/build_cuda_linux.sh` (`NOSTROMA_CUDA_RUNTIME_SHARED=1` for the pair's shared build) | `nostroma`, `libnostroma_kq.so`, `nostroma-vision` (built by the same script for the same archs, `BUILD_VISION=0` for a text-only package), `libcublas/libcublasLt` (13.x); the recipe links cudart statically by default (no `libcudart`), and `NOSTROMA_CUDA_RUNTIME_SHARED=1` ships `libcudart.so.13` (the pair's build), `BUILD.json`, `SYSTEM-LIBS.txt` | the GPU driver's `libcuda` stays the PC's |
+| `linux-x86_64` cuda, variant `cuda12` | a Linux box with CUDA 12.9, `VARIANT=cuda12 packaging/build_cuda_linux.sh` (`60;61;70;75;80;86;89` real + `89` PTX, `NOSTROMA_EXPERIMENTAL_SM60=ON`; the pair's build adds `120`: `ARCHS="60;61;70;75;80;86;89;120"`, 5 December build) | the same files with the 12.x libraries (`nostroma-vision`, its picture reader, has sm_60 / 61 / 70 too; the recipe links cudart statically by default, and `NOSTROMA_CUDA_RUNTIME_SHARED=1` ships `libcudart.so.12`, the pair's build), `BUILD.json`, `SYSTEM-LIBS.txt` | experimental, `min_driver` nvidia 575.51; the Pascal and Volta package; `packaging/package_engine.py` refuses a cuda12 package without them |
+| `linux-aarch64` cuda, variant `cuda13` (NVIDIA DGX Spark, GB10, `sm_121` + `compute_121`) | the Spark itself (Ubuntu 24.04, CUDA 13.0; glibc 2.39), `COMMIT=<hex> packaging/build_cuda_linux_aarch64.sh` (runs `spark/build_engine.sh`: `NOSTROMA_PORTABLE=ON`, ggml-cpu `armv8.2-a+dotprod+fp16+i8mm`, RUNPATH `$ORIGIN`) | `nostroma`, `libnostroma_kq.so` (only in a build with MMQ: `NOSTROMA_MMQ`, the script's default), `nostroma-vision`, cuBLAS / cuBLASLt (cudart is static; `spark/build_engine.sh` sets no `CUDA_RUNTIME_LIBRARY`), `BUILD.json`, `SYSTEM-LIBS.txt`. Driver 580.65 or newer | built and tested on one DGX Spark only ([DGX_SPARK_LINUX.md](../docs/DGX_SPARK_LINUX.md) records the machine and its measurements); no other arm64 box has been tried. No HIP, SYCL or CPU engine and no desktop app for arm64 Linux |
+| `linux-x86_64` hip | a box with ROCm (the Python wheels are enough) | `nostroma`, the HIP runtime, hipBLAS/hipBLASLt/rocBLAS, comgr + libLLVM, `rocblas/library` and `hipblaslt/library` for the listed gfx archs, `BUILD.json`, `SYSTEM-LIBS.txt`; `packaging/build_hip_linux.sh` builds it with both picture readers |
+| `linux-x86_64` hip, variant `rx6000` (RX 6000, gfx1030 / gfx1031) | `VARIANT=rx6000 packaging/build_hip_linux.sh` in the jammy chroot, ROCm 7.13.0a20260515 `gfx103X-all` wheels | the same set as the other HIP packages (the engine, the CPU and GPU picture readers), `BUILD.json` and `SYSTEM-LIBS.txt` included, with `rocblas/library` for gfx1030 / gfx1031; no `hipblaslt/library` kernels exist for them and no `tuning/` table | built, not tested on a real RX 6000 card (the manifest notes say so). `windows-x86_64` hip, variant `rdna2`: the same archs from `tools/hip/build_windows.bat` with `NOSTROMA_HIP_ARCHS=gfx1030;gfx1031`, packaged with `--variant rdna2`. A PC with an RX 7000 / 9000 card beside an RX 6000 one never takes it (`engine_component.hip_preference`) |
+| `linux-x86_64` hip, gfx1103 (Radeon 780M / Phoenix iGPU) | `packaging/build_hip_gfx1103.sh` on the mini PC (TheRock gfx110X-all SDK) | `nostroma`, `BUILD.json`, `SYSTEM-LIBS.txt`, the ROCm libraries it loads, `rocblas/library` and `hipblaslt/library` for gfx1103 and its `tuning/` table (size not measured); no picture reader (the script builds only the engine) | experimental, unvalidated: the iGPU resets now and then (MES REMOVE_QUEUE); never kill the engine mid-request; run configs set `NOSTROMA_NO_ARENA_THP=1`. `engine_component.resolve` picks a HIP package only when its `archs` list a gfx target the Linux kfd topology reports |
+| `linux-x86_64` sycl, `archs` `intel-arc` | a Linux box with oneAPI DPC++ 2026.1 and `patchelf`, `packaging/build_sycl_linux.sh` (JIT from SPIR-V; ocloc cannot build the Alchemist FP64 kernels ahead of time, so one JIT package serves A-series and B-series) | `nostroma`, libsycl, the Unified Runtime adapters, the oneMKL SYCL libraries, libimf / libsvml / libirng / libintlc (size not measured), `BUILD.json`, `SYSTEM-LIBS.txt`; no picture reader (`nostroma-vision-sycl` is a separate program, `setup --backend sycl --vision gpu` builds it); every ELF file has RUNPATH `$ORIGIN` (Intel's libraries ship without it), so `env -i ./nostroma --version` runs | the Level Zero loader and compute runtime are the PC's driver; the user must be in the `render` group (`nostroma doctor` warns). No Windows package: `BACKEND_MATRIX` allows sycl on `linux-x86_64` only |
 
 `packaging/collect_libs.py` gathers the Linux libraries (an `ldd` closure with the dlopen'd extras named, kernel data filtered by
-GPU architecture) into the folder `package_engine.py` packages; libraries the distribution provides are listed in
-`SYSTEM-LIBS.txt` inside the package so a missing one can be named on a target PC.
+GPU architecture) into the folder `packaging/package_engine.py` packages; libraries the distribution provides are listed in
+`SYSTEM-LIBS.txt` inside the Linux package so a missing one can be named on a target PC; a Windows package has none,
+because the zip bundles the DLLs it needs and names no system libraries (`collect_libs.py` is the Linux step).
 
 ## hipBLASLt tuning tables in an AMD package
 
 An AMD package records the hipBLASLt it bundles (`hipblaslt_version` in BUILD.json, 1.5.0 is `100500`) and carries the tables of `tools/hip`
 for exactly that version and its `archs` as `tuning/<arch>-hipblaslt-<version>.txt`. They are ordinary files of the manifest (hashed and signed
 with the package). `packaging/stage_tuning.py` does it for the Linux build script, `tools/hip/package_windows.py` for the Windows zip, and
-`package_engine.py` refuses an AMD stage without `hipblaslt_version` or with a table for another version or architecture. The server's start
+`packaging/package_engine.py` refuses an AMD stage without `hipblaslt_version` or with a table for another version or architecture. The server's start
 (`serve/server.py with_component_engine`, rule in `nostroma_control/hipblaslt_tuning.py`) picks the table of the card and sets
 `NOSTROMA_HIPBLASLT_TUNING` for the engine; a version mismatch, an unreadable card or a missing version are one log line and plain hipBLAS.
 `NOSTROMA_HIPBLASLT_TABLE=on|off` (or `"hipblaslt_table"` in the run config) overrides; unset it follows `AUTO_USES_TABLE`, which is off by default, because a table changes the rounding of the prompt's GEMMs (docs/AMD_HIP.md, Tuning table). Tests: `tests/terminal/test_hipblaslt_tuning.py`.
 
 ## The picture reader must match the package
 
-`package_engine.py` (the command line, not the library call) checks the reader before it packages:
+`packaging/package_engine.py` (the command line, not the library call) checks the reader before it packages:
 
 * a CUDA package with `nostroma-vision` needs `vision_archs` in BUILD.json, and every `sm_NN` of the package must be in it. A reader reused from an
   older build fails on cards it was not built for. `--allow-stale-vision` packages it anyway and prints which archs are missing;
@@ -156,9 +160,12 @@ At run time a reader that still cannot start tells why (stderr tail, exit status
 
 ## Picture readers in an AMD package
 
-A HIP package carries two programs for pictures next to `nostroma` (`vision` in its BUILD.json): `nostroma-vision` is the CPU reader, which
-needs nothing of the GPU runtime and starts on every PC, and `nostroma-vision-hip` is the same reader on the card (llama.cpp's HIP
-backend, built for the package's `archs`; BUILD.json `vision_archs`). Pictures are on by default. The reader runs on the CPU for a card under 24 GB and on the card from 24 GB, on every make of card (the rule is
+A HIP package of the feed carries two programs for pictures next to `nostroma` (`vision` in its BUILD.json); the Radeon
+780M package (`packaging/build_hip_gfx1103.sh`) carries neither, so BUILD.json has no `vision` there.
+`nostroma-vision` is the CPU reader, which needs nothing of the GPU runtime and starts on every PC, and
+`nostroma-vision-hip` is the same reader on the card (llama.cpp's HIP backend, built for the package's `archs`;
+BUILD.json `vision_archs`). Pictures are on by default. The reader runs on the CPU for a card under 24 GB and on
+the card from 24 GB, on every make of card (the rule is
 `nostroma_control/vision_reader.py`; `--vision gpu` or `--vision cpu` picks the other one for a model). When the run config names the GPU reader first
 and the CPU reader as `vision.cpu_exe`, and the GPU reader does not start (the card is not in its build, the HIP runtime does not load, the card is
 busy) the server starts the CPU reader by itself and prints one line. Both programs have RUNPATH `$ORIGIN` on Linux; on Windows the
@@ -168,5 +175,5 @@ holds the choice; `tools/test_vision_reader.py` the tests.
 ## History / older measurements
 
 - **Stale picture reader (#3669):** a cuda12 package reused a reader built for newer cards. On a Pascal card the engine ran and the reader stopped with
-  "device kernel image is invalid". `package_engine.py` now checks `vision_archs`.
-- **Missing sm_60 / 61 / 70 (#3503):** the first cuda12 package lacked Pascal and Volta code. `package_engine.py` now refuses a cuda12 package without them.
+  "device kernel image is invalid". `packaging/package_engine.py` now checks `vision_archs`.
+- **Missing sm_60 / 61 / 70 (#3503):** the first cuda12 package lacked Pascal and Volta code. `packaging/package_engine.py` now refuses a cuda12 package without them.

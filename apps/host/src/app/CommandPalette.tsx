@@ -4,12 +4,14 @@ import { bindingKeys, useBindings } from '../lib/shortcut-bindings';
 /** ⌘K palette — jump to a screen or run an engine action. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSurfaceFocus } from '../lib/focus';
+import { playRetroSound } from '../lib/retro-sound';
 import { cx } from '../lib/format';
 import { go, selectSession, setActiveWorkspace, setPalette, useStore } from '../lib/store';
 import { highlight, parseScope, rank } from '../lib/fuzzy';
 import { Icon, type IconName } from '../components/ui';
 import { getCommands, runCommand, MOD } from '../lib/commands';
 import { useRecents } from '../lib/palette-recents';
+import { useMedia } from '../lib/responsive';
 interface Command {
     id: string;
     label: string;
@@ -35,6 +37,8 @@ export function CommandPalette({ open }: {
     const language = useStore(s => s.language);
     const [query, setQuery] = useState('');
     const [cursor, setCursor] = useState(0);
+    /* The head's placeholder is shorter on a phone: the long sentence does not fit it. */
+    const narrow = useMedia('(max-width: 767px)');
     const inputRef = useRef<HTMLInputElement>(null);
     const library = useStore((s) => s.library);
     const theme = useStore((s) => s.theme);
@@ -132,16 +136,21 @@ export function CommandPalette({ open }: {
         else if (e.key === 'Enter') {
             e.preventDefault();
             setPalette(false);
-            flat[cursor]?.run();
+            const picked = flat[cursor];
+            if (picked) {
+                picked.run();
+                playRetroSound('tap');
+            }
         }
     };
     let index = -1;
     return (<>
       <div className="scrim" data-open={open} onClick={() => setPalette(false)} aria-hidden="true"/>
-      <div ref={modalRef} className="modal" data-open={open} role="dialog" aria-modal="true" aria-label={tr("Command palette")} inert={!open}>
+      <div className="modal-plate">
+      <div ref={modalRef} className="modal modal--palette" data-open={open} role="dialog" aria-modal="true" aria-label={tr("Command palette")} inert={!open}>
         <div className="modal__head">
           <Icon name="chat" size={18} style={{ color: 'var(--ns-ink-muted)' }}/>
-          <input ref={inputRef} className="st-input st-input--bare" style={{ flex: 1 }} placeholder={tr("Search chats, screens or actions…")} aria-label={tr("Search commands")} aria-activedescendant={flat[cursor] ? `command-${flat[cursor].id}` : undefined} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKeyDown}/>
+          <input ref={inputRef} className="st-input st-input--bare" style={{ flex: 1 }} placeholder={tr(narrow ? "Search chats, screens, actions…" : "Search chats, screens or actions…")} aria-label={tr("Search commands")} aria-activedescendant={flat[cursor] ? `command-${flat[cursor].id}` : undefined} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKeyDown}/>
           <kbd className="kbd">{tr("esc")}</kbd>
         </div>
         <div className="palette__list">
@@ -153,11 +162,7 @@ export function CommandPalette({ open }: {
                 index += 1;
                 const active = index === cursor;
                 const i = index;
-                return (<button key={c.id} id={`command-${c.id}`} type="button" className={cx('navitem', 'palette__row')} data-danger={c.danger || undefined} aria-selected={active} style={{
-                        height: 42,
-                        background: active ? 'var(--ns-surface-2)' : undefined,
-                        boxShadow: active ? 'inset 0 0 0 1px var(--ns-line)' : undefined,
-                    }} onMouseEnter={() => setCursor(i)} onClick={() => {
+                return (<button key={c.id} id={`command-${c.id}`} type="button" className={cx('navitem', 'palette__row')} data-danger={c.danger || undefined} aria-selected={active} style={{ height: 42 }} onMouseEnter={() => setCursor(i)} onClick={() => {
                         setPalette(false);
                         c.run();
                     }}>
@@ -180,6 +185,7 @@ export function CommandPalette({ open }: {
           <span className="spacer"/>
           <span className="palette__hint"><kbd className="kbd">esc</kbd>{tr("Close")}</span>
         </div>
+      </div>
       </div>
     </>);
 }

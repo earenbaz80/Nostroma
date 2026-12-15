@@ -6,10 +6,12 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests.terminal.test_netpolicy import BlackHole, Server, ok_body, refused_port, trickle
 
@@ -33,6 +35,21 @@ PRUNED = {"build", "node_modules", ".git", ".venv", ".venv-build", ".terminal-ve
 def _pruned(name: str) -> bool:
     """A directory the walk skips: build output (build-0161, build-nostroma, ...), or one of PRUNED."""
     return name in PRUNED or name.startswith("build-")
+
+
+#: Folders at the top of the checkout that are not part of it: an old release's copy, and the linked worktrees git keeps beside it
+#: (`git worktree add`), which is where a second copy of this very test file lives.
+ROOT_SKIPPED = {"history", ".worktrees"}
+
+
+def _nested_checkout(path: str) -> bool:
+    """Whether this folder is a checkout of its own: a `.git` entry, the directory a clone has or the file a linked worktree has.
+
+    A second working tree carries its own copies of every file, so reading it finds that copy's old text and never this checkout's;
+    that is how the worktree in .worktrees/ failed the walk on any machine that uses git worktrees. The walk stays out of all of them,
+    whatever they are called and wherever they sit.
+    """
+    return os.path.exists(os.path.join(path, ".git"))
 
 
 @unittest.skipIf(os.name == "nt" or not (shutil.which("sh") and shutil.which("curl")), "needs POSIX sh and curl")
@@ -94,7 +111,8 @@ class DocumentedLines(unittest.TestCase):
         me = Path(__file__).resolve()
         for dirpath, dirnames, filenames in os.walk(ROOT):
             at_root = Path(dirpath) == ROOT
-            dirnames[:] = [d for d in dirnames if not _pruned(d) and not (at_root and d == "history")]
+            dirnames[:] = [d for d in dirnames if not _pruned(d) and not (at_root and d in ROOT_SKIPPED)
+                           and not _nested_checkout(os.path.join(dirpath, d))]
             for name in filenames:
                 p = Path(dirpath) / name
                 if p.suffix.lower() not in (".md", ".ps1", ".sh", ".txt", ".json", ".ts", ".tsx", ".mjs", ".py", ".html"):
@@ -118,6 +136,31 @@ class DocumentedLines(unittest.TestCase):
         self.assertIn("curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.sh "
                       "-o install.sh && sh install.sh", text)
         self.assertIn("irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex", text)
+
+    def test_no_second_checkout_is_read(self):
+        """A checkout inside the folder is not this checkout, so nothing in it may count as one of our files.
+
+        Three shapes, one for each rule: a clone keeps a .git directory, `git worktree add` leaves a .git file, and .worktrees is
+        where it puts those. The walk skips all three (that is what failed this file on a machine with a worktree), and it still
+        reads a plain folder, so the skip is not just an empty walk.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "README.md").write_text("the text of this checkout\n", encoding="utf-8")
+            clone = root / "vendor" / "clone"
+            clone.mkdir(parents=True)
+            (clone / ".git").mkdir()  # what a clone has
+            (clone / "old.md").write_text("a line of the clone\n", encoding="utf-8")
+            tree = root / "elsewhere" / "wt"
+            tree.mkdir(parents=True)
+            (tree / ".git").write_text("gitdir: /nowhere/.git/worktrees/wt\n", encoding="utf-8")  # what a linked worktree has
+            (tree / "old.md").write_text("a line of the worktree\n", encoding="utf-8")
+            named = root / ".worktrees" / "abc1234"
+            named.mkdir(parents=True)
+            (named / "old.md").write_text("a line of a worktree without its .git entry yet\n", encoding="utf-8")
+            with mock.patch.object(sys.modules[__name__], "ROOT", root):
+                found = [rel for rel, _ in self.files()]
+            self.assertEqual(found, ["README.md"])
 
 
 class InstallPs1Text(unittest.TestCase):

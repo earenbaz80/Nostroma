@@ -3,7 +3,7 @@
 // the ones a person makes.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -62,6 +62,9 @@ const bundle = await build({
   } }],
 });
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-audit-panel-'));
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = folder => { try { rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
+test.after(() => removeScratch(dir));
 const file = join(dir, 'panel.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
 const { element, mount, flush } = createRequire(import.meta.url)(file);
@@ -76,24 +79,26 @@ const DIFF = { files: [
   { path: 'nuevo.txt', status: '??', binary: false, text: 'hola\n', truncated: false },
   { path: 'logo.bin', status: '??', binary: true, text: '', truncated: false },
 ], truncated: false };
-/* The host's two answers; `diffAnswer` becomes an Error when a test wants the reading to fail. */
+/* The host's two answers. The audit is read through the client; the changes and the commit go through `fetch`, because
+   the host refuses a reader without `x-nostroma-client`. `diffAnswer` becomes an Error when a test wants the reading to fail. */
 const reads = [];
+const writes = [];
 let diffAnswer = DIFF;
-globalThis.__auditHost = { get: async path => {
-  reads.push(path);
-  if (!path.startsWith('/api/audit/diff')) return AUDIT;
-  if (diffAnswer instanceof Error) throw diffAnswer;
-  return diffAnswer;
-} };
-const sent = [];
+globalThis.__auditHost = { get: async path => { reads.push(path); return AUDIT; } };
 globalThis.fetch = async (url, init = {}) => {
-  sent.push({ url: String(url), body: init.body ? JSON.parse(init.body) : null });
+  const path = String(url);
+  if (path.startsWith('/api/audit/diff')) {
+    writes.push({ url: path, headers: init.headers ?? {}, body: null });
+    if (diffAnswer instanceof Error) throw diffAnswer;
+    return { ok: true, status: 200, json: async () => diffAnswer };
+  }
+  writes.push({ url: path, headers: init.headers ?? {}, body: init.body ? JSON.parse(init.body) : null });
   return { ok: true, status: 200, json: async () => ({ commit: 'abc1234' }) };
 };
 
 async function open() {
   reads.length = 0;
-  sent.length = 0;
+  writes.length = 0;
   const host = globalThis.document.getElementById('root');
   host.innerHTML = '';
   const rootNode = mount(host);
@@ -120,8 +125,9 @@ test('the changes are listed with a tick each, and each one shows its diff', asy
   const panel = await open();
   try {
     await click('Save in a commit');
-    assert.deepEqual(reads.filter(path => path.startsWith('/api/audit/diff')),
-      [`/api/audit/diff?project=${encodeURIComponent(PROJECT)}`], 'the reading asks for this project');
+    const read = writes.find(call => call.url.startsWith('/api/audit/diff'));
+    assert.deepEqual(read, { url: `/api/audit/diff?project=${encodeURIComponent(PROJECT)}`, headers: { 'x-nostroma-client': 'web' }, body: null },
+      'the reading names itself and asks for this project');
     const list = boxes();
     assert.equal(list.length, 3, 'one box per changed file');
     assert.ok(list.every(box => box.checked), 'everything starts ticked, so one press does what it always did');
@@ -148,10 +154,26 @@ test('saving sends the ticked files, and only those', async () => {
     await type(field, 'Only the text files');
     assert.equal(buttonSaying('Save').disabled, false);
     await click('Save');
-    const post = sent.find(call => call.url.includes('/api/audit/commit'));
+    const post = writes.find(call => call.url.includes('/api/audit/commit'));
     assert.ok(post, 'the save reaches the host');
     assert.deepEqual(post.body, { project: PROJECT, message: 'Only the text files', paths: ['a.txt', 'logo.bin'] });
   } finally {
+    await panel.close();
+  }
+});
+
+test('a ticked rename carries both of its paths, so the old name is not left behind', async () => {
+  diffAnswer = { files: [{ path: 'nuevo.txt', status: 'R', from: 'viejo.txt', binary: false, text: 'rename from viejo.txt\nrename to nuevo.txt\n', truncated: false }], truncated: false };
+  const panel = await open();
+  try {
+    await click('Save in a commit');
+    assert.deepEqual([...globalThis.document.querySelectorAll('.audit-changes__path')].map(node => node.textContent), ['viejo.txt → nuevo.txt'],
+      'the row names both ends of the rename');
+    await click('Save');
+    const post = writes.find(call => call.url.includes('/api/audit/commit'));
+    assert.deepEqual(post.body.paths, ['viejo.txt', 'nuevo.txt'], 'both paths go in the commit, or the old file stays behind');
+  } finally {
+    diffAnswer = DIFF;
     await panel.close();
   }
 });
@@ -163,7 +185,7 @@ test('with nothing ticked the save is shut, and nothing is sent', async () => {
     for (const box of boxes()) await flush(async () => { box.click(); });
     assert.equal(buttonSaying('Save').disabled, true, 'there is nothing to save');
     await click('Save');
-    assert.equal(sent.length, 0, 'and the press sends nothing');
+    assert.equal(writes.filter(call => call.url.includes('/api/audit/commit')).length, 0, 'and the press sends nothing');
   } finally {
     await panel.close();
   }
@@ -177,7 +199,7 @@ test('when the changes cannot be read, the row says so and the save stays shut',
     assert.match(text(), /Couldn't read the changes/);
     assert.match(text(), /git could not read the changes\./);
     assert.equal(buttonSaying('Save').disabled, true);
-    assert.equal(sent.length, 0);
+    assert.equal(writes.filter(call => call.url.includes('/api/audit/commit')).length, 0);
   } finally {
     diffAnswer = DIFF;
     await panel.close();

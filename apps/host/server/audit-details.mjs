@@ -21,6 +21,9 @@ export const AUDIT_KEYS = [
   '{0} folders were not found: {1}',
   '{0} chats',
   '{0} chats, {1} unreadable',
+  'This host does not run inside the app, so there is no app version to compare.',
+  'The app and the host are both {0}.',
+  'The app is {0} and the host is {1}: the two versions should be the same.',
   'git is not installed: cloning and linking a repository need it.',
   'No graphics card was found.',
 ];

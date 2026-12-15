@@ -57,5 +57,30 @@ export default defineConfig({
     target: 'es2022',
     outDir: 'dist',
     sourcemap: true,
+    /* `index.html` is the whole app. The pages beside it (nono-stage.html and
+       friends) are probe fixtures and never ship. The CI job that measures
+       colours against the build opens every fixture the probes name, so
+       NOSTROMA_STAGE adds them as entries; a normal build never sets the
+       variable, and nothing extra is written. */
+    rollupOptions: {
+      input: process.env.NOSTROMA_STAGE
+        ? {
+            main: 'index.html',
+            stage: 'nono-stage.html',
+            pills: 'status-pills.html',
+            badges: 'monitor-badges.html',
+          }
+        : undefined,
+      /* React and its scheduler change less often than the app. A chunk of their
+         own keeps them in the browser's cache across app deploys; the rest of
+         the bundle keeps the dynamic imports it already had. */
+      output: {
+        manualChunks(id: string) {
+          const path = id.replace(/\\/g, '/');
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(path)) return 'react';
+          return undefined;
+        },
+      },
+    },
   },
 });

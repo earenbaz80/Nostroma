@@ -38,7 +38,7 @@ BEGIN = "<!-- release:files -->"
 END = "<!-- /release:files -->"
 ASSETS_HEADING = "## The assets"
 # Where the generated block goes on a page that does not have it yet: at the end of this section.
-NOTES_ANCHOR = "## What this pre-release contains"
+NOTES_ANCHOR = "## What this release contains"
 CHECKLIST_ANCHOR = "## What the upload holds"
 
 # The release.json key a feed member's version has to agree with.

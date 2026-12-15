@@ -27,7 +27,13 @@ const shots = resolve('.shots');
 mkdirSync(shots, { recursive: true });
 
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--disable-gpu'] });
-const page = await browser.newPage({ viewport: { width: 1512, height: 1110 }, deviceScaleFactor: 1 });
+/** First run opens the tour over the shell; the flows drive the app itself. */
+const openPage = async (options) => {
+  const page = await browser.newPage(options);
+  await page.addInitScript(() => localStorage.setItem('nostroma.app-tour.v1', 'done'));
+  return page;
+};
+const page = await openPage({ viewport: { width: 1512, height: 1110 }, deviceScaleFactor: 1 });
 
 const problems = [];
 
@@ -210,7 +216,7 @@ if (flow === 'filepreview') {
      mount no matter what the flow asked for. */
   let view = null;
   try {
-    view = await browser.newPage({ viewport: { width: 1512, height: 1110 } });
+    view = await openPage({ viewport: { width: 1512, height: 1110 } });
     view.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     await view.addInitScript(() => localStorage.setItem('nostroma.workbench.v1', JSON.stringify({ open: true, tab: 'files' })));
     await view.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
@@ -586,7 +592,7 @@ if (flow === 'rowweight') {
 
 if (flow === 'dismissal') {
   // Needs a transcript with room to scroll, or "scroll" tests nothing.
-  const tall = await browser.newPage({ viewport: { width: 1512, height: 560 }, deviceScaleFactor: 1 });
+  const tall = await openPage({ viewport: { width: 1512, height: 560 }, deviceScaleFactor: 1 });
   await tall.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await tall.waitForTimeout(1500);
   await tall.click(anchors.navigation.newChat);
@@ -611,9 +617,9 @@ if (flow === 'dismissal') {
   for (const [name, open] of [
     ['palette', async () => { await blur(); await tall.keyboard.press('Meta+k'); }],
     ['shortcuts', async () => { await blur(); await tall.keyboard.press('?'); }],
-    /* A finished reply is what draws the speed chip; a short wait leaves the
-       strip with its context chip only, and nothing to open. */
-    ['telepop', async () => { await tall.locator(anchors.telemetry.chip('speed')).waitFor({ timeout: 60_000 }).catch(() => {}); await tall.click(anchors.telemetry.chip('speed')); }],
+    /* The one usage chip is there before the first reply as well, so it is the
+       thing to open whatever the waits left in the chat. */
+    ['telepop', async () => { await tall.locator(anchors.telemetry.chip('usage')).waitFor({ timeout: 60_000 }).catch(() => {}); await tall.click(anchors.telemetry.chip('usage')); }],
   ]) {
     const out = [];
     for (const [how, act] of [
@@ -645,7 +651,7 @@ if (flow === 'dismissal') {
 }
 
 if (flow === 'turnnav') {
-  const tall = await browser.newPage({ viewport: { width: 1512, height: 640 }, deviceScaleFactor: 1 });
+  const tall = await openPage({ viewport: { width: 1512, height: 640 }, deviceScaleFactor: 1 });
   await tall.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await tall.waitForTimeout(1500);
   if (await showRestartError(tall)) {
@@ -817,7 +823,7 @@ if (flow === 'skillgroups') {
 }
 
 if (flow === 'overlayresize') {
-  const wide = await browser.newPage({ viewport: { width: 1512, height: 1000 }, deviceScaleFactor: 1 });
+  const wide = await openPage({ viewport: { width: 1512, height: 1000 }, deviceScaleFactor: 1 });
   await wide.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await wide.waitForTimeout(1500);
   await wide.click(anchors.navigation.newChat);
@@ -834,9 +840,9 @@ if (flow === 'overlayresize') {
                label: b.textContent.replace(/\s+/g, ' ').trim().slice(0, 40) };
     })));
   }
-  await wide.locator(anchors.telemetry.chip('speed')).waitFor({ timeout: 60_000 }).catch(() => {});
-  if (await wide.locator(anchors.telemetry.chip('speed')).count()) {
-    await wide.click(anchors.telemetry.chip('speed'));
+  await wide.locator(anchors.telemetry.chip('usage')).waitFor({ timeout: 60_000 }).catch(() => {});
+  if (await wide.locator(anchors.telemetry.chip('usage')).count()) {
+    await wide.click(anchors.telemetry.chip('usage'));
     await wide.waitForTimeout(500);
   } else {
     console.log('at 1512 : {"present":false} <- no chip to measure');
@@ -865,7 +871,7 @@ if (flow === 'overlayresize') {
 }
 
 if (flow === 'completioncue') {
-  const short = await browser.newPage({ viewport: { width: 1512, height: 520 }, deviceScaleFactor: 1 });
+  const short = await openPage({ viewport: { width: 1512, height: 520 }, deviceScaleFactor: 1 });
   await short.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await short.waitForTimeout(1500);
   await short.click(anchors.navigation.newChat);
@@ -901,7 +907,7 @@ if (flow === 'completioncue') {
 }
 
 if (flow === 'jumplatest') {
-  const short = await browser.newPage({ viewport: { width: 1512, height: 520 }, deviceScaleFactor: 1 });
+  const short = await openPage({ viewport: { width: 1512, height: 520 }, deviceScaleFactor: 1 });
   await short.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await short.waitForTimeout(1500);
   await short.click(anchors.navigation.newChat);
@@ -1298,30 +1304,26 @@ if (flow === 'telemetry') {
   await page.keyboard.press('Enter');
   await page.waitForTimeout(7000);
 
-  /* The strip shows the context chip alone until a reply has finished, so wait
-     for the session chip instead of assuming these waits are long enough. */
-  await page.locator(anchors.telemetry.chip('speed')).waitFor({ timeout: 90_000 }).catch(() => {});
+  /* The one chip carries all three readings and is drawn before the first reply
+     too, so it is what to wait for and open. */
+  await page.locator(anchors.telemetry.chip('usage')).waitFor({ timeout: 90_000 }).catch(() => {});
   const chips = await page.locator(anchors.telemetry.all).count();
   console.log('telemetry chips:', chips);
-  const titles = ['Session statistics', 'Token usage', 'Context'];
-  const keys = ['speed', 'tokens', 'context'];
-  for (let i = 0; i < titles.length; i += 1) {
-    await page.locator(anchors.telemetry.chip(keys[i])).click();
-    await page.waitForTimeout(450);
-    const head = await page.textContent('.telepop__head').catch(() => null);
-    const rows = await page.locator('.telepop__row').count();
-    console.log(`  ${titles[i]}: head="${head?.trim()}" rows=${rows}`);
-    await shot(`14${i}-telepop-${titles[i].toLowerCase().replace(/ /g, '-')}`);
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
-    const gone = await page.locator('.telepop').count();
-    if (gone !== 0) console.log(`  WARNING: ${titles[i]} did not close on Escape`);
-  }
+  await page.locator(anchors.telemetry.chip('usage')).click();
+  await page.waitForTimeout(450);
+  const head = await page.textContent('.telepop__head').catch(() => null);
+  const rows = await page.locator('.telepop__row').count();
+  const sections = await page.locator('.telepop__section-title').allTextContents();
+  console.log(`  usage: head="${head?.trim()}" rows=${rows} sections=${JSON.stringify(sections)}`);
+  await shot('140-telepop-usage');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  if (await page.locator('.telepop').count()) console.log('  WARNING: usage did not close on Escape');
   await page.click(anchors.chrome.theme);
   await page.waitForTimeout(500);
-  await page.locator(anchors.telemetry.chip('context')).click();
+  await page.locator(anchors.telemetry.chip('usage')).click();
   await page.waitForTimeout(450);
-  await shot('143-telepop-dark');
+  await shot('141-telepop-dark');
   await page.keyboard.press('Escape');
 }
 

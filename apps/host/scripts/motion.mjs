@@ -24,6 +24,7 @@ import { homedir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { envVar } from '../server/env-compat.mjs';
 import { NONO_THEMES, openNonoStage, shootNonoStage } from './nono-states.mjs';
+import { waitForAny, waitForAttribute, waitForHash, waitForMissing, waitForPaint, waitForScreen, waitForTheme, waitForTransitions, watchProgress } from './waits.mjs';
 
 const run = promisify(execFile);
 const BASE = envVar('URL') ?? 'http://localhost:5199';
@@ -59,9 +60,10 @@ async function clip(browser, name, script) {
     recordVideo: { dir, size: { width: W, height: H } },
   });
   const page = await context.newPage();
+  await skipTour(page);
   page.on('pageerror', (e) => failures.push(`${name}: page error — ${e.message}`));
   await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1200);
+  await waitForScreen(page, '.main__body');
   // Recording starts at context creation, so the first second is page load.
   // Each clip reports when its interaction actually happened, and frames are
   // sampled from that window — otherwise every sheet shows an idle app.
@@ -123,42 +125,58 @@ sheet.save(out)
   if (existsSync(out)) console.log(`  ${name}: ${frames.length} frames -> ${out}`);
 }
 
+/* Measured on this machine: the longest this probe goes without a line in a
+   full green run is 14 s, on the route that runs the longest transition. The ceiling is 60 s, with room for a CI
+   runner that is slower; a run that stops moving ends here with the last line
+   it printed instead of waiting forever. */
+watchProgress(60);
+
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+/** First run opens the tour over the shell; the probe drives the interactions itself. */
+const skipTour = (page) => page.addInitScript(() => localStorage.setItem('nostroma.app-tour.v1', 'done'));
 console.log('recording interactions\n');
 
 const clips = {
   'route-change': async (page) => {
-    await page.keyboard.press('Meta+3');
-    await page.waitForTimeout(700);
-    await page.keyboard.press('Meta+5');
-    await page.waitForTimeout(700);
+    /* A destination is the modifier, Alt and its own digit (DESTINATIONS in
+       lib/commands.ts); Control stands in for ⌘ on every OS. The Meta+3 and
+       Meta+5 this clip pressed before reach no command, so it recorded none. */
+    await page.keyboard.press('Control+Alt+4');
+    await waitForHash(page, 'models');
+    await page.keyboard.press('Control+Alt+2');
+    await waitForHash(page, 'monitor');
   },
   'drawer-toggle': async (page) => {
+    /* The task row is in the sidebar and the click waits for it to be
+       actionable; the dialog says it is up by being in `.dialog-layer`. */
     await page.click('button.nav-new');
-    await page.waitForTimeout(400);
     await page.getByRole('button', {name:'Add a task',exact:true}).click();
-    await page.waitForTimeout(600);
+    await page.waitForSelector('.dialog-layer');
+    await waitForTransitions(page, '');
     await page.getByRole('button', {name:/Close .*task/i}).click();
-    await page.waitForTimeout(600);
+    await waitForMissing(page, '.dialog-layer');
   },
   'palette-toggle': async (page) => {
     await page.keyboard.press('Meta+k');
-    await page.waitForTimeout(600);
+    await waitForAttribute(page, '.modal', 'data-open', 'true');
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(600);
+    await waitForAttribute(page, '.modal', 'data-open', 'false');
   },
   disclosure: async (page) => {
     await page.click('button.nav-new');
-    await page.waitForTimeout(300);
     await page.fill('textarea', 'read the readme');
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(7000);
+    /* The turn is answered when the transcript holds a reply or the toast that
+       says there is no model, and the store stops calling it live. */
+    await waitForAny(page, ['.st-msg--assistant', '.st-toast'], { timeout: 30000 });
+    await page.waitForFunction(() => document.documentElement.dataset.streaming !== 'true', null, { timeout: 60000 });
     const details = page.locator('.st-collapse').first();
     if (await details.count()) {
-      await details.locator('summary').click();
-      await page.waitForTimeout(400);
-      await details.locator('summary').click();
-      await page.waitForTimeout(500);
+      for (let fold = 0; fold < 2; fold += 1) {
+        await details.locator('summary').click();
+        await waitForTransitions(page, '');
+        await waitForPaint(page);
+      }
     }
   },
 };
@@ -201,14 +219,20 @@ for (const theme of NONO_THEMES) {
  * reversed state. A queued or keyframe-driven animation fails this: it finishes
  * the entrance first and only then plays the exit.
  */
-async function reversesMidFlight(label, open, close, readState) {
+async function reversesMidFlight(label, open, close, readState, arriving) {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
+  await skipTour(page);
   await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1200);
+  await waitForScreen(page, '.main__body');
   await open(page);
-  await page.waitForTimeout(60); // deliberately inside the entrance
+  /* The surface is in the page but its entrance has not been drawn yet: the
+     frame after it appears is inside the transition, which is where the
+     reversal has to be asked for. */
+  await page.waitForSelector(arriving, { state: 'visible' });
+  await waitForPaint(page);
   await close(page);
-  await page.waitForTimeout(500); // longer than any transition on the scale
+  /* In place of a 500 ms guess at the longest transition on the scale. */
+  await waitForTransitions(page, '');
   const settled = await readState(page);
   await page.close();
   if (!settled) failures.push(`${label}: did not settle in the reversed state`);
@@ -220,7 +244,10 @@ async function reversesMidFlight(label, open, close, readState) {
 try {
   await reversesMidFlight(
     'task dialog',
-    (p) => p.click('button.nav-new').then(() => p.waitForTimeout(300)).then(() => p.getByRole('button', {name:'Add a task',exact:true}).click()),
+    async (p) => {
+      await p.click('button.nav-new');
+      await p.getByRole('button', {name:'Add a task',exact:true}).click();
+    },
     (p) => p.getByRole('button', {name:/Close .*task/i}).click(),
     (p) =>
       p.evaluate(() => {
@@ -228,6 +255,7 @@ try {
         if (!el) return true;
         return getComputedStyle(el).visibility === 'hidden';
       }),
+    '.dialog-layer',
   );
 
   await reversesMidFlight(
@@ -239,23 +267,95 @@ try {
         const el = document.querySelector('.modal');
         return !!el && !el.matches('[data-open="true"]') && getComputedStyle(el).visibility === 'hidden';
       }),
+    '.modal',
   );
 
-  /* The breathing while a reply streams, and the pulse when one fails, carry
-     state rather than decoration: they run, and they stop when motion is
-     reduced. Nothing else on Nono loops. */
+  /* The breathing while a reply streams, and the two crosses when one fails,
+     carry state rather than decoration: they run, and they stop when motion is
+     reduced. The crosses live on the eye's pseudos, which a selector of
+     elements never sees, so they are read by their pseudo. Nothing else on
+     Nono loops. */
   async function nonoMotion() {
+    const readNono = (page) =>
+      page.evaluate(() => {
+        /* The turn lives in the eye, not the pair: the pair carries the ring
+           that fills with the reply, and a turn there would carry it round. */
+        const turning = getComputedStyle(document.querySelector('[data-nono-state="thinking"] .nono__eye')).animationName;
+        const eye = document.querySelector('[data-nono-state="oops"] .nono__eye');
+        const crosses = eye ? getComputedStyle(eye, '::before').animationName : null;
+        return `${turning} / ${crosses}`;
+      });
     const moving = await openNonoStage(browser, BASE, 'light');
-    const running = await moving.evaluate(() => getComputedStyle(document.querySelector('[data-nono-state="thinking"] .nono__eyes')).animationName);
+    const running = await readNono(moving);
     await moving.close();
     const still = await openNonoStage(browser, BASE, 'light', { reducedMotion: true });
-    const stopped = await still.evaluate(() => getComputedStyle(document.querySelector('[data-nono-state="thinking"] .nono__eyes')).animationName);
+    const stopped = await readNono(still);
     await still.close();
-    console.log(`  Nono: breathing "${running}" while it streams, "${stopped}" with motion reduced`);
-    if (running === 'none') failures.push('nono: the breathing does not run while a reply streams');
-    if (stopped !== 'none') failures.push('nono: the breathing still runs when motion is reduced');
+    console.log(`  Nono: turning "${running}" while it streams and fails, "${stopped}" with motion reduced`);
+    if (!running.startsWith('nono-think')) failures.push('nono: the turn does not run while a reply streams');
+    if (!running.endsWith('nono-oops-breathe')) failures.push('nono: the crosses do not breathe after a failed reply');
+    if (stopped !== 'none / none') failures.push('nono: the turn still runs when motion is reduced');
   }
   await nonoMotion();
+
+  /* Settings → Motion → Full is the person's own answer, and it wins over the
+     system's: with the system asking for less motion the face still moves. The
+     turn travels — one breath of 460 ms, the length app.css hands .nono back —
+     and the breath while a reply streams keeps repeating. The stage paints the
+     attributes the stylesheet reads, which is what this measures; the
+     component's own read clock is covered by tests/nono.test.mjs. */
+  async function nonoFull() {
+    const page = await openNonoStage(browser, BASE, 'light', { reducedMotion: true });
+    try {
+      await page.evaluate(() => { document.documentElement.dataset.motion = 'full'; });
+      const turn = await page.evaluate(async () => {
+        const face = document.querySelector('[data-nono-state="idle"] .nono');
+        const eyes = face.querySelector('.nono__eyes');
+        face.dataset.read = '';
+        const style = getComputedStyle(eyes);
+        const name = style.animationName;
+        const length = style.animationDuration;
+        const played = eyes.getAnimations().find((one) => one.animationName === 'nono-read')?.playState ?? null;
+        /* Sampled once a frame for as long as the turn declares it runs, so the
+           window is the gesture's own length and not a number written here. The
+           samples say whether the pair travels rather than sitting still. */
+        const seen = new Set();
+        const declared = (parseFloat(length) || 0) * 1000;
+        const started = performance.now();
+        while (performance.now() - started <= declared) {
+          seen.add(getComputedStyle(eyes).transform);
+          await new Promise((done) => requestAnimationFrame(done));
+        }
+        delete face.dataset.read;
+        return {
+          name,
+          length,
+          played,
+          travelled: [...seen].filter((one) => one !== 'none' && one !== 'matrix(1, 0, 0, 1, 0, 0)').length,
+        };
+      });
+      const spin = await page.evaluate(() => {
+        const eye = document.querySelector('[data-nono-state="thinking"] .nono__eye');
+        const style = getComputedStyle(eye);
+        return {
+          name: style.animationName,
+          count: style.animationIterationCount,
+          played: eye.getAnimations().find((one) => one.animationName === 'nono-think')?.playState ?? null,
+        };
+      });
+      console.log(`  Nono · Full, system reduced: turn "${turn.name}" ${turn.length} (${turn.travelled} positions), spin "${spin.name}" ×${spin.count} (${spin.played})`);
+      if (turn.name !== 'nono-read') failures.push('nono · Full: the turn does not run with the system reduced');
+      if (turn.length !== '0.46s') failures.push(`nono · Full: the turn is ${turn.length}, not 0.46 s`);
+      if (turn.played !== 'running') failures.push('nono · Full: the turn is declared but not running');
+      if (turn.travelled < 2) failures.push('nono · Full: the pair does not travel while the file is read');
+      if (spin.name !== 'nono-think') failures.push('nono · Full: the turn does not run with the system reduced');
+      if (spin.count !== 'infinite') failures.push(`nono · Full: the turn repeats ${spin.count}, not forever`);
+      if (spin.played !== 'running') failures.push('nono · Full: the turn is declared but not running');
+    } finally {
+      await page.close();
+    }
+  }
+  await nonoFull();
 
   /**
    * One loop per region.
@@ -271,8 +371,9 @@ try {
    */
   async function loopBudget(route, theme) {
     const page = await browser.newPage({ viewport: { width: 1512, height: 1110 } });
+    await skipTour(page);
     await page.goto(`${BASE}/#/${route}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(1500);
+    await waitForScreen(page, '.main__body');
     if (theme === 'dark') {
       /* Set the theme the way the app does rather than by clicking a control a
          modal may be covering — the setup screen renders one over the whole
@@ -282,15 +383,24 @@ try {
         localStorage.setItem('nostroma.prefs.v2', JSON.stringify({ ...raw, theme: 'dark' }));
       });
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.waitForTimeout(1200);
+      await waitForScreen(page, '.main__body');
+      await waitForTheme(page, 'dark');
     }
     const out = await page.evaluate(() => {
-      const loops = [...document.querySelectorAll('*')].filter((el) => {
-        const cs = getComputedStyle(el);
-        if (!cs.animationIterationCount.split(',').some((v) => v.trim() === 'infinite')) return false;
-        const r = el.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden';
-      });
+      /* An element's own animation, and the two a pseudo-element can carry:
+         the crosses on Nono's eyes breathe on the eye's pseudos, and a
+         selector of elements would never see them. The owner is the element
+         either way, so a loop the stylesheet puts on a pseudo still counts
+         against the place that pseudo is drawn in. */
+      const loops = [];
+      for (const el of document.querySelectorAll('*')) {
+        for (const pseudo of [null, '::before', '::after']) {
+          const cs = getComputedStyle(el, pseudo);
+          if (!cs.animationIterationCount.split(',').some((v) => v.trim() === 'infinite')) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && cs.visibility !== 'hidden') loops.push(el);
+        }
+      }
       const regions = new Map();
       for (const el of loops) {
         const region =
@@ -328,6 +438,7 @@ console.log(
         '',
         'motion: every surface reverses mid-flight',
         'motion: one loop per region on every screen, both themes',
+        'motion: Motion → Full wins over the system for Nono, and the turn travels',
       ].join('\n'),
 );
 process.exit(failures.length ? 1 : 0);

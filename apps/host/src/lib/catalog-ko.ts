@@ -15,4 +15,6 @@ import pic from '../locales/pic-ko.json';
 import gui from '../locales/gui-ko.json';
 import sav from '../locales/sav-ko.json';
 import net from '../locales/net-ko.json';
-export default {...base,...tune,...tools,...fix,...gh,...ui,...engine,...pick,...df2,...upd,...r3,...pic,...gui,...sav,...net} as Record<string,string>;
+import workbench from '../locales/workbench-ko.json';
+import chat from '../locales/chat-ko.json';
+export default {...base,...tune,...tools,...fix,...gh,...ui,...engine,...pick,...df2,...upd,...r3,...pic,...gui,...sav,...net,...workbench,...chat} as Record<string,string>;

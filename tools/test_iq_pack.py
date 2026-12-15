@@ -34,8 +34,8 @@ def require_gguf_py(test):
     return setUpClass
 
 
-def write_gguf(path, tensors, split=None, arch=True):
-    """`split` = (no, count, tensors): llama.cpp's gguf-split keys (0-based split.no)."""
+def write_gguf(path, tensors, split=None, arch=True, meta=None):
+    """`split` = (no, count, tensors): llama.cpp's gguf-split keys (0-based split.no); `meta`: integer keys."""
     writer = GGUFWriter(path, "qwen4exp")
     if not arch:                                   # a later shard of a split: no model metadata
         writer.remove_key("general.architecture")
@@ -43,12 +43,224 @@ def write_gguf(path, tensors, split=None, arch=True):
         writer.add_uint16("split.no", split[0])
         writer.add_uint16("split.count", split[1])
         writer.add_int32("split.tensors.count", split[2])
+    for key, value in (meta or {}).items():
+        writer.add_uint32(key, value)
     for name, values, kind in tensors:
-        writer.add_tensor(name, quants.quantize(values, kind), raw_dtype=kind)
+        if values.dtype == np.uint8:                    # raw blocks of a type no encoder here has: (rows, block bytes)
+            writer.add_tensor(name, values, raw_dtype=kind)
+        else:
+            writer.add_tensor(name, quants.quantize(values, kind), raw_dtype=kind)
     writer.write_header_to_file()
     writer.write_kv_data_to_file()
     writer.write_tensors_to_file()
     writer.close()
+
+
+# The geometry of a tiny file with the four fused tensors: ssm_conv_channels = 2 x 16 x 1 + 64 = 96.
+GEOM = {"qwen4exp.embedding_length": 32, "qwen4exp.hyper_connection.count": 2,
+        "qwen4exp.hyper_connection.low_rank": 4, "qwen4exp.ssm.state_size": 16,
+        "qwen4exp.ssm.group_count": 1, "qwen4exp.ssm.inner_size": 64, "qwen4exp.ssm.time_step_rank": 2}
+
+
+def bf16_of(values: np.ndarray) -> np.ndarray:
+    """The BF16 bytes of float32 values, as uint16 words for comparison."""
+    return quants.quantize(np.ascontiguousarray(values, dtype=np.float32), Q.BF16).view(np.uint16)
+
+
+def q8_values(values: np.ndarray) -> np.ndarray:
+    """What the engine reads back from a Q8_0 tensor: the quantized copy, dequantized."""
+    return quants.dequantize(quants.quantize(values, Q.Q8_0), Q.Q8_0).reshape(values.shape)
+
+
+class FusedSplitTests(unittest.TestCase):
+    setUpClass = require_gguf_py(unittest.TestCase)
+
+    def pack(self, root: Path, source: Path, compat_bf16: bool = False):
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log):
+            rc = iq_pack.index_standalone(source, root, iq_pack.Model(source), compat_bf16)
+        return rc, log.getvalue()
+
+    def test_ssm_beta_alpha_and_hc_down_inject_are_split_into_bf16_parts(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            root = Path(tmp)
+            source = root / "model.gguf"
+            ssm = np.linspace(-1, 1, 4 * 32, dtype=np.float32).reshape(4, 32)      # GGUF [32, 4]
+            hc = np.linspace(-2, 2, 6 * 64, dtype=np.float32).reshape(6, 64)       # GGUF [64, 6]
+            write_gguf(source, [("blk.0.ssm_beta_alpha.weight", ssm, Q.Q8_0),
+                                ("blk.0.hc_attn_down_inject.weight", hc, Q.Q8_0)], meta=GEOM)
+            before = source.read_bytes()
+            rc, log = self.pack(root, source)
+            self.assertEqual(rc, 0, log)
+            self.assertIn("split: 2 fused tensor(s) into 4 BF16 part(s)", log)
+            _, rows = iq_pack.read_index(root / "index.txt")
+            self.assertNotIn("blk.0.ssm_beta_alpha.weight", rows)
+            self.assertNotIn("blk.0.hc_attn_down_inject.weight", rows)
+            dense = (root / "dense.bin").read_bytes()
+            ssm_v, hc_v = q8_values(ssm), q8_values(hc)
+            parts = [("blk.0.ssm_alpha.weight", ssm_v[:2], 32), ("blk.0.ssm_beta.weight", ssm_v[2:], 32),
+                     ("blk.0.hc_attn_down.weight", hc_v[:4], 64), ("blk.0.hc_attn_inject.weight", hc_v[4:], 64)]
+            for name, values, ne0 in parts:
+                with self.subTest(name):
+                    row = rows[name]
+                    self.assertEqual(row[2], "4")                  # BF16 in dense.bin
+                    self.assertEqual(int(row[7]), ne0)
+                    self.assertEqual(int(row[8]), values.shape[0])
+                    off, size = int(row[3]), int(row[4])
+                    self.assertEqual(size, values.size * 2)
+                    np.testing.assert_array_equal(np.frombuffer(dense[off:off + size], dtype=np.uint16),
+                                                  bf16_of(values.ravel()))
+            conv = json.loads((root / "conversions.json").read_text())["tensors"]
+            self.assertEqual(sorted(r["name"] for r in conv), sorted(p[0] for p in parts))
+            for r in conv:
+                self.assertEqual(r["dst_type"], "BF16")
+                self.assertIn(r["split_of"], ("blk.0.ssm_beta_alpha.weight", "blk.0.hc_attn_down_inject.weight"))
+                self.assertIn("split:", r["method"])
+            self.assertEqual([r["rows"] for r in conv if r["split_of"] == "blk.0.ssm_beta_alpha.weight"],
+                             [[0, 2], [2, 2]])
+            # the split does not wait for --compat-bf16: it is the only form the engine reads these parts in
+            self.assertFalse((root / "compat-bf16.json").exists())
+            self.assertEqual(source.read_bytes(), before)
+
+    def test_the_mtp_blocks_q5_k_tensor_is_split_the_same_way(self):
+        # Q5_K has no encoder here, so the block is raw: d = 0, and every value dequantizes to 0.  The point is the
+        # 256-value block (the trunk's tensors are Q8_0): the row cut and the BF16 write must take it too.
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            root = Path(tmp)
+            source = root / "model.gguf"
+            meta = dict(GEOM, **{"qwen4exp.embedding_length": 128})     # hc_dim = 2 x 128 = 256: whole Q5_K blocks
+            raw = np.zeros((6, 176), dtype=np.uint8)                      # 6 rows of one Q5_K block each
+            write_gguf(source, [("blk.0.hc_ffn_down_inject.weight", raw, Q.Q5_K)], meta=meta)
+            rc, log = self.pack(root, source)
+            self.assertEqual(rc, 0, log)
+            _, rows = iq_pack.read_index(root / "index.txt")
+            dense = (root / "dense.bin").read_bytes()
+            for name, count in (("blk.0.hc_ffn_down.weight", 4), ("blk.0.hc_ffn_inject.weight", 2)):
+                with self.subTest(name):
+                    row = rows[name]
+                    self.assertEqual(row[2], "4")
+                    self.assertEqual(int(row[7]), 256)
+                    self.assertEqual(int(row[8]), count)
+                    self.assertEqual(int(row[4]), count * 256 * 2)
+                    self.assertEqual(dense[int(row[3]):int(row[3]) + int(row[4])], b"\0" * (count * 256 * 2))
+
+    def test_a_file_that_fuses_only_the_ssm_gates_needs_no_hyper_connection_keys(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            root = Path(tmp)
+            source = root / "model.gguf"
+            meta = {k: v for k, v in GEOM.items() if "hyper_connection" not in k}
+            ssm = np.linspace(-1, 1, 4 * 32, dtype=np.float32).reshape(4, 32)
+            write_gguf(source, [("blk.0.ssm_beta_alpha.weight", ssm, Q.Q8_0)], meta=meta)
+            rc, log = self.pack(root, source)
+            self.assertEqual(rc, 0, log)
+            _, rows = iq_pack.read_index(root / "index.txt")
+            self.assertEqual(int(rows["blk.0.ssm_beta.weight"][8]), 2)
+
+    def test_attn_qkv_gate_splits_into_two_quantized_parts(self):
+        # its parts are Q8_0 matrices, not BF16: each part keeps its own blocks, with the codes and fp16 scales put in
+        # the two planes the engine reads, so no value changes and no quantized kernel is lost.
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            root = Path(tmp)
+            source = root / "model.gguf"
+            values = np.linspace(-1, 1, 160 * 32, dtype=np.float32).reshape(160, 32)   # GGUF [32, 160]
+            write_gguf(source, [("blk.0.attn_qkv_gate.weight", values, Q.Q8_0)], meta=GEOM)
+            before = source.read_bytes()
+            rc, log = self.pack(root, source)
+            self.assertEqual(rc, 0, log)
+            self.assertIn("split: 1 fused tensor(s) into 2 Q8_0 part(s)", log)
+            _, rows = iq_pack.read_index(root / "index.txt")
+            self.assertNotIn("blk.0.attn_qkv_gate.weight", rows)
+            dense = (root / "dense.bin").read_bytes()
+            raw = np.frombuffer(quants.quantize(values, Q.Q8_0).tobytes(), dtype=np.uint8).reshape(160, 34)
+            parts = [("blk.0.attn_qkv.weight", raw[:96], 96), ("blk.0.attn_gate.weight", raw[96:], 64)]
+            for name, blocks, count in parts:
+                with self.subTest(name):
+                    row = rows[name]
+                    self.assertEqual(row[2], "0")                  # quantized, written in dense.bin
+                    self.assertEqual(int(row[7]), 32)
+                    self.assertEqual(int(row[8]), count)
+                    codes = blocks[:, 2:].tobytes()
+                    scales = blocks[:, :2].tobytes()
+                    off = int(row[3])
+                    self.assertEqual(int(row[4]), len(codes) + len(scales))
+                    self.assertEqual(dense[off:off + len(codes) + len(scales)], codes + scales)
+                    self.assertEqual(int(row[14]), len(codes))      # codes_bytes
+                    self.assertEqual(int(row[15]), count * 4)       # scales_bytes, one group of 32 per row
+                    self.assertEqual(int(row[17]), 1)               # the pack keeps fp16 scales; the loader widens
+                    self.assertEqual(int(row[6]), len(codes) + count * 4)
+            self.assertEqual(source.read_bytes(), before)
+
+    def test_a_fused_qkv_gate_in_another_type_is_refused(self):
+        # the row cut is checked for Q8_0 only: another type's block would need its own plane rules, and a wrong
+        # guess would decode to plausible weights.
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            root = Path(tmp)
+            source = root / "model.gguf"
+            values = np.linspace(-1, 1, 160 * 32, dtype=np.float32).reshape(160, 32)
+            write_gguf(source, [("blk.0.attn_qkv_gate.weight", values, Q.F16)], meta=GEOM)
+            rc, log = self.pack(root, source)
+            self.assertEqual(rc, 1)
+            self.assertIn("only Q8_0 is split into quantized parts", log)
+            self.assertFalse((root / "dense.bin").exists())
+            self.assertFalse((root / "index.txt").exists())
+
+    def test_a_name_that_is_not_fused_packs_as_before(self):
+        # no fused name, no geometry keys: the file never reaches pack_geometry, and ssm_alpha takes the old path
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            root = Path(tmp)
+            source = root / "model.gguf"
+            alpha = np.linspace(-1, 1, 4 * 32, dtype=np.float32).reshape(4, 32)    # GGUF [32, 4]
+            write_gguf(source, [("blk.0.ssm_alpha.weight", alpha, Q.Q8_0),
+                                ("blk.0.attn_qkv.weight", alpha, Q.Q8_0)])
+            rc, log = self.pack(root, source, compat_bf16=True)
+            self.assertEqual(rc, 0, log)
+            _, rows = iq_pack.read_index(root / "index.txt")
+            row = rows["blk.0.ssm_alpha.weight"]
+            self.assertEqual(row[2], "4")                  # the whole tensor, BF16
+            self.assertEqual(int(row[8]), 4)
+            dense = (root / "dense.bin").read_bytes()
+            np.testing.assert_array_equal(np.frombuffer(dense[int(row[3]):int(row[3]) + int(row[4])], dtype=np.uint16),
+                                          bf16_of(q8_values(alpha).ravel()))
+            self.assertEqual(rows["blk.0.attn_qkv.weight"][2], "0")       # quantized: native, as before
+            conv = json.loads((root / "conversions.json").read_text())["tensors"]
+            self.assertEqual([r["name"] for r in conv], ["blk.0.ssm_alpha.weight"])
+            self.assertNotIn("split_of", conv[0])
+
+    def test_a_fused_tensor_and_its_part_are_refused_before_anything_is_written(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            root = Path(tmp)
+            source = root / "model.gguf"
+            ssm = np.linspace(-1, 1, 4 * 32, dtype=np.float32).reshape(4, 32)
+            write_gguf(source, [("blk.0.ssm_beta_alpha.weight", ssm, Q.Q8_0),
+                                ("blk.0.ssm_alpha.weight", ssm[:2], Q.Q8_0)], meta=GEOM)
+            (root / "dense.bin").write_bytes(b"previous pack")
+            rc, log = self.pack(root, source)
+            self.assertEqual(rc, 1)
+            self.assertIn("blk.0.ssm_beta_alpha.weight", log)
+            self.assertIn("blk.0.ssm_alpha.weight", log)
+            self.assertIn("ambiguous", log)
+            self.assertEqual((root / "dense.bin").read_bytes(), b"previous pack")
+            self.assertFalse((root / "index.txt").exists())
+
+
+class PackGeometryTests(unittest.TestCase):
+    def test_the_convolution_width_is_derived_from_the_three_ssm_keys(self):
+        g = iq_pack.pack_geometry({"general.architecture": "qwen4exp", "qwen4exp.embedding_length": 2048,
+                                   "qwen4exp.hyper_connection.count": 4, "qwen4exp.hyper_connection.low_rank": 256,
+                                   "qwen4exp.ssm.state_size": 128, "qwen4exp.ssm.group_count": 16,
+                                   "qwen4exp.ssm.inner_size": 4096, "qwen4exp.ssm.time_step_rank": 32})
+        self.assertEqual(g["ssm_conv_channels"], 2 * 128 * 16 + 4096)
+        self.assertEqual(iq_pack.FS.geometry(g)["hc_dim"], 8192)
+
+    def test_a_missing_key_is_named(self):
+        meta = {"general.architecture": "qwen4exp", "qwen4exp.embedding_length": 2048}
+        with self.assertRaisesRegex(ValueError, "qwen4exp.hyper_connection.count"):
+            iq_pack.pack_geometry(meta)
+        meta.update({"qwen4exp.hyper_connection.count": 4, "qwen4exp.ssm.state_size": 128,
+                     "qwen4exp.ssm.group_count": 16, "qwen4exp.ssm.inner_size": 4096,
+                     "qwen4exp.ssm.time_step_rank": 32})
+        with self.assertRaisesRegex(ValueError, "qwen4exp.hyper_connection.low_rank"):
+            iq_pack.pack_geometry(meta)
 
 
 class CompatibilityTests(unittest.TestCase):

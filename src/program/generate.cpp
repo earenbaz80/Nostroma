@@ -95,6 +95,7 @@
 #include "nostroma/core/pcie_share_rule.hpp"
 #include "nostroma/core/verify.hpp"
 #include "nostroma/core/mtp.hpp"
+#include "nostroma/core/mtp_shape.hpp"
 #include "nostroma/core/gated_proposal.hpp"
 #if defined(NOSTROMA_HAVE_DFLASH2)
 #include "nostroma/core/dflash2.hpp"
@@ -7720,7 +7721,18 @@ int main(int argc, char** argv) {
         // longer window up in parts)
         const int mtp_t = o.pipeline_windows >= 2 ? nostroma::kernels::kVerifyNarrowT : std::min(o.spec, (int) nostroma::kernels::kVerifyNarrowT);
         if (o.pipeline_windows >= 2) mtp.set_force_capture(true);
-        if (!o.mtp.empty() && !mtp.load(o.mtp, draft_geometry, last_st && !mtp_first ? last_st->ss : ss, mtp_t, err, o.mtp_window)) { std::fprintf(stderr, "nostroma generate: %s%s%s\n", err.c_str(), vram_free_note().c_str(), vram_batch_hint(err, o.batch).c_str()); return 1; }
+        if (!o.mtp.empty() && !mtp.load(o.mtp, draft_geometry, last_st && !mtp_first ? last_st->ss : ss, mtp_t, err, o.mtp_window)) {
+            if (err.rfind(nostroma::core::kMtpShapeMismatch, 0) == 0) {
+                // A stale --mtp from another model used to run: 0 of 69 drafts accepted on Qwen4, 510 MiB of
+                // VRAM and 11 ms per round. Serve without the drafter instead of refusing the model.
+                std::fprintf(stderr, "nostroma generate: %s This start runs without the draft layer.\n", err.c_str());
+                o.mtp.clear();
+                batch_mtp = false;   // its slot drafters would load the rejected layer again
+            } else {
+                std::fprintf(stderr, "nostroma generate: %s%s%s\n", err.c_str(), vram_free_note().c_str(), vram_batch_hint(err, o.batch).c_str());
+                return 1;
+            }
+        }
         if (!o.mtp.empty()) mtp.set_ple_session(&ss);
 #if defined(NOSTROMA_HAVE_DFLASH2)
         if (o.draft == "dflash2") {
@@ -20733,10 +20745,6 @@ int main(int argc, char** argv) {
                     keep_ms += std::chrono::duration<double, std::milli>(Clock::now() - tk0).count();
                 }
 #endif
-                if (!merged) {   // (a merged window's rows are prompt tokens, not drafts)
-                    draft_offered += T - 1;
-                    draft_accepted += a;
-                }
                 const bool initial_round = first_window;   // a single-row window: no proposal to learn from
                 first_window = false;
                 bool eos = false;
@@ -20772,6 +20780,11 @@ int main(int argc, char** argv) {
                 const bool drafted = !draft_on || eos || produced_n >= cap_now() ||
                                      (req_df2 ? ((!merged && defer_df2(a)) || draft_df2(a)) : mtp.draft_long(T, outv.data(), p, a, drafts.data(), err, dprob.data(), (float) req_spec_min_p,
                                                                                nullptr, gated_proposal ? &generation : nullptr));
+                // Only rows a drafter really proposed are drafts.  A window with no drafter still verifies T rows (the
+                // native pack's minimum is --spec 2), and counting those rows said "0 of 69" when nothing drafted.
+                const int offered = nostroma::spec::draft_rows_offered(merged, from_sfx || chain_n > 0 || draft_on, T);
+                draft_offered += offered;
+                if (offered > 0) draft_accepted += a;
                 {
                     const Clock::time_point tw3 = Clock::now();
                     auto msd = [](Clock::time_point a0, Clock::time_point b0) { return std::chrono::duration<double, std::milli>(b0 - a0).count(); };
@@ -22559,6 +22572,9 @@ int main(int argc, char** argv) {
                 wr.draft_conf = o.draft_conf; wr.dprob = dprob.data();
                 T = nostroma::spec::choose_window(wr);
             }
+            // --spec is the native pack's minimum configured window, not a reason to verify a filler row: with no
+            // drafter (no MTP, no DFlash2) one token a round, as the serve loop already does (draft_on ? S_mtp : 1).
+            if (!draft_on) T = 1;
             if (first_window) T = 1;
             std::copy(dprob.begin(), dprob.begin() + (std::ptrdiff_t) o.spec, dwin.begin());
             if (!t_cycle.empty() && !first_window) T = t_cycle[(size_t) (rounds % (int64_t) t_cycle.size())];
@@ -22716,8 +22732,11 @@ int main(int argc, char** argv) {
                 return 1;
             }
             ++rounds;
-            drafts_total += T - 1;
-            drafts_ok += a;
+            // Only a row a drafter proposed is a draft.  With no MTP (and no suffix/lookup proposal) the native pack's
+            // minimum --spec 2 still verifies two rows; counting the filler row reported "0 of 23" when nothing drafted.
+            const int offered = nostroma::spec::draft_rows_offered(false, from_sfx || chain_n > 0 || draft_on, T);
+            drafts_total += offered;
+            if (offered > 0) drafts_ok += a;
             ++accepted_hist[(size_t) a];
             if (from_sfx) { ++sfx_windows; sfx_drafts += T - 1; sfx_ok += a; }
             if (chain_n > 0) { ++chain_windows; chain_drafts += chain_n; chain_ok += std::max(0, a - (T_mtp - 1)); }

@@ -8,7 +8,7 @@ const read = (p) => readFileSync(resolve(root, p), 'utf8');
 
 test('the window title is "Nostroma" on every page', () => {
   assert.match(read('index.html'), /<title>Nostroma<\/title>/);
-  assert.match(read('server/index.mjs'), /<title>Nostroma<\/title>/);
+  assert.match(read('server/static.mjs'), /<title>Nostroma<\/title>/);
   assert.match(read('../desktop/src-tauri/src/main.rs'), /WebviewWindowBuilder::new\(app, "main"[^\n]*\.title\("Nostroma"\)/);
 });
 

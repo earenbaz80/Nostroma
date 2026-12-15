@@ -1,9 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- The tab icon: the layer stack the app's panels use (serve/web/sprite.svg, i-layers),
-       drawn bold enough to stay readable at 16 px, in the app's own amber (apps/host/public/favicon.svg). -->
-  <path d="M16 2.38 28.42 9.08 16 15.78 3.58 9.08Z" fill="#8f5200"/>
-  <path d="M3.58 14.8 16 21.5 28.42 14.8" fill="none" stroke="#8f5200" stroke-width="3.67"
-        stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
-  <path d="M3.58 21.28 16 27.98 28.42 21.28" fill="none" stroke="#8f5200" stroke-width="3.67"
-        stroke-linecap="round" stroke-linejoin="round" opacity="0.78"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 48 48">
+<style>@media (prefers-color-scheme: dark) {.i { fill: #ffe7c2; } .a { fill: #ffb000; }}</style>
+<rect class="i" x="4" y="6" width="10" height="36" fill="#2b1e0a" />
+<rect class="i" x="34" y="6" width="10" height="36" fill="#2b1e0a" />
+<polygon class="a" points="14,6 22,6 34,42 26,42" fill="#8f5200" />
 </svg>

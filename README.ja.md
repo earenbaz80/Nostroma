@@ -70,7 +70,7 @@ Nostroma は大きな Qwen モデルを自分のパソコンで動かします�
 
 **[Windows または Linux 版 Nostroma をダウンロード →](https://github.com/earenbaz80/Nostroma/releases/latest)**
 
-<sub>`Nostroma-0.2.16-windows-x64-setup.exe` · `Nostroma-0.2.16-linux-x86_64.AppImage`</sub>
+<sub>`Nostroma-0.2.17-windows-x64-setup.exe` · `Nostroma-0.2.17-linux-x86_64.AppImage`</sub>
 
 アプリを入れてモデルを選べば、すぐにチャットできます。インストーラーにエンジンは入っていません。初回起動時に、グラフィックカードに合うエンジンをダウンロードします。 [インストーラーのヘルプ](docs/INSTALL.md#the-app)
 

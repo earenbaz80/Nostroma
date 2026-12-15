@@ -17,7 +17,7 @@ import { measureFrame, placeAnchored } from '../lib/overlay-place';
 /* -------------------------------------------------------------------- icon */
 export type IconName = 'pause' | 'play' | 'activity' | 'plus' | 'shield' | 'computer'
 // Authored for the shell: see docs/design-system-notes.md.
- | 'panel' | 'search' | 'sliders' | 'folder' | 'folder-plus' | 'file' | 'ellipsis' | 'pencil' | 'pin' | 'x' | 'attach' | 'bolt' | 'branch' | 'chat' | 'check' | 'chevron' | 'clock' | 'copy' | 'cpu' | 'disk' | 'download' | 'error' | 'experts' | 'gauge' | 'gpu' | 'image' | 'info' | 'expand' | 'contract' | 'layers' | 'models' | 'skills' | 'settings-cog' | 'engine' | 'family-qwen' | 'family-qwen-14' | 'model-file' | 'link' | 'memory' | 'mic' | 'moon' | 'new-chat' | 'refresh' | 'send' | 'settings' | 'stop' | 'sun' | 'thermometer' | 'thinking' | 'tool' | 'trash' | 'warning';
+ | 'panel' | 'search' | 'sliders' | 'folder' | 'folder-plus' | 'file' | 'ellipsis' | 'pencil' | 'pin' | 'x' | 'attach' | 'bolt' | 'branch' | 'chat' | 'check' | 'chevron' | 'clock' | 'copy' | 'cpu' | 'disk' | 'download' | 'drawer' | 'error' | 'experts' | 'gauge' | 'gpu' | 'image' | 'info' | 'expand' | 'contract' | 'layers' | 'models' | 'skills' | 'settings-cog' | 'engine' | 'family-qwen' | 'family-qwen-14' | 'model-file' | 'link' | 'memory' | 'mic' | 'moon' | 'new-chat' | 'nono' | 'refresh' | 'send' | 'settings' | 'stop' | 'sun' | 'thermometer' | 'thinking' | 'tool' | 'trash' | 'user' | 'warning';
 export function Icon({ name, size, className, style, }: {
     name: IconName;
     size?: number;
@@ -33,7 +33,7 @@ export function Icon({ name, size, className, style, }: {
     /* Both drawings ask for the sprite through a URL of their own: the app serves
        the sprite with an hour of cache, and a browser still holding the sprite
        from before this change paints the old mark where it is asked for. */
-    const version = name === 'settings-cog' ? '?v=sidebar-5' : name === 'skills' ? '?v=skills-24' : '';
+    const version = name === 'settings-cog' ? '?v=sidebar-5' : name === 'skills' ? '?v=skills-24' : name === 'drawer' ? '?v=drawer-2' : '';
     const href = small ? '/icons/sprite.svg?v=skills-16c#i-skills-16' : `/icons/sprite.svg${version}#i-${name}`;
     return (<svg className={cx('st-icon', className)} style={{ width: size, height: size, ...style }} aria-hidden="true" focusable="false">
       <use href={href}/>
@@ -101,27 +101,6 @@ export function PanelHead({ title, sub, right, icon, }: {
       </div>
       {tr(right)}
     </header>);
-}
-/* -------------------------------------------------------------------- pill */
-export function Pill({ children, tone = 'plain', dot, badge, className, }: {
-    children: ReactNode;
-    tone?: 'plain' | 'accent' | 'info' | 'warn' | 'danger';
-    dot?: boolean;
-    /** `badge` renders the 24px badge treatment instead of the 30px status pill. */
-    badge?: boolean;
-    className?: string;
-}) {
-    const toneClass = {
-        plain: undefined,
-        accent: badge ? 'st-badge--generating' : 'st-pill--accent',
-        info: badge ? 'st-badge--reading' : 'st-pill--info',
-        warn: badge ? 'st-badge--queued' : 'st-pill--warn',
-        danger: badge ? 'st-badge--error' : 'st-pill--danger',
-    }[tone];
-    return (<span className={cx(badge ? 'st-badge' : 'st-pill', toneClass, className)}>
-      {tr(dot && !badge ? <span className="st-pill__dot"/> : null)}
-      {tr(children)}
-    </span>);
 }
 /* --------------------------------------------------------------------- bar */
 export function Bar({ value, tone = 'accent', size, indeterminate, label = 'Progress', }: {
@@ -462,11 +441,13 @@ export function Dialog({ open, title, onClose, children, actions, headerActions,
         return null;
     return createPortal(<div className="dialog-layer">
     <div className="dialog-scrim" onClick={onClose} aria-hidden="true"/>
+    <div className="dialog-plate">
     <section ref={ref} className={cx(`${sheet ? 'dialog-surface dialog-surface--sheet' : 'dialog-surface'}${wide ? ' dialog-surface--wide' : ''}${compact ? ' dialog-surface--compact' : ''}`, className)} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}>
       <header className="dialog-head"><h2 className={hideTitle ? 'sr-only' : 'h3'} id={id}>{tr(title)}</h2><div className="dialog-head__actions">{tr(headerActions)}{noClose ? null : <IconBtn name="x" title={typeof title === 'string' ? tr("Close {0}", [title]) : tr("Close")} onClick={onClose}/>}</div></header>
       <div className="dialog-body">{tr(children)}</div>
       {tr(actions ? <footer className="dialog-actions">{tr(actions)}</footer> : null)}
     </section>
+    </div>
   </div>, document.body);
 }
 /* ------------------------------------------------------------------- empty */
@@ -563,12 +544,14 @@ export function MetricGrid({ children, min = 200 }: {
     </div>);
 }
 /** Shared, announced error with a cause and a concrete recovery action. */
-export function ErrorNotice({ message, next, action, onRetry, detail, secondary }: {
+export function ErrorNotice({ message, next, action, onRetry, detail, secondary, children }: {
     message: string;
     next?: string;
     action?: string;
     onRetry?: () => void;
     detail?: string;
+    /** Extra content inside the notice, such as the files a partial restore already changed. */
+    children?: ReactNode;
     /** A second way out, beside the first (a context error offers two). */
     secondary?: { label: string; onClick: () => void };
 }) {
@@ -580,6 +563,6 @@ export function ErrorNotice({ message, next, action, onRetry, detail, secondary 
     // An unrecognised failure still goes through plainFailure: it peels an
     // `{"error":"…"}` body down to the sentence, where userError only capitalised
     // the JSON and showed an object to the person.
-    return <div className="error-notice" role="alert"><Icon name="error" size={18}/><div><strong>{tr(plain.message)}</strong>{tr(nextStep ? <p>{tr(nextStep)}</p> : null)}{tr(raw ? <details className="error-detail"><summary className="small">{tr("Details")}</summary><pre className="small muted">{raw}</pre></details> : null)}</div>{tr(onRetry ? (secondary ? <div className="row"><Btn size="sm" onClick={onRetry}>{tr(action ?? 'Try again')}</Btn><Btn size="sm" variant="ghost" onClick={secondary.onClick}>{tr(secondary.label)}</Btn></div> : <Btn size="sm" onClick={onRetry}>{tr(action ?? 'Try again')}</Btn>) : null)}</div>;
+    return <div className="error-notice" role="alert"><Icon name="error" size={18}/><div><strong>{tr(plain.message)}</strong>{tr(nextStep ? <p>{tr(nextStep)}</p> : null)}{tr(raw ? <details className="error-detail"><summary className="small">{tr("Details")}</summary><pre className="small muted">{raw}</pre></details> : null)}{children}</div>{tr(onRetry ? (secondary ? <div className="row"><Btn size="sm" onClick={onRetry}>{tr(action ?? 'Try again')}</Btn><Btn size="sm" variant="ghost" onClick={secondary.onClick}>{tr(secondary.label)}</Btn></div> : <Btn size="sm" onClick={onRetry}>{tr(action ?? 'Try again')}</Btn>) : null)}</div>;
 }
 export function PreviewBadge() { const demo = useStore(s => s.library?.mode === 'simulated'); return demo ? <span className="preview-badge">{tr("Preview build")}</span> : null; }

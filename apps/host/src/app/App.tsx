@@ -3,8 +3,10 @@ import { tr } from '../lib/i18n';
 import { useNative } from '../lib/native';
 import { Component, Suspense, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSurfaceFocus } from '../lib/focus';
-import { closeSettings, useLocation } from '../lib/router';
-import { bootOnce, bootstrap, setNavOpen, setFocus, setSettingsSection, useStore, } from '../lib/store';
+import { closeSettings, reopenGuide, useLocation } from '../lib/router';
+import { bootOnce, bootstrap, setNavOpen, setFocus, setSettingsSection, startActiveChatsWatch, useStore, } from '../lib/store';
+import { APP_TOUR_EVENT, markTourDone, tourDone } from '../lib/app-tour';
+import { installRetroSounds, setRetroSoundsEnabled } from '../lib/retro-sound';
 import { Sidebar } from './Sidebar';
 import { CommandPalette } from './CommandPalette';
 import { ShortcutsDialog } from './Shortcuts';
@@ -13,18 +15,25 @@ import { MOD, handleAppShortcut, runCommand } from '../lib/commands';
 import { useMedia } from '../lib/responsive';
 import { ActionError, Btn, Dialog, IconBtn, Toasts } from '../components/ui';
 import { Brand } from '../components/Brand';
+import { WindowBar } from '../components/WindowBar';
 import { Workbench } from '../components/Workbench';
 import { BootScreen } from '../components/BootScreen';
-import { ProfileGate, ProfilesDialog } from '../components/Profiles';
+import { ProfileGate } from '../components/Profiles';
 import { ChatScreen } from '../screens/Chat';
+import { Nono } from '../components/Nono';
 import { lazyScreen, useLoadedModule } from '../lib/lazy-screen';
+// A reload is not a decision, and the App guide is a page being read: it comes
+// back before React reads the hash (see reopenGuide), so this session's close
+// stays a close while a reload lands where the person was. Module scope, so it
+// runs once per page rather than on every render.
+reopenGuide();
 // The start screen is Chat. Every other screen loads the first time it is opened (7.1), so the first start reads and runs less code.
 const loadSetup = () => import('../screens/Setup');
 const loadSettings = () => import('../screens/Settings');
+const loadTour = () => import('../components/AppTour');
 const ModelRunScreen = lazyScreen(() => import('../screens/ModelRun'), (m) => m.ModelRunScreen);
 const MonitorScreen = lazyScreen(() => import('../screens/Monitor'), (m) => m.MonitorScreen);
 const TasksScreen = lazyScreen(() => import('../screens/Tasks'), (m) => m.TasksScreen);
-const SkillsScreen = lazyScreen(() => import('../screens/Skills'), (m) => m.SkillsScreen);
 function AppShell() {
     useStore(s => s.language);
     const location = useLocation();
@@ -34,21 +43,21 @@ function AppShell() {
     const paletteOpen = useStore((s) => s.paletteOpen);
     const focus = useStore((s) => s.focus);
     const firstRunOpen = useStore((s) => s.setupOpen);
+    const [tourOpen, setTourOpen] = useState(false);
     const setupRef = useRef<HTMLDivElement>(null);
-    /* Who is working: the list opens from the sidebar, and it is the same panel the lock shows at start. */
-    const [profilesOpen, setProfilesOpen] = useState(false);
-    useEffect(() => {
-        const open = () => setProfilesOpen(true);
-        window.addEventListener('nostroma:open-profiles', open);
-        return () => window.removeEventListener('nostroma:open-profiles', open);
-    }, []);
     useEffect(() => {
         bootOnce();
+        // Which chats are answering: the rail, the board and the start screen all read it, and a turn in another window
+        // is in none of this window's own lists.
+        return startActiveChatsWatch();
     }, []);
     useEffect(() => {
         window.addEventListener('keydown', handleAppShortcut);
         return () => window.removeEventListener('keydown', handleAppShortcut);
     }, []);
+    const retroSounds = useStore(s => s.retroSounds);
+    useEffect(() => { setRetroSoundsEnabled(retroSounds); }, [retroSounds]);
+    useEffect(() => installRetroSounds(), []);
     /* The only layout the CSS names is the phone's: from 768px up the sidebar is
        the grid's first column at every width, so there is no compact mode. */
     const mobile = useMedia('(max-width: 767px)');
@@ -69,13 +78,34 @@ function AppShell() {
     useSurfaceFocus(setupShown, setupRef);
     const settingsWanted = location.query.get('settings') === '1';
     const settingsCode = useLoadedModule(loadSettings, settingsWanted);
+    const tourCode = useLoadedModule(loadTour, tourOpen);
+    /* Replay comes from Settings or the palette; the shell owns the surface so
+       the tour can open over whichever screen the person was reading. */
+    useEffect(() => {
+        const show = () => setTourOpen(true);
+        window.addEventListener(APP_TOUR_EVENT, show);
+        return () => window.removeEventListener(APP_TOUR_EVENT, show);
+    }, []);
+    /* First run: wait until setup is out of the way, then give the chat one
+       quiet moment before Nono speaks. A settings deep link is not an invite. */
+    useEffect(() => {
+        if (!ready || tourOpen || !setup || !(setup.complete || setup.dismissed) || setupOpen || settingsWanted || tourDone()) return;
+        const timer = window.setTimeout(() => setTourOpen(true), 700);
+        return () => window.clearTimeout(timer);
+    }, [ready, setup, setupOpen, settingsWanted, tourOpen]);
+    const closeTour = () => {
+        markTourDone();
+        setTourOpen(false);
+    };
     // A retired route opens the Settings section that holds it (router.ts's RETIRED): #/serving is Settings → Server.
     const settingsSection = location.settingsSection;
     useEffect(() => {
         if (settingsSection) setSettingsSection(settingsSection as Parameters<typeof setSettingsSection>[0]);
     }, [settingsSection]);
     const routeShown = useDeferredValue(location.route);
-    return (<div className="app" data-rail={mobile ? !navOpen : rail} data-layout={mobile ? 'mobile' : undefined} data-nav-open={navOpen || undefined} data-focus={focus && location.route === 'chat' || undefined}>
+    return (<>
+      <WindowBar />
+      <div className="app" data-rail={mobile ? !navOpen : rail} data-layout={mobile ? 'mobile' : undefined} data-nav-open={navOpen || undefined} data-focus={focus && location.route === 'chat' || undefined}>
       <Sidebar containerRef={navRef}/>
       <BootScreen ready={ready}/>
       {tr(navOpen && mobile ? <button className="nav-scrim" tabIndex={-1} aria-hidden="true" aria-label={tr("Close navigation")} onClick={() => setNavOpen(false)}/> : null)}
@@ -92,11 +122,14 @@ function AppShell() {
         <ActionError />
         {tr(focus && location.route === 'chat' ? <FocusBar /> : null)}
         {tr(!ready ? <BootSkeleton /> : <Suspense fallback={<BootSkeleton />}><RouteView route={routeShown}/></Suspense>)}
+        {/* The face follows the person to the screens beside the chat, with the
+            advice of each screen. It hides itself with the same switch. */}
+        {routeShown === 'tasks' ? <Nono surface="tasks" /> : null}
+        {routeShown === 'models' || routeShown === 'tuning' ? <Nono surface="models" /> : null}
       </main>
       <Workbench />
       <CommandPalette open={paletteOpen}/>
       <Dialog open={settingsWanted && !!settingsCode} title={tr("Settings")} className="settings-dialog" onClose={closeSettings}>{settingsCode ? <settingsCode.SettingsScreen /> : null}</Dialog>
-      <ProfilesDialog open={profilesOpen} onClose={() => setProfilesOpen(false)}/>
       <ShortcutsDialog />
       <FolderPathDialog />
       {tr(setupShown ? (<div className="setupmodal" role="dialog" aria-modal="true" aria-label={tr("Set up Nostroma")}>
@@ -105,8 +138,10 @@ function AppShell() {
             {setupCode ? <setupCode.SetupScreen /> : null}
           </div>
         </div>) : null)}
+      {tourOpen && tourCode ? <tourCode.AppTour onClose={closeTour}/> : null}
       <Toasts />
-    </div>);
+      </div>
+    </>);
 }
 /**
  * Says when the host is not answering.
@@ -199,8 +234,6 @@ function RouteView({ route }: {
             return <MonitorScreen />;
         case 'tasks':
             return <TasksScreen />;
-        case 'skills':
-            return <SkillsScreen />;
         default:
             return <ChatScreen />;
     }

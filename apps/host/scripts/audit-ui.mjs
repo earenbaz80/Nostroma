@@ -61,6 +61,10 @@ const KIT_SCALES = {
     /^none$/,
     /^inset/, // specular edges and focus rings
     /^0 0 0 \d+px var\(--ns-/, // halo rings
+    /* The crosses of a failed reply are lit, not raised: a glow of the danger
+       token, on the one element that carries that state. It is the only glow
+       the system has, so the form names the token rather than a radius. */
+    /^0 0 \d+px \d+px color-mix\(in srgb, var\(--ns-danger\) \d+%, transparent\)$/,
   ],
 };
 
@@ -84,6 +88,10 @@ const INFINITE_OK = new Set([
   'st-ripple', // "ready" ring, first run only
   'st-loop-dots', // the working signal (LoopDots), shown only while a turn runs
   'st-breathe', // a chat that is still working: the halo and the row's edge
+  'nono-think', // Nono: the breath while a reply streams
+  'nono-oops-breathe', // Nono: the two crosses breathing after a failed reply
+  'nono-zzz', // Nono asleep: one z drifts up and out before the next
+  'st-nav-led', // the sidebar icon under the pointer: an LED, only while it is hovered or focused
 ]);
 
 /** Layout properties that must never be transitioned (they thrash layout). */
@@ -294,7 +302,7 @@ function scanStylesheet(file, css) {
       }
     }
     if (prop === 'animation' || prop === 'animation-name') {
-      const name = value.match(/^(st-[a-z-]+)/)?.[1];
+      const name = value.match(/^(st-[a-z-]+|nono-[a-z-]+)/)?.[1];
       const infinite = /infinite/.test(value);
       if (infinite && name && !INFINITE_OK.has(name)) {
         fail(file, n, `looping animation "${name}" is not on the allowlist — nothing loops while idle`);
@@ -395,6 +403,9 @@ for (const name of referenced) {
     // Any quoted class-shaped token, wherever it appears — className literals,
     // cx() arguments, ternaries. Missing a spelling is what caused the bug.
     for (const m of text.matchAll(/['"`]([a-z][a-z0-9_-]*(?:__|--)[a-z0-9_-]+)['"`]/g)) {
+      /* An MCP tool id is spelled like a class (`mcp__server__tool`) but it is
+         the name the server answers to, not markup: no stylesheet can define it. */
+      if (m[1].startsWith('mcp__')) continue;
       used.set(m[1], String(file));
     }
   }
@@ -498,7 +509,7 @@ for (const name of referenced) {
  * neither names a sheet of src/styles/ by hand.
  */
 {
-  const entries = ['src/main.tsx', 'src/dev/nono-stage.tsx'];
+  const entries = ['src/main.tsx', 'src/dev/nono-stage.tsx', 'src/dev/nono-bubble.tsx', 'src/dev/status-pills.tsx', 'src/dev/monitor-badges.tsx'];
   const byHand = /import\s+['"][^'"]*\/styles\/[^'"]+\.css['"]/g;
   for (const entry of entries) {
     let source = '';

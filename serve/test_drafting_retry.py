@@ -1,5 +1,7 @@
 """GUI-FB3 item 2(b): an Auto start that picked DFlash2 and ended before the engine was ready is started once more with the MTP, in one quiet line. A start the person
 named DFlash2 for fails with the engine's own reason. A real process and a real pipe (a fake engine program), like serve/test_fatal_recovery.py."""
+import contextlib
+import io
 import os
 import sys
 import tempfile
@@ -28,6 +30,16 @@ if '--die-always' in args:
     sys.stderr.write('nostroma generate: something else is wrong\n')
     sys.stderr.flush()
     raise SystemExit(2)
+if '--die-mtp-load' in args:
+    sys.stderr.write('nostroma generate: mtp: fc_embedding.weight is missing (q8_0)\n')
+    sys.stderr.flush()
+    raise SystemExit(1)
+if '--drop-mtp' in args:
+    sys.stderr.write('nostroma generate: mtp: this draft layer does not match this model (wrong head). This start runs without the draft layer.\n')
+    sys.stderr.flush()
+if '--drop-mtp-vram' in args:
+    sys.stderr.write('nostroma generate: short of GPU memory: 0.5 GiB is free: this start runs without the draft layer (decode is slower)\n')
+    sys.stderr.flush()
 print('READY 4096 stop', flush=True)
 for line in sys.stdin:
     if line.startswith('QUIT'):
@@ -97,6 +109,52 @@ class AutoRetriesWithTheMtp(unittest.TestCase):
         self.addCleanup(engine.close)
         self.assertEqual(len(self.started()), 1)
         self.assertEqual(engine.info.get("drafting_note", ""), "")
+
+    def test_a_short_of_vram_mtp_drop_is_reported_as_serving_without_a_drafter(self):
+        """The short-of-VRAM walk prints the same sentence in lowercase: the server still reports off."""
+        args = ["--pack", "/d/packs/g", "--starts", str(self.starts), "--drop-mtp-vram", "--mtp", "/d/mtp/rt", "--spec", "4"]
+        engine = NostromaEngine(str(self.script), args, log=self.log)
+        self.addCleanup(engine.close)
+        self.assertEqual(engine.info["drafting"], "off")
+        self.assertEqual(engine.info["drafting_dropped"], "mtp")
+        self.assertEqual(engine.info["drafting_note"], "Drafting: off (the cards were short of memory)")
+
+    def test_a_guard_dropped_mtp_prints_the_serving_line(self):
+        """The server says once at start that it serves without the drafter."""
+        args = ["--pack", "/d/packs/g", "--starts", str(self.starts), "--drop-mtp", "--mtp", "/d/mtp/rt", "--spec", "4"]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            engine = NostromaEngine(str(self.script), args, log=self.log)
+        self.addCleanup(engine.close)
+        self.assertIn("[nostroma] Drafting: off (the MTP draft layer does not match this model)", out.getvalue())
+
+    def test_an_mtp_layer_the_engine_refuses_is_retried_without_a_drafter(self):
+        """The installed engine (0.1.62) ends on its own `mtp:` error before the guard exists: detect that existing phrase and serve without it."""
+        first = ["--pack", "/d/packs/g", "--starts", str(self.starts), "--die-mtp-load", "--mtp", "/d/mtp/rt", "--spec", "4"]
+        nodraft = ["--pack", "/d/packs/g", "--starts", str(self.starts)]
+        engine = NostromaEngine(str(self.script), first, log=self.log, retry_mtp_args=nodraft)
+        self.addCleanup(engine.close)
+        self.assertTrue(engine.alive())
+        starts = self.started()
+        self.assertEqual(len(starts), 2, "one refused start, one more without the layer")
+        self.assertIn("--mtp", starts[0])
+        self.assertNotIn("--mtp", starts[1])
+        self.assertEqual(engine.spawn[1], nodraft)
+        self.assertEqual(engine.info["drafting"], "off")
+        self.assertEqual(engine.info["drafting_note"], "Drafting: off (the MTP draft layer does not match this model)")
+        text = Path(self.log).read_text(encoding="utf-8")
+        self.assertIn("starting it again without a drafter", text)
+        self.assertIn("fc_embedding.weight is missing", text, "the engine's own reason stays in the log")
+
+    def test_a_guard_dropped_mtp_is_reported_as_serving_without_a_drafter(self):
+        """The engine's guard cleared --mtp and still serves: the server reports off, not the MTP the arguments name."""
+        args = ["--pack", "/d/packs/g", "--starts", str(self.starts), "--drop-mtp", "--mtp", "/d/mtp/rt", "--spec", "4"]
+        engine = NostromaEngine(str(self.script), args, log=self.log)
+        self.addCleanup(engine.close)
+        self.assertTrue(engine.alive())
+        self.assertEqual(engine.info["drafting"], "off")
+        self.assertEqual(engine.info["drafting_dropped"], "mtp")
+        self.assertEqual(engine.info["drafting_note"], "Drafting: off (the MTP draft layer does not match this model)")
 
     def test_a_start_that_ran_out_of_memory_is_repeated_with_no_drafter_never_with_the_mtp(self):
         """2 small cards on a layer split: the engine says a card has no room.  The old retry swapped DFlash2 for the MTP, which takes MORE memory from a card that is short."""

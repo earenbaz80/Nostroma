@@ -96,11 +96,37 @@
     position: fixed;
     z-index: 40;
     inset: 0 0 0 auto;
-    width: min(560px, 100vw);
+    /* Interface size is a zoom on <html>, which scales a fixed box's width: the
+       drawer came out 10% short and left a strip of the page on its left. The
+       width is divided by the zoom, so 100vw reaches the window's edge. */
+    width: min(calc(560px / var(--ns-root-zoom, 1)), calc(100vw / var(--ns-root-zoom, 1)));
     border-left: 1px solid var(--ns-accent);
     box-shadow: var(--ns-sh-pop);
   }
   .workbench__resize { display: none; }
+}
+
+/* From 768px the sidebar is on screen, 248px wide. The drawer stops at its right
+   edge instead of riding over its inner margin: 560px at these widths would
+   start 15px before the sidebar ends. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .app > .workbench {
+    width: min(calc(560px / var(--ns-root-zoom, 1)), calc(100vw / var(--ns-root-zoom, 1) - var(--ns-nav-w)));
+  }
+  /* Beside the 56px rail the whole drawer fits from 768px up, so it keeps the
+     560px it has from 784px on instead of shrinking to 545px. */
+  .app[data-rail='true'] > .workbench {
+    width: calc(560px / var(--ns-root-zoom, 1));
+  }
+}
+
+/* Below 768px there is no sidebar, and the drawer is the whole window, as it
+   already is at 390px. The 560px cap only left a strip of the page to its left
+   between 561px and 767px, too narrow to hold the composer. */
+@media (max-width: 767px) {
+  .app > .workbench {
+    width: calc(100vw / var(--ns-root-zoom, 1));
+  }
 }
 
 /* ------------------------------------------------------------------ the head */
@@ -142,7 +168,7 @@
 /* ------------------------------------------------------------------- the tabs */
 .workbench__tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   flex: none;
   border-bottom: 1px solid var(--ns-line);
   background: var(--ns-surface-2);

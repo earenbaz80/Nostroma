@@ -5,9 +5,11 @@ import { ArtifactTabs, type ExtraPreviewTab } from './ArtifactPanel';
 import { FloatingMenu } from './FloatingMenu';
 import { Icon, IconBtn } from './ui';
 import { SamplingDrawer } from '../app/SamplingDrawer';
+import { CheckpointDialog } from './CheckpointDialog';
 import { downloadSessionLog } from '../lib/session-log';
 import { useLiveConsole } from '../lib/sandbox-console';
 import { closeTab, go, selectSession, setTheme, themeScheme, useStore } from '../lib/store';
+import { setNonoPrefs, useNonoCue, useNonoPrefs } from '../lib/nono-prefs';
 import { useMedia } from '../lib/responsive';
 import type { Session } from '../lib/types';
 import type { PreviewArtifact } from '../lib/artifacts';
@@ -33,13 +35,20 @@ export function ChatToolbar({ session, items, selected, onSelect, onClose, onClo
     /* A tab for a chat that no longer exists has nothing to show: it is dropped here, not deleted from the list. */
     const saved = new Map(all.map(s => [s.id, s]));
     const tabs = storedTabs.filter(id => saved.has(id));
-    const [menu, setMenu] = useState(false), [settings, setSettings] = useState(false), [list, setList] = useState(false);
+    const [menu, setMenu] = useState(false), [settings, setSettings] = useState(false), [list, setList] = useState(false), [restore, setRestore] = useState(false);
     const menuRef = useRef<HTMLButtonElement>(null), listRef = useRef<HTMLButtonElement>(null), stripRef = useRef<HTMLElement>(null);
     /* What the strip is hiding, so the fades, the arrows and the list chip only appear when there is something to reach. */
     const [strip, setStrip] = useState({ over: false, start: false, end: false });
     const theme = useStore(s => s.theme), systemDark = useMedia('(prefers-color-scheme: dark)'), dark = themeScheme(theme, systemDark) === 'dark';
     const previews = !!selected && inline;
     const title = session ? sessionTitle(session) : tr('New chat');
+    /* Nono's switch lives beside the other chat controls, so the face can be put
+       away and brought back without a trip to Settings. */
+    const nono = useNonoPrefs();
+    /* Something said by the hidden face: the switch's label carries it, so the
+       dot is not the only sign that a waiting answer is behind it. */
+    const nonoCue = useNonoCue();
+    const nonoLabel = `${tr(nono.hidden ? 'Show Nono' : 'Hide Nono')}${nonoCue ? ` · ${tr('Needs attention')}` : ''}`;
 
     const measure = useCallback(() => {
         const el = stripRef.current;
@@ -109,7 +118,7 @@ export function ChatToolbar({ session, items, selected, onSelect, onClose, onClo
             {strip.over ? <button ref={listRef} type="button" className="chat-tabs__all" aria-haspopup="menu" aria-expanded={list} aria-label={tr('All open chats')} title={tr('All open chats')} onClick={() => setList(v => !v)}>{tabs.length}<Icon name="chevron" size={11}/></button> : null}
         </div>
         : <h1 title={title}>{title}</h1>}
-    <span className="spacer"/><button type="button" className="chat-workbench-toggle" title={tr("Open workbench")} aria-label={tr("Open workbench")} onClick={() => window.dispatchEvent(new Event('nostroma:toggle-workbench'))}><Icon name="layers" size={17}/><span>{tr("Workbench")}</span>{unseen > 0 ? <b className="chat-workbench-toggle__alert" title={tr('The page stopped with errors.')}>{unseen}</b> : null}</button><button className="st-btn st-btn--icon theme-switch" aria-label={tr(dark ? 'Switch to light mode' : 'Switch to dark mode')} title={tr(dark ? 'Switch to light mode' : 'Switch to dark mode')} onClick={() => setTheme(dark ? 'light' : 'dark')}><span key={String(dark)} className="theme-switch__icon"><Icon name={dark ? 'sun' : 'moon'} size={19}/></span></button><button ref={menuRef} className="st-btn st-btn--icon" title={tr("Chat options")} aria-label={tr("Chat options")} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(v => !v)}><Icon name="ellipsis"/></button>{tr(!selected && (items.length || extraTabs.length) ? <IconBtn name="panel" title={tr("Open previews")} onClick={() => onSelect(extraTabs.at(-1)?.id ?? items[0].id)}/> : null)}</div>
+    <span className="spacer"/><button type="button" className="st-btn st-btn--icon nono-switch" data-off={nono.hidden || undefined} aria-pressed={!nono.hidden} title={nonoLabel} aria-label={nonoLabel} onClick={() => setNonoPrefs({ hidden: !nono.hidden })}><Icon name="nono" size={18}/></button><button type="button" className="chat-workbench-toggle" title={tr("Open workbench")} aria-label={tr("Open workbench")} onClick={() => window.dispatchEvent(new Event('nostroma:toggle-workbench'))}><Icon name="layers" size={17}/><span>{tr("Workbench")}</span>{unseen > 0 ? <b className="chat-workbench-toggle__alert" title={tr('The page stopped with errors.')}>{unseen}</b> : null}</button><button className="st-btn st-btn--icon theme-switch" aria-label={tr(dark ? 'Switch to light mode' : 'Switch to dark mode')} title={tr(dark ? 'Switch to light mode' : 'Switch to dark mode')} onClick={() => setTheme(dark ? 'light' : 'dark')}><span key={String(dark)} className="theme-switch__icon"><Icon name={dark ? 'sun' : 'moon'} size={19}/></span></button><button ref={menuRef} className="st-btn st-btn--icon" title={tr("Chat options")} aria-label={tr("Chat options")} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(v => !v)}><Icon name="ellipsis"/></button>{tr(!selected && (items.length || extraTabs.length) ? <IconBtn name="panel" title={tr("Open previews")} onClick={() => onSelect(extraTabs.at(-1)?.id ?? items[0].id)}/> : null)}</div>
     {tr(previews ? <div className="chat-toolbar__previews"><ArtifactTabs extraTabs={extraTabs} onCloseTab={onCloseTab} items={items} selected={selected} onSelect={onSelect}/><div className="preview-window-actions"><div id="preview-file-actions" className="preview-file-actions"/><IconBtn name={expanded ? 'contract' : 'expand'} title={tr(expanded ? 'Exit full screen preview' : 'Full screen preview')} onClick={onExpand}/><IconBtn name="panel" title={tr("Collapse preview sidebar")} onClick={onClose}/></div></div> : null)}
     
     {tr(list ? <FloatingMenu anchor={listRef.current} title={tr('All open chats')} onClose={() => setList(false)} width={288}>
@@ -119,8 +128,9 @@ export function ChatToolbar({ session, items, selected, onSelect, onClose, onClo
                 <button role="menuitem" className="menu__item chat-tabs__row-close" aria-label={tr("Close {0}", [sessionTitle(other)])} title={tr("Close tab")} onClick={() => closeTab(id)}><Icon name="x" size={11}/></button>
             </div>; })}
     </FloatingMenu> : null)}
-    {tr(menu ? <FloatingMenu anchor={menuRef.current} title={tr("Chat options")} width={300} onClose={() => setMenu(false)}><button role="menuitem" className="menu__item menu__item--hinted" disabled={!!remote} title={tr(remote ? "API models use their provider’s response settings." : undefined)} onClick={() => { setMenu(false); setSettings(true); }}><Icon name="sliders"/><span className="menu-hint"><strong>{tr("Response settings")}</strong><small>{tr(remote ? "Set by the API provider for this model" : "Temperature and sampling for this model")}</small></span></button><button role="menuitem" className="menu__item menu__item--hinted" disabled={!session} onClick={() => { if (session)
+    {tr(menu ? <FloatingMenu anchor={menuRef.current} title={tr("Chat options")} width={300} onClose={() => setMenu(false)}><button role="menuitem" className="menu__item menu__item--hinted" disabled={!!remote} title={tr(remote ? "API models use their provider’s response settings." : undefined)} onClick={() => { setMenu(false); setSettings(true); }}><Icon name="sliders"/><span className="menu-hint"><strong>{tr("Response settings")}</strong><small>{tr(remote ? "Set by the API provider for this model" : "Temperature and sampling for this model")}</small></span></button><button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { setMenu(false); window.dispatchEvent(new Event('nostroma:learn')); }} disabled={!session?.messages.length} title={tr(!session?.messages.length ? 'Open a conversation with messages first.' : undefined)}><Icon name="skills"/><span className="menu-hint"><strong>{tr("Learn a skill")}</strong><small>{tr("Turn this conversation into a saved skill")}</small></span></button><button role="menuitem" className="menu__item menu__item--hinted" disabled={!session} onClick={() => { setMenu(false); setRestore(true); }}><Icon name="clock"/><span className="menu-hint"><strong>{tr("Restore files")}</strong><small>{tr("Put back a file the assistant changed")}</small></span></button><button role="menuitem" className="menu__item menu__item--hinted" disabled={!session} onClick={() => { if (session)
         downloadSessionLog(session); setMenu(false); }}><Icon name="download"/><span className="menu-hint"><strong>{tr("Download session log")}</strong><small>{tr("Saves the whole conversation as a text file")}</small></span></button></FloatingMenu> : null)}
+    <CheckpointDialog open={restore} chatId={session?.id ?? ''} onClose={() => setRestore(false)}/>
     <SamplingDrawer open={settings} onClose={() => setSettings(false)}/>
   </header>;
 }

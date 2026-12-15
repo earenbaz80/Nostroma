@@ -66,7 +66,8 @@ test('with no folder to look in, the reason is the plain one', () => {
 
 /* The one assertion that reads this machine: the checkout has staged a component, so the host finds it alone. */
 const real = devHarnessDirectory();
-test('this checkout finds the agent it already staged', { skip: existsSync(real) ? false : 'this checkout has no staged component' }, () => {
+const staged = existsSync(join(real, 'lib', 'bin.js'));
+test('this checkout finds the agent it already staged', { skip: staged ? false : 'this checkout has no staged component' }, () => {
   const found = resolveHarness({ env: {} });
   assert.equal(found.ok, true);
   assert.equal(found.dir, resolve(real));

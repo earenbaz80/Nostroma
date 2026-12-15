@@ -283,6 +283,9 @@ export interface MonitorSample {
   pcieRxMbs?: number | null;
   gpus?: GpuReading[];
   cpus?: CpuReading[];
+  /** The graphics card's load as the driver answered it, and when; the Monitor card reads it beside the sample (#4661). */
+  gpuDriverLoad?: number | null;
+  gpuDriverAt?: number | null;
 }
 
 export interface MonitorState {
@@ -318,6 +321,9 @@ export interface MonitorState {
     diskReadGbs?: number | null;
     diskWriteMbs?: number | null;
     gpuLoad: number | null;
+    /** The graphics card's own load as the driver last answered it, and when; null when it did not answer (#4066). */
+    gpuDriverLoad?: number | null;
+    gpuDriverAt?: number | null;
     vramUsedGb: number | null;
     vramTotalGb: number;
     ramUsedGb: number | null;
@@ -425,6 +431,10 @@ export interface ToolDraft {
   verb?: string;
 }
 
+export type ToolProposal =
+  | { kind: 'memory'; text: string }
+  | { kind: 'skill'; name: string; description: string; instructions: string };
+
 export interface ToolCall {
   id: string;
   name: string;
@@ -440,11 +450,17 @@ export interface ToolCall {
   ask?: { id: string; params?: (string | number)[]; why?: string; detail?: string };
   state: ToolState;
   result?: string;
+  /** Extra data a connected tool returned for its card (the chat search keeps its links here). */
+  data?: unknown;
   durationMs?: number;
   /** Reported by the agent runtime: an approval answers a real request. Absent for design-build examples. */
   live?: boolean;
   /** The person approved this call. A finished card without it was never asked about. */
   approved?: boolean;
+  /** What the end-of-turn review suggested. Nothing was saved when the call ran; this card asks the person. */
+  proposal?: ToolProposal;
+  /** What the person did with that suggestion; kept with the chat so the card does not ask again. */
+  proposalState?: 'saved' | 'dismissed';
 }
 
 /** What a chat opened in this project starts with. The chat's own choice still wins. */

@@ -15,7 +15,7 @@ import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import { resolveHarness } from '../server/agent/harness-runtime.mjs';
 import { buildProfile, GATE_PLUGIN } from '../server/agent/profile.mjs';
 import { STANDARD_PLUGIN_IDS, REMOVED_PLUGIN_IDS, standardPreset } from '../server/agent/preset.mjs';
-import { isReadOnlyShell, manualDecision, maskQuotes, READ_ONLY_TOOLS } from '../server/agent/plugins/nostroma-gate.mjs';
+import { isReadOnlyShell, manualDecision, maskQuotes, READ_ONLY_TOOLS, scopedDecision, workspaceOf } from '../server/agent/plugins/nostroma-gate.mjs';
 import { plainToolError, withPlain } from '../server/agent/events.mjs';
 
 const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
@@ -82,7 +82,9 @@ test('the gate: every tool outside the read-only list asks, including unknown an
 
 test('the preset: our list is the Harness standard list minus exactly what the app replaces', () => {
   const ids = standardPreset({ platform: 'win32' }).plugins.map(p => p.id);
-  assert.deepEqual(ids, STANDARD_PLUGIN_IDS.filter(id => !REMOVED_PLUGIN_IDS.includes(id) && id !== 'tool-bash'));
+  assert.deepEqual(ids, STANDARD_PLUGIN_IDS.filter(id => !REMOVED_PLUGIN_IDS.includes(id) && id !== 'tool-bash' && id !== 'agent-instructions'));
+  assert.ok(!ids.includes('agent-instructions'), 'project instructions are off unless the person turns them on');
+  assert.ok(standardPreset({ projectInstructions: true }).plugins.some(p => p.id === 'agent-instructions'));
   assert.ok(standardPreset({ platform: 'linux' }).plugins.some(p => p.id === 'tool-bash') && !standardPreset({ platform: 'linux' }).plugins.some(p => p.id === 'tool-pwsh'));
   const web = standardPreset().plugins.find(p => p.id === 'tool-web').config;
   assert.equal(web.fetch, true); assert.equal(web.search, false, 'the preset alone leaves search to the profile, which switches it on (DuckDuckGo needs no key)');
@@ -93,13 +95,33 @@ test('the preset: our list is the Harness standard list minus exactly what the a
 test('the profile loads the gate by path, sizes helper agents to the engine slots and keeps no secret', () => {
   const p = buildProfile({ local: [{ id: 'a', baseUrl: 'http://127.0.0.1:1/v1', modelId: 'm', context: 32768, slots: 2, key: 'sekret-key-123' }] });
   const entries = JSON.parse(p.patch.split('\n').slice(1).join('\n'));
-  assert.deepEqual(entries.find(e => e.insert)?.insert, [{ id: 'nostroma-gate', name: GATE_PLUGIN, config: { web: { provider: 'DuckDuckGo, or Bing when DuckDuckGo is busy', skipAsk: false } } }]);
+  assert.deepEqual(entries.find(e => e.insert)?.insert, [{ id: 'nostroma-gate', name: GATE_PLUGIN, config: { web: { provider: 'DuckDuckGo, or Bing when DuckDuckGo is busy', skipAsk: false }, scope: { groups: {}, tools: {} } } }]);
   assert.ok(existsSync(GATE_PLUGIN));
   assert.equal(entries.find(e => e.id === 'subagent').config.maxActiveSubagents, 4, 'at least the 4 helpers; more only with more slots');
   assert.equal(entries.find(e => e.id === 'preset-standard').config.plugins.some(x => x.id === 'tool-schedule'), false);
   assert.ok(!p.patch.includes('sekret-key-123'));
   const api = buildProfile({ local: [], connections: [{ id: 'c1', name: 'C', baseUrl: 'https://x/v1', protocol: 'openai-chat', models: [{ id: 'm' }] }] });
   assert.equal(JSON.parse(api.patch.split('\n').slice(1).join('\n')).find(e => e.id === 'subagent').config.maxActiveSubagents, 8, 'API models take the Harness limit');
+});
+
+test('the gate: a narrowed workspace is read from the session list when the session does not carry it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nostroma-gate-'));
+  const file = join(dir, 'sessions.json');
+  writeFileSync(file, JSON.stringify({ chat: { sessionId: 'child', cwd: 'G:\\Work\\One' } }));
+  try {
+    assert.equal(workspaceOf({ session: { id: 'child', header: { origin: 'subagent', parentSession: 'chat' } } }, file, { get: () => null }), 'G:\\Work\\One');
+  } finally { cleanup(dir); }
+});
+
+test('the gate: a narrowed tool is only allowed in its workspace, in every mode', () => {
+  const scope = { groups: { shell: { name: 'One', path: 'G:\\Work\\One' } }, tools: {} };
+  assert.equal(scopedDecision({ name: 'bash' }, { scope, workspace: 'g:/work/one/' }), null);
+  assert.equal(scopedDecision({ name: 'bash' }, { scope, workspace: 'G:\\Work\\Two' }).kind, 'deny');
+  assert.equal(scopedDecision({ name: 'bash' }, { scope }).kind, 'deny');
+  assert.equal(scopedDecision({ name: 'read' }, { scope, workspace: 'G:\\Work\\Two' }), null, 'an un-narrowed group stays available');
+  const browser = { groups: { browser: { name: 'One', path: 'G:\\Work\\One' } }, tools: {} };
+  assert.equal(scopedDecision({ name: 'mcp__browser__browser_navigate' }, { scope: browser, workspace: 'G:\\Work\\One' }), null);
+  assert.equal(scopedDecision({ name: 'mcp__browser__browser_navigate' }, { scope: browser, workspace: 'G:\\Work\\Two' }).kind, 'deny');
 });
 
 test('tool failures are said in plain words with the original text kept after them', () => {
@@ -141,8 +163,9 @@ test('the agent is offered exactly these tools: everything useful including web 
   const r = await rig(t);
   await r.run('inv', 'SCRIPT:echo hi');
   const offered = [...r.worker.requests].reverse().find(q => q.toolNames.length)?.toolNames.sort();
-  assert.deepEqual(offered, ['ask_user_question', 'create_goal', 'edit', 'get_goal', 'glob', 'grep', 'interrupt_agent', 'job_kill', 'job_list', 'job_output', 'list_agents', 'list_subagent_models', 'present', 'pwsh', 'read', 'read_image', 'send_message', 'skill', 'subagent', 'subagent_fork', 'todo_write', 'update_goal', 'web_fetch', 'web_search', 'workflow', 'working_directory', 'write'].sort());
+  assert.deepEqual(offered, ['ask_user_question', 'create_goal', 'edit', 'get_goal', 'glob', 'grep', 'interrupt_agent', 'job_kill', 'job_list', 'job_output', 'list_agents', 'list_mcp_resource_templates', 'list_mcp_resources', 'list_subagent_models', 'mcp__nostroma-agent__forget', 'mcp__nostroma-agent__remember', 'mcp__nostroma-agent__save_skill', 'mcp__nostroma-agent__search_chats', 'present', 'pwsh', 'read', 'read_image', 'read_mcp_resource', 'send_message', 'skill', 'subagent', 'subagent_fork', 'todo_write', 'update_goal', 'web_fetch', 'web_search', 'workflow', 'working_directory', 'write'].sort());
   assert.ok(!offered.some(n => n.startsWith('schedule_')) && offered.includes('web_search') && offered.includes('ask_user_question') && !offered.includes('exit_plan_mode'));
+  assert.ok(!offered.includes('mcp__nostroma-agent__propose_memory') && !offered.includes('mcp__nostroma-agent__propose_skill'), 'the review tools are off by default');
 });
 
 test('a tool from each family runs and shows a card the page can render', { skip }, async (t) => {
@@ -158,7 +181,8 @@ test('a tool from each family runs and shows a card the page can render', { skip
   assert.equal(last(await r.call('fam-j', 'job_list', {})).state, 'done');
   // plan / list family
   assert.equal(last(await r.call('fam-t', 'todo_write', { todos: [{ content: 'check the build', status: 'pending' }] })).state, 'done');
-  const goal = last(await r.call('fam-goal', 'create_goal', { objective: 'finish the notes' }));
+  // One round at most: the goal runner must not keep this test working after its card is checked.
+  const goal = last(await r.call('fam-goal', 'create_goal', { objective: 'finish the notes', max_goal_rounds: 1 }));
   assert.equal(goal.state, 'done'); assert.equal(goal.effect, 'Sets a goal to work towards.');
   // write family (Bypass: no card asks)
   const wrote = await r.call('fam-fs', 'write', { file_path: fwd(join(r.ws, 'new.txt')), content: 'made\n' });

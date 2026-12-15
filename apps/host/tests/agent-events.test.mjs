@@ -83,6 +83,15 @@ test('a tool call walks running -> proposed -> done with its approval, and carri
   assert.equal(done[0].tool.state, 'done'); assert.equal(done[0].tool.result, 'ok'); assert.equal(done[0].tool.durationMs, 500);
 });
 
+test('a chat search keeps the structured chat and message ids for its card', () => {
+  const p = new TurnProjector({ startedAt: 0 });
+  p.consume(ev('tool/call', { callId: 'c3', name: 'mcp__nostroma-agent__search_chats', arguments: JSON.stringify({ query: 'blue' }) }, 1, 1000));
+  const data = { kind: 'search_chats', query: 'blue', results: [{ chatId: 's1', title: 'Plan', updatedAt: null, matches: [{ messageId: 'm1', role: 'user', snippet: 'Blue theme' }] }] };
+  const [done] = p.consume(ev('tool/result', { message: { toolCallId: 'c3', content: [{ type: 'text', text: 'Found the plan' }], structuredContent: data } }, 2, 1200));
+  assert.deepEqual(done.tool.data, data);
+  assert.equal(done.tool.result, 'Found the plan');
+});
+
 test('a rejected approval ends as denied even though the Harness returns an error result', () => {
   const p = new TurnProjector({ startedAt: 0 });
   p.consume(ev('tool/call', { callId: 'c2', name: 'pwsh', arguments: '{}' }));

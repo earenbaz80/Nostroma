@@ -10,6 +10,8 @@ import random
 import unittest
 from unittest import mock
 
+import pytest
+
 from nostroma_cli.launch import access, store
 from nostroma_cli.launch import settings as S
 from nostroma_cli.launch.app import LaunchApp
@@ -148,6 +150,9 @@ class Walk(unittest.TestCase):
             with self.subTest(hw=hw["gpus"][0]["name"] if hw["gpus"] else "none", pick=pick, size=sz):
                 self._key_sweep(pick, size, hw)
 
+    # Every key on every screen, twice (80x24 and 200x60): 137.7 s alone (2026-12-08) and more than 300 s inside the whole suite on
+    # a loaded Windows box, so it gets its own ceiling while every other test fails at tools/check's 2 minutes.
+    @pytest.mark.timeout(900)
     def test_every_key_on_every_screen_qwen(self):
         self._sweep_pick("qwen", HW_12)
 

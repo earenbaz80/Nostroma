@@ -7,7 +7,7 @@
 // clicks are the ones a person makes.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -69,6 +69,9 @@ const bundle = await build({
   } }],
 });
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-profiles-panel-'));
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = folder => { try { rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
+test.after(() => removeScratch(dir));
 const file = join(dir, 'panel.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
 const { element, mount, flush, setTranslationLanguage, knownTranslation } = createRequire(import.meta.url)(file);

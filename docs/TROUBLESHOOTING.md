@@ -18,7 +18,7 @@ nostroma launch --status
 **I cannot find `START-HERE.bat` or `SETUP.bat`.**
 Open the installed Nostroma app, or run `nostroma launch`. Those wrappers are in the source repository and are not the
 startup path for the app. For a fresh desktop install, download the one installer for your system
-(`Nostroma-0.2.16-windows-x64-setup.exe` or `Nostroma-0.2.16-linux-x86_64.AppImage`), not a
+(`Nostroma-0.2.17-windows-x64-setup.exe` or `Nostroma-0.2.17-linux-x86_64.AppImage`), not a
 `nostroma-engine-…` archive.
 
 **`nostroma` is not found.**
@@ -220,6 +220,15 @@ The conversation is longer than the context you chose. Start a new chat, shorten
 continue action. A larger context needs more memory. In the Terminal, restart your chosen model with an explicit
 `--context`, such as `64k`; keep its family, model and other choices. In a source checkout, run `SETUP.bat` and pick more
 context. Do not look for `SETUP.bat` in an app install.
+
+**After a very large answer, the assistant ignores my next message.**
+The app's coding assistant frees space by summarising older messages. When the answer before your message was very large,
+its recovery step for a request that no longer fits can keep only its own runtime note and drop the message you sent. The
+assistant then answers its summary with a short generic line. This is a known defect in the bundled assistant, not in the
+model or the engine, and it is not fixed in this version. Send the message again: the summary keeps the earlier work. For
+long work, start a new chat or choose a smaller context. Seen on 9 December 2026 with a 32K context and a model server that
+repeated a 70 KB prompt as its answer (it ignored the reply limit); ten rounds of 20,000-character messages did not
+reproduce it when the server obeyed `max_completion_tokens`.
 
 **It is slower than the tables.**
 The monitor plugged into the graphics card and other GPU programs take VRAM from the expert cache; RAM running below its

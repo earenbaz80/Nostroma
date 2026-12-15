@@ -85,15 +85,16 @@ export function Vitals() {
        it the three readings sat at "—" beside a running machine. */
     const measured = useStore(s => s.monitor?.hardware ?? null);
     const cpuValue = readings.cpu ?? measured?.cpuLoad ?? null;
-    const gpuValue = readings.gpu ?? measured?.gpuLoad ?? null;
+    /* The graphics card's own load is what the driver answered, never the
+       Monitor's illustrative sample: a number on this row reads as measured, so
+       a card that did not answer leaves "—" and "Not reported" instead of a
+       sample that looks like one. */
+    const gpuValue = readings.gpu ?? measured?.gpuDriverLoad ?? null;
+    const gpuSampledAt = readings.gpu === null ? measured?.gpuDriverAt ?? null : null;
     const ramUsed = readings.ram ?? measured?.ramUsedGb ?? null;
     const ramTotal = readings.ramTotal ?? measured?.ramTotalGb ?? null;
     const shownGpus = measured?.gpus ?? [];
     const cards = (native?.hardware?.gpus.length ?? native?.instances.reduce((most, one) => Math.max(most, one.gpus.length), 0)) || shownGpus.length || 0;
-    /* No engine ran, so the card's figure is the illustrative one the Monitor
-       also labels that way: the number is shown, and the tooltip says what it
-       is rather than passing a sample off as a measurement. */
-    const gpuIllustrative = readings.gpu === null && shownGpus.length > 0 && shownGpus.every(card => card.source === 'demo');
     const cpu = share(cpuValue), gpu = share(gpuValue);
     const ramPct = ramUsed !== null && ramTotal ? share((ramUsed / ramTotal) * 100) : null;
 
@@ -112,7 +113,7 @@ export function Vitals() {
     return <div className="vitals" aria-label={tr('This computer')} role="group">
         {fold}
         <Reading name="cpu" icon="cpu" label={tr('CPU load')} value={cpuValue === null ? '—' : `${Math.round(cpuValue)}%`} percent={cpu} note={cpuValue === null ? tr('Not reported') : tr('{0}% now', [Math.round(cpuValue)])} />
-        <Reading name="gpu" icon="gpu" label={tr(cards === 1 ? 'Graphics card' : 'Graphics cards')} value={gpuValue === null ? '—' : `${Math.round(gpuValue)}%`} percent={gpu} note={gpuValue === null ? tr('Not reported') : gpuIllustrative ? tr('{0}% on average · illustrative sample', [Math.round(gpuValue)]) : tr('{0}% on average', [Math.round(gpuValue)])} />
+        <Reading name="gpu" icon="gpu" label={tr(cards === 1 ? 'Graphics card' : 'Graphics cards')} value={gpuValue === null ? '—' : `${Math.round(gpuValue)}%`} percent={gpu} note={gpuValue === null ? tr('Not reported') : gpuSampledAt === null ? tr('{0}% now', [Math.round(gpuValue)]) : tr('{0}% · driver sample {1}s ago', [Math.round(gpuValue), Math.max(0, Math.round((Date.now() - gpuSampledAt) / 1000))])} />
         <Reading name="ram" icon="memory" label={tr('System RAM')} value={ramPct === null ? '—' : `${Math.round(ramPct)}%`} percent={ramPct} note={ramUsed === null ? tr('Not reported') : tr('{0} / {1} GB in use', [ramUsed.toFixed(1), ramTotal === null ? '—' : ramTotal.toFixed(1)])} />
     </div>;
 }

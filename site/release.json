@@ -1,0 +1,15 @@
+{
+  "version": "0.2.16",
+  "nextVersion": "0.2.17",
+  "nextPublished": false,
+  "engine": "0.1.62",
+  "repository": "earenbaz80/Nostroma",
+  "windows": {
+    "bytes": 112064846,
+    "sha256": "b58b908859a4cc7b612cdf79bd865ac989a0cc97a9baab2292de168b8e0db644"
+  },
+  "linux": {
+    "bytes": 241183224,
+    "sha256": "c5220f5ddd2e10ea8b62fec44b6d55634dac2bf7ba5dfbddf4c293227f925292"
+  }
+}

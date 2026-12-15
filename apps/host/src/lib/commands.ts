@@ -9,6 +9,7 @@ import {
   toggleFocus, toggleRail, unloadModel,
 } from './store';
 import { recentChats } from './recent-chats';
+import { replayTour } from './app-tour';
 
 export const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 interface AppCommand {
@@ -34,7 +35,6 @@ export const DESTINATIONS: { route: Route; label: string; icon: IconName; keywor
   { route: 'monitor', label: 'Monitor', icon: 'activity', keywords: 'stats performance speed hardware', key: '2', slash: 'monitor' },
   { route: 'models', label: 'Models', icon: 'models', keywords: 'download weights gguf choose tune engine parameters context sampling', key: '4', slash: 'model' },
   { route: 'tasks', label: 'Tasks', icon: 'clock', keywords: 'schedule recurring loop automation', key: '6', slash: 'tasks' },
-  { route: 'skills', label: 'Skills', icon: 'skills', keywords: 'instructions prompts abilities', key: '7', slash: 'skills' },
   { route: 'settings', label: 'Settings', icon: 'settings', keywords: 'preferences theme appearance text size', key: '8' },
 ];
 export const APP_COMMANDS: AppCommand[] = [
@@ -43,6 +43,7 @@ export const APP_COMMANDS: AppCommand[] = [
   { id: 'sidebar', label: 'Show or hide sidebar', group: 'Session', key: 'b', icon: 'panel', run: () => window.innerWidth < 768 ? setNavOpen(!getState().navOpen) : toggleRail() },
   { id: 'settings', label: 'Settings', group: 'Session', key: ',', icon: 'settings', palette: false, run: () => go('settings') },
   { id: 'shortcuts', label: 'Keyboard shortcuts', keywords: 'keys bindings help', group: 'Session', key: '/', icon: 'bolt', run: () => setShortcuts(!getState().shortcutsOpen) },
+  { id: 'tour', label: 'Tour with Nono', hint: 'Show the first-run tour again', keywords: 'onboarding tour help guide replay', group: 'Session', icon: 'nono', run: replayTour },
   { id: 'dictation', label: 'Start or stop dictation', hint: 'Speak into the message box without sending', keywords: 'speech microphone voice transcribe', group: 'Session', key: 'd', shift: true, icon: 'mic', available: () => window.location.hash.startsWith('#/chat') && !getState().streaming, unavailable: 'Open a chat and wait for the current response to finish.', run: () => window.dispatchEvent(new Event('nostroma:dictation')) },
   { id: 'restart', label: 'Restart engine', hint: 'Reloads the model into memory', keywords: 'reboot refresh', group: 'Engine', key: 'r', shift: true, icon: 'refresh', danger: true, run: () => void restartEngine() },
   { id: 'unload', label: 'Unload model', hint: 'Frees model memory', keywords: 'eject stop vram', group: 'Engine', key: 'u', shift: true, icon: 'stop', danger: true, available: () => !!getState().library?.loaded, unavailable: 'No model is loaded.', run: () => void unloadModel() },
@@ -50,6 +51,7 @@ export const APP_COMMANDS: AppCommand[] = [
   { id: 'monitor', label: 'Open Monitor', group: 'Engine', key: 'm', shift: true, icon: 'activity', palette: false, run: () => go('monitor') },
   { id: 'focus', label: 'Focus on the conversation', group: 'Session', key: 'f', shift: true, icon: 'chat', run: () => { go('chat', getState().activeSession ?? undefined); toggleFocus(); } },
   { id: 'export', label: 'Export conversation', hint: 'Download the active conversation as Markdown', keywords: 'save download markdown', group: 'Session', icon: 'download', slash: ['export'], available: () => getState().sessions.some(s => s.id === getState().activeSession && s.messages.length > 0), unavailable: 'Open a conversation with messages first.', run: () => exportConversation() },
+  { id: 'learn', label: 'Learn a skill', hint: 'Turn this conversation into a saved skill', keywords: 'memory skill save learn teach', group: 'Session', icon: 'skills', slash: ['learn'], available: () => window.location.hash.startsWith('#/chat') && getState().sessions.some(s => s.id === getState().activeSession && s.messages.length > 0), unavailable: 'Open a conversation with messages first.', run: () => window.dispatchEvent(new Event('nostroma:learn')) },
   { id: 'server', label: 'Server', keywords: 'api endpoint openai anthropic port key sharing tunnel serve', group: 'Navigation', icon: 'link', key: '3', alt: true, slash: ['serve'], run: () => openServerSettings() },
   { id: 'setup', label: 'Run setup', hint: 'Check computer, pick a version and load', keywords: 'wizard onboarding install resume', group: 'Engine', icon: 'bolt', slash: ['setup'], run: () => go('setup') },
 ];
@@ -86,10 +88,13 @@ export function handleAppShortcut(e: KeyboardEvent) {
     if (e.key === '?' && !typing) { e.preventDefault(); setShortcuts(true); }
     if (e.key === 'Escape') {
       const state = getState();
+      let closed = true;
       if (state.paletteOpen) setPalette(false);
       else if (state.shortcutsOpen) setShortcuts(false);
       else if (state.navOpen) setNavOpen(false);
       else if (state.focus) setFocus(false);
+      else closed = false;
+      if (closed) e.preventDefault();
     }
     return;
   }

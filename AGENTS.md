@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Version 0.2.16, engine 0.1.62. The public model families are
+Version 0.2.17, engine 0.1.62. The public model families are
 Qwen3.8-Flash-Next and Qwen3.6-35B-A3B. Read **[docs/AI_REFERENCE.md](docs/AI_REFERENCE.md)** for model availability, APIs, hardware limits and
 source-backed claims. Articles and videos should use **[docs/MEDIA_KIT.md](docs/MEDIA_KIT.md)**.
 
@@ -13,7 +13,7 @@ Nostroma has three parts:
 
 - **The app** (`apps/desktop`, the Tauri shell; `apps/host`, the Node host and the web UI). It is for people who do
   not want a terminal. One installer per system ([latest release](https://github.com/earenbaz80/Nostroma/releases/latest)):
-  `Nostroma-0.2.16-windows-x64-setup.exe` and `Nostroma-0.2.16-linux-x86_64.AppImage`.
+  `Nostroma-0.2.17-windows-x64-setup.exe` and `Nostroma-0.2.17-linux-x86_64.AppImage`.
   The installers carry no engine: the app downloads the engine for the graphics card on first
   start, or installs a file the user already has.
 - **The Terminal** (`nostroma.py`, `nostroma_cli/`, `nostroma_control/`): the `nostroma` command. It sets up a model, serves
@@ -36,8 +36,8 @@ short version is:
    irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex                         # Windows PowerShell
    ```
 
-   0.2.16 is a pre-release, so `releases/latest` does not resolve it: use
-   `releases/download/v0.2.16/install.sh` and `releases/download/v0.2.16/install.ps1` until 0.2.17 is published as the
+   0.2.17 is not published yet, so `releases/latest` does not serve it. Once the release exists, use
+   `releases/download/v0.2.17/install.sh` and `releases/download/v0.2.17/install.ps1` until it is published as the
    latest release.
 
    On Windows, open a new terminal afterwards so that `nostroma` is on the PATH.
@@ -75,6 +75,9 @@ Source setup does not make an unsupported model or backend compatible. Nostroma'
   the packages and the update feed: [packaging/README.md](packaging/README.md) and [packaging/UPDATES.md](packaging/UPDATES.md).
 - AMD (HIP) build and validation: [docs/AMD_HIP.md](docs/AMD_HIP.md); multi-GPU: [docs/MULTI_GPU.md](docs/MULTI_GPU.md);
   Mac source build (Metal): [docs/MAC.md](docs/MAC.md).
+- When a change affects what a person sees or presses in the app, update the App guide
+  (`apps/host/src/components/AppGuide.tsx`) in the same change. Add or edit the row for that control, and use the same
+  words the screen shows.
 - Tests: the Terminal and Control tests are in `tests/terminal` (`python -m pytest tests/terminal`). The app's UI
   tests run with `npm test` in `apps/host`. Setup's own tests run without a GPU or downloads:
   `python tools/test_setup_<name>.py` (for example `tools/test_setup_amd.py`, `tools/test_setup_choices.py`).

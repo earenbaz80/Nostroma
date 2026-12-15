@@ -29,6 +29,7 @@
  *   SCRIPT:multi <json>             {"calls":[[tool,args],...],"say":"final text"}: all the calls in one reply, then the text once their results are in
  *   SCRIPT:searchloop               a model that never stops: every reply rewrites a numbered plan and calls web_search again with a new query
  *   SCRIPT:bloat <prompt tokens>    a reply that is only thinking (no answer text), with usage reporting that many prompt tokens (a context at 100%)
+ *   SCRIPT:overrun <count>          replies with 16 x <count> characters without stopping at max_completion_tokens: a server that overruns the reply limit
  *
  * A request whose last message is a tool result is answered with a text that quotes the result.
  */
@@ -80,7 +81,7 @@ export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model =
       toolNames: (body.tools ?? []).map(t => t.function?.name),
       // everything the client sent besides the conversation (sampling, limits, stream options)
       params: Object.fromEntries(Object.entries(body).filter(([k]) => !['messages', 'tools', 'model'].includes(k))),
-      lastRole: last.role, directive: directive?.[1] ?? null, messageCount: messages.length,
+      lastRole: last.role, directive: directive?.[1] ?? null, lastUser: text(last).slice(0, 120), messageCount: messages.length,
       authorization: req.headers.authorization ? 'present' : 'absent',
       authSha: req.headers.authorization ? createHash('sha256').update(req.headers.authorization).digest('hex') : null,
       promptChars: raw.length, raw,
@@ -112,10 +113,14 @@ export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model =
       for (let i = 0; i < argsJson.length; i += 17) { send({ tool_calls: [{ index: 0, function: { arguments: argsJson.slice(i, i + 17) } }] }); await delay(5); }
       return finish('tool_calls', 30);
     };
-    const say = async (parts, tokens) => {
+    // An engine stops at the room the request leaves for the answer (`max_completion_tokens`); this worker counts a reply the
+    // same way it counts a prompt. A fixture that repeated a 100 KB prompt whole was not an engine, and it hid the chat's real limit.
+    const replyChars = Number(body.max_completion_tokens) > 0 ? Number(body.max_completion_tokens) * (charsPerToken || 4) : Infinity;
+    const say = async (parts, tokens, ignoreCap = false) => {
       send({ role: 'assistant', content: '' });
-      for (const p of parts) { if (closed) return; send({ content: p }); await delay(chunkDelayMs); }
-      if (!closed) finish('stop', tokens ?? parts.length);
+      let left = ignoreCap ? Infinity : replyChars;
+      for (const p of parts) { if (closed || left <= 0) break; const cut = p.length > left ? p.slice(0, left) : p; left -= cut.length; send({ content: cut }); await delay(chunkDelayMs); }
+      if (!closed) finish(left <= 0 ? 'length' : 'stop', tokens ?? parts.length);
     };
 
     // A model that read "[sandbox: escalation available ...]" retries the exact call once with the narrowest wider mode.
@@ -190,6 +195,23 @@ export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model =
       try { cfg = JSON.parse((directive[2] ?? '').trim()); } catch { /* a test bug */ }
       return say([String(cfg.say ?? 'Done.')]);
     }
+    // The first run's own fixed prompt asks for one edit; answer it like a careful model would, through the normal tool loop.
+    // The Harness adds runtime-context user messages after the prompt, so look through all of the user messages.
+    const firstRunAt = messages.findLastIndex(m => m.role === 'user' && /Open hello\.txt with the edit tool and change the line/.test(text(m)));
+    if (firstRunAt >= 0) {
+      const done = messages.slice(firstRunAt + 1).filter(m => m.role === 'tool').length;
+      if (!done) return toolCall('read', { file_path: 'hello.txt' });
+      if (done === 1) return toolCall('edit', { file_path: 'hello.txt', old_string: 'Nothing has changed yet.', new_string: 'The agent changed this file.' });
+      return say(['The file is changed.']);
+    }
+    // The app's /learn command asks the model to call save_skill. Answer it like a model that read the instruction, so the
+    // real Harness and the app's MCP tool are exercised; this is still a scripted model, not a quality test.
+    const learnAt = messages.findLastIndex(m => m.role === 'user' && /Learn a reusable skill/.test(text(m)));
+    if (learnAt >= 0) {
+      const done = messages.slice(learnAt + 1).filter(m => m.role === 'tool').length;
+      if (!done) return toolCall('mcp__nostroma-agent__save_skill', { name: 'Conversation recap', description: 'Summarises a finished conversation', instructions: '1. Read the conversation.\n2. Write five lines.' });
+      return say(['Saved the skill Conversation recap. It is in Skills.']);
+    }
     if (last.role === 'tool') {
       const result = text(last).replace(/\s+/g, ' ').slice(0, 120);
       return say(['Tool finished. ', `Result: ${result}`]);
@@ -205,6 +227,10 @@ export async function startScriptedWorker({ port = 0, chunkDelayMs = 40, model =
     }
     if (name === 'hang') { send({ role: 'assistant', content: '' }); return; }   // headers sent, then silence: a model server that went quiet
     if (name === 'echo') return say([args]);
+    if (name === 'overrun') {
+      const text = '0123456789abcdef'.repeat(Math.max(1, Math.min(12000, Math.floor(Number(args) || 0))));
+      return say([text], Math.ceil(text.length / 3), true);
+    }
     if (name === 'retrywrite' || name === 'retryshell') {
       const [file, ...rest] = args.split(/\s+/);
       const value = rest.join(' ') || 'run';

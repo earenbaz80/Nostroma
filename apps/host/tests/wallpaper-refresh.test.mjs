@@ -64,7 +64,8 @@ test('the setting draws that strip: arrows, one thumbnail per entry, and the app
   assert.match(setting, /onClick=\{\(\) => setWallpaper\(choice\.value\)\}/, 'picking a thumbnail applies it');
   assert.match(setting, /wallpaper-setting__step--back" name="chevron" title=\{tr\('Previous background'\)\}/, 'an arrow back');
   assert.match(setting, /wallpaper-setting__step--next" name="chevron" title=\{tr\('Next background'\)\}/, 'an arrow forward');
-  assert.match(setting, /scrollIntoView\(\{ block: 'nearest', inline: 'center' \}\)/, 'the applied one is scrolled into view');
+  assert.match(setting, /el\.scrollLeft \+= activeRect\.left - stripRect\.left - \(el\.clientWidth - activeRect\.width\) \/ 2/, 'the applied one is centred by scrolling the strip itself');
+  assert.doesNotMatch(setting, /\.scrollIntoView\(/, 'the strip never calls scrollIntoView: that also scrolls the Settings pane, which dragged it down on open');
   const css = await readFile(new URL('../src/styles/liquid.css', import.meta.url), 'utf8');
   assert.match(css, /\.wallpaper-setting__strip \{[^}]*overflow-x: auto/, 'the strip scrolls sideways');
   assert.match(css, /\.wallpaper-thumb \{[^}]*flex: 0 0 104px/, 'the thumbnails keep their width while it scrolls');

@@ -14,6 +14,7 @@
 use std::path::PathBuf;
 
 use serde_json::Value;
+use tauri::Manager;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Prefs {
@@ -81,6 +82,60 @@ pub fn percent_decode(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// The app window's own controls: the page's bar asks for these through the host, and the host asks here over the bridge.
+/// The window has no system frame on Windows and macOS (apps/host WindowBar.tsx draws the bar). Returns whether the window is
+/// maximized afterwards, which the bar draws as "restore" instead of "maximize".
+pub fn window_action(app: &tauri::AppHandle, action: &str) -> Result<bool, String> {
+    let window = app.get_webview_window("main").ok_or_else(|| "the window is not open".to_string())?;
+    match action {
+        // Moving: the system's own move loop, started while the person holds the button down on the bar.
+        "drag" => window.start_dragging().map_err(|e| e.to_string())?,
+        "minimize" => window.minimize().map_err(|e| e.to_string())?,
+        "maximize" => {
+            if window.is_maximized().unwrap_or(false) {
+                window.unmaximize().map_err(|e| e.to_string())?
+            } else {
+                window.maximize().map_err(|e| e.to_string())?
+            }
+        }
+        "close" => {
+            // The same close as the frame's cross: the tray preference and the host's clean stop still apply.
+            window.close().map_err(|e| e.to_string())?;
+            // close() only asks. The window's own thread decides ("minimise to tray" hides it, and a tray icon that could
+            // not be made leaves it open). If it is still shown after a moment, the close did not happen: say so, so the
+            // page can show it instead of the power symbol doing nothing.
+            let visible = || app.get_webview_window("main").and_then(|w| w.is_visible().ok());
+            return if close_took_effect(visible, CLOSE_CHECKS) { Ok(false) } else { Err("the window is still open".into()) };
+        }
+        other => return Err(format!("not a window action: {other}")),
+    }
+    Ok(window.is_maximized().unwrap_or(false))
+}
+
+/// How long a close that was only asked for gets to happen: the window handles it on its own thread, so the shell asks a
+/// few times, a little apart (about 600 ms in all).
+const CLOSE_CHECKS: u32 = 12;
+const CLOSE_CHECK_MS: u64 = 50;
+
+/// Did a close that was only asked for happen? Gone (None) or hidden (false) is done; still shown (true) is not. The window
+/// answers on its own thread, so the first answer can arrive before the close is handled.
+pub fn close_took_effect(mut visible: impl FnMut() -> Option<bool>, checks: u32) -> bool {
+    for attempt in 0..checks.max(1) {
+        if attempt > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(CLOSE_CHECK_MS));
+        }
+        if visible() != Some(true) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether the window is maximized now (None when it is not open), for the bar's glyph.
+pub fn window_state(app: &tauri::AppHandle) -> Option<bool> {
+    app.get_webview_window("main").and_then(|window| window.is_maximized().ok())
+}
+
 /// The value of `key` in the query of a request path (`/shell/notify?title=..&body=..`).
 pub fn query_value(path: &str, key: &str) -> Option<String> {
     let query = path.split_once('?')?.1;
@@ -95,7 +150,8 @@ pub fn clean_text(text: &str, max: usize) -> String {
     text.chars().filter(|c| !c.is_control()).take(max).collect::<String>().trim().to_string()
 }
 
-/// The tray menu: (open, quit, tooltip), in the app's language.
+/// The tray menu: (open, quit, tooltip), in the app's language. Linux has no tray, but the labels are tested everywhere.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub fn tray_labels(language: &str) -> (&'static str, &'static str, &'static str) {
     match language {
         "zh" => ("打开 Nostroma", "退出 Nostroma", "Nostroma"),
@@ -222,6 +278,16 @@ mod tests {
         assert_eq!(percent_decode("%C3%A4"), "ä");
         assert_eq!(clean_text("a\nb\u{7}c", 10), "abc");
         assert_eq!(clean_text("abcdef", 3), "abc");
+    }
+
+    #[test]
+    fn a_close_counts_only_when_the_window_is_gone_or_hidden() {
+        assert!(close_took_effect(|| None, CLOSE_CHECKS), "a destroyed window is closed");
+        assert!(close_took_effect(|| Some(false), CLOSE_CHECKS), "a window hidden to the tray is closed");
+        let mut seen = 0;
+        assert!(close_took_effect(|| { seen += 1; if seen < 3 { Some(true) } else { Some(false) } }, CLOSE_CHECKS), "the handler runs a moment later");
+        assert!(!close_took_effect(|| Some(true), 1), "a window that is still shown did not close");
+        assert!(!close_took_effect(|| Some(true), 3));
     }
 
     #[test]

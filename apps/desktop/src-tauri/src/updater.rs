@@ -230,14 +230,26 @@ fn handle(mut stream: TcpStream, app: &AppHandle, token: &str, progress: &Arc<Mu
         ("GET", "/app-update/status") => respond(&mut stream, "200 OK", &progress.lock().unwrap().json()),
         // The host asks for a desktop notification (an approval is waiting): title and body are in the query, bounded and cleaned here.
         ("POST", p) if p.starts_with("/shell/notify") => {
-            let title = crate::shell::clean_text(&crate::shell::query_value(p, "title").unwrap_or_default(), 120);
-            let body = crate::shell::clean_text(&crate::shell::query_value(p, "body").unwrap_or_default(), 300);
+            let _title = crate::shell::clean_text(&crate::shell::query_value(p, "title").unwrap_or_default(), 120);
+            let _body = crate::shell::clean_text(&crate::shell::query_value(p, "body").unwrap_or_default(), 300);
             #[cfg(not(target_os = "linux"))]
-            let shown = crate::shell::notify(app, &title, &body);
+            let shown = crate::shell::notify(app, &_title, &_body);
             #[cfg(target_os = "linux")]
             let shown = false;
             respond(&mut stream, "200 OK", &serde_json::json!({ "shown": shown }))
         }
+        // The page's own window controls, which the host asks for: the window has no system frame (see shell::window_action).
+        ("POST", p) if p.starts_with("/shell/window") => {
+            let action = crate::shell::query_value(p, "action").unwrap_or_default();
+            match crate::shell::window_action(app, &action) {
+                Ok(maximized) => respond(&mut stream, "200 OK", &serde_json::json!({ "ok": true, "maximized": maximized })),
+                Err(e) => respond(&mut stream, "409 Conflict", &serde_json::json!({ "ok": false, "error": e })),
+            }
+        }
+        ("GET", "/shell/window") => match crate::shell::window_state(app) {
+            Some(maximized) => respond(&mut stream, "200 OK", &serde_json::json!({ "ok": true, "maximized": maximized })),
+            None => respond(&mut stream, "409 Conflict", &serde_json::json!({ "ok": false, "error": "the window is not open" })),
+        },
         _ => respond(&mut stream, "404 Not Found", &serde_json::json!({ "error": "unknown route" })),
     }
 }

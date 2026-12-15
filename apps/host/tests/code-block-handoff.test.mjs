@@ -3,12 +3,15 @@
 // pins which fences get which button, and how a bare script is wrapped (its
 // logs and throws reach the sandbox console instead of a blank frame).
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import test, { after } from 'node:test';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
+
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
 
 const root = resolve(import.meta.dirname, '..');
 const entry = [
@@ -32,6 +35,7 @@ const bundle = await build({
    import 70 KB of React from. React's server build is CommonJS (it requires
    `util`), so the file is `.cjs` and is required rather than imported. */
 const dir = mkdtempSync(join(tmpdir(), 'nostroma-handoff-'));
+after(() => removeScratch(dir));
 const file = join(dir, 'handoff.cjs');
 writeFileSync(file, bundle.outputFiles[0].text);
 const { page, opensInSandbox, sandboxDocument } = createRequire(import.meta.url)(file);

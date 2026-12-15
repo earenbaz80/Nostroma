@@ -31,7 +31,7 @@ const PROTOCOL = { 'openai-chat': 'openai-completions', 'openai-responses': 'ope
 export const ASSUMED_API_CONTEXT = 128_000;
 
 /**
- * The three chat modes as Harness permission presets (see README, "Modes"). A preset is a
+ * The chat modes as Harness permission presets (see README, "Modes"). A preset is a
  * sandbox mode plus an approval policy; the Harness switches them with its own `/permission` command.
  *   manual  open sandbox + ask:        the Nostroma gate (plugins/nostroma-gate.mjs) asks BEFORE any change runs; nothing is denied first
  *   plan    read-only sandbox + never: nothing can change, and the agent is told not to ask
@@ -63,12 +63,14 @@ export const MODELS_PLUGIN = fileURLToPath(new URL('./plugins/nostroma-models.mj
 export const SEARCH_PLUGIN = fileURLToPath(new URL('./plugins/nostroma-search.mjs', import.meta.url));
 /** The app's own tool server for the tools a person writes (instructions, commands). */
 export const CUSTOM_TOOLS_SCRIPT = fileURLToPath(new URL('./custom-tools-mcp.mjs', import.meta.url));
+/** The app's own tools for the agent: memory, chat recall and learning a skill (plugins are not needed for these). */
+export const AGENT_TOOLS_SCRIPT = fileURLToPath(new URL('./nostroma-agent-mcp.mjs', import.meta.url));
 
 /** The search service as the person knows it, for the question that comes before the first web search in a chat. */
 const SEARCH_NAMES = Object.freeze({ builtin: 'DuckDuckGo, or Bing when DuckDuckGo is busy', exa: 'Exa', perplexity: 'Perplexity', deepseek: 'DeepSeek' });
 
 /** What Settings -> Tools says when nothing was chosen. */
-const NO_TOOLS_SETTINGS = Object.freeze({ off: new Set(), search: { provider: 'builtin', key: '' }, webWithoutAsking: false, browserEnabled: false, browserPath: null, browserCli: null, servers: {}, hasInstructionTools: false, hasCommandTools: false, toolFile: null });
+const NO_TOOLS_SETTINGS = Object.freeze({ off: new Set(), search: { provider: 'builtin', key: '' }, webWithoutAsking: false, browserEnabled: false, browserPath: null, browserCli: null, servers: {}, scope: { groups: {}, tools: {} }, sessionsFile: null, hasInstructionTools: false, hasCommandTools: false, toolFile: null });
 
 /**
  * The tool servers (MCP) set up for the model in Settings, as Harness client rows. Their tools appear to the agent as
@@ -194,7 +196,7 @@ export function outputBudget(context, maxOutput = null) {
 /** What a local model, or an OpenAI-style server on this network, takes for the thinking level (see the comment where a local route is built). */
 const THINKING_COMPAT = { supportsStore: false, thinkingFormat: 'chat-template', chatTemplateKwargs: { enable_thinking: { $var: 'thinking.enabled' }, reasoning_effort: { $var: 'thinking.effort', omitWhenOff: true } } };
 
-export function buildProfile({ local = [], connections = [], gate = true, tools = NO_TOOLS_SETTINGS, skillsDir = null, proxyBase = null, searchMock = null, defaultLocalId = null }) {
+export function buildProfile({ local = [], connections = [], gate = true, tools = NO_TOOLS_SETTINGS, skillsDir = null, proxyBase = null, searchMock = null, defaultLocalId = null, memory = '', agentToolsFile = null, checkpointDir = null }) {
   const providers = {};
   const env = {};
   const routes = [];
@@ -302,6 +304,8 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
   const browserRows = tools.browserEnabled && tools.browserPath && tools.browserCli
     ? [{ id: 'mcp-browser', name: '@deepseek-ai/dsh-mcp-client', config: { serverName: 'browser', transport: 'stdio', command: process.execPath, args: [tools.browserCli, '--browser', 'chromium', '--isolated', ...(envVar('BROWSER_HEADLESS') === '1' ? ['--headless'] : []), '--executable-path', tools.browserPath] } }] : [];
   const ownRows = [...own('instructions', tools.hasInstructionTools), ...own('commands', tools.hasCommandTools), ...browserRows];
+  // Memory, chat recall and learning a skill. The server reads a small config file the bridge writes beside the agent's home.
+  const agentRows = agentToolsFile ? [{ id: 'mcp-nostroma-agent', name: '@deepseek-ai/dsh-mcp-client', config: { serverName: 'nostroma-agent', transport: 'stdio', command: process.execPath, args: [AGENT_TOOLS_SCRIPT, agentToolsFile] } }] : [];
   // Web search: DuckDuckGo with no key unless the person chose a keyed service AND saved its key (then that one; never a half-set-up one).
   const searchOn = !tools.off.has('search');
   const keyed = ['exa', 'perplexity', 'deepseek'].includes(tools.search.provider) && tools.search.key ? tools.search.provider : null;
@@ -320,16 +324,16 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
     { id: 'subagent', config: { maxActiveSubagents: slots > 0 ? Math.max(slots, MIN_LOCAL_HELPERS) : DEFAULT_API_HELPERS } },
     // Manual asks before a change runs, so the person sees one Approve/Deny card and nothing has happened yet.
     // Its web question names the search service the person chose (a keyed one only when its key is saved), and the person's switch skips the question.
-    ...(gate ? [{ insert: [{ id: 'nostroma-gate', name: GATE_PLUGIN, config: { web: { provider: SEARCH_NAMES[keyed ?? 'builtin'], skipAsk: tools.webWithoutAsking === true } } }] }] : []),
+    ...(gate ? [{ insert: [{ id: 'nostroma-gate', name: GATE_PLUGIN, config: { web: { provider: SEARCH_NAMES[keyed ?? 'builtin'], skipAsk: tools.webWithoutAsking === true }, scope: tools.scope ?? { groups: {}, tools: {} }, ...(tools.sessionsFile ? { sessionsFile: tools.sessionsFile } : {}), ...(checkpointDir ? { checkpoints: { dir: checkpointDir } } : {}) } }] }] : []),
     // Compaction decides from what the model server measured, and its summary requests always fit the window (plugins/nostroma-context.mjs).
     { insert: [{ id: 'nostroma-context', name: CONTEXT_PLUGIN, config: {} }] },
     // Helper agents on a model the person names: every model the app can reach is allowed, and the plugin makes the choice forgiving (plugins/nostroma-models.mjs).
     ...(subagentRoutes.length ? [{ id: 'subagent-model-selection-settings', config: { enabled: true, allowedModels: subagentRoutes.map(r => ({ provider: r.provider, model: r.model })) } }] : []),
     ...(subagentRoutes.length ? [{ insert: [{ id: 'nostroma-models', name: MODELS_PLUGIN, config: { routes: subagentRoutes } }] }] : []),
-    ...(mcp.length || ownRows.length ? [{ insert: [...mcp, ...ownRows] }] : []),
+    ...(mcp.length || ownRows.length || agentRows.length ? [{ insert: [...mcp, ...ownRows, ...agentRows] }] : []),
     ...webRows,
     // The reminder tools would be a second scheduler beside the app's Tasks. The tool groups the person switched off in Settings -> Tools are left out.
-    { id: 'preset-standard', name: '@deepseek-ai/dsh-agent-preset', config: standardPreset({ off: tools.off, search: searchOn, skillsDir, compaction }) },
+    { id: 'preset-standard', name: '@deepseek-ai/dsh-agent-preset', config: standardPreset({ off: tools.off, search: searchOn, skillsDir, compaction, projectInstructions: tools.projectInstructions === true, checksAfterEdit: tools.checksAfterEdit === true, reviewTurn: tools.reviewTurn === true, memory }) },
     // Nostroma names its chats itself; the Harness's own title request would be an extra model call on
     // every first prompt (and, for an API route, an unrequested one).
     { id: 'session-title-llm', disabled: true },
@@ -345,7 +349,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
   const signature = createHash('sha256').update(patch).update(JSON.stringify(Object.entries(env).sort())).digest('hex').slice(0, 16);
   // What the agent is offered (tool groups, web search, tool servers, the person's own tools) decides whether a running agent must be
   // restarted for the next message; the routes are compared separately (a changed context size alone does not restart it).
-  const toolsSignature = createHash('sha256').update(JSON.stringify([mcp, ownRows, webRows, entries.find(e => e.id === 'preset-standard'), (env.NOSTROMA_SEARCH_KEY) ?? '', mcpEnv])).digest('hex').slice(0, 16);
+  const toolsSignature = createHash('sha256').update(JSON.stringify([mcp, ownRows, agentRows, webRows, entries.find(e => e.id === 'preset-standard'), entries.find(e => e.id === 'nostroma-gate'), (env.NOSTROMA_SEARCH_KEY) ?? '', mcpEnv])).digest('hex').slice(0, 16);
   return { patch, env, routes, defaultRoute, signature, toolsSignature, shapeTargets, mcpSkipped };
 }
 

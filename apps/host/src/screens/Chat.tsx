@@ -7,7 +7,9 @@ import { lazyScreen } from '../lib/lazy-screen';
 import { measureFrame } from '../lib/overlay-place';
 import { timeSkipPrompt, timeSkipTabId, type TimeSkipRun } from '../lib/time-skip';
 import { ChatToolbar } from '../components/ChatToolbar';
-import { Nono, type CueAction } from '../components/Nono';
+import { Nono, type CueAction, checkSteps, writesFiles } from '../components/Nono';
+import { useNonoPrefs } from '../lib/nono-prefs';
+import { finishedReplies, replyProgress } from '../lib/reply-progress';
 import { GeneralAudit } from '../components/GeneralAudit';
 import { Vitals } from '../components/Vitals';
 import { ChatModelPicker } from '../components/ChatModelPicker';
@@ -41,6 +43,8 @@ import { plainFailureText } from '../lib/plain-errors';
 import { contextRecovery } from '../lib/context-recovery';
 import { useLiveStatus } from '../lib/live-status';
 import { ApprovalDock, SCOPE } from '../components/ApprovalCard';
+import { ReviewProposalCard, visibleProposals } from '../components/ReviewProposalCard';
+import { SEARCH_CHATS, SearchChatsCard, searchChatsData, searchChatsDataFromText } from '../components/SearchChatsCard';
 import { artifactFromUrl, type PreviewArtifact } from '../lib/artifacts';
 import { openExternal } from '../lib/open-external';
 import { busyPlan, parkedReady } from '../lib/while-busy';
@@ -52,18 +56,21 @@ import { Btn, Icon, IconBtn, ErrorNotice, type IconName } from '../components/ui
 import { composerCap, scrollBehavior } from '../lib/responsive';
 import { relTime, cx, duration, tokens, tps } from '../lib/format';
 import { outgoingMessage } from '../lib/chat-options';
-import { addQuote, clearQuotes, removeQuote, createSubagentExample, parkMessage, takeParked, pushToast, setPreviewTabClosed, branchFrom, continueLast, markRead, retryLast, selectSession, rewindTo, sendMessage, stopStreaming, useStore, } from '../lib/store';
+import { addQuote, clearQuotes, go, getState, removeQuote, createSubagentExample, parkMessage, takeParked, pushToast, setPreviewTabClosed, branchFrom, continueLast, markRead, retryLast, selectSession, rewindTo, sendMessage, startNewChat, stopStreaming, useStore, } from '../lib/store';
 import { CopyBtn, CopyMenuItem, MenuCloseContext } from '../components/CopyBtn';
 import { KEYS_UP, PILL_DISTANCE, distanceFromBottom, followAfterScroll, wheelLeavesBottom } from '../lib/follow-scroll';
 import { getSlashCommands } from '../lib/commands';
+import { openTerminal, runInTerminal } from '../lib/workbench-bridge';
 import { useLocation } from '../lib/router';
 import { composerSends } from '../lib/shortcut-bindings';
+import { playRetroSound } from '../lib/retro-sound';
 import type { ChatMessage, Session, ToolCall } from '../lib/types';
 // The Time-skip panel and its progress card are only drawn in a chat that has a Time-skip run: their code loads then (and a few seconds after start, see main.tsx).
 const TimeSkipPanel = lazyScreen(() => import('../components/TimeSkipPanel'), (m) => m.TimeSkipPanel);
 const TimeSkipWorking = lazyScreen(() => import('../components/TimeSkipWorking'), (m) => m.TimeSkipWorking);
 export function ChatScreen() {
     const location = useLocation();
+    const focusMessage = location.query.get('message');
     const sessions = useStore((s) => s.sessions);
     const activeId = useStore((s) => s.activeSession);
     const library = useStore((s) => s.library);
@@ -135,6 +142,23 @@ export function ChatScreen() {
             selectSession(session.id);
     }, [draftKey]);
     const updateDraft = (value: string) => { setDraft(value); sessionStorage.setItem(draftKey, value); };
+    /* The chat options menu asks for a skill learned from this conversation. The slash command stays in the box so the
+       person can add a focus, or press Send as it is. */
+    useEffect(() => {
+        const learn = () => { updateDraft('/learn '); requestAnimationFrame(() => textarea.current?.focus()); };
+        window.addEventListener('nostroma:learn', learn);
+        return () => window.removeEventListener('nostroma:learn', learn);
+    }, [draftKey]);
+    /* A file opens in the sidebar: the face reads down its first lines once, on
+       its own clock. The number rises with every file, so opening another one
+       asks again, and the chat never keeps the turn's length. */
+    const [filesRead, setFilesRead] = useState(0);
+    /* A step writes a file: the face narrows and ticks, the way a cursor does. */
+    const writingFiles = writesFiles(session?.messages.at(-1));
+    /* A shell step runs (the project's checks, or a long command): the arc
+       around the pair starts filling when the command starts and completes with
+       its result, so Bypass — where nobody is asked first — shows both steps. */
+    const check = checkSteps(session?.messages.at(-1));
     const splitRef = useRef<HTMLDivElement>(null);
     const [splitWidth, setSplitWidth] = useState(0);
     const [previewFraction, setPreviewFraction] = useState(() => {
@@ -211,6 +235,7 @@ export function ChatScreen() {
     useEffect(() => () => localUrls.current.forEach(url => URL.revokeObjectURL(url)), []);
     function openPreview(item: PreviewArtifact) {
         endPreviewDeferral();
+        setFilesRead(n => n + 1);
         if (item.url?.startsWith('blob:'))
             localUrls.current.push(item.url);
         setPreviewTabClosed(session?.id, item.id, false, item.id);
@@ -222,6 +247,9 @@ export function ChatScreen() {
        finishing here does it: opening an old chat shows nothing new. A file that cannot be read just stays a card with Open. */
     const replyWasStreaming = useRef<Map<string, boolean>>(new Map());
     const lastReply = [...(session?.messages ?? [])].reverse().find(m => m.role === 'assistant');
+    /* The thinking ring's fill: how much of the answer is already here, measured
+       against this chat's own finished answers (lib/reply-progress.ts). */
+    const replyFill = replyProgress({ content: lastReply?.content ?? '', streaming: !!lastReply?.streaming, previous: finishedReplies(session?.messages ?? [], lastReply?.id) });
     useEffect(() => {
         if (!session || !lastReply) return;
         const before = replyWasStreaming.current.get(lastReply.id);
@@ -317,20 +345,114 @@ export function ChatScreen() {
         el.scrollTo({ top: el.scrollHeight, behavior: smooth ? scrollBehavior() : 'auto' });
         setAwayFromBottom(false);
     }, []);
+    /**
+     * The step that failed or was refused, in the reply on screen: Nono's cue
+     * promises to go back to it, so the transcript goes to that line and opens
+     * it rather than to the end of the conversation. With no such line — the
+     * reply was replaced, or the card is not drawn — the end is still the best
+     * place to be.
+     */
+    const goToFailedStep = useCallback(() => {
+        const cards = scroller.current?.querySelectorAll<HTMLElement>('[data-tool-card][data-state="error"], [data-tool-card][data-state="denied"]');
+        /* The newest fault in the whole transcript, not only in the newest reply: a
+           message written after it does not push the step that failed off screen. */
+        const card = cards?.length ? cards[cards.length - 1] : null;
+        if (!card) {
+            scrollToLatest();
+            return;
+        }
+        pinned.current = false;
+        card.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+        if (card instanceof HTMLDetailsElement)
+            card.open = true;
+        card.querySelector<HTMLElement>('summary')?.focus();
+    }, [scrollToLatest]);
     /** What Nono asks for: the conversation lives here, so Chat runs the action. */
-    const nonoAction = useCallback((action: CueAction) => {
+    const nonoAction = useCallback((action: CueAction, detail?: string) => {
         const last = session?.messages.at(-1);
         if (action === 'retry' && last)
             void retryLast(last.id);
         else if (action === 'jump')
             scrollToLatest();
+        else if (action === 'step')
+            goToFailedStep();
         else if (action === 'copy' && last)
             void navigator.clipboard?.writeText(last.content);
         else if (action === 'ask')
             textarea.current?.focus();
         else if (action === 'explain')
             openSandboxConsole();
-    }, [session?.messages, scrollToLatest]);
+        else if (action === 'chat' && detail) {
+            // A question in another chat: the chat it is in comes to the screen, where the card can be answered.
+            // The route moves with the session, as the sidebar's rows do: picking a session alone leaves the screen where it was.
+            selectSession(detail);
+            go('chat', detail);
+        }
+        else if (action === 'checks' && detail) {
+            // The project's own check command runs in the terminal, in the project's folder, where the output can be watched and stopped, and no turn of the model is spent on it.
+            const state = getState();
+            runInTerminal(detail, state.workspaces.find(workspace => workspace.id === state.activeWorkspace)?.path, 'checks');
+        }
+        else if (action === 'terminal' || action === 'shell')
+            openTerminal();
+        else if (action === 'plan' || action === 'goal' || action === 'compact' || action === 'research') {
+            // A tip about a command writes the command itself: the person reads it and finishes it, and nothing is sent.
+            // The box is never emptied for it: an unsent message stays where it is, and the tip says why nothing was written.
+            if (draft.trim()) {
+                pushToast('info', tr('Your message is still in the box'), tr('Clear the box first: it already has a message.'));
+                return;
+            }
+            updateDraft(action === 'plan' ? '/plan ' : action === 'goal' ? '/goal ' : action === 'compact' ? '/compact ' : '/research ');
+            requestAnimationFrame(() => textarea.current?.focus());
+        }
+        else if (action === 'send') {
+            // The command is in the box and the person asked for the click that sends it: the composer's own send runs it, with every check it already makes.
+            if (!streaming)
+                window.dispatchEvent(new Event('nostroma:nono-send'));
+        }
+        else if (action === 'newchat') {
+            // A reply still arriving keeps its chat: the new one would take the answer away. A bubble left open from before the reply waits for the click after it ends.
+            if (!streaming)
+                startNewChat();
+        }
+        else if (action === 'workbench')
+            window.dispatchEvent(new Event('nostroma:toggle-workbench'));
+        else if (action === 'audit')
+            setAuditOpen(true);
+        else if (action === 'explainfail' && detail) {
+            // A failed reply is a question the person can ask about without retyping the error: it goes into the box, and nothing is sent.
+            if (draft.trim()) {
+                pushToast('info', tr('Your message is still in the box'), tr('Clear the box first: it already has a message.'));
+                return;
+            }
+            updateDraft(tr('Explain why this reply failed and what I can do about it. The error was: {0}', [detail]));
+            requestAnimationFrame(() => textarea.current?.focus());
+        }
+        else if (action === 'checkerror' && detail) {
+            // What the run printed goes into the box as the next request: it can be read and changed first, and nothing is spent until it is sent.
+            // Anything already typed stays above it.
+            updateDraft(draft.trim() ? `${draft.trimEnd()}\n\n${detail}` : detail);
+            requestAnimationFrame(() => textarea.current?.focus());
+        }
+        else if (action === 'answer') {
+            // The card that waits is in the dock above the composer: it comes into view and takes the focus, so the keyboard can answer it.
+            const dock = document.querySelector<HTMLElement>('.approvaldock');
+            dock?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
+            dock?.querySelector<HTMLElement>('summary, button, input, textarea')?.focus();
+        }
+        else if (action === 'review' && detail) {
+            // The offer becomes the request, in the box: it can be changed before it is sent, and it costs nothing until the person sends it.
+            updateDraft(draft.trim() ? `${draft.trimEnd()}\n\n${detail}` : detail);
+            requestAnimationFrame(() => textarea.current?.focus());
+        }
+        else if (action === 'show' && last) {
+            // The files the answer left behind: the first one in the sidebar, the block itself in view.
+            document.querySelector('.deliverables')?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+            const file = last.deliverables?.[0];
+            if (file && session)
+                void previewOf(session.id, file).then(item => openPreview(item), () => { });
+        }
+    }, [session?.messages, session?.id, scrollToLatest, goToFailedStep, streaming, draft]);
     /**
      * Keeps a pinned transcript pinned.
      *
@@ -404,6 +526,32 @@ export function ChatScreen() {
         // would fight the follow-the-stream effect above.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [session?.id]);
+    // A chat-search card links to one message: the chat opens, and that message comes into view (the card's own href has
+    // ?message=<id>). It happens once per link, so a reply that keeps growing does not pull the reader back to it.
+    const focusedSearchHit = useRef('');
+    useEffect(() => {
+        if (!focusMessage) { focusedSearchHit.current = ''; return undefined; }
+        if (!session)
+            return undefined;
+        const key = `${session.id}:${focusMessage}`;
+        if (focusedSearchHit.current === key)
+            return undefined;
+        const show = () => {
+            const target = scroller.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(focusMessage)}"]`);
+            if (!target)
+                return false;
+            pinned.current = false;
+            target.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+            target.classList.add('st-msg--search-hit');
+            window.setTimeout(() => target.classList.remove('st-msg--search-hit'), 1800);
+            focusedSearchHit.current = key;
+            return true;
+        };
+        if (show())
+            return undefined;
+        const retry = window.setTimeout(show, 120);
+        return () => window.clearTimeout(retry);
+    }, [focusMessage, session?.id, session?.messages.length]);
     // The box grows with the draft but never past 30% of the window, and scrolls inside after that, so Send and the toolbar stay on screen (QA F08).
     useEffect(() => {
         const fit = () => {
@@ -485,8 +633,7 @@ export function ChatScreen() {
     useEffect(() => {
         if (setupVisible || !readyForChat || messageCount)
             return;
-        if (scroller.current?.querySelector('.first-chat-start'))
-            textarea.current?.focus({ preventScroll: true });
+        textarea.current?.focus({ preventScroll: true });
     }, [setupVisible, readyForChat, session?.id, messageCount]);
     function submit() {
         const text = draft.trim();
@@ -507,7 +654,7 @@ export function ChatScreen() {
                 return;
             }
             updateDraft('');
-            void queueMessage(session.id, out).then(ok => { if (ok) { clearQuotes(session.id); return; } if (!ok) { if (plan === 'goal') { clearQuotes(session.id); parkMessage(session.id, out); return; } updateDraft(text); pushToast('info', tr('The assistant is still answering'), tr('Send your message when it has finished.')); } }, e => { updateDraft(text); pushToast('error', tr('The message was not queued'), plainFailureText(e instanceof Error ? e.message : String(e)).message); });
+            void queueMessage(session.id, out).then(ok => { if (ok) { playRetroSound('send'); clearQuotes(session.id); return; } if (!ok) { if (plan === 'goal') { clearQuotes(session.id); parkMessage(session.id, out); return; } updateDraft(text); pushToast('info', tr('The assistant is still answering'), tr('Send your message when it has finished.')); } }, e => { updateDraft(text); pushToast('error', tr('The message was not queued'), plainFailureText(e instanceof Error ? e.message : String(e)).message); });
             return;
         }
         const timeSkip = timeSkipPrompt(text);
@@ -523,13 +670,27 @@ export function ChatScreen() {
         updateDraft('');
         if (session) clearQuotes(session.id);
         const outgoing = session ? quotedMessage(quotes, text) : text;
+        playRetroSound('send');
         void sendMessage(outgoingMessage(text, outgoing, session?.preferences?.mission === true));
     }
     function onComposerKey(_e: React.KeyboardEvent) { }
     /* The start screen's first and third verbs: one brings the caret to the
        composer, the other also writes the command that starts a mission. */
+    /* The bubble's "Send it": the send is the composer's own, so every check it
+       makes stays, and no second send path exists. It listens on every render so
+       the click always reads the message that is in the box now. */
+    useEffect(() => {
+        const send = () => submit();
+        window.addEventListener('nostroma:nono-send', send);
+        return () => window.removeEventListener('nostroma:nono-send', send);
+    });
     const focusComposer = () => textarea.current?.focus();
     const startMission = () => { updateDraft('/goal '); focusComposer(); };
+    /* One face for both branches: the corner decides whether it sits above the
+       composer or under the toolbar, and it is the same assistant either way. */
+    const nonoCorner = useNonoPrefs().corner;
+    const lastError = session?.messages.at(-1)?.error;
+    const face = <Nono streaming={streaming} problem={!!lastError} failure={typeof lastError === 'string' ? lastError : ''} away={awayFromBottom} done={justFinished} progress={replyFill} read={filesRead} writing={writingFiles} check={check} modelNotice={modelNotice} canAsk={readyForChat} onCue={nonoAction}/>;
     if (!session) {
         return (<>
         <ChatToolbar previewWidth={paneWidth} extraTabs={extraTabs} session={session} items={previews} onCloseTab={closeTab} selected={setupVisible ? null : selectedPreview} onSelect={selectPreview} onClose={() => { setSelectedPreview(null); setExpanded(false); }} inline={inlinePreview} expanded={expanded} onExpand={() => setExpanded(v => !v)}/>
@@ -542,8 +703,9 @@ export function ChatScreen() {
               <UsageDashboard loaded={!!loaded} onAsk={focusComposer} onMission={startMission}/>
             </div>
           </div>
+          {nonoCorner === 'top' ? face : null}
           <div className="chatfoot">
-            <Nono streaming={streaming} away={awayFromBottom} modelNotice={modelNotice} onCue={nonoAction}/>
+            {nonoCorner === 'bottom' ? face : null}
             <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}/>
           </div>
          </DropZone>
@@ -589,10 +751,11 @@ export function ChatScreen() {
               <QueuedMessages chatId={session.id}/>
             </div>
           </div>
+          {nonoCorner === 'top' ? face : null}
           <div className="jumplatest-row">{tr(awayFromBottom ? (<button type="button" className="jumplatest" data-finished={justFinished || undefined} aria-label={tr("Scroll to the latest message")} title={tr("Scroll to the latest message")} onClick={() => scrollToLatest()}>
                 <Icon name="chevron" size={18}/></button>) : null)}</div>
           <div className="chatfoot">
-            <Nono streaming={streaming} problem={!!session?.messages.at(-1)?.error} away={awayFromBottom} done={justFinished} modelNotice={modelNotice} onCue={nonoAction}/>
+            {nonoCorner === 'bottom' ? face : null}
             <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}/>
           </div>
         </DropZone>
@@ -746,6 +909,7 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
                     setSlashOpen(false);
                     setSlashDismissed(true);
                     matches[cursor].run();
+                    playRetroSound('tap');
                     return;
                 }
             }
@@ -758,7 +922,7 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
           <div className="st-composer__bar">
             <ComposerControls draft={draft} onDraft={setDraft} session={session} onPreview={onPreview} streaming={streaming} onSlash={() => { setSlashDismissed(false); setSlashOpen(true); requestAnimationFrame(() => textareaRef.current?.focus()); }} onError={setFileError} onAttach={(name, text) => { setDraft(`${draft}${draft ? '\n\n' : ''}Attached ${name}\n\n${text}`); requestAnimationFrame(() => textareaRef.current?.focus()); }}/>
             <ChatModelPicker/>
-            {tr(streaming ? (<Btn variant="secondary" size="sm" icon="stop" title={tr("Stop")} aria-label={tr("Stop")} onClick={stopStreaming}><span className="st-btn__label">{tr("Stop")}</span></Btn>) : (<Btn variant="primary" size="sm" icon="send" title={tr("Send")} aria-label={tr("Send")} disabled={(!draft.trim() && !photos.length) || draft.trim() === '/' || (!canChat && timeSkipPrompt(draft) === null)} onClick={onSubmit}><span className="st-btn__label">{tr("Send")}</span></Btn>))}
+            {tr(streaming ? (<Btn variant="secondary" size="sm" icon="stop" title={tr("Stop")} aria-label={tr("Stop")} onClick={stopStreaming}><span className="st-btn__label">{tr("Stop")}</span></Btn>) : (<Btn variant="primary" size="sm" icon="send" className="composer__send" title={tr("Send")} aria-label={tr("Send")} disabled={(!draft.trim() && !photos.length) || draft.trim() === '/' || (!canChat && timeSkipPrompt(draft) === null)} onClick={onSubmit}/>))}
           </div>
         </div>
         {tr(streaming && draft.trim() && whileBusy !== 'wait' ? <p className="xs muted composer__busy-hint" role="status">{tr(whileBusy === 'queue' ? "Enter sends it when the answer is done." : "Enter stops the answer here and sends it now.")}</p> : null)}
@@ -833,7 +997,7 @@ function MessageView({ message: m, isLast, onEditPrompt, onPreview, onClosePrevi
 
       {/* In a reply with activity lines the line is the one live cue for a running or finished tool (and the status line below says what it is doing now); the
           card stays only for what needs the person: a question waiting, a denied or failed call. A card that came and went above the text moved the whole reply. */}
-      {tr((m.tools ?? []).filter(t => !grouped || t.state === 'proposed' || t.state === 'denied' || t.state === 'error').map((t) => (<ToolCard key={t.id} tool={t}/>)))}
+      {tr((m.tools ?? []).filter(t => !t.proposal && (!grouped || t.state === 'proposed' || t.state === 'denied' || t.state === 'error' || (t.name === SEARCH_CHATS && t.state === 'done' && !!(searchChatsData(t.data) ?? searchChatsDataFromText(t.result))))).map((t) => (<ToolCard key={t.id} tool={t}/>)))}
 
       {tr(!(m.timeSkipId && timeSkipReal && !timeSkipDone) && (m.content || m.error || !m.streaming || !liveStatus || !!m.drafts?.length) ? <div className="st-bubble">
         {tr(planCard ? <PlanCard chatId={activeSession} planId={m.planId!}/> : null)}
@@ -848,6 +1012,8 @@ function MessageView({ message: m, isLast, onEditPrompt, onPreview, onClosePrevi
         {tr(m.streaming && m.content && !m.drafts?.length && (!grouped || m.blocks!.at(-1)?.kind === 'text') ? <span className="caret" aria-hidden="true"/> : null)}
       </div> : null)}
       {tr(m.skills?.length && !m.streaming ? <SkillsUsed skills={m.skills}/> : null)}
+      {/* The end-of-turn review asks here, after the answer: its tool call saved nothing. */}
+      {tr(visibleProposals(m).map(t => <ReviewProposalCard key={t.id} sessionId={activeSession ?? ''} messageId={m.id} tool={t}/>))}
       {tr(m.deliverables?.length && !m.streaming ? <div className="deliverables">{m.deliverables.length >= COMPACT_FILES_FROM ? <FilesSummary files={m.deliverables} answer={m.content} sessionId={activeSession ?? ''} onPreview={onPreview}/> : <>{m.deliverables.map(f => <FileCard key={f.path} file={f} sessionId={activeSession ?? ''} onPreview={onPreview}/>)}<EditedFiles files={m.deliverables} sessionId={activeSession ?? ''} onPreview={onPreview}/></>}</div> : null)}
       {tr(m.streaming && isLast && !m.timeSkipId ? <StatusLine sessionId={activeSession} startedAt={Date.parse(m.at) || Date.now()} tokens={m.tokens}/> : null)}
 
@@ -895,6 +1061,9 @@ function MessageMenu({ label, children }: {
 function ToolCard({ tool: t }: {
     tool: ToolCall;
 }) {
+    const search = t.name === SEARCH_CHATS && t.state === 'done' ? searchChatsData(t.data) ?? searchChatsDataFromText(t.result) : null;
+    if (search)
+        return <SearchChatsCard data={search} fallbackQuery={String(t.args.query ?? '')}/>;
     const scope = SCOPE[t.scope];
     const pending = t.state === 'proposed';
     if (!pending && t.state !== 'running')

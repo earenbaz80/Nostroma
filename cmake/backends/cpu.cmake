@@ -68,6 +68,9 @@ if(NOSTROMA_BUILD_TESTS)
   add_executable(window_rule_test src/spec/window_rule_test.cpp)   # which rule picks the window / whose q judges it, by the active draft source
   target_include_directories(window_rule_test PRIVATE include)
   add_test(NAME window_rule_test COMMAND window_rule_test)
+  add_executable(mtp_shape_test src/core/mtp_shape_test.cpp)   # another model's draft layer, refused before it takes VRAM
+  target_include_directories(mtp_shape_test PRIVATE include)
+  add_test(NAME mtp_shape_test COMMAND mtp_shape_test)
   add_executable(draft_vocab_test src/spec/draft_vocab_test.cpp)   # the DFlash2-alone start's draft-vocabulary choice (a build's packaged default subset; the error elsewhere)
   target_include_directories(draft_vocab_test PRIVATE include)
   add_test(NAME draft_vocab_test COMMAND draft_vocab_test)

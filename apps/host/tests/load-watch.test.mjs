@@ -152,8 +152,11 @@ test('the engine log moves the stage forward with its own ETA, and no line takes
     appendFileSync(f.logPath, 'session is up\n');
     await until(() => jobOf(f, id)?.progress?.stage === 'waiting-server', 'waiting for the server');
 
+    const since = jobOf(f, id).progress.since;
     appendFileSync(f.logPath, 'starting the engine\n');
-    await sleep(1200);
+    // The watcher reads the log every 700 ms and re-anchors the stage clock at most every 2 s: a moved clock is a tick after
+    // the line, so the line was read. A line of an earlier stage must not move the stage back.
+    await until(() => jobOf(f, id).progress.since !== since, 'the watcher reads the log');
     assert.equal(jobOf(f, id).progress.stage, 'waiting-server', 'a line of an earlier stage does not go back');
 
     f.release();
@@ -174,10 +177,10 @@ test('between stages the host keeps the ETA fresh, so the card does not run out 
     const id = f.native.operation('load', { model: 'iq3_s' }).id;
     await until(() => jobOf(f, id)?.progress?.stage === 'preflight', 'the preflight stage');
     const first = jobOf(f, id).progress, firstSince = first.since, firstEta = first.etaSeconds;
-    await sleep(2600);
+    // The stage clock is re-anchored at most every 2 s: wait for that tick, not for a fixed 2.6 s.
+    await until(() => Date.parse(jobOf(f, id).progress.since) > Date.parse(firstSince), 'the stage clock is re-anchored');
     const later = jobOf(f, id).progress;
     assert.equal(later.stage, 'preflight', 'no log line moved the stage in between');
-    assert.ok(Date.parse(later.since) > Date.parse(firstSince), 'the figure is re-anchored while the stage runs');
     assert.ok(later.etaSeconds <= firstEta, `${later.etaSeconds} should not grow from ${firstEta}`);
     assert.ok(later.etaSeconds < 5, 'the stage fallback is being used up, not frozen');
     f.release();
