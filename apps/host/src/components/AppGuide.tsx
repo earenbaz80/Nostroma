@@ -43,6 +43,7 @@ const GUIDE: GuideSection[] = [
       { name: 'Command palette', text: 'Ctrl+K (Cmd+K on a Mac) opens one field over your chats, screens and actions. Start a line with > to search commands only, or with @ to search files in the workspace. Enter runs the highlighted row.' },
       { name: 'Focus mode', text: 'Ctrl+Shift+F (Cmd+Shift+F) hides the sidebar, the bars and the readings so only the conversation and the message box remain. Escape, or the button at the corner, brings the rest back.' },
       { name: 'Keyboard shortcuts', text: 'Ctrl+/ (Cmd+/) lists every binding. The same list can be edited in Settings, under Keyboard shortcuts, so a combination that clashes with another app can be changed.' },
+      { name: 'Tour with Nono', text: 'Plays the first-run tour again. Nono shows each area of the app, and you can skip it at any time. It also opens from Settings → App guide.' },
     ],
   },
   {
