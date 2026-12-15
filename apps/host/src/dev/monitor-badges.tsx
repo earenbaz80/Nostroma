@@ -3,18 +3,18 @@
 import '../styles/sheets';
 
 /**
- * Monitor's status badge, in the three phases a machine with no request in
- * flight cannot produce.
+ * Monitor's status, in the three phases a machine with no request in flight
+ * cannot produce.
  *
- * `#/monitor` draws one badge, `data-phase` on it, tinted by monitor.css. With
- * no engine the phase is `idle` — the accent tint, measured on the real screen —
- * and reading, queued and error can only be seen while a request runs. The stage
- * mounts those three with the screen's own markup and classes, on the card it
- * draws them on, so their colours come from the cascade and not from an engine.
+ * `#/monitor` draws one `.mon-now__head` with a `.mon-live` dot carrying
+ * `data-phase` and the phase in `<strong>`, painted by monitor.css. With no
+ * engine the phase is `idle`, measured on the real screen, and reading, queued
+ * and error can only be seen while a request runs. The stage mounts those three
+ * with the screen's own markup and classes, on the card it draws them on, so
+ * their colours come from the cascade and not from an engine.
  *
- * Each phase gets its own `.monitor-state__badges` row: the screen dims every
- * badge that is not `data-active` to 38%, and three lit badges side by side
- * would not be the markup Monitor renders.
+ * Each phase gets its own card, because three phase labels side by side would
+ * not be the markup Monitor renders.
  *
  * `loading` is not here: the contrast probe hands the live screen a host answer
  * with a model loading, so that phase is measured on the real screen too.
@@ -46,11 +46,9 @@ async function boot() {
     <main className="main" style={{ padding: 40, display: 'flex', flexDirection: 'column', gap: 16 }}>
       {PHASES.map(({ phase, label }) => (
         <section key={phase} className="st-card monitor-state" aria-label={label} data-snapshot-skip>
-          <div className="monitor-state__head">
-            <h2 className="h4">Model state</h2>
-            <div className="monitor-state__badges">
-              <span className="st-badge" data-phase={phase} data-active="true">{label}</span>
-            </div>
+          <div className="mon-now__head">
+            <span className="mon-live" data-phase={phase}/>
+            <strong>{label}</strong>
           </div>
         </section>
       ))}
