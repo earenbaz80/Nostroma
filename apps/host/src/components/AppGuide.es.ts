@@ -430,10 +430,6 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Apariencia → Lectura y concentración: Ajustes de Nono',
         text: 'Abre un diálogo con los interruptores Mostrar a Nono y Silenciar a Nono, y todas las expresiones que puede hacer Nono: inactivo, curioso, pensando, esperando, listo, feliz, vaya, y el halo cuando tiene algo que decir.',
       },
-      'Appearance: Reset': {
-        name: 'Apariencia: Restablecer',
-        text: 'Restablecer valores predeterminados dentro de una sección devuelve los campos de esa sección a sus valores de fábrica. Restablecer todos los ajustes hace lo mismo con Apariencia, Lectura y concentración, y General; la confirmación indica qué no cambia: los chats, los modelos y las claves de API se mantienen.',
-      },
       'Models provider': {
         name: 'Proveedor de modelos',
         text: 'Las conexiones de modelos y sus claves. Cada conexión agrega sus modelos al selector del chat, donde se elige el modelo de un chat. La clave se guarda en este equipo y nunca se vuelve a mostrar completa; reemplazarla es pegar sobre la máscara.',
@@ -441,10 +437,6 @@ export const GUIDE_ES: GuideTranslation = {
       Tools: {
         name: 'Herramientas',
         text: 'Los programas locales y servidores HTTP que el asistente puede llamar como herramientas, cada uno activado o desactivado. Una herramienta solo llega a las carpetas y direcciones indicadas en su propia configuración.',
-      },
-      GitHub: {
-        name: 'GitHub',
-        text: 'Conectar GitHub abre la página de dispositivo de GitHub y muestra un código corto para escribir allí. La OAuth App propia de Nostroma hace el inicio de sesión, así que no se usa Git Credential Manager. También puedes usar un token de acceso personal. Sin ninguno de los dos, todo lo demás funciona; solo las acciones de GitHub no están disponibles.',
       },
       'GitHub: OAuth App client ID': {
         name: 'GitHub: ID de cliente de la OAuth App',

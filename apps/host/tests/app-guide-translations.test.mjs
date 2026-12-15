@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 
 const root = resolve(import.meta.dirname, '..');
@@ -37,6 +38,9 @@ const { GUIDE, GUIDE_TRANSLATIONS, LANGUAGES } = module.exports;
 
 const languages = LANGUAGES.map(language => language.value).filter(language => language !== 'en');
 const englishSections = GUIDE.map(section => section.id).sort();
+/* A row that names a catalogue id carries no copy of its own: the words come from
+   the same catalogues the screen reads. */
+const catalogs = Object.fromEntries(['en', ...languages].map(language => [language, JSON.parse(readFileSync(resolve(root, `src/locales/${language}.json`), 'utf8'))]));
 
 /* A section's title can be a word the language keeps: "Chat" is German and Spanish
    too, and "Workbench", "Skills" and "Monitor" are read as they are. An intro is a
@@ -55,8 +59,13 @@ test('every language carries every section and row of the English guide', () => 
       const translated = guide[section.id];
       assert.ok(translated.title.trim(), `${language} · ${section.id}: an empty title`);
       if (section.intro) assert.ok(translated.intro.trim(), `${language} · ${section.id}: an empty intro`);
-      assert.deepEqual(Object.keys(translated.items).sort(), section.items.map(item => item.name).sort(), `${language} · ${section.id}: the rows`);
+      const written = section.items.filter(item => !item.catalogId).map(item => item.name).sort();
+      assert.deepEqual(Object.keys(translated.items).sort(), written, `${language} · ${section.id}: the rows`);
       for (const item of section.items) {
+        if (item.catalogId) {
+          assert.equal(translated.items[item.name], undefined, `${language} · ${section.id} · ${item.name}: no copy; the catalogue has its words`);
+          continue;
+        }
         const row = translated.items[item.name];
         assert.ok(row.name.trim() && row.text.trim(), `${language} · ${section.id} · ${item.name}: an empty row`);
       }
@@ -83,10 +92,25 @@ test('no row keeps the English text', () => {
   for (const language of languages) {
     const guide = GUIDE_TRANSLATIONS[language];
     for (const section of GUIDE) {
-      for (const item of section.items) {
+      for (const item of section.items.filter(item => !item.catalogId)) {
         const row = guide[section.id].items[item.name];
         assert.notEqual(row.text, item.text, `${language} · ${section.id} · ${item.name}: still in English`);
         assert.notEqual(row.text.trim(), '', `${language} · ${section.id} · ${item.name}: empty text`);
+      }
+    }
+  }
+});
+
+/* A row that reads the catalogue is checked there: the English source is the
+   English line, and every language has a line of its own. */
+test('a row that reads the catalogue has its words in every catalogue', () => {
+  for (const section of GUIDE) {
+    for (const item of section.items.filter(item => item.catalogId)) {
+      assert.equal(catalogs.en[item.catalogId], item.text, `en · ${section.id} · ${item.name}: the source is the English line`);
+      for (const language of languages) {
+        const text = catalogs[language][item.catalogId];
+        assert.ok(text?.trim(), `${language} · ${section.id} · ${item.name}: ${item.catalogId} is empty`);
+        assert.notEqual(text, catalogs.en[item.catalogId], `${language} · ${section.id} · ${item.name}: ${item.catalogId} is still English`);
       }
     }
   }

@@ -425,10 +425,6 @@ export const GUIDE_KO: GuideTranslation = {
         name: '모양 → 읽기와 집중: Nono 설정',
         text: 'Nono 표시와 조용한 Nono 스위치, Nono가 만들 수 있는 모든 표정(대기, 궁금, 생각, 기다림, 완료, 기쁨, 실수, 할 말이 있을 때의 후광)이 있는 대화 상자를 엽니다.',
       },
-      'Appearance: Reset': {
-        name: '모양: 초기화',
-        text: '섹션 아래의 기본값으로 초기화는 그 섹션의 필드를 출하 값으로 되돌립니다. 모든 설정 초기화는 모양, 읽기와 집중, 일반에 같은 일을 하며, 확인 창은 채팅, 모델, API 키는 그대로 둔다고 알려 줍니다.',
-      },
       'Models provider': {
         name: '모델 제공자',
         text: '모델 연결과 키입니다. 각 연결은 채팅 선택기에 모델을 추가하며, 채팅에 쓸 모델은 거기서 고릅니다. 키는 이 컴퓨터에 저장되고 다시 전체로 표시되지 않으며, 교체는 마스크 위에 붙여넣는 것입니다.',
@@ -436,10 +432,6 @@ export const GUIDE_KO: GuideTranslation = {
       Tools: {
         name: '도구',
         text: '어시스턴트가 도구로 호출할 수 있는 로컬 프로그램과 HTTP 서버이며, 각각 켜고 끕니다. 도구는 자기 구성에 적힌 폴더와 주소에만 닿습니다.',
-      },
-      GitHub: {
-        name: 'GitHub',
-        text: 'GitHub 연결은 GitHub의 기기 페이지를 열고 거기에 입력할 짧은 코드를 보여 줍니다. Nostroma의 OAuth 앱이 로그인을 처리하므로 Git Credential Manager를 쓰지 않습니다. 개인 액세스 토큰도 쓸 수 있습니다. 둘 다 없어도 나머지는 작동하며 GitHub 작업만 쓸 수 없습니다.',
       },
       'GitHub: OAuth App client ID': {
         name: 'GitHub: OAuth 앱 클라이언트 ID',
