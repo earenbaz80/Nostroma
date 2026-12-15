@@ -29,7 +29,8 @@ function rememberFolded(id: string, folded: boolean) {
   } catch { /* Private mode: the sections still fold for this visit. */ }
 }
 
-const GUIDE: GuideSection[] = [
+/** The English rows are the source; the test of the translations reads them. */
+export const GUIDE: GuideSection[] = [
   {
     id: 'around', title: 'Getting around', intro: 'The frame every screen shares.', items: [
       { name: 'Sidebar', text: 'The column on the left lists your workspaces, their chats, the task tree and the fixed destinations at its foot. The control at its top folds it into a rail of icons; the same rows stay, in the same order, with their names in a tooltip.' },
