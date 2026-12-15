@@ -17,9 +17,9 @@ const env={...process.env,NOSTROMA_SETTINGS_FILE:join(scratch,'app-settings.json
 if(process.platform==='win32'&&env.PSModulePath){const ps7=p=>{const l=p.toLowerCase().replace(/\//g,'\\');return l.includes('\\powershell\\')&&!l.includes('\\windowspowershell\\');};env.PSModulePath=env.PSModulePath.split(';').filter(p=>p&&!ps7(p)).join(';');}
 /* A test that never finishes fails after NOSTROMA_TEST_TIMEOUT_MS (default 5 minutes) instead of holding the whole run for ever; extra arguments (a reporter, --test-name-pattern) go to node --test. The Harness tests run real child processes, and a loaded computer can push one test past two minutes. */
 const timeout=Number(envVar('TEST_TIMEOUT_MS'))||300000;
-/* Node defaults to one worker per core minus one. On a 16-thread computer that is 15 workers, and many host tests start their own host at the same time; even 4 workers can push host starts past the tests' readiness waits. Cap the default at 2 workers; an explicit --test-concurrency still wins. */
+/* Node defaults to one worker per core minus one. On a 16-thread computer that is 15 workers, and many host tests start their own host at the same time; the starts time out. Cap the default at 4 workers; the host-start waits allow 30 s, and an explicit --test-concurrency still wins. */
 const forwarded=process.argv.slice(2);
-const concurrency=Math.max(1,Math.min(2,availableParallelism()-1));
+const concurrency=Math.max(1,Math.min(4,availableParallelism()-1));
 const concurrencyArgs=forwarded.some(arg=>arg==='--test-concurrency'||arg.startsWith('--test-concurrency='))?[]:[`--test-concurrency=${concurrency}`];
 const child=spawn(process.execPath,['--test',`--test-timeout=${timeout}`,...concurrencyArgs,...forwarded,...files],{cwd:root,stdio:'inherit',env});
 child.on('error',error=>{console.error(error.message);process.exitCode=1;});
