@@ -275,6 +275,9 @@ try {
 mkdirSync(join(out, "clips"), { recursive: true });
 const report = {};
 const ringLines = [];
+// the ten rings each run must measure: send, generate, save, apply, three switches, the theme switch,
+// Load model and connect
+const EXPECTED_RINGS = 10;
 
 for (const [width, height] of widths) {
   for (const theme of themes) {
@@ -575,9 +578,12 @@ for (const [key, r] of Object.entries(report)) {
   }
 }
 console.log(`${Object.keys(report).length} recorridos en ${out}`);
-// a run with a failure must fail the shell too, so a check can rely on the code
+// a run that fails a check must fail the shell too, so a check can rely on the code:
+// a failure in the list, something outside the window, or fewer rings than expected
 const failed = Object.values(report).reduce((n, r) => n + r.failures.length, 0);
-if (failed) {
-  console.log(`${failed} fallas`);
-  process.exitCode = 1;
-}
+const outside = Object.values(report).reduce((n, r) => n + r.overflow.closed.offenders.length + r.overflow.open.offenders.length, 0);
+const missing = Object.values(report).reduce((n, r) => n + Math.max(0, EXPECTED_RINGS - r.rings.length), 0);
+if (failed) console.log(`${failed} fallas`);
+if (outside) console.log(`${outside} fuera de la ventana`);
+if (missing) console.log(`${missing} anillos menos de ${EXPECTED_RINGS}`);
+if (failed || outside || missing) process.exitCode = 1;

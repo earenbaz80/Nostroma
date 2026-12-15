@@ -490,11 +490,12 @@ node serve/web/scripts/capture-keyboard.mjs --width 390 --theme dark
 | `--width <px>` | un solo ancho, cualquiera desde 240 px (por ejemplo 320) | los tres: 1280, 768 y 390 |
 | `--theme both\|light\|dark` | tema claro, oscuro o los dos | `both` |
 | `--port <n>` | puerto fijo | uno libre |
-| `--inject <archivo>` | agrega un script a cada página después de cargarla, para probar una falla; `serve/web/scripts/test-overflow-fixed.js` pone un elemento fijo más ancho que la ventana, y `test-focus-retry.js` y `test-focus-stuck.js` deshabilitan «Load model» para probar el foco | nada |
+| `--inject <archivo>` | agrega un script a cada página después de cargarla, para probar una falla; `serve/web/scripts/test-overflow-fixed.js` pone un elemento fijo más ancho que la ventana, y `test-focus-retry.js` y `test-focus-stuck.js` deshabilitan «Load model» para probar el foco, y `test-hide-ring.js` apaga un interruptor para que el recorrido mida nueve anillos sin fallas y salga con código 1 | nada |
 
 Deja `report.json` con el orden de Tab, los estilos que cambian con el foco, el desborde del panel
 cerrado y del abierto, los diez anillos de cada corrida con sus tres contrastes y sus píxeles, y las
-fallas. Sale con código 0 cuando no hay fallas y con código 1 cuando hay alguna, e imprime cuántas, así
+fallas. Sale con código 0 cuando no hay fallas y con código 1 cuando hay alguna, cuando algo queda
+fuera de la ventana o cuando una corrida mide menos de diez anillos; imprime cuántos de cada uno, así
 sirve en un chequeo automático: `node serve/web/scripts/capture-keyboard.mjs --width 320 || echo falló`. Deja también la carpeta `clips/` con un
 recorte sin foco y otro con foco por control; el nombre empieza por ancho y tema
 (`1280-light-...`), y los botones que el Tab no alcanza llevan `amber` en el nombre
