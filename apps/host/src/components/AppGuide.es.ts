@@ -36,7 +36,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       'Fixed destinations': {
         name: 'Destinos fijos',
-        text: 'Monitor, Modelos, Área de trabajo, Ajustes, el perfil actual y Salir están al pie de la barra lateral y no se mueven mientras los chats de arriba se desplazan. Cada uno abre su pantalla o, en el caso del Área de trabajo, el panel de la derecha. Habilidades, Perfiles y esta guía son paneles dentro de Ajustes.',
+        text: 'Habilidades, Monitor, Modelos, Área de trabajo, Ajustes y Perfiles están al pie de la barra lateral y no se mueven mientras los chats de arriba se desplazan. Cada uno abre su pantalla o, en el caso del Área de trabajo, el panel de la derecha.',
       },
       'Model chip': {
         name: 'Indicador del modelo',
@@ -53,10 +53,6 @@ export const GUIDE_ES: GuideTranslation = {
       'Keyboard shortcuts': {
         name: 'Atajos de teclado',
         text: 'Ctrl+/ (Cmd+/) enumera todos los atajos. La misma lista se puede editar en Ajustes, en Atajos de teclado, para cambiar una combinación que choque con otra aplicación.',
-      },
-      'Tour with Nono': {
-        name: 'Tour con Nono',
-        text: 'Vuelve a mostrar el tour de la primera vez. Nono recorre cada área de la app y puedes omitirlo cuando quieras. También se abre desde Ajustes → Guía de la aplicación.',
       },
     },
   },
@@ -92,13 +88,9 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Selector de modelo',
         text: 'Muestra qué va a responder: un modelo local (Local) o un modelo de API. Al abrirlo aparecen los modelos que pueden responder ahora y un acceso a Modelos para el resto. Cambiar a mitad del chat cambia quién responde al siguiente mensaje; las respuestas anteriores quedan como estaban.',
       },
-      'Model summary': {
-        name: 'Resumen del modelo',
-        text: 'El cuadro de la parte superior de un chat vacío indica el modelo cargado, su versión, su estado, el motor que lo sirve, las tarjetas gráficas que usa y su ventana de contexto. Si no hay nada cargado, ofrece Elegir un modelo y abre la página Modelos; el selector de modelo del cuadro de mensaje cambia el modelo cargado.',
-      },
       'Send and Stop': {
         name: 'Enviar y Detener',
-        text: 'Enviar muestra solo su icono; su nombre está en una información emergente. Publica el mensaje y sus adjuntos. Mientras se escribe una respuesta, el mismo botón es Detener: termina la respuesta donde está y conserva lo que ya llegó. En una ventana estrecha, Detener también muestra solo su icono.',
+        text: 'Enviar publica el mensaje y sus adjuntos. Mientras se escribe una respuesta, el mismo botón es Detener: termina la respuesta donde está y conserva lo que ya llegó. En una ventana estrecha los dos botones muestran solo su icono, con el nombre en una información emergente.',
       },
       'Slash commands': {
         name: 'Comandos con barra',
@@ -132,29 +124,13 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Opciones del chat',
         text: 'El ⋯ a la derecha de la barra abre Ajustes de respuesta, el mismo panel de muestreo que la temperatura y compañía del modelo, y Descargar registro de sesión, que guarda toda la conversación como archivo de texto.',
       },
-      'Learn a skill': {
-        name: 'Aprender una habilidad',
-        text: 'Convierte esta conversación en una habilidad guardada',
-      },
-      'Restore files': {
-        name: 'Restaurar archivos',
-        text: 'Recupera un archivo que el asistente cambió',
-      },
-      'Not copied for undo': {
-        name: 'No copiado para deshacer',
-        text: 'Una copia para deshacer puede usar hasta 64 MB. Un archivo de más de 8 MB se enumera en la copia para deshacer, pero no se copia, así que ese archivo no se puede deshacer.',
-      },
-      'Some files were not saved.': {
-        name: 'Algunos archivos no se guardaron.',
-        text: 'Un punto de restauración puede enumerar un archivo que no guardó. El diálogo indica los archivos que no se pueden recuperar; los demás sí vuelven. El punto queda marcado como incompleto.',
-      },
       'Jump to latest': {
         name: 'Ir al último mensaje',
         text: 'Cuando subes por una respuesta larga aparece un botón pequeño abajo; vuelve al mensaje más reciente. También avisa cuando una respuesta terminó mientras leías más arriba.',
       },
       'Readings under the box': {
         name: 'Lecturas bajo el cuadro',
-        text: 'Una etiqueta, abierta para ver su detalle: cuánto se llenó la ventana de contexto, qué usó este chat de entrada y salida, y en qué se fue el tiempo: pensar, escribir y herramientas. Cuando la ventana está casi llena, ofrece Compactar conversación. Aparece después de la primera respuesta, cuando hay algo que medir.',
+        text: 'Tres etiquetas, cada una abierta para ver su detalle: la etiqueta de velocidad muestra tokens por segundo y en qué se fue el tiempo; la de tokens muestra qué usó este chat de entrada y salida; la de contexto muestra cuánto se llenó la ventana de contexto y ofrece Compactar conversación cuando está casi llena. Aparecen tras la primera respuesta, cuando hay algo que medir.',
       },
       Subagents: {
         name: 'Subagentes',
@@ -177,18 +153,6 @@ export const GUIDE_ES: GuideTranslation = {
       Live: {
         name: 'En vivo',
         text: 'La página o sitio que construye la conversación, servida desde la carpeta del proyecto. Recargar la vuelve a dibujar, y Seguir proyecto la mantiene en el archivo que estás editando.',
-      },
-      Run: {
-        name: 'Ejecutar',
-        text: 'El muestreo con el que responde el modelo: Temperatura, Top-p y Máximo de tokens de salida. Guardar los escribe en el motor y la próxima petición los usa; Restablecer devuelve los recomendados.',
-      },
-      'Project bar': {
-        name: 'Barra del proyecto',
-        text: 'La fila sobre la vista previa: recarga la página, muestra u oculta su código, exporta todo el proyecto como un archivo ZIP y publica el proyecto en GitHub. Publicar crea el repositorio y sube la carpeta.',
-      },
-      'Preview size': {
-        name: 'Tamaño de la vista previa',
-        text: 'Escritorio, tableta o teléfono. La página se maqueta con el ancho de ese dispositivo y se reduce para caber en el panel, así se ve entera.',
       },
       Terminal: {
         name: 'Terminal',
@@ -348,33 +312,25 @@ export const GUIDE_ES: GuideTranslation = {
     title: 'Monitor',
     intro: 'Lo que hace el equipo mientras responde.',
     items: {
-      Now: {
-        name: 'Ahora',
-        text: 'La banda superior dice qué hace el motor ahora mismo: su fase, el modelo cargado y la tarjeta en la que corre, y las tres cifras que más se mueven. La barra de debajo muestra cuánto de la respuesta está escrita. Cuando no corre nada, dice que espera una solicitud.',
+      Live: {
+        name: 'En vivo',
+        text: 'La fase y el progreso del motor para la respuesta que se escribe, con tokens por segundo, tiempo al primer token y el contexto en uso. Cuando no corre nada, muestra lo que está cargado en lugar de un gráfico vacío.',
       },
-      Speed: {
-        name: 'Velocidad',
-        text: 'La velocidad de generación y la de entrada son las dos cifras grandes. El gráfico de al lado guarda el último minuto de ambas, y al pasar el cursor se lee el valor de ese momento. El primer token, la caché reutilizada y el número de solicitudes están bajo el gráfico, con la fuente de las cifras junto al título.',
+      Hardware: {
+        name: 'Hardware',
+        text: 'Uso de la tarjeta gráfica, memoria, temperatura y la parte del trabajo que hace el procesador. Un modelo que se desborda de la tarjeta se ve aquí como uso del procesador durante una respuesta, que suele ser la razón de que una respuesta se sienta lenta.',
       },
-      'System health': {
-        name: 'Estado del sistema',
-        text: 'Uso de la tarjeta gráfica, memoria, temperatura, energía, contexto y caché en un panel. Cada fila tiene una barra y una marca del límite de la tarjeta, para que una lectura cerca del límite se vea antes de ser un problema. Un valor que la tarjeta no puede informar muestra No disponible, no un cero. Detalles abre los paneles de modelo, caché y MCP.',
-      },
-      'Recent requests': {
-        name: 'Solicitudes recientes',
-        text: 'Cada solicitud es una fila: hora, estado, tokens de salida y velocidad. Elige una fila para abrirla: tokens de prompt y de salida, tokens reutilizados, la fuente de las cifras y, si falló, el error. Todas y Errores filtran la lista, y Mostrar todas agrega el resto.',
-      },
-      'This computer': {
-        name: 'Este equipo',
-        text: 'La franja bajo las solicitudes muestra el uso del procesador, la RAM del sistema, las lecturas de disco y la energía consumida desde que arrancó la app. Cada una viene de la misma lectura que usa el panel de salud.',
+      Requests: {
+        name: 'Solicitudes',
+        text: 'Cada solicitud que sirvió el motor, con su cliente, punto de acceso, estado, tokens de entrada y salida, velocidad y duración. El filtro de estado reduce a Todas, Activas, Terminadas o Errores, y el campo busca por cliente, modelo o id de solicitud. Ordenar por hora o duración es un clic en la columna.',
       },
       Cost: {
         name: 'Costo',
-        text: 'Cuando se define un precio de la electricidad en Ajustes, Detalles bajo Modelo agrega lo que costó la tarjeta gráfica desde que arrancó la app. Deja el precio vacío y el costo queda oculto.',
+        text: 'Cuando se define un precio de la electricidad en Ajustes, el monitor agrega lo que costó la tarjeta gráfica desde que arrancó la app. Deja el precio vacío y el costo queda oculto.',
       },
-      Screenshot: {
-        name: 'Captura',
-        text: 'La cámara de arriba a la derecha guarda la pantalla como imagen, con el modelo, la hora y las mismas tablas y cifras.',
+      'History and graphs': {
+        name: 'Historial y gráficos',
+        text: 'Los gráficos pequeños guardan los últimos minutos de carga para que un pico se vea después de pasar; al pasar el cursor por uno se lee el valor de ese momento.',
       },
     },
   },
@@ -387,6 +343,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       GitHub: {
         name: 'GitHub',
+        text: 'Un token de acceso personal, para que el asistente pueda leer incidencias y abrir solicitudes de cambio de un proyecto vinculado a un repositorio. Sin token todo lo demás funciona; solo las acciones de GitHub no están disponibles.',
       },
       'Appearance → General: Language': {
         name: 'Apariencia → General: Idioma',
@@ -444,10 +401,6 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Apariencia → Lectura y concentración: Lectura sin distracciones, Mostrar a Nono, Silenciar a Nono',
         text: 'Lectura sin distracciones es lo que deja el modo de concentración en pantalla. Mostrar a Nono oculta o muestra el pequeño compañero del asistente, y Silenciar a Nono evita que comente mientras trabajas.',
       },
-      'Appearance → Reading & focus: Nono settings': {
-        name: 'Apariencia → Lectura y concentración: Ajustes de Nono',
-        text: 'Abre un diálogo con los interruptores Mostrar a Nono y Silenciar a Nono, y todas las expresiones que puede hacer Nono: inactivo, curioso, pensando, esperando, listo, feliz, vaya, y el halo cuando tiene algo que decir.',
-      },
       'Models provider': {
         name: 'Proveedor de modelos',
         text: 'Las conexiones de modelos y sus claves. Cada conexión agrega sus modelos al selector del chat, donde se elige el modelo de un chat. La clave se guarda en este equipo y nunca se vuelve a mostrar completa; reemplazarla es pegar sobre la máscara.',
@@ -455,10 +408,6 @@ export const GUIDE_ES: GuideTranslation = {
       Tools: {
         name: 'Herramientas',
         text: 'Los programas locales y servidores HTTP que el asistente puede llamar como herramientas, cada uno activado o desactivado. Una herramienta solo llega a las carpetas y direcciones indicadas en su propia configuración.',
-      },
-      'GitHub: OAuth App client ID': {
-        name: 'GitHub: ID de cliente de la OAuth App',
-        text: 'El ID de cliente de la OAuth App registrada para Nostroma. Activa Device Flow en esa aplicación; el secreto de cliente no se usa ni se guarda. Cada perfil guarda su propio inicio de sesión.',
       },
       Storage: {
         name: 'Almacenamiento',

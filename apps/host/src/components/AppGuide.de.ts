@@ -31,7 +31,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Fixed destinations': {
         name: 'Feste Ziele',
-        text: 'Monitor, Modelle, Workbench, Einstellungen, das aktuelle Profil und Beenden sitzen am unteren Rand der Seitenleiste und bleiben dort, während die Chats darüber scrollen. Jedes öffnet seinen Bildschirm oder, bei Workbench, das Dock rechts. Skills, Profile und diese Anleitung sind Bereiche in den Einstellungen.',
+        text: 'Skills, Monitor, Modelle, Workbench, Einstellungen und Profile stehen am Fuß der Seitenleiste und bewegen sich nicht, während die Chats darüber scrollen. Jeder öffnet seinen Bildschirm oder, bei Workbench, das Andockpanel rechts.',
       },
       'Model chip': {
         name: 'Modell-Chip',
@@ -48,10 +48,6 @@ export const GUIDE_DE: GuideTranslation = {
       'Keyboard shortcuts': {
         name: 'Tastenkürzel',
         text: 'Strg+/ (Cmd+/) listet alle Tastenbelegungen auf. Dieselbe Liste lässt sich in den Einstellungen unter Tastenkürzel bearbeiten, sodass eine Kombination, die mit einer anderen App kollidiert, geändert werden kann.',
-      },
-      'Tour with Nono': {
-        name: 'Tour mit Nono',
-        text: 'Spielt die Tour beim ersten Start erneut ab. Nono zeigt jeden Bereich der App, und du kannst sie jederzeit überspringen. Sie öffnet sich auch über Einstellungen → App-Anleitung.',
       },
     },
   },
@@ -87,13 +83,9 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Modellauswahl',
         text: 'Zeigt, wer antwortet: ein lokales Modell (Lokal) oder ein API-Modell. Beim Öffnen erscheinen die Modelle, die jetzt antworten können, und ein Weg zu Modelle für die übrigen. Ein Wechsel mitten im Chat ändert, wer die nächste Nachricht beantwortet; frühere Antworten bleiben, wie sie waren.',
       },
-      'Model summary': {
-        name: 'Modellübersicht',
-        text: 'Das Feld oben in einem leeren Chat nennt das geladene Modell, seine Version, seinen Zustand, die Engine, die es bedient, die verwendeten Grafikkarten und sein Kontextfenster. Ohne geladenes Modell bietet es „Modell auswählen“ an, das die Seite Modelle öffnet; die Modellauswahl im Nachrichtenfeld wechselt ein geladenes Modell.',
-      },
       'Send and Stop': {
         name: 'Senden und Stoppen',
-        text: 'Senden zeigt nur sein Symbol; sein Name steht in einem Tooltip. Es sendet die Nachricht und ihre Anhänge. Während eine Antwort geschrieben wird, ist dieselbe Schaltfläche Stopp: Sie beendet die Antwort an der aktuellen Stelle und behält, was angekommen ist. In einem schmalen Fenster zeigt Stopp ebenfalls nur sein Symbol.',
+        text: 'Senden sendet die Nachricht und ihre Anhänge. Während eine Antwort geschrieben wird, ist dieselbe Schaltfläche Stopp: Sie beendet die Antwort dort, wo sie ist, und behält, was angekommen ist. In einem schmalen Fenster zeigen beide nur ihr Symbol, der Name steht im Tooltip.',
       },
       'Slash commands': {
         name: 'Slash-Befehle',
@@ -127,29 +119,13 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Chat-Optionen',
         text: 'Das ⋯ rechts in der Leiste öffnet Antwort-Einstellungen, dieselbe Ablage für Sampling wie Temperatur und Verwandte des Modells, und Sitzungsprotokoll herunterladen, das die ganze Unterhaltung als Textdatei speichert.',
       },
-      'Learn a skill': {
-        name: 'Eine Fähigkeit lernen',
-        text: 'Verwandle diese Unterhaltung in eine gespeicherte Fähigkeit',
-      },
-      'Restore files': {
-        name: 'Dateien wiederherstellen',
-        text: 'Stelle eine Datei wieder her, die der Assistent geändert hat',
-      },
-      'Not copied for undo': {
-        name: 'Nicht für Rückgängig kopiert',
-        text: 'Eine Kopie für Rückgängig kann bis zu 64 MB belegen. Eine einzelne Datei über 8 MB wird in der Kopie aufgeführt, aber nicht kopiert, sodass diese Datei nicht rückgängig gemacht werden kann.',
-      },
-      'Some files were not saved.': {
-        name: 'Einige Dateien wurden nicht gespeichert.',
-        text: 'Ein Wiederherstellungspunkt kann eine Datei aufführen, die er nicht gespeichert hat. Der Dialog nennt die Dateien, die nicht zurückgelegt werden können; die anderen Dateien werden trotzdem zurückgelegt. Der Punkt wird als unvollständig markiert.',
-      },
       'Jump to latest': {
         name: 'Zum Neuesten springen',
         text: 'Wenn du durch eine lange Antwort nach oben scrollst, erscheint unten eine kleine Schaltfläche; sie bringt dich zur neuesten Nachricht zurück. Sie zeigt auch an, wenn eine Antwort fertig wurde, während du weiter oben gelesen hast.',
       },
       'Readings under the box': {
         name: 'Messwerte unter dem Feld',
-        text: 'Ein Chip, der für Details geöffnet wird: wie voll das Kontextfenster ist, was dieser Chat hinein und hinaus verbraucht hat und wohin die Zeit ging — Denken, Schreiben und Werkzeuge. Wenn das Fenster fast voll ist, bietet er Unterhaltung komprimieren an. Er erscheint nach der ersten Antwort, wenn es etwas zu messen gibt.',
+        text: 'Drei Chips, jeder für sein Detail zu öffnen: der Geschwindigkeits-Chip zeigt Tokens pro Sekunde und wohin die Zeit ging; der Tokens-Chip zeigt, was dieser Chat ein- und ausgegeben hat; der Kontext-Chip zeigt, wie voll das Kontextfenster ist, und bietet Unterhaltung komprimieren an, sobald es fast voll ist. Sie erscheinen nach der ersten Antwort, wenn es etwas zu messen gibt.',
       },
       Subagents: {
         name: 'Subagenten',
@@ -172,18 +148,6 @@ export const GUIDE_DE: GuideTranslation = {
       Live: {
         name: 'Live',
         text: 'Die Seite oder Website, die die Unterhaltung baut, aus dem Projektordner ausgeliefert. Neu laden zeichnet sie neu, und Projekt folgen hält sie an der Datei, die du gerade bearbeitest.',
-      },
-      Run: {
-        name: 'Ausführung',
-        text: 'Das Sampling, mit dem das Modell antwortet: Temperatur, Top-p und maximale Ausgabetokens. Speichern schreibt sie in die Engine, und die nächste Anfrage nutzt sie; Zurücksetzen stellt die empfohlenen Werte wieder her.',
-      },
-      'Project bar': {
-        name: 'Projektleiste',
-        text: 'Die Zeile über der Vorschau: lädt die Seite neu, zeigt oder verbirgt ihren Code, exportiert das ganze Projekt als ZIP-Datei und veröffentlicht das Projekt auf GitHub. Veröffentlichen legt das Repository an und lädt den Ordner hoch.',
-      },
-      'Preview size': {
-        name: 'Vorschaugröße',
-        text: 'Desktop, Tablet oder Telefon. Die Seite wird mit der Breite dieses Geräts gesetzt und verkleinert, damit sie in das Panel passt.',
       },
       Terminal: {
         name: 'Terminal',
@@ -343,33 +307,25 @@ export const GUIDE_DE: GuideTranslation = {
     title: 'Monitor',
     intro: 'Was die Maschine tut, während sie antwortet.',
     items: {
-      Now: {
-        name: 'Jetzt',
-        text: 'Das obere Band sagt, was die Engine gerade tut: ihre Phase, das geladene Modell und die Karte, auf der es läuft, und die drei Werte, die sich am schnellsten bewegen. Der Balken darunter zeigt, wie viel der Antwort geschrieben ist. Wenn nichts läuft, steht dort, dass sie auf eine Anfrage wartet.',
+      Live: {
+        name: 'Live',
+        text: 'Phase und Fortschritt des Motors für die Antwort, die geschrieben wird, mit Tokens pro Sekunde, Zeit bis zum ersten Token und dem genutzten Kontext. Wenn nichts läuft, zeigt er, was geladen ist, statt eines leeren Diagramms.',
       },
-      Speed: {
-        name: 'Geschwindigkeit',
-        text: 'Generierungs- und Eingabegeschwindigkeit sind die beiden großen Werte. Das Diagramm daneben hält die letzte Minute beider fest, und beim Darüberfahren liest du den Wert in diesem Moment. Erstes Token, wiederverwendeter Cache und die Anzahl der Anfragen stehen unter dem Diagramm, mit der Quelle der Werte neben der Überschrift.',
+      Hardware: {
+        name: 'Hardware',
+        text: 'Grafikkartennutzung, Speicher, Temperatur und der Anteil des Prozessors an der Arbeit. Läuft ein Modell aus der Karte über, zeigt sich das hier als Prozessornutzung während einer Antwort — der übliche Grund, warum eine Antwort langsam wirkt.',
       },
-      'System health': {
-        name: 'Systemzustand',
-        text: 'Grafikkartennutzung, Speicher, Temperatur, Leistung, Kontext und Cache in einem Bereich. Jede Zeile hat einen Balken und eine Markierung für das Limit der Karte, sodass ein Wert nahe dem Limit auffällt, bevor er zum Problem wird. Einen Wert, den die Karte nicht melden kann, zeigt Nicht verfügbar, keine Null. Details öffnet die Bereiche Modell, Cache und MCP.',
-      },
-      'Recent requests': {
-        name: 'Letzte Anfragen',
-        text: 'Jede Anfrage ist eine Zeile: Zeit, Zustand, Ausgabe-Token und Geschwindigkeit. Wähle eine Zeile, um sie zu öffnen: Prompt- und Ausgabe-Token, wiederverwendete Token, die Quelle der Werte und bei einem Fehler den Fehler. Alle und Fehler filtern die Liste, und Alle anzeigen ergänzt den Rest.',
-      },
-      'This computer': {
-        name: 'Dieser Computer',
-        text: 'Der Streifen unter den Anfragen zeigt Prozessornutzung, Arbeitsspeicher, Datenträgerlesen und die seit dem Start der App verbrauchte Energie. Jeder Wert stammt aus derselben Messung, die der Zustandsbereich verwendet.',
+      Requests: {
+        name: 'Anfragen',
+        text: 'Jede Anfrage, die der Motor bedient hat, mit Client, Endpunkt, Status, Tokens ein und aus, Geschwindigkeit und Dauer. Der Statusfilter grenzt auf Alle, Aktiv, Fertig oder Fehler ein, und das Feld sucht nach Client, Modell oder Anfrage-ID. Sortieren nach Zeit oder Dauer ist ein Klick auf die Spalte.',
       },
       Cost: {
         name: 'Kosten',
-        text: 'Wenn in den Einstellungen ein Strompreis festgelegt ist, ergänzt Details unter Modell, was die Grafikkarte seit dem Start der App gekostet hat. Lass den Preis leer, und die Kosten bleiben verborgen.',
+        text: 'Wenn in den Einstellungen ein Strompreis gesetzt ist, fügt der Monitor hinzu, was die Grafikkarte seit dem Start der App gekostet hat. Bleibt der Preis leer, bleibt die Kostenanzeige verborgen.',
       },
-      Screenshot: {
-        name: 'Screenshot',
-        text: 'Die Kamera oben rechts speichert den Bildschirm als Bild, mit Modell, Uhrzeit und denselben Tabellen und Werten.',
+      'History and graphs': {
+        name: 'Verlauf und Diagramme',
+        text: 'Die kleinen Diagramme halten die letzten Minuten der Last fest, damit ein Spitzenwert auch nachher sichtbar ist; beim Darüberfahren liest man den Wert in diesem Moment.',
       },
     },
   },
@@ -382,6 +338,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       GitHub: {
         name: 'GitHub',
+        text: 'Ein persönliches Zugriffstoken, damit der Assistent Issues lesen und Pull Requests für ein mit einem Repository verknüpftes Projekt öffnen kann. Ohne Token funktioniert alles andere; nur die GitHub-Aktionen sind nicht verfügbar.',
       },
       'Appearance → General: Language': {
         name: 'Darstellung → Allgemein: Sprache',
@@ -439,10 +396,6 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Darstellung → Lesen & Fokus: Fokuslesen, Nono anzeigen, Nono beruhigen',
         text: 'Fokuslesen ist das, was der Fokusmodus auf dem Bildschirm lässt. Nono anzeigen blendet den kleinen Begleiter des Assistenten ein oder aus, und Nono beruhigen hindert ihn am Kommentieren, während du arbeitest.',
       },
-      'Appearance → Reading & focus: Nono settings': {
-        name: 'Darstellung → Lesen & Fokus: Nono-Einstellungen',
-        text: 'Öffnet einen Dialog mit den Schaltern Nono anzeigen und Nono beruhigen sowie jedem Ausdruck, den Nono machen kann: untätig, neugierig, denkend, wartend, fertig, fröhlich, ups und der Heiligenschein, wenn er etwas zu sagen hat.',
-      },
       'Models provider': {
         name: 'Modellanbieter',
         text: 'Die Modellverbindungen und ihre Schlüssel. Jede Verbindung fügt ihre Modelle zur Chat-Auswahl hinzu, in der das Modell für einen Chat gewählt wird. Ein Schlüssel wird auf diesem Computer gespeichert und nie wieder vollständig angezeigt; ihn zu ersetzen heißt, über die Maske zu kleben.',
@@ -450,10 +403,6 @@ export const GUIDE_DE: GuideTranslation = {
       Tools: {
         name: 'Tools',
         text: 'Die lokalen Programme und HTTP-Server, die der Assistent als Werkzeuge aufrufen darf, jeweils ein- oder ausgeschaltet. Ein Werkzeug erreicht nur die Ordner und Adressen, die in seiner eigenen Konfiguration genannt sind.',
-      },
-      'GitHub: OAuth App client ID': {
-        name: 'GitHub: Client-ID der OAuth-App',
-        text: 'Die Client-ID der für Nostroma registrierten OAuth-App. Aktiviere in dieser App den Device Flow; das Client-Secret wird nicht verwendet und nie gespeichert. Jedes Profil behält seine eigene Anmeldung.',
       },
       Storage: {
         name: 'Speicher',
