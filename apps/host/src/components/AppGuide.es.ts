@@ -441,7 +441,11 @@ export const GUIDE_ES: Record<string, GuideEsSection> = {
       },
       GitHub: {
         name: 'GitHub',
-        text: 'Un token de acceso personal, para que el asistente pueda leer incidencias y abrir solicitudes de cambio de un proyecto vinculado a un repositorio. Sin un token, todo lo demás funciona; solo las acciones de GitHub no están disponibles.',
+        text: 'Conectar GitHub abre la página de dispositivo de GitHub y muestra un código corto para escribir allí. La OAuth App propia de Nostroma hace el inicio de sesión, así que no se usa Git Credential Manager. También puedes usar un token de acceso personal. Sin ninguno de los dos, todo lo demás funciona; solo las acciones de GitHub no están disponibles.',
+      },
+      'GitHub: OAuth App client ID': {
+        name: 'GitHub: ID de cliente de la OAuth App',
+        text: 'El ID de cliente de la OAuth App registrada para Nostroma. Activa Device Flow en esa aplicación; el secreto de cliente no se usa ni se guarda. Cada perfil guarda su propio inicio de sesión.',
       },
       Storage: {
         name: 'Almacenamiento',
