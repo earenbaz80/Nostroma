@@ -271,11 +271,12 @@ watchProgress(45);
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 let failures = 0;
 /**
- * The judged pairs a real run measures (177 on this build), so a run that
- * prints only the rows it happened to find cannot pass: a route that stopped
- * rendering, or a loop that never ran, leaves fewer rows and no failure.
+ * The judged pairs a real run measures on a fresh host with no model (167 on
+ * this build), so a run that prints only the rows it happened to find cannot
+ * pass: a route that stopped rendering, or a loop that never ran, leaves
+ * fewer rows and no failure.
  */
-const FLOOR = 177;
+const FLOOR = 167;
 let judged = 0;
 
 /* The folder the file preview opens. The app's own can be empty - a fresh
