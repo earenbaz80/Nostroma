@@ -233,8 +233,10 @@ test('a restore keeps its copy in the dialog after the notice is dismissed, and 
         await page.getByRole('menuitem').filter({ hasText: 'Restore files' }).click();
         await dialog.getByText('Undo a restore', { exact: true }).waitFor({ timeout: 15000 });
         const copy = dialog.locator('.restore-turn').filter({ hasText: 'Undo a restore' });
-        assert.equal(await copy.getByRole('button', { name: 'Undo', exact: true }).count(), 1, 'the dismissed notice did not take the copy away');
-        await copy.getByRole('button', { name: 'Undo', exact: true }).click();
+        const undo = copy.getByRole('button', { name: 'Undo', exact: true });
+        await undo.waitFor({ timeout: 15000 });
+        assert.equal(await undo.count(), 1, 'the dismissed notice did not take the copy away');
+        await undo.click();
 
         await page.getByRole('button', { name: 'Undo restore', exact: true }).waitFor();
         assert.equal(await dialog.getByRole('checkbox').count(), 0, 'the undo copy has no files to uncheck');

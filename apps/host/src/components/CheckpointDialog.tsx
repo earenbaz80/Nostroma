@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { localeTag, tr } from '../lib/i18n';
 import { ApiError, api } from '../lib/client';
 import { pushToast } from '../lib/store';
@@ -208,7 +208,9 @@ export function CheckpointDialog({ open, chatId, onClose }: { open: boolean; cha
             });
     };
 
-    useEffect(() => {
+    /* Reset before the first paint on open: a reopened dialog must not show
+       the copy from its last visit while the fresh list is still loading. */
+    useLayoutEffect(() => {
         if (!open || !chatId)
             return;
         setItems(null);
