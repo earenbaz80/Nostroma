@@ -269,6 +269,27 @@ test('the German reset row is found by its German words', async () => {
   }
 });
 
+test('the Spanish guide shows Apariencia: Restablecer, and its search finds it', async () => {
+  globalThis.__guideLanguage = 'es';
+  const guide = await openGuide();
+  try {
+    const row = [...w.document.querySelectorAll('.appguide__item')]
+      .find((item) => item.querySelector('strong')?.textContent.trim() === 'Apariencia: Restablecer');
+    assert.ok(row, 'the Spanish guide has the Apariencia: Restablecer row');
+    const details = row.closest('details');
+    assert.equal(details?.open, true, 'the row is shown, not inside a folded section');
+    assert.equal(details.closest('section')?.id, 'guide-settings', 'the row belongs to the Ajustes section');
+    assert.equal(searchField()?.value, '', 'the row is shown before any search');
+
+    await searchFor('Apariencia');
+    const names = [...w.document.querySelectorAll('.appguide__item strong')].map((node) => node.textContent.trim());
+    assert.ok(names.includes('Apariencia: Restablecer'), 'the search finds Apariencia: Restablecer');
+  } finally {
+    globalThis.__guideLanguage = 'en';
+    await guide.close();
+  }
+});
+
 test('closing and opening Settings keeps exactly the sections that were folded', async () => {
   const first = await openGuide();
   const chat = sectionOf('Chat');
