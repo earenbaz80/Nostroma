@@ -62,7 +62,7 @@
   flex: none;
   width: 18px;
   color: var(--ns-accent-text);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: .08em;
   text-align: right;
@@ -84,8 +84,7 @@
   padding-block: 8px;
   background: transparent;
   border-bottom: 1px solid var(--ns-line);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  --ns-material-thin: none;
   mask-image: none;
 }
 
@@ -308,8 +307,7 @@
    layer, so the blur has nothing to do. */
 :root .menu {
   background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  --ns-material-regular: none;
 }
 
 /* A clip cuts a box shadow too, so the depth comes from a drop shadow on the
@@ -421,7 +419,7 @@
   }
 
   :root .workbench__title {
-    font-size: 20px;
+    font-size: 22px;
   }
 
   :root .workbench__tabs button {
@@ -476,7 +474,7 @@
   padding: 4px 8px;
   border-bottom: 1px solid var(--ns-line);
   color: var(--ns-ink-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .live__devices {
@@ -588,7 +586,7 @@
     padding: 0 2px;
     border-right: 0;
     border-bottom: 1px solid var(--ns-line-soft);
-    font-size: 8px;
+    font-size: clamp(8px, 0.8vw, 8px);
     /* No tracking: "NAVIGATEUR" is 10 letters and the rail is 48px wide. */
     letter-spacing: 0;
   }

@@ -42,8 +42,9 @@
   inset: 15%;
   z-index: 0;
   border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--ns-ink) 12%, transparent), transparent 74%);
-  transition: background .3s var(--ns-ease);
+  background: color-mix(in srgb, var(--ns-ink) 12%, transparent);
+  filter: blur(10px);
+  transition: background var(--ns-t-surface) var(--ns-ease);
 }
 .apptour__nono::after {
   content: '';
@@ -55,16 +56,16 @@
   height: 12px;
   translate: -50% 0;
   border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--ns-ink) 24%, transparent), transparent 76%);
-  filter: blur(1px);
-  transition: width .3s var(--ns-ease), background .3s var(--ns-ease);
+  background: color-mix(in srgb, var(--ns-ink) 24%, transparent);
+  filter: blur(4px);
+  transition: background var(--ns-t-surface) var(--ns-ease);
 }
-.apptour__nono[data-mood='happy']::before { background: radial-gradient(closest-side, color-mix(in srgb, var(--ns-accent) 22%, transparent), transparent 74%); }
+.apptour__nono[data-mood='happy']::before { background: color-mix(in srgb, var(--ns-accent) 22%, transparent); }
 .apptour__nono[data-mood='thinking']::before {
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--ns-warn) 34%, transparent), transparent 72%);
-  animation: apptour-breathe 1.5s var(--ns-ease) infinite;
+  background: color-mix(in srgb, var(--ns-warn) 34%, transparent);
+  animation: apptour-breathe calc(var(--ns-t-choreo) * 3) var(--ns-ease) infinite;
 }
-.apptour__nono[data-mood='done']::before { background: radial-gradient(closest-side, color-mix(in srgb, var(--ns-accent) 28%, transparent), transparent 74%); }
+.apptour__nono[data-mood='done']::before { background: color-mix(in srgb, var(--ns-accent) 28%, transparent); }
 .apptour__eyes {
   position: relative;
   z-index: 1;
@@ -73,7 +74,7 @@
   gap: 13px;
   filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--ns-ink) 28%, transparent));
   transition: gap .3s var(--ns-ease), rotate .3s var(--ns-ease);
-  animation: apptour-float 4.2s var(--ns-ease) infinite;
+  animation: apptour-float calc(var(--ns-t-choreo) * 9) var(--ns-ease) infinite;
 }
 .apptour__eyes i {
   display: block;
@@ -96,12 +97,12 @@
 }
 /* The same expressions the live face uses, drawn on the tour's larger eyes. */
 /* Curious: the pair leans in and scans the area being shown. */
-.apptour__nono[data-mood='curious'] .apptour__eyes { gap: 9px; rotate: -4deg; animation: apptour-look 5s var(--ns-ease) infinite; }
+.apptour__nono[data-mood='curious'] .apptour__eyes { gap: 9px; rotate: -4deg; animation: apptour-look calc(var(--ns-t-choreo) * 11) var(--ns-ease) infinite; }
 .apptour__nono[data-mood='curious'] .apptour__eyes i:first-child { scale: .7; }
 .apptour__nono[data-mood='curious'] .apptour__eyes i:last-child { scale: 1; }
 /* Thinking: the eyes cross into an X and the pair turns like a small wheel, so
    a wait is something you see move instead of a still amber X. */
-.apptour__nono[data-mood='thinking'] .apptour__eyes { animation: apptour-think 2.6s linear infinite; }
+.apptour__nono[data-mood='thinking'] .apptour__eyes { animation: apptour-think calc(var(--ns-t-choreo) * 6) linear infinite; }
 .apptour__nono[data-mood='thinking'] .apptour__eyes i {
   background: var(--ns-warn);
   scale: 1 .62;
@@ -113,18 +114,18 @@
 .apptour__nono[data-mood='thinking'] .apptour__eyes i:first-child { translate: 14px 0; rotate: 45deg; }
 .apptour__nono[data-mood='thinking'] .apptour__eyes i:last-child { translate: -14px 0; rotate: -45deg; }
 /* Happy: triangle eyes hop once when the line lands. */
-.apptour__nono[data-mood='happy'] .apptour__eyes { animation: apptour-happy .62s var(--ns-ease) 1, apptour-float 4.2s var(--ns-ease) infinite; }
+.apptour__nono[data-mood='happy'] .apptour__eyes { animation: apptour-happy calc(var(--ns-t-choreo) * 1.35) var(--ns-ease) 1, apptour-float calc(var(--ns-t-choreo) * 9) var(--ns-ease) infinite; }
 .apptour__nono[data-mood='happy'] .apptour__eyes i {
   background: var(--nono-happy, var(--ns-info));
   scale: 1 .62;
   clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
 }
 /* Waiting: one eye long and one short, glancing from side to side. */
-.apptour__nono[data-mood='waiting'] .apptour__eyes { gap: 8px; rotate: -6deg; animation: apptour-wait 4.6s var(--ns-ease) infinite; }
+.apptour__nono[data-mood='waiting'] .apptour__eyes { gap: 8px; rotate: -6deg; animation: apptour-wait calc(var(--ns-t-choreo) * 10) var(--ns-ease) infinite; }
 .apptour__nono[data-mood='waiting'] .apptour__eyes i:first-child { scale: 1 1.15; }
 .apptour__nono[data-mood='waiting'] .apptour__eyes i:last-child { scale: 1 .45; }
 /* Done: the eyes cross into a check and the pair settles. */
-.apptour__nono[data-mood='done'] .apptour__eyes { gap: 0; animation: apptour-settle .7s var(--ns-ease) 1, apptour-float 4.2s var(--ns-ease) infinite; }
+.apptour__nono[data-mood='done'] .apptour__eyes { gap: 0; animation: apptour-settle calc(var(--ns-t-choreo) * 1.5) var(--ns-ease) 1, apptour-float calc(var(--ns-t-choreo) * 9) var(--ns-ease) infinite; }
 .apptour__nono[data-mood='done'] .apptour__eyes i {
   background: var(--nono-done, var(--ns-accent));
   scale: 1 1.06;
@@ -196,7 +197,7 @@
   letter-spacing: .08em;
   text-transform: uppercase;
 }
-.apptour__speech p {
+.apptour__speech-text {
   margin: 0;
   color: var(--ns-ink);
   font-size: 15px;
@@ -207,10 +208,10 @@
   width: 3px;
   height: 1.1em;
   margin-left: 3px;
-  border-radius: 1px;
+  border-radius: 2px;
   vertical-align: -.12em;
   background: var(--ns-accent);
-  animation: apptour-caret .8s steps(1) infinite;
+  animation: apptour-caret calc(var(--ns-t-choreo) * 2) steps(1) infinite;
 }
 @keyframes apptour-caret {
   0%, 49% { opacity: 1; }
@@ -230,7 +231,7 @@
   gap: 3px;
   height: 15px;
 }
-.apptour__bars button {
+.apptour__bar {
   flex: 1;
   min-width: 0;
   height: 15px;
@@ -239,7 +240,7 @@
   background: transparent;
   cursor: pointer;
 }
-.apptour__bars button::before {
+.apptour__bar::before {
   content: '';
   display: block;
   height: 3px;
@@ -247,10 +248,10 @@
   background: var(--ns-line);
   transition: background .2s var(--ns-ease);
 }
-.apptour__bars button:hover::before { background: var(--ns-accent-text); }
-.apptour__bars button[data-done=true]::before,
-.apptour__bars button[data-current=true]::before { background: var(--ns-accent); }
-.apptour__bars button:focus-visible { outline: 2px solid var(--ns-focus); outline-offset: 2px; }
+.apptour__bar:hover::before { background: var(--ns-accent-text); }
+.apptour__bar[data-done=true]::before,
+.apptour__bar[data-current=true]::before { background: var(--ns-accent); }
+.apptour__bar:focus-visible { outline: 2px solid var(--ns-focus); outline-offset: 2px; }
 .apptour__main {
   display: flex;
   flex-direction: column;
@@ -307,7 +308,7 @@
   color: var(--ns-ink-muted);
   font-size: 13px;
   line-height: 1.55;
-  animation: apptour-point-in .35s var(--ns-ease) both;
+  animation: apptour-point-in var(--ns-t-surface) var(--ns-ease) both;
 }
 .apptour__bullet {
   flex: none;
@@ -335,7 +336,7 @@
   text-align: left;
   cursor: pointer;
   transition: border-color .2s var(--ns-ease), background .2s var(--ns-ease), transform .2s var(--ns-ease);
-  animation: apptour-card-in .3s var(--ns-ease) both;
+  animation: apptour-card-in var(--ns-t-surface) var(--ns-ease) both;
 }
 .apptour__area-card:hover { border-color: var(--ns-accent); background: var(--ns-accent-tint); transform: translateY(-1px); }
 .apptour__area-card:focus-visible { outline: 2px solid var(--ns-focus); outline-offset: 2px; }
@@ -445,7 +446,7 @@
   .apptour__eyes i { width: 9px; height: 32px; }
   .apptour__speech { gap: 5px; padding: 10px 12px; }
   .apptour__speech::before { display: none; }
-  .apptour__speech p { font-size: 13px; line-height: 1.5; }
+  .apptour__speech-text { font-size: 13px; line-height: 1.5; }
   .apptour__progress {
     grid-column: 1 / -1;
     margin-top: 0;
