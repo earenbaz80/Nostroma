@@ -183,6 +183,8 @@ async function applyTheme(page, theme) {
     let prefs = {};
     try { prefs = JSON.parse(localStorage.getItem(key) ?? '{}') ?? {}; } catch { prefs = {}; }
     localStorage.setItem(key, JSON.stringify({ ...prefs, theme: value }));
+    /* First run: keep the welcome tour out of the probes, as the app tests do. */
+    localStorage.setItem('nostroma.app-tour.v1', 'done');
   }, theme);
   await page.reload({ waitUntil: 'domcontentloaded' });
   /* The reload applies the stored theme; the document says when it is in. */
@@ -339,6 +341,7 @@ async function measure(theme, hoverSelector, view, only = null) {
     await waitForScreen(page, '.mon-now__head .mon-live[data-phase="reading"] + strong');
   }
   if (view === 'conversation') {
+    await waitForScreen(page, 'button.nav-new');
     await page.click('button.nav-new');
     await page.waitForSelector('textarea', { timeout: 15000 });
     await page.fill('textarea', 'Show me everything');
