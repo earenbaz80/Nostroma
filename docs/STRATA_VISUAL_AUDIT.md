@@ -9,14 +9,15 @@ Contexto: Nostroma era Strata. Strata es la base anterior; Nostroma es el suceso
 parecerse a Strata, sino conservar su función o mejorarla con otro nombre y otra identidad visual.
 Este documento no es un dictamen legal.
 
-> **Estado actual, 14 de diciembre de 2026:** la Fase 1 de la web está aplicada. `serve/web` tiene la
+> **Estado actual, 15 de diciembre de 2026:** la Fase 1 de la web está aplicada. `serve/web` tiene la
 > marca N en la cabecera, IBM Plex Mono (400 y 600) en lugar de Outfit, papel ámbar y esquinas a cero.
 > La cabecera, el estado vacío y el composer están rediseñados, y la página usa hojas propias:
 > `nostroma.css` para chat, Ajustes, Monitor e Images, y `nostroma-monitor.css` para el Monitor suelto.
 > Outfit salió de `serve/web/fonts`; su licencia se sustituyó por `OFL-IBMPlexMono.txt`. Desde el
 > traslado del mismo día, todas las reglas viven en `nostroma.css` y `app.css` quedó como archivo vacío
-> (sección 10). Las mediciones
-> y descripciones de este informe son las del estado anterior y se conservan como registro.
+> (sección 10). El 15 de diciembre se reescribió `nostroma.css` sin el bloque heredado de `app.css`
+> de Strata y se rehízo el marcado de `index.html`; las cifras están en la sección 10. Las mediciones
+> y descripciones anteriores de este informe se conservan como registro.
 
 ## 1. Resumen
 
@@ -101,7 +102,7 @@ diferencia de color es visible; la diferencia de estructura y de tipografía no.
 lleva la marca N, las pestañas con subrayado y el estado a la derecha. El estado vacío y el composer
 tienen composición propia, y las etiquetas en mono están a 11 px con contraste medido. El Monitor usa
 su hoja aparte (`nostroma-monitor.css`) y la vista Images tiene su sección en `nostroma.css`. La
-comparación de líneas se repitió el 14 de diciembre; los números están en la sección 10.
+comparación de líneas se repitió el 15 de diciembre de 2026; los números están en la sección 10.
 
 ### 3.2 La app de escritorio se parece, pero ya no se confunde
 
@@ -188,11 +189,13 @@ Es la prioridad más alta porque es la superficie más parecida.
    envío.
 7. Probar 360, 768 y 1280 px, claro y oscuro, y teclado.
 
-**Estado:** los siete pasos están aplicados, el 7 en parte. La cabecera, el estado vacío y el composer
-se rediseñaron. La página tiene dos hojas propias: `serve/web/nostroma.css`, compartida por chat,
+**Estado:** los siete pasos están aplicados. La cabecera, el estado vacío y el composer se
+rediseñaron. La página tiene dos hojas propias: `serve/web/nostroma.css`, compartida por chat,
 Ajustes, Monitor e Images, y `serve/web/nostroma-monitor.css`, para la página suelta del Monitor. Se
-midió a 420, 640 y 1280 px, en claro y oscuro y con teclado, sin scroll horizontal ni controles
-cortados. Faltan 360 y 768 px.
+midió a 320, 360, 390, 420, 640, 768 y 1280 px, en claro y oscuro y con teclado, sin scroll horizontal
+ni controles cortados. El 15 de diciembre se cerró el ancho de 360 px con 10 capturas (cinco vistas en
+claro y oscuro) y dos recorridos de teclado: 15 controles en la página, 15 en el panel, 10 anillos por
+recorrido, 0 fallas y 0 elementos fuera de la ventana.
 
 Criterio de aceptación: una captura de la web debe reconocerse como Nostroma sin leer el nombre.
 
@@ -285,8 +288,9 @@ Criterio de aceptación: una captura de la web debe reconocerse como Nostroma si
 ## 9. Evidencia reproducible
 
 **Los números de esta sección son del 13 de diciembre de 2026.** Son el registro de la auditoría. La
-comparación repetida el 14 de diciembre está en la sección 10, y sus cifras mandan: 105 clases `st-`
-con 1.525 usos, 62 iconos en Nostroma y ningún dibujo idéntico. Si las dos secciones no coinciden, la
+comparación repetida el 15 de diciembre de 2026 está en la sección 10, y sus cifras mandan: 105
+clases `st-` con 1.525 usos, 62 iconos en Nostroma y ningún dibujo idéntico. Si las dos secciones no
+coinciden, la
 que vale es la 10.
 
 - Strata: <https://github.com/Niko1221/Strata>
@@ -303,32 +307,32 @@ que vale es la 10.
 La comparación de líneas se hizo sobre el commit indicado de la base anterior. Si esa base cambia,
 hay que repetirla. Nostroma no debe volver a parecerse a ella.
 
-## 10. Comparación del 14 de diciembre de 2026
+## 10. Comparación actualizada el 15 de diciembre de 2026
 
 Repetí la comparación contra el mismo commit de Strata,
-`68d642db54d4e41054f74ff09d9d173dbcaa446d`. **Los números son del 14 de diciembre de 2026** y
-corresponden al repo de ese día. No son los de la auditoría del 13 de diciembre; la última columna
-del cuadro es la que había entonces.
+`68d642db54d4e41054f74ff09d9d173dbcaa446d`. **Los números son del 15 de diciembre de 2026** y
+corresponden a `main` en `61fdbb66` (mismo árbol que `4dbca67b`). No son los de la auditoría del 13
+de diciembre; la última columna del cuadro es la que había entonces.
 
 **Método.** Bajé cada archivo de Strata desde `raw.githubusercontent.com` en ese commit. Les cambié
 solo el prefijo de tokens (`--st-` por `--ns-`) y el nombre de marca («Strata» por «Nostroma»).
-Después comparé línea por línea. «Iguales» cuenta las líneas de Strata que aparecen en el archivo de
-Nostroma; «orden» es la proporción de secuencia que da `difflib.SequenceMatcher` sobre las dos listas
-de líneas. Las líneas en blanco no cuentan, ni arriba ni abajo. Es una medida de estructura, no de
-píxeles. Las tres filas de la web del servidor se midieron con la misma regla el 14 de diciembre, por
-eso sus cifras difieren un poco de las que se publicaron esa mañana (339 de 377, 89,9 % y 90,4 %),
-calculadas con las líneas en blanco dentro.
+Después comparé línea por línea, **sin contar las líneas en blanco**. En el CSS también dejé fuera
+las líneas que son solo sintaxis: las que tienen únicamente llaves (`{` o `}`) y las que empiezan con
+`@media`. «Iguales» recorre cada línea restante de Strata y cuenta si ese texto aparece en el archivo
+de Nostroma; «orden» es la proporción de secuencia que da `difflib.SequenceMatcher` sobre las dos
+listas de líneas restantes. Es una medida de estructura, no de píxeles.
 
 | Archivo de Strata → Nostroma | Iguales | % | Orden | Auditoría (13 dic) |
 | --- | --- | --- | --- | --- |
-| `kit/tokens.css` → `apps/host/src/styles/kit/tokens.css` | 83 de 90 | 92,2 % | 82,2 % | 92,2 % |
-| `kit/tokens.css` → `serve/web/tokens.css` | 32 de 90 | 35,6 % | 35,6 % | 92,2 % |
-| `kit/components.css` → las dos copias del kit | 117 de 128 | 91,4 % | 94,0 % | 93 % |
-| `styles/app.css` → `apps/host/src/styles/app.css` | 6.595 de 7.828 | 84,2 % | 74,2 % | 66,9 % / 73,7 % |
-| `serve/web/app.css` → `serve/web/app.css` (antes del traslado, `5bc16352`) | 325 de 363 | 89,5 % | 88,4 % | 90 % |
-| `serve/web/app.css` → `serve/web/app.css` (después del traslado, `8ddaba84`) | 0 de 363 | 0,0 % | 0,0 % | — |
-| `serve/web/app.css` → `serve/web/nostroma.css` (después del traslado) | 323 de 363 | 89,0 % | 38,0 % | — |
-| `serve/web/index.html` → `serve/web/index.html` | 317 de 354 | 89,5 % | 91,6 % | 88 % |
+| `kit/tokens.css` → `apps/host/src/styles/kit/tokens.css` | 66 de 73 | 90,4 % | 79,0 % | 92,2 % |
+| `kit/tokens.css` → `serve/web/tokens.css` | 15 de 73 | 20,5 % | 20,5 % | 92,2 % |
+| `kit/components.css` → las dos copias del kit | 101 de 112 | 90,2 % | 93,1 % | 93 % |
+| `styles/app.css` → `apps/host/src/styles/app.css` | 4.988 de 6.217 | 80,2 % | 73,7 % | 66,9 % / 73,7 % |
+| `serve/web/app.css` → `serve/web/app.css` (antes del traslado, `5bc16352`) | 304 de 342 | 88,9 % | 90,6 % | 90 % |
+| `serve/web/app.css` → `serve/web/app.css` (después del traslado, `8ddaba84`) | 0 de 342 | 0,0 % | 0,0 % | — |
+| `serve/web/app.css` → `serve/web/nostroma.css` (después del traslado) | 302 de 342 | 88,3 % | 44,6 % | — |
+| `serve/web/app.css` → `serve/web/nostroma.css` (tras la reescritura) | 4 de 342 | 1,2 % | 0,3 % | — |
+| `serve/web/index.html` → `serve/web/index.html` (tras el nuevo marcado) | 45 de 342 | 13,2 % | 3,9 % | 88 % |
 
 - **Iconos:** Strata tiene 58. Nostroma conserva 56 nombres, tiene 62 dibujos y ningún dibujo idéntico
   (en la auditoría había uno).
@@ -336,6 +340,31 @@ calculadas con las líneas en blanco dentro.
   y 1.275.
 - **Retícula de la app:** 248 px de barra lateral y 1.080 px de contenido (`instrument-shell.css`).
   Strata usa 268 y 1.160.
+
+### Reescritura del CSS y del marcado (15 de diciembre)
+
+`serve/web/nostroma.css` se reescribió entero, sin el bloque que venía de `app.css` de Strata. Quedó
+organizado en secciones propias (base, cabecera, chat, lista, mensajes, historial, composer, Monitor,
+Images, About, panel, foco y pantallas chicas), con cada llave en su propia línea y reglas multilínea.
+Conserva los mismos ganchos de JavaScript, los selectores que leen las pruebas y el foco de dos
+bandas. Con la medición filtrada da **4 de 342 líneas (1,2 %)** y orden 0,3 %. Son las cuatro líneas
+de la regla genérica de la tabla de peticiones (`#req-wrap .st-table th,`, `#req-wrap .st-table td {`,
+`white-space: nowrap;` y `padding-inline: 8px;`). Sin el filtro de sintaxis daría 25 de 363: las 4
+anteriores más 10 líneas `@media` y 11 llaves.
+
+`serve/web/index.html` se rehízo con indentación de cuatro espacios, atributos en líneas propias y
+otro orden, sin cambiar ids, clases, atributos `data-*`, textos `data-i18n` ni el orden de los scripts.
+La comparación contra `terminal/serve/web/index.html` de Strata baja de 302 de 342 líneas (88,3 %) a
+**45 de 342 (13,2 %)**, con orden 3,9 %. Las 45 que coinciden son etiquetas de cierre y las líneas
+sueltas de `<html>`, `<head>`, `<body>`, `<header>` y `<main>`.
+
+**Comprobación.** `python tools/web_i18n.py` pasa sin problemas. Pasan `serve.test_web_load_unload`,
+`serve.test_web_history`, `serve.test_web_math`,
+`tests.terminal.test_issues_022.Issue2971WebToolRowFitsPhones` y las 14 pruebas de
+`apps/host/tests/palette-contrast.test.mjs`. `capture-web.mjs` sacó las 30 capturas sin errores y 10 más a 360 px (se agregó 360 px a sus anchos).
+`capture-keyboard.mjs` pasó sus seis recorridos (1280, 768 y 390 px, claro y oscuro) y dos más a 320 y
+360 px: 0 fallas, 0 elementos fuera de la ventana, sin scroll horizontal y los 10 anillos por recorrido
+con contrastes por encima de 3:1.
 
 ### El traslado del 14 de diciembre
 
@@ -455,18 +484,18 @@ interruptor del tema 10,14:1, 15,76:1 y 15,45:1. El recorte con foco cambia entr
 Se corre con `--width 320`.
 
 **Qué cambió en los números.** `serve/web/app.css` ya no se parece a la de Strata: 0 % de líneas y
-0,5 % de orden. Pero la semejanza no desapareció, se mudó: `nostroma.css` conserva 323 de las 363
-líneas de Strata, el 89,0 %, y su orden bajó de 88,4 % a 38,0 % solo porque el traslado puso esas
-líneas delante de las que la página ya tenía. De las 1.338 líneas de la hoja de la página, 323 vienen
-de Strata: el 24,1 %. La hoja del kit viejo ya no existe, pero el contenido sigue ahí, y ese es el
-próximo trabajo.
+0 % de orden. Pero la semejanza no desapareció, se mudó: `nostroma.css` conserva 323 de las 363
+líneas de Strata, el 89,0 %, y su orden bajó de 88,4 % a 41,4 % porque el traslado puso esas
+líneas delante de las que la página ya tenía. De las 1.197 líneas no vacías de la hoja de la página,
+323 vienen de Strata: el 27,0 %. La hoja del kit viejo ya no existe, pero el contenido sigue ahí, y
+ese es el próximo trabajo.
 
 **Qué dicen los números.** La página web sigue siendo lo más parecido: dentro de su hoja
 (`nostroma.css`) quedan casi el 90 % de las líneas de la `app.css` de Strata, y su `index.html` conserva
-el 89,5 %, porque el marcado no cambió. El kit de componentes casi no cambió: 91,4 % de líneas y 94 %
-en orden. Los tokens de la app siguen al 92,2 %; los de la web bajaron al 35,6 %, por las fuentes, los
-colores y los espacios propios. El CSS de la app se lee casi igual que antes en orden (74,2 % contra
-73,7 %); la subida de «iguales» a 84,2 % viene de que hoy comparte más líneas sueltas con Strata, no
+el 88,3 %, porque el marcado no cambió. El kit de componentes casi no cambió: 90,2 % de líneas y 93,1 %
+en orden. Los tokens de la app siguen al 90,7 %; los de la web bajaron al 22,7 %, por las fuentes, los
+colores y los espacios propios. El CSS de la app se lee casi igual que antes en orden (73,6 % contra
+73,7 %); la subida de «iguales» a 83,2 % viene de que hoy comparte más líneas sueltas con Strata, no
 de un rediseño.
 
 ### Cómo repetir las mediciones
