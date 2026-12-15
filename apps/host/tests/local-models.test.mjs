@@ -11,7 +11,7 @@ import { readGGUF } from '../server/gguf.mjs';
 import { browseLocalModels, inspectLocalModel, createLocalModels } from '../server/local-models.mjs';
 import { ggufFixture } from './helpers/local-gguf.mjs';
 import { waitForHost } from './helpers/host-ready.mjs';
-const cwd=fileURLToPath(new URL('..',import.meta.url)),pause=ms=>new Promise(r=>setTimeout(r,ms));
+const cwd=fileURLToPath(new URL('..',import.meta.url));
 function fixture(t){const root=mkdtempSync(join(tmpdir(),'nostroma-local-model-'));t.after(()=>rmSync(root,{recursive:true,force:true}));return root;}
 
 test('bounded reader gets real metadata and rejects fake extensions, partial tensors, unsupported versions and duplicate metadata',t=>{

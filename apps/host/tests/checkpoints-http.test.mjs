@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { UNDO_MAX_BYTES, UNDO_TOTAL_MAX_BYTES } from '../server/checkpoints.mjs';
+import { waitForHost } from './helpers/host-ready.mjs';
 
 const CHAT = 'chat-http';
 const SESSION = 'sess-http';
@@ -107,12 +108,7 @@ async function startHost(t, options) {
         }
         try { rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ }
     });
-    let up = false;
-    for (let i = 0; i < 200 && !up; i++) {
-        try { up = (await fetch(`${base}/api/health`)).ok; } catch { /* not yet */ }
-        if (!up) await delay(100);
-    }
-    assert.ok(up, `the host answers: ${log.slice(-2000)}`);
+    await waitForHost({ probe: async () => (await fetch(`${base}/api/health`)).ok, child, log: () => log, what: `${base}/api/health` });
     return { base, home };
 }
 
