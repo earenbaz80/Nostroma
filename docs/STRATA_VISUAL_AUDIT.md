@@ -417,7 +417,7 @@ deshabilitarlo. Ahora el recorrido apaga el sondeo antes de cargar esa página, 
 programar y el botón queda como el recorrido lo deja. Además, antes de medir mira que el foco haya
 quedado en el control y reintenta hasta tres veces; si no queda, la corrida lo marca como falla («the
 ring of … cannot take the focus») y no sigue con ese anillo. Los chequeos no bajaron: un botón con el
-foco y sin anillo sigue fallando como antes.
+foco y sin anillo sigue fallando como antes. Con `test-focus-stuck.js`, que vuelve a deshabilitar el botón siempre, la corrida a 320 px en oscuro da 9 anillos y esa falla, y además sale con código 1; con `test-focus-retry.js` da 10 anillos, 0 fallas y sale con código 0.
 
 **El sondeo de la página principal.** La página principal también se sondea cada segundo. Ese sondeo
 no deshabilita ningún anillo: «enviar» se apaga solo al enviar o mientras se escribe una respuesta, y
