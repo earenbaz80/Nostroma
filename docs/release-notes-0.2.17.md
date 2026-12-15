@@ -51,7 +51,7 @@ The two Windows CUDA engine packages are built, signed and in `RELEASE/engine`:
 | `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` | 847,894,658 | `18e86abbee5902a3a270bcefd1c5f4ec8c15f7a44bffc1cc0be8e01e3070a7b9` | `9dd725c44760+cuda12.9` | `sm_60`, `sm_61`, `sm_70`, `sm_75`, `sm_80`, `sm_86`, `sm_89` |
 | `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | 578,118,951 | `5578476b1c5c89cde2c5876135ecff419f7edceed6f5a6e65cf921adfdbab349` | `9dd725c44760+cuda13.0` | `sm_75`, `sm_86`, `sm_89`, `sm_120` |
 
-Each `.tar.gz` has its `.entry.json` next to it. `package_engine.py --verify`, `binary_deps.py` and the Ed25519
+Each `.tar.gz` has its `.entry.json` next to it. `packaging/package_engine.py --verify`, `packaging/binary_deps.py` and the Ed25519
 signature check pass for both. The CUDA 13 package carries its own image reader, `nostroma-vision.exe`, built from
 commit `9dd725c4` for `sm_75`, `sm_86`, `sm_89` and `sm_120`. Both packages start on Windows with no model
 loaded: `nostroma.exe --version` prints `nostroma 0.1.62` and `--help` prints the usage, each with exit 0, and the two

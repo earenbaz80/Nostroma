@@ -123,7 +123,7 @@ de componentes.
 - El sitio de Nostroma usa papel, ámbar, tipografía monoespaciada, diagramas de instrumento y la marca N.
 - No encontré texto visible "Strata" en la app, el sitio o las capturas. Solo aparece en el control de
   nombres retirados y en un comentario interno sobre el antiguo panel compartido.
-- `.github/scripts/check-strata.sh` impide que vuelvan `STRATA_` y "Strata Models" al texto versionado.
+- `.github/scripts/check-strata.sh` impide que vuelvan el prefijo retirado y el antiguo nombre de dos palabras al texto versionado.
 
 ## 4. Qué no es un problema
 

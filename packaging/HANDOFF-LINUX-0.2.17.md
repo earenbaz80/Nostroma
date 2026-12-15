@@ -93,7 +93,7 @@ installs `libze1` and `intel-opencl-icd`.
 
 ## Steps on the Linux x86_64 box
 
-Every engine build ends with the same four commands. `package_engine.py` and `binary_deps.py` must pass before signing.
+Every engine build ends with the same four commands. `packaging/package_engine.py` and `packaging/binary_deps.py` must pass before signing.
 
 ```sh
 # 1. CUDA 13, then CUDA 12.9 in a second checkout of the same commit with the other toolkit

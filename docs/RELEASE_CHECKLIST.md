@@ -46,7 +46,7 @@ The two Windows CUDA engine packages are built, signed and in `RELEASE/engine`:
 | `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda12.tar.gz` | 847,894,658 | `18e86abbee5902a3a270bcefd1c5f4ec8c15f7a44bffc1cc0be8e01e3070a7b9` |
 | `nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | 578,118,951 | `5578476b1c5c89cde2c5876135ecff419f7edceed6f5a6e65cf921adfdbab349` |
 
-`package_engine.py --verify`, `binary_deps.py` and the Ed25519 signature check pass for both. The CUDA 13 package
+`packaging/package_engine.py --verify`, `packaging/binary_deps.py` and the Ed25519 signature check pass for both. The CUDA 13 package
 carries `nostroma-vision.exe` built from commit `9dd725c4`. Both were rebuilt from `9dd725c4` and signed, and
 `check_release_hygiene.py` passes. `RELEASE/upload` holds 18 assets; 12 are still missing.
 
@@ -121,6 +121,25 @@ there is nothing to copy. They were for Nostroma 0.2.13 and earlier.
 8. **Publish as Latest.** 0.2.17 is the release that resolves the plain `latest/download` addresses. Upload the feed
    and its signature last, then publish it as the latest release. The two drafter packs, the two feeds, the sequence
    and the HTTPS check are in [PUBLISH-0.2.17.md](PUBLISH-0.2.17.md).
+
+   The tag-pinned addresses are the ones that work before the release is Latest:
+
+   ```sh
+   https://github.com/earenbaz80/Nostroma/releases/download/v0.2.17/install.sh
+   https://github.com/earenbaz80/Nostroma/releases/download/v0.2.17/install.ps1
+   https://github.com/earenbaz80/Nostroma/releases/download/v0.2.17/nostroma-feed.json
+   ```
+
+   After publishing as Latest, the plain addresses resolve:
+
+   ```sh
+   https://github.com/earenbaz80/Nostroma/releases/latest/download/install.sh
+   https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1
+   https://github.com/earenbaz80/Nostroma/releases/latest/download/nostroma-feed.json
+   ```
+
+   Check them all at once: `python tools/check_release_urls.py` fetches every address this checklist names and exits
+   1 when one is missing or its size does not match the release; `--plan` prints the list without fetching.
 
 ## What the upload holds
 
