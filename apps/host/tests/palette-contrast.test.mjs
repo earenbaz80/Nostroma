@@ -29,7 +29,7 @@ const PAGE = resolve(import.meta.dirname, '..', '..', '..', 'serve', 'web');
 const SHEETS = ['styles/kit/tokens.css', 'styles/kit/components.css', 'styles/app.css', 'styles/annotation-fixes.css', 'styles/liquid.css', 'styles/nostroma-crt.css']
   .map(file => resolve(SRC, file));
 // What the Control page's index.html links, in that order: it owns its palette.
-const PAGE_SHEETS = ['tokens.css', 'components.css', 'app.css'].map(file => resolve(PAGE, file));
+const PAGE_SHEETS = ['tokens.css', 'components.css', 'app.css', 'nostroma.css'].map(file => resolve(PAGE, file));
 
 /** Whether one compound selector applies to a state: a root, the dark attribute
  *  and a skin attribute are the only parts the palettes use. */
@@ -193,8 +193,8 @@ const CONTROLS = [
 ];
 
 /** The four badge state tints of the Control page. They are the page's own rules
- *  in its own app.css now, so a missing one is a missing measurement (an error),
- *  not a row that quietly disappears. */
+ *  in its own nostroma.css now, so a missing one is a missing measurement (an
+ *  error), not a row that quietly disappears. */
 const BADGE_TINTS = [
   { name: 'reading badge label', selector: '.st-badge--reading', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
   { name: 'generating badge label', selector: '.st-badge--generating', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
