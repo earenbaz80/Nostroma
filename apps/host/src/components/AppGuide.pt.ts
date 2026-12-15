@@ -431,7 +431,7 @@ export const GUIDE_PT: GuideTranslation = {
         text: 'Abre uma caixa de diálogo com os interruptores Mostrar Nono e Nono silencioso, e todas as expressões que Nono pode fazer: ocioso, curioso, pensando, esperando, concluído, feliz, ops, e o halo quando tem algo a dizer.',
       },
       'Appearance: Reset': {
-        name: 'Aparência: Restaurar',
+        name: 'Aparência: Redefinir',
         text: 'Restaurar padrões sob uma seção devolve os campos daquela seção aos valores de fábrica. Restaurar todas as configurações faz o mesmo para Aparência, Leitura e foco e Geral; a confirmação nomeia o que fica intocado: chats, modelos e chaves de API permanecem.',
       },
       'Models provider': {
