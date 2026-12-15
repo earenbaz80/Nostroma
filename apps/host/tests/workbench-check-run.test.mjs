@@ -37,6 +37,7 @@ const mockClient = {
             globalThis.__dockCalls.gets.push(path);
             if (path.startsWith('/api/terminal?')) return { cwd: '/repo' };
             if (path.startsWith('/api/workspace?')) return { path: '/repo', entries: [] };
+            if (path.startsWith('/api/native')) return { instances: [], jobs: [], defaultId: null };
             return {};
           },
           post: async (path, body) => globalThis.__dockCalls.gets.push('post ' + path) && { id: 'ws_1', name: 'repo', path: body.path },
@@ -44,6 +45,7 @@ const mockClient = {
         };
         export function onEvent() { return () => {}; }
         export async function streamPost() {}
+        export async function getBytes() { return new Blob(); }
         export function postStream(path, body, onEvent) {
           globalThis.__dockCalls.runs.push({ path, body });
           onEvent({ type: 'out', text: 'all green\\n' });
