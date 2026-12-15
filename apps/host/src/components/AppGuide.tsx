@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Dialog } from './ui';
+import { Icon } from './ui';
 import { tr } from '../lib/i18n';
 
 /**
@@ -13,6 +13,21 @@ import { tr } from '../lib/i18n';
 type GuideItem = { name: string; text: string };
 type GuideSection = { id: string; title: string; intro?: string; items: GuideItem[] };
 
+const FOLDED_KEY = 'nostroma.settings-guide.folded.';
+
+/** Whether the section was left folded in this window's storage. */
+function isFolded(id: string) {
+  try { return localStorage.getItem(FOLDED_KEY + id) === '1'; } catch { return false; }
+}
+
+/** One small flag per section, so opening and folding need no list to parse. */
+function rememberFolded(id: string, folded: boolean) {
+  try {
+    if (folded) localStorage.setItem(FOLDED_KEY + id, '1');
+    else localStorage.removeItem(FOLDED_KEY + id);
+  } catch { /* Private mode: the sections still fold for this visit. */ }
+}
+
 const GUIDE: GuideSection[] = [
   {
     id: 'around', title: 'Getting around', intro: 'The frame every screen shares.', items: [
@@ -22,7 +37,7 @@ const GUIDE: GuideSection[] = [
       { name: 'Workspace name', text: 'Click a workspace to fold or unfold its chats. The ⋯ beside it renames the workspace, starts a chat there, opens its project settings, shares its chats as Markdown, connects a Git remote, archives it, sets a colour, or removes it from the sidebar. Removing never deletes the folder or its files.' },
       { name: 'Chat rows', text: 'Click a row to open that conversation. Right-click it, or use its ⋯, to rename, pin, archive or delete the chat. A focused row also answers the Delete key with the same confirmation. Archived chats stay findable with Show archived chats and can be unarchived from the same menu.' },
       { name: 'Task tree', text: 'Under Workspaces, Task board and each scheduled task. The pencil opens a task for editing, the trash deletes it, and a clock beside a name means the task is switched off. A dot means it needs attention.' },
-      { name: 'Fixed destinations', text: 'Skills, Monitor, Models, Workbench, Settings and Profiles sit at the foot of the sidebar and never move away while the chats above scroll. Each one opens its screen or, for Workbench, the dock on the right.' },
+      { name: 'Fixed destinations', text: 'Monitor, Models, Workbench, Settings, the current profile and Quit sit at the foot of the sidebar and never move away while the chats above scroll. Each one opens its screen or, for Workbench, the dock on the right. Skills, Profiles and this guide are panels inside Settings.' },
       { name: 'Model chip', text: 'The last row shows the loaded model, its quantisation and the engine state. Click it to open Models, where models are downloaded, loaded and unloaded.' },
       { name: 'Command palette', text: 'Ctrl+K (Cmd+K on a Mac) opens one field over your chats, screens and actions. Start a line with > to search commands only, or with @ to search files in the workspace. Enter runs the highlighted row.' },
       { name: 'Focus mode', text: 'Ctrl+Shift+F (Cmd+Shift+F) hides the sidebar, the bars and the readings so only the conversation and the message box remain. Escape, or the button at the corner, brings the rest back.' },
@@ -70,7 +85,7 @@ const GUIDE: GuideSection[] = [
       { name: 'Unload', text: 'Frees the card without deleting the file. Do it when another program needs the memory; the model stays in the list and loads again in seconds.' },
       { name: 'Too large', text: 'A model that cannot fit this card even with its spare memory. The row still offers a load so nothing is hidden, but it asks first and names the cost, because the reply will be slow rather than impossible.' },
       { name: 'Downloads', text: 'Each download names its size and roughly how long it will take on this connection. A download can be paused and resumed; the file is checked when it finishes, and a partial file is not offered as a model.' },
-      { name: 'API models', text: 'Providers you added under Settings → Models appear here as models with an API mark. They answer without loading anything into the card, and they bill the provider’s account, not this machine.' },
+      { name: 'API models', text: 'Providers you added under Models provider appear here as models with an API mark. They answer without loading anything into the card, and they bill the provider’s account, not this machine.' },
       { name: 'Model folder', text: 'Where model files live. It can be moved in Settings → Storage; the list follows the folder, so an external drive can hold the models and the app still sees them.' },
     ],
   },
@@ -87,7 +102,7 @@ const GUIDE: GuideSection[] = [
     ],
   },
   {
-    id: 'skills', title: 'Skills', intro: 'Instructions the assistant applies by itself when your message matches.', items: [
+    id: 'skills', title: 'Skills', intro: 'Instructions the assistant applies by itself when your message matches. You manage them in Settings → Skills.', items: [
       { name: 'The list', text: 'One row per skill with its name, when it applies and how often it has been used. A skill that has never fired says so, which is the quickest way to spot one whose triggers are too narrow.' },
       { name: 'Search skills', text: 'Filters the list by name and description as you type. It is a filter only: the skills themselves are unchanged by searching.' },
       { name: 'Scope (Always / Here)', text: 'Always lets the skill apply in every workspace. Here narrows it to the workspace you are in, so a rule about this project’s conventions does not follow you into another project.' },
@@ -132,8 +147,9 @@ const GUIDE: GuideSection[] = [
       { name: 'Appearance → Reading & focus: Background', text: 'The wall behind the conversation: the app’s own, a picture from the wallpapers folder, or one you choose. A picture is copied into the app’s folder, so moving the original does not break it.' },
       { name: 'Appearance → Reading & focus: Motion, Transparency', text: 'How much the interface animates, and whether surfaces are solid or let the wall through. Reduced motion also quiets the composer’s own transitions.' },
       { name: 'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono', text: 'Focus reading is what focus mode leaves on screen. Show Nono hides or shows the assistant’s small companion, and Quiet Nono stops it from commenting while you work.' },
+      { name: 'Appearance → Reading & focus: Nono settings', text: 'Opens a dialog with the Show Nono and Quiet Nono switches, and every expression Nono can make: idle, curious, thinking, waiting, done, happy, oops, and the halo when it has something to say.' },
       { name: 'Appearance: Reset', text: 'Reset defaults under a section returns the fields in that section to their shipped values. Reset all settings does the same for every appearance and behaviour setting, and the confirmation says exactly what it does and does not touch: chats, models and API keys stay.' },
-      { name: 'Models', text: 'The model connections, their keys and the model used by default. A key is stored on this computer and never shown again in full; replacing it is a paste over the mask.' },
+      { name: 'Models provider', text: 'The model connections, their keys and the model used by default. A key is stored on this computer and never shown again in full; replacing it is a paste over the mask.' },
       { name: 'Tools', text: 'The local programs and HTTP servers the assistant may call as tools, each switched on or off. A tool reaches only the folders and addresses named in its own configuration.' },
       { name: 'GitHub', text: 'A personal access token, so the assistant can read issues and open pull requests for a project linked to a repository. Without a token everything else works; only the GitHub actions are unavailable.' },
       { name: 'Storage', text: 'Where models, chats and downloaded files live, how much room they take, and how to move them to another folder or drive. Moving copies first and switches over when the copy is complete.' },
@@ -143,7 +159,7 @@ const GUIDE: GuideSection[] = [
     ],
   },
   {
-    id: 'profiles', title: 'Profiles', intro: 'More than one person, or more than one way of working, on one install.', items: [
+    id: 'profiles', title: 'Profiles', intro: 'More than one person, or more than one way of working, on one install. You manage them in Settings → Profiles; the sidebar shows who is working now.', items: [
       { name: 'What a profile holds', text: 'Its own chats, workspaces, settings and models, in its own folder. One profile’s work is not visible from another, which is what makes it useful for a shared computer or for separating work from personal projects.' },
       { name: 'Switching', text: 'Choosing another profile takes effect the next time Nostroma starts: the app says so when you pick one, because the open windows still belong to the current profile.' },
       { name: 'Password', text: 'A profile can be protected with a password. The host asks for it before it shows anything, so the lock is not a screen the page could skip. Forgetting it means the profile cannot be opened; there is no recovery.' },
@@ -152,37 +168,71 @@ const GUIDE: GuideSection[] = [
   },
 ];
 
-export function AppGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AppGuideContent({ embedded = false }: { embedded?: boolean } = {}) {
   const [query, setQuery] = useState('');
+  const [folded, setFolded] = useState<Record<string, boolean>>(() => {
+    const saved: Record<string, boolean> = {};
+    for (const section of GUIDE) saved[section.id] = isFolded(section.id);
+    return saved;
+  });
   const q = query.trim().toLowerCase();
+  const fold = (id: string, next: boolean) => {
+    setFolded(current => ({ ...current, [id]: next }));
+    rememberFolded(id, next);
+  };
+  const allFolded = GUIDE.every(section => folded[section.id]);
+  /** The same per-section flags, written together: the next visit remembers the pair, not a separate global switch. */
+  const foldAll = (next: boolean) => {
+    const changes: Record<string, boolean> = {};
+    for (const section of GUIDE) {
+      changes[section.id] = next;
+      rememberFolded(section.id, next);
+    }
+    setFolded(current => ({ ...current, ...changes }));
+  };
+  /** The index opens the section before scrolling, so a folded one is not just its title. */
+  const goTo = (id: string) => {
+    fold(id, false);
+    requestAnimationFrame(() => document.getElementById(`guide-${id}`)?.scrollIntoView({ block: 'start' }));
+  };
   const sections = GUIDE
     .map(section => ({ ...section, items: section.items.filter(item => !q || `${item.name} ${item.text}`.toLowerCase().includes(q)) }))
     .filter(section => section.items.length);
   const count = sections.reduce((n, section) => n + section.items.length, 0);
 
-  return <Dialog open={open} wide title={tr("App guide")} onClose={onClose} className="appguide-dialog">
-    <div className="appguide">
+  return <div className="appguide">
       <div className="appguide__head">
-        <p className="small muted appguide__intro">{tr("What every screen, button and option does, and how to use it. The names here are the words the buttons carry.")}</p>
+        {embedded ? null : <p className="small muted appguide__intro">{tr("What every screen, button and option does, and how to use it. The names here are the words the buttons carry.")}</p>}
         <input className="st-input appguide__search" type="search" aria-label={tr("Search the guide")} placeholder={tr("Search the guide…")} value={query} onChange={e => setQuery(e.target.value)}/>
         {q
           ? <p className="xs muted" role="status">{tr(count === 1 ? '{0} entry matches.' : '{0} entries match.', [count])}</p>
-            : <nav className="appguide__index" aria-label={tr("Guide sections")}>{GUIDE.map(section =>
-                <button key={section.id} type="button" className="st-btn st-btn--ghost st-btn--sm" onClick={() => document.getElementById(`guide-${section.id}`)?.scrollIntoView({ block: 'start' })}>{tr(section.title)}</button>)}</nav>}
+            : <div className="appguide__indexrow">
+                <nav className="appguide__index" aria-label={tr("Guide sections")}>{GUIDE.map(section =>
+                  <button key={section.id} type="button" className="st-btn st-btn--ghost st-btn--sm" onClick={() => goTo(section.id)}>{tr(section.title)}</button>)}</nav>
+                <button type="button" className="st-btn st-btn--ghost st-btn--sm appguide__toggle-all" onClick={() => foldAll(!allFolded)}>{tr(allFolded ? "Expand all" : "Collapse all")}</button>
+              </div>}
       </div>
       <div className="appguide__body">
         {sections.map(section => <section className="appguide__section" id={`guide-${section.id}`} key={section.id}>
-          <h2 className="h3">{tr(section.title)}</h2>
-          {section.intro ? <p className="small muted">{tr(section.intro)}</p> : null}
-          <div className="st-card st-card--flush appguide__items">
-            {section.items.map(item => <div className="appguide__item" key={item.name}>
-              <strong>{tr(item.name)}</strong>
-              <span>{tr(item.text)}</span>
-            </div>)}
-          </div>
+          {/* A search shows every match at once; otherwise each section folds on its own. */}
+          <details className="st-collapse appguide__fold" open={q ? true : !folded[section.id]}
+            onToggle={event => { if (!q) fold(section.id, !event.currentTarget.open); }}>
+            <summary className="appguide__summary" onClick={event => { if (q) event.preventDefault(); }}>
+              <span className="h3">{tr(section.title)}</span>
+              <Icon name="chevron" size={14} className="st-chev" />
+            </summary>
+            <div className="st-collapse__body">
+              {section.intro ? <p className="small muted appguide__intro">{tr(section.intro)}</p> : null}
+              <div className="st-card st-card--flush appguide__items">
+                {section.items.map(item => <div className="appguide__item" key={item.name}>
+                  <strong>{tr(item.name)}</strong>
+                  <span>{tr(item.text)}</span>
+                </div>)}
+              </div>
+            </div>
+          </details>
         </section>)}
         {count ? null : <p className="small muted">{tr("Nothing matches that search. Try a word from the button, such as “context”, “branch” or “shortcuts”.")}</p>}
       </div>
-    </div>
-  </Dialog>;
+  </div>;
 }
