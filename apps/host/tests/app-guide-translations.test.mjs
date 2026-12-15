@@ -38,6 +38,11 @@ const { GUIDE, GUIDE_TRANSLATIONS, LANGUAGES } = module.exports;
 const languages = LANGUAGES.map(language => language.value).filter(language => language !== 'en');
 const englishSections = GUIDE.map(section => section.id).sort();
 
+/* A section's title can be a word the language keeps: "Chat" is German and Spanish
+   too, and "Workbench", "Skills" and "Monitor" are read as they are. An intro is a
+   sentence, so it is always translated. */
+const SHARED_TITLE = new Set(['chat', 'workbench', 'skills', 'monitor']);
+
 test('every language has a file', () => {
   assert.deepEqual(Object.keys(GUIDE_TRANSLATIONS).sort(), [...languages].sort(), 'one guide per language');
 });
@@ -49,11 +54,25 @@ test('every language carries every section and row of the English guide', () => 
     for (const section of GUIDE) {
       const translated = guide[section.id];
       assert.ok(translated.title.trim(), `${language} · ${section.id}: an empty title`);
+      if (section.intro) assert.ok(translated.intro.trim(), `${language} · ${section.id}: an empty intro`);
       assert.deepEqual(Object.keys(translated.items).sort(), section.items.map(item => item.name).sort(), `${language} · ${section.id}: the rows`);
       for (const item of section.items) {
         const row = translated.items[item.name];
         assert.ok(row.name.trim() && row.text.trim(), `${language} · ${section.id} · ${item.name}: an empty row`);
       }
+    }
+  }
+});
+
+test('no section title or intro stays in English', () => {
+  for (const language of languages) {
+    const guide = GUIDE_TRANSLATIONS[language];
+    for (const section of GUIDE) {
+      const translated = guide[section.id];
+      if (!SHARED_TITLE.has(section.id))
+        assert.notEqual(translated.title, section.title, `${language} · ${section.id}: the title is still in English`);
+      if (section.intro)
+        assert.notEqual(translated.intro, section.intro, `${language} · ${section.id}: the intro is still in English`);
     }
   }
 });
