@@ -60,6 +60,7 @@ async function clip(browser, name, script) {
     recordVideo: { dir, size: { width: W, height: H } },
   });
   const page = await context.newPage();
+  await skipTour(page);
   page.on('pageerror', (e) => failures.push(`${name}: page error — ${e.message}`));
   await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await waitForScreen(page, '.main__body');
@@ -131,6 +132,8 @@ sheet.save(out)
 watchProgress(60);
 
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+/** First run opens the tour over the shell; the probe drives the interactions itself. */
+const skipTour = (page) => page.addInitScript(() => localStorage.setItem('nostroma.app-tour.v1', 'done'));
 console.log('recording interactions\n');
 
 const clips = {
@@ -218,6 +221,7 @@ for (const theme of NONO_THEMES) {
  */
 async function reversesMidFlight(label, open, close, readState, arriving) {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
+  await skipTour(page);
   await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await waitForScreen(page, '.main__body');
   await open(page);
@@ -367,6 +371,7 @@ try {
    */
   async function loopBudget(route, theme) {
     const page = await browser.newPage({ viewport: { width: 1512, height: 1110 } });
+    await skipTour(page);
     await page.goto(`${BASE}/#/${route}`, { waitUntil: 'domcontentloaded' });
     await waitForScreen(page, '.main__body');
     if (theme === 'dark') {

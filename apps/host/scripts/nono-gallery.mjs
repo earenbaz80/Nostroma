@@ -437,6 +437,8 @@ async function expectPoseOnly(page, state) {
  * the catalogue looking right by itself.
  */
 const SHAPES = {
+  /* The working eyes turn, so both ends are a round cap. */
+  thinking: ['inset(0px round 4px)', 'inset(0px round 4px)'],
   /* Two triangles for the eyes' own box. */
   happy: ['polygon(50% 0%, 100% 100%, 0% 100%)', 'polygon(50% 0%, 100% 100%, 0% 100%)'],
   /* One lid cut each, mirrored. */
@@ -794,9 +796,12 @@ if (!(await serverIsUp())) {
 }
 
 const browser = await chromium.launch({ executablePath: requireChromium(), args: ['--no-sandbox'] });
+/** First run opens the tour over the shell; the gallery drives the settings itself. */
+const skipTour = (page) => page.addInitScript(() => localStorage.setItem('nostroma.app-tour.v1', 'done'));
 
 try {
   const page = await browser.newPage({ viewport: VIEWPORT });
+  await skipTour(page);
   await openCatalogue(page);
   await shapes(page);
   const tiles = await expectStill(page, 'with no pointer on it');
@@ -987,6 +992,7 @@ try {
   // itself and leaves the face still. The chat's own face is used, because the
   // catalogue freezes every tile it shows.
   const reading = await browser.newPage({ viewport: VIEWPORT });
+  await skipTour(reading);
   try {
     await reading.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
     await reading.waitForSelector('.nono__eyes');
@@ -1031,6 +1037,7 @@ try {
   // chat's own face. The attribute is the step's state, so it stays while the
   // step writes; the tick itself is one animation and the face is still after.
   const writing = await browser.newPage({ viewport: VIEWPORT });
+  await skipTour(writing);
   try {
     await writing.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
     await writing.waitForSelector('.nono__eyes');
@@ -1072,6 +1079,7 @@ try {
   // stillness has to come from `data-motion='reduced'` by itself. Measured only
   // through the OS setting, the switch could stop working unnoticed.
   const switched = await browser.newPage({ viewport: VIEWPORT });
+  await skipTour(switched);
   await openCatalogue(switched);
   await switched.evaluate(() => { document.documentElement.dataset.motion = 'reduced'; });
   await expectStill(switched, "with the app's Motion switch on reduced");
@@ -1099,6 +1107,7 @@ try {
 
   // The system setting, with the app's switch following it.
   const reduced = await browser.newPage({ viewport: VIEWPORT, reducedMotion: 'reduce' });
+  await skipTour(reduced);
   await openCatalogue(reduced);
   await expectStill(reduced, 'with motion reduced');
   await pointMoods(reduced, false, 'with motion reduced');
@@ -1117,6 +1126,7 @@ try {
   // asks it for one breath and the timer takes it back. The browser is told
   // it is a finger, which no mouse page can be.
   const touch = await browser.newPage({ viewport: VIEWPORT, hasTouch: true });
+  await skipTour(touch);
   const cdp = await touch.context().newCDPSession(touch);
   await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'hover', value: 'none' }, { name: 'pointer', value: 'coarse' }] });
   await openCatalogue(touch);

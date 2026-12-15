@@ -27,7 +27,13 @@ const shots = resolve('.shots');
 mkdirSync(shots, { recursive: true });
 
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox', '--disable-gpu'] });
-const page = await browser.newPage({ viewport: { width: 1512, height: 1110 }, deviceScaleFactor: 1 });
+/** First run opens the tour over the shell; the flows drive the app itself. */
+const openPage = async (options) => {
+  const page = await browser.newPage(options);
+  await page.addInitScript(() => localStorage.setItem('nostroma.app-tour.v1', 'done'));
+  return page;
+};
+const page = await openPage({ viewport: { width: 1512, height: 1110 }, deviceScaleFactor: 1 });
 
 const problems = [];
 
@@ -210,7 +216,7 @@ if (flow === 'filepreview') {
      mount no matter what the flow asked for. */
   let view = null;
   try {
-    view = await browser.newPage({ viewport: { width: 1512, height: 1110 } });
+    view = await openPage({ viewport: { width: 1512, height: 1110 } });
     view.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     await view.addInitScript(() => localStorage.setItem('nostroma.workbench.v1', JSON.stringify({ open: true, tab: 'files' })));
     await view.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
@@ -586,7 +592,7 @@ if (flow === 'rowweight') {
 
 if (flow === 'dismissal') {
   // Needs a transcript with room to scroll, or "scroll" tests nothing.
-  const tall = await browser.newPage({ viewport: { width: 1512, height: 560 }, deviceScaleFactor: 1 });
+  const tall = await openPage({ viewport: { width: 1512, height: 560 }, deviceScaleFactor: 1 });
   await tall.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await tall.waitForTimeout(1500);
   await tall.click(anchors.navigation.newChat);
@@ -645,7 +651,7 @@ if (flow === 'dismissal') {
 }
 
 if (flow === 'turnnav') {
-  const tall = await browser.newPage({ viewport: { width: 1512, height: 640 }, deviceScaleFactor: 1 });
+  const tall = await openPage({ viewport: { width: 1512, height: 640 }, deviceScaleFactor: 1 });
   await tall.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await tall.waitForTimeout(1500);
   if (await showRestartError(tall)) {
@@ -817,7 +823,7 @@ if (flow === 'skillgroups') {
 }
 
 if (flow === 'overlayresize') {
-  const wide = await browser.newPage({ viewport: { width: 1512, height: 1000 }, deviceScaleFactor: 1 });
+  const wide = await openPage({ viewport: { width: 1512, height: 1000 }, deviceScaleFactor: 1 });
   await wide.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await wide.waitForTimeout(1500);
   await wide.click(anchors.navigation.newChat);
@@ -865,7 +871,7 @@ if (flow === 'overlayresize') {
 }
 
 if (flow === 'completioncue') {
-  const short = await browser.newPage({ viewport: { width: 1512, height: 520 }, deviceScaleFactor: 1 });
+  const short = await openPage({ viewport: { width: 1512, height: 520 }, deviceScaleFactor: 1 });
   await short.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await short.waitForTimeout(1500);
   await short.click(anchors.navigation.newChat);
@@ -901,7 +907,7 @@ if (flow === 'completioncue') {
 }
 
 if (flow === 'jumplatest') {
-  const short = await browser.newPage({ viewport: { width: 1512, height: 520 }, deviceScaleFactor: 1 });
+  const short = await openPage({ viewport: { width: 1512, height: 520 }, deviceScaleFactor: 1 });
   await short.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
   await short.waitForTimeout(1500);
   await short.click(anchors.navigation.newChat);

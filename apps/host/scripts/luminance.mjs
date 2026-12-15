@@ -62,6 +62,8 @@ watchProgress(30);
 
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 1512, height: 1110 } });
+/* First run opens the tour over the shell; the probe drives the theme itself. */
+await page.addInitScript(() => localStorage.setItem('nostroma.app-tour.v1', 'done'));
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 
