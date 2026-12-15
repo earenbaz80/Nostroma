@@ -236,7 +236,7 @@ export const GUIDE_PT: GuideTranslation = {
     items: {
       'Native engine settings': {
         name: 'Configurações do motor nativo',
-        text: 'Os parâmetros que o motor desta máquina entende, agrupados pelo que afetam (Respostas, GPU e memória, Serviço, Leitura de imagens, Ferramentas, Recuperação). Valores em branco usam os padrões do motor, e os que diferem do conjunto recomendado são contados no topo.',
+        text: 'Os parâmetros que o motor desta máquina entende, agrupados pelo que afetam (Respostas, GPU e memória, Serviço, Leitura de imagens, Ferramentas, Recuperação). Valores em branco usam os padrões do motor, e os que diferem do conjunto recomendado são contados no topo. Fica em Modelos, fora do Modo especialista: Ajustar modelo oferece um conjunto rápido, e este painel permite alterar os parâmetros você mesmo.',
       },
       'Parameters, JSON, MCP tools': {
         name: 'Parâmetros, JSON, ferramentas MCP',

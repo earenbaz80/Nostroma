@@ -231,7 +231,7 @@ export const GUIDE_FR: GuideTranslation = {
     items: {
       'Native engine settings': {
         name: "Réglages du moteur natif",
-        text: "Les paramètres compris par le moteur de cette machine, groupés par ce qu’ils affectent (Réponses, GPU et mémoire, Service, Lecture d’images, Outils, Récupération). Les valeurs laissées vides utilisent les valeurs par défaut du moteur, et celles qui diffèrent du jeu recommandé sont comptées en haut.",
+        text: "Les paramètres compris par le moteur de cette machine, groupés par ce qu’ils affectent (Réponses, GPU et mémoire, Service, Lecture d’images, Outils, Récupération). Les valeurs laissées vides utilisent les valeurs par défaut du moteur, et celles qui diffèrent du jeu recommandé sont comptées en haut. Il se trouve dans la page Modèles, hors du mode expert : Optimiser le modèle donne un jeu rapide, et ce panneau vous permet de modifier les paramètres vous-même.",
       },
       'Parameters, JSON, MCP tools': {
         name: "Paramètres, JSON, outils MCP",
