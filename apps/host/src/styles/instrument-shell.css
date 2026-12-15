@@ -89,10 +89,6 @@
   mask-image: none;
 }
 
-:root .main__head .main__title {
-  font-size: 20px;
-}
-
 :root .main__head .main__sub {
   margin-top: 0;
 }
