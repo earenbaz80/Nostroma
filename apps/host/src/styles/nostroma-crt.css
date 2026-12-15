@@ -585,6 +585,13 @@ a.navsession:active {
   --ns-btn-lift-glow: rgba(255, 255, 85, 0.14);
 }
 
+/* The shared selected row mixes the accent at 45%; over this skin's blue the
+   bright yellow leaves the 14 px white label at 4.23:1. A 35% mix keeps the
+   yellow wash and clears the 4.5:1 AA line. */
+[data-skin='commander'] .navitem:not(.nav-recent__chat)[aria-current='page'] {
+  background: color-mix(in srgb, var(--ns-accent) 35%, transparent);
+}
+
 /* E-ink prints the interface as a page of electronic paper: paper white, black
    ink, no hue anywhere. It sits on the light base, so it overrides the light
    tokens rather than the dark ones. The CRT texture is the same one every theme
