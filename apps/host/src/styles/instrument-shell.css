@@ -84,7 +84,6 @@
   padding-block: 8px;
   background: transparent;
   border-bottom: 1px solid var(--ns-line);
-  --ns-material-thin: none;
   mask-image: none;
 }
 
@@ -304,10 +303,9 @@
 }
 
 /* The menu's tint was translucent; the solid surface now lives in its clipped
-   layer, so the blur has nothing to do. */
+   layer. */
 :root .menu {
   background: transparent;
-  --ns-material-regular: none;
 }
 
 /* A clip cuts a box shadow too, so the depth comes from a drop shadow on the
