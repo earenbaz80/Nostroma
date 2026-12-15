@@ -20,7 +20,7 @@ const thinkingEyes = block(/\.apptour__nono\[data-mood='thinking'\] \.apptour__e
 const turn = block(/@keyframes apptour-think \{([\s\S]*?)\n\}/);
 
 test('the thinking X turns instead of standing still', () => {
-  assert.match(thinkingEyes, /animation: apptour-think 2\.6s linear infinite/, 'the crossed pair owns a looping turn');
+  assert.match(thinkingEyes, /animation: apptour-think calc\(var\(--ns-t-choreo\) \* 6\) linear infinite/, 'the crossed pair owns a looping turn');
   assert.ok(turn, 'the turn has its own keyframes');
   const angles = [...turn.matchAll(/rotate\((-?[\d.]+)deg\)/g)].map((match) => Number(match[1]));
   assert.ok(angles.length >= 2, 'the turn names more than one angle');
@@ -41,8 +41,12 @@ test('Nono has no frame, only the eyes and their shade', () => {
   assert.ok(stage, 'the stage exists');
   assert.doesNotMatch(stage, /border:/, 'no border around Nono');
   assert.doesNotMatch(stage, /background:/, 'no filled box behind Nono');
-  assert.match(block(/\.apptour__nono::before \{([\s\S]*?)\}/), /radial-gradient/, 'a soft pool of shade sits behind the pair');
-  assert.match(block(/\.apptour__nono::after \{([\s\S]*?)\}/), /radial-gradient/, 'and a shadow sits under it');
+  const pool = block(/\.apptour__nono::before \{([\s\S]*?)\}/);
+  assert.match(pool, /background: color-mix\(in srgb, var\(--ns-ink\) 12%, transparent\)/, 'a flat pool of shade sits behind the pair');
+  assert.match(pool, /filter: blur\(/, 'and the pool stays soft');
+  const shadow = block(/\.apptour__nono::after \{([\s\S]*?)\}/);
+  assert.match(shadow, /background: color-mix\(in srgb, var\(--ns-ink\) 24%, transparent\)/, 'a flat shadow sits under it');
+  assert.match(shadow, /filter: blur\(/, 'and the shadow stays soft');
 });
 
 test('reduced motion still silences the turn', () => {
