@@ -32,7 +32,7 @@ const BASE = envVar('URL') ?? 'http://localhost:5199';
 /** A host state with one model loading. A machine without an engine always
  *  answers `available:false`, so Monitor would never draw this phase; the answer
  *  is served to the page instead. The app's own store, screen and cascade draw
- *  it, which is the point of the row: it measures the badge a person sees while
+ *  it, which is the point of the row: it measures the state a person sees while
  *  a model starts, not a copy of its markup. */
 const LOADING_NATIVE = {
   available: true,
@@ -120,7 +120,7 @@ const PROBE = (only) => {
     /* Monitor's other phases. The screen draws one state, so reading, queued
        and error exist only while a request runs, and a machine with no engine
        would never measure them. The stage mounts each phase with the screen's
-       own markup and classes, on the card it draws them on, so their colours
+       own markup and classes, on the page it draws them on, so their colours
        come from the cascade and not from an engine. `loading` is not here: the
        screen can be handed a state with a model loading (see `monitor-loading`),
        so it is measured live like `idle`. */
@@ -337,7 +337,7 @@ async function measure(theme, hoverSelector, view, only = null) {
   }
   if (view === 'monitor-badges') {
     /* The three phases the live screen cannot show without a request: the stage
-       mounts Monitor's own state, class for class, on the card it draws it on. */
+       mounts Monitor's own state, class for class, on the page it draws it on. */
     await page.goto(`${BASE}/monitor-badges.html?theme=${encodeURIComponent(theme)}`, { waitUntil: 'domcontentloaded' });
     await waitForScreen(page, '.mon-now__head .mon-live[data-phase="reading"] + strong');
   }
@@ -391,7 +391,7 @@ async function measure(theme, hoverSelector, view, only = null) {
 }
 
 /** The five palettes the store can switch to, plus the two plain themes. A skin
- *  is measured on the shell alone: the button, the badge and the pill live
+ *  is measured on the shell alone: the button, the state and the pill live
  *  there, and sending a conversation per skin would triple the run without
  *  adding a pairing. */
 const RUNS = [
@@ -450,7 +450,7 @@ for (const run of RUNS) {
   for (const label of REQUIRED) {
     if (found.has(label)) continue;
     failures += 1;
-    console.log(`       —  need —      FAIL  ${label}: not rendered in any view, so it could not be measured (the pill needs a loaded model; Monitor's badge needs the screen to have drawn)`);
+    console.log(`       —  need —      FAIL  ${label}: not rendered in any view, so it could not be measured (the pill needs a loaded model; Monitor's state needs the screen to have drawn)`);
   }
 }
 
