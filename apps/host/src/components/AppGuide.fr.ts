@@ -365,6 +365,12 @@ export const GUIDE_FR: GuideTranslation = {
     title: "Paramètres",
     intro: "Chaque panneau et ce que ses champs décident. La boîte de dialogue sans recherche s’ouvre depuis Paramètres dans la barre latérale.",
     items: {
+      'Appearance: Reset': {
+        name: 'Apparence : Réinitialiser',
+      },
+      GitHub: {
+        name: 'GitHub',
+      },
       'Appearance → General: Language': {
         name: "Apparence → Général : Langue",
         text: "La langue de l’interface et des formulations de l’assistant. Elle s’applique immédiatement ; une langue dont le catalogue n’est pas encore chargé affiche l’anglais jusqu’à son arrivée.",

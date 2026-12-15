@@ -365,6 +365,12 @@ export const GUIDE_ZH: GuideTranslation = {
     title: "设置",
     intro: "每个面板及其字段决定什么。无搜索的对话框从侧边栏的“设置”打开。",
     items: {
+      'Appearance: Reset': {
+        name: '外观：重置',
+      },
+      GitHub: {
+        name: 'GitHub',
+      },
       "Appearance → General: Language": {
         name: "外观 → 常规：语言",
         text: "界面和助手自身措辞的语言。立即生效；尚未获取语言目录的语言会先显示英语，直到目录到达。",
