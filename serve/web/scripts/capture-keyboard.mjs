@@ -24,7 +24,7 @@
 // test-overflow-fixed.js and test-focus-stuck.js).
 //
 // It writes report.json (the tab order, the styles that change on focus, the ring
-// measurements, the failures) and one padded picture per control, focused and not,
+// measurements, the failures) and exits with code 1 when a run has a failure and one padded picture per control, focused and not,
 // under clips/. To look at the ring, put the plain and focused pictures of one
 // control side by side; they differ when the focus is visible. It also prints one
 // line per measured ring, with its three contrasts.
@@ -575,3 +575,9 @@ for (const [key, r] of Object.entries(report)) {
   }
 }
 console.log(`${Object.keys(report).length} recorridos en ${out}`);
+// a run with a failure must fail the shell too, so a check can rely on the code
+const failed = Object.values(report).reduce((n, r) => n + r.failures.length, 0);
+if (failed) {
+  console.log(`${failed} fallas`);
+  process.exitCode = 1;
+}
