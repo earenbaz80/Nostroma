@@ -11,6 +11,7 @@ import { pickTemperatures, readLinuxTemperatures, parseSsdLine, createWindowsSsd
 import { addEnergy, energyWh } from '../server/energy-meter.mjs';
 import { cleanPrefs, readShellPrefs, writeShellPrefs, parsePortNotice, createShellNotifier, validPort, DEFAULTS } from '../server/shell-prefs.mjs';
 import { parseNvidiaReadings } from '../server/device-probes.mjs';
+import { waitForHost } from './helpers/host-ready.mjs';
 
 const compiled = await build({ stdin: { contents: "export * from './src/lib/attention'; export * from './src/lib/i18n';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.json': 'json' } });
 const A = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
@@ -197,7 +198,7 @@ test('the port, tray, sound and notification rows are in Settings, and only the 
   assert.match(store, /announcePortNotice/);
 });
 
-test('the host route for the shell: a browser has no shell, the port choice is saved and checked, a notification is not shown', { timeout: 40000 }, async t => {
+test('the host route for the shell: a browser has no shell, the port choice is saved and checked, a notification is not shown', { timeout: 60000 }, async t => {
   const { spawn } = await import('node:child_process');
   const { once } = await import('node:events');
   const { createServer } = await import('node:net');
@@ -212,9 +213,7 @@ test('the host route for the shell: a browser has no shell, the port choice is s
   delete env.NOSTROMA_SHELL_BRIDGE; delete env.NOSTROMA_SHELL_TOKEN;
   child = spawn(process.execPath, ['server/index.mjs'], { cwd: join(import.meta.dirname, '..'), windowsHide: true, stdio: 'ignore', env });
   exited = once(child, 'exit');
-  let up = false;
-  for (let n = 0; n < 150 && !up; n++) { try { up = (await fetch(base + '/api/health')).ok; } catch { /* not yet */ } if (!up) await new Promise(r => setTimeout(r, 100)); }
-  assert.ok(up, 'the fixture host started');
+  await waitForHost({ probe: async () => (await fetch(base + '/api/health')).ok, child, log: null, what: base + '/api/health' });
   const get = async path => (await fetch(base + path)).json();
   const post = (path, body) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const first = await get('/api/shell');

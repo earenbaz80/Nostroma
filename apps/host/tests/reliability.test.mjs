@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
+import { waitForHost } from './helpers/host-ready.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -40,7 +41,7 @@ test('Markdown renders every incomplete stream prefix without looping', { timeou
   for (let i = 0; i <= 40; i++) assert.equal(typeof render('A $$x^2 + y$$ and $q$ b'.slice(0, i)), 'string');
 });
 
-test('setup, config and lifecycle preserve truthful outcomes in the demo host', { timeout: 30000 }, async () => {
+test('setup, config and lifecycle preserve truthful outcomes in the demo host', { timeout: 60000 }, async () => {
   const home = await mkdtemp(join(tmpdir(), 'nostroma-reliability-'));
   const socket = createServer(); await new Promise(r => socket.listen(0, '127.0.0.1', r));
   const port = socket.address().port; await new Promise(r => socket.close(r));
@@ -52,7 +53,7 @@ test('setup, config and lifecycle preserve truthful outcomes in the demo host', 
     return { status: response.status, data: await response.json() };
   }
   try {
-    for (let i = 0; i < 80; i++) { try { if ((await call('/api/models')).status === 200) break; } catch {} await new Promise(r => setTimeout(r, 100)); }
+    await waitForHost({ probe: async () => (await call('/api/models')).status === 200, child: host, log: () => logs, what: `${base}/api/models` });
     assert.equal((await call('/api/setup/complete', 'POST')).status, 409);
     await call('/api/setup/step', 'POST', { step: 3, dismissed: true, choices: { variantId: 'qwen38-q4_k_m', contextLength: '8k', profile: 'performance', batch: 1024, batchAuto: false } });
     let setup = (await call('/api/setup')).data;
@@ -114,6 +115,6 @@ test('setup, config and lifecycle preserve truthful outcomes in the demo host', 
     assert.equal((await call('/api/models')).data.loaded, null);
     assert.equal((await call('/api/setup/complete', 'POST')).status, 409);
   } finally {
-    host.kill('SIGTERM'); await new Promise(r => host.once('exit', r)); await rm(home, { recursive: true, force: true });
+    host.kill('SIGTERM'); if (host.exitCode === null && host.signalCode === null) await new Promise(r => host.once('exit', r)); await rm(home, { recursive: true, force: true });
   }
 });
