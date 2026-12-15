@@ -59,6 +59,10 @@ export const GUIDE_ES: Record<string, GuideEsSection> = {
         name: 'Atajos de teclado',
         text: 'Ctrl+/ (Cmd+/) enumera todos los atajos. La misma lista se puede editar en Ajustes, en Atajos de teclado, para cambiar una combinación que choque con otra aplicación.',
       },
+      'Tour with Nono': {
+        name: 'Tour con Nono',
+        text: 'Vuelve a mostrar el tour de la primera vez. Nono recorre cada área de la app y puedes omitirlo cuando quieras. También se abre desde Ajustes → Guía de la aplicación.',
+      },
     },
   },
   chat: {
