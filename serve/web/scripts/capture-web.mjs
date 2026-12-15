@@ -1,4 +1,4 @@
-// Captures the web page in its states, at three widths and in both themes, so a
+// Captures the web page in its states, at four widths and in both themes, so a
 // change to the page's sheets can be compared again at any time.
 //
 // It serves serve/web on a free local port, answers /health and /api/requests with
@@ -12,7 +12,7 @@
 //
 // Options: --out <dir> (.shots/web), --rev <commit> (serve app.css and
 // nostroma.css from that commit instead of the working tree), --width <px> (all
-// three: 1280, 768 and 390), --theme both|light|dark, --state both|chat|monitor|
+// four: 1280, 768, 390 and 360), --theme both|light|dark, --state both|chat|monitor|
 // about|images|drawer, --port <n> (free port).
 //
 // To compare two commits, run it twice into two folders and compare pixel by pixel:
@@ -112,11 +112,11 @@ try {
 }
 
 mkdirSync(out, { recursive: true });
-const widths = [[1280, 900], [768, 900], [390, 800]].filter(([w]) => !onlyWidth || w === onlyWidth);
+const widths = [[1280, 900], [768, 900], [390, 800], [360, 800]].filter(([w]) => !onlyWidth || w === onlyWidth);
 const themes = themePick === "both" ? ["light", "dark"] : [themePick];
 const states = ["chat", "monitor", "about", "images", "drawer"];
 const wanted = statePick === "both" ? states : states.filter((s) => s === statePick);
-if (!widths.length) throw new Error(`--width ${onlyWidth} is not one of 1280, 768, 390.`);
+if (!widths.length) throw new Error(`--width ${onlyWidth} is not one of 1280, 768, 390, 360.`);
 if (!wanted.length) throw new Error(`--state ${statePick} is not one of ${states.join(", ")}.`);
 
 let shots = 0;
