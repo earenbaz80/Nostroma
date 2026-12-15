@@ -4,11 +4,14 @@
 // between the message copy and the opened copy. These tests pin the rules (lib/preview-merge.ts) and that nothing can loop.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync, writeFileSync, mkdtempSync, utimesSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
+
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
 
 const root = resolve(import.meta.dirname, '..');
 const bundle = await build({ stdin: { contents: `export * from './src/lib/preview-merge.ts'; export { textRevision } from './src/lib/preview-render.ts';`, resolveDir: root, loader: 'ts' }, bundle: true, write: false, platform: 'node', format: 'cjs' });
@@ -124,8 +127,9 @@ test('no loop: a file that changes every second is one load per change, not one 
   assert.equal(loads, 300);
 });
 
-test('the host sends the file version: it moves when the file is rewritten', () => {
+test('the host sends the file version: it moves when the file is rewritten', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'nostroma-prev-'));
+  t.after(() => removeScratch(dir));
   writeFileSync(join(dir, 'n.md'), '# Version One\n');
   const a = previewFile(dir, 'n.md', 's');
   writeFileSync(join(dir, 'n.md'), '# Version Two\n');

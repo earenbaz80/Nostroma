@@ -25,7 +25,9 @@ st "built rc=$?"
 [ -x b1103/nostroma ] || { st "ABORT no exe"; tail -5 $R/build.log >> $S; exit 1; }
 STAGE=$R/stage; mkdir -p $STAGE
 cp b1103/nostroma $STAGE/
-echo '{"version": "0.1.45", "source": "f-split-tq 322e3fdfb", "archs": ["gfx1103"], "rocm": "TheRock gfx110X-all 7.14.1", "portable": true, "experimental": "Radeon 780M, unvalidated; GPU resets seen (notes-minipc.md)"}' > $STAGE/BUILD.json
+# no ROCm version is typed into BUILD.json: the tree has no gfx110X-all 7.14.1 (setup.py pins gfx110X-all at
+# 7.10.0a20251121; the 7.14.1 dist is gfx1151's). RADEON_780M.md's numbers come from a ROCm 10.1 hand build
+echo '{"version": "0.1.45", "source": "f-split-tq 322e3fdfb", "archs": ["gfx1103"], "rocm": "TheRock gfx110X-all", "portable": true, "experimental": "Radeon 780M, unvalidated; GPU resets seen (notes-minipc.md)"}' > $STAGE/BUILD.json
 python3 packaging/collect_libs.py --binary b1103/nostroma --search $SDK/lib --search $SDK/lib/rocm_sysdeps/lib --search $SDK/lib/llvm/lib \
   --also 'libamd_comgr.so*' --also 'libhiprtc*.so*' --out $STAGE \
   --data $SDK/lib/rocblas/library=rocblas/library --data $SDK/lib/hipblaslt/library=hipblaslt/library --data-arch gfx1103 > $R/collect.log 2>&1
@@ -34,7 +36,7 @@ python3 packaging/stage_tuning.py --stage $STAGE --archs gfx1103 --rocm $SDK >> 
 st "tuning tables rc=$?: $(tail -n 1 $R/stage_tuning.log)"
 mkdir -p $R/components/engine
 python3 packaging/package_engine.py --src $STAGE --backend hip --version 0.1.45 --out $R/components/engine \
-  --arch gfx1103 --build-id 322e3fdfb+rocm7.14.1-gfx110X --tree > $R/package.log 2>&1
+  --arch gfx1103 --build-id 322e3fdfb+rocm-gfx110X --tree > $R/package.log 2>&1
 st "packaged rc=$?"
 cat $R/package.log >> $S
 st "BUILD-DONE"

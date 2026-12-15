@@ -276,6 +276,8 @@ class Catalog:
         self._mcp_data_dir = self.nostroma.data_dir
         self.nostroma.data_dir = self.data_dir          # one answer to "where is the data folder" for every caller, the app's included
         self._hardware_override = hardware
+        self._local_packs: dict[tuple[str, str], dict] = {}
+        self._local_pack_roots: set[str] = set()
 
     # ---- the computer
     def hardware(self, fresh: bool = False) -> dict:
@@ -344,8 +346,61 @@ class Catalog:
             pass
         return gpu_fit.pick_vendor(list(hw.get("gpus") or []), chosen or self.installed_backend())
 
+    # ---- local prepared packs
+    def local_packs(self, extra_dirs=()) -> dict[tuple[str, str], dict]:
+        """The prepared packs already on this computer, as (family, model) -> pack description.
+
+        A pack of a model shape carries its own geometry, tokenizer and profile; its family and size are registered in
+        setup's tables here, so the model list and `--model` offer it like any downloaded model. Nothing is written.
+        """
+        try:
+            from nostroma_control import local_pack
+        except Exception:                                    # noqa: BLE001 - the list still works without local packs
+            return self._local_packs
+        roots = [self.data_dir(), *extra_dirs]
+        for base in roots:
+            if not base:
+                continue
+            base = Path(base).expanduser()
+            try:
+                key = os.path.normcase(str(base.resolve()))
+            except OSError:
+                key = os.path.normcase(str(base))
+            if key in self._local_pack_roots:
+                continue
+            self._local_pack_roots.add(key)
+            packs = base / "packs"
+            if not packs.is_dir():
+                continue
+            try:
+                candidates = sorted(p for p in packs.iterdir() if p.is_dir())
+            except OSError:
+                continue
+            for candidate in candidates:
+                try:
+                    found = local_pack.detect(candidate, [base])
+                    if found is None:
+                        continue
+                    family, model = local_pack.register(self, found)
+                except Exception:                            # noqa: BLE001 - a pack that cannot be read is not listed
+                    continue
+                self._local_packs[(family, model)] = found
+        return self._local_packs
+
+    def local_pack_for(self, family: str | None, model: str | None, extra_dirs=()) -> dict | None:
+        """The prepared pack for a chosen family/size, also when it was not in the first scan (a --data-dir folder)."""
+        if not (family and model):
+            return None
+        packs = self.local_packs(extra_dirs)
+        found = packs.get((family, model))
+        if found is not None:
+            return found
+        low = (str(family).lower(), str(model).lower())
+        return next((p for (f, m), p in packs.items() if (f.lower(), m.lower()) == low), None)
+
     # ---- the tables
     def tables(self):
+        self.local_packs()
         models, families, contexts, source = self.nostroma.tables()
         return models, families, list(contexts), source
 
@@ -360,6 +415,7 @@ class Catalog:
         return self.nostroma.recommend(hw or self.hardware())
 
     def rows(self, hw: dict | None = None) -> list[ModelRow]:
+        self.local_packs()
         hw = hw or self.hardware()
         comp = Computer(ram_gb=hw.get("ram_gb"), gpus=list(hw.get("gpus") or []), engine_vendor=self.engine_vendor(hw))
         vram = comp.main_vram_gb
@@ -399,6 +455,12 @@ class Catalog:
             near = S.closest(model, names)
             raise ValueError(f"There is no model called '{model}'." + (f" Did you mean '{near}'?" if near else "")
                              + " Models: " + ", ".join(names) + ".")
+        if family is None:
+            # A prepared pack on this computer wins over a downloadable size with the same name (Qwen4's
+            # ud-q4_k_xl and Unsloth's UD-Q4_K_XL): its files are already here. The explicit family still chooses.
+            local = next(((f, m) for f, m in self._local_packs if m.lower() == match.lower()), None)
+            if local is not None:
+                return local
         if family is not None and family not in families:
             near = S.closest(family, list(families))
             raise ValueError(f"There is no model family called '{family}'." + (f" Did you mean '{near}'?" if near else "")
@@ -453,6 +515,9 @@ class Catalog:
         """The context a model starts with: 128K on every card, or the largest size the model offers under it (nostroma_control/default_context.py,
         the one rule of the app, the Terminal and setup). A Mac keeps its unified-memory rule."""
         from nostroma_control import default_context
+        self.local_packs()
+        if self.local_pack_for(family, model) is not None:
+            return 32768                                  # a prepared pack carries no context; its safe start is 32K
         hw = hw or self.hardware()
         if hw.get("mac") and hw.get("ram_gb"):
             mac = self.nostroma.mac()                           # a Mac: the context by unified memory (nostroma_control/mac_fit.py)

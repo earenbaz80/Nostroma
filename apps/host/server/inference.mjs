@@ -37,9 +37,19 @@ let checkedAt = 0;
  * checklist row U12 asks for ("no success path using demo responses/metrics").
  */
 export function requiresRealEngine() {
-  if (envVar('FORCE_DEMO') === '1' && envVar('PACKAGED') !== '1') return false;
+  if (forcedDemo()) return false;
   if (envVar('REAL_ENGINE') === '1') return true;
   return envVar('PACKAGED') === '1';
+}
+
+/** True when this unpackaged run was told to use the demo engine (`NOSTROMA_FORCE_DEMO=1`). */
+function forcedDemo() {
+  return envVar('FORCE_DEMO') === '1' && envVar('PACKAGED') !== '1';
+}
+
+/** The labelled demo engine: the only backend a run with `NOSTROMA_FORCE_DEMO=1` may use. */
+function demoBackend() {
+  return { kind: 'demo', name: 'Nostroma demo engine', baseUrl: null, models: [], binary: null, simulated: true };
 }
 
 /** Where the Nostroma API worker is, if it was named explicitly. */
@@ -83,6 +93,13 @@ async function probeNostroma(baseUrl) {
 }
 
 export async function detectBackend({ force = false } = {}) {
+  // A run that was told to use the demo engine never adopts a server on this computer: another
+  // program's listener (LM Studio, Ollama) must not replace the labelled demo output the run asked for.
+  if (forcedDemo()) {
+    backend = demoBackend();
+    checkedAt = Date.now();
+    return backend;
+  }
   // 1. Nostroma's own engine, always first: it is the product's inference path.
   const nostroma = await probeNostroma(nostromaUrl());
   if (nostroma) {
@@ -143,21 +160,14 @@ export async function detectBackend({ force = false } = {}) {
     return backend;
   }
 
-  backend = {
-    kind: 'demo',
-    name: 'Nostroma demo engine',
-    baseUrl: null,
-    models: [],
-    binary: null,
-    // Every demo frame is labelled for the UI; nothing here may be recorded as a real result.
-    simulated: true,
-  };
+  // Every demo frame is labelled for the UI; nothing here may be recorded as a real result.
+  backend = demoBackend();
   checkedAt = Date.now();
   return backend;
 }
 
 export function currentBackend() {
-  if (supervisor.isRunning()) {
+  if (!forcedDemo() && supervisor.isRunning()) {
     const status = supervisor.status();
     return {
       kind: 'engine',
@@ -236,8 +246,8 @@ export async function streamChat({ message, history = [], systemPrompt = '', mod
 
 /* --------------------------------------------------------- real engine path --- */
 
-export async function proxyCompletion({ baseUrl, message, history = [], systemPrompt = '', onFrame, signal, supervised = false, engine,modelId='local',authorization,images=[],extra={} }) {
-  const started = Date.now();
+export async function proxyCompletion({ baseUrl, message, history = [], systemPrompt = '', onFrame, signal, supervised = false, engine,modelId='local',authorization,images=[],extra={},now=Date.now }) {
+  const started = now();
   engine?.beginReading(0, engine.variantId);
   const messages = [
     ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
@@ -282,7 +292,7 @@ export async function proxyCompletion({ baseUrl, message, history = [], systemPr
      (one per streamed chunk, or characters / 4 when the server batches) over the time since the first token, never the visible
      answer over the whole wall time. The engine's own numbers replace it when the answer is done. */
   let chunks=0,chars=0,lastStats=0;
-  const liveStats=()=>{if(supervised||firstTokenAt===null)return;const now=Date.now();if(now-lastStats<400)return;const seconds=(now-firstTokenAt)/1000;if(seconds<.5)return;lastStats=now;
+  const liveStats=()=>{if(supervised||firstTokenAt===null)return;const at=now();if(at-lastStats<400)return;const seconds=(at-firstTokenAt)/1000;if(seconds<.5)return;lastStats=at;
    const tokens=chars/Math.max(1,chunks)<8?chunks:Math.ceil(chars/4);onFrame({type:'stats',tokensOut:tokens,tps:Number((tokens/seconds).toFixed(1)),source:'stream'});};
 
   const metricsTicker = supervised
@@ -330,14 +340,14 @@ export async function proxyCompletion({ baseUrl, message, history = [], systemPr
         // Qwen3-style thinking models stream reasoning separately.
         if (delta.reasoning_content) {
           if (firstTokenAt === null) engine?.beginThinking();
-          if (firstTokenAt === null) firstTokenAt = Date.now();
+          if (firstTokenAt === null) firstTokenAt = now();
           chunks++; chars+=delta.reasoning_content.length;
           onFrame({ type: 'reasoning', text: delta.reasoning_content });
           liveStats();
         }
         if (delta.content) {
           if (!writing) { engine?.beginGenerating(); writing = true; }
-          if (firstTokenAt === null) firstTokenAt = Date.now();
+          if (firstTokenAt === null) firstTokenAt = now();
           chunks++; chars+=delta.content.length;
           onFrame({ type: 'delta', text: delta.content });
           liveStats();
@@ -352,8 +362,8 @@ export async function proxyCompletion({ baseUrl, message, history = [], systemPr
   }
 
   signal?.throwIfAborted();
-  const durationMs = Date.now() - started;
-  const decodeMs = firstTokenAt ? Date.now() - firstTokenAt : durationMs;
+  const durationMs = now() - started;
+  const decodeMs = firstTokenAt ? now() - firstTokenAt : durationMs;
   const tps = Number.isFinite(timings?.predicted_per_second)?timings.predicted_per_second:out !== null && decodeMs > 0 ? Number((out / (decodeMs / 1000)).toFixed(1)) : null;
   const usageSource = promptTokens !== null && out !== null ? 'reported' : 'unavailable';
 

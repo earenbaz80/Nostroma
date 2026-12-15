@@ -49,6 +49,7 @@ code-agent prompt per length, 256 generated tokens, MTP speculative decoding on.
 
 ### Prompt processing (tokens/s)
 
+<!-- speed:prompt:begin -->
 | Model | 1K | 4K | 32K | 64K | 128K | 262K |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | **Q2_0** | 536 | 1,299 | 2,171 | 2,126 | 2,107 | 1,304† |
@@ -59,9 +60,11 @@ code-agent prompt per length, 256 generated tokens, MTP speculative decoding on.
 
 † not measured again since 0.1.22. \* measured with images on (the image encoder's VRAM reserve leaves fewer experts
 cached). \*\* not measured again since 0.1.14.
+<!-- speed:prompt:end -->
 
 ### Output (tokens/s)
 
+<!-- speed:output:begin -->
 | Model | 1K | 4K | 32K | 64K | 128K | 262K |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | **Q2_0** | 87.3 | 93.0 | 81.8 | 76.2 | 73.7 | 60.3† |
@@ -71,6 +74,8 @@ cached). \*\* not measured again since 0.1.14.
 | **Coder** | 58.9 | 55.1 | 54.9 | 53.2 | 43.0 | 42.8† |
 
 † not measured again since 0.1.14. Raw data: `bench/results/2026-09-29-speed-0126`.
+Tables built by `python tools/speed_tables.py`; `--check` fails when a page and these runs disagree.
+<!-- speed:output:end -->
 
 - Output speed depends on the text. Speculative decoding runs faster when more drafted tokens are accepted, so a different
   answer to the same prompt moves it by several percent.
@@ -1424,7 +1429,7 @@ Nostroma itself: [MIT](../LICENSE). The model files are not part of it; their li
   two selector tables as Q4_0; Nostroma converts the checked pack on your computer (`tools/dflash2_pack.py --convert-selector`) and checks the bytes
   against the same pin.
 - Nostroma's tuned DFlash2 drafter (`data/dflash2-tuned/`, Apache-2.0, **modified by Nostroma**): a fine-tuned copy of the weights of [incoai/Qwen3.8-Flash-Next-DFlash2](https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2) (revision a22a1744, Apache-2.0, Inco AI); the original notices are kept, the licence text and a notice of the change are copied next to the file when it is fetched.
-- The web app's font: [Outfit](https://github.com/Outfitio/Outfit-Fonts) (SIL Open Font License 1.1, see `serve/web/fonts/OFL.txt`). Its
+- The web app's font: [IBM Plex Mono](https://github.com/IBM/plex) (SIL Open Font License 1.1, see `serve/web/fonts/OFL-IBMPlexMono.txt`). Its
   Monitor tab started from @code-martin's dashboard idea (PR #22).
   Math is drawn by [KaTeX](https://katex.org) (MIT, vendored in `serve/web/vendor/katex`). The chat page's wide-window layout, svg/html preview, math, Load/Unload, saved
   chats, edit and rewind came from PRs #3176 (@mnott), #1628 (@thoives), #2972 and #2974 (@CC-David-CC), #3550 (@sakuumomo), #1787 (@Scotty-Hudson) and

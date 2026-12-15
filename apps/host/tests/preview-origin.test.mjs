@@ -8,6 +8,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { listenPreview } from '../server/preview-origin.mjs';
 
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
+
 const root = mkdtempSync(join(tmpdir(), 'nostroma-preview-origin-'));
 writeFileSync(join(root, 'index.html'), '<!doctype html><html><head><link rel="stylesheet" href="/style.css"></head><body><h1>entry</h1></body></html>');
 writeFileSync(join(root, 'style.css'), 'h1 { color: rgb(1, 2, 3); }');
@@ -21,8 +24,8 @@ const { origin } = preview;
 
 test.after(() => {
   preview.server.close();
-  rmSync(root, { recursive: true, force: true });
-  rmSync(join(tmpdir(), 'nostroma-outside-secret.txt'), { force: true });
+  removeScratch(root);
+  removeScratch(join(tmpdir(), 'nostroma-outside-secret.txt'));
 });
 
 test('the project is the root of its own origin', async () => {

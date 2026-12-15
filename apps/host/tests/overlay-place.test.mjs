@@ -10,7 +10,7 @@ import { transform } from 'esbuild';
 
 const root = resolve(import.meta.dirname, '..');
 const { code } = await transform(readFileSync(resolve(root, 'src/lib/overlay-place.ts'), 'utf8'), { loader: 'ts', format: 'esm' });
-const { placeAnchored, placeBeside, placePopover, measureScale, measureFrame, sane } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const { placeAnchored, placeBeside, placePopover, measureScale, measureFrame, sane, snapToScreenGrid, watchDensity } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 
 const VIEWPORTS = [[1920, 1080], [1536, 864], [1280, 720], [1024, 700], [900, 600], [640, 480], [360, 640]];
 const SCALES = [0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];   // the "Interface size" choices (store.ts)
@@ -257,3 +257,78 @@ test('WebView2 122 and the current engine: the More menu at the foot of the side
   } finally { delete globalThis.document; delete globalThis.window; }
 });
 
+test('the density watch is one helper, and the menu and the popover both use it', () => {
+  const queries = [];
+  const query = (text) => {
+    const listeners = new Set();
+    const mq = {
+      media: text,
+      addEventListener: (_, fn) => listeners.add(fn),
+      removeEventListener: (_, fn) => listeners.delete(fn),
+      fire: () => { for (const fn of [...listeners]) fn({ media: text }); },
+      count: () => listeners.size,
+    };
+    queries.push(mq);
+    return mq;
+  };
+  const window = { devicePixelRatio: 1, matchMedia: query };
+  globalThis.window = window;
+  try {
+    let placed = 0;
+    const stop = watchDensity(() => { placed++; });
+    assert.equal(queries.length, 1, 'one query watches the density');
+    assert.equal(queries[0].media, '(resolution: 1dppx)');
+    // The screen changes: the open panel is placed again, and a query watches the new density.
+    window.devicePixelRatio = 1.5;
+    queries[0].fire();
+    assert.equal(placed, 1, 'the panel is placed again');
+    assert.equal(queries.length, 2);
+    assert.equal(queries[1].media, '(resolution: 1.5dppx)');
+    assert.equal(queries[0].count(), 0, 'the old query is let go');
+    queries[1].fire();
+    assert.equal(placed, 2, 'the new query keeps watching');
+    stop();
+    assert.equal(queries[1].count(), 0, 'the stop takes the listener off');
+  } finally { delete globalThis.window; }
+  // The watch is in one place, not copied into each panel.
+  for (const f of ['components/FloatingMenu.tsx', 'components/Popover.tsx']) {
+    const src = readFileSync(resolve(root, 'src', f), 'utf8');
+    assert.match(src, /watchDensity\(place\)/, f + ' uses the shared watch');
+    assert.match(src, /stopDensity\(\)/, f + ' stops it when the panel closes');
+    assert.doesNotMatch(src, /matchMedia\(`\(resolution:/, f + ' keeps no copy of it');
+  }
+});
+
+// The menu's 1px edge is drawn inside its box, so the box has to sit on whole screen pixels or the line spreads over two and loses
+// its tone (2.57:1 instead of 3.46:1). A whole CSS pixel is not that at every Interface size: the page is zoomed, and a screen may be
+// denser than 1x, so one screen pixel is 1 / (scale x DPR) of a CSS pixel (0.556 at 90% on a 2x screen, where whole CSS pixels land
+// on 0.8 of a screen pixel). This holds the grid to the screen's pixels and the move to half a screen pixel.
+test('the menu lands on whole screen pixels, not on whole CSS pixels', () => {
+  const raw = { left: 881.37, top: 512.42 };
+  for (const scale of SCALES) for (const dpr of [1, 1.5, 2]) {
+    const step = 1 / (scale * dpr);
+    const snapped = snapToScreenGrid(raw, scale, dpr);
+    const tag = `scale ${scale} DPR ${dpr}`;
+    for (const axis of ['left', 'top']) {
+      const device = snapped[axis] * scale * dpr;
+      assert.ok(Math.abs(device - Math.round(device)) < 1e-6, `${tag} ${axis}: ${device} is not a whole screen pixel`);
+      assert.ok(Math.abs(snapped[axis] - raw[axis]) <= step / 2 + 1e-9, `${tag} ${axis}: moved more than half a screen pixel`);
+    }
+    // The result is the same as rounding to a whole CSS pixel only when one CSS pixel is one screen pixel.
+    if (scale * dpr !== 1)
+      assert.ok(Math.abs(snapped.left - Math.round(snapped.left)) > 1e-9 || Math.abs(raw.left - Math.round(raw.left)) < step / 2,
+        `${tag}: the position is a whole CSS pixel, which is the coarser grid`);
+  }
+  // 90% on a 2x screen: whole CSS pixels are 1.8 screen pixels apart, so 668 CSS px is 1202.4 and lands between two.
+  const roundCss = 668 * 0.9 * 2;
+  assert.ok(Math.abs(roundCss - Math.round(roundCss)) > 0.3, 'a whole CSS pixel is off the screen grid here');
+  const dense = snapToScreenGrid({ left: 668, top: 0 }, 0.9, 2);
+  assert.notEqual(dense.left, 668, 'the menu moves off the whole CSS pixel to reach the screen grid');
+  assert.ok(Math.abs(dense.left * 0.9 * 2 - Math.round(dense.left * 0.9 * 2)) < 1e-6, `${dense.left} CSS px is a whole screen pixel`);
+  // A density that makes no sense falls back to 1, as the other measures do.
+  assert.deepEqual(snapToScreenGrid({ left: 10.4, top: 20.6 }, 1, 0), { left: 10, top: 21 });
+  // The menu is the caller: the snap has to be wired to it, not only defined.
+  const menu = readFileSync(resolve(root, 'src/components/FloatingMenu.tsx'), 'utf8');
+  assert.match(menu, /setPlaced\(\{ \.\.\.snapToScreenGrid\(\{ left: p\.left, top: p\.top \}, scale, window\.devicePixelRatio \|\| 1\)/,
+    'FloatingMenu places the menu with snapToScreenGrid');
+});

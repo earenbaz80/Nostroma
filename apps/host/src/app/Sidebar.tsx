@@ -18,9 +18,12 @@ import { recentChats, recentChatDescription } from '../lib/recent-chats';
 import type { ChatMode, Session, Workspace } from '../lib/types';
 import { MOD, runCommand } from '../lib/commands';
 import { bindingFor, bindingKeys, useBindings } from '../lib/shortcut-bindings';
+import { sinceWords } from '../lib/working-time';
+import { useLiveNow } from '../lib/live-clock';
 import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
-import { addWorkspace, connectWorkspaceGit, deleteSession, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, shareWorkspace, startChatInWorkspace, toggleArchive, togglePin, toggleRail, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
+import { addWorkspace, connectWorkspaceGit, deleteSession, deleteSessions, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, setSettingsSection, shareWorkspace, startChatInWorkspace, stopChat, toggleArchive, turnStartedAt, togglePin, toggleRail, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
+import { PROFILE_CHANGED, profileState } from '../lib/profiles';
 import { CopyBtn } from '../components/CopyBtn';
 import { projectDefaults } from '../lib/workspace-defaults';
 
@@ -113,6 +116,8 @@ export function Sidebar({ containerRef }: {
     // The chats that have a turn running now (the board reads the same list). The count is what makes this redraw when one starts or ends.
     const liveCount = useStore(s => s.liveChats);
     const working = new Set(liveCount ? liveChatIds() : []);
+    // How long each turn has been running, moved on while one is: the rail's tooltip says it next to the chat's description.
+    const now = useLiveNow(working.size > 0);
     const [query, setQuery] = useState('');
     const [searchOpen, setSearchOpen] = useState(false);
     const searchInput = useRef<HTMLInputElement>(null);
@@ -150,6 +155,9 @@ export function Sidebar({ containerRef }: {
     const [gitBusy, setGitBusy] = useState(false);
     const [name, setName] = useState('');
     const [deleteId, setDeleteId] = useState<string | null>(null);
+    /* The project whose chats are being picked for a bulk delete, and the ones ticked so far. */
+    const [bulkWs, setBulkWs] = useState<Workspace | null>(null);
+    const [bulkIds, setBulkIds] = useState<string[]>([]);
     const [folders, setFolders] = useState<Record<string, boolean>>({});
     const menuTrigger = useRef<HTMLElement | null>(null);
     const current = library?.variants.find(v => v.id === library.loaded);
@@ -171,6 +179,10 @@ export function Sidebar({ containerRef }: {
     const archivedChats = sessions.filter(s => s.archived).length;
     const q = query.trim().toLowerCase();
     const matching = sessions.filter(s => (!s.archived || q || includeArchived || showArchivedChats) && (!q || `${sessionTitle(s)} ${s.messages.map(m => m.content).join(' ')}`.toLowerCase().includes(q))).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt.localeCompare(a.updatedAt));
+    /* Every chat that belongs to a project, the same rule the tree above uses (the folder, or a name it used to have). */
+    const chatsOf = (w: Workspace) => sessions.filter(s => s.workspace === w.path || !!w.aliases?.includes(s.workspace));
+    const bulkChats = bulkWs ? chatsOf(bulkWs).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt.localeCompare(a.updatedAt)) : [];
+    const closeBulk = () => { setBulkWs(null); setBulkIds([]); };
     function openMenu(id: string, trigger: HTMLElement) { menuTrigger.current = trigger; setMenuId(id); }
     function closeMenu() { setMenuId(null); menuTrigger.current?.focus(); }
     return <>
@@ -179,7 +191,7 @@ export function Sidebar({ containerRef }: {
       <div className="nav__scroll">
         <button className="st-btn st-btn--primary nav-new" aria-label={tr("New chat")} title={tr("New chat")} onClick={() => runCommand('new')}><Icon name="new-chat" size={18}/><span className="nav__rail-hide">{tr("New chat")}</span></button>
         <TaskTree collapsed={collapsed}/>
-        {tr(collapsed ? <div className="nav-recent" aria-label={tr("Recent chats")}>{tr(recentChats(sessions, activeSession).map((session, index) => <RecentChatLink key={session.id} session={session} slot={index + 1} active={activeSession === session.id && location.route === 'chat'}/>))}</div> : null)}
+        {tr(collapsed ? <div className="nav-recent" aria-label={tr("Recent chats")}>{tr(recentChats(sessions, activeSession).map((session, index) => <RecentChatLink key={session.id} session={session} slot={index + 1} active={activeSession === session.id && location.route === 'chat'} unread={isUnread(session, activeSession)} busy={working.has(session.id)} now={now}/>))}</div> : null)}
         {!collapsed ? <div className="ws">
           <div className="ws__head">{tr(searchOpen ? <div className="nav-search"><Icon name="search" size={16}/><input ref={searchInput} className="st-input st-input--bare" type="search" placeholder={tr("Search chats…")} aria-label={tr("Search chats")} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => {
                     if (e.key === 'Escape') {
@@ -195,7 +207,7 @@ export function Sidebar({ containerRef }: {
               <div className={cx('ws__row', activeWorkspace === w.id && 'is-active', !!w.color && 'has-color')} style={w.color ? { '--ws-color': w.color } as CSSProperties : undefined}><button className="ws__name" aria-expanded={expanded} onClick={() => { setActiveWorkspace(w.id); setFolders(f => ({ ...f, [w.id]: !expanded })); }}><Icon name="chevron" size={14} className={cx('ws__chev', expanded && 'is-open')}/><Icon name="folder" size={17}/><span>{w.name}</span>{tr(w.archived ? <span className="ws__archived xs">{tr('Archived')}</span> : null)}</button><button type="button" className="st-btn st-btn--icon ws__more" aria-haspopup="menu" aria-expanded={wsMenuId === w.id} aria-label={tr("Actions for {0}", [w.name])} title={tr("Actions for {0}", [w.name])} onClick={e => { wsMenuTrigger.current = e.currentTarget; setWsMenuId(w.id); }}><Icon name="ellipsis" size={16}/></button></div>
               {tr(expanded ? <div className="navsessions">
                 {tr(shown.map(s => <div key={s.id}>
-                  <div className="ws__session row"><a className="navsession" href={href('chat', s.id)} data-working={working.has(s.id) || undefined} aria-current={activeSession === s.id && location.route === 'chat' ? 'page' : undefined} onClick={() => selectSession(s.id)} onContextMenu={e => { e.preventDefault(); openMenu(s.id, e.currentTarget); }} title={sessionTitle(s)}>{tr(working.has(s.id) ? <span className="navsession__working" role="img" aria-label={tr("Working")} title={tr("Working")}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle className="navsession__track" cx="8" cy="8" r="6"/><circle className="navsession__arc" cx="8" cy="8" r="6" pathLength="100"/></svg></span> : null)}<span className="navsession__title">{sessionTitle(s)}</span>{tr(s.pinned ? <span aria-label={tr("Pinned")}><Icon name="pin" size={12}/></span> : <span className="navsession__time">{relTimeShort(s.updatedAt)}</span>)}{tr(!working.has(s.id) && isUnread(s, activeSession) ? <span className="navsession__unread" aria-label={tr("Unread")}/> : null)}{tr(s.archived ? <span className="xs muted">{tr("Archived")}</span> : null)}</a><button className="st-btn st-btn--icon session-overflow" aria-label={tr("Actions for {0}", [sessionTitle(s)])} onClick={e => openMenu(s.id, e.currentTarget)}><Icon name="ellipsis" size={16}/></button></div>
+                  <div className="ws__session row"><a className="navsession" href={href('chat', s.id)} data-working={working.has(s.id) || undefined} aria-current={activeSession === s.id && location.route === 'chat' ? 'page' : undefined} onClick={() => selectSession(s.id)} onContextMenu={e => { e.preventDefault(); openMenu(s.id, e.currentTarget); }} title={sessionTitle(s)}>{tr(working.has(s.id) ? <span className="navsession__working" role="img" aria-label={tr("Working")} title={tr("Working")}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle className="navsession__track" cx="8" cy="8" r="6"/><circle className="navsession__arc" cx="8" cy="8" r="6" pathLength="100"/></svg></span> : null)}<span className="navsession__title">{sessionTitle(s)}</span>{tr(s.pinned ? <span aria-label={tr("Pinned")}><Icon name="pin" size={12}/></span> : <span className="navsession__time">{relTimeShort(s.updatedAt)}</span>)}{tr(!working.has(s.id) && isUnread(s, activeSession) ? <span className="navsession__unread" aria-label={tr("Unread")}/> : null)}{tr(s.archived ? <span className="xs muted">{tr("Archived")}</span> : null)}</a><button className="st-btn st-btn--icon session-overflow" aria-haspopup="menu" aria-expanded={menuId === s.id} aria-label={tr("Actions for {0}", [sessionTitle(s)])} onClick={e => openMenu(s.id, e.currentTarget)}><Icon name="ellipsis" size={16}/></button></div>
                 </div>))}
                 {tr(!shown.length ? <p className="small muted ws__empty">{tr(q ? 'No matching chats' : 'No chats yet')}</p> : null)}
                 {tr(!q && rows.length > shown.length ? <button className="ws-view small" onClick={() => { setNavOpen(false); setRecentOpen(true); }}>{tr("View all chats")}</button> : null)}
@@ -211,7 +223,6 @@ export function Sidebar({ containerRef }: {
       <div className="nav__foot">
         <button className="enginechip" data-state={status === 'Ready' ? 'ready' : ['Reading prompt', 'Thinking', 'Generating', 'Loading'].includes(status) ? 'busy' : 'off'} onClick={() => go('models')} title={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])} aria-label={tr("{0} \u00B7 {1}", [modelName, modelQuant])}><span className="enginechip__family"><Icon name={modelFamilyIcon(current?.family)} size={20}/><span className="enginechip__dot"/></span><span className="enginechip__text nav__rail-hide"><span className="enginechip__title">{modelName}</span><span className="enginechip__sub">{workingLine ?? modelQuant}</span></span></button>
         <div className="nav__extra">
-          <NavLink route="skills" label={tr("Skills")} icon="skills" current={location.route}/>
           <NavLink route="monitor" label={tr("Monitor")} icon="activity" current={location.route}/>
           <NavLink route="models" label={tr("Models")} icon="models" current={location.route === 'tuning' ? 'models' : location.route}/>
           <button type="button" className="navitem nav-workbench" title={tr("Workbench")} aria-label={tr("Workbench")} onClick={() => window.dispatchEvent(new Event('nostroma:toggle-workbench'))}><Icon name="layers"/><span className="navitem__text">{tr("Workbench")}</span></button>
@@ -272,6 +283,7 @@ export function Sidebar({ containerRef }: {
       <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { void updateWorkspace(wsMenu.id, { archived: !wsMenu.archived }); setWsMenuId(null); }}><Icon name="folder"/><span className="menu-hint"><strong>{tr(wsMenu.archived ? 'Unarchive' : 'Archive')}</strong><small>{tr(wsMenu.archived ? 'Brings it back to the sidebar' : 'Hides it and its chats from the sidebar')}</small></span></button>
       <p className="menu__label xs muted">{tr("Colour")}</p>
       <div className="menu__swatches" role="group" aria-label={tr("Colour")}>{WS_COLORS.map(colour => <button key={colour.value} type="button" className="menu__swatch" style={{ background: colour.value }} aria-pressed={wsMenu.color === colour.value} aria-label={tr(colour.name)} title={tr(colour.name)} onClick={() => void updateWorkspace(wsMenu.id, { color: wsMenu.color === colour.value ? null : colour.value })}/>)}<button type="button" className="menu__swatch menu__swatch--none" aria-pressed={!wsMenu.color} aria-label={tr("No colour")} title={tr("No colour")} onClick={() => void updateWorkspace(wsMenu.id, { color: null })}><Icon name="x" size={10}/></button></div>
+      {tr(chatsOf(wsMenu).length ? <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { setNavOpen(false); setBulkIds([]); setBulkWs(wsMenu); setWsMenuId(null); }}><Icon name="trash"/><span className="menu-hint"><strong>{tr("Delete chats…")}</strong><small>{tr("Choose the chats to delete")}</small></span></button> : null)}
       {tr(wsMenu.id !== 'root' ? <button role="menuitem" className="menu__item menu__item--danger menu__item--hinted" onClick={() => { setNavOpen(false); setRemoveWorkspaceId(wsMenu.id); setWsMenuId(null); }}><Icon name="x"/><span className="menu-hint"><strong>{tr("Remove from sidebar")}</strong><small>{tr("The folder and its files stay on disk")}</small></span></button> : null)}
     </FloatingMenu> : null)}
     {tr(menuId && menuSession ? <FloatingMenu anchor={menuTrigger.current} width={292} title={tr("Actions for {0}", [sessionTitle(menuSession)])} onClose={closeMenu}>
@@ -302,6 +314,12 @@ export function Sidebar({ containerRef }: {
                     deleteSession(deleteId);
                 setDeleteId(null);
             }}>{tr("Delete chat")}</Btn></>}><p>{tr("This chat will be permanently deleted.")}</p></Dialog>
+    <Dialog open={!!bulkWs} compact title={tr("Delete these chats?")} onClose={closeBulk} actions={<><Btn onClick={closeBulk}>{tr("Cancel")}</Btn><Btn variant="danger" disabled={!bulkIds.length} onClick={() => {
+                deleteSessions(bulkIds);
+                closeBulk();
+            }}>{tr(bulkIds.length === 1 ? "Delete {0} chat" : "Delete {0} chats", [bulkIds.length])}</Btn></>}><p>{tr("The chats are removed for good. Files in the project stay on your computer.")}</p>
+        {tr(bulkChats.length ? <label className="row small bulk-chats__all"><input type="checkbox" checked={bulkIds.length === bulkChats.length} onChange={e => setBulkIds(e.target.checked ? bulkChats.map(s => s.id) : [])}/>{tr("Select all")}</label> : null)}
+        {tr(bulkChats.length ? <div className="bulk-chats">{bulkChats.map(s => <label className="row small" key={s.id}><input type="checkbox" checked={bulkIds.includes(s.id)} onChange={e => setBulkIds(ids => e.target.checked ? [...ids, s.id] : ids.filter(id => id !== s.id))}/><span className="bulk-chats__title">{sessionTitle(s)}</span><span className="xs muted">{relTimeShort(s.updatedAt)}</span></label>)}</div> : <p className="small muted">{tr("No chats yet")}</p>)}</Dialog>
     <Dialog open={!!removeWorkspaceId} title={tr("Remove workspace from sidebar?")} onClose={() => setRemoveWorkspaceId(null)} actions={<><Btn onClick={() => setRemoveWorkspaceId(null)}>{tr("Keep workspace")}</Btn><Btn onClick={() => {
                 if (removeWorkspaceId)
                     void removeWorkspace(removeWorkspaceId).then(() => setRemoveWorkspaceId(null));
@@ -332,11 +350,18 @@ function archiveChatWithUndo(session: Pick<Session, 'id' | 'title' | 'messages' 
     const id = pushToast('info', tr('Chat archived'), sessionTitle(session), { label: tr('Undo'), run: () => { toggleArchive(session.id); dismissToast(id); } }, 9000);
 }
 
-function RecentChatLink({ session, active, slot }: {
+function RecentChatLink({ session, active, slot, unread, busy, now }: {
     session: Session;
     active: boolean;
     slot: number;
+    unread: boolean;
+    /* The clock the tile's tooltip reads when the chat is answering: when the turn was born, it says how long it has run. */
+    now: number;
+    /* A turn running in this chat. The expanded list hides its unread dot behind a working ring, so the tile does the
+       same: the answer arriving is the news, and the dot comes back when the turn ends. */
+    busy: boolean;
 }) {
+    const marked = unread && !busy;
     const binding = bindingFor('chat:slot:' + slot, { key: String(slot), mod: true, shift: false, alt: false });
     const keys = bindingKeys(binding, MOD);
     const anchor = useRef<HTMLAnchorElement>(null);
@@ -361,14 +386,18 @@ function RecentChatLink({ session, active, slot }: {
         return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
     }, [open]);
     return <>
-    <a ref={anchor} className="navitem nav-recent__chat" href={href('chat', session.id)} aria-label={sessionTitle(session)} aria-current={active ? 'page' : undefined} aria-describedby={open ? id : undefined} onClick={() => { setOpen(false); selectSession(session.id); }} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={event => {
+    {/* The slot carries the Stop of a chat that is answering: the tile is a link, and a button cannot go inside a link. */}
+    <div className="nav-recent__slot">
+    <a ref={anchor} className="navitem nav-recent__chat" href={href('chat', session.id)} aria-label={busy ? tr('{0} (working)', [sessionTitle(session)]) : marked ? tr('{0} (unread)', [sessionTitle(session)]) : sessionTitle(session)} aria-current={active ? 'page' : undefined} aria-describedby={open ? id : undefined} onClick={() => { setOpen(false); selectSession(session.id); }} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={event => {
             if (event.key === 'Escape' && open) {
                 event.preventDefault();
                 event.stopPropagation();
                 setOpen(false);
             }
-        }}><Icon name="chat"/><span className="nav-chat-number" aria-hidden="true">{tr(slot)}</span></a>
-    {open ? createPortal(<div ref={tooltip} id={id} role="tooltip" className="nav-chat-tooltip" style={position}><strong>{sessionTitle(session)}</strong><span>{session.messages.length ? recentChatDescription(session) : tr(recentChatDescription(session))}</span>{tr(binding ? <kbd className="nav-chat-shortcut">{tr(keys.join(" "))}</kbd> : null)}</div>, document.body) : null}
+        }}><Icon name="chat"/>{tr(busy ? <span className="navsession__working nav-chat-working" aria-hidden="true"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle className="navsession__track" cx="8" cy="8" r="6"/><circle className="navsession__arc" cx="8" cy="8" r="6" pathLength="100"/></svg></span> : marked ? <span className="nav-chat-unread" aria-hidden="true"/> : null)}<span className="nav-chat-number" aria-hidden="true">{tr(slot)}</span></a>
+    {tr(busy ? <button type="button" className="nav-chat-stop" aria-label={tr('Stop chat')} title={tr('Stop chat')} onClick={event => { event.preventDefault(); event.stopPropagation(); stopChat(session.id); setOpen(false); }}><Icon name="stop" size={10}/></button> : null)}
+    </div>
+    {open ? createPortal(<div ref={tooltip} id={id} role="tooltip" className="nav-chat-tooltip" style={position}><strong>{sessionTitle(session)}</strong><span>{session.messages.length ? recentChatDescription(session) : tr(recentChatDescription(session))}</span>{busy ? <span>{(() => { const since = turnStartedAt(session.id); return !since ? tr('Working') : <>{tr('Working')} · {sinceWords(now - since)}</>; })()}</span> : null}{tr(binding ? <kbd className="nav-chat-shortcut">{tr(keys.join(" "))}</kbd> : null)}</div>, document.body) : null}
   </>;
 }
 function NavLink({ route, label, icon, current, meta }: {
@@ -398,7 +427,28 @@ function NavExtra({ current }: {
     const [quitOpen, setQuitOpen] = useState(false);
     const appMode = useAppMode();
     return <><NavLink route="settings" label={tr("Settings")} icon="settings-cog" current={current}/>
-    <button type="button" className="navitem" onClick={() => { setNavOpen(false); window.dispatchEvent(new Event('nostroma:open-profiles')); }}><Icon name="experts"/><span className="navitem__text">{tr("Profiles")}</span></button>
+    <ProfileLink/>
     {appMode.canQuit ? <button type="button" className="navitem" onClick={() => { setNavOpen(false); setQuitOpen(true); }}><Icon name="x"/><span className="navitem__text">{tr("Quit Nostroma")}</span></button> : null}
     <QuitNostromaDialog open={quitOpen} onClose={() => setQuitOpen(false)}/></>;
+}
+
+/** The current profile's name, beside the way into its settings. */
+function ProfileLink() {
+    const [name, setName] = useState<string | null>(null);
+    useEffect(() => {
+        let live = true;
+        const read = () => {
+            profileState().then(state => {
+                if (!live)
+                    return;
+                setName(state.profiles.find(profile => profile.id === state.running)?.name ?? state.name);
+            }, () => { /* Older hosts have no profile endpoint: the row stays out of the way. */ });
+        };
+        read();
+        window.addEventListener(PROFILE_CHANGED, read);
+        return () => { live = false; window.removeEventListener(PROFILE_CHANGED, read); };
+    }, []);
+    if (!name)
+        return null;
+    return <button type="button" className="navitem" title={tr("Profile settings for {0}", [name])} aria-label={tr("Profile settings for {0}", [name])} onClick={() => { setNavOpen(false); setSettingsSection('Profiles'); go('settings'); }}><Icon name="user"/><span className="navitem__text">{name}</span><Icon name="pencil" size={14} className="navitem__meta"/></button>;
 }

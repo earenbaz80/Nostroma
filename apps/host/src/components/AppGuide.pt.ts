@@ -1,0 +1,503 @@
+/**
+ * The App guide in Portuguese. It lives beside the guide because most long rows
+ * are not interface strings: the English catalogue has no id for them. The keys
+ * match the English section ids and item names.
+ */
+import type { GuideTranslation } from './AppGuide.types';
+
+export const GUIDE_PT: GuideTranslation = {
+  around: {
+    title: 'Como se orientar',
+    intro: 'A estrutura que todas as telas compartilham.',
+    items: {
+      Sidebar: {
+        name: 'Barra lateral',
+        text: 'A coluna à esquerda lista seus espaços de trabalho, os chats deles, a árvore de tarefas e os destinos fixos no rodapé. O controle no topo a recolhe em uma barra de ícones; as mesmas linhas continuam ali, na mesma ordem, com os nomes em uma dica.',
+      },
+      'New chat': {
+        name: 'Novo chat',
+        text: 'Inicia uma conversa vazia no espaço de trabalho atual. Ela aparece na lista desse espaço assim que tem uma mensagem, e o título vem do que você pediu.',
+      },
+      'Search chats': {
+        name: 'Buscar chats',
+        text: 'A lupa ao lado de Espaços de trabalho abre um campo que filtra a lista de chats por título enquanto você digita. O × fecha o campo e traz a lista de volta; Escape faz o mesmo.',
+      },
+      'Workspace name': {
+        name: 'Nome do espaço de trabalho',
+        text: 'Clique em um espaço de trabalho para recolher ou expandir os chats. O ⋯ ao lado renomeia o espaço, inicia um chat ali, abre as configurações do projeto, compartilha os chats como Markdown, conecta um remoto Git, arquiva, define uma cor ou o remove da barra lateral. Remover nunca apaga a pasta nem os arquivos.',
+      },
+      'Chat rows': {
+        name: 'Linhas de chat',
+        text: 'Clique em uma linha para abrir a conversa. Clique com o botão direito nela, ou use o ⋯, para renomear, fixar, arquivar ou excluir o chat. Uma linha em foco também responde à tecla Delete com a mesma confirmação. Chats arquivados continuam localizáveis com Mostrar chats arquivados e podem ser desarquivados no mesmo menu.',
+      },
+      'Task tree': {
+        name: 'Árvore de tarefas',
+        text: 'Em Espaços de trabalho, o Quadro de tarefas e cada tarefa agendada. O lápis abre uma tarefa para edição, a lixeira a exclui, e um relógio ao lado do nome indica que a tarefa está desligada. Um ponto indica que ela precisa de atenção.',
+      },
+      'Fixed destinations': {
+        name: 'Destinos fixos',
+        text: 'Monitor, Modelos, Workbench, Configurações, o perfil atual e Sair ficam no rodapé da barra lateral e não se movem enquanto os chats acima rolam. Cada um abre sua tela ou, no caso do Workbench, o painel à direita. Habilidades, Perfis e este guia são painéis dentro de Configurações.',
+      },
+      'Model chip': {
+        name: 'Indicador do modelo',
+        text: 'A última linha mostra o modelo carregado, sua quantização e o estado do motor. Clique para abrir Modelos, onde os modelos são baixados, carregados e descarregados.',
+      },
+      'Command palette': {
+        name: 'Paleta de comandos',
+        text: 'Ctrl+K (Cmd+K no Mac) abre um campo sobre seus chats, telas e ações. Comece uma linha com > para buscar apenas comandos, ou com @ para buscar arquivos no espaço de trabalho. Enter executa a linha destacada.',
+      },
+      'Focus mode': {
+        name: 'Modo de foco',
+        text: 'Ctrl+Shift+F (Cmd+Shift+F) oculta a barra lateral, as barras e as leituras para deixar só a conversa e a caixa de mensagem. Escape, ou o botão no canto, traz o resto de volta.',
+      },
+      'Keyboard shortcuts': {
+        name: 'Atalhos de teclado',
+        text: 'Ctrl+/ (Cmd+/) lista todos os atalhos. A mesma lista pode ser editada em Configurações, em Atalhos de teclado, para mudar uma combinação que conflite com outro aplicativo.',
+      },
+      'Tour with Nono': {
+        name: 'Tour com Nono',
+        text: 'Reproduz o tour da primeira vez. Nono mostra cada área do aplicativo, e você pode pular a qualquer momento. Também abre em Configurações → Guia do aplicativo.',
+      },
+    },
+  },
+  chat: {
+    title: 'Chat',
+    intro: 'A conversa, a caixa em que você escreve e o que a resposta pode trazer.',
+    items: {
+      'Message box': {
+        name: 'Caixa de mensagem',
+        text: 'Digite sua mensagem; Enter a envia e Shift+Enter começa uma nova linha. O que Enter faz enquanto uma resposta ainda está sendo escrita é escolhido em Configurações, em Enquanto uma resposta é escrita.',
+      },
+      '+ (Add or open)': {
+        name: '+ (Adicionar ou abrir)',
+        text: 'Um menu para tudo o que você pode colocar ao lado de uma mensagem: arquivos ou fotos, uma pasta como projeto para trabalhar, um arquivo para abrir na visualização e a lista de comandos de barra. Os anexos aparecem como chips acima da caixa e são enviados com sua próxima mensagem; o × de um chip o remove.',
+      },
+      Microphone: {
+        name: 'Microfone',
+        text: 'Dita na caixa de mensagem (Ctrl+Shift+D). Para quando você para de falar ou quando o pressiona de novo; o texto fica onde estava o cursor.',
+      },
+      Mode: {
+        name: 'Modo',
+        text: 'Criar executa as ferramentas de que o assistente precisa. Planejar pede primeiro um plano escrito, que você aprova antes de qualquer execução. Ignorar permissões executa ferramentas conectadas sem perguntar a cada passo — use quando confiar na tarefa e quiser que ela termine sem supervisão.',
+      },
+      Skills: {
+        name: 'Habilidades',
+        text: 'Quais habilidades estão ativadas para uso automático. O número ao lado do nome é quantas estão ativas; ao abrir, lista cada uma com seu próprio interruptor, para desligar uma habilidade por um período sem sair do chat.',
+      },
+      'Reasoning effort': {
+        name: 'Esforço de raciocínio',
+        text: 'Quanto tempo o modelo pode pensar antes de responder, e o orçamento desse raciocínio. Desligado responde na hora; esforços maiores servem para código difícil e planos longos. Com um modelo de API, usa-se o padrão do provedor.',
+      },
+      'Model picker': {
+        name: 'Seletor de modelo',
+        text: 'Mostra quem vai responder: um modelo local (Local) ou um modelo de API. Ao abrir, lista os modelos que podem responder agora e um caminho para Modelos para os demais. Trocar no meio do chat muda quem responde à próxima mensagem; as respostas anteriores ficam como estavam.',
+      },
+      'Model summary': {
+        name: 'Resumo do modelo',
+        text: 'A caixa no topo de um chat vazio informa o modelo carregado, sua versão, seu estado, o motor que o serve, as placas de vídeo usadas e a janela de contexto. Sem nada carregado, ela oferece Escolha um modelo, que abre a página Modelos; o seletor de modelo na caixa de mensagem troca o modelo carregado.',
+      },
+      'Send and Stop': {
+        name: 'Enviar e Parar',
+        text: 'Enviar mostra só o ícone; o nome fica em uma dica. Ele envia a mensagem e os anexos. Enquanto uma resposta é escrita, o mesmo botão é Parar: encerra a resposta onde está e mantém o que já chegou. Em uma janela estreita, Parar também mostra só o ícone.',
+      },
+      'Slash commands': {
+        name: 'Comandos de barra',
+        text: 'Digitar / na caixa de mensagem abre os comandos que o aplicativo entende, como /compact para resumir uma conversa antiga e /time-skip para testar uma mudança em uma cópia. A lista filtra enquanto você digita; Enter executa o destacado.',
+      },
+      'Message actions': {
+        name: 'Ações da mensagem',
+        text: 'Passe o mouse sobre uma mensagem para ver as ações. Copiar leva o texto inteiro. Perguntar de novo reexecuta a última resposta, substituindo-a. Continuar pede outro turno a partir da resposta mais recente. Citar leva uma mensagem para o próximo prompt. Ramificar daqui copia a conversa até esse ponto para um novo chat, deixando o original intacto. Na sua própria mensagem, Editar e perguntar de novo devolve o texto à caixa e o reenvia.',
+      },
+      'Tool cards': {
+        name: 'Cartões de ferramenta',
+        text: 'Cada chamada que o assistente faz aparece no histórico com o que executou e o que voltou. No modo Manual, uma chamada que muda algo espera por Aprovar ou Recusar; o cartão então mostra o resultado no mesmo lugar, para a conversa ser lida em ordem.',
+      },
+      'Plan cards': {
+        name: 'Cartões de plano',
+        text: 'Uma resposta que propôs um plano o mostra como um cartão: as etapas, o que cada uma toca e um botão para começar. Começar um plano entrega as etapas à mesma conversa, uma após a outra.',
+      },
+      'Chat tabs': {
+        name: 'Abas de chat',
+        text: 'Os chats que você abre ficam como abas no topo. O ⋯ lista todas as abas abertas, e o × de uma aba fecha a aba, não o chat: a conversa continua na barra lateral.',
+      },
+      'Workbench toggle': {
+        name: 'Alternador do Workbench',
+        text: 'Abre o painel à direita. O selo nele conta os erros que a página no painel encontrou, para uma visualização quebrada ficar visível sem você precisar observá-la.',
+      },
+      'Theme switch': {
+        name: 'Alternador de tema',
+        text: 'Alterna entre claro e escuro para a janela inteira. O conjunto completo de temas, incluindo Matrix, Solarized e E-ink, está em Configurações, em Aparência.',
+      },
+      'Chat options': {
+        name: 'Opções do chat',
+        text: 'O ⋯ à direita da barra abre Configurações de resposta, a mesma gaveta de amostragem da temperatura do modelo e afins, e Baixar registro da sessão, que salva a conversa inteira como arquivo de texto.',
+      },
+      'Learn a skill': {
+        name: 'Aprender uma habilidade',
+        text: 'Transforme esta conversa em uma habilidade salva',
+      },
+      'Restore files': {
+        name: 'Restaurar arquivos',
+        text: 'Recoloque um arquivo que o assistente alterou',
+      },
+      'Not copied for undo': {
+        name: 'Não copiado para desfazer',
+        text: 'Uma cópia para desfazer pode usar até 64 MB. Um único arquivo acima de 8 MB é listado na cópia para desfazer, mas não é copiado, então esse arquivo não pode ser desfeito.',
+      },
+      'Some files were not saved.': {
+        name: 'Alguns arquivos não foram salvos.',
+        text: 'Um ponto de restauração pode listar um arquivo que não salvou. A caixa de diálogo nomeia os arquivos que não podem ser recolocados; os outros arquivos ainda voltam. O ponto fica marcado como incompleto.',
+      },
+      'Jump to latest': {
+        name: 'Ir para a mais recente',
+        text: 'Quando você rola para cima em uma resposta longa, um botão pequeno aparece na parte de baixo; ele volta à mensagem mais recente. Também avisa quando uma resposta terminou enquanto você lia mais acima.',
+      },
+      'Readings under the box': {
+        name: 'Leituras sob a caixa',
+        text: 'Um chip, aberto para o detalhe: quão cheia está a janela de contexto, o que este chat usou de entrada e saída, e onde o tempo foi gasto — raciocínio, escrita e ferramentas. Quando a janela está quase cheia, ele oferece Compactar conversa. Aparece depois da primeira resposta, quando há algo para medir.',
+      },
+      Subagents: {
+        name: 'Subagentes',
+        text: 'O botão ao lado das leituras lista os ajudantes que esta conversa iniciou e o estado de cada um. Ao abrir, mostra uma linha por ajudante; um que falhou abre os detalhes registrados pelo host.',
+      },
+      'General audit': {
+        name: 'Auditoria geral',
+        text: 'Verifica o estado do próprio aplicativo — modelos, armazenamento, chats, o motor — e lista o que precisa de atenção com um link para o lugar que corrige. É uma verificação somente de leitura: nada muda ao executá-la.',
+      },
+      Vitals: {
+        name: 'Sinais vitais',
+        text: 'Três porcentagens para este computador — carga do processador, uso da placa de vídeo e RAM do sistema. Enquanto um modelo roda, elas vêm do motor; quando nenhum está carregado, os números de processador e memória vêm da amostra do host, e o da placa vem do driver quando ele responde. Uma leitura que o driver não fornece mostra um traço, não zero. O cursor recolhe a linha em uma palavra.',
+      },
+    },
+  },
+  workbench: {
+    title: 'Workbench',
+    intro: 'O painel à direita, aberto pela barra lateral ou pelo alternador do chat.',
+    items: {
+      Live: {
+        name: 'Ao vivo',
+        text: 'A página ou site que a conversa está construindo, servida da pasta do projeto. Recarregar a redesenha, e Seguir projeto a mantém no arquivo que você está editando.',
+      },
+      Run: {
+        name: 'Executar',
+        text: 'A amostragem com que o modelo responde: temperatura, top-p e máximo de tokens de saída. Guardar escreve-os no motor e o pedido seguinte usa-os; Restaurar predefinições devolve os valores recomendados.',
+      },
+      'Project bar': {
+        name: 'Barra do projeto',
+        text: 'A linha acima da pré-visualização: recarrega a página, mostra ou oculta o código, exporta todo o projeto como ficheiro ZIP e publica o projeto no GitHub. Publicar cria o repositório e envia a pasta.',
+      },
+      'Preview size': {
+        name: 'Tamanho da pré-visualização',
+        text: 'Computador, tablet ou telefone. A página é composta com a largura desse dispositivo e reduzida para caber no painel, por isso vê-se inteira.',
+      },
+      Terminal: {
+        name: 'Terminal',
+        text: 'Um shell que começa na pasta do projeto. Os comandos rodam ali, no espaço de trabalho, não na pasta do aplicativo, então a saída de compilação e os logs ficam com o projeto.',
+      },
+      Browser: {
+        name: 'Navegador',
+        text: 'Um navegador dentro da janela: digite um endereço, avance e volte, e abra a página fora quando precisar de um navegador completo. Útil para conferir uma visualização local no endereço que o projeto imprime.',
+      },
+      Files: {
+        name: 'Arquivos',
+        text: 'O espaço de trabalho como uma árvore. Clique em um arquivo para visualizá-lo ao lado do chat, Atualizar arquivos para ler a pasta de novo, e Adicionar pasta ou Adicionar do GitHub para trazer outro projeto. A árvore também marca arquivos que o assistente alterou.',
+      },
+      'Resize and close': {
+        name: 'Redimensionar e fechar',
+        text: 'Arraste a borda esquerda do painel para alargá-lo; a largura é lembrada. O controle de fechar no topo o recolhe, e o mesmo alternador no chat o traz de volta.',
+      },
+    },
+  },
+  models: {
+    title: 'Modelos',
+    intro: 'O que pode responder, e como chega aqui.',
+    items: {
+      'Installed list': {
+        name: 'Lista instalada',
+        text: 'Uma linha por arquivo de modelo neste computador, com a família, a quantização e o tamanho. A linha recomendada é a que melhor se ajusta à memória desta máquina e fica marcada; o motivo está escrito na linha.',
+      },
+      Load: {
+        name: 'Carregar',
+        text: 'Lê o modelo na placa de vídeo e o torna o que responde. Carregar substitui o que estava carregado; o aplicativo pergunta antes quando o modelo é maior que a placa e vai transbordar para a memória do sistema.',
+      },
+      Unload: {
+        name: 'Descarregar',
+        text: 'Libera a placa sem apagar o arquivo. Faça isso quando outro programa precisar da memória; o modelo continua na lista e carrega de novo em segundos.',
+      },
+      'Too large': {
+        name: 'Grande demais',
+        text: 'Um modelo que não cabe nesta placa nem com a memória livre. A linha ainda oferece carregar para nada ficar escondido, mas pergunta antes e informa o custo, porque a resposta será lenta, não impossível.',
+      },
+      Downloads: {
+        name: 'Downloads',
+        text: 'Cada download informa o tamanho e aproximadamente quanto tempo vai levar nesta conexão. Um download pode ser pausado e retomado; o arquivo é verificado ao terminar, e um arquivo parcial não é oferecido como modelo.',
+      },
+      'API models': {
+        name: 'Modelos de API',
+        text: 'Provedores que você adicionou em Provedor de modelos aparecem aqui como modelos com uma marca de API. Eles respondem sem carregar nada na placa, e cobram a conta do provedor, não esta máquina.',
+      },
+      'Model folder': {
+        name: 'Pasta de modelos',
+        text: 'Onde ficam os arquivos de modelo. Pode ser movida em Configurações → Armazenamento; a lista segue a pasta, então um disco externo pode guardar os modelos e o aplicativo continua a vê-los.',
+      },
+    },
+  },
+  engine: {
+    title: 'Mecanismo e ajuste',
+    intro: 'O programa que executa o modelo, e as configurações com que ele inicia.',
+    items: {
+      'Native engine settings': {
+        name: 'Configurações do motor nativo',
+        text: 'Os parâmetros que o motor desta máquina entende, agrupados pelo que afetam (Respostas, GPU e memória, Serviço, Leitura de imagens, Ferramentas, Recuperação). Valores em branco usam os padrões do motor, e os que diferem do conjunto recomendado são contados no topo. Fica em Modelos, fora do Modo especialista: Ajustar modelo oferece um conjunto rápido, e este painel permite alterar os parâmetros você mesmo.',
+      },
+      'Parameters, JSON, MCP tools': {
+        name: 'Parâmetros, JSON, ferramentas MCP',
+        text: 'Três caminhos para as mesmas configurações: os campos rotulados, o JSON bruto para flags sem campo, e a lista de programas locais e servidores de ferramentas HTTP que o motor pode chamar. Os três editam uma única configuração, então uma mudança em um aparece nos outros.',
+      },
+      'Search parameters': {
+        name: 'Buscar parâmetros',
+        text: 'Filtra os campos rotulados por nome ou grupo. Restringe o que é mostrado, nunca o que é salvo.',
+      },
+      'Context size': {
+        name: 'Tamanho do contexto',
+        text: 'Quanto da conversa o modelo consegue manter de uma vez. Uma janela maior cabe em chats mais longos e usa mais memória; uma menor deixa memória para o próprio modelo. O chip de contexto do chat informa em relação a este número.',
+      },
+      'GPU layers': {
+        name: 'Camadas da GPU',
+        text: 'Quanto do modelo roda na placa de vídeo. Tudo nela é o mais rápido; menos camadas passam parte do trabalho para o processador e deixam tudo mais lento, o que é a forma de encaixar um modelo um pouco grande demais.',
+      },
+      'Saved settings': {
+        name: 'Configurações salvas',
+        text: 'Um conjunto nomeado de configurações do motor pode ser salvo e aplicado de novo, para uma configuração rápida para um tipo de trabalho e uma cuidadosa para outro não precisarem ser digitadas outra vez.',
+      },
+      'Restart engine': {
+        name: 'Reiniciar o motor',
+        text: 'Para e inicia o motor com as configurações como estão agora. Um modelo que estava carregado é carregado de novo depois; a conversa não é tocada.',
+      },
+      'Engine install and update': {
+        name: 'Instalar e atualizar o motor',
+        text: 'O motor é instalado para a placa de vídeo desta máquina, e atualizações são oferecidas quando existe uma compilação mais nova. Até um motor ser instalado, o aplicativo usa um motor simulado, identificado como tal onde é usado.',
+      },
+    },
+  },
+  skills: {
+    title: 'Habilidades',
+    intro: 'Instruções que o assistente aplica sozinho quando sua mensagem corresponde. Você as gerencia em Configurações → Habilidades.',
+    items: {
+      'The list': {
+        name: 'A lista',
+        text: 'Uma linha por habilidade com o nome, a descrição e o espaço de trabalho ao qual ela se limita. Uma habilidade que nunca rodou diz Não usada, o que é a forma mais rápida de notar uma cujos gatilhos são estreitos demais.',
+      },
+      'Search skills': {
+        name: 'Buscar habilidades',
+        text: 'Filtra a lista por nome e descrição enquanto você digita. É só um filtro: as habilidades não mudam com a busca.',
+      },
+      'Available in (All workspaces / one)': {
+        name: 'Disponível em (Todos os espaços de trabalho / um)',
+        text: 'Todos os espaços de trabalho deixa a habilidade valer em todos. Um espaço de trabalho a restringe àquele projeto, para uma regra sobre as convenções dele não seguir você para outro projeto.',
+      },
+      'New skill': {
+        name: 'Nova habilidade',
+        text: 'Escreve uma habilidade aqui: um nome, uma descrição, as palavras ou situações que devem acioná-la, e as instruções em si. As instruções são o que o modelo lê quando aplica, então são escritas como orientações, não como resumo.',
+      },
+      'About this skill (?)': {
+        name: 'Sobre esta habilidade (?)',
+        text: 'Explica o que a habilidade faz e quando roda, com as frases de gatilho. As instruções em si ficam no editor dela.',
+      },
+      'Add skill': {
+        name: 'Adicionar habilidade',
+        text: 'Traz uma habilidade de uma pasta ou arquivo deste computador, para habilidades escritas em outro lugar. Comunidade lista habilidades publicadas para o Nostroma e instala a que você escolher.',
+      },
+      'Editing and deleting': {
+        name: 'Editar e excluir',
+        text: 'Uma habilidade pode ser editada a qualquer momento; a mudança vale a partir da próxima mensagem. A lista segue a pasta de habilidades, então uma habilidade removida dessa pasta sai da lista; o aplicativo não guarda uma segunda cópia.',
+      },
+    },
+  },
+  tasks: {
+    title: 'Tarefas',
+    intro: 'Trabalho que roda em uma agenda, com ou sem você olhando.',
+    items: {
+      'Board and list': {
+        name: 'Quadro e lista',
+        text: 'O quadro agrupa as tarefas pelo que precisam de você; a lista mostra as mesmas tarefas na ordem da agenda. Os dois abrem o mesmo editor, então a visão é uma preferência, não um conjunto diferente de tarefas.',
+      },
+      'New task': {
+        name: 'Nova tarefa',
+        text: 'Uma tarefa é um prompt, a pasta em que trabalha e quando roda. Escrevê-la é como escrever uma mensagem: diga como é o resultado pronto, porque ninguém estará ali para responder a uma pergunta.',
+      },
+      Schedule: {
+        name: 'Agenda',
+        text: 'Com que frequência a tarefa roda — uma vez, a cada hora, diariamente ou em dias escolhidos. O resumo ao lado do campo diz a próxima execução em palavras simples, para um fuso errado ou um a cada minuto acidental aparecer antes de salvar.',
+      },
+      'Run now': {
+        name: 'Executar agora',
+        text: 'Roda a tarefa uma vez, imediatamente, sem mudar a agenda. Útil para testar uma tarefa nova antes de deixá-la rodar sozinha.',
+      },
+      'Enable, edit, delete': {
+        name: 'Ativar, editar, excluir',
+        text: 'Um relógio ao lado da tarefa significa que ela está desligada: continua na lista, mas não roda. O lápis abre para edição, e a lixeira exclui após uma confirmação. Uma tarefa em execução precisa ser parada antes de poder ser editada ou excluída.',
+      },
+      'Where results go': {
+        name: 'Para onde vão os resultados',
+        text: 'Cada execução guarda o próprio resultado: a resposta, os arquivos que mudou e qualquer erro. Abra o resultado pela tarefa, ou continue em um novo chat para o assistente manter o mesmo contexto.',
+      },
+    },
+  },
+  monitor: {
+    title: 'Monitor',
+    intro: 'O que a máquina está fazendo enquanto responde.',
+    items: {
+      Now: {
+        name: 'Agora',
+        text: 'A faixa superior diz o que o motor está fazendo agora: a fase, o modelo carregado e a placa em que roda, e os três números que mais se movem. A barra abaixo mostra quanto da resposta foi escrito. Quando nada roda, ela diz que espera uma solicitação.',
+      },
+      Speed: {
+        name: 'Velocidade',
+        text: 'Velocidade de geração e de entrada são os dois números grandes. O gráfico ao lado guarda o último minuto dos dois, e passar o mouse lê o valor naquele momento. Primeiro token, cache reutilizado e número de solicitações ficam sob o gráfico, com a origem dos números ao lado do título.',
+      },
+      'System health': {
+        name: 'Saúde do sistema',
+        text: 'Uso da placa de vídeo, memória, temperatura, energia, contexto e cache em um painel. Cada linha tem uma barra e uma marca para o limite da placa, para uma leitura perto do limite aparecer antes de virar problema. Um valor que a placa não informa mostra Indisponível, não zero. Detalhes abre os painéis de modelo, cache e MCP.',
+      },
+      'Recent requests': {
+        name: 'Solicitações recentes',
+        text: 'Cada solicitação é uma linha: hora, estado, tokens de saída e velocidade. Escolha uma linha para abri-la: tokens de prompt e saída, tokens reutilizados, a origem dos números e, quando falhou, o erro. Todas e Erros filtram a lista, e Mostrar todas acrescenta o resto.',
+      },
+      'This computer': {
+        name: 'Este computador',
+        text: 'A faixa sob as solicitações mostra uso do processador, RAM do sistema, leituras de disco e a energia usada desde que o aplicativo iniciou. Cada uma vem da mesma leitura que o painel de saúde usa.',
+      },
+      Cost: {
+        name: 'Custo',
+        text: 'Quando um preço de eletricidade é definido em Configurações, Detalhes em Modelo acrescenta quanto a placa de vídeo custou desde que o aplicativo iniciou. Deixe o preço vazio e o custo fica oculto.',
+      },
+      Screenshot: {
+        name: 'Captura de tela',
+        text: 'A câmera no canto superior direito salva a tela como imagem, com o modelo, a hora e as mesmas tabelas e números.',
+      },
+    },
+  },
+  settings: {
+    title: 'Configurações',
+    intro: 'Cada painel e o que seus campos decidem. A caixa de diálogo sem busca abre em Configurações, na barra lateral.',
+    items: {
+      'Appearance: Reset': {
+        name: 'Aparência: Redefinir',
+      },
+      GitHub: {
+        name: 'GitHub',
+      },
+      'Appearance → General: Language': {
+        name: 'Aparência → Geral: Idioma',
+        text: 'O idioma da interface e das palavras do próprio assistente. Vale na hora; um idioma cujo catálogo ainda não foi buscado mostra inglês até chegar.',
+      },
+      'Appearance → General: While an answer is being written': {
+        name: 'Aparência → Geral: Enquanto uma resposta é escrita',
+        text: 'O que Enter faz quando você envia enquanto uma resposta ainda está chegando. Esperar deixa seu texto na caixa; Enviar depois da resposta o coloca na fila; Interromper para a resposta e envia a sua agora.',
+      },
+      'Appearance → General: Sound when work finishes': {
+        name: 'Aparência → Geral: Som quando o trabalho termina',
+        text: 'Um som curto quando uma resposta longa ou uma tarefa termina, para um trabalho lento não precisar ser vigiado. Uma resposta rápida feita enquanto você olha a janela fica silenciosa; trabalhos longos e trabalhos concluídos em segundo plano tocam.',
+      },
+      'Appearance → General: Notify me when Nostroma needs an answer': {
+        name: 'Aparência → Geral: Avisar quando o Nostroma precisa de uma resposta',
+        text: 'Uma notificação da área de trabalho quando o assistente espera uma aprovação e o Nostroma está em segundo plano. É o que torna o modo Manual utilizável enquanto você trabalha em outro lugar.',
+      },
+      'Appearance → General: Minimise to tray': {
+        name: 'Aparência → Geral: Minimizar para a bandeja',
+        text: 'Fechar a janela mantém o Nostroma rodando, ao lado do relógio. Sair pelo menu da bandeja o encerra. A configuração vale na próxima vez que o aplicativo iniciar.',
+      },
+      'Appearance → General: App port': {
+        name: 'Aparência → Geral: Porta do aplicativo',
+        text: 'A porta que a janela e o endereço local usam. Deixe vazio para o aplicativo escolher uma livre (47831 quando estiver livre). Vale na próxima inicialização, e mudá-la não move seus dados.',
+      },
+      'Appearance → General: Electricity price': {
+        name: 'Aparência → Geral: Preço da eletricidade',
+        text: 'O preço de um quilowatt-hora, usado para mostrar quanto custou rodar uma resposta. Deixe vazio para ocultar o custo em todos os lugares.',
+      },
+      'Appearance → General: Keyboard shortcuts': {
+        name: 'Aparência → Geral: Atalhos de teclado',
+        text: 'Abre o editor de atalhos. Cada ação pode receber outra combinação, e um atalho que conflita com um existente é informado em vez de vencer silenciosamente.',
+      },
+      'Appearance → Reading & focus: Font, Reading size, Spacing': {
+        name: 'Aparência → Leitura e foco: Fonte, Tamanho de leitura, Espaçamento',
+        text: 'A fonte, o tamanho do texto da conversa e o espaço entre as linhas. Isso muda só a conversa; a interface mantém o próprio tamanho.',
+      },
+      'Appearance → Reading & focus: Interface size': {
+        name: 'Aparência → Leitura e foco: Tamanho da interface',
+        text: 'Escala todos os controles, menus e rótulos. Use em uma tela grande ou quando a janela estiver longe; o tamanho de leitura fica separado para aumentar um não aumentar tudo.',
+      },
+      'Appearance → Reading & focus: Appearance': {
+        name: 'Aparência → Leitura e foco: Aparência',
+        text: 'O tema. Sistema segue o computador; os temas nomeados (Claro, Escuro, Matrix, Solarized, Norton Commander, E-ink) valem só para o Nostroma.',
+      },
+      'Appearance → Reading & focus: Background': {
+        name: 'Aparência → Leitura e foco: Fundo',
+        text: 'O fundo atrás da conversa: o do aplicativo, uma imagem da pasta de papéis de parede, ou uma que você escolher. A imagem é copiada para a pasta do aplicativo, então mover o original não a quebra.',
+      },
+      'Appearance → Reading & focus: Motion, Transparency': {
+        name: 'Aparência → Leitura e foco: Movimento, Transparência',
+        text: 'Quanto a interface anima, e se as superfícies são sólidas ou deixam o fundo aparecer. Movimento reduzido também silencia as transições do compositor.',
+      },
+      'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono': {
+        name: 'Aparência → Leitura e foco: Leitura em foco, Mostrar Nono, Nono silencioso',
+        text: 'Leitura em foco é o que o modo de foco deixa na tela. Mostrar Nono oculta ou mostra o pequeno companheiro do assistente, e Nono silencioso impede que ele comente enquanto você trabalha.',
+      },
+      'Appearance → Reading & focus: Nono settings': {
+        name: 'Aparência → Leitura e foco: Configurações do Nono',
+        text: 'Abre uma caixa de diálogo com os interruptores Mostrar Nono e Nono silencioso, e todas as expressões que Nono pode fazer: ocioso, curioso, pensando, esperando, concluído, feliz, ops, e o halo quando tem algo a dizer.',
+      },
+      'Models provider': {
+        name: 'Provedor de modelos',
+        text: 'As conexões de modelo e suas chaves. Cada conexão adiciona os modelos ao seletor do chat, onde o modelo de um chat é escolhido. Uma chave é guardada neste computador e nunca é mostrada inteira de novo; substituí-la é colar sobre a máscara.',
+      },
+      Tools: {
+        name: 'Ferramentas',
+        text: 'Os programas locais e servidores HTTP que o assistente pode chamar como ferramentas, cada um ligado ou desligado. Uma ferramenta alcança apenas as pastas e endereços nomeados na própria configuração.',
+      },
+      'GitHub: OAuth App client ID': {
+        name: 'GitHub: client ID do OAuth App',
+        text: 'O client ID do OAuth App registrado para o Nostroma. Ative o Device Flow nesse aplicativo; o client secret não é usado e nunca é guardado. Cada perfil mantém o próprio login.',
+      },
+      Storage: {
+        name: 'Armazenamento',
+        text: 'Onde ficam modelos, chats e arquivos baixados, quanto espaço ocupam, e como movê-los para outra pasta ou disco. Mover copia primeiro e troca quando a cópia termina.',
+      },
+      Engine: {
+        name: 'Mecanismo',
+        text: 'O motor instalado, seu backend e a verificação de atualização. Instalar para outra placa de vídeo, ou reinstalar depois de uma mudança de driver, acontece aqui.',
+      },
+      Server: {
+        name: 'Servidor',
+        text: 'O endereço compatível com OpenAI e a chave que outros aplicativos usam, o túnel que o expõe além deste computador, e as solicitações atendidas. O endereço é copiado com um clique; a chave pode ser mostrada e substituída.',
+      },
+      About: {
+        name: 'Sobre',
+        text: 'As versões do aplicativo, do host e do motor, a verificação de atualização, e as notas sobre o que fica neste computador. As notas de privacidade dizem em palavras simples o que sai da máquina: nada, a menos que você use um modelo de API ou um túnel.',
+      },
+    },
+  },
+  profiles: {
+    title: 'Perfis',
+    intro: 'Mais de uma pessoa, ou mais de uma forma de trabalhar, em uma instalação. Você os gerencia em Configurações → Perfis; a barra lateral mostra quem está trabalhando agora.',
+    items: {
+      'What a profile holds': {
+        name: 'O que um perfil guarda',
+        text: 'Os próprios chats, espaços de trabalho, configurações e modelos, na própria pasta. O trabalho de um perfil não é visível de outro, o que o torna útil para um computador compartilhado ou para separar trabalho de projetos pessoais.',
+      },
+      Switching: {
+        name: 'Trocar de perfil',
+        text: 'Escolher outro perfil vale na próxima vez que o Nostroma iniciar: o aplicativo avisa quando você escolhe, porque as janelas abertas ainda pertencem ao perfil atual.',
+      },
+      Password: {
+        name: 'Senha',
+        text: 'Um perfil pode ser protegido por senha. O host solicita a senha antes de mostrar qualquer coisa, então o bloqueio não é uma tela que a página poderia pular. Esquecê-la significa que o perfil não pode ser aberto; não há recuperação.',
+      },
+      Delete: {
+        name: 'Excluir',
+        text: 'Remover um perfil remove a pasta com tudo dentro. A confirmação nomeia o perfil e o que vai embora, e só perfis criados aqui podem ser excluídos; o padrão não pode.',
+      },
+    },
+  },
+};

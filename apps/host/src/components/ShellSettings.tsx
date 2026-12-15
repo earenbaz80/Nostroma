@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { api } from '../lib/client';
 import { tr } from '../lib/i18n';
 import { askNotificationPermission, playDoneSound } from '../lib/attention';
-import { setApprovalNotify, setDoneSound, useStore } from '../lib/store';
+import { setApprovalNotify, setDoneSound, setRetroSounds, useStore } from '../lib/store';
+import { playRetroSound } from '../lib/retro-sound';
 import { Btn } from './ui';
 
 /** What the host says about the desktop shell (GET /api/shell): null in a browser or while it loads. */
@@ -34,8 +35,22 @@ export function useShellState(): [ShellState | null, (patch: { port?: number | n
 export function DoneSoundSetting() {
     const on = useStore(s => s.doneSound);
     return <span className="row">
-        <Btn size="sm" onClick={() => playDoneSound()}>{tr("Play sound")}</Btn>
+        <span data-no-retro-sound><Btn size="sm" onClick={() => playDoneSound()}>{tr("Play sound")}</Btn></span>
         <button className="st-toggle" role="switch" aria-checked={on} aria-label={tr("Sound when work finishes")} onClick={() => setDoneSound(!on)}/>
+    </span>;
+}
+
+/** Short game-like sounds for interface actions; off until switched on. */
+export function RetroSoundSetting() {
+    const on = useStore(s => s.retroSounds);
+    function toggle() {
+        if (on) playRetroSound('toggle');
+        setRetroSounds(!on);
+        if (!on) playRetroSound('toggle', true);
+    }
+    return <span className="row" data-no-retro-sound>
+        <Btn size="sm" onClick={() => playRetroSound('send', true)}>{tr("Play sound")}</Btn>
+        <button className="st-toggle" role="switch" aria-checked={on} aria-label={tr("Retro sounds")} onClick={toggle}/>
     </span>;
 }
 

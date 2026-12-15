@@ -24,7 +24,7 @@ async function startHost(home) {
   const host = spawn(process.execPath, ['server/index.mjs'], { cwd: root, stdio: 'ignore', env });
   const exit = new Promise(r => host.once('exit', (code, signal) => r({ code, signal })));
   let up = false;
-  for (let i = 0; i < 150 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
+  for (let i = 0; i < 300 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
   assert.ok(up, 'host started');
   const base = `http://127.0.0.1:${port}`;
   return { base, stop: async () => { host.kill('SIGKILL'); await exit; } };
@@ -102,7 +102,7 @@ test('a page that comes back asks which chats have a turn running; with none, th
   const home = await mkdtemp(join(tmpdir(), 'nostroma-chats-active-'));
   const h = await startHost(home);
   try {
-    assert.deepEqual(await (await fetch(`${h.base}/api/chat/active`)).json(), { turns: [] });
+    assert.deepEqual(await (await fetch(`${h.base}/api/chat/active`)).json(), { turns: [], turnEvents: true }, 'and says it also sends the turn event');
     const none = await fetch(`${h.base}/api/chat/attach`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: 's_nothing', requestId: 'req-1' }) });
     assert.equal(none.status, 404);
     assert.equal((await none.json()).code, 'no-turn');

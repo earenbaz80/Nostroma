@@ -1,7 +1,7 @@
 name: Checks
 
 # The fast checks (tools/check), one job per step so a failure names its step: the CPU CMake preset, the Python suites, the host's
-# typecheck / test / build, the pending audit (tools/audit_pending.py) and the audit's own self-test (--selftest).  No GPU, no model and no download of weights.  The config snapshot has its own workflow (snapshot.yml)
+# typecheck / audit / test / build / flows, the pending audit (tools/audit_pending.py) and the audit's own self-test (--selftest).  No GPU, no model and no download of weights.  The config snapshot has its own workflow (snapshot.yml)
 # and the backend compile checks theirs (backends.yml).  py-optional is not in the matrix on purpose: it needs torch and the DFlash2
 # lab files or libtqenc.so, which no runner has, so pytest collects no test there.  Run the same thing by hand:  python tools/check --only <step>
 
@@ -29,7 +29,6 @@ on:
       - packaging/**
       - docker/**
       - apps/host/**
-      - apps/desktop/**
       - metal/**
       - sycl/**
   pull_request:
@@ -54,7 +53,6 @@ on:
       - packaging/**
       - docker/**
       - apps/host/**
-      - apps/desktop/**
       - metal/**
       - sycl/**
   workflow_dispatch:
@@ -79,7 +77,7 @@ jobs:
           - { name: Python tests/, only: py-tests }
           - { name: Python serve/, only: py-serve }
           - { name: Python tools/, only: py-tools }
-          - { name: host typecheck + test + build + flows, only: "host-typecheck,host-test,host-build,host-flows" }
+          - { name: host typecheck + audit + test + build + flows, only: "host-typecheck,host-audit,host-test,host-build,host-flows" }
           - { name: pending audit, only: audit }
     steps:
       - uses: actions/checkout@v4
@@ -123,10 +121,12 @@ jobs:
       matrix:
         include:
           - { name: cpu CMake preset (MSVC), only: cmake-cpu }
-          - { name: Python tests/, only: py-tests }
+          # The whole Python suite took 37m05s on this runner. tools/check allows 50 minutes and this step 55, so a stall
+          # fails here before the job's 120 minutes and the log already names the test that stopped moving.
+          - { name: Python tests/, only: py-tests, timeout: 55 }
           - { name: Python serve/, only: py-serve }
           - { name: Python tools/, only: py-tools }
-          - { name: host typecheck + test + build + flows, only: "host-typecheck,host-test,host-build,host-flows" }
+          - { name: host typecheck + audit + test + build + flows, only: "host-typecheck,host-audit,host-test,host-build,host-flows" }
           - { name: pending audit, only: audit }
     steps:
       - uses: actions/checkout@v4
@@ -168,6 +168,7 @@ jobs:
         run: python tools/audit_pending.py --selftest
       # tools/check finds Visual Studio's compiler itself (vcvars64.bat); bash is Git for Windows' (the tester-README tests need it)
       - name: tools/check
+        timeout-minutes: ${{ matrix.timeout || 120 }}
         run: python tools/check --only "${{ matrix.only }}" --keep --scratch "$env:RUNNER_TEMP\check" --json "$env:RUNNER_TEMP\check\result.json"
       - name: Logs
         if: ${{ failure() }}
@@ -213,7 +214,7 @@ jobs:
       matrix:
         include:
           - { name: Python tools/, only: py-tools }
-          - { name: host typecheck + test + build + flows, only: "host-typecheck,host-test,host-build,host-flows" }
+          - { name: host typecheck + audit + test + build + flows, only: "host-typecheck,host-audit,host-test,host-build,host-flows" }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -241,4 +242,82 @@ jobs:
           path: |
             ${{ runner.temp }}/check/*.log
             ${{ runner.temp }}/check/result.json
+          retention-days: 7
+
+  web-probes:
+    # The probes that read the built app, not a dev server: the cascade CI checks
+    # is the one that ships. contrast also reads the Nono stage, a probe fixture
+    # that NOSTROMA_STAGE puts in dist for this job only. The Nono gallery drives
+    # the real app from its settings, so it runs on the same build: 26 s here
+    # against 34 s on a dev server, measured on this machine, and the dev server
+    # would have to be a second job. measure stays out: it reads /src and the dev
+    # pages, and its numbers are about fonts.
+    name: Web / contrast + luminance + Nono on the build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: apps/host/package-lock.json
+      - name: Packages
+        working-directory: apps/host
+        run: npm ci --no-audit --no-fund
+      - name: Chromium, pinned by the lockfile
+        working-directory: apps/host
+        run: |
+          version=$(node -p "require('./node_modules/playwright-core/package.json').version")
+          echo "playwright-core $version"
+          npx playwright-core install --with-deps chromium
+      - name: Build and serve
+        working-directory: apps/host
+        env:
+          NOSTROMA_STAGE: '1'
+          NOSTROMA_HOME: ${{ runner.temp }}/nostroma-home
+          NOSTROMA_PORT: '8791'
+        run: |
+          npm run build
+          node server/index.mjs --dist dist > "$RUNNER_TEMP/host.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/host.pid"
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8791/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "the host never answered on 8791"
+          tail -40 "$RUNNER_TEMP/host.log"
+          exit 1
+      - name: Past the first-run setup
+        run: |
+          curl -fsS -X POST -H 'content-type: application/json'             -d '{"step":1,"dismissed":true}'             http://127.0.0.1:8791/api/setup/step > /dev/null
+      - name: Contrast (WCAG AA, on the build)
+        working-directory: apps/host
+        env:
+          NOSTROMA_URL: http://127.0.0.1:8791
+        run: node scripts/contrast.mjs
+      - name: Luminance (dark surfaces, on the build)
+        working-directory: apps/host
+        env:
+          NOSTROMA_URL: http://127.0.0.1:8791
+        run: node scripts/luminance.mjs
+      # Every mood's shapes, the marks and the gestures, read where the cascade
+      # is the shipped one: the catalogue opens from settings, the way a reader
+      # reaches it. It needs the setup step already dismissed, as above.
+      - name: Nono's shapes and gestures (on the build)
+        working-directory: apps/host
+        env:
+          NOSTROMA_URL: http://127.0.0.1:8791
+        run: node scripts/nono-gallery.mjs
+      - name: Stop the host
+        if: always()
+        run: kill "$(cat "$RUNNER_TEMP/host.pid")" 2>/dev/null || true
+      - name: Logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-probes-logs
+          path: ${{ runner.temp }}/host.log
           retention-days: 7

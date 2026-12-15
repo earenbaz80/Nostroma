@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="web/tokens.css">
 <link rel="stylesheet" href="web/components.css">
 <link rel="stylesheet" href="web/app.css">
+<link rel="stylesheet" href="web/nostroma.css">
 <script>
   // the theme before the first paint: the saved choice, else the system's
   try {
@@ -19,7 +20,12 @@
 </head>
 <body>
 <header class="st-header">
-  <span class="st-header__brand">Nostroma</span>
+  <span class="st-header__brand" role="img" aria-label="Nostroma">
+    <svg class="st-header__mark" viewBox="4 6 40 36" aria-hidden="true" focusable="false">
+      <rect class="st-header__mark-ink" x="4" y="6" width="10" height="36"/>
+      <rect class="st-header__mark-ink" x="34" y="6" width="10" height="36"/>
+      <polygon class="st-header__mark-accent" points="14,6 22,6 34,42 26,42"/>
+    </svg><span class="st-header__word" aria-hidden="true">ostroma</span></span>
   <nav class="st-tabs" role="tablist" aria-label="Views" data-i18n-label="tab.views">
     <button class="st-tab" role="tab" id="tab-btn-chat" aria-controls="view-chat" aria-selected="true" data-tab="chat">
       <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-chat"/></svg><span data-i18n="tab.chat">Chat</span></button>
@@ -77,7 +83,7 @@
               <svg class="st-icon"><use href="web/sprite.svg#i-new-chat"/></svg></button>
             <button type="button" class="st-btn st-btn--icon" id="export-btn" title="Save this chat as Markdown" aria-label="Save this chat" data-i18n-title="composer.save" data-i18n-label="composer.saveLabel">
               <svg class="st-icon"><use href="web/sprite.svg#i-download"/></svg></button>
-            <button type="button" class="st-btn st-btn--secondary chat-settings-button" id="sampling-btn" title="Chat settings" aria-label="Chat settings" data-i18n-title="drawer.title" data-i18n-label="drawer.title">
+            <button type="button" class="st-btn st-btn--secondary chat-settings-button" id="sampling-btn" title="Chat settings" aria-label="Chat settings" aria-expanded="false" aria-controls="drawer" data-i18n-title="drawer.title" data-i18n-label="drawer.title">
               <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-settings"/></svg>
               <span class="chat-settings-label" data-i18n="drawer.title">Chat settings</span><span class="chat-settings-short" aria-hidden="true" data-i18n="drawer.short">Settings</span></button>
             <span class="spacer"></span>
@@ -235,7 +241,7 @@
 </main>
 
 <!-- ============================ Chat settings drawer ============================ -->
-<aside class="st-drawer" id="drawer" data-open="false" aria-label="Chat settings" data-i18n-label="drawer.title" aria-hidden="true">
+<aside class="st-drawer" id="drawer" role="dialog" aria-modal="true" data-open="false" aria-label="Chat settings" data-i18n-label="drawer.title" aria-hidden="true">
   <div class="st-drawer__head"><span class="card-title" data-i18n="drawer.title">Chat settings</span>
     <button class="st-btn st-btn--icon" id="drawer-close" aria-label="Close" data-i18n-label="close">
       <svg class="st-icon"><use href="web/sprite.svg#i-chevron"/></svg></button></div>

@@ -1,5 +1,6 @@
 // src/core/mtp.cpp - see include/nostroma/core/mtp.hpp.
 #include "nostroma/core/mtp.hpp"
+#include "nostroma/core/mtp_shape.hpp"
 #include "nostroma/env.hpp"
 #include "nostroma/core/pin_budget.hpp"
 #include "nostroma/kernels/qsa_prompt_attn.hpp"
@@ -335,6 +336,15 @@ bool MtpDrafter::load(const std::string& rt_dir, const ModelGeometry& g, Session
             if (!is) { err = "mtp: malformed dense.txt line: " + line; return false; }
             tensors_.push_back(t);
         }
+        // A runtime built for another model drafts noise: Qwen4-35B-A3B's MTP head is 2048 wide with its own
+        // hyper-connection head, while the shipped Qwen3.8 runtime is 2560 wide. Refuse it before it takes VRAM,
+        // instead of running a window that is almost never accepted (measured 0 of 69 drafts on Qwen4).
+        const int64_t q_rows = 2 * (int64_t) g.n_head * g.head_dim;
+        const MtpModelShape model_shape{(int64_t) g.n_embd, q_rows,
+                                        (int64_t) g.n_head_kv * g.head_dim, q_rows / 2,
+                                        (int64_t) g.n_ff, (int64_t) g.n_expert};
+        err = mtp_shape_mismatch(tensors_, model_shape);
+        if (!err.empty()) return false;
         std::vector<uint8_t> blob;
         if (!read_file(rt_dir + "/dense.bin", blob)) { err = "mtp: cannot read dense.bin"; return false; }
         const cudaError_t alloc = cudaMalloc((void**) &dense_, blob.size());

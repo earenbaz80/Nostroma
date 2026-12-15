@@ -12,10 +12,11 @@ import { askFor } from './ask.mjs';
 import { FIT_TEXT, fill } from './context-fit.mjs';
 import { isContextOverflow } from './context-budget.mjs';
 import { ToolDraft, cutCalls } from './reply-cut.mjs';
+import { PROPOSE_MEMORY, PROPOSE_SKILL, proposalFor } from './turn-review.mjs';
 
 const SHELL = new Set(['pwsh', 'bash', 'job_kill', 'job_output', 'job_list']);
-const WRITE = new Set(['write', 'edit']);
-const READ = new Set(['read', 'glob', 'grep', 'read_image', 'working_directory', 'todo_write', 'get_goal', 'list_agents', 'skill', 'present']);
+const WRITE = new Set(['write', 'edit', 'mcp__nostroma-agent__remember', 'mcp__nostroma-agent__forget', 'mcp__nostroma-agent__save_skill']);
+const READ = new Set(['read', 'glob', 'grep', 'read_image', 'working_directory', 'todo_write', 'get_goal', 'list_agents', 'skill', 'present', 'mcp__nostroma-agent__search_chats', PROPOSE_MEMORY, PROPOSE_SKILL]);
 
 /** Delegation tools have no card: the helper agents show as rows, and the tool's raw reply ("started subagent <id>") is not for the person. */
 export const NO_CARD = new Set(['subagent', 'subagent_fork', 'send_message', 'interrupt_agent', 'list_agents']);
@@ -63,6 +64,12 @@ const WORDS = {
   job_output: a => ['Reads what a background task printed.', a.job_id ?? a.id],
   job_kill: a => ['Stops a background task.', a.job_id ?? a.id],
   lsp: a => ['Looks up how the code fits together.', a.file_path],
+  'mcp__nostroma-agent__remember': a => ['Saves a note for later.', a.text],
+  'mcp__nostroma-agent__forget': a => ['Forgets a note.', a.text ?? a.id],
+  'mcp__nostroma-agent__search_chats': a => ['Searches your earlier chats.', a.query],
+  'mcp__nostroma-agent__save_skill': a => ['Saves a skill from this work.', a.name],
+  [PROPOSE_MEMORY]: a => ['Suggests a note for later.', a.text],
+  [PROPOSE_SKILL]: a => ['Suggests a skill from this work.', a.name],
 };
 
 /**
@@ -90,6 +97,12 @@ const VERBS = {
   job_list: ['Checking background tasks', 'Checked background tasks', "Couldn't check background tasks"],
   job_output: ['Reading a background task', 'Read a background task', "Couldn't read the background task"],
   job_kill: ['Stopping a background task', 'Stopped a background task', "Couldn't stop the background task"],
+  'mcp__nostroma-agent__remember': ['Remembering this for later', 'Remembered this for later', "Couldn't remember it"],
+  'mcp__nostroma-agent__forget': ['Forgetting a note', 'Forgot the note', "Couldn't forget the note"],
+  'mcp__nostroma-agent__search_chats': ['Searching your earlier chats', 'Searched your earlier chats', "Couldn't search your chats"],
+  'mcp__nostroma-agent__save_skill': ['Saving a skill', 'Saved a skill', "Couldn't save the skill"],
+  [PROPOSE_MEMORY]: ['Suggesting a note for later', 'Suggested a note for later', "Couldn't suggest the note"],
+  [PROPOSE_SKILL]: ['Suggesting a skill from this work', 'Suggested a skill from this work', "Couldn't suggest the skill"],
 };
 const GENERIC_VERBS = ['Using a tool', 'Used a tool', 'The tool failed'];
 /** The browser tool server's tools (Settings -> Tools): the card says what happened to the page, not the tool's internal name. */
@@ -137,7 +150,8 @@ export function presentTool({ callId, name, args, reason = null }) {
   const effect = reason ?? (words ? words[0] : scope === 'shell' ? (args.description ?? 'Runs a command in the workspace.')
     : scope === 'write' ? 'Changes a file in the workspace.'
       : scope === 'read' ? 'Reads from the workspace.' : 'Uses a connected tool.');
-  return { id: callId, name, args, preview: clip(preview, 600), effect: clip(effect, 400), scope, verb: toolVerb(name, 'running'), target: clip(verbsFor(name).known ? preview : name, 300), ask: askFor(name, args, typeof args.description === 'string' ? args.description : null) };
+  const proposal = proposalFor(name, args);
+  return { id: callId, name, args, preview: clip(preview, 600), effect: clip(effect, 400), scope, verb: toolVerb(name, 'running'), target: clip(verbsFor(name).known ? preview : name, 300), ask: askFor(name, args, typeof args.description === 'string' ? args.description : null), ...(proposal ? { proposal } : {}) };
 }
 
 /** A tool's failure in plain words, or null when there is nothing better than the original text. */
@@ -377,8 +391,10 @@ export class TurnProjector {
         this.#afterTool();
         const isError = d.message?.isError === true;
         const denied = this.denied.has(callId);
+        const structured = d.message?.structuredContent;
         const frame = this.#card(callId, {
           state: denied ? 'denied' : isError ? 'error' : 'done',
+          ...(structured && typeof structured === 'object' ? { data: structured } : {}),
           // A card the person (or the mode) refused keeps its plain sentence; the model's own error text ("the user rejected ...") is not for them.
           result: this.byPolicy.has(callId) ? NOT_IN_MODE : denied ? (entry.card.result ?? 'Denied. Nothing ran.') : isError ? withPlain(resultText(d.message)) : outcomeText(entry.card.name, resultText(d.message), entry.card.args),
           durationMs: Math.max(0, (e.time ?? 0) - entry.calledAt),

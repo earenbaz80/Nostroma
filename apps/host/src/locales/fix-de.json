@@ -260,5 +260,9 @@
  "fxof6": "Mehr in docs/OFFLINE.md im Nostroma-Quellcode.",
  "fxof7": "Kein Python auf diesem Computer? Dann lässt sich Schritt 1 nicht ausführen. Kopiere die Engine trotzdem: Nostroma prüft beim Start jede Datei des Engine-Pakets und lehnt ein geändertes oder unvollständiges Paket ab.",
  "fxof8": "\"{0}\" ist der Name, den diese Einstellung vor der Umbenennung hatte, also liest ihn jetzt nichts. Schreibe \"{1}\".",
- "fxof9": "\"{0}\" ist keine Einstellung, die Nostroma liest, also wird sie ignoriert. Schreibe \"{1}\": das Präfix NOSTROMA_ fügt das Programm hinzu."
+ "fxof9": "\"{0}\" ist keine Einstellung, die Nostroma liest, also wird sie ignoriert. Schreibe \"{1}\": das Präfix NOSTROMA_ fügt das Programm hinzu.",
+ "fx900": "App und Host",
+ "fx901": "App und Host haben beide die Version {0}.",
+ "fx902": "Die App ist {0} und der Host ist {1}: Beide sollten dieselbe Version haben.",
+ "fx903": "Dieser Host läuft nicht in der App, es gibt also keine App-Version zum Vergleichen."
 }

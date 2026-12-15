@@ -15,7 +15,7 @@ const HOST_DIR = resolve(import.meta.dirname, '..');
 const freePort = () => new Promise(r => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function start(t, { user, home }) {
+async function start(t, { user, home, dir }) {
   const port = await freePort();
   /* The scratch folders may sit inside the checkout; git is told not to look above
      them, so "this folder is not a repository yet" is what the test means by it. */
@@ -24,10 +24,16 @@ async function start(t, { user, home }) {
   const child = spawn(process.execPath, [join(HOST_DIR, 'server', 'index.mjs')], { cwd: HOST_DIR, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   let log = ''; child.stdout.on('data', d => { log += d; }); child.stderr.on('data', d => { log += d; });
   t.after(async () => {
-    if (child.exitCode !== null) return;
+    // A host killed by a signal has exitCode null and signalCode set: looking only at exitCode waits for an exit that
+    // already happened, and the hook hangs the whole file. Both mean it is gone.
+    if (child.exitCode !== null || child.signalCode !== null) return;
     if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }); else child.kill('SIGTERM');
     await new Promise(r => child.once('exit', r));
   });
+  // Registered after the kill, because hooks run in the order they were registered: the host has to be gone before its
+  // scratch folder is removed, and a file still locked on Windows must not throw here and leave that host holding the
+  // whole test file open.
+  t.after(() => removeScratch(dir));
   const base = `http://127.0.0.1:${port}`;
   await waitForHost({ probe: async () => (await fetch(`${base}/api/workspaces`)).ok, child, log: () => log, intervalMs: 200, what: `${base}/api/workspaces` });
   // The chats routes answer only the app's own pages, so they carry the client header every page sends.
@@ -37,9 +43,13 @@ async function start(t, { user, home }) {
 }
 
 const scratch = () => { const dir = mkdtempSync(join(tmpdir(), 'nostroma-ws-')); const user = join(dir, 'user'); const home = join(dir, 'home'); mkdirSync(user, { recursive: true }); mkdirSync(home, { recursive: true }); return { dir, user, home }; };
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => {
+  try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ }
+};
 
 test('item 6: with nothing chosen the first workspace is Documents\\Nostroma, never the app folder', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const { body } = await host.call('GET', '/api/workspaces');
   const first = body.workspaces[0];
@@ -51,7 +61,7 @@ test('item 6: with nothing chosen the first workspace is Documents\\Nostroma, ne
 });
 
 test('item 6: a saved first workspace that is the app folder moves to the default; its chats follow through an alias', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   mkdirSync(join(s.home, 'data'), { recursive: true });
   writeFileSync(join(s.home, 'data', 'workspaces.json'), JSON.stringify([{ id: 'root', name: 'host', path: HOST_DIR }, { id: 'ws_a', name: 'Mine', path: s.user }]));
   const host = await start(t, s);
@@ -63,7 +73,7 @@ test('item 6: a saved first workspace that is the app folder moves to the defaul
 });
 
 test('item 6: renaming changes the display name only', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const before = (await host.call('GET', '/api/workspaces')).body.workspaces[0];
   const done = await host.call('PATCH', '/api/workspaces/root', { name: '  My projects  ' });
@@ -75,7 +85,7 @@ test('item 6: renaming changes the display name only', async t => {
 });
 
 test('item 6: a workspace takes a colour and can be archived; anything else is refused', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const painted = await host.call('PATCH', '/api/workspaces/root', { color: '#4C7FE0', archived: true });
   assert.equal(painted.status, 200);
@@ -97,7 +107,7 @@ test('item 6: a workspace takes a colour and can be archived; anything else is r
 });
 
 test('item 16: a project names the mode and the tools its chats start with', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const saved = await host.call('PATCH', '/api/workspaces/root', { defaults: { mode: 'plan', useTools: true } });
   assert.equal(saved.status, 200);
@@ -117,7 +127,7 @@ test('item 16: a project names the mode and the tools its chats start with', asy
 });
 
 test('item 16: saved defaults drop a model whose connection is gone and tools next to an API model', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const draft = { kind: 'custom', provider: null, name: 'Test API', baseUrl: 'https://example.com/v1', protocol: 'openai-chat', apiKey: 'x', models: [{ id: 'test-model', name: 'Test Model' }] };
   const created = await host.call('POST', '/api/model-providers', draft);
@@ -135,7 +145,7 @@ test('item 16: saved defaults drop a model whose connection is gone and tools ne
 });
 
 test('item 16: defaults already saved with a model that no longer exists are cleaned when the host starts', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   mkdirSync(join(s.home, 'data'), { recursive: true });
   const stored = [{ id: 'root', name: 'Nostroma', path: join(s.user, 'Documents', 'Nostroma', 'Workspace'), defaults: { mode: 'plan', useTools: true, model: { connectionId: 'gone', modelId: 'm1' } } }];
   writeFileSync(join(s.home, 'data', 'workspaces.json'), JSON.stringify(stored));
@@ -144,48 +154,48 @@ test('item 16: defaults already saved with a model that no longer exists are cle
   assert.deepEqual(JSON.parse(readFileSync(join(s.home, 'data', 'workspaces.json'), 'utf8'))[0].defaults, { mode: 'plan' }, 'the file on disk is written back cleaned');
 });
 
-test('item 6: sharing writes the project chats into one file, and Git can be linked to the folder', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
-  const host = await start(t, s);
-  const workspacePath = (await host.call('GET', '/api/workspaces')).body.workspaces[0].path;
-  const now = new Date().toISOString();
-  const session = {
-    id: 's_share1', title: 'Share me', createdAt: now, updatedAt: now, workspace: workspacePath,
-    messages: [
-      { id: 'm1', role: 'user', content: 'Hola' },
-      { id: 'm2', role: 'assistant', content: 'Buenas' },
-    ],
-  };
-  assert.equal((await host.call('PUT', '/api/chats/s_share1', session)).status, 200, 'the chat is saved');
-  const shared = await host.call('POST', '/api/workspaces/root/share', {});
-  assert.equal(shared.status, 200);
-  assert.equal(shared.body.chats, 1, 'the project finds its own chat');
-  const text = readFileSync(shared.body.path, 'utf8');
-  assert.match(text, /## Share me/);
-  assert.match(text, /\*\*You\*\*/);
-  assert.match(text, /\*\*Nostroma\*\*/);
-  assert.match(text, /Hola/);
-
-  if (spawnSync('git', ['--version'], { windowsHide: true }).status !== 0) {
-    t.diagnostic('git is not installed here: the repository half of this test was not run');
-    return;
-  }
-  const before = (await host.call('GET', '/api/workspaces/root/git')).body;
-  assert.equal(before.repo, false, 'the folder starts outside git');
-  const linked = await host.call('POST', '/api/workspaces/root/git', { remote: 'octo/demo' });
-  assert.equal(linked.status, 200);
-  assert.equal(linked.body.remote, 'https://github.com/octo/demo.git');
-  const state = (await host.call('GET', '/api/workspaces/root/git')).body;
-  assert.equal(state.repo, true);
-  assert.equal(state.remote, 'https://github.com/octo/demo.git');
-  const moved = await host.call('POST', '/api/workspaces/root/git', { remote: 'https://gitlab.com/octo/other.git' });
-  assert.equal(moved.status, 200);
-  assert.equal((await host.call('GET', '/api/workspaces/root/git')).body.remote, 'https://gitlab.com/octo/other.git', 'a second address replaces the first');
+test('item 6: sharing writes the project chats into one file, and Git can be linked to the folder', async t => {
+  const s = scratch();
+  const host = await start(t, s);
+  const workspacePath = (await host.call('GET', '/api/workspaces')).body.workspaces[0].path;
+  const now = new Date().toISOString();
+  const session = {
+    id: 's_share1', title: 'Share me', createdAt: now, updatedAt: now, workspace: workspacePath,
+    messages: [
+      { id: 'm1', role: 'user', content: 'Hola' },
+      { id: 'm2', role: 'assistant', content: 'Buenas' },
+    ],
+  };
+  assert.equal((await host.call('PUT', '/api/chats/s_share1', session)).status, 200, 'the chat is saved');
+  const shared = await host.call('POST', '/api/workspaces/root/share', {});
+  assert.equal(shared.status, 200);
+  assert.equal(shared.body.chats, 1, 'the project finds its own chat');
+  const text = readFileSync(shared.body.path, 'utf8');
+  assert.match(text, /## Share me/);
+  assert.match(text, /\*\*You\*\*/);
+  assert.match(text, /\*\*Nostroma\*\*/);
+  assert.match(text, /Hola/);
+
+  if (spawnSync('git', ['--version'], { windowsHide: true }).status !== 0) {
+    t.diagnostic('git is not installed here: the repository half of this test was not run');
+    return;
+  }
+  const before = (await host.call('GET', '/api/workspaces/root/git')).body;
+  assert.equal(before.repo, false, 'the folder starts outside git');
+  const linked = await host.call('POST', '/api/workspaces/root/git', { remote: 'octo/demo' });
+  assert.equal(linked.status, 200);
+  assert.equal(linked.body.remote, 'https://github.com/octo/demo.git');
+  const state = (await host.call('GET', '/api/workspaces/root/git')).body;
+  assert.equal(state.repo, true);
+  assert.equal(state.remote, 'https://github.com/octo/demo.git');
+  const moved = await host.call('POST', '/api/workspaces/root/git', { remote: 'https://gitlab.com/octo/other.git' });
+  assert.equal(moved.status, 200);
+  assert.equal((await host.call('GET', '/api/workspaces/root/git')).body.remote, 'https://gitlab.com/octo/other.git', 'a second address replaces the first');
     assert.equal((await host.call('POST', '/api/workspaces/root/git', { remote: '' })).status, 400);
 });
 
 test('item 6: the live view follows the page being worked on in the project', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const folder = (await host.call('GET', '/api/workspaces')).body.workspaces[0].path;
   const empty = await host.call('GET', '/api/workspace/source?root=root');
@@ -209,7 +219,7 @@ test('item 6: the live view follows the page being worked on in the project', as
 });
 
 test('item 6: the general audit answers with the checks it ran, and does not change anything', async t => {
-  const s = scratch(); t.after(() => rmSync(s.dir, { recursive: true, force: true }));
+  const s = scratch();
   const host = await start(t, s);
   const audit = await host.call('GET', '/api/audit');
   assert.equal(audit.status, 200);
@@ -235,4 +245,88 @@ test('item 6: the general audit answers with the checks it ran, and does not cha
   assert.ok(['ok', 'warn', 'unknown'].includes(versions.status), 'and answers with a status the page knows');
   const gone = await host.call('GET', `/api/audit?project=${encodeURIComponent(join(s.dir, 'not-there'))}`);
   assert.equal(gone.body.checks.find(one => one.id === 'project').status, 'fail', 'a folder that is gone is a failure');
-});
+});
+
+test('item 6: deleting a workspace clears the scope of a tool and a group limited to it, over HTTP', async t => {
+  const s = scratch();
+  const host = await start(t, s);
+  const folder = join(s.dir, 'scoped-project');
+  mkdirSync(folder, { recursive: true });
+  const made = await host.call('POST', '/api/workspaces', { path: folder });
+  assert.equal(made.status, 200);
+  const workspace = made.body;
+  /* forgetWorkspace clears two shapes: the group scopes in `onlyIn` and the custom tools' own `onlyIn`. */
+  const group = await host.call('PUT', '/api/agent/tools', { onlyIn: { shell: workspace.id } });
+  assert.equal(group.status, 200);
+  assert.equal(group.body.groups.find(one => one.id === 'shell').onlyIn, workspace.id, 'the group starts limited to that workspace');
+  const scoped = await host.call('POST', '/api/agent/tools/custom', {
+    name: 'Scoped check', about: 'Checks the scoped tool.', kind: 'command', command: 'echo scoped', onlyIn: workspace.id,
+  });
+  assert.equal(scoped.status, 200);
+  assert.equal(scoped.body.custom.find(tool => tool.id === 'scoped_check').onlyIn, workspace.id, 'the tool starts limited to that workspace');
+  const gone = await host.call('DELETE', `/api/workspaces/${encodeURIComponent(workspace.id)}`);
+  assert.equal(gone.status, 200);
+  const after = await host.call('GET', '/api/agent/tools');
+  assert.equal(after.status, 200);
+  assert.equal(after.body.groups.find(one => one.id === 'shell').onlyIn, null, 'the deleted workspace no longer limits the group');
+  assert.equal(after.body.custom.find(tool => tool.id === 'scoped_check').onlyIn, null, 'the deleted workspace no longer limits the tool');
+  const saved = JSON.parse(readFileSync(join(s.home, 'data', 'state.json'), 'utf8'));
+  assert.equal(saved.agentTools.onlyIn.shell, undefined, 'the cleared group scope is saved, not only in memory');
+  assert.equal(saved.agentTools.custom.find(tool => tool.id === 'scoped_check').onlyIn, null, 'the cleared tool scope is saved too');
+});
+
+test('item 6: deleting a workspace returns its skills to All workspaces, over HTTP', async t => {
+  const s = scratch();
+  const host = await start(t, s);
+  const folder = join(s.dir, 'skill-project');
+  mkdirSync(folder, { recursive: true });
+  const made = await host.call('POST', '/api/workspaces', { path: folder });
+  assert.equal(made.status, 200);
+  const workspace = made.body;
+  const skills = await host.call('GET', '/api/skills');
+  assert.equal(skills.status, 200);
+  const skill = skills.body[0];
+  assert.ok(skill, 'the host lists a skill to narrow');
+  const scoped = await host.call('PATCH', `/api/skills/${encodeURIComponent(skill.id)}`, { onlyIn: workspace.id });
+  assert.equal(scoped.status, 200);
+  assert.equal(scoped.body.find(one => one.id === skill.id).onlyIn, workspace.id, 'the skill starts limited to that workspace');
+  const gone = await host.call('DELETE', `/api/workspaces/${encodeURIComponent(workspace.id)}`);
+  assert.equal(gone.status, 200);
+  const after = await host.call('GET', '/api/skills');
+  assert.equal(after.status, 200);
+  assert.equal(after.body.find(one => one.id === skill.id).onlyIn, null, 'the deleted workspace no longer limits the skill');
+  const saved = JSON.parse(readFileSync(join(s.home, 'data', 'state.json'), 'utf8'));
+  assert.equal(saved.skillPreferences[skill.id].onlyIn, null, 'the cleared scope is saved, not only in memory');
+});
+
+test('item 6: deleting a workspace leaves skills limited to another workspace alone, over HTTP', async t => {
+  const s = scratch();
+  const host = await start(t, s);
+  const deletedFolder = join(s.dir, 'skill-deleted-project');
+  const keptFolder = join(s.dir, 'skill-kept-project');
+  mkdirSync(deletedFolder, { recursive: true });
+  mkdirSync(keptFolder, { recursive: true });
+  const deleted = await host.call('POST', '/api/workspaces', { path: deletedFolder });
+  const kept = await host.call('POST', '/api/workspaces', { path: keptFolder });
+  assert.equal(deleted.status, 200);
+  assert.equal(kept.status, 200);
+  const skills = await host.call('GET', '/api/skills');
+  assert.equal(skills.status, 200);
+  const [deletedSkill, keptSkill] = skills.body;
+  assert.ok(deletedSkill && keptSkill, 'the host lists two skills to narrow');
+  const scopeDeleted = await host.call('PATCH', `/api/skills/${encodeURIComponent(deletedSkill.id)}`, { onlyIn: deleted.body.id });
+  const scopeKept = await host.call('PATCH', `/api/skills/${encodeURIComponent(keptSkill.id)}`, { onlyIn: kept.body.id });
+  assert.equal(scopeDeleted.status, 200);
+  assert.equal(scopeKept.status, 200);
+  assert.equal(scopeDeleted.body.find(one => one.id === deletedSkill.id).onlyIn, deleted.body.id, 'the first skill starts limited to the workspace being deleted');
+  assert.equal(scopeKept.body.find(one => one.id === keptSkill.id).onlyIn, kept.body.id, 'the second skill starts limited to the workspace being kept');
+  const gone = await host.call('DELETE', `/api/workspaces/${encodeURIComponent(deleted.body.id)}`);
+  assert.equal(gone.status, 200);
+  const after = await host.call('GET', '/api/skills');
+  assert.equal(after.status, 200);
+  assert.equal(after.body.find(one => one.id === deletedSkill.id).onlyIn, null, 'the deleted workspace no longer limits its skill');
+  assert.equal(after.body.find(one => one.id === keptSkill.id).onlyIn, kept.body.id, 'the skill limited to the other workspace keeps its scope');
+  const saved = JSON.parse(readFileSync(join(s.home, 'data', 'state.json'), 'utf8'));
+  assert.equal(saved.skillPreferences[deletedSkill.id].onlyIn, null, 'the deleted scope is saved as cleared');
+  assert.equal(saved.skillPreferences[keptSkill.id].onlyIn, kept.body.id, 'the other workspace\u2019s scope is saved unchanged');
+});

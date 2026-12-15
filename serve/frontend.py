@@ -51,6 +51,10 @@ class ChatTemplate:
         env.filters["tojson"] = tojson
         env.globals["raise_exception"] = raise_exception
         self.source = Path(path).read_text(encoding="utf-8")
+        # `{% generation %}` / `{% endgeneration %}` are transformers' block tags, not Jinja's: they mark the
+        # assistant span for return_assistant_tokens_mask and render nothing.  A template that carries them
+        # (Qwen4) cannot compile until they are dropped; inference does not use the mask.
+        self.source = re.sub(r"\{%-?\s*(?:end)?generation\s*-?%\}", "", self.source)
         self.template = env.from_string(self.source)
         self.caps = self._detect_caps()
 

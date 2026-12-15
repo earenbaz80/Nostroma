@@ -22,7 +22,7 @@
 
 ## What it is
 
-Nostroma runs a large Qwen model on your own computer. One model family, one engine built for it, and three ways to use
+Nostroma runs a large Qwen model on your own computer. Two model families, one engine built for them, and three ways to use
 it: the app, the Terminal and an API. MIT licensed, no account, no per-token bill. It answers on `127.0.0.1` unless you
 ask for more.
 
@@ -51,6 +51,21 @@ programs.
 | IQ3_XXS | 47.0 GB | slower | great |
 | IQ3_S | 54.8 GB | slowest | best; matches the full model on the published tests |
 
+### Measured speed
+
+The engine's own speed on one RTX 5070; other cards and CPUs differ. Full conditions and every length are in
+[measured speed](docs/DETAILS.md#speed-measured).
+
+<!-- speed:readme:begin -->
+| Size | Reads a 32K prompt (tokens/s) | Reads a 128K prompt (tokens/s) | Writes a short answer (tokens/s) | Writes at 128K (tokens/s) |
+| --- | ---: | ---: | ---: | ---: |
+| Q2_0 | 2,171 | 2,107 | 87.3 | 73.7 |
+| IQ2_XS | 2,092 | 1,752 | 79.6 | 62.7 |
+| IQ3_XXS | 1,745 | 1,602 | 61.9 | 49.0 |
+| IQ3_S | 1,624 | 1,443 | 52.4 | 45.5 |
+| Coder | 2,177 | 2,208 | 58.9 | 43.0 |
+<!-- speed:readme:end -->
+
 **Who publishes the files.** ISTA-DASLab first, then Unsloth, then the others. Setup can preselect another size at a low
 memory tier, so read the plan before you agree to it.
 
@@ -72,7 +87,7 @@ UD-Q4_K_XL, UD-Q6_K_XL and Q8_0, the documented packs for this model. [Model gui
 
 **[Download Nostroma for Windows or Linux →](https://github.com/earenbaz80/Nostroma/releases/latest)**
 
-<sub>`Nostroma-0.2.16-windows-x64-setup.exe` · `Nostroma-0.2.16-linux-x86_64.AppImage`</sub>
+<sub>`Nostroma-0.2.17-windows-x64-setup.exe` · `Nostroma-0.2.17-linux-x86_64.AppImage`</sub>
 
 Install the app, choose a model, start chatting. The installer carries no engine: on first start the app downloads the one
 for your graphics card. [Help with the installer](docs/INSTALL.md#the-app)
@@ -99,8 +114,8 @@ curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/earenbaz80/Nos
 irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex
 ```
 
-0.2.16 is a pre-release, so `releases/latest` does not resolve it yet: replace `latest` with `download/v0.2.16` in
-both commands until 0.2.17 is published as the latest release.
+0.2.17 is not published yet, so `releases/latest` does not serve it. Once the release exists, replace `latest` with
+`download/v0.2.17` in both commands until 0.2.17 is published as the latest release.
 
 ```sh
 nostroma launch

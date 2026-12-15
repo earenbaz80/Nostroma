@@ -3,6 +3,15 @@ import { useEffect, useRef, useState } from 'react';
 import { removeModelConnection, saveModelConnection, useStore } from '../lib/store';
 import type { ApiModel, ModelConnection, ModelConnectionDraft, ModelProtocol } from '../lib/types';
 import { Btn, Dialog, ErrorNotice, Icon, Select } from './ui';
+/** The name a person reads for a page: its host, since its whole address is the link and too long to show. */
+function pageName(url: string) {
+    try {
+        return new URL(url).host;
+    }
+    catch {
+        return url;
+    }
+}
 const protocols: {
     value: ModelProtocol;
     label: string;
@@ -16,14 +25,23 @@ export function SettingsModels() {
     const [draft, setDraft] = useState<ModelConnectionDraft | null>(null);
     const [available, setAvailable] = useState<ApiModel[]>([]), [filter, setFilter] = useState('');
     const [modelId, setModelId] = useState(''), [modelName, setModelName] = useState('');
-    const [pending, setPending] = useState(false), [fetching, setFetching] = useState(false);
+    const [pending, setPending] = useState(false), [fetching, setFetching] = useState(false), [providerFilter, setProviderFilter] = useState('');
     const [error, setError] = useState(''), [notice, setNotice] = useState(''), [remove, setRemove] = useState(false);
     const discovery = useRef<AbortController | null>(null);
     const editor = useRef<HTMLDivElement>(null);
     useEffect(() => () => discovery.current?.abort(), []);
     const saved = providers?.connections.find(c => c.id === draft?.id);
     const preset = providers?.catalog.find(p => p.id === draft?.provider);
-    function reset() { discovery.current?.abort(); setFetching(false); setAvailable([]); setFilter(''); setModelId(''); setModelName(''); setError(''); setNotice(''); }
+    function reset() { discovery.current?.abort(); setFetching(false); setAvailable([]); setFilter(''); setProviderFilter(''); setModelId(''); setModelName(''); setError(''); setNotice(''); }
+    /** The provider list holds the whole models.dev catalog, so it is searched rather than scrolled: the search matches
+     *  the name, the id and the address where the provider answers. The provider already chosen stays the draft's when the
+     *  search hides it: the picker keeps its label on the button, so filtering never loses the choice. */
+    function providerOptions() {
+        const all = providers?.catalog ?? [];
+        const query = providerFilter.trim().toLowerCase();
+        const options = all.filter(p => !query || `${p.name} ${p.id} ${p.baseUrl}`.toLowerCase().includes(query)).map(p => ({ value: p.id, label: p.name }));
+        return options;
+    }
     function add() {
         reset();
         const preset = providers?.catalog[0];
@@ -97,7 +115,7 @@ export function SettingsModels() {
         <div className="input-field"><span>{tr("API protocol")}</span><Select ariaLabel={tr("API protocol")} value={draft.protocol} options={protocols} onChange={value => update({ protocol: value })}/></div>
   </div> : null;
     return <div className="stack stack--lg settings-models">
-    <div><h2 className="h3">{tr("Models")}</h2><p className="small muted settings-models__intro">{tr("Connect an API provider or a model server on another computer.")}</p></div>
+    <div><h2 className="h3">{tr("Models provider")}</h2><p className="small muted settings-models__intro">{tr("Connect an API provider or a model server on another computer.")}</p></div>
     {tr(providers?.connections.length ? <div className="stack stack--sm">{tr(providers.connections.map(connection => <div className="st-card provider-card" key={connection.id}>
       <Icon name={connection.kind === 'custom' ? 'computer' : 'models'} size={22}/>
       <div className="provider-card__text"><strong>{connection.name}</strong><p className="small muted">{tr(connection.models.length)} {tr(connection.models.length === 1 ? 'model' : 'models')} · {tr(connection.apiKeySet ? 'API key saved' : 'No API key')}</p><p className="xs muted provider-address" title={connection.baseUrl}>{connection.baseUrl}</p></div>
@@ -110,7 +128,13 @@ export function SettingsModels() {
       </div>
       <p className="small muted">{tr(draft.kind === 'provider' ? 'Choose a provider, enter its API key, then select models to add.' : 'Use the server’s API address. For another PC, enter its network address instead of localhost.')}</p>
       <fieldset disabled={pending} className="provider-fields">
-        {tr(draft.kind === 'provider' ? <div className="input-field"><span>{tr("Provider")}</span><Select ariaLabel={tr("Provider")} value={draft.provider ?? ''} options={providers!.catalog.map(p => ({ value: p.id, label: p.name }))} onChange={value => { const p = providers!.catalog.find(p => p.id === value)!; update({ provider: p.id, name: p.name, baseUrl: p.baseUrl, protocol: p.protocol, apiKey: '', clearKey: true, models: [] }); }}/></div> : null)}
+        {tr(draft.kind === 'provider' ? <div className="input-field"><span>{tr("Provider")}</span><div className="provider-pick"><input className="st-input" type="search" aria-label={tr("Filter providers")} placeholder={tr("Filter providers")} value={providerFilter} onChange={e => setProviderFilter(e.target.value)}/><Select ariaLabel={tr("Provider")} value={draft.provider ?? ''} options={providerOptions()} onChange={value => {
+            /* Picking the provider already chosen changes nothing: resetting it would wipe its API key and its models. */
+            if (value === draft.provider) { setProviderFilter(''); return; }
+            const p = providers!.catalog.find(p => p.id === value)!;
+            setProviderFilter('');
+            update({ provider: p.id, name: p.name, baseUrl: p.baseUrl, protocol: p.protocol, apiKey: '', clearKey: true, models: [] });
+        }}/></div>{tr(preset?.doc ? <a className="provider-doc small" href={preset.doc} target="_blank" rel="noreferrer noopener" title={preset.doc}><Icon name="link" size={13}/>{pageName(preset.doc)}</a> : null)}</div> : null)}
         {tr(draft.kind === 'custom' ? connectionFields : null)}
         <label className="input-field"><span>{tr("API key ")}{tr(draft.kind === 'custom' ? <span className="muted">{tr("(optional)")}</span> : null)}</span><input className="st-input" type="password" value={draft.apiKey} autoComplete="new-password" placeholder={tr(saved?.apiKeySet && !draft.clearKey ? 'Leave blank to keep the saved key' : 'Enter API key')} spellCheck={false} onChange={e => update({ apiKey: e.target.value, clearKey: false })}/><small className="muted">{tr("Saved on the Nostroma host, never in browser storage.")}</small></label>
         {tr(draft.kind === 'provider' ? <details className="provider-options" key={draft.provider} open={!preset?.baseUrl}><summary>{tr("Connection settings")}</summary>{tr(connectionFields)}</details> : null)}

@@ -19,6 +19,7 @@
 //!   - the shell is killed, crashes, or the user logs off: on Windows the shell owns a kill-on-close Job Object that
 //!     contains the host, Control, the owner host, the server and the engine, so they end with it; everywhere the host
 //!     watches its parent and each engine's owner is told to follow the host (`--die-with-pid`).
+//!
 //! Engines the Terminal started are not in any of this and are left alone.
 //!
 //! Ownership stays where the architecture puts it. The App Host owns the local client API and the
@@ -31,6 +32,7 @@
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::AtomicBool;
 #[cfg(not(target_os = "linux"))]
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -39,6 +41,8 @@ use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 mod updater;
 mod desktoplog;
+// Windows and macOS hook renderer failures; Linux has no such hook, but the decisions are tested everywhere.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 mod recovery;
 mod shell;
 // Plain std, built on every platform so its decisions are tested everywhere; only the Linux window process uses it.
@@ -46,6 +50,12 @@ mod shell;
 mod fontguard;
 #[cfg(target_os = "linux")]
 mod supervisor;
+
+/// Whether the one window has no system frame. Set when the shell starts the host: the bridge it holds is what lets the page
+/// move, minimize, maximize and close the window, so a start without that bridge keeps the frame. The Linux window process
+/// never sets it: its GTK window keeps its frame (an undecorated one cannot be resized).
+#[cfg_attr(target_os = "linux", allow(dead_code))]
+static FRAMELESS: AtomicBool = AtomicBool::new(false);
 
 /// The kill-on-close Job Object that holds everything this app starts (Windows). Its only handle is this process's,
 /// which the system closes however the process ends; closing the last handle ends every process in the job.
@@ -499,6 +509,7 @@ fn host_command(res: &Path, port: u16, shutdown_token: &str) -> Result<Command, 
 /// Windows and macOS: start the App Host from inside the app process and return the port it serves on.
 #[cfg(not(target_os = "linux"))]
 fn start_host(app: &tauri::AppHandle) -> Result<u16, String> {
+    // (see FRAMELESS: this start also decides whether the one window has a system frame)
     let res = resource_dir(app)?;
     let port = pick_stable_port()?;
     let token = random_token();
@@ -506,6 +517,12 @@ fn start_host(app: &tauri::AppHandle) -> Result<u16, String> {
     // The signed app updater (Tauri) is reached by the host through a token-protected loopback bridge.
     let bridge = updater::start(app, random_token());
     updater::apply_env(&mut cmd, app, bridge.as_ref());
+    // The window has no system frame when that bridge is there: the page draws its own bar and asks the host for moving,
+    // minimizing, maximizing and closing the window, and the host passes each request over the bridge (server/app-ui.mjs).
+    // No bridge means no way for the page to close the window, so the window keeps its frame then.
+    let frameless = bridge.is_some();
+    FRAMELESS.store(frameless, std::sync::atomic::Ordering::Relaxed);
+    cmd.env("NOSTROMA_SHELL_FRAME", if frameless { "none" } else { "native" });
     *app.state::<ShutdownToken>().0.lock().unwrap() = Some(token);
 
     let node = node_binary(&res)?;
@@ -544,6 +561,8 @@ fn start_host(app: &tauri::AppHandle) -> Result<u16, String> {
 /// How long the host gets to stop the engines this app started (drain, then end) before it is ended. The host's own
 /// deadline is shorter; whatever is still running when the shell exits is ended by the job object / the owners.
 const HOST_STOP_SECONDS: u64 = 60;
+/* The host ends itself after 45 s (server/index.mjs); the shell must wait longer than that, but not for ever. */
+const _: () = assert!(HOST_STOP_SECONDS > 45 && HOST_STOP_SECONDS <= 90);
 
 /// Stop the App Host, and with it the engines this app started.
 ///
@@ -971,6 +990,10 @@ fn open_window(app: &tauri::App, port: u16, shell_token: &str) -> Result<(), Box
     let origin = format!("http://127.0.0.1:{port}");
     let url = origin.parse().expect("a valid loopback URL");
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url)).title("Nostroma").inner_size(1440.0, 920.0).min_inner_size(900.0, 600.0);
+    // No system frame on Windows and macOS: the page draws the top strip with its own three controls (apps/host
+    // WindowBar.tsx). Linux keeps its GTK frame, because an undecorated GTK window cannot be resized by its edges.
+    #[cfg(not(target_os = "linux"))]
+    let builder = if FRAMELESS.load(std::sync::atomic::Ordering::Relaxed) { builder.decorations(false) } else { builder };
     // Dropping pictures on the chat (QA report 1, item 4). Windows: the shell's own file-drop handler is off, because with it on the system hands
     // the dropped file to the shell and the page never sees it; with it off the page gets ordinary drag and drop events (apps/host DropZone), as
     // in a browser. Linux and macOS: the page gets the drag events but WebKit gives it no files, so the handler stays on and the shell passes the
@@ -994,10 +1017,10 @@ fn open_window(app: &tauri::App, port: u16, shell_token: &str) -> Result<(), Box
         window.on_webview_event(move |event| {
             if let tauri::WebviewEvent::DragDrop(drag) = event {
                 match drag {
-                    tauri::DragDropEvent::Enter { .. } => { let _ = target.eval(&drag_script("enter")); }
-                    tauri::DragDropEvent::Leave => { let _ = target.eval(&drag_script("leave")); }
+                    tauri::DragDropEvent::Enter { .. } => { let _ = target.eval(drag_script("enter")); }
+                    tauri::DragDropEvent::Leave => { let _ = target.eval(drag_script("leave")); }
                     tauri::DragDropEvent::Drop { paths, .. } => {
-                        let _ = target.eval(&drag_script("leave"));
+                        let _ = target.eval(drag_script("leave"));
                         let paths: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
                         hand_over_drop(target.clone(), port, token.clone(), paths);
                     }
@@ -1124,7 +1147,7 @@ fn hook_linux_drops(window: &tauri::WebviewWindow, port: u16, token: &str) {
                 if list.is_empty() { return; }
                 *paths.borrow_mut() = list;
                 generation.set(generation.get() + 1);
-                if !hovering.replace(true) { let _ = target.eval(&drag_script("enter")); }
+                if !hovering.replace(true) { let _ = target.eval(drag_script("enter")); }
             });
         }
         {
@@ -1146,7 +1169,7 @@ fn hook_linux_drops(window: &tauri::WebviewWindow, port: u16, token: &str) {
                 if list.is_empty() { return false; }   // not a file: the page deals with it
                 hovering.set(false);
                 ctx.drop_finish(true, time);
-                let _ = target.eval(&drag_script("leave"));
+                let _ = target.eval(drag_script("leave"));
                 hand_over_drop(target.clone(), port, token.clone(), list);
                 true
             });
@@ -1160,7 +1183,7 @@ fn hook_linux_drops(window: &tauri::WebviewWindow, port: u16, token: &str) {
                 if hovering.get() && !paths.borrow().is_empty() && pointer_buttons_up(widget) {
                     let list = std::mem::take(&mut *paths.borrow_mut());
                     hovering.set(false);
-                    let _ = target.eval(&drag_script("leave"));
+                    let _ = target.eval(drag_script("leave"));
                     hand_over_drop(target.clone(), port, token.clone(), list);
                 }
             });
@@ -1172,7 +1195,7 @@ fn hook_linux_drops(window: &tauri::WebviewWindow, port: u16, token: &str) {
             gtk::glib::idle_add_local_once(move || {
                 if generation.get() == seen && hovering.replace(false) {
                     paths.borrow_mut().clear();
-                    let _ = target.eval(&drag_script("leave"));
+                    let _ = target.eval(drag_script("leave"));
                 }
             });
         });
@@ -1219,7 +1242,7 @@ fn hand_over_drop(window: tauri::WebviewWindow, port: u16, token: String, paths:
             Err(e) => { eprintln!("[nostroma] the dropped files could not be handed to the host: {e}"); None }
         };
         let json = files.map(|f| f.to_string()).unwrap_or_else(|| "[]".to_string());
-        let _ = window.eval(&drop_script(&json));
+        let _ = window.eval(drop_script(&json));
     });
 }
 
@@ -1379,7 +1402,7 @@ mod tests {
         use std::os::windows::io::AsRawHandle;
         let job = job::Job::kill_on_close().expect("a job object");
         let mut child = Command::new("ping").args(["-n", "120", "127.0.0.1"]).stdout(Stdio::null()).spawn().expect("ping");
-        assert!(job.assign_raw(child.as_raw_handle() as *mut std::ffi::c_void), "the child joins the job");
+        assert!(job.assign_raw(child.as_raw_handle()), "the child joins the job");
         assert!(child.try_wait().unwrap().is_none(), "it runs while the job is open");
         drop(job); // what the system does when the app ends, by any route
         let deadline = Instant::now() + Duration::from_secs(10);
@@ -1391,12 +1414,6 @@ mod tests {
             let _ = child.kill();
         }
         assert!(ended, "closing the job must end its processes");
-    }
-
-    #[test]
-    fn the_shells_wait_for_the_host_exceeds_the_hosts_own_deadline_and_stays_bounded() {
-        // the host ends itself after 45 s (server/index.mjs); the shell must wait longer than that, but not for ever
-        assert!(HOST_STOP_SECONDS > 45 && HOST_STOP_SECONDS <= 90);
     }
 
     #[test]

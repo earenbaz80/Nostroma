@@ -1,29 +1,33 @@
 import { tr } from '../lib/i18n';
 /** Settings panels share the existing preference controls. */
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { closeSettings, rememberGuide } from '../lib/router';
+import { replayTour } from '../lib/app-tour';
 import { Btn, Dialog, Field, Icon, Select, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
 import { SettingsModels } from '../components/SettingsModels';
 import { SettingsTools } from '../components/SettingsTools';
+import { SkillsScreen } from './Skills';
+import { AppGuideContent } from '../components/AppGuide';
+import { ProfilesPanel } from '../components/Profiles';
 import { SettingsGithub } from '../components/SettingsGithub';
 import { ServerPanel } from './Serving';
 import { SettingsStorage } from '../components/SettingsStorage';
+import { NonoSettingsDialog } from '../components/NonoSettings';
 import { PrivacyNotes } from '../components/PrivacyNotes';
 import { AboutVersions, SettingsUpdates } from '../components/SettingsUpdates';
-import { AppGuide } from '../components/AppGuide';
 import { NativeOperations } from '../components/NativeOperations';
 import { FontChoice } from '../components/FontChoice';
 import { WallpaperSetting } from '../components/WallpaperSetting';
 import { ElectricityPrice } from '../components/ElectricityPrice';
-import { ApprovalNotifySetting, DoneSoundSetting, PortSetting, TraySetting, useShellState } from '../components/ShellSettings';
+import { ApprovalNotifySetting, DoneSoundSetting, PortSetting, RetroSoundSetting, TraySetting, useShellState } from '../components/ShellSettings';
 import { LANGUAGES } from '../lib/i18n';
 import { setLanguage, setWhileBusy, type Theme } from '../lib/store';
-import { resetAppearance, setApprovalNotify, setDoneSound, setElectricity } from '../lib/store';
+import { resetAppearance, setApprovalNotify, setDoneSound, setElectricity, setRetroSounds } from '../lib/store';
 import { resetBindings, useBindings } from '../lib/shortcut-bindings';
 import { DEFAULT_CONTENT_FS, DEFAULT_UI_SCALE } from '../lib/default-sizes';
-import { CONTENT_FONT_RANGE, setContentFontSize, setCrt, setDensity, setFocus, setMotion, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection } from '../lib/store';
+import { CONTENT_FONT_RANGE, setContentFontSize, setCrt, setDensity, setFocus, setMotion, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection, SETTINGS_PANELS as PANELS } from '../lib/store';
 import { setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
-const PANELS = [{ name: 'Appearance', icon: 'sun', sections: ['General', 'Reading & focus'] }, { name: 'Models', icon: 'models', sections: [] }, { name: 'Tools', icon: 'tool', sections: [] }, { name: 'GitHub', icon: 'branch', sections: [] }, { name: 'Storage', icon: 'disk', sections: ['Storage'] }, { name: 'Engine', icon: 'engine', sections: [] }, { name: 'Server', icon: 'link', sections: [] }, { name: 'About', icon: 'info', sections: ['About', 'Update', 'Privacy'] }] as const;
 const THEME_OPTIONS: { value: Theme; label: string }[] = [
     { value: 'system', label: 'System' },
     { value: 'light', label: 'Light' },
@@ -48,16 +52,46 @@ const FIELD_GROUPS: Record<string, string> = {
     'Focus reading': 'Motion & materials',
     'Show Nono': 'Motion & materials',
     'Quiet Nono': 'Motion & materials',
+    'Nono settings': 'Motion & materials',
 };
+
+const APPEARANCE_FOLDED_KEY = 'nostroma.settings-appearance.folded.';
+/** Whether an Appearance section was left folded in this window's storage. */
+function isAppearanceFolded(id: string) {
+    try { return localStorage.getItem(APPEARANCE_FOLDED_KEY + id) === '1'; } catch { return false; }
+}
+/** One flag per section, so opening and folding need no list to parse. */
+function rememberAppearanceFold(id: string, folded: boolean) {
+    try {
+        if (folded) localStorage.setItem(APPEARANCE_FOLDED_KEY + id, '1');
+        else localStorage.removeItem(APPEARANCE_FOLDED_KEY + id);
+    } catch { /* Private mode: the sections still fold for this visit. */ }
+}
+/** An Appearance section folds under its own title; its reset stays on the header. */
+function AppearanceFold({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) {
+    return <details className="st-collapse st-card st-card--flush settings-appearance__fold" open={!isAppearanceFolded(id)} onToggle={e => rememberAppearanceFold(id, !e.currentTarget.open)}>
+        <summary aria-label={tr(title)}>
+            <span className="settings-appearance__fold-title" role="heading" aria-level={2}>{tr(title)}</span>
+            <span className="spacer"/>
+            {action ? <span className="settings-appearance__fold-action" onClick={event => { event.preventDefault(); event.stopPropagation(); }}>{action}</span> : null}
+            <Icon name="chevron" size={14} className="st-chev"/>
+        </summary>
+        <div className="st-collapse__body">{children}</div>
+    </details>;
+}
 
 export function SettingsScreen() {
     const prefs = useStore(s => s);
     const [shell, saveShell] = useShellState();
     const bindings = useBindings();
+    const nono = useNonoPrefs();
     const [resetProblem, setResetProblem] = useState('');
     const [resetAllOpen, setResetAllOpen] = useState(false);
-    const [guideOpen, setGuideOpen] = useState(false);
+    const [nonoSettingsOpen, setNonoSettingsOpen] = useState(false);
     const active = prefs.settingsSection;
+    // The App guide is the one panel a reload brings back: this window says it
+    // was reading it, and choosing another panel says it was not.
+    useEffect(() => rememberGuide(active === 'App guide'), [active]);
     const scrollRef = useRef<HTMLDivElement>(null);
     const fields: {
         section: string;
@@ -70,6 +104,7 @@ export function SettingsScreen() {
         { section: 'General', label: 'Language', hint: 'Choose the language used throughout Nostroma.', control: <Select translateLabels={false} ariaLabel={tr("Language")} value={prefs.language} options={[...LANGUAGES]} onChange={value => setLanguage(value as typeof prefs.language)}/> },
         { section: 'General', label: 'While an answer is being written', hint: 'What Enter does when you send a message while the assistant is still answering.', aliases: 'interrupt wait queue interject busy send after stop enter', control: <Select value={prefs.whileBusy} ariaLabel={tr("While an answer is being written")} options={[{ value: 'wait', label: 'Wait for the answer' }, { value: 'queue', label: 'Send after the answer' }, { value: 'interject', label: 'Interrupt the answer' }]} onChange={value => setWhileBusy(value as typeof prefs.whileBusy)}/> },
         { section: 'General', label: 'Sound when work finishes', hint: 'Plays a short sound when an answer or task that took a while is finished, or when Nostroma is in the background.', aliases: 'audio chime done complete notification', control: <DoneSoundSetting /> },
+        { section: 'General', label: 'Retro sounds', hint: 'Short retro sounds for clicks, menus, actions and Nono’s expressions. Off until you turn them on.', aliases: 'audio sfx beep click blip game chiptune interface nono', control: <RetroSoundSetting /> },
         { section: 'General', label: 'Notify me when Nostroma needs an answer', hint: 'In Manual mode, shows a desktop notification when the assistant waits for your approval and Nostroma is in the background.', aliases: 'approval permission alert notification manual', control: <ApprovalNotifySetting /> },
         ...(shell?.tray ? [{ section: 'General', label: 'Minimise to tray', hint: 'Closing the window keeps Nostroma running in the tray, next to the clock. Choose Quit in the tray menu to stop it. Applies the next time Nostroma starts.', aliases: 'tray background close notification area', control: <TraySetting shell={shell} save={saveShell} /> }] : []),
         ...(shell?.desktop ? [{ section: 'General', label: 'App port', hint: 'The port Nostroma’s window and local address use. Leave it empty to let Nostroma choose (47831 when it is free). Applies the next time Nostroma starts.', aliases: 'network address 47831 localhost api', control: <PortSetting shell={shell} save={saveShell} /> }] : []),
@@ -85,14 +120,19 @@ export function SettingsScreen() {
         { section: 'Reading & focus', label: 'Transparency', hint: 'Translucent controls or solid surfaces. Text stays opaque.', aliases: 'blur glass liquid opaque translucent', control: <Select value={prefs.transparency} ariaLabel={tr("Transparency")} options={[{ value: 'translucent', label: 'Translucent' }, { value: 'opaque', label: 'Opaque' }]} onChange={setTransparency}/> },
         { section: 'Reading & focus', label: 'CRT effect', hint: 'Scanlines and a soft vignette over the whole window, in every theme. On by default.', aliases: 'crt scanlines vignette retro monitor texture phosphor noise', control: <button className="st-toggle" role="switch" aria-checked={prefs.crt} aria-label={tr("CRT effect")} onClick={() => setCrt(!prefs.crt)}/> },
         { section: 'Reading & focus', label: 'Focus reading', hint: 'Hides navigation in chat. Settings stays open above the conversation.', aliases: 'distraction quiet', control: <button className="st-toggle" role="switch" aria-checked={prefs.focus} aria-label={tr("Focus reading")} onClick={() => setFocus(!prefs.focus)}/> },
-        { section: 'Reading & focus', label: 'Show Nono', hint: 'The assistant beside the composer, with two eyes that follow the work and hand over one tip at a time.', aliases: 'nono assistant eyes hide show mascot avatar companion', control: <ShowNonoSetting /> },
+        { section: 'Reading & focus', label: 'Show Nono', hint: 'The assistant beside the composer, with two eyes that follow the work and hand over one tip at a time. You can also hide it with a right-click, and show it again with the button in the chat header.', aliases: 'nono assistant eyes hide show mascot avatar companion right-click header', control: <ShowNonoSetting /> },
         { section: 'Reading & focus', label: 'Quiet Nono', hint: 'Nono stays still — no blinking, no looking around, and no breathing while an answer arrives.', aliases: 'nono still motion blink wander animation quiet resting', control: <QuietNonoSetting /> },
+        { section: 'Reading & focus', label: 'Nono settings', hint: 'Show or quiet Nono, and see every expression it can make.', aliases: 'nono expressions faces configure customize settings', control: <Btn size="sm" onClick={() => setNonoSettingsOpen(true)}>{tr("Configure Nono")}</Btn> },
     ];
     const groupedFields = (section: string) => [...new Set(fields.filter(f => f.section === section).map(f => FIELD_GROUPS[f.label] ?? ''))];
     /** Whether a field is away from its shipped value: the mark beside it, and when the section's reset is offered. */
     const isChanged = (label: string) => label === 'Language' ? prefs.language !== 'en'
         : label === 'While an answer is being written' ? prefs.whileBusy !== 'wait'
         : label === 'Appearance' ? prefs.theme !== 'system'
+        : label === 'Font' ? !!prefs.fontFamily
+        : label === 'Background' ? prefs.wallpaper !== 'default'
+        : label === 'Show Nono' ? nono.hidden
+        : label === 'Quiet Nono' ? nono.quiet
         : label === 'Reading size' ? prefs.contentFontSize !== DEFAULT_CONTENT_FS
         : label === 'Interface size' ? prefs.uiScale !== DEFAULT_UI_SCALE
         : label === 'Spacing' ? prefs.density !== 'comfortable'
@@ -101,6 +141,7 @@ export function SettingsScreen() {
         : label === 'CRT effect' ? !prefs.crt
         : label === 'Focus reading' ? prefs.focus
         : label === 'Sound when work finishes' ? prefs.doneSound
+        : label === 'Retro sounds' ? prefs.retroSounds
         : label === 'Notify me when Nostroma needs an answer' ? prefs.approvalNotify
         : label === 'Minimise to tray' ? !!shell?.minimizeToTray
         : label === 'App port' ? !!shell?.pinnedPort
@@ -114,6 +155,7 @@ export function SettingsScreen() {
         setLanguage('en');
         setWhileBusy('wait');
         setDoneSound(false);
+        setRetroSounds(false);
         setApprovalNotify(false);
         setElectricity(0, '');
         resetBindings();
@@ -123,11 +165,16 @@ export function SettingsScreen() {
                 setResetProblem(problem);
         }
     }
+    /** Reading & focus, back to its shipped values: the page's own appearance and the companion's two switches. */
+    function resetReading() {
+        resetAppearance();
+        setFocus(false);
+        setNonoPrefs({ hidden: false, quiet: false });
+    }
     /** The whole of Settings (plan 08, item 6): appearance and reading, then General. A privacy choice is not a
      *  preference, so telemetry is left where the person put it. */
     async function resetAll() {
-        resetAppearance();
-        setFocus(false);
+        resetReading();
         await resetGeneral();
         setResetAllOpen(false);
     }
@@ -145,15 +192,18 @@ export function SettingsScreen() {
             activate(PANELS[next].name);
             document.getElementById(`settings-tab-${PANELS[next].name}`)?.focus();
         }}>
-      {tr(PANELS.map(panel => <button key={panel.name} role="tab" id={`settings-tab-${panel.name}`} aria-controls={`settings-panel-${panel.name}`} aria-selected={active === panel.name} tabIndex={active === panel.name ? 0 : -1} className="settingsindex__item" onClick={() => activate(panel.name)}><Icon name={panel.icon as IconName} size={17}/>{tr(panel.name)}</button>))}
+      {tr(PANELS.map(panel => <button key={panel.name} role="tab" id={`settings-tab-${panel.name}`} aria-controls={`settings-panel-${panel.name}`} aria-selected={active === panel.name} tabIndex={active === panel.name ? 0 : -1} className="settingsindex__item" onClick={() => activate(panel.name)}><Icon name={panel.icon as IconName} size={17}/>{tr(panel.name === 'Models' ? 'Models provider' : panel.name)}</button>))}
     </nav>
     <div className="settings-pane" ref={scrollRef}>
-      <div className="section-toolbar"><span/><Btn size="sm" onClick={() => setGuideOpen(true)}>{tr("App guide")}</Btn><Btn size="sm" onClick={() => setResetAllOpen(true)}>{tr("Reset all settings")}</Btn></div>
+      <div className="section-toolbar"><span/><Btn size="sm" onClick={() => setResetAllOpen(true)}>{tr("Reset all settings")}</Btn></div>
       {tr(PANELS.map(panel => <div key={panel.name} role="tabpanel" tabIndex={0} id={`settings-panel-${panel.name}`} aria-labelledby={`settings-tab-${panel.name}`} hidden={active !== panel.name}>
-        {tr(panel.name === 'Models' ? <SettingsModels /> : panel.name === 'Tools' ? (active === panel.name ? <SettingsTools /> : null) : panel.name === 'GitHub' ? <SettingsGithub /> : panel.name === 'Server' ? (active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Server")}</h2><ServerPanel/></section></div> : null) : panel.name === 'Engine' && active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Engine")}</h2><NativeOperations /></section></div> : active === panel.name ? <div className="stack stack--lg settings-body">
-          {tr(panel.sections.map(section => <section className="settings-section" key={section}>
-            <div className="section-toolbar"><h2 className="h3" style={{ marginBottom: 14 }}>{tr(section)}</h2>{tr(section === 'General' && fields.some(f => f.section === section && isChanged(f.label)) ? <Btn size="sm" onClick={() => void resetGeneral()}>{tr("Reset defaults")}</Btn> : section === 'Reading & focus' && fields.some(f => f.section === section && isChanged(f.label)) ? <Btn size="sm" onClick={() => { resetAppearance(); setFocus(false); }}>{tr("Reset defaults")}</Btn> : null)}</div>
-            <div className="st-card st-card--flush">
+        {tr(panel.name === 'Models' ? <SettingsModels /> : panel.name === 'Tools' ? (active === panel.name ? <SettingsTools /> : null) : panel.name === 'Skills' ? (active === panel.name ? <SkillsScreen embedded /> : null) : panel.name === 'Profiles' ? (active === panel.name ? <SettingsProfiles /> : null) : panel.name === 'App guide' ? (active === panel.name ? <SettingsAppGuide /> : null) : panel.name === 'GitHub' ? <SettingsGithub /> : panel.name === 'Server' ? (active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Server")}</h2><ServerPanel/></section></div> : null) : panel.name === 'Engine' && active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Engine")}</h2><NativeOperations /></section></div> : active === panel.name ? <div className="stack stack--lg settings-body">
+          {tr(panel.sections.map(section => {
+            const changed = fields.some(f => f.section === section && isChanged(f.label));
+            const resetSection = section === 'General' ? () => void resetGeneral()
+                : section === 'Reading & focus' ? resetReading
+                : null;
+            const content = <>
               {tr(section === 'About' ? <div className="settings-about-brand"><Brand variant="lockup" height={28}/><AboutVersions/></div> : null)}
               {tr(section === 'Storage' ? <SettingsStorage /> : null)}
               {tr(section === 'Privacy' ? <PrivacyNotes /> : null)}
@@ -162,15 +212,41 @@ export function SettingsScreen() {
                 {tr(group ? <h3 className="h4 settings-subgroup">{tr(group)}</h3> : null)}
                 {tr(fields.filter(f => f.section === section && (FIELD_GROUPS[f.label] ?? '') === group).map(f => <Field key={f.label} label={isChanged(f.label) ? <>{tr(f.label)} <span className="xs muted">{tr("Changed")}</span></> : tr(f.label)} hint={tr(f.hint)} wide={f.wide}>{tr(f.control)}</Field>))}
               </div>))}
-            </div>
-            {tr(section === 'General' && resetProblem ? <p className="xs" role="alert">{tr(resetProblem)}</p> : null)}
-          </section>))}
+            </>;
+            return <section className="settings-section" key={section}>
+              {panel.name === 'Appearance'
+                ? <AppearanceFold id={`section:${section}`} title={section} action={changed && resetSection ? <Btn size="sm" onClick={resetSection}>{tr("Reset defaults")}</Btn> : null}>{content}</AppearanceFold>
+                : <><div className="section-toolbar"><h2 className="h3" style={{ marginBottom: 14 }}>{tr(section)}</h2>{changed && resetSection ? <Btn size="sm" onClick={resetSection}>{tr("Reset defaults")}</Btn> : null}</div><div className="st-card st-card--flush">{content}</div></>}
+              {tr(section === 'General' && resetProblem ? <p className="xs" role="alert">{tr(resetProblem)}</p> : null)}
+            </section>;
+          }))}
         </div> : null)}
       </div>))}
-      <AppGuide open={guideOpen} onClose={() => setGuideOpen(false)}/>
       <Dialog open={resetAllOpen} compact title={tr("Reset every setting?")} onClose={() => setResetAllOpen(false)} actions={<><Btn onClick={() => setResetAllOpen(false)}>{tr("Cancel")}</Btn><Btn variant="danger" onClick={() => void resetAll()}>{tr("Reset")}</Btn></>}><p>{tr("Language, appearance, reading, sound, notifications, tray, port, electricity price and keyboard shortcuts go back to their shipped values. Chats, models and API keys are not touched, and your privacy choice is kept.")}</p></Dialog>
+      <NonoSettingsDialog open={nonoSettingsOpen} onClose={() => setNonoSettingsOpen(false)}/>
     </div>
   </div>;
+}
+
+/** People and locks for this installation, with the selected profile shown in the sidebar. */
+function SettingsProfiles() {
+    return <div className="stack stack--lg settings-body settings-profiles">
+      <div><h2 className="h3">{tr("Profiles")}</h2><p className="small muted settings-models__intro">{tr("Who works in this installation, and which profile opens next.")}</p></div>
+      <ProfilesPanel/>
+    </div>;
+}
+
+/** The guide as a Settings panel: its own search and index, scrolled by the Settings pane. */
+function SettingsAppGuide() {
+    return <div className="stack stack--lg settings-body settings-guide">
+      <div><h2 className="h3">{tr("App guide")}</h2><p className="small muted settings-models__intro">{tr("What every screen, button and option does, and how to use it.")}</p></div>
+      <div className="settings-guide__tour">
+        <span className="settings-guide__tour-icon"><Icon name="nono" size={22}/></span>
+        <div className="settings-guide__tour-copy"><strong>{tr("Tour with Nono")}</strong><span>{tr("The first-run tour, guided by Nono.")}</span></div>
+        <Btn size="sm" icon="play" onClick={() => { closeSettings(); window.setTimeout(replayTour, 0); }}>{tr("Replay the tour")}</Btn>
+      </div>
+      <AppGuideContent embedded/>
+    </div>;
 }
 
 /** Whether Nono is on the screen at all. Stored in the browser, like the corner it was dragged to. */

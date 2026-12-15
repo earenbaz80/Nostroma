@@ -729,6 +729,23 @@ inline std::string read_geometry(const GgufFile& f, core::ModelGeometry& g) {
     for (const Key& k : keys)
         if (!read_int(k.key, g.*k.field, k.required)) return err;
 
+    // A Qwen4 file can carry the MTP draft block inside the file (Qwen4-35B-A3B: blk.40, so block_count is 41).
+    // It is counted in n_mtp_layers: the layer pattern and compress_ratios describe the trunk only.  A file
+    // without the key (every Flash-Next file) keeps 0, so nothing about the current models changes.
+    if (const MetaValue* mtp = f.get(p + "nextn_predict_layers")) {
+        if (!mtp->is_num() || mtp->type == MetaType::F32 || mtp->type == MetaType::F64 || mtp->type == MetaType::BOOL)
+            return p + "nextn_predict_layers is not an integer";
+        const int64_t n = (int64_t) mtp->u;
+        if (n >= g.n_layers)
+            return p + "nextn_predict_layers = " + std::to_string(n) + " is not smaller than " + p + "block_count = " +
+                   std::to_string(g.n_layers);
+        if (n > 0) {
+            g.n_mtp_layers = n;
+            g.n_layers -= n;
+        }
+    }
+    const int64_t block_count = g.n_layers + g.n_mtp_layers;
+
     int64_t value_length = g.head_dim, ff_shexp = g.n_ff;
     if (!read_int("attention.value_length", value_length, false) ||
         !read_int("expert_shared_feed_forward_length", ff_shexp, false))
@@ -766,8 +783,8 @@ inline std::string read_geometry(const GgufFile& f, core::ModelGeometry& g) {
     // The layer split, twice over: the interval, and a ratio per layer that is non-zero (the indexer's pooling
     // block) exactly on the full-attention layers.
     if (const MetaValue* v = f.get(p + "attention.compress_ratios")) {
-        if (v->type != MetaType::ARRAY || v->count != (uint64_t) g.n_layers || v->items.size() != v->count)
-            return p + "attention.compress_ratios must list one entry for each of the " + std::to_string(g.n_layers) +
+        if (v->type != MetaType::ARRAY || v->count != (uint64_t) block_count || v->items.size() != v->count)
+            return p + "attention.compress_ratios must list one entry for each of the " + std::to_string(block_count) +
                    " layers";
         // A list of zeros only is a converter's placeholder, not a layer split (#2396: orcarouter's
         // Qwen3.8-Flash-Next-Uncensored GGUFs carry 48 zeros; 0.1.43 never read the key): it is treated as absent
@@ -828,6 +845,7 @@ inline std::string geometry_unsupported(const core::ModelGeometry& g) {
         {"hyper_connection.count", &core::ModelGeometry::hc},
         {"hyper_connection.low_rank", &core::ModelGeometry::hc_lr},
         {"expert_feed_forward_length", &core::ModelGeometry::n_ff},
+        {"nextn_predict_layers", &core::ModelGeometry::n_mtp_layers},
     };
     for (const Pin& pin : pins)
         if (g.*pin.field != c.*pin.field)

@@ -9,6 +9,34 @@
   {"id": "intel_linux", "label": "Intel Arc on Linux"},
   {"id": "mac", "label": "Apple silicon"}
  ],
+  "memory": {
+   "_about": "Published whole-model memory for the card fit table. tools/capability_table.py reads these numbers and never types them into a page. 'model-plus-os' adds the published RAM + VRAM of the model to os_headroom_gb; 'planned-ram' uses the RAM setup plans for, as published. A context and buffers are not included. Sources: MODELS.md#pick-by-memory and MODELS.md#qwen36-35b-a3b.",
+   "source": "MODELS.md#pick-by-memory",
+   "os_headroom_gb": 10,
+   "card_memory_gb": [8, 12, 16, 24, 32, 48, 64, 96],
+   "system_memory_gb": [32, 48, 64],
+   "families": {
+    "qwen38": {
+     "kind": "model-plus-os",
+     "source": "MODELS.md#pick-by-memory",
+     "sizes": [
+      {"name": "Q2_0", "memory_gb": 37.6, "speed": "fastest", "quality": "good"},
+      {"name": "IQ2_XS", "memory_gb": 39.2, "speed": "fast", "quality": "better"},
+      {"name": "IQ3_XXS", "memory_gb": 47.0, "speed": "slower", "quality": "great"},
+      {"name": "IQ3_S", "memory_gb": 54.8, "speed": "slowest", "quality": "best; matches the full model on the published tests"}
+     ]
+    },
+    "qwen36": {
+     "kind": "planned-ram",
+     "source": "MODELS.md#qwen36-35b-a3b",
+     "sizes": [
+      {"name": "UD-Q4_K_XL", "file_gb": 22.9, "memory_gb": 32, "plain": "4-bit (Unsloth Dynamic), the smallest"},
+      {"name": "UD-Q6_K_XL", "file_gb": 32.6, "memory_gb": 44, "plain": "6-bit, closer to the full model"},
+      {"name": "Q8_0", "file_gb": 37.8, "memory_gb": 52, "plain": "8-bit, the closest to the full model"}
+     ]
+    }
+   }
+  },
  "families": [
   {
    "id": "qwen38",

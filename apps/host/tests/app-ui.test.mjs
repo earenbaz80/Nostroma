@@ -5,6 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
+import { createServer as createHttpServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { EventEmitter } from 'node:events';
 import { createAppUi, openInBrowser, startOpener, APP_UPDATE_UNAVAILABLE, BROWSER_UPDATE_MESSAGE } from '../server/app-ui.mjs';
@@ -19,7 +20,7 @@ const bridgeEnv = { NOSTROMA_SHELL_BRIDGE: 'http://127.0.0.1:5555', NOSTROMA_SHE
 
 test('a host nobody started has no window mode, no Quit and no updater', () => {
   const ui = createAppUi({ env: {} });
-  assert.deepEqual(ui.state(), { mode: null, reason: null, canQuit: false, appUpdate: 'unavailable' });
+  assert.deepEqual(ui.state(), { mode: null, reason: null, canQuit: false, appUpdate: 'unavailable', frame: 'native' });
   assert.equal(ui.updater, null);
   assert.equal(ui.quit().ok, false);
 });
@@ -36,10 +37,47 @@ test('window mode: no Quit entry (closing the window ends everything), the updat
   assert.throws(() => ui.setBridge({ url: 'http://127.0.0.1:6001', token: 'short' }), /not a bridge/);
 });
 
+test('window actions go over the bridge: a good answer, the shell\'s error, and no bridge at all', async () => {
+  const seen = [];
+  const shell = createHttpServer((req, res) => {
+    seen.push({ method: req.method, url: req.url, auth: req.headers.authorization });
+    const action = new URL(req.url, 'http://127.0.0.1').searchParams.get('action');
+    res.setHeader('content-type', 'application/json');
+    if (action === 'minimize') { res.statusCode = 409; res.end(JSON.stringify({ ok: false, error: 'the window is still open' })); return; }
+    res.end(JSON.stringify({ ok: true, maximized: action === 'maximize' }));
+  });
+  await new Promise(r => shell.listen(0, '127.0.0.1', r));
+  const token = 'a'.repeat(32);
+  const ui = createAppUi({ env: { NOSTROMA_SHELL_FRAME: 'none', NOSTROMA_SHELL_BRIDGE: `http://127.0.0.1:${shell.address().port}`, NOSTROMA_SHELL_TOKEN: token } });
+  try {
+    assert.deepEqual(await ui.windowAction('maximize'), { ok: true, status: 200, maximized: true });
+    assert.deepEqual(await ui.windowAction('close'), { ok: true, status: 200, maximized: false });
+    assert.deepEqual(await ui.windowState(), { ok: true, status: 200, maximized: false });
+    assert.deepEqual(seen, [
+      { method: 'POST', url: '/shell/window?action=maximize', auth: `Bearer ${token}` },
+      { method: 'POST', url: '/shell/window?action=close', auth: `Bearer ${token}` },
+      { method: 'GET', url: '/shell/window', auth: `Bearer ${token}` },
+    ]);
+    // the shell answers, and says the close did not happen: the page shows it
+    assert.deepEqual(await ui.windowAction('minimize'), { ok: false, status: 502, error: 'the window is still open' });
+  } finally {
+    await new Promise(r => shell.close(r));
+  }
+  // no bridge: a browser tab, or a host nobody started, has no window to ask
+  const none = createAppUi({ env: { NOSTROMA_SHELL_FRAME: 'none' } });
+  assert.deepEqual(await none.windowAction('close'), { ok: false, status: 409, error: 'The Nostroma window has its own title bar.' });
+  assert.deepEqual(await none.windowState(), { ok: false, status: 409, error: 'The Nostroma window has its own title bar.' });
+  // a bridge that does not answer: the window process is gone or the address is wrong
+  const dead = await freePort();
+  const gone = createAppUi({ env: { NOSTROMA_SHELL_FRAME: 'none', NOSTROMA_SHELL_BRIDGE: `http://127.0.0.1:${dead}`, NOSTROMA_SHELL_TOKEN: 'a'.repeat(32) } });
+  assert.deepEqual(await gone.windowAction('close'), { ok: false, status: 502, error: 'The Nostroma window did not answer.' });
+  assert.deepEqual(await gone.windowState(), { ok: false, status: 502, error: 'The Nostroma window did not answer.' });
+});
+
 test('browser mode (chosen): Quit works once and the app updater says why it is not available', async () => {
   let stopped = 0;
   const ui = createAppUi({ env: { NOSTROMA_UI_MODE: 'browser' }, shutdown: () => { stopped++; } });
-  assert.deepEqual(ui.state(), { mode: 'browser', reason: 'chosen', canQuit: true, appUpdate: 'unavailable' });
+  assert.deepEqual(ui.state(), { mode: 'browser', reason: 'chosen', canQuit: true, appUpdate: 'unavailable', frame: 'native' });
   assert.equal(ui.updater.unavailable, BROWSER_UPDATE_MESSAGE);
   await assert.rejects(ui.updater.check(), error => error.code === APP_UPDATE_UNAVAILABLE && error.message === BROWSER_UPDATE_MESSAGE);
   assert.equal(ui.quit().status, 202);
@@ -91,22 +129,56 @@ test('update check: the app row says updates are off, and the engine row still c
 
 async function freePort() { const s = createServer(); await new Promise(r => s.listen(0, '127.0.0.1', r)); const p = s.address().port; await new Promise(r => s.close(r)); return p; }
 
-async function startHost(extraEnv) {
-  const home = await mkdtemp(join(tmpdir(), 'nostroma-host-appui-'));
-  const port = await freePort();
-  const host = spawn(process.execPath, ['server/index.mjs'], {
-    cwd: root, stdio: 'ignore',
-    env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_MODELS_DIR: join(home, 'models'), NOSTROMA_PORT: String(port), NOSTROMA_SHARE_PORT: String(await freePort()), NOSTROMA_TUNNEL_PORT: String(await freePort()), NOSTROMA_NO_ACQUIRE: '1', NOSTROMA_NO_BUNDLED_ENGINE: '1', ...extraEnv },
-  });
-  let up = false;
-  for (let i = 0; i < 150 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
-  assert.ok(up, 'the host answers');
-  const exited = new Promise(resolve => host.on('exit', code => resolve(code)));
-  return { port, host, exited, home, base: `http://127.0.0.1:${port}` };
+/**
+ * A host of this test, on a port of its own. A port that was free a moment ago can
+ * belong to another host by the time this one starts (the whole suite starts many of
+ * them at once), and that other host would answer with its own mode and secret.
+ * `identify` says whether the host on the port is this one; when it is not, or the
+ * child never came up, the next attempt takes a new port.
+ */
+async function startHost(extraEnv, identify = async () => true) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const home = await mkdtemp(join(tmpdir(), 'nostroma-host-appui-'));
+    const port = await freePort();
+    // The mode and the secret belong to this call: nothing inherited from the test process may decide them.
+    const env = { ...process.env, NOSTROMA_HOME: home, NOSTROMA_MODELS_DIR: join(home, 'models'), NOSTROMA_PORT: String(port), NOSTROMA_SHARE_PORT: String(await freePort()), NOSTROMA_TUNNEL_PORT: String(await freePort()), NOSTROMA_NO_ACQUIRE: '1', NOSTROMA_NO_BUNDLED_ENGINE: '1' };
+    for (const name of ['NOSTROMA_UI_MODE', 'NOSTROMA_SHUTDOWN_TOKEN', 'NOSTROMA_OPENER']) delete env[name];
+    const host = spawn(process.execPath, ['server/index.mjs'], { cwd: root, stdio: 'ignore', env: { ...env, ...extraEnv } });
+    const exited = new Promise(resolve => host.on('exit', code => resolve(code)));
+    let up = false;
+    for (let i = 0; i < 300 && !up && host.exitCode === null; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
+    const base = `http://127.0.0.1:${port}`;
+    /* The health answer alone is not proof: the port may belong to another host
+       that started after freePort() closed its probe. Only a live child that
+       answers as this configuration is this test's host. */
+    if (up && host.exitCode === null) {
+      let ours = false;
+      try { ours = await identify(base); } catch { ours = false; }
+      if (ours && host.exitCode === null) return { port, host, exited, home, base };
+    }
+    await stop(host);
+    await removeScratch(home);
+  }
+  throw new Error('a host of this test could not take a port of its own');
 }
 
+/** Whether the host on this port is the one this test started: it knows the secret it was given. */
+const knowsSecret = async (base, secret) => (await fetch(`${base}/api/control/ui`, {
+  method: 'POST', headers: { 'x-nostroma-shutdown': secret, 'content-type': 'application/json' }, body: '{}',
+})).status === 200;
+
+/** Ends the host and waits for it: the exit is part of the cleanup, not something to hope for. */
+const stop = child => (child.exitCode !== null || child.signalCode !== null ? Promise.resolve()
+  : new Promise(resolve => { child.once('exit', resolve); child.kill(); }));
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => { /* left to the OS */ });
+
 test('browser-mode host over HTTP: mode, Quit needs the client header, then the host stops cleanly and only listens on 127.0.0.1', async () => {
-  const { port, host, exited, home, base } = await startHost({ NOSTROMA_UI_MODE: 'browser' });
+  /* The secret proves this is the host this test started: a browser-mode host of
+     another file would pass a mode check, and its port would leave this child out. */
+  const secret = 'b'.repeat(64);
+  const { port, host, exited, home, base } = await startHost({ NOSTROMA_UI_MODE: 'browser', NOSTROMA_SHUTDOWN_TOKEN: secret },
+    async base => (await (await fetch(`${base}/api/app/mode`)).json()).mode === 'browser' && await knowsSecret(base, secret));
   try {
     const mode = await (await fetch(`${base}/api/app/mode`)).json();
     assert.equal(mode.mode, 'browser'); assert.equal(mode.canQuit, true);
@@ -121,12 +193,13 @@ test('browser-mode host over HTTP: mode, Quit needs the client header, then the 
     if (other) await assert.rejects(fetch(`http://${other.address}:${port}/api/health`, { signal: AbortSignal.timeout(2000) }));
     assert.equal((await fetch(`${base}/api/app/quit`, { method: 'POST', headers: { 'x-nostroma-client': 'ui' } })).status, 202);
     assert.equal(await Promise.race([exited, delay(30000).then(() => 'still running')]), 0);
-  } finally { host.kill(); await rm(home, { recursive: true, force: true }); }
+  } finally { await stop(host); await removeScratch(home); }
 });
 
 test('window-mode host over HTTP: Quit is refused; the shell (with its secret) registers the bridge and can move the host to browser mode', async () => {
   const secret = 'c'.repeat(64);
-  const { host, home, base } = await startHost({ NOSTROMA_UI_MODE: 'window', NOSTROMA_SHUTDOWN_TOKEN: secret, NOSTROMA_OPENER: 'record' });
+  const { host, home, base } = await startHost({ NOSTROMA_UI_MODE: 'window', NOSTROMA_SHUTDOWN_TOKEN: secret, NOSTROMA_OPENER: 'record' },
+    base => knowsSecret(base, secret));
   try {
     assert.equal((await fetch(`${base}/api/app/quit`, { method: 'POST', headers: { 'x-nostroma-client': 'ui' } })).status, 409);
     const as = (body, token = secret) => fetch(`${base}/api/control/ui`, { method: 'POST', headers: { 'x-nostroma-shutdown': token, 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -136,5 +209,5 @@ test('window-mode host over HTTP: Quit is refused; the shell (with its secret) r
     const moved = await (await as({ mode: 'browser', reason: 'window-failed', open: false })).json();
     assert.equal(moved.mode, 'browser');
     assert.equal((await (await fetch(`${base}/api/app/mode`)).json()).reason, 'window-failed');
-  } finally { host.kill(); await rm(home, { recursive: true, force: true }); }
+  } finally { await stop(host); await removeScratch(home); }
 });

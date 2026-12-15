@@ -1,5 +1,8 @@
 # Packages the checks need on top of requirements.txt (tools/check, the CI workflows). Not part of the runtime or the app.
 # CMake and Ninja are in requirements-build.txt.
 pytest==9.1.1
+# py-tests passes --timeout=120 (tools/check): a test that hangs fails at 2 minutes with its own name in the log, instead of
+# holding the step for its 50. 2.5.0 is the first release that also stops a hang in the teardown after a failed test under pytest 9.
+pytest-timeout==2.5.0
 # the Terminal's screens are tested with Textual's test driver (tests/terminal); setup.py installs the same pin for the Terminal
 textual==8.2.8

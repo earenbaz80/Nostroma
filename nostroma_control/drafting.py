@@ -225,22 +225,24 @@ CONVERTED_NAME = "qwen3.8-flash-next-dflash2.q4_0-selq4.pack"
 CONVERTED_BYTES = 339694592
 CONVERTED_SHA256 = "4a42b98220ea7880664002c8edda1563aecbae754b762a2e2f31b2b91ee93ecd"
 _MARK_SELQ4 = b"selector codebooks: Q4_0 rows"      # text of an engine that reads such a pack (src/core/dflash2.cpp)
-# The tuned drafter (round 0216, DF-SHIP; phaseA-tests/round0215/RESULTS-DF2WS.md sections 15-20): the published weights, fine-tuned by Nostroma on the 4-bit targets' own
-# outputs and packed as the Q4_0 + Q4_0-selector pack (the same format and size as CONVERTED_NAME, so no engine change). +11.4% accepted drafts on UD-Q4_K_XL and UD-IQ4_XS-v31;
-# on Metal +4.5% / +3.4% output tokens per second against the stock pack at 0.5, greedy identity 120 of 120 per set, WITH --draft-conf 0.7 (at 0.5 it is a wash, and the
-# stock pack is 5% worse at 0.7: the setting belongs to the pack). It is a file Nostroma hosts (the repository publishes only the bf16 file).
+# The tuned drafter (rebuilt on this PC on 2026-12-10: the round-0216 bytes are in no release and on no machine, so 3,000 steps were run again, 9,000 passages
+# drawn from 88,011 rows of Nostroma's own text with IQ3_S as the target (the twelfth chunk held out), from the published stock weights; packed as the Q4_0 +
+# Q4_0-selector pack, the same format and size as CONVERTED_NAME, so no engine change). A/B in the engine, greedy, --spec 6 --draft-conf 0.35, stock and tuned packs interleaved on 1,998-token passages: +6.0% / +7.2% output tokens per
+# second on IQ3_S (repository docs), +5.9% / +6.2% on IQ3_XXS, +7.2% / +6.0% on IQ3_S text outside the training corpus; accepted drafts 38.2% -> 45.5% (IQ3_S docs),
+# 37.6% -> 46.1% (IQ3_XXS), 48.7% -> 58.6% (outside the corpus). Measured on CUDA (RTX 5060 Ti) only: the Metal and Arc confidences (BACKEND_CONF, SET_DEFAULTS)
+# were not re-measured with these bytes. It is a file Nostroma hosts (the repository publishes only the bf16 file).
 # Apache-2.0, modified by Nostroma: data/dflash2-tuned/ (LICENSE, NOTICE.md) ships with Nostroma and is copied beside the file when it is fetched.
 TUNED_NAME = "qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack"
 TUNED_BYTES = 339694592
-TUNED_SHA256 = "4df2e5ab2b47c064afbe662e16e4f06569877125c2d0e2123a4ac755266c664c"
+TUNED_SHA256 = "0c0d563b23172bc12b2a6cde1d9432cdc077bafe9a4a8b34096cc2707283f0e5"
 TUNED_GB = 0.34
 # The same tuned weights for an engine that reads only the bf16 selector codebooks (the SYCL 0.2.11 engine refuses the Q4_0-selector pack above): the Q4_0 pack of tools/dflash2_pack.py
 # --q4_0 (the tool reproduces the stock Arc pack cda40d62... exactly from the stock weights). Its own name, size and SHA-256; the feed lists it for ["sycl"] only.
 TUNED_BF16_NAME = "qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack"
 TUNED_BF16_BYTES = 522458112
-TUNED_BF16_SHA256 = "34ca17fee701ff088b6069acc35a26661d237953f5d114be0a3f7dae3ec5cda9"
+TUNED_BF16_SHA256 = "4a187d5b37a2d606b4ccbe74c1938389704a5ac7805918ae8f5859dffb4afb56"
 TUNED_BF16_GB = 0.52
-#: Where it is hosted (owner 11-06, recommendation of the coordinator): a GitHub release asset of earenbaz80/Nostroma, listed in the signed feed (nostroma-feed.json, feed key 5d1bc23a) as a
+#: Where it is hosted (owner 11-06, recommendation of the coordinator): a GitHub release asset of earenbaz80/Nostroma, listed in the signed feed (nostroma-feed.json, feed key b8b0027a10da6fb6) as a
 #: `drafters` entry (packaging/feed_tool.py pack-drafter, build-feed --drafters), so the app gets the feed's signature, offline handling and updates the same way as engine packages.
 #: The entry's url is relative to the feed (flat release assets); the size and SHA-256 above are pinned in the code as well, so the feed can move the file but never swap its bytes.
 #: Written alternative, not implemented: a Hugging Face repository under the owner's account (a resolve address of the pinned commit), fetched with the
@@ -838,10 +840,17 @@ FETCH_HINT = "Run nostroma drafting fetch to get the DFlash2 drafter now."
 DIDNT_START = "DFlash2 didn't start"          # Auto picked DFlash2, the engine ended before it was ready, and the start was repeated once with the MTP (serve/server.py)
 NOT_SERVED = NOT_HERE
 SHORT_OF_VRAM = "the cards were short of memory"   # the engine ended before it was ready for lack of graphics memory: the start was repeated once with no drafter (serve/server.py), never with the MTP
+MTP_MISMATCH = "the MTP draft layer does not match this model"   # the engine's own guard dropped the --mtp layer and serves without a drafter (src/program/generate.cpp)
+#: The engine's line when it drops the MTP layer: the shape guard (capital T) and the short-of-VRAM walk (lowercase).
+#: The server reads it from the start's log, case-insensitively, to know what really serves.
+MTP_DROPPED_MARK = "runs without the draft layer"
+#: The engine's own refusal of a --mtp layer ("mtp: ... is missing", "mtp: ... does not match..."), before it serves.
+#: An engine older than the guard ends before READY on it; the server starts again once without the layer.
+MTP_REFUSED_MARK = "mtp:"
 #: Request slots (2 or more requests at once) with the MTP layer loaded but no ``--batch-mtp``: the slots draft nothing and only a single request drafts. This reason is the whole line after
 #: "Drafting: " (``line`` prints it as it is, not inside "MTP (...)"); ``slots_draft_nothing`` says when it is true.
 NONE_IN_SLOTS = "none in parallel slots (one token per request and step); a single request still drafts"
-REASONS = (DIDNT_FIT, NOT_HERE, NOT_SUPPORTED, NOT_DOWNLOADED, NOT_THIS_CARD, NO_MTP, NONE_HERE, DIDNT_START, SHORT_OF_VRAM, NONE_IN_SLOTS)
+REASONS = (DIDNT_FIT, NOT_HERE, NOT_SUPPORTED, NOT_DOWNLOADED, NOT_THIS_CARD, NO_MTP, NONE_HERE, DIDNT_START, SHORT_OF_VRAM, MTP_MISMATCH, NONE_IN_SLOTS)
 #: The server's line for a DFlash2 start whose request slots draft too (a drafter per request slot, guesses only in the rows the slots leave spare); ``slot_drafts_run`` says when.
 SLOT_DRAFTS_LINE = "Drafting: DFlash2, one guess window per request slot (spare rows only)"
 
@@ -1682,14 +1691,35 @@ def take_note() -> str:
     return note
 
 
+def mtp_load_failed(log_text: str) -> bool:
+    """Did this start's engine log name a refused --mtp layer before it ended? The engine prints ``mtp: <reason>`` for a layer it
+    cannot load and ``mtp: draft layer loaded`` when it does; only the first means the start has no MTP. Read from one start's log."""
+    low = str(log_text or "").lower()
+    return MTP_REFUSED_MARK in low and "draft layer loaded" not in low
+
+
 def engine_info(args: list[Any], log_text: str = "", note: str = "") -> dict[str, str]:
     """The facts of one engine start for /metrics and the apps: ``drafting`` (mtp | dflash2 | off) and ``drafting_note`` (plain words, or ""): the one drafter this
     start loads (``--draft dflash2`` without ``--mtp``, ``--mtp`` without ``--draft``), and why it is not the one asked for. The engine's own log wins over the choice."""
     items = [str(a) for a in args]
     asked_dflash2 = any(items[i] == "--draft" and i + 1 < len(items) and items[i + 1] == "dflash2" for i in range(len(items)))
     fell_back = fallback_note(log_text) if asked_dflash2 else ""
+    lower_log = log_text.lower()
+    dropped_mtp = MTP_DROPPED_MARK in lower_log
     drafter = "mtp" if "--mtp" in items else "off"
     if asked_dflash2 and not fell_back:
         drafter = "dflash2"
+    if dropped_mtp and drafter != "dflash2":
+        drafter = "off"                          # the engine's guard cleared the MTP layer: the arguments still say --mtp
     text = fell_back or (line(drafter, note) if note else "")
-    return {"drafting": drafter, "drafting_note": text}
+    if dropped_mtp and drafter == "off":
+        if "does not match this model" in lower_log:
+            text = line("off", MTP_MISMATCH)
+        elif "short of gpu memory" in lower_log:
+            text = line("off", SHORT_OF_VRAM)
+        else:
+            text = line("off")
+    facts = {"drafting": drafter, "drafting_note": text}
+    if dropped_mtp:
+        facts["drafting_dropped"] = "mtp"
+    return facts

@@ -28,6 +28,7 @@ import { homedir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { installColour } from './colour.mjs';
 import { envVar } from '../server/env-compat.mjs';
+import { waitForScreen, waitForTheme, watchProgress } from './waits.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 /** Anything at or above this projected area is "large". Roughly a 64×64 block. */
@@ -53,8 +54,16 @@ if (!executablePath) {
   process.exit(2);
 }
 
+/* Measured on this machine: the longest this probe goes without a line in a
+   full green run is 3 s, between the routes. The ceiling is 30 s, with room for a CI
+   runner that is slower; a run that stops moving ends here with the last line
+   it printed instead of waiting forever. */
+watchProgress(30);
+
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 1512, height: 1110 } });
+/* First run opens the tour over the shell; the probe drives the theme itself. */
+await page.addInitScript(() => localStorage.setItem('nostroma.app-tour.v1', 'done'));
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 
@@ -137,17 +146,26 @@ const SURVEY = ({ largeArea, minThickness, ceiling }) => {
 };
 
 const routes = ['launch', 'chat', 'models', 'serving', 'monitor', 'tuning', 'workspace', 'skills', 'settings'];
+/** The dialog a retired route opens: router.ts sends #/settings, #/serving and
+ *  #/skills to Chat with Settings over it. */
+const SETTINGS_ROUTES = new Set(['settings', 'serving', 'skills']);
 let failures = 0;
+/** How many routes a real run surveys: a survey of none is not a pass. */
+const FLOOR = routes.length;
+let surveyed = 0;
 
 console.log(`dark-mode surface budget — large fills (≥ ${LARGE_AREA}px²) under ${CEILING}, and no glass inside glass\n`);
 
 for (const route of routes) {
+  surveyed += 1;
   await page.goto(`${BASE}/#/${route}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1100);
+  /* The window is drawn: the boot cover is gone, the screen's root is up and
+     the fonts it draws with are in. */
+  await waitForScreen(page, SETTINGS_ROUTES.has(route) ? '.settings-dialog' : '.main__body');
   const theme = await page.evaluate(() => document.documentElement.dataset.theme);
   if (theme !== 'dark') {
     await page.click('button[title="Switch to dark mode"]');
-    await page.waitForTimeout(450);
+    await waitForTheme(page, 'dark');
   }
   await installColour(page);
   const { bright, nested } = await page.evaluate(SURVEY, {
@@ -168,6 +186,11 @@ for (const route of routes) {
 }
 
 await browser.close();
+
+if (surveyed < FLOOR) {
+  failures += 1;
+  console.log(`\n  only ${surveyed} of the ${FLOOR} routes a real run surveys were measured`);
+}
 
 if (errors.length) {
   failures += errors.length;

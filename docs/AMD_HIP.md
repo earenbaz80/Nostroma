@@ -46,7 +46,7 @@ Strix Point (890M / 880M, gfx1150) and Krackan (860M / 840M, gfx1152) are named 
 ## Ready-made packages
 
 The Terminal one-liner and `nostroma update` pick the package whose GPU code covers the card. The app installer
-(`Nostroma-0.2.16-windows-x64-setup.exe`, `Nostroma-0.2.16-linux-x86_64.AppImage`) has no engine inside: on its first start the app
+(`Nostroma-0.2.17-windows-x64-setup.exe`, `Nostroma-0.2.17-linux-x86_64.AppImage`) has no engine inside: on its first start the app
 downloads the matching package for the card. You can also press **Update engine** in Settings (or run `nostroma update`).
 
 | Package (variant) | OS | GPU code inside | ROCm |
@@ -59,8 +59,14 @@ downloads the matching package for the card. You can also press **Update engine*
 | `halo` | Linux | gfx1151 | 7.14.1 (TheRock) |
 | `rx6000` | Linux | gfx1030, gfx1031 | 7.13.0a20260515 (`gfx103X-all` wheels) |
 
-Each package carries the engine, the CPU and GPU picture readers for its architectures, and the rocBLAS and hipBLASLt kernel
-data for them only. A package whose GPU code does not cover the card is refused with one line that names the card family.
+The `halo` row's `7.14.1` is the TheRock build the gfx1151 measurements in this page and in
+[COMMUNITY_BENCHMARKS.md](COMMUNITY_BENCHMARKS.md) were taken on; the setup route installs the `gfx1151` pin of
+`setup.py`, `7.14.0a20260608`, a different build.
+
+Each package of the feed carries the engine, and the rocBLAS and hipBLASLt kernel data for its architectures only;
+every build except the Radeon 780M one also carries the CPU and GPU picture readers. The Radeon 780M build
+(`packaging/build_hip_gfx1103.sh`) is the engine alone ([RADEON_780M.md](RADEON_780M.md)). A package whose GPU code does
+not cover the card is refused with one line that names the card family.
 The RX 6000 packages are offered only to a PC whose card reports gfx1030 or gfx1031. They run the plain kernels: RDNA2 has no
 matrix cores, and hipBLASLt ships no gfx1030 kernels, so there is no tuning table.
 
@@ -128,7 +134,7 @@ reused. The Monitor shows the card's load, VRAM, temperature and power from Linu
 
 ## Windows
 
-Install the [app](INSTALL.md) (`Nostroma-0.2.16-windows-x64-setup.exe` from the
+Install the [app](INSTALL.md) (`Nostroma-0.2.17-windows-x64-setup.exe` from the
 [release page](https://github.com/earenbaz80/Nostroma/releases/latest); it downloads the engine for the card), or
 install the [Terminal](INSTALL.md#the-terminal) and run `nostroma launch`. You need Windows 10 or 11 (64-bit), a supported card
 and a current AMD driver. No ROCm or HIP SDK, no compiler, no admin rights. `START-HERE.bat --backend hip` is a
@@ -171,7 +177,7 @@ engine\nostroma-device.exe --selftest
 admin, no AMD GPU) installs ROCm from AMD's TheRock wheels into `.rocm-win`, builds, and packages
 `dist\nostroma-windows-x64-hip.zip`. `START-HERE.bat --backend hip --prebuilt dist\` installs that one.
 `tools\hip\build_windows.bat tests` also builds the HIP tests. `NOSTROMA_HIP_ARCHS` picks other architectures; for the RX 6000
-package use `NOSTROMA_HIP_ARCHS="gfx1030;gfx1031"` and `package_engine.py --variant rdna2`.
+package use `NOSTROMA_HIP_ARCHS="gfx1030;gfx1031"` and `packaging/package_engine.py --variant rdna2`.
 
 ## Build
 
@@ -782,7 +788,7 @@ NOSTROMA_PF_SWITCH_MIN_T=4096` 925 -> 1,092 tok/s; `--resident-experts` 1,092 ->
 | Draft side stream, RX 6800 Windows | See above |
 | `NOSTROMA_PF_PAD`/`NOSTROMA_PF_GEMM` on RX 9070 (gfx1201), ROCm 7.2.4, Coder IQ1_M | 4K prompt 1,247 vs 1,243 tok/s, 8K 1,330 vs 1,321 (noise); an earlier crash with padded GEMMs on RDNA4 was fixed in 0.1.46 |
 
-**Package checks (0.2.1 to 0.2.3).** Initial package checks (build, link, `package_engine.py --verify`, GPU code listing,
+**Package checks (0.2.1 to 0.2.3).** Initial package checks (build, link, `packaging/package_engine.py --verify`, GPU code listing,
 `nostroma --version` in a clean environment, feed selection by architecture) passed without an RX 7000 or Strix Halo card.
 Later evidence: [release 0.2.3](release-notes-0.2.3.md) records Windows Strix Halo inference with engine 0.1.48. An RX 7900 XTX
 on Windows 11 ran the 0.1.40 Windows engine ([report #1173](../bench/results/2026-10-06-community-rx-7900-xtx/README.md));

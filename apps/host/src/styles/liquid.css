@@ -166,9 +166,14 @@ body {
 .navsession:active {
   background: var(--ns-fill-press);
 }
-.navitem[aria-current='page'] {
-  background: color-mix(in srgb, var(--ns-accent) 10%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ns-accent) 16%, transparent);
+/* Navigation items only. The collapsed rail draws its chat rows with the same
+   class (`.navitem.nav-recent__chat`), and a strong fill there would compete
+   with the section item above it. */
+.navitem:not(.nav-recent__chat)[aria-current='page'] {
+  /* The current section has to read without the bold: at 10% the fill was
+     1.15:1 against the rail. 45% lands near 1.8:1 and keeps the ink at 7:1. */
+  background: color-mix(in srgb, var(--ns-accent) 45%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ns-accent) 30%, transparent);
   color: var(--ns-ink);
 }
 .navsession[aria-current='page'],
@@ -225,14 +230,6 @@ body {
   padding-left: 26px;
 }
 
-/* The theme switch shared a row with "More" but was 42px tall against a 36px
-   row, so the pair sat three pixels out of line. It matches the row now, and the
-   two icon-only window controls at either end of the sidebar take the same
-   shape — the kit makes a control a capsule, and at 36×36 that is a circle. */
-.nav__bottom .theme-switch {
-  width: 36px;
-  height: 36px;
-}
 .nav__top .nav__collapse {
   border-radius: var(--ns-r-pill);
 }
@@ -253,6 +250,47 @@ body {
 .dialog-surface {
   box-shadow: var(--ns-sh-pop), inset 0 1px 0 var(--ns-specular);
   animation: st-enter var(--ns-t-local) var(--ns-ease-enter);
+}
+/* The edge of a plate is one recipe and lives beside the plate, in
+   instrument-shell.css: which plates stay clear and which surfaces paint the 1px
+   ring. This sheet owns the two tones it uses, and the real border of each float
+   that has no plate. --ns-line was too pale to be an edge (1.57:1 against the
+   surface), so light takes --ns-dialog-line, a darker tint of it. */
+:root:not([data-theme='dark']) {
+  --ns-dialog-line: color-mix(in srgb, var(--ns-line) 60%, var(--ns-ink));
+}
+:root:not([data-theme='dark']) .select__pop {
+  border-color: var(--ns-dialog-line);
+}
+:root:not([data-theme='dark']) .telepop {
+  border-color: var(--ns-dialog-line);
+}
+/* The rest of the floats on that 1px edge: a chat's tooltip, Quote, the dictation
+   notice and the PDF bar. They read 1.57:1 in --ns-line (1.46:1 in dark), the
+   same pale line the popover had, and take the menu tone in both themes. */
+:root:not([data-theme='dark']) .nav-chat-tooltip,
+:root:not([data-theme='dark']) .quote-selection,
+:root:not([data-theme='dark']) .dictation-feedback,
+:root:not([data-theme='dark']) .pdf-controls {
+  border-color: var(--ns-dialog-line);
+}
+/* Dark takes the same step toward the ink instead of away from it, on a token of
+   its own so the dialogs' dark edge stays as it is: 4.50:1 in amber dark, 5.5:1
+   in matrix, 5.1:1 in solarized, 12.8:1 in commander. */
+[data-theme='dark'] {
+  --ns-menu-line: color-mix(in srgb, var(--ns-line) 60%, var(--ns-ink));
+}
+[data-theme='dark'] .select__pop {
+  border-color: var(--ns-menu-line);
+}
+[data-theme='dark'] .telepop {
+  border-color: var(--ns-menu-line);
+}
+[data-theme='dark'] .nav-chat-tooltip,
+[data-theme='dark'] .quote-selection,
+[data-theme='dark'] .dictation-feedback,
+[data-theme='dark'] .pdf-controls {
+  border-color: var(--ns-menu-line);
 }
 .dialog-head {
   border-bottom: 1px solid var(--ns-hairline);
@@ -522,29 +560,9 @@ body {
    a labelled primary button, using the string the header's + already carries. */
 .tasks-empty {
   min-height: clamp(360px, calc(100dvh - 240px), 900px);
-  gap: 18px;
 }
-.tasks-empty__art {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  margin-bottom: 2px;
-  border-radius: var(--ns-r-lg);
-  border: 1px solid color-mix(in srgb, var(--ns-accent) 18%, transparent);
-  background: color-mix(in srgb, var(--ns-accent) 7%, var(--ns-surface));
-  color: var(--ns-accent-text);
-}
-.tasks-empty h2,
-.tasks-empty p {
-  margin: 0;
-}
-.tasks-empty p {
-  font-size: var(--ns-fs-sm);
-}
-.tasks-empty .st-btn {
-  margin-top: 6px;
-}
+/* The icon, the title and the help line are the shared Empty's; only the action
+   stays primary, because on this screen it is the only way forward. */
 
 /* --------------------------------------------------- 14. the transcript -----
    Three things a long conversation needed:
@@ -720,6 +738,31 @@ body {
   opacity: 1;
   pointer-events: auto;
 }
+/* A screen that cannot hover (a tablet, a phone, a touchscreen laptop) has no moment in which the button appears: the
+   finger arrives without hovering the row first, and the row's menu is the only way to its chats, not a shortcut. It is
+   also a target for a finger, not for a pointer, so it grows to a comfortable square and the row grows with it: a 50px
+   button in a 30px row would sit on top of the rows above and below it. The title stops before the button instead of
+   running under it, since the button no longer hides. */
+@media (hover: none) {
+  .ws__row > .st-btn--icon {
+    opacity: 1;
+    pointer-events: auto;
+    width: 50px;
+    height: 50px;
+    right: 0;
+    border-radius: 12px;
+  }
+  .ws__row > .st-btn--icon:nth-last-child(2) {
+    right: 50px;
+  }
+  .ws__row {
+    min-height: 50px;
+  }
+  .ws__row > .ws__name {
+    height: 50px;
+    padding-right: 54px;
+  }
+}
 
 .ws__session {
   position: relative;
@@ -749,7 +792,9 @@ body {
 /* A chat that has a turn running: a small ring turns BEFORE the chat's name (GUI feedback 2, item 6). It is an SVG circle, not a bordered box: a border-radius
    on a 12px box at 90% interface size lands on fractional pixels and the turning corners looked square; a stroked circle with round caps stays round at
    any size and any angle. The unread dot keeps the gutter at the right. Reduced motion holds it still (a quarter arc). */
-.ws__session .navsession__working {
+/* The ring lives in two places now: before the name of an expanded row, and in the corner of a rail tile where the
+   unread dot goes. Its own rules carry no row prefix, so both draw the same circle. */
+.navsession__working {
   flex: none;
   position: relative;
   display: inline-grid;
@@ -760,7 +805,7 @@ body {
 }
 /* A soft disc behind the ring, breathing once every two seconds: at 14 px the ring alone was hard to find in a long tree, and a glow that grows and fades
    reads as "something is happening here" from further away than a 2 px stroke does. Flat, like every surface: the breathing is what makes it read as light. */
-.ws__session .navsession__working::after {
+.navsession__working::after {
   content: '';
   position: absolute;
   inset: -4px;
@@ -779,7 +824,7 @@ body {
     transform: scale(1.1);
   }
 }
-.ws__session .navsession__working svg {
+.navsession__working svg {
   position: relative;
   display: block;
   width: 100%;
@@ -821,10 +866,10 @@ body {
   color: var(--ns-ink);
 }
 @media (prefers-reduced-motion: reduce) {
-  .ws__session .navsession__working svg {
+  .navsession__working svg {
     animation: none;
   }
-  .ws__session .navsession__working::after {
+  .navsession__working::after {
     animation: none;
     opacity: .5;
     transform: none;
@@ -833,10 +878,10 @@ body {
     animation: none;
   }
 }
-html[data-motion='reduced'] .ws__session .navsession__working svg {
+html[data-motion='reduced'] .navsession__working svg {
   animation: none;
 }
-html[data-motion='reduced'] .ws__session .navsession__working::after {
+html[data-motion='reduced'] .navsession__working::after {
   animation: none;
   opacity: .5;
   transform: none;
@@ -859,6 +904,103 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 .ws__session:focus-within .session-overflow {
   opacity: 1;
   pointer-events: auto;
+}
+/* The same rule as the project's ⋯, for the chat rows: a screen without hover never reveals the button, and the finger
+   needs a square it can actually hit. The row keeps the height to hold it, and the unread dot and the timestamp step left
+   of it instead of sitting under it.
+
+   `.ws__group` scopes this to the chats listed under a project, because the task rows draw two buttons of their own; the
+   extra class is what beats `.navsessions .row .st-btn--icon`, the rule that keeps them hidden until hover. */
+@media (hover: none) {
+  .ws__group .ws__session .st-btn--icon.session-overflow {
+    opacity: 1;
+    pointer-events: auto;
+    width: 50px;
+    height: 50px;
+    right: 0;
+    border-radius: 12px;
+  }
+  .ws__group .ws__session .navsession {
+    height: 50px;
+    /* Room for the unread dot AND the button: the dot sits between the timestamp and the ⋯, so the text has to stop
+       before the dot, not where the dot is drawn. */
+    padding-right: 68px;
+  }
+  .ws__group .ws__session .navsession__unread {
+    right: 57px;
+  }
+}
+/* Not only the two menus: every control in the sidebar is a finger target on a screen without hover. The icon buttons of a
+   section's header, the rows that go somewhere, the task rows, the collapse control and the brand all take the height a
+   finger needs. With a pointer none of this applies. */
+@media (hover: none) {
+  .ws__head {
+    min-height: 50px;
+  }
+  .ws__head .ws__tools .st-btn--icon,
+  .ws__head .nav-search .st-btn {
+    width: 50px;
+    height: 50px;
+  }
+  .ws__head .nav-search {
+    min-height: 50px;
+  }
+  .ws__head .navgroup__label {
+    display: flex;
+    align-items: center;
+    min-height: 50px;
+  }
+  .nav .navitem {
+    height: auto;
+    min-height: 50px;
+  }
+  .nav .nav-new {
+    min-height: 50px;
+  }
+  .nav__collapse,
+  .nav__brand {
+    min-height: 50px;
+  }
+  /* `min-width`/`min-height` because `.nav__top .nav__collapse` fixes a 36px square with more weight than a plain class. */
+  .nav__collapse {
+    min-width: 50px;
+    min-height: 50px;
+    width: 50px;
+    height: 50px;
+    padding: 0;
+    justify-content: center;
+  }
+  .task-tree .navsession {
+    height: 50px;
+  }
+  /* The rail's own rules fix a 40px square behind `.app[data-rail='true']`, so these repeat the prefix to win. Its
+     items were the one place left at 40px: 36px painted wide, less than a finger covers. 50px still fits the 64px rail
+     with 7px on each side, and here it paints at 45. The footer's column and the brand match it so the rail keeps one
+     width down its whole length. */
+  .app[data-rail='true'] .nav .navitem,
+  .app[data-rail='true'] .nav .navsession,
+  .app[data-rail='true'] .nav .ws__name,
+  .app[data-rail='true'] .nav .enginechip,
+  .app[data-rail='true'] .nav .nav__collapse,
+  .app[data-rail='true'] .nav .st-btn--icon {
+    width: 50px;
+    min-width: 50px;
+    height: 50px;
+    min-height: 50px;
+  }
+  /* 12px of padding on each side plus a 50px item is wider than the 64px rail, so the body scrolled sideways. 6px
+     leaves the item 1px of slack and keeps it centred. */
+  .app[data-rail='true'] .nav .nav__scroll,
+  .app[data-rail='true'] .nav .nav__foot {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .app[data-rail='true'] .nav .nav__foot > .row {
+    width: 50px;
+  }
+  .app[data-rail='true'] .nav .nav__brand {
+    min-width: 50px;
+  }
 }
 .ws__session:hover .navsession__time,
 .ws__session:hover .navsession__unread {
@@ -902,6 +1044,29 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+/* The row Enter will open. It used to take --ns-surface-2, the same fill the
+   hover uses, so the pointer and the keyboard marked one row: 1.19:1 against
+   the panel in light and 1.07:1 in dark. The accent fill and a left bar keep
+   the two apart, and the bar is what reads at a glance (5.7:1 in light). */
+.palette__row[aria-selected='true'] {
+  background: color-mix(in srgb, var(--ns-accent) 16%, transparent);
+  box-shadow: inset 3px 0 0 0 var(--ns-accent);
+  color: var(--ns-ink);
+}
+.palette__row[aria-selected='true']:hover {
+  background: color-mix(in srgb, var(--ns-accent) 22%, transparent);
+}
+/* The select's highlighted option is the same promise as the palette's live
+   row: it is what Enter takes. It painted --ns-surface-2, which is 1.19:1
+   against the list in light and 1.07:1 in dark. Same treatment, one recipe. */
+.select__opt[data-active] {
+  background: color-mix(in srgb, var(--ns-accent) 16%, transparent);
+  box-shadow: inset 3px 0 0 0 var(--ns-accent);
+  color: var(--ns-ink);
+}
+.select__opt[data-active]:hover {
+  background: color-mix(in srgb, var(--ns-accent) 22%, transparent);
 }
 .modal__head {
   border-bottom-color: var(--ns-hairline);
@@ -1024,6 +1189,38 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 .settings-tools .settings-section > h2 {
   font-size: var(--ns-fs-lg);
+}
+
+/* A tool group's "Available in" scope sat inside the field's 260px control,
+   beside the help and switch, so its select had 156px even in a full-width
+   window and "Todos los espacios de trabajo" was cut. It is its own field row
+   now: the select gets the row's full width, capped so it stays a control and
+   not a banner. */
+.settings-tools__scope {
+  width: 100%;
+  max-width: 360px;
+  padding: 0 20px 18px;
+}
+.settings-tools__scope .select {
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .settings-tools__scope .select__trigger {
+    height: auto;
+    min-height: 44px;
+    padding-block: 10px;
+  }
+  .settings-tools__scope .select__value {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+@media (max-width: 767px) {
+  .settings-tools__scope {
+    max-width: none;
+    padding: 0 16px 16px;
+  }
 }
 
 
@@ -1187,15 +1384,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 }
 
 
-/* The dashboard's “Favorite model” is the only stat that can be longer than its
-   tile. Values are single-line ellipsed; the model may use two lines at a hyphen
-   rather than losing its identity to “Qwen3.8-Flash-…”. */
-.usage-stats > div:last-child dd {
-  white-space: normal;
-  text-overflow: clip;
-  line-height: 1.2;
-  padding-top: 2px;
-}
+
 
 /* ------------------------------------------------ 33. the motion system -----
    One scale (app.css section 1: micro 100, control 160, local 240, surface 320,

@@ -4,9 +4,13 @@
    inside the place it holds, up and down and to either side, towards the pointer
    (and the conversation while typing) or to a new corner when nothing asks. The
    pair leans with the look, the whole thing can be dragged, and expressions are
-   `scale`, `rotate` and `translate`, never a box the transcript would have to
-   re-layout. The blink is a transition driven by the component (it does not run
-   when motion is reduced). */
+   `scale`, `rotate` and `translate` — except the two crosses of a failed reply,
+   which square the eye from 8×24 into 12×12 so the two bars can cross each
+   other inside it. That square changes only the eye's own box, but the pair is
+   absolutely placed on the composer, so it grows in its own corner and the
+   transcript is never laid out again; and it snaps instead of easing, since no
+   transition is declared for it. The blink is a transition driven by the
+   component (it does not run when motion is reduced). */
 
 .nono {
   position: absolute;
@@ -18,6 +22,54 @@
   transform: translateY(-50%);
   pointer-events: none;
 }
+
+/* Where the person keeps the face: the bottom edge above the composer (the
+   default), the top edge under the toolbar, or the window's corner on the
+   screens that are not the chat. The bubble opens towards the room it has, so a
+   face at the top never covers itself with its own words. */
+.chatcol > .nono[data-corner='top'] { inset-block-start: 10px; }
+.nono[data-corner='top'] .nono__tip {
+  inset-block-start: calc(100% + 10px);
+  inset-block-end: auto;
+}
+.nono[data-surface]:not([data-surface='chat']) {
+  position: fixed;
+  inset-block-start: auto;
+  inset-block-end: 24px;
+  inset-inline-end: 24px;
+  z-index: 40;
+}
+.nono[data-surface]:not([data-surface='chat'])[data-corner='top'] {
+  inset-block-start: 24px;
+  inset-block-end: auto;
+}
+/* The desktop window draws its own bar above the app. A face pinned to the
+   window's top corner would sit under that bar, so it starts below it. */
+[data-frame='none'] .nono[data-surface]:not([data-surface='chat'])[data-corner='top'] {
+  inset-block-start: calc(var(--ns-winbar-h) + 24px);
+}
+/* The dock's header keeps its close button: at the top the face sits beside it,
+   in the empty stretch before the control, not over it. */
+.nono[data-surface='workbench'][data-corner='top'] {
+  inset-inline-end: 58px;
+}
+/* Tasks and Models keep their header controls to the left of the face: the
+   reserved strip is the face's width plus the corner margin. The face sits in
+   that empty strip, so it never covers the search, the view switch or Expert
+   mode, at every width. */
+.app:has(.nono[data-surface='tasks'][data-corner='top']) .main__head,
+.app:has(.nono[data-surface='models'][data-corner='top']) .main__head {
+  padding-inline-end: 72px;
+}
+/* The mobile bar carries New chat at its right: the face takes the same empty
+   strip there, or it would cover the button on a narrow screen. */
+.app:has(.nono[data-surface='tasks'][data-corner='top']) .mobile-bar,
+.app:has(.nono[data-surface='models'][data-corner='top']) .mobile-bar {
+  padding-inline-end: 64px;
+}
+/* One face at a time: the Workbench carries its own while it is open, and the
+   chat's waits behind it. */
+html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none; }
 
 .nono__face {
   display: inline-flex;
@@ -40,15 +92,41 @@
 }
 
 /* The pair is the expression: it leans as a whole, because there are no pupils
-   to move. The tilt and the rise come from the gaze (pointer or chat). */
+   to move. The tilt and the rise come from the gaze (pointer or chat), and the
+   tilt is drawn so the eye on the side being looked at rises: the chat sits to
+   the left of the face, so writing in it lifts that eye and tips the pair over
+   towards the conversation, not away from it. */
 .nono__eyes {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  /* A soft shadow under the face, of the palette's ink: dark on the paper and
+     light on the dark page, so the pair lifts off either background without
+     a frame. It is a filter, not a shadow, and for a reason: the eye's
+     clip-path would cut a shadow outside the shape it draws, while a filter is
+     painted after the cut, so the shadow follows the two eyes and the ring
+     beside them. It stays a depth cue, never the edge: the rim keeps that
+     (3.37:1 above), and the offer's halo is a state on top of it. The strength
+     is the 40% below: the shadow was measured in both themes at 2.36:1 over the
+     light page (#f3e8d2) and 3.31:1 over the dark one (#0b0803), so the face
+     lifts off either background while the rim stays the boundary. */
+  /* The pair also carries a faint bloom of its own light. The eye is white in
+     both themes, so this reads on the dark page and nearly vanishes on the
+     cream, where the ink shadow already lifts the face; it stays a little
+     glow, not a state. The offer's 6px halo is the state on top of it, and it
+     still reads as one because this stays weak. Painted in the same filter,
+     after the eye's clip, so it follows the two eyes and the ring beside them. */
+  filter:
+    drop-shadow(0 1px 2px color-mix(in srgb, var(--ns-ink) 40%, transparent))
+    drop-shadow(0 0 3px color-mix(in srgb, var(--nono-eye, var(--ns-white)) 40%, transparent));
   rotate: var(--nono-tilt, 0deg);
   translate: 0 var(--nono-rise, 0px);
+  /* The lean travels on the same clock as the eye's own travel (80ms linear):
+     the eye is written turned back by the lean, so a pair that turned slower
+     than the eye moved would paint the gaze off the pointer for the length of
+     the turn. One clock keeps the two composed while they move. */
   transition:
-    rotate var(--ns-t-control) var(--ns-ease),
+    rotate 80ms linear,
     translate var(--ns-t-control) var(--ns-ease),
     gap var(--ns-t-control) var(--ns-ease);
 }
@@ -58,9 +136,34 @@
      the small size the composer leaves them. */
   width: 8px;
   height: 24px;
-  /* A square bar: no rounded corner, so the bottom edge stays straight as the
-     eye travels up and down inside its place. */
+  /* The skin zeroes every radius in the app with one important rule on every
+     element (src/styles/nostroma-crt.css), so the corner is painted by the
+     clip-path below instead of by a radius here. */
   border-radius: 0;
+  /* The eye rounds with the look: looking up rounds the top edge, looking down
+     the bottom one, and looking sideways rounds the two corners of that side,
+     so the bar follows the pointer in both axes instead of only up and down.
+     `--nono-point-x` and `--nono-point-y` are the direction the component
+     writes, at one 6.4px length in every direction, so a diagonal look rounds
+          both axes by the same amount; `--nono-look-*` is the travel, and it is
+     longer downwards. Both axes grow by 0.62 of it, so a 45deg look rounds the
+     top and the side equally and the corner stays at the pointer. Each edge
+     keeps its own limit: half the 8px width for the top and bottom (where the
+     two corners meet and the edge is a curve), 3px for a side (a cap, not the
+     whole 24px height). A corner takes the larger of its edge's radius and its
+     side's. The shape is painted by
+     `clip-path` rather than by a radius, because of that rule on every element:
+     this is paint, so nothing here re-layouts the composer, and the inset
+     shadow is clipped to the shape it draws. */
+  --nono-round-top: clamp(0px, calc(var(--nono-point-y, 0px) * -0.62), 4px);
+  --nono-round-bottom: clamp(0px, calc(var(--nono-point-y, 0px) * 0.62), 4px);
+  --nono-round-left: clamp(0px, calc(var(--nono-point-x, 0px) * -0.62), 3px);
+  --nono-round-right: clamp(0px, calc(var(--nono-point-x, 0px) * 0.62), 3px);
+  clip-path: inset(0 round
+    max(var(--nono-round-top), var(--nono-round-left))
+    max(var(--nono-round-top), var(--nono-round-right))
+    max(var(--nono-round-bottom), var(--nono-round-right))
+    max(var(--nono-round-bottom), var(--nono-round-left)));
   /* White is the default. A hairline dark rim keeps the white readable on the
      light theme's cream, where white on white would all but disappear; on the
      dark theme it only darkens the very edge. */
@@ -82,11 +185,17 @@
      at, and a glance has a little travel of its own. */
   translate: var(--nono-look-x, 0px) var(--nono-look-y, 0px);
   /* A blink carries its own length (set by the component); everything else on
-     the eyes keeps the interface's micro timing. */
+     the eyes keeps the interface's micro timing. The travel is the exception:
+     the pointer writes a new place every few milliseconds, and a 160 ms
+     transition restarted on each of them never gets there, so the eye trails
+     the pointer by most of the screen (measured: 1.3px behind on average
+     through a sweep, and 204 ms to settle once the pointer stops). 80 ms lets
+     the painted eye keep up while still travelling rather than snapping. */
   transition:
     scale var(--nono-blink, var(--ns-t-micro)) var(--ns-ease),
-    translate var(--ns-t-control) var(--ns-ease),
+    translate 80ms linear,
     rotate var(--ns-t-micro) var(--ns-ease),
+    clip-path var(--ns-t-control) var(--ns-ease),
     background var(--ns-t-control) var(--ns-ease);
 }
 
@@ -97,6 +206,9 @@
    is allowed the lids travel there, and where it is not they are simply there. */
 .nono[data-asleep] .nono__eye {
   scale: 1.3 .2;
+  /* A closed lid is flat, whatever way the pointer moved before the sleep: the
+     look's corners would be most of the 4.8px height once the eye is squashed. */
+  --nono-round-top: 0px; --nono-round-bottom: 0px; --nono-round-left: 0px; --nono-round-right: 0px;
   transition: none;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -109,11 +221,31 @@
   }
 }
 
-/* Curious: the pair leans (from the gaze) and the eyes disagree a little, one
-   taller than the other, the way attention looks before it settles. */
-.nono[data-mood='curious'] .nono__eyes { gap: 9px; }
-.nono[data-mood='curious'] .nono__eye:first-child { scale: 1 1.1; }
-.nono[data-mood='curious'] .nono__eye:last-child { scale: 1 .88; }
+/* Curious: the pair leans towards the chat and the eye on the conversation's
+   side shrinks, while the other keeps the size it always has — the near eye
+   gives way when the face turns towards the chat, the way attention looks
+   before it settles. Its bottom edge rounds too, whatever the look's own
+   travel says, because the gesture is a glance down at what is being written.
+   Which eye shrinks depends on the side Nono sits on (`data-side`, written
+   from the chat's centre when it looks): beside the chat on its left (the
+   usual corner) the left eye is the near one, and on the chat's right the
+   right eye takes the smaller place instead. */
+.nono[data-mood='curious'] .nono__eyes { gap: 9px; --nono-curious-first: .7; --nono-curious-last: 1; }
+.nono[data-mood='curious'] .nono__eye { --nono-round-top: 0px; --nono-round-bottom: 4px; }
+.nono[data-mood='curious'] .nono__eye:first-child { scale: var(--nono-curious-first, .7); }
+.nono[data-side='left'][data-mood='curious'] .nono__eyes { --nono-curious-first: 1; --nono-curious-last: .7; }
+.nono[data-mood='curious'] .nono__eye:last-child { scale: var(--nono-curious-last, 1); }
+/* The lean follows the same side the shrunken eye does: the pair tips towards
+   the conversation, with the amount the look gives it (`--nono-lean`, written
+   without its sign). A positive rotation is a clockwise turn, so the pair's
+   right side comes down: placed on the chat's left it leans right, and placed
+   on the chat's right it leans left. The eye that shrinks is then the lower
+   one, on the chat's side, which is why the two always point the same way —
+   with the pointer on the far side only the amount changes, never the
+   direction. The other moods keep leaning with the look, which is
+   `--nono-tilt`. */
+.nono[data-side='right'][data-mood='curious'] .nono__eyes { rotate: calc(-1 * var(--nono-lean, 0deg)); }
+.nono[data-side='left'][data-mood='curious'] .nono__eyes { rotate: var(--nono-lean, 0deg); }
 
 /* Asleep: three z's leave the corner one after the other, so the resting lids
    say why they are resting. They sit outside the face's own box, where nothing
@@ -161,52 +293,259 @@
   100% { opacity: 0; transform: translate(-11px, -19px) scale(1.05); }
 }
 
-/* A reply is streaming: the lids come down, one more than the other, and the
-   pair breathes slowly, so a long answer reads as working rather than as paused.
-   The breath also scans: the pair sweeps a few pixels one way and back, reading
-   the answer as it arrives. `transform` is the free property here — the look
-   owns `translate` and the lean owns `rotate` — so the scan adds to the gaze
-   instead of taking it away, and the whole thing stays one moving thing.
-   Opacity, not scale: a blink and a wink own `scale` and must still win. */
-.nono[data-mood='thinking'] .nono__eye:first-child { scale: 1 .55; }
-.nono[data-mood='thinking'] .nono__eye:last-child { scale: 1 .4; }
-/* The easing is its own: the app's curve (cubic-bezier(.2, .7, .2, 1)) has a
-   long tail into each keyframe, so the pair sat a good while at the bottom of
-   the breath and the pause read as a stall. This one is symmetric — its two
-   control points mirror each other — and crosses the middle without a plateau,
-   so the eyes spend their time travelling rather than resting at either end. */
-.nono[data-mood='thinking'] .nono__eyes { animation: nono-think 1.9s cubic-bezier(.4, 0, .6, 1) infinite; }
+/* A reply is streaming: the two eyes cross each other — each one slides to the
+   middle and tilts, the change every other expression runs — and then the
+   crossed pair turns, in the palette's amber, so the face says it is working
+   rather than only narrowed. The turn is each eye's own loop (`nono-think`),
+   not the pair's, so the ring that fills with the reply keeps its place: a
+   turn of the pair would carry the gauge round with it. The first turn waits
+   for the crossing's length, so the crossing is seen once and the turning
+   comes after it; no easing, because a turn that rests at either end reads as
+   a stall. `transform` is the free property here — the look owns `translate`,
+   the lean owns `rotate` and a blink owns `scale` — so the turn adds to the
+   pose instead of taking it away. The amber is the palette's own (`--ns-warn`):
+   the rim the base rule paints keeps the eye's edge (3.37:1 over the light
+   page, measured there), so the fill says "working" without carrying the
+   boundary. */
+.nono[data-mood='thinking'] .nono__eye {
+  scale: 1 .62;
+  background: var(--ns-warn);
+  /* The eye turns a full circle, so a corner that follows the pointer would be
+     carried away from it: both ends are the same round cap instead, and the
+     turning bar reads as the working spinner it is. */
+  clip-path: inset(0 round 4px);
+}
+.nono[data-mood='thinking'] .nono__eye:first-child { translate: 7px 0; rotate: 45deg; }
+.nono[data-mood='thinking'] .nono__eye:last-child { translate: -7px 0; rotate: -45deg; }
+.nono[data-mood='thinking'] .nono__eye:first-child,
+.nono[data-mood='thinking'] .nono__eye:last-child {
+  animation: nono-think 1.9s linear var(--ns-t-control) infinite;
+}
 
 @keyframes nono-think {
-  0%, 100% { opacity: 1; transform: translateX(-3px); }
-  50% { opacity: .72; transform: translateX(3px); }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
-/* The light theme's page is cream and the eye is white, so the fade above only
-   takes the eye from 255 to 241 of 255 (5.5 %): white over near-white reads as a
-   pause. The dark theme has the room for it (255 to 125, 50.9 %). So in the
-   light theme the rim carries the breath instead: the hairline ring tightens
-   from its measured 58% ink to full ink as the pair fades, which moves that
-   edge from 53 to 28 of 255 (47.6 %) while the fill barely moves. Both readings
-   come from sampling the same animated opacity and compositing over the page:
-   the pair's opacity, the fill and the rim taken from the computed style, laid
-   over the page and read in luminance of 255. Only the light theme is scoped;
-   the dark theme keeps the fade it always had.
-
-   The glow of a cue's offer rides along in the keyframes through
-   `--nono-glow`, which is transparent unless the offer sets it: animating
-   `box-shadow` here would otherwise take the glow away for as long as the reply
-   streams, which is the one moment the light theme cannot afford to lose it. */
-@keyframes nono-think-ring {
-  0%, 100% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ns-ink) 58%, transparent), 0 0 6px 1px var(--nono-glow, transparent); }
-  50% { box-shadow: inset 0 0 0 1px var(--ns-ink), 0 0 6px 1px var(--nono-glow, transparent); }
+/* The rim is a gauge, never a clock: the ring fills with how far the answer
+   has come (`--nono-progress`, 0 to 1, written by the component as the reply
+   arrives), so the face says how much of the answer is already here instead of
+   only "working". The loop lives in the eyes (`nono-think`), which turn inside
+   the ring, and the ring itself never turns: its arc keeps the place the
+   progress gives it, and no animation of its own is declared. */
+.nono[data-mood='thinking'] .nono__eyes { position: relative; }
+.nono[data-mood='thinking'] .nono__eyes::after {
+  content: '';
+  position: absolute;
+  /* Proud of the pair: the ring sits around it, never on the eyes. */
+  inset: -5px -6px;
+  background: color-mix(in srgb, var(--ns-ink) 72%, transparent);
+  /* Two stencils, not paint: the surfaces stay flat (no gradient in a
+     background), and the ink is cut to a pie as wide as the reply has come
+     and then to a hairline circle inside the box. The app zeroes every radius
+     with one important rule, so the ring is cut to its edge by the mask
+     instead of rounded by a border-radius. */
+  mask:
+    conic-gradient(from -90deg, #000 calc(var(--nono-progress, 0) * 1turn), transparent 0),
+    radial-gradient(closest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1.5px));
+  mask-composite: intersect;
+  pointer-events: none;
 }
-[data-theme='light'] .nono[data-mood='thinking'] .nono__eye {
-  animation: nono-think-ring 1.9s cubic-bezier(.4, 0, .6, 1) infinite;
+
+/* A shell step runs — the project's checks, or a long command: an arc around
+   the pair fills in two steps — half when the command starts, full once its
+   result is in — and it stays empty while a step is only waiting for its
+   approval, because that question is the face's own. Once a check has come
+   back, the result keeps the arc full while the next command is asked about,
+   so it never empties and fills again. Bypass, where nobody is asked, walks the
+   same two steps. It is a gauge, not a clock: no animation is
+   declared, so nothing moves and the less-motion gates have nothing to
+   silence. The reply's own ring gives way while a step runs, because two
+   gauges at once would read as one confusing dial. The hairline is 78% of
+   `--ns-accent-text` over the page: 4.03:1 on the light theme's #f3e8d2 and
+   7.78:1 on the dark theme's #0b0803, measured by scripts/contrast.mjs, so it
+   clears the 3:1 a state needs on both. */
+.nono[data-check] .nono__eyes { position: relative; }
+.nono[data-check] .nono__eyes::before {
+  content: '';
+  position: absolute;
+  /* Outside the reply's ring, so the two never share an edge. */
+  inset: -7px;
+  background: color-mix(in srgb, var(--ns-accent-text) 78%, transparent);
+  mask:
+    conic-gradient(from -90deg, #000 calc(var(--nono-check, 0) * 1turn), transparent 0),
+    radial-gradient(closest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+  mask-composite: intersect;
+  pointer-events: none;
+}
+.nono[data-check] .nono__eyes::after { opacity: 0; }
+
+/* A file was read: the pair looks down its lines once, and once only — the
+   gesture says the file was opened, not that the app is working — so it runs one
+   turn and leaves nothing behind. The less-motion gates that silence every mood
+   take it too, because they match on the mood the face always has. */
+.nono[data-read] .nono__eyes { animation: nono-read var(--ns-t-choreo) var(--ns-ease) 1; }
+
+/* In the catalogue reading is a moment too: the pair reads down its lines once
+   when the tile is pointed at or tapped, and then stays still — the attribute
+   the live face keeps for 460 ms cannot stay on a tile nobody asked to read. */
+.nono-settings__expression .nono[data-read] .nono__eyes { animation: none; }
+.nono-settings__expression:hover .nono[data-read] .nono__eyes,
+.nono-settings__expression[data-look] .nono[data-read] .nono__eyes {
+  animation: nono-read var(--ns-t-choreo) var(--ns-ease) 1;
 }
 
-/* The pointer is on it, or the tip is open: a squint that reads as a smile. */
-.nono[data-mood='happy'] .nono__eye { scale: 1 .62; }
+@media (prefers-reduced-motion: reduce) {
+  .nono-settings__expression:hover .nono[data-read] .nono__eyes,
+  .nono-settings__expression[data-look] .nono[data-read] .nono__eyes { animation: none; }
+  /* Settings → Motion → Full is the person's own answer, and it wins over the
+     system's: the moment plays again, at the token's drawn length because
+     app.css hands Nono the scale back. */
+  :root[data-motion='full'] .nono-settings__expression:hover .nono[data-read] .nono__eyes,
+  :root[data-motion='full'] .nono-settings__expression[data-look] .nono[data-read] .nono__eyes {
+    animation: nono-read var(--ns-t-choreo) var(--ns-ease) 1;
+  }
+}
+
+[data-motion='reduced'] .nono-settings__expression:hover .nono[data-read] .nono__eyes,
+[data-motion='reduced'] .nono-settings__expression[data-look] .nono[data-read] .nono__eyes { animation: none; }
+
+@keyframes nono-read {
+  0%, 100% { transform: none; }
+  35% { transform: translateY(2px); }
+  70% { transform: translateY(-1px); }
+}
+
+/* Less motion substitutes opacity for movement rather than silencing the turn:
+   the pair dips while the file is being read and comes back when the turn ends,
+   the way a blink still says itself there instead of never coming. The length is
+   the turn's own (--nono-read, written by the component), because the root's
+   durations have collapsed to a single frame by the time this rule is read — the
+   same reason the blink carries its length in --nono-blink. The catalogue's read
+   tile is a still tile that keeps the attribute for good, so it draws the pair
+   at rest: it has no turn to end. */
+@media (prefers-reduced-motion: reduce) {
+  :root .nono[data-read] .nono__eyes {
+    opacity: .45;
+    /* The length is the component's own, always written on the root beside the
+       attribute this rule asks for: a fallback here would only add a duration
+       the motion scale does not know. */
+    transition: opacity var(--nono-read) var(--ns-ease);
+  }
+  .nono-settings__expression .nono[data-read] .nono__eyes {
+    opacity: 1;
+    transition: none;
+  }
+  /* Settings → Motion → Full is the person's own answer, so the dip steps
+     aside and the turn keeps the base rule's animation — the travelling one,
+     never re-declared here, so a mood that owns the eyes still wins as it does
+     there. Only the dip's two words have to go: the pair is drawn whole, and
+     the eyes keep the travel the base rule gives them, which the dip's single
+     transition would replace for the length of the turn. Quiet still wins,
+     because that gate is about Nono and not about motion. */
+  :root[data-motion='full'] .nono[data-read] .nono__eyes {
+    opacity: 1;
+    transition:
+      rotate var(--ns-t-control) var(--ns-ease),
+      translate var(--ns-t-control) var(--ns-ease),
+      gap var(--ns-t-control) var(--ns-ease);
+  }
+}
+
+/* A search runs: the pair sweeps across the page once, left to right, and comes
+   back — the gesture follows the results, not a loop. The catalogue keeps the
+   attribute for good, so its tile plays the sweep only when pointed at or
+   tapped, as the read's does. Under less motion the sweep stops; the search is
+   still said by the mood and the tip. */
+.nono[data-scan] .nono__eyes { animation: nono-scan var(--ns-t-choreo) var(--ns-ease) 1; }
+.nono-settings__expression .nono[data-scan] .nono__eyes { animation: none; }
+.nono-settings__expression:hover .nono[data-scan] .nono__eyes,
+.nono-settings__expression[data-look] .nono[data-scan] .nono__eyes {
+  animation: nono-scan var(--ns-t-choreo) var(--ns-ease) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nono-settings__expression:hover .nono[data-scan] .nono__eyes,
+  .nono-settings__expression[data-look] .nono[data-scan] .nono__eyes { animation: none; }
+  /* Settings → Motion → Full is the person's own answer, and it wins over the
+     system's: the moment plays again, at the token's drawn length. */
+  :root[data-motion='full'] .nono-settings__expression:hover .nono[data-scan] .nono__eyes,
+  :root[data-motion='full'] .nono-settings__expression[data-look] .nono[data-scan] .nono__eyes {
+    animation: nono-scan var(--ns-t-choreo) var(--ns-ease) 1;
+  }
+  :root:not([data-motion='full']) .nono[data-scan] .nono__eyes { animation: none; }
+}
+
+[data-motion='reduced'] .nono[data-scan] .nono__eyes,
+[data-motion='reduced'] .nono-settings__expression:hover .nono[data-scan] .nono__eyes,
+[data-motion='reduced'] .nono-settings__expression[data-look] .nono[data-scan] .nono__eyes { animation: none; }
+
+@keyframes nono-scan {
+  0%, 100% { transform: none; }
+  35% { transform: translateX(-3px); }
+  70% { transform: translateX(3px); }
+}
+
+/* A helper starts working: the pair nods twice, once for each hand that joined,
+   and comes back to the pose the chat is in. It is one gesture, like the read,
+   and the catalogue asks for it the same way. */
+.nono[data-helper] .nono__eyes { animation: nono-helper var(--ns-t-choreo) var(--ns-ease) 1; }
+.nono-settings__expression .nono[data-helper] .nono__eyes { animation: none; }
+.nono-settings__expression:hover .nono[data-helper] .nono__eyes,
+.nono-settings__expression[data-look] .nono[data-helper] .nono__eyes {
+  animation: nono-helper var(--ns-t-choreo) var(--ns-ease) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nono-settings__expression:hover .nono[data-helper] .nono__eyes,
+  .nono-settings__expression[data-look] .nono[data-helper] .nono__eyes { animation: none; }
+  :root[data-motion='full'] .nono-settings__expression:hover .nono[data-helper] .nono__eyes,
+  :root[data-motion='full'] .nono-settings__expression[data-look] .nono[data-helper] .nono__eyes {
+    animation: nono-helper var(--ns-t-choreo) var(--ns-ease) 1;
+  }
+  :root:not([data-motion='full']) .nono[data-helper] .nono__eyes { animation: none; }
+}
+
+[data-motion='reduced'] .nono[data-helper] .nono__eyes,
+[data-motion='reduced'] .nono-settings__expression:hover .nono[data-helper] .nono__eyes,
+[data-motion='reduced'] .nono-settings__expression[data-look] .nono[data-helper] .nono__eyes { animation: none; }
+
+@keyframes nono-helper {
+  0%, 40%, 100% { transform: none; }
+  15%, 55% { transform: translateY(2px); }
+  30%, 70% { transform: translateY(-1px); }
+}
+
+/* The pointer is on it, or the tip is open: the two eyes turn into two
+   triangles pointing up — the ^^ the words use — in the sky blue, so a smile
+   is a shape and not only a squint. The triangle is the eye's clip, not a
+   rotation: the inset rim follows the shape it is painted on, so the edge
+   stays, and the base's clip-path transition carries the morph, so the squint
+   arrives and the triangle comes with it. The fill is `--nono-happy`, a token
+   of its own, because `--ns-info` is the deep teal on the light CRT theme
+   (#0a5b6b, 6.35:1) and the triangles read as a night sky there. The token
+   is the sky blue in every palette (measured against the page: 2.92:1 on the
+   kit's #f9fafb, 2.51:1 on the CRT's #f3e8d2 and 7.49:1/12:1 on the dark
+   pages), and what keeps the edge is the rim, not the fill: the hairline of
+   58% ink stays at 3:1 over the page in both themes (WCAG 1.4.11), so a
+   lighter fill never loses the filo. */
+.nono[data-mood='happy'] .nono__eye {
+  scale: 1 .62;
+  background: var(--nono-happy, var(--ns-info));
+  clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+}
+
+/* Sad and annoyed: only the top edge of each eye is cut, on a diagonal, so the
+   eye stays a rectangle. Sad drops its inner side (the eyes sag outwards from
+   the middle of the face) and annoyed its outer one (they slant down to the
+   middle instead), so the two are the same cut, mirrored: the inner-top corner
+   is the high one when the face is sad, the outer-top corner when it is cross.
+   The cut is the eye's own clip, so the base's rounding and the look's rim
+   stay, and the base's clip-path transition carries it in. */
+.nono[data-mood='sad'] .nono__eye:first-child { clip-path: polygon(0 4px, 100% 0, 100% 100%, 0 100%); }
+.nono[data-mood='sad'] .nono__eye:last-child { clip-path: polygon(0 0, 100% 4px, 100% 100%, 0 100%); }
+.nono[data-mood='annoyed'] .nono__eye:first-child { clip-path: polygon(0 0, 100% 4px, 100% 100%, 0 100%); }
+.nono[data-mood='annoyed'] .nono__eye:last-child { clip-path: polygon(0 4px, 100% 0, 100% 100%, 0 100%); }
 
 /* Something waits for the person: the pair tilts like a question mark, one eye
    up and one down, and holds still. */
@@ -214,25 +553,143 @@
 .nono[data-mood='waiting'] .nono__eye:first-child { scale: 1 1.15; }
 .nono[data-mood='waiting'] .nono__eye:last-child { scale: 1 .45; }
 
-/* A Mission finished: both eyes open wide and close together, one bright look. */
-.nono[data-mood='done'] .nono__eyes { gap: 5px; }
-.nono[data-mood='done'] .nono__eye { scale: 1 1.06; }
+/* The last answer came and all is well: the two eyes turn into the two strokes
+   of a check, each rotated a quarter past upright and meeting at the bottom, and
+   painted in the green of success. The rotation is the eye's own (`rotate`), so
+   the pair stays where it is and the strokes meet in the middle; the turn is
+   carried by the base's `rotate` transition, which is what makes the eyes
+   arrive at the sign instead of being it. The green is `--nono-done`, a token
+   of its own: measured against the page it is 3.86:1 on the light CRT cream
+   (#f3e8d2) and 4.49:1 on the kit's #f9fafb, 10.40:1 and 9.86:1 on the dark
+   pages, so the sign reads on all four without the rim carrying it alone. */
+.nono[data-mood='done'] .nono__eyes { gap: 0; }
+.nono[data-mood='done'] .nono__eye {
+  scale: 1 1.06;
+  background: var(--nono-done, var(--ns-accent));
+  clip-path: inset(0 round 2px);
+}
+.nono[data-mood='done'] .nono__eye:first-child { rotate: 45deg; }
+.nono[data-mood='done'] .nono__eye:last-child { rotate: -45deg; }
 
-/* The last reply failed: the eyes go red and tilt, the one expression that is
-   not made of the accent colour. The red arrives with two quick blinks and then
-   stays, so it says "that one failed" rather than pulsing for as long as the
-   error sits in the transcript. */
-.nono[data-mood='oops'] .nono__eye { background: var(--ns-danger); }
-.nono[data-mood='oops'] .nono__eye:first-child { rotate: -8deg; }
-.nono[data-mood='oops'] .nono__eye:last-child { rotate: 8deg; }
-.nono[data-mood='oops'] .nono__eyes { animation: nono-oops 620ms ease-out 1; }
+/* Happy arrives with a bounce: the pair lifts once and settles, so the squint
+   is a greeting and not only a pose. It is a moment, not a loop — one bounce
+   when the face reaches the mood, and the pair is still after — so a screen
+   with the pointer parked on it does not keep moving. `transform` is the free
+   property on the pair (a look owns `translate`, the lean owns `rotate`, a
+   blink owns `scale`), the one the read already turns, so the rise of the
+   gaze and the eye's own travel stay exactly where they were. The gates below
+   stop it with less motion, with the app's switch on Reduced, and with Quiet,
+   the same way the other moments are stopped. */
+@keyframes nono-happy-bounce {
+  0%, 100% { transform: translateY(0); }
+  28% { transform: translateY(-3.5px); }
+  52% { transform: translateY(1.2px); }
+  72% { transform: translateY(-1.2px); }
+  88% { transform: translateY(.4px); }
+}
+.nono[data-mood='happy'] .nono__eyes { animation: nono-happy-bounce var(--ns-t-choreo) var(--ns-ease) 1; }
 
-@keyframes nono-oops {
-  0% { opacity: 1; }
-  30% { opacity: .55; }
-  45% { opacity: 1; }
-  62% { opacity: .75; }
-  100% { opacity: 1; }
+/* The catalogue is still: a resting tile shows the pose and no moment, so the
+   bounce is a thing the pointer (or a tap, which has no hover) asks for, the
+   way the wink is. One bounce, never a loop: the gallery reads one iteration,
+   and the tile that keeps the pointer is still after it. */
+.nono-settings__expression .nono[data-mood='happy'] .nono__eyes { animation: none; }
+.nono-settings__expression:hover .nono[data-mood='happy'] .nono__eyes,
+.nono-settings__expression[data-look] .nono[data-mood='happy'] .nono__eyes {
+  animation: nono-happy-bounce var(--ns-t-choreo) var(--ns-ease) 1;
+}
+
+/* The three doors the other moments answer to, and each one has to weigh as
+   much as the rule it stops: the live face is three class-level parts, so the
+   gates name the mood too. Settings → Motion → Full is the person's own answer
+   and wins over the system's, which is why the first door steps aside for it. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .nono[data-mood='happy'] .nono__eyes,
+  :root:not([data-motion='full']) .nono-settings__expression:hover .nono[data-mood='happy'] .nono__eyes,
+  :root:not([data-motion='full']) .nono-settings__expression[data-look] .nono[data-mood='happy'] .nono__eyes {
+    animation: none;
+  }
+}
+[data-motion='reduced'] .nono[data-mood='happy'] .nono__eyes,
+[data-motion='reduced'] .nono-settings__expression:hover .nono[data-mood='happy'] .nono__eyes,
+[data-motion='reduced'] .nono-settings__expression[data-look] .nono[data-mood='happy'] .nono__eyes { animation: none; }
+.nono[data-quiet][data-mood='happy'] .nono__eyes { animation: none; }
+
+/* The last reply failed: the two eyes turn into two red crosses that breathe,
+   the one expression that is not made of the accent colour. Each cross is drawn
+   by two bars on its eye rather than by a box of its own, so the pair keeps its
+   place in the corner; the eye itself squares from 8×24 into 12×12 to hold them,
+   the one box an expression changes, and the bars' own fade is what breathes, so
+   a blink still dims them with the whole eye. Each bar also carries a halo in
+   the palette's own red (`--ns-danger`, mixed into transparent so the glow has
+   no edge of its own), added to the red rather than painted in its place, so a
+   failure glows instead of only crossing the eyes; the halo fades with the
+   bars, because the breath dims the shadow along with the bar it surrounds. */
+.nono[data-mood='oops'] .nono__eyes { gap: 8px; }
+.nono[data-mood='oops'] .nono__eye {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  background: none;
+  box-shadow: none;
+  /* Each bar is turned past the eye on both sides, and the look keeps
+     travelling inside it while the reply is read: the base's clip would cut
+     the two crossing points, so the crosses are left uncut. */
+  clip-path: none;
+}
+.nono[data-mood='oops'] .nono__eye::before,
+.nono[data-mood='oops'] .nono__eye::after {
+  content: '';
+  position: absolute;
+  inset-block: -1px;
+  inset-inline-start: calc(50% - 1.5px);
+  width: 3px;
+  border-radius: var(--ns-r-pill);
+  background: var(--ns-danger);
+  box-shadow: 0 0 5px 1px color-mix(in srgb, var(--ns-danger) 60%, transparent);
+  animation: nono-oops-breathe 1.9s var(--ns-ease-in-out) infinite;
+}
+.nono[data-mood='oops'] .nono__eye::before { rotate: 45deg; }
+.nono[data-mood='oops'] .nono__eye::after { rotate: -45deg; }
+/* A cross has no rim to light up: the offer's halo stays on the bubble it opens,
+   so the box-shadow it puts on the eye is turned off here. */
+.nono[data-offer][data-mood='oops'] .nono__eye { box-shadow: none; }
+
+/* The breath carries the state of the error rather than decorating it: with
+   motion reduced, or Nono quiet, the crosses stay and only the breathing stops
+   (the gates below cover the bars, the way the other moods' gates cover theirs). */
+@media (prefers-reduced-motion: reduce) {
+  .nono[data-mood='oops'] .nono__eye::before,
+  .nono[data-mood='oops'] .nono__eye::after { animation: none; }
+}
+[data-motion='reduced'] .nono[data-mood='oops'] .nono__eye::before,
+[data-motion='reduced'] .nono[data-mood='oops'] .nono__eye::after,
+.nono[data-quiet] .nono[data-mood='oops'] .nono__eye::before,
+.nono[data-quiet] .nono[data-mood='oops'] .nono__eye::after { animation: none; }
+
+/* The failure lands with one shake, not a shiver that lasts: the pair jerks
+   once (the control length, 160 ms) and then only the crosses keep breathing.
+   A one-shot on the pair, never a loop, so the face is still after it; the
+   crosses are inside the pair, so they go with it. `transform` is the pair's
+   free property here — a look owns `translate`, the lean `rotate`, a blink
+   `scale` — and the three doors silence it the way they silence the bounce. */
+@keyframes nono-oops-shake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-2px); }
+  38% { transform: translateX(2px); }
+  58% { transform: translateX(-1.5px); }
+  78% { transform: translateX(1px); }
+}
+.nono[data-mood='oops'] .nono__eyes { animation: nono-oops-shake var(--ns-t-control) var(--ns-ease) 1; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .nono[data-mood='oops'] .nono__eyes { animation: none; }
+}
+[data-motion='reduced'] .nono[data-mood='oops'] .nono__eyes,
+.nono[data-quiet][data-mood='oops'] .nono__eyes { animation: none; }
+
+@keyframes nono-oops-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .42; }
 }
 
 /* The gate has to weigh as much as the mood rules and come after them: a mood
@@ -242,13 +699,16 @@
    stylesheet always renders. It comes before the blink on purpose: this rule
    turns every transition off, and the blink's fade needs its own, so the blink
    has to be the later word (a probe reads `transition-property` during a blink
-   to keep it that way). */
+   to keep it that way). Settings → Motion → Full is the person's own answer,
+   and it wins over the system's, so the gate steps aside for it — the prefix
+   below, on every selector — and app.css hands Nono the scale's lengths back;
+   a page that follows the system keeps the gate as it was. */
 @media (prefers-reduced-motion: reduce) {
-  .nono[data-mood] .nono__eyes,
-  .nono[data-mood] .nono__eye,
+  :root:not([data-motion='full']) .nono[data-mood] .nono__eyes,
+  :root:not([data-motion='full']) .nono[data-mood] .nono__eye,
   /* The light theme's ring weighs one more part than the two above, so it is
      named here too: the gate has to be the later word on every door. */
-  [data-theme='light'] .nono[data-mood] .nono__eye { transition: none; animation: none; }
+  :root:not([data-motion='full']) [data-theme='light'] .nono[data-mood] .nono__eye { transition: none; animation: none; }
 }
 
 [data-motion='reduced'] .nono[data-mood] .nono__eyes,
@@ -289,6 +749,87 @@
 /* A click is answered with a wink: one eye, not both. */
 .nono[data-wink] .nono__eye:last-child { scale: 1 .1; }
 
+/* In the catalogue the wink is a moment, not a state: the eye shuts once when
+   the tile is pointed at or tapped — the 300 ms a live wink lasts — and opens
+   again. A tile that kept one eye closed for good showed a face Nono never
+   holds, so the resting tile draws both eyes open and the moment plays on the
+   same gates as the rest: pointing at it, or a tap on a touch screen. */
+.nono-settings__expression { --nono-wink: 300ms; }
+.nono-settings__expression .nono[data-wink] .nono__eye:last-child { scale: 1 1; }
+.nono-settings__expression:hover .nono[data-wink] .nono__eye:last-child,
+.nono-settings__expression[data-look] .nono[data-wink] .nono__eye:last-child {
+  animation: nono-wink var(--nono-wink) var(--ns-ease) 1;
+}
+
+@keyframes nono-wink {
+  0%, 100% { scale: 1 1; }
+  30%, 70% { scale: 1 .1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nono-settings__expression:hover .nono[data-wink] .nono__eye:last-child,
+  .nono-settings__expression[data-look] .nono[data-wink] .nono__eye:last-child { animation: none; }
+  /* Settings → Motion → Full, the person's own answer, wins over the system's:
+     the moment plays with the length the catalogue gives it. */
+  :root[data-motion='full'] .nono-settings__expression:hover .nono[data-wink] .nono__eye:last-child,
+  :root[data-motion='full'] .nono-settings__expression[data-look] .nono[data-wink] .nono__eye:last-child {
+    animation: nono-wink var(--nono-wink) var(--ns-ease) 1;
+  }
+}
+
+[data-motion='reduced'] .nono-settings__expression:hover .nono[data-wink] .nono__eye:last-child,
+[data-motion='reduced'] .nono-settings__expression[data-look] .nono[data-wink] .nono__eye:last-child { animation: none; }
+
+/* A file is being written: the pair narrows, as it does over a keyboard, and the
+   far eye ticks twice like a cursor. The attribute is the step's own state — the
+   call the model is still writing, or the call the person approved running — so
+   the gesture says what the chat is doing, not that it is busy. It is a state
+   and not a loop: one 600 ms tick at 18% and 58%, and the pose stays while the
+   step writes, which keeps the budget of one loop per region with the thought's
+   own turn. Its length is the choreography token the read uses — the whole tick
+   fits inside one breath. The selector names the mood as well, so the narrow pair wins over
+   the thought's crossing while a call is written and the eye ticks instead of
+   turning; `transform` on the eye is free (the look owns `translate`, a blink
+   owns `scale`, the pair owns `rotate`). */
+.nono[data-typing][data-mood] .nono__eyes { gap: 5px; }
+/* The narrow pose weighs what a mood's does and no more, so a blink still
+   closes the lids over it (its own rule is one part heavier) while the thought's
+   crossing, which weighs the same and came first, gives way. */
+.nono[data-typing] .nono__eye { scale: 1 .72; }
+/* The thought's turn is the only eye loop, and it steps aside here so the tick
+   is what the face does while it writes. */
+.nono[data-typing][data-mood] .nono__eye { animation: none; }
+.nono[data-typing][data-mood] .nono__eye:last-child { animation: nono-type var(--ns-t-choreo) var(--ns-ease) 1; }
+
+@keyframes nono-type {
+  0%, 40%, 100% { transform: none; }
+  18%, 58% { transform: translateX(1.5px); }
+}
+
+/* In the catalogue writing is a moment, like the read: the resting tile shows
+   the narrow pair and no tick, and pointing at it or tapping it ticks once. */
+.nono-settings__expression .nono[data-typing] .nono__eye:last-child { animation: none; }
+.nono-settings__expression:hover .nono[data-typing] .nono__eye:last-child,
+.nono-settings__expression[data-look] .nono[data-typing] .nono__eye:last-child {
+  animation: nono-type var(--ns-t-choreo) var(--ns-ease) 1;
+}
+
+/* The doors: the system setting, the app's switch on Reduced, and Quiet each
+   stop the tick. Full is the person's own answer and wins over the system's, so
+   the first door steps aside for it and the base rule plays. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .nono[data-typing][data-mood] .nono__eye:last-child,
+  :root:not([data-motion='full']) .nono-settings__expression:hover .nono[data-typing] .nono__eye:last-child,
+  :root:not([data-motion='full']) .nono-settings__expression[data-look] .nono[data-typing] .nono__eye:last-child {
+    animation: none;
+  }
+}
+
+[data-motion='reduced'] .nono[data-typing][data-mood] .nono__eye:last-child,
+[data-motion='reduced'] .nono-settings__expression:hover .nono[data-typing] .nono__eye:last-child,
+[data-motion='reduced'] .nono-settings__expression[data-look] .nono[data-typing] .nono__eye:last-child,
+.nono[data-quiet][data-typing][data-mood] .nono__eye:last-child { animation: none; }
+
 /* Quiet: the person asked Nono to stay still (Settings → Reading & focus). The
    face keeps the shape of the state it is in, but nothing travels, blinks or
    breathes; the tip's countdown, the cues and the drag work exactly as before. */
@@ -298,6 +839,136 @@
 /* The light theme's breathing ring lives on the eye, one part heavier than the
    rule above, so quiet has to name it as well. */
 [data-theme='light'] .nono[data-quiet][data-mood] .nono__eye { animation: none; }
+
+/* Something to say, or something asked: one small mark beside the face. A bulb
+   says the bubble has words in it (a tip that is open, or a cue that can act),
+   a question mark says the face itself is what waits for the person, so a reader
+   who scans the corner knows which of the two is there without opening it. The
+   mark sits outside the button, so it is never a second target — the face stays
+   the one thing to click — and it is drawn only while the attribute names it,
+   so an idle face paints nothing beside it. Both shapes are the ink the rim
+   already uses, which is why neither needs a colour of its own, and neither
+   moves, so the doors to less motion have nothing to stop. The glass is a ring
+   cut from a disc with a mask, because the app zeroes every radius, and the
+   question is set in the interface's own type: a mark is punctuation in every
+   language, so it takes no key. Settings → Reading & focus → Nono settings
+   draws the same two beside its catalogue: the bulb on the offer and the
+   question on the face that waits, with this rule and no copy of it, so the
+   dialogue and the corner cannot drift apart. */
+.nono__mark {
+  position: absolute;
+  /* The top corner on the side Nono sits, written from `data-side` (the chat's
+     centre, sideOf in Nono.tsx): a face on the chat's right hangs its bulb over
+     its own top-right corner, and the rule under this one is the mirror for a
+     face on the left. The bottom corner is left to the count, so the two are
+     never in the same place. */
+  inset-block-start: 0;
+  inset-inline-start: calc(100% + 3px);
+  display: none;
+  width: 12px;
+  height: 17px;
+  pointer-events: none;
+  color: var(--ns-ink);
+}
+.nono[data-side='left'] .nono__mark {
+  inset-inline-start: auto;
+  inset-inline-end: calc(100% + 3px);
+}
+
+/* The bulb is lit while it has something to say: the glass and its base take
+   the palette's amber (`--ns-warn`, the colour the working face already paints)
+   and the halo is the lamp's own. It is drawn only under `data-mark='say'`,
+   which is the offer's own attribute, so a face with nothing to say paints
+   nothing; the question is not a lamp and keeps the ink. */
+.nono[data-mark='say'] .nono__mark {
+  color: var(--ns-warn);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ns-warn) 45%, transparent));
+}
+.nono[data-mark='say'] .nono__mark,
+.nono[data-mark='ask'] .nono__mark { display: block; }
+
+/* How many chats are waiting: the dot says something waits, the number says
+   whether it is one or five. It sits on the face's bottom corner and never takes
+   the click, so the face stays the only thing to press.
+
+   The corner is beside the eye pair, not over it: on the corner the badge bit
+   5 × 7 px out of the right eye's top, and a second digit (`9+`) made it wider
+   and bit more. The strip beside the pair is wide enough for either count, and
+   the tip bubble ends ten pixels above the face, so the badge stays below it. */
+.nono__count {
+  position: absolute;
+  /* Flush with the face's bottom edge, on the same side as the bulb: the chip
+     sits at the bottom corner of the eyes and the bulb hangs over the top one,
+     so neither takes the other's place. Mirrored with `data-side`, like the
+     bulb. */
+  inset-block-start: auto;
+  inset-block-end: 0;
+  inset-inline-start: calc(100% + 1px);
+  /* The token, not a size of its own: the audit keeps every font size on the
+     scale, and this one grows with the window's zoom like the rest. */
+  min-inline-size: 12px;
+  /* A pixel of air above and below the digit: with 0 the line box sat flush
+     against the top border and the number read as cut. */
+  padding: 1px 3px;
+  border: 1px solid var(--ns-surface);
+  border-radius: 999px;
+  background: var(--ns-ink);
+  color: var(--ns-surface);
+  font-size: var(--ns-fs-xs);
+  line-height: 1.2;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}
+.nono[data-side='left'] .nono__count {
+  inset-inline-start: auto;
+  inset-inline-end: calc(100% + 1px);
+}
+
+/* The bulb: a glass one pixel thick, and the two bars of the screw base
+   under it. The glass is larger than it looks — a ring reads as a ring only
+   when the hole has room — so the pair is twelve pixels wide and the glass
+   takes eleven of them. The wire ring is cut to a disc: the mask alone leaves
+   the square's corners painted, which read as a padlock or a keyhole, most of
+   all in E-ink where the dark ink draws the flat top edge. */
+.nono[data-mark='say'] .nono__mark::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: .5px;
+  block-size: 11px;
+  background: currentColor;
+  mask: radial-gradient(closest-side, transparent calc(100% - 1px), #000 calc(100% - 1px));
+  clip-path: circle(closest-side at 50% 50%);
+}
+.nono[data-mark='say'] .nono__mark::after {
+  content: '';
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 3px;
+  block-size: 5px;
+  /* The base is flat — the ink and the two grooves cut out of it — rather than
+     a gradient painting the grooves on: the system is flat, and a mask is how
+     the glass above draws its ring too. */
+  background: currentColor;
+  mask: linear-gradient(to bottom, #000 0 1.6px, transparent 1.6px 3px, #000 3px 5px);
+  clip-path: polygon(0 0, 100% 0, 74% 100%, 26% 100%);
+}
+
+/* The question: the type the interface already sets, at the eyes' own height. */
+.nono[data-mark='ask'] .nono__mark::before {
+  content: '?';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+  color: currentColor;
+}
 
 .nono__tip {
   position: absolute;
@@ -319,6 +990,21 @@
 
 .nono__tip > span { min-width: 0; flex: 1; }
 
+/* Why the tip came now: one quiet line under the sentence, so the interruption
+   explains itself without the bubble growing by a paragraph. */
+.nono__why {
+  flex: 1 0 100%;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ns-ink-muted);
+}
+
+/* A cue is about the work, not a tip about the app: the edge tells the two
+   apart before the sentence is read. A failure or a question waiting is the
+   loud one of the two. */
+.nono__tip[data-kind="cue"] { border-inline-start: 2px solid var(--ns-accent); }
+.nono__tip[data-kind="cue"][data-urgent] { border-inline-start: 3px solid var(--ns-warn); }
+
 /* The bubble also holds the one thing Nono asks for: the line keeps the whole
    width, and the button sits on its own row so the sentence is not squeezed
    into the space the button leaves. */
@@ -327,10 +1013,30 @@
 .nono__foot {
   display: flex;
   align-items: center;
+  /* A failed run asks three things at once — show the output, look into it, not
+     now — beside the close button, and 240px does not hold those four side by
+     side: squeezed, the labels broke into one word a line. The row wraps and
+     each button keeps its words. */
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .nono__foot.is-action { flex: 1 0 100%; }
+
+/* The action takes the line it asks for, and the two answers sit under it. */
+.nono__foot.is-action .nono__act { flex: 1 0 100%; margin-inline-end: 0; }
+
+/* The close button keeps the far edge, whatever the row holds. */
+.nono__foot .nono__close { margin-inline-start: auto; }
+
+/* The choices of the question a helper left: one tap answers it, and the card in
+   the dock stays for the person who wants to type their own words. */
+.nono__asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
 
 .nono__act {
   flex: none;
@@ -355,14 +1061,49 @@
      white on white in the light theme, which is exactly when it has something
      to offer. The rim repeats the measured mix above (58% ink, 3.37:1 over the
      light page); a change to one is a change to the other. */
-  /* The light theme's breathing ring animates `box-shadow` while a reply
-     streams; it reads the glow from here so an offer keeps it (see
-     nono-think-ring). */
+  /* The glow of a cue's offer is the second layer below, and the thinking
+     ring is painted beside the eye, never over it (see the gauge in the
+     thinking mood), so an offer keeps its glow while a reply streams. */
   --nono-glow: var(--nono-eye, var(--ns-white));
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--ns-ink) 58%, transparent),
     0 0 6px 1px var(--nono-eye, var(--ns-white));
 }
+
+/* The halo is painted outside the eye, and the base's clip-path cuts the box to
+   the shape it draws: the glow falls outside that shape and would be cut away
+   with it, so an offered eye is left unclipped. That part is a rule of its own,
+   under `:where`, for one reason: it has to outrank the base eye and it has to
+   yield to every mood's own shape. Plain `.nono[data-offer] .nono__eye` tied
+   with the moods and, being later, erased them — with an offer up, happy stopped
+   being two triangles, sad and annoyed lost their cut and the check its rounded
+   squares. Only the resting faces (and the thinking one, which draws its ring
+   beside the eye) are left unclipped here, which is the look this exists for.
+
+   What that costs is curious's bottom tip (`inset(0 round 0 0 4px 4px)`,
+   pinned on the mood above): an offered curious eye is a plain bar. Kept on
+   purpose, not missed. The glow this rule exists for is a box-shadow, and a
+   clip cuts a shadow to the shape it draws, so holding the tip would trim the
+   halo to the bar — white on white in the light theme, the one state the glow
+   is for. The tip is 4px on an 8px bar and comes back with the base clip-path
+   transition as soon as the offer clears. */
+.nono:where([data-offer]) .nono__eye { clip-path: none; }
+
+.nono__later {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ns-ink-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  /* Its own words, on one line: a shrunken button said "Look / into / it". */
+  flex: none;
+  white-space: nowrap;
+}
+
+.nono__later:hover { background: var(--ns-surface-2); color: var(--ns-ink); }
 
 .nono__close {
   display: grid;
@@ -380,10 +1121,10 @@
 
 .nono__close:hover { background: var(--ns-surface-2); color: var(--ns-ink); }
 
-/* Reading mode exists to remove everything but the conversation. A phone keeps
-   Nono, because the assistant is the same help there: it moves in from the corner
-   and the bubble keeps to the width the screen has. */
-.app[data-focus='true'] .nono { display: none; }
+/* Reading mode removes the chrome, but not the assistant beside the composer:
+   the face is the same help that reads the conversation. The dock's own face
+   leaves with the dock, which focus mode already takes off screen. */
+.app[data-focus='true'] .nono:not([data-surface='chat']) { display: none; }
 
 @media (max-width: 640px) {
   .nono { inset-inline-end: 12px; }
@@ -407,7 +1148,37 @@
 .nono-settings__switch:last-child { border-bottom: 0; }
 .nono-settings__switch > div { flex: 1; min-width: 0; }
 .nono-settings__switch .field__hint { margin: 3px 0 0; }
+/* The quiet window: two times in one row, sharing the switch's right side. */
+.nono-settings__times {
+  display: flex;
+  flex: none !important;
+  gap: 10px;
+}
+.nono-settings__times .input-field { min-width: 104px; }
+@media (max-width: 520px) {
+  .nono-settings__switch { flex-wrap: wrap; }
+  .nono-settings__times { width: 100%; }
+}
 .nono-settings__title { margin: 26px 0 4px; }
+/* Every tip with the switch that puts it away, in one list: discovery and the
+   per-tip silence live together, so a noisy tip never costs the whole face. */
+.nono-settings__tips {
+  display: grid;
+  gap: 2px;
+  margin-top: 10px;
+  border-top: 1px solid var(--ns-line-soft);
+}
+.nono-settings__tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ns-line-soft);
+}
+.nono-settings__tip > span { flex: 1; min-width: 0; }
+.nono-settings__tip button { flex: none; }
+.nono-settings__tip button[aria-pressed="true"] { color: var(--ns-ink-muted); }
 .nono-settings__expressions {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -440,10 +1211,89 @@
   pointer-events: none;
 }
 .nono-settings__expression .nono__face { cursor: default; pointer-events: none; }
-.nono-settings__expression .nono[data-mood] .nono__eyes,
-.nono-settings__expression .nono[data-mood] .nono__eye { animation: none; transition: none; }
+/* The catalogue shows each expression moving when it is asked for, not all of
+   them at once: the pointer on a tile (the face's own listeners are off, so it
+   cannot be aimed at) plays the one its mood declares above, and every other
+   tile waits. Seven loops at once would read as a fault and not as a catalogue
+   (scripts/motion.mjs budgets one per region), so the stillness is the default
+   and the look is the request. Written over everything in a tile, and over the
+   two pseudo-elements (`animation` on an element does not reach them), so a
+   mood that animates something new is frozen without another selector. Where
+   motion is reduced, or Nono is quiet, the gates further up still win.
+
+   Only a pointer that can hover is answered this way: on a touch screen a tap
+   leaves `:hover` on, and the tile would breathe for good. There every tile is
+   still, and a tap asks for one breath instead (`data-look`, set in
+   NonoSettings.tsx for the length of the slowest loop). */
+@media (hover: hover) {
+  .nono-settings__expression:not(:hover) .nono[data-mood] *,
+  .nono-settings__expression:not(:hover) .nono[data-mood] *::before,
+  .nono-settings__expression:not(:hover) .nono[data-mood] *::after { animation: none; }
+}
+@media (hover: none) {
+  .nono-settings__expression:not([data-look]) .nono[data-mood] *,
+  .nono-settings__expression:not([data-look]) .nono[data-mood] *::before,
+  .nono-settings__expression:not([data-look]) .nono[data-mood] *::after { animation: none; }
+}
 
 @media (max-width: 560px) {
   .nono-settings__expressions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* --------------------------------------------- Full over the system ---
+   Settings → Reading & focus → Motion → Full is the person's own answer, and it
+   wins over the system's: with the system asking for less motion and Full
+   chosen, Nono moves the way it does when nothing asks for less. The gates
+   above step aside rule by rule for it, the dip and the catalogue included,
+   and app.css hands .nono the scale's lengths back — every rule below reads
+   its durations from it. What no selector can waive is drawn again here: the
+   rules inside `prefers-reduced-motion: no-preference`, which never match on
+   this page. Quiet still wins over Full, because that one is about Nono and
+   not about motion, so every rule names a face that is not quiet; and the
+   catalogue's tiles keep the rule they always have — still at rest, and the
+   moment on the hover or the tap they are given. A page that follows the
+   system keeps every gate above exactly as it was. */
+@media (prefers-reduced-motion: reduce) {
+  /* Asleep: the lids come down in the length they are drawn for. */
+  :root[data-motion='full'] .nono[data-asleep]:not([data-quiet]) .nono__eye {
+    transition:
+      scale 900ms var(--ns-ease),
+      translate var(--ns-t-control) var(--ns-ease),
+      rotate var(--ns-t-micro) var(--ns-ease),
+      background var(--ns-t-control) var(--ns-ease);
+  }
+  /* The z's leave the corner one after the other, and the loop is the drawn
+     one: app.css caps every loop at a single frame where the system asks for
+     less, so the count is named with the same weight as it. */
+  :root[data-motion='full'] .nono__zzz > span {
+    animation: nono-zzz 3.6s var(--ns-ease) infinite backwards;
+    animation-iteration-count: infinite !important;
+  }
+  :root[data-motion='full'] .nono__zzz > span:nth-child(2) { animation-delay: 1.2s; }
+  :root[data-motion='full'] .nono__zzz > span:nth-child(3) { animation-delay: 2.4s; }
+  /* A blink is the drawn squash again, not the fade the other two doors keep:
+     this is the one answer that asks for the movement. */
+  :root[data-motion='full'] .nono[data-blink]:not([data-quiet]) .nono__eye {
+    scale: 1 .08;
+    opacity: 1;
+    transition:
+      scale var(--nono-blink, var(--ns-t-micro)) var(--ns-ease),
+      translate var(--ns-t-control) var(--ns-ease),
+      rotate var(--ns-t-micro) var(--ns-ease),
+      background var(--ns-t-control) var(--ns-ease);
+  }
+  /* After a failed reply the two crosses breathe again: the gate that keeps
+     them still steps aside for Full, and the loop is named with the weight
+     app.css gives a single frame. */
+  :root[data-motion='full'] .nono[data-mood='oops']:not([data-quiet]) .nono__eye::before,
+  :root[data-motion='full'] .nono[data-mood='oops']:not([data-quiet]) .nono__eye::after {
+    animation: nono-oops-breathe 1.9s var(--ns-ease-in-out) infinite;
+    animation-iteration-count: infinite !important;
+  }
+  /* While a reply streams the two turn again: the gate above steps aside, and
+     only the count is left to name. */
+  :root[data-motion='full'] .nono[data-mood='thinking']:not([data-quiet]) .nono__eye {
+    animation-iteration-count: infinite !important;
+  }
 }
 

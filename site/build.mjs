@@ -1,0 +1,596 @@
+#!/usr/bin/env node
+/*
+ * Build the website from site/index.template.html and site/release.json.
+ *
+ * release.json is the one source for the public version, the next version,
+ * the engine version, the download URLs and the SHA-256 values. The template
+ * uses {{version}}, {{nextVersion}}, {{engine}}, {{repositoryUrl}},
+ * {{windowsSha256}} and {{linuxUrl}}; this script fills them in.
+ *
+ * The English page is generated too. Each language file in site/i18n maps one
+ * exact English string to one translated string. Strings are matched by their
+ * trimmed, whitespace-normalised text.
+ *
+ * Usage:
+ *   node site/build.mjs --extract   Write site/i18n/source.json.
+ *   node site/build.mjs             Build the English page and the eight language pages.
+ *   node site/build.mjs --check     Check the release data, source strings and
+ *                                   the generated English and language pages.
+ *
+ * The canonical, og:url, absolute image and hreflang links use the GitHub
+ * Pages address by default. Set SITE_URL=https://example.com for another
+ * domain.
+ */
+import { parse, serialize } from "../apps/host/node_modules/parse5/dist/index.js";
+import fs from "node:fs";
+import path from "node:path";
+
+const root = path.resolve("site");
+const sourcePath = path.join(root, "index.template.html");
+const releasePath = path.join(root, "release.json");
+const i18nDir = path.join(root, "i18n");
+const defaultSiteUrl = "https://earenbaz80.github.io/Nostroma";
+const siteUrl = (process.env.SITE_URL || defaultSiteUrl).replace(/\/+$/, "");
+
+// The version values that the current template was written with. They let the
+// build translate existing strings before release.json changes the numbers.
+const SOURCE_RELEASE = {
+  version: "0.2.16",
+  nextVersion: "0.2.17",
+  engine: "0.1.62",
+};
+
+const languages = [
+  { code: "en", htmlLang: "en", locale: "en_US" },
+  { code: "zh", htmlLang: "zh-CN", locale: "zh_CN" },
+  { code: "ja", htmlLang: "ja", locale: "ja_JP" },
+  { code: "de", htmlLang: "de", locale: "de_DE" },
+  { code: "fr", htmlLang: "fr", locale: "fr_FR" },
+  { code: "es", htmlLang: "es", locale: "es_ES" },
+  { code: "ru", htmlLang: "ru", locale: "ru_RU" },
+  { code: "pt", htmlLang: "pt", locale: "pt_BR" },
+  { code: "ko", htmlLang: "ko", locale: "ko_KR" },
+];
+const translatedLanguages = languages.filter((item) => item.code !== "en");
+
+const skipTags = new Set(["script", "style", "svg", "pre", "code"]);
+const translatableAttrs = new Set([
+  "alt",
+  "aria-label",
+  "title",
+  "placeholder",
+  "data-menu-open-label",
+  "data-menu-close-label",
+  "data-menu-open-aria",
+  "data-menu-close-aria",
+  "data-copy-ok",
+  "data-copy-fail",
+]);
+const metaContentKeys = new Set(["description", "og:title", "og:description"]);
+
+const normalise = (value) => value.replace(/\s+/g, " ").trim();
+const hasLetter = (value) => /\p{L}/u.test(value);
+const cssString = (value) => `'${String(value).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, " ")}'`;
+const semver = /^\d+\.\d+\.\d+$/;
+const sha256 = /^[a-f0-9]{64}$/;
+const repositoryName = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+function attr(node, name) {
+  return node.attrs?.find((item) => item.name === name)?.value;
+}
+
+function setAttr(node, name, value) {
+  const item = node.attrs?.find((entry) => entry.name === name);
+  if (item) item.value = value;
+  else {
+    node.attrs = node.attrs || [];
+    node.attrs.push({ name, value });
+  }
+}
+
+function removeAttr(node, name) {
+  if (node.attrs) node.attrs = node.attrs.filter((entry) => entry.name !== name);
+}
+
+function walk(node, options, visit) {
+  if (node.tagName && skipTags.has(node.tagName)) return;
+  visit(node, options);
+  const skipText = options.skipText || (node.attrs && node.attrs.some((entry) => entry.name === "data-no-translate"));
+  for (const child of node.childNodes || []) walk(child, { ...options, skipText }, visit);
+}
+
+function walkAll(node, visit) {
+  visit(node);
+  for (const child of node.childNodes || []) walkAll(child, visit);
+}
+
+function isCodeComment(node) {
+  if (node.tagName !== "span") return false;
+  const classes = (attr(node, "class") || "").split(/\s+/);
+  if (!classes.includes("comment")) return false;
+  let parent = node.parentNode;
+  while (parent) {
+    if (parent.tagName === "pre") return true;
+    parent = parent.parentNode;
+  }
+  return false;
+}
+
+function translatableAttribute(node, entry) {
+  if (translatableAttrs.has(entry.name)) return true;
+  if (node.tagName === "meta" && entry.name === "content") {
+    const key = attr(node, "name") || attr(node, "property");
+    return metaContentKeys.has(key);
+  }
+  return false;
+}
+
+function compareVersion(a, b) {
+  const left = a.split(".").map(Number);
+  const right = b.split(".").map(Number);
+  for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
+    const difference = (left[index] || 0) - (right[index] || 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+}
+
+function loadRelease() {
+  const fail = (message) => {
+    throw new Error(`release.json: ${message}`);
+  };
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(releasePath, "utf8"));
+  } catch (error) {
+    fail(error.message);
+  }
+
+  for (const key of ["version", "nextVersion", "engine"]) {
+    if (!semver.test(raw[key] || "")) fail(`${key} must look like 0.0.0`);
+  }
+  if (typeof raw.nextPublished !== "boolean") fail("nextPublished must be true or false");
+  if (!repositoryName.test(raw.repository || "")) fail("repository must look like owner/name");
+
+  for (const platform of ["windows", "linux"]) {
+    const item = raw[platform];
+    if (!item || !Number.isInteger(item.bytes) || item.bytes <= 0) fail(`${platform}.bytes must be a positive integer`);
+    if (!sha256.test(item.sha256 || "")) fail(`${platform}.sha256 must be 64 lowercase hex characters`);
+  }
+
+  const base = `https://github.com/${raw.repository}`;
+  const linuxUrl = raw.nextPublished
+    ? `${base}/releases/download/v${raw.nextVersion}/Nostroma-${raw.nextVersion}-linux-x86_64.AppImage`
+    : `${base}/releases`;
+
+  return {
+    ...raw,
+    base,
+    windowsUrl: `${base}/releases/download/v${raw.version}/Nostroma-${raw.version}-windows-x64-setup.exe`,
+    checksumsUrl: `${base}/releases/download/v${raw.version}/SHA256SUMS.txt`,
+    notesUrl: `${base}/releases/tag/v${raw.version}`,
+    linuxUrl,
+  };
+}
+
+function releaseTokens(release) {
+  return {
+    version: release.version,
+    nextVersion: release.nextVersion,
+    engine: release.engine,
+    repositoryUrl: release.base,
+    windowsSha256: release.windows.sha256,
+    linuxUrl: release.linuxUrl,
+  };
+}
+
+function replaceTokens(value, tokens) {
+  return value.replace(/\{\{([a-zA-Z0-9]+)\}\}/g, (match, key) =>
+    Object.prototype.hasOwnProperty.call(tokens, key) ? tokens[key] : match,
+  );
+}
+
+function materializeSource(value) {
+  return replaceTokens(value, SOURCE_RELEASE);
+}
+
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const sourceVersionPattern = new RegExp(
+  [SOURCE_RELEASE.version, SOURCE_RELEASE.nextVersion, SOURCE_RELEASE.engine].map(escapeRegExp).join("|"),
+  "g",
+);
+
+function replaceSourceVersions(value, release) {
+  const map = new Map([
+    [SOURCE_RELEASE.version, release.version],
+    [SOURCE_RELEASE.nextVersion, release.nextVersion],
+    [SOURCE_RELEASE.engine, release.engine],
+  ]);
+  return value.replace(sourceVersionPattern, (match) => map.get(match) || match);
+}
+
+function applyRelease(doc, release) {
+  const tokens = releaseTokens(release);
+  walkAll(doc, (node) => {
+    if (node.nodeName === "#text") {
+      node.value = replaceTokens(replaceSourceVersions(node.value, release), tokens);
+    }
+    for (const entry of node.attrs || []) {
+      entry.value = replaceTokens(replaceSourceVersions(entry.value, release), tokens);
+    }
+  });
+}
+
+function extract() {
+  const doc = parse(materializeSource(fs.readFileSync(sourcePath, "utf8")));
+  const strings = new Set();
+  walk(doc, { skipText: false }, (node, options) => {
+    for (const entry of node.attrs || []) {
+      if (!translatableAttribute(node, entry)) continue;
+      const value = normalise(entry.value);
+      if (hasLetter(value)) strings.add(value);
+    }
+    if (node.nodeName === "#text" && !options.skipText) {
+      const value = normalise(node.value);
+      if (hasLetter(value)) strings.add(value);
+    }
+  });
+  for (const node of findAll(doc, isCodeComment)) {
+    for (const child of node.childNodes || []) {
+      if (child.nodeName !== "#text") continue;
+      const value = normalise(child.value);
+      if (hasLetter(value)) strings.add(value);
+    }
+  }
+  fs.mkdirSync(i18nDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(i18nDir, "source.json"),
+    JSON.stringify([...strings].sort((a, b) => a.localeCompare(b)), null, 2) + "\n",
+    "utf8",
+  );
+  console.log(`Wrote ${strings.size} strings to site/i18n/source.json`);
+}
+
+function translateValue(value, dictionary, missing) {
+  const match = value.match(/^(\s*)([\s\S]*?)(\s*)$/);
+  if (!match) return value;
+  const core = normalise(match[2]);
+  if (!core || !hasLetter(core)) return value;
+  const translated = dictionary[core];
+  if (!translated) {
+    missing.add(core);
+    return value;
+  }
+  return match[1] + translated + match[3];
+}
+
+function translateDocument(doc, dictionary, missing) {
+  walk(doc, { skipText: false }, (node, options) => {
+    for (const entry of node.attrs || []) {
+      if (!translatableAttribute(node, entry)) continue;
+      entry.value = translateValue(entry.value, dictionary, missing);
+    }
+    if (node.nodeName === "#text" && !options.skipText) {
+      node.value = translateValue(node.value, dictionary, missing);
+    }
+  });
+  for (const node of findAll(doc, isCodeComment)) {
+    for (const child of node.childNodes || []) {
+      if (child.nodeName === "#text") child.value = translateValue(child.value, dictionary, missing);
+    }
+  }
+}
+
+function prefixSrcset(value, prefix) {
+  return value
+    .split(",")
+    .map((part) => {
+      const [url, ...descriptor] = part.trim().split(/\s+/);
+      const next = url.startsWith("assets/") ? prefix + url : url;
+      return [next, ...descriptor].join(" ");
+    })
+    .join(", ");
+}
+
+function prefixAssets(node, prefix) {
+  if (!node.attrs) return;
+  for (const entry of node.attrs) {
+    if (entry.name === "srcset" || entry.name === "imagesrcset") {
+      entry.value = prefixSrcset(entry.value, prefix);
+      continue;
+    }
+    if (entry.name !== "src" && entry.name !== "href" && entry.name !== "content") continue;
+    if (entry.value === "styles.css" || entry.value === "script.js" || entry.value.startsWith("assets/")) {
+      entry.value = prefix + entry.value;
+    }
+  }
+}
+
+function languageLinks(rootNode, lang, prefix) {
+  for (const select of findAll(rootNode, (node) => node.tagName === "select" && attr(node, "data-language") !== undefined)) {
+    for (const option of select.childNodes || []) {
+      if (option.tagName !== "option") continue;
+      const value = attr(option, "value") || "";
+      setAttr(option, "value", value === "./" ? prefix : prefix + value);
+      if (value === `${lang.code}/` || (lang.code === "en" && value === "./")) setAttr(option, "selected", "");
+      else removeAttr(option, "selected");
+    }
+  }
+
+  for (const link of findAll(rootNode, (node) => node.tagName === "a" && attr(node, "hreflang") !== undefined)) {
+    const value = attr(link, "href") || "";
+    setAttr(link, "href", value === "./" ? prefix : prefix + value);
+    if (value === `${lang.code}/` || (lang.code === "en" && value === "./")) setAttr(link, "aria-current", "page");
+    else removeAttr(link, "aria-current");
+  }
+}
+
+function findAll(node, predicate, out = []) {
+  if (predicate(node)) out.push(node);
+  for (const child of node.childNodes || []) findAll(child, predicate, out);
+  return out;
+}
+
+function addHeadTags(doc, lang) {
+  const head = findAll(doc, (node) => node.tagName === "head")[0];
+  if (!head) return;
+  const append = (tagName, attrs) => {
+    head.childNodes.push({ nodeName: tagName, tagName, attrs, namespaceURI: "http://www.w3.org/1999/xhtml", childNodes: [], parentNode: head });
+  };
+
+  const locale = findAll(head, (node) => node.tagName === "meta" && attr(node, "property") === "og:locale")[0];
+  if (locale) setAttr(locale, "content", lang.locale);
+  for (const other of languages.filter((item) => item.code !== lang.code)) {
+    append("meta", [
+      { name: "property", value: "og:locale:alternate" },
+      { name: "content", value: other.locale },
+    ]);
+  }
+
+  if (siteUrl) {
+    const base = `${siteUrl}/`;
+    const target = lang.code === "en" ? base : `${base}${lang.code}/`;
+    append("link", [
+      { name: "rel", value: "canonical" },
+      { name: "href", value: target },
+    ]);
+    append("meta", [
+      { name: "property", value: "og:url" },
+      { name: "content", value: target },
+    ]);
+    for (const item of languages) {
+      append("link", [
+        { name: "rel", value: "alternate" },
+        { name: "hreflang", value: item.htmlLang },
+        { name: "href", value: item.code === "en" ? base : `${base}${item.code}/` },
+      ]);
+    }
+    append("link", [
+      { name: "rel", value: "alternate" },
+      { name: "hreflang", value: "x-default" },
+      { name: "href", value: base },
+    ]);
+    const image = findAll(head, (node) => node.tagName === "meta" && attr(node, "property") === "og:image")[0];
+    if (image) setAttr(image, "content", `${base}assets/images/app-chat.png`);
+  }
+}
+
+function renderEnglish(release) {
+  const doc = parse(replaceTokens(fs.readFileSync(sourcePath, "utf8"), releaseTokens(release)));
+  addHeadTags(doc, languages[0]);
+  return serialize(doc, { scriptingEnabled: false });
+}
+
+function renderLanguage(lang, release) {
+  const dictionary = JSON.parse(fs.readFileSync(path.join(i18nDir, `${lang.code}.json`), "utf8"));
+  const doc = parse(materializeSource(fs.readFileSync(sourcePath, "utf8")));
+  const missing = new Set();
+  const html = findAll(doc, (node) => node.tagName === "html")[0];
+  setAttr(html, "lang", lang.htmlLang);
+  setAttr(
+    html,
+    "style",
+    `--label-memory: ${cssString(dictionary.Memory || "Memory")}; --label-download: ${cssString(dictionary.Download || "Download")};`,
+  );
+  translateDocument(doc, dictionary, missing);
+
+  const prefix = "../";
+  for (const node of findAll(doc, (node) => node.attrs?.some((entry) => ["src", "href", "content", "srcset", "imagesrcset"].includes(entry.name)))) {
+    prefixAssets(node, prefix);
+  }
+  languageLinks(doc, lang, prefix);
+  addHeadTags(doc, lang);
+  applyRelease(doc, release);
+
+  return { html: serialize(doc, { scriptingEnabled: false }), missing };
+}
+
+function buildLanguage(lang, release) {
+  const { html, missing } = renderLanguage(lang, release);
+  const output = path.join(root, lang.code, "index.html");
+  fs.mkdirSync(path.dirname(output), { recursive: true });
+  fs.writeFileSync(output, html, "utf8");
+  return missing;
+}
+
+function checkLanguage(lang) {
+  const source = JSON.parse(fs.readFileSync(path.join(i18nDir, "source.json"), "utf8"));
+  const dictionary = JSON.parse(fs.readFileSync(path.join(i18nDir, `${lang.code}.json`), "utf8"));
+  const missing = source.filter((key) => !dictionary[key]);
+  const extra = Object.keys(dictionary).filter((key) => !source.includes(key));
+  if (missing.length || extra.length) {
+    console.log(`${lang.code}: ${missing.length} missing, ${extra.length} extra`);
+    for (const key of missing) console.log(`  missing: ${JSON.stringify(key)}`);
+    for (const key of extra) console.log(`  extra:   ${JSON.stringify(key)}`);
+    return false;
+  }
+  console.log(`${lang.code}: ${source.length} strings`);
+  return true;
+}
+
+const sameDocument = (actual, expected) =>
+  actual.replace(/\r\n?/g, "\n") === expected.replace(/\r\n?/g, "\n");
+
+function checkPage(label, file, expected) {
+  const relative = path.relative(process.cwd(), file).split(path.sep).join("/");
+  let actual;
+  try {
+    actual = fs.readFileSync(file, "utf8");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    console.log(`${label}: ${relative} is missing; run node site/build.mjs`);
+    return false;
+  }
+  if (!sameDocument(actual, expected)) {
+    console.log(`${label}: ${relative} is stale; run node site/build.mjs`);
+    return false;
+  }
+  return true;
+}
+
+function releaseVersionPattern(release) {
+  const families = new Set(
+    [SOURCE_RELEASE.version, SOURCE_RELEASE.nextVersion, release.version, release.nextVersion]
+      .map((value) => value.split(".").slice(0, 2).join(".")),
+  );
+  return new RegExp(`(?:${[...families].map(escapeRegExp).join("|")})\\.\\d+`, "g");
+}
+
+function checkAbsoluteUrls(label, html) {
+  const doc = parse(html);
+  const canonicals = findAll(doc, (node) => node.tagName === "link" && attr(node, "rel") === "canonical");
+  const images = findAll(doc, (node) => node.tagName === "meta" && attr(node, "property") === "og:image");
+  let ok = true;
+
+  const check = (kind, value) => {
+    let absolute = false;
+    try {
+      const url = new URL(value);
+      absolute = url.protocol === "http:" || url.protocol === "https:";
+    } catch {
+      absolute = false;
+    }
+    if (!absolute) {
+      console.log(`${label}: ${kind} is not an absolute URL: ${JSON.stringify(value)}`);
+      ok = false;
+    }
+  };
+
+  if (!canonicals.length) {
+    console.log(`${label}: canonical link is missing`);
+    ok = false;
+  }
+  for (const node of canonicals) check("canonical", attr(node, "href") || "");
+
+  if (!images.length) {
+    console.log(`${label}: og:image is missing`);
+    ok = false;
+  }
+  for (const node of images) check("og:image", attr(node, "content") || "");
+
+  return ok;
+}
+
+function checkPages(release, english) {
+  let ok = checkPage("en", path.join(root, "index.html"), english);
+  ok = checkAbsoluteUrls("en", english) && ok;
+  for (const lang of translatedLanguages) {
+    const { html } = renderLanguage(lang, release);
+    ok = checkPage(lang.code, path.join(root, lang.code, "index.html"), html) && ok;
+    ok = checkAbsoluteUrls(lang.code, html) && ok;
+  }
+  return ok;
+}
+
+function checkRelease(release, html) {
+  let ok = true;
+  const fail = (message) => {
+    console.log(`release: ${message}`);
+    ok = false;
+  };
+
+  const template = fs.readFileSync(sourcePath, "utf8");
+  const hardcoded = [...new Set(template.match(sourceVersionPattern) || [])];
+  if (hardcoded.length) fail(`template has hardcoded release values: ${hardcoded.join(", ")}`);
+
+  if (release.nextPublished && release.version !== release.nextVersion) {
+    fail(`nextVersion ${release.nextVersion} is published but version is still ${release.version}`);
+  }
+  if (!release.nextPublished && release.version === release.nextVersion) {
+    fail(`version and nextVersion are both ${release.version}; set nextPublished or bump nextVersion`);
+  }
+
+  const packageVersion = JSON.parse(fs.readFileSync(path.resolve("apps/host/package.json"), "utf8")).version;
+  if (compareVersion(packageVersion, release.version) < 0) {
+    fail(`app version ${packageVersion} is older than the published site version ${release.version}`);
+  }
+  if (compareVersion(packageVersion, release.nextVersion) > 0) {
+    fail(`app version ${packageVersion} is newer than nextVersion ${release.nextVersion}; update release.json`);
+  }
+
+  const unresolved = [...new Set(html.match(/\{\{[a-zA-Z0-9]+\}\}/g) || [])];
+  if (unresolved.length) fail(`generated English page has unresolved tokens: ${unresolved.join(", ")}`);
+
+  const versions = [...new Set(html.match(releaseVersionPattern(release)) || [])];
+  const allowedVersions = new Set([release.version, release.nextVersion]);
+  const staleVersions = versions.filter((version) => !allowedVersions.has(version));
+  if (staleVersions.length) fail(`generated English page has stale versions: ${staleVersions.join(", ")}`);
+
+  const required = [
+    ["Windows download URL", release.windowsUrl],
+    ["SHA-256 checksums URL", release.checksumsUrl],
+    ["release notes URL", release.notesUrl],
+    ["Windows SHA-256", release.windows.sha256],
+  ];
+  for (const [label, value] of required) {
+    if (!html.includes(value)) fail(`generated English page is missing the ${label}`);
+  }
+
+  if (release.nextPublished) {
+    const planned = new RegExp(`${escapeRegExp(release.nextVersion)}[^.]{0,120}(not published|planned)`, "i").test(html);
+    if (planned) fail(`nextVersion ${release.nextVersion} is published but the page still calls it planned or unpublished`);
+  }
+
+  if (ok) {
+    console.log(`release: ${release.version} published, ${release.nextVersion} next, engine ${release.engine}`);
+  }
+  return ok;
+}
+
+try {
+  if (process.argv.includes("--extract")) {
+    extract();
+    process.exit(0);
+  }
+
+  const release = loadRelease();
+  const english = renderEnglish(release);
+
+  if (process.argv.includes("--check")) {
+    let ok = checkRelease(release, english);
+    for (const lang of translatedLanguages) ok = checkLanguage(lang) && ok;
+    ok = checkPages(release, english) && ok;
+    process.exit(ok ? 0 : 1);
+  }
+
+  if (!checkRelease(release, english)) process.exit(1);
+
+  fs.writeFileSync(path.join(root, "index.html"), english, "utf8");
+  console.log("en: built");
+
+  let ok = true;
+  for (const lang of translatedLanguages) {
+    const missing = buildLanguage(lang, release);
+    if (missing.size) {
+      ok = false;
+      console.log(`${lang.code}: ${missing.size} untranslated strings`);
+      for (const key of [...missing].slice(0, 20)) console.log(`  ${JSON.stringify(key)}`);
+    } else {
+      console.log(`${lang.code}: built`);
+    }
+  }
+  process.exit(ok ? 0 : 1);
+} catch (error) {
+  console.error(`site: ${error.message}`);
+  process.exit(1);
+}

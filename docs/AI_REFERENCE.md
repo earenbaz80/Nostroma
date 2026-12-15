@@ -1,6 +1,6 @@
 # Nostroma reference for AI tools and automated readers
 
-Last reviewed: 23 November 2026 against the 0.2.16 release tree (app and Terminal 0.2.16; Control 0.1.62, engines 0.1.62).
+Version references checked: 10 December 2026 against the 0.2.17 release tree (app and Terminal 0.2.17; Control 0.1.62, engines 0.1.62).
 App, Control and engine versions differ; use the release notes and the installed component information. This page
 holds the technical context behind the short [README](../README.md). Use [AI_SETUP.md](AI_SETUP.md) to install Nostroma for a user,
 [AGENTS.md](../AGENTS.md) for repository work, and [MEDIA_KIT.md](MEDIA_KIT.md) for articles or videos.
@@ -10,8 +10,8 @@ holds the technical context behind the short [README](../README.md). Use [AI_SET
 - Nostroma runs supported language models locally, with a desktop app, a terminal app, and an inference engine.
 - The engine uses the GPU, system RAM and, for applicable models and memory modes, SSD storage.
   See [how it works](HOW_IT_WORKS.md) and [engine details](DETAILS.md).
-- There is one app installer per system (`Nostroma-0.2.16-windows-x64-setup.exe`,
-  `Nostroma-0.2.16-linux-x86_64.AppImage`). The installers carry no engine: the app downloads the engine for the
+- There is one app installer per system (`Nostroma-0.2.17-windows-x64-setup.exe`,
+  `Nostroma-0.2.17-linux-x86_64.AppImage`). The installers carry no engine: the app downloads the engine for the
   graphics card on first start, or installs a file the user already has.
   The Terminal's `nostroma launch` downloads the appropriate engine and model.
   See [installation](INSTALL.md) and [Terminal launch](TERMINAL_LAUNCH.md). For a computer with no internet, one folder
@@ -32,6 +32,11 @@ not additional top-level families.
 | --- | --- | --- |
 | Qwen3.8-Flash-Next | Catalog entries in [setup.py](../setup.py), model guides and backend documentation | [MODELS.md](MODELS.md), [QUANTS.md](QUANTS.md), [GYRO.md](GYRO.md), [NVFP4.md](NVFP4.md), [ORCA.md](ORCA.md). <!-- cap:summary:qwen38 -->Qwen3.8-Flash-Next runs in the desktop app and in the Terminal. Hardware: NVIDIA on Windows; NVIDIA on Linux; NVIDIA DGX Spark (GB10); AMD on Windows (RX 6000, 7000 and 9000, Ryzen AI Max); AMD on Linux (RX 6000, 7000 and 9000, Radeon AI PRO R9700, Ryzen AI Max); Intel Arc on Linux (Arc A-series and B-series). Does not run on: Apple silicon. Per-hardware limits and measurements: [CAPABILITIES.md](CAPABILITIES.md#qwen38).<!-- /cap --> |
 | Qwen3.6-35B-A3B | `qwen36` in `OWN_PATH_FAMILIES` in [setup.py](../setup.py) | [QWEN36.md](QWEN36.md). <!-- cap:summary:qwen36 -->Qwen3.6-35B-A3B runs in the desktop app and in the Terminal. Hardware: NVIDIA on Windows; NVIDIA on Linux; AMD on Windows; AMD on Linux. Package present but not tested: NVIDIA DGX Spark. Does not run on: Intel Arc on Linux, Apple silicon. Per-hardware limits and measurements: [CAPABILITIES.md](CAPABILITIES.md#qwen36).<!-- /cap --> |
+
+**Experimental feed model, not a public family:** Qwen4-35B-A3B (`qwen4exp_q4_lite`, engine shape `q4_lite`) ships
+through the signed feed in [packaging/qwen4-35b-a3b.entry.json](../packaging/qwen4-35b-a3b.entry.json). It starts with
+no draft layer and with pictures off. Do not add it to the two-family table, the recommendation order or the built-in
+setup choices until it is measured on supported hardware.
 
 A field this page does not state is
 **unknown**, not zero and not unsupported. DeepSeek Harness is a coding tool; its presence does not establish support

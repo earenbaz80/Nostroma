@@ -10,10 +10,10 @@ import { mkdtemp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { canWrite, wallpaperFolder } from '../server/wallpaper-folder.mjs';
+import { waitForHost } from './helpers/host-ready.mjs';
 
 const root = join(import.meta.dirname, '..');
 const CHECKOUT = join(root, '..', '..', 'wallpapers');
-const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 test('a checkout lists wallpapers/ beside apps/, the packaged app its own home', async () => {
   const home = await mkdtemp(join(tmpdir(), 'nostroma-wallpaper-folder-'));
@@ -57,14 +57,22 @@ async function startHost(extraEnv) {
     env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_MODELS_DIR: join(home, 'models'), NOSTROMA_PORT: String(port),
       NOSTROMA_NO_ACQUIRE: '1', NOSTROMA_NO_BUNDLED_ENGINE: '1', ...extraEnv },
   });
-  let up = false;
-  for (let i = 0; i < 200 && !up; i++) {
-    try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; }
-    catch { await delay(100); }
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    await waitForHost({ probe: async () => (await fetch(`${base}/api/health`)).ok, child: host, log: null, what: `${base}/api/health` });
+  } catch (error) {
+    await stop(host);
+    await removeScratch(home);
+    throw error;
   }
-  assert.ok(up, 'the host answers');
-  return { host, home, base: `http://127.0.0.1:${port}` };
+  return { host, home, base };
 }
+
+/** Ends the host and waits for it: the exit is part of the cleanup, not something to hope for. */
+const stop = child => (child.exitCode !== null || child.signalCode !== null ? Promise.resolve()
+  : new Promise(resolve => { child.once('exit', resolve); child.kill(); }));
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => { /* left to the OS */ });
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000100ffabce36890000000049454e44ae426082', 'hex');
 
@@ -86,7 +94,7 @@ test('packaged, an uploaded picture is written under NOSTROMA_HOME/wallpapers, n
     assert.equal((await served.arrayBuffer()).byteLength, PNG.length, 'and serves the same bytes');
   }
   finally {
-    host.kill();
-    await rm(home, { recursive: true, force: true });
+    await stop(host);
+    await removeScratch(home);
   }
 });

@@ -36,6 +36,15 @@ For ordinary quants, --compat-bf16 dequantizes the small projections that the en
 round-to-nearest-even. This introduces BF16 rounding; it does not reconstruct the original full-precision
 weights. Experts, native attention projections, token embeddings, a Q2_0/Q8_0 PLE key and the disk-backed PLE
 table stay unchanged.
+
+Some tensors come fused in Qwen4-35B-A3B: ssm_beta_alpha and hc_{attn,ffn}_down_inject each hold a pair of the
+engine's tensors stacked along ne1, and so does attn_qkv_gate.  A file that carries one is cut by rows
+(tools/fused_split.py).  The small pairs are written as BF16, the form the engine reads them in (FORM); the split
+needs the rounding, so it does not wait for --compat-bf16 and is recorded in conversions.json like any other
+conversion, with the source tensor and its row range.  attn_qkv_gate's parts are Q8_0 matrices the engine reads as
+such: they keep their blocks, deinterleaved into the codes and fp16 scales planes, so no value changes and the
+quantized kernel still runs.  A file with a split tensor and one of its parts is refused (the weight to read would
+be ambiguous), and a file without one packs exactly as before.
 """
 from __future__ import annotations
 
@@ -53,6 +62,7 @@ import numpy as np
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import fused_split as FS  # noqa: E402
 import gguf_reader as G  # noqa: E402
 
 FLOAT = {"BF16", "F32", "F16"}
@@ -75,6 +85,9 @@ FORM = {
     "hc_attn_down.weight": "BF16", "hc_attn_up.weight": "BF16", "hc_attn_inject.weight": "BF16",
     "hc_ffn_down.weight": "BF16", "hc_ffn_up.weight": "BF16", "hc_ffn_inject.weight": "BF16",
     "output_hc_down.weight": "BF16", "output_hc_up.weight": "BF16",
+    "nextn.eh_proj.weight": "BF16", "nextn.hc_head_down.weight": "BF16", "nextn.hc_head_up.weight": "BF16",
+    "nextn.enorm.weight": "F32", "nextn.hnorm.weight": "F32", "nextn.hc_head_norm.weight": "F32",
+    "nextn.shared_head_norm.weight": "F32",
     "indexer.k_proj.weight": "BF16", "indexer.q_proj.weight": "BF16",
     "ssm_alpha.weight": "BF16", "ssm_beta.weight": "BF16",
     "ple_key.weight": "BF16", "ple_value.weight": "BF16", "ple_conv1d.weight": "F16",
@@ -92,6 +105,15 @@ KIND = {"BF16": "4", "F16": "5", "F32": "2"}
 
 def form_of(name: str):
     return FORM.get(re.sub(r"^blk\.\d+\.", "", name))
+
+
+# The fused tensors this packer splits.  The small ones become BF16, the form the engine reads them in.  attn_qkv_gate's
+# parts are Q8_0 matrices the engine reads as such: they are written as their own blocks, deinterleaved into the codes
+# and scales planes, so nothing is dequantized and the quantized kernel still runs.
+SPLIT_IN_PACK = {stem: parts for stem, parts in FS.PARTS.items()
+                 if all(FORM.get(suffix + ".weight") == "BF16" for suffix, _ in parts)}
+SPLIT_QUANT = {"attn_qkv_gate.weight"}
+SPLIT_ANY = set(SPLIT_IN_PACK) | SPLIT_QUANT
 
 
 def needs_bf16(name: str, type_name: str) -> bool:
@@ -114,15 +136,17 @@ def dequantize(raw: np.ndarray, type_name: str) -> np.ndarray:
     return gguf.quants.dequantize(raw, gguf.GGMLQuantizationType[type_name]).astype(np.float32).reshape(-1)
 
 
-def bf16_bytes(raw: np.ndarray, type_name: str) -> bytes:
+def bf16_values(values: np.ndarray) -> bytes:
+    """float32 values -> BF16 bytes, with ggml's round-to-nearest-even (correct at exact halfway)."""
     from _paths import gguf_lib
     gguf = gguf_lib()
-    Q, quants = gguf.GGMLQuantizationType, gguf.quants
-    values = quants.dequantize(raw, Q[type_name])
     if not np.isfinite(values).all():
         raise ValueError("cannot convert non-finite weights to BF16")
-    # ggml's round-to-nearest-even conversion, including correct halfway rounding.
-    return quants.quantize(values, Q.BF16).tobytes()
+    return gguf.quants.quantize(values, gguf.GGMLQuantizationType.BF16).tobytes()
+
+
+def bf16_bytes(raw: np.ndarray, type_name: str) -> bytes:
+    return bf16_values(dequantize(raw, type_name))
 
 
 def f16_values(values: np.ndarray, name: str) -> np.ndarray:
@@ -271,10 +295,51 @@ def convert(name: str, type_name: str, raw: np.ndarray, compat_bf16: bool):
     return "2", data, len(data), rec
 
 
+def pack_geometry(md: dict, hc_needed: bool = True) -> dict:
+    """The geometry keys tools/fused_split.py needs, read under the file's architecture prefix.
+
+    Only a file that carries a fused tensor calls this, so a file without one never has to say these keys.  A file
+    with one must: the row counts of the parts are the geometry's, not constants.  The two hyper-connection keys
+    are only read when the file fuses an hc tensor (`hc_needed`).
+    """
+    p = str(md.get("general.architecture", "")) + "."
+    keys = {"n_embd": "embedding_length", "hc": "hyper_connection.count", "hc_lr": "hyper_connection.low_rank",
+            "ssm_v_heads": "ssm.time_step_rank", "ssm_value_dim": "ssm.inner_size",
+            "ssm_state_size": "ssm.state_size", "ssm_k_heads": "ssm.group_count"}
+    got = {} if hc_needed else {"hc": 0, "hc_lr": 0}
+    for field, key in keys.items():
+        if field in got:
+            continue
+        v = md.get(p + key)
+        if not isinstance(v, int) or isinstance(v, bool) or v <= 0:
+            raise ValueError("the file carries a fused tensor, but %s%s is %r" % (p, key, v))
+        got[field] = v
+    got["ssm_conv_channels"] = 2 * got["ssm_state_size"] * got["ssm_k_heads"] + got["ssm_value_dim"]
+    return got
+
+
 def index_standalone(src, out, model: Model, compat_bf16: bool = False) -> int:
     """Every non-expert tensor of the model: the floats the engine reads from the pack into dense.bin in the form it
-    reads them (FORM; converted when stored otherwise, see above), quantized ones served natively from the GGUF."""
+    reads them (FORM; converted when stored otherwise, see above), quantized ones served natively from the GGUF.
+
+    A fused tensor (tools/fused_split.py) is not written as one row: its parts are.  The small ones are dequantized to
+    BF16; attn_qkv_gate's parts are Q8_0 and keep their blocks, only the codes and scales are put in their own planes.
+    """
     todo, problems = [], []
+    fused = [(name, w[1]) for name, w in model.where.items() if FS.split_name(name)[0] in SPLIT_ANY]
+    geo = None
+    if fused:
+        try:
+            geo = FS.geometry(pack_geometry(model.files[0].metadata,
+                                            hc_needed=any(FS.split_name(n)[0].startswith("hc_") for n, _ in fused)))
+        except ValueError as e:
+            print(e)
+            return 1
+        bad = FS.check([(t.name, list(t.shape), t.type_name) for _, w in model.where.items() for t in [w[1]]], geo)
+        if bad:
+            for m in bad[:8]:
+                print(m)
+            return 1
     for name, (g, t, mm, p) in model.where.items():
         if is_expert(t.name) or t.name in NOT_IN_PACK:
             continue
@@ -299,10 +364,82 @@ def index_standalone(src, out, model: Model, compat_bf16: bool = False) -> int:
     rows, at = [], 0
     served = 0
     converted, records = [], []
+    split_tensors, split_parts, split_bytes = 0, 0, 0
+    quant_tensors, quant_parts, quant_bytes = 0, 0, 0
     with open(out / "dense.bin.tmp", "wb") as fo:
         for name, g, t, mm, p, native in todo:
             ne0 = int(t.shape[0])
             ne1 = int(t.shape[1]) if len(t.shape) > 1 else 0
+            stem, prefix = FS.split_name(name)
+            if stem in SPLIT_IN_PACK:
+                # the parts, in the order the file stacks them along ne1; each one is a byte range of this tensor
+                raw = tensor_bytes(mm, g, t)
+                try:
+                    sp = FS.plan(stem, list(t.shape), t.type_name, geo, layer=prefix[:-1])
+                    for part in sp.parts:
+                        chunk = raw[part.byte_start:part.byte_end]
+                        values = dequantize(chunk, t.type_name)
+                        data = bf16_values(values)
+                        got = (np.frombuffer(data, dtype="<u2").astype(np.uint32) << 16).view(np.float32)
+                        records.append({
+                            "name": prefix + part.name + ".weight", "shard": p.name, "src_type": t.type_name,
+                            "dst_type": "BF16", "split_of": name, "rows": [part.first_row, part.rows],
+                            "method": "split: rows %d-%d of %s, dequantize->bf16 round-to-nearest-even"
+                                      % (part.first_row, part.first_row + part.rows - 1, name),
+                            "exact": bool(np.array_equal(got, values)),
+                            "max_abs_err": float(np.max(np.abs(got.astype(np.float64) - values))) if values.size else 0.0,
+                            "source_sha256": hashlib.sha256(chunk.tobytes()).hexdigest(),
+                        })
+                        rows.append([prefix + part.name + ".weight", "0", "4", str(at), str(len(data)), "0",
+                                     str(len(data)), str(sp.ne0), str(part.rows), "0", "0", "1"] + ["0"] * 7)
+                        fo.write(data)
+                        pad = (-len(data)) % ALIGN
+                        fo.write(b"\0" * pad)
+                        at += len(data) + pad
+                        split_parts += 1
+                        split_bytes += len(data)
+                except (FS.SplitError, ValueError) as e:
+                    print(e)
+                    fo.close()
+                    (out / "dense.bin.tmp").unlink(missing_ok=True)
+                    return 1
+                split_tensors += 1
+                continue
+            if stem in SPLIT_QUANT:
+                # the same row cuts, kept as the source blocks: Q8_0 stores a 2-byte scale then 32 codes per block.
+                # The engine reads one codes plane then one scales plane, so the blocks are deinterleaved here and
+                # the fp16 scales widened by the loader; no value changes.
+                if t.type_name != "Q8_0":
+                    print("%s is %s; only Q8_0 is split into quantized parts" % (name, t.type_name))
+                    fo.close()
+                    (out / "dense.bin.tmp").unlink(missing_ok=True)
+                    return 1
+                raw = tensor_bytes(mm, g, t)
+                try:
+                    sp = FS.plan(stem, list(t.shape), t.type_name, geo, layer=prefix[:-1])
+                    for part in sp.parts:
+                        blocks = np.frombuffer(raw[part.byte_start:part.byte_end], dtype=np.uint8)
+                        blocks = blocks.reshape(part.rows, sp.ne0 // 32, 34)
+                        codes = blocks[:, :, 2:].tobytes()
+                        scales = blocks[:, :, :2].tobytes()
+                        data = codes + scales
+                        dst_bytes = len(codes) + part.rows * (sp.ne0 // 32) * 4
+                        rows.append([prefix + part.name + ".weight", "0", "0", str(at), str(len(data)), "0",
+                                     str(dst_bytes), str(sp.ne0), str(part.rows), "8", "0", "32", "0", "0",
+                                     str(len(codes)), str(part.rows * (sp.ne0 // 32) * 4), "0", "1", "0"])
+                        fo.write(data)
+                        pad = (-len(data)) % ALIGN
+                        fo.write(b"\0" * pad)
+                        at += len(data) + pad
+                        quant_parts += 1
+                        quant_bytes += len(data)
+                except (FS.SplitError, ValueError) as e:
+                    print(e)
+                    fo.close()
+                    (out / "dense.bin.tmp").unlink(missing_ok=True)
+                    return 1
+                quant_tensors += 1
+                continue
             if native:
                 served += 1
                 rows.append([t.name, "0", "0", "0", "0", "0", "0", str(ne0), str(ne1), "8", "0", "32"] + ["0"] * 7)
@@ -344,6 +481,12 @@ def index_standalone(src, out, model: Model, compat_bf16: bool = False) -> int:
     (out / "dense.bin.tmp").replace(out / "dense.bin")
     (out / "index.txt.tmp").replace(out / "index.txt")
     conv.replace(out / "conversions.json")
+    if split_tensors:
+        print("split: %d fused tensor(s) into %d BF16 part(s), %.2f GiB; rows cut along ne1, each part a byte range"
+              % (split_tensors, split_parts, split_bytes / 2**30))
+    if quant_tensors:
+        print("split: %d fused tensor(s) into %d Q8_0 part(s), %.2f GiB; blocks kept, codes then scales"
+              % (quant_tensors, quant_parts, quant_bytes / 2**30))
     if records:
         exact = sum(1 for r in records if r["exact"])
         print("conversions.json: %d tensors converted to the engine's form (%d exact, %d rounded; max |err| %.3g)"
@@ -436,6 +579,17 @@ def expert_layout(model: Model, src: pathlib.Path):
     if not exps:
         return "the model has no expert tensors (blk.N.ffn_{gate,up,down}_exps.weight)"
     n_layers = 1 + max(int(n.split(".")[1]) for n in exps)
+    # an in-file MTP block (Qwen4-35B-A3B: blk.40) carries its own experts, but the engine's expert table is the
+    # trunk's: the MTP layer is read by the draft path, not by the native expert cache
+    mtp = 0
+    files = getattr(model, "files", None)
+    meta = files[0].metadata if files else getattr(model, "metadata", {})
+    for k, v in meta.items():
+        if k.endswith(".nextn_predict_layers") and isinstance(v, int):
+            mtp = v
+    n_layers -= mtp
+    if n_layers <= 0:
+        return "the model has no trunk layers after its %d MTP layer(s)" % mtp
     n_expert = int(T["blk.0.ffn_gate_inp.weight"].shape[1])   # router rows = experts kept (pruned models ship < 512)
     if any(int(T["blk.%d.ffn_gate_inp.weight" % l].shape[1]) != n_expert for l in range(n_layers)):
         return "the routers disagree on the expert count; a per-layer pruned model cannot be packed"
@@ -692,6 +846,10 @@ def main() -> int:
             return 1
         print("warning: %s has no %s, so nothing says it belongs to this model; the engine reads it instead of "
               "the GGUF (rerun with --experts-bin to rewrite it)" % (path, sidecar.name))
+    if a.base and any(FS.split_name(n)[0] in SPLIT_ANY for n in model.where):
+        print("this file carries a fused tensor (attn_qkv_gate, ssm_beta_alpha or hc_*_down_inject): its parts must "
+              "be cut by iq_pack's own write, so pack it without --base")
+        return 1
     if a.base:
         if any(w[3] != src for w in model.where.values() if not w[1].name in NOT_IN_PACK):
             print("--base needs a model whose tensors are all in shard 1")

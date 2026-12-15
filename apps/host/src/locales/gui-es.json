@@ -4,5 +4,11 @@
  "gf03": "Cierre otros programas e inténtelo de nuevo, o elija «Dejar espacio para mi trabajo». En el modo experto también puede activar la opción de poca RAM, para que una parte del modelo se lea desde el SSD.",
  "gf04": "Entregado en",
  "gf05": "Carpeta de trabajo",
- "gf06": "{0} archivos"
+ "gf06": "{0} archivos",
+ "gf07": "Minimizar",
+ "gf08": "Maximizar",
+ "gf09": "La ventana no se cerró",
+ "gf10": "La ventana no se minimizó",
+ "gf11": "El tamaño de la ventana no cambió",
+ "gf12": "{0} archivo"
 }

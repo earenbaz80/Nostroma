@@ -27,6 +27,41 @@ and talks to its Gateway. Nothing here downloads or builds anything.
 `running | proposed | done | denied | error`), `done` (usage, `finishReason`, `cancelled`), `error`, and `notice`
 (why a chat is not using the agent). The chat UI renders them with its existing components.
 
+## Events sent on `/api/events`
+
+`/api/events` is the host's event stream (SSE). The page listens for `monitor`, `engine`, `engine-install`, `models`,
+`native`, `image-models`, `runtime`, `providers`, `serving`, `download`, `log`, `setup`, `skills`, `task`, `goal`,
+`timeskip`, `plan`, `queue`, `chats` and `turn`.
+
+`turn` says which chats are answering, so another window does not have to ask:
+
+```
+event: turn
+data: {"chatId":"<chat id>","state":"running"}
+```
+
+- `chatId`: the chat, with the same id the chat routes use.
+- `state`: `running` when the request is accepted, `ended` when it dies.
+- `startedAt`: milliseconds since the epoch, the moment the turn was born. It is in the `running` frames and in each record
+  of `GET /api/chat/active`, so a window that opens in the middle of a turn can say how long that turn has been running.
+- `running` is sent as soon as a turn is accepted, before the assistant or the model is started, because that start can
+  take seconds and another window should not wait for it. It is sent once more when the turn is born (`c.turn = turn`),
+  so a page that opened in between learns it too; a page ignores a state it already has.
+- A start that fails before the turn is born sends `ended` with no birth, so no window keeps a mark for a turn that never
+  ran. Sent from `agent-bridge.mjs`: in `runTurn` (accepted, and the `ended` of a failed start), right after
+  `c.turn = turn` (born), and right after `c.turn = null` in `finishTurn` (ended). `index.mjs` hands that callback to the
+  bridge as `onTurn: (chatId, state) => hub.send('turn', { chatId, state })`.
+- Once a turn is born, every way it can end goes through `finishTurn`: an answer that finished, a Stop, a failure, a
+  context cut, or a turn the page walked away from. So after the birth's `running` there is exactly one `ended`, and it
+  is sent after the chat's last frame of that turn. A start that never gave birth has its own single `ended`.
+- It is per change, not the whole list: `GET /api/chat/active` still answers the records on demand
+  (`{turns: [...], turnEvents: true}`), and the page reads it when it opens, when the window comes back and after the
+  stream reconnects — the moments frames can be missed. A frame that repeats a state the page already has changes
+  nothing.
+- `turnEvents: true` is the host saying it sends this event. A host older than the event answers `{turns: [...]}` with no
+  flag; a page that reads that asks again on a slow timer (5 s, only while the window is visible), so a turn started in
+  another window still shows while it runs. A host that sends the event is never asked on a timer.
+
 ## Routes
 
 - `GET /api/agent/status`: component, routes, active turns, pending approvals (no tokens, no keys)

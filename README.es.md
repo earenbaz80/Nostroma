@@ -70,7 +70,7 @@ Dos modelos, un motor. Los dos son Qwen, y el primero es el de esta página.
 
 **[Descargar Nostroma para Windows o Linux →](https://github.com/earenbaz80/Nostroma/releases/latest)**
 
-<sub>`Nostroma-0.2.16-windows-x64-setup.exe` · `Nostroma-0.2.16-linux-x86_64.AppImage`</sub>
+<sub>`Nostroma-0.2.17-windows-x64-setup.exe` · `Nostroma-0.2.17-linux-x86_64.AppImage`</sub>
 
 Instala la app, elige un modelo y empieza a chatear. El instalador no trae motor: en el primer arranque la app descarga el de tu tarjeta gráfica. [Ayuda con el instalador](docs/INSTALL.md#the-app)
 

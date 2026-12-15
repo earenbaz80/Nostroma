@@ -82,6 +82,7 @@ std::vector<Kv> metadata(const char* arch, const Dims& d, uint64_t vocab) {
         kv.push_back(fixture::u32(p + "hyper_connection.low_rank", d.hc_lr));
         kv.push_back(fixture::u32(p + "attention.indexer.head_count", d.idx_heads));
         kv.push_back(fixture::u32(p + "attention.indexer.key_length", d.idx_key));
+        if (d.nextn) kv.push_back(fixture::u32(p + "nextn_predict_layers", d.nextn));
     }
     std::vector<std::string> tokens;
     for (uint64_t i = 0; i < vocab; ++i) tokens.push_back("t" + std::to_string(i));
@@ -119,7 +120,8 @@ std::string layout_error(const fs::path& dir, const char* arch, const Dims& d, u
         if (!geometry_of(meta, g, k, err)) return "geometry: " + err;
     } else {
         // the qwen4exp guard pins Flash-Next's own block count and widths, so the tiny model's geometry is set here
-        g.n_layers = (int64_t) d.block_count;
+        g.n_mtp_layers = (int64_t) d.nextn;
+        g.n_layers = (int64_t) d.block_count - (int64_t) d.nextn;
         g.n_embd = (int64_t) d.embd;
         g.n_head = (int64_t) d.heads;
         g.n_head_kv = (int64_t) d.heads_kv;
@@ -251,6 +253,20 @@ int main(int argc, char** argv) {
         fixture::write(cp, metadata("qwen4exp", coder, 8), {});
         check(geometry_of(cp, f, k, err) && f.n_expert == 256 && nostroma::core::compiled_geometry_mismatch(f).empty(),
               "the Coder's 256 experts are a run-time size, not a kernel mismatch");
+        // a Qwen4 file with its MTP draft block inside the file (Qwen4-35B-A3B: 41 blocks, 40 of them the trunk)
+        Dims q4mtp = kFlashNext;
+        q4mtp.block_count = 49;
+        q4mtp.nextn = 1;
+        const fs::path mtpp = d.path / "q4mtp.gguf";
+        fixture::write(mtpp, metadata("qwen4exp", q4mtp, 8), {});
+        nostroma::core::ModelGeometry m;
+        const std::string mtperr = nostroma::read_geometry(nostroma::GgufFile(mtpp.string()), m);
+        check(mtperr.empty() && m.n_layers == 48 && m.n_mtp_layers == 1,
+              "a qwen4exp file with nextn_predict_layers 1 of 49 blocks reads as 48 trunk layers + 1 MTP block" +
+                  (mtperr.empty() ? std::string() : ": " + mtperr));
+        check(nostroma::check_architecture(nostroma::GgufFile(mtpp.string())).find("nextn_predict_layers = 1") !=
+                  std::string::npos,
+              "  and the engine guard refuses the in-file MTP block by name");
         Dims wrong = kQwen36;
         wrong.inner = 4000;
         const fs::path wp = d.path / "wrong.gguf";
@@ -265,6 +281,12 @@ int main(int argc, char** argv) {
         const std::string ef = layout_error(d.path, "qwen4exp", kTinyFlash, 16, nullptr);
         check(ef.empty(), "a complete qwen4exp file passes its layout (hyper-connections, indexer)" +
                               (ef.empty() ? std::string() : ": " + ef));
+        Dims tiny_mtp = kTinyFlash;
+        tiny_mtp.block_count = 9;                 // 8 trunk layers + the MTP block
+        tiny_mtp.nextn = 1;
+        const std::string em = layout_error(d.path, "qwen4exp", tiny_mtp, 16, nullptr);
+        check(em.empty(), "a qwen4exp file with an in-file MTP block passes its layout" +
+                              (em.empty() ? std::string() : ": " + em));
         std::string e = layout_error(d.path, "qwen35moe", kTiny36, 16, [](std::vector<Tensor>& ts) {
             for (auto& t : ts)
                 if (t.name == "blk.1.ssm_conv1d.weight") t.shape[1] += 1;

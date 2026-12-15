@@ -399,6 +399,7 @@ class TheTerminalStep(unittest.TestCase):
         self.assertEqual(en["df10"], drafting.line("off", drafting.NONE_HERE))
         self.assertEqual(en["df11"], drafting.line("dflash2", drafting.NO_MTP))
         self.assertEqual(en["df12"].replace("{0}", "1.2"), "Choosing DFlash2 downloads its drafter: about 1.2 GB, once.")
+        self.assertEqual(en["df24"], drafting.line("off", drafting.MTP_MISMATCH))
 
 
 if __name__ == "__main__":

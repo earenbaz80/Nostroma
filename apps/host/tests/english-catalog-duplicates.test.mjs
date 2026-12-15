@@ -7,9 +7,8 @@
  *    ...gui-en, ...sav-en, ...net-en, ...workbench-en, ...chat-en}`: a later set wins the value of a repeated id, and an id keeps the place it first took.
  *  - `ids = new Map(entries.flatMap(([id, value]) => [[decode(value), id], [decode(brandName(value)), id]]))`: a later entry overwrites an earlier one, so
  *    for a text carried twice, the id from the set merged LAST is the one `tr()` looks up. `ids` below repeats that build to keep the claim verifiable.
- *  - `tr()` reads `catalogs[language][id] ?? english[id]`. The workbench and chat sets exist in English and Spanish only (workbench-<lang>.json and
- *    chat-<lang>.json are not in the other catalog-<lang>.ts files), so where a workbench or chat id wins, the other seven languages show the English
- *    text: fifteen texts × seven languages = 105 lookups.
+ *  - `tr()` reads `catalogs[language][id] ?? english[id]`. The workbench and chat sets are in every language, so each winning text is translated and no
+ *    winning id falls back to English.
  *  - Two of the texts have slots, and the two ways of asking read different ids. With a value, `tr('Only in {0}', [x])`, which is how the screens call
  *    them, the exact id answers: the winner. A string that already carries the value, `tr('Only in 3 files')`, has no exact id and goes through the
  *    `{0}` patterns, sorted by specificity with a stable sort, where the EARLIER id answers. The last test pins both.
@@ -143,8 +142,7 @@ test('tr() answers with the winning id, and falls back to English where that id 
         }
     }
     i18nModule.setTranslationLanguage('en');
-    /* Fifteen texts whose winning id is a workbench or chat id (that set exists in English and Spanish only), in the seven languages without it. */
-    assert.equal(fallbacks.length, 105, `the winning id has no entry in these languages, so the English text shows: ${fallbacks.join(', ')}`);
+    assert.equal(fallbacks.length, 0, `the winning id has no entry in these languages, so the English text shows: ${fallbacks.join(', ')}`);
 });
 
 test('the two texts with slots: a value answers the winner, a string that already carries one answers the earlier id', async () => {

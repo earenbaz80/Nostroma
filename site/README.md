@@ -1,0 +1,65 @@
+# Nostroma website
+
+The source is `index.template.html`. The build writes the English page to
+`index.html` and the translated pages to `<language>/index.html`. Do not edit
+the generated pages by hand.
+
+The one source for the public version, the next version, the engine version,
+the download URLs and the SHA-256 values is `release.json`. The template uses
+`{{version}}`, `{{nextVersion}}`, `{{engine}}`, `{{repositoryUrl}}`,
+`{{windowsSha256}}` and `{{linuxUrl}}`; the build fills them in.
+
+Translations live in `i18n/<language>.json`. Each key is the exact English text.
+The build script replaces text and translatable attributes, then writes
+`<language>/index.html`.
+
+## Languages
+
+`en`, `zh`, `ja`, `de`, `fr`, `es`, `ru`, `pt`, `ko`.
+
+The English page stays at `/`. Every other language has its own folder, for
+example `/es/`. Language links go in the header, the mobile menu and the footer.
+
+## Build
+
+The build uses `parse5` from `apps/host/node_modules`.
+
+```sh
+node site/build.mjs --extract   # refresh i18n/source.json after template changes
+node site/build.mjs --check     # check release.json, the English page and every language
+node site/build.mjs             # write the English page and the eight translated pages
+```
+
+The check also compares every generated page with the current template and
+release data. If a page is stale, run the build.
+
+The English text is the key. If a sentence changes, the old translation no
+longer matches. Run `--extract`, update each language file, then `--check`.
+
+## Release guard
+
+`--check` fails when `nextVersion` is marked published but `version` still points
+to the previous release. When a release ships, set `nextPublished` to `true`,
+run `--check`, and move `version`, the Windows data and the Linux data to the
+new release before you publish the site. The check also fails when the app
+version is newer than `nextVersion`, when a download URL or SHA-256 value is
+missing, or when the template still has a hardcoded release value.
+
+Keep product names, commands, paths, version numbers, units and measured
+figures unchanged in translations. Translate the prose around inline code, not
+the code.
+
+## Deploy
+
+Serve the repository's `site/` folder as a static site. Keep the language
+folders next to `index.html`.
+
+The build uses `https://earenbaz80.github.io/Nostroma` for canonical,
+absolute `og:url`, absolute `og:image` and `hreflang` links. Set `SITE_URL` for
+another domain:
+
+```sh
+SITE_URL=https://example.com node site/build.mjs
+```
+
+The English root is generated from `index.template.html`.

@@ -36,8 +36,8 @@ Comments are for this document only; actual feed files must be strict JSON.
   "sequence": 12,                           // goes up with every feed; an older one than the last accepted is refused
   "generated_at": "2026-10-20T10:00:00Z", "expires_at": "2027-10-20T10:00:00Z",   // expires_at may be null
   "app": {                                  // exactly Tauri's static updater JSON, plus sha256/size per platform
-    "version": "0.2.16", "notes": "...", "pub_date": "2026-10-20T10:00:00Z",
-    "platforms": {"windows-x86_64": {"url": "app/Nostroma-0.2.16-windows-x64-setup.exe", "signature": "<minisign, base64>", "sha256": "...", "size": 71000000}}
+    "version": "0.2.17", "notes": "...", "pub_date": "2026-10-20T10:00:00Z",
+    "platforms": {"windows-x86_64": {"url": "app/Nostroma-0.2.17-windows-x64-setup.exe", "signature": "<minisign, base64>", "sha256": "...", "size": 71000000}}
   },
   "control": {"version": "0.1.62", "packages": [{"platform": "linux-x86_64", "format": "tar.gz", "url": "control/...tar.gz",
                                                   "size": 0, "sha256": "...", "installed_bytes": 0, "entry": "nostroma.py"}]},
@@ -52,7 +52,7 @@ Comments are for this document only; actual feed files must be strict JSON.
   "dsv41": {"packages": []}                 // optional: kept frozen for Nostroma 0.2.13 and earlier; this Nostroma does not read it
   "drafters": {"packages": [{               // optional: DFlash2 drafter files Nostroma hosts (one pinned file each, not an archive)
     "name": "qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack", "version": "1", "url": "qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack",
-    "size": 339694592, "sha256": "4df2e5ab...", "backends": ["metal"], "base": "incoai/Qwen3.8-Flash-Next-DFlash2@a22a1744", "licence": "Apache-2.0"}]}
+    "size": 339694592, "sha256": "0c0d563b...", "backends": ["metal"], "base": "incoai/Qwen3.8-Flash-Next-DFlash2@a22a1744", "licence": "Apache-2.0"}]}
 }
 ```
 
@@ -68,7 +68,7 @@ separate component, picked by the model, and never in place of the Nostroma engi
 "models": {"packages": [{"id": "qwen4-lite", "family": "qwen4exp_q4_lite", ...}]}     // the family names the shape: qwen4exp_<shape>
 ```
 
-* Package: `package_engine.py --shape q4_lite ...` (the build made with `-DNOSTROMA_GEOMETRY=q4_lite`, or `-DNOSTROMA_GEOMETRY_FILE=` for a header that is not in the tree: use that header's name). The manifest's id is the shape's component (`nostroma-q4-lite`) and it carries `"shape"`; both are in the signed manifest. `sign-package`, then `pack-engine` (the archive is `nostroma-q4-lite-<version>-<platform>-<backend>[-<variant>]`, the entry names the shape), one folder of entries, `build-feed --shapes FOLDER`. `build-feed` refuses a model whose family is `qwen4exp_<shape>` when the feed has no engine for that shape; `verify-feed` lists the shape engines. Give the package `--min-runtime` of the Control that knows shape engines.
+* Package: `packaging/package_engine.py --shape q4_lite ...` (the build made with `-DNOSTROMA_GEOMETRY=q4_lite`, or `-DNOSTROMA_GEOMETRY_FILE=` for a header that is not in the tree: use that header's name). The manifest's id is the shape's component (`nostroma-q4-lite`) and it carries `"shape"`; both are in the signed manifest. `sign-package`, then `pack-engine` (the archive is `nostroma-q4-lite-<version>-<platform>-<backend>[-<variant>]`, the entry names the shape), one folder of entries, `build-feed --shapes FOLDER`. `build-feed` refuses a model whose family is `qwen4exp_<shape>` when the feed has no engine for that shape; `verify-feed` lists the shape engines. Give the package `--min-runtime` of the Control that knows shape engines.
 * A PC: the model's family (`qwen4exp_q4_lite`) makes setup (the app's Download and the Terminal's launch) fetch the engine of that shape through the signed feed when the model is chosen (resumable download, the archive's SHA-256, the manifest hash the feed names, the package signature, every file's hash, the shape in the manifest, then `nostroma --version` once and `nostroma --geometry`, which must print that shape: an engine compiled for another geometry is refused at install, and so is one that cannot answer the flag ("it does not say which model shape it was built for"; the Intel engine answers it since 0.2.14). Build the engine with `-DNOSTROMA_GEOMETRY_FILE=` of a header whose label is the shape name: `q4geo_synth.py --from-gguf ... --label q4_lite`), into `<components>/shapes/q4_lite/engine/<version>-<platform>-<backend>/`. The Nostroma engine's folder is not read or written. The model's run config says `"exe": "component:nostroma-q4-lite"`; every start looks it up there and checks every file. `nostroma update` brings an installed shape engine up to date beside the older one (the newest two are kept) and never installs one by itself. Starting never downloads.
 * Older Controls: they ignore the member (no `engine` entry, no `dsv41` entry), they read only `nostroma-engine` manifests (a shape package copied into their engine folder is refused: its id is another component), and the model's family is one they do not know, so they list it as "needs a newer Nostroma" and never offer it.
 
@@ -104,10 +104,12 @@ modified by Nostroma). Control fetches it for the desktop sets that have a measu
 `nostroma drafting fetch`: it reads this signed feed, takes the entry named TUNED_NAME, and downloads `url` (resumable) into `<data>/dflash2/`. The size and SHA-256
 are pinned in the code too, so the feed can move the file but a feed that lists other bytes is ignored. No feed answer (offline, host down) or no such entry: nothing is said and the
 model keeps the MTP. Make the entry with `feed_tool.py pack-drafter PACK --out RELEASE/drafters --version 1 --backends cuda,hip [--url-prefix ""]` (copies the file flat and writes
-`<name>.entry.json`) and pass the folder to `build-feed --drafters RELEASE/drafters`; upload the pack beside the feed in the same release. Older Controls ignore the member.
+`<name>.entry.json`) and pass the folder to `build-feed --drafters RELEASE/drafters`; upload the pack beside the feed in the same release. The entry's `url` is flat, so the pack must
+sit in the release root next to `nostroma-feed.json`, not in the `drafters/` folder that holds the entries: a 404 there makes setup fall back to the stock drafter without saying why.
+Older Controls ignore the member.
 
 The member holds two entries (one `pack-drafter` call each, both folders' `.entry.json` files in the same `--drafters` folder): `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` (339,694,592 bytes) with
-`--backends metal,cuda,hip`, and `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` (522,458,112 bytes, sha256 34ca17fe...) with `--backends sycl` for the Intel Arc engine, which reads only bf16
+`--backends metal,cuda,hip`, and `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` (522,458,112 bytes, sha256 4a187d5b...) with `--backends sycl` for the Intel Arc engine, which reads only bf16
 selector codebooks. Control asks the feed for the file name its table entry (`SET_DEFAULTS`) names and for its own backend, so no platform fetches the other's file.
 
 `url` is relative to the feed's own location (or an absolute `https://` address; a loopback `http://` is allowed so a local test
@@ -169,7 +171,7 @@ On an offline machine, outside any git checkout:
     npx tauri signer generate -w D:\nostroma-keys\tauri-updater.key      # asks for a password; prints the public key
 
 Back both up (a lost feed key means every installed PC needs a build with a new key; a lost Tauri key means the same for the app).
-Then, in git, once, in the commit that ships the first signed release (the release key id is `5d1bc23abbeffd0d`):
+Then, in git, once, in the commit that ships the first signed release (the release key id is `b8b0027a10da6fb6`):
 
 * the `keys` entry from `feed-key.pub.json` into `nostroma_control/update_keys.json`;
 * the Tauri public key into `apps/desktop/src-tauri/tauri.conf.json` (`plugins.updater.pubkey`) and into `update_keys.json` as `app_minisign_public`
@@ -189,8 +191,8 @@ All signing happens on the release PC, on the finished files.
 
 **What is built (per OS)**
 
-* *The installer*, one per OS (0.2.16). The Windows and Linux ones have no engine inside: built with `--config src-tauri/tauri.update.conf.json`, which drops `engine-bundle`.
-  Windows: `Nostroma-0.2.16-windows-x64-setup.exe`; Linux: `Nostroma-0.2.16-linux-x86_64.AppImage`. Both are the first download and the
+* *The installer*, one per OS (0.2.17). The Windows and Linux ones have no engine inside: built with `--config src-tauri/tauri.update.conf.json`, which drops `engine-bundle`.
+  Windows: `Nostroma-0.2.17-windows-x64-setup.exe`; Linux: `Nostroma-0.2.17-linux-x86_64.AppImage`. Both are the first download and the
   file the feed's app member names; the first start of the app downloads the engine for the card (the first-run card), or installs a file the person already has.
   Why: an app update must not carry an engine, and the right engine depends on the card. Engines come per card from the signed feed
   (`feed.select_engine`: platform, backend, CUDA `archs` and `min_driver`, HIP `archs`; `tests/terminal/test_release_matrix.py`).
@@ -209,8 +211,8 @@ All signing happens on the release PC, on the finished files.
     # version (the CLI only warns) is refused by every updater that reads it. `tauri build` fills it in by itself.
     # on the release PC, per updater artifact (Windows setup .exe, Linux .AppImage):
     npx tauri signer sign -f <path to tauri-updater.key> --app-version <product version> <artifact>  # writes <artifact>.sig
-    python packaging/feed_tool.py set-app-platform --app-json RELEASE/tauri-latest.json --target windows-x86_64 --version 0.2.16 --archive Nostroma-0.2.16-windows-x64-setup.exe --sig Nostroma-0.2.16-windows-x64-setup.exe.sig --notes "..."
-    python packaging/feed_tool.py set-app-platform --app-json RELEASE/tauri-latest.json --target linux-x86_64   --version 0.2.16 --archive Nostroma-0.2.16-linux-x86_64.AppImage --sig Nostroma-0.2.16-linux-x86_64.AppImage.sig
+    python packaging/feed_tool.py set-app-platform --app-json RELEASE/tauri-latest.json --target windows-x86_64 --version 0.2.17 --archive Nostroma-0.2.17-windows-x64-setup.exe --sig Nostroma-0.2.17-windows-x64-setup.exe.sig --notes "..."
+    python packaging/feed_tool.py set-app-platform --app-json RELEASE/tauri-latest.json --target linux-x86_64   --version 0.2.17 --archive Nostroma-0.2.17-linux-x86_64.AppImage --sig Nostroma-0.2.17-linux-x86_64.AppImage.sig
     python packaging/feed_tool.py build-feed --out RELEASE --sequence N --key <feed-key.json> --engine RELEASE/engine --control RELEASE/control --app-json RELEASE/tauri-latest.json (--carry-dsv41 <the last nostroma-feed.json> --carry-dsv41-base https://github.com/earenbaz80/Nostroma/releases/download/<DSV41-TAG>/ | --no-dsv41-carry) [--shapes RELEASE/shapes] [--drafters RELEASE/drafters]
     python packaging/feed_tool.py verify-feed RELEASE --pub <feed-key.pub.json>
 

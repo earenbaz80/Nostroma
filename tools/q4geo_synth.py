@@ -378,7 +378,8 @@ def header_text(s: dict, label: str, source: str) -> str:
          ("hc", "hc"), ("hc_lr", "hc_lr"), ("n_expert", "n_expert"), ("n_expert_used", "n_expert_used"), ("n_ff", "n_ff")]
     for k, c in m:
         lines.append(f"    g.{c} = {s[k]};")
-    lines += ["    g.n_ff_shexp = g.n_ff;",
+    lines += [f"    g.n_mtp_layers = {s.get('n_mtp_layers', 0)};",
+              "    g.n_ff_shexp = g.n_ff;",
               "    g.ssm_conv_channels = 2 * g.ssm_state_size * g.ssm_k_heads + g.ssm_state_size * g.ssm_v_heads;",
               "    g.ssm_value_dim = g.ssm_state_size * g.ssm_v_heads;", "    return g;", "}();", "", "}  // namespace nostroma::core", ""]
     return "\n".join(lines)
@@ -391,7 +392,10 @@ def shape_from_gguf(path: str) -> dict:
     p = "qwen4exp."
     gi = lambda k, d=None: int(md[p + k]) if (p + k) in md else d
     s = dict(FLASH)
-    s.update(n_embd=gi("embedding_length"), n_layers=gi("block_count"), n_head=gi("attention.head_count"),
+    # an in-file MTP block (Qwen4-35B-A3B: blk.40) is counted apart from the trunk, as read_geometry does
+    mtp = gi("nextn_predict_layers", 0)
+    s.update(n_embd=gi("embedding_length"), n_layers=gi("block_count") - mtp, n_mtp_layers=mtp,
+             n_head=gi("attention.head_count"),
              n_head_kv=gi("attention.head_count_kv"), head_dim=gi("attention.key_length", 256), n_rot=gi("rope.dimension_count", 64),
              ssm_state=gi("ssm.state_size", 128), ssm_k_heads=gi("ssm.group_count", 16), ssm_v_heads=gi("ssm.time_step_rank", 48),
              ssm_d_conv=gi("ssm.conv_kernel", 4), idx_q_heads=gi("attention.indexer.head_count", 4),

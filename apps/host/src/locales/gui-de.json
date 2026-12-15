@@ -4,5 +4,11 @@
  "gf03": "Schließen Sie andere Programme und versuchen Sie es erneut, oder wählen Sie „Platz für meine Arbeit lassen“. Im Expertenmodus können Sie außerdem die Option für wenig Arbeitsspeicher aktivieren, sodass ein Teil des Modells von der SSD gelesen wird.",
  "gf04": "Geliefert nach",
  "gf05": "Arbeitsordner",
- "gf06": "{0} Dateien"
+ "gf06": "{0} Dateien",
+ "gf07": "Minimieren",
+ "gf08": "Maximieren",
+ "gf09": "Das Fenster wurde nicht geschlossen",
+ "gf10": "Das Fenster wurde nicht minimiert",
+ "gf11": "Die Fenstergröße hat sich nicht geändert",
+ "gf12": "{0} Datei"
 }

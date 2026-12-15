@@ -1,6 +1,6 @@
 # Install Nostroma
 
-This page is for anyone installing or updating Nostroma (version 0.2.16). Use the **desktop app** for a graphical
+This page is for anyone installing or updating Nostroma (version 0.2.17). Use the **desktop app** for a graphical
 interface, or the **Terminal** for `nostroma launch` and coding tools. Both use released engine packages. A normal
 install does not need a source checkout or a startup `.bat` file.
 
@@ -36,8 +36,8 @@ hardware drivers. Models and updates need an internet connection to download.
 
 1. Open the [latest release](https://github.com/earenbaz80/Nostroma/releases/latest).
 2. Download the one installer for your system. There is one per system, not one per graphics card:
-   - **Windows:** run `Nostroma-0.2.16-windows-x64-setup.exe`. It installs for your user and needs no administrator rights.
-   - **Linux:** make `Nostroma-0.2.16-linux-x86_64.AppImage` executable, then open it. If FUSE is unavailable, run the
+   - **Windows:** run `Nostroma-0.2.17-windows-x64-setup.exe`. It installs for your user and needs no administrator rights.
+   - **Linux:** make `Nostroma-0.2.17-linux-x86_64.AppImage` executable, then open it. If FUSE is unavailable, run the
      downloaded file with `--appimage-extract-and-run`. [Linux help](TROUBLESHOOTING.md).
 3. The installer has no engine inside. On first start the app shows the engine for your graphics card with its size
    and one **Download** button, with progress and resume. If you already downloaded the engine file, choose **I
@@ -71,11 +71,11 @@ curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/earenbaz80/Nos
 irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex
 ```
 
-0.2.16 is a pre-release, so `releases/latest` does not resolve it yet: replace `latest` with `download/v0.2.16` in
-both commands until 0.2.17 is published as the latest release.
+0.2.17 is not published yet, so `releases/latest` does not serve it. Once the release exists, replace `latest` with
+`download/v0.2.17` in both commands until 0.2.17 is published as the latest release.
 
-To install a named release later (an older one that worked), keep `install.ps1` and run `.\install.ps1 -Version 0.2.16`;
-with the pipe, which cannot pass a parameter, set `$env:NOSTROMA_VERSION = '0.2.16'` before the line. The Terminal and
+To install a named release later (an older one that worked), keep `install.ps1` and run `.\install.ps1 -Version 0.2.17`;
+with the pipe, which cannot pass a parameter, set `$env:NOSTROMA_VERSION = '0.2.17'` before the line. The Terminal and
 the engine come from that release's folder, and `nostroma launch` keeps using it. On Linux, point `NOSTROMA_FEED` at
 the release folder, as above.
 

@@ -28,6 +28,7 @@ import { ChildProjector } from './children.mjs';
 import { nearestBudget } from './llm-shape.mjs';
 import { DeliverableTracker, ActivityGroups, FolderClaims } from './deliverables.mjs';
 import { SkillsUsed, skillInfoFrom } from './skills-used.mjs';
+import { memoryPrompt } from '../memory.mjs';
 import { turnEngineSpeed } from './engine-speed.mjs';
 import { TurnGuard, guardNote, GUARD_NOTES } from './turn-guard.mjs';
 import { cutNotice, cutNudge } from './reply-cut.mjs';
@@ -44,6 +45,38 @@ import { PlanStore, planPrompt, parsePlan, parsePoints, stepObjective, stepLine,
  */
 export class AgentUnavailable extends Error {
   constructor(message, code = 'agent-unavailable', details = null) { super(message); this.name = 'AgentUnavailable'; this.code = code; this.details = details; }
+}
+
+/**
+ * The time each start attempt gets: 60 % for the first, the rest (never under 15 s) for the retry. The two add up to at
+ * most startTimeoutMs, so a person who waits for a start waits one budget, never two.
+ */
+export function startBudgets(startTimeoutMs = 120_000) {
+  const firstMs = Math.round(startTimeoutMs * 0.6);
+  return [firstMs, Math.max(15_000, startTimeoutMs - firstMs)];
+}
+
+/**
+ * Start the Harness, and start it once more when an attempt printed no address in its time.
+ *
+ * A start that prints no address can be a child that stalled while the disk was busy (the model was just loaded, a
+ * virus scanner reads every file it wrote); the next one usually starts in seconds. Any other failure is thrown as it
+ * came: a missing component or a child that exited will not do better a second time.
+ */
+export async function startWithRetry(start, { startTimeoutMs = 120_000, log = () => {} } = {}) {
+  const budgets = startBudgets(startTimeoutMs);
+  for (let attempt = 1; ; attempt++) {
+    const timeoutMs = budgets[attempt - 1];
+    try {
+      return await start(timeoutMs, attempt);
+    } catch (error) {
+      if (!/did not print its address/.test(String(error?.message ?? ''))) throw error;
+      const left = budgets[attempt];
+      // Both attempts timed out: say what happened instead of "could not start", which sounds like a broken install.
+      if (left === undefined) throw new AgentUnavailable('The coding assistant took too long to start. Try again in a moment.', 'agent-timeout', String(error?.message ?? error));
+      log(`agent · the Harness printed no address in ${Math.round(timeoutMs / 1000)} s; starting it again (${Math.round(left / 1000)} s at most)`);
+    }
+  }
 }
 
 /** The plain sentence for a raw agent failure text, whatever produced it. */
@@ -122,11 +155,42 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
  * @param {string} [options.nodePath]                   the Node runtime that runs the Harness
  * @param {(line:string)=>void} [options.log]
  */
-export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = null, gate = true, localInstances, connections, tools = () => undefined, defaultLocalId = () => null, skillsDir = () => null, onGoal = () => {}, onPlan = () => {}, onQueue = () => {}, proxyBase = null, searchMock = null, expertSampling = () => null, engineProgress = () => null, engineGraceMs = 30 * 60_000, stallMs = 4 * 60_000, stallToolMs = 20 * 60_000, env = process.env, nodePath = process.execPath, log = () => {}, startTimeoutMs = 120_000, sessionReadyMs = 60_000, sessionRetryMs = 1_500 }) {
+export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = null, gate = true, localInstances, connections, tools = () => undefined, github = () => null, workspaces = () => [], defaultLocalId = () => null, skillsDir = () => null, onGoal = () => {}, onPlan = () => {}, onQueue = () => {}, onTurn = () => {}, proxyBase = null, searchMock = null, expertSampling = () => null, engineProgress = () => null, engineGraceMs = 30 * 60_000, stallMs = 4 * 60_000, stallToolMs = 20 * 60_000, env = process.env, nodePath = process.execPath, log = () => {}, startTimeoutMs = 120_000, sessionReadyMs = 60_000, sessionRetryMs = 1_500 }) {
   const root = join(dataDir, 'agent');
   const home = join(root, 'home');
   const sessionsFile = join(root, 'sessions.json');
   mkdirSync(root, { recursive: true });
+  /* Where the app's own agent tools may write. The server reads this file once per call, so a chat started before a
+     settings change still points at the same folders. The review flag travels here too: the server offers the two
+     propose tools only while it is true. */
+  const agentToolsFile = join(root, 'nostroma-tools.json');
+  let agentToolsKey = null;
+  function syncAgentTools(reviewTurn = tools()?.reviewTurn === true) {
+    const account = github() ?? null;
+    const projects = (workspaces() ?? []).map(w => ({ id: w.id, name: w.name ?? '', path: w.path, repo: w.repo ?? null }));
+    const key = JSON.stringify([reviewTurn, account?.token ?? '', account?.login ?? '', projects]);
+    if (key === agentToolsKey) return;
+    try {
+      mkdirSync(join(dataDir, 'chats'), { recursive: true });
+      mkdirSync(join(dataDir, 'skills'), { recursive: true });
+      mkdirSync(join(root, 'skills-live'), { recursive: true });
+      const temp = `${agentToolsFile}.tmp`;
+      writeFileSync(temp, JSON.stringify({
+        memoryFile: join(dataDir, 'memory.json'),
+        chatsDir: join(dataDir, 'chats'),
+        createdSkillsDir: join(dataDir, 'skills'),
+        liveSkillsDir: join(root, 'skills-live'),
+        reviewTurn,
+        // The token lets the agent's own MCP server call GitHub. It stays in this
+        // per-profile file, outside the folders the model can browse instructions from.
+        githubToken: account?.token ?? '',
+        githubLogin: account?.login ?? '',
+        githubWorkspaces: projects,
+      }, null, 2), { mode: 0o600 });
+      renameSync(temp, agentToolsFile);
+      agentToolsKey = key;
+    } catch (e) { log(`agent · could not write its tool settings: ${e?.message ?? e}`); }
+  }
   /** Which chat's file tools wrote which file, for chats that share a folder (#5008). */
   const folderClaims = new FolderClaims();
 
@@ -158,6 +222,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   let generation = 0;
   let lastError = null;
   let starting = null;
+  let closed = false;             // the host is closing: a start in flight stops its own process instead of publishing it
   const chats = new Map();         // chatId -> { turn, route, routeGeneration }
   const plans = new PlanStore(join(root, 'plans.json'));
   /** chatId -> messages the person typed while a goal ran: [{ id, text, at, deliverAt }]; delivered between steps or when the goal ends */
@@ -182,7 +247,9 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   /** The agent's profile now, plus where its shaped routes really lead (read by the forwarding endpoint). */
   let shapeTargets = {};
   function buildProfileNow() {
-    const profile = buildProfile({ local: localInstances(), connections: connections(), gate, tools: tools(), skillsDir: skillsDir(), proxyBase, searchMock, defaultLocalId: defaultLocalId() });
+    const toolsView = tools();
+    syncAgentTools(toolsView?.reviewTurn === true);
+    const profile = buildProfile({ local: localInstances(), connections: connections(), gate, tools: toolsView, skillsDir: skillsDir(), proxyBase, searchMock, defaultLocalId: defaultLocalId(), memory: memoryPrompt(join(dataDir, 'memory.json')), agentToolsFile, checkpointDir: join(dataDir, 'checkpoints') });
     shapeTargets = profile.shapeTargets ?? {};
     return profile;
   }
@@ -203,7 +270,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
       detail: lastError ?? null,
       harness: { version: h.version },
       runtime: rt?.hp.running ? { pid: rt.hp.pid, generation: rt.generation } : null,
-      routes: profile.routes.map(({ route, kind, modelId, name, contextWindow }) => ({ route, kind, modelId, name, contextWindow })),
+      routes: profile.routes.map(({ route, kind, modelId, name, contextWindow, connectionId, instanceId }) => ({ route, kind, modelId, name, contextWindow, connectionId, instanceId })),
       // tool servers that could not be wired (a name the rule does not allow, no program or address): the chat says so
       skippedServers: profile.mcpSkipped ?? [],
       activeTurns: activeTurns(),
@@ -211,7 +278,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     };
   }
 
-  async function startRuntime(profile) {
+  async function startRuntime(profile, announce = () => {}) {
     const h = harnessInfo();
     if (!h.ok) throw new AgentUnavailable('The coding assistant isn’t installed on this computer yet. Chat works without it.', 'component-missing', h.reason);
     mkdirSync(home, { recursive: true });
@@ -220,17 +287,24 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     const patchFile = join(root, `profile-${profile.signature}.patch.yml`);
     writeFileSync(patchFile, profile.patch);
     const workdir = join(root, 'run');
-    const hp = new HarnessProcess({
-      harness: h, home, patchFile, cwd: workdir, env: profile.env, nodePath, logFile: join(root, 'harness.log'), pidFile: join(root, 'harness.pid'),
-      onExit: exit => {
-        log(`agent · the Harness process exited (code ${exit.code})`);
-        if (rt?.hp === hp) { lastError = 'The agent process stopped.'; rt = null; }
-        for (const c of chats.values()) c.turn?.abortFromRuntime('The agent process stopped before this turn finished.');
-      },
-    });
-    const info = await hp.start({ timeoutMs: startTimeoutMs });
+    const startAttempt = async (timeoutMs, attempt) => {
+      announce(attempt);
+      const hp = new HarnessProcess({
+        harness: h, home, patchFile, cwd: workdir, env: profile.env, nodePath, logFile: join(root, 'harness.log'), pidFile: join(root, 'harness.pid'),
+        onExit: exit => {
+          log(`agent · the Harness process exited (code ${exit.code})`);
+          if (rt?.hp === hp) { lastError = 'The agent process stopped.'; rt = null; }
+          for (const c of chats.values()) c.turn?.abortFromRuntime('The agent process stopped before this turn finished.');
+        },
+      });
+      return { hp, info: await hp.start({ timeoutMs }) };
+    };
+    const { hp, info } = await startWithRetry(startAttempt, { startTimeoutMs, log });
+    // close() may have run while this start waited: stop here, or the process outlives the close that asked for it
+    if (closed) { await hp.stop(); throw new AgentUnavailable('The host is shutting down.', 'closed'); }
     const gw = new GatewayClient({ baseUrl: info.baseUrl, token: info.token });
     await gw.connect();
+    if (closed) { gw.close(); await hp.stop(); throw new AgentUnavailable('The host is shutting down.', 'closed'); }
     const next = { hp, gw, profile, clientId: null, generation: ++generation, events: null };
     next.events = gw.openStream('$events', {}, {
       onItem: value => onHostEvent(next, value),
@@ -249,8 +323,8 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     return turnEngineSpeed({ baseUrl: inst.baseUrl, key: inst.key, since: projector.startedAt, attempts: projector.streams.size, timeoutMs: 800 });
   }
 
-  /** Make sure a runtime exists that knows the route this turn needs. */
-  async function ensureRuntime(choice, signal) {
+  /** Make sure a runtime exists that knows the route this turn needs. `announce` tells the page a start has begun. */
+  async function ensureRuntime(choice, signal, announce = () => {}) {
     for (;;) {
       if (starting) { await starting.catch(() => {}); continue; }
       const profile = buildProfileNow();
@@ -268,7 +342,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
           const old = rt; rt = null;
           old.events?.close(); old.gw.close(); await old.hp.stop();
         }
-        try { return await startRuntime(profile); } catch (e) {
+        try { return await startRuntime(profile, announce); } catch (e) {
           lastError = redact(String(e.message ?? e), Object.values(profile.env));
           throw e instanceof AgentUnavailable ? e : new AgentUnavailable(plainAgentFailure(lastError) === lastError ? 'The coding assistant could not start. Try again. If it keeps happening, close and reopen Nostroma.' : plainAgentFailure(lastError), 'agent-start-failed', lastError);
         }
@@ -360,10 +434,21 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     if (c.turn || c.starting) throw new AgentUnavailable('This chat is still working. Stop it or wait for it to finish.', 'turn-active');
     // From here until the Harness has the prompt, Stop has no session to cancel; it cancels the start.
     c.starting = true; c.cancelStart = false;
-    try { return await runTurnInner(c, options); } finally { c.starting = false; }
+    // The request is accepted, so the chat is answering now: said before the assistant or the model is started, because
+    // that start can take seconds and another window should not wait for it. The birth says it once more, since a page
+    // that opened in between has nothing else to learn it from. A start that fails says `ended` below without a birth.
+    // The time travels with the news, so a window that opens in the middle of the turn can say how long it has run.
+    c.turnStartedAt = Date.now();
+    onTurn(options.chatId, 'running', c.turnStartedAt);
+    let born = false;
+    try { return await runTurnInner(c, options, () => { born = true; }); }
+    finally {
+      c.starting = false;
+      if (!born) onTurn(options.chatId, 'ended');
+    }
   }
 
-  async function runTurnInner(c, { chatId, message, workspacePath, choice = null, mode = null, history = [], onFrame, requestId = `req-${randomUUID()}`, signal, goal = null, thinking = null, thinkingBudget = 0, images = [], planTask = null, planRun = null, researchTopic = null }) {
+  async function runTurnInner(c, { chatId, message, workspacePath, choice = null, mode = null, history = [], onFrame, requestId = `req-${randomUUID()}`, signal, goal = null, thinking = null, thinkingBudget = 0, images = [], planTask = null, planRun = null, researchTopic = null }, onBorn = () => {}) {
     let send = onFrame; let attached = true;
     // A research run gathers first; what the assistant writes while gathering is notes, not the answer, so it is not shown.
     let hideDeltas = !!researchTopic;
@@ -404,7 +489,12 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
 
     emit({ type: 'queued', requestId });
     reporter.set({ phase: 'starting', code: 'starting', text: 'Starting…' });
-    const { rt: runtime, route } = await ensureRuntime(choice, signal);
+    // The page says what the wait is for while the Harness starts (it can take a minute on a first run), not just "Starting…".
+    // A start that had to be started again says so: the words of the first try for another 48 s would hide that it failed.
+    const announcing = attempt => reporter.set(attempt > 1
+      ? { phase: 'starting', code: 'assistant-booting-again', text: 'Starting the coding assistant again… This can take a minute.' }
+      : { phase: 'starting', code: 'assistant-booting', text: 'Starting the coding assistant… The first start can take a minute.' });
+    const { rt: runtime, route } = await ensureRuntime(choice, signal, announcing);
     const made = await sessionFor(c, workspacePath, runtime, { onWait: () => reporter.set({ phase: 'starting', code: 'assistant-starting', text: 'Starting the assistant…' }) });
     const { sessionId, fresh } = made ?? {};
     const cancelled = () => { reporter.clear(); emit({ type: 'done', finishReason: 'aborted', cancelled: true, tokensIn: null, tokensOut: null, usageSource: 'unavailable', durationMs: 0, model: route.name, contextMax: route.contextWindow }); return { cancelled: true }; };
@@ -459,7 +549,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     if (!goal) guard = new TurnGuard({ plan: !!planTask, contextMax: route.kind === 'local' ? route.contextWindow : 0 });   // a saved connection's window is often only assumed: never judged by a guess
     projector.onStatus = update => { if (!turn?.parentOpen && turn?.children.size && [...turn.children.values()].some(h => !h.done) && update.phase === 'waiting') return; reporter.set(update); };
     const turn = {
-      sessionId, projector, route, requestId, live: false, lastSeq: -1,
+      sessionId, projector, route, requestId, startedAt: c.turnStartedAt ?? Date.now(), live: false, lastSeq: -1,
       ended: deferred(), follow: null, snapshot: deferred(), finished: false, prompted: false, stopBeforePrompt: false,
       abortFromRuntime: reason => finishTurn(reason), finish: failure => finishTurn(failure),
       // Helper agents (subagents) the Harness started for this chat, and the state of the run around them.
@@ -468,6 +558,10 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
       research: researchTopic ? { phase: 'gather', nudged: false, waitingStart: false } : null,
     };
     c.turn = turn;
+    onBorn();
+    // What the other windows need to mark the chat as answering: the one place a turn is born, said again in case a
+    // window opened while this one was still starting.
+    onTurn(chatId, 'running', turn.startedAt);
     if (workspacePath) folderClaims.begin(workspacePath, chatId);
     /**
      * A page that comes back (a reload, a new window) takes the running turn over again. Everything that was said while no page was there is
@@ -549,6 +643,8 @@ ${note.text}`, key: note.key, values: note.values, noteReason: 'cut' });
       }
       for (const f of frames.slice(-1)) emit(f);
       c.turn = null;
+      // The one place a turn ends, whatever ended it: said plainly so no window has to guess it from saves.
+      onTurn(chatId, 'ended');
       // What a page that was away needs to show the end of this turn (attach, below).
       c.last = { requestId, sessionId, mode: appliedMode, model: route.name, contextMax: route.contextWindow, remoteModel: route.kind === 'api', content: hideDeltas ? '' : written.all.slice(0, 4_000_000), reasoning: written.reasoning, cards: [...projector.tools.values()].filter(t => t.card).map(t => t.card), terminal };
       turn.ended.resolve({ reason: projector.ended, failure: failure ?? null });
@@ -1090,6 +1186,22 @@ ${note.text}
   }
 
   /**
+   * "/learn [focus]": turn what this chat already did into a skill. The agent calls save_skill with a short name, a
+   * one-line description and the steps; the approval gate asks before it writes in Manual mode.
+   */
+  async function learnCommand(options) {
+    const focus = String(options.line ?? '').trim();
+    const message = [
+      'Learn a reusable skill from what this conversation has already done.',
+      'Call mcp__nostroma-agent__save_skill with a short name, one line that says when it is useful, and numbered steps a future chat can follow without this conversation.',
+      'Keep only the repeatable parts. Leave out secrets, one-off paths and details that only make sense here.',
+      focus ? `The person wants the skill to focus on: ${focus}` : '',
+      'After it is saved, say in one sentence what the skill does and that it is in Skills, where the person can edit or remove it.',
+    ].filter(Boolean).join('\n');
+    return runTurn({ ...options, message });
+  }
+
+  /**
    * "/research <topic>": the assistant searches the web, opens and reads pages, and writes a short structured answer (Summary, Key findings,
    * Sources). The host also sends the sources as a `research` frame before the end of the turn. Needs web search turned on.
    */
@@ -1428,7 +1540,7 @@ ${note.text}
   function turnOf(chatId) {
     const t = chats.get(chatId)?.turn;
     if (!t || t.finished) return null;
-    return { chatId, sessionId: t.sessionId, requestId: t.requestId, mode: t.mode, stopping: !!t.stopping, pending: pendingFor(chatId) };
+    return { chatId, sessionId: t.sessionId, requestId: t.requestId, startedAt: t.startedAt ?? null, mode: t.mode, stopping: !!t.stopping, pending: pendingFor(chatId) };
   }
   /** Every chat with a turn running. */
   function runningTurns() { return [...chats.keys()].map(turnOf).filter(Boolean); }
@@ -1466,14 +1578,19 @@ ${note.text}
   }
 
   async function close() {
+    closed = true;
+    /* A start in flight publishes its runtime after close() read rt, and then nothing would stop it: wait for the start,
+       which stops its own Harness, and close whatever it managed to publish. */
+    if (starting) await starting.catch(() => {});
     const r = rt; rt = null;
     if (r) { r.events?.close(); r.gw.close(); await r.hp.stop(); }
+    lastError = null;           // the start this close cut is not a failure the next page should see
   }
 
   /** Let go of a chat's Harness session mapping (a task starts every run in a session of its own). */
   function forget(chatId) { if (chats.get(chatId)?.turn) return; delete sessionMap[chatId]; chats.delete(chatId); persist(); }
 
-  return { compactCommand, messageHelper, answerQuestion, goalState, goalControl, harnessDir, status, turnOf, runningTurns, attach, runTurn, goalCommand, planCommand, researchCommand, llmTarget, setPlanBriefing, resetSession, reopenPlan, skipStep, planGoal, planControl, planState, queueMessage, cancelQueued, takeQueue, forget, approve, setMode, stop, pendingFor, pendingAll, close, sessionOf: chatId => sessionMap[chatId]?.sessionId ?? null, workingFolder: chatId => sessionMap[chatId]?.cwd ?? null, isRunning: chatId => !!chats.get(chatId)?.turn, _debug: () => ({ rt, sessionMap }) };
+  return { compactCommand, messageHelper, answerQuestion, goalState, goalControl, harnessDir, status, turnOf, runningTurns, attach, runTurn, goalCommand, planCommand, researchCommand, learnCommand, llmTarget, setPlanBriefing, resetSession, reopenPlan, skipStep, planGoal, planControl, planState, queueMessage, cancelQueued, takeQueue, forget, approve, setMode, stop, pendingFor, pendingAll, syncTools: syncAgentTools, close, sessionOf: chatId => sessionMap[chatId]?.sessionId ?? null, workingFolder: chatId => sessionMap[chatId]?.cwd ?? null, isRunning: chatId => !!chats.get(chatId)?.turn, _debug: () => ({ rt, sessionMap }) };
 }
 
 /** A goal that stopped by itself, in words. */

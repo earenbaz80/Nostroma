@@ -22,6 +22,7 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { requireChromium } from './browser.mjs';
 import { envVar } from '../server/env-compat.mjs';
+import { waitForAttribute, waitForMissing, waitForScreen, waitForStyle, watchProgress } from './waits.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 const MIN = 45;
@@ -34,8 +35,16 @@ if (!executablePath) {
   process.exit(2);
 }
 
+/* Measured on this machine: the longest this probe goes without a line in a
+   full green run is 1 s, between the sizes. The ceiling is 30 s, with room for a CI
+   runner that is slower; a run that stops moving ends here with the last line
+   it printed instead of waiting forever. */
+watchProgress(30);
+
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 1512, height: 1110 } });
+/* First run opens the tour over the transcript; the probe drives focus mode itself. */
+await page.addInitScript(() => localStorage.setItem('nostroma.app-tour.v1', 'done'));
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 
@@ -58,7 +67,7 @@ const measure = async () => {
 
 async function setSize(px) {
   await page.goto(`${BASE}/#/settings`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.st-slider', { timeout: 8000 });
+  await page.waitForSelector('.st-slider');
   // React tracks the previous value of a controlled input, so assigning .value
   // directly is ignored. Go through the native setter, then dispatch.
   await page.evaluate((value) => {
@@ -67,24 +76,66 @@ async function setSize(px) {
     setter.call(el, String(value));
     el.dispatchEvent(new Event('input', { bubbles: true }));
   }, px);
-  await page.waitForTimeout(250);
-  // Confirm the setting actually took, so this check can never pass vacuously.
-  const applied = await page.evaluate(() =>
-    getComputedStyle(document.documentElement).getPropertyValue('--ns-content-fs').trim(),
-  );
-  if (applied !== `${px}px`) {
-    throw new Error(`text size did not apply: asked for ${px}px, --ns-content-fs is "${applied}"`);
-  }
+  /* The setting took when the token the transcript reads says so; the wait says
+     the property by name if it never does, so this can not pass vacuously. */
+  await waitForStyle(page, '--ns-content-fs', `${px}px`);
 }
 
+/**
+ * The transcript the measure is read from.
+ *
+ * It used to be typed and then answered: "read the readme", and six seconds of
+ * waiting for a reply. That made a check about line length depend on an engine
+ * and on whatever length the model chose, so on a machine with no model it could
+ * only time out. The chat is seeded instead, and drawn by the same message
+ * component an answer is drawn with: the width and the prose are the whole
+ * subject of this check.
+ *
+ * It is written to the host, through the app's own transport and serialiser, and
+ * not into the browser's storage: as soon as the host holds chats of its own the
+ * app reads those and drops what the page had, so a chat seeded in localStorage
+ * disappears between two reloads — which is exactly what happened to the first
+ * version of this fixture.
+ */
+const CHAT_ID = 'measure-chat';
 async function prepareConversation() {
+  /* The app hydrates its chats from the host a moment after it starts; a chat
+     written while that read is still in flight is overwritten by the list it
+     brings back. The list's own answer is the condition. */
+  const hydrated = page.waitForResponse(
+    (answer) => answer.request().method() === 'GET' && new URL(answer.url()).pathname === '/api/chats',
+    { timeout: 20000 },
+  ).catch(() => null);
   await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1300);
-  await page.click('button.nav-new');
-  await page.waitForTimeout(300);
-  await page.fill('textarea', 'read the readme');
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(6500);
+  await page.waitForSelector('.chat__inner', { timeout: 15000 });
+  if (!(await hydrated)) throw new Error('the app never read its chats from the host');
+  const saved = await page.evaluate(async (id) => {
+    const [sync, persist] = await Promise.all([import('/src/lib/chat-sync.ts'), import('/src/lib/session-persist.ts')]);
+    const at = new Date().toISOString();
+    const answer = {
+      id: `${id}-answer`,
+      at,
+      role: 'assistant',
+      content: '## Reading\n\n' + 'A line of the answer, long enough to wrap, so the measure has something to read. '.repeat(6),
+    };
+    const session = { id, title: 'Measure', createdAt: at, updatedAt: at, messages: [answer], workspace: '' };
+    const transport = sync.createHttpTransport();
+    /* A chat left by an interrupted run is replaced rather than refused. */
+    const existing = await transport.get(id).catch(() => null);
+    await transport.put(id, persist.serializeSession(session), existing ? existing.rev : null);
+    return true;
+  }, CHAT_ID).catch((error) => String(error));
+  if (saved !== true) throw new Error(`the chat could not be written to the host: ${saved}`);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await waitForScreen(page, '.st-msg--assistant .st-bubble p');
+}
+
+/** The chat above is the probe's own: it goes when the run does, pass or fail. */
+async function dropConversation() {
+  await page.evaluate(async (id) => {
+    const sync = await import('/src/lib/chat-sync.ts');
+    await sync.createHttpTransport().remove(id);
+  }, CHAT_ID).catch(() => { /* already gone, or the host went away */ });
 }
 
 const rows = [];
@@ -93,19 +144,26 @@ await prepareConversation();
 for (const size of [10, 16, 22]) {
   await setSize(size);
   await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1000);
+  await waitForScreen(page, '.st-msg--assistant .st-bubble p');
   rows.push([`${size}px · normal`, await measure()]);
 
   await page.keyboard.press('Meta+Shift+F');
-  await page.waitForTimeout(700);
+  await waitForAttribute(page, '.app', 'data-focus', 'true');
   rows.push([`${size}px · focus`, await measure()]);
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(400);
+  await waitForMissing(page, '.app[data-focus="true"]');
 }
 
+await dropConversation();
 await browser.close();
 
 let failures = 0;
+/** Three sizes, normal and focus: a run that measured fewer is not a pass. */
+const FLOOR = 6;
+if (rows.length < FLOOR) {
+  failures += 1;
+  console.log(`  only ${rows.length} of the ${FLOOR} sizes and modes a real run measures were measured`);
+}
 console.log('reading measure (target 45–75 characters per line)\n');
 for (const [label, m] of rows) {
   if (!m) {

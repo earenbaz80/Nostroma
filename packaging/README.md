@@ -1,7 +1,7 @@
 # Nostroma packaging: targets, recipes and locks
 
 This page is for developers who build the desktop app, the Terminal archive and the engine packages. To install Nostroma, use
-[docs/INSTALL.md](../docs/INSTALL.md). It describes the current release (app and Terminal 0.2.16, Control 0.1.62, engines 0.1.62).
+[docs/INSTALL.md](../docs/INSTALL.md). It describes the current release (app and Terminal 0.2.17, Control 0.1.62, engines 0.1.62).
 How packages are signed and published is in [UPDATES.md](UPDATES.md), and the package format is in [ENGINE-COMPONENT.md](ENGINE-COMPONENT.md).
 
 Release assets show what was published; the platform guides and retained reports show what was tested. A published package does not
@@ -33,6 +33,9 @@ Each row is an OS, CPU ABI and backend. A row is `qualified` only after the acce
 | `linux-aarch64-cuda` | none (no AppImage for arm64) | `packaging/build_cuda_linux_aarch64.sh`, built on the DGX Spark (`cuda13`, `sm_121`) | The engine package and the Terminal archive built and tested on one DGX Spark ([DGX_SPARK_LINUX.md](../docs/DGX_SPARK_LINUX.md)). Not tried on any other arm64 machine. |
 | `linux-x86_64-sycl` | none | `packaging/build_sycl_linux.sh` (one JIT package for Alchemist and Battlemage) | Engine package built and tested on an Arc A750. Battlemage is supported and untested by us. |
 | `windows-x86_64-sycl` | none | none | Gated. No native Windows SYCL path exists upstream. |
+
+**CUDA on RTX 50.** Engines built with CUDA 12.8 crashed in the prompt path on sm_120 (#220, #224). Use CUDA
+13.0 or newer for an RTX 50 card.
 
 Cross-compilation is not attempted for the desktop app. Tauri bundles are per OS, and the Windows installer is built on Windows.
 The Python contracts, the owner transport, the checks and the engine build recipes are portable.

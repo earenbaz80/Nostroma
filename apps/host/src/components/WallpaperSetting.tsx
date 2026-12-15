@@ -46,9 +46,17 @@ export function WallpaperSetting() {
         if (next)
             setWallpaper(next);
     }
-    /* The strip follows the choice: the applied picture stays in view when the arrows move past the edge. */
+    /* The strip follows the choice: the applied picture stays in view when the arrows move past the edge.
+       It moves the strip's own scrollLeft instead of calling scrollIntoView, which also scrolls every
+       scrollable parent: on mount it dragged the Settings pane down to this row. */
     useEffect(() => {
-        strip.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+        const el = strip.current;
+        const active = el?.querySelector<HTMLElement>('[data-active="true"]');
+        if (!el || !active)
+            return;
+        const stripRect = el.getBoundingClientRect();
+        const activeRect = active.getBoundingClientRect();
+        el.scrollLeft += activeRect.left - stripRect.left - (el.clientWidth - activeRect.width) / 2;
     }, [current, items.length]);
     async function upload(chosen: File) {
         setBusy(true);

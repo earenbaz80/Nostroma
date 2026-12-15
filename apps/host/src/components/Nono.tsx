@@ -1,14 +1,19 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { tr } from '../lib/i18n';
-import { useStore } from '../lib/store';
+import { answerAgentAsk, getState, useStore, workspaceEntries, workspaceGit, workspaceText } from '../lib/store';
+import { sameFolder } from '../lib/paths';
 import { useSandboxAlert } from '../lib/sandbox-alerts';
-import { useNonoPrefs } from '../lib/nono-prefs';
+import { clearCheckRun, useCheckRun } from '../lib/check-run';
+import { isNonoSilent, isTipMuted, nextSilenceChange, setNonoCue, setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 import { useQueue } from '../lib/plan';
+import { runningAgents } from '../lib/agents';
 import { Icon } from './ui';
+import { playRetroSound, type RetroSound } from '../lib/retro-sound';
 
 /**
  * Nono, the assistant: two narrow rectangles that say what the app is doing and
- * hand over one tip at a time.
+ * hand over one tip at a time — and, when a reply failed, two red crosses,
+ * squared out of those slits so the two bars can cross each other.
  *
  * Each eye is its own pupil: it travels up, down and to the sides towards what
  * is worth looking at, and drifts to a new corner now and then when nothing is,
@@ -19,34 +24,429 @@ import { Icon } from './ui';
  * metronome: one lid most of the time, a pair now and then, a slow one once in a
  * while, and the wait between them drifting from short to long. It
  * can be dragged off its corner, and the
- * place it is left is remembered. With motion reduced the eyes stop travelling
- * and the lid blinks as a fade instead of a squash — a face that never blinks
- * reads as broken — and only the person's own Quiet switch stops the blink.
+ * place it is left is remembered. When nothing has been said, answered or
+ * touched for a while the lids rest and three z's drift up from the corner, so
+ * a quiet screen says why the face is quiet. With motion reduced the eyes stop
+ * travelling and the lid blinks as a fade instead of a squash — a face that
+ * never blinks reads as broken — and only the person's own Quiet switch stops
+ * the blink.
  */
-const tips = () => [
-  tr('Run a shell block from an answer in the Workbench terminal, instead of copying it.'),
-  tr('An HTML or JavaScript block opens in the sandbox from its Sandbox button.'),
-  tr('Type /plan to agree on the approach before any file changes.'),
-  tr('Type /goal to start a Mission that keeps working until it is done.'),
-  tr('The console under a preview says why a page is blank.'),
-  tr('Drag the Workbench edge to widen it, or press Home on it to reset.'),
+/**
+ * One tip and the one thing it can do. The sentence says what to do and the
+ * button beside it does it, so a tip is not only read: a tip with no action is
+ * advice the person has to carry out by hand.
+ */
+export type Tip = {
+  /* The sentence in English. It never changes with the language, so it is the
+     key a hidden tip and its ignored count are stored under: switching to
+     Spanish must not bring back a tip the person already put away. */
+  key: string;
+  text: string;
+  action?: CueAction;
+  detail?: string;
+  /* Why this tip came now, when something in the chat caused it. */
+  why?: string;
+};
+
+/** One tip: the English sentence keys it, `tr` says it in the person's language. */
+const tipFor = (key: string, action?: CueAction, extra: Partial<Tip> = {}): Tip => ({ key, text: tr(key), action, ...extra });
+
+/** The screens beside the chat that carry the same face: each has its own
+ *  advice, and the chat's tips stay in the chat. */
+export type NonoSurface = 'chat' | 'tasks' | 'models' | 'workbench';
+
+export const tips = (): Tip[] => [
+  tipFor('Run a shell block from an answer in the Workbench terminal, instead of copying it.', 'shell'),
+  tipFor('An HTML or JavaScript block opens in the sandbox from its Sandbox button.', 'workbench'),
+  tipFor('Type /plan to agree on the approach before any file changes.', 'plan'),
+  tipFor('Type /goal to start a Mission that keeps working until it is done.', 'goal'),
+  tipFor('The console under a preview says why a page is blank.', 'explain'),
+  tipFor('Drag the Workbench edge to widen it, or press Home on it to reset.', 'workbench'),
+  /* The code moves, beside the interface ones: what a programmer does with an
+     answer — quote it, branch it, review it. */
+  tipFor('Select part of an answer to quote it in your next message.', 'ask'),
+  tipFor('Branch from a message to try another direction and keep this one.', 'jump'),
+  tipFor('Run the general audit before you commit, to see what changed.', 'audit'),
+  tipFor('Drop a file on the message box to attach it.', 'ask'),
+  tipFor('Type /research to search the web before the answer.', 'research'),
+  tipFor('Type /time-skip to try another way and keep this one.', 'ask'),
+  tipFor('Ask for a helper: a subagent works beside this chat.', 'ask'),
 ];
+
+/** Advice for the screens that are not the chat. It has no button: the screen
+ *  itself is the place it talks about, and a tip that jumped elsewhere would
+ *  take the person away from what they were reading. */
+export const SURFACE_TIPS: Record<Exclude<NonoSurface, 'chat'>, Tip[]> = {
+  tasks: [
+    tipFor('A scheduled task runs while Nostroma’s host is open, even when its chat is closed.'),
+    tipFor('A card in Needs attention waits until you deal with it or dismiss it.'),
+  ],
+  models: [
+    tipFor('A model’s context is shared by the chats that use it.'),
+    tipFor('The same model can answer several chats at once.'),
+  ],
+  workbench: [
+    tipFor('The Workbench stays open while the chat works, so you can watch the page change.'),
+    tipFor('The terminal in the Workbench starts in the project folder.'),
+  ],
+};
+
+export const surfaceTips = (surface: Exclude<NonoSurface, 'chat'>): Tip[] => SURFACE_TIPS[surface];
+
+/** Every tip the person can meet, the chat's and the other screens': the
+ *  settings list uses this so no tip is beyond its switch. */
+export const allTips = (): Tip[] => [...tips(), ...Object.values(SURFACE_TIPS).flat()];
+
+/**
+ * A tip about what just happened, said ahead of the rotation: the window almost
+ * full. A failed step is not one of these: it already has its own cue, with the
+ * jump back to it, and a cue is always said before a tip, so a tip about it
+ * would never be reached. The caller remembers what was said, so the same
+ * situation is said once and the general tips go on where they were.
+ */
+export function situationalTip(state: { tight: boolean; full?: boolean; messages?: number; busy?: boolean }): Tip | null {
+  if (state.full) return tipFor('The context is nearly full. Summarise the older messages.', 'compact', { why: tr('The window is above 90% full.') });
+  if (state.tight) return tipFor('The context is almost full. /compact summarises the older messages.', 'compact', { why: tr('The window is above 75% full.') });
+  /* A reply still arriving keeps its chat: a new one would take the answer away
+     while it is being written. The offer waits for the click after it ends. */
+  if (!state.busy && (state.messages ?? 0) >= 40) return tipFor('This chat is long. A new chat starts with a clean context.', 'newchat', { why: tr('This chat has {0} messages.', [state.messages ?? 0]) });
+  return null;
+}
+
+/**
+ * What git says about the project the chat belongs to: the branch and how many
+ * files are changed and not committed. Only a repository has these, so a folder
+ * that is not one has none.
+ */
+export type RepoFacts = { branch: string | null; changed: number; /* The changed paths git reported, when it did. */ files?: string[] };
+
+/**
+ * What Nono says about the project itself, once the conversation has nothing
+ * more urgent: the branch and the work that is not committed yet. The sentence
+ * is the reason for the offer beside it, and a clean tree has nothing to say.
+ */
+export function repoLine(facts: RepoFacts | null): string | null {
+  if (!facts || facts.changed <= 0) return null;
+  const branch = facts.branch?.trim();
+  if (!branch) return facts.changed === 1
+    ? tr('One file is changed and not committed. Review it?')
+    : tr('{0} files are changed and not committed. Review them?', [facts.changed]);
+  return facts.changed === 1
+    ? tr('On {0}, one file is changed and not committed. Review it?', [branch])
+    : tr('On {0}, {1} files are changed and not committed. Review them?', [branch, facts.changed]);
+}
+
+/**
+ * The words the offer writes into the message box: a request about the work
+ * that is really there, not a tip. It is never sent by Nono — the person reads
+ * it, changes it, and sends it when they mean it.
+ */
+export function reviewPrompt(facts: RepoFacts): string {
+  const branch = facts.branch?.trim();
+  const files = facts.changed === 1 ? tr('one uncommitted file') : tr('{0} uncommitted files', [facts.changed]);
+  /* The names make the request specific, and save a turn spent asking git again.
+     Eight is a sentence, not a listing; the count already says how many there are. */
+  const named = (facts.files ?? []).filter(Boolean).slice(0, 8).join(', ');
+  if (named) {
+    return branch
+      ? tr('Review the {0} on {1}: {2}. Tell me what changed, anything risky, and the smallest next step. Then wait for my go-ahead before changing anything.', [files, branch, named])
+      : tr('Review the {0} in this project: {1}. Tell me what changed, anything risky, and the smallest next step. Then wait for my go-ahead before changing anything.', [files, named]);
+  }
+  return branch
+    ? tr('Review the {0} on {1}. Tell me what changed, anything risky, and the smallest next step. Then wait for my go-ahead before changing anything.', [files, branch])
+    : tr('Review the {0} in this project. Tell me what changed, anything risky, and the smallest next step. Then wait for my go-ahead before changing anything.', [files]);
+}
+
+/** The step that failed or was refused, and the reply that holds it. */
+export type Fault = { messageId: string; state: 'error' | 'denied' };
+
+/**
+ * The newest fault in the conversation: the last assistant reply that used a
+ * tool decides, and a reply that came after it without one clears it. A message
+ * of the person's own is skipped, so writing again does not hide what failed —
+ * only a new answer does, which is the only thing that can have fixed it.
+ */
+export function lastFault(messages: { id: string; role: string; tools?: { state: string }[] }[] | undefined | null): Fault | null {
+  for (let i = (messages?.length ?? 0) - 1; i >= 0; i -= 1) {
+    const message = messages![i];
+    if (message.role !== 'assistant') continue;
+    const bad = message.tools?.find((tool) => tool.state === 'error' || tool.state === 'denied');
+    return bad ? { messageId: message.id, state: bad.state as Fault['state'] } : null;
+  }
+  return null;
+}
+
+/** What a finished answer left behind: the files it changed and the steps that
+ *  failed. The words of the reply are not in it — a summary of them is a second
+ *  answer, and the person can read the first one. */
+export type Digest = { files: number; failed: number };
+
+export function digestOf(message: { id: string; at: string; role: string; streaming?: boolean; deliverables?: unknown[]; tools?: { state: string }[] } | undefined | null): Digest | null {
+  if (!message || message.role !== 'assistant' || message.streaming) return null;
+  const files = message.deliverables?.length ?? 0;
+  const failed = message.tools?.filter((tool) => tool.state === 'error' || tool.state === 'denied').length ?? 0;
+  return files || failed ? { files, failed } : null;
+}
+
+/**
+ * The one line Nono says when the person comes back to a window that was away:
+ * what the answer that finished meanwhile left, never a summary of its words.
+ */
+export function digestLine(digest: Digest | null): string | null {
+  if (!digest) return null;
+  const parts: string[] = [];
+  if (digest.files) parts.push(digest.files === 1 ? tr('one file changed') : tr('{0} files changed', [digest.files]));
+  if (digest.failed) parts.push(digest.failed === 1 ? tr('one step failed') : tr('{0} steps failed', [digest.failed]));
+  return parts.length ? tr('While you were away: {0}', [parts.join(' · ')]) : null;
+}
+
+/**
+ * How many chats other than this one finished an answer while the page was
+ * hidden. Reading them all is not the point; knowing there are some is.
+ */
+export function finishedElsewhere(
+  sessions: { id: string; messages: { role: string; at: string; streaming?: boolean }[] }[] | undefined,
+  activeId: string | null,
+  since: number,
+): number {
+  return (sessions ?? []).filter((session) => {
+    if (session.id === activeId) return false;
+    const last = session.messages.at(-1);
+    return !!last && last.role === 'assistant' && !last.streaming && Date.parse(last.at) >= since;
+  }).length;
+}
+
+/** The line for the chats that finished out of sight: none says nothing. */
+export function elsewhereDigestLine(count: number): string | null {
+  if (!count) return null;
+  return count === 1 ? tr('A chat finished while you were away.') : tr('{0} chats finished while you were away.', [count]);
+}
+
+/**
+ * Whether the chat on screen waits for the person: a proposed card, or a
+ * question a helper left. Neither is answered by waiting, so the face says so
+ * before anything else and the bubble keeps the turn.
+ */
+export function waitsHere(
+  messages: { tools?: { state: string }[] }[] | undefined,
+  asks: { callId: string }[] | undefined,
+): boolean {
+  const last = messages?.at(-1);
+  return !!last?.tools?.some((tool) => tool.state === 'proposed') || (asks?.length ?? 0) > 0;
+}
+
+/** A chat that waits for an answer, out of sight: which one, what to call it, and how many there are. */
+export type Elsewhere = { id: string; title: string; count: number };
+
+/** The last scan, kept per store snapshot: the three selectors and the count all ask the same question. */
+let scan: { sessions: unknown; activeId: string | null; asks: unknown; now: number; value: Elsewhere | null } | null = null;
+
+/**
+ * The chat the person is not looking at that waits for an answer, or null. An
+ * answer is waited for by a proposed card, and by the questions a helper left:
+ * both are things only the person can settle, and neither is visible here. An
+ * archived chat is left out — its card is in a conversation the sidebar hides,
+ * and a cue that opens one of those teaches the person to ignore the cue. When
+ * several wait, the one waiting longest is the one the button opens.
+ */
+/** A card nobody has touched in this long is left over, not waiting: a run
+ *  that old is gone, and counting it would keep the cue up for good. */
+export const STALE_WAIT = 24 * 60 * 60 * 1000;
+
+export function waitingElsewhere(
+  sessions: { id: string; title?: string; updatedAt?: string | number; archived?: boolean; messages: { tools?: { state: string }[] }[] }[] | undefined,
+  activeId: string | null,
+  asks?: Record<string, { callId: string }[]> | undefined,
+  /* The moment to judge their age by, so a test can place it. */
+  now: number = 0,
+): Elsewhere | null {
+  /* Several selectors ask this on every store change, and during a reply that is
+     many times a second: the archive is walked once per snapshot, not once per
+     question. A test passes its own moment, which is its own key. */
+  if (scan && scan.sessions === sessions && scan.activeId === activeId && scan.asks === asks && scan.now === now) return scan.value;
+  const at = now || Date.now();
+  const when = (session: { updatedAt?: string | number }) =>
+    typeof session.updatedAt === 'number' ? session.updatedAt : Date.parse(session.updatedAt ?? '') || 0;
+  const waiting = (sessions ?? []).filter((session) => {
+    if (session.id === activeId || session.archived) return false;
+    /* No timestamp is no proof of age, so it still counts. */
+    if (session.updatedAt !== undefined && at - when(session) > STALE_WAIT) return false;
+    const last = session.messages.at(-1);
+    return !!last?.tools?.some((tool) => tool.state === 'proposed') || (asks?.[session.id]?.length ?? 0) > 0;
+  });
+  if (!waiting.length) { scan = { sessions, activeId, asks, now, value: null }; return null; }
+  const oldest = waiting.reduce((a, b) => (when(a) <= when(b) ? a : b));
+  const value = { id: oldest.id, title: (oldest.title ?? '').trim() || oldest.id, count: waiting.length };
+  scan = { sessions, activeId, asks, now, value };
+  return value;
+}
+
+/** The one question a waiting helper left, when the bubble can answer it in one tap. */
+export type SpeechAsk = { callId: string; questionId: string; question: string; options: { label: string }[] };
+
+/**
+ * A question the bubble can answer on its own: one question, a few offered
+ * choices, nothing typed. Anything else is left to the card, where the whole
+ * question and the person's own words have room.
+ */
+export function answerable(ask: { callId: string; questions: { id: string; question: string; options: { label: string }[] }[] } | undefined): SpeechAsk | null {
+  const question = ask?.questions[0];
+  if (!ask || ask.questions.length !== 1 || !question || !question.question.trim()) return null;
+  if (!question.options.length || question.options.length > 4) return null;
+  return { callId: ask.callId, questionId: question.id, question: question.question, options: question.options.map((option) => ({ label: option.label })) };
+}
+
+/** The manifests a project's root can carry, as read; which one speaks for it is this function's business. */
+export type Manifests = {
+  packageJson?: string | null;
+  deno?: string | null;
+  pyproject?: string | null;
+  cargo?: string | null;
+  makefile?: string | null;
+  justfile?: string | null;
+};
+
+const HAS = (text: string | null | undefined, pattern: RegExp) => typeof text === 'string' && pattern.test(text);
+
+/** The name of the first named script in a package.json: what a manager runs. */
+function scriptName(pkg: string | null | undefined, names: string[]): string | null {
+  if (!pkg) return null;
+  try {
+    const scripts = JSON.parse(pkg)?.scripts;
+    if (!scripts || typeof scripts !== 'object') return null;
+    for (const name of names) {
+      const value = (scripts as Record<string, unknown>)[name];
+      if (typeof value === 'string' && value.trim()) return name;
+    }
+  } catch { /* A manifest that does not parse says nothing. */ }
+  return null;
+}
+
+export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
+
+/**
+ * The manager a project's root names by its lockfile. A script has to run
+ * through it: the manager puts the folder's own binaries — tsc, vitest, eslint —
+ * on the PATH for that script, and the script's body typed into a shell finds
+ * none of them when they live only in node_modules/.bin. With no lockfile, npm
+ * is the manager the ecosystem assumes.
+ */
+export function packageManager(files: Iterable<string>): PackageManager {
+  const names = new Set(files);
+  if (names.has('pnpm-lock.yaml')) return 'pnpm';
+  if (names.has('yarn.lock')) return 'yarn';
+  if (names.has('bun.lock') || names.has('bun.lockb')) return 'bun';
+  return 'npm';
+}
+
+/** The first named task in a deno.json, which is the name to run, not its body. */
+function taskName(deno: string | null | undefined, names: string[]): string | null {
+  if (!deno) return null;
+  try {
+    const tasks = JSON.parse(deno)?.tasks;
+    if (!tasks || typeof tasks !== 'object') return null;
+    for (const name of names) {
+      const value = (tasks as Record<string, unknown>)[name];
+      if (typeof value === 'string' && value.trim()) return name;
+    }
+  } catch { /* A manifest that does not parse says nothing. */ }
+  return null;
+}
+
+/**
+ * Whether a check run is older than the files the last answer changed: a green
+ * from before the change does not cover it. A reply with no timestamp says
+ * nothing about its age, so it does not ask for another run.
+ */
+export function checksRanBefore(run: { at: number } | null, at: string, files: number): boolean {
+  if (!run || files <= 0) return false;
+  const when = Date.parse(at || '');
+  return Number.isFinite(when) && when > run.at;
+}
+
+/** How long a cue the person put off stays off: it comes back by itself. */
+export const SNOOZE_MS = 10 * 60 * 1000;
+
+const SNOOZED_KEY = 'nostroma.nono.snoozed.v1';
+
+/** The cues that were put off, by when they may come back. A wait that has
+ *  passed is dropped on the next read, so a closed window never holds one. */
+export function readSnoozed(store: Pick<Storage, 'getItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): Partial<Record<CueId, number>> {
+  try {
+    const value = JSON.parse(store?.getItem(SNOOZED_KEY) ?? 'null');
+    if (!value || typeof value !== 'object') return {};
+    const now = Date.now();
+    return Object.fromEntries(Object.entries(value).filter(([, at]) => typeof at === 'number' && at > now)) as Partial<Record<CueId, number>>;
+  } catch { /* Private mode, or a value someone edited by hand. */ }
+  return {};
+}
+
+export function writeSnoozed(state: Partial<Record<CueId, number>>, store: Pick<Storage, 'setItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): void {
+  try { store?.setItem(SNOOZED_KEY, JSON.stringify(state)); } catch { /* Private mode: it still holds in this window. */ }
+}
+
+/** Whether a cue's wait is still running at `now`. A missing wait is no wait. */
+export function heldBack(until: number | undefined, now: number): boolean {
+  return (until ?? 0) > now;
+}
+
+/**
+ * The project's own check command, from whichever manifest it has. The npm
+ * scripts come first and run through the project's own manager, so the tools
+ * they name resolve; then the others in the order the app names them — pyproject,
+ * Cargo, Make, just, and Deno last — each in its own convention, so a Python,
+ * Rust, Make-based or Deno project gets an offer instead of none.
+ */
+export function checkCommand(files: Manifests | string | null, manager: PackageManager = 'npm'): string | null {
+  /* A package.json on its own is what the first version took, and the tests
+     still hand one over that way. */
+  const script = (pkg: string | null | undefined) => {
+    const name = scriptName(pkg, ['check', 'test', 'lint']);
+    return name ? `${manager} run ${name}` : null;
+  };
+  if (typeof files === 'string' || files === null) return script(files);
+  const npm = script(files.packageJson);
+  if (npm) return npm;
+  if (HAS(files.pyproject, /^\s*\[tool\.pytest/m)) return 'python -m pytest';
+  if (HAS(files.cargo, /^\s*\[package\]/m)) return 'cargo test';
+  if (HAS(files.makefile, /^check\s*:/m)) return 'make check';
+  if (HAS(files.makefile, /^test\s*:/m)) return 'make test';
+  if (HAS(files.justfile, /^check\b[^:]*:/m)) return 'just check';
+  if (HAS(files.justfile, /^test\b[^:]*:/m)) return 'just test';
+  const task = taskName(files.deno, ['check', 'test']);
+  if (task) return `deno task ${task}`;
+  return null;
+}
 
 /**
  * What Nono has to say about the conversation itself, in the order it matters: a
  * reply that failed, being above the latest reply, a long answer, and a copy that
- * just happened. When none of those is true it falls back to the six general tips,
- * so the button never answers with nothing.
+ * files the answer changed, and a copy that just happened. When none of those is
+ * true it falls back to the general tips, so the button never answers with nothing.
  */
-export type CueId = 'problem' | 'waiting' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied';
-export type CueAction = 'retry' | 'jump' | 'copy' | 'ask' | 'explain';
-export type Cue = { id: CueId; action?: CueAction };
+export type CueId = 'problem' | 'waiting' | 'other' | 'checks' | 'rerun' | 'tool' | 'model' | 'away' | 'long' | 'finished' | 'console' | 'queued' | 'copied' | 'changes';
+export type CueAction = 'retry' | 'jump' | 'step' | 'copy' | 'ask' | 'explain' | 'show' | 'review' | 'checks' | 'terminal' | 'chat' | 'answer' | 'checkerror'
+  /* A tip writes a command, opens a place or starts the next step, so it does
+     not leave the person to carry its advice out by hand. */
+  | 'plan' | 'goal' | 'compact' | 'research' | 'send' | 'newchat' | 'workbench' | 'audit' | 'shell'
+  /* A failed reply, handed to the chat as the question that explains it. */
+  | 'explainfail';
+export type Cue = { id: CueId; action?: CueAction; /* How many files, for the one cue that counts. */ count?: number; /* What the action needs, for the run that is older than the code. */ detail?: string };
 
 /** Everything a cue can be drawn from, in one object so it can be kept in one ref. */
 export type CueSignals = {
   problem: boolean;
   /* Something waits for the person: an approval or a question. */
   waiting: boolean;
+  /* A question in another chat, which this one cannot show. */
+  other: boolean;
+  /* The checks the person asked to run have ended, and the code says how. */
+  checks: boolean;
+  /* They passed before the answer on screen changed files, and that green does
+     not cover them. */
+  rerun?: boolean;
+  /* The command that run ran, so the same button runs it again. */
+  rerunCommand?: string;
   /* A tool in the last message failed or was refused. The reply itself carried
      on, so its own error says nothing about it. */
   tool: boolean;
@@ -58,17 +458,53 @@ export type CueSignals = {
   long: boolean;
   /* The last answer just ended. */
   finished: boolean;
+  /* Files the last answer made or changed. */
+  changes: number;
   /* Messages are waiting behind the assistant's answer. */
   queued: boolean;
   copied: boolean;
 };
 
+/**
+ * Every cue the conversation is asking for, in the order one of them is said:
+ * a failure, a waiting answer, another chat, the checks, and the rest. The face
+ * says one at a time and the bubble counts the others; the order is the same
+ * one `cueFor` picks, so the first is never a surprise.
+ */
+export function liveCues(state: CueSignals): Cue[] {
+  /* `cueFor` already knows the order. Ask it again with the cue just taken out,
+     so this list can never disagree with the one the face says first. */
+  const rest = { ...state };
+  const out: Cue[] = [];
+  for (let cue = cueFor(rest); cue; cue = cueFor(rest)) {
+    out.push(cue);
+    switch (cue.id) {
+      case 'changes': rest.changes = 0; break;
+      case 'rerun': rest.rerun = false; break;
+      default: rest[cue.id] = false;
+    }
+  }
+  return out;
+}
+
 export function cueFor(state: CueSignals): Cue | null {
   if (state.problem) return { id: 'problem', action: 'retry' };
-  if (state.waiting) return { id: 'waiting', action: 'jump' };
+  /* The card is in the dock above the composer: the cue takes the person to it
+     rather than to the end of the transcript, and leaves the focus there. */
+  if (state.waiting) return { id: 'waiting', action: 'answer' };
+  /* A question in another chat holds a run up there and is invisible here, so it
+     comes right after this chat's own: the person is the only one who can free it. */
+  if (state.other) return { id: 'other', action: 'chat' };
+  /* The outcome of what the person just asked for: it is the answer to their own
+     step, so it comes before a step that failed on its own. */
+  if (state.checks) return { id: 'checks', action: 'terminal' };
+  /* A green older than the change is the person's own step too, and it outranks
+     the files that changed it: it is the one that can still be acted on with a
+     button. */
+  if (state.rerun) return { id: 'rerun', action: 'checks', detail: state.rerunCommand };
   /* A step that failed or was refused is worth saying, but not above a question
      the person has to answer right now. */
-  if (state.tool) return { id: 'tool', action: 'jump' };
+  if (state.tool) return { id: 'tool', action: 'step' };
   if (state.model) return { id: 'model' };
   /* An error in the sandbox is a fault the person can act on, so it comes before
      being scrolled away from the end: that one can wait for the next scroll. */
@@ -80,6 +516,9 @@ export function cueFor(state: CueSignals): Cue | null {
      already on screen; the queue is not. */
   if (state.queued) return { id: 'queued', action: 'jump' };
   if (state.away) return { id: 'away', action: 'jump' };
+  /* A reply that touched files says so before it says it is long: what changed
+     in the code is the thing a programmer came for. */
+  if (state.changes > 0) return { id: 'changes', action: 'show', count: state.changes };
   if (state.long) return { id: 'long', action: 'copy' };
   if (state.finished) return { id: 'finished' };
   if (state.copied) return { id: 'copied', action: 'ask' };
@@ -89,7 +528,7 @@ export function cueFor(state: CueSignals): Cue | null {
 /* The line each cue says and the one thing it asks for. English is the key of
    every string (src/lib/i18n.ts), so these are written once and translated in
    the catalogue. */
-const CUE_TEXT: Record<Exclude<CueId, 'model'>, string> = {
+const CUE_TEXT: Record<Exclude<CueId, 'model' | 'other' | 'checks'>, string> = {
   problem: 'That reply failed. Ask again?',
   waiting: 'Nostroma needs your answer',
   tool: 'A step failed or was refused. Go back to it?',
@@ -99,28 +538,84 @@ const CUE_TEXT: Record<Exclude<CueId, 'model'>, string> = {
   console: 'The console under a preview says why a page is blank.',
   queued: 'The assistant is still answering',
   copied: 'Copied. Anything else?',
+  changes: 'Changed files: {0}.',
+  rerun: 'The checks ran before these changes. Run them again?',
 };
 
 const ACTION_TEXT: Record<CueAction, string> = {
   retry: 'Ask again',
-  jump: 'Scroll to the latest message',
+  jump: 'Go to the last message',
   copy: 'Copy',
-  ask: 'Answer',
+  ask: 'Write a message',
   explain: 'Sandbox',
+  show: 'Show',
+  /* The step that went wrong is a place in the reply, not the end of it: the
+     chat goes to that line and opens it. */
+  step: 'Go to the step',
+  review: 'Review changes',
+  checks: 'Run the checks',
+  terminal: 'Show the output',
+  chat: 'Go to that chat',
+  /* The card is in the dock above the composer: the cue takes the person there
+     and leaves the focus on it, so a keyboard can answer it. */
+  answer: 'Answer it',
+  /* A failed run can be handed to the chat: what it printed becomes the ask. */
+  checkerror: 'Look into it',
+  plan: 'Write /plan',
+  goal: 'Write /goal',
+  compact: 'Write /compact',
+  research: 'Write /research',
+  send: 'Send it',
+  newchat: 'Start a new chat',
+  workbench: 'Open the Workbench',
+  audit: 'Run the audit',
+  shell: 'Open the terminal',
+  explainfail: 'Explain it',
 };
 
+/** How long an answer has to be for the face to let itself down once it has
+ *  come: short of a screenful it is an answer, past it the face is sad. */
+export const LONG_ANSWER = 1400;
+
 /** The face, in the order it matters. Pure, so the order is testable on its own. */
-export type Mood = 'oops' | 'waiting' | 'done' | 'thinking' | 'curious' | 'happy' | 'idle';
+export type Mood = 'oops' | 'annoyed' | 'waiting' | 'done' | 'thinking' | 'sad' | 'curious' | 'happy' | 'idle';
+
+/**
+ * The sound a change of expression makes, when it is one worth hearing. The
+ * ambient moods stay quiet: `curious` follows the pointer and the typing,
+ * `happy` a hover, and `thinking` a reply that is already saying it; a chirp on
+ * every one of those would be noise. The rest are moments: a failed reply, a
+ * refused step, a question for the person, an answer that just ended, and a
+ * long one that let the face down.
+ */
+const MOOD_SOUND: Partial<Record<Mood, RetroSound>> = {
+  oops: 'error',
+  annoyed: 'warn',
+  waiting: 'info',
+  done: 'success',
+  sad: 'stop',
+};
+
+/** The sound for a mood, or null when that expression is quiet. */
+export function soundForMood(mood: Mood): RetroSound | null {
+  return MOOD_SOUND[mood] ?? null;
+}
 
 export function moodFor(state: {
   /* A reply failed. */
   problem: boolean;
   /* Something waits for the person. */
   waiting: boolean;
+  /* A tool in the last message failed or was refused. */
+  tool: boolean;
+  /* A shell step ran and did not pass: the checks came back wrong. */
+  check?: boolean;
   /* The last answer just ended. */
   done: boolean;
   /* A reply is arriving. */
   streaming: boolean;
+  /* The last answer has come and it is long. */
+  long: boolean;
   /* Typing, or a new message: the pair leans in. */
   attentive: boolean;
   /* The pointer is on it, or the bubble is open. */
@@ -128,11 +623,34 @@ export function moodFor(state: {
 }): Mood {
   if (state.problem) return 'oops';
   if (state.waiting) return 'waiting';
+  /* A check that failed is an answer the person asked for and did not get; a
+     refused step is only cross, because the person chose it. */
+  if (state.check) return 'oops';
+  /* A step that failed or was refused, after a question that is still the
+     person's to answer: a question comes first, a refused step next. */
+  if (state.tool) return 'annoyed';
   if (state.done) return 'done';
   if (state.streaming) return 'thinking';
+  if (state.long) return 'sad';
   if (state.attentive) return 'curious';
   if (state.content) return 'happy';
   return 'idle';
+}
+
+/**
+ * What stands beside the face, on its own, when the expression alone would not
+ * say it: a question mark while something waits for the person — an approval or
+ * a question, the same two `waiting` means for the mood — and a bulb while the
+ * bubble has something to say, a tip that is open or a cue that can be acted on.
+ * Nothing otherwise, because a face with nothing to add is the quiet one, and
+ * the mood already carries the rest. The question wins when both are true: the
+ * answer the person owes is the thing to see first, and the order is the mood's
+ * own (`waiting` before `content`).
+ */
+export function markFor(state: { waiting: boolean; open: boolean; offer: boolean }): 'ask' | 'say' | null {
+  if (state.waiting) return 'ask';
+  if (state.open || state.offer) return 'say';
+  return null;
 }
 
 /**
@@ -143,16 +661,17 @@ export function moodFor(state: {
  * (someone retried and it worked) or when another takes its turn.
  */
 type Speech =
-  | { kind: 'cue'; cueId: CueId; text: string; action?: CueAction }
-  | { kind: 'tip'; index: number };
+  | { kind: 'cue'; cueId: CueId; text: string; action?: CueAction; /* The chat the cue points at. */ detail?: string; /* A question the bubble answers in place. */ ask?: SpeechAsk; /* The words a failed run goes to the chat with. */ error?: string; /* The engine's own sentence, kept for the one button that explains it. */ failure?: string; /* Why the cue came now. */ why?: string }
+  | { kind: 'tip'; /* The English sentence that keys the tip, stable across languages. */ key?: string; text: string; action?: CueAction; /* What the action needs: the words the offer writes, or the command it runs. */ detail?: string; /* Why the tip came now. */ why?: string; /* A command was written into the box: the bubble waits for the one click that sends it. */ sentReady?: boolean; /* A tip was just hidden: the bubble offers to bring it back. */ undo?: boolean };
 
 /**
- * Whether the bubble's reason is over: the cue it was opened for is gone, or a
- * different one now has the turn. A tip has no reason of this kind and is never
- * on this rule, and the closing is never a clock — see `closesItself`.
+ * Whether the bubble's reason is over: the cue it was opened for is not among
+ * the ones still waiting. Next walks those, and walking to one must not close
+ * the bubble as if its reason had ended. A tip has no reason of this kind and
+ * is never on this rule, and the closing is never a clock — see `closesItself`.
  */
-export function cueEnded(shown: CueId | null, current: CueId | null): boolean {
-  return shown !== null && shown !== current;
+export function cueEnded(shown: CueId | null, live: readonly CueId[]): boolean {
+  return shown !== null && !live.includes(shown);
 }
 
 /** How long a tip stays on screen before it closes itself. */
@@ -184,7 +703,7 @@ export function whatIsLeft(left: number, elapsed: number): number {
  * on the clock: no tip at all (a cue is never on this clock), or somebody is
  * reading it, which holds the countdown where it is until they leave.
  */
-export function tipWait(tipShown: number | null, reading: boolean, left: number): number | null {
+export function tipWait(tipShown: string | number | null, reading: boolean, left: number): number | null {
   if (tipShown === null || reading) return null;
   return Math.max(0, left);
 }
@@ -206,6 +725,47 @@ export function gaze(dx: number, dy: number, maxX = 3, maxY = 5) {
 export function eyeShift(gx: number, gy: number, weight = 1) {
   const clamp = (value: number, max: number) => Number(Math.max(-max, Math.min(max, value)).toFixed(2));
   return { x: clamp((gx / 3) * 5.2 * weight, 5.2), y: clamp((gy / 5) * 6.4 * weight, 6.4) };
+}
+
+/**
+ * How the pair leans for a look from `gaze()`, in degrees of CSS `rotate`: the
+ * eye on the side of what it looks at rises, so the face tips towards it. A
+ * point on the right is a negative angle (the right eye up), a point on the left
+ * a positive one; `weight` takes as much of it as the travel does.
+ */
+export function leanTilt(lookX: number, weight = 1) {
+  const clamp = (value: number) => Math.max(-16, Math.min(16, value));
+  return Number(clamp((lookX / 3) * -16 * weight).toFixed(2));
+}
+
+/**
+ * How the pair tips for the pointer, in degrees of CSS `rotate`: towards the
+ * corner it is in, so the eye on its side goes down when the pointer is below
+ * and up when it is above. A pointer straight sideways or straight up and down
+ * has no roll, and the tip grows towards the diagonal, where the corner is. A
+ * positive angle is clockwise, so the right side comes down.
+ */
+export function pointerLean(lookX: number, lookY: number, weight = 1) {
+  const clamp = (value: number) => Math.max(-16, Math.min(16, value));
+  return Number(clamp(((lookX / 3) * (lookY / 5)) * 32 * weight).toFixed(2));
+}
+
+/**
+ * The eye's travel, turned back by the pair's own lean. The lean rotates the
+ * whole pair, so a travel written inside it is painted rotated too: with the
+ * pair at 13deg, an eye asked to go straight left was drawn 13deg above the
+ * pointer (measured on the stage). The pair keeps its pose, and the eye is
+ * written where the lean will paint it, so the look points at what it is
+ * looking at. A lean of zero leaves the travel exactly as it was.
+ */
+export function aimedLook(shift: { x: number; y: number }, tilt: number) {
+  if (!tilt) return shift;
+  const radians = (tilt * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const x = shift.x * cos + shift.y * sin;
+  const y = -shift.x * sin + shift.y * cos;
+  return { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) };
 }
 
 /** The eight ways a glance can go, so up, down and both sides all happen. */
@@ -299,6 +859,16 @@ export function blinkPattern(random: () => number = Math.random) {
 export const PAIR_SETTLE = 500;
 
 /**
+ * How long the read turn lasts: one breath, the length the stylesheet draws with
+ * --ns-t-choreo. The face owns the clock, so the chat only says a file was read.
+ * The same length is handed to the stylesheet as --nono-read, because the one
+ * case that draws the turn without travelling — less motion, where the pair
+ * fades instead of looking down — cannot take it from --ns-t-choreo: that token
+ * collapses to a single frame when motion is reduced.
+ */
+const READ_TURN = 460;
+
+/**
  * Whether an event's pair should give way to the autonomous blink that started at
  * `lastIdleAt`: the lids have just come down and a pair now reads as a stutter,
  * so the event lets the one that happened speak for it.
@@ -308,6 +878,17 @@ export function pairSettles(lastIdleAt: number, at: number, settle = PAIR_SETTLE
   /* A clock that stepped backwards says nothing about a blink having just
      happened, so the event draws its own pair rather than lose the word. */
   return lastIdleAt > 0 && since >= 0 && since < settle;
+}
+
+/**
+ * Which side of the conversation Nono is on, from `gap` = the chat's centre minus
+ * its own: "right" when the chat lies to its left (the usual corner), and
+ * "left" when it is placed the other side. The curious expression mirrors
+ * with it: the eye on the conversation's side is the one that narrows, and
+ * the pair leans that way too.
+ */
+export function sideOf(gap: number): 'left' | 'right' {
+  return gap < 0 ? 'right' : 'left';
 }
 
 /** What Nono looks at, in order: the composer while typing, a new message, the project, then the pointer. */
@@ -329,13 +910,112 @@ export function toolWentWrong(message: { tools?: { state: string }[] } | undefin
   return !!message?.tools?.some((tool) => tool.state === 'error' || tool.state === 'denied');
 }
 
+/**
+ * Whether the checks ran and did not pass: a shell step that errored. A refused
+ * step is the person's decision, not a failure, so it stays with `annoyed`; a
+ * check that failed is the one the face answers with `oops`, because the step
+ * did run and came back with the wrong answer.
+ */
+export function checkFailed(message: { tools?: { scope: string; state: string }[] } | undefined | null): boolean {
+  return !!message?.tools?.some((tool) => tool.scope === 'shell' && tool.state === 'error');
+}
+
+/**
+ * Whether a step is writing a file: the model is still writing the call for one
+ * (a draft whose scope is `write`), or the call the person approved is running.
+ * A proposed call is the question, not the writing, so it is not here; neither
+ * is a read or a shell step, which have no file to type into.
+ */
+export function writesFiles(message: { drafts?: { scope?: string }[]; tools?: { scope: string; state: string }[] } | undefined | null): boolean {
+  return !!message && (message.drafts?.some((draft) => draft.scope === 'write')
+    || message.tools?.some((tool) => tool.scope === 'write' && tool.state === 'running')
+    || false);
+}
+
+/**
+ * How far the checking arc has filled, in its two steps: half when a shell step
+ * starts to run and full once its result is in, where it stays while the reply
+ * goes on. The arc belongs to the reply in flight, so a reply that has ended
+ * leaves it empty. A step that waits for its answer is the question, not the
+ * check — the face already says so — unless a check already came back: that
+ * result keeps the arc full while the next command is asked about, instead of
+ * emptying and filling again. Bypass, where nobody is asked, walks the same two
+ * steps. A step that failed or was refused comes down with its result; the face
+ * is the one that says `oops`.
+ */
+export function checkSteps(message: { streaming?: boolean; tools?: { scope: string; state: string }[] } | undefined | null): 0 | 1 | 2 {
+  if (!message?.streaming) return 0;
+  const shells = message.tools?.filter((tool) => tool.scope === 'shell') ?? [];
+  /* The wrong result is the result too: the face says `oops` and the arc comes
+     down, whatever ran before it. */
+  if (shells.some((tool) => tool.state === 'error' || tool.state === 'denied')) return 0;
+  /* A result already in outranks a new question: approving the next command
+     must not take away what the last one proved. */
+  if (shells.some((tool) => tool.state === 'done')) return 2;
+  /* A step that waits for its answer is the question, not the check: it keeps
+     the arc down even while another step runs, because the face already says it. */
+  if (shells.some((tool) => tool.state === 'proposed')) return 0;
+  return shells.some((tool) => tool.state === 'running') ? 1 : 0;
+}
+
+/** The tools whose work is a search: the pair sweeps the page once when one
+ *  runs. A call that is only being written, or that was refused, is not the
+ *  search yet; the count rises with each one that did run, so the gesture is
+ *  asked again by the next search and not by a re-render. */
+const SEARCH_TOOLS = new Set(['glob', 'grep', 'web_search']);
+export function searchSteps(message: { tools?: { name: string; state: string }[] } | undefined | null): number {
+  return message?.tools?.filter((tool) => SEARCH_TOOLS.has(tool.name)
+    && tool.state !== 'proposed' && tool.state !== 'denied').length ?? 0;
+}
+
+/**
+ * How long the pair lifts its look to the card that just appeared: one breath,
+ * the length of a control change, and then the waiting pose holds. The gesture
+ * points at the card; it is not a second state, so it is not repeated.
+ */
+export const WAITING_LOOK = 300;
+
+/**
+ * Whether the pair should raise its look at the approval card now: only on the
+ * arrival of something waiting, never again while the same card waits. The
+ * caller keeps the last answer, so a dock that stays open is the state and not
+ * a gesture repeated on every render.
+ */
+export function raisesForCard(waiting: boolean, raised: boolean): boolean {
+  return waiting && !raised;
+}
+
 /** The active workspace row, or the Workbench button when the sidebar is collapsed (that row is not rendered then). */
 export function projectAnchor(doc: Pick<Document, 'querySelector'> = document): Element | null {
   return doc.querySelector('.ws__row.is-active') ?? doc.querySelector('.chat-workbench-toggle');
 }
 
 const SHIFT_KEY = 'nostroma.nono.shift.v1';
+/** The corner the saved shift belongs to: a drag in one corner says nothing about the other. */
+const SHIFT_CORNER_KEY = 'nostroma.nono.shift.corner.v1';
 const TIPS_KEY = 'nostroma.nono.tips.v1';
+const SAID_KEY = 'nostroma.nono.said.v1';
+const SAID_SITUATIONS = 20;
+
+/** The event the Nono settings dialog sends when it wants the face back at the
+ *  edge of the chat: the shift is a place the face keeps, so the one who clears
+ *  it is the one that can also tell the mounted face to forget it. */
+export const NONO_RESET = 'nostroma:nono:reset';
+export function resetNonoPlace(): void {
+  try { localStorage.removeItem(SHIFT_KEY); localStorage.removeItem(SHIFT_CORNER_KEY); } catch { /* Private mode: nothing was kept. */ }
+  window.dispatchEvent(new Event(NONO_RESET));
+}
+
+/** Put everything Nono learned back to the start: the tips it hid or used, what
+ *  it already said, its place and its silence. Settings asks for this when the
+ *  person wants the assistant they met on the first day. */
+export function resetNono(): void {
+  try {
+    for (const key of [SHIFT_KEY, SHIFT_CORNER_KEY, TIPS_KEY, SAID_KEY, SNOOZED_KEY]) localStorage.removeItem(key);
+  } catch { /* Private mode: nothing was kept. */ }
+  setNonoPrefs({ hidden: false, quiet: false, muted: [], silentUntil: 0, quietFrom: -1, quietTo: -1, corner: 'bottom' });
+  window.dispatchEvent(new Event(NONO_RESET));
+}
 
 /** A reply is long when it takes more than this many screens, whatever its length in characters. */
 export const LONG_SCREENS = 1.5;
@@ -350,16 +1030,34 @@ export function isLongReply(element: Pick<Element, 'scrollHeight'> | null, viewp
 }
 
 /** Which tip was shown last and which ones were already seen; it survives a reload. */
-export type TipState = { last: number; seen: number[] };
+export type TipState = { last: number; seen: number[]; ignored?: Record<string, number>; /* When the tip's own button was used: a used tip rests. */ used?: Record<string, number> };
+
+/** How many times a tip may be shown without its button being used before it stops coming back. */
+export const TIP_TIRED = 3;
+
+/** How long a tip whose button was used stays out of the rotation. */
+export const TIP_REST = 30 * 24 * 60 * 60 * 1000;
+
+/** Whether the tip was used recently: advice that was taken is not advice to repeat. */
+export function tipResting(state: TipState, key: string, now = Date.now()): boolean {
+  const used = state.used?.[key] ?? 0;
+  return used > 0 && now - used < TIP_REST;
+}
 
 export function readTipState(store: Pick<Storage, 'getItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): TipState {
   try {
     const value = JSON.parse(store?.getItem(TIPS_KEY) ?? 'null');
     const seen = Array.isArray(value?.seen) ? value.seen.filter((i: unknown) => Number.isInteger(i)) : [];
     const last = Number.isInteger(value?.last) ? value.last : -1;
-    return { last, seen };
+    const ignored = value?.ignored && typeof value.ignored === 'object'
+      ? Object.fromEntries(Object.entries(value.ignored).filter(([, n]) => Number.isFinite(n) && (n as number) > 0) as [string, number][])
+      : {};
+    const used = value?.used && typeof value.used === 'object'
+      ? Object.fromEntries(Object.entries(value.used).filter(([, n]) => Number.isFinite(n) && (n as number) > 0) as [string, number][])
+      : {};
+    return { last, seen, ignored, used };
   } catch { /* Private mode, or a value someone edited by hand. */ }
-  return { last: -1, seen: [] };
+  return { last: -1, seen: [], ignored: {}, used: {} };
 }
 
 /** Write the tip state, and say nothing when the browser will not keep it. */
@@ -368,15 +1066,42 @@ export function writeTipState(state: TipState, store: Pick<Storage, 'setItem'> |
 }
 
 /**
+ * The offers already made, and the situations already named. Both outlive the
+ * mount: the same advice twice is what turns a companion into noise.
+ */
+export type SaidState = { repo: string | null; checks: string | null; situations: string[] };
+
+export function readSaid(store: Pick<Storage, 'getItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): SaidState {
+  try {
+    const value = JSON.parse(store?.getItem(SAID_KEY) ?? 'null');
+    return {
+      repo: typeof value?.repo === 'string' ? value.repo : null,
+      checks: typeof value?.checks === 'string' ? value.checks : null,
+      situations: Array.isArray(value?.situations)
+        ? value.situations.filter((one: unknown) => typeof one === 'string').slice(-SAID_SITUATIONS)
+        : [],
+    };
+  } catch { /* Private mode, or a value someone edited by hand. */ }
+  return { repo: null, checks: null, situations: [] };
+}
+
+export function writeSaid(state: SaidState, store: Pick<Storage, 'setItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): void {
+  try { store?.setItem(SAID_KEY, JSON.stringify({ ...state, situations: state.situations.slice(-SAID_SITUATIONS) })); } catch { /* Private mode: it still holds in this window. */ }
+}
+
+/**
  * The next tip: one never shown yet, and never the one on screen. Once every tip
  * has been seen the pool is all of them but the last, so it stays a shuffle
  * rather than going back to the same order. `random` is injectable for the test.
  */
-export function nextTipIndex(total: number, state: TipState, random: () => number = Math.random): { index: number; state: TipState } {
+export function nextTipIndex(total: number, state: TipState, random: () => number = Math.random, skip: (i: number) => boolean = () => false): { index: number; state: TipState } {
   const seen = state.seen.filter(i => i >= 0 && i < total);
-  const usable = Array.from({ length: total }, (_, i) => i).filter(i => i !== state.last);
-  const unseen = usable.filter(i => !seen.includes(i));
-  const pool = unseen.length ? unseen : usable;
+  const all = Array.from({ length: total }, (_, i) => i);
+  const usable = all.filter(i => i !== state.last && !skip(i));
+  /* Every tip tired: the rotation comes back rather than going dumb. */
+  const pool0 = usable.length ? usable : all.filter(i => i !== state.last);
+  const unseen = pool0.filter(i => !seen.includes(i));
+  const pool = unseen.length ? unseen : pool0;
   const index = pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] ?? 0;
   const nextSeen = seen.includes(index) ? seen : [...seen, index].slice(-total);
   return { index, state: { last: index, seen: nextSeen } };
@@ -428,9 +1153,27 @@ type Drag = {
   next: { x: number; y: number };
 };
 
-export function Nono({ streaming = false, problem = false, away = false, done = false, modelNotice = null, onCue }: {
+export function Nono({ streaming = false, problem = false, failure = '', away = false, done = false, progress = 0, read = 0, writing = false, check = 0, modelNotice = null, canAsk = true, surface = 'chat', onCue }: {
   streaming?: boolean;
+  /* How far the reply has come, 0 to 1: the thinking ring fills with it, so the
+     face says how much of the answer is already here rather than only that one
+     is arriving. */
+  progress?: number;
+  /* How many files have been read: each new number asks the pair to look down
+     its lines once, and the face ends the turn on its own clock. */
+  read?: number;
+  /* A step is writing a file: the pair narrows and the far eye ticks twice,
+     like a cursor, for as long as the step writes. The chat says it, because
+     the drafts and the running calls live in the store. */
+  writing?: boolean;
+  /* How far the checking arc around the pair has filled: half when a shell
+     step starts to run, full once its result is in. The chat says it, because
+     the calls live in the store. */
+  check?: 0 | 1 | 2;
   problem?: boolean;
+  /* What the engine said when the reply failed: the bubble can hand it to the
+     chat as the ask that explains it. */
+  failure?: string;
   /* The engine's own sentence while a model downloads or loads, or null. It is a
      prop because `useNative` is client-only (a fetch to the host, no server
      snapshot), and the chat already holds that state. */
@@ -440,14 +1183,42 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   done?: boolean;
   /* The reader is above the newest message, which the chat already knows. */
   away?: boolean;
-  /* Runs the one thing the cue asked for: the parent owns the conversation, so it
-     is the one that can ask again, quote or go back to the end. */
-  onCue?: (action: CueAction) => void;
+  /* Whether an answer can still be asked for: while a reply is streaming, an
+     offer would write into a box whose send the chat refuses. */
+  canAsk?: boolean;
+  /* Which screen the face is on. Every screen but the chat says its own tips and
+     nothing about a conversation: a failure in another chat is not news here. */
+  surface?: NonoSurface;
+  /* Runs the one thing the cue asked for, and carries the detail it needs: the
+     words an offer writes into the message box, or the chat a cue points at. The
+     parent owns the conversation, so it is the one that can ask again, go to the
+     step that failed or start the review. */
+  onCue?: (action: CueAction, detail?: string) => void;
 }) {
   const [speech, setSpeech] = useState<Speech | null>(null);
+  /* The bubble that was open before a hide, kept for the Undo that follows. */
+  const lastHidden = useRef<Speech | null>(null);
   const [cue, setCue] = useState<Cue | null>(null);
+  /* A cue the person put off for a while is not the cue any more until the wait
+     is over: it keeps its place in the order, so it comes back as itself rather
+     than as a tip. */
+  const [snoozed, setSnoozed] = useState<Partial<Record<CueId, number>>>(readSnoozed);
+  /* Read by `syncCue` from listeners that outlive the render that set it. */
+  const snoozedNow = useRef(snoozed);
+  useEffect(() => { snoozedNow.current = snoozed; }, [snoozed]);
+  /* Only the chat has a conversation to report on. The other screens keep the
+     face and its tips, and nothing that would send the person to another chat. */
+  const screen = surface !== 'chat';
+  const liveCue = !screen && cue && !heldBack(snoozed[cue.id], Date.now()) ? cue : null;
   const [blink, setBlink] = useState(false);
   const [wink, setWink] = useState(false);
+  /* The read turn the face is drawing: the attribute is on while it lasts, and
+     it comes down by itself, so the next file asks again. */
+  const [readTurn, setReadTurn] = useState(false);
+  /* The search turn and the helper turn, drawn the same way: the attribute is
+     on while the gesture lasts and comes down by itself. */
+  const [scanTurn, setScanTurn] = useState(false);
+  const [helperTurn, setHelperTurn] = useState(false);
   const [near, setNear] = useState(false);
   /* The pointer is on the bubble and the keyboard is on the face or in the bubble:
      while either is true the tip's countdown holds, because the person is reading. */
@@ -458,7 +1229,18 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   /* Nothing has happened for a while: the lids rest and the blink slows until
      the first gesture or the next message. */
   const [asleep, setAsleep] = useState(false);
-  const [shift, setShift] = useState(readShift);
+  /* The screens' face belongs at its own corner. A place kept for the draggable
+     chat face must not push it out over a header control: only travel to the
+     left is taken, which never covers the dock's close button. */
+  const [shift, setShift] = useState(() => {
+    const kept = readShift();
+    return surface === 'chat' ? kept : { ...kept, x: Math.min(0, kept.x) };
+  });
+  /* The place React last committed. A fit reads it rather than a value already
+     queued, so running twice before the first update lands computes the same
+     target both times instead of adding the correction twice. */
+  const shiftCommitted = useRef(shift);
+  useEffect(() => { shiftCommitted.current = shift; }, [shift]);
   const root = useRef<HTMLDivElement>(null);
   /* The idle blink's own wait, reachable from the event blinks: a double blink
      for an event restarts it, so the two rhythms never land on top of each
@@ -466,7 +1248,14 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const restartIdle = useRef<(() => void) | null>(null);
   /* When the face last blinked on its own, so an event's pair can give way to it. */
   const lastIdleAt = useRef(0);
+  /* The read turn's own timer, so a new file restarts what the last one left. */
+  const readClock = useRef<number | null>(null);
+  const scanClock = useRef<number | null>(null);
+  const helperClock = useRef<number | null>(null);
   const face = useRef<HTMLButtonElement>(null);
+  /* The count's own chip, so the edges of a drag can leave it room: it hangs
+     outside the face on the side the face is on. */
+  const badge = useRef<HTMLSpanElement>(null);
   const drag = useRef<Drag | null>(null);
   const dragged = useRef(false);
   const tipState = useRef<TipState>(readTipState());
@@ -481,6 +1270,8 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
   const hold = useRef<number | null>(null);
   const held = useRef<'message' | 'project' | null>(null);
   const holdPoint = useRef<{ x: number; y: number } | null>(null);
+
+  const sideNow = useRef<'left' | 'right' | null>(null);
   const lastPointerAt = useRef(0);
   /* The last time the person was here, in any way: a gesture, a message, an answer. */
   const lastTouch = useRef(Date.now());
@@ -493,15 +1284,63 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
 
   /* Whether the person wants Nono at all, and whether it may move. Both default
      to what the assistant always was: visible, blinking, following the work. */
-  const { hidden, quiet } = useNonoPrefs();
+  const prefs = useNonoPrefs();
+  const { hidden, quiet } = prefs;
+  /* Silent until a time the person chose: the face stays, and nothing is said.
+     The end of that hour is a moment the screen has to reach on its own, so one
+     timer wakes the face at it; a reload is not part of the contract. */
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const at = nextSilenceChange(prefs, Date.now());
+    if (at === null) return;
+    const id = window.setTimeout(() => setNow(Date.now()), Math.max(20, at - Date.now() + 20));
+    return () => window.clearTimeout(id);
+  }, [prefs.silentUntil, prefs.quietFrom, prefs.quietTo, now]);
+  const silent = isNonoSilent(prefs, now);
+  /* A shift saved in the other corner is not this corner's place: a drag at the
+     bottom would put the top face over the transcript. Read on mount and when
+     the corner changes; a shift from before the corner was kept counts as the
+     bottom one, which is where it was saved. */
+  useEffect(() => {
+    let kept: string | null = null;
+    try { kept = localStorage.getItem(SHIFT_CORNER_KEY); } catch { /* Private mode. */ }
+    if ((kept ?? 'bottom') !== prefs.corner) {
+      shiftCommitted.current = { x: 0, y: 0 };
+      setShift({ x: 0, y: 0 });
+      try { localStorage.removeItem(SHIFT_KEY); } catch { /* Private mode. */ }
+    }
+    try { localStorage.setItem(SHIFT_CORNER_KEY, prefs.corner); } catch { /* Private mode. */ }
+  }, [prefs.corner]);
 
   /* The chat and the project are read here rather than passed down: Nono is the
      companion of the whole conversation, not of the composer alone. */
   const lastMessage = useStore((s) => s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)?.id ?? null);
   const workspace = useStore((s) => s.activeWorkspace);
   const seenMessage = useRef(lastMessage);
+  /* The project the chat sits in, as git sees it: the branch and the files that
+     are changed and not committed. A folder that is not a repository, or a host
+     that cannot answer, simply has none. */
+  const [repo, setRepo] = useState<RepoFacts | null>(null);
+  /* The last arrival of a waiting card, so its look is asked for once. */
+  const raisedFor = useRef(false);
+  /* The project's check command, from its package.json: the one thing the
+     project says about how it is checked, so the offer can name it. */
+  const [checks, setChecks] = useState<string | null>(null);
+  /* The offers already said, so clicking again moves on to the pool. State, not
+     a ref: the bulb beside the face has to go out when one is said. Written to
+     the browser, so the same words do not come back on the next reload. */
+  const [said, setSaid] = useState<SaidState>(readSaid);
+  const remember = (patch: Partial<SaidState>) => setSaid((was) => {
+    const next = { ...was, ...patch };
+    writeSaid(next);
+    return next;
+  });
   const seenWorkspace = useRef(workspace);
   const wasStreaming = useRef(streaming);
+  /* The reply in flight, read by the sleep watch a second at a time: a face that
+     is working is awake, whatever the pointer has been doing. */
+  const streamingNow = useRef(streaming);
+  streamingNow.current = streaming;
 
   /* Everything a cue is drawn from, read where it lives: the store for the
      conversation, the queue and the engine, the sandbox bridge for the Workbench
@@ -509,37 +1348,207 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      holds all of it so `syncCue` can be called from listeners that outlive the
      render that set them; the derived flags are rewritten on every render. */
   const activeSession = useStore((s) => s.activeSession);
-  const waiting = useStore((s) => {
-    const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
-    return !!last?.tools?.some((t) => t.state === 'proposed');
-  });
+  const waiting = useStore((s) => waitsHere(
+    s.sessions.find((x) => x.id === s.activeSession)?.messages,
+    s.activeSession ? s.agentAsks[s.activeSession] : undefined,
+  ));
   /* A tool that failed or was refused, read from the message's own tools because
      the reply has no error of its own when only one step went wrong. */
-  const toolFault = useStore((s) => toolWentWrong(s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)));
+  const toolFault = useStore((s) => !!lastFault(s.sessions.find((x) => x.id === s.activeSession)?.messages));
+  /* A question in another chat holds a run up there, and this chat cannot show
+     it: the chat it is in, so the cue can open it. The selectors hand back
+     primitives, because the store compares what it gets with `Object.is`. */
+  const otherId = useStore((s) => waitingElsewhere(s.sessions, s.activeSession, s.agentAsks)?.id ?? null);
+  const otherCount = useStore((s) => waitingElsewhere(s.sessions, s.activeSession, s.agentAsks)?.count ?? 0);
+  const otherTitle = useStore((s) => (otherId ? s.sessions.find((x) => x.id === otherId)?.title ?? '' : ''));
+  const otherWaiting: Elsewhere | null = otherId ? { id: otherId, title: otherTitle, count: otherCount } : null;
+  /* The question a helper left here, when the bubble can answer it without the card. */
+  const firstAsk = useStore((s) => (s.activeSession ? s.agentAsks[s.activeSession]?.[0] : undefined));
+  const checkFault = useStore((s) => checkFailed(s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)));
+  /* A search that ran, and the helpers at work: the face sweeps once for the
+     first and nods twice for the second, each on its own rise. */
+  const searches = useStore((s) => searchSteps(s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1)));
+  const helpers = useStore((s) => runningAgents(s.sessions.find((x) => x.id === s.activeSession)?.agents ?? []));
   const queued = useQueue(activeSession).length > 0;
   const sandbox = useSandboxAlert();
+  /* The run belongs to the folder it started in: a red left in another project is
+     not news here, and its output is in that project's terminal. A run
+     published without a folder — an older page, the development stage — is
+     taken as this one's, which is how it read before folders were kept. */
+  const lastRun = useCheckRun();
+  const activePath = useStore((s) => s.workspaces?.find((w) => w.id === s.activeWorkspace)?.path ?? null);
+  const checkRun = lastRun && (!lastRun.root || !activePath || sameFolder(lastRun.root, activePath)) ? lastRun : null;
+  /* The files the answer left behind, counted once it is no longer being
+     written: halfway through the count only grows, and a cue about it would be
+     a number that changes under the person's eyes. */
+  const changedFiles = useStore((s) => {
+    const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
+    return last?.streaming ? 0 : last?.deliverables?.length ?? 0;
+  });
+  /* The window almost full, said by the last reply's own numbers: the same
+     measure the context chip shows, so the tip agrees with what is on screen. */
+  const tight = useStore((s) => {
+    const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
+    return !!(last?.contextUsed && last?.contextMax && last.contextUsed / last.contextMax >= 0.75);
+  });
+  /* The same numbers, read at the edge: a window this full has to be summarised
+     now, not after the next answer. */
+  const full = useStore((s) => {
+    const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
+    return !!(last?.contextUsed && last?.contextMax && last.contextUsed / last.contextMax >= 0.9);
+  });
+  /* How many messages the chat holds: a long one is worth starting again, and
+     the face is the only place that says so when nothing is wrong. */
+  const messageCount = useStore((s) => s.sessions.find((x) => x.id === s.activeSession)?.messages.length ?? 0);
+
+  /* The last answer's own clock, and the files it changed: together they say
+     whether a green is older than the code it was meant to cover. */
+  const lastReplyAt = useStore((s) => {
+    const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
+    return last?.role === 'assistant' ? last.at : '';
+  });
+  const lastReplyFiles = useStore((s) => {
+    const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
+    return last?.role === 'assistant' && !last.streaming ? last.deliverables?.length ?? 0 : 0;
+  });
 
   const signals = useRef<CueSignals>({
-    problem: false, waiting: false, tool: false, model: false, console: false,
-    away: false, long: false, finished: false, queued: false, copied: false,
+    problem: false, waiting: false, other: false, checks: false, tool: false, model: false, console: false,
+    away: false, long: false, finished: false, changes: 0, queued: false, copied: false,
   });
   signals.current = {
     ...signals.current,
-    problem, waiting, tool: toolFault, model: !!modelNotice, console: !!sandbox, away, finished: done, queued,
+    problem, waiting, other: !!otherWaiting, checks: !!checkRun && !checkRun.acknowledged, rerun: !!checkRun && !streaming && checksRanBefore(checkRun, lastReplyAt, lastReplyFiles), rerunCommand: checkRun?.command, tool: toolFault, model: !!modelNotice, console: !!sandbox, away, finished: done, changes: changedFiles, queued,
   };
-  const syncCue = () => setCue(cueFor(signals.current));
+  /* The first cue that is not put off: snoozing the one on screen must hand
+     the turn to the next one, not leave the face with nothing to say. */
+  const firstCue = (putOff: Partial<Record<CueId, number>>) =>
+    liveCues(signals.current).find((one) => !heldBack(putOff[one.id], Date.now())) ?? null;
+  const syncCue = () => setCue(firstCue(snoozedNow.current));
   const lastAnswer = useStore((s) => {
     const last = s.sessions.find((x) => x.id === s.activeSession)?.messages.at(-1);
     return last?.role === 'assistant' ? last.content.length : 0;
   });
 
   /* Still means three things say so: the person's own quiet switch, the system's
-     reduced motion, and the app's Motion setting. */
+     reduced motion, and the app's Motion setting. Full is the person's own
+     answer for the app, and it wins over the system's — the same words
+     src/lib/responsive.ts gives the scroll — so only Reduced silences it, and
+     the journeys the stylesheet draws follow the same rule (nono.css, app.css). */
   const still = () =>
-    quiet || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'reduced';
+    quiet ||
+    document.documentElement.dataset.motion === 'reduced' ||
+    (document.documentElement.dataset.motion !== 'full' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   const later = (fn: () => void, ms: number) =>
     scheduleLater(() => live.current, timers.current, fn, ms);
+
+  /* The project's facts, read when the chat opens and again when the face is
+     asked: a tip about the branch is only worth saying while it is still true.
+     The read is quiet, because nobody asked for it: a folder with no repository
+     is not a failure to announce. */
+  /* The checks the project can offer, read from the manifests it has at its
+     root. The listing says which ones exist, so a folder is never probed with a
+     request per manifest; the answer is kept per folder, because a check command
+     does not change between two clicks on the face. */
+  const checkFor = useRef<{ folder: string; command: string | null } | null>(null);
+  const readChecks = (folder: string) => {
+    if (checkFor.current?.folder === folder) { setChecks(checkFor.current.command); return; }
+    void workspaceEntries(folder).then((entries) => {
+      if (!live.current || getState().activeWorkspace !== folder) return;
+      const present = (name: string) => entries.some((entry) => entry.path === name);
+      /* Read in the order the command is chosen from, Deno last: the same
+         preference `checkCommand` applies, so the first name is the one that
+         speaks when a folder carries more than one manifest. */
+      const names = ['package.json', 'pyproject.toml', 'Cargo.toml', 'Makefile', 'makefile', 'justfile', 'deno.json', 'deno.jsonc'].filter(present);
+      if (!names.length) { checkFor.current = { folder, command: null }; setChecks(null); return; }
+      /* A lockfile is never read as text: its name alone picks the manager the
+         npm script runs through, so the tools the script names resolve. */
+      const lockfiles = ['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb'].filter(present);
+      void Promise.all(names.map((name) => workspaceText(folder, name).then((text) => [name, text] as const)))
+        .then((pairs) => {
+          if (!live.current || getState().activeWorkspace !== folder) return;
+          const read = (name: string) => pairs.find(([one]) => one === name)?.[1] ?? null;
+          const command = checkCommand({
+            packageJson: read('package.json'),
+            deno: read('deno.json') ?? read('deno.jsonc'),
+            pyproject: read('pyproject.toml'),
+            cargo: read('Cargo.toml'),
+            makefile: read('Makefile') ?? read('makefile'),
+            justfile: read('justfile'),
+          }, packageManager(lockfiles));
+          checkFor.current = { folder, command };
+          setChecks(command);
+        });
+    });
+  };
+
+  const readRepo = useCallback(() => {
+    const folder = workspace;
+    if (!folder) { setRepo(null); setChecks(null); return; }
+    void workspaceGit(folder, true).then((info) => {
+      /* The answer belongs to the folder that asked: a switch reads again, and
+         the old answer arriving late must not bring its branch back. */
+      if (!live.current || getState().activeWorkspace !== folder) return;
+      setRepo(info?.repo ? { branch: info.branch, changed: info.changed ?? 0, files: info.files ?? [] } : null);
+      /* Only a repository has a manifest worth asking for, and a plain folder
+         would answer that probe with a 404 in the console for nothing. */
+      if (!info?.repo) { setChecks(null); return; }
+      readChecks(folder);
+    }, () => { /* No host to answer: the conversation still has the floor. */ });
+  }, [workspace]);
+  useEffect(() => { readRepo(); }, [readRepo]);
+
+  /* The person comes back to the window: if an answer finished while the page
+     was hidden, one line says what it left. Only when nothing more urgent is
+     already asking for them, and only once per answer. */
+  const hiddenSince = useRef(0);
+  const saidDigest = useRef<string | null>(null);
+  /* The waiting chat, as the window's own listener sees it: a ref, because that
+     listener outlives the render that set it. */
+  const otherNow = useRef<Elsewhere | null>(null);
+  otherNow.current = otherWaiting;
+  /* The bubble that was open when the person left: a digest never talks over it. */
+  const shownNow = useRef<Speech | null>(null);
+  shownNow.current = speech;
+  useEffect(() => {
+    const onVisibility = () => {
+      /* A screen beside the chat does not report on the chat: its tips are
+         about what is in front of the person. */
+      if (screen) return;
+      if (document.visibilityState === 'hidden') { hiddenSince.current = Date.now(); return; }
+      const since = hiddenSince.current;
+      hiddenSince.current = 0;
+      if (!since) return;
+      const state = getState();
+      const last = state.sessions.find((x) => x.id === state.activeSession)?.messages.at(-1);
+      /* What the chat on screen left, and what the others finished: coming back
+         to one chat is the usual case, and the rest would stay invisible. */
+      const line = digestLine(digestOf(last));
+      const fresh = !!last && Date.parse(last.at) >= since;
+      const away = finishedElsewhere(state.sessions, state.activeSession, since);
+      const text = [fresh ? line : null, elsewhereDigestLine(away)].filter(Boolean).join(' ');
+      const key = `${fresh ? last?.id ?? '' : ''}:${away}`;
+      if (!text || key === saidDigest.current) return;
+      saidDigest.current = key;
+      /* A failed reply, a card to answer or a question in another chat outranks
+         the summary as the subject, so the line is added to it rather than
+         replacing it: those are things only the person can settle, and the
+         summary is the only place what finished meantime is said. A failure's
+         bubble is already open — the failure opened it — and it is extended.
+         A tip that is already open keeps the turn: it was asked for. */
+      const current = cueFor(signals.current);
+      if (current && (current.id === 'problem' || current.id === 'waiting' || current.id === 'other' || current.id === 'checks')) {
+        const base = current.id === 'other' ? elsewhereLine(otherNow.current) : cueText(current.id, current.count);
+        setSpeech({ kind: 'cue', cueId: current.id, text: `${base} ${text}`, action: current.action, detail: current.id === 'other' ? otherNow.current?.id : undefined, error: current.id === 'checks' ? checkErrorPrompt() ?? undefined : undefined });
+        return;
+      }
+      if (shownNow.current) return;
+      setSpeech({ kind: 'tip', text });
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
 
   /* The person is here again: the lids come up and the idle wait starts over from
      now, so a pause drawn while asleep does not keep it dozing. */
@@ -551,12 +1560,19 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     restartIdle.current?.();
   };
 
-  /* The eyes move by writing two lengths; the stylesheet does the travelling. */
-  const setLook = (x: number, y: number) => {
+  /* The eyes move by writing two lengths; the stylesheet does the travelling.
+     The corner reads a third pair: the direction the look is going, at one
+     length in every direction. The travel is longer downwards, so on its own a
+     45deg pointer would round the top of the eye twice as much as the side. */
+  const setLook = (x: number, y: number, dirX = x, dirY = y) => {
     const el = root.current;
     if (!el) return;
     el.style.setProperty('--nono-look-x', `${x.toFixed(2)}px`);
     el.style.setProperty('--nono-look-y', `${y.toFixed(2)}px`);
+    const reach = Math.hypot(dirX, dirY);
+    const unit = reach ? 6.4 / reach : 0;
+    el.style.setProperty('--nono-point-x', `${(dirX * unit).toFixed(2)}px`);
+    el.style.setProperty('--nono-point-y', `${(dirY * unit).toFixed(2)}px`);
   };
 
   /* A new message and a project change share one expression: the latest event extends it instead of an older timer ending it early. */
@@ -606,6 +1622,102 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     setWink(true);
     later(() => setWink(false), 300);
   }
+
+  /* A file was read: the pair looks down its lines once. The turn is the face's
+     own clock, one breath (the length --ns-t-choreo draws), so the chat only
+     says a file was read — the next number asks again by itself. */
+  useEffect(() => {
+    if (!read || !live.current) return;
+    setReadTurn(true);
+    if (readClock.current) window.clearTimeout(readClock.current);
+    readClock.current = later(() => {
+      readClock.current = null;
+      if (live.current) setReadTurn(false);
+    }, READ_TURN);
+    return () => {
+      if (readClock.current) { window.clearTimeout(readClock.current); readClock.current = null; }
+    };
+  }, [read]);
+
+  /* A search ran, and helpers started: each is one gesture, not a state. The
+     count that rises asks for it; a chat that loads with old searches or helpers
+     already there does not, because the first value only sets the mark. */
+  const searchesMark = useRef(searches);
+  const searchesSession = useRef(activeSession);
+  useEffect(() => {
+    const rose = searches > searchesMark.current;
+    const switched = activeSession !== searchesSession.current;
+    searchesMark.current = searches;
+    searchesSession.current = activeSession;
+    if (!live.current) {
+      if (scanClock.current) { window.clearTimeout(scanClock.current); scanClock.current = null; }
+      return;
+    }
+    /* The count went down, or the chat changed, inside the turn: the sweep this
+       face started belongs to the old rise, so it is taken back rather than left
+       running with no timer to end it. */
+    if (!rose || switched) {
+      if (scanClock.current) { window.clearTimeout(scanClock.current); scanClock.current = null; }
+      setScanTurn(false);
+      return;
+    }
+    setScanTurn(true);
+    if (scanClock.current) window.clearTimeout(scanClock.current);
+    scanClock.current = later(() => {
+      scanClock.current = null;
+      if (live.current) setScanTurn(false);
+    }, READ_TURN);
+    return () => {
+      if (scanClock.current) { window.clearTimeout(scanClock.current); scanClock.current = null; }
+    };
+  }, [searches, activeSession]);
+  const helpersMark = useRef(helpers);
+  const helpersSession = useRef(activeSession);
+  useEffect(() => {
+    const rose = helpers > helpersMark.current;
+    const switched = activeSession !== helpersSession.current;
+    helpersMark.current = helpers;
+    helpersSession.current = activeSession;
+    if (!live.current) {
+      if (helperClock.current) { window.clearTimeout(helperClock.current); helperClock.current = null; }
+      return;
+    }
+    /* A helper that finished, or another chat, is not the rise this nod answers. */
+    if (!rose || switched) {
+      if (helperClock.current) { window.clearTimeout(helperClock.current); helperClock.current = null; }
+      setHelperTurn(false);
+      return;
+    }
+    setHelperTurn(true);
+    if (helperClock.current) window.clearTimeout(helperClock.current);
+    helperClock.current = later(() => {
+      helperClock.current = null;
+      if (live.current) setHelperTurn(false);
+    }, READ_TURN);
+    return () => {
+      if (helperClock.current) { window.clearTimeout(helperClock.current); helperClock.current = null; }
+    };
+  }, [helpers, activeSession]);
+
+  /* Settings → Nono settings can put the face back. The dialog clears the saved
+     place and sends this event; the face returns to its own corner without a
+     reload, and the next fit or drag starts from there. The side is read from
+     where the face lands, so it waits for the new place the way fitToChat does. */
+  useEffect(() => {
+    const back = () => {
+      shiftCommitted.current = { x: 0, y: 0 };
+      setShift({ x: 0, y: 0 });
+      /* The reset in Settings also forgets what was learned and said: the face
+         starts over without a reload. */
+      tipState.current = readTipState();
+      setSaid(readSaid());
+      setSpeech(null);
+      setSnoozed(readSnoozed());
+      later(() => readSide(), 0);
+    };
+    window.addEventListener(NONO_RESET, back);
+    return () => window.removeEventListener(NONO_RESET, back);
+  }, []);
 
   useEffect(() => {
     live.current = true;
@@ -671,7 +1783,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     for (const name of gestures) window.addEventListener(name, here, { passive: true });
     const watch = () => {
       if (stopped || !live.current) return;
-      const sleep = sleepsAt(lastTouch.current, Date.now());
+      const sleep = !streamingNow.current && sleepsAt(lastTouch.current, Date.now());
       if (sleep !== asleepNow.current) {
         asleepNow.current = sleep;
         setAsleep(sleep);
@@ -717,7 +1829,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     };
   }, []);
 
-  useEffect(() => { syncCue(); }, [problem, away, waiting, toolFault, done, modelNotice, queued, sandbox?.errors]);
+  useEffect(() => { syncCue(); }, [problem, away, waiting, toolFault, done, modelNotice, queued, sandbox?.errors, checkRun?.at, checkRun?.acknowledged, lastReplyAt, lastReplyFiles]);
 
   /* A long answer only matters while it is the last thing said, and "long" is
      measured on the page: more than a screen and a half, whatever it holds. */
@@ -733,8 +1845,9 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      stays until the person closes it; only tips close themselves. */
   useEffect(() => {
     if (!problem || !live.current) return;
-    setSpeech({ kind: 'cue', cueId: 'problem', text: tr(CUE_TEXT.problem), action: 'retry' });
-  }, [problem]);
+    /* Silence does not hide a failure: it is the one thing that needs a person. */
+    setSpeech(cueSpeechOf({ id: 'problem', action: 'retry' }));
+  }, [problem, failure]);
 
   /* Nothing is asking for the eyes, so they wander: up, down or to a side, a
      glance now and then, coming back to the middle in between, rather than a
@@ -780,18 +1893,38 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      target (a new message, the project), then the pointer. A hold expires on its
      own and gives the eyes back to wherever the pointer is. */
   useEffect(() => {
-    const aim = (x: number, y: number) => {
+    /* Where the face sits is read once here, on mount, and again when a drag
+       ends: a look from the pointer says nothing about the side, so it does not
+       query the chat on every move. */
+    readSide();
+    /* The conversation and the work are leaned at the old way, the eye on their
+       side rising. The pointer asks for a tip of its own: towards the corner it
+       is in, so its near eye goes down when it is below and up when it is above
+       instead of always rising, and the lean reads with the travel. */
+    const aim = (x: number, y: number, source: 'target' | 'pointer' = 'target') => {
       const el = face.current;
       if (!el || quiet) return;
       const box = el.getBoundingClientRect();
-      const look = gaze(x - (box.left + box.width / 2), y - (box.top + box.height / 2));
+      const centerX = box.left + box.width / 2;
+      const look = gaze(x - centerX, y - (box.top + box.height / 2));
       /* The eye is its own pupil: it travels inside the place it holds, and the
          pair leans a little towards what it is looking at. Typing leans further. */
       const weight = typing.current ? 1 : 0.82;
       const shift = eyeShift(look.x, look.y, weight);
       aimToken.current += 1;
-      setLook(shift.x, shift.y);
-      root.current?.style.setProperty('--nono-tilt', `${((look.x / 3) * 16 * weight).toFixed(2)}deg`);
+      /* The lean is written twice, the same amount: `--nono-tilt` keeps its
+         sign, for the moods that lean with the look, and `--nono-lean` is the
+         amount alone, because the curious expression leans with the side the
+         narrowed eye already follows (see nono.css). The travel is written
+         turned back by the lean, because the lean is painted on the pair the
+         eye sits in: without it the gaze misses the pointer by the lean's own
+         angle. */
+      const tilt = source === 'pointer' ? pointerLean(look.x, look.y, weight) : leanTilt(look.x, weight);
+      const aimed = aimedLook(shift, tilt);
+      const dir = aimedLook({ x: x - centerX, y: y - (box.top + box.height / 2) }, tilt);
+      setLook(aimed.x, aimed.y, dir.x, dir.y);
+      root.current?.style.setProperty('--nono-tilt', `${tilt}deg`);
+      root.current?.style.setProperty('--nono-lean', `${Math.abs(tilt)}deg`);
       root.current?.style.setProperty('--nono-rise', `${((look.y / 5) * 2.2 * weight).toFixed(2)}px`);
     };
     const atChat = () => {
@@ -809,7 +1942,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
       });
       if (focus === 'typing') atChat();
       else if ((focus === 'message' || focus === 'project') && holdPoint.current) aim(holdPoint.current.x, holdPoint.current.y);
-      else if (focus === 'pointer' && pointer.current) aim(pointer.current.x, pointer.current.y);
+      else if (focus === 'pointer' && pointer.current) aim(pointer.current.x, pointer.current.y, 'pointer');
     };
     aimAt.current = aim;
     lookAt.current = (element, ms = 1100, kind = 'message') => {
@@ -830,7 +1963,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     const onPointer = (event: PointerEvent) => {
       pointer.current = { x: event.clientX, y: event.clientY };
       lastPointerAt.current = Date.now();
-      if (gazePriority({ typing: typing.current, message: held.current === 'message', project: held.current === 'project', pointer: true }) === 'pointer') aim(event.clientX, event.clientY);
+      if (gazePriority({ typing: typing.current, message: held.current === 'message', project: held.current === 'project', pointer: true }) === 'pointer') aim(event.clientX, event.clientY, 'pointer');
     };
     const onFocusIn = (event: FocusEvent) => {
       if (!(event.target instanceof Element) || !event.target.closest('.composer')) return;
@@ -864,6 +1997,24 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     };
   }, [quiet]);
 
+  /* The chat's width changes without the window: the artifact panel takes a
+     column beside it, and the face's corner moves with the column. The saved
+     place is fitted back between the new edges and the side is read again, so
+     the pose still agrees with the chat it now sits in. */
+  useEffect(() => {
+    const column = root.current?.closest('.chatcol');
+    if (!column) return;
+    const refit = () => { fitToChat(); readSide(); };
+    refit();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(refit);
+    observer?.observe(column);
+    window.addEventListener('resize', refit);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', refit);
+    };
+  }, []);
+
   /* A message lands: look at it. The conversation is the thing being discussed,
      so the eyes go there before they go back to the pointer. */
   useEffect(() => {
@@ -895,22 +2046,212 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     else blinkTwice();
   }, [streaming]);
 
+  /* An approval card appears: the pair lifts its look to it once, for a breath,
+     and then the waiting pose holds. The card is the reason for the look, so the
+     eyes point at it rather than at the pointer, and a dock that stays open is
+     the state, not a second gesture. */
+  useEffect(() => {
+    const raise = raisesForCard(waiting, raisedFor.current);
+    raisedFor.current = waiting;
+    if (!raise || !live.current) return;
+    wake();
+    lookAt.current(document.querySelector('.approvaldock'), WAITING_LOOK, 'message');
+  }, [waiting]);
+
   /* The sentence a cue says: the engine's own words for a model, the catalogue's
      for the rest, so the bubble can hold on to it once it is open. */
-  const cueText = (id: CueId) => tr(id === 'model' ? modelNotice || 'A model is downloading' : CUE_TEXT[id]);
+  const cueText = (id: Exclude<CueId, 'other'>, count?: number) => {
+    /* The code the run left is the news, not that it ended. */
+    if (id === 'checks') return checkRun && !checkRun.ok
+      ? tr('The checks failed (exit {0}).', [checkRun.exitCode ?? '?'])
+      : tr('The checks passed.');
+    return tr(id === 'model' ? modelNotice || 'A model is downloading' : CUE_TEXT[id], id === 'changes' ? [count ?? 0] : undefined);
+  };
+
+  /* What to say about an answer waiting out of sight: one chat is named, several
+     are counted, and the button opens the one waiting longest. */
+  const elsewhereLine = (wait: Elsewhere | null) =>
+    wait && wait.count > 1
+      ? tr('{0} chats are waiting for your answer', [wait.count])
+      : tr('Another chat is waiting for your answer: {0}', [wait?.title ?? '']);
+
+  /* What a failed run printed, as the request the chat can start from. Only a
+     failure has a tail; a pass has nothing to look into. */
+  const checkErrorPrompt = () =>
+    checkRun && !checkRun.ok && checkRun.tail
+      ? tr('The checks failed with exit {0}. This is the end of what they printed:\n\n{1}\n\nFind the cause and fix it.', [checkRun.exitCode ?? '?', checkRun.tail])
+      : null;
+
+  /* Everything a cue has to say, with its why and the detail its button needs:
+     the click and the failure that opens by itself say the same thing. */
+  const cueSpeechOf = (which: Cue): Speech => {
+    const base = which.id === 'other' ? elsewhereLine(otherWaiting) : cueText(which.id, which.count);
+    return {
+      kind: 'cue',
+      cueId: which.id,
+      /* A failed reply is worth more than its own line: the chat blocked out of
+         sight is added beside it, since nothing else will say it. */
+      text: which.id === 'problem' && otherWaiting ? `${base} ${elsewhereLine(otherWaiting)}` : base,
+      action: which.action,
+      detail: which.id === 'other' ? otherWaiting?.id ?? undefined : which.id === 'rerun' ? which.detail : undefined,
+      ask: which.id === 'waiting' ? answerable(firstAsk) ?? undefined : undefined,
+      error: which.id === 'checks' ? checkErrorPrompt() ?? undefined : undefined,
+      failure: which.id === 'problem' && failure ? failure : undefined,
+      why: which.id === 'problem'
+        ? tr('The last reply failed.')
+        : which.id === 'waiting'
+          ? tr('It is waiting above the composer.')
+          : undefined,
+    };
+  };
+
+  /* The cues on offer right now, in the order one is said, with the ones put off
+     left out. The first is the cue the face carries; the rest are counted. */
+  const cueList = () => liveCues(signals.current).filter((one) => !heldBack(snoozed[one.id], Date.now()));
+
+  /* Put a cue off for a while: it comes back as itself, with the same button. */
+  function snoozeFor(id: CueId) {
+    const next = { ...snoozed, [id]: Date.now() + SNOOZE_MS };
+    setSnoozed(next);
+    /* The wait outlives the page: a reload must not bring back what was put off. */
+    writeSnoozed(next);
+    setCue(firstCue(next));
+    later(() => {
+      setSnoozed((was) => {
+        const back = { ...was };
+        writeSnoozed(back);
+        return back;
+      });
+      /* The wait is over: a cue that was put off can have the turn again. */
+      syncCue();
+    }, SNOOZE_MS + 50);
+  }
 
   /* A cue about the conversation when there is one, a general tip otherwise. */
   function speak() {
-    if (!live.current) return;
+    /* Silence holds every word but a failure and a question to answer: those two
+       are the reason silence can be safe, so they still break it. */
+    const urgent = !!liveCue && (liveCue.id === 'problem' || liveCue.id === 'waiting');
+    if (!live.current || (silent && !urgent)) return;
     left.current = TIP_LIFETIME;
-    if (cue) setSpeech({ kind: 'cue', cueId: cue.id, text: cueText(cue.id), action: cue.action });
-    else {
-      const step = nextTipIndex(tips().length, tipState.current);
-      tipState.current = step.state;
-      writeTipState(step.state);
-      setSpeech({ kind: 'tip', index: step.index });
+    /* One rotation for the chat and the other screens: the pool changes, the
+       way a tip is chosen, counted and put away does not. */
+    const sayTip = (pool: Tip[]) => {
+      const open = pool.filter((one) => !isTipMuted(prefs, one.key));
+      const usable = open.length ? open : pool;
+      const ignored = tipState.current.ignored ?? {};
+      const step = nextTipIndex(usable.length, tipState.current, Math.random, (i) => (ignored[usable[i].key] ?? 0) >= TIP_TIRED || tipResting(tipState.current, usable[i].key));
+      const next = usable[step.index];
+      tipState.current = { ...step.state, ignored: { ...ignored, [next.key]: (ignored[next.key] ?? 0) + 1 } };
+      writeTipState(tipState.current);
+      setSpeech({ kind: 'tip', key: next.key, text: next.text, action: next.action, detail: next.detail, why: next.why });
+    };
+    if (liveCue) {
+      setSpeech(cueSpeechOf(liveCue));
+    } else if (screen) {
+      /* The other screens rotate their own advice: the chat's tips would point
+         at a composer that is not here. */
+      sayTip(surfaceTips(surface));
+    } else {
+      /* What just happened comes first — a failed step, a window almost full —
+         once, so the same situation does not repeat itself on every click. */
+      const situational = situationalTip({ tight, full, messages: messageCount, busy: streaming });
+      if (situational && !isTipMuted(prefs, situational.key) && !said.situations.includes(situational.key)) {
+        remember({ situations: [...said.situations, situational.key].slice(-SAID_SITUATIONS) });
+        setSpeech({ kind: 'tip', key: situational.key, text: situational.text, action: situational.action, detail: situational.detail, why: situational.why });
+      } else if (offer) {
+        /* The project itself: the branch and the work that is not committed, or
+           the command that checks it. The offer writes the request, so the next
+           step starts from what is really there. */
+        remember(offer.kind === 'repo' ? { repo: offer.text } : { checks: offer.text });
+        setSpeech({ kind: 'tip', key: offer.kind, text: offer.text, action: offer.action, detail: offer.detail });
+      } else {
+        /* A tip the person put away, or ignored three times, is not said again:
+           the rotation reads what is left, and comes back only if nothing is. */
+        sayTip(tips());
+      }
     }
+    readRepo();
     winkOnce();
+  }
+
+  /* The transcript inside Nono's own column. A page can hold more than one
+     chat screen, so the face follows the column it sits in rather than the
+     first `.chat` in the document. */
+  function chatOf() {
+    return root.current?.closest('.chatcol')?.querySelector<HTMLElement>('.chat') ?? null;
+  }
+
+  /* Which side of the conversation Nono is on, from the chat's centre and its
+     own. The attribute is written only when the side changes, so a look that
+     repeats the same side writes nothing. */
+  function readSide() {
+    const el = face.current;
+    const pane = chatOf();
+    if (!el || !pane || !root.current) return;
+    const box = el.getBoundingClientRect();
+    const chat = pane.getBoundingClientRect();
+    const side = sideOf(chat.left + chat.width / 2 - (box.left + box.width / 2));
+    if (side === sideNow.current) return;
+    sideNow.current = side;
+    root.current.dataset.side = side;
+  }
+
+  /**
+   * Where the face may sit between the chat's edges, leaving the count's chip
+   * its room on the side the face is on.
+   *
+   * The chip hangs outside the face (`inset-inline-*: calc(100% + 1px)` in
+   * nono.css), so an edge that stopped at the face's own border left the badge
+   * past the window: at 320 px the `9+` chip read −19 px. The room is reserved
+   * on the side the face is heading to, and nothing when no chat waits, since
+   * the chip is what takes it.
+   */
+  function edges(left: number, width: number, chat: DOMRect | null): { min: number; max: number } {
+    const base = chat
+      ? { min: chat.left + 4, max: chat.right - width - 4 }
+      : { min: 8, max: window.innerWidth - width - 8 };
+    const chip = badge.current?.getBoundingClientRect().width ?? 0;
+    if (!chip) return base;
+    const room = chip + 1;
+    const middle = (chat ? chat.left + chat.width / 2 : window.innerWidth / 2) - (left + width / 2);
+    return sideOf(middle) === 'left'
+      ? { min: base.min + room, max: base.max }
+      : { min: base.min, max: base.max - room };
+  }
+
+  /* The saved shift is relative to the face's corner, so a chat that has got
+     narrower since it was written — a window resize, the artifact panel taking
+     its column — can leave the face outside it. This pulls it back between the
+     chat's edges with the same clamp a drag uses, keeps that as the place it
+     will return to, and asks for the side once the new place is on screen. */
+  function fitToChat() {
+    const el = face.current;
+    const pane = chatOf();
+    if (!el || !pane) return;
+    const box = el.getBoundingClientRect();
+    const chat = pane.getBoundingClientRect();
+    if (!chat.width) return;
+    /* The correction is painted, but the shift is written in the page's own
+       units: a scaled page paints the face at scale × shift, so the delta is
+       turned back before it is added. The base is the place React last
+       committed, so a second fit in the same turn lands on the same place
+       instead of adding the correction twice. */
+    const scale = el.offsetWidth ? box.width / el.offsetWidth : 1;
+    const current = shiftCommitted.current;
+    /* Two passes: the side, and so the edge that loses the chip's room, depends
+       on where the face lands. */
+    const first = edges(box.left, box.width, chat);
+    const settled = edges(Math.min(Math.max(first.min, box.left), first.max), box.width, chat);
+    const left = Math.min(Math.max(settled.min, box.left), settled.max);
+    const delta = left - box.left;
+    if (Math.abs(delta) < 0.5) return;
+    const next = { x: current.x + delta / scale, y: current.y };
+    setShift(next);
+    try { localStorage.setItem(SHIFT_KEY, JSON.stringify(next)); localStorage.setItem(SHIFT_CORNER_KEY, prefs.corner); } catch { /* Private mode: it is still fitted, it just is not remembered. */ }
+    /* Where the face ends up decides the side, and React puts it there after
+       this turn: the read waits for the committed place, not this one. */
+    later(() => readSide(), 0);
   }
 
   function startDrag(event: React.PointerEvent<HTMLButtonElement>) {
@@ -934,7 +2275,16 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     if (!current.moved && Math.hypot(dx, dy) < 4) return;
     current.moved = true;
     const width = el.offsetWidth, height = el.offsetHeight;
-    const left = Math.min(Math.max(8, current.left + dx), window.innerWidth - width - 8);
+    /* Sideways the face stays between the conversation's own edges: it belongs
+       to the chat, so a drag never leaves it out over the sidebar or the page.
+       Up and down it keeps the window's margin, as it always did. */
+    const chat = chatOf()?.getBoundingClientRect() ?? null;
+    /* Once for the edge it is heading to, once for the side it then sits on: the
+       chip's room is taken from the side that ends up holding it. */
+    const wanted = current.left + dx;
+    const first = edges(wanted, width, chat);
+    const settled = edges(Math.min(Math.max(first.min, wanted), first.max), width, chat);
+    const left = Math.min(Math.max(settled.min, wanted), settled.max);
     const top = Math.min(Math.max(8, current.top + dy), window.innerHeight - height - 8);
     current.next = { x: current.shiftX + left - current.left, y: current.shiftY + top - current.top };
     setShift(current.next);
@@ -945,25 +2295,66 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     if (!current || current.id !== event.pointerId) return;
     drag.current = null;
     face.current?.releasePointerCapture?.(event.pointerId);
+    /* The drag moved the face: the side it now sits on is read again. */
+    readSide();
     if (!current.moved) return;
     dragged.current = true;
     blinkTwice();
-    try { localStorage.setItem(SHIFT_KEY, JSON.stringify(current.next)); } catch { /* Private mode: it still moves, it just is not remembered. */ }
+    try { localStorage.setItem(SHIFT_KEY, JSON.stringify(current.next)); localStorage.setItem(SHIFT_CORNER_KEY, prefs.corner); } catch { /* Private mode: it still moves, it just is not remembered. */ }
   }
 
   const list = tips();
+
+  /* Before the keys were fixed, a hidden tip was saved as the sentence the
+     language showed. Those words are turned back into the key, so the same
+     advice stays hidden in every language and not only in that one. */
+  useEffect(() => {
+    const keys = [...list.map((one) => one.key), 'repo', 'checks'];
+    const fixed = prefs.muted.map((value) => keys.includes(value) ? value : keys.find((key) => tr(key) === value) ?? value);
+    if (fixed.some((value, i) => value !== prefs.muted[i])) setNonoPrefs({ muted: [...new Set(fixed)] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* Alt+N is the face's own key: it opens the next thing to say, and closes what
+     is open. The face is a button, but the person should not have to find it. */
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key.toLowerCase() !== 'n') return;
+      event.preventDefault();
+      if (speech) { setSpeech(null); return; }
+      speak();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [speech, silent, liveCue?.id]);
+
   const shown = speech;
   const open = shown !== null;
+  /* The cues queued behind the one on screen: the bubble says how many, and the
+     Next button walks them without closing and asking the face again. */
+  const waitingCues = cueList();
+  const cueMore = Math.max(0, waitingCues.length - 1);
+  const nextCue = () => {
+    if (!waitingCues.length) return;
+    const at = shown?.kind === 'cue' ? waitingCues.findIndex((one) => one.id === shown.cueId) : -1;
+    const next = waitingCues[(at + 1) % waitingCues.length];
+    setSpeech(cueSpeechOf(next));
+  };
+  const liveIds = waitingCues.map((one) => one.id);
 
   /* The reason the bubble was opened for. When it ends — the reply is retried
-     and succeeds, the download finishes, the sandbox error is dismissed — or
-     when another cue takes its turn, the bubble closes: a tip says itself and
-     goes on its own clock, but a cue is about a state, and a stale one is a lie.
-     This is the only thing that closes a cue; there is no lifetime for it. */
+     and succeeds, the download finishes, the sandbox error is dismissed — the
+     bubble closes: a tip says itself and goes on its own clock, but a cue is
+     about a state, and a stale one is a lie. A cue still waiting behind the one
+     on screen keeps its own turn. This is the only thing that closes a cue;
+     there is no lifetime for it. */
   const reason = shown?.kind === 'cue' ? shown.cueId : null;
   useEffect(() => {
-    if (cueEnded(reason, cue?.id ?? null)) setSpeech(null);
-  }, [reason, cue?.id]);
+    if (cueEnded(reason, liveIds)) setSpeech(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reason, liveIds.join('|')]);
 
   /* A tip closes itself only while nobody is reading it: the countdown holds
      while the pointer is on the bubble (or on the face it sits on) and while the
@@ -973,7 +2364,7 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      (or an Enter), and pausing on that would hold every tip forever. */
   const reading = over || focused;
   /* The tip on screen, by index: a cue gives null here and so never gets a clock. */
-  const tipShown = shown?.kind === 'tip' && closesItself(shown.kind) ? shown.index : null;
+  const tipShown = shown?.kind === 'tip' ? shown.text : null;
   /* The wait is decided in one pure place; this effect only arms and disarms it.
      Coming back from a pause re-arms what the last one left behind. */
   const wait = tipWait(tipShown, reading, left.current);
@@ -1001,7 +2392,14 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
      panel closes: the X is no longer the only way out. */
   useEffect(() => {
     if (!open) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setSpeech(null); };
+    /* Esc closes it and hands the keyboard back to the face: a bubble that
+       vanishes under the focus leaves the person nowhere. */
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setSpeech(null);
+      face.current?.focus();
+    };
     const onDown = (event: PointerEvent) => {
       const el = root.current;
       if (el && event.target instanceof Node && el.contains(event.target)) return;
@@ -1015,37 +2413,134 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
     };
   }, [open]);
 
+  /* The project's offer, if it has one to make: the branch and the work that is
+     not committed, or the check command. It is the sentence and the words it
+     writes, so the bulb beside the face and the tip agree on whether it exists. */
+  const repoText = repoLine(repo);
+  const checksText = checks ? tr('The checks are {0}. Run them?', [checks]) : null;
+  /* The last answer's own clock, and the files it changed: together they say
+     whether a green is older than the code it was meant to cover. */
+  const offer: { kind: 'repo' | 'checks'; text: string; action: CueAction; detail: string } | null =
+    canAsk && !streaming && repo && repoText && repoText !== said.repo
+        ? { kind: 'repo', text: repoText, action: 'review', detail: reviewPrompt(repo) }
+        /* The check offer carries the command itself: the button runs it in the
+           terminal, where the output can be watched and stopped, and no turn of the
+           model is spent on what the machine can answer. */
+        /* A check runs in the terminal and asks nothing of the model, so it is
+           offered even when no model is loaded: it is the one answer the machine
+           can still give. */
+        : !streaming && checks && checksText && checksText !== said.checks
+          ? { kind: 'checks', text: checksText, action: 'checks', detail: checks }
+          : null;
+
+  /* Silent until the chosen time: the face stays, and every word is held back.
+     A tip that was open is kept, not thrown away: when the hour ends it comes
+     back by itself, so silence is a pause and not a dismissal. */
+  const heldSpeech = useRef<Speech | null>(null);
+  useEffect(() => {
+    /* A failure or a question keeps its bubble through the silence: the person is
+       the only one who can settle it. Everything else is held, and a held tip
+       comes back as soon as the silence ends and the bubble is free. */
+    const urgent = speech?.kind === 'cue' && (speech.cueId === 'problem' || speech.cueId === 'waiting');
+    if (silent) {
+      if (speech && !urgent) {
+        heldSpeech.current = speech;
+        setSpeech(null);
+      }
+      return;
+    }
+    if (heldSpeech.current && !speech) {
+      const back = heldSpeech.current;
+      heldSpeech.current = null;
+      setSpeech(back);
+    }
+  }, [silent, speech]);
+
+  /* Hidden, with something waiting: a dot on the header's switch says so, so
+     hiding the face hides the tips and not a failed reply or a waiting answer.
+     The stylesheet draws it; the attribute is the only state it needs. */
+  useEffect(() => {
+    const element = document.documentElement;
+    if (hidden && liveCue) element.dataset.nonoCue = liveCue.id;
+    else delete element.dataset.nonoCue;
+    /* The header's switch reads this too: a label that says something waits is
+       the only thing a hidden face can offer besides its dot. */
+    setNonoCue(hidden && liveCue ? liveCue.id : null);
+    return () => { delete element.dataset.nonoCue; setNonoCue(null); };
+  }, [hidden, liveCue?.id]);
+
+  const mood = moodFor({ problem: !screen && problem, waiting: !screen && waiting, done, streaming, tool: toolFault, check: checkFault, long: lastAnswer >= LONG_ANSWER, attentive: typingActive || curious, content: open || near });
+  /* A change of expression is a moment, not a loop: one sound when the face turns
+     to a mood that has something to say. The first render is silent, and so are a
+     hidden face and a silence the person asked for; a hidden face forgets the one
+     it had, so coming back is not a change it announces. */
+  const lastMood = useRef<Mood | null>(null);
+  useEffect(() => {
+    if (hidden) { lastMood.current = null; return; }
+    if (silent) { lastMood.current = mood; return; }
+    const before = lastMood.current;
+    lastMood.current = mood;
+    if (before === null || before === mood) return;
+    const sound = soundForMood(mood);
+    if (sound) playRetroSound(sound);
+  }, [mood, hidden, silent]);
+
   /* Hidden: the person asked for the corner back. Nothing is drawn, and with it
      no bubble, no cue and no drag target; the switches in Settings bring it back. */
   if (hidden) return null;
 
-  const mood = moodFor({ problem, waiting, done, streaming, attentive: typingActive || curious, content: open || near });
-  const line = shown?.kind === 'tip' ? list[shown.index] : shown?.text ?? '';
-  const ask = shown?.kind === 'cue' ? shown.action : null;
+  const top = prefs.corner === 'top';
+  const line = shown?.text ?? '';
+  /* A cue asks for what it says; a tip asks for something only when the project
+     gave it an offer, and the same button serves both. */
+  const act = shown?.action ?? null;
+  /* The question the bubble answers in place, when it is one it can answer. */
+  const inline = shown && shown.kind === 'cue' ? shown.ask ?? null : null;
+  /* The mark beside the face, drawn by the stylesheet from this attribute: a
+     question mark for an answer that waits, a bulb for something to say. */
+  const mark = markFor({ waiting: !screen && waiting, open, offer: !screen && (!!liveCue?.action || !!offer) });
 
   return <div
     className="nono"
     data-mood={mood}
+    data-surface={surface}
+    data-corner={prefs.corner}
     data-quiet={quiet || undefined}
     data-blink={blink || undefined}
     data-asleep={asleep || undefined}
     data-wink={wink || undefined}
-    data-offer={!shown && cue?.action ? true : undefined}
+    data-read={readTurn || undefined}
+    data-scan={scanTurn || undefined}
+    data-helper={helperTurn || undefined}
+    data-typing={writing || undefined}
+    data-check={check || undefined}
+    data-offer={!screen && !shown && (liveCue?.action || offer) ? true : undefined}
+    data-mark={mark ?? undefined}
     ref={root}
-    style={{ transform: `translate(${shift.x}px, calc(-50% + ${shift.y}px))` } as CSSProperties}
+    style={{ '--nono-progress': String(Math.min(1, Math.max(0, progress))), '--nono-check': String(Math.min(1, Math.max(0, check / 2))), '--nono-read': `${READ_TURN}ms`, transform: screen || top ? `translate(${shift.x}px, ${shift.y}px)` : `translate(${shift.x}px, calc(-50% + ${shift.y}px))` } as CSSProperties}
   >
+    {asleep && !streaming && shown === null ? <span className="nono__zzz" aria-hidden="true">
+      <span>z</span><span>z</span><span>z</span>
+    </span> : null}
     <button
       type="button"
       ref={face}
       className="nono__face"
-      aria-label={!open && cue?.action ? `${tr('Nono, the assistant')} · ${tr('Needs attention')}` : tr('Nono, the assistant')}
+      aria-label={!screen && !open && otherCount > 0
+        ? `${tr('Nono, the assistant')} · ${elsewhereLine(otherWaiting)}`
+        : !screen && !open && (liveCue?.action || offer)
+          ? `${tr('Nono, the assistant')} · ${tr('Needs attention')}`
+          : tr('Nono, the assistant')}
       aria-expanded={shown !== null}
       aria-controls={shown !== null ? 'nono-tip' : undefined}
-      title={tr('Nono, the assistant: click for a tip, drag to move')}
+      title={tr('Nono, the assistant: click for a tip, drag to move, right-click to hide')}
       onClick={() => {
         if (dragged.current) { dragged.current = false; return; }
         speak();
       }}
+      /* A right-click puts the face away without a trip to Settings: the header's
+         button and the switch in Settings both bring it back. */
+      onContextMenu={(event) => { event.preventDefault(); setSpeech(null); setNonoPrefs({ hidden: true }); }}
       onPointerDown={startDrag}
       onPointerMove={moveDrag}
       onPointerUp={endDrag}
@@ -1059,22 +2554,116 @@ export function Nono({ streaming = false, problem = false, away = false, done = 
         <span className="nono__eye" />
       </span>
     </button>
+    {!screen && otherCount > 0 ? <span className="nono__count" ref={badge} aria-hidden="true">{otherCount > 9 ? '9+' : otherCount}</span> : null}
+    {/* Drawn by the stylesheet, never by the type: the mark is beside the
+        button, so the face stays the only thing to click. */}
+    <span className="nono__mark" aria-hidden="true" />
     {shown !== null ? <div
       className="nono__tip"
+      tabIndex={-1}
+      onKeyDown={(event) => { if (event.key === 'Escape') setSpeech(null); }}
+      data-kind={shown.kind}
+      data-urgent={shown.kind === 'cue' && (shown.cueId === 'problem' || shown.cueId === 'waiting') ? true : undefined}
       id="nono-tip"
-      role="status"
+      /* A failure is said at once; a tip can wait for a pause in the reading. */
+      role={shown.kind === 'cue' && shown.cueId === 'problem' ? 'alert' : 'status'}
       onPointerEnter={() => setOver(true)}
       onPointerLeave={() => setOver(false)}
       onFocus={() => setFocused(true)}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}
     >
       <span>{line}</span>
-      <div className={ask ? 'nono__foot is-action' : 'nono__foot'}>
-        {ask ? <button
+      {shown.why ? <small className="nono__why">{shown.why}</small> : null}
+      {shown.kind === 'cue' && cueMore > 0 ? <small className="nono__why">{tr('{0} more waiting', [cueMore])}</small> : null}
+      {inline ? <div className="nono__asks">
+        {inline.options.map((option) => <button
+          key={option.label}
           type="button"
           className="nono__act"
-          onClick={() => { setSpeech(null); onCue?.(ask); }}
-        >{tr(ACTION_TEXT[ask])}</button> : null}
+          onClick={() => {
+            const choice = inline;
+            setSpeech(null);
+            if (!activeSession) return;
+            void answerAgentAsk(activeSession, choice.callId, [{ id: choice.questionId, selected: [option.label] }])
+              .catch(() => { /* the card is still there to answer again */ });
+          }}
+        >{option.label}</button>)}
+      </div> : null}
+      <div className={act ? 'nono__foot is-action' : 'nono__foot'}>
+        {act ? <button
+          type="button"
+          className="nono__act"
+          onClick={() => {
+            /* The button was used: the tip is not one of the tired ones, whatever
+               its count said when it was drawn. */
+            if (shown.kind === 'tip') {
+              const key = shown.key ?? shown.text;
+              const rest = { ...(tipState.current.ignored ?? {}) };
+              delete rest[key];
+              /* Advice that was taken is not repeated for a month: it is the one
+                 sign that the tip did its job. */
+              tipState.current = { ...tipState.current, ignored: rest, used: { ...(tipState.current.used ?? {}), [key]: Date.now() } };
+              writeTipState(tipState.current);
+            }
+            /* A command writer leaves its work half-done: the bubble stays with
+               the one click that finishes it. */
+            if (shown.kind === 'tip' && (act === 'plan' || act === 'goal' || act === 'compact' || act === 'research')) {
+              setSpeech({ ...shown, sentReady: true });
+              left.current = TIP_LIFETIME;
+            } else setSpeech(null);
+            /* The outcome has been read and acted on: the cue does not come back. */
+            if (shown.kind === 'cue' && shown.cueId === 'checks') clearCheckRun();
+            onCue?.(act, shown.detail);
+          }}
+        >{tr(ACTION_TEXT[act])}</button> : null}
+        {shown.kind === 'cue' && shown.error ? <button
+          type="button"
+          className="nono__later"
+          onClick={() => { const words = shown.error as string; setSpeech(null); onCue?.('checkerror', words); }}
+        >{tr('Look into it')}</button> : null}
+        {shown.kind === 'cue' && shown.cueId === 'problem' && shown.failure ? <button
+          type="button"
+          className="nono__later"
+          onClick={() => { const words = shown.failure as string; setSpeech(null); onCue?.('explainfail', words); }}
+        >{tr('Explain it')}</button> : null}
+        {shown.kind === 'tip' && shown.sentReady ? <button
+          type="button"
+          className="nono__act"
+          onClick={() => { setSpeech(null); onCue?.('send'); }}
+        >{tr('Send it')}</button> : null}
+        {shown.kind === 'tip' && shown.undo ? <button
+          type="button"
+          className="nono__act"
+          onClick={() => {
+            const back = lastHidden.current;
+            if (back) setSpeech(back);
+            else setSpeech(null);
+            if (back?.kind === 'tip') setNonoPrefs({ muted: prefs.muted.filter((one) => one !== (back.key ?? back.text)) });
+            lastHidden.current = null;
+          }}
+        >{tr('Undo')}</button> : null}
+        {shown.kind === 'tip' && !shown.undo ? <button
+          type="button"
+          className="nono__later"
+          onClick={() => {
+            lastHidden.current = shown;
+            setNonoPrefs({ muted: [...prefs.muted, shown.key ?? shown.text] });
+            left.current = TIP_LIFETIME;
+            /* Hiding is one click; the bubble that replaces it is the one that
+               can take it back, so a wrong click is not a lost tip. */
+            setSpeech({ kind: 'tip', key: shown.key, text: tr('Tip hidden'), undo: true });
+          }}
+        >{tr('Hide this tip')}</button> : null}
+        {shown.kind === 'cue' && waitingCues.length > 1 ? <button
+          type="button"
+          className="nono__later"
+          onClick={nextCue}
+        >{tr('Next')}</button> : null}
+        {shown.kind === 'cue' ? <button
+          type="button"
+          className="nono__later"
+          onClick={() => { snoozeFor(shown.cueId); setSpeech(null); }}
+        >{tr('Later')}</button> : null}
         <button type="button" className="nono__close" aria-label={tr('Close tip')} title={tr('Close tip')} onClick={() => setSpeech(null)}><Icon name="x" size={12} /></button>
       </div>
     </div> : null}

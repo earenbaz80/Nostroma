@@ -67,6 +67,8 @@ export interface BoardInput {
   sessions: readonly Session[];
   /** Chats with a turn going. */
   liveChats: readonly string[];
+  /** When each of those turns was born (the host's clock): a card says how long the turn has run, not since the last save. */
+  liveSince?: Record<string, number>;
   /** Chats with a /loop going. */
   loopChats: readonly string[];
   /** What the host holds, per chat. `null` while it is not known (not asked yet or unreachable): the cards in the chats are trusted then. */
@@ -198,7 +200,7 @@ export function boardCards(input: BoardInput): BoardResult {
     if (live.has(s.id)) {
       const helpers = (s.agents ?? []).filter(a => a.status === 'working').length;
       const lastUser = [...s.messages].reverse().find(m => m.role === 'user');
-      columns.running.push({ ...base, key: `chat:${s.id}`, source: 'chat', column: 'running', at: time(lastUser?.at) || time(s.updatedAt), timeKind: 'started', busy: true,
+      columns.running.push({ ...base, key: `chat:${s.id}`, source: 'chat', column: 'running', at: input.liveSince?.[s.id] ?? (time(lastUser?.at) || time(s.updatedAt)), timeKind: 'started', busy: true,
         ...(helpers ? { meta: { text: helpers === 1 ? '1 helper working' : '{0} helpers working', params: [helpers] } } : {}), line: plainLine(answer?.content) || undefined, primary: 'open-chat', menu: ['stop-chat'] });
       continue;
     }

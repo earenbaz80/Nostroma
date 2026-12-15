@@ -23,10 +23,11 @@ is real: no engine is started, no model is loaded, no files outside its temporar
 | --- | --- |
 | `npm run build` | Builds the interface into `dist/`. |
 | `npm run typecheck` | `tsc --noEmit`. |
-| `npm test` | The host and interface tests (`tests/*.test.mjs`, `node --test`). They write to scratch copies of the per-user folders, never to your own profile. A test that hangs fails after 10 minutes (`NOSTROMA_TEST_TIMEOUT_MS`). |
+| `npm test` | The host and interface tests (`tests/*.test.mjs`, `node --test`). They write to scratch copies of the per-user folders, never to your own profile. A test that hangs fails after 2 minutes (`NOSTROMA_TEST_TIMEOUT_MS`). |
 | `npm run dev` | The source host (port 8791) and the Vite dev server (port 5199) together; Vite proxies `/api` to the host. |
 | `npm run serve` | The host with the built `dist/` (run `npm run build` first). |
-| `npm run check` | Typecheck plus the interface audits (`audit`, `contrast`, `measure`, `luminance`). |
+| `npm run probes` | The measurement probes' own gate: no probe may pace itself with a sleep (`waitForTimeout`), and every one that shares `scripts/waits.mjs` is checked. Runs first in `check`, in under a second. |
+| `npm run check` | `probes`, typecheck and the interface audits (`audit`, `contrast`, `measure`, `luminance`, and the Nono probes). |
 
 ## Preview, source host and packaged Control
 
@@ -45,6 +46,8 @@ The version numbers in `package.json` are the app's. They are checked against `d
 The checked-in files are the source. There is no generator and no sibling design folder.
 
 - Kit styles: `src/styles/kit/tokens.css` and `components.css`; app styles sit on top in `src/styles/*.css`.
+- **Control heights are scaled.** `app.css` gives `.st-btn`, `.st-input`, `.st-tab`, `.st-pill` and `.st-badge` a height of `calc(kit px * var(--ns-ui-scale))`, and `annotation-fixes.css` does the same for `.st-toggle`. A shorter field is the scale at work, not a size that left the kit.
+- **`.st-input--bare` is the borderless search field** (palette, sidebar, dialogs). It is not a form field: its 26–30 px height and missing border are its design.
 - Icons: `public/icons/sprite.svg`. Add an icon as a `<symbol id="i-NAME">`; `npm run audit` fails on an icon that is used but missing.
 - Fonts: `public/fonts`.
 - The standalone server page (`serve/web/`) serves its own copy of `components.css`. The two copies are byte-identical and

@@ -1,18 +1,20 @@
+import { sameFolder } from './paths';
 import { workspaceIdForSession } from './session-workspace';
 import { workspaceStart } from './workspace-defaults';
 import { shortTitle } from './title-text';
-import { DEFAULT_CONTENT_FS, DEFAULT_UI_SCALE, SIZE_DEFAULTS_VERSION, savedSizes } from './default-sizes';
-import { detectLanguage } from './language-detect';
+import { SIZE_DEFAULTS_VERSION } from './default-sizes';
 import { validWhileBusy, type WhileBusy } from './while-busy';
-import { addToQuotes, type Quote } from './quotes';
-import { readAsk, type AgentAnswer, type AgentAsk } from './agent-ask';
+import type { Quote } from './quotes';
+import type { AgentAsk } from './agent-ask';
 import { plainFailure, plainFailureText } from './plain-errors';
 import { showcaseMessages, SHOWCASE_AGENTS } from './chat-showcase';
-import { settleAgents, updateAgent } from './agents';
+import { updateAgent } from './agents';
 import { LOOP_USAGE, parseLoop, type LoopCommand } from './loop';
 import { LoopScheduler } from './loop-runner';
 import { applyStatusFrame, clearStatus } from './live-status';
-import { approvalNeeded, questionAsked, workFinished } from './attention';
+import { approvalNeeded, workFinished } from './attention';
+import { playRetroSound } from './retro-sound';
+import { createConversationAids } from './store-conversation';
 import { applyGoalFrame } from './goal';
 import { tidyAnswer } from './answer-text';
 import { appendText, mergeDeliverable, readDeliverable, readGroup, readSkills, upsertGroup } from './deliverables';
@@ -28,7 +30,8 @@ import { noModelNotice } from './no-model';
 import { taskHandoverMessage, taskHandoverTitle, chatHandoverMessage, chatHandoverTitle } from './task-handover';
 import type { Task } from './tasks';
 import { postWithFolderFallback } from './folder-pick';
-import { createSessionWriter, exportSessions, readBrowserSessions, HOST_FLAG_KEY, PENDING_KEY, type SaveResult, type StorageLike } from './session-persist';
+import { createSessionWriter, exportSessions, type SaveResult } from './session-persist';
+import { browserStorage, clearPending, CONTENT_FS_MAX, CONTENT_FS_MIN, fixSessions, loadBrowserCopy, loadPrefs, loadSessions, PREFS_DEFAULTS, PREFS_KEY, readTabs, saveTabs, TABS_MAX } from './store-storage';
 import { createHttpTransport, hydrateChats, keepLastMomentCopy, WINDOW_ID } from './chat-sync';
 import { copyText } from './clipboard';
 import { catalogLoaded, loadCatalog, setTranslationLanguage, tr, validLanguage, type Language } from './i18n';
@@ -41,6 +44,9 @@ import { catalogLoaded, loadCatalog, setTranslationLanguage, tr, validLanguage, 
  */
 import { useSyncExternalStore } from 'react';
 import { api, ApiError, onEvent, streamPost, type StreamEvent } from './client';
+import { createToasts, type Toast } from './store-toasts';
+export type { Toast } from './store-toasts';
+export { toastWindowMs } from './store-toasts';
 import type {
   Workspace,
   ChatMessage,
@@ -67,18 +73,24 @@ import { navigate, type Route } from './router';
 import { noteRecent } from './palette-recents';
 import { estimate, execution, contextTokens } from './experience';
 
-export interface Toast {
-  id: string;
-  tone: 'info' | 'success' | 'warn' | 'error';
-  title: string;
-  body?: string;
-  leaving?: boolean;
-  /** A button under the text. A toast with one stays until it is dismissed. */
-  action?: { label: string; run: () => void };
-}
-
 export type Theme = 'dark' | 'light' | 'system' | 'matrix' | 'solarized' | 'commander' | 'eink';
 export type ThemeSkin = Exclude<Theme, 'dark' | 'light' | 'system'>;
+
+/** Every Settings panel, in the order the index lists them. The icon and the field
+ *  sections belong here too, so the index and the persisted section names cannot
+ *  drift apart. */
+export const SETTINGS_PANELS = [{ name: 'Appearance', icon: 'sun', sections: ['General', 'Reading & focus'] }, { name: 'Models', icon: 'models', sections: [] }, { name: 'Tools', icon: 'tool', sections: [] }, { name: 'Skills', icon: 'skills', sections: [] }, { name: 'GitHub', icon: 'branch', sections: [] }, { name: 'Storage', icon: 'disk', sections: ['Storage'] }, { name: 'Engine', icon: 'engine', sections: [] }, { name: 'Server', icon: 'link', sections: [] }, { name: 'Profiles', icon: 'user', sections: [] }, { name: 'About', icon: 'info', sections: ['About', 'Update', 'Privacy'] }, { name: 'App guide', icon: 'file', sections: [] }] as const;
+export type SettingsSection = typeof SETTINGS_PANELS[number]['name'];
+export const SETTINGS_SECTIONS: readonly SettingsSection[] = SETTINGS_PANELS.map(panel => panel.name);
+const SETTINGS_SECTION_KEY = 'nostroma.settings.section.v1';
+
+/** The panel Settings was left on, so a reload opens the same one rather than Appearance. */
+function savedSettingsSection(): SettingsSection {
+  try {
+    const saved = localStorage.getItem(SETTINGS_SECTION_KEY);
+    return (SETTINGS_SECTIONS as readonly (string | null)[]).includes(saved) ? saved as SettingsSection : 'Appearance';
+  } catch { return 'Appearance'; }
+}
 
 export interface AppState {
   language: Language;
@@ -109,6 +121,8 @@ export interface AppState {
   electricityCurrency: string;
   /** Opt-in: a short sound when a task finishes (#3586). */
   doneSound: boolean;
+  /** Opt-in: short retro sounds for clicks, menus and other interface actions. */
+  retroSounds: boolean;
   /** Opt-in: a desktop notification when Manual mode waits for an approval (#3477). */
   approvalNotify: boolean;
   /** What Enter does while an answer is being written: wait, send after, or interrupt (#4783). */
@@ -118,7 +132,7 @@ export interface AppState {
   shareTelemetry: boolean;
   paletteOpen: boolean;
   shortcutsOpen: boolean;
-  settingsSection: 'Appearance' | 'Models' | 'Tools' | 'GitHub' | 'Storage' | 'Engine' | 'Server' | 'About';
+  settingsSection: SettingsSection;
   hardware: Hardware | null;
   library: ModelLibrary | null;
   imageModels: ImageModelLibrary | null;
@@ -166,14 +180,8 @@ export interface AppState {
   sessionSave: { failedIds: string[]; reason: 'disk-full' | 'permission' | 'other' } | null;
 }
 
-const PREFS_KEY = 'nostroma.prefs.v2';
 /** What the model has been allowed to read, kept across restarts. */
 const TOUCHED_KEY = 'nostroma.touched.v1';
-/** Kept one release so downgrading does not lose the theme and sidebar state. */
-const PREFS_KEY_V1 = 'nostroma.prefs.v1';
-
-const CONTENT_FS_MIN = 10;
-const CONTENT_FS_MAX = 22;
 
 export interface Prefs {
   /** Which default sizes this save was made with (see SIZE_DEFAULTS_VERSION). */
@@ -194,6 +202,7 @@ export interface Prefs {
   electricityPrice: number;
   electricityCurrency: string;
   doneSound: boolean;
+  retroSounds: boolean;
   approvalNotify: boolean;
   /** What Enter does while an answer is being written: wait, send after, or interrupt (#4783). */
   whileBusy: WhileBusy;
@@ -202,116 +211,8 @@ export interface Prefs {
   shareTelemetry: boolean;
 }
 
-const PREFS_DEFAULTS: Prefs = {
-  language: 'en',
-  fontFamily: '',
-  wallpaper: 'default',
-  theme: 'system',
-  contrast: 'standard',
-  rail: false,
-  focus: false,
-  contentFontSize: DEFAULT_CONTENT_FS,
-  density: 'comfortable',
-  motion: 'system',
-  transparency: 'translucent',
-  crt: true,
-  uiScale: DEFAULT_UI_SCALE,
-  electricityPrice: 0,
-  electricityCurrency: '',
-  doneSound: false,
-  approvalNotify: false,
-  whileBusy: 'wait',
-  shareTelemetry: false,
-};
-
 function uid(prefix = 'id'): string {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
-}
-
-/** The chats left open as tabs, kept apart from the chat files: closing a tab is not deleting a chat. */
-const TABS_KEY = 'nostroma.tabs.v1';
-const TABS_MAX = 12;
-function readTabs(): string[] {
-  try {
-    if (typeof localStorage === 'undefined') return [];
-    const saved = JSON.parse(localStorage.getItem(TABS_KEY) ?? 'null');
-    return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string').slice(0, TABS_MAX) : [];
-  } catch { return []; }
-}
-function saveTabs(tabs: string[]) {
-  try { localStorage.setItem(TABS_KEY, JSON.stringify(tabs)); } catch { /* Private mode: the tabs last the session. */ }
-}
-
-/** localStorage, looked up at each call (it may not exist when this file is loaded outside a browser). */
-const browserStorage: StorageLike = {
-  getItem: key => localStorage.getItem(key),
-  setItem: (key, value) => localStorage.setItem(key, value),
-  removeItem: key => localStorage.removeItem(key),
-  key: index => localStorage.key(index),
-  get length() { return localStorage.length; },
-};
-/** A chat as the page works with it: a reply that was streaming when the page went away is marked interrupted, not left running. */
-function fixSession(session: Session): Session {
-  return {
-    ...session,
-    ...(session.showcase && !session.showcaseAgentStates ? {agents:SHOWCASE_AGENTS,showcaseAgentStates:true}:{}),
-    ...(!session.showcase && session.agents ? { agents: settleAgents(session.agents) } : {}),
-    messages: (session.messages ?? []).map(message => message.streaming ? {
-      ...message,
-      streaming: false,
-      error: message.error ?? 'Response interrupted. Ask again to retry; the partial answer is kept.',
-    } : message),
-  };
-}
-
-/**
- * The chats shown before the host has answered. Once the browser's chats were handed to the host (the flag) the host's files are the only
- * truth and the page starts empty until it has read them (the boot screen is up until then); before that, and when the host cannot be
- * asked, the browser's old copy is shown. It is only ever read.
- */
-function loadSessions(): Session[] {
-  try {
-    if (browserStorage.getItem(HOST_FLAG_KEY) === '1') return [];
-    return readBrowserSessions(browserStorage).sessions.map(fixSession);
-  } catch {
-    return [];
-  }
-}
-
-/**
- * v2 adds focus, reading size, density and the motion override. A v1 blob (only
- * theme and rail) is read as-is and upgraded on the next write, so the first run
- * after this change keeps the user's theme instead of resetting it.
- */
-function loadPrefs(): Prefs {
-  for (const key of [PREFS_KEY, PREFS_KEY_V1]) {
-    try {
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw) as Partial<Prefs>;
-      return {
-        ...PREFS_DEFAULTS,
-        ...parsed,
-        language: validLanguage(parsed.language) ? parsed.language : 'en',
-        fontFamily: typeof parsed.fontFamily === 'string' ? parsed.fontFamily.slice(0,128).replace(/[\x00-\x1f]/g,'') : '',
-        wallpaper: parsed.wallpaper === 'default' || (typeof parsed.wallpaper === 'string' && /^[^\\/:*?"<>|\x00-\x1f]{1,120}$/.test(parsed.wallpaper)) ? parsed.wallpaper : 'default',
-        ...savedSizes(parsed, CONTENT_FS_MIN, CONTENT_FS_MAX),
-        sizeDefaults: SIZE_DEFAULTS_VERSION,
-        electricityPrice: Number.isFinite(Number(parsed.electricityPrice)) && Number(parsed.electricityPrice) > 0 && Number(parsed.electricityPrice) < 1000 ? Number(parsed.electricityPrice) : 0,
-        electricityCurrency: typeof parsed.electricityCurrency === 'string' && /^[A-Za-z]{3}$/.test(parsed.electricityCurrency) ? parsed.electricityCurrency.toUpperCase() : '',
-        doneSound: parsed.doneSound === true,
-        approvalNotify: parsed.approvalNotify === true,
-        /* On by default, and on for a blob written before this setting existed: only an explicit false turns it off. */
-        crt: parsed.crt !== false,
-        whileBusy: validWhileBusy(parsed.whileBusy) ? parsed.whileBusy : 'wait',
-      };
-    } catch {
-      /* fall through to the next key */
-    }
-  }
-  // Nothing saved: a first start. It opens in the language of the computer; a choice made on the first screen is saved like any other.
-  const tags = typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language];
-  return { ...PREFS_DEFAULTS, language: detectLanguage(tags) ?? 'en' };
 }
 
 /** The base a theme paints on. Matrix, Solarized and Commander sit on the dark CRT; e-ink is
@@ -355,6 +256,7 @@ let state: AppState = {
   electricityPrice: prefs.electricityPrice,
   electricityCurrency: prefs.electricityCurrency,
   doneSound: prefs.doneSound,
+  retroSounds: prefs.retroSounds,
   approvalNotify: prefs.approvalNotify,
   whileBusy: prefs.whileBusy,
   parked: {},
@@ -362,7 +264,7 @@ let state: AppState = {
   agentAsks: {},
   paletteOpen: false,
   shortcutsOpen: false,
-  settingsSection: 'Appearance',
+  settingsSection: savedSettingsSection(),
   hardware: null,
   library: null,
   imageModels: null,
@@ -401,8 +303,13 @@ let state: AppState = {
 
 const listeners = new Set<() => void>();
 
-/** Chats with a turn in flight: the abort handle, and whether the host is running it as an agent turn. */
-const liveTurns = new Map<string, { abort: AbortController; agent: boolean }>();
+/** Chats with a turn in flight: the abort handle, whether the host is running it as an agent turn, and when it started here. */
+const liveTurns = new Map<string, { abort: AbortController; agent: boolean; since?: number }>();
+/** Chats the host reports a turn for, whether or not this window started it: another window's turn, or one that began
+    before this page opened. Nothing here can be aborted from this window; it is what to draw. */
+const hostTurns = new Set<string>();
+/** When the host says each of those turns was born: the host's clock, so every window says the same time. */
+const hostTurnSince = new Map<string, number>();
 
 function set(patch: Partial<AppState> | ((s: AppState) => Partial<AppState>)) {
   const before = state.activeSession;
@@ -434,7 +341,10 @@ export function setConfigDraft(configDraft: string | null) {
 }
 
 export function setNavOpen(navOpen: boolean) { set({ navOpen }); }
-export function setSettingsSection(settingsSection: AppState['settingsSection']) { set({ settingsSection }); }
+export function setSettingsSection(settingsSection: SettingsSection) {
+  set({ settingsSection });
+  try { localStorage.setItem(SETTINGS_SECTION_KEY, settingsSection); } catch { /* Private mode: the panel lasts for this visit. */ }
+}
 
 /** Settings holds the server's page now, so every old "open Serving" goes through here: Settings, on that section. */
 export function openServerSettings() {
@@ -468,6 +378,20 @@ function libraryResponse(data: ModelLibrary): ModelLibrary {
   return data;
 }
 
+/* ------------------------------------------------------------------ toasts */
+
+const toastApi = createToasts({ get: () => state, set, makeId: uid });
+const pushToastPlain = toastApi.pushToast;
+/** Every notice also has a short sound; the preference decides whether it is heard. */
+export function pushToast(tone: Toast['tone'], title: string, body?: string, action?: Toast['action'], ms?: number): string {
+  const id = pushToastPlain(tone, title, body, action, ms);
+  playRetroSound(tone === 'success' ? 'success' : tone === 'error' ? 'error' : tone === 'warn' ? 'warn' : 'info');
+  return id;
+}
+export const holdToast = toastApi.holdToast;
+export const releaseToast = toastApi.releaseToast;
+export const dismissToast = toastApi.dismissToast;
+
 export function lifecycleStatus(s = state) {
   return lifecyclePolicy({ connected: s.connection === 'live', streaming: !!s.streaming || s.liveChats > 0, stats: s.serving?.stats, busy: s.busy });
 }
@@ -491,93 +415,6 @@ export function useStore<T>(selector: (s: AppState) => T): T {
     () => selector(state),
     () => selector(state),
   );
-}
-
-/* ------------------------------------------------------------------ toasts */
-
-/** Dismissal timers, held so a hovered toast can be paused rather than lost. */
-const toastTimers = new Map<string, ReturnType<typeof setTimeout>>();
-/** How long each toast stands once its clock runs, so one paused by a pointer resumes with its own window. */
-const toastWindows = new Map<string, number>();
-/** Notices a pointer or the keyboard is on: the stack cap leaves these alone, whatever arrives after them. */
-const heldToasts = new Set<string>();
-const TOAST_MS = 5200;
-/** About 200 words a minute, which is 17 characters a second: a long notice needs more than the 5.2 s a short one stands. */
-const TOAST_CHARS_PER_SECOND = 17;
-
-/**
- * How long a notice stands: the 5.2 s floor, or the time its own text takes to read when that is longer, so a long
- * notice is not taken away mid-sentence. A notice that carries an action has no window at all: it waits for the reader.
- */
-export function toastWindowMs(title: string, body?: string): number {
-  const characters = `${title ?? ''} ${body ?? ''}`.trim().length;
-  return Math.max(TOAST_MS, Math.round((characters / TOAST_CHARS_PER_SECOND) * 1000));
-}
-
-/**
- * Shows a notice. It stands for `ms` milliseconds (as long as its text takes to read, at least five seconds, and never
- * for one that carries an action: those wait for the reader). A notice that offers something to do can still pass its
- * own window, and is then held and resumed by the same clock as every other notice, so pointing at it, focusing it or
- * keeping a finger on it stops it going while it is being read.
- */
-export function pushToast(tone: Toast['tone'], title: string, body?: string, action?: Toast['action'], ms = action ? 0 : toastWindowMs(title, body)): string {
-  const id = uid('toast');
-  // Cap the stack: past three, the oldest notice that nobody is reading and that carries no action collapses,
-  // rather than pushing the rest off-screen. A notice being read, or one whose action is the only way back
-  // (the unsaved chats), stays even if that makes the stack taller: dropping it is the cut this cap exists
-  // to avoid, and its id is remembered by its caller, so it would not come back.
-  const next = [...state.toasts, { id, tone, title, body, ...(action ? { action } : {}) }];
-  let kept = next;
-  if (next.length > 3) {
-    const removable = next.filter((t) => !t.action && !heldToasts.has(t.id));
-    const drop = new Set(removable.slice(0, Math.min(next.length - 3, removable.length)).map((t) => t.id));
-    for (const gone of next) {
-      if (!drop.has(gone.id)) continue;
-      const t = toastTimers.get(gone.id);
-      if (t) clearTimeout(t);
-      toastTimers.delete(gone.id);
-      toastWindows.delete(gone.id);
-    }
-    kept = next.filter((t) => !drop.has(t.id));
-  }
-  set({ toasts: kept });
-  if (ms > 0) {
-    toastWindows.set(id, ms);
-    toastTimers.set(id, setTimeout(() => dismissToast(id), ms));
-  }
-  return id;
-}
-
-/**
- * Stops a toast's clock while the pointer is over it, so reading one does not
- * race its own dismissal. Restarting gives a full window rather than the
- * remainder — the intent is "I am reading this", and a resumed half-second is
- * not enough to act on.
- */
-export function holdToast(id: string) {
-  heldToasts.add(id);
-  const t = toastTimers.get(id);
-  if (t) clearTimeout(t);
-  toastTimers.delete(id);
-}
-
-export function releaseToast(id: string) {
-  heldToasts.delete(id);
-  if (toastTimers.has(id)) return;
-  if (!state.toasts.some((t) => t.id === id && !t.leaving)) return;
-  const ms = toastWindows.get(id);
-  if (!ms) return; // a notice with no window of its own waits for the reader
-  toastTimers.set(id, setTimeout(() => dismissToast(id), ms));
-}
-
-export function dismissToast(id: string) {
-  heldToasts.delete(id);
-  const t = toastTimers.get(id);
-  if (t) clearTimeout(t);
-  toastTimers.delete(id);
-  toastWindows.delete(id);
-  set((s) => ({ toasts: s.toasts.map((x) => (x.id === id ? { ...x, leaving: true } : x)) }));
-  setTimeout(() => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })), 340);
 }
 
 /* ------------------------------------------------------------------- prefs */
@@ -616,6 +453,10 @@ function applyPrefs() {
   // larger prose does not necessarily want larger buttons.
   root.style.setProperty('--ns-ui-scale', '1');
   root.style.setProperty('zoom', state.uiScale === 1 ? '' : String(state.uiScale));
+  /* The zoom scales a fixed box's width too: a drawer that should fill the window
+     came out 10% short and left a strip of the page beside it. The stylesheet
+     divides by this to get the width the window shows. */
+  root.style.setProperty('--ns-root-zoom', String(state.uiScale || 1));
 
   // "system" means the OS decides, so the attribute is absent rather than set
   // to a third value the stylesheet would have to special-case.
@@ -653,14 +494,16 @@ function savePrefs() {
     electricityPrice: state.electricityPrice,
     electricityCurrency: state.electricityCurrency,
     doneSound: state.doneSound,
+    retroSounds: state.retroSounds,
     approvalNotify: state.approvalNotify,
     whileBusy: state.whileBusy,
     shareTelemetry: state.shareTelemetry,
   };
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify(snapshot));
-  } catch {
+  } catch (e) {
     /* a full quota must not break the UI */
+    console.warn('prefs · cannot save:', e instanceof Error ? e.message : e);
   }
   applyPrefs();
 }
@@ -792,70 +635,23 @@ export function setWhileBusy(whileBusy: WhileBusy) {
   savePrefs();
 }
 
-/** A message sent while an answer is being written waits here; the chat sends it when the answer is done (it is also where Interrupt leaves it). */
-export function parkMessage(sessionId: string, text: string) {
-  const clean = text.trim();
-  if (!clean) return;
-  set({ parked: { ...state.parked, [sessionId]: [...(state.parked[sessionId] ?? []), clean] } });
-}
-function setAsks(sessionId: string, list: AgentAsk[]) {
-  const next = { ...state.agentAsks };
-  if (list.length) next[sessionId] = list; else delete next[sessionId];
-  set({ agentAsks: next });
-}
-/** The agent asked the person something (a frame of the host), or the question ended without an answer. */
-export function addAgentAsk(sessionId: string, frame: { callId?: unknown; questions?: unknown }) {
-  const ask = readAsk(frame);
-  // A /loop runs without anyone there: the question is skipped at once, so the loop never waits for an answer.
-  if (ask && loopScheduler.isRunning(sessionId)) { void answerAgentAsk(sessionId, ask.callId, null).catch(() => {}); return; }
-  if (!ask) return;
-  const known = (state.agentAsks[sessionId] ?? []).some(a => a.callId === ask.callId);
-  setAsks(sessionId, [...(state.agentAsks[sessionId] ?? []).filter(a => a.callId !== ask.callId), ask]);
-  // #5617: a question waits for the person like an approval does: the same opt-in notification, once per question
-  if (!known) void questionAsked(state.approvalNotify);
-}
-export function removeAgentAsk(sessionId: string, callId?: string) {
-  const rest = callId === undefined ? [] : (state.agentAsks[sessionId] ?? []).filter(a => a.callId !== callId);
-  if ((state.agentAsks[sessionId]?.length ?? 0) !== rest.length) setAsks(sessionId, rest);
-}
-/** Sends the person's answer to the agent, or a skip (answers null). A refusal comes back as an error for the card to say in words. */
-export async function answerAgentAsk(sessionId: string, callId: string, answers: AgentAnswer[] | null) {
-  await api.post('/api/chat/answer', { sessionId, callId, ...(answers ? { answers } : { skip: true }) });
-  removeAgentAsk(sessionId, callId);
-}
-
-/** Puts a turn or a selected passage above the message box. */
-export function addQuote(sessionId: string, text: string, messageId: string, role: 'user' | 'assistant') {
-  const list = state.quotes[sessionId] ?? [];
-  const next = addToQuotes(list, { text, messageId, role });
-  if (next.length !== list.length) set({ quotes: { ...state.quotes, [sessionId]: next } });
-}
-export function removeQuote(sessionId: string, id: string) {
-  const rest = (state.quotes[sessionId] ?? []).filter(q => q.id !== id);
-  const next = { ...state.quotes };
-  if (rest.length) next[sessionId] = rest; else delete next[sessionId];
-  set({ quotes: next });
-}
-export function clearQuotes(sessionId: string) {
-  if (!state.quotes[sessionId]) return;
-  const next = { ...state.quotes };
-  delete next[sessionId];
-  set({ quotes: next });
-}
-
-/** The first parked message of a chat, taken out of the list (to send it, or to give it back to the box). */
-export function takeParked(sessionId: string, index = 0): string | undefined {
-  const list = state.parked[sessionId] ?? [];
-  if (index < 0 || index >= list.length) return undefined;
-  const rest = list.filter((_, i) => i !== index);
-  const next = { ...state.parked };
-  if (rest.length) next[sessionId] = rest; else delete next[sessionId];
-  set({ parked: next });
-  return list[index];
-}
+const conversation = createConversationAids({ get: () => state, set, loopRunning: id => loopScheduler.isRunning(id) });
+export const parkMessage = conversation.parkMessage;
+export const addAgentAsk = conversation.addAgentAsk;
+export const removeAgentAsk = conversation.removeAgentAsk;
+export const answerAgentAsk = conversation.answerAgentAsk;
+export const addQuote = conversation.addQuote;
+export const removeQuote = conversation.removeQuote;
+export const clearQuotes = conversation.clearQuotes;
+export const takeParked = conversation.takeParked;
 
 export function setDoneSound(doneSound: boolean) {
   set({ doneSound });
+  savePrefs();
+}
+
+export function setRetroSounds(retroSounds: boolean) {
+  set({ retroSounds });
   savePrefs();
 }
 
@@ -917,13 +713,6 @@ export async function addGithubWorkspace(repo: string): Promise<Workspace | null
  * that folder, so adding it to the sidebar is not enough: the files panel and
  * the chats follow `activeWorkspace`, not the list.
  */
-/** The same folder can come back with another separator or a trailing slash. */
-function sameFolder(a: string, b: string) {
-  const norm = (path: string) => path.replace(/\\/g, '/').replace(/\/+$/, '');
-  const left = norm(a), right = norm(b);
-  const windows = /^[a-z]:\//i.test(left) && /^[a-z]:\//i.test(right);
-  return windows ? left.toLowerCase() === right.toLowerCase() : left === right;
-}
 
 export async function addWorkspaceAndActivate(path: string): Promise<Workspace | null> {
   /* A folder that is already in the list does not need another POST (the host
@@ -972,19 +761,58 @@ export async function shareWorkspace(id: string): Promise<{ path: string; chats:
   }
 }
 
-export type WorkspaceGit = { repo: false } | { repo: true; branch: string | null; remote: string | null; changed: number | null; inited?: boolean };
+export type WorkspaceGit = { repo: false } | { repo: true; branch: string | null; remote: string | null; changed: number | null; /* The changed paths, for a request that names what to review. */ files?: string[]; inited?: boolean };
 
-/** What git says about the workspace folder: whether it is a repository, its branch, its origin and the changed files. */
-export async function workspaceGit(id: string): Promise<WorkspaceGit | null> {
+/**
+ * What git says about the workspace folder: whether it is a repository, its
+ * branch, its origin and the changed files. `quiet` keeps a read nobody asked
+ * for from raising a toast: Nono reads it only to decide what to say.
+ */
+export async function workspaceGit(id: string, quiet = false): Promise<WorkspaceGit | null> {
   try {
     return await api.get<WorkspaceGit>(`/api/workspaces/${id}/git`);
   } catch (err) {
-    pushToast('error', "Couldn't read Git in that folder", err instanceof Error ? err.message : String(err));
+    if (!quiet) pushToast('error', "Couldn't read Git in that folder", err instanceof Error ? err.message : String(err));
+    return null;
+  }
+}
+
+/**
+ * One text file from a workspace, read for the app rather than for the preview:
+ * Nono reads the project's package.json to learn how it is checked. Quiet, like
+ * the git read it sits beside — a folder without the file is not a failure.
+ */
+export async function workspaceText(id: string, path: string): Promise<string | null> {
+  try {
+    const file = await api.get<{ text?: string; tooLarge?: boolean; binary?: boolean }>(
+      `/api/workspace/file?root=${encodeURIComponent(id)}&path=${encodeURIComponent(path)}`,
+    );
+    return file.binary || file.tooLarge ? null : file.text ?? null;
+  } catch {
     return null;
   }
 }
 
 /** Starts a repository in the folder when there is none, then points origin at the repository given. */
+/**
+ * The workspace's files as the tree sees them, two levels deep. Nono reads this
+ * once to learn which manifests the project has before it asks for any of them,
+ * so a folder without one costs no missing-file request.
+ */
+export async function workspaceEntries(id: string): Promise<{ path: string }[]> {
+  try {
+    const listing = await api.get<{ entries?: { path?: string }[] }>(`/api/workspace?root=${encodeURIComponent(id)}`);
+    return (listing.entries ?? []).filter((entry): entry is { path: string } => typeof entry.path === 'string');
+  } catch {
+    return [];
+  }
+}
+
+/** Put a workspace the host just changed (a new repository, a new origin) back in the list. */
+export function replaceWorkspace(ws: Workspace) {
+  set({ workspaces: state.workspaces.map(w => (w.id === ws.id ? ws : w)) });
+}
+
 export async function connectWorkspaceGit(id: string, remote: string): Promise<WorkspaceGit | null> {
   try {
     const git = await api.post<WorkspaceGit>(`/api/workspaces/${id}/git`, { remote });
@@ -1106,6 +934,19 @@ function applyEvent(e: StreamEvent) {
       // Another window saved or removed a chat (this window's own saves carry its name and are ignored).
       if (typeof data.id === 'string' && data.from !== WINDOW_ID) void applyChatChange(data.id, typeof data.rev === 'number' ? data.rev : null, data.deleted === true);
       break;
+    case 'turn': {
+      // A turn began or ended in this or another window: the host says which, and when it was born, so no window guesses it
+      // from saves and every window can say how long it has been running.
+      const id = typeof data.chatId === 'string' ? data.chatId : null;
+      if (!id) break;
+      const running = data.state === 'running';
+      if (running) { if (typeof data.startedAt === 'number') hostTurnSince.set(id, data.startedAt); }
+      else hostTurnSince.delete(id);
+      if (running === hostTurns.has(id)) break;
+      if (running) hostTurns.add(id); else hostTurns.delete(id);
+      set({ liveChats: liveChatIds().length });
+      break;
+    }
     case 'agent':
       if (typeof data.sessionId === 'string') patchSession(data.sessionId, s => ({ ...s, agents: updateAgent(s.agents ?? [], data.agent) }));
       break;
@@ -1146,7 +987,7 @@ export async function bootstrap() {
     await Promise.race([
       loadChatsFromHost(),
       new Promise<never>((_, reject) => { chatsTimer = setTimeout(() => reject(new Error('The chats did not load in time')), bootstrapTiming.timeoutMs); }),
-    ]).catch(() => { sessionWriter.enable(); }).finally(() => clearTimeout(chatsTimer));
+    ]).catch((e) => { console.warn('chats · cannot load from the host:', e instanceof Error ? e.message : e); sessionWriter.enable(); }).finally(() => clearTimeout(chatsTimer));
     // Only what the first screen cannot do without holds up 'live'; the rest is read at the same time and fills in when it arrives.
     const soft = <T,>(path: string) => getWithRetry<T>(path).catch(() => null);
     const late = {
@@ -1154,14 +995,19 @@ export async function bootstrap() {
       monitor: soft<MonitorState>('/api/monitor'),
       skills: soft<Skill[]>('/api/skills'),
       providers: soft<ModelProviders>('/api/model-providers'),
+      engine: soft<EngineConfig>('/api/engine'),
       imageModels: soft<ImageModelLibrary>('/api/image-models'),
       runtime: soft<RuntimeModels>('/api/runtime'),
       engineInstall: soft<EngineInstallState>('/api/engine/binary'),
     };
-    const [setup, library, engine, serving, workspaceState] = await Promise.all([
+    /* The engine's own read is the slow one (the host probes the binary), and no screen
+       needs it to paint. Providers apply the moment the catalog answers, so the API
+       provider card is not held back by the engine probe or by the rest of the shell. */
+    void late.providers.then(providers => { if (providers) applyProviders(providers); });
+    void late.engine.then(engine => { if (engine) set({ engine }); });
+    const [setup, library, serving, workspaceState] = await Promise.all([
       getWithRetry<SetupState>('/api/setup'),
       getWithRetry<ModelLibrary>('/api/models'),
-      getWithRetry<EngineConfig>('/api/engine'),
       getWithRetry<ServingState>('/api/serving'),
       getWithRetry<{ workspaces: Workspace[] }>('/api/workspaces'),
     ]);
@@ -1169,7 +1015,6 @@ export async function bootstrap() {
       ready: true,
       setup,
       library: libraryResponse(library),
-      engine,
       serving: newestServingState(state.serving, serving),
       workspacePath: workspaceState.workspaces[0]?.path ?? '',
       workspaces: workspaceState.workspaces,
@@ -1179,7 +1024,6 @@ export async function bootstrap() {
     void late.hardware.then(hardware => { if (hardware) set({ hardware }); });
     void late.monitor.then(monitor => { if (monitor) set({ monitor }); });
     void late.skills.then(skills => { if (skills) set({ skills }); });
-    void late.providers.then(providers => { if (providers) applyProviders(providers); });
     void late.imageModels.then(imageModels => { if (imageModels) set({ imageModels }); });
     void late.runtime.then(runtime => { if (runtime) set({ runtime }); });
     void late.engineInstall.then(engineInstall => { if (engineInstall) set({ engineInstall }); });
@@ -1190,8 +1034,10 @@ export async function bootstrap() {
       if (status === 'offline') reconnect = true;
       if (status === 'live' && reconnect) {
         reconnect = false;
-        // The restarted host may have new logs, config or readiness. Refresh
-        // those facts in place while retaining conversations and unsent drafts.
+        // Frames were missed while the stream was down, so the list of answering chats is read once here. The restarted
+        // host may also have new logs, config or readiness: those facts are refreshed in place, keeping conversations
+        // and unsent drafts.
+        void refreshActiveChats();
         void bootstrap();
         return;
       }
@@ -1447,6 +1293,28 @@ export async function loadSkills() {
   set({ skills: await api.get<Skill[]>('/api/skills') });
 }
 
+/** The person approved a note the end-of-turn review suggested. Nothing was written before this call. */
+export async function saveMemoryNote(text: string) {
+  await api.post('/api/memory', { text });
+}
+
+/** The person approved a skill the end-of-turn review suggested. It starts off, so they can read it in Skills first. */
+export async function saveProposedSkill(skill: { name: string; description: string; instructions: string }) {
+  await api.post('/api/skills', { name: skill.name, description: skill.description, body: skill.instructions, enabled: false, triggers: [] });
+  await loadSkills();
+}
+
+/** Remember what the person did with a suggestion, so a reload does not ask again. */
+export function setToolProposalState(sessionId: string, messageId: string, toolId: string, proposalState: 'saved' | 'dismissed') {
+  patchSession(sessionId, s => ({
+    ...s,
+    messages: s.messages.map(m => m.id !== messageId ? m : {
+      ...m,
+      tools: (m.tools ?? []).map(t => t.id === toolId ? { ...t, proposalState } : t),
+    }),
+  }));
+}
+
 /** Re-reads the workspace tree from disk, for the same reason. */
 export async function loadWorkspaceFiles() {
   const data = await api.get<{ path: string; entries: WorkspaceFile[] }>(`/api/workspace${state.activeWorkspace ? '?root=' + encodeURIComponent(state.activeWorkspace) : ''}`);
@@ -1484,7 +1352,7 @@ const sessionWriter = createSessionWriter({
   // tried again. A host that does not answer is retried quietly: that is the app being down, not a full disk.
   onResult: (result: SaveResult) => {
     if (result.ok) {
-      try { browserStorage.removeItem(PENDING_KEY); } catch { /* removed at the next start */ }
+      clearPending();
       if (state.sessionSave) set({ sessionSave: null });
       if (saveToast) { dismissToast(saveToast); saveToast = null; }
       return;
@@ -1549,13 +1417,13 @@ export async function loadChatsFromHost() {
   });
   if (result.offline) {
     // Show the browser's old copy so the person can still read; saves are retried until the host answers.
-    if (!state.sessions.length) { try { set({ sessions: readBrowserSessions(browserStorage).sessions.map(fixSession) }); } catch { /* none */ } }
+    if (!state.sessions.length) { const copy = loadBrowserCopy(); if (copy) set({ sessions: copy }); }
     for (const s of state.sessions) sessionWriter.adopt(s, null);
     sessionWriter.enable();
     return;
   }
   chatsRead = true;
-  const sessions = result.sessions.map(fixSession);
+  const sessions = fixSessions(result.sessions);
   for (const s of sessions) { const rev = result.revs.get(s.id); if (rev !== undefined && !result.recovered.includes(s.id)) sessionWriter.adopt(s, rev); }
   set({ sessions });
   // Whatever the host does not have yet (a chat it refused during the move, a last-moment copy) is sent now; a refusal raises the notice.
@@ -1576,7 +1444,7 @@ export async function applyChatChange(id: string, rev: number | null, deleted: b
   }
   if (rev !== null && sessionWriter.rev(id) >= rev) return;
   if (here && (liveTurns.has(id) || sessionWriter.dirty(here))) return;   // this window's own work wins; its next save keeps the displaced version on the host
-  const got = await chatTransport.get(id).catch(() => null);
+  const got = await chatTransport.get(id).catch((e) => { console.warn(`chats · cannot read ${id}:`, e instanceof Error ? e.message : e); return null; });
   if (!got) return;
   const fresh = state.sessions.find(s => s.id === id);
   if (fresh && (liveTurns.has(id) || sessionWriter.dirty(fresh))) return;
@@ -1587,7 +1455,7 @@ export async function applyChatChange(id: string, rev: number | null, deleted: b
 
 /** After the host was away: take over what other windows saved or removed meanwhile. */
 async function syncChatsFromHost() {
-  const list = await chatTransport.list().catch(() => null);
+  const list = await chatTransport.list().catch((e) => { console.warn('chats · cannot list the host chats:', e instanceof Error ? e.message : e); return null; });
   if (!list) return;
   const onHost = new Set(list.chats.map(c => c.id));
   for (const entry of list.chats) await applyChatChange(entry.id, entry.rev, false);
@@ -1717,11 +1585,25 @@ export function isUnread(s: Session, activeSession: string | null): boolean {
 }
 
 export function deleteSession(id: string) {
-  const sessions = state.sessions.filter((s) => s.id !== id);
+  deleteSessions([id]);
+}
+
+/**
+ * Deletes several chats at once: one save and one tab cleanup for the whole
+ * batch, so a project with thirty chats leaves in a single pass instead of
+ * thirty. A chat left out of the list is removed on the host by the writer
+ * (session-persist.ts), the same way the single delete has always done it.
+ * Returns how many chats were asked for.
+ */
+export function deleteSessions(ids: readonly string[]): number {
+  const gone = new Set(ids);
+  if (!gone.size) return 0;
+  const sessions = state.sessions.filter((s) => !gone.has(s.id));
   persistSessions(sessions);
-  const tabs = state.tabs.filter(x => x !== id);
-  set({ sessions, tabs, activeSession: state.activeSession === id ? (sessions[0]?.id ?? null) : state.activeSession });
+  const tabs = state.tabs.filter(x => !gone.has(x));
+  set({ sessions, tabs, activeSession: state.activeSession && gone.has(state.activeSession) ? (sessions[0]?.id ?? null) : state.activeSession });
   saveTabs(tabs);
+  return gone.size;
 }
 
 export function renameSession(id: string, title: string) {
@@ -1893,7 +1775,7 @@ export async function followTimeSkip(sessionId: string, runId: string) {
 /** Ask the host to stop a running trial. The saved version stays. */
 export async function stopTimeSkip(sessionId: string, runId: string) {
   const id = state.sessions.find(s => s.id === sessionId)?.timeSkips?.find(r => r.id === runId)?.job?.id;
-  if (id) await api.post('/api/timeskip/stop', { id }).catch(() => undefined);
+  if (id) await api.post('/api/timeskip/stop', { id }).catch((e) => console.warn('time-skip · cannot stop:', e instanceof Error ? e.message : e));
 }
 
 /** Put the update into the person's files, or put the original back. Both are checked and undoable. */
@@ -1932,8 +1814,8 @@ function startTimeSkipDemo(prompt: string) {
 }
 
 function markTurn(sessionId: string, turn: { abort: AbortController; agent: boolean } | null) {
-  if (turn) liveTurns.set(sessionId, turn); else liveTurns.delete(sessionId);
-  set({ streaming: !!state.activeSession && liveTurns.has(state.activeSession), liveChats: liveTurns.size });
+  if (turn) liveTurns.set(sessionId, { ...turn, since: Date.now() }); else liveTurns.delete(sessionId);
+  set({ streaming: !!state.activeSession && liveTurns.has(state.activeSession), liveChats: liveChatIds().length });
   document.documentElement.dataset.streaming = liveTurns.size ? 'true' : 'false';
 }
 
@@ -2152,16 +2034,91 @@ export function loopIsRunning(sessionId: string | null): boolean { return loopSc
 /* ------------------------------------------------------------- task board */
 
 /** The chats with a turn going, and the chats with a loop going: what the board needs besides the sessions themselves. */
-export function liveChatIds(): string[] { return [...liveTurns.keys()]; }
+export function liveChatIds(): string[] { return [...new Set([...liveTurns.keys(), ...hostTurns])]; }
+
+/**
+ * When the turn a chat is running was born, or null when nothing says: the host's own time (from its frames and from the read of
+ * its list) or the moment this window started the turn. A window opened in the middle of a turn reads the host's time, so it
+ * can say how long that turn has been running.
+ */
+export function turnStartedAt(chatId: string): number | null {
+  // The host's time comes first: a turn this window took over has a `since` of the moment it attached, which is not the
+  // moment the turn began. Both windows of one turn have to say the same age.
+  return hostTurnSince.get(chatId) ?? liveTurns.get(chatId)?.since ?? null;
+}
+
+/** The same for every chat answering at once, the shape the board reads. */
+export function liveTurnSince(): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const id of liveChatIds()) { const at = turnStartedAt(id); if (at) out[id] = at; }
+  return out;
+}
+
+/** What the host answers: one record per chat with a turn, the shape `runningTurns()` sends, and whether it also sends the
+ *  `turn` event. A host that started before the event answers the records alone. */
+type ActiveTurn = { chatId?: string; sessionId?: string; requestId?: string; startedAt?: number };
+type ActiveTurnsAnswer = { turns: ActiveTurn[]; turnEvents?: boolean };
+
+/** Whether this host sends `turn` events, as its last answer said. Null until an answer says anything. */
+let hostTurnEvents: boolean | null = null;
+
+/** How often a page asks the host when it does not send `turn` events (an older host): slow, because it is a fallback. */
+export const FALLBACK_ACTIVE_POLL_MS = 5000;
+
+/**
+ * Which chats the host has a turn running for, as it answers now, and the records themselves. This is the page's one read of
+ * that list: `takeOverTurns` uses the same answer to take a running turn over again, so the two never ask twice at start-up.
+ * A turn in another window is not in `liveTurns`; the stream's `turn` events keep the set current in between (see
+ * `applyEvent`). The state is only touched when the set changes. Quiet on failure: a host that cannot be reached answers
+ * nothing and that is not an error to show, so the marks stay as the last answer left them.
+ */
+export async function refreshActiveChats(): Promise<ActiveTurn[]> {
+  let answer: ActiveTurnsAnswer;
+  try { answer = await api.get<ActiveTurnsAnswer>('/api/chat/active'); }
+  catch { return []; }
+  /* An answer without the flag is an older host: it sends no event, so the watch asks on a timer instead. */
+  hostTurnEvents = answer.turnEvents === true;
+  const turns = answer.turns ?? [];
+  const next = new Set(turns.map(turn => turn.chatId).filter((id): id is string => !!id));
+  // When each turn was born: what a window that opened in the middle of one needs to say how long it has been running.
+  hostTurnSince.clear();
+  for (const turn of turns) if (turn.chatId && typeof turn.startedAt === 'number') hostTurnSince.set(turn.chatId, turn.startedAt);
+  if (next.size === hostTurns.size && [...next].every(id => hostTurns.has(id))) return turns;
+  hostTurns.clear();
+  for (const id of next) hostTurns.add(id);
+  set({ liveChats: liveChatIds().length });
+  return turns;
+}
+
+/**
+ * Which chats are answering, for the rail, the board and the start screen. The stream's `turn` events carry every start and
+ * every end, so nothing is asked on a timer, and the read this page makes when it opens is the one `takeOverTurns` already
+ * makes. One more read is left: coming back to the window, which is when frames were missed. Returns the way to stop it.
+ *
+ * A host that does not send the event says so in its answer (no `turnEvents`): only then, and never otherwise, the page asks
+ * again on a slow timer, so a turn in another window still shows while it runs. The timer asks only while the window can be
+ * seen and the profile has a chat in it: with no chats there is nothing to mark, so the read would be made for nobody.
+ */
+export function startActiveChatsWatch(): () => void {
+  const ask = () => { if (document.visibilityState === 'visible') void refreshActiveChats(); };
+  document.addEventListener('visibilitychange', ask);
+  const tick = () => { if (hostTurnEvents === false && state.sessions.length) ask(); };
+  const timer: ReturnType<typeof setInterval> = setInterval(tick, FALLBACK_ACTIVE_POLL_MS);
+  /* Node runs this store in the tests: a timer that holds the process open would stall them. */
+  (timer as unknown as { unref?: () => void }).unref?.();
+  return () => { document.removeEventListener('visibilitychange', ask); clearInterval(timer); };
+}
 export function loopChatIds(): string[] { return loopScheduler.ids(); }
 
 /** Stop any chat's turn, not only the open one (the board's Stop). Same two-step as stopStreaming. */
 export function stopChat(id: string) {
   const turn = liveTurns.get(id);
-  if (!turn) return;
-  const abort = () => { turn.abort.abort(); };
+  // A turn this window took over aborts its own request; one the host runs for another window has no handle here, and the
+  // host's own stop is the only way to end it. Either way the board's Stop is the chat's Stop, not a no-op.
+  if (!turn && !hostTurns.has(id)) return;
+  const abort = () => { turn?.abort.abort(); };
   void api.post<{ stopped: boolean }>('/api/chat/stop', { sessionId: id }).then(
-    result => { if (!result.stopped) abort(); else setTimeout(() => { if (liveTurns.get(id) === turn) abort(); }, 30000); },
+    result => { if (!result.stopped) abort(); else setTimeout(() => { if (turn && liveTurns.get(id) === turn) abort(); }, 30000); void refreshActiveChats(); },
     abort,
   );
 }
@@ -2629,9 +2586,9 @@ async function resumeSessions() {
  * going away is asked about too: if its turn ended meanwhile, the host still holds the end of it and shows it whole; if not, nothing changes.
  */
 async function takeOverTurns() {
-  let running: { chatId: string }[] = [];
-  try { running = (await api.get<{ turns: { chatId: string }[] }>('/api/chat/active')).turns; } catch { /* an older host, or none reachable: nothing to take over */ }
-  const live = new Set(running.map(t => t.chatId));
+  // One read for both jobs: the chats to take over here, and the set every view draws from (set inside `refreshActiveChats`).
+  const running = await refreshActiveChats();
+  const live = new Set(running.map(t => t.chatId).filter((id): id is string => !!id));
   for (const id of live) if (state.sessions.some(s => s.id === id) && !liveTurns.has(id)) void sendMessage('', { reattach: id });
   // Cut-off replies of chats with no turn running: the most recent few, asked once each.
   const cut = state.sessions.filter(s => !live.has(s.id) && !liveTurns.has(s.id)).slice().sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).slice(0, 12).flatMap(s => {

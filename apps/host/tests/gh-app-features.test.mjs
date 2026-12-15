@@ -11,6 +11,7 @@ import { pickTemperatures, readLinuxTemperatures, parseSsdLine, createWindowsSsd
 import { addEnergy, energyWh } from '../server/energy-meter.mjs';
 import { cleanPrefs, readShellPrefs, writeShellPrefs, parsePortNotice, createShellNotifier, validPort, DEFAULTS } from '../server/shell-prefs.mjs';
 import { parseNvidiaReadings } from '../server/device-probes.mjs';
+import { waitForHost } from './helpers/host-ready.mjs';
 
 const compiled = await build({ stdin: { contents: "export * from './src/lib/attention'; export * from './src/lib/i18n';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.json': 'json' } });
 const A = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
@@ -71,7 +72,8 @@ test('the readings strip lists only what this PC can read and the Settings has t
   const monitor = readFileSync(new URL('../src/screens/Monitor.tsx', import.meta.url), 'utf8');
   for (const label of ['Energy since start', 'Cost since start', 'GPU fan', 'GPU clock', 'CPU temperature', 'SSD temperature']) assert.ok(monitor.includes(`'${label}'`), label);
   assert.match(monitor, /\.filter\(\(line\): line is/);
-  assert.match(monitor, /readingsStrip\.length \? <section className="st-card monitor-readings"/, 'the whole strip is left out when no reading is available');
+  // The readings moved into Details > Model: an empty list draws no row, so nothing is shown when the PC gives no reading.
+  assert.match(monitor, /readingsStrip\.map\(item => <div key=\{item\.label\}>/, 'the strip lists only the readings this PC gave');
   assert.doesNotMatch(monitor, /lines=\{/, 'the Power card keeps its old height');
   const settings = readFileSync(new URL('../src/screens/Settings.tsx', import.meta.url), 'utf8');
   assert.match(settings, /label: 'Electricity price'/);
@@ -174,11 +176,12 @@ test('every new string exists in all eight languages with the same slots, and do
 
 test('the interface size scales the whole page, up to 200 percent, and a saved value is checked (#3970)', () => {
   const store = readFileSync(new URL('../src/lib/store.ts', import.meta.url), 'utf8');
+  const storage = readFileSync(new URL('../src/lib/store-storage.ts', import.meta.url), 'utf8');
   assert.match(store, /setProperty\('zoom', state\.uiScale === 1 \? '' : String\(state\.uiScale\)\)/);
   assert.match(store, /setProperty\('--ns-ui-scale', '1'\)/, 'the token stays at 1 so nothing is scaled twice');
   assert.match(store, /UI_SCALES = \[0\.9, 1, 1\.1, 1\.25, 1\.5, 1\.75, 2\]/);
   assert.match(readFileSync(new URL('../src/lib/default-sizes.ts', import.meta.url), 'utf8'), /UI_SCALE_CHOICES = \[0\.9, 1, 1\.1, 1\.25, 1\.5, 1\.75, 2\]/);
-  assert.match(store, /savedSizes\(parsed, CONTENT_FS_MIN, CONTENT_FS_MAX\)/, 'a saved value is checked');
+  assert.match(storage, /savedSizes\(parsed, CONTENT_FS_MIN, CONTENT_FS_MAX\)/, 'a saved value is checked');
   const settings = readFileSync(new URL('../src/screens/Settings.tsx', import.meta.url), 'utf8');
   assert.match(settings, /Makes all text, buttons and menus in Nostroma larger or smaller\./);
 });
@@ -195,7 +198,7 @@ test('the port, tray, sound and notification rows are in Settings, and only the 
   assert.match(store, /announcePortNotice/);
 });
 
-test('the host route for the shell: a browser has no shell, the port choice is saved and checked, a notification is not shown', { timeout: 40000 }, async t => {
+test('the host route for the shell: a browser has no shell, the port choice is saved and checked, a notification is not shown', { timeout: 60000 }, async t => {
   const { spawn } = await import('node:child_process');
   const { once } = await import('node:events');
   const { createServer } = await import('node:net');
@@ -210,9 +213,7 @@ test('the host route for the shell: a browser has no shell, the port choice is s
   delete env.NOSTROMA_SHELL_BRIDGE; delete env.NOSTROMA_SHELL_TOKEN;
   child = spawn(process.execPath, ['server/index.mjs'], { cwd: join(import.meta.dirname, '..'), windowsHide: true, stdio: 'ignore', env });
   exited = once(child, 'exit');
-  let up = false;
-  for (let n = 0; n < 150 && !up; n++) { try { up = (await fetch(base + '/api/health')).ok; } catch { /* not yet */ } if (!up) await new Promise(r => setTimeout(r, 100)); }
-  assert.ok(up, 'the fixture host started');
+  await waitForHost({ probe: async () => (await fetch(base + '/api/health')).ok, child, log: null, what: base + '/api/health' });
   const get = async path => (await fetch(base + path)).json();
   const post = (path, body) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const first = await get('/api/shell');

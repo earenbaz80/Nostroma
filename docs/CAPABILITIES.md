@@ -1,12 +1,12 @@
 # Which model runs on which hardware
 
-This page is built by `tools/capability_table.py` from [docs/data/capabilities.json](data/capabilities.json) and the package names of release v0.2.16 ([docs/data/release.json](data/release.json)). Do not edit it by hand.
+This page is built by `tools/capability_table.py` from [docs/data/capabilities.json](data/capabilities.json) and the package names of release v0.2.17 ([docs/data/release.json](data/release.json)). Do not edit it by hand.
 
 - **Packaged**: the engine packages in the release for that hardware. Read from the release's file names.
 - **Supported**: what these docs commit to. *untested* means a package exists and nothing is claimed.
 - **Measured**: where numbers for that combination are published. Empty means none are published; it does not mean the combination fails.
 
-App and Terminal 0.2.16, Control and engines 0.1.62; these packages stay at 0.1.59: DeepSeek engines linux-aarch64-cuda-cuda13, linux-x86_64-cuda-cuda13, linux-x86_64-hip-rx9070, windows-x86_64-cuda-cuda13, windows-x86_64-hip-rdna3. App, Control and engine versions differ on purpose.
+App and Terminal 0.2.17, Control and engines 0.1.62. App, Control and engine versions differ on purpose.
 
 ## At a glance
 
@@ -14,6 +14,50 @@ App and Terminal 0.2.16, Control and engines 0.1.62; these packages stay at 0.1.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Qwen3.8-Flash-Next](#qwen38) | yes | yes | yes | yes | yes | yes | no |
 | [Qwen3.6-35B-A3B](#qwen36) | yes | yes | untested | yes | yes | no | no |
+
+## What fits on the card in front of you
+
+The rows are the graphics card's memory. A cell lists the sizes that fit when the card and the system memory together hold at least the model's published figure plus 10 GB for the OS (for a family published as RAM setup plans, that figure is the plan itself). These are estimates from the published numbers, not a new measurement: a context and buffers may still not fit. Source: [MODELS.md](MODELS.md#pick-by-memory).
+
+### With 32 GB of system memory
+
+| Card memory | Qwen3.8-Flash-Next | Qwen3.6-35B-A3B |
+| ---: | --- | --- |
+| 8 GB | none | UD-Q4_K_XL |
+| 12 GB | none | UD-Q4_K_XL, UD-Q6_K_XL |
+| 16 GB | Q2_0 | UD-Q4_K_XL, UD-Q6_K_XL |
+| 24 GB | Q2_0, IQ2_XS | all |
+| 32 GB | Q2_0, IQ2_XS, IQ3_XXS | all |
+| 48 GB | all | all |
+| 64 GB | all | all |
+| 96 GB | all | all |
+
+### With 48 GB of system memory
+
+| Card memory | Qwen3.8-Flash-Next | Qwen3.6-35B-A3B |
+| ---: | --- | --- |
+| 8 GB | Q2_0, IQ2_XS | all |
+| 12 GB | Q2_0, IQ2_XS, IQ3_XXS | all |
+| 16 GB | Q2_0, IQ2_XS, IQ3_XXS | all |
+| 24 GB | all | all |
+| 32 GB | all | all |
+| 48 GB | all | all |
+| 64 GB | all | all |
+| 96 GB | all | all |
+
+### With 64 GB of system memory
+
+| Card memory | Qwen3.8-Flash-Next | Qwen3.6-35B-A3B |
+| ---: | --- | --- |
+| 8 GB | all | all |
+| 12 GB | all | all |
+| 16 GB | all | all |
+| 24 GB | all | all |
+| 32 GB | all | all |
+| 48 GB | all | all |
+| 64 GB | all | all |
+| 96 GB | all | all |
+
 
 <a id="qwen38"></a>
 

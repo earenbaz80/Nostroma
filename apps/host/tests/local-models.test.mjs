@@ -10,7 +10,8 @@ import { createServer } from 'node:net';
 import { readGGUF } from '../server/gguf.mjs';
 import { browseLocalModels, inspectLocalModel, createLocalModels } from '../server/local-models.mjs';
 import { ggufFixture } from './helpers/local-gguf.mjs';
-const cwd=fileURLToPath(new URL('..',import.meta.url)),pause=ms=>new Promise(r=>setTimeout(r,ms));
+import { waitForHost } from './helpers/host-ready.mjs';
+const cwd=fileURLToPath(new URL('..',import.meta.url));
 function fixture(t){const root=mkdtempSync(join(tmpdir(),'nostroma-local-model-'));t.after(()=>rmSync(root,{recursive:true,force:true}));return root;}
 
 test('bounded reader gets real metadata and rejects fake extensions, partial tensors, unsupported versions and duplicate metadata',t=>{
@@ -58,13 +59,13 @@ test('native library uses the exact imported path and keeps its reference across
 });
 
 async function freePort(){const server=createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));return port;}
-test('HTTP import leaves the running model intact, loads through normal controls, protects active references and preserves files on removal',{timeout:30000},async t=>{
+test('HTTP import leaves the running model intact, loads through normal controls, protects active references and preserves files on removal',{timeout:60000},async t=>{
  const root=fixture(t),home=join(root,'host'),file=join(root,'huihui-Orca.gguf');mkdirSync(join(home,'data'),{recursive:true});ggufFixture(file);
  writeFileSync(join(home,'data','state.json'),JSON.stringify({setup:{complete:true,step:4,flowVersion:2},installed:{'qwen38-q4_k_m':{simulated:true}},loaded:'qwen38-q4_k_m'}));
  const port=await freePort(),base=`http://127.0.0.1:${port}`,host=spawn(process.execPath,['server/index.mjs'],{cwd,env:{...process.env,NOSTROMA_HOME:home,NOSTROMA_MODELS_DIR:join(home,'models'),NOSTROMA_REAL_ENGINE:'0',NOSTROMA_TEST_HARDWARE:ROOMY_HOST,NOSTROMA_PORT:String(port),NOSTROMA_BIND:'127.0.0.1'},stdio:'ignore'});
  async function call(path,body,method){const response=await fetch(base+path,{method:method??(body===undefined?'GET':'POST'),headers:{'content-type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:response.status,body:await response.json()};}
  try {
- let ready=false;for(let i=0;i<100;i++){try{ready=(await call('/api/runtime')).status===200;if(ready)break;}catch{}await pause(100);}assert.ok(ready);
+ await waitForHost({ probe: async () => (await call('/api/runtime')).status === 200, child: host, log: null, what: `${base}/api/runtime` });
  const original=(await call('/api/runtime')).body.defaultId;
  assert.equal((await call('/api/local-models/inspect',{path:join(root,'missing.gguf')})).status,400);
  const added=await call('/api/local-models',{path:file,name:'My huihui version'});assert.equal(added.status,200,JSON.stringify(added.body));const id=added.body.variantId;

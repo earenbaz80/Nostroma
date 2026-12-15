@@ -37,7 +37,8 @@ test('French text keeps the French typography: a no-break space before ? ! : ; a
     const english = await read(englishName), french = await read(frenchName);
     for (const [id, text] of Object.entries(french)) {
       if (text === english[id]) continue; // kept as is: names, file names, class names
-      if (/[A-Za-zÀ-ÿ\)\]\d%] [?!;:]/.test(text) && !/https?:|\d:\d/.test(text)) bad.push(`${id}: ordinary space before punctuation: ${text}`);
+      // `}` is the last character of a placeholder ({0}), so `{1} : {2}` reads as a style break the class missed
+      if (/[A-Za-zÀ-ÿ\)\]\d}%] [?!;:]/.test(text) && !/https?:|\d:\d/.test(text)) bad.push(`${id}: ordinary space before punctuation: ${text}`);
       if (/[A-Za-zÀ-ÿ\)\]\d%][?!;]/.test(text)) bad.push(`${id}: no space before ? ! or ;: ${text}`);
       if (/[A-Za-zÀ-ÿ]'[A-Za-zÀ-ÿ{]/.test(text)) bad.push(`${id}: straight apostrophe: ${text}`);
     }
