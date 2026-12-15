@@ -48,11 +48,11 @@ test.after(() => {
   removeScratch(dir);
 });
 
-/* The panel asks for its own words; the tests read the section titles and the
-   rules, not a translation, so every text is returned as it is written. */
+/* tr returns the source so a test reads section titles and rules as written;
+   currentLanguage follows the test, so the Spanish copy can be mounted too. */
 const stubs = new Map([
   ['./ui', 'import React from "react";\nexport const Icon = () => null;'],
-  ['../lib/i18n', 'export const tr = (text, values) => {\n  if (!values) return text;\n  return String(text).replace(/\\{(\\d+)\\}/g, (_, n) => String(values[Number(n)] ?? ""));\n};'],
+  ['../lib/i18n', 'export const tr = (text, values) => {\n  if (!values) return text;\n  return String(text).replace(/\\{(\\d+)\\}/g, (_, n) => String(values[Number(n)] ?? ""));\n};\nexport const currentLanguage = () => globalThis.__guideLanguage === "es" ? "es" : "en";'],
 ]);
 const entry = [
   'import React from "react";',
@@ -141,7 +141,7 @@ async function searchFor(text) {
   assert.equal(input.value, text, 'the search field carries what was typed');
 }
 
-test.beforeEach(() => { w.localStorage.clear(); });
+test.beforeEach(() => { globalThis.__guideLanguage = 'en'; w.localStorage.clear(); });
 
 test('each of the ten sections folds and opens on its own, and only that section changes', async () => {
   const guide = await openGuide();
@@ -233,6 +233,21 @@ test('clearing the search brings the index and the fold control back with the sa
     assert.deepEqual(stored(), ['chat', 'models'], 'the saved flags are unchanged by searching and clearing');
     assert.equal(w.document.querySelector('.appguide__head [role="status"]'), null, 'the match counter is gone with the search');
   } finally {
+    await guide.close();
+  }
+});
+
+test('the Spanish reset row is found by its Spanish and English words', async () => {
+  globalThis.__guideLanguage = 'es';
+  const guide = await openGuide();
+  try {
+    for (const query of ['Apariencia', 'restablecer', 'Appearance', 'Reset defaults']) {
+      await searchFor(query);
+      const names = [...w.document.querySelectorAll('.appguide__item strong')].map((node) => node.textContent.trim());
+      assert.ok(names.includes('Apariencia: Restablecer'), `"${query}" finds Apariencia: Restablecer`);
+    }
+  } finally {
+    globalThis.__guideLanguage = 'en';
     await guide.close();
   }
 });
