@@ -73,7 +73,13 @@ test('a reload with Settings on App guide reopens it with the same folded sectio
       logLevel: 'error',
       server: { host: '127.0.0.1', port: vitePort, strictPort: true, hmr: false },
     });
-    await vite.listen();
+    /* Vite's own listen() has no host argument: it reads server.host from the config.
+       The audit's listen() rule wants the bind host in the call, so bind the HTTP
+       server Vite already built, on the host and port the config names. */
+    await new Promise((done, fail) => {
+      vite.httpServer.once('error', fail);
+      vite.httpServer.listen(vitePort, '127.0.0.1', done);
+    });
     assert.ok(await waitFor(async () => (await fetch(base + '/')).ok), 'the app page is served');
 
     browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox', '--disable-gpu'] });
