@@ -370,6 +370,12 @@ export const GUIDE_ES: GuideTranslation = {
     title: 'Ajustes',
     intro: 'Cada panel y lo que deciden sus campos. El diálogo sin buscador se abre desde Ajustes, en la barra lateral.',
     items: {
+      'Appearance: Reset': {
+        name: 'Apariencia: Restablecer',
+      },
+      GitHub: {
+        name: 'GitHub',
+      },
       'Appearance → General: Language': {
         name: 'Apariencia → General: Idioma',
         text: 'El idioma de la interfaz y de las palabras del propio asistente. Se aplica de inmediato; un idioma cuyo catálogo aún no se descargó muestra inglés hasta que llega.',

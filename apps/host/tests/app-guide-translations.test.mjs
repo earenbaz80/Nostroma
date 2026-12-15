@@ -59,15 +59,15 @@ test('every language carries every section and row of the English guide', () => 
       const translated = guide[section.id];
       assert.ok(translated.title.trim(), `${language} · ${section.id}: an empty title`);
       if (section.intro) assert.ok(translated.intro.trim(), `${language} · ${section.id}: an empty intro`);
-      const written = section.items.filter(item => !item.catalogId).map(item => item.name).sort();
-      assert.deepEqual(Object.keys(translated.items).sort(), written, `${language} · ${section.id}: the rows`);
+      assert.deepEqual(Object.keys(translated.items).sort(), section.items.map(item => item.name).sort(), `${language} · ${section.id}: the rows`);
       for (const item of section.items) {
+        const row = translated.items[item.name];
+        assert.ok(row.name.trim(), `${language} · ${section.id} · ${item.name}: an empty name`);
         if (item.catalogId) {
-          assert.equal(translated.items[item.name], undefined, `${language} · ${section.id} · ${item.name}: no copy; the catalogue has its words`);
+          assert.equal(row.text, undefined, `${language} · ${section.id} · ${item.name}: no copy of the catalogue text`);
           continue;
         }
-        const row = translated.items[item.name];
-        assert.ok(row.name.trim() && row.text.trim(), `${language} · ${section.id} · ${item.name}: an empty row`);
+        assert.ok(row.text.trim(), `${language} · ${section.id} · ${item.name}: an empty row`);
       }
     }
   }

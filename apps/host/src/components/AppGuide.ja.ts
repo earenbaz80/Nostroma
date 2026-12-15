@@ -366,6 +366,12 @@ export const GUIDE_JA: GuideTranslation = {
     title: '設定',
     intro: '各パネルとそのフィールドが決めることです。検索のないダイアログは、サイドバーの「設定」から開きます。',
     items: {
+      'Appearance: Reset': {
+        name: '外観：リセット',
+      },
+      GitHub: {
+        name: 'GitHub',
+      },
       'Appearance → General: Language': {
         name: '外観 → 一般: 言語',
         text: 'インターフェースとアシスタント自身の言葉の言語です。すぐに適用されます。カタログがまだ取得されていない言語は、届くまで英語で表示されます。',

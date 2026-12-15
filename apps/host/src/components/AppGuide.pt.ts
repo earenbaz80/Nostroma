@@ -370,6 +370,12 @@ export const GUIDE_PT: GuideTranslation = {
     title: 'Configurações',
     intro: 'Cada painel e o que seus campos decidem. A caixa de diálogo sem busca abre em Configurações, na barra lateral.',
     items: {
+      'Appearance: Reset': {
+        name: 'Aparência: Redefinir',
+      },
+      GitHub: {
+        name: 'GitHub',
+      },
       'Appearance → General: Language': {
         name: 'Aparência → Geral: Idioma',
         text: 'O idioma da interface e das palavras do próprio assistente. Vale na hora; um idioma cujo catálogo ainda não foi buscado mostra inglês até chegar.',

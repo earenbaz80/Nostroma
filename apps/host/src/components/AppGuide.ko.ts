@@ -365,6 +365,12 @@ export const GUIDE_KO: GuideTranslation = {
     title: '설정',
     intro: '모든 패널과 각 필드가 정하는 것. 검색 없는 대화 상자는 사이드바의 설정에서 엽니다.',
     items: {
+      'Appearance: Reset': {
+        name: '모양: 초기화',
+      },
+      GitHub: {
+        name: 'GitHub',
+      },
       'Appearance → General: Language': {
         name: '모양 → 일반: 언어',
         text: '인터페이스와 어시스턴트 자체 문구의 언어입니다. 즉시 적용되며, 카탈로그를 아직 가져오지 않은 언어는 도착할 때까지 영어로 표시됩니다.',
