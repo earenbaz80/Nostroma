@@ -4,11 +4,14 @@
 // on the index are the clicks a person makes.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
+
+/** Removing the scratch folder is housekeeping, not a question the test asks: a lock left by the OS is not a failure. */
+const removeScratch = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* left to the OS */ } };
 
 const root = resolve(import.meta.dirname, '..');
 const FOLDED_KEY = 'nostroma.settings-guide.folded.';
@@ -42,6 +45,7 @@ test.after(() => {
   for (const port of openPorts) { try { port.close(); } catch { /* already closed */ } }
   if (realAnimationFrame) globalThis.requestAnimationFrame = realAnimationFrame; else delete globalThis.requestAnimationFrame;
   w.close();
+  removeScratch(dir);
 });
 
 /* The panel asks for its own words; the tests read the section titles and the
