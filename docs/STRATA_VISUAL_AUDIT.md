@@ -494,7 +494,8 @@ node serve/web/scripts/capture-keyboard.mjs --width 390 --theme dark
 
 Deja `report.json` con el orden de Tab, los estilos que cambian con el foco, el desborde del panel
 cerrado y del abierto, los diez anillos de cada corrida con sus tres contrastes y sus píxeles, y las
-fallas. Deja también la carpeta `clips/` con un
+fallas. Sale con código 0 cuando no hay fallas y con código 1 cuando hay alguna, e imprime cuántas, así
+sirve en un chequeo automático: `node serve/web/scripts/capture-keyboard.mjs --width 320 || echo falló`. Deja también la carpeta `clips/` con un
 recorte sin foco y otro con foco por control; el nombre empieza por ancho y tema
 (`1280-light-...`), y los botones que el Tab no alcanza llevan `amber` en el nombre
 (`1280-light-amber-save-focus.png`). En la consola imprime una línea por anillo con los tres
