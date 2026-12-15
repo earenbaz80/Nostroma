@@ -80,6 +80,9 @@ export const GUIDE: GuideSection[] = [
   {
     id: 'workbench', title: 'Workbench', intro: 'The dock on the right, opened from the sidebar or the chat’s own toggle.', items: [
       { name: 'Live', text: 'The page or site the conversation is building, served from the project folder. Reload redraws it, and Following project keeps it on the file you are editing.' },
+      { name: 'Run', text: 'The sampling the model answers with: Temperature, Top-p and Max output tokens. Save writes them to the engine and the next request uses them; Reset defaults puts the recommended values back.' },
+      { name: 'Project bar', text: 'The row over the preview: reload the page, show or hide its code, export the whole project as a ZIP file, and publish the project to GitHub. Publishing creates the repository and pushes the folder.' },
+      { name: 'Preview size', text: 'Desktop, Tablet or Phone. The page lays out at that device’s width and is scaled down to fit the dock, so the whole page is visible.' },
       { name: 'Terminal', text: 'A shell that starts in the project folder. Commands run there, in the workspace, not in the app’s own folder, so build output and logs stay with the project.' },
       { name: 'Browser', text: 'A browser inside the window: type an address, move back and forward, and open the page outside when it needs a full browser. Useful for checking a local preview at the address the project prints.' },
       { name: 'Files', text: 'The workspace as a tree. Click a file to preview it beside the chat, Refresh files to read the folder again, and Add folder or Add from GitHub to bring another project in. The tree also marks files the assistant has changed.' },

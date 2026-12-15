@@ -173,6 +173,18 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Live',
         text: 'Die Seite oder Website, die die Unterhaltung baut, aus dem Projektordner ausgeliefert. Neu laden zeichnet sie neu, und Projekt folgen hält sie an der Datei, die du gerade bearbeitest.',
       },
+      Run: {
+        name: 'Ausführung',
+        text: 'Das Sampling, mit dem das Modell antwortet: Temperatur, Top-p und maximale Ausgabetokens. Speichern schreibt sie in die Engine, und die nächste Anfrage nutzt sie; Zurücksetzen stellt die empfohlenen Werte wieder her.',
+      },
+      'Project bar': {
+        name: 'Projektleiste',
+        text: 'Die Zeile über der Vorschau: lädt die Seite neu, zeigt oder verbirgt ihren Code, exportiert das ganze Projekt als ZIP-Datei und veröffentlicht das Projekt auf GitHub. Veröffentlichen legt das Repository an und lädt den Ordner hoch.',
+      },
+      'Preview size': {
+        name: 'Vorschaugröße',
+        text: 'Desktop, Tablet oder Telefon. Die Seite wird mit der Breite dieses Geräts gesetzt und verkleinert, damit sie in das Panel passt.',
+      },
       Terminal: {
         name: 'Terminal',
         text: 'Eine Shell, die im Projektordner startet. Befehle laufen dort im Arbeitsbereich, nicht im Ordner der App, sodass Build-Ausgaben und Protokolle beim Projekt bleiben.',

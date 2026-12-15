@@ -173,6 +173,18 @@ export const GUIDE_FR: GuideTranslation = {
         name: "En direct",
         text: "La page ou le site que la conversation construit, servi depuis le dossier du projet. Recharger la redessine, et Suivre le projet la garde sur le fichier que vous modifiez.",
       },
+      'Run': {
+        name: "Exécution",
+        text: "L’échantillonnage avec lequel le modèle répond : température, top-p et nombre maximal de jetons de sortie. Enregistrer les écrit dans le moteur et la requête suivante les utilise ; Réinitialiser remet les valeurs recommandées.",
+      },
+      'Project bar': {
+        name: "Barre du projet",
+        text: "La ligne au-dessus de l’aperçu : recharge la page, affiche ou masque son code, exporte tout le projet en fichier ZIP et publie le projet sur GitHub. Publier crée le dépôt et envoie le dossier.",
+      },
+      'Preview size': {
+        name: "Taille de l’aperçu",
+        text: "Bureau, tablette ou téléphone. La page est mise en page à la largeur de cet appareil et réduite pour tenir dans le panneau.",
+      },
       'Terminal': {
         name: "Terminal",
         text: "Un shell qui démarre dans le dossier du projet. Les commandes s’exécutent là, dans l’espace de travail, pas dans le dossier de l’application, pour que les sorties de build et les journaux restent avec le projet.",
