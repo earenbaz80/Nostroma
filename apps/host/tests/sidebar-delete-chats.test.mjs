@@ -90,7 +90,7 @@ const stubs = new Map([
   ['lib/native', 'export const useNative = () => null;'],
   ['lib/app-mode', 'export const useAppMode = () => ({ canQuit: false });'],
   ['lib/router', `
-    export const useLocation = () => ({ route: 'chat', sessionId: null });
+    export const useLocation = () => ({ route: 'chat', sessionId: null, query: new URLSearchParams() });
     export const href = (route, id) => '#' + route + (id ? '/' + id : '');
     export const navigate = () => {};
   `],

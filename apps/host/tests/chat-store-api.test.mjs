@@ -25,6 +25,7 @@ async function startHost(home) {
   const exit = new Promise(r => host.once('exit', (code, signal) => r({ code, signal })));
   let up = false;
   for (let i = 0; i < 300 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
+  if (!up) { host.kill('SIGKILL'); await exit; }
   assert.ok(up, 'host started');
   const base = `http://127.0.0.1:${port}`;
   return { base, stop: async () => { host.kill('SIGKILL'); await exit; } };
