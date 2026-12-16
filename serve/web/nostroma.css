@@ -195,6 +195,49 @@ main {
   transform: rotate(-90deg);
 }
 
+/* A connection or model error stays under the header, on every tab. */
+.page-error {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 24px;
+  border-top: 1px solid var(--ns-line);
+  border-bottom: 1px solid var(--ns-line);
+  border-left: 3px solid var(--ns-danger);
+  background: var(--ns-danger-tint);
+  color: var(--ns-danger-text);
+}
+
+.page-error .ns-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ns-danger);
+}
+
+.page-error__body {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.page-error__title {
+  color: var(--ns-danger-text);
+  font: var(--ns-fw-medium) 11px/1.4 var(--ns-font-mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.page-error__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ns-danger-text);
+  font-size: var(--ns-fs-sm);
+}
+
 /* --------------------------------------------------------------- chat */
 .view--chat {
   flex-direction: row;
@@ -1998,6 +2041,10 @@ textarea:focus-visible,
     padding: 0 10px;
   }
 
+  .page-error {
+    padding: 10px 12px;
+  }
+
   .ns-header .ns-tab .ns-icon {
     display: none;
   }
@@ -2185,6 +2232,11 @@ textarea:focus-visible,
 
   .ns-header .ns-tab {
     padding: 0 8px;
+  }
+
+  .page-error {
+    gap: 8px;
+    padding: 8px;
   }
 
   .chat {
