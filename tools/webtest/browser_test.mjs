@@ -100,7 +100,7 @@ test("preview: run with scripts keeps the page and the network out of reach", as
   assert.ok(!(await page.evaluate(() => /addEventListener\(["']message["']/.test(document.scripts[document.scripts.length - 1].textContent || ""))));
   // closing the preview ends the script
   await page.click("[data-preview-toggle]");
-  assert.equal(await page.$eval(".st-code", (b) => b.classList.contains("st-code--run")), false);
+  assert.equal(await page.$eval(".ns-code", (b) => b.classList.contains("ns-code--run")), false);
   assert.equal(await page.$eval("iframe", (f) => f.getAttribute("sandbox")), "");
   assert.equal(await page.$eval("iframe", (f) => f.getAttribute("srcdoc")), null);
   await page.close();
@@ -266,7 +266,7 @@ const clickAction = async (page, i, label) => {
 const reset = (mock) => { mock.state.requests.length = 0; mock.state.aborted = 0; mock.state.completed = 0; mock.state.answers = 0; };
 const htest = (name, fn) => test(name, async (ctx) => { reset(ctx.mock); await fn(ctx); });
 // (a toast sits over the drawer's Apply button for a few seconds: clear it, as a person would wait for it)
-const openSettings = async (page) => { await page.click("#sampling-btn"); await page.waitForSelector('#drawer[data-open="true"]'); await sleep(320); await page.evaluate(() => document.querySelectorAll(".st-toast").forEach((t) => t.remove())); };
+const openSettings = async (page) => { await page.click("#sampling-btn"); await page.waitForSelector('#drawer[data-open="true"]'); await sleep(320); await page.evaluate(() => document.querySelectorAll(".ns-toast").forEach((t) => t.remove())); };
 
 htest("history: everything is off by default - the page is the page it was", async ({ browser, mock }) => {
   reset(mock);
@@ -326,7 +326,7 @@ htest("list: chats are kept, found, renamed, deleted with an Undo, and survive a
   await (await row("Garden plan")).hover();
   await (await (await row("Garden plan")).$("[data-delete]")).click();
   assert.deepEqual(await sidebarTitles(page), ["beta question"]);
-  await page.evaluate(() => { const b = document.querySelectorAll(".st-toast .st-btn"); b[b.length - 1].click(); });
+  await page.evaluate(() => { const b = document.querySelectorAll(".ns-toast .ns-btn"); b[b.length - 1].click(); });
   await sleep(100);
   assert.deepEqual((await sidebarTitles(page)).sort(), ["Garden plan", "beta question"], "the chat is back");
   // a reload: both chats, the open one is the same, the answers are there
@@ -362,9 +362,9 @@ htest("rewind: edit and send again here, with an Undo that brings everything bac
   await ask(page, "q1"); await ask(page, "q2");
   await page.type("#input", "a draft");
   await clickAction(page, 2, "Rewind to here");
-  assert.equal(await page.$$eval(".history-panel .st-btn", (e) => e.map((x) => x.textContent).join("|")), "Edit and send again here|Branch from here|Cancel");
+  assert.equal(await page.$$eval(".history-panel .ns-btn", (e) => e.map((x) => x.textContent).join("|")), "Edit and send again here|Branch from here|Cancel");
   assert.equal(await page.$eval("#send-btn", (b) => b.disabled), true, "nothing can be sent while the panel is open");
-  await page.$eval(".history-panel .st-btn--primary", (b) => b.click());
+  await page.$eval(".history-panel .ns-btn--primary", (b) => b.click());
   assert.deepEqual(await texts(page), ["u:q1", "a:Mock answer 1."]);
   assert.equal(await page.$eval("#input", (e) => e.value), "q2", "the question is in the box");
   assert.equal(await page.$eval("#history-undo span", (e) => e.textContent), "2 messages hidden");
@@ -374,7 +374,7 @@ htest("rewind: edit and send again here, with an Undo that brings everything bac
   assert.equal(await page.$("#history-undo"), null);
   // go back again, change the question, send: the request has only what is left, and the Undo is gone
   await clickAction(page, 2, "Rewind to here");
-  await page.$eval(".history-panel .st-btn--primary", (b) => b.click());
+  await page.$eval(".history-panel .ns-btn--primary", (b) => b.click());
   await page.click("#input");
   await page.keyboard.down("Control"); await page.keyboard.press("a"); await page.keyboard.up("Control");
   await page.keyboard.type("q2 better");
@@ -390,8 +390,8 @@ htest("rewind: an answer - continue from here; the box is untouched", async ({ b
   await ask(page, "q1"); await ask(page, "q2");
   await page.type("#input", "keep me");
   await clickAction(page, 1, "Rewind to here");
-  assert.equal(await page.$eval(".history-panel .st-btn--primary", (b) => b.textContent), "Continue from here");
-  await page.$eval(".history-panel .st-btn--primary", (b) => b.click());
+  assert.equal(await page.$eval(".history-panel .ns-btn--primary", (b) => b.textContent), "Continue from here");
+  await page.$eval(".history-panel .ns-btn--primary", (b) => b.click());
   assert.deepEqual(await texts(page), ["u:q1", "a:Mock answer 1."]);
   assert.equal(await page.$eval("#input", (e) => e.value), "keep me");
   await page.click("#history-undo button");
@@ -403,7 +403,7 @@ htest("rewind: with the list off there is no branch, only a hint", async ({ brow
   const page = await openPage(browser, mock, { seed: { sampling: { chatEdit: true } } });
   await ask(page, "q1");
   await clickAction(page, 0, "Rewind to here");
-  assert.equal(await page.$$eval(".history-panel .st-btn", (e) => e.map((x) => x.textContent).join("|")), "Edit and send again here|Cancel");
+  assert.equal(await page.$$eval(".history-panel .ns-btn", (e) => e.map((x) => x.textContent).join("|")), "Edit and send again here|Cancel");
   assert.match(await page.$eval(".history-panel p", (e) => e.textContent), /turn on Saved chats/);
   await page.keyboard.press("Escape");
   assert.equal(await page.$(".history-panel"), null, "Escape closes it");
@@ -414,19 +414,19 @@ htest("branch: a new chat from here; the original stays; the title stays; a link
   const page = await openPage(browser, mock, { seed: on() });
   await ask(page, "q1"); await ask(page, "q2");
   await clickAction(page, 2, "Rewind to here");
-  await page.evaluate(() => [...document.querySelectorAll(".history-panel .st-btn")].find((b) => b.textContent === "Branch from here").click());
+  await page.evaluate(() => [...document.querySelectorAll(".history-panel .ns-btn")].find((b) => b.textContent === "Branch from here").click());
   assert.deepEqual(await texts(page), ["u:q1", "a:Mock answer 1."]);
   assert.equal(await page.$eval("#input", (e) => e.value), "q2");
   assert.equal(await page.$eval("#chat-parent", (e) => e.textContent), "Branched from “q1”Open the original");
   assert.deepEqual((await sidebarTitles(page)).sort(), ["Branch of q1", "q1"]);
   await ask(page, "a new second question");
   assert.deepEqual((await sidebarTitles(page)).sort(), ["Branch of q1", "q1"], "sending does not rename the branch");
-  await page.click("#chat-parent .st-btn");
+  await page.click("#chat-parent .ns-btn");
   assert.deepEqual(await texts(page), ["u:q1", "a:Mock answer 1.", "u:q2", "a:Mock answer 2."], "the original is untouched");
   assert.equal(await page.$("#chat-parent:not([hidden])"), null);
   // a branch at the very first message: an empty chat that keeps its name after the first send
   await clickAction(page, 0, "Rewind to here");
-  await page.evaluate(() => [...document.querySelectorAll(".history-panel .st-btn")].find((b) => b.textContent === "Branch from here").click());
+  await page.evaluate(() => [...document.querySelectorAll(".history-panel .ns-btn")].find((b) => b.textContent === "Branch from here").click());
   assert.deepEqual(await texts(page), []);
   assert.equal(await page.$eval("#input", (e) => e.value), "q1");
   await ask(page, "something else entirely");
@@ -489,9 +489,9 @@ htest("history: an attachment that was only kept by name is not sent as if it we
   await clickAction(page, 1, "Regenerate");
   await sleep(200);
   assert.equal(mock.state.requests.length, 0, "no request with a missing file");
-  assert.match(await page.$eval(".st-toast__title", (e) => e.textContent), /Attachments need to be added again/);
+  assert.match(await page.$eval(".ns-toast__title", (e) => e.textContent), /Attachments need to be added again/);
   await clickAction(page, 0, "Rewind to here");
-  await page.$eval(".history-panel .st-btn--primary", (b) => b.click());
+  await page.$eval(".history-panel .ns-btn--primary", (b) => b.click());
   assert.equal(await page.$eval("#input", (e) => e.value), "see file");
   assert.equal(await page.$$eval("#attachments .chip", (e) => e.length), 0);
   await page.close();
@@ -530,7 +530,7 @@ htest("while answering - interrupt: the answer stops where it is and the message
   assert.deepEqual(requestTexts(mock).map((t) => t.slice(0, 10)), ["u:#long fi", "a:This is ", "u:actually"], "the partial answer and the new message go to the model, in that order");
   assert.equal(requestTexts(mock)[1], "a:" + got[1].t.trim() || true);
   assert.equal(await page.$("#pending"), null);
-  assert.equal(await page.$eval(".st-msg--assistant .meta-text", (e) => /nterrupted/.test(e.textContent)), true);
+  assert.equal(await page.$eval(".ns-msg--assistant .meta-text", (e) => /nterrupted/.test(e.textContent)), true);
   await page.close();
 });
 
@@ -616,7 +616,7 @@ htest("language: English until the user picks one; a pick translates the chat an
   await page.evaluate(() => { document.getElementById("tab-btn-chat").click(); });
   assert.equal(await page.$eval("#input", (e) => e.placeholder), "Fragen Sie, was Sie möchten…");
   await ask(page, "hallo");
-  assert.equal(await page.$eval(".st-msg--user .st-msg__meta", (e) => e.textContent.startsWith("Sie · ")), true);
+  assert.equal(await page.$eval(".ns-msg--user .ns-msg__meta", (e) => e.textContent.startsWith("Sie · ")), true);
   assert.equal(await page.$eval(".history-actions button:last-child", (e) => e.textContent), "Bis hier zurückgehen");
   assert.equal(await page.$eval("#sidebar-foot", (e) => e.textContent), "1 Chat · in diesem Browser gespeichert");
   await page.reload({ waitUntil: "networkidle0" });

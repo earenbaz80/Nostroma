@@ -97,20 +97,20 @@ const PROBE = (only) => {
     return { label, ratio: r, px: Math.round(px), need, pass: r >= need, info };
   };
   return [
-    probe('primary button', '.st-btn--primary'),
-    probe('secondary button', '.st-btn--secondary'),
+    probe('primary button', '.ns-btn--primary'),
+    probe('secondary button', '.ns-btn--secondary'),
     probe('body copy', '.main__sub'),
-    probe('muted meta', '.st-msg__meta', 12),
+    probe('muted meta', '.ns-msg__meta', 12),
     probe('sidebar nav', '.navitem__text'),
     probe('sidebar group label', '.navgroup__label', 11),
-    probe('user bubble', '.st-msg--user .st-bubble'),
-    probe('assistant bubble', '.st-msg--assistant .st-bubble'),
-    /* No 'generating badge' row: `.st-badge--generating` had one producer, the
+    probe('user bubble', '.ns-msg--user .ns-bubble'),
+    probe('assistant bubble', '.ns-msg--assistant .ns-bubble'),
+    /* No 'generating badge' row: `.ns-badge--generating` had one producer, the
        kit's `Pill`, and nothing in the app rendered it — the row measured a
        colour no screen showed. The status a person sees is Monitor's own state
        below (`.mon-live[data-phase]` and the phase `<strong>`, painted by
        monitor.css), which is not that class and not a pill. */
-    probe('accent pill', '.st-pill--accent', 13),
+    probe('accent pill', '.ns-pill--accent', 13),
     /* The status the screen shows at rest: Monitor draws `.mon-now__head` on
        `#/monitor`, in every theme, with a `.mon-live` dot carrying `data-phase`
        and the phase in `<strong>`. It is probed on the real screen so the row
@@ -132,7 +132,7 @@ const PROBE = (only) => {
        normal ink. It is measured on the real screen with the host's answer
        seeded, because no engine on a test machine ever reports this phase. */
     probe('monitor loading state', '.mon-now__head .mon-live[data-phase="loading"] + strong'),
-    probe('table header', '.st-table th', 11),
+    probe('table header', '.ns-table th', 11),
     probe('mono code', '.mono', 13),
     /* The file preview is the dock's Files pane: `.filepreview__body` belonged to
        the workspace detail panel, which no component renders any more, so this
@@ -237,7 +237,7 @@ async function nonText(theme) {
         }
       }
       const info = [];
-      for (const [label, sel] of [['input boundary', '.st-input'], ['card boundary', '.st-card']]) {
+      for (const [label, sel] of [['input boundary', '.ns-input'], ['card boundary', '.ns-card']]) {
         const el = document.querySelector(sel);
         if (!el) continue;
         const cs = getComputedStyle(el);
@@ -246,7 +246,7 @@ async function nonText(theme) {
         if (border && bw > 0) info.push({ label, ratio: ratio(border, under(el)) });
       }
       // A switch's state is carried by knob position; the track reinforces it.
-      const sw = document.querySelector('.st-toggle');
+      const sw = document.querySelector('.ns-toggle');
       if (sw) {
         const track = parse(getComputedStyle(sw).backgroundColor);
         if (track && track.a > 0.15) {
@@ -323,7 +323,7 @@ async function measure(theme, hoverSelector, view, only = null) {
        row. Monitor's own live state does not need a stage: the screen draws it
        on `#/monitor`, so `view === 'monitor'` measures it where it lives. */
     await page.goto(`${BASE}/status-pills.html?theme=${encodeURIComponent(theme)}`, { waitUntil: 'domcontentloaded' });
-    await waitForScreen(page, '.st-pill--accent');
+    await waitForScreen(page, '.ns-pill--accent');
   }
   if (view === 'monitor') {
     await page.goto(`${BASE}/#/monitor`, { waitUntil: 'domcontentloaded' });
@@ -350,7 +350,7 @@ async function measure(theme, hoverSelector, view, only = null) {
     /* The send answers on screen: a bubble when a model replies, and the toast
        that says there is no model when there is none. The old 6.2 s waited for
        a bubble this machine never draws, so the row measured nothing. */
-    await waitForAny(page, ['.st-msg--user .st-bubble', '.st-toast']);
+    await waitForAny(page, ['.ns-msg--user .ns-bubble', '.ns-toast']);
   }
   if (view === 'files') {
     /* The dock's Files pane, on the folder made above, is the only place a file
@@ -476,7 +476,7 @@ async function fillVsPage(theme) {
   await installColour(page);
   const out = await page.evaluate(() => {
     const { parse, over, lum, ratio } = window.nostromaColour;
-    const btn = document.querySelector('.st-btn--primary');
+    const btn = document.querySelector('.ns-btn--primary');
     if (!btn) return null;
     const fill = parse(getComputedStyle(btn).backgroundColor);
     if (!fill) return null;

@@ -35,7 +35,7 @@
 .gpuroles__note p { margin:0; flex:1; }
 .gpuroles__note--warn { background:var(--ns-warn-tint); color:var(--ns-warn-text); }
 .gpuroles__note--info { background:var(--ns-info-tint); color:var(--ns-info-text); }
-.gpuroles__note .st-btn { flex:none; align-self:center; }
+.gpuroles__note .ns-btn { flex:none; align-self:center; }
 .gpuroles__toast:empty { display:none; }
 .gpuroles__toast { margin-top:2px; }
 .gpuroles__details { margin-top:4px; border-top:1px solid var(--ns-line-soft); padding-top:12px; }

@@ -152,7 +152,7 @@ test('every kind of control picks its own sound', () => {
   assert.equal(soundForControl(element('<details><summary>More</summary></details>').querySelector('summary')), 'open');
   assert.equal(soundForControl(element('<details open><summary>More</summary></details>').querySelector('summary')), 'close');
   assert.equal(soundForControl(element('<button role="switch" aria-checked="false"></button>')), 'toggle');
-  assert.equal(soundForControl(element('<button class="st-toggle"></button>')), 'toggle');
+  assert.equal(soundForControl(element('<button class="ns-toggle"></button>')), 'toggle');
   assert.equal(soundForControl(element('<input type="checkbox">')), 'toggle');
   assert.equal(soundForControl(element('<input type="radio">')), 'toggle');
   assert.equal(soundForControl(element('<button role="menuitem">Copy</button>')), 'tap');

@@ -4,7 +4,7 @@
 
 const $ = (id) => document.getElementById(id);
 const SPRITE = "web/sprite.svg";
-const icon = (name, cls = "st-icon") => `<svg class="${cls}" aria-hidden="true"><use href="${SPRITE}#i-${name}"/></svg>`;
+const icon = (name, cls = "ns-icon") => `<svg class="${cls}" aria-hidden="true"><use href="${SPRITE}#i-${name}"/></svg>`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const fmt = (n, d = 0) => (n == null || Number.isNaN(n) ? "–" : Number(n).toLocaleString(undefined, {maximumFractionDigits: d, minimumFractionDigits: d}));
 const kfmt = (n) => (n == null ? "–" : n >= 1000 ? `${fmt(n / 1000, n >= 10000 ? 0 : 1)}k` : fmt(n));
@@ -21,13 +21,13 @@ const store = {
 function toast(kind, title, text = "", ms = 3500, action = null) {
   const names = {info: "info", success: "check", warn: "warning", error: "error"};
   const el = document.createElement("div");
-  el.className = `st-toast st-toast--${kind}`;
-  el.innerHTML = `${icon(names[kind] || "info")}<div><div class="st-toast__title"></div><div class="t-text"></div></div>`;
-  el.querySelector(".st-toast__title").textContent = title;
+  el.className = `ns-toast ns-toast--${kind}`;
+  el.innerHTML = `${icon(names[kind] || "info")}<div><div class="ns-toast__title"></div><div class="t-text"></div></div>`;
+  el.querySelector(".ns-toast__title").textContent = title;
   el.querySelector(".t-text").textContent = text;
   if (action) {
     const b = document.createElement("button");
-    b.className = "st-btn st-btn--secondary";
+    b.className = "ns-btn ns-btn--secondary";
     b.style.height = "32px";
     b.style.marginLeft = "auto";
     b.textContent = action.label;
@@ -75,7 +75,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
 let tab = "chat";
 function showTab(name) {
   tab = ["chat", "images", "monitor", "about"].includes(name) ? name : "chat";
-  for (const b of document.querySelectorAll(".st-tab")) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
+  for (const b of document.querySelectorAll(".ns-tab")) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
   for (const v of ["chat", "images", "monitor", "about"]) $(`view-${v}`).hidden = v !== tab;
   if (tab === "images") $("img-prompt").focus();
   if (location.hash.slice(1) !== tab) history.replaceState(null, "", tab === "chat" ? location.pathname : `#${tab}`);
@@ -84,7 +84,7 @@ function showTab(name) {
   if (tab === "about") loadConfig();
   if (lastMetrics) render(lastMetrics);
 }
-for (const b of document.querySelectorAll(".st-tab")) b.onclick = () => showTab(b.dataset.tab);
+for (const b of document.querySelectorAll(".ns-tab")) b.onclick = () => showTab(b.dataset.tab);
 window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
 
 // ------------------------------------------------------------------ server access
@@ -137,14 +137,14 @@ const METRICS = [
   {key: "disk", label: "Disk read", icon: "disk", unit: "MB/s", series: "disk_read_mb", tone: "info"},
 ];
 $("metrics").innerHTML = METRICS.map((m) => `
-  <div class="st-card metric-card"><div class="st-metric">
-    <span class="st-metric__label">${icon(m.icon, "st-icon st-icon--sm")}${esc(m.label)}</span>
+  <div class="ns-card metric-card"><div class="ns-metric">
+    <span class="ns-metric__label">${icon(m.icon, "ns-icon ns-icon--sm")}${esc(m.label)}</span>
     ${m.key === "speed" ? `<div class="speed-values">
-      <div><span class="st-metric__value" id="mv-speed">-</span><span class="st-metric__sub" id="ms-speed">Decode</span></div>
-      <div class="speed-prefill"><span class="st-metric__value" id="mv-prefill">-</span><span class="st-metric__sub" id="ms-prefill">Prefill</span></div>
-    </div>` : `<span class="st-metric__value" id="mv-${m.key}">–</span>
-    <span class="st-metric__sub" id="ms-${m.key}"></span>`}
-    <svg class="st-metric__spark" id="sp-${m.key}" viewBox="0 0 100 32" preserveAspectRatio="none"${m.tone ? ` data-tone="${m.tone}"` : ""}>
+      <div><span class="ns-metric__value" id="mv-speed">-</span><span class="ns-metric__sub" id="ms-speed">Decode</span></div>
+      <div class="speed-prefill"><span class="ns-metric__value" id="mv-prefill">-</span><span class="ns-metric__sub" id="ms-prefill">Prefill</span></div>
+    </div>` : `<span class="ns-metric__value" id="mv-${m.key}">–</span>
+    <span class="ns-metric__sub" id="ms-${m.key}"></span>`}
+    <svg class="ns-metric__spark" id="sp-${m.key}" viewBox="0 0 100 32" preserveAspectRatio="none"${m.tone ? ` data-tone="${m.tone}"` : ""}>
       <path class="area" fill="currentColor" opacity=".12"/><path class="line" fill="none" stroke="currentColor"
       stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
       ${m.key === "speed" ? `<g id="sp-prefill" class="speed-prefill"><path class="area" fill="currentColor" opacity=".12"/>
@@ -214,10 +214,10 @@ function setPill(state, text) {
 let lastPillText = null;
 // The pill's sentence is the first thing the header row can spare when it runs out of room.
 function fitHeader() {
-  const header = document.querySelector(".st-header");
+  const header = document.querySelector(".ns-header");
   if (!header) return;
-  header.classList.remove("st-header--clip");
-  if (header.scrollWidth > header.clientWidth) header.classList.add("st-header--clip");
+  header.classList.remove("ns-header--clip");
+  if (header.scrollWidth > header.clientWidth) header.classList.add("ns-header--clip");
 }
 window.addEventListener("resize", fitHeader);
 
@@ -419,7 +419,7 @@ function renderMonitor(live, hw, st, eng, h, last, requests, totals, kept) {
   const imageNow = imageLive(live);
   const starting = modelOp === "load" || imageNow || (busy != null && live.state === "unloaded");
   const on = !modelOp && live.queued > 0 ? "queued" : live.state;
-  for (const b of document.querySelectorAll("#state-badges .st-badge")) {
+  for (const b of document.querySelectorAll("#state-badges .ns-badge")) {
     const lit = (b.dataset.s === on || b.dataset.s === live.state) && !(starting && b.dataset.s === "unloaded");
     b.classList.toggle("on", lit);
   }
@@ -534,20 +534,20 @@ function renderMonitor(live, hw, st, eng, h, last, requests, totals, kept) {
   if (!requests.length) {
     body.innerHTML = `<tr><td colspan="9" class="muted">No requests yet</td></tr>`;
   } else {
-    const badge = {stop: ["", "Done"], length: ["", "Max tokens"], cancel: ["st-badge--queued", "Stopped"],
-                   disconnect: ["st-badge--queued", "Closed"], error: ["st-badge--error", "Error"],
-                   timeout: ["st-badge--queued", "Timeout"]};
+    const badge = {stop: ["", "Done"], length: ["", "Max tokens"], cancel: ["ns-badge--queued", "Stopped"],
+                   disconnect: ["ns-badge--queued", "Closed"], error: ["ns-badge--error", "Error"],
+                   timeout: ["ns-badge--queued", "Timeout"]};
     body.innerHTML = requests.slice(0, reqShowAll ? requests.length : 12).map((r) => {
       const [cls, text] = badge[r.finish] || ["", r.finish || "–"];
       const t = new Date(r.time * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"});
-      const proj = r.projection == null ? "" : ` <span class="st-badge${r.projection ? " st-badge--reading" : ""}" title="experimental speed projection ${r.projection ? "on" : "off"}">${r.projection ? "ESP" : "stock"}</span>`;
+      const proj = r.projection == null ? "" : ` <span class="ns-badge${r.projection ? " ns-badge--reading" : ""}" title="experimental speed projection ${r.projection ? "on" : "off"}">${r.projection ? "ESP" : "stock"}</span>`;
       // #588: the VRAM share; the PCIe share (--pcie-frac) beside it when there is one
       const hit = r.hit_rate == null ? "–" : `${(r.hit_rate * 100).toFixed(1)}%` +
         (r.pcie_share ? ` <span class="muted" title="routed experts the GPU read over PCIe (--pcie-frac) or another GPU computed">+${(r.pcie_share * 100).toFixed(1)}% PCIe</span>` : "");
       // Reused tokens are not prefetched again. Match the Monitor's existing Prefill metric.
       const fresh = r.prompt_tokens == null ? null : Math.max(0, r.prompt_tokens - (r.reused || 0));
       const prefillRate = fresh > 0 && r.prompt_ms > 0 ? fresh / (r.prompt_ms / 1000) : null;
-      return `<tr><td>${esc(t)}</td><td><span class="st-badge ${cls}">${esc(text)}</span>${proj}</td><td class="num">${fmt(r.prompt_tokens)}</td>
+      return `<tr><td>${esc(t)}</td><td><span class="ns-badge ${cls}">${esc(text)}</span>${proj}</td><td class="num">${fmt(r.prompt_tokens)}</td>
         <td class="num">${fmt(r.reused)}</td><td class="num">${fmt(r.output_tokens)}</td><td class="num">${fmt(prefillRate)}</td><td class="num">${fmt(r.decode_tok_s, 1)}</td>
         <td class="num">${hit}</td><td class="num">${fmt(r.duration_s, 1)} s</td></tr>`;
     }).join("");
@@ -562,7 +562,7 @@ function renderMonitor(live, hw, st, eng, h, last, requests, totals, kept) {
 
 function facts(el, rows) {
   el.innerHTML = rows.filter((r) => r[1] != null && r[1] !== "").map(([k, v, copy]) =>
-    `<dt>${esc(k)}</dt><dd>${copy ? `<code>${esc(v)}</code><button class="st-btn st-btn--icon" data-copy="${esc(v)}" aria-label="Copy">${icon("copy")}</button>` : esc(v)}</dd>`).join("");
+    `<dt>${esc(k)}</dt><dd>${copy ? `<code>${esc(v)}</code><button class="ns-btn ns-btn--icon" data-copy="${esc(v)}" aria-label="Copy">${icon("copy")}</button>` : esc(v)}</dd>`).join("");
 }
 // INFO cvec=project:4-44[:singleL] | add:A-B | 0
 function projectionText(c) {
@@ -618,8 +618,8 @@ async function loadMcp() {
   clearTimeout(mcpRetry);                          // right after the start, servers may still be starting (npx downloads)
   if ((mcpInfo.servers || []).some((s) => s.status === "starting")) mcpRetry = setTimeout(loadMcp, 3000);
 }
-const MCP_STATE = {ready: ["st-badge--generating", "Connected"], starting: ["st-badge--reading", "Starting"],
-                   failed: ["st-badge--error", "Failed"], stopped: ["st-badge--queued", "Stopped"], idle: ["", "Waiting"]};
+const MCP_STATE = {ready: ["ns-badge--generating", "Connected"], starting: ["ns-badge--reading", "Starting"],
+                   failed: ["ns-badge--error", "Failed"], stopped: ["ns-badge--queued", "Stopped"], idle: ["", "Waiting"]};
 function renderMcp() {
   const servers = mcpInfo.servers || [];
   $("mcp-card").hidden = !servers.length;
@@ -631,7 +631,7 @@ function renderMcp() {
   $("mcp-list").innerHTML = servers.map((s) => {
     const [cls, text] = MCP_STATE[s.status] || ["", s.status];
     const info = s.info && s.info.name ? ` · ${s.info.name}${s.info.version ? ` ${s.info.version}` : ""}` : "";
-    return `<div class="mcp-server"><div class="mcp-server__head"><span class="st-badge ${cls}">${esc(text)}</span>` +
+    return `<div class="mcp-server"><div class="mcp-server__head"><span class="ns-badge ${cls}">${esc(text)}</span>` +
       `<strong>${esc(s.name)}</strong><span class="muted small">${esc(s.transport)} · ${fmt(s.tools.length)} tools${esc(info)}</span></div>` +
       (s.error ? `<div class="msg-error">${esc(s.error)}</div>` : "") +
       (s.tools.length ? `<div class="mcp-server__tools">${s.tools.map((t) => `<span class="chip" title="${esc(t.description || "")}">${esc(t.tool)}</span>`).join("")}</div>` : "") +
@@ -656,11 +656,11 @@ async function loadConfig() {
     if (k.kind === "bool" || k.kind === "enum") {
       const opts = k.kind === "bool" ? [["true", "on"], ["false", "off"]] : k.choices.map((x) => [x, x]);
       const cur = v == null ? "" : String(v);
-      input = `<select class="st-input" id="${id}"><option value=""${cur === "" ? " selected" : ""}>default</option>` +
+      input = `<select class="ns-input" id="${id}"><option value=""${cur === "" ? " selected" : ""}>default</option>` +
         opts.map(([val, text]) => `<option value="${esc(val)}"${cur === val ? " selected" : ""}>${esc(text)}</option>`).join("") + `</select>`;
     } else {
       const text = v == null ? "" : Array.isArray(v) ? v.join(", ") : String(v);
-      input = `<input class="st-input" id="${id}" ${k.kind === "number" ? 'type="number" step="any" min="0"' : 'type="text"'} ` +
+      input = `<input class="ns-input" id="${id}" ${k.kind === "number" ? 'type="number" step="any" min="0"' : 'type="text"'} ` +
         `value="${esc(text)}" placeholder="default" autocomplete="off">`;
     }
     return `<label for="${id}" title="${esc(k.help)}">${esc(k.help)}<code>${esc(k.key)}</code></label>${input}`;
@@ -713,11 +713,11 @@ function pageTheme() {
   return {dark: root.dataset.theme === "dark", ink: getComputedStyle(root).getPropertyValue("--ns-ink").trim()};
 }
 function fillPreview(fr, scripts, blank) {
-  const box = fr.closest(".st-code");
+  const box = fr.closest(".ns-code");
   const doc = blank ? null : NostromaPreview.previewDoc(fr.dataset.lang, box.querySelector("pre").textContent, scripts, pageTheme(), window);
   const nf = NostromaPreview.makeFrame(doc, {scripts, title: fr.title, lang: fr.dataset.lang});
   fr.replaceWith(nf);
-  box.classList.toggle("st-code--run", !!(doc && scripts));
+  box.classList.toggle("ns-code--run", !!(doc && scripts));
   const rb = box.querySelector("[data-preview-scripts]");
   if (rb) {
     rb.setAttribute("aria-pressed", String(!!(doc && scripts)));
@@ -729,12 +729,12 @@ function codeBlock(lang, code, complete) {
   const ok = complete && NostromaPreview.canPreview(lang || "", code);
   const kind = ok ? NostromaPreview.kindOf(lang) : null;
   const label = kind === "svg" ? tr("preview.showSvg", "Preview the picture") : tr("preview.showPage", "Preview the page");
-  const head = `<div class="st-code__head"><span>${esc(lang || tr("code.label", "code"))}</span><span class="st-code__btns">` +
-    (kind === "page" ? `<button class="st-btn st-btn--icon" data-preview-scripts aria-label="${esc(tr("preview.runScripts", "Run scripts"))}" aria-pressed="false" title="${esc(tr("preview.runScripts", "Run scripts"))}">${icon("warning")}</button>` : "") +
-    (ok ? `<button class="st-btn st-btn--icon" data-preview-toggle data-preview-label="${esc(label)}" aria-label="${esc(label)}" title="${esc(label)}" aria-pressed="false">${icon("image")}</button>` : "") +
-    `<button class="st-btn st-btn--icon" data-code-copy aria-label="${esc(tr("code.copy", "Copy code"))}">${icon("copy")}</button></span></div>`;
-  const prev = ok ? `<div class="st-code__preview"><iframe sandbox="" title="${esc(kind === "svg" ? tr("preview.titleSvg", "Picture preview") : tr("preview.titlePage", "Page preview"))}" data-lang="${esc(lang)}"></iframe></div>` : "";
-  return `<div class="st-code">${head}<pre><code>${esc(code)}</code></pre>${prev}</div>`;
+  const head = `<div class="ns-code__head"><span>${esc(lang || tr("code.label", "code"))}</span><span class="ns-code__btns">` +
+    (kind === "page" ? `<button class="ns-btn ns-btn--icon" data-preview-scripts aria-label="${esc(tr("preview.runScripts", "Run scripts"))}" aria-pressed="false" title="${esc(tr("preview.runScripts", "Run scripts"))}">${icon("warning")}</button>` : "") +
+    (ok ? `<button class="ns-btn ns-btn--icon" data-preview-toggle data-preview-label="${esc(label)}" aria-label="${esc(label)}" title="${esc(label)}" aria-pressed="false">${icon("image")}</button>` : "") +
+    `<button class="ns-btn ns-btn--icon" data-code-copy aria-label="${esc(tr("code.copy", "Copy code"))}">${icon("copy")}</button></span></div>`;
+  const prev = ok ? `<div class="ns-code__preview"><iframe sandbox="" title="${esc(kind === "svg" ? tr("preview.titleSvg", "Picture preview") : tr("preview.titlePage", "Page preview"))}" data-lang="${esc(lang)}"></iframe></div>` : "";
+  return `<div class="ns-code">${head}<pre><code>${esc(code)}</code></pre>${prev}</div>`;
 }
 function blocks(text) {
   const out = [], lines = text.split("\n");
@@ -809,7 +809,7 @@ function timeStr(t) { return new Date(t).toLocaleTimeString([], {hour: "2-digit"
 
 function msgEl(m, i) {
   const el = document.createElement("div");
-  el.className = `st-msg st-msg--${m.role}`;
+  el.className = `ns-msg ns-msg--${m.role}`;
   el.dataset.i = i;
   if (m.role === "user") {
     if (m.files && m.files.length) {
@@ -818,7 +818,7 @@ function msgEl(m, i) {
       for (const f of m.files) {
         const c = document.createElement("span");
         c.className = "chip";
-        c.innerHTML = icon("attach", "st-icon st-icon--sm");
+        c.innerHTML = icon("attach", "ns-icon ns-icon--sm");
         c.append(f.name);
         wrap.appendChild(c);
       }
@@ -829,23 +829,23 @@ function msgEl(m, i) {
       wrap.className = "msg-images";
       for (const im of m.images) {
         if (im.url) { const img = document.createElement("img"); img.src = im.url; img.alt = im.name || tr("chat.image", "image"); wrap.appendChild(img); }
-        else { const c = document.createElement("span"); c.className = "chip"; c.innerHTML = icon("image", "st-icon st-icon--sm"); c.append(im.name || tr("chat.image", "image")); wrap.appendChild(c); }
+        else { const c = document.createElement("span"); c.className = "chip"; c.innerHTML = icon("image", "ns-icon ns-icon--sm"); c.append(im.name || tr("chat.image", "image")); wrap.appendChild(c); }
       }
       el.appendChild(wrap);
     }
     const b = document.createElement("div");
-    b.className = "st-bubble";
+    b.className = "ns-bubble";
     b.textContent = m.text;
     el.appendChild(b);
     const meta = document.createElement("div");
-    meta.className = "st-msg__meta";
+    meta.className = "ns-msg__meta";
     meta.textContent = `${tr("chat.you", "You")} · ${timeStr(m.time)}`;
     el.appendChild(meta);
   } else {
-    el.innerHTML = `<details class="st-collapse think" hidden><summary>${icon("thinking", "st-icon st-icon--sm")}<span class="think-title"></span>` +
-      `${icon("chevron", "st-icon st-icon--sm st-chev")}</summary><div class="st-collapse__body thinking"></div></details>` +
-      `<div class="st-bubble"></div><div class="st-msg__meta"><span class="meta-text"></span>` +
-      `<button class="st-btn st-btn--icon" data-msg-copy aria-label="${esc(tr("chat.copyAnswer", "Copy the answer"))}" title="${esc(tr("chat.copy", "Copy"))}">${icon("copy")}</button></div>`;
+    el.innerHTML = `<details class="ns-collapse think" hidden><summary>${icon("thinking", "ns-icon ns-icon--sm")}<span class="think-title"></span>` +
+      `${icon("chevron", "ns-icon ns-icon--sm ns-chev")}</summary><div class="ns-collapse__body thinking"></div></details>` +
+      `<div class="ns-bubble"></div><div class="ns-msg__meta"><span class="meta-text"></span>` +
+      `<button class="ns-btn ns-btn--icon" data-msg-copy aria-label="${esc(tr("chat.copyAnswer", "Copy the answer"))}" title="${esc(tr("chat.copy", "Copy"))}">${icon("copy")}</button></div>`;
     updateAssistant(el, m, false);
   }
   const actions = msgActions(m, i);                 // edit / regenerate / rewind (chats-ui.js), when switched on
@@ -854,9 +854,9 @@ function msgEl(m, i) {
 }
 // One MCP tool call in the answer: a compact block (name, state, a one-line preview) that opens to the arguments and
 // the result as the model read it.  Its body is built only while open: a result can be 20,000 characters.
-const TOOL_STATE = {writing: ["st-badge--reading", () => tr("tool.writing", "Writing")], running: ["st-badge--generating", () => tr("tool.running", "Running")],
-                    done: ["", () => tr("tool.done", "Done")], error: ["st-badge--error", () => tr("tool.error", "Error")],
-                    skipped: ["st-badge--queued", () => tr("tool.skipped", "Not run")]};
+const TOOL_STATE = {writing: ["ns-badge--reading", () => tr("tool.writing", "Writing")], running: ["ns-badge--generating", () => tr("tool.running", "Running")],
+                    done: ["", () => tr("tool.done", "Done")], error: ["ns-badge--error", () => tr("tool.error", "Error")],
+                    skipped: ["ns-badge--queued", () => tr("tool.skipped", "Not run")]};
 function toolHtml(t, k) {
   const [cls, labelOf] = TOOL_STATE[t.state] || ["", () => t.state];
   const label = labelOf();
@@ -870,12 +870,12 @@ function toolHtml(t, k) {
               `${t.truncated ? esc(tr("tool.cut", ", cut for the model")) : ""}</div><pre class="tool-call__pre">${esc(t.result)}</pre>`;
     }
   }
-  return `<details class="st-collapse tool-call" data-tool="${k}" data-state="${esc(t.state)}"${t.open ? " open" : ""}>` +
-    `<summary>${icon("tool", "st-icon st-icon--sm")}<span class="tool-call__name" title="${esc(t.name || "")}">${esc(t.tool || t.name || "tool")}</span>` +
+  return `<details class="ns-collapse tool-call" data-tool="${k}" data-state="${esc(t.state)}"${t.open ? " open" : ""}>` +
+    `<summary>${icon("tool", "ns-icon ns-icon--sm")}<span class="tool-call__name" title="${esc(t.name || "")}">${esc(t.tool || t.name || "tool")}</span>` +
     (t.server ? `<span class="muted small">${esc(t.server)}</span>` : "") +
     `<span class="tool-call__preview muted">${esc(preview.slice(0, 200))}</span>` +
-    `<span class="st-badge ${cls}">${esc(label)}</span>${t.ms != null && t.state !== "skipped" ? `<span class="muted small">${fmt(t.ms / 1000, 1)} s</span>` : ""}` +
-    `${icon("chevron", "st-icon st-icon--sm st-chev")}</summary><div class="st-collapse__body">${body}</div></details>`;
+    `<span class="ns-badge ${cls}">${esc(label)}</span>${t.ms != null && t.state !== "skipped" ? `<span class="muted small">${fmt(t.ms / 1000, 1)} s</span>` : ""}` +
+    `${icon("chevron", "ns-icon ns-icon--sm ns-chev")}</summary><div class="ns-collapse__body">${body}</div></details>`;
 }
 // Raster tool results are same-origin cached files; credentials stay in request headers.
 const mediaBlobs = new Map();
@@ -891,7 +891,7 @@ function safeToolMedia(url) { return typeof url === "string" && /^tool-media\/[0
 function toolImages(t) {
   return (t.images || []).filter((im) => safeToolMedia(im.url)).map((im) =>
     `<figure class="tool-image"><img data-tool-image="${esc(im.url)}" alt="Tool image" loading="lazy">` +
-    `<figcaption><a class="st-btn" data-tool-download="${esc(im.url)}" download="${esc(im.name || "generated-image.png")}">Download image</a></figcaption></figure>`).join("");
+    `<figcaption><a class="ns-btn" data-tool-download="${esc(im.url)}" download="${esc(im.name || "generated-image.png")}">Download image</a></figcaption></figure>`).join("");
 }
 function hydrateToolImages(root) {
   root.querySelectorAll("[data-tool-image]").forEach((img) => {
@@ -952,7 +952,7 @@ function updateAssistant(el, m, streaming) {
     if (thinkingNow && settings.show && !det.dataset.touched && !det.open) { det._auto = true; det.open = true; }
     if (!thinkingNow && det.open && !det.dataset.touched) { det._auto = true; det.open = false; }
   }
-  const bubble = el.querySelector(".st-bubble");
+  const bubble = el.querySelector(".ns-bubble");
   if (m.error) {
     bubble.innerHTML = `<div class="msg-error"></div>`;
     bubble.firstChild.textContent = m.error;
@@ -969,7 +969,7 @@ function updateAssistant(el, m, streaming) {
 }
 function renderChat() {
   const chat = $("chat");
-  chat.querySelectorAll(".st-msg").forEach((e) => e.remove());
+  chat.querySelectorAll(".ns-msg").forEach((e) => e.remove());
   $("chat-empty").hidden = messages.length > 0;
   messages.forEach((m, i) => chat.appendChild(msgEl(m, i)));
   renderSidebar();
@@ -1010,11 +1010,11 @@ function scrollDown(force) {
 
 $("chat").addEventListener("click", (e) => {
   const cc = e.target.closest("[data-code-copy]");
-  if (cc) { copyText(cc.closest(".st-code").querySelector("pre").textContent, cc); return; }
+  if (cc) { copyText(cc.closest(".ns-code").querySelector("pre").textContent, cc); return; }
   // an svg/html block: flip between its code and its sandboxed preview. Closing the preview also turns scripts off.
   const pv = e.target.closest("[data-preview-toggle]");
   if (pv) {
-    const box = pv.closest(".st-code");
+    const box = pv.closest(".ns-code");
     const on = box.dataset.preview === "true";
     if (on) delete box.dataset.preview; else box.dataset.preview = "true";
     pv.setAttribute("aria-pressed", String(!on));
@@ -1026,19 +1026,19 @@ $("chat").addEventListener("click", (e) => {
   }
   const rs = e.target.closest("[data-preview-scripts]");
   if (rs) {
-    const fr = rs.closest(".st-code").querySelector("iframe");
+    const fr = rs.closest(".ns-code").querySelector("iframe");
     const run = fr.dataset.scripts !== "1";
     if (run && !confirm(tr("preview.confirm", "Run this code with scripts?\n\nIt runs in your browser, cut off from this chat and from the network, but it can still freeze the tab, and it is code the model wrote.\n\nOnly this block, and only until you close the preview."))) return;
     fillPreview(fr, run);
     return;
   }
   const mc = e.target.closest("[data-msg-copy]");
-  if (mc) { const i = +mc.closest(".st-msg").dataset.i; copyText(messages[i].text, mc); return; }
+  if (mc) { const i = +mc.closest(".ns-msg").dataset.i; copyText(messages[i].text, mc); return; }
   // a tool block: its open state lives in the message (the answer is rebuilt while it streams), so the click sets it
   const sum = e.target.closest(".tool-call > summary");
   if (sum) {
     e.preventDefault();
-    const el = sum.closest(".st-msg"), m = messages[+el.dataset.i], t = m && m.tools && m.tools[+sum.parentElement.dataset.tool];
+    const el = sum.closest(".ns-msg"), m = messages[+el.dataset.i], t = m && m.tools && m.tools[+sum.parentElement.dataset.tool];
     if (!t) return;
     t.open = !t.open;
     updateAssistant(el, m, !!busy && busy.msg === m);
@@ -1050,7 +1050,7 @@ $("chat").addEventListener("toggle", (e) => {
   if (d._auto) { d._auto = false; return; }          // our own open/close, not the user's
   d.dataset.touched = "1";
   const body = d.querySelector(".thinking");
-  if (d.open && body.dataset.pending) { body.textContent = messages[+d.closest(".st-msg").dataset.i].reasoning; delete body.dataset.pending; }
+  if (d.open && body.dataset.pending) { body.textContent = messages[+d.closest(".ns-msg").dataset.i].reasoning; delete body.dataset.pending; }
 }, true);
 
 function apiMessages() {
@@ -1142,8 +1142,8 @@ function renderPending() {
     el = node("div", "pending");
     el.id = "pending";
     el.setAttribute("role", "status");
-    el.innerHTML = "<span class=\"pending__text\"></span><span class=\"pending__actions\"><button type=\"button\" class=\"st-btn st-btn--secondary\" data-pending-now></button>" +
-      "<button type=\"button\" class=\"st-btn st-btn--secondary\" data-pending-back></button></span>";
+    el.innerHTML = "<span class=\"pending__text\"></span><span class=\"pending__actions\"><button type=\"button\" class=\"ns-btn ns-btn--secondary\" data-pending-now></button>" +
+      "<button type=\"button\" class=\"ns-btn ns-btn--secondary\" data-pending-back></button></span>";
     el.querySelector("[data-pending-now]").onclick = pendingNow;
     el.querySelector("[data-pending-back]").onclick = releasePending;
     $("composer").before(el);
@@ -1396,10 +1396,10 @@ function renderAttachments() {
   attachments.forEach((a, i) => {
     const c = document.createElement("span");
     c.className = "chip";
-    c.innerHTML = icon(a.kind === "file" ? "attach" : "image", "st-icon st-icon--sm");
+    c.innerHTML = icon(a.kind === "file" ? "attach" : "image", "ns-icon ns-icon--sm");
     c.append(a.name);
     const x = document.createElement("button");
-    x.type = "button"; x.className = "st-btn st-btn--icon"; x.setAttribute("aria-label", tr("file.remove", "Remove"));
+    x.type = "button"; x.className = "ns-btn ns-btn--icon"; x.setAttribute("aria-label", tr("file.remove", "Remove"));
     x.innerHTML = icon("trash");
     x.onclick = () => { attachments.splice(i, 1); renderAttachments(); };
     c.appendChild(x);
@@ -1574,7 +1574,7 @@ $("s-apply").onclick = async () => {
   if (settings.chatEdit !== !!prev.chatEdit) { clearUndo(); syncActions(); }
   if (settings.whileBusy === "wait" && pending) releasePending();    // "wait" parks nothing: a waiting message goes back to the box
   setBusy(!!busy);
-  for (const el of $("chat").querySelectorAll(".st-msg--assistant")) {
+  for (const el of $("chat").querySelectorAll(".ns-msg--assistant")) {
     const m = messages[+el.dataset.i];
     updateAssistant(el, m, !!busy && busy.msg === m);  // the element send() holds stays the same while an answer streams
   }

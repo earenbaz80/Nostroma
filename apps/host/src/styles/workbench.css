@@ -246,7 +246,7 @@
   white-space: nowrap;
   letter-spacing: .02em;
 }
-.workbench__file > .st-icon { flex: none; }
+.workbench__file > .ns-icon { flex: none; }
 /* The label is its own box: an ellipsis needs inline text in a block, not a text
    node inside a flex row, so a long page or folder name ends in "…" instead of
    being cut mid-word against the buttons on the right. */
@@ -273,8 +273,8 @@
    long follow label stops shrinking here instead of collapsing to a handful of
    letters while a long path takes the rest of the bar. */
 .workbench__bar > .live__follow { min-width: 96px; }
-.workbench__bar > .workbench__link > .st-icon,
-.workbench__bar > .workbench__run > .st-icon { flex: none; }
+.workbench__bar > .workbench__link > .ns-icon,
+.workbench__bar > .workbench__run > .ns-icon { flex: none; }
 .workbench__bar .workbench__link-text {
   min-width: 0;
   overflow: hidden;
@@ -527,8 +527,8 @@
 /* A shell block in an answer can be run here, and a path in the output can be
    opened here: the dock is part of the conversation's work, not a drawer beside
    it. The run chip sits in the code block's own header row. */
-.st-code__run,
-.st-code__sandbox {
+.ns-code__run,
+.ns-code__sandbox {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -542,8 +542,8 @@
   text-transform: uppercase;
   cursor: pointer;
 }
-.st-code__run:hover,
-.st-code__sandbox:hover { background: color-mix(in srgb, var(--ns-code-ink) 12%, transparent); }
+.ns-code__run:hover,
+.ns-code__sandbox:hover { background: color-mix(in srgb, var(--ns-code-ink) 12%, transparent); }
 
 .terminal__line { display: block; }
 .terminal__line--command { color: var(--ns-accent-text); font-weight: 600; }

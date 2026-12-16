@@ -143,10 +143,10 @@ export function Gauge({ value, size = 150, label, sub, tone = 'var(--ns-accent)'
 }) {
     const clamped = Math.max(0, Math.min(100, value));
     const dash = (ARC * clamped) / 100;
-    return (<div className="st-gauge" style={{ width: size, height: size }}>
+    return (<div className="ns-gauge" style={{ width: size, height: size }}>
       <svg viewBox="0 0 120 120" width={size} height={size} role="img" aria-label={tr(label ?? `${Math.round(clamped)}%`)}>
-        <circle className="st-gauge__track" cx="60" cy="60" r="50" fill="none" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${ARC} ${CIRC}`} transform="rotate(135 60 60)"/>
-        <circle className="st-gauge__fill" cx="60" cy="60" r="50" fill="none" stroke={tone} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${dash} ${CIRC}`} transform="rotate(135 60 60)" style={{ transition: 'stroke-dasharray 400ms var(--ns-ease)', opacity: dash >= 3 ? 1 : 0 }}/>
+        <circle className="ns-gauge__track" cx="60" cy="60" r="50" fill="none" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${ARC} ${CIRC}`} transform="rotate(135 60 60)"/>
+        <circle className="ns-gauge__fill" cx="60" cy="60" r="50" fill="none" stroke={tone} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${dash} ${CIRC}`} transform="rotate(135 60 60)" style={{ transition: 'stroke-dasharray 400ms var(--ns-ease)', opacity: dash >= 3 ? 1 : 0 }}/>
       </svg>
       <div className="gauge__readout">
         <span style={{ fontSize: size * 0.2, fontWeight: 900, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>

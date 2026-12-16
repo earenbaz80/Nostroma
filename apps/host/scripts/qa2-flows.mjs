@@ -120,7 +120,7 @@ try {
     const m = await p.evaluate(sel => {
       const r = el => { const b = el?.getBoundingClientRect(); return b ? { top: Math.round(b.top), bottom: Math.round(b.bottom), height: Math.round(b.height) } : null; };
       const send = [...document.querySelectorAll('.composer button')].find(x => /send/i.test(x.getAttribute('aria-label') || x.title || x.textContent || ''));
-      return { vh: innerHeight, ta: r(document.querySelector(sel)), send: r(send), bar: r(document.querySelector('.composer .st-composer__bar')), composer: r(document.querySelector('.composer')), taScroll: document.querySelector(sel).scrollHeight };
+      return { vh: innerHeight, ta: r(document.querySelector(sel)), send: r(send), bar: r(document.querySelector('.composer .ns-composer__bar')), composer: r(document.querySelector('.composer')), taScroll: document.querySelector(sel).scrollHeight };
     }, anchors.composer.textarea);
     console.log(w + 'x' + h, JSON.stringify(m));
     check(m.composer.bottom <= m.vh && m.bar.top >= 0, `${w}x${h}: the composer toolbar is inside the window`);
@@ -199,7 +199,7 @@ try {
   await btn.click();
   await p.waitForTimeout(4000);
   await p.screenshot({ path: `${SHOTS}/o02-${tag}-1.png` });
-  const state = await p.evaluate(() => ({ dialog: document.querySelector('.dialog-surface h2')?.textContent, img: !!document.querySelector('.snapshot-preview img'), text: document.querySelector('.snapshot-preview')?.textContent?.slice(0, 120), toast: [...document.querySelectorAll('.st-toasts .st-toast')].map(x => x.textContent.slice(0, 80)) }));
+  const state = await p.evaluate(() => ({ dialog: document.querySelector('.dialog-surface h2')?.textContent, img: !!document.querySelector('.snapshot-preview img'), text: document.querySelector('.snapshot-preview')?.textContent?.slice(0, 120), toast: [...document.querySelectorAll('.ns-toasts .ns-toast')].map(x => x.textContent.slice(0, 80)) }));
   console.log(JSON.stringify(state), problems.slice(0, 3));
   check(state.dialog === 'Monitor screenshot' && state.img, 'a preview of the screenshot opens');
   const dl = p.waitForEvent('download', { timeout: 8000 }).catch(() => null);
@@ -208,7 +208,7 @@ try {
   check(!!d, 'Download gives a file: ' + (d ? d.suggestedFilename() : 'none'));
   await p.waitForTimeout(800);
   await p.screenshot({ path: `${SHOTS}/o02-${tag}-2.png` });
-  console.log('toasts', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('.st-toasts .st-toast')].map(x => x.textContent.slice(0, 100)))));
+  console.log('toasts', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('.ns-toasts .ns-toast')].map(x => x.textContent.slice(0, 100)))));
 } finally { await b?.close(); host.stop(); }
 
 }

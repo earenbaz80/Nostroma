@@ -70,7 +70,7 @@ export function SettingsEngine() {
   const needNewer = use ? modelsNeedingNewer(native, use) : [];
   const useGroup = use ? groups.find(g => g.family === use.family) : undefined;
   return <div className="stack stack--lg native-engine-settings">
-    <section className="st-card engine-list">
+    <section className="ns-card engine-list">
       <div className="section-toolbar"><h2 className="h3">{tr("Installed engines")}</h2></div>
       <p className="small muted">{tr("Switch to an older engine to test something, then switch back to the newest. Updating to the latest is in About.")}</p>
       {list && !list.available ? <p className="small muted">{tr("Engines can be switched and deleted in the installed Nostroma app.")}</p> : null}

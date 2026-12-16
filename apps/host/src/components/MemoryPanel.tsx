@@ -90,7 +90,7 @@ export function MemoryPanel() {
       </header>
       {tr(error ? <ErrorNotice message={error} action={tr('Retry')} onRetry={() => void load()}/> : null)}
       <div className="memory-add">
-        <textarea className="st-input" rows={2} maxLength={600} value={draft} placeholder={tr('A fact about how you like to work…')} onChange={e => setDraft(e.target.value)}/>
+        <textarea className="ns-input" rows={2} maxLength={600} value={draft} placeholder={tr('A fact about how you like to work…')} onChange={e => setDraft(e.target.value)}/>
         <div className="row row--between">
           <span className="xs muted">{tr('{0} of {1} characters used', [data?.chars ?? 0, data?.maxChars ?? 2200])}</span>
           <Btn size="sm" variant="primary" disabled={busy || !draft.trim()} onClick={() => void add()}>{tr('Remember')}</Btn>
@@ -100,7 +100,7 @@ export function MemoryPanel() {
         <span className="skill-symbol"><Icon name="memory" size={18}/></span>
         <div className="skill-copy">
           {editing?.id === entry.id
-            ? <textarea className="st-input" rows={2} maxLength={600} value={editing.text} onChange={e => setEditing({ ...editing, text: e.target.value })}/>
+            ? <textarea className="ns-input" rows={2} maxLength={600} value={editing.text} onChange={e => setEditing({ ...editing, text: e.target.value })}/>
             : <p>{entry.text}</p>}
         </div>
         <div className="skill-row-actions">

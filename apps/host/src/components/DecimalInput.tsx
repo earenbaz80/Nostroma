@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { parseDecimal, partialDecimal } from '../lib/decimal';
 
 /** A number field that lets the person type a decimal point: it keeps the text while it is typed and tells the page the number once it is one (#3736). */
-export function DecimalInput({ value, onChange, ariaLabel, className = 'st-input', placeholder, disabled }: {
+export function DecimalInput({ value, onChange, ariaLabel, className = 'ns-input', placeholder, disabled }: {
   value: number | null | undefined;
   onChange: (value: number | null) => void;
   ariaLabel: string;

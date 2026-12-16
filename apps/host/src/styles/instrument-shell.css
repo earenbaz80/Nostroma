@@ -95,7 +95,7 @@
    corners are cut, and the border is drawn in two clipped layers — the line
    outside, the surface inside — so it turns along the diagonal instead of
    stopping where the cut begins. Each group sets its own cut size. */
-:root .composer .st-composer {
+:root .composer .ns-composer {
   --cut: 16px;
   --cut-line: 1.5px;
 }
@@ -103,7 +103,7 @@
 :root .dialog-surface,
 :root .modal,
 :root .mon-panel,
-:root .native-model-layout .st-card,
+:root .native-model-layout .ns-card,
 :root .start__machine,
 :root .start__verb,
 :root .usage-card {
@@ -116,12 +116,12 @@
   --cut-line: 1px;
 }
 
-:root .composer .st-composer,
+:root .composer .ns-composer,
 :root .dialog-surface,
 :root .modal,
 :root .menu,
 :root .mon-panel,
-:root .native-model-layout .st-card,
+:root .native-model-layout .ns-card,
 :root .start__machine,
 :root .start__verb,
 :root .usage-card {
@@ -133,18 +133,18 @@
 /* The cards keep their box: only their two layers are clipped, so a shadow on a
    card would still show. */
 :root .mon-panel,
-:root .native-model-layout .st-card {
+:root .native-model-layout .ns-card {
   --cut-clip: none;
   background: transparent;
 }
 
 /* The plate in the line colour. */
-:root .composer .st-composer::before,
+:root .composer .ns-composer::before,
 :root .dialog-surface::before,
 :root .modal::before,
 :root .menu::before,
 :root .mon-panel::before,
-:root .native-model-layout .st-card::before,
+:root .native-model-layout .ns-card::before,
 :root .start__machine::before,
 :root .start__verb::before,
 :root .usage-card::before {
@@ -159,12 +159,12 @@
 
 /* The surface, one border inside the plate: what stays between the two is the
    line, diagonals included. */
-:root .composer .st-composer::after,
+:root .composer .ns-composer::after,
 :root .dialog-surface::after,
 :root .modal::after,
 :root .menu::after,
 :root .mon-panel::after,
-:root .native-model-layout .st-card::after,
+:root .native-model-layout .ns-card::after,
 :root .start__machine::after,
 :root .start__verb::after,
 :root .usage-card::after {
@@ -276,12 +276,12 @@
   box-shadow: inset 0 0 0 1px var(--ns-menu-line);
 }
 
-:root .composer .st-composer > *,
+:root .composer .ns-composer > *,
 :root .dialog-surface > *,
 :root .modal > *,
 :root .menu > *,
 :root .mon-panel > *,
-:root .native-model-layout .st-card > *,
+:root .native-model-layout .ns-card > *,
 :root .start__verb > *,
 :root .usage-card > * {
   position: relative;
@@ -289,9 +289,9 @@
 }
 
 /* The layers are positioned against their plate. */
-:root .composer .st-composer,
+:root .composer .ns-composer,
 :root .mon-panel,
-:root .native-model-layout .st-card,
+:root .native-model-layout .ns-card,
 :root .start__verb {
   position: relative;
 }
@@ -369,7 +369,7 @@
 /* The plate turns the theme's own accent while someone writes in it: --ns-focus
    is the keyboard ring's colour, which on the amber base is a teal that reads as
    a blue line around an amber box. */
-:root .composer .st-composer:focus-within::before {
+:root .composer .ns-composer:focus-within::before {
   background: var(--ns-accent);
 }
 
@@ -619,7 +619,7 @@
     letter-spacing: .14em;
   }
 
-  :root .workbench__head .st-btn--icon {
+  :root .workbench__head .ns-btn--icon {
     width: 28px;
     height: 28px;
   }
@@ -639,7 +639,7 @@
   --ns-msg-edge: var(--ns-dialog-line, var(--ns-menu-line, var(--ns-line)));
 }
 
-:root .st-msg--user .st-bubble {
+:root .ns-msg--user .ns-bubble {
   padding: 12px 16px;
   background: var(--ns-surface);
   color: var(--ns-ink);
@@ -651,7 +651,7 @@
   box-shadow: none;
 }
 
-:root .st-msg--assistant .st-msg__model {
+:root .ns-msg--assistant .ns-msg__model {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -665,7 +665,7 @@
   line-height: 1.4;
 }
 
-:root .st-msg--assistant .st-msg__model::before {
+:root .ns-msg--assistant .ns-msg__model::before {
   content: '';
   flex: none;
   width: 5px;
@@ -673,14 +673,14 @@
   background: var(--ns-accent);
 }
 
-:root .st-msg--assistant .st-msg__model::after {
+:root .ns-msg--assistant .ns-msg__model::after {
   content: '';
   flex: 1 1 24px;
   height: 1px;
   background: var(--ns-line);
 }
 
-:root .st-msg--assistant .st-msg__model-name {
+:root .ns-msg--assistant .ns-msg__model-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1813,12 +1813,12 @@
   letter-spacing: .01em;
 }
 
-:root .guided-onboarding .onboard-footer > .st-btn--primary {
+:root .guided-onboarding .onboard-footer > .ns-btn--primary {
   margin-left: auto;
   flex: none;
 }
 
-:root .guided-onboarding .firstrun__actions > .st-btn--primary {
+:root .guided-onboarding .firstrun__actions > .ns-btn--primary {
   flex: none;
   width: auto;
   max-width: 100%;
@@ -1867,7 +1867,7 @@
 }
 
 /* Buttons inside the guide: square, quiet, and only one filled primary. */
-:root .guided-onboarding .st-btn {
+:root .guided-onboarding .ns-btn {
   height: auto;
   min-height: 34px;
   border-radius: 0;
@@ -1877,7 +1877,7 @@
   letter-spacing: .02em;
 }
 
-:root .guided-onboarding .st-btn:not(.st-btn--primary) {
+:root .guided-onboarding .ns-btn:not(.ns-btn--primary) {
   height: 34px;
   min-height: 34px;
   padding: 0 12px;
@@ -1887,13 +1887,13 @@
   font-size: 11px;
 }
 
-:root .guided-onboarding .st-btn:not(.st-btn--primary):hover:not(:disabled) {
+:root .guided-onboarding .ns-btn:not(.ns-btn--primary):hover:not(:disabled) {
   border-color: var(--ns-ink-muted);
   background: var(--ns-surface);
   color: var(--ns-ink);
 }
 
-:root .guided-onboarding .st-btn--primary {
+:root .guided-onboarding .ns-btn--primary {
   height: 40px;
   min-height: 40px;
   padding: 0 18px;
@@ -1908,13 +1908,13 @@
   white-space: nowrap;
 }
 
-:root .guided-onboarding .st-btn--primary:hover:not(:disabled) {
+:root .guided-onboarding .ns-btn--primary:hover:not(:disabled) {
   border-color: var(--ns-accent-hover);
   background: var(--ns-accent-hover);
   transform: none;
 }
 
-:root .guided-onboarding .st-btn--primary > .st-icon {
+:root .guided-onboarding .ns-btn--primary > .ns-icon {
   width: 14px;
   height: 14px;
 }
@@ -1958,7 +1958,7 @@
   color: var(--ns-accent-text);
 }
 
-:root .guided-onboarding .onboard-model-symbol > .st-icon {
+:root .guided-onboarding .onboard-model-symbol > .ns-icon {
   width: 19px;
   height: 19px;
 }
@@ -2146,7 +2146,7 @@
   background: var(--ns-accent);
 }
 
-:root .guided-onboarding .onboard-version-radio > .st-icon {
+:root .guided-onboarding .onboard-version-radio > .ns-icon {
   width: 11px;
   height: 11px;
 }
@@ -2161,7 +2161,7 @@
   white-space: nowrap;
 }
 
-:root .guided-onboarding .onboard-version-size > .st-icon {
+:root .guided-onboarding .onboard-version-size > .ns-icon {
   width: 11px;
   height: 11px;
   margin-right: 0;
@@ -2179,7 +2179,7 @@
   text-align: right;
 }
 
-:root .guided-onboarding .onboard-version-fit > .st-icon {
+:root .guided-onboarding .onboard-version-fit > .ns-icon {
   width: 10px;
   height: 10px;
 }
@@ -2194,7 +2194,7 @@
   background: var(--ns-surface-2);
 }
 
-:root .guided-onboarding .onboard-folder > .st-icon {
+:root .guided-onboarding .onboard-folder > .ns-icon {
   width: 17px;
   height: 17px;
 }
@@ -2299,7 +2299,7 @@
   animation: none;
 }
 
-:root .guided-onboarding .onboard-download-ring > .st-icon {
+:root .guided-onboarding .onboard-download-ring > .ns-icon {
   width: 28px;
   height: 28px;
 }
@@ -2318,7 +2318,7 @@
   animation: none;
 }
 
-:root .guided-onboarding .onboard-data-packet > .st-icon {
+:root .guided-onboarding .onboard-data-packet > .ns-icon {
   width: 14px;
   height: 14px;
 }
@@ -2334,7 +2334,7 @@
   animation: none;
 }
 
-:root .guided-onboarding .onboard-download-counter > .st-icon {
+:root .guided-onboarding .onboard-download-counter > .ns-icon {
   width: 14px;
   height: 14px;
 }
@@ -2560,7 +2560,7 @@
   box-shadow: none;
 }
 
-:root .guided-onboarding .onboard-chip > .st-icon {
+:root .guided-onboarding .onboard-chip > .ns-icon {
   width: 44px;
   height: 44px;
 }
@@ -2586,7 +2586,7 @@
   animation: none;
 }
 
-:root .guided-onboarding .onboard-float > .st-icon {
+:root .guided-onboarding .onboard-float > .ns-icon {
   width: 14px;
   height: 14px;
 }
@@ -2666,7 +2666,7 @@
   letter-spacing: .04em;
 }
 
-:root .guided-onboarding .onboard-sharing-app-label > .st-icon {
+:root .guided-onboarding .onboard-sharing-app-label > .ns-icon {
   width: 12px;
   height: 12px;
 }
@@ -2690,7 +2690,7 @@
   gap: 3px;
 }
 
-:root .guided-onboarding .onboard-sharing-document > .st-icon {
+:root .guided-onboarding .onboard-sharing-document > .ns-icon {
   width: 15px;
   height: 15px;
 }
@@ -2724,7 +2724,7 @@
   background: var(--ns-surface);
 }
 
-:root .guided-onboarding .onboard-sharing-apps > div > .st-icon {
+:root .guided-onboarding .onboard-sharing-apps > div > .ns-icon {
   width: 13px;
   height: 13px;
 }
@@ -2749,7 +2749,7 @@
   font-weight: 600;
 }
 
-:root .guided-onboarding .onboard-sharing-caption > .st-icon {
+:root .guided-onboarding .onboard-sharing-caption > .ns-icon {
   width: 14px;
   height: 14px;
 }
@@ -2865,7 +2865,7 @@
   color: var(--ns-accent-text);
 }
 
-:root .guided-onboarding .onboard-resource-option-icon > .st-icon {
+:root .guided-onboarding .onboard-resource-option-icon > .ns-icon {
   width: 16px;
   height: 16px;
 }
@@ -3243,7 +3243,7 @@
     font-size: 13px;
   }
 
-  :root .guided-onboarding .onboard-memory-value > .st-icon {
+  :root .guided-onboarding .onboard-memory-value > .ns-icon {
     width: 14px;
     height: 14px;
   }
@@ -3338,7 +3338,7 @@
     gap: 4px;
   }
 
-  :root .guided-onboarding.firstrun .firstrun__actions > .st-btn--primary {
+  :root .guided-onboarding.firstrun .firstrun__actions > .ns-btn--primary {
     justify-content: center;
     width: 100%;
   }
@@ -3357,7 +3357,7 @@
 
 /* Folder browser: opens scrolled into view (in the component) and reads as a
    paper index. While it is open it holds the only filled primary action. */
-:root .guided-onboarding .onboard-folder-browser form .st-input {
+:root .guided-onboarding .onboard-folder-browser form .ns-input {
  height: 32px;
   min-height: 32px;
   padding: 0 8px;
@@ -3369,14 +3369,14 @@
   box-shadow: none;
 }
 
-:root .guided-onboarding .onboard-folder-browser form .st-input:focus {
+:root .guided-onboarding .onboard-folder-browser form .ns-input:focus {
   border-color: var(--ns-accent);
   outline: none;
   box-shadow: none;
 }
 
-:root .guided-onboarding .onboard-folder-browser form .st-btn,
-:root .guided-onboarding .onboard-folder-shortcuts .st-btn {
+:root .guided-onboarding .onboard-folder-browser form .ns-btn,
+:root .guided-onboarding .onboard-folder-shortcuts .ns-btn {
   height: 32px;
   min-height: 32px;
   padding: 0 10px;
@@ -3412,13 +3412,13 @@
   font: 500 10px/1.35 var(--ns-font-mono);
 }
 
-:root .guided-onboarding .onboard-folder-files button > .st-icon {
+:root .guided-onboarding .onboard-folder-files button > .ns-icon {
   width: 13px;
   height: 13px;
   color: var(--ns-ink-muted);
 }
 
-:root .guided-onboarding .onboard-folder-files button > .st-icon:nth-of-type(2) {
+:root .guided-onboarding .onboard-folder-files button > .ns-icon:nth-of-type(2) {
   margin-left: auto;
   color: var(--ns-ink-muted);
   transform: rotate(-90deg);
@@ -3435,15 +3435,15 @@
   font: 500 9px/1.5 var(--ns-font-mono);
 }
 
-:root .guided-onboarding .onboard-folder-browser > .st-btn--primary {
+:root .guided-onboarding .onboard-folder-browser > .ns-btn--primary {
   height: 34px;
   min-height: 34px;
   margin-top: 8px;
   font-size: 11px;
 }
 
-:root .guided-onboarding[data-step="2"]:has(.onboard-folder-browser) .onboard-footer > .st-btn--primary,
-:root .guided-onboarding[data-step="2"]:has(.onboard-engine-connect) .onboard-footer > .st-btn--primary {
+:root .guided-onboarding[data-step="2"]:has(.onboard-folder-browser) .onboard-footer > .ns-btn--primary,
+:root .guided-onboarding[data-step="2"]:has(.onboard-engine-connect) .onboard-footer > .ns-btn--primary {
   display: none;
 }
 
@@ -3461,7 +3461,7 @@
   background: var(--ns-surface-2);
 }
 
-:root .guided-onboarding .onboard-engine-connect > .st-icon {
+:root .guided-onboarding .onboard-engine-connect > .ns-icon {
   box-sizing: content-box;
   width: 20px;
   height: 20px;
@@ -3588,7 +3588,7 @@
   line-height: 1.5;
 }
 
-:root .guided-onboarding .engine-warning > .st-icon {
+:root .guided-onboarding .engine-warning > .ns-icon {
   width: 15px;
   height: 15px;
   margin-top: 0;
@@ -3620,7 +3620,7 @@
     flex-wrap: wrap;
   }
 
-  :root .guided-onboarding .onboard-folder-browser form .st-input {
+  :root .guided-onboarding .onboard-folder-browser form .ns-input {
     flex: 1 1 160px;
   }
 
@@ -3676,7 +3676,7 @@
   border-bottom: 1px solid var(--ns-line);
 }
 
-:root .settings-skills .settings-skills__actions .st-btn {
+:root .settings-skills .settings-skills__actions .ns-btn {
   height: 34px;
   padding: 0 12px;
   border-radius: 0;
@@ -3687,12 +3687,12 @@
   white-space: nowrap;
 }
 
-:root .settings-skills .settings-skills__actions .st-btn--icon {
+:root .settings-skills .settings-skills__actions .ns-btn--icon {
   width: 34px;
   padding: 0;
 }
 
-:root .settings-skills .settings-skills__actions .skills-header-search.st-input {
+:root .settings-skills .settings-skills__actions .skills-header-search.ns-input {
   flex: 1 1 130px;
   width: auto;
   min-width: 110px;
@@ -3808,14 +3808,14 @@
   border-left: 1px solid var(--ns-line-soft);
 }
 
-:root .settings-skills .skill-row-actions .st-btn {
+:root .settings-skills .skill-row-actions .ns-btn {
   height: 30px;
   border-radius: 0;
   box-shadow: none;
 }
 
 :root .settings-skills .skill-row-actions .help-button,
-:root .settings-skills .skill-row-actions .st-btn--icon {
+:root .settings-skills .skill-row-actions .ns-btn--icon {
   width: 30px;
   height: 30px;
   padding: 0;
@@ -3828,7 +3828,7 @@
   border-bottom: 1px solid var(--ns-line-soft);
 }
 
-:root .settings-skills .memory-add .st-input {
+:root .settings-skills .memory-add .ns-input {
   border-radius: 0;
 }
 
@@ -3881,19 +3881,19 @@
     gap: 6px;
   }
 
-  :root .settings-skills .settings-skills__actions .st-btn {
+  :root .settings-skills .settings-skills__actions .ns-btn {
     gap: 4px;
     padding: 0 6px;
     font-size: 11px;
   }
 
-  :root .settings-skills .settings-skills__actions > .st-btn--icon {
+  :root .settings-skills .settings-skills__actions > .ns-btn--icon {
     grid-column: 4;
     grid-row: 1;
     width: 34px;
   }
 
-  :root .settings-skills .settings-skills__actions .skills-header-search.st-input {
+  :root .settings-skills .settings-skills__actions .skills-header-search.ns-input {
     grid-column: 1 / -1;
     grid-row: 2;
     flex: none;
@@ -4039,7 +4039,7 @@
   text-transform: uppercase;
 }
 
-:root .workbench__settings .st-input {
+:root .workbench__settings .ns-input {
   border-radius: 0;
 }
 
@@ -4053,12 +4053,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-:root .workbench__settings .st-slider::-webkit-slider-runnable-track {
+:root .workbench__settings .ns-slider::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 0;
 }
 
-:root .workbench__settings .st-slider::-webkit-slider-thumb {
+:root .workbench__settings .ns-slider::-webkit-slider-thumb {
   width: 12px;
   height: 12px;
   margin-top: -4px;
@@ -4066,12 +4066,12 @@
   border-radius: 0;
 }
 
-:root .workbench__settings .st-slider::-moz-range-track {
+:root .workbench__settings .ns-slider::-moz-range-track {
   height: 4px;
   border-radius: 0;
 }
 
-:root .workbench__settings .st-slider::-moz-range-thumb {
+:root .workbench__settings .ns-slider::-moz-range-thumb {
   width: 12px;
   height: 12px;
   border: 1px solid var(--ns-surface);

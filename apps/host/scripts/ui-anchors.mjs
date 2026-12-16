@@ -30,8 +30,8 @@ export const anchors = {
     theme: '.theme-switch',
   },
   toast: {
-    region: '.st-toasts',
-    item: '.st-toasts .st-toast',
+    region: '.ns-toasts',
+    item: '.ns-toasts .ns-toast',
   },
   chat: {
     // The model name button in the message box's bar, and the service row in its menu.
@@ -40,7 +40,7 @@ export const anchors = {
     // The agents button under the conversation, beside the context reading; its title carries the running count.
     agents: '.chat-agents',
     // The menu that holds a message's actions; a reply shows it once the answer ends.
-    actionsMenu: '.st-msg__actions button[aria-haspopup="menu"]',
+    actionsMenu: '.ns-msg__actions button[aria-haspopup="menu"]',
   },
   composer: {
     // The message box, and the + that opens its attach menu.

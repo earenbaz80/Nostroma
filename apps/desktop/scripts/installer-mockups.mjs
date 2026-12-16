@@ -21,27 +21,27 @@ const logo = theme => readFileSync(join(dist, 'brand', `nostroma-lockup-${theme}
 const { chromium } = await import(pathToFileURL(join(host, 'node_modules/playwright-core/index.mjs')).href).catch(() => import('playwright-core'));
 const CHROME = process.env.CHROME ?? ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(existsSync);
 
-const check = '<svg class="st-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const folder = '<svg class="st-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+const check = '<svg class="ns-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const folder = '<svg class="ns-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 
 const screens = {
   welcome: theme => `<header class="onboard-header"><span class="mock-logo">${logo(theme)}</span></header>
     <div class="onboard-welcome-copy"><h1>State of the art. At home.</h1><p>Nostroma runs AI on your own computer.<br>Setting it up takes a few minutes.</p>
     <div class="onboard-benefits"><span>${check}Private</span><span>${check}Fast</span><span>${check}Easy to use</span></div></div>
-    <footer class="onboard-footer onboard-footer--welcome"><button class="st-btn st-btn--primary">Install Nostroma</button><small>Installs for you only. No administrator needed.</small></footer>`,
+    <footer class="onboard-footer onboard-footer--welcome"><button class="ns-btn ns-btn--primary">Install Nostroma</button><small>Installs for you only. No administrator needed.</small></footer>`,
   where: theme => `<header class="onboard-header"><span class="mock-logo">${logo(theme)}</span></header>
     <div class="mock-body"><h2 class="mock-title">Where should Nostroma go?</h2><p class="mock-sub">This is the right place for most people.</p>
-    <div class="onboard-folder">${folder}<div><strong>Your Nostroma folder</strong><small>C:\\Users\\Alex\\AppData\\Local\\Nostroma</small></div><button class="st-btn st-btn--sm">Change</button></div>
+    <div class="onboard-folder">${folder}<div><strong>Your Nostroma folder</strong><small>C:\\Users\\Alex\\AppData\\Local\\Nostroma</small></div><button class="ns-btn ns-btn--sm">Change</button></div>
     <p class="mock-note">About 310 MB. Your models and chats are kept somewhere else and are never removed by an update.</p></div>
-    <footer class="onboard-footer"><button class="st-btn st-btn--ghost">Back</button><span></span><button class="st-btn st-btn--primary">Install</button></footer>`,
+    <footer class="onboard-footer"><button class="ns-btn ns-btn--ghost">Back</button><span></span><button class="ns-btn ns-btn--primary">Install</button></footer>`,
   installing: theme => `<header class="onboard-header"><span class="mock-logo">${logo(theme)}</span></header>
     <div class="mock-body"><h2 class="mock-title">Installing Nostroma…</h2><p class="mock-sub">Copying the app and its engine room. You can keep working meanwhile.</p>
     <div class="onboard-progress" style="--p:62%"><progress max="100" value="62"></progress></div>
     <div class="onboard-progress-meta"><span>62% · 190 / 310 MB</span><div class="onboard-progress-actions"><span>About 1 min left</span><button>Cancel</button></div></div></div>
-    <footer class="onboard-footer"><span></span><span class="mock-hint">Next: choose your first model inside Nostroma.</span><button class="st-btn st-btn--primary" disabled>Installing…</button></footer>`,
+    <footer class="onboard-footer"><span></span><span class="mock-hint">Next: choose your first model inside Nostroma.</span><button class="ns-btn ns-btn--primary" disabled>Installing…</button></footer>`,
   done: theme => `<header class="onboard-header"><span class="mock-logo">${logo(theme)}</span></header>
     <div class="onboard-welcome-copy"><h1>Nostroma is ready.</h1><p>Open it to pick your first model. Nostroma downloads it for you and gets it ready.</p></div>
-    <footer class="onboard-footer onboard-footer--welcome"><button class="st-btn st-btn--primary">Open Nostroma</button><small>A shortcut was added to your Start menu and desktop.</small></footer>`,
+    <footer class="onboard-footer onboard-footer--welcome"><button class="ns-btn ns-btn--primary">Open Nostroma</button><small>A shortcut was added to your Start menu and desktop.</small></footer>`,
 };
 
 const page = (name, theme) => `<!doctype html><html data-theme="${theme}"><head><meta charset="utf-8"><style>${css}

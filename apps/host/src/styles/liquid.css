@@ -447,7 +447,7 @@ body {
 
    Both carry the specular top edge, so the control is lit the same way as every
    other surface in the shell. */
-.nav-new.st-btn--primary {
+.nav-new.ns-btn--primary {
   background: var(--ns-accent-surface);
   border: 1px solid var(--ns-accent-surface-edge);
   color: var(--ns-accent-surface-ink);
@@ -459,19 +459,19 @@ body {
     box-shadow var(--ns-t-control) var(--ns-ease-standard),
     var(--ns-key-lift);
 }
-.nav-new.st-btn--primary:hover:not(:disabled) {
+.nav-new.ns-btn--primary:hover:not(:disabled) {
   background: var(--ns-accent-surface-hover);
 }
-.nav-new.st-btn--primary:active:not(:disabled) {
+.nav-new.ns-btn--primary:active:not(:disabled) {
   background: color-mix(in srgb, var(--ns-accent) 36%, var(--ns-surface));
 }
-[data-theme='dark'] .nav-new.st-btn--primary {
+[data-theme='dark'] .nav-new.ns-btn--primary {
   background: color-mix(in srgb, var(--ns-accent) 22%, var(--ns-surface));
   border-color: color-mix(in srgb, var(--ns-accent) 30%, transparent);
   color: var(--ns-accent-surface-ink);
   box-shadow: inset 0 1px 0 var(--ns-specular-soft);
 }
-[data-theme='dark'] .nav-new.st-btn--primary:hover:not(:disabled) {
+[data-theme='dark'] .nav-new.ns-btn--primary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--ns-accent) 30%, var(--ns-surface));
 }
 
@@ -491,23 +491,23 @@ body {
    so a switch that is on uses the accent's own ink for its knob: the one colour
    chosen to be read on that fill (10.14:1 and 7.70:1). The off state keeps the
    surface/ink knob, whose track is a neutral tint. */
-.st-toggle {
+.ns-toggle {
   border: 1px solid var(--ns-hairline-strong);
   background: color-mix(in srgb, var(--ns-ink) 10%, var(--ns-surface));
 }
-.st-toggle::after {
+.ns-toggle::after {
   background: var(--ns-surface);
   border: 1px solid var(--ns-hairline);
   box-shadow: var(--ns-sh-card);
 }
-.st-toggle[aria-checked='true'] {
+.ns-toggle[aria-checked='true'] {
   background: var(--ns-accent);
   border-color: color-mix(in srgb, var(--ns-accent) 72%, var(--ns-ink));
 }
-.st-toggle[aria-checked='true']::after {
+.ns-toggle[aria-checked='true']::after {
   background: var(--ns-accent-ink);
 }
-[data-theme='dark'] .st-toggle:not([aria-checked='true'])::after {
+[data-theme='dark'] .ns-toggle:not([aria-checked='true'])::after {
   background: var(--ns-ink);
 }
 
@@ -532,7 +532,7 @@ body {
   background: color-mix(in srgb, var(--ns-accent) 7%, var(--ns-surface));
   color: var(--ns-accent-text);
 }
-.section-toolbar > .st-input:not(.tasks-search) {
+.section-toolbar > .ns-input:not(.tasks-search) {
   width: 236px;
 }
 
@@ -561,20 +561,20 @@ body {
       specular edge in both themes.
    3. The block's header was 59px tall for one word and one button. It is a
       40px bar with a 28px copy target. */
-.chat__inner > .st-msg--user:not(:first-child) {
+.chat__inner > .ns-msg--user:not(:first-child) {
   margin-top: 10px;
 }
-.st-code {
+.ns-code {
   border: 1px solid color-mix(in srgb, var(--ns-code-ink) 12%, transparent);
 }
 [data-theme='dark'] {
   --ns-code-bg: color-mix(in srgb, var(--ns-surface) 78%, var(--ns-bg));
 }
-.st-code__head {
+.ns-code__head {
   min-height: 40px;
   padding: 4px 6px 4px 14px;
 }
-.st-code .st-btn--icon {
+.ns-code .ns-btn--icon {
   width: 28px;
   height: 28px;
 }
@@ -652,12 +652,12 @@ body {
 /* Attach and dictate are peers in the same bar: the add button had a filled
    circle and the microphone was a bare glyph, so one looked like a tool and the
    other like an ornament. Both are 36px circles now. */
-.composer .st-composer__bar > .st-btn--icon {
+.composer .ns-composer__bar > .ns-btn--icon {
   width: calc(36px * var(--ns-ui-scale));
   height: calc(36px * var(--ns-ui-scale));
   background: var(--ns-surface-2);
 }
-.composer .st-composer__bar > .st-btn--icon:hover:not(:disabled) {
+.composer .ns-composer__bar > .ns-btn--icon:hover:not(:disabled) {
   background: color-mix(in srgb, var(--ns-ink) 8%, var(--ns-surface));
   color: var(--ns-ink);
 }
@@ -674,7 +674,7 @@ body {
 .composer-mic[aria-pressed='true'] {
   color: var(--ns-accent-text);
 }
-.composer__inner .st-btn--primary {
+.composer__inner .ns-btn--primary {
   height: calc(36px * var(--ns-ui-scale));
 }
 
@@ -701,10 +701,10 @@ body {
 .ws__row.is-active .ws__name {
   color: var(--ns-ink);
 }
-.ws__row.is-active .ws__name .st-icon {
+.ws__row.is-active .ws__name .ns-icon {
   color: var(--ns-accent-text);
 }
-.ws__row > .st-btn--icon {
+.ws__row > .ns-btn--icon {
   position: absolute;
   top: 50%;
   right: 2px;
@@ -715,11 +715,11 @@ body {
   pointer-events: none;
   transition: opacity var(--ns-t-micro) var(--ns-ease-standard), var(--ns-key-lift);
 }
-.ws__row > .st-btn--icon:nth-last-child(2) {
+.ws__row > .ns-btn--icon:nth-last-child(2) {
   right: 30px;
 }
-.ws__row:hover > .st-btn--icon,
-.ws__row:focus-within > .st-btn--icon {
+.ws__row:hover > .ns-btn--icon,
+.ws__row:focus-within > .ns-btn--icon {
   opacity: 1;
   pointer-events: auto;
 }
@@ -729,7 +729,7 @@ body {
    button in a 30px row would sit on top of the rows above and below it. The title stops before the button instead of
    running under it, since the button no longer hides. */
 @media (hover: none) {
-  .ws__row > .st-btn--icon {
+  .ws__row > .ns-btn--icon {
     opacity: 1;
     pointer-events: auto;
     width: 50px;
@@ -737,7 +737,7 @@ body {
     right: 0;
     border-radius: 12px;
   }
-  .ws__row > .st-btn--icon:nth-last-child(2) {
+  .ws__row > .ns-btn--icon:nth-last-child(2) {
     right: 50px;
   }
   .ws__row {
@@ -895,9 +895,9 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    of it instead of sitting under it.
 
    `.ws__group` scopes this to the chats listed under a project, because the task rows draw two buttons of their own; the
-   extra class is what beats `.navsessions .row .st-btn--icon`, the rule that keeps them hidden until hover. */
+   extra class is what beats `.navsessions .row .ns-btn--icon`, the rule that keeps them hidden until hover. */
 @media (hover: none) {
-  .ws__group .ws__session .st-btn--icon.session-overflow {
+  .ws__group .ws__session .ns-btn--icon.session-overflow {
     opacity: 1;
     pointer-events: auto;
     width: 50px;
@@ -922,8 +922,8 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   .ws__head {
     min-height: 50px;
   }
-  .ws__head .ws__tools .st-btn--icon,
-  .ws__head .nav-search .st-btn {
+  .ws__head .ws__tools .ns-btn--icon,
+  .ws__head .nav-search .ns-btn {
     width: 50px;
     height: 50px;
   }
@@ -967,7 +967,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   .app[data-rail='true'] .nav .ws__name,
   .app[data-rail='true'] .nav .enginechip,
   .app[data-rail='true'] .nav .nav__collapse,
-  .app[data-rail='true'] .nav .st-btn--icon {
+  .app[data-rail='true'] .nav .ns-btn--icon {
     width: 50px;
     min-width: 50px;
     height: 50px;
@@ -1083,7 +1083,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    Models, so two controls on the same line sat two pixels out of alignment.
    Header actions take the height of that picker; the 2px is small, but a header
    is the one row where every edge is read at a glance. */
-.main__actions .st-btn {
+.main__actions .ns-btn {
   height: calc(40px * var(--ns-ui-scale));
 }
 
@@ -1149,12 +1149,12 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    folder", "Change directory"), while the same kind of secondary action on
    Models is a ghost button. They agree now: text and icon, a hover wash, no
    frame — the heading's subject stays the loudest thing on the row. */
-.storage-directory__heading .st-btn {
+.storage-directory__heading .ns-btn {
   background: transparent;
   border-color: transparent;
   color: var(--ns-ink-muted);
 }
-.storage-directory__heading .st-btn:hover:not(:disabled) {
+.storage-directory__heading .ns-btn:hover:not(:disabled) {
   background: var(--ns-fill-hover);
   border-color: transparent;
   color: var(--ns-ink);
@@ -1261,7 +1261,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 .edited__row:hover:not(:disabled) {
   background: var(--ns-fill-hover);
 }
-.st-table tbody tr:hover td {
+.ns-table tbody tr:hover td {
   background: var(--ns-fill-hover);
 }
 
@@ -1300,7 +1300,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    duration, so a pointer moving across the control layer never hits a snap. */
 .menu__item,
 .palette__row,
-.st-table tbody td {
+.ns-table tbody td {
   transition:
     background-color var(--ns-t-micro) var(--ns-ease-standard),
     color var(--ns-t-micro) var(--ns-ease-standard);
@@ -1308,7 +1308,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 @media (prefers-reduced-motion: reduce) {
   .menu__item,
   .palette__row,
-  .st-table tbody td {
+  .ns-table tbody td {
     transition: none;
   }
 }
@@ -1389,7 +1389,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   --ns-press-scale: 0.97;
   --ns-panel-shift: 28px;
 }
-.st-btn {
+.ns-btn {
   transition:
     background-color var(--ns-t-control) var(--ns-ease-standard),
     border-color var(--ns-t-control) var(--ns-ease-standard),
@@ -1398,7 +1398,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
     transform var(--ns-t-micro) var(--ns-ease-standard),
     var(--ns-key-lift);
 }
-.st-btn:not(:disabled):active {
+.ns-btn:not(:disabled):active {
   transform: scale(var(--ns-press-scale));
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1461,28 +1461,28 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    after, and it is lighter than the text around it — a 34px bar, 10px of padding,
    code at the reading step below the body (12px minimum at the default size: pass 37's
    floor stays; 13px against 16px body at the larger sizes). */
-.st-bubble .st-code {
+.ns-bubble .ns-code {
   margin: 16px 0 20px;
 }
-.st-bubble .st-code:first-child {
+.ns-bubble .ns-code:first-child {
   margin-top: 0;
 }
-.st-bubble .st-code:last-child {
+.ns-bubble .ns-code:last-child {
   margin-bottom: 0;
 }
-.st-code__head {
+.ns-code__head {
   min-height: 34px;
   padding-block: 2px;
 }
-.st-code pre {
+.ns-code pre {
   padding: 10px 14px;
   line-height: 1.5;
 }
-.st-code .st-btn--icon {
+.ns-code .ns-btn--icon {
   width: 28px;
   height: 28px;
 }
-.st-code .st-btn--icon[data-open] {
+.ns-code .ns-btn--icon[data-open] {
   color: var(--ns-accent);
   background: color-mix(in srgb, var(--ns-code-ink) 10%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ns-accent) 45%, transparent);
@@ -1530,7 +1530,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
     transform: translateX(var(--ns-panel-shift));
   }
 }
-.st-code__actions {
+.ns-code__actions {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -1604,7 +1604,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 .fsum__places li + li {
   border-top: 1px solid var(--ns-line-soft);
 }
-.fsum__places .st-icon {
+.fsum__places .ns-icon {
   flex: none;
   color: var(--ns-icon);
 }
@@ -1776,8 +1776,8 @@ html[data-wallpaper='image'] body {
    The chevron in the sprite points down, so each button turns it to its own side. */
 .wallpaper-setting__view { display: flex; align-items: center; gap: 8px; }
 .wallpaper-setting__view .wallpaper-setting__preview { flex: 1 1 0; width: auto; min-width: 0; }
-.wallpaper-setting__step--back .st-icon { transform: rotate(90deg); }
-.wallpaper-setting__step--next .st-icon { transform: rotate(-90deg); }
+.wallpaper-setting__step--back .ns-icon { transform: rotate(90deg); }
+.wallpaper-setting__step--next .ns-icon { transform: rotate(-90deg); }
 .wallpaper-setting__strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scroll-snap-type: x proximity; scrollbar-width: thin; }
 .wallpaper-thumb { flex: 0 0 104px; width: 104px; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border: 1px solid var(--ns-line); border-radius: 6px; background: var(--ns-surface-2); cursor: pointer; scroll-snap-align: start; }
 .wallpaper-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }

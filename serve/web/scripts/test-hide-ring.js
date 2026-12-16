@@ -6,7 +6,7 @@
 //     --inject serve/web/scripts/test-hide-ring.js --out .shots/kbd-inject
 //
 // The report must show 9 rings, no failures, and the run must exit with code 1.
-const switches = document.querySelectorAll('.st-drawer .st-toggle[aria-checked="true"]');
+const switches = document.querySelectorAll('.ns-drawer .ns-toggle[aria-checked="true"]');
 if (switches.length > 1) {
   const el = switches[switches.length - 1];
   const off = () => { if (el.getAttribute("aria-checked") !== "false") el.setAttribute("aria-checked", "false"); };

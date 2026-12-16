@@ -118,7 +118,7 @@ function Card({ card, now, busy, canRun, run, openMenu }: { card: BoardCard; now
     const variant = card.column === 'attention' ? 'primary' : 'secondary';
     actions = <>{button(card.primary, variant)}<span className="spacer"/>
       {card.menu.length === 1 ? iconFor(card.menu[0]) : card.menu.length > 1
-        ? <button type="button" className="st-btn st-btn--icon" aria-haspopup="menu" aria-label={tr('More actions for {0}', [card.title])} title={tr('More actions')} disabled={busy} onClick={e => openMenu(card, e.currentTarget)}><Icon name="ellipsis" size={19}/></button> : null}</>;
+        ? <button type="button" className="ns-btn ns-btn--icon" aria-haspopup="menu" aria-label={tr('More actions for {0}', [card.title])} title={tr('More actions')} disabled={busy} onClick={e => openMenu(card, e.currentTarget)}><Icon name="ellipsis" size={19}/></button> : null}</>;
   }
 
   return <article className="bcard" aria-labelledby={titleId} data-source={card.source}>

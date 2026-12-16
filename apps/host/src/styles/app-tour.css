@@ -416,7 +416,7 @@
 @media (max-width: 520px) {
   .settings-guide__tour { flex-wrap: wrap; }
   .settings-guide__tour-copy { flex-basis: calc(100% - 51px); }
-  .settings-guide__tour .st-btn { margin-left: 51px; }
+  .settings-guide__tour .ns-btn { margin-left: 51px; }
 }
 @media (max-width: 767px) {
   .apptour-dialog {

@@ -31,9 +31,9 @@ async function boot() {
   store.setTheme(theme as Parameters<typeof store.setTheme>[0]);
   react.createRoot(document.getElementById('root')!).render(
     <main className="main" style={{ padding: 40 }}>
-      <section className="st-card" style={{ padding: 16, display: 'flex', gap: 12, alignItems: 'center' }}>
-        <span className="st-pill">Downloaded</span>
-        <span className="st-pill st-pill--accent">Loaded</span>
+      <section className="ns-card" style={{ padding: 16, display: 'flex', gap: 12, alignItems: 'center' }}>
+        <span className="ns-pill">Downloaded</span>
+        <span className="ns-pill ns-pill--accent">Loaded</span>
       </section>
     </main>,
   );

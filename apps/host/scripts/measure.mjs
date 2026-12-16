@@ -50,9 +50,9 @@ page.on('pageerror', (e) => errors.push(e.message));
 
 /** Characters per line of assistant prose, measured from the rendered element. */
 const measure = async () => {
-  await page.locator('.st-msg--assistant .st-bubble p').first().scrollIntoViewIfNeeded();
+  await page.locator('.ns-msg--assistant .ns-bubble p').first().scrollIntoViewIfNeeded();
   return page.evaluate(() => {
-    const para = document.querySelector('.st-msg--assistant .st-bubble p');
+    const para = document.querySelector('.ns-msg--assistant .ns-bubble p');
     if (!para) return null;
     const fs = getComputedStyle(para).fontSize;
     const span = document.createElement('span');
@@ -67,11 +67,11 @@ const measure = async () => {
 
 async function setSize(px) {
   await page.goto(`${BASE}/#/settings`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.st-slider');
+  await page.waitForSelector('.ns-slider');
   // React tracks the previous value of a controlled input, so assigning .value
   // directly is ignored. Go through the native setter, then dispatch.
   await page.evaluate((value) => {
-    const el = document.querySelector('.st-slider');
+    const el = document.querySelector('.ns-slider');
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
     setter.call(el, String(value));
     el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -127,7 +127,7 @@ async function prepareConversation() {
   }, CHAT_ID).catch((error) => String(error));
   if (saved !== true) throw new Error(`the chat could not be written to the host: ${saved}`);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await waitForScreen(page, '.st-msg--assistant .st-bubble p');
+  await waitForScreen(page, '.ns-msg--assistant .ns-bubble p');
 }
 
 /** The chat above is the probe's own: it goes when the run does, pass or fail. */
@@ -144,7 +144,7 @@ await prepareConversation();
 for (const size of [10, 16, 22]) {
   await setSize(size);
   await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
-  await waitForScreen(page, '.st-msg--assistant .st-bubble p');
+  await waitForScreen(page, '.ns-msg--assistant .ns-bubble p');
   rows.push([`${size}px · normal`, await measure()]);
 
   await page.keyboard.press('Meta+Shift+F');

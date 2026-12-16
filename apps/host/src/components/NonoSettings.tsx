@@ -199,7 +199,7 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
           <div className="field__label">{tr('Show Nono')}</div>
           <p className="field__hint">{tr('The assistant beside the composer, with two eyes that follow the work and hand over one tip at a time.')}</p>
         </div>
-        <button type="button" className="st-toggle" role="switch" aria-checked={!prefs.hidden} aria-label={tr('Show Nono')}
+        <button type="button" className="ns-toggle" role="switch" aria-checked={!prefs.hidden} aria-label={tr('Show Nono')}
           onClick={() => setNonoPrefs({ hidden: !prefs.hidden })}/>
       </div>
       <div className="nono-settings__switch">
@@ -207,7 +207,7 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
           <div className="field__label">{tr('Quiet Nono')}</div>
           <p className="field__hint">{tr('Nono stays still — no blinking, no looking around, and no breathing while an answer arrives.')}</p>
         </div>
-        <button type="button" className="st-toggle" role="switch" aria-checked={prefs.quiet} aria-label={tr('Quiet Nono')}
+        <button type="button" className="ns-toggle" role="switch" aria-checked={prefs.quiet} aria-label={tr('Quiet Nono')}
           onClick={() => setNonoPrefs({ quiet: !prefs.quiet })}/>
       </div>
       <div className="nono-settings__switch">
@@ -236,9 +236,9 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
           <p className="field__hint">{tr('Nono says nothing between these times, and keeps its face. Leave both empty to turn them off.')}</p>
         </div>
         <div className="nono-settings__times">
-          <label className="input-field"><span>{tr('From')}</span><input className="st-input" type="time" value={clockOf(prefs.quietFrom)}
+          <label className="input-field"><span>{tr('From')}</span><input className="ns-input" type="time" value={clockOf(prefs.quietFrom)}
             onChange={(event) => setNonoPrefs({ quietFrom: minuteOf(event.target.value) })}/></label>
-          <label className="input-field"><span>{tr('To')}</span><input className="st-input" type="time" value={clockOf(prefs.quietTo)}
+          <label className="input-field"><span>{tr('To')}</span><input className="ns-input" type="time" value={clockOf(prefs.quietTo)}
             onChange={(event) => setNonoPrefs({ quietTo: minuteOf(event.target.value) })}/></label>
         </div>
       </div>
@@ -248,7 +248,7 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
           <p className="field__hint">{tr('Put Nono at the top corner of the chat instead of the bottom.')}</p>
         </div>
         <div className="nono-settings__times" role="group" aria-label={tr('Corner')}>
-          {(['bottom', 'top'] as const).map((corner) => <button key={corner} type="button" className="st-btn st-btn--sm"
+          {(['bottom', 'top'] as const).map((corner) => <button key={corner} type="button" className="ns-btn ns-btn--sm"
             aria-pressed={prefs.corner === corner}
             onClick={() => setNonoPrefs({ corner })}>{tr(corner === 'bottom' ? 'Bottom' : 'Top')}</button>)}
         </div>
@@ -270,7 +270,7 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
         const muted = prefs.muted.includes(tip.key);
         return <div className="nono-settings__tip" key={tip.key}>
           <span className="small">{tip.text}</span>
-          <button type="button" className="st-btn st-btn--ghost st-btn--sm" aria-pressed={muted}
+          <button type="button" className="ns-btn ns-btn--ghost ns-btn--sm" aria-pressed={muted}
             onClick={() => setNonoPrefs({ muted: muted ? prefs.muted.filter((one) => one !== tip.key) : [...prefs.muted, tip.key] })}>
             {tr(muted ? 'Show this tip' : 'Hide this tip')}
           </button>

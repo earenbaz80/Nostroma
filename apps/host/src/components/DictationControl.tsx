@@ -28,7 +28,7 @@ export function DictationControl({ draft, onDraft, sessionId, disabled }: {
     const shortcut = bindingKeys(binding, MOD).map(k => MOD === '⌘' && k === 'Shift' ? '⇧' : MOD === '⌘' && k === 'Alt' ? '⌥' : k).join(MOD === '⌘' ? '' : '+');
     const ariaShortcut = binding ? [...(binding.mod ? [MOD === '⌘' ? 'Meta' : 'Control'] : []), ...(binding.alt ? ['Alt'] : []), ...(binding.shift ? ['Shift'] : []), binding.key.toUpperCase()].join('+') : undefined;
     const listening = ['starting', 'listening', 'speaking', 'finishing'].includes(state);
-    function close() { controller.current?.dispose(); controller.current = null; active.current = false; setState('finished'); setVisible(false); document.querySelector<HTMLTextAreaElement>('.st-composer textarea')?.focus(); }
+    function close() { controller.current?.dispose(); controller.current = null; active.current = false; setState('finished'); setVisible(false); document.querySelector<HTMLTextAreaElement>('.ns-composer textarea')?.focus(); }
     function toggle() {
         if (active.current) {
             controller.current?.stop();

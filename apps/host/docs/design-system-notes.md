@@ -18,27 +18,27 @@ Every component the kit defines is in use:
 
 | Kit class | Where the app uses it |
 | --- | --- |
-| `.st-header` | screen headers (`Screen`, Chat) |
-| `.st-card` / `__head` / `__body` | every panel — 55 call sites |
-| `.st-btn` (+ `--primary/--secondary/--danger/--ghost/--icon`) | all actions |
-| `.st-pill` / `.st-badge` | status lines vs. table cells and tool scopes |
-| `.st-progress` | context, VRAM, RAM, temperature, downloads |
-| `.st-metric` / `__label` / `__value` / `__unit` / `__spark` | every number tile |
-| `.st-tabs` / `.st-tab` | Beginner/Expert, All parameters/Raw config |
-| `.st-table` | request log, expert parameter table |
-| `.st-input` / `.st-select` / `.st-toggle` / `.st-slider` / `.st-field` / `.st-label` | forms |
-| `.st-collapse` | model thinking |
-| `.st-code` | fenced code blocks |
-| `.st-gauge` / `__track` / `__fill` | GPU load, context fill |
-| `.st-drawer` | sampling, request detail |
-| `.st-composer` | chat composer |
-| `.st-msg` / `.st-bubble` | conversation |
-| `.st-toast` / `.st-toasts` | notifications |
-| `.st-icon` | all 32 Anron duotone icons |
+| `.ns-header` | screen headers (`Screen`, Chat) |
+| `.ns-card` / `__head` / `__body` | every panel — 55 call sites |
+| `.ns-btn` (+ `--primary/--secondary/--danger/--ghost/--icon`) | all actions |
+| `.ns-pill` / `.ns-badge` | status lines vs. table cells and tool scopes |
+| `.ns-progress` | context, VRAM, RAM, temperature, downloads |
+| `.ns-metric` / `__label` / `__value` / `__unit` / `__spark` | every number tile |
+| `.ns-tabs` / `.ns-tab` | Beginner/Expert, All parameters/Raw config |
+| `.ns-table` | request log, expert parameter table |
+| `.ns-input` / `.ns-select` / `.ns-toggle` / `.ns-slider` / `.ns-field` / `.ns-label` | forms |
+| `.ns-collapse` | model thinking |
+| `.ns-code` | fenced code blocks |
+| `.ns-gauge` / `__track` / `__fill` | GPU load, context fill |
+| `.ns-drawer` | sampling, request detail |
+| `.ns-composer` | chat composer |
+| `.ns-msg` / `.ns-bubble` | conversation |
+| `.ns-toast` / `.ns-toasts` | notifications |
+| `.ns-icon` | all 32 Anron duotone icons |
 
 Two things the app adds that the kit does not define, both built only from kit
-tokens: `.st-btn--sm` / `--lg` / `--block` / `--active` / `--ghost` (the kit ships
-one button size) and `.st-progress--sm` / `--lg` / `--indeterminate`.
+tokens: `.ns-btn--sm` / `--lg` / `--block` / `--active` / `--ghost` (the kit ships
+one button size) and `.ns-progress--sm` / `--lg` / `--indeterminate`.
 
 ## 2. Findings in the kit itself
 
@@ -266,11 +266,11 @@ things that only show at real size:
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Metric rows lost their rhythm — one card's value wrapped to two lines and pushed its caption out of line with its neighbours | the kit's `.st-metric__value` is the 32px *stat* size, used for names like "Apple M4 (8-core GPU)" | `Metric compact` renders text values at `--ns-fs-lg`, so names stay on one line and captions align |
-| The composer's context meter was invisible — just a hairline on white | `.st-progress` uses `--ns-surface-2` for its track, which disappears on the white composer | the composer swaps the track to `--ns-line`, the token meant for visible rules |
+| Metric rows lost their rhythm — one card's value wrapped to two lines and pushed its caption out of line with its neighbours | the kit's `.ns-metric__value` is the 32px *stat* size, used for names like "Apple M4 (8-core GPU)" | `Metric compact` renders text values at `--ns-fs-lg`, so names stay on one line and captions align |
+| The composer's context meter was invisible — just a hairline on white | `.ns-progress` uses `--ns-surface-2` for its track, which disappears on the white composer | the composer swaps the track to `--ns-line`, the token meant for visible rules |
 | The engine chip repeated itself: "Loaded and ready · engine idle" | title and subtitle both described load state | title carries the model, subtitle carries readiness — the engine process itself belongs on Monitor |
 | Two values sat off the type scale (12.5px) | hand-written sizes | moved to the kit's 13px mono step |
-| Modal search fields drew a focus ring around an invisible box | the global `:focus-visible` outline, on a borderless autofocused input | `.st-input--bare`: the field loses its border and marks focus with a rule underneath |
+| Modal search fields drew a focus ring around an invisible box | the global `:focus-visible` outline, on a borderless autofocused input | `.ns-input--bare`: the field loses its border and marks focus with a rule underneath |
 | "Keyboard shortcuts" was listed twice — once for `⌘/`, once for `?` | the shortcut model assumed one binding per action | a shortcut now carries a list of *bindings*, rendered in one row as `⌘ /  or  ?` |
 
 Also fixed earlier in the same pass: the setup wizard showed two competing primary

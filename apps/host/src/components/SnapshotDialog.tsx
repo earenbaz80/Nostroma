@@ -38,8 +38,8 @@ export function SnapshotDialog({ open, data, pending, error, onClose, onRetry }:
       {tr(pending ? <p className="small muted" role="status">{tr("Preparing your screenshot\u2026")}</p> : data ? <img src={data} alt={tr("Captured Nostroma Monitor readings")}/> : <div><p className="inline-error" role="alert">{tr(error || 'Screenshot could not be prepared.')}</p><Btn onClick={onRetry}>{tr("Try again")}</Btn></div>)}
     </div>
     {tr(data && !pending ? <><div className="snapshot-share-actions">
-      <a className="st-btn st-btn--secondary" href={`https://x.com/intent/post?text=${encodeURIComponent(`${caption}\n${project}`)}`} target="_blank" rel="noreferrer" onClick={() => downloadSnapshot(data)}>{tr("Share to X ")}<Icon name="link" size={15}/></a>
-      <a className="st-btn st-btn--secondary" href={`https://www.reddit.com/submit?title=${encodeURIComponent(caption)}&url=${encodeURIComponent(project)}`} target="_blank" rel="noreferrer" onClick={() => downloadSnapshot(data)}>{tr("Share to Reddit ")}<Icon name="link" size={15}/></a>
+      <a className="ns-btn ns-btn--secondary" href={`https://x.com/intent/post?text=${encodeURIComponent(`${caption}\n${project}`)}`} target="_blank" rel="noreferrer" onClick={() => downloadSnapshot(data)}>{tr("Share to X ")}<Icon name="link" size={15}/></a>
+      <a className="ns-btn ns-btn--secondary" href={`https://www.reddit.com/submit?title=${encodeURIComponent(caption)}&url=${encodeURIComponent(project)}`} target="_blank" rel="noreferrer" onClick={() => downloadSnapshot(data)}>{tr("Share to Reddit ")}<Icon name="link" size={15}/></a>
     </div><p className="small muted">{tr("Sharing downloads the image and opens a draft. Attach the image to your post.")}</p></> : null)}
   </Dialog>;
 }

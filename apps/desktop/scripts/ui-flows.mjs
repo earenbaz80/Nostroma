@@ -357,7 +357,7 @@ for (const scheme of ['light', 'dark']) await scenario(scheme === 'light' ? 'ui2
   const pcText = ((await pc.textContent()) ?? '').replace(/\s+/g, ' ');
   check(/This computer/.test(pcText) && /(Fits fully in memory|read from the SSD)/.test(pcText), `${scheme}: This computer says in one line whether it fits`, pcText.slice(0, 200));
   check(await pc.locator('.pc-meter').count() >= 1, `${scheme}: it shows the memory bars`);
-  check(await pc.locator('.chip, .st-pill, [class*="badge"]').count() === 0, `${scheme}: no chips or badges in it`);
+  check(await pc.locator('.chip, .ns-pill, [class*="badge"]').count() === 0, `${scheme}: no chips or badges in it`);
   await shot(page, `2-computer-${scheme}`);
   // Tune: five steps, a live speed, a result card
   await page.getByRole('button', { name: /^Tune model$/ }).first().click({ timeout: 10000 });
@@ -431,9 +431,9 @@ await scenario('tune', { installed: true, env: { FAKE_TOKEN_DELAY: '0.02', FAKE_
   await page.getByRole('textbox', { name: /Message Nostroma/i }).waitFor({ timeout: 60000 });
   await page.getByRole('textbox', { name: /Message Nostroma/i }).fill('hello');
   await page.keyboard.press('Enter');
-  await page.locator('.st-msg--assistant .st-bubble').first().waitFor({ timeout: 60000 });
-  await page.locator('.st-msg--assistant .st-bubble p').first().waitFor({ timeout: 60000 }).catch(async () => console.log('info  reply so far:', JSON.stringify(await page.locator('.st-msg--assistant').first().innerText()).slice(0, 300)));
-  await page.waitForFunction(() => !document.querySelector('.st-msg--assistant .caret'), null, { timeout: 90000 }).catch(() => {});
+  await page.locator('.ns-msg--assistant .ns-bubble').first().waitFor({ timeout: 60000 });
+  await page.locator('.ns-msg--assistant .ns-bubble p').first().waitFor({ timeout: 60000 }).catch(async () => console.log('info  reply so far:', JSON.stringify(await page.locator('.ns-msg--assistant').first().innerText()).slice(0, 300)));
+  await page.waitForFunction(() => !document.querySelector('.ns-msg--assistant .caret'), null, { timeout: 90000 }).catch(() => {});
   // the chat's telemetry chips: speed and context
   const chips = page.locator('.telemetry__chip');
   const chipTexts = await chips.allInnerTexts();
@@ -454,24 +454,24 @@ await scenario('tune', { installed: true, env: { FAKE_TOKEN_DELAY: '0.02', FAKE_
   for (const px of [12, 14, 16, 22]) {
     await page.evaluate(v => { const k = 'nostroma.prefs.v2'; const cur = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...cur, contentFontSize: v })); }, px);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.locator('.st-msg--assistant .st-bubble').first().waitFor({ timeout: 30000 });
+    await page.locator('.ns-msg--assistant .ns-bubble').first().waitFor({ timeout: 30000 });
     await page.screenshot({ path: join(shots, `tune-3-chat-${px}px.png`) });
-    sizes.push(await page.evaluate(() => { const b = document.querySelector('.st-msg--assistant .st-bubble'); const t = b.querySelector('p, .md-li, span') ?? b; const u = document.querySelector('.st-msg--user .st-bubble'); const all = {}; for (const el of b.querySelectorAll('*')) { if (!el.childNodes.length || ![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue; all[el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ')[0] : '')] = parseFloat(getComputedStyle(el).fontSize); } const extra = {}; for (const [k, q] of Object.entries({ reasoning: '.st-msg--assistant .st-collapse__body', codeblock: '.st-msg--assistant .st-code pre', codehead: '.st-msg--assistant .st-code__head' })) { const e = document.querySelector(q); if (e) extra[k] = parseFloat(getComputedStyle(e).fontSize); } Object.assign(all, extra); const chain = []; for (let e = b.querySelector('p'); e && e !== b; e = e.parentElement) chain.push(e.tagName + '.' + String(e.className).split(' ')[0] + '=' + getComputedStyle(e).fontSize); all.chain = chain; globalThis.__all = all; return [parseFloat(getComputedStyle(b).fontSize), parseFloat(getComputedStyle(t).fontSize), parseFloat(getComputedStyle(u).fontSize), all]; }));
+    sizes.push(await page.evaluate(() => { const b = document.querySelector('.ns-msg--assistant .ns-bubble'); const t = b.querySelector('p, .md-li, span') ?? b; const u = document.querySelector('.ns-msg--user .ns-bubble'); const all = {}; for (const el of b.querySelectorAll('*')) { if (!el.childNodes.length || ![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue; all[el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ')[0] : '')] = parseFloat(getComputedStyle(el).fontSize); } const extra = {}; for (const [k, q] of Object.entries({ reasoning: '.ns-msg--assistant .ns-collapse__body', codeblock: '.ns-msg--assistant .ns-code pre', codehead: '.ns-msg--assistant .ns-code__head' })) { const e = document.querySelector(q); if (e) extra[k] = parseFloat(getComputedStyle(e).fontSize); } Object.assign(all, extra); const chain = []; for (let e = b.querySelector('p'); e && e !== b; e = e.parentElement) chain.push(e.tagName + '.' + String(e.className).split(' ')[0] + '=' + getComputedStyle(e).fontSize); all.chain = chain; globalThis.__all = all; return [parseFloat(getComputedStyle(b).fontSize), parseFloat(getComputedStyle(t).fontSize), parseFloat(getComputedStyle(u).fontSize), all]; }));
   }
-  console.log('info  chain', JSON.stringify(await page.evaluate(() => { const el = document.querySelector('.st-msg--assistant .st-bubble p'); const out = []; for (let e = el; e && !e.classList.contains('st-msg'); e = e.parentElement) out.push(e.tagName + '.' + String(e.className).split(' ')[0] + '=' + getComputedStyle(e).fontSize); return out; })));
+  console.log('info  chain', JSON.stringify(await page.evaluate(() => { const el = document.querySelector('.ns-msg--assistant .ns-bubble p'); const out = []; for (let e = el; e && !e.classList.contains('ns-msg'); e = e.parentElement) out.push(e.tagName + '.' + String(e.className).split(' ')[0] + '=' + getComputedStyle(e).fontSize); return out; })));
   // which visible text does NOT follow the reading size? (same elements at 12 and 22)
-  const survey = async px => { await page.evaluate(v => { const k = 'nostroma.prefs.v2'; const cur = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...cur, contentFontSize: v })); }, px); await page.reload({ waitUntil: 'domcontentloaded' }); await page.locator('.st-msg--assistant .st-bubble').first().waitFor({ timeout: 30000 }); await delay(600);
+  const survey = async px => { await page.evaluate(v => { const k = 'nostroma.prefs.v2'; const cur = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...cur, contentFontSize: v })); }, px); await page.reload({ waitUntil: 'domcontentloaded' }); await page.locator('.ns-msg--assistant .ns-bubble').first().waitFor({ timeout: 30000 }); await delay(600);
     return page.evaluate(() => { const out = {}; for (const el of document.querySelectorAll('main *, .chat *, textarea')) { if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && el.tagName !== 'TEXTAREA') continue; const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue; const key = el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0] + ' <' + (el.parentElement?.className ?? '').toString().split(' ')[0] + '>'; out[key] = parseFloat(getComputedStyle(el).fontSize); } return out; }); };
   const a = await survey(12), b = await survey(22);
   // a fresh app (nothing saved) uses 14 px
   await page.evaluate(() => localStorage.removeItem('nostroma.prefs.v2'));
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.locator('.st-msg--assistant .st-bubble').first().waitFor({ timeout: 30000 });
-  check(await page.evaluate(() => getComputedStyle(document.querySelector('.st-msg--assistant .st-bubble')).fontSize) === '14px', 'the default reading size is 14 px');
+  await page.locator('.ns-msg--assistant .ns-bubble').first().waitFor({ timeout: 30000 });
+  check(await page.evaluate(() => getComputedStyle(document.querySelector('.ns-msg--assistant .ns-bubble')).fontSize) === '14px', 'the default reading size is 14 px');
   const fixed = Object.keys(a).filter(k => k in b && a[k] === b[k]);
   console.log('info  text that does not follow the reading size:', JSON.stringify(fixed.map(k => k + '=' + a[k])));
   await shot(page, '2-chat-22px');
-  console.log('info  sizes', JSON.stringify(sizes), JSON.stringify(await page.locator('.st-msg--assistant .st-bubble').first().innerHTML()).slice(0, 400));
+  console.log('info  sizes', JSON.stringify(sizes), JSON.stringify(await page.locator('.ns-msg--assistant .ns-bubble').first().innerHTML()).slice(0, 400));
   check(sizes[0][1] === 12 && sizes[1][1] === 14 && sizes[2][1] === 16 && sizes[3][1] === 22 && sizes[0][2] === 12 && sizes[3][2] === 22, 'the reading size changes the text size of the conversation', JSON.stringify(sizes));
   // the slider itself
   await page.evaluate(() => { location.hash = '#/chat?settings=1'; });
@@ -480,12 +480,12 @@ await scenario('tune', { installed: true, env: { FAKE_TOKEN_DELAY: '0.02', FAKE_
     await slider.first().focus();
     for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
     await delay(500);
-    const now = await page.evaluate(() => getComputedStyle(document.querySelector('.st-msg--assistant .st-bubble') ?? document.body).fontSize);
+    const now = await page.evaluate(() => getComputedStyle(document.querySelector('.ns-msg--assistant .ns-bubble') ?? document.body).fontSize);
     check(parseFloat(now) === 18, 'moving the slider changes the conversation text at once', now);
     const box = await slider.first().boundingBox();
     await page.mouse.click(box.x + box.width * 0.9, box.y + box.height / 2);
     await delay(400);
-    const dragged = await page.evaluate(() => [getComputedStyle(document.querySelector('.st-msg--assistant .st-bubble') ?? document.body).fontSize, getComputedStyle(document.documentElement).getPropertyValue('--ns-content-fs'), JSON.parse(localStorage.getItem('nostroma.prefs.v2') || '{}').contentFontSize]);
+    const dragged = await page.evaluate(() => [getComputedStyle(document.querySelector('.ns-msg--assistant .ns-bubble') ?? document.body).fontSize, getComputedStyle(document.documentElement).getPropertyValue('--ns-content-fs'), JSON.parse(localStorage.getItem('nostroma.prefs.v2') || '{}').contentFontSize]);
     check(parseFloat(dragged[0]) >= 20 && parseFloat(dragged[2]) >= 20, 'clicking the slider with the mouse changes it too, and it is saved', dragged.join(' '));
   } else console.log('info  the settings slider was not reachable by hash here; the stored size was checked above');
   check(page.problems.length === 0, 'no page error', page.problems.join('; '));
@@ -636,7 +636,7 @@ await scenario('latest', {}, async ({ base, browser, shot }) => {
   await page.locator('.main__body.chat').first().evaluate(el => { el.scrollTop = 0; });
   await delay(800);
   const gaps = await page.evaluate(() => { const b = document.querySelector('.jumplatest'), c = document.querySelector('.main__body.chat'); if (!b || !c) return null; const r = b.getBoundingClientRect(), cr = c.getBoundingClientRect(); return { top: Math.round(r.top - cr.top), bottom: Math.round(cr.bottom - r.bottom) }; });
-  console.log('info  chat dom', JSON.stringify(await page.evaluate(() => { const c = document.querySelector('.main__body.chat'); return { msgs: document.querySelectorAll('.st-msg').length, scrollH: c?.scrollHeight, clientH: c?.clientHeight, top: c?.scrollTop, jump: document.querySelectorAll('.jumplatest').length }; })));
+  console.log('info  chat dom', JSON.stringify(await page.evaluate(() => { const c = document.querySelector('.main__body.chat'); return { msgs: document.querySelectorAll('.ns-msg').length, scrollH: c?.scrollHeight, clientH: c?.clientHeight, top: c?.scrollTop, jump: document.querySelectorAll('.jumplatest').length }; })));
   await shot(page, '1-latest-button');
   check(!!gaps && gaps.top >= 12 && gaps.bottom >= 12, 'the Latest button keeps a gap from the top navigation and from the bottom', JSON.stringify(gaps));
 });

@@ -177,15 +177,15 @@
   *::after {
     corner-shape: var(--ns-corner-shape);
   }
-  .st-pill,
-  .st-badge,
+  .ns-pill,
+  .ns-badge,
   .radio,
   .spinner,
   .enginechip__dot,
   .typing i,
   .caret,
-  .st-progress__bar,
-  .st-toggle::after {
+  .ns-progress__bar,
+  .ns-toggle::after {
     corner-shape: round;
   }
 }
@@ -197,14 +197,14 @@
   :root {
     interpolate-size: allow-keywords;
   }
-  .st-collapse::details-content {
+  .ns-collapse::details-content {
     block-size: 0;
     overflow: hidden;
     transition:
       content-visibility var(--ns-t-local) allow-discrete,
       block-size var(--ns-t-local) var(--ns-ease-standard);
   }
-  .st-collapse[open]::details-content {
+  .ns-collapse[open]::details-content {
     block-size: auto;
   }
 }
@@ -397,11 +397,11 @@
 
 /* Earlier turns recede so the current exchange is the only thing at full
    contrast. Fades rather than jumps, so entering the mode is not a flash. */
-.app[data-focus='true'] .chat__inner > .st-msg {
+.app[data-focus='true'] .chat__inner > .ns-msg {
   transition: opacity var(--ns-t-surface) var(--ns-ease-standard);
   opacity: 0.45;
 }
-.app[data-focus='true'] .chat__inner > .st-msg:nth-last-child(-n + 2) {
+.app[data-focus='true'] .chat__inner > .ns-msg:nth-last-child(-n + 2) {
   opacity: 1;
 }
 /* ---------------------------------------------- focus mode: only the reading ---
@@ -416,12 +416,12 @@
 
 .app[data-focus='true'] .composer__hints,
 .app[data-focus='true'] .composer__folder,
-.app[data-focus='true'] .st-composer__bar .st-btn--icon,
+.app[data-focus='true'] .ns-composer__bar .ns-btn--icon,
 .app[data-focus='true'] .telemetry,
 .app[data-focus='true'] .composer__foot {
   display: none;
 }
-.app[data-focus='true'] .st-composer__bar {
+.app[data-focus='true'] .ns-composer__bar {
   justify-content: flex-end;
   margin-top: 6px;
 }
@@ -430,7 +430,7 @@
 .app[data-focus='true'] .composer {
   padding: 8px 0 12px;
 }
-.app[data-focus='true'] .st-composer {
+.app[data-focus='true'] .ns-composer {
   padding: 8px 12px;
 }
 .app[data-focus='true'] .composer textarea {
@@ -459,14 +459,14 @@
    lists ran the full column, #4722). Code blocks, tables and metric grids in the
    same bubble still use the full width, because a wide table is easier to read
    than a wrapped one. */
-.st-msg--assistant .st-bubble :is(p, ul, ol, blockquote) {
+.ns-msg--assistant .ns-bubble :is(p, ul, ol, blockquote) {
   max-width: var(--ns-measure);
 }
 
 /* Conversation prose follows the reader's size setting; the UI chrome does not
    — the same scoping DSH uses for its 10–22px content setting. */
-.st-msg--assistant .st-bubble,
-.st-msg--user .st-bubble {
+.ns-msg--assistant .ns-bubble,
+.ns-msg--user .ns-bubble {
   font-size: var(--ns-content-fs, 12px);
   line-height: calc(var(--ns-content-fs, 12px) * 1.62);
 }
@@ -478,10 +478,10 @@
 [data-density='compact'] .field {
   padding: 13px 18px;
 }
-[data-density='compact'] .st-table th {
+[data-density='compact'] .ns-table th {
   padding: 9px 14px;
 }
-[data-density='compact'] .st-table td {
+[data-density='compact'] .ns-table td {
   padding: 10px 14px;
 }
 [data-density='compact'] .navitem {
@@ -490,7 +490,7 @@
 [data-density='compact'] .treerow {
   height: 28px;
 }
-[data-density='compact'] .st-msg {
+[data-density='compact'] .ns-msg {
   gap: 4px;
 }
 [data-density='compact'] .chat__inner {
@@ -518,91 +518,91 @@
 /* =========================================================== 1. extensions == */
 
 /* The kit's buttons are one size; the app needs two more. */
-.st-btn--sm {
+.ns-btn--sm {
   height: 34px;
   padding: 0 12px;
   border-radius: 10px;
   gap: 6px;
   font-size: var(--ns-fs-sm);
 }
-.st-btn--sm svg {
+.ns-btn--sm svg {
   width: 15px;
   height: 15px;
 }
-.st-btn--lg {
+.ns-btn--lg {
   height: 48px;
   padding: 0 22px;
   border-radius: 15px;
   font-size: 15px;
 }
-.st-btn--block {
+.ns-btn--block {
   width: 100%;
 }
-.st-btn {
+.ns-btn {
   white-space: nowrap;
 }
-.st-btn--ghost {
+.ns-btn--ghost {
   background: transparent;
   color: var(--ns-ink-muted);
   padding: 0 12px;
 }
-.st-btn--ghost:hover:not(:disabled) {
+.ns-btn--ghost:hover:not(:disabled) {
   background: var(--ns-surface-2);
   color: var(--ns-ink);
 }
-.st-btn--ghost.st-btn--sm {
+.ns-btn--ghost.ns-btn--sm {
   padding: 0 10px;
 }
-.st-btn--active {
+.ns-btn--active {
   background: var(--ns-surface-2);
   color: var(--ns-ink);
 }
-.st-btn--icon {
+.ns-btn--icon {
   flex: none;
 }
-.st-btn:disabled {
+.ns-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
-.st-btn:not(:disabled):active {
+.ns-btn:not(:disabled):active {
   transform: translateY(1px);
 }
 
 /* Status pills carry a tone; the kit ships the state-dot version. */
-.st-pill--accent {
+.ns-pill--accent {
   background: var(--ns-accent-tint);
   border-color: transparent;
   color: var(--ns-accent-text);
 }
-.st-pill--info {
+.ns-pill--info {
   background: var(--ns-info-tint);
   border-color: transparent;
   color: var(--ns-info-text);
 }
-.st-pill--warn {
+.ns-pill--warn {
   background: var(--ns-warn-tint);
   border-color: transparent;
   color: var(--ns-warn-text);
 }
-.st-pill--danger {
+.ns-pill--danger {
   background: var(--ns-danger-tint);
   border-color: transparent;
   color: var(--ns-danger-text);
 }
-.st-pill svg {
+.ns-pill svg {
   width: 15px;
   height: 15px;
 }
 
 /* Progress bars inside a table row or a tile run smaller. */
-.st-progress--sm {
+.ns-progress--sm {
   height: 6px;
   border: 0;
 }
-.st-progress--lg {
+.ns-progress--lg {
   height: 10px;
 }
-.st-progress--indeterminate .st-progress__bar {
+.ns-progress--indeterminate .ns-progress__bar {
   width: 34% !important;
   animation: st-slide 1.4s var(--ns-ease-in-out) infinite;
 }
@@ -620,30 +620,30 @@
    second edge next to the hairline and nothing else. Elevation is reserved for
    surfaces that genuinely overlap content: modals, the drawer, toasts, the
    slash menu, the composer and the first-run panel. */
-.st-card {
+.ns-card {
   box-shadow: none;
 }
-.st-card--flush {
+.ns-card--flush {
   padding: 0;
   overflow: hidden;
 }
-.st-card__head {
+.ns-card__head {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 16px 20px;
   border-bottom: 1px solid var(--ns-line);
 }
-.st-card__headicon {
+.ns-card__headicon {
   color: var(--ns-ink-muted);
   flex: none;
 }
-.st-card__body {
+.ns-card__body {
   padding: 20px;
 }
 
 /* Toasts get a tinted icon per tone, as in the reference. */
-.st-toast--toned {
+.ns-toast--toned {
   align-items: flex-start;
   gap: 12px;
   max-width: 420px;
@@ -652,43 +652,43 @@
   backdrop-filter: var(--ns-material-regular);
   box-shadow: var(--ns-sh-pop), inset 0 1px 0 var(--ns-specular);
 }
-.st-toast__icon {
+.ns-toast__icon {
   display: inline-flex;
   flex: none;
   margin-top: 1px;
 }
-.st-toast[data-tone='success'] .st-toast__icon {
+.ns-toast[data-tone='success'] .ns-toast__icon {
   color: var(--ns-accent);
 }
-.st-toast[data-tone='info'] .st-toast__icon {
+.ns-toast[data-tone='info'] .ns-toast__icon {
   color: var(--ns-info);
 }
-.st-toast[data-tone='warn'] .st-toast__icon {
+.ns-toast[data-tone='warn'] .ns-toast__icon {
   color: var(--ns-warn);
 }
-.st-toast[data-tone='error'] .st-toast__icon {
+.ns-toast[data-tone='error'] .ns-toast__icon {
   color: var(--ns-danger);
 }
-.st-toast[data-leaving='true'] {
+.ns-toast[data-leaving='true'] {
   --ns-to-y: 6px;
   animation: st-exit var(--ns-t-control) var(--ns-ease-exit) both;
 }
 
 /* The kit's table, plus the shapes this app composes with. */
-.st-tablewrap {
+.ns-tablewrap {
   border: 1px solid var(--ns-line);
   border-radius: var(--ns-r-lg);
   background: var(--ns-surface);
   box-shadow: var(--ns-sh-card);
   overflow: hidden;
 }
-.st-table tbody tr[data-clickable='true'] {
+.ns-table tbody tr[data-clickable='true'] {
   cursor: pointer;
 }
-.st-table .r {
+.ns-table .r {
   text-align: right;
 }
-.st-table tbody tr:last-child td {
+.ns-table tbody tr:last-child td {
   border-bottom: 0;
 }
 
@@ -747,19 +747,19 @@
 /* Control heights are fixed px in the kit, so they need the multiplier too —
    without this the labels grow and the controls they sit in do not, which is
    the most visible way a scale setting can look broken. */
-.st-btn {
+.ns-btn {
   height: calc(42px * var(--ns-ui-scale));
 }
-.st-input {
+.ns-input {
   height: calc(44px * var(--ns-ui-scale));
 }
-.st-tab {
+.ns-tab {
   height: calc(36px * var(--ns-ui-scale));
 }
-.st-pill {
+.ns-pill {
   height: calc(30px * var(--ns-ui-scale));
 }
-.st-badge {
+.ns-badge {
   height: calc(24px * var(--ns-ui-scale));
 }
 
@@ -1369,7 +1369,7 @@ button {
 .app[data-rail='true'] .navsession,
 .app[data-rail='true'] .enginechip,
 .app[data-rail='true'] .ws__name,
-.app[data-rail='true'] .st-btn--icon {
+.app[data-rail='true'] .ns-btn--icon {
   width: 40px;
   min-width: 40px;
   height: 40px;
@@ -1382,9 +1382,9 @@ button {
 
 /* Icons carry the meaning here, so they are a step larger than in the expanded
    sidebar where a label does most of the work. */
-.app[data-rail='true'] .navitem .st-icon,
-.app[data-rail='true'] .navsession .st-icon,
-.app[data-rail='true'] .ws__name .st-icon {
+.app[data-rail='true'] .navitem .ns-icon,
+.app[data-rail='true'] .navsession .ns-icon,
+.app[data-rail='true'] .ws__name .ns-icon {
   width: 20px;
   height: 20px;
 }
@@ -1529,12 +1529,12 @@ button {
   white-space: nowrap;
   flex: 1;
 }
-.navsessions .row .st-btn--icon {
+.navsessions .row .ns-btn--icon {
   opacity: 0;
   transition: opacity var(--ns-t-control), var(--ns-key-lift);
 }
-.navsessions .row:hover .st-btn--icon,
-.navsessions .row:focus-within .st-btn--icon {
+.navsessions .row:hover .ns-btn--icon,
+.navsessions .row:focus-within .ns-btn--icon {
   opacity: 1;
 }
 
@@ -1630,7 +1630,7 @@ button {
   gap: 8px;
   margin: 10px 0 14px;
 }
-.memory-add .st-input {
+.memory-add .ns-input {
   width: 100%;
   resize: vertical;
 }
@@ -1935,7 +1935,7 @@ button {
   background: var(--ns-surface);
 }
 
-/* Metric rows — the reference grid of .st-metric cards. */
+/* Metric rows — the reference grid of .ns-metric cards. */
 .metricgrid {
   display: grid;
   gap: 14px;
@@ -1944,7 +1944,7 @@ button {
 /* Text-valued metrics sit a step down from the numeric stat size, so a long
    name like "Apple M4 (8-core GPU)" stays on one line and the row keeps its
    rhythm. Uses the kit's --ns-fs-lg. */
-.st-metric__value--text {
+.ns-metric__value--text {
   font-size: var(--ns-fs-lg);
   font-weight: 700;
   line-height: 1.25;
@@ -2064,14 +2064,14 @@ button {
 }
 /* accent-color gives the filled track; color-scheme gives the empty one a
    matching neutral in each theme. */
-.st-slider {
+.ns-slider {
   height: 20px;
   color-scheme: light;
 }
-[data-theme='dark'] .st-slider {
+[data-theme='dark'] .ns-slider {
   color-scheme: dark;
 }
-.st-slider::-webkit-slider-thumb {
+.ns-slider::-webkit-slider-thumb {
   width: 16px;
   height: 16px;
   border-radius: 50%;
@@ -2080,7 +2080,7 @@ button {
   box-shadow: var(--ns-sh-card);
 }
 
-textarea.st-input {
+textarea.ns-input {
   height: auto;
   min-height: 96px;
   padding: 12px 14px;
@@ -2307,15 +2307,15 @@ textarea.st-input {
 
 /* Modal search fields are borderless and autofocused; the global focus ring
    draws a box around nothing. Mark the focus on the rule underneath instead. */
-.st-input--bare {
+.ns-input--bare {
   border: 0;
   height: 30px;
   padding: 0;
   background: transparent;
   border-radius: 0;
 }
-.st-input--bare:focus,
-.st-input--bare:focus-visible {
+.ns-input--bare:focus,
+.ns-input--bare:focus-visible {
   outline: none;
   box-shadow: inset 0 -2px 0 var(--ns-focus);
 }
@@ -2324,7 +2324,7 @@ textarea.st-input {
 /* The kit's drawer already animates by transform under [data-open]; this only
    swaps its timing onto the motion scale and adds the discrete visibility flip
    so a closed drawer leaves the tab order. */
-.st-drawer.sheet {
+.ns-drawer.sheet {
   width: min(560px, 100vw);
   /* The kit's drawer sets no z-index, so the scrim (60) was painting over it and
      swallowing every click inside. */
@@ -2334,7 +2334,7 @@ textarea.st-input {
     transform var(--ns-t-local) var(--ns-ease-standard),
     visibility var(--ns-t-local) allow-discrete;
 }
-.st-drawer.sheet[data-open='true'] {
+.ns-drawer.sheet[data-open='true'] {
   visibility: visible;
 }
 
@@ -2463,7 +2463,7 @@ textarea.st-input {
 }
 /* The message gets a line of its own: a narrow input in a 540px dialog only
    shows a third of what is being committed. */
-.audit-row__action .st-input {
+.audit-row__action .ns-input {
   flex: 1 1 100%;
   min-width: 0;
 }
@@ -2564,7 +2564,7 @@ textarea.st-input {
   flex: 1;
 }
 
-.st-msg {
+.ns-msg {
   --ns-from-y: 6px;
   /* `backwards`, not `both`.
 
@@ -2579,19 +2579,19 @@ textarea.st-input {
      state, so nothing snaps when it finishes. */
   animation: st-enter var(--ns-t-local) var(--ns-ease-enter) backwards;
 }
-.st-msg--assistant {
+.ns-msg--assistant {
   max-width: 100%;
 }
-.st-msg--assistant .st-bubble {
+.ns-msg--assistant .ns-bubble {
   width: 100%;
 }
-.st-bubble p {
+.ns-bubble p {
   margin: 0 0 10px;
 }
-.st-bubble p:last-child {
+.ns-bubble p:last-child {
   margin-bottom: 0;
 }
-.st-msg__meta .st-btn--icon {
+.ns-msg__meta .ns-btn--icon {
   width: 28px;
   height: 28px;
 }
@@ -2735,7 +2735,7 @@ html[data-motion='reduced'] .loop-dots__run {
 
 /* The native field sits on the material; on a translucent surface a solid
    field would read as a second card, so it goes transparent. */
-.composer .st-composer {
+.composer .ns-composer {
   background: transparent;
 }
 /* Optical alignment. The transcript's column carries 28px of horizontal padding
@@ -2748,11 +2748,11 @@ html[data-motion='reduced'] .loop-dots__run {
   margin: 0 auto;
   position: relative;
 }
-.composer .st-composer {
+.composer .ns-composer {
   border-width: 1.5px;
   border-color: var(--ns-line);
 }
-.composer .st-composer textarea {
+.composer .ns-composer textarea {
   width: 100%;
 }
 
@@ -2807,7 +2807,7 @@ html[data-motion='reduced'] .loop-dots__run {
 .searchchats__match:hover { background: var(--ns-surface); color: var(--ns-ink); }
 .searchchats__match[data-title-hit='true'] { color: var(--ns-ink-muted); }
 .searchchats__empty { margin: 0; color: var(--ns-ink-muted); font-size: var(--ns-fs-sm); }
-.st-msg--search-hit { outline: 2px solid var(--ns-accent); outline-offset: 4px; border-radius: var(--ns-r-md); }
+.ns-msg--search-hit { outline: 2px solid var(--ns-accent); outline-offset: 4px; border-radius: var(--ns-r-md); }
 
 /* ---- tool calls ---------------------------------------------------------- */
 .toolcard {
@@ -2954,11 +2954,11 @@ html[data-motion='reduced'] .loop-dots__run {
 }
 
 /* The kit's collapse body holds generated prose, so keep its line breaks. */
-.st-collapse__body {
+.ns-collapse__body {
   white-space: pre-wrap;
   line-height: 1.65;
 }
-.st-code pre code {
+.ns-code pre code {
   font: inherit;
 }
 
@@ -3116,7 +3116,7 @@ html[data-motion='reduced'] .loop-dots__run {
   display: flex;
   align-items: center;
 }
-.ws__tools .st-btn--icon {
+.ws__tools .ns-btn--icon {
   width: 24px;
   height: 24px;
 }
@@ -3137,7 +3137,7 @@ html[data-motion='reduced'] .loop-dots__run {
 /* A colour the person picked for a workspace: the folder takes it, and so does
    the row while it is the one being worked in. Two folders with similar names
    are then told apart without reading them. */
-.ws__row.has-color .ws__name > .st-icon:not(.ws__chev) {
+.ws__row.has-color .ws__name > .ns-icon:not(.ws__chev) {
   color: var(--ws-color);
 }
 .ws__row.is-active.has-color {
@@ -3272,7 +3272,7 @@ html[data-motion='reduced'] .loop-dots__run {
    stills it too — Full re-enables only what the stylesheet restores for Nono. */
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion='reduced']) .navitem:is(:hover, :focus-visible) > svg:not(.navitem__meta),
-  :root:not([data-motion='reduced']) .ws__name:is(:hover, :focus-visible) > .st-icon:not(.ws__chev) {
+  :root:not([data-motion='reduced']) .ws__name:is(:hover, :focus-visible) > .ns-icon:not(.ws__chev) {
     animation: st-nav-led 1.8s var(--ns-ease-standard) infinite;
   }
 }
@@ -3318,7 +3318,7 @@ html[data-motion='reduced'] .loop-dots__run {
   tab-size: 2;
   color: var(--ns-code-ink);
   /* `white-space: pre` on a 360px panel against lines of up to 330 characters
-     meant 2242px of the file was clipped, and `.st-code`'s own `overflow:
+     meant 2242px of the file was clipped, and `.ns-code`'s own `overflow:
      hidden` made it unreachable — you could not read past the right edge of a
      long line, or even see that there was more. It scrolls now, as the chat's
      code blocks already did. */
@@ -3674,7 +3674,7 @@ html[data-motion='reduced'] .loop-dots__run {
   flex: 1 1 220px;
   min-width: 0;
 }
-.connbar > .st-btn {
+.connbar > .ns-btn {
   flex: none;
 }
 .connbar .connection-details {
@@ -3821,9 +3821,9 @@ html[data-motion='reduced'] .loop-dots__run {
 
 /* ---- regressions repaired -------------------------------------------------
    These three classes were referenced by components but defined in no
-   stylesheet: `.spec__sub` and `.st-toast__body` were collateral damage from an
+   stylesheet: `.spec__sub` and `.ns-toast__body` were collateral damage from an
    earlier "dead CSS" sweep (the sweep checked `className="..."` literals and
-   missed them), and `.st-msg__actions` was reported as shipped without its CSS
+   missed them), and `.ns-msg__actions` was reported as shipped without its CSS
    ever landing. `npm run audit` now fails on any class a component uses that no
    stylesheet defines, so this cannot happen quietly again. */
 .spec__sub {
@@ -3831,7 +3831,7 @@ html[data-motion='reduced'] .loop-dots__run {
   font-size: var(--ns-fs-xs);
   color: var(--ns-ink-muted);
 }
-.st-toast__body {
+.ns-toast__body {
   margin-top: 2px;
   font-size: var(--ns-fs-sm);
   color: var(--ns-ink-muted);
@@ -3891,13 +3891,13 @@ html[data-motion='reduced'] .loop-dots__run {
 /* Long transcripts: skip laying out turns that are far off screen. The
    intrinsic size is a guess that keeps the scrollbar from jumping; it is
    replaced by the real height as soon as a turn is near the viewport. */
-.st-msg {
+.ns-msg {
   content-visibility: auto;
   contain-intrinsic-size: auto 120px;
 }
 
 /* Per-turn actions stay out of the way until the turn is being read. */
-.st-msg__actions {
+.ns-msg__actions {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -3905,18 +3905,18 @@ html[data-motion='reduced'] .loop-dots__run {
   opacity: 0;
   transition: opacity var(--ns-t-micro);
 }
-.st-msg:hover .st-msg__actions,
-.st-msg:focus-within .st-msg__actions {
+.ns-msg:hover .ns-msg__actions,
+.ns-msg:focus-within .ns-msg__actions {
   opacity: 1;
 }
 @media (hover: none) {
-  .st-msg__actions {
+  .ns-msg__actions {
     opacity: 1;
   }
 }
 
 /* An icon button that reports a pressed state (the sidebar's search toggle). */
-.st-btn--icon.is-on {
+.ns-btn--icon.is-on {
   background: var(--ns-surface-2);
   color: var(--ns-ink);
 }
@@ -3933,7 +3933,7 @@ html[data-motion='reduced'] .loop-dots__run {
    solid accent — the same glare problem the buttons had, missed here. It now
    shares --ns-accent-surface with the buttons so the two agree, carries a
    hairline so it reads on white, and its knob has a neutral shadow. */
-.st-toggle {
+.ns-toggle {
   width: calc(44px * var(--ns-ui-scale));
   height: calc(26px * var(--ns-ui-scale));
   background: color-mix(in srgb, var(--ns-ink) 12%, transparent);
@@ -3942,7 +3942,7 @@ html[data-motion='reduced'] .loop-dots__run {
     background var(--ns-t-control) var(--ns-ease-standard),
     border-color var(--ns-t-control) var(--ns-ease-standard);
 }
-.st-toggle::after {
+.ns-toggle::after {
   top: calc(2px * var(--ns-ui-scale));
   left: calc(2px * var(--ns-ui-scale));
   width: calc(20px * var(--ns-ui-scale));
@@ -3953,56 +3953,56 @@ html[data-motion='reduced'] .loop-dots__run {
     transform var(--ns-t-control) var(--ns-ease-standard),
     scale var(--ns-t-micro) var(--ns-ease-standard);
 }
-.st-toggle[aria-checked='true'] {
+.ns-toggle[aria-checked='true'] {
   background: var(--ns-accent-surface);
   border-color: var(--ns-accent-surface-edge);
 }
-.st-toggle[aria-checked='true']::after {
+.ns-toggle[aria-checked='true']::after {
   transform: translateX(calc(18px * var(--ns-ui-scale)));
 }
-.st-toggle:active::after {
+.ns-toggle:active::after {
   scale: 0.92;
 }
 @media (prefers-reduced-motion: reduce) {
-  .st-toggle:active::after {
+  .ns-toggle:active::after {
     scale: 1;
   }
 }
 
 /* Press compresses the control rather than nudging it down — the platform's
    press response, and the only motion a button needs. */
-.st-btn:active:not(:disabled) {
+.ns-btn:active:not(:disabled) {
   transform: scale(0.97);
 }
 @media (prefers-reduced-motion: reduce) {
-  .st-btn:active:not(:disabled) {
+  .ns-btn:active:not(:disabled) {
     transform: none;
   }
 }
 
 /* Capsules are for controls; the kit's 8/14/20/24 scale is for surfaces. */
-.st-btn,
-.st-input,
-.st-tab,
+.ns-btn,
+.ns-input,
+.ns-tab,
 .navitem,
 .navsession,
 .slashmenu__item,
 .treerow {
   border-radius: var(--ns-r-pill);
 }
-.st-tabs {
+.ns-tabs {
   border-radius: var(--ns-r-pill);
 }
 
 /* Concentric corners: inner radius = outer − gap. */
-.st-card .st-composer,
-.st-card--flush .st-card {
+.ns-card .ns-composer,
+.ns-card--flush .ns-card {
   border-radius: var(--ns-r-nested);
 }
 
 /* Large accent-filled areas take a tinted material in dark mode, so the
    brightest object on screen is not the thing you are invited to click. */
-.st-btn--primary {
+.ns-btn--primary {
   background: var(--ns-accent-surface);
   color: var(--ns-accent-surface-ink);
   /* A tinted fill needs an edge to read as a control on a near-white page,
@@ -4010,10 +4010,10 @@ html[data-motion='reduced'] .loop-dots__run {
   border: 1px solid var(--ns-accent-surface-edge);
   box-shadow: var(--ns-accent-surface-shadow), inset 0 1px 0 var(--ns-specular);
 }
-.st-btn--primary:hover:not(:disabled) {
+.ns-btn--primary:hover:not(:disabled) {
   background: var(--ns-accent-surface-hover);
 }
-.st-msg--user .st-bubble {
+.ns-msg--user .ns-bubble {
   background: var(--ns-accent-surface);
   color: var(--ns-accent-surface-ink);
   white-space: pre-wrap;   /* a typed or pasted message keeps its line breaks (#3720) */
@@ -4051,21 +4051,21 @@ html[data-motion='reduced'] .loop-dots__run {
   -webkit-backdrop-filter: none !important;
   background: color-mix(in srgb, var(--ns-ink) 28%, transparent);
 }
-textarea.st-input {
+textarea.ns-input {
   border-radius: 20px;
   padding: 16px;
   min-height: 120px;
   line-height: 1.55;
 }
-.st-tab[aria-checked='true'] {
+.ns-tab[aria-checked='true'] {
   background: var(--ns-surface);
   color: var(--ns-ink);
   box-shadow: var(--ns-sh-card);
 }
-.st-input, .st-select, .field__control {
+.ns-input, .ns-select, .field__control {
   max-width: 100%;
 }
-.st-card {
+.ns-card {
   min-width: 0;
 }
 .row {
@@ -4291,7 +4291,7 @@ textarea.st-input {
 .chatsplit:not([data-inline-context='true']) > .contextpanel {
   display: none;
 }
-.st-msg--assistant .st-bubble {
+.ns-msg--assistant .ns-bubble {
   background: transparent;
   box-shadow: none;
   padding-inline: 0;
@@ -4331,12 +4331,12 @@ textarea.st-input {
   border-bottom: 1px solid var(--ns-line);
   text-align: left;
 }
-.st-bubble h2, .st-bubble h3, .st-bubble h4 {
+.ns-bubble h2, .ns-bubble h3, .ns-bubble h4 {
   font-size: var(--ns-fs-lg);
   margin-block: 1.4em .6em;
   font-weight: 700;
 }
-.st-bubble a {
+.ns-bubble a {
   color: var(--ns-accent);
   text-decoration: underline;
 }
@@ -4359,10 +4359,10 @@ textarea.st-input {
   padding: 14px 20px;
   border-bottom: 1px solid var(--ns-line-soft);
 }
-.settings-appearance__fold > summary .st-chev {
+.settings-appearance__fold > summary .ns-chev {
   margin-left: 0;
 }
-.settings-appearance__fold > .st-collapse__body {
+.settings-appearance__fold > .ns-collapse__body {
   padding: 0;
   white-space: normal;
 }
@@ -4457,11 +4457,11 @@ textarea.st-input {
 .chat {
   padding: 20px 16px;
 }
-.st-field {
+.ns-field {
   flex-wrap: wrap;
   gap: 12px;
 }
-.st-field__label {
+.ns-field__label {
   min-width: 0;
   width: 100%;
 }
@@ -4486,7 +4486,7 @@ textarea.st-input {
 .settings-about-brand {
   margin-bottom: 16px;
 }
-.section-toolbar > .st-input {
+.section-toolbar > .ns-input {
   max-width: 280px;
 }
 .nav-search {
@@ -4508,10 +4508,10 @@ textarea.st-input {
   border-radius: 8px;
   padding: 6px;
 }
-.st-msg--assistant .st-bubble {
+.ns-msg--assistant .ns-bubble {
   border: 0;
 }
-.st-msg__actions {
+.ns-msg__actions {
   opacity: 1;
 }
 [data-contrast='increased'] {
@@ -4592,11 +4592,11 @@ textarea.st-input {
     grid-column: 1;
   }
 }
-.app[data-focus='true'] .chat__inner > .st-msg {
+.app[data-focus='true'] .chat__inner > .ns-msg {
   opacity: 1;
 }
 
-.nav-new.st-btn--primary {
+.nav-new.ns-btn--primary {
   background: var(--ns-accent-surface);
   color: var(--ns-accent-surface-ink);
   border-color: var(--ns-accent-surface-edge);
@@ -4764,10 +4764,10 @@ textarea.st-input {
 .ws__head { min-height: 36px; padding: 0 4px 0 10px; }
 .ws__head .navgroup__label { padding: 0; text-transform: none; font-size: var(--ns-fs-sm); letter-spacing: 0; }
 .ws__tools { gap: 4px; }
-.ws__tools .st-btn--icon { width: 32px; height: 32px; }
+.ws__tools .ns-btn--icon { width: 32px; height: 32px; }
 .ws__head:has(.nav-search) { padding: 0; }
 .ws__head .nav-search { margin: 0; padding: 0 4px 0 12px; min-width: 0; min-height: 36px; }
-.ws__head .nav-search .st-btn { flex: none; width: 28px; height: 28px; }
+.ws__head .nav-search .ns-btn { flex: none; width: 28px; height: 28px; }
 .navsession__time { flex: none; margin-left: auto; font-size: var(--ns-fs-xs); color: var(--ns-ink-muted); }
 .ws__session { padding-left: 16px; }
 .navsessions { gap: 4px; }
@@ -4777,9 +4777,9 @@ textarea.st-input {
 .form-stack > p { margin: 0; }
 .input-field { display: grid; gap: 8px; min-width: 0; font-size: var(--ns-fs-sm); }
 .input-field > span { font-weight: 700; }
-.input-field .st-input { width: 100%; }
+.input-field .ns-input { width: 100%; }
 .request-section > .section-toolbar:has(input) { margin-block: 20px; flex-wrap: wrap; gap: 16px; }
-.request-section > .st-tablewrap { margin-top: 20px; }
+.request-section > .ns-tablewrap { margin-top: 20px; }
 .skills-page { display: grid; gap: 32px; }
 .skills-page .section-toolbar { flex-wrap: wrap; gap: 16px; }
 .skill-group { display: grid; gap: 16px; }
@@ -4803,19 +4803,19 @@ textarea.st-input {
 :root[data-theme='dark'] { color-scheme: dark; }
 .chat-toolbar { height: var(--ns-header-h); min-height: var(--ns-header-h); border-bottom: 1px solid var(--ns-line); background: var(--ns-surface); }
 .sampling-field { display: flex; flex-direction: column; gap: 12px; }
-.sampling-field .st-input { width: 100%; }
-.st-slider { appearance: none; -webkit-appearance: none; height: 24px; background: transparent; cursor: pointer; }
-.st-slider::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: var(--ns-line); }
-.st-slider::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; height: 16px; width: 16px; margin-top: -5px; border-radius: 50%; background: var(--ns-accent); border: 2px solid var(--ns-surface); box-shadow: none; }
-.st-slider::-moz-range-track { height: 6px; border-radius: 6px; background: var(--ns-line); }
-.st-slider::-moz-range-thumb { height: 13px; width: 13px; border-radius: 50%; background: var(--ns-accent); border: 2px solid var(--ns-surface); }
+.sampling-field .ns-input { width: 100%; }
+.ns-slider { appearance: none; -webkit-appearance: none; height: 24px; background: transparent; cursor: pointer; }
+.ns-slider::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: var(--ns-line); }
+.ns-slider::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; height: 16px; width: 16px; margin-top: -5px; border-radius: 50%; background: var(--ns-accent); border: 2px solid var(--ns-surface); box-shadow: none; }
+.ns-slider::-moz-range-track { height: 6px; border-radius: 6px; background: var(--ns-line); }
+.ns-slider::-moz-range-thumb { height: 13px; width: 13px; border-radius: 50%; background: var(--ns-accent); border: 2px solid var(--ns-surface); }
 * { scrollbar-color: var(--ns-line) transparent; }
 *::-webkit-scrollbar-thumb { background: var(--ns-line); border: 3px solid transparent; background-clip: padding-box; border-radius: 12px; }
 [data-theme='dark'] * { scrollbar-color: var(--ns-line) transparent; }
 [data-theme='dark'] *::-webkit-scrollbar-thumb { background-color: var(--ns-line); }
-.composer .st-composer { padding: 16px; }
-.composer .st-composer textarea { min-height: 76px; padding: 4px; }
-.st-composer__bar { gap: 6px; align-items: center; flex-wrap: wrap; }
+.composer .ns-composer { padding: 16px; }
+.composer .ns-composer textarea { min-height: 76px; padding: 4px; }
+.ns-composer__bar { gap: 6px; align-items: center; flex-wrap: wrap; }
 .composer-add { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; color: var(--ns-ink); background: var(--ns-surface-2); cursor: pointer; }
 .composer-choice { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--ns-ink-muted); padding: 7px 4px; border-radius: 8px; font: inherit; font-size: 12px; cursor: pointer; max-width: 100%; }
 .composer-choice:hover { background: var(--ns-surface-2); color: var(--ns-ink); }
@@ -4827,13 +4827,13 @@ textarea.st-input {
 .api-status__dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ns-ink-muted); }
 .api-status[data-active='true'] .api-status__dot { background: var(--ns-accent); outline: 4px solid color-mix(in srgb, var(--ns-accent) 12%, transparent); }
 .key-input { display: flex; gap: 8px; align-items: center; }
-.key-input .st-input { min-width: 0; flex: 1; }
+.key-input .ns-input { min-width: 0; flex: 1; }
 .dialog-feature-icon { display: grid; place-items: center; width: 52px; height: 52px; border: 1px solid var(--ns-line); border-radius: 16px; background: var(--ns-surface-2); color: var(--ns-accent); }
 .key-url { overflow-wrap: anywhere; padding: 14px; background: var(--ns-surface-2); border-radius: 10px; }
 .settings-about-brand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 22px 20px 0; }
 .settings-about-version { margin: 0; font-size: var(--ns-fs-base); }
 .prompt-progress { display: flex; align-items: center; gap: 16px; }
-.prompt-progress > .st-bar { flex: 1; }
+.prompt-progress > .ns-bar { flex: 1; }
 .tasks-page { display: flex; flex-direction: column; gap: 20px; }
 /* The shared Empty, centred in the working area (its own layout lives there). */
 .tasks-empty { min-height: 270px; display: flex; align-items: center; justify-content: center; }
@@ -4886,16 +4886,16 @@ textarea.st-input {
 .dialog-body > .artifact-panel { flex: 1; border: 0; min-height: 60vh; }
 @media (max-width: 767px) {
   .chat-toolbar { min-height: 44px; height: 44px; }
-  .composer .st-composer { padding: 12px; }
+  .composer .ns-composer { padding: 12px; }
   .composer-choice { font-size: 11px; }
-  .st-composer__bar { display: grid; grid-template-columns: 34px minmax(0,1fr) auto auto; }
-  .st-composer__bar > .spacer { display: none; }
+  .ns-composer__bar { display: grid; grid-template-columns: 34px minmax(0,1fr) auto auto; }
+  .ns-composer__bar > .spacer { display: none; }
   .composer-add { grid-column: 1; grid-row: 1; }
   /* The skills chip has a row of its own here: two chips in the same cell drew
      one on top of the other. */
-  .st-composer__bar > .composer-skills { grid-column: 2 / 5; grid-row: 3; justify-self: start; }
+  .ns-composer__bar > .composer-skills { grid-column: 2 / 5; grid-row: 3; justify-self: start; }
   .composer-effort { grid-column: 3; grid-row: 2; }
-  .st-composer__bar > .st-btn { grid-column: 4; grid-row: 2; }
+  .ns-composer__bar > .ns-btn { grid-column: 4; grid-row: 2; }
   .task-templates, .task-schedule { grid-template-columns: minmax(0,1fr); }
   .task-row { flex-wrap: wrap; }
   .task-row > .row { margin-left: 64px; }
@@ -4912,8 +4912,8 @@ button.menu__item:disabled { opacity: .5; cursor: default; }
 
 /* Follow-up annotations: quieter navigation, editable shortcuts and preview tabs. */
 .main__head.main__head--plain { background: var(--ns-surface); --ns-material-thin: none; mask-image: none; border-bottom-color: transparent; }
-[data-theme='dark'] .st-composer__bar > .st-btn--primary { background: var(--ns-surface-2); border-color: var(--ns-line); color: var(--ns-ink); box-shadow: none; }
-[data-theme='dark'] .st-composer__bar > .st-btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ns-ink) 12%, var(--ns-surface)); }
+[data-theme='dark'] .ns-composer__bar > .ns-btn--primary { background: var(--ns-surface-2); border-color: var(--ns-line); color: var(--ns-ink); box-shadow: none; }
+[data-theme='dark'] .ns-composer__bar > .ns-btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ns-ink) 12%, var(--ns-surface)); }
 /* The destinations under the model chip, inside the fixed foot. */
 .nav__extra {
   display: flex;
@@ -4949,7 +4949,7 @@ html[data-nono-cue] .nono-switch::after {
 .task-tree .ws__name { font-weight: 600; }
 .task-tree .navsessions { margin-left: 13px; padding-left: 10px; border-left: 1px solid var(--ns-line); }
 .task-tree .ws-view { display: inline-block; margin: 8px 10px; }
-.task-tree .ws__row > .st-btn { width: 28px; height: 28px; min-height: 28px; }
+.task-tree .ws__row > .ns-btn { width: 28px; height: 28px; min-height: 28px; }
 .shortcut-editor { display: flex; flex-direction: column; gap: 18px; margin: 18px 0; }
 .shortcut-editor .shortcutrow { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
 .shortcutrow__label { flex: 1; }
@@ -4961,7 +4961,7 @@ html[data-nono-cue] .nono-switch::after {
 .artifact-tabs { flex-wrap: wrap; overflow: visible; gap: 2px 8px; padding-bottom: 4px; }
 .artifact-tabs button { flex: 1 1 calc(33.333% - 8px); max-width: calc(33.333% - 5px); padding: 8px 4px; }
 .artifact-tabs button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.artifact-tabs button > .st-icon { flex: none; }
+.artifact-tabs button > .ns-icon { flex: none; }
 .image-preview { min-height: 100%; display: grid; place-items: center; padding: 24px; overflow: auto; background: var(--ns-surface-2); }
 .image-preview img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
 .image-preview[data-size='actual'] { display: block; }
@@ -4969,17 +4969,17 @@ html[data-nono-cue] .nono-switch::after {
 .code-preview { margin: 0; padding: 24px 0; font-size: 12px; line-height: 1.8; tab-size: 2; }
 .table-preview { padding: 18px; }
 .table-preview .section-toolbar { flex-wrap: wrap; gap: 12px; }
-.table-preview .st-input { width: min(100%, 210px); }
+.table-preview .ns-input { width: min(100%, 210px); }
 .table-sort { border: 0; padding: 4px 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .theme-switch__icon { animation: none; } }
 @media (max-width: 767px) { .artifact-tabs button { flex-basis: calc(50% - 8px); max-width: calc(50% - 4px); } .shortcutrow__label { font-size: 12px; } }
 @media (max-width: 1500px) {
-  .chatsplit[data-preview='true'] .st-composer__bar { display: grid; grid-template-columns: 34px minmax(0,1fr) auto auto; }
-  .chatsplit[data-preview='true'] .st-composer__bar > .spacer { display: none; }
+  .chatsplit[data-preview='true'] .ns-composer__bar { display: grid; grid-template-columns: 34px minmax(0,1fr) auto auto; }
+  .chatsplit[data-preview='true'] .ns-composer__bar > .spacer { display: none; }
   .chatsplit[data-preview='true'] .composer-add { grid-column: 1; grid-row: 1; }
   .chatsplit[data-preview='true'] .composer-skills { grid-column: 2 / 5; grid-row: 3; justify-self: start; }
   .chatsplit[data-preview='true'] .composer-effort { grid-column: 3; grid-row: 2; }
-  .chatsplit[data-preview='true'] .st-composer__bar > .st-btn { grid-column: 4; grid-row: 2; }
+  .chatsplit[data-preview='true'] .ns-composer__bar > .ns-btn { grid-column: 4; grid-row: 2; }
 }
 
 /* One continuous title bar for the conversation and its previews. */
@@ -5052,8 +5052,8 @@ html[data-nono-cue] .nono-switch::after {
 }
 .chat-tabs__step:hover:not(:disabled) { background: var(--ns-surface-2); color: var(--ns-ink); }
 .chat-tabs__step:disabled { opacity: 0.3; cursor: default; }
-.chat-tabs__step[data-side='start'] .st-icon { transform: rotate(90deg); }
-.chat-tabs__step[data-side='end'] .st-icon { transform: rotate(-90deg); }
+.chat-tabs__step[data-side='start'] .ns-icon { transform: rotate(90deg); }
+.chat-tabs__step[data-side='end'] .ns-icon { transform: rotate(-90deg); }
 /* How many chats are open, and every one of them when the strip cannot show them. */
 .chat-tabs__all {
   display: inline-flex;
@@ -5070,7 +5070,7 @@ html[data-nono-cue] .nono-switch::after {
   cursor: pointer;
 }
 .chat-tabs__all:hover, .chat-tabs__all[aria-expanded='true'] { background: var(--ns-surface-2); color: var(--ns-ink); }
-.chat-tabs__all .st-icon { opacity: 0.6; }
+.chat-tabs__all .ns-icon { opacity: 0.6; }
 .chat-tabs__row { display: flex; align-items: center; gap: 2px; }
 .chat-tabs__row .menu__item { flex: 1 1 auto; min-width: 0; }
 .chat-tabs__row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -5142,7 +5142,7 @@ html[data-nono-cue] .nono-switch::after {
 }
 /* The model picker now lives in the composer's bar, where the Send button needs
    the room: it keeps its name and loses the width it no longer has. */
-.st-composer__bar .chat-model-picker { max-width: 168px; }
+.ns-composer__bar .chat-model-picker { max-width: 168px; }
 .chat-toolbar__previews {
   display: flex;
   align-items: center;
@@ -5387,7 +5387,7 @@ html, body {
    line all come from the accent-surface tokens, so the button and the reader's
    own message bubble keep agreeing in both themes. */
 
-.st-btn:disabled {
+.ns-btn:disabled {
    background: var(--ns-surface-2);
    border-color: var(--ns-line);
    color: var(--ns-ink-muted);
@@ -5441,7 +5441,7 @@ textarea {
 
 }
 
-.st-input[aria-invalid='true'] {
+.ns-input[aria-invalid='true'] {
    border-color:var(--ns-danger-text);
 
 }
@@ -5460,12 +5460,12 @@ textarea {
 
 }
 
-.st-msg {
+.ns-msg {
    min-width:0;
 
 }
 
-.st-msg__meta {
+.ns-msg__meta {
    display:flex;
    flex-direction:row;
    flex-wrap:nowrap;
@@ -5475,14 +5475,14 @@ textarea {
 
 }
 
-.st-msg__actions {
+.ns-msg__actions {
    display:flex;
    flex-wrap:nowrap;
    opacity:0;
 
 }
 
-.st-msg:hover .st-msg__actions, .st-msg:focus-within .st-msg__actions {
+.ns-msg:hover .ns-msg__actions, .ns-msg:focus-within .ns-msg__actions {
    opacity:1;
 
 }
@@ -5512,7 +5512,7 @@ textarea {
 
 }
 
-.st-msg--user .message-overflow[open] > div {
+.ns-msg--user .message-overflow[open] > div {
    left:auto;
    right:0;
 
@@ -5523,7 +5523,7 @@ textarea {
 
 }
 
-.composer .st-composer textarea {
+.composer .ns-composer textarea {
    min-height:44px;
    height:44px;
    max-height:180px;
@@ -5571,7 +5571,7 @@ textarea {
 }
 
 @media (hover:none) {
-   .st-msg__actions {
+   .ns-msg__actions {
    opacity:1;
 
 }
@@ -5750,11 +5750,11 @@ textarea {
    gap:8px;
 
 }
-.preview-controls > .st-btn:first-child svg {
+.preview-controls > .ns-btn:first-child svg {
    transform:rotate(90deg);
 
 }
-.preview-controls > .st-btn:nth-of-type(2) svg {
+.preview-controls > .ns-btn:nth-of-type(2) svg {
    transform:rotate(180deg);
 
 }
@@ -5762,7 +5762,7 @@ textarea {
    width:100%;
 
 }
-.preview-controls > .st-tabs {
+.preview-controls > .ns-tabs {
    margin-left:auto;
 
 }
@@ -5796,18 +5796,18 @@ textarea {
 }
 
 
-[data-theme='dark'] .st-btn--primary:not(:disabled) {
+[data-theme='dark'] .ns-btn--primary:not(:disabled) {
   background: var(--ns-audit-primary-dark);
   border-color: var(--ns-audit-primary-dark);
   color: var(--ns-audit-white);
 }
-[data-theme='dark'] .st-btn--primary:hover:not(:disabled) {
+[data-theme='dark'] .ns-btn--primary:hover:not(:disabled) {
   background: var(--ns-audit-primary-dark-hover);
   border-color: var(--ns-audit-primary-dark-hover);
   color: var(--ns-audit-white);
 }
 
-.st-msg__actions:has([aria-expanded='true']) {
+.ns-msg__actions:has([aria-expanded='true']) {
   opacity: 1;
 }
 .menu .response-stats {
@@ -5817,18 +5817,18 @@ textarea {
 
 /* The reading size reaches everything in a conversation, not only paragraphs: headings, inline code, tables, code blocks and the
    model's reasoning keep their usual proportion (18px, 13px, 13px at the 16px default) at any size. */
-.st-bubble h2, .st-bubble h3, .st-bubble h4 { font-size: var(--ns-fs-read-lg); }
-.st-bubble .md-code { font-size: var(--ns-fs-read-sm); }
-.st-bubble .md-table { font-size: var(--ns-fs-read-sm); }
-.st-bubble .md-table th, .st-bubble .md-table td { font-size: inherit; }
-.st-bubble .st-code pre, .st-bubble .st-code pre code, .st-bubble .st-code .syntax-text { font-size: var(--ns-fs-read-sm); }
-.st-msg--assistant .st-collapse__body { font-size: var(--ns-fs-read-sm); }
+.ns-bubble h2, .ns-bubble h3, .ns-bubble h4 { font-size: var(--ns-fs-read-lg); }
+.ns-bubble .md-code { font-size: var(--ns-fs-read-sm); }
+.ns-bubble .md-table { font-size: var(--ns-fs-read-sm); }
+.ns-bubble .md-table th, .ns-bubble .md-table td { font-size: inherit; }
+.ns-bubble .ns-code pre, .ns-bubble .ns-code pre code, .ns-bubble .ns-code .syntax-text { font-size: var(--ns-fs-read-sm); }
+.ns-msg--assistant .ns-collapse__body { font-size: var(--ns-fs-read-sm); }
 .error-notice .error-detail { margin-top: 6px; }
 .error-notice .error-detail pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; font-family: var(--ns-font-mono); max-height: 3.3em; overflow-y: auto; }
 .error-detail-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; font-family: var(--ns-font-mono); }
 /* What you type and the small print under each message follow the reading size too, so the whole conversation changes together. */
-.st-composer textarea { font-size: var(--ns-content-fs, 12px); }
-.st-msg__meta, .st-msg__meta time { font-size: var(--ns-fs-read-sm); }
+.ns-composer textarea { font-size: var(--ns-content-fs, 12px); }
+.ns-msg__meta, .ns-msg__meta time { font-size: var(--ns-fs-read-sm); }
 
 /* What an approval is about, shown without opening the card: the file or the command. */
 .toolcard__what { display: block; margin: 4px 0 2px; padding: 6px 10px; background: var(--ns-surface-2); color: var(--ns-ink); border: 1px solid var(--ns-line); border-radius: var(--ns-r-sm); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 6.5em; overflow: auto; font-size: 12px; }
@@ -6002,7 +6002,7 @@ textarea {
 .goalbar[data-phase='complete'] .goalbar__state { color: var(--ns-accent-text); }
 .goalbar[data-phase='blocked'] .goalbar__state { color: var(--ns-warn-text); }
 .goalbar[data-phase="complete"] > svg { color: var(--ns-accent-text); }
-.goalbar .st-btn--icon { width: 28px; height: 28px; }
+.goalbar .ns-btn--icon { width: 28px; height: 28px; }
 
 /* ---- Time-skip: working in the chat ---- */
 .tsw { border: 1px solid var(--ns-line); border-radius: var(--ns-r-lg); background: var(--ns-surface); overflow: hidden; margin: 6px 0; }
@@ -6127,7 +6127,7 @@ textarea {
 .native-version { margin-bottom: 4px; }
 .native-tune-line { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: var(--ns-fs-sm); color: var(--ns-ink-muted); }
 .native-tune-line > svg { flex: none; color: var(--ns-icon); }
-.native-tune-line .st-btn { height: auto; padding: 0 4px; color: var(--ns-accent-text); background: transparent; font-weight: 700; }
+.native-tune-line .ns-btn { height: auto; padding: 0 4px; color: var(--ns-accent-text); background: transparent; font-weight: 700; }
 .native-tuned { margin: 8px 0 10px; padding: 10px 12px; border: 1px solid var(--ns-line); border-radius: var(--ns-r-md); background: var(--ns-surface-2); }
 .native-tuned ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; font-size: var(--ns-fs-sm); }
 .native-tuned li { display: flex; gap: 8px; align-items: baseline; }
@@ -6137,8 +6137,8 @@ textarea {
 /* the Subagents counts sit on the title's row, to its right */
 .telepop__head { display: flex; align-items: baseline; gap: 10px; }
 .telepop__detail { margin-right: auto; font-size: var(--ns-fs-sm); color: var(--ns-ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.telepop__head > .st-btn { align-self: center; margin-left: auto; }
-.telepop__detail + .st-btn { margin-left: 0; }
+.telepop__head > .ns-btn { align-self: center; margin-left: auto; }
+.telepop__detail + .ns-btn { margin-left: 0; }
 /* a popover with nothing under its title (Subagents, none recorded) is one row: no rule and no space below it */
 .telepop__head:last-child { align-items: center; padding-bottom: 0; margin-bottom: 0; border-bottom: 0; }
 
@@ -6181,7 +6181,7 @@ textarea {
 .queued__x { width: 22px; height: 22px; border: 0; background: transparent; border-radius: 50%; color: var(--ns-icon); display: grid; place-items: center; cursor: pointer; }
 .queued__x:hover { background: var(--ns-surface-2); }
 
-.st-card--flush:has(> .privacy-notes) { border: 0; background: transparent; box-shadow: none; }
+.ns-card--flush:has(> .privacy-notes) { border: 0; background: transparent; box-shadow: none; }
 .privacy-notes { padding: 2px 4px; }
 .plan__step[data-state="skipped"] { color: var(--ns-ink-muted); text-decoration: line-through; }
 .plan__step[data-state="skipped"] .plan__text small { text-decoration: none; }
@@ -6274,7 +6274,7 @@ textarea {
 /* A calm sign that the drop will be taken: the box fades in, its dashed edge breathes, the clip bobs. */
 .dropzone { animation: dropzone-in var(--ns-t-control) var(--ns-ease-enter) both; }
 @keyframes dropzone-in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .dropzone, .dropzone .st-icon, .dropzone svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dropzone, .dropzone .ns-icon, .dropzone svg { animation: none; } }
 
 /* Time-skip as two agents: the plan, the lever and its why, and A / B progress (round 8, item 11) */
 .tsf { padding: 4px 18px 14px; display: flex; flex-direction: column; gap: 14px; }
@@ -6299,8 +6299,8 @@ textarea {
 .ts-keep__buttons { display: inline-flex; gap: 8px; }
 
 /* A neutral, theme-following button for content cards: no green (round 8 follow-up) */
-.st-btn.btn-neutral { background: var(--ns-surface); color: var(--ns-ink); border: 1px solid var(--ns-line); box-shadow: none; }
-.st-btn.btn-neutral:hover:not(:disabled) { background: var(--ns-surface-2); }
+.ns-btn.btn-neutral { background: var(--ns-surface); color: var(--ns-ink); border: 1px solid var(--ns-line); box-shadow: none; }
+.ns-btn.btn-neutral:hover:not(:disabled) { background: var(--ns-surface-2); }
 .storage-model--shared { background: var(--ns-surface-2); }
 .storage-model--shared small { font-size: var(--ns-fs-xs); }
 
@@ -6313,7 +6313,7 @@ textarea {
 .md-math .katex-display { margin: 0; }
 
 /* A message the person typed keeps its line breaks (#3720). */
-.st-bubble__text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ns-bubble__text { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ---- the approval dock: a question for the person stays above the message box while a long reply scrolls (#4725) ---- */
 .approvaldock { display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow-y: auto; margin: 0 0 10px; }
@@ -6321,10 +6321,10 @@ textarea {
 .approval-wait { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 
 /* ---- a Copy control shows that it worked: a check mark for a moment, and the action row it sits in stays visible meanwhile (#4748) ---- */
-.st-btn--icon[data-copied] { color: var(--ns-accent-text); background: var(--ns-accent-tint); }
-.st-code .st-btn--icon[data-copied] { color: var(--ns-accent); background: color-mix(in srgb, var(--ns-code-ink) 8%, transparent); }
+.ns-btn--icon[data-copied] { color: var(--ns-accent-text); background: var(--ns-accent-tint); }
+.ns-code .ns-btn--icon[data-copied] { color: var(--ns-accent); background: color-mix(in srgb, var(--ns-code-ink) 8%, transparent); }
 .menu__item[data-copied] { color: var(--ns-accent-text); }
-.st-msg__actions:has([data-copied]) { opacity: 1; }
+.ns-msg__actions:has([data-copied]) { opacity: 1; }
 
 /* ---- why Start tuning is greyed out: one sentence in the dialog's footer, left of the button (#4804) ---- */
 .tune-why { flex: 1 1 200px; min-width: 0; margin: 0; align-self: center; text-align: left; }
@@ -6375,7 +6375,7 @@ html[data-motion='reduced'] .native-progress__bar[data-indeterminate] > i { anim
 
 /* ---- a message for one helper, under its row (#4749) ---- */
 .subagent-row__reply { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
-.subagent-row__reply .st-input { flex: 1; min-width: 0; }
+.subagent-row__reply .ns-input { flex: 1; min-width: 0; }
 .subagent-row__copy p.subagent-row__note { white-space: normal; margin: 6px 0 0; }
 
 /* ---- a message sent while an answer is being written: the one waiting to go, and what Enter will do (#4783) ---- */

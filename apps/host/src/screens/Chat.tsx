@@ -114,13 +114,13 @@ export function ChatScreen() {
             if (!sel || sel.isCollapsed || !sel.rangeCount || !el) { setSelection(null); return; }
             const range = sel.getRangeAt(0);
             const node = range.commonAncestorContainer;
-            const host = (node instanceof Element ? node : node.parentElement)?.closest('.st-msg');
+            const host = (node instanceof Element ? node : node.parentElement)?.closest('.ns-msg');
             const text = sel.toString().trim();
             if (!host || !el.contains(host) || text.length < 2) { setSelection(null); return; }
             const rect = range.getBoundingClientRect();
             // screen units of this engine, written back in the page's own pixels (lib/overlay-place.ts: Interface size zooms the page)
             const { scale, viewport } = measureFrame();
-            setSelection({ text, messageId: host.getAttribute('data-message-id') ?? '', role: host.classList.contains('st-msg--user') ? 'user' : 'assistant', x: Math.min(viewport.width - 96 * scale, Math.max(8, rect.left)) / scale, y: Math.max(8, rect.top - 40 * scale) / scale });
+            setSelection({ text, messageId: host.getAttribute('data-message-id') ?? '', role: host.classList.contains('ns-msg--user') ? 'user' : 'assistant', x: Math.min(viewport.width - 96 * scale, Math.max(8, rect.left)) / scale, y: Math.max(8, rect.top - 40 * scale) / scale });
         };
         document.addEventListener('selectionchange', read);
         return () => document.removeEventListener('selectionchange', read);
@@ -547,8 +547,8 @@ export function ChatScreen() {
                 return false;
             pinned.current = false;
             target.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
-            target.classList.add('st-msg--search-hit');
-            window.setTimeout(() => target.classList.remove('st-msg--search-hit'), 1800);
+            target.classList.add('ns-msg--search-hit');
+            window.setTimeout(() => target.classList.remove('ns-msg--search-hit'), 1800);
             focusedSearchHit.current = key;
             return true;
         };
@@ -602,7 +602,7 @@ export function ChatScreen() {
             if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown'))
                 return;
             e.preventDefault();
-            const turns = [...el.querySelectorAll<HTMLElement>('.st-msg--user')];
+            const turns = [...el.querySelectorAll<HTMLElement>('.ns-msg--user')];
             if (!turns.length)
                 return;
             const top = el.scrollTop;
@@ -877,7 +877,7 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
           <GoalBar chatId={session?.id}/>
           {tr(quoteList.length ? <div className="quotes">{tr(quoteList.map(q => <div className="quote" key={q.id}><button type="button" className="quote__body" title={tr("Go to the quoted message")} onClick={() => document.querySelector(`[data-message-id="${CSS.escape(q.messageId)}"]`)?.scrollIntoView({ block: 'center', behavior: scrollBehavior() })}><span className="xs muted">{tr(q.role === 'user' ? "Quoting you" : "Quoting the assistant")}</span><span className="quote__text">{q.text}</span></button><IconBtn name="x" size={14} title={tr("Remove this quote")} onClick={() => removeQuote(session!.id, q.id)}/></div>))}</div> : null)}
           {tr(parkedList.length ? <div className="parked" role="status">{tr(parkedList.map((text, i) => <div className="parked__item" key={`${i}-${text}`}><span className="xs muted">{tr("Waiting to send")}</span><span className="parked__text" title={text}>{text}</span><IconBtn name="x" size={14} title={tr("Take back")} onClick={() => { const back = takeParked(session!.id, i); if (back !== undefined && !draft.trim()) setDraft(back); }}/></div>))}</div> : null)}
-          <div className="st-composer" style={{ boxShadow: 'var(--ns-sh-bar)' }}>
+          <div className="ns-composer" style={{ boxShadow: 'var(--ns-sh-bar)' }}>
           {tr(photos.length ? <ChatPhotos photos={photos} onRemove={id => removeChatPhoto(id, session?.id)}/> : null)}
           <textarea ref={textareaRef} rows={1} value={draft} aria-label={tr("Message Nostroma")} placeholder={tr(canChat ? 'Message Nostroma…' : 'Try /time-skip, or load a model to chat…')} onFocus={() => setSlashDismissed(false)} onBlur={() => ime.current.reset()} onCompositionStart={() => ime.current.compositionStart()} onCompositionEnd={(e) => ime.current.compositionEnd(e.timeStamp)} onPaste={(e) => {
             // A picture on the clipboard (a screenshot, a copied image) is attached like a dropped file; text pastes as usual.
@@ -924,10 +924,10 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
                 onSubmit();
             }
         }}/>
-          <div className="st-composer__bar">
+          <div className="ns-composer__bar">
             <ComposerControls draft={draft} onDraft={setDraft} session={session} onPreview={onPreview} streaming={streaming} onSlash={() => { setSlashDismissed(false); setSlashOpen(true); requestAnimationFrame(() => textareaRef.current?.focus()); }} onError={setFileError} onAttach={(name, text) => { setDraft(`${draft}${draft ? '\n\n' : ''}Attached ${name}\n\n${text}`); requestAnimationFrame(() => textareaRef.current?.focus()); }}/>
             <ChatModelPicker/>
-            {tr(streaming ? (<Btn variant="secondary" size="sm" icon="stop" title={tr("Stop")} aria-label={tr("Stop")} onClick={stopStreaming}><span className="st-btn__label">{tr("Stop")}</span></Btn>) : (<Btn variant="primary" size="sm" icon="send" className="composer__send" title={tr("Send")} aria-label={tr("Send")} disabled={(!draft.trim() && !photos.length) || draft.trim() === '/' || (!canChat && timeSkipPrompt(draft) === null)} onClick={onSubmit}/>))}
+            {tr(streaming ? (<Btn variant="secondary" size="sm" icon="stop" title={tr("Stop")} aria-label={tr("Stop")} onClick={stopStreaming}><span className="ns-btn__label">{tr("Stop")}</span></Btn>) : (<Btn variant="primary" size="sm" icon="send" className="composer__send" title={tr("Send")} aria-label={tr("Send")} disabled={(!draft.trim() && !photos.length) || draft.trim() === '/' || (!canChat && timeSkipPrompt(draft) === null)} onClick={onSubmit}/>))}
           </div>
         </div>
         {tr(streaming && draft.trim() && whileBusy !== 'wait' ? <p className="xs muted composer__busy-hint" role="status">{tr(whileBusy === 'queue' ? "Enter sends it when the answer is done." : "Enter stops the answer here and sends it now.")}</p> : null)}
@@ -981,13 +981,13 @@ function MessageView({ message: m, modelLabel, isLast, onEditPrompt, onPreview, 
     const [sentTime, setSentTime] = useState(() => relTime(m.at));
     const sentQuote = m.role === 'user' ? parseQuoted(m.content) : null;
     if (m.role === 'user') {
-        return (<div className="st-msg st-msg--user" data-message-id={m.id} onMouseEnter={() => setSentTime(relTime(m.at))} onFocus={() => setSentTime(relTime(m.at))}>
-        <div className="st-bubble">{tr(m.photos?.length ? <ChatPhotos photos={m.photos}/> : null)}{sentQuote ? <><SentQuotes quotes={sentQuote.quotes}/><span className="st-bubble__text">{sentQuote.reply}</span></> : m.markdown ? <Markdown text={m.content} onOpenLink={onOpenLink} imageSession={activeSession}/> : <span className="st-bubble__text">{m.content}</span>}</div>
-        <div className="st-msg__meta">
+        return (<div className="ns-msg ns-msg--user" data-message-id={m.id} onMouseEnter={() => setSentTime(relTime(m.at))} onFocus={() => setSentTime(relTime(m.at))}>
+        <div className="ns-bubble">{tr(m.photos?.length ? <ChatPhotos photos={m.photos}/> : null)}{sentQuote ? <><SentQuotes quotes={sentQuote.quotes}/><span className="ns-bubble__text">{sentQuote.reply}</span></> : m.markdown ? <Markdown text={m.content} onOpenLink={onOpenLink} imageSession={activeSession}/> : <span className="ns-bubble__text">{m.content}</span>}</div>
+        <div className="ns-msg__meta">
           <time dateTime={m.at} title={tr(new Date(m.at).toLocaleString(localeTag()))}>{tr(sentTime)}</time>
-          <span className="st-msg__actions">
+          <span className="ns-msg__actions">
             <CopyBtn text={m.content} label="Message" title="Copy message"/>
-            <IconBtn name="refresh" title={tr("Rewind to here")} className="st-msg__rewind" disabled={streaming} onClick={() => {
+            <IconBtn name="refresh" title={tr("Rewind to here")} className="ns-msg__rewind" disabled={streaming} onClick={() => {
                 const prompt = rewindTo(m.id);
                 if (prompt !== null)
                     onEditPrompt(prompt);
@@ -997,8 +997,8 @@ function MessageView({ message: m, modelLabel, isLast, onEditPrompt, onPreview, 
         </div>
       </div>);
     }
-    return (<div className="st-msg st-msg--assistant" data-message-id={m.id} data-error={m.error ? 'true' : undefined}>
-      {tr(!m.local ? <div className="st-msg__model"><span className="st-msg__model-name">{tr(m.model || modelLabel)}</span></div> : null)}
+    return (<div className="ns-msg ns-msg--assistant" data-message-id={m.id} data-error={m.error ? 'true' : undefined}>
+      {tr(!m.local ? <div className="ns-msg__model"><span className="ns-msg__model-name">{tr(m.model || modelLabel)}</span></div> : null)}
       {tr(m.reasoning ? <ReasoningBlock message={m}/> : null)}
 
 
@@ -1006,7 +1006,7 @@ function MessageView({ message: m, modelLabel, isLast, onEditPrompt, onPreview, 
           card stays only for what needs the person: a question waiting, a denied or failed call. A card that came and went above the text moved the whole reply. */}
       {tr((m.tools ?? []).filter(t => !t.proposal && (!grouped || t.state === 'proposed' || t.state === 'denied' || t.state === 'error' || (t.name === SEARCH_CHATS && t.state === 'done' && !!(searchChatsData(t.data) ?? searchChatsDataFromText(t.result))))).map((t) => (<ToolCard key={t.id} tool={t}/>)))}
 
-      {tr(!(m.timeSkipId && timeSkipReal && !timeSkipDone) && (m.content || m.error || !m.streaming || !liveStatus || !!m.drafts?.length) ? <div className="st-bubble">
+      {tr(!(m.timeSkipId && timeSkipReal && !timeSkipDone) && (m.content || m.error || !m.streaming || !liveStatus || !!m.drafts?.length) ? <div className="ns-bubble">
         {tr(planCard ? <PlanCard chatId={activeSession} planId={m.planId!}/> : null)}
         {tr(m.error ? (<ErrorNotice message={m.error} detail={m.errorDetail} {...contextRecovery(m.errorCode)}/>) : null)}
         {tr(grouped && !planCard && !m.timeSkipId ? m.blocks!.map((b, i) => b.kind === 'group' ? <ActivityLine key={b.id} group={b} sessionId={activeSession ?? ''} onPreview={onPreview}/> : <Markdown key={i} text={b.text} onOpenLink={onOpenLink} imageSession={activeSession} previewId={`${m.id}-b${i}`} onPreview={onPreview} onClosePreview={onClosePreview}/>) : null)}
@@ -1028,8 +1028,8 @@ function MessageView({ message: m, modelLabel, isLast, onEditPrompt, onPreview, 
       {tr(m.media?.length ? <ChatMedia items={m.media} onPreview={onPreview}/> : null)}
       {tr(m.artifacts?.length ? <div className="artifact-cards">{tr(m.artifacts.map(a => <ArtifactCard key={a.id} artifact={a} onPreview={onPreview}/>))}</div> : null)}
 
-      {tr(!m.streaming && !m.timeSkipId && (m.content || m.error) ? (<div className="st-msg__meta">
-          <span className="st-msg__actions">
+      {tr(!m.streaming && !m.timeSkipId && (m.content || m.error) ? (<div className="ns-msg__meta">
+          <span className="ns-msg__actions">
             {tr(isLast ? <>
               <CopyBtn text={m.content} label="Response" title="Copy response"/>
               <IconBtn name="refresh" title={tr("Ask again")} onClick={() => void retryLast(m.id)}/>
@@ -1059,7 +1059,7 @@ function MessageMenu({ label, children }: {
 }) {
     const [open, setOpen] = useState(false);
     const trigger = useRef<HTMLButtonElement>(null);
-    return <><button ref={trigger} className="st-btn st-btn--icon" aria-label={tr(label)} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)}><Icon name="ellipsis" size={16}/></button>{tr(open ? <FloatingMenu anchor={trigger.current} title={tr(label)} onClose={() => setOpen(false)}><MenuCloseContext.Provider value={() => setOpen(false)}><div onClick={() => setOpen(false)}>{tr(children)}</div></MenuCloseContext.Provider></FloatingMenu> : null)}</>;
+    return <><button ref={trigger} className="ns-btn ns-btn--icon" aria-label={tr(label)} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)}><Icon name="ellipsis" size={16}/></button>{tr(open ? <FloatingMenu anchor={trigger.current} title={tr(label)} onClose={() => setOpen(false)}><MenuCloseContext.Provider value={() => setOpen(false)}><div onClick={() => setOpen(false)}>{tr(children)}</div></MenuCloseContext.Provider></FloatingMenu> : null)}</>;
 }
 /**
  * A tool call, with the grant it needs. Approvals are per action and per turn —
