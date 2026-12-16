@@ -44,8 +44,8 @@ import { catalogLoaded, loadCatalog, setTranslationLanguage, tr, validLanguage, 
  */
 import { useSyncExternalStore } from 'react';
 import { api, ApiError, onEvent, streamPost, type StreamEvent } from './client';
-import { createToasts, type Toast } from './store-toasts';
-export type { Toast } from './store-toasts';
+import { createToasts, type Toast, type ToastHistoryEntry } from './store-toasts';
+export type { Toast, ToastHistoryEntry } from './store-toasts';
 export { toastWindowMs } from './store-toasts';
 import type {
   Workspace,
@@ -167,6 +167,8 @@ export interface AppState {
   /** Chats with a turn in flight. `streaming` is about the open chat; this is about all of them. */
   liveChats: number;
   toasts: Toast[];
+  /** Notices that have left the screen, newest first. */
+  toastHistory: ToastHistoryEntry[];
   /** Files the model has been granted read access to, and when. */
   touchedPaths: Record<string, string>;
   /** The last action that failed, kept until it is retried or dismissed.
@@ -290,6 +292,7 @@ let state: AppState = {
   streaming: false,
   liveChats: 0,
   toasts: [],
+  toastHistory: [],
   touchedPaths: (() => {
     try {
       return JSON.parse(localStorage.getItem(TOUCHED_KEY) ?? '{}') as Record<string, string>;
@@ -391,6 +394,7 @@ export function pushToast(tone: Toast['tone'], title: string, body?: string, act
 export const holdToast = toastApi.holdToast;
 export const releaseToast = toastApi.releaseToast;
 export const dismissToast = toastApi.dismissToast;
+export const clearToastHistory = toastApi.clearToastHistory;
 
 export function lifecycleStatus(s = state) {
   return lifecyclePolicy({ connected: s.connection === 'live', streaming: !!s.streaming || s.liveChats > 0, stats: s.serving?.stats, busy: s.busy });

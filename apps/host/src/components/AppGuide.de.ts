@@ -41,6 +41,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Befehlspalette',
         text: 'Strg+K (Cmd+K auf einem Mac) öffnet ein Feld über deinen Chats, Bildschirmen und Aktionen. Beginne eine Zeile mit >, um nur Befehle zu suchen, oder mit @, um Dateien im Arbeitsbereich zu suchen. Enter führt die markierte Zeile aus.',
       },
+      History: {
+        name: 'Verlauf',
+        text: 'Hinweise erscheinen einzeln über der Unterhaltung und verdecken sie oder das Eingabefeld nie. Verlauf zeigt die Hinweise, die schon verschwunden sind, damit du sie später noch einmal lesen kannst.',
+      },
       'Focus mode': {
         name: 'Fokusmodus',
         text: 'Strg+Umschalt+F (Cmd+Umschalt+F) blendet Seitenleiste, Leisten und Messwerte aus, sodass nur die Unterhaltung und das Nachrichtenfeld bleiben. Escape oder die Schaltfläche in der Ecke holt den Rest zurück.',

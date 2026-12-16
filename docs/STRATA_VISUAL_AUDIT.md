@@ -308,6 +308,8 @@ interfaz al 90 %, en los seis estados (1024, 1280 y 1440 px, Workbench cerrado y
 - **Idiomas:** no añadir texto nuevo específico de marca a las nueve traducciones si se puede evitar.
 - **Web:** mostrar errores de conexión y de modelo en la propia página, no solo en la consola o en un toast.
 
+**Estado, 16 de diciembre de 2026:** el primer punto de la Fase 5 está aplicado. Los avisos de la app se muestran de uno en uno en una cola: el siguiente espera a que el anterior termine su animación de salida y recibe su propia ventana de lectura. Cada aviso que sale queda en un historial desplegable (`History`) fuera de la región viva, para que no se anuncie dos veces. La tira de avisos dejó de ser fija sobre la esquina inferior derecha y ahora ocupa un espacio propio en el flujo de la página, encima de la conversación, así que no tapa ni la conversación ni el composer. AppGuide y sus ocho traducciones describen el historial. Se actualizó `toast-window.test.mjs` para cubrir la cola, el historial y la región viva.
+
 ## 6. Prioridades
 
 | Prioridad | Trabajo | Coste | Motivo |

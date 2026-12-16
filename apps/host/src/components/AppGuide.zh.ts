@@ -41,6 +41,10 @@ export const GUIDE_ZH: GuideTranslation = {
         name: "命令面板",
         text: "Ctrl+K（Mac 上为 Cmd+K）会在聊天、屏幕和操作之上打开一个输入框。以 > 开头只搜索命令，以 @ 开头搜索工作区中的文件。按 Enter 运行高亮行。",
       },
+      History: {
+        name: "历史",
+        text: "通知一次只显示一条，位于对话上方，不会遮挡对话或输入框。历史会列出已经消失的通知，方便你之后再次查看。",
+      },
       "Focus mode": {
         name: "专注模式",
         text: "Ctrl+Shift+F（Cmd+Shift+F）隐藏侧边栏、栏和读数，只留下对话和消息框。按 Escape 或角落的按钮可恢复其余部分。",

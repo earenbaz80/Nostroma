@@ -46,6 +46,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Paleta de comandos',
         text: 'Ctrl+K (Cmd+K no Mac) abre um campo sobre seus chats, telas e ações. Comece uma linha com > para buscar apenas comandos, ou com @ para buscar arquivos no espaço de trabalho. Enter executa a linha destacada.',
       },
+      History: {
+        name: 'Histórico',
+        text: 'Os avisos aparecem um de cada vez acima da conversa, sem nunca cobri-la nem ao campo de mensagem. Histórico lista os avisos que já saíram, para você lê-los de novo depois que desaparecem.',
+      },
       'Focus mode': {
         name: 'Modo de foco',
         text: 'Ctrl+Shift+F (Cmd+Shift+F) oculta a barra lateral, as barras e as leituras para deixar só a conversa e a caixa de mensagem. Escape, ou o botão no canto, traz o resto de volta.',
