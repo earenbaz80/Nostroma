@@ -212,9 +212,9 @@ export const GUIDE_ES: GuideTranslation = {
     title: 'Modelos',
     intro: 'Qué puede responder y cómo llega hasta aquí.',
     items: {
-      'Installed list': {
-        name: 'Lista instalada',
-        text: 'Una fila por archivo de modelo en este equipo, con su familia, cuantización y tamaño. La fila recomendada es la que mejor encaja con la memoria de esta máquina y está marcada; el motivo está escrito en la fila.',
+      'Version table': {
+        name: 'Tabla de versiones',
+        text: 'Las versiones de la familia de modelo elegida están en una sola tabla con cuatro columnas: Versión, Tamaño, Memoria y Ajuste. Tamaño es la descarga; Memoria es la RAM y la memoria gráfica que necesita; Ajuste dice Cabe o puede ir más lento, con cuánto se lee del SSD. Las versiones recomendadas y descargadas van primero, Más versiones abre el resto y la fila seleccionada está marcada. Usar tu propio GGUF… debajo de la tabla elige un archivo local en su lugar.',
       },
       Load: {
         name: 'Cargar',
@@ -350,7 +350,7 @@ export const GUIDE_ES: GuideTranslation = {
     items: {
       Now: {
         name: 'Ahora',
-        text: 'La banda superior dice qué hace el motor ahora mismo: su fase, el modelo cargado y la tarjeta en la que corre, y las tres cifras que más se mueven. La barra de debajo muestra cuánto de la respuesta está escrita. Cuando no corre nada, dice que espera una solicitud.',
+        text: 'La banda superior dice qué hace el motor ahora mismo: su fase, el modelo cargado y la tarjeta en la que corre, y las tres cifras que más se mueven. La barra de debajo muestra cuánto de la respuesta está escrita. Cuando no corre nada, dice que espera una solicitud. Cada panel lleva su nombre escrito en vertical en el margen izquierdo.',
       },
       Speed: {
         name: 'Velocidad',
@@ -358,7 +358,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       'System health': {
         name: 'Estado del sistema',
-        text: 'Uso de la tarjeta gráfica, memoria, temperatura, energía, contexto y caché en un panel. Cada fila tiene una barra y una marca del límite de la tarjeta, para que una lectura cerca del límite se vea antes de ser un problema. Un valor que la tarjeta no puede informar muestra No disponible, no un cero. Detalles abre los paneles de modelo, caché y MCP.',
+        text: 'Uso de la tarjeta gráfica, memoria, temperatura, energía, contexto y caché en un panel. Cada fila tiene una barra y una marca del límite de la tarjeta, para que una lectura cerca del límite se vea antes de ser un problema. Un valor que la tarjeta no puede informar muestra No disponible, no un cero. Detalles abre los paneles de modelo, caché y MCP. Dos gráficas de línea bajo las filas guardan el último minuto de la carga y la temperatura de la tarjeta gráfica.',
       },
       'Recent requests': {
         name: 'Solicitudes recientes',

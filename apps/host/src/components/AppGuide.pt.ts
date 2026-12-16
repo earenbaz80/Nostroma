@@ -212,9 +212,9 @@ export const GUIDE_PT: GuideTranslation = {
     title: 'Modelos',
     intro: 'O que pode responder, e como chega aqui.',
     items: {
-      'Installed list': {
-        name: 'Lista instalada',
-        text: 'Uma linha por arquivo de modelo neste computador, com a família, a quantização e o tamanho. A linha recomendada é a que melhor se ajusta à memória desta máquina e fica marcada; o motivo está escrito na linha.',
+      'Version table': {
+        name: 'Tabela de versões',
+        text: 'As versões da família de modelo escolhida ficam em uma única tabela com quatro colunas: Versão, Tamanho, Memória e Ajuste. Tamanho é o download; Memória é a RAM e a memória gráfica de que precisa; Ajuste diz Cabe ou pode rodar mais devagar, com quanto é lido do SSD. As versões recomendadas e baixadas vêm primeiro, Mais versões abre o resto e a linha selecionada fica marcada. Usar seu próprio GGUF… abaixo da tabela escolhe um arquivo local em vez disso.',
       },
       Load: {
         name: 'Carregar',
@@ -350,7 +350,7 @@ export const GUIDE_PT: GuideTranslation = {
     items: {
       Now: {
         name: 'Agora',
-        text: 'A faixa superior diz o que o motor está fazendo agora: a fase, o modelo carregado e a placa em que roda, e os três números que mais se movem. A barra abaixo mostra quanto da resposta foi escrito. Quando nada roda, ela diz que espera uma solicitação.',
+        text: 'A faixa superior diz o que o motor está fazendo agora: a fase, o modelo carregado e a placa em que roda, e os três números que mais se movem. A barra abaixo mostra quanto da resposta foi escrito. Quando nada roda, ela diz que espera uma solicitação. Cada painel traz o nome escrito na vertical na margem esquerda.',
       },
       Speed: {
         name: 'Velocidade',
@@ -358,7 +358,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'System health': {
         name: 'Saúde do sistema',
-        text: 'Uso da placa de vídeo, memória, temperatura, energia, contexto e cache em um painel. Cada linha tem uma barra e uma marca para o limite da placa, para uma leitura perto do limite aparecer antes de virar problema. Um valor que a placa não informa mostra Indisponível, não zero. Detalhes abre os painéis de modelo, cache e MCP.',
+        text: 'Uso da placa de vídeo, memória, temperatura, energia, contexto e cache em um painel. Cada linha tem uma barra e uma marca para o limite da placa, para uma leitura perto do limite aparecer antes de virar problema. Um valor que a placa não informa mostra Indisponível, não zero. Detalhes abre os painéis de modelo, cache e MCP. Dois gráficos de linha sob as linhas guardam o último minuto de carga e temperatura da placa de vídeo.',
       },
       'Recent requests': {
         name: 'Solicitações recentes',

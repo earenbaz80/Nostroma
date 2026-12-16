@@ -207,9 +207,9 @@ export const GUIDE_DE: GuideTranslation = {
     title: 'Modelle',
     intro: 'Was antworten kann und wie es hierher kommt.',
     items: {
-      'Installed list': {
-        name: 'Installierte Modelle',
-        text: 'Eine Zeile pro Modelldatei auf diesem Computer, mit Familie, Quantisierung und Größe. Die empfohlene Zeile passt am besten zum Speicher dieser Maschine und ist entsprechend markiert; der Grund steht in der Zeile.',
+      'Version table': {
+        name: 'Versionstabelle',
+        text: 'Die Versionen der gewählten Modellfamilie stehen in einer Tabelle mit vier Spalten: Version, Größe, Speicher und Passend. Größe ist der Download; Speicher ist der RAM und Grafikspeicher, den die Version braucht; Passend sagt Passt oder kann langsamer laufen, mit der Angabe, wie viel von der SSD gelesen wird. Empfohlene und heruntergeladene Versionen stehen oben, Weitere Versionen öffnet den Rest, und die gewählte Zeile ist markiert. Eigene GGUF-Datei verwenden… unter der Tabelle wählt stattdessen eine lokale Datei.',
       },
       Load: {
         name: 'Laden',
@@ -345,7 +345,7 @@ export const GUIDE_DE: GuideTranslation = {
     items: {
       Now: {
         name: 'Jetzt',
-        text: 'Das obere Band sagt, was die Engine gerade tut: ihre Phase, das geladene Modell und die Karte, auf der es läuft, und die drei Werte, die sich am schnellsten bewegen. Der Balken darunter zeigt, wie viel der Antwort geschrieben ist. Wenn nichts läuft, steht dort, dass sie auf eine Anfrage wartet.',
+        text: 'Das obere Band sagt, was die Engine gerade tut: ihre Phase, das geladene Modell und die Karte, auf der es läuft, und die drei Werte, die sich am schnellsten bewegen. Der Balken darunter zeigt, wie viel der Antwort geschrieben ist. Wenn nichts läuft, steht dort, dass sie auf eine Anfrage wartet. Jeder Bereich trägt seinen Namen senkrecht am linken Rand.',
       },
       Speed: {
         name: 'Geschwindigkeit',
@@ -353,7 +353,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'System health': {
         name: 'Systemzustand',
-        text: 'Grafikkartennutzung, Speicher, Temperatur, Leistung, Kontext und Cache in einem Bereich. Jede Zeile hat einen Balken und eine Markierung für das Limit der Karte, sodass ein Wert nahe dem Limit auffällt, bevor er zum Problem wird. Einen Wert, den die Karte nicht melden kann, zeigt Nicht verfügbar, keine Null. Details öffnet die Bereiche Modell, Cache und MCP.',
+        text: 'Grafikkartennutzung, Speicher, Temperatur, Leistung, Kontext und Cache in einem Bereich. Jede Zeile hat einen Balken und eine Markierung für das Limit der Karte, sodass ein Wert nahe dem Limit auffällt, bevor er zum Problem wird. Einen Wert, den die Karte nicht melden kann, zeigt Nicht verfügbar, keine Null. Details öffnet die Bereiche Modell, Cache und MCP. Zwei Liniendiagramme unter den Zeilen halten die letzte Minute von Grafikkartenlast und -temperatur fest.',
       },
       'Recent requests': {
         name: 'Letzte Anfragen',

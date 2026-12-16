@@ -687,6 +687,472 @@
   white-space: nowrap;
 }
 
+/* -------------------------------------------------------- Models: the ledger
+   The versions of one base model are a table, not a card each: the name, the
+   download size, the memory it needs and whether it fits sit on the same row,
+   read across. The selected row keeps the accent rule and the box mark. */
+:root .version-table {
+  margin: 4px 0 2px;
+  border: 1px solid var(--ns-line);
+  background: var(--ns-surface);
+}
+
+:root .version-table table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+:root .version-table thead th {
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--ns-line);
+  background: var(--ns-surface-2);
+  color: var(--ns-ink-muted);
+  font: 600 9px/1.2 var(--ns-font-mono);
+  letter-spacing: .1em;
+  text-align: left;
+  text-transform: uppercase;
+  vertical-align: bottom;
+}
+
+:root .version-table thead th:nth-child(1) { width: 35%; }
+:root .version-table thead th:nth-child(2) { width: 16%; text-align: right; }
+:root .version-table thead th:nth-child(3) { width: 27%; text-align: right; }
+:root .version-table thead th:nth-child(4) { width: 22%; }
+
+:root .version-table tbody th,
+:root .version-table tbody td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--ns-line-soft);
+  color: var(--ns-ink);
+  font: 400 var(--ns-fs-sm)/1.35 var(--ns-font);
+  text-align: left;
+  vertical-align: top;
+}
+
+:root .version-table tbody tr:last-child th,
+:root .version-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+:root .version-table tbody tr.version-table__row {
+  cursor: pointer;
+}
+
+:root .version-table tbody tr.version-table__row:hover {
+  background: var(--ns-surface-2);
+}
+
+:root .version-table tbody tr.version-table__row.is-on {
+  background: var(--ns-accent-tint);
+  box-shadow: inset 2px 0 0 var(--ns-accent);
+}
+
+:root .version-table__pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+:root .version-table__pick:focus-visible {
+  outline: 2px solid var(--ns-accent);
+  outline-offset: 2px;
+}
+
+:root .version-table__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  border: 1px solid var(--ns-line);
+  background: var(--ns-surface);
+  color: var(--ns-accent-text);
+}
+
+:root .version-table__pick[aria-pressed='true'] .version-table__mark {
+  border-color: var(--ns-accent);
+}
+
+:root .version-table__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 6px;
+  min-width: 0;
+}
+
+:root .version-table__name strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+:root .version-table__name small {
+  flex-basis: 100%;
+  color: var(--ns-ink-muted);
+  font-size: var(--ns-fs-xs);
+  line-height: 1.35;
+}
+
+:root .version-table .version-tag {
+  padding: 0 5px;
+  border: 1px solid var(--ns-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ns-ink-muted);
+  font-size: 9px;
+  line-height: 16px;
+}
+
+:root .version-table tbody td.version-table__num {
+  color: var(--ns-ink-soft);
+  font: 500 11px/1.35 var(--ns-font-mono);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+:root .version-table tbody td.version-table__num:nth-child(2) {
+  white-space: nowrap;
+}
+
+:root .version-table__fit {
+  color: var(--ns-ink-soft);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+:root .version-table__fit[data-fit='fits'] {
+  color: var(--ns-accent-text);
+}
+
+:root .version-table__fit[data-fit='ssd'] {
+  color: var(--ns-warn-text);
+}
+
+:root .version-table__fit small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ns-ink-muted);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+:root .version-table__more td {
+  padding: 0;
+}
+
+:root .version-table .version-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ns-surface-2);
+  color: var(--ns-ink-soft);
+  font: 600 10px/1.2 var(--ns-font-mono);
+  letter-spacing: .06em;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+:root .version-table .version-more:hover,
+:root .version-table .version-more:focus-visible {
+  background: color-mix(in srgb, var(--ns-accent) 8%, var(--ns-surface-2));
+  color: var(--ns-ink);
+}
+
+:root .version-table__foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 6px;
+  border-top: 1px solid var(--ns-line);
+  background: var(--ns-surface);
+}
+
+:root .version-table .version-foot__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ns-ink-soft);
+  font: 11px/1.2 var(--ns-font-mono);
+  cursor: pointer;
+}
+
+:root .version-table .version-foot__btn:hover,
+:root .version-table .version-foot__btn:focus-visible {
+  background: var(--ns-surface-2);
+  color: var(--ns-ink);
+}
+
+/* ==========================================================================
+   Phase 3, step 2 — the Monitor as an instrument panel
+   --------------------------------------------------------------------------
+   Flat paper sections separated by rules instead of cards. Each section carries
+   a vertical label in the left margin, figures use the mono face with tabular
+   digits, the health rows keep their thin bars with square ends, and the charts
+   are line traces on a ruled grid with no filled area or pill boxes.
+   ========================================================================== */
+
+:root .monitor-dashboard {
+  gap: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+:root .monitor-dashboard .num,
+:root .monitor-dashboard strong,
+:root .monitor-dashboard .mon-now__stat .num,
+:root .monitor-dashboard .mon-hero__number {
+  font-family: var(--ns-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The vertical label: numbered like the sidebar and read bottom to top. */
+:root .monitor-dashboard .mon-spine {
+  position: absolute;
+  inset: 14px auto 14px 2px;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  border-right: 1px solid var(--ns-line);
+  color: var(--ns-ink-muted);
+  font: 600 9px/1 var(--ns-font-mono);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+:root .monitor-dashboard .mon-spine b {
+  color: var(--ns-accent-text);
+  font-weight: 600;
+}
+
+/* Flat sections: no plate, no cut corners, no card shadow. */
+:root .monitor-dashboard .mon-now {
+  position: relative;
+  padding: 10px 0 18px 48px;
+  border-bottom: 1px solid var(--ns-line);
+}
+
+:root .monitor-dashboard .mon-panel {
+  position: relative;
+  padding: 16px 18px 18px 48px;
+  border: 0;
+  border-bottom: 1px solid var(--ns-line);
+  border-radius: 0;
+  background: transparent;
+  clip-path: none;
+}
+
+:root .monitor-dashboard .mon-panel::before,
+:root .monitor-dashboard .mon-panel::after {
+  content: none;
+  display: none;
+}
+
+:root .monitor-dashboard .mon-grid {
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, .95fr);
+  gap: 0;
+}
+
+:root .monitor-dashboard .mon-health {
+  border-left: 1px solid var(--ns-line-soft);
+}
+
+:root .monitor-dashboard .mon-panel__head h2 {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* The source is a mono tag with a square lamp, not a tinted pill. */
+:root .monitor-dashboard .mon-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ns-accent-text);
+  font: 600 9px/1.2 var(--ns-font-mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+:root .monitor-dashboard .mon-source::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border: 1px solid currentColor;
+  background: currentColor;
+}
+
+:root .monitor-dashboard .mon-source[data-source='Estimated'] {
+  color: var(--ns-warn-text);
+}
+
+:root .monitor-dashboard .mon-source[data-source='Unavailable'] {
+  color: var(--ns-ink-muted);
+}
+
+:root .monitor-dashboard .mon-source[data-source='Unavailable']::before {
+  background: transparent;
+}
+
+/* The live lamp is a square LED on the paper. */
+:root .monitor-dashboard .mon-live {
+  width: 7px;
+  height: 7px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Figures: tabular digits and no tight tracking that jitters as they count. */
+:root .monitor-dashboard .mon-now__stat .num {
+  font-size: 22px;
+  letter-spacing: -.03em;
+}
+
+:root .monitor-dashboard .mon-hero__number {
+  letter-spacing: -.04em;
+}
+
+:root .monitor-dashboard .mon-health__row > strong,
+:root .monitor-dashboard .mon-speed__foot strong,
+:root .monitor-dashboard .mon-host__item strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/* Health bars: square ends, a hairline track, the limit mark still there. */
+:root .monitor-dashboard .mon-health__bar {
+  height: 4px;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--ns-line) 60%, transparent);
+}
+
+:root .monitor-dashboard .mon-health__bar i {
+  border-radius: 0;
+}
+
+:root .monitor-dashboard .mon-health__bar b {
+  top: -2px;
+  bottom: -2px;
+  opacity: .4;
+}
+
+/* The line traces under the health rows. */
+:root .monitor-dashboard .mon-traces {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ns-line-soft);
+}
+
+:root .monitor-dashboard .mon-trace {
+  min-width: 0;
+}
+
+:root .monitor-dashboard .mon-trace .mon-eyebrow {
+  font-size: 9px;
+  letter-spacing: .12em;
+}
+
+:root .monitor-dashboard .mon-trace .monitor-spark,
+:root .monitor-dashboard .mon-trace .monitor-spark > svg {
+  height: 42px;
+  margin-top: 5px;
+}
+
+:root .monitor-dashboard .mon-chart .monitor-spark .spark__readout,
+:root .monitor-dashboard .mon-trace .monitor-spark .spark__readout {
+  padding: 2px 6px;
+  border: 1px solid var(--ns-line);
+  background: var(--ns-surface);
+}
+
+/* The health panel's Details button keeps its place at the foot. */
+:root .monitor-dashboard .mon-health__foot {
+  padding-top: 8px;
+}
+
+/* The host strip sits on the paper under the last rule. */
+:root .monitor-dashboard .mon-host {
+  padding: 10px 2px 2px;
+  border-top: 0;
+}
+
+/* The request time stays on one line at the wider column. */
+:root .monitor-dashboard .mon-req__head {
+  grid-template-columns: 86px 90px minmax(0, 1fr) 54px 18px;
+}
+
+:root .monitor-dashboard .mon-req__time {
+  white-space: nowrap;
+}
+
+:root .monitor-dashboard .mon-req__detail {
+  padding-left: 185px;
+}
+
+@media (max-width: 767px) {
+  :root .monitor-dashboard .mon-now {
+    padding-left: 40px;
+  }
+
+  :root .monitor-dashboard .mon-panel {
+    padding: 14px 12px 16px 40px;
+  }
+
+  :root .monitor-dashboard .mon-health {
+    border-top: 1px solid var(--ns-line-soft);
+    border-left: 0;
+  }
+
+  :root .monitor-dashboard .mon-spine {
+    width: 24px;
+  }
+
+  :root .monitor-dashboard .mon-req__head {
+    grid-template-columns: auto minmax(0, 1fr) 18px;
+  }
+
+  :root .monitor-dashboard .mon-req__detail {
+    padding-left: 0;
+  }
+}
+
+@media (max-width: 430px) {
+  :root .monitor-dashboard .mon-traces {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ==========================================================================
    Phase 3, step 3 — Settings as a full page
    --------------------------------------------------------------------------
