@@ -170,7 +170,7 @@ export const GUIDE: GuideSection[] = [
       { name: 'Storage', text: 'Where models, chats and downloaded files live, how much room they take, and how to move them to another folder or drive. Moving copies first and switches over when the copy is complete.' },
       { name: 'Engine', text: 'The installed engine, its backend and the update check. Installing for another graphics card, or reinstalling after a driver change, happens here.' },
       { name: 'Server', text: 'The OpenAI-compatible address and key other apps use, the tunnel that exposes it beyond this computer, and the requests served. The address is copied with one click; the key can be shown and replaced.' },
-      { name: 'About', text: 'The versions of the app, the host and the engine, the update check, and the notes on what stays on this computer. The privacy notes say in plain words what leaves the machine: nothing, unless you use an API model or a tunnel.' },
+      { name: 'About', text: 'The creator and creation date, the versions of the app, the host and the engine, the update check, and the notes on what stays on this computer. The privacy notes say in plain words what leaves the machine: nothing, unless you use an API model or a tunnel.' },
     ],
   },
   {

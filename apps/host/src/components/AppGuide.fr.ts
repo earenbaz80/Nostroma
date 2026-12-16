@@ -473,7 +473,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'About': {
         name: "À propos",
-        text: "Les versions de l’application, de l’hôte et du moteur, la vérification des mises à jour et les notes sur ce qui reste sur cet ordinateur. Les notes de confidentialité disent simplement ce qui quitte la machine : rien, sauf si vous utilisez un modèle API ou un tunnel.",
+        text: "Qui l’a créée et quand, les versions de l’application, de l’hôte et du moteur, la vérification des mises à jour et les notes sur ce qui reste sur cet ordinateur. Les notes de confidentialité disent simplement ce qui quitte la machine : rien, sauf si vous utilisez un modèle API ou un tunnel.",
       },
     },
   },

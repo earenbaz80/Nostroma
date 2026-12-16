@@ -340,6 +340,8 @@ interfaz al 90 %, en los seis estados (1024, 1280 y 1440 px, Workbench cerrado y
 
 **Estado, 16 de diciembre de 2026:** el selector de modo del composer y su menú ahora llevan icono. El botón muestra el icono del modo activo y cada fila del menú lleva el suyo: Build (`tool`, llave), Plan (`file`, hoja), Mission (`clock`, reloj) y Bypass permissions (`bolt`, rayo), todos del sprite existente. Se verificó en Chromium a 1440×950: Build muestra la llave, Plan la hoja tras elegirlo, y el menú abierto lista los cuatro modos con su icono, sin errores de página. Pasaron `npm run build`, `npm run typecheck`, `npm run audit` y la comparación byte a byte de `components.css`; no se tocó `serve/web` ni se hizo push.
 
+**Estado, 16 de diciembre de 2026:** About muestra bajo el lockup la línea `Created by Edel Arencibia Báez on November 18, 2026`, con la fecha formateada según el idioma (`Created by {0} on {1}`, clave `fxcreator1` en los nueve catálogos `fix-*.json`) y la fila About de la guía actualizada en los nueve idiomas. La fecha es la del primer commit del proyecto (18 de noviembre de 2026) y el nombre sale de la configuración de git/email del autor. Se verificó en Chromium a 1440×950 que About muestra el lockup y la línea de creador y fecha, con 0 errores de página. Pasaron `npm run build`, `npm run typecheck`, `npm run audit`, `app-guide-translations`, `locale-gaps` y `english-catalog-duplicates` (15 pruebas) y la comparación byte a byte de `components.css`; no se tocó `serve/web` ni se hizo push.
+
 ## 6. Prioridades
 
 | Prioridad | Trabajo | Coste | Motivo |

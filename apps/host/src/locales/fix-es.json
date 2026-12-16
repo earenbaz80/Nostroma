@@ -264,5 +264,6 @@
  "fx900": "Aplicación y host",
  "fx901": "La aplicación y el host tienen la misma versión, {0}.",
  "fx902": "La aplicación es {0} y el host es {1}: deberían ser la misma versión.",
- "fx903": "Este host no se ejecuta dentro de la aplicación, así que no hay versión de la aplicación que comparar."
+ "fx903": "Este host no se ejecuta dentro de la aplicación, así que no hay versión de la aplicación que comparar.",
+ "fxcreator1": "Creado por {0} el {1}"
 }

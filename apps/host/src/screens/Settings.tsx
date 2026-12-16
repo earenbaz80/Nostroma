@@ -1,4 +1,4 @@
-import { tr } from '../lib/i18n';
+import { localeTag, tr } from '../lib/i18n';
 /** Settings panels share the existing preference controls. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { closeSettings, rememberGuide } from '../lib/router';
@@ -29,6 +29,9 @@ import { resetBindings, useBindings } from '../lib/shortcut-bindings';
 import { DEFAULT_CONTENT_FS, DEFAULT_UI_SCALE } from '../lib/default-sizes';
 import { CONTENT_FONT_RANGE, setContentFontSize, setCrt, setDensity, setFocus, setMotion, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection, SETTINGS_PANELS as PANELS } from '../lib/store';
 import { setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
+/** Who made Nostroma and when: shown once, under the brand in Settings → About. */
+const CREATOR = 'Edel Arencibia Báez';
+const CREATED_ON = new Date(Date.UTC(2026, 10, 18));
 const THEME_OPTIONS: { value: Theme; label: string }[] = [
     { value: 'system', label: 'System' },
     { value: 'light', label: 'Light' },
@@ -219,7 +222,7 @@ export function SettingsScreen() {
                 : section === 'Reading & focus' ? resetReading
                 : null;
             const content = <>
-              {tr(section === 'About' ? <div className="settings-about-brand"><Brand variant="lockup" height={28}/></div> : null)}
+              {tr(section === 'About' ? <div className="settings-about-brand"><Brand variant="lockup" height={28}/><p className="settings-about-created">{tr("Created by {0} on {1}", [CREATOR, CREATED_ON.toLocaleDateString(localeTag(), { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })])}</p></div> : null)}
               {tr(section === 'Storage' ? <SettingsStorage /> : null)}
               {tr(section === 'Privacy' ? <PrivacyNotes /> : null)}
               {tr(section === 'Update' ? <SettingsUpdates /> : null)}

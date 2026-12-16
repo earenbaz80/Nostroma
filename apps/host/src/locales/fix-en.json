@@ -264,5 +264,6 @@
  "fx900": "App and host",
  "fx901": "The app and the host are both {0}.",
  "fx902": "The app is {0} and the host is {1}: the two versions should be the same.",
- "fx903": "This host does not run inside the app, so there is no app version to compare."
+ "fx903": "This host does not run inside the app, so there is no app version to compare.",
+ "fxcreator1": "Created by {0} on {1}"
 }

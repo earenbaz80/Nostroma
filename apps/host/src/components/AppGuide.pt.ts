@@ -478,7 +478,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       About: {
         name: 'Sobre',
-        text: 'As versões do aplicativo, do host e do motor, a verificação de atualização, e as notas sobre o que fica neste computador. As notas de privacidade dizem em palavras simples o que sai da máquina: nada, a menos que você use um modelo de API ou um túnel.',
+        text: 'Quem a criou e quando, as versões do aplicativo, do host e do motor, a verificação de atualização, e as notas sobre o que fica neste computador. As notas de privacidade dizem em palavras simples o que sai da máquina: nada, a menos que você use um modelo de API ou um túnel.',
       },
     },
   },
