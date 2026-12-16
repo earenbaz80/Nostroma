@@ -11,7 +11,7 @@ import '../styles/sheets';
  * classes, not from the data, so the page mounts them here, in every theme.
  *
  * Both states are the very spans NativeModels renders, with their classes: no
- * component of the kit stands in for them, and none is left to go stale.
+ * component of the shared layer stands in for them, and none is left to go stale.
  *
  * Opened by scripts/contrast.mjs at /status-pills.html?theme=…, one per theme and
  * skin. A development page: `vite build` only takes index.html, so it never ships.

@@ -1,16 +1,16 @@
 /* ============================================================================
    Nostroma — application styles
    ----------------------------------------------------------------------------
-   Everything here sits on top of the design kit (src/styles/kit/tokens.css and
+   Everything here sits on top of the shared Nostroma layer (src/styles/nostroma/tokens.css and
    components.css). Rules are grouped as:
 
-     1. extensions   — sizes and tones the kit's reference classes do not cover
+     1. extensions   — sizes and tones the layer's reference classes do not cover
      2. shell        — app layout: sidebar, header, content column
      3. utilities    — small helpers used across screens
      4. components   — the pieces that only exist in this app
      5. first run    — the onboarding takeover
 
-   House rules, taken from the kit:
+   House rules, taken from the shared layer:
      · no gradients anywhere — flat surfaces, one green accent
      · radius 8 small · 14 controls · 20 cards · 24 panels
      · elevation comes from --ns-sh-card / --ns-sh-bar / --ns-sh-pop only
@@ -18,8 +18,8 @@
    ========================================================================== */
 
 /* ---------------------------------------------------------------- motion ---
-   One scale, fusing the kit's single pair (--ns-ease / --ns-dur, left untouched
-   so the kit's own classes keep their timing) with DSH's .1/.2/.3s vocabulary.
+   One scale, fusing the layer's single pair (--ns-ease / --ns-dur, left untouched
+   so the layer's own classes keep their timing) with DSH's .1/.2/.3s vocabulary.
 
    Duration is chosen by distance travelled, not by taste:
      micro    ≤ 4px    — hover, press, colour and opacity on controls
@@ -517,7 +517,7 @@
 
 /* =========================================================== 1. extensions == */
 
-/* The kit's buttons are one size; the app needs two more. */
+/* The layer's buttons are one size; the app needs two more. */
 .ns-btn--sm {
   height: 34px;
   padding: 0 12px;
@@ -568,7 +568,7 @@
   transform: translateY(1px);
 }
 
-/* Status pills carry a tone; the kit ships the state-dot version. */
+/* Status pills carry a tone; the layer ships the state-dot version. */
 .ns-pill--accent {
   background: var(--ns-accent-tint);
   border-color: transparent;
@@ -674,7 +674,7 @@
   animation: st-exit var(--ns-t-control) var(--ns-ease-exit) both;
 }
 
-/* The kit's table, plus the shapes this app composes with. */
+/* The layer's table, plus the shapes this app composes with. */
 .ns-tablewrap {
   border: 1px solid var(--ns-line);
   border-radius: var(--ns-r-lg);
@@ -693,7 +693,7 @@
 }
 
 /* Accessibility correction, light only — see docs/design-system-notes.md §2.1.
-   The kit pairs `--ns-accent-ink: #ffffff` with `--ns-accent: #10b981`: 2.54:1,
+   The layer pairs `--ns-accent-ink: #ffffff` with `--ns-accent: #10b981`: 2.54:1,
    under AA for the 14px/700 labels on primary buttons and the user's chat
    bubble. Dark mode already pairs a dark ink with the accent fill, so light mode
    adopts the same relationship. With a dark ink the fill can no longer darken on
@@ -701,7 +701,7 @@
      base  #05261b on #10b981  = 6.37:1
      hover #05261b on #12c68e  = 7.31:1
    Blast radius is three surfaces — primary buttons, the user bubble and the
-   brand mark — plus one hover rule. Delete this block to return to the kit's
+   brand mark — plus one hover rule. Delete this block to return to the layer's
    values verbatim, or use option B in the notes (deeper accent, white ink). */
 :root:not([data-theme='dark']) {
   --ns-accent-ink: #05261b;
@@ -713,7 +713,7 @@
 }
 
 /* ======================================================= interface scale ==
-   One multiplier for the chrome, driven by a preference. The kit expresses its
+   One multiplier for the chrome, driven by a preference. The layer expresses its
    type and spacing in px, so scaling means restating those tokens as products
    rather than reaching for `zoom` — which would leave every portalled overlay
    (menus, popovers, modals) at the old size, since they render outside `.app`.
@@ -744,7 +744,7 @@
   --ns-s-16: calc(64px * var(--ns-ui-scale));
 }
 
-/* Control heights are fixed px in the kit, so they need the multiplier too —
+/* Control heights are fixed px in the layer, so they need the multiplier too —
    without this the labels grow and the controls they sit in do not, which is
    the most visible way a scale setting can look broken. */
 .ns-btn {
@@ -769,15 +769,16 @@
    software geometry echoing the hardware: capsule-shaped controls, and corners
    that stay concentric as elements nest.
 
-   The split that matters: **capsules are for controls, the kit's 8/14/20/24
+   The split that matters: **capsules are for controls, the layer's 8/14/20/24
    scale is for surfaces.** A button, a field, a nav row and a menu item are
    controls and become capsules; a card, drawer, modal and toast are surfaces
    and stay rounded rectangles. Capsule-on-a-surface reads as a chip floating in
    a box, which is the opposite of the intent.
 
-   The kit is the source of truth and is sync-checked by `npm run audit`, so this
-   is an app-layer override rather than an edit to ui/. Promoting it system-wide
-   is a four-line move into ui/components.css plus `npm run sync:kit`. */
+   The shared layer is the source of truth and is owned by Nostroma (`npm run audit`
+   and the copy tests guard it), so this stays an app-layer override. Promoting it
+   system-wide would be a four-line move into src/styles/nostroma/components.css,
+   followed by updating serve/web's copy. */
 
 /* Concentric corners: a rounded element inside a padded rounded parent takes
    the parent's radius minus the gap, floored at zero, so the two curves share a
@@ -1943,7 +1944,7 @@ button {
 
 /* Text-valued metrics sit a step down from the numeric stat size, so a long
    name like "Apple M4 (8-core GPU)" stays on one line and the row keeps its
-   rhythm. Uses the kit's --ns-fs-lg. */
+   rhythm. Uses the layer's --ns-fs-lg. */
 .ns-metric__value--text {
   font-size: var(--ns-fs-lg);
   font-weight: 700;
@@ -2320,13 +2321,13 @@ textarea.ns-input {
   box-shadow: inset 0 -2px 0 var(--ns-focus);
 }
 
-/* The request drawer reuses the kit's drawer chrome. */
-/* The kit's drawer already animates by transform under [data-open]; this only
+/* The request drawer reuses the layer's drawer chrome. */
+/* The layer's drawer already animates by transform under [data-open]; this only
    swaps its timing onto the motion scale and adds the discrete visibility flip
    so a closed drawer leaves the tab order. */
 .ns-drawer.sheet {
   width: min(560px, 100vw);
-  /* The kit's drawer sets no z-index, so the scrim (60) was painting over it and
+  /* The layer's drawer sets no z-index, so the scrim (60) was painting over it and
      swallowing every click inside. */
   z-index: 61;
   visibility: hidden;
@@ -2942,7 +2943,7 @@ html[data-motion='reduced'] .loop-dots__run {
   color: var(--ns-ink-soft);
 }
 
-/* ---- gauge readout (the kit draws the arc, we place the number) ---------- */
+/* ---- gauge readout (the layer draws the arc, we place the number) ---------- */
 .gauge__readout {
   position: absolute;
   inset: 0;
@@ -2953,7 +2954,7 @@ html[data-motion='reduced'] .loop-dots__run {
   gap: 2px;
 }
 
-/* The kit's collapse body holds generated prose, so keep its line breaks. */
+/* The layer's collapse body holds generated prose, so keep its line breaks. */
 .ns-collapse__body {
   white-space: pre-wrap;
   line-height: 1.65;
@@ -3304,7 +3305,7 @@ html[data-motion='reduced'] .loop-dots__run {
   background: var(--ns-surface-2);
   border: 1px solid var(--ns-line-soft);
 }
-/* Sits on the kit's dark code surface, so it takes the code surface's ink.
+/* Sits on the layer's dark code surface, so it takes the code surface's ink.
    It set `var(--ns-ink-soft)` — a *light-theme* colour meant for light
    backgrounds — which put #303030 text on #1b1f23: a contrast ratio of **1.26**,
    where body text needs 4.5. The file preview was, in the literal sense,
@@ -3922,7 +3923,7 @@ html[data-motion='reduced'] .loop-dots__run {
 }
 
 /* ==================================================== 6. system overrides ==
-   Rules that deliberately depart from the kit. They live at the end of the
+   Rules that deliberately depart from the layer. They live at the end of the
    sheet for one reason: an override of an *app-layer* class has to come after
    that class, and keeping every departure in one place means the rule is simply
    "if it redefines a component, it is here".
@@ -3980,7 +3981,7 @@ html[data-motion='reduced'] .loop-dots__run {
   }
 }
 
-/* Capsules are for controls; the kit's 8/14/20/24 scale is for surfaces. */
+/* Capsules are for controls; the layer's 8/14/20/24 scale is for surfaces. */
 .ns-btn,
 .ns-input,
 .ns-tab,
@@ -4020,7 +4021,7 @@ html[data-motion='reduced'] .loop-dots__run {
   overflow-wrap: anywhere;
 }
 
-/* October 2026 clarity pass. App-specific extensions survive design-kit sync. */
+/* October 2026 clarity pass. App-specific extensions stay in the app layer. */
 .main, .main__body, .chatcol, .main__titles {
   min-width: 0;
 }

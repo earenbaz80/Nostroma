@@ -2,10 +2,10 @@ import { tr } from '../lib/i18n';
 /**
  * Nostroma primitives.
  *
- * These wrap the kit's own component classes (`ns-*` from ui/components.css)
- * rather than inventing a parallel set, so the app and the design reference stay
- * the same system. Anything added here is a documented extension that only uses
- * kit tokens — see src/styles/app.css.
+ * These wrap the shared layer's own component classes (`ns-*` from
+ * src/styles/nostroma/components.css) rather than inventing a parallel set, so the
+ * app and the page stay the same system. Anything added here is a documented
+ * extension that only uses layer tokens — see src/styles/app.css.
  */
 import { createContext, useContext, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type AriaAttributes, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -504,7 +504,7 @@ export function Toasts() {
 }
 /* ------------------------------------------------------------------ metric */
 /**
- * A metric tile: the kit's `.ns-metric` inside a card, which is how the design
+ * A metric tile: the layer's `.ns-metric` inside a card, which is how the design
  * reference lays out every number in the app.
  */
 export function Metric({ label, value, unit, sub, icon, spark, compact, children, }: {
@@ -514,7 +514,7 @@ export function Metric({ label, value, unit, sub, icon, spark, compact, children
     sub?: ReactNode;
     icon?: IconName;
     spark?: ReactNode;
-    /** Text values read better a step down from the kit's 32px stat size. */
+    /** Text values read better a step down from the layer's 32px stat size. */
     compact?: boolean;
     children?: ReactNode;
 }) {

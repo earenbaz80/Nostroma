@@ -1,4 +1,4 @@
-/* Main / Helper / Off for every graphics card (GpuRoles.tsx). Tokens are the app's (styles/kit/tokens.css). */
+/* Main / Helper / Off for every graphics card (GpuRoles.tsx). Tokens are the app's (styles/nostroma/tokens.css). */
 .gpuroles { display:flex; flex-direction:column; gap:10px; margin-top:14px; }
 .gpuroles__head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 .gpuroles__link { background:none; border:0; padding:0; color:var(--ns-accent-text); font:600 var(--ns-fs-sm)/1.4 var(--ns-font); cursor:pointer; text-decoration:underline; text-underline-offset:2px; }

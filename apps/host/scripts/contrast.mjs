@@ -9,7 +9,7 @@
  * filled button, text on a translucent tint, muted copy on a quiet panel.
  *
  * Translucent backgrounds are composited over their ancestors before the ratio
- * is computed, and every interactive state is measured separately — the kit's
+ * is computed, and every interactive state is measured separately — the layer's
  * primary button passes at rest and fails on hover, which a single measurement
  * would have missed.
  *
@@ -106,7 +106,7 @@ const PROBE = (only) => {
     probe('user bubble', '.ns-msg--user .ns-bubble'),
     probe('assistant bubble', '.ns-msg--assistant .ns-bubble'),
     /* No 'generating badge' row: `.ns-badge--generating` had one producer, the
-       kit's `Pill`, and nothing in the app rendered it — the row measured a
+       layer's `Pill`, and nothing in the app rendered it — the row measured a
        colour no screen showed. The status a person sees is Monitor's own state
        below (`.mon-live[data-phase]` and the phase `<strong>`, painted by
        monitor.css), which is not that class and not a pill. */
@@ -456,7 +456,7 @@ for (const run of RUNS) {
 
 await dropMade();
 
-// Hover is where the kit's primary button used to fail.
+// Hover is where the layer's primary button used to fail.
 /**
  * How a tinted control stays visible, which differs by theme.
  *

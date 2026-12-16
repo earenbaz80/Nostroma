@@ -1,4 +1,4 @@
-/* Model setup, run profiles and expert editing share the existing Nostroma kit. */
+/* Model setup, run profiles and expert editing share the existing Nostroma layer. */
 .run-image-model{border-top:1px solid var(--ns-line-soft);padding-top:18px;margin-top:18px;min-width:0}
 .run-image-model__choice{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .run-image-model__label{display:flex;align-items:center;gap:10px;min-width:0}

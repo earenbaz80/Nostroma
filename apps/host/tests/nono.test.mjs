@@ -1043,10 +1043,10 @@ test('an answer that came all right turns the eyes into a green check', () => {
   assert.doesNotMatch(done, /background: var\(--ns-accent\);/, 'the amber accent never paints the check');
   assert.match(css, /\.nono\[data-mood='done'\] \.nono__eye:first-child \{ rotate: 45deg; \}/, 'the left eye turns to the short stroke');
   assert.match(css, /\.nono\[data-mood='done'\] \.nono__eye:last-child \{ rotate: -45deg; \}/, 'and the right one to the long stroke');
-  const kit = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'kit', 'tokens.css'), 'utf8');
+  const layer = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nostroma', 'tokens.css'), 'utf8');
   const crt = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nostroma-crt.css'), 'utf8');
-  assert.match(kit, /--nono-done:#12854a;/, 'the kit’s light theme paints it green');
-  assert.match(kit, /--nono-done:#34d399;/, 'and its dark theme');
+  assert.match(layer, /--nono-done:#12854a;/, 'the layer’s light theme paints it green');
+  assert.match(layer, /--nono-done:#34d399;/, 'and its dark theme');
   assert.match(crt, /--nono-done: #12854a;/, 'the CRT’s cream page too');
   assert.match(crt, /--nono-done: #34d399;/, 'and its dark page');
 });
@@ -1076,16 +1076,16 @@ test('a happy face arrives with one bounce, and every lesser-motion door stops i
 
 test('the happy blue is a token of its own, sky in every palette', () => {
   /* Both palettes, both themes: the token is declared beside `--ns-info` and is
-     the same sky blue in the kit. The CRT light page is cream, so its info is
+     the same sky blue in the layer. The CRT light page is cream, so its info is
      a deep teal there and the token must override it, or the triangles go
      navy again. Measured with scripts/contrast.mjs (2.51:1 over the cream
      page), and the rim keeps the edge at 3.37:1. */
-  const kit = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'kit', 'tokens.css'), 'utf8');
+  const layer = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nostroma', 'tokens.css'), 'utf8');
   const crt = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nostroma-crt.css'), 'utf8');
   const sky = /--nono-happy:\s*#0f97ff;/;
   const dark = /--nono-happy:\s*(#3aa9ff|#5ad7ff);/;
-  assert.match(kit, sky, 'the kit’s light theme paints the smile sky blue');
-  assert.match(kit, dark, 'and its dark theme too');
+  assert.match(layer, sky, 'the layer’s light theme paints the smile sky blue');
+  assert.match(layer, dark, 'and its dark theme too');
   assert.match(crt, sky, 'the CRT’s cream page paints the smile sky blue, not its teal info');
   assert.match(crt, dark, 'and its dark page too');
   const light = crt.slice(crt.indexOf('light: amber paper'), crt.indexOf('/* ------------------------------------------------------- dark'));
