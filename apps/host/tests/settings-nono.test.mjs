@@ -274,14 +274,14 @@ test('the Nono settings dialog lays its controls beside the expressions and show
   assert.match(dialog, /className="nono-settings__pane nono-settings__pane--gallery"/, 'the expressions pane comes second');
   assert.ok(dialog.indexOf('nono-settings__pane--controls') < dialog.indexOf('nono-settings__pane--gallery'), 'controls sit beside the expressions');
   const css = src('styles/nono.css');
-  assert.match(css, /\.dialog-surface\.nono-settings-dialog \{[^}]*width: min\(calc\(1320px \/ var\(--ns-root-zoom, 1\)\)[^}]*height: min\(calc\(1040px \/ var\(--ns-root-zoom, 1\)\)/, 'the wider sheet grows with the window and follows the interface zoom');
-  assert.match(css, /\.dialog-surface\.nono-settings-dialog \{[^}]*height: min\(calc\(1040px \/ var\(--ns-root-zoom, 1\)\), calc\(100dvh \/ var\(--ns-root-zoom, 1\) - 48px\)\)[^}]*max-height: calc\(100dvh \/ var\(--ns-root-zoom, 1\) - 48px\)/, 'the sheet stays inside the layer padding at every zoom so the first rows are never clipped');
+  assert.match(css, /\.dialog-surface\.nono-settings-dialog \{[^}]*--nono-zoom: var\(--ns-root-zoom, 1\)[^}]*width: min\(calc\(1320px \/ var\(--nono-zoom\)\)[^}]*height: min\(calc\(1040px \/ var\(--nono-zoom\)\), calc\(100dvh \/ var\(--nono-zoom\) - 48px\)\)[^}]*max-height: calc\(100dvh \/ var\(--nono-zoom\) - 48px\)/, 'the wider sheet grows with the window and follows the interface zoom');
   assert.match(css, /\.nono-settings-dialog \.dialog-body \{[^}]*overflow-y: auto[^}]*scrollbar-width: auto[^}]*scrollbar-color: auto/, 'the scrollable body shows a real scrollbar');
   assert.match(css, /\.nono-settings-dialog \.dialog-body::-webkit-scrollbar \{[^}]*width: 12px/, 'the scrollbar is wider than the app default');
   assert.match(css, /\.nono-settings-dialog \.dialog-body::-webkit-scrollbar-thumb \{[^}]*background: var\(--ns-ink-muted\)/, 'the scrollbar thumb uses a visible ink color');
-  assert.match(css, /@media \(max-width: 767px\) \{[\s\S]*?height: min\(calc\(1040px \/ var\(--ns-root-zoom, 1\)\), calc\(100dvh \/ var\(--ns-root-zoom, 1\) - 24px\)\)/, 'the phone layout follows the 12px layer padding and the interface zoom');
+  assert.match(css, /@media \(max-width: 767px\) \{[\s\S]*?height: min\(calc\(1040px \/ var\(--nono-zoom\)\), calc\(100dvh \/ var\(--nono-zoom\) - 24px\)\)/, 'the phone layout follows the 12px layer padding and the interface zoom');
   assert.match(css, /\.nono-settings__layout \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1\.05fr\)/, 'the two columns share the width');
   assert.match(css, /\.nono-settings__pane--gallery \.nono-settings__expressions \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/, 'four faces fit across the gallery');
   assert.doesNotMatch(css, /\.nono-settings-dialog \.dialog-body::after/, 'no sticky handle overlaps the rows');
   assert.match(css, /@media \(max-width: 520px\) \{[\s\S]*?\.nono-settings__switch:has\(> \.ns-btn\) > div:first-child[\s\S]*?flex: 1 1 100%/, 'narrow rows stack their text above the button');
+  assert.match(css, /@media \(max-width: 520px\) \{[\s\S]*?\.nono-settings__tip \{ flex-wrap: wrap;/, 'narrow tip rows wrap their button below the text');
 });
