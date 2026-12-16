@@ -204,12 +204,11 @@ export function GuidedSetup() {
     function changeDownloadFolder() { void perform(async () => { await advance(2); setFolderOpen(true); }); }
     return <div className="setup guided-onboarding" data-step={step}>
   <header className="onboard-header"><Brand variant="lockup" height={22}/>{tr(step === 1 ? <FirstRunLanguage/> : null)}{tr(step !== 1 ? <button className="onboard-later" data-onboard="later" disabled={pending} onClick={() => void skip(false)}>{tr("Finish later")}<Icon name="chevron" size={13}/></button> : null)}</header>
-  <div className="onboard-stepper" aria-label={tr("Setup progress")}>{tr(steps.map((label, i) => <div key={label} data-current={step === i + 1} data-done={step > i + 1} aria-current={step === i + 1 ? 'step' : undefined}><span>{tr(step > i + 1 ? <Icon name="check" size={12}/> : String(i + 1).padStart(2, '0'))}</span><small>{tr(label)}</small></div>))}</div>
+  <div className="onboard-stepper" aria-label={tr("Setup progress")}>{tr(steps.map((label, i) => <div key={label} data-current={step === i + 1} data-done={step > i + 1} aria-current={step === i + 1 ? 'step' : undefined}><span aria-hidden="true">{step > i + 1 ? <Icon name="check" size={12}/> : null}</span><small>{tr(label)}</small></div>))}</div>
   {tr(step === 1 ? <>
    {/* The welcome step says what this is in the same record the first-run card uses: who it is about on the left, the facts on the right. */}
    <div className="firstrun__body">
     <div className="firstrun__intro">
-     <span className="onboard-chapter" aria-hidden="true">01 / 04</span>
      <span className="firstrun__eyebrow"><span className="firstrun__dot" data-state="offer"/>{tr('This machine')}</span>
      <h1 ref={titleRef} tabIndex={-1} data-initial-focus>{tr(title)}</h1>
      <p className="firstrun__lede">{tr("Real work, on the machine you already have.")}<br />{tr("AI that answers to you, not to a cloud.")}</p>
@@ -222,7 +221,7 @@ export function GuidedSetup() {
    </div>
    <footer className="firstrun__actions"><Btn variant="primary" disabled={pending || !native} onClick={() => void perform(() => advance(2))}>{tr("Start setup")}<Icon name="chevron" size={16}/></Btn><button type="button" className="firstrun__quiet" data-onboard="skip" disabled={pending} onClick={() => void skip(true)}>{tr("Skip to the app")}</button></footer>
   </> : <>
-   <div className="onboard-stage-heading"><span className="onboard-chapter" aria-hidden="true">{String(step).padStart(2, '0')} / 04</span><h1 ref={titleRef} tabIndex={-1} data-initial-focus>{tr(title)}</h1>{tr(step === 2 ? <p>{tr("You can switch models whenever you like.")}</p> : step === 4 && tuneJob?.state === 'running' ? <p>{tr("We\u2019re measuring, applying your preference, and getting ready to chat.")}</p> : null)}</div>
+   <div className="onboard-stage-heading"><h1 ref={titleRef} tabIndex={-1} data-initial-focus>{tr(title)}</h1>{tr(step === 2 ? <p>{tr("You can switch models whenever you like.")}</p> : step === 4 && tuneJob?.state === 'running' ? <p>{tr("We\u2019re measuring, applying your preference, and getting ready to chat.")}</p> : null)}</div>
    {tr(step === 2 ? <div className="onboard-model-stage">
     {tr(selectedFamily ? <>
      <div className="onboard-model-top"><div className="onboard-model-picker"><span className="onboard-control-label">{tr("Model")}</span><div><span className="onboard-model-symbol"><Icon name="models" size={23}/></span><Select ariaLabel={tr("Setup model")} value={selectedFamily.family} options={families.map(f => ({ value: f.family, label: f.title }))} onChange={value => chooseNative(value, '')}/></div></div><div className="onboard-context"><span className="onboard-control-label">{tr("Conversation context")}</span><Select ariaLabel={tr("Setup conversation context")} value={String(context)} options={contextList.map(n => ({ value: String(n), label: `${n / 1024}K` }))} onChange={value => { setContextTouched(true); setContext(Number(value)); }}/></div></div>

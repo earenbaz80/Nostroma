@@ -261,7 +261,6 @@ export function AppTour({ onClose }: { onClose: () => void }) {
           </p>
         </div>
         <div className="apptour__progress">
-          <span>{tr('Step {0} of {1}', [step + 1, TOUR_STOPS.length])}</span>
           <div className="apptour__bars" role="group" aria-label={tr('App areas')}>
             {TOUR_STOPS.map((item, index) => <button
               key={item.say}

@@ -153,11 +153,11 @@ test('the card keeps only engine state and context, and offers a model when none
   }
 });
 
-test('the three numbers run the three ways in, and the buttons say the same', async () => {
+test('the three shortcuts run the three ways in, and the buttons show no key labels', async () => {
   const screen = await openStart();
   try {
     assert.deepEqual(verbs().map(verbTitle), ['Ask something', 'Open a folder', 'Start a mission']);
-    assert.deepEqual(verbs().map((button) => button.querySelector('kbd')?.textContent), ['1', '2', '3']);
+    assert.deepEqual(verbs().map((button) => button.querySelector('kbd')), [null, null, null]);
 
     await press('1');
     await press('2');
