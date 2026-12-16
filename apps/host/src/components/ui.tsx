@@ -481,25 +481,50 @@ export function ActionError() {
 }
 /* ------------------------------------------------------------------ toasts */
 export function Toasts() {
-    const toasts = useStore((s) => s.toasts);
+    const active = useStore((s) => s.toasts[0]);
+    const history = useStore((s) => s.toastHistory);
     const iconFor = { success: 'check', info: 'info', warn: 'warning', error: 'error' } as const;
     /* The live region lives in the page before a notice lands, and stays there with nothing in it: several screen readers
        do not announce a region that is inserted together with its text, so the undo would appear on screen and say nothing.
-       `aria-relevant="additions"` keeps a notice leaving from being read as a change of the text already announced. */
-    return (<div className="ns-toasts" aria-live="polite" aria-relevant="additions" aria-atomic="false">
-      {tr(toasts.map((t) => (<div key={t.id} className="ns-toast ns-toast--toned" data-tone={t.tone} data-leaving={t.leaving || undefined} onMouseEnter={() => holdToast(t.id)} onMouseLeave={() => releaseToast(t.id)} onFocusCapture={() => holdToast(t.id)} onBlurCapture={() => releaseToast(t.id)} onTouchStart={() => holdToast(t.id)} onTouchEnd={() => releaseToast(t.id)}>
-          <span className="ns-toast__icon">
-            <Icon name={iconFor[t.tone]} size={20}/>
-          </span>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="ns-toast__title">{tr(t.title)}</div>
-            {tr(t.body ? <div className="ns-toast__body">{tr(t.body)}</div> : null)}
-            {tr(t.action ? <button type="button" className="ns-btn ns-btn--sm" style={{ marginTop: 8 }} onClick={t.action.run}>{tr(t.action.label)}</button> : null)}
-          </div>
-          <button type="button" className="ns-btn ns-btn--icon ns-btn--sm" onClick={() => dismissToast(t.id)} aria-label={tr("Dismiss")}>
-            <Icon name="chevron" size={15} style={{ transform: 'rotate(90deg)' }}/>
-          </button>
-        </div>)))}
+       `aria-relevant="additions"` keeps a notice leaving from being read as a change of the text already announced.
+       Only the first notice in the queue is drawn; the history sits outside the live region so a notice moving into it
+       is not announced a second time. */
+    return (<div className="ns-toasts">
+      <div className="ns-toast-live" aria-live="polite" aria-relevant="additions" aria-atomic="false">
+        {tr(active ? (<div key={active.id} className="ns-toast ns-toast--toned" data-tone={active.tone} data-leaving={active.leaving || undefined} onMouseEnter={() => holdToast(active.id)} onMouseLeave={() => releaseToast(active.id)} onFocusCapture={() => holdToast(active.id)} onBlurCapture={() => releaseToast(active.id)} onTouchStart={() => holdToast(active.id)} onTouchEnd={() => releaseToast(active.id)}>
+            <span className="ns-toast__icon">
+              <Icon name={iconFor[active.tone]} size={20}/>
+            </span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="ns-toast__title">{tr(active.title)}</div>
+              {tr(active.body ? <div className="ns-toast__body">{tr(active.body)}</div> : null)}
+              {tr(active.action ? <button type="button" className="ns-btn ns-btn--sm" style={{ marginTop: 8 }} onClick={active.action.run}>{tr(active.action.label)}</button> : null)}
+            </div>
+            <button type="button" className="ns-btn ns-btn--icon ns-btn--sm" onClick={() => dismissToast(active.id)} aria-label={tr("Dismiss")}>
+              <Icon name="chevron" size={15} style={{ transform: 'rotate(90deg)' }}/>
+            </button>
+          </div>) : null)}
+      </div>
+      {history.length ? (<details className="ns-toast-history">
+        <summary className="ns-btn ns-btn--sm ns-btn--ghost ns-toast-history__toggle">
+          <Icon name="clock" size={15}/>
+          <span>{tr("History")}</span>
+          <span className="ns-toast-history__count" aria-hidden="true">{history.length}</span>
+        </summary>
+        <div className="ns-toast-history__panel">
+          <ol className="ns-toast-history__list">
+            {tr(history.map((h) => (<li key={h.id} className="ns-toast-history__item" data-tone={h.tone}>
+              <span className="ns-toast-history__icon">
+                <Icon name={iconFor[h.tone]} size={16}/>
+              </span>
+              <div className="ns-toast-history__copy">
+                <div className="ns-toast-history__title">{tr(h.title)}</div>
+                {tr(h.body ? <div className="ns-toast-history__body">{tr(h.body)}</div> : null)}
+              </div>
+            </li>)))}
+          </ol>
+        </div>
+      </details>) : null}
     </div>);
 }
 /* ------------------------------------------------------------------ metric */

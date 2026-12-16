@@ -121,6 +121,7 @@ function AppShell() {
             shown by the shell rather than on one screen that happened to mount it. */}
         <ActionError />
         {tr(focus && location.route === 'chat' ? <FocusBar /> : null)}
+        <Toasts />
         {tr(!ready ? <BootSkeleton /> : <Suspense fallback={<BootSkeleton />}>{settingsWanted ? (settingsCode ? <settingsCode.SettingsScreen /> : <BootSkeleton />) : <RouteView route={routeShown}/>}</Suspense>)}
         {/* The face follows the person to the screens beside the chat, with the
             advice of each screen. It hides itself with the same switch. */}
@@ -138,7 +139,6 @@ function AppShell() {
           </div>
         </div>) : null)}
       {tourOpen && tourCode ? <tourCode.AppTour onClose={closeTour}/> : null}
-      <Toasts />
       </div>
     </>);
 }

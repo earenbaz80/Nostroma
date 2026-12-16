@@ -41,6 +41,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Palette de commandes",
         text: "Ctrl+K (Cmd+K sur Mac) ouvre un champ au-dessus de vos conversations, écrans et actions. Commencez une ligne par > pour ne chercher que des commandes, ou par @ pour chercher des fichiers dans l’espace de travail. Entrée exécute la ligne sélectionnée.",
       },
+      History: {
+        name: "Historique",
+        text: "Les avis apparaissent un par un au-dessus de la conversation, sans jamais la masquer ni masquer la zone de message. Historique liste les avis déjà disparus pour que vous puissiez les relire.",
+      },
       'Focus mode': {
         name: "Mode concentration",
         text: "Ctrl+Maj+F (Cmd+Maj+F) masque la barre latérale, les barres et les mesures pour ne laisser que la conversation et la zone de message. Échap, ou le bouton dans le coin, rétablit le reste.",
