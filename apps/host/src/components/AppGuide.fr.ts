@@ -167,7 +167,7 @@ export const GUIDE_FR: GuideTranslation = {
   },
   workbench: {
     title: "Workbench",
-    intro: "Le panneau de droite, ouvert depuis la barre latérale ou le bouton de la conversation.",
+    intro: "Le panneau de droite, avec ses outils sur un rail numéroté, ouvert depuis la barre latérale ou le bouton de la conversation.",
     items: {
       'Live': {
         name: "En direct",
@@ -281,7 +281,7 @@ export const GUIDE_FR: GuideTranslation = {
     items: {
       'The list': {
         name: "La liste",
-        text: "Une ligne par compétence avec son nom, sa description et l’espace de travail auquel elle est limitée. Une compétence qui n’a jamais tourné indique Inutilisée, le moyen le plus rapide de repérer celles dont les déclencheurs sont trop étroits.",
+        text: "Une ligne par compétence avec son nom, sa description et l’espace de travail auquel elle est limitée, sous des titres de groupe numérotés : Recommandées, Intégrées, Ajoutées et Ce que Nono retient. Une compétence qui n’a jamais tourné indique Inutilisée, le moyen le plus rapide de repérer celles dont les déclencheurs sont trop étroits.",
       },
       'Search skills': {
         name: "Rechercher des compétences",

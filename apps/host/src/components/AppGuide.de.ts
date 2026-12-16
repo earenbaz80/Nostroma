@@ -167,7 +167,7 @@ export const GUIDE_DE: GuideTranslation = {
   },
   workbench: {
     title: 'Workbench',
-    intro: 'Das Dock rechts, geöffnet über die Seitenleiste oder den Schalter im Chat.',
+    intro: 'Das Dock rechts, mit seinen Werkzeugen auf einer nummerierten Leiste, geöffnet über die Seitenleiste oder den Schalter im Chat.',
     items: {
       Live: {
         name: 'Live',
@@ -281,7 +281,7 @@ export const GUIDE_DE: GuideTranslation = {
     items: {
       'The list': {
         name: 'Die Liste',
-        text: 'Eine Zeile pro Skill mit Name, Beschreibung und dem Arbeitsbereich, auf den er begrenzt ist. Ein Skill, der nie gelaufen ist, zeigt Nicht verwendet, was der schnellste Weg ist, einen mit zu engen Auslösern zu erkennen.',
+        text: 'Eine Zeile pro Skill mit Name, Beschreibung und dem Arbeitsbereich, auf den er begrenzt ist, unter nummerierten Gruppenüberschriften: Empfohlen, Integriert, Hinzugefügt und Was Nono sich merkt. Ein Skill, der nie gelaufen ist, zeigt Nicht verwendet, was der schnellste Weg ist, einen mit zu engen Auslösern zu erkennen.',
       },
       'Search skills': {
         name: 'Skills suchen',
