@@ -473,3 +473,19 @@
 :root[data-motion='reduced'] .apptour__caret,
 :root[data-motion='reduced'] .apptour__point,
 :root[data-motion='reduced'] .apptour__area-card { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .apptour__eyes,
+  .apptour__eyes i,
+  .apptour__nono::before,
+  .apptour__nono::after,
+  .apptour__bar::before,
+  .apptour__area-card { transition: none; }
+  .apptour__area-card:hover { transform: none; }
+}
+:root[data-motion='reduced'] .apptour__eyes,
+:root[data-motion='reduced'] .apptour__eyes i,
+:root[data-motion='reduced'] .apptour__nono::before,
+:root[data-motion='reduced'] .apptour__nono::after,
+:root[data-motion='reduced'] .apptour__bar::before,
+:root[data-motion='reduced'] .apptour__area-card { transition: none; }
+:root[data-motion='reduced'] .apptour__area-card:hover { transform: none; }

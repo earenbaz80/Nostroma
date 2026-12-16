@@ -1,4 +1,5 @@
 import { tr } from '../lib/i18n';
+import { reducedMotion } from '../lib/responsive';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './ui';
 /** Vector artwork stays sharp, interactive and honours reduced motion. */
@@ -35,7 +36,7 @@ function DownloadCounter({ value, label }: {
     useEffect(() => {
         const from = previous.current;
         previous.current = value;
-        if (value === undefined || from === undefined || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (value === undefined || from === undefined || reducedMotion()) {
             setShown(value);
             return;
         }
@@ -59,7 +60,7 @@ export function OnboardingTour({ page, onChange }: {
     onChange: (page: number) => void;
 }) {
     const [phase, setPhase] = useState(0), [replay, setReplay] = useState(0);
-    useEffect(() => { const motion = matchMedia('(prefers-reduced-motion: reduce)'); setPhase(motion.matches ? 2 : 0); if (motion.matches)
+    useEffect(() => { const still = reducedMotion(); setPhase(still ? 2 : 0); if (still)
         return; const timer = setInterval(() => setPhase(value => (value + 1) % 3), 2600); return () => clearInterval(timer); }, [page, replay]);
     const item = tour[page % tour.length];
     return <section className="onboard-tour" aria-label={tr("A quick tour of Nostroma")}>

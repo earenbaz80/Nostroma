@@ -10,7 +10,7 @@ import { downloadSessionLog } from '../lib/session-log';
 import { useLiveConsole } from '../lib/sandbox-console';
 import { closeTab, go, selectSession, setTheme, themeScheme, useStore } from '../lib/store';
 import { setNonoPrefs, useNonoCue, useNonoPrefs } from '../lib/nono-prefs';
-import { useMedia } from '../lib/responsive';
+import { scrollBehavior, useMedia } from '../lib/responsive';
 import type { Session } from '../lib/types';
 import type { PreviewArtifact } from '../lib/artifacts';
 export function ChatToolbar({ session, items, selected, onSelect, onClose, onCloseTab, inline, expanded, onExpand, extraTabs = [], previewWidth }: {
@@ -103,7 +103,7 @@ export function ChatToolbar({ session, items, selected, onSelect, onClose, onClo
     }, [session?.id, tabs.length, measure]);
     const step = (direction: -1 | 1) => {
         const el = stripRef.current;
-        if (el) el.scrollBy({ left: direction * Math.max(160, el.clientWidth * 0.8), behavior: 'smooth' });
+        if (el) el.scrollBy({ left: direction * Math.max(160, el.clientWidth * 0.8), behavior: scrollBehavior() });
     };
 
     return <header className="chat-toolbar" style={previews && !expanded && previewWidth ? { gridTemplateColumns: `minmax(0,1fr) ${previewWidth}px` } : undefined} data-timeskip={selected?.startsWith('time-skip:') || undefined} data-preview={previews || undefined} data-expanded={expanded && previews || undefined}>

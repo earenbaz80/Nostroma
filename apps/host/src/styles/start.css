@@ -275,6 +275,7 @@
 @media (prefers-reduced-motion: reduce) {
   .start__machine-state[data-state='working'] i { animation: none; }
 }
+html[data-motion='reduced'] .start__machine-state[data-state='working'] i { animation: none; }
 
 .start__verbs {
   display: grid;

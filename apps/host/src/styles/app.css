@@ -105,6 +105,7 @@
    exception, right below: the person's own answer there wins over the system's. */
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --ns-dur: 1ms;
     --ns-t-micro: 1ms;
     --ns-t-control: 1ms;
     --ns-t-local: 1ms;
@@ -141,6 +142,7 @@
 /* The manual override in Settings → Reading & focus, for people who want
    stillness without changing an OS setting. */
 [data-motion='reduced'] {
+  --ns-dur: 1ms;
   --ns-t-micro: 1ms;
   --ns-t-control: 1ms;
   --ns-t-local: 1ms;
@@ -155,9 +157,70 @@
   --ns-from-scale: 1 !important;
   --ns-to-x: 0px !important;
   --ns-to-y: 0px !important;
+  animation-iteration-count: 1 !important;
 }
 [data-motion='reduced'] .checks[data-scanning='true']::after {
   animation: none !important;
+}
+
+/* The app's own Motion switch opens every door the system setting does: the
+   same frozen loops, the same zero distances and single-frame transitions.
+   The exceptions that keep feedback visible are the key lift and the LED,
+   both owned by nostroma-crt.css. */
+html[data-motion='reduced'] .main__head::after,
+html[data-motion='reduced'] .jumplatest,
+html[data-motion='reduced'] .jumplatest[data-finished],
+html[data-motion='reduced'] .theme-switch__icon,
+html[data-motion='reduced'] .tunnel-stage,
+html[data-motion='reduced'] .tune-step[data-s="run"] .tune-step__badge,
+html[data-motion='reduced'] .tune-step[data-s="run"] .tune-step__state::before,
+html[data-motion='reduced'] .tune-step[data-s="run"] .tune-step__badge svg,
+html[data-motion='reduced'] .tune-step[data-s="done"] .tune-step__badge,
+html[data-motion='reduced'] .tune-hero__big,
+html[data-motion='reduced'] .live-status__verb,
+html[data-motion='reduced'] .tsw__flow i,
+html[data-motion='reduced'] .tsw__ver--b i,
+html[data-motion='reduced'] .tune-outcome__tile,
+html[data-motion='reduced'] .plan__step[data-state="running"] .plan__no,
+html[data-motion='reduced'] .act__live,
+html[data-motion='reduced'] .fcard__chev,
+html[data-motion='reduced'] .act__chev,
+html[data-motion='reduced'] .dropzone,
+html[data-motion='reduced'] .dropzone .ns-icon,
+html[data-motion='reduced'] .dropzone svg {
+  animation: none !important;
+}
+html[data-motion='reduced'] .main__sub {
+  animation-name: st-subtitle-fade;
+}
+html[data-motion='reduced'] .jumplatest[data-finished] {
+  color: var(--ns-accent-text);
+  border-color: var(--ns-accent);
+}
+html[data-motion='reduced'] .chatsplit,
+html[data-motion='reduced'] .tunnel-progress button > span,
+html[data-motion='reduced'] .tunnel-choices > button,
+html[data-motion='reduced'] .context-ring__fill,
+html[data-motion='reduced'] .toolcard__chevron,
+html[data-motion='reduced'] .api-status__dot,
+html[data-motion='reduced'] .tsw__prog i,
+html[data-motion='reduced'] .tsf__prog i,
+html[data-motion='reduced'] .tune-live__bar i,
+html[data-motion='reduced'] .tune-compare__bar i,
+html[data-motion='reduced'] .version-trigger__chev,
+html[data-motion='reduced'] .family-trigger__chev,
+html[data-motion='reduced'] .native-progress__bar > i {
+  transition: none;
+}
+html[data-motion='reduced'] .ns-toggle:active::after {
+  scale: 1;
+}
+html[data-motion='reduced'] .ns-btn:active:not(:disabled) {
+  transform: none;
+}
+html[data-motion='reduced'] ::view-transition-old(root),
+html[data-motion='reduced'] ::view-transition-new(root) {
+  animation: none;
 }
 
 /* ---- fluidity -------------------------------------------------------------

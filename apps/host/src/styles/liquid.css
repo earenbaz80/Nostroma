@@ -1292,6 +1292,11 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
     transition: none;
   }
 }
+[data-motion='reduced'] .fcard__open,
+[data-motion='reduced'] .fcard__more,
+[data-motion='reduced'] .edited__row {
+  transition: none;
+}
 
 
 /* ------------------------------------- 31. the same ease for every row ------
@@ -1311,6 +1316,11 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   .ns-table tbody td {
     transition: none;
   }
+}
+[data-motion='reduced'] .menu__item,
+[data-motion='reduced'] .palette__row,
+[data-motion='reduced'] .ns-table tbody td {
+  transition: none;
 }
 
 
@@ -1404,6 +1414,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
 @media (prefers-reduced-motion: reduce) {
   :root { --ns-press-scale: 1; --ns-panel-shift: 0px; }
 }
+[data-motion='reduced'] { --ns-press-scale: 1; --ns-panel-shift: 0px; }
 
 /* Reasoning ("Thought for 38s"): the summary is a control (hover wash, press),
    the chevron turns, and the passage grows open and fades in — it used to jump.
@@ -1739,6 +1750,11 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   .fsum__toggle {
     transition: none;
   }
+}
+[data-motion='reduced'] .fsum__chev,
+[data-motion='reduced'] .fsum__open,
+[data-motion='reduced'] .fsum__toggle {
+  transition: none;
 }
 
 /* ------------------------------------------------- 36. the person's background --

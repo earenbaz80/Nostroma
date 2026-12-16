@@ -1,4 +1,5 @@
 import { tr } from '../lib/i18n';
+import { scrollBehavior } from '../lib/responsive';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Screen } from './layout';
 import { VersionTable } from './VersionTable';
@@ -66,7 +67,7 @@ export function NativeModels({ onOtherModels, onReady, onImport, onConnectEngine
             return;
         const frame = requestAnimationFrame(() => expertSection.current?.scrollIntoView({
             block: 'start',
-            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+            behavior: scrollBehavior(),
         }));
         return () => cancelAnimationFrame(frame);
     }, [expert]);

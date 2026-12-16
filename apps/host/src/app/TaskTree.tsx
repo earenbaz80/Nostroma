@@ -1,4 +1,5 @@
 import { tr } from '../lib/i18n';
+import { reducedMotion } from '../lib/responsive';
 import { useEffect, useRef, useState } from 'react';
 import { Btn, Dialog, Icon, IconBtn } from '../components/ui';
 import { api } from '../lib/client';
@@ -60,7 +61,7 @@ export function TaskTree({ collapsed }: {
             pushToast('success', 'Task removed');
             if (location.param === task.id)
                 navigate('tasks');
-            animationTimer.current = setTimeout(() => { setTasks(ts => ts.filter(t => t.id !== task.id)); leavingRef.current = null; setLeaving(null); window.dispatchEvent(new Event('nostroma:tasks')); }, 240);
+            animationTimer.current = setTimeout(() => { setTasks(ts => ts.filter(t => t.id !== task.id)); leavingRef.current = null; setLeaving(null); window.dispatchEvent(new Event('nostroma:tasks')); }, reducedMotion() ? 0 : 240);
         }
         catch (e) {
             setError(e instanceof Error ? e.message : String(e));

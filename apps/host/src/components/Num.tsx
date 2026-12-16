@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { reducedMotion } from '../lib/responsive';
 import { tweenValue } from '../lib/tween';
-
-const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The number a reading is moving towards, shown as it travels there (a short count-up or count-down, 600 ms). Tabular figures keep the width steady. */
 export function useTweened(target: number | null, duration = 600): number | null {
@@ -9,7 +8,7 @@ export function useTweened(target: number | null, duration = 600): number | null
   const from = useRef<number | null>(target);
   const frame = useRef(0);
   useEffect(() => {
-    if (target === null || from.current === null || reduced() || target === from.current) { from.current = target; setShown(target); return; }
+    if (target === null || from.current === null || reducedMotion() || target === from.current) { from.current = target; setShown(target); return; }
     const start = performance.now(), origin = from.current;
     cancelAnimationFrame(frame.current);
     const step = (now: number) => {

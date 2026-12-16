@@ -55,9 +55,11 @@ function stopGlide() {
   }
 }
 
-/* With motion turned off the end of the line arrives at once instead of
-   travelling: nothing animates, and nothing stays hidden either. */
-const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* With motion turned off (system or the app's own switch) the end of the line
+   arrives at once instead of travelling: nothing animates, and nothing stays
+   hidden either. */
+const still = () => document.documentElement.dataset.motion === 'reduced'
+  || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function startGlide(el: HTMLElement) {
   if (glidingOn === el || el.scrollWidth <= el.clientWidth + 1) return;
