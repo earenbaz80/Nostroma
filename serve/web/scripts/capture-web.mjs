@@ -13,7 +13,8 @@
 // Options: --out <dir> (.shots/web), --rev <commit> (serve app.css and
 // nostroma.css from that commit instead of the working tree), --width <px> (all
 // four: 1280, 768, 390 and 360), --theme both|light|dark, --state both|chat|monitor|
-// about|images|drawer, --port <n> (free port).
+// about|images|drawer, --port <n> (free port), --check (fail on a page error,
+// a missing capture or a PNG whose size does not match the viewport).
 //
 // To compare two commits, run it twice into two folders and compare pixel by pixel:
 //
@@ -47,6 +48,7 @@ const onlyWidth = Number(option("width", 0));
 const themePick = option("theme", "both");
 const statePick = option("state", "both");
 const portArg = Number(option("port", 0));
+const check = args.includes("--check");
 
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -120,10 +122,13 @@ if (!widths.length) throw new Error(`--width ${onlyWidth} is not one of 1280, 76
 if (!wanted.length) throw new Error(`--state ${statePick} is not one of ${states.join(", ")}.`);
 
 let shots = 0;
+const problems = [];
 for (const [width, height] of widths) {
   for (const theme of themes) {
     const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: theme });
     const page = await ctx.newPage();
+    const label = `${width}-${theme}`;
+    page.on("pageerror", (error) => problems.push(`${label}: pageerror: ${error.message}`));
     await page.clock.setFixedTime(new Date("2026-12-14T15:41:08Z"));
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
     await page.waitForTimeout(2500);   // the first health poll lands here, before the timers stop
@@ -152,7 +157,19 @@ for (const [width, height] of widths) {
         unload.disabled = false;
       });
       await page.addStyleTag({ content: FREEZE });
-      await page.screenshot({ path: join(out, `${width}-${theme}-${name}.png`) });
+      const file = join(out, `${width}-${theme}-${name}.png`);
+      await page.screenshot({ path: file });
+      if (check) {
+        const data = readFileSync(file);
+        const png = data.length >= 24 && data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+        if (!png) problems.push(`${label}-${name}: the capture is not a PNG`);
+        else {
+          const gotWidth = data.readUInt32BE(16), gotHeight = data.readUInt32BE(20);
+          if (gotWidth !== width || gotHeight !== height) {
+            problems.push(`${label}-${name}: captured ${gotWidth}x${gotHeight}, expected ${width}x${height}`);
+          }
+        }
+      }
       shots++;
     };
     if (wanted.includes("chat")) await shot("chat");
@@ -178,6 +195,8 @@ for (const [width, height] of widths) {
         await page.locator("#sampling-btn").click();
         await page.waitForTimeout(400);
         await shot("drawer");
+      } else if (check) {
+        problems.push(`${width}-${theme}: the Chat settings button was not visible, so the drawer was not captured`);
       }
     }
     await ctx.close();
@@ -185,4 +204,11 @@ for (const [width, height] of widths) {
 }
 await browser.close();
 server.close();
-console.log(`${shots} capturas en ${out}${rev ? ` (hojas de ${rev})` : ""}`);
+const expected = widths.length * themes.length * wanted.length;
+if (check && shots !== expected) problems.push(`captured ${shots} of ${expected} expected images`);
+if (check && problems.length) {
+  console.error(`capture-web: ${problems.length} problem(s)`);
+  for (const problem of problems) console.error(`  ${problem}`);
+  process.exitCode = 1;
+}
+console.log(`${shots} capturas en ${out}${rev ? ` (hojas de ${rev})` : ""}${check && !problems.length ? " (check ok)" : ""}`);

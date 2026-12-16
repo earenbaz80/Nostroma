@@ -251,8 +251,10 @@ jobs:
     # the real app from its settings, so it runs on the same build: 26 s here
     # against 34 s on a dev server, measured on this machine, and the dev server
     # would have to be a second job. measure stays out: it reads /src and the dev
-    # pages, and its numbers are about fonts.
-    name: Web / contrast + luminance + Nono on the build
+    # pages, and its numbers are about fonts. The visible brand check reads the
+    # app and the server web page, and capture-web checks the server page's
+    # captures, all with the same Chromium.
+    name: Web / brand + contrast + luminance + Nono + captures
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -273,6 +275,12 @@ jobs:
           version=$(node -p "require('./node_modules/playwright-core/package.json').version")
           echo "playwright-core $version"
           npx playwright-core install --with-deps chromium
+      - name: Chromium path
+        working-directory: apps/host
+        run: |
+          path=$(node -p "require('playwright-core').chromium.executablePath()")
+          echo "CHROME_PATH=$path" >> "$GITHUB_ENV"
+          echo "NOSTROMA_CHROME=$path" >> "$GITHUB_ENV"
       - name: Build and serve
         working-directory: apps/host
         env:
@@ -293,6 +301,12 @@ jobs:
       - name: Past the first-run setup
         run: |
           curl -fsS -X POST -H 'content-type: application/json'             -d '{"step":1,"dismissed":true}'             http://127.0.0.1:8791/api/setup/step > /dev/null
+      - name: Visible brand (app and server web page)
+        env:
+          NOSTROMA_URL: http://127.0.0.1:8791
+        run: |
+          (cd apps/host && node scripts/brand-visible.mjs)
+          node serve/web/scripts/check-brand-visible.mjs
       - name: Contrast (WCAG AA, on the build)
         working-directory: apps/host
         env:
@@ -311,9 +325,19 @@ jobs:
         env:
           NOSTROMA_URL: http://127.0.0.1:8791
         run: node scripts/nono-gallery.mjs
+      - name: Capture the server web page
+        run: node serve/web/scripts/capture-web.mjs --out "$RUNNER_TEMP/web-captures" --check
       - name: Stop the host
         if: always()
         run: kill "$(cat "$RUNNER_TEMP/host.pid")" 2>/dev/null || true
+      - name: Web captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-captures
+          path: ${{ runner.temp }}/web-captures
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Logs
         if: failure()
         uses: actions/upload-artifact@v4
