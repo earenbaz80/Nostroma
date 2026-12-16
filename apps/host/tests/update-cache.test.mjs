@@ -48,13 +48,15 @@ test('unreadable or blocked storage is harmless', () => {
 
 test('opening the Engine and Update settings makes no update call: only a button press does', async () => {
   const src = async name => (await readFile(new URL(`../src/${name}`, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
-  const ops = await src('components/NativeOperations.tsx'), upd = await src('components/SettingsUpdates.tsx'), lib = await src('lib/update-check.ts');
+  const ops = await src('components/NativeOperations.tsx'), engine = await src('components/SettingsEngine.tsx'), upd = await src('components/SettingsUpdates.tsx'), lib = await src('lib/update-check.ts');
   assert.doesNotMatch(ops, /\/api\/updates\/check/, 'NativeOperations has no direct call');
+  assert.doesNotMatch(engine, /\/api\/updates\/check/, 'SettingsEngine has no direct call');
   assert.doesNotMatch(upd, /\/api\/updates\/check/);
   assert.equal(lib.match(/\/api\/updates\/check/g).length, 1, 'one place asks the host');
   // every caller of the check sits inside a function that only a click starts
-  // Settings > Engine no longer checks or updates at all (it lists, switches and deletes installed engines); About does
-  assert.doesNotMatch(ops, /fetchUpdateCheck|checkForUpdates/, 'the Engine tab has no update check');
+  // Settings > Engine shows the engine check through the shared panel; About shows the app check
+  assert.match(engine, /<EngineUpdates \/>/, 'the Engine tab shows the engine update check');
+  assert.doesNotMatch(ops, /fetchUpdateCheck|checkForUpdates/, 'the Engine tab has no direct update check call');
   for (const [name, text] of [['SettingsUpdates', upd]]) {
     const body = text.replace(/async function (checkForUpdates|check)\(\) \{[\s\S]*?\n    \}\n/, '');
     assert.doesNotMatch(body, /fetchUpdateCheck\(/, `${name}: the check runs only inside the button handler`);

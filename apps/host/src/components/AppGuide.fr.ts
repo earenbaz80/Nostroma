@@ -465,7 +465,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Engine': {
         name: "Moteur",
-        text: "Le moteur installé, son backend et la vérification des mises à jour. Installer pour une autre carte graphique, ou réinstaller après un changement de pilote, se fait ici.",
+        text: "Les moteurs installés, leurs backends et la vérification des mises à jour du moteur. Installer pour une autre carte graphique, ou réinstaller après un changement de pilote, se fait ici.",
       },
       'Server': {
         name: "Serveur",
@@ -473,7 +473,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'About': {
         name: "À propos",
-        text: "Qui l’a créée et quand, les versions de l’application, de l’hôte et du moteur, la vérification des mises à jour et les notes sur ce qui reste sur cet ordinateur. Les notes de confidentialité disent simplement ce qui quitte la machine : rien, sauf si vous utilisez un modèle API ou un tunnel.",
+        text: "Qui l’a créée et quand, la version de l’application, la vérification des mises à jour de l’application et les notes sur ce qui reste sur cet ordinateur. Les notes de confidentialité disent simplement ce qui quitte la machine : rien, sauf si vous utilisez un modèle API ou un tunnel.",
       },
     },
   },

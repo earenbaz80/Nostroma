@@ -470,7 +470,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       Engine: {
         name: 'Mecanismo',
-        text: 'O motor instalado, seu backend e a verificação de atualização. Instalar para outra placa de vídeo, ou reinstalar depois de uma mudança de driver, acontece aqui.',
+        text: 'Os motores instalados, seus backends e a verificação de atualização do motor. Instalar para outra placa de vídeo, ou reinstalar depois de uma mudança de driver, acontece aqui.',
       },
       Server: {
         name: 'Servidor',
@@ -478,7 +478,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       About: {
         name: 'Sobre',
-        text: 'Quem a criou e quando, as versões do aplicativo, do host e do motor, a verificação de atualização, e as notas sobre o que fica neste computador. As notas de privacidade dizem em palavras simples o que sai da máquina: nada, a menos que você use um modelo de API ou um túnel.',
+        text: 'Quem a criou e quando, a versão do aplicativo, a verificação de atualização do aplicativo, e as notas sobre o que fica neste computador. As notas de privacidade dizem em palavras simples o que sai da máquina: nada, a menos que você use um modelo de API ou um túnel.',
       },
     },
   },

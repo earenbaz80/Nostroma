@@ -465,7 +465,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       Engine: {
         name: 'Engine',
-        text: 'Die installierte Engine, ihr Backend und die Update-Prüfung. Die Installation für eine andere Grafikkarte oder eine Neuinstallation nach einem Treiberwechsel passiert hier.',
+        text: 'Die installierten Engines, ihre Backends und die Engine-Update-Prüfung. Die Installation für eine andere Grafikkarte oder eine Neuinstallation nach einem Treiberwechsel passiert hier.',
       },
       Server: {
         name: 'Server',
@@ -473,7 +473,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       About: {
         name: 'Über Nostroma',
-        text: 'Wer sie erstellt hat und wann, die Versionen von App, Host und Engine, die Update-Prüfung und die Hinweise dazu, was auf diesem Computer bleibt. Die Datenschutzhinweise sagen klar, was die Maschine verlässt: nichts, außer du verwendest ein API-Modell oder einen Tunnel.',
+        text: 'Wer sie erstellt hat und wann, die App-Version, die App-Update-Prüfung und die Hinweise dazu, was auf diesem Computer bleibt. Die Datenschutzhinweise sagen klar, was die Maschine verlässt: nichts, außer du verwendest ein API-Modell oder einen Tunnel.',
       },
     },
   },

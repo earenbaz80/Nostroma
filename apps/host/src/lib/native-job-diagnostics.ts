@@ -22,9 +22,9 @@ export function jobErrorText(job: NativeJob, jobs: readonly NativeJob[]): string
 }
 
 /**
- * The failed update Settings > About shows under its buttons: per component, the last failed one, and only while no later update of the same
+ * The failed update Settings > About and Settings > Engine show under their buttons: per component, the last failed one, and only while no later update of the same
  * component has finished. A failure a later update made right (the first-run engine card’s “A model is running … then press Continue”
- * after Continue installed the engine, QAGUI-STRIX 11-09) is history: it stays in Diagnostics, not in About. Jobs are kept across restarts
+ * after Continue installed the engine, QAGUI-STRIX 11-09) is history: it stays in Diagnostics, not in About or Engine. Jobs are kept across restarts
  * (native-jobs.json), so without this the line stayed there for good.
  */
 export function currentUpdateFailure(jobs: readonly NativeJob[]): NativeJob | undefined {
@@ -36,7 +36,7 @@ export function currentUpdateFailure(jobs: readonly NativeJob[]): NativeJob | un
 
 /**
  * A Nostroma or engine update that finished after the update check shown was made: that check is out of date (it still says “Update available”,
- * and its cache is keyed to the Control version that runs until a restart). Settings > About then checks again. The job’s id, or undefined.
+ * and its cache is keyed to the Control version that runs until a restart). Settings > About and Settings > Engine then check again. The job’s id, or undefined.
  */
 export function updateFinishedAfter(jobs: readonly NativeJob[], checkedAt: string | undefined): string | undefined {
   const checked = Date.parse(checkedAt ?? '');
