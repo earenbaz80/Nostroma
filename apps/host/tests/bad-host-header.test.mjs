@@ -30,6 +30,7 @@ async function startHost() {
   const exit = new Promise(r => host.once('exit', (code, signal) => r({ code, signal })));
   let up = false;
   for (let i = 0; i < 300 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
+  if (!up) { host.kill('SIGKILL'); await exit; await rm(home, { recursive: true, force: true }).catch(() => {}); }
   assert.ok(up, 'host started');
   return { host, port, sharePort, exit, done: async () => { host.kill('SIGKILL'); await exit; await rm(home, { recursive: true, force: true }).catch(() => {}); } };
 }
