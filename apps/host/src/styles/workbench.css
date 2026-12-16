@@ -318,7 +318,7 @@
 .workbench__icon:hover:not(:disabled) { color: var(--ns-accent-text); border-color: var(--ns-accent); }
 .workbench__link:disabled,
 .workbench__icon:disabled,
-.workbench__send:disabled { opacity: 1; color: var(--ns-ink-muted); cursor: default; }
+.workbench__send:disabled { opacity: 1; color: var(--ns-ink-muted); border-style: dashed; border-color: currentColor; background: var(--ns-surface-2); cursor: default; }
 .workbench__send {
   width: 28px;
   height: 28px;

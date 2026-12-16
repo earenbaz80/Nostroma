@@ -64,7 +64,9 @@ const STATE_LABELS = [
   'placeholder on input', 'placeholder in terminal',
   'amber text on page', 'amber text on card', 'amber fill on page', 'amber fill on card',
   'disabled primary button', 'disabled secondary button', 'disabled danger button',
-  'disabled ghost button', 'disabled workbench link', 'disabled select option', 'disabled menu item',
+  'disabled ghost button', 'disabled workbench link', 'disabled workbench icon', 'disabled workbench send',
+  'disabled tab arrow', 'disabled composer chip', 'disabled task step',
+  'disabled select option', 'disabled menu item',
   'error notice heading', 'error notice body', 'field error', 'inline error',
   'workbench error', 'error pill', 'error toast title', 'error toast body',
   'terminal welcome', 'terminal dim', 'terminal command', 'terminal meta',
@@ -93,6 +95,11 @@ const STATE_HTML = `
     <button id="contrast-disabled-danger" class="ns-btn ns-btn--danger" disabled>Remove task</button>
     <button id="contrast-disabled-ghost" class="ns-btn ns-btn--ghost" disabled>Details</button>
     <div style="display:inline-flex;align-items:center;padding:3px;background:var(--ns-surface-2)"><button id="contrast-disabled-workbench" class="workbench__link" disabled>Open in browser</button></div>
+    <div style="display:inline-flex;align-items:center;padding:3px;background:var(--ns-surface)"><button id="contrast-disabled-workbench-icon" class="workbench__icon" disabled aria-label="Back">‹</button></div>
+    <div style="display:inline-flex;align-items:center;padding:3px;background:var(--ns-surface)"><button id="contrast-disabled-workbench-send" class="workbench__send" disabled aria-label="Go">›</button></div>
+    <div style="display:inline-flex;align-items:center;padding:3px;background:var(--ns-surface)"><button id="contrast-disabled-tab-arrow" class="chat-tabs__step" disabled aria-label="Scroll tabs left"><svg class="ns-icon" width="13" height="13" aria-hidden="true"></svg></button></div>
+    <div class="composer" style="display:inline-block"><div class="ns-composer__bar" style="padding:4px"><button id="contrast-disabled-composer-chip" class="composer-choice" disabled>Default</button></div></div>
+    <div class="ns-tabs task-editor-steps" role="tablist" aria-label="Task setup steps"><button class="ns-tab" type="button" role="tab" aria-selected="true">Instructions</button><button id="contrast-disabled-task-step" class="ns-tab" type="button" role="tab" aria-selected="false" disabled>Schedule</button></div>
     <div style="display:inline-block;padding:4px;background:var(--ns-surface)"><div id="contrast-disabled-select" class="select__opt" aria-disabled="true">Disabled option</div></div>
     <div style="display:inline-block;padding:4px;background:var(--ns-surface)"><button id="contrast-disabled-menu" class="menu__item" disabled>Show in folder</button></div>
   </div>
@@ -192,6 +199,15 @@ const PROBE = (only) => {
     const need = minNeed ?? (large ? 3 : 4.5);
     return { label, ratio: r, px: Math.round(px), need, pass: r >= need, info };
   };
+  const probeDisabled = (label, sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return { label, missing: true };
+    const result = probe(label, sel);
+    const cs = getComputedStyle(el);
+    const edge = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0 ? cs.outlineStyle : cs.borderTopStyle;
+    const dashed = edge === 'dashed' || edge === 'dotted';
+    return { ...result, extra: dashed ? 'dashed edge' : `NO dashed edge (${edge})`, pass: result.pass && dashed };
+  };
   const probePlaceholder = (label, sel) => {
     const el = document.querySelector(sel);
     if (!el) return { label, missing: true };
@@ -216,7 +232,8 @@ const PROBE = (only) => {
     probe('primary button', '.ns-btn--primary'),
     probe('secondary button', '.ns-btn--secondary'),
     probe('body copy', '.main__sub'),
-    probe('muted meta', '.ns-msg__meta', 12),
+    /* The user message's meta is hidden until hover; the visible muted meta is the reply's. */
+    probe('muted meta', '.ns-msg--assistant .ns-msg__meta', 12),
     probe('sidebar nav', '.navitem__text'),
     probe('sidebar group label', '.navgroup__label', 11),
     probe('user bubble', '.ns-msg--user .ns-bubble'),
@@ -266,11 +283,16 @@ const PROBE = (only) => {
     probe('amber text on card', '#contrast-amber-text-card'),
     probeFill('amber fill on page', '#contrast-amber-fill-page'),
     probeFill('amber fill on card', '#contrast-amber-fill-card'),
-    probe('disabled primary button', '#contrast-disabled-primary'),
-    probe('disabled secondary button', '#contrast-disabled-secondary'),
-    probe('disabled danger button', '#contrast-disabled-danger'),
-    probe('disabled ghost button', '#contrast-disabled-ghost'),
-    probe('disabled workbench link', '#contrast-disabled-workbench'),
+    probeDisabled('disabled primary button', '#contrast-disabled-primary'),
+    probeDisabled('disabled secondary button', '#contrast-disabled-secondary'),
+    probeDisabled('disabled danger button', '#contrast-disabled-danger'),
+    probeDisabled('disabled ghost button', '#contrast-disabled-ghost'),
+    probeDisabled('disabled workbench link', '#contrast-disabled-workbench'),
+    probeDisabled('disabled workbench icon', '#contrast-disabled-workbench-icon'),
+    probeDisabled('disabled workbench send', '#contrast-disabled-workbench-send'),
+    probeDisabled('disabled tab arrow', '#contrast-disabled-tab-arrow'),
+    probeDisabled('disabled composer chip', '#contrast-disabled-composer-chip'),
+    probeDisabled('disabled task step', '#contrast-disabled-task-step'),
     probe('disabled select option', '#contrast-disabled-select'),
     probe('disabled menu item', '#contrast-disabled-menu'),
     probe('error notice heading', '#contrast-error-heading'),
@@ -427,13 +449,13 @@ watchProgress(45);
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 let failures = 0;
 /**
- * The judged pairs a real run measures on a fresh host with no model (235 on
- * this build, including the 37 state pairings in each of light and dark), so a
+ * The judged pairs a real run measures on a fresh host with no model (245 on
+ * this build, including the 42 state pairings in each of light and dark), so a
  * run that prints only the rows it happened to find cannot pass: a route that
  * stopped rendering, or a loop that never ran, leaves fewer rows and no
  * failure.
  */
-const FLOOR = 235;
+const FLOOR = 245;
 let judged = 0;
 
 /* The folder the file preview opens. The app's own can be empty - a fresh
@@ -612,7 +634,7 @@ for (const run of RUNS) {
       found.add(r.label);
       if (!r.info) judged += 1;
       if (!r.pass && !r.info) failures += 1;
-      console.log(`  ${String(r.ratio).padStart(6)}  need ${r.need}  ${r.info ? '(info)  ' : `${r.pass ? 'PASS' : 'FAIL'}  `} ${r.label}${r.px ? ` (${r.px}px)` : ''}`);
+      console.log(`  ${String(r.ratio).padStart(6)}  need ${r.need}  ${r.info ? '(info)  ' : `${r.pass ? 'PASS' : 'FAIL'}  `} ${r.label}${r.px ? ` (${r.px}px)` : ''}${r.extra ? ` · ${r.extra}` : ''}`);
     }
     if (errors.length) {
       failures += errors.length;

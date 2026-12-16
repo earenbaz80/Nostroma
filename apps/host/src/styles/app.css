@@ -5010,7 +5010,7 @@ textarea.ns-input {
 .composer-add { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; color: var(--ns-ink); background: var(--ns-surface-2); cursor: pointer; }
 .composer-choice { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--ns-ink-muted); padding: 7px 4px; border-radius: 8px; font: inherit; font-size: 12px; cursor: pointer; max-width: 100%; }
 .composer-choice:hover { background: var(--ns-surface-2); color: var(--ns-ink); }
-.composer-choice:disabled { opacity: 1; color: var(--ns-ink-muted); cursor: default; }
+.composer-choice:disabled { opacity: 1; color: var(--ns-ink-muted); background: var(--ns-surface-2); outline: 1px dashed currentColor; outline-offset: -1px; cursor: default; }
 .toolcard, .toolcard[data-state='proposed'] { border: 1px solid var(--ns-line); border-radius: var(--ns-r-lg); background: var(--ns-surface); box-shadow: none; overflow: hidden; }
 .toolcard__body { padding: 8px 18px 16px; }
 .toolcard__preview { display: block; background: var(--ns-surface-2); color: var(--ns-ink); border: 1px solid var(--ns-line); border-radius: var(--ns-r-sm); padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -5242,7 +5242,7 @@ html[data-nono-cue] .nono-switch::after {
   cursor: pointer;
 }
 .chat-tabs__step:hover:not(:disabled) { background: var(--ns-surface-2); color: var(--ns-ink); }
-.chat-tabs__step:disabled { opacity: 1; color: var(--ns-ink-muted); cursor: default; }
+.chat-tabs__step:disabled { opacity: 1; color: var(--ns-ink-muted); background: var(--ns-surface-2); outline: 1px dashed currentColor; outline-offset: -1px; cursor: default; }
 .chat-tabs__step[data-side='start'] .ns-icon { transform: rotate(90deg); }
 .chat-tabs__step[data-side='end'] .ns-icon { transform: rotate(-90deg); }
 /* How many chats are open, and every one of them when the strip cannot show them. */
@@ -5578,15 +5578,24 @@ html, body {
    line all come from the accent-surface tokens, so the button and the reader's
    own message bubble keep agreeing in both themes. */
 
-/* Disabled buttons stay readable: the flat fill, hairline and muted ink say
-   "disabled" without fading the label below AA. */
+/* Disabled buttons stay readable: the flat fill, dashed hairline and muted ink
+   say "disabled" without fading the label below AA. Ghost, icon and danger
+   buttons have no border width, so their dashed edge is drawn as an inset
+   outline; the label colour and the box size stay the same. */
 .ns-btn:disabled {
    background: var(--ns-surface-2);
-   border-color: var(--ns-line);
+   border-color: currentColor;
+   border-style: dashed;
    color: var(--ns-ink-muted);
    opacity: 1;
    box-shadow: none;
 
+}
+.ns-btn--ghost:disabled,
+.ns-btn--icon:disabled,
+.ns-btn--danger:disabled {
+   outline: 1px dashed currentColor;
+   outline-offset: -1px;
 }
 
 /* The toggle follows the same accent material; its knob is the surface, not a
