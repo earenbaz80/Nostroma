@@ -126,7 +126,8 @@ html[data-motion='reduced'] .chat-agents .ns-icon { transition: none; }
 .subagent-row__metrics { font-size: var(--ns-fs-xs); }
 @keyframes agent-feedback { 50% { opacity: .45; } }
 .task-editor-steps { width: fit-content; margin-bottom: 16px; }
-.task-editor-steps button:disabled { opacity: 1; color: var(--ns-ink-muted); cursor: default; }
+.task-editor-steps button:disabled { opacity: 1; color: var(--ns-ink-muted); outline: 1px dashed currentColor; outline-offset: -1px; cursor: default; }
+.ns-tab:disabled { outline: 1px dashed currentColor; outline-offset: -1px; }
 .task-editor-panel.form-stack { gap: 16px; }
 .task-instructions.ns-input { height: 150px; min-height: 150px; resize: none; }
 .task-schedule-summary strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
