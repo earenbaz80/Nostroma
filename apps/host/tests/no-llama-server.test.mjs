@@ -14,6 +14,7 @@ import { delimiter, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { ggufFixture } from './helpers/local-gguf.mjs';
+import { waitForHostStart } from './helpers/own-host.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const delay = ms => new Promise(r => setTimeout(r, ms));
@@ -57,13 +58,15 @@ async function scenario(t, where) {
   };
   const starts = () => existsSync(marker) ? readFileSync(marker, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
   let host = null;
+  let exit = null;
   const up = async () => {
     const log = openSync(join(home, 'host.log'), 'a');
     host = spawn(process.execPath, ['server/index.mjs'], { cwd: root, env, stdio: ['ignore', log, log] });
-    for (let i = 0; i < 300; i++) { try { if ((await call('/api/health')).status === 200) return; } catch { /* not up yet */ } await delay(100); }
-    assert.fail('the host did not start: ' + readFileSync(join(home, 'host.log'), 'utf8').slice(-600));
+    exit = new Promise(r => host.once('exit', (code, signal) => r({ code, signal })));
+    const started = await waitForHostStart(host, { exit, port });
+    if (!started) assert.fail('the host did not start: ' + readFileSync(join(home, 'host.log'), 'utf8').slice(-600));
   };
-  const down = async () => { if (!host) return; const h = host; host = null; h.kill(); await Promise.race([new Promise(r => h.once('exit', r)), delay(8000)]); };
+  const down = async () => { if (!host) return; const h = host; const ended = exit; host = null; exit = null; h.kill(); await Promise.race([ended, delay(8000)]); };
   t.after(async () => { await down(); for (const s of starts()) { try { process.kill(s.pid); } catch { /* gone */ } } });
 
   await up();

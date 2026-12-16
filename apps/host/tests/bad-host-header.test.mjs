@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { waitForHostStart } from './helpers/own-host.mjs';
 
 /**
  * #4397: one request with an empty or malformed Host header (or a request target that is not a path) used to end the
@@ -28,9 +29,8 @@ async function startHost() {
   };
   const host = spawn(process.execPath, ['server/index.mjs'], { cwd: root, stdio: 'ignore', env });
   const exit = new Promise(r => host.once('exit', (code, signal) => r({ code, signal })));
-  let up = false;
-  for (let i = 0; i < 300 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
-  if (!up) { host.kill('SIGKILL'); await exit; await rm(home, { recursive: true, force: true }).catch(() => {}); }
+  const up = await waitForHostStart(host, { exit, port });
+  if (!up) await rm(home, { recursive: true, force: true }).catch(() => {});
   assert.ok(up, 'host started');
   return { host, port, sharePort, exit, done: async () => { host.kill('SIGKILL'); await exit; await rm(home, { recursive: true, force: true }).catch(() => {}); } };
 }

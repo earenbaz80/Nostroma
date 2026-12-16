@@ -15,9 +15,9 @@ import { join } from 'node:path';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { hostAllowed, hostName, isIpAddress } from '../server/util.mjs';
+import { waitForHostStart } from './helpers/own-host.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const delay = ms => new Promise(r => setTimeout(r, ms));
 async function freePort() { const s = net.createServer(); await new Promise(r => s.listen(0, '127.0.0.1', r)); const p = s.address().port; await new Promise(r => s.close(r)); return p; }
 
 /** The real app host, with a temporary home of its own. `extraEnv` overrides any setting, NOSTROMA_ALLOWED_HOSTS included. */
@@ -35,8 +35,8 @@ async function startHost(extraEnv = {}) {
   };
   const host = spawn(process.execPath, ['server/index.mjs'], { cwd: root, stdio: 'ignore', env });
   const exit = new Promise(r => host.once('exit', (code, signal) => r({ code, signal })));
-  let up = false;
-  for (let i = 0; i < 300 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
+  const up = await waitForHostStart(host, { exit, port });
+  if (!up) await rm(home, { recursive: true, force: true }).catch(() => {});
   assert.ok(up, 'host started');
   return { host, port, done: async () => { host.kill('SIGKILL'); await exit; await rm(home, { recursive: true, force: true }).catch(() => {}); } };
 }

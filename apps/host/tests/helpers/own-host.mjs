@@ -23,6 +23,21 @@ export async function freePort() {
 }
 
 /** Runs one attempt at a time until `identify` accepts the process on the port. `start` returns `gone` and `stop`. */
+/**
+ * Waits for a newly spawned host to answer /api/health (300 tries × 100 ms = 30 s by default).
+ * If it never answers, kills it and waits for its exit before returning false, so a failed start
+ * cannot leave a live child that keeps the test worker (and the suite) waiting. Returns true when it answered.
+ */
+export async function waitForHostStart(host, { exit, port, tries = 300, delayMs = 100 }) {
+  let up = false;
+  for (let i = 0; i < tries && !up; i++) {
+    if (host.exitCode !== null || host.signalCode !== null) break;
+    try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(delayMs); }
+  }
+  if (!up) { host.kill('SIGKILL'); await exit; }
+  return up;
+}
+
 export async function startOwnProcess({ prepare, start, identify = async () => true, attempts = 4, waitMs = 60000 }) {
   for (let attempt = 0; attempt < attempts; attempt++) {
     const made = await prepare(attempt);
