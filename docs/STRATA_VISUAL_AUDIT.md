@@ -280,6 +280,8 @@ interfaz al 90 %, en los seis estados (1024, 1280 y 1440 px, Workbench cerrado y
    actuales de la app son ámbar; no hay que blanquearlas.
 6. Añadir al CI una comprobación de marca visible y una prueba de captura de la web.
 
+**Estado, 16 de diciembre de 2026:** el paso 4 está aplicado en la app y en la web. La app tiene 62 iconos propios de trazo de 1,5 px, sin relleno ni dibujo idéntico a Strata; los 56 nombres compartidos se redibujaron. `serve/web/sprite.svg` ya usa los 33 dibujos nuevos de la app en el mismo orden de ids; `i-edit` está mapeado al dibujo de `pencil` (la app no tiene `edit`) y se quitaron los metadatos C2PA del archivo anterior. Las 40 capturas de `node serve/web/scripts/capture-web.mjs --out .shots/web-icons` (360, 390, 768 y 1280 px, claro y oscuro, cinco estados) pasaron con código 0; se revisaron chat, Monitor, About y el panel de ajustes a 1280 px en claro y oscuro, y los iconos se ven con el trazo nuevo y `currentColor` en ambos temas.
+
 ### Fase 5: mejoras continuas
 
 - **Toasts:** la captura de la app muestra tres avisos apilados que cubren la conversación. Mostrar uno
