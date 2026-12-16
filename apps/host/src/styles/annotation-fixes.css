@@ -100,6 +100,8 @@
 @media (max-width: 767px) { :root, [data-theme='dark'] { --ns-dialog-height: min(560px, calc(100dvh - 24px)); } }
 @media (prefers-reduced-motion: reduce) { .tunnel-automatic .tunnel-stage__symbol .ns-icon, .settings-tab-panel { animation: none; } }
 html[data-motion='reduced'] .tunnel-automatic .tunnel-stage__symbol .ns-icon, html[data-motion='reduced'] .settings-tab-panel { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ns-toggle::after { transition: none; } }
+html[data-motion='reduced'] .ns-toggle::after { transition: none; }
 
 /* Follow-up annotations: conversation chrome and composer controls. */
 .ws__session .navsession { flex: 1; min-width: 0; }
@@ -109,6 +111,8 @@ html[data-motion='reduced'] .tunnel-automatic .tunnel-stage__symbol .ns-icon, ht
 .chat-toolbar__conversation h1 { flex: 0 1 auto; }
 .chat-agents .ns-icon { transition: transform 180ms ease; }
 .chat-agents .ns-icon.is-open { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .chat-agents .ns-icon { transition: none; } }
+html[data-motion='reduced'] .chat-agents .ns-icon { transition: none; }
 .agent-live-dot, .subagent-row__dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--ns-ink-muted); }
 .agent-live-dot { background: var(--ns-accent-text); animation: agent-feedback 2s ease-in-out infinite; }
 .subagent-row__dot { margin-top: 5px; }

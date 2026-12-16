@@ -270,7 +270,8 @@ body::after {
    breathes the way a status LED on an old machine did. Only the mark glows;
    the name beside it stays still, which is what keeps it from reading as a
    loading state. With reduced motion (the system setting or the app's own
-   Motion control) the glow holds at its dim value instead of pulsing. */
+   Motion control) it keeps pulsing more slowly, because light alone is not
+   movement; the placeholder ran a single breath and froze dim before this. */
 :root {
   --nostroma-led-halo: rgba(143, 82, 0, 0.28);
   --nostroma-led-core: rgba(143, 82, 0, 0.55);

@@ -12,6 +12,14 @@ export function useMedia(query: string) {
   return matches;
 }
 
+/** Whether the app should stay still: the app's Motion switch or the system
+ *  setting. The rest of the interface follows the system even when the app
+ *  says Full; Nono owns its own Full exception in Nono.tsx. */
+export function reducedMotion(): boolean {
+  return document.documentElement.dataset.motion === 'reduced'
+    || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 export function scrollBehavior(): ScrollBehavior {
   const override = document.documentElement.dataset.motion;
   return override === 'reduced' || (override !== 'full' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'instant' : 'smooth';
