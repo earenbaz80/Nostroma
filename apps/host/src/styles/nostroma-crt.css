@@ -1,16 +1,18 @@
 /* ============================================================================
-   Nostroma — retro CRT layer
+   Nostroma — base look and CRT texture
    ----------------------------------------------------------------------------
-   A skin on top of the kit, not a fork of it. Imported from src/styles/sheets.ts,
-   so every declaration here wins over the kit and app.css at equal specificity.
-   This is the app's base, not an optional layer: tests/crt-base.test.mjs fails
-   if the import goes, or if the palette or the square corners stop overriding
-   the kit.
+   The app's official base, not a removable skin. Imported from src/styles/sheets.ts
+   after the kit and the shared layers, so its declarations win at equal
+   specificity and nothing below can take the identity back. tests/crt-base.test.mjs
+   fails if the import goes, if the palette or the square corners stop overriding
+   the kit, or if a later sheet re-declares those tokens.
 
-   What it changes:
+   What the base owns:
      · the palette — amber phosphor, with CGA-era green/cyan/yellow/red accents
      · the geometry — every radius is 0; nothing in the app has a rounded corner
+     · the type — IBM Plex Mono for the interface, VT323 for the display face
      · a light CRT texture — scanlines and a soft vignette over the whole window
+     · the four palette skins — Matrix, Solarized, Commander and E-ink
 
    The two themes stay different on purpose: the dark theme is the amber-on-black
    terminal, the light theme is the same phosphor printed on paper, so the
@@ -18,14 +20,6 @@
    ========================================================================== */
 
 /* ------------------------------------------------------------ the typeface */
-/* Exo 2 replaces the kit's GT Walsheim everywhere the app sets --ns-font, and
-   it is the only latin face in the stack, so no word ever changes face halfway.
-   One variable file covers 400-900 and every letter the nine shipped languages
-   use: latin, latin-ext (ą ł ż ś ć), cyrillic and its punctuation. It has no
-   arrows (→ ↗), which fall to the system list, and no CJK, so Japanese,
-   Korean and Chinese text is set by the system fonts as a whole.
-   --ns-font-mono points at the same face, so code, paths and counters are set
-   in it too; only the fallbacks behind it are monospaced. */
 /* IBM Plex Mono carries the interface: a monospaced machine face with enough
    weight range to keep labels, paths and counters legible. VT323 is the display
    face for the wordmark and the Workbench heading, where its 1980s terminal
@@ -207,7 +201,7 @@
 /* -------------------------------------------------------------- no corners */
 /* The token values first, so anything that computes from them agrees, then a
    blanket rule for the ~460 literal radii (50%, 10px, 20px, pills) the app and
-   its CSS carry. This is the one thing the skin is allowed to be !important
+   its CSS carry. This is the one thing the base is allowed to be !important
    about: "no rounded corners" means none, including circles. */
 :root {
   --ns-r-sm: 0px;
@@ -240,7 +234,7 @@
 
 /* Scanlines and vignette, painted by the page itself so they cover every
    surface — transcript, sidebar, dialogs, the sandbox — without touching
-   layout. The layer never takes a click, and Settings > Appearance > CRT effect
+   layout. The texture never takes a click, and Settings > Appearance > CRT effect
    turns it off (attribute set by the store, not a second copy of the texture). */
 body::after {
   content: '';
@@ -585,7 +579,7 @@ a.navsession:active {
   --ns-btn-lift-glow: rgba(255, 255, 85, 0.14);
 }
 
-/* The shared selected row mixes the accent at 45%; over this skin's blue the
+/* The shared selected row mixes the accent at 45%; over this palette's blue the
    bright yellow leaves the 14 px white label at 4.23:1. A 35% mix keeps the
    yellow wash and clears the 4.5:1 AA line. */
 [data-skin='commander'] .navitem:not(.nav-recent__chat)[aria-current='page'] {

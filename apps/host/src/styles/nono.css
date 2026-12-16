@@ -136,7 +136,7 @@ html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none;
      the small size the composer leaves them. */
   width: 8px;
   height: 24px;
-  /* The skin zeroes every radius in the app with one important rule on every
+  /* The base zeroes every radius in the app with one important rule on every
      element (src/styles/nostroma-crt.css), so the corner is painted by the
      clip-path below instead of by a radius here. */
   border-radius: 0;

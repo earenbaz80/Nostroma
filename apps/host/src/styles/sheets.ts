@@ -7,7 +7,7 @@
 
    Order matters, and the comments say why:
    - the kit's tokens and components first, then the app's own rules;
-   - the skin over everything;
+   - the Nostroma base, which owns the palette and geometry over the kit;
    - workbench last of the layout rules, the assistant after it. */
 
 import './kit/tokens.css';
@@ -41,7 +41,8 @@ import './engine-tab.css';
 // header of that file for the order of the layers and why it sits here.
 import './liquid.css';
 
-// Nostroma's skin: amber-phosphor palette and square corners, over everything.
+// Nostroma's base: amber-phosphor palette, faces and square corners. It loads
+// after the kit and liquid.css so it is the last word on those.
 import './nostroma-crt.css';
 
 // The right-side local tools dock, last so its layout rules see every screen.
