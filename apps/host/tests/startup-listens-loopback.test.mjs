@@ -6,6 +6,7 @@ import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { waitForHostStart } from './helpers/own-host.mjs';
 
 // QA 0213: the host's start-up probed the share port on 0.0.0.0 (index.mjs), which makes Windows Defender Firewall show "has blocked some
 // features of Node.js" on the first start of every new install path. Nothing the host does at start (or before sharing is turned on) may listen
@@ -31,14 +32,14 @@ const b = dgram.Socket.prototype.bind; dgram.Socket.prototype.bind = function (.
   /* The preload goes in argv, not in NODE_OPTIONS: a temporary folder with a space in its path cannot survive that string being split. */
   delete env.NOSTROMA_SHARE_PORT; delete env.NOSTROMA_TUNNEL_PORT; delete env.NOSTROMA_BIND;
   const child = spawn(process.execPath, ['--require', hook, 'server/index.mjs'], { cwd, env });
+  const exit = new Promise(r => child.once('exit', (code, signal) => r({ code, signal })));
   let err = ''; child.stderr.on('data', d => { err += d; });
   // Registered in this order, because hooks run in the order they were registered: the host has to be gone before its
   // scratch folder is removed, and a file still locked on Windows must not throw here and leave that host holding the
   // whole test file open.
   t.after(async () => { if (child.exitCode === null && child.signalCode === null) { child.kill(); await new Promise(r => child.once('exit', r)); } });
   t.after(() => removeScratch(home));
-  let up = false;
-  for (let i = 0; i < 300 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await new Promise(r => setTimeout(r, 100)); } }
+  const up = await waitForHostStart(child, { exit, port });
   assert.ok(up, 'the host answers: ' + err.slice(-400));
   const calls = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
   assert.ok(calls.some(c => c.what === 'listen'), 'the hook saw the host listen');

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import { ROOMY_HOST } from './helpers/hardware.mjs';
+import { waitForHostStart } from './helpers/own-host.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -29,13 +30,14 @@ async function startOfflineHost() {
     env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_MODELS_DIR: join(home, 'models'), NOSTROMA_PORT: String(port), NOSTROMA_SHARE_PORT: String(await freePort()), NOSTROMA_TUNNEL_PORT: String(await freePort()), NOSTROMA_PACKAGED: '1', NOSTROMA_COMPONENTS_DIR: join(home, 'components'), NOSTROMA_NET_LOG: log, NOSTROMA_NO_ACQUIRE: '1', NOSTROMA_REAL_ENGINE: '0', NOSTROMA_TEST_HARDWARE: ROOMY_HOST },
   });
   host.stdout.on('data', d => { output += d; }); host.stderr.on('data', d => { output += d; });
-  let up = false;
-  for (let i = 0; i < 300 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
+  const exit = new Promise(r => host.once('exit', (code, signal) => r({ code, signal })));
+  const up = await waitForHostStart(host, { exit, port });
+  if (!up) await rm(home, { recursive: true, force: true }).catch(() => {});
   assert.ok(up, `host started\n${output}`);
   const calls = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : []);
   const get = async path => { const r = await fetch(`http://127.0.0.1:${port}${path}`); return { status: r.status, data: await r.json().catch(() => null) }; };
   const post = async path => { const r = await fetch(`http://127.0.0.1:${port}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); return { status: r.status, data: await r.json().catch(() => null) }; };
-  return { host, get, post, calls, stop: async () => { host.kill(); await new Promise(r => host.once('exit', r)); await rm(home, { recursive: true, force: true }).catch(() => {}); } };
+  return { host, get, post, calls, stop: async () => { if (host.exitCode === null && host.signalCode === null) { host.kill(); await exit; } await rm(home, { recursive: true, force: true }).catch(() => {}); } };
 }
 
 test('with no internet the host starts, serves its screens and loads a model without one outside call', async t => {
