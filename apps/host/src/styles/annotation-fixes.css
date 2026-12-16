@@ -1,6 +1,5 @@
 /* Review annotations, 9 October 2026. */
 :root, [data-theme='dark'] {
-  --ns-focus: var(--ns-ink-muted);
   --ns-dialog-height: min(560px, calc(100dvh - 48px));
   /* The chart series take the base's accent, the way the Monitor's own charts
      already do (monitor.css): the Nostroma base sets --ns-accent, and a chart
@@ -10,12 +9,10 @@
   --ns-chart-decode: var(--ns-accent);
   --ns-chart-prefill: color-mix(in srgb, var(--ns-accent) 65%, black);
 }
-/* Pointer selection keeps the normal boundary; keyboard focus uses neutral fill. */
-:focus-visible { outline: none; }
-button:focus-visible, a:focus-visible { box-shadow: inset 0 0 0 1px var(--ns-ink-muted); }
-input:focus, textarea:focus, [contenteditable]:focus { outline: none; box-shadow: none; }
-.ns-input:focus { border-color: var(--ns-line); }
-.ns-input:focus, .ns-input--bare:focus, .ns-input--bare:focus-visible { outline: none; box-shadow: none; }
+/* Keyboard focus is the base ring alone: 2px in --ns-focus with a 2px offset.
+   The October overrides here cleared the outline and drew a 1px inset shadow
+   instead; they hid the ring on fields and replaced the glow on buttons, links
+   and tabs. Keep the base rule visible everywhere. */
 .main__head, .main__head.main__head--plain {
   background: var(--ns-surface);
   backdrop-filter: none;

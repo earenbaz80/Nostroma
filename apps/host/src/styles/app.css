@@ -1037,6 +1037,15 @@ a {
   outline-offset: 2px;
 }
 
+/* The layer's .ns-input:focus clears the outline and leaves a 20% halo; restore
+   the same ring buttons and tabs use so every field is visible in both themes. */
+.ns-input:focus,
+.ns-input:focus-visible {
+  outline: 2px solid var(--ns-focus);
+  outline-offset: 2px;
+  border-color: var(--ns-focus);
+}
+
 button {
   font-family: inherit;
 }
@@ -2431,7 +2440,8 @@ textarea.ns-input {
 }
 .ns-input--bare:focus,
 .ns-input--bare:focus-visible {
-  outline: none;
+  outline: 2px solid var(--ns-focus);
+  outline-offset: 2px;
   box-shadow: inset 0 -2px 0 var(--ns-focus);
 }
 
@@ -2869,6 +2879,10 @@ html[data-motion='reduced'] .loop-dots__run {
 }
 .composer .ns-composer textarea {
   width: 100%;
+}
+.composer .ns-composer textarea:focus-visible {
+  outline: 2px solid var(--ns-focus);
+  outline-offset: 2px;
 }
 
 /* ---- end-of-turn suggestions -------------------------------------------- */

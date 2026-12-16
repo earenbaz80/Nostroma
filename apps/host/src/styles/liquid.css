@@ -1426,9 +1426,6 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   background: var(--ns-fill-press);
   transform: scale(var(--ns-press-scale));
 }
-.rz > summary:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--ns-ink-muted);
-}
 .rz__chev {
   transition: transform var(--ns-t-local) var(--ns-ease-standard);
 }
