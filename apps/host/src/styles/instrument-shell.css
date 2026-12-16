@@ -1466,7 +1466,7 @@
   box-shadow: none;
 }
 
-/* Step rail: a vertical table of contents, numbered 01 to 04. */
+/* Step rail: a vertical table of contents. */
 :root .guided-onboarding .onboard-stepper {
   display: flex;
   flex-direction: column;
@@ -1561,26 +1561,7 @@
   font-weight: 600;
 }
 
-/* Chapter marks and headings. */
-:root .guided-onboarding .onboard-chapter {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-  color: var(--ns-accent-text);
-  font: 600 10px/1 var(--ns-font-mono);
-  letter-spacing: .12em;
-  font-variant-numeric: tabular-nums;
-}
-
-:root .guided-onboarding .onboard-chapter::after {
-  content: "";
-  display: block;
-  width: 28px;
-  height: 1px;
-  background: var(--ns-line);
-}
-
+/* Headings. */
 :root .guided-onboarding .onboard-stage-heading {
   flex: none;
   padding: 22px 30px 14px;
@@ -1633,10 +1614,6 @@
   margin: 0;
   padding: 0;
   border: 0;
-}
-
-:root .guided-onboarding.firstrun .firstrun__intro > .onboard-chapter {
-  margin-bottom: 0;
 }
 
 :root .guided-onboarding .firstrun__eyebrow {
@@ -3097,11 +3074,6 @@
     grid-column: 1;
     grid-row: 3;
     padding: 14px 16px 8px;
-  }
-
-  :root .guided-onboarding .onboard-chapter {
-    margin-bottom: 7px;
-    font-size: 11px;
   }
 
   :root .guided-onboarding .firstrun__intro h1,

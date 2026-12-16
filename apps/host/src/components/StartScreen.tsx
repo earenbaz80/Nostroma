@@ -111,7 +111,7 @@ export function StartScreen({ onAsk, onMission }: { onAsk: () => void; onMission
 
     <div className="start__verbs">
       {verbs.map(verb => <button key={verb.key} type="button" className="start__verb" onClick={() => void verb.run()}>
-        <span className="start__verb-head"><kbd className="start__verb-key">{verb.key}</kbd><Icon name={verb.icon} size={16} /></span>
+        <span className="start__verb-head"><Icon name={verb.icon} size={16} /></span>
         <strong className="start__verb-title">{verb.title}</strong>
         <span className="start__verb-note">{verb.note}</span>
       </button>)}

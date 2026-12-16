@@ -29,7 +29,6 @@
 .ts-document li[data-changed] { background: color-mix(in srgb, var(--ns-accent-tint) 65%, var(--ns-surface)); }
 .ts-step-icon { display: grid; place-items: center; width: 24px; height: 24px; color: var(--ns-ink-muted); flex: none; }
 .ts-document li[data-changed] .ts-step-icon { color: var(--ns-accent-text); }
-.ts-step-number { font-size: 10px; color: var(--ns-ink-muted); margin-left: auto; flex: none; padding-left: 2px; font-variant-numeric: tabular-nums; opacity: .75; }
 .ts-selected .ts-document li { animation: st-enter var(--ns-t-local) var(--ns-ease-enter) both; animation-delay: calc(var(--ts-order) * var(--ns-t-micro)); --ns-from-y: 4px; }
 .ts-document pre [data-changed] { background: var(--ns-accent-tint); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 3px 4px; }
 .ts-success { padding: 14px 12px; border: 1px solid var(--ns-line-soft); border-radius: var(--ns-r-sm); background: var(--ns-surface-2); }

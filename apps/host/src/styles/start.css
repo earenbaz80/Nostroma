@@ -313,21 +313,6 @@ html[data-motion='reduced'] .start__machine-state[data-state='working'] i { anim
   color: var(--ns-accent-text);
 }
 
-.start__verb-key {
-  display: grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 4px;
-  border: 1px solid var(--ns-line);
-  border-radius: 6px;
-  background: var(--ns-surface-2);
-  color: var(--ns-ink-muted);
-  font-family: var(--ns-font-mono);
-  font-size: 11px;
-  font-weight: 600;
-}
-
 .start__verb-title { font-size: 15px; font-weight: 600; }
 
 .start__verb-note {
