@@ -5025,7 +5025,6 @@ textarea.ns-input {
 .dialog-feature-icon { display: grid; place-items: center; width: 52px; height: 52px; border: 1px solid var(--ns-line); border-radius: 16px; background: var(--ns-surface-2); color: var(--ns-accent); }
 .key-url { overflow-wrap: anywhere; padding: 14px; background: var(--ns-surface-2); border-radius: 10px; }
 .settings-about-brand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 22px 20px 0; }
-.settings-about-version { margin: 0; font-size: var(--ns-fs-base); }
 .prompt-progress { display: flex; align-items: center; gap: 16px; }
 .prompt-progress > .ns-bar { flex: 1; }
 .tasks-page { display: flex; flex-direction: column; gap: 20px; }

@@ -16,7 +16,7 @@ import { ServerPanel } from './Serving';
 import { SettingsStorage } from '../components/SettingsStorage';
 import { NonoSettingsDialog } from '../components/NonoSettings';
 import { PrivacyNotes } from '../components/PrivacyNotes';
-import { AboutVersions, SettingsUpdates } from '../components/SettingsUpdates';
+import { SettingsUpdates } from '../components/SettingsUpdates';
 import { NativeOperations } from '../components/NativeOperations';
 import { FontChoice } from '../components/FontChoice';
 import { WallpaperSetting } from '../components/WallpaperSetting';
@@ -219,7 +219,7 @@ export function SettingsScreen() {
                 : section === 'Reading & focus' ? resetReading
                 : null;
             const content = <>
-              {tr(section === 'About' ? <div className="settings-about-brand"><Brand variant="lockup" height={28}/><AboutVersions/></div> : null)}
+              {tr(section === 'About' ? <div className="settings-about-brand"><Brand variant="lockup" height={28}/></div> : null)}
               {tr(section === 'Storage' ? <SettingsStorage /> : null)}
               {tr(section === 'Privacy' ? <PrivacyNotes /> : null)}
               {tr(section === 'Update' ? <SettingsUpdates /> : null)}
