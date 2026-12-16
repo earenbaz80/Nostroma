@@ -34,7 +34,7 @@ Every component the layer defines is in use:
 | `.ns-composer` | chat composer |
 | `.ns-msg` / `.ns-bubble` | conversation |
 | `.ns-toast` / `.ns-toasts` | notifications |
-| `.ns-icon` | all 32 Anron duotone icons |
+| `.ns-icon` | all 62 Nostroma stroke icons |
 
 Two things the app adds that the layer does not define, both built only from layer
 tokens: `.ns-btn--sm` / `--lg` / `--block` / `--active` / `--ghost` (the layer ships
@@ -103,13 +103,12 @@ Every other tint pairing clears AA comfortably:
 
 Lowering `--ns-accent-text` from `#0c8a60` to about `#0a7a55` clears 4.5:1.
 
-### 2.3 The icon set has no file or folder glyph — `minor`
+### 2.3 File and folder glyphs — **resolved**
 
-The 32 Anron icons cover hardware, engine, chat and status, but nothing for a
-document or a directory. The workspace tree currently gives folders the `layers`
-icon and leaves files without one, which reads acceptably but is a workaround.
-Two additions to `ui/icons/` (`file.svg`, `folder.svg`, same 24-grid / 1.5px
-round / 12% duotone recipe) would let the tree say what it means.
+The icon set now has 62 Nostroma stroke icons, including `file` and `folder`, so
+the workspace tree can name both a document and a directory. The icons use the
+same 24-grid / 1.5px round stroke recipe and no longer come from the old icon
+set.
 
 ## 3. DSH surfaces and where they live
 
