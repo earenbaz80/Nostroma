@@ -3,7 +3,7 @@ import { modelFamilyIcon } from '../lib/model-icons';
 import { useEffect, useRef, useState } from 'react';
 import { FloatingMenu } from './FloatingMenu';
 import { DictationControl } from './DictationControl';
-import { Btn, Dialog, Icon, ErrorNotice } from './ui';
+import { Btn, Dialog, Icon, ErrorNotice, type IconName } from './ui';
 import { MOD } from '../lib/commands';
 import { pushToast, setChatPreferences, useStore } from '../lib/store';
 import { chooseChatFolder, folderOf, setChatFolder, useChatFolder } from '../lib/chat-folder';
@@ -19,11 +19,12 @@ const modes: {
     value: ChatMode | 'mission';
     label: string;
     hint: string;
+    icon: IconName;
 }[] = [
-    { value: 'manual', label: 'Build', hint: 'Makes changes and runs commands, asking before each one' },
-    { value: 'plan', label: 'Plan', hint: 'Create a plan before making changes' },
-    { value: 'mission', label: 'Mission', hint: 'Full access without asking, and the message starts a goal that keeps working until it is done' },
-    { value: 'bypass', label: 'Bypass permissions', hint: 'Skip permission prompts' },
+    { value: 'manual', label: 'Build', hint: 'Makes changes and runs commands, asking before each one', icon: 'tool' },
+    { value: 'plan', label: 'Plan', hint: 'Create a plan before making changes', icon: 'file' },
+    { value: 'mission', label: 'Mission', hint: 'Full access without asking, and the message starts a goal that keeps working until it is done', icon: 'clock' },
+    { value: 'bypass', label: 'Bypass permissions', hint: 'Skip permission prompts', icon: 'bolt' },
 ];
 const efforts = ['Off', 'Low', 'Medium', 'High', 'Max'];
 /** What each effort level costs, in the menu where it is chosen: the names alone
@@ -228,7 +229,7 @@ export function ComposerControls({ session, onPreview, onAttach, onError, onSlas
     <input ref={previewFile} type="file" hidden onChange={e => { void openFile(e.target.files?.[0]); e.target.value = ''; }}/>
     <button ref={trigger} className="composer-add" aria-label={tr("Add or open")} title={tr("Add or open")} disabled={reading || streaming} aria-haspopup="menu" aria-expanded={menu} onClick={() => { setPreferences(null); setMenu(v => !v); }}><Icon name="drawer" size={22}/></button>
     <DictationControl draft={draft} onDraft={onDraft} sessionId={session?.id} disabled={streaming}/>
-    <button ref={modeTrigger} className="composer-choice composer-mode" title={tr("Mode: {0}", [tr(mode.label)])} aria-label={tr("Mode: {0}", [tr(mode.label)])} aria-haspopup="menu" aria-expanded={preferences === 'mode'} onClick={() => { setMenu(false); setPreferences(v => v === 'mode' ? null : 'mode'); }}><span className="composer-choice__label">{tr(mode.label)}</span><Icon name="chevron" size={13}/></button>
+    <button ref={modeTrigger} className="composer-choice composer-mode" title={tr("Mode: {0}", [tr(mode.label)])} aria-label={tr("Mode: {0}", [tr(mode.label)])} aria-haspopup="menu" aria-expanded={preferences === 'mode'} onClick={() => { setMenu(false); setPreferences(v => v === 'mode' ? null : 'mode'); }}><Icon name={mode.icon} size={16}/><span className="composer-choice__label">{tr(mode.label)}</span><Icon name="chevron" size={13}/></button>
     <ChatSkills/>
     <span className="spacer"/>
     <button ref={thinkingTrigger} className="composer-choice composer-effort" disabled={apiOnlyDefault} title={tr(apiOnlyDefault ? "Reasoning uses the API provider’s defaults." : "Reasoning effort: {0}", [apiOnlyDefault ? tr('Provider default') : effort])} aria-label={tr("Reasoning effort: {0}", [apiOnlyDefault ? tr('Provider default') : effort])} aria-haspopup="menu" aria-expanded={preferences === 'thinking'} onClick={() => { setMenu(false); setPreferences(v => v === 'thinking' ? null : 'thinking'); }}><Icon name="reasoning" size={16}/><span className="composer-choice__label">{tr(apiOnlyDefault ? 'Default' : effort)}</span><Icon name="chevron" size={13}/></button>
@@ -251,7 +252,7 @@ export function ComposerControls({ session, onPreview, onAttach, onError, onSlas
       <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { setMenu(false); onSlash(); }}><span className="slash-command-icon" aria-hidden="true">/</span><span className="menu-hint"><strong>{tr("Slash commands")}</strong><small>{tr("Shortcuts the app understands, such as /compact")}</small></span></button>
     </FloatingMenu> : null)}
     {tr(preferences ? <FloatingMenu anchor={preferences === 'mode' ? modeTrigger.current : thinkingTrigger.current} title={tr(preferences === 'mode' ? 'Mode' : 'Reasoning effort')} width={preferences === 'mode' ? 330 : 340} onClose={() => setPreferences(null)}>
-      {tr(preferences === 'mode' ? <>{tr(modes.map((option, index) => <button key={option.value} role="menuitemradio" aria-checked={mode.value === option.value} className="menu__item composer-mode-option" onClick={() => chooseMode(option.value)}><span><strong>{tr(option.label)}</strong><small>{tr(option.hint)}</small></span>{tr(mode.value === option.value ? <Icon name="check" size={16}/> : null)}<kbd className="menu-shortcut">{tr(index + 1)}</kbd></button>))}</> : <>            <div className="reasoning-menu-model"><Icon name={apiModel ? 'link' : modelFamilyIcon(loaded?.family ?? nativeModel?.label)} size={18}/><strong>{tr(apiModel?.name ?? (nativeModel && nativeModel.status === 'ready' ? nativeModel.label : null) ?? loaded?.family ?? 'No model loaded')}</strong></div><p className="composer-menu-heading">{tr("Reasoning effort")}</p>{tr(efforts.map(option => <button key={option} role="menuitemradio" aria-checked={effort === option} className="menu__item menu__item--hinted" onClick={() => { setChatPreferences(session?.id, { thinking: option }); setPreferences(null); }}><span className="menu-hint"><strong>{tr(option)}</strong><small>{tr(EFFORT_HINTS[option])}</small></span><span className="spacer"/>{tr(effort === option ? <Icon name="check" size={16}/> : null)}</button>))}{tr(apiModel ? null : <><p className="composer-menu-heading">{tr("Thinking budget")}</p>{tr(THINKING_BUDGETS.map(([value, label, hint]) => <button key={value} role="menuitemradio" aria-checked={budget === value} disabled={effort === 'Off'} className="menu__item menu__item--hinted" onClick={() => { setChatPreferences(session?.id, { thinkingBudget: value }); setPreferences(null); }}><span className="menu-hint"><strong>{tr(label)}</strong><small>{tr(hint)}</small></span><span className="spacer"/>{tr(budget === value ? <Icon name="check" size={16}/> : null)}</button>))}</>)}</>)}
+      {tr(preferences === 'mode' ? <>{tr(modes.map((option, index) => <button key={option.value} role="menuitemradio" aria-checked={mode.value === option.value} className="menu__item composer-mode-option" onClick={() => chooseMode(option.value)}><Icon name={option.icon} size={16}/><span><strong>{tr(option.label)}</strong><small>{tr(option.hint)}</small></span>{tr(mode.value === option.value ? <Icon name="check" size={16}/> : null)}<kbd className="menu-shortcut">{tr(index + 1)}</kbd></button>))}</> : <>            <div className="reasoning-menu-model"><Icon name={apiModel ? 'link' : modelFamilyIcon(loaded?.family ?? nativeModel?.label)} size={18}/><strong>{tr(apiModel?.name ?? (nativeModel && nativeModel.status === 'ready' ? nativeModel.label : null) ?? loaded?.family ?? 'No model loaded')}</strong></div><p className="composer-menu-heading">{tr("Reasoning effort")}</p>{tr(efforts.map(option => <button key={option} role="menuitemradio" aria-checked={effort === option} className="menu__item menu__item--hinted" onClick={() => { setChatPreferences(session?.id, { thinking: option }); setPreferences(null); }}><span className="menu-hint"><strong>{tr(option)}</strong><small>{tr(EFFORT_HINTS[option])}</small></span><span className="spacer"/>{tr(effort === option ? <Icon name="check" size={16}/> : null)}</button>))}{tr(apiModel ? null : <><p className="composer-menu-heading">{tr("Thinking budget")}</p>{tr(THINKING_BUDGETS.map(([value, label, hint]) => <button key={value} role="menuitemradio" aria-checked={budget === value} disabled={effort === 'Off'} className="menu__item menu__item--hinted" onClick={() => { setChatPreferences(session?.id, { thinkingBudget: value }); setPreferences(null); }}><span className="menu-hint"><strong>{tr(label)}</strong><small>{tr(hint)}</small></span><span className="spacer"/>{tr(budget === value ? <Icon name="check" size={16}/> : null)}</button>))}</>)}</>)}
     </FloatingMenu> : null)}
 
     <Dialog open={urlOpen} title={tr("Open a website")} onClose={() => setUrlOpen(false)} actions={<><Btn onClick={() => setUrlOpen(false)}>{tr("Cancel")}</Btn><Btn variant="primary" disabled={!url.trim()} onClick={() => {
