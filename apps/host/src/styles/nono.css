@@ -1134,6 +1134,93 @@ html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none;
 /* Settings → Reading & focus → Nono settings. The faces are the same markup and
    stylesheet as the corner Nono, with its positioning and motion removed: the
    gallery is a catalogue, not a second assistant. */
+/* A wider, taller sheet with two columns: the switches on the left and the
+   expressions on the right, so Silence, Quiet hours, Corner, Reset and the
+   whole expression grid sit above the fold on a normal window. The sheet stays
+   inside the dialog layer's 24px padding, so the title and the first rows are
+   never clipped on short windows. The tips and moments continue below, and a
+   visible scrollbar shows there is more to read. */
+.dialog-surface.nono-settings-dialog {
+  width: min(1320px, calc(100vw - 48px));
+  height: min(1040px, calc(100dvh - 48px));
+  max-height: calc(100dvh - 48px);
+}
+.nono-settings-dialog .dialog-body {
+  padding-block: 16px;
+  scroll-padding-block: 16px;
+  overscroll-behavior: contain;
+  overflow-y: auto;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+.nono-settings-dialog .dialog-body::-webkit-scrollbar { width: 12px; }
+.nono-settings-dialog .dialog-body::-webkit-scrollbar-track {
+  background: var(--ns-surface-2);
+  border-left: 1px solid var(--ns-line-soft);
+}
+.nono-settings-dialog .dialog-body::-webkit-scrollbar-thumb {
+  background: var(--ns-ink-muted);
+  border: 3px solid var(--ns-surface-2);
+  border-radius: 999px;
+}
+.nono-settings-dialog .dialog-body::-webkit-scrollbar-thumb:hover { background: var(--ns-ink); }
+.nono-settings__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 0 28px;
+  align-items: start;
+}
+.nono-settings__pane { min-width: 0; }
+.nono-settings__layout .nono-settings__intro { margin: 0 0 10px; }
+.nono-settings__pane--controls .nono-settings__switches { margin-top: 6px; }
+.nono-settings__pane--gallery > .nono-settings__title:first-child { margin-top: 10px; }
+.nono-settings-dialog .nono-settings__switch {
+  padding: 8px 0;
+  gap: 14px;
+}
+.nono-settings-dialog .nono-settings__switch .field__label { line-height: 1.25; }
+.nono-settings-dialog .nono-settings__switch .field__hint {
+  margin-top: 2px;
+  font-size: var(--ns-fs-xs);
+  line-height: 1.35;
+}
+.nono-settings-dialog .nono-settings__times { gap: 6px; }
+.nono-settings-dialog .nono-settings__times .input-field {
+  min-width: 82px;
+  gap: 4px;
+}
+.nono-settings-dialog .nono-settings__times .ns-input { padding-inline: 6px; }
+.nono-settings__pane--gallery .nono-settings__expressions {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.nono-settings-dialog .nono-settings__expression {
+  gap: 4px;
+  min-height: 100px;
+  padding: 9px 8px 8px;
+}
+.nono-settings-dialog .nono-settings__expression .nono-preview { height: 32px; }
+.nono-settings-dialog .nono-settings__expression figcaption span { line-height: 1.3; }
+.nono-settings__pane--gallery .nono-settings__title { margin-top: 18px; }
+@media (max-width: 860px) {
+  .dialog-surface.nono-settings-dialog {
+    width: min(680px, calc(100vw - 24px));
+    height: min(1040px, calc(100dvh - 48px));
+    max-height: calc(100dvh - 48px);
+  }
+  .nono-settings__layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+  .dialog-surface.nono-settings-dialog {
+    height: min(1040px, calc(100dvh - 24px));
+    max-height: calc(100dvh - 24px);
+  }
+}
+@media (max-width: 560px) {
+  .nono-settings__pane--gallery .nono-settings__expressions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nono-settings__pane--gallery .nono-settings__expressions { gap: 8px; }
+}
 .nono-settings__switches {
   margin-top: 18px;
   border-top: 1px solid var(--ns-line-soft);
@@ -1157,6 +1244,10 @@ html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none;
 .nono-settings__times .input-field { min-width: 104px; }
 @media (max-width: 520px) {
   .nono-settings__switch { flex-wrap: wrap; }
+  .nono-settings__switch:has(> .ns-btn),
+  .nono-settings__switch:has(> .nono-settings__times) { align-items: flex-start; }
+  .nono-settings__switch:has(> .ns-btn) > div:first-child,
+  .nono-settings__switch:has(> .nono-settings__times) > div:first-child { flex: 1 1 100%; }
   .nono-settings__times { width: 100%; }
 }
 .nono-settings__title { margin: 26px 0 4px; }

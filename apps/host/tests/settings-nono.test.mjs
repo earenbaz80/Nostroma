@@ -230,3 +230,58 @@ test('every line about tips and silence is translated in the nine languages', ()
     }
   }
 });
+
+test('the guide describes Quiet Nono accurately and lists every Nono control, expression and moment', () => {
+  const guide = src('components/AppGuide.tsx');
+  const row = name => {
+    const line = guide.split('\n').find(one => one.includes(`name: 'Appearance → Reading & focus: ${name}'`));
+    assert.ok(line, `the guide has the row ${name}`);
+    return line;
+  };
+  const quiet = row('Focus reading, Show Nono, Quiet Nono');
+  assert.match(quiet, /Quiet Nono keeps it still/, 'Quiet Nono is described as staying still');
+  assert.match(quiet, /does not silence tips/, 'the row says it does not silence tips');
+  assert.doesNotMatch(quiet, /stops it from commenting/, 'the old claim is gone');
+  assert.match(row('Nono settings'), /dialog that scrolls/, 'the dialog is described as scrollable');
+  for (const term of ['Put Nono back', 'edge of the chat'])
+    assert.ok(row('Nono: Put Nono back').includes(term), `the guide names ${term} for Put Nono back`);
+  for (const term of ['Silence for an hour', 'Resume Nono'])
+    assert.ok(row('Nono: Silence for an hour').includes(term), `the guide names ${term} for Silence for an hour`);
+  for (const term of ['Quiet hours', 'From', 'To'])
+    assert.ok(row('Nono: Quiet hours').includes(term), `the guide names ${term} for Quiet hours`);
+  for (const term of ['Corner', 'Bottom', 'Top'])
+    assert.ok(row('Nono: Corner').includes(term), `the guide names ${term} for Corner`);
+  for (const term of ['Reset Nono', 'preference'])
+    assert.ok(row('Nono: Reset Nono').includes(term), `the guide names ${term} for Reset Nono`);
+  for (const term of ['Every tip', 'Hide this tip', 'Show this tip'])
+    assert.ok(row('Nono: Every tip').includes(term), `the guide names ${term} for Every tip`);
+  for (const term of ['Idle', 'Curious', 'Thinking', 'Waiting', 'Done', 'Happy', 'Oops', 'Sad', 'Annoyed', 'Has something to say'])
+    assert.ok(row('Nono: Expressions').includes(term), `the guide names ${term} for Expressions`);
+  for (const term of ['Blink', 'Sleep', 'Wink', 'Read', 'Writing', 'Checking', 'Search', 'Helper'])
+    assert.ok(row('Nono: Moments').includes(term), `the guide names ${term} for Moments`);
+  for (const language of ['es', 'de', 'fr', 'ja', 'ko', 'pt', 'ru', 'zh']) {
+    const translated = src(`components/AppGuide.${language}.ts`);
+    for (const key of ['Nono settings', 'Nono: Put Nono back', 'Nono: Silence for an hour', 'Nono: Quiet hours', 'Nono: Corner', 'Nono: Reset Nono', 'Nono: Every tip', 'Nono: Expressions', 'Nono: Moments'])
+      assert.ok(translated.includes(`Appearance → Reading & focus: ${key}`), `${language} carries the row ${key}`);
+  }
+});
+
+test('the Nono settings dialog lays its controls beside the expressions and shows that it scrolls', () => {
+  const dialog = src('components/NonoSettings.tsx');
+  assert.match(dialog, /className="nono-settings-dialog"/, 'the dialog has its own sheet class');
+  assert.match(dialog, /className="nono-settings__layout"/, 'it lays out two panes');
+  assert.match(dialog, /className="nono-settings__pane nono-settings__pane--controls"/, 'the controls pane comes first');
+  assert.match(dialog, /className="nono-settings__pane nono-settings__pane--gallery"/, 'the expressions pane comes second');
+  assert.ok(dialog.indexOf('nono-settings__pane--controls') < dialog.indexOf('nono-settings__pane--gallery'), 'controls sit beside the expressions');
+  const css = src('styles/nono.css');
+  assert.match(css, /\.dialog-surface\.nono-settings-dialog \{[^}]*width: min\(1320px[^}]*height: min\(1040px/, 'the wider sheet grows with the window');
+  assert.match(css, /\.dialog-surface\.nono-settings-dialog \{[^}]*height: min\(1040px, calc\(100dvh - 48px\)\)[^}]*max-height: calc\(100dvh - 48px\)/, 'the sheet stays inside the layer padding so the first rows are never clipped');
+  assert.match(css, /\.nono-settings-dialog \.dialog-body \{[^}]*overflow-y: auto[^}]*scrollbar-width: auto[^}]*scrollbar-color: auto/, 'the scrollable body shows a real scrollbar');
+  assert.match(css, /\.nono-settings-dialog \.dialog-body::-webkit-scrollbar \{[^}]*width: 12px/, 'the scrollbar is wider than the app default');
+  assert.match(css, /\.nono-settings-dialog \.dialog-body::-webkit-scrollbar-thumb \{[^}]*background: var\(--ns-ink-muted\)/, 'the scrollbar thumb uses a visible ink color');
+  assert.match(css, /@media \(max-width: 767px\) \{[^}]*height: min\(1040px, calc\(100dvh - 24px\)\)/, 'the phone layout follows the 12px layer padding');
+  assert.match(css, /\.nono-settings__layout \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1\.05fr\)/, 'the two columns share the width');
+  assert.match(css, /\.nono-settings__pane--gallery \.nono-settings__expressions \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/, 'four faces fit across the gallery');
+  assert.doesNotMatch(css, /\.nono-settings-dialog \.dialog-body::after/, 'no sticky handle overlaps the rows');
+  assert.match(css, /@media \(max-width: 520px\) \{[\s\S]*?\.nono-settings__switch:has\(> \.ns-btn\) > div:first-child[\s\S]*?flex: 1 1 100%/, 'narrow rows stack their text above the button');
+});

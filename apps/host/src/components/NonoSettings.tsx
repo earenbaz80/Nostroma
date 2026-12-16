@@ -188,11 +188,14 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
   return <Dialog
     open={open}
     sheet
+    className="nono-settings-dialog"
     title={tr('Nono settings')}
     onClose={onClose}
     actions={<Btn onClick={onClose}>{tr('Done')}</Btn>}
   >
-    <p className="small muted">{tr('Choose how Nono behaves, and see every expression it can make.')}</p>
+    <p className="small muted nono-settings__intro">{tr('Choose how Nono behaves, and see every expression it can make.')}</p>
+    <div className="nono-settings__layout">
+    <div className="nono-settings__pane nono-settings__pane--controls">
     <div className="nono-settings__switches">
       <div className="nono-settings__switch">
         <div>
@@ -277,9 +280,9 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
         </div>;
       })}
     </div>
+    </div>
+    <div className="nono-settings__pane nono-settings__pane--gallery">
     <h3 className="h4 nono-settings__title">{tr('Expressions')}</h3>
-    <p className="small muted">{tr('Nono changes its eyes with what the chat is doing. This is every face it can make.')}</p>
-    <p className="small muted">{tr('Point at an expression, or tap it, to see it. Follow system: still when the system asks for less motion. Full moves it even then, and Reduced keeps it still.')}</p>
     <div className="nono-settings__expressions">
       {(Object.entries(EXPRESSIONS) as [Mood, { label: string; hint: string }][]).map(([mood, expression]) =>
         <figure className="nono-settings__expression" key={mood} data-expression={mood}
@@ -297,6 +300,8 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
         <figcaption><strong>{tr(OFFER.label)}</strong><span className="xs muted">{tr(OFFER.hint)}</span></figcaption>
       </figure>
     </div>
+    <p className="small muted">{tr('Nono changes its eyes with what the chat is doing. This is every face it can make.')}</p>
+    <p className="small muted">{tr('Point at an expression, or tap it, to see it. Follow system: still when the system asks for less motion. Full moves it even then, and Reduced keeps it still.')}</p>
     <h3 className="h4 nono-settings__title">{tr('The moments')}</h3>
     <p className="small muted">{tr('Nono also blinks, sleeps, winks, reads, writes and checks on its own. These it makes, whatever the chat is doing.')}</p>
     <div className="nono-settings__expressions">
@@ -305,6 +310,8 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
           <NonoPreview mood="idle" moment={moment}/>
           <figcaption><strong>{tr(words.label)}</strong><span className="xs muted">{tr(words.hint)}</span></figcaption>
         </figure>)}
+    </div>
+    </div>
     </div>
   </Dialog>;
 }

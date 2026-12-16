@@ -222,10 +222,15 @@ export function SettingsScreen() {
                 : section === 'Reading & focus' ? resetReading
                 : null;
             const content = <>
-              {tr(section === 'About' ? <div className="settings-about-brand"><Brand variant="lockup" height={28}/><p className="settings-about-created">{tr("Created by {0} on {1}", [CREATOR, CREATED_ON.toLocaleDateString(localeTag(), { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })])}</p></div> : null)}
+              {tr(section === 'About' ? <>
+                <div className="settings-about-brand"><Brand variant="lockup" height={28}/><p className="settings-about-created">{tr("Created by {0} on {1}", [CREATOR, CREATED_ON.toLocaleDateString(localeTag(), { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })])}</p></div>
+                <SettingsUpdates />
+              </> : null)}
               {tr(section === 'Storage' ? <SettingsStorage /> : null)}
-              {tr(section === 'Privacy' ? <PrivacyNotes /> : null)}
-              {tr(section === 'Update' ? <SettingsUpdates /> : null)}
+              {tr(section === 'Privacy' ? <>
+                <PrivacyNotes />
+                <p className="settings-privacy-engine">{tr("Engine updates are in Settings > Engine.")}</p>
+              </> : null)}
               {tr(groupedFields(section).map(group => <div key={group || section}>
                 {tr(group ? <h3 className="h4 settings-subgroup">{tr(group)}</h3> : null)}
                 {tr(fields.filter(f => f.section === section && (FIELD_GROUPS[f.label] ?? '') === group).map(f => <Field key={f.label} label={isChanged(f.label) ? <>{tr(f.label)} <span className="xs muted">{tr("Changed")}</span></> : tr(f.label)} hint={tr(f.hint)} wide={f.wide}>{tr(f.control)}</Field>))}

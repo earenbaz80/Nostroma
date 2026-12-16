@@ -191,6 +191,18 @@ test('the dialog: warns naming the model, progress in plain words, the offer, th
   assert.match(src('server/index.mjs'), /\/api\/native\/engine-restart\/dismiss/);
 });
 
+test('Update engine? explains that it updates the engine only, apart from the app installer confirmation', () => {
+  const settings = src('src/components/SettingsUpdates.tsx');
+  assert.match(settings, /confirm === 'update-nostroma' \? "The native installer updates the installation[^"]*" : "Updates the engine only\. The Nostroma app is not changed[^"]*"/);
+  const en = JSON.parse(src('src/locales/en.json'));
+  assert.equal(en.s9902, 'Updates the engine only. The Nostroma app is not changed, and model files and settings are kept. Unload native models before updating.');
+  for (const language of ['es', 'de', 'fr', 'ja', 'ko', 'pt', 'ru', 'zh']) {
+    const catalog = JSON.parse(src(`src/locales/${language}.json`));
+    assert.ok(catalog.s9902?.trim(), `${language} has the engine-only note`);
+    assert.notEqual(catalog.s9902, en.s9902, `${language} translates the engine-only note`);
+  }
+});
+
 test('the notice for a newer engine stays an ordinary quiet card: no toast, no banner, no timer, no network', () => {
   const card = src('src/components/EngineUpdateCard.tsx');
   assert.doesNotMatch(card, /toast|setInterval|setTimeout|fetch\(|Notification/);
