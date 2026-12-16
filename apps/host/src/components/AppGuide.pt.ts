@@ -176,7 +176,7 @@ export const GUIDE_PT: GuideTranslation = {
   },
   workbench: {
     title: 'Workbench',
-    intro: 'O painel à direita, com as ferramentas num trilho numerado, aberto pela barra lateral ou pelo alternador do chat.',
+    intro: 'O painel à direita, com as ferramentas num trilho, aberto pela barra lateral ou pelo alternador do chat.',
     items: {
       Live: {
         name: 'Ao vivo',
@@ -290,7 +290,7 @@ export const GUIDE_PT: GuideTranslation = {
     items: {
       'The list': {
         name: 'A lista',
-        text: 'Uma linha por habilidade com o nome, a descrição e o espaço de trabalho ao qual ela se limita, sob cabeçalhos de grupo numerados: Recomendadas, Integradas, Adicionadas e O que o Nono lembra. Uma habilidade que nunca rodou diz Não usada, o que é a forma mais rápida de notar uma cujos gatilhos são estreitos demais.',
+        text: 'Uma linha por habilidade com o nome, a descrição e o espaço de trabalho ao qual ela se limita, sob cabeçalhos de grupo: Recomendadas, Integradas, Adicionadas e O que o Nono lembra. Uma habilidade que nunca rodou diz Não usada, o que é a forma mais rápida de notar uma cujos gatilhos são estreitos demais.',
       },
       'Search skills': {
         name: 'Buscar habilidades',
@@ -384,7 +384,7 @@ export const GUIDE_PT: GuideTranslation = {
   },
   settings: {
     title: 'Configurações',
-    intro: 'Cada painel e o que seus campos decidem. Configurações abre como página completa na barra lateral, com um índice numerado à esquerda.',
+    intro: 'Cada painel e o que seus campos decidem. Configurações abre como página completa na barra lateral, com um índice à esquerda.',
     items: {
       'Appearance: Reset': {
         name: 'Aparência: Redefinir',

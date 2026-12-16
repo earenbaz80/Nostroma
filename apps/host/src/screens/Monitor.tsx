@@ -189,7 +189,7 @@ function LegacyMonitorScreen({ native }: {
     {tr(multipleModels ? <p className="xs muted monitor-scope-note">{tr(selectedInstance ? selectedInstance.gpuIds.length ? 'Requests, context and speed are scoped to this model. GPU readings include all work on the selected devices.' : 'CPU-only model. Requests and context are scoped to this model; system metrics are shared host measurements.' : 'Select a model for its context and speed. GPU readings and system RAM are shared host measurements.')}</p> : null)}
 
     <section className="mon-now monitor-state" aria-label={tr("Model state")} data-snapshot-skip>
-      <span className="mon-spine" aria-hidden="true"><b>01 · </b>{tr("Now")}</span>
+      <span className="mon-spine" aria-hidden="true">{tr("Now")}</span>
       <div className="mon-now__head">
         <span className="mon-live" data-phase={phase}/>
         <strong>{tr(nowPhase)}</strong>
@@ -217,7 +217,7 @@ function LegacyMonitorScreen({ native }: {
 
     <div className="mon-grid">
       <section className="mon-panel mon-speed" aria-label={tr("Speed")}>
-        <span className="mon-spine" aria-hidden="true"><b>02 · </b>{tr("Speed")}</span>
+        <span className="mon-spine" aria-hidden="true">{tr("Speed")}</span>
         <div className="mon-panel__head">
           <div><span className="mon-eyebrow">{tr("Now")}</span><h2>{tr("Speed")}</h2></div>
           <span className="mon-source" data-source={throughput}>{tr(throughput)}</span>
@@ -245,7 +245,7 @@ function LegacyMonitorScreen({ native }: {
       </section>
 
       <section className="mon-panel mon-health" aria-label={tr("System health")}>
-        <span className="mon-spine" aria-hidden="true"><b>03 · </b>{tr("System health")}</span>
+        <span className="mon-spine" aria-hidden="true">{tr("System health")}</span>
         <div className="mon-panel__head">
           <div><span className="mon-eyebrow">{tr("This computer")}</span><h2>{tr("System health")}</h2></div>
           <span className="mon-source" data-source={gpuSource('utilizationPct', 'mean')}>{tr(gpuSource('utilizationPct', 'mean'))}</span>
@@ -275,7 +275,7 @@ function LegacyMonitorScreen({ native }: {
       </section>
 
       <section className="mon-panel mon-activity" aria-label={tr("Recent requests")}>
-        <span className="mon-spine" aria-hidden="true"><b>04 · </b>{tr("Recent requests")}</span>
+        <span className="mon-spine" aria-hidden="true">{tr("Recent requests")}</span>
         <div className="mon-panel__head">
           <div><span className="mon-eyebrow">{tr("Requests")}</span><h2>{tr("Recent requests")}</h2></div>
           <div className="mon-activity__actions">

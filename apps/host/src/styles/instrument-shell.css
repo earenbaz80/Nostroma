@@ -44,20 +44,24 @@
   padding-top: 8px;
 }
 
-/* The index mark: each group gets 01, 02, … in the sidebar's own margin.
-   It is a pseudo-element, so no label or row is added to the DOM. */
+/* The index mark: Tasks and Workspaces get 01, 02, … in the sidebar's own
+   margin. It is a pseudo-element, so no label or row is added to the DOM, and
+   other group labels in the app get no number. */
 :root .nav__scroll {
   counter-reset: shell-section;
 }
 
 :root .navgroup__label {
-  counter-increment: shell-section;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-:root .navgroup__label::before {
+:root .nav__scroll .ws__head .navgroup__label {
+  counter-increment: shell-section;
+}
+
+:root .nav__scroll .ws__head .navgroup__label::before {
   content: counter(shell-section, decimal-leading-zero);
   flex: none;
   width: 18px;
@@ -926,7 +930,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The vertical label: numbered like the sidebar and read bottom to top. */
+/* The vertical label: read bottom to top. */
 :root .monitor-dashboard .mon-spine {
   position: absolute;
   inset: 14px auto 14px 2px;
@@ -945,10 +949,6 @@
   pointer-events: none;
 }
 
-:root .monitor-dashboard .mon-spine b {
-  color: var(--ns-accent-text);
-  font-weight: 600;
-}
 
 /* Flat sections: no plate, no cut corners, no card shadow. */
 :root .monitor-dashboard .mon-now {
@@ -1157,9 +1157,8 @@
    Phase 3, step 3 — Settings as a full page
    --------------------------------------------------------------------------
    Settings no longer opens as a dialog: it takes the main area, keeps the
-   sidebar and its header, and shows the panels in a numbered index on the
-   left. The index stays pinned while the page scrolls; numbers are painted by
-   a CSS counter so the tab labels stay the same words screen readers read.
+   sidebar and its header, and shows the panels in an index on the left. The
+   index stays pinned while the page scrolls.
    ========================================================================== */
 
 :root .settings-page {
@@ -1186,11 +1185,9 @@
   padding: 0;
   background: transparent;
   border-left: 2px solid var(--ns-line);
-  counter-reset: settings-panel;
 }
 
 :root .settings-page .settingsindex__item {
-  counter-increment: settings-panel;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1210,15 +1207,6 @@
     color var(--ns-t-control) var(--ns-ease-standard);
 }
 
-:root .settings-page .settingsindex__item::before {
-  content: counter(settings-panel, decimal-leading-zero);
-  flex: none;
-  width: 18px;
-  color: var(--ns-ink-muted);
-  font: 600 9px/1 var(--ns-font-mono);
-  letter-spacing: .08em;
-}
-
 :root .settings-page .settingsindex__item > svg {
   flex: none;
   color: inherit;
@@ -1235,10 +1223,6 @@
   box-shadow: inset 2px 0 0 var(--ns-accent);
   color: var(--ns-ink);
   font-weight: 600;
-}
-
-:root .settings-page .settingsindex__item[aria-selected='true']::before {
-  color: var(--ns-accent-text);
 }
 
 :root .settings-page .settingsindex__item[aria-selected='true'] > svg {
@@ -1275,9 +1259,6 @@
     border-bottom: 1px solid var(--ns-line-soft);
   }
 
-  :root .settings-page .settingsindex__item::before {
-    width: 16px;
-  }
 }
 
 /* The page adapts to the width of its own column, not the window: with the
@@ -1311,9 +1292,6 @@
     border-bottom: 1px solid var(--ns-line-soft);
   }
 
-  :root .settings-page .settingsindex__item::before {
-    width: 16px;
-  }
 }
 
 @container settings-page (max-width: 600px) {
@@ -1718,12 +1696,11 @@
   border: 1px solid var(--ns-line);
   border-radius: 0;
   background: var(--ns-surface-2);
-  counter-reset: firstrun-fact;
 }
 
 :root .guided-onboarding .firstrun__row {
   display: grid;
-  grid-template-columns: 28px minmax(112px, 148px) minmax(0, 1fr);
+  grid-template-columns: minmax(112px, 148px) minmax(0, 1fr);
   align-items: baseline;
   gap: 4px 10px;
   margin: 0;
@@ -1731,18 +1708,10 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  counter-increment: firstrun-fact;
 }
 
 :root .guided-onboarding .firstrun__row + .firstrun__row {
   border-top: 1px solid var(--ns-line-soft);
-}
-
-:root .guided-onboarding .firstrun__row::before {
-  content: counter(firstrun-fact, decimal-leading-zero);
-  color: var(--ns-accent-text);
-  font: 600 9px/1.5 var(--ns-font-mono);
-  letter-spacing: .08em;
 }
 
 :root .guided-onboarding .firstrun__row dt,
@@ -3313,19 +3282,9 @@
   }
 
   :root .guided-onboarding .firstrun__row {
-    grid-template-columns: 24px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 2px 8px;
     padding: 9px 10px;
-  }
-
-  :root .guided-onboarding .firstrun__row dt,
-  :root .guided-onboarding .firstrun__row dd {
-    grid-column: 2;
-  }
-
-  :root .guided-onboarding .firstrun__row::before {
-    align-self: start;
-    padding-top: 2px;
   }
 
   :root .guided-onboarding .firstrun__actions {
@@ -3704,13 +3663,11 @@
 }
 
 :root .settings-skills .skills-page {
-  counter-reset: skill-group;
   gap: 0;
   margin-top: 16px;
 }
 
 :root .settings-skills .skill-group {
-  counter-increment: skill-group;
   display: block;
 }
 
@@ -3722,23 +3679,13 @@
 
 :root .settings-skills .skill-group__head {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
-  column-gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: baseline;
   margin-bottom: 10px;
 }
 
-:root .settings-skills .skill-group__head::before {
-  content: counter(skill-group, decimal-leading-zero);
-  grid-column: 1;
-  grid-row: 1 / span 2;
-  color: var(--ns-accent-text);
-  font: 600 10px/1.5 var(--ns-font-mono);
-  letter-spacing: .08em;
-}
-
 :root .settings-skills .skill-group__head h3 {
-  grid-column: 2;
+  grid-column: 1;
   margin: 0;
   color: var(--ns-ink);
   font: 600 11px/1.4 var(--ns-font-mono);
@@ -3747,7 +3694,7 @@
 }
 
 :root .settings-skills .skill-group__head p {
-  grid-column: 2;
+  grid-column: 1;
   margin: 3px 0 0;
   max-width: 68ch;
 }
@@ -3940,26 +3887,17 @@
   }
 
   :root .workbench__tabs {
-    counter-reset: workbench-tab;
     border-right: 1px solid var(--ns-line);
     background: transparent;
   }
 
   :root .workbench__tabs button {
-    counter-increment: workbench-tab;
     gap: 2px;
     height: 52px;
     padding: 0 2px;
     border-bottom: 1px solid var(--ns-line-soft);
     background: transparent;
     letter-spacing: 0;
-  }
-
-  :root .workbench__tabs button::before {
-    content: counter(workbench-tab, decimal-leading-zero);
-    color: var(--ns-ink-muted);
-    font: 600 8px/1 var(--ns-font-mono);
-    letter-spacing: .08em;
   }
 
   :root .workbench__tabs button:hover {
@@ -3970,10 +3908,6 @@
     background: var(--ns-surface);
     color: var(--ns-accent-text);
     box-shadow: inset 2px 0 0 var(--ns-accent-text);
-  }
-
-  :root .workbench__tabs button[data-active]::before {
-    color: var(--ns-accent-text);
   }
 }
 

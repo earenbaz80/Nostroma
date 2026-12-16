@@ -176,7 +176,7 @@ export const GUIDE_ES: GuideTranslation = {
   },
   workbench: {
     title: 'Área de trabajo',
-    intro: 'El panel de la derecha, con sus herramientas en un riel numerado, que se abre desde la barra lateral o desde el botón del propio chat.',
+    intro: 'El panel de la derecha, con sus herramientas en un riel, que se abre desde la barra lateral o desde el botón del propio chat.',
     items: {
       Live: {
         name: 'En vivo',
@@ -290,7 +290,7 @@ export const GUIDE_ES: GuideTranslation = {
     items: {
       'The list': {
         name: 'La lista',
-        text: 'Una fila por habilidad con su nombre, su descripción y el espacio de trabajo al que está limitada, bajo encabezados de grupo numerados: recomendadas, integradas, agregadas y lo que Nono recuerda. Una habilidad que nunca se ejecutó dice No se usa, que es la forma más rápida de encontrar una cuyos disparadores son demasiado estrechos.',
+        text: 'Una fila por habilidad con su nombre, su descripción y el espacio de trabajo al que está limitada, bajo encabezados de grupo: recomendadas, integradas, agregadas y lo que Nono recuerda. Una habilidad que nunca se ejecutó dice No se usa, que es la forma más rápida de encontrar una cuyos disparadores son demasiado estrechos.',
       },
       'Search skills': {
         name: 'Buscar habilidades',
@@ -384,7 +384,7 @@ export const GUIDE_ES: GuideTranslation = {
   },
   settings: {
     title: 'Ajustes',
-    intro: 'Cada panel y lo que deciden sus campos. Ajustes se abre como página completa desde la barra lateral, con un índice numerado a la izquierda.',
+    intro: 'Cada panel y lo que deciden sus campos. Ajustes se abre como página completa desde la barra lateral, con un índice a la izquierda.',
     items: {
       'Appearance: Reset': {
         name: 'Apariencia: Restablecer',

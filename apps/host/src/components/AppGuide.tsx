@@ -79,7 +79,7 @@ export const GUIDE: GuideSection[] = [
     ],
   },
   {
-    id: 'workbench', title: 'Workbench', intro: 'The dock on the right, with its tools on a numbered rail, opened from the sidebar or the chat’s own toggle.', items: [
+    id: 'workbench', title: 'Workbench', intro: 'The dock on the right, with its tools on a rail, opened from the sidebar or the chat’s own toggle.', items: [
       { name: 'Live', text: 'The page or site the conversation is building, served from the project folder. Reload redraws it, and Following project keeps it on the file you are editing.' },
       { name: 'Run', text: 'The sampling the model answers with: Temperature, Top-p and Max output tokens. Save writes them to the engine and the next request uses them; Reset defaults puts the recommended values back.' },
       { name: 'Project bar', text: 'The row over the preview: reload the page, show or hide its code, export the whole project as a ZIP file, and publish the project to GitHub. Publishing creates the repository and pushes the folder.' },
@@ -115,7 +115,7 @@ export const GUIDE: GuideSection[] = [
   },
   {
     id: 'skills', title: 'Skills', intro: 'Instructions the assistant applies by itself when your message matches. You manage them in Settings → Skills.', items: [
-      { name: 'The list', text: 'One row per skill with its name, its description and the workspace it is limited to, under numbered group heads: Recommended, Built-in, Added and What Nono remembers. A skill that has never run says Not used, which is the quickest way to spot one whose triggers are too narrow.' },
+      { name: 'The list', text: 'One row per skill with its name, its description and the workspace it is limited to, under group heads: Recommended, Built-in, Added and What Nono remembers. A skill that has never run says Not used, which is the quickest way to spot one whose triggers are too narrow.' },
       { name: 'Search skills', text: 'Filters the list by name and description as you type. It is a filter only: the skills themselves are unchanged by searching.' },
       { name: 'Available in (All workspaces / one)', text: 'All workspaces lets the skill apply everywhere. One workspace narrows it to that project, so a rule about its conventions does not follow you into another project.' },
       { name: 'New skill', text: 'Writes a skill here: a name, a description, the words or situations that should trigger it, and the instructions themselves. The instructions are what the model reads when it applies, so they are written as directions, not as a summary.' },
@@ -146,7 +146,7 @@ export const GUIDE: GuideSection[] = [
     ],
   },
   {
-    id: 'settings', title: 'Settings', intro: 'Every panel and what its fields decide. Settings opens as a full page from the sidebar, with a numbered index on the left.', items: [
+    id: 'settings', title: 'Settings', intro: 'Every panel and what its fields decide. Settings opens as a full page from the sidebar, with an index on the left.', items: [
       { name: 'Appearance → General: Language', text: 'The language of the interface and of the assistant’s own wording. It applies at once; a language whose catalog has not been fetched yet shows English until it arrives.' },
       { name: 'Appearance → General: While an answer is being written', text: 'What Enter does when you send while a reply is still streaming. Wait leaves your text in the box; Send after the answer queues it; Interrupt stops the reply and sends yours now.' },
       { name: 'Appearance → General: Sound when work finishes', text: 'A short sound when a long answer or a task finishes, so a slow job does not need watching. A quick answer made while you are looking at the window stays silent; long work and work finished in the background chime.' },
