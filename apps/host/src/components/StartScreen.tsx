@@ -32,10 +32,8 @@ export function StartScreen({ onAsk, onMission }: { onAsk: () => void; onMission
 
   const current = library?.variants.find(v => v.id === library.loaded);
   const nativeCurrent = native?.instances.find(i => i.id === native.defaultId);
-  /* A dash instead of "no model loaded" in three wrapped lines: the engine gauge
-     and the header already say there is no model; this is a reading, not a note. */
-  const model = nativeCurrent?.label ?? (current?.local ? current.name : current?.family) ?? tr('No model loaded');
-  const modelTitle = model;
+  /* The composer's model picker names the active model; this card keeps only
+     the engine state and the context reading, so the model is not named three times. */
   const phase = nativeCurrent ? (nativeCurrent.status === 'ready' ? nativeCurrent.phase : nativeCurrent.status) : monitor?.phase ?? 'idle';
   const state = phase === 'unavailable' ? tr('Status unavailable') : phase === 'error' ? tr('Error') : phase === 'loading' ? tr('Loading')
     : phase === 'reading' ? tr('Reading prompt') : phase === 'thinking' ? tr('Thinking')
@@ -45,13 +43,11 @@ export function StartScreen({ onAsk, onMission }: { onAsk: () => void; onMission
   /* With nothing loaded the last reading of another session is not this card's: it says what there is now. */
   const contextReading = nativeCurrent || current || remote ? context : tr('Not reported');
 
-  const engineLabel = nativeCurrent ? tr('Local engine') : remote ? tr('Remote model') : tr('No engine');
+  const engineLabel = nativeCurrent || current ? tr('Local engine') : remote ? tr('Remote model') : tr('No engine');
   const stateTone = phase === 'error' ? 'error' : busy ? 'working' : phase === 'unavailable' ? 'off' : 'on';
   const hasModel = !!(nativeCurrent || current || remote);
   const cardTone = phase === 'error' ? 'error' : busy ? 'working' : hasModel ? 'on' : 'off';
   const modelIcon = modelFamilyIcon(current?.family ?? nativeCurrent?.label);
-  const gpuLabel = nativeCurrent?.gpus.length ? nativeCurrent.gpus.map(g => `GPU ${g + 1}`).join(' + ') : '';
-  const versionLabel = nativeCurrent ? nativeCurrent.model.toUpperCase() : current?.quant ?? '';
 
   async function openFolder() {
     const path = await pickWorkspace();
@@ -98,14 +94,9 @@ export function StartScreen({ onAsk, onMission }: { onAsk: () => void; onMission
         <span className="start__machine-icon" aria-hidden="true"><Icon name={hasModel ? modelIcon : 'models'} size={26}/></span>
         <div className="start__machine-copy">
           <span className="start__machine-kicker">{tr('Model')}</span>
-          <span className="start__machine-headline">
-            <strong className="start__machine-name" title={modelTitle}>{model}</strong>
-            {versionLabel ? <span className="start__machine-version">{versionLabel}</span> : null}
-          </span>
           <span className="start__machine-meta">
             <span className="start__machine-state" data-state={stateTone} aria-label={`${tr('State')}: ${state}`}><i aria-hidden="true"/>{state}</span>
             <span className="start__machine-chip"><Icon name="engine" size={12}/>{engineLabel}</span>
-            {gpuLabel ? <span className="start__machine-chip"><Icon name="gpu" size={12}/>{gpuLabel}</span> : null}
           </span>
         </div>
       </div>

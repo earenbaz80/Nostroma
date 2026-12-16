@@ -40,7 +40,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Model chip': {
         name: 'Indicador do modelo',
-        text: 'A última linha mostra o modelo carregado, sua quantização e o estado do motor. Clique para abrir Modelos, onde os modelos são baixados, carregados e descarregados.',
+        text: 'A última linha mostra o estado do motor: o ponto e a linha indicam se o modelo está pronto, carregando, ocupado ou não carregado, qual versão e placa de vídeo usa e qual chat trabalha em outra vista. O seletor na caixa de mensagem nomeia o modelo ativo; clique aqui para abrir Modelos.',
       },
       'Command palette': {
         name: 'Paleta de comandos',
@@ -94,11 +94,11 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Model picker': {
         name: 'Seletor de modelo',
-        text: 'Mostra quem vai responder: um modelo local (Local) ou um modelo de API. Ao abrir, lista os modelos que podem responder agora e um caminho para Modelos para os demais. Trocar no meio do chat muda quem responde à próxima mensagem; as respostas anteriores ficam como estavam. Cada resposta do assistente mostra acima o modelo que a escreveu.',
+        text: 'Mostra quem vai responder: um modelo local (Local) ou um modelo de API. É o lugar principal onde o modelo ativo é nomeado; o indicador da barra lateral guarda só o estado do motor e a versão. Ao abrir, lista os modelos que podem responder agora e um caminho para Modelos para os demais. Trocar no meio do chat muda quem responde à próxima mensagem; as respostas anteriores ficam como estavam. Cada resposta do assistente mostra acima o modelo que a escreveu.',
       },
       'Model summary': {
         name: 'Resumo do modelo',
-        text: 'A caixa no topo de um chat vazio informa o modelo carregado, sua versão, seu estado, o motor que o serve, as placas de vídeo usadas e a janela de contexto. Sem nada carregado, ela oferece Escolha um modelo, que abre a página Modelos; o seletor de modelo na caixa de mensagem troca o modelo carregado.',
+        text: 'A caixa no topo de um chat vazio mostra o estado do motor, o motor que serve o modelo e sua janela de contexto; o seletor na caixa de mensagem é onde o modelo ativo é nomeado e trocado. Sem nada carregado, ela oferece Escolha um modelo, que abre a página Modelos.',
       },
       'Send and Stop': {
         name: 'Enviar e Parar',
