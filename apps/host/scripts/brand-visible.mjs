@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { requireChromium } from './browser.mjs';
 import { envVar } from '../server/env-compat.mjs';
 import { installColour } from './colour.mjs';
-import { waitForScreen, waitForTheme } from './waits.mjs';
+import { waitForPaint, waitForScreen, waitForTheme } from './waits.mjs';
 
 const BASE = envVar('URL') ?? 'http://localhost:5199';
 const executablePath = requireChromium();
@@ -70,7 +70,7 @@ try {
     }, null, { timeout: 15000 });
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}' });
     await installColour(page);
-    await page.waitForTimeout(100);
+    await waitForPaint(page);
 
     const info = await page.evaluate(() => {
       const brand = document.querySelector('.nav__brand-lockup');
