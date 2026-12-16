@@ -83,6 +83,16 @@ const shot = async (name) => {
   console.log(join(shots, `${name}.png`));
 };
 
+/** Skills is a Settings panel now: open Settings and choose its Skills tab. */
+const openSkillsSettings = async (settle = 600) => {
+  await page.goto(`${BASE}/#/settings`, { waitUntil: 'domcontentloaded' });
+  const tab = page.locator(anchors.settings.tab('Skills'));
+  await tab.waitFor({ state: 'visible', timeout: 20000 });
+  await tab.click();
+  await page.locator(`${anchors.settings.panel('Skills')} ${anchors.skills.search}`).waitFor({ state: 'visible', timeout: 20000 });
+  if (settle) await page.waitForTimeout(settle);
+};
+
 await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(1200);
 
@@ -158,13 +168,12 @@ if (flow === 'addskill') {
     calls.push(r.request().method());
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ cancelled: true }) });
   });
-  await page.goto(`${BASE}/#/skills`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1800);
+  await openSkillsSettings();
 
   await page.fill(anchors.skills.search, 'commit');
   await page.waitForTimeout(400);
   const typed = await page.inputValue(anchors.skills.search);
-  await page.getByRole('button', { name: 'Add skill' }).click();
+  await page.locator(anchors.skills.actions).getByRole('button', { name: 'Add skill' }).click();
   await page.waitForTimeout(1100);
   const after = await page.inputValue(anchors.skills.search);
   console.log('search box untouched:', after === typed, '<- the button used to clear it, and do nothing else');
@@ -795,8 +804,7 @@ if (flow === 'whythisone') {
 }
 
 if (flow === 'skillgroups') {
-  await page.goto(`${BASE}/#/skills`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1900);
+  await openSkillsSettings();
   // Each group is a section labelled by its own heading ("Built-in skills", "Added skills");
   // a skill is a row, and its title is the heading inside it.
   const read = () => page.evaluate(() => ({
@@ -990,8 +998,7 @@ if (flow === 'empties') {
       : null;
   });
 
-  await page.goto(`${BASE}/#/skills`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1500);
+  await openSkillsSettings();
   await page.fill(anchors.skills.search, 'zzzzz');
   await page.waitForTimeout(600);
   console.log('skills filtered  :', JSON.stringify(await read()));
@@ -1179,11 +1186,10 @@ if (flow === 'sessionmenu') {
 }
 
 if (flow === 'skills') {
-  await page.goto(`${BASE}/#/skills`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1500);
+  await openSkillsSettings();
   const rows = await page.locator('.skill-row').count();
   console.log('skills listed:', rows);
-  await page.click('.help-button >> nth=0');
+  await page.locator(anchors.skills.help).first().click();
   await page.waitForTimeout(400);
   const detail = await page.evaluate(() => {
     const el = document.querySelector('.help-copy');

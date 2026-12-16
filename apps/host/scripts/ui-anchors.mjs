@@ -50,10 +50,17 @@ export const anchors = {
     // The strip's one reading chip, by its name: usage carries the context, the tokens and the speed.
     chip: name => `[data-telemetry="${name}"]`,
   },
+  settings: {
+    // Settings is a page now: its index tabs and the panel each one shows.
+    tab: name => `#settings-tab-${name}`,
+    panel: name => `#settings-panel-${name}`,
+  },
   skills: {
-    // The search field beside the screen's own actions. Its placeholder ends in
-    // "…", so matching the copy missed it.
+    // Skills lives inside Settings → Skills; the search field sits beside its actions.
     search: '.skills-header-search',
+    actions: '.settings-skills__actions',
+    // The help button on each skill row, inside the Skills panel.
+    help: '.settings-skills .skill-row .help-button',
     // A field of the New/Edit skill dialog, by its own name instead of its place on the panel.
     field: name => `[data-skill-field="${name}"]`,
   },
