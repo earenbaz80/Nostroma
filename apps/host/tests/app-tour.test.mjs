@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -58,6 +58,19 @@ test('every sentence the tour can say has an English catalog entry', () => {
     assert.ok(known.has(stop.title), `missing title: ${stop.title}`);
     if (stop.intro) assert.ok(known.has(stop.intro), `missing intro: ${stop.intro}`);
     for (const point of stop.points ?? []) assert.ok(known.has(point), `missing point: ${point}`);
+  }
+});
+
+test('the Chat stop names Mission in the Mode point, in every language', () => {
+  const point = TOUR_STOPS.find((stop) => stop.title === 'Chat')?.points?.find((text) => text.startsWith('Mode chooses'));
+  assert.ok(point, 'the Chat stop has a Mode point');
+  assert.match(point, /\bPlan\b.*\bMission\b.*\bBypass permissions\b/);
+  const id = Object.entries(english).find(([, text]) => text === point)?.[0];
+  assert.ok(id, 'the Mode point has an English catalog id');
+  const names = { es: 'Misión', de: 'Mission', fr: 'Mission', pt: 'Missão', ru: 'Миссию', zh: '使命', ja: 'ミッション', ko: '미션' };
+  for (const [language, name] of Object.entries(names)) {
+    const catalog = JSON.parse(readFileSync(join(root, 'src', 'locales', `${language}.json`), 'utf8'));
+    assert.ok(String(catalog[id] ?? '').includes(name), `${language} names ${name}`);
   }
 });
 
