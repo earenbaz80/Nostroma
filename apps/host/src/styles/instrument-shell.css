@@ -811,7 +811,7 @@
   background: transparent;
   box-shadow: none;
   color: var(--ns-ink-muted);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 16px;
 }
 
@@ -845,7 +845,7 @@
   display: block;
   margin-top: 2px;
   color: var(--ns-ink-muted);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.35;
 }
 
@@ -1079,7 +1079,7 @@
 }
 
 :root .monitor-dashboard .mon-trace .mon-eyebrow {
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: .12em;
 }
 
@@ -2206,7 +2206,7 @@
 }
 
 :root .guided-onboarding .onboard-folder small {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.45;
 }
 
@@ -2262,9 +2262,13 @@
 }
 
 :root .guided-onboarding .onboard-art-grid {
-  background-image: radial-gradient(var(--ns-line) 1px, transparent 1px);
-  background-size: 14px 14px;
-  mask-image: none;
+  /* The dot grid is a flat mask over one colour, not a gradient: the system is
+     flat, and the dots still take --ns-line in every theme. */
+  background-color: var(--ns-line);
+  background-image: none;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Ccircle cx='7' cy='7' r='1' fill='%23000'/%3E%3C/svg%3E");
+  mask-size: 14px 14px;
+  mask-repeat: repeat;
   opacity: .55;
 }
 
@@ -2419,7 +2423,7 @@
   margin-top: auto;
   padding-top: 9px;
   border-top: 1px solid var(--ns-line-soft);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
@@ -2477,7 +2481,7 @@
 :root .guided-onboarding .onboard-tour-content > p {
   margin: 0;
   color: var(--ns-ink-muted);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.6;
 }
 
@@ -2510,7 +2514,7 @@
   padding: 8px 9px;
   border: 1px solid var(--ns-line);
   background: var(--ns-surface-2);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
@@ -2576,7 +2580,7 @@
   gap: 7px;
   padding: 7px 9px;
   border-radius: 0;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.45;
   box-shadow: none;
   animation: none;
@@ -2788,8 +2792,15 @@
 }
 
 :root .guided-onboarding .onboard-sharing-bar > span {
+  width: 100%;
   border-radius: 0;
-  transition: width .3s ease;
+  transform-origin: left center;
+  transform: scaleX(var(--nostroma-share-ratio, 1));
+  transition: transform var(--ns-t-surface) var(--ns-ease);
+}
+
+:root .guided-onboarding .onboard-sharing-bar > i {
+  display: none;
 }
 
 :root .guided-onboarding .onboard-sharing-bar > span::after {
@@ -2799,7 +2810,7 @@
 :root .guided-onboarding .onboard-sharing-budget > p {
   margin: 8px 0 0;
   color: var(--ns-ink-muted);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
@@ -2875,7 +2886,7 @@
   grid-column: 1 / -1;
   margin: 0;
   color: var(--ns-ink-muted);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
@@ -2942,13 +2953,13 @@
   display: block;
   margin-top: 3px;
   color: var(--ns-ink-muted);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
 :root .guided-onboarding .onboard-calibration-note {
   margin: 8px 0 0;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 :root .guided-onboarding .onboard-checkbox-mark {
@@ -2999,7 +3010,7 @@
 
 :root .guided-onboarding .onboard-tuning-status > small {
   color: var(--ns-ink-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 :root .guided-onboarding .onboard-tune-stage:has(.onboard-tuning-status) > .onboard-tour {
@@ -3127,11 +3138,11 @@
   :root .guided-onboarding .onboard-stepper > div > span {
     width: 22px;
     height: 18px;
-    font-size: 9px;
+    font-size: 11px;
   }
 
   :root .guided-onboarding .onboard-stepper > div > small {
-    font-size: 10px;
+    font-size: 11px;
   }
 
   :root .guided-onboarding:not(.firstrun) > .onboard-stage-heading {
@@ -3142,13 +3153,13 @@
 
   :root .guided-onboarding .onboard-chapter {
     margin-bottom: 7px;
-    font-size: 9px;
+    font-size: 11px;
   }
 
   :root .guided-onboarding .firstrun__intro h1,
   :root .guided-onboarding .onboard-stage-heading h1 {
     max-width: none;
-    font-size: 21px;
+    font-size: 22px;
     line-height: 1.18;
   }
 
@@ -3206,7 +3217,7 @@
   }
 
   :root .guided-onboarding .onboard-control-label {
-    font-size: 8px;
+    font-size: 11px;
   }
 
   :root .guided-onboarding .onboard-hardware {
@@ -3221,11 +3232,11 @@
   }
 
   :root .guided-onboarding .onboard-memory-intro {
-    font-size: 10px;
+    font-size: 11px;
   }
 
   :root .guided-onboarding .onboard-memory-stat > small {
-    font-size: 8px;
+    font-size: 11px;
   }
 
   :root .guided-onboarding .onboard-memory-value > strong {
@@ -3333,7 +3344,7 @@
   }
 
   :root .guided-onboarding .firstrun__quiet {
-    font-size: 10px;
+    font-size: 11px;
     text-align: left;
   }
 }
@@ -3369,13 +3380,13 @@
   height: 32px;
   min-height: 32px;
   padding: 0 10px;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 :root .guided-onboarding .onboard-folder-browser > p {
   margin: 8px 0 0;
   color: var(--ns-ink-muted);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
@@ -3490,7 +3501,7 @@
   border-radius: 0;
   background: var(--ns-surface-2);
   color: var(--ns-ink-muted);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.55;
 }
 
@@ -3513,7 +3524,7 @@
 :root .guided-onboarding .firstrun__offline summary::before {
   content: "▸";
   color: var(--ns-accent-text);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 :root .guided-onboarding .firstrun__offline[open] summary::before {
@@ -3523,7 +3534,7 @@
 :root .guided-onboarding .firstrun__offline p {
   margin: 8px 0 0;
   color: var(--ns-ink-muted);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.55;
 }
 
@@ -3542,7 +3553,7 @@
 :root .guided-onboarding .firstrun__offline li {
   margin: 0;
   color: var(--ns-ink-muted);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.55;
 }
 
@@ -3573,7 +3584,7 @@
   border-radius: 0;
   background: var(--ns-surface-2);
   color: var(--ns-ink-soft);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
@@ -3592,7 +3603,7 @@
   display: block;
   margin-top: 3px;
   color: var(--ns-ink-muted);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
@@ -3873,7 +3884,7 @@
   :root .settings-skills .settings-skills__actions .st-btn {
     gap: 4px;
     padding: 0 6px;
-    font-size: 10px;
+    font-size: 11px;
   }
 
   :root .settings-skills .settings-skills__actions > .st-btn--icon {
@@ -4006,7 +4017,7 @@
 
 :root .workbench__bar .workbench__link,
 :root .workbench__bar .workbench__run {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: .06em;
 }
 
@@ -4071,7 +4082,7 @@
   min-height: 32px;
   border-bottom: 1px solid var(--ns-line);
   background: var(--ns-surface-2);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: .12em;
 }
 
@@ -4086,7 +4097,7 @@
 :root .live__device {
   height: 22px;
   border-radius: 0;
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: .08em;
 }
 
