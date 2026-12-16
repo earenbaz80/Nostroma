@@ -49,7 +49,7 @@ test('item 8: "Nostroma" in Settings is the app\'s version; Nostroma Control\'s 
   assert.match(route, /appVersion:appVersionToShow\(setupState\(\)\.app\.version,native\.state\(\)\.version\)/);
   const updates = await readFile(new URL('../src/components/SettingsUpdates.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(updates, /native\?\.version \?\? appVersion/, 'the Nostroma row no longer prefers Control\'s version');
-  assert.match(updates, /AboutVersions/);
+  assert.match(updates, /appVersionLabel\(useStore\(s => s\.setup\?\.app\.version\), native\?\.version\)/, 'the Nostroma version row uses the app version');
 });
 
 test('Cargo.toml, tauri.conf.json and the desktop package agree on the app version the host reports', async () => {
