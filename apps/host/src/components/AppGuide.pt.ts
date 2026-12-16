@@ -94,7 +94,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Model picker': {
         name: 'Seletor de modelo',
-        text: 'Mostra quem vai responder: um modelo local (Local) ou um modelo de API. É o lugar principal onde o modelo ativo é nomeado; o indicador da barra lateral guarda só o estado do motor e a versão. Ao abrir, lista os modelos que podem responder agora e um caminho para Modelos para os demais. Trocar no meio do chat muda quem responde à próxima mensagem; as respostas anteriores ficam como estavam. Cada resposta do assistente mostra acima o modelo que a escreveu.',
+        text: 'Mostra quem vai responder: um modelo local (Local) ou um modelo de API. É o lugar principal onde o modelo ativo é nomeado; o indicador da barra lateral guarda só o estado do motor e a versão. Ao abrir, lista os modelos que podem responder agora, um caminho para Modelos para os demais e, enquanto um modelo local estiver carregado, Descarregar modelo para liberar a memória sem apagar o arquivo. Trocar no meio do chat muda quem responde à próxima mensagem; as respostas anteriores ficam como estavam. Cada resposta do assistente mostra acima o modelo que a escreveu.',
       },
       'Model summary': {
         name: 'Resumo do modelo',

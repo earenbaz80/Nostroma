@@ -81,6 +81,12 @@
       <path d="M9 8h6M9 16h6"/>
     </g>
   </symbol>
+  <symbol id="i-eject" viewBox="0 0 24 24" fill="none">
+    <g stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M5 15 12 7l7 8H5Z"/>
+      <path d="M5 19h14"/>
+    </g>
+  </symbol>
   <symbol id="i-ellipsis" viewBox="0 0 24 24" fill="none">
     <g stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
       <path d="M4.5 10.5h3v3h-3zM10.5 10.5h3v3h-3zM16.5 10.5h3v3h-3z"/>

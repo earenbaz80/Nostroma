@@ -89,7 +89,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Model picker': {
         name: "Sélecteur de modèle",
-        text: "Indique ce qui va répondre : un modèle local (Local) ou un modèle API. C’est l’endroit principal où le modèle actif est nommé ; la pastille de la barre latérale ne garde que l’état du moteur et la version. L’ouvrir liste les modèles disponibles maintenant et un accès à Modèles pour les autres. Changer en cours de conversation modifie qui répond au message suivant ; les réponses précédentes restent telles quelles. Chaque réponse de l’assistant affiche au-dessus le modèle qui l’a écrite.",
+        text: "Indique ce qui va répondre : un modèle local (Local) ou un modèle API. C’est l’endroit principal où le modèle actif est nommé ; la pastille de la barre latérale ne garde que l’état du moteur et la version. L’ouvrir liste les modèles disponibles maintenant, un accès à Modèles pour les autres et, tant qu’un modèle local est chargé, Décharger le modèle pour libérer sa mémoire sans supprimer le fichier. Changer en cours de conversation modifie qui répond au message suivant ; les réponses précédentes restent telles quelles. Chaque réponse de l’assistant affiche au-dessus le modèle qui l’a écrite.",
       },
       'Model summary': {
         name: "Résumé du modèle",
