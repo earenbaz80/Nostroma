@@ -117,7 +117,7 @@ and one rule that overrides enthusiasm:
 
 **Nostroma complies, and the audit keeps it that way.** The surfaces carrying a
 material are exactly six, all control-layer: `.main__head`, `.focusbar`,
-`.composer`, `.slashmenu`, `.scrim`, `.st-toast--toned`. No card, list, table or
+`.composer`, `.slashmenu`, `.scrim`, `.ns-toast--toned`. No card, list, table or
 media container has one. `npm run luminance` walks every route and fails if a
 material is ever found inside another material.
 

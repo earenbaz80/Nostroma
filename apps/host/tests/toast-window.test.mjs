@@ -57,7 +57,7 @@ const shown = (id) => store.useStore((s) => s.toasts.some((t) => t.id === id && 
 const drawn = (id) => {
   const tree = store.Toasts();
   const nodes = tree?.props?.children;
-  const notice = [].concat(nodes ?? []).find((node) => node && String(node.props?.className).includes('st-toast') && node.key === id);
+  const notice = [].concat(nodes ?? []).find((node) => node && String(node.props?.className).includes('ns-toast') && node.key === id);
   assert.ok(notice, `the window draws the notice ${id}`);
   return notice.props;
 };
@@ -128,13 +128,13 @@ test('the live region is in the page before a notice lands, and the undo is a bu
   const buttons = walk(region).filter((node) => node.type === 'button');
   assert.equal(buttons.length, 2, 'the notice offers its action and a way to close it');
   // The action is the plain button; the other one is the icon button that closes the notice.
-  const undoButton = buttons.find((node) => !String(node.props.className).includes('st-btn--icon'));
+  const undoButton = buttons.find((node) => !String(node.props.className).includes('ns-btn--icon'));
   assert.ok(undoButton, 'the undo is a button, so Tab reaches it');
   assert.equal(typeof undoButton.props.children, 'string');
   assert.ok(undoButton.props.children.trim(), 'with a name to read');
   undoButton.props.onClick();
   assert.equal(ran, 1, 'and it is wired to the undo');
-  assert.ok(buttons.some((node) => String(node.props.className).includes('st-btn--icon') && typeof node.props['aria-label'] === 'string' && node.props['aria-label'].trim()), 'the close button has a name');
+  assert.ok(buttons.some((node) => String(node.props.className).includes('ns-btn--icon') && typeof node.props['aria-label'] === 'string' && node.props['aria-label'].trim()), 'the close button has a name');
   const notice = [].concat(region.props.children).find((node) => node?.key === id);
   assert.equal(typeof notice.props.onFocusCapture, 'function', 'and the notice it sits in stops its clock on focus');
   assert.equal(typeof notice.props.onBlurCapture, 'function', 'and lets it run again on blur');

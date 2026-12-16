@@ -8,7 +8,7 @@
   min-height: 44px;
   padding-block: 8px;
 }
-.menu__item--hinted > .st-icon,
+.menu__item--hinted > .ns-icon,
 .menu__item--hinted > .slash-command-icon,
 .menu__item--hinted > kbd {
   margin-top: 2px;

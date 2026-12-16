@@ -329,7 +329,7 @@ test('the real chat header button carries the class Nono uses to find it', () =>
 
 test('the chat header has the switch that hides and shows Nono', () => {
   const html = toolbar();
-  assert.match(html, /<button[^>]*class="st-btn st-btn--icon nono-switch"/, 'the switch is beside the other chat controls');
+  assert.match(html, /<button[^>]*class="ns-btn ns-btn--icon nono-switch"/, 'the switch is beside the other chat controls');
   assert.match(html, /title="Hide Nono"/, 'it says what a press does while the face is up');
   assert.match(html, /aria-pressed="true"/, 'and says the face is up');
 });

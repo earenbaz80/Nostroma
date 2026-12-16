@@ -148,7 +148,7 @@ export async function openNonoCatalogue(browser, base, theme) {
   await page.goto(`${base}/#/chat?settings=1`, { waitUntil: 'domcontentloaded' });
   await page.reload({ waitUntil: 'domcontentloaded' });
   /* The opener is found by where it sits, not by its label, which is translated. */
-  const opener = page.locator('#settings-panel-Appearance details:has(.settings-subgroup) .field__control:not(.field__control--wide) button.st-btn');
+  const opener = page.locator('#settings-panel-Appearance details:has(.settings-subgroup) .field__control:not(.field__control--wide) button.ns-btn');
   await opener.first().waitFor({ timeout: 20000 });
   await opener.first().click();
   await page.waitForSelector('.nono-settings__expression .nono[data-check]', { timeout: 20000 });

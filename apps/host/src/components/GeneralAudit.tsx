@@ -187,7 +187,7 @@ export function GeneralAudit({ open, onClose, project }: { open: boolean; onClos
           </div> : null}
         {/* The message and Save follow the list: the order a person reads it in, and the button stays next to what it saves. */}
         {check.action === 'commit' && commitRow === check.id
-          ? <div className="audit-row__action"><input className="st-input" aria-label={tr('Commit message')} placeholder={tr('Commit message')} value={commitMessage} disabled={saving} maxLength={400} onChange={e => setCommitMessage(e.target.value)}/><Btn size="sm" variant="primary" disabled={saving || !commitMessage.trim() || !ticked.length} onClick={() => void saveCommit()}>{tr(saving ? 'Saving…' : 'Save')}</Btn><Btn size="sm" disabled={saving} onClick={() => { setCommitRow(null); setSaveError(null); setChanges(null); setTicked([]); }}>{tr('Cancel')}</Btn></div> : null}
+          ? <div className="audit-row__action"><input className="ns-input" aria-label={tr('Commit message')} placeholder={tr('Commit message')} value={commitMessage} disabled={saving} maxLength={400} onChange={e => setCommitMessage(e.target.value)}/><Btn size="sm" variant="primary" disabled={saving || !commitMessage.trim() || !ticked.length} onClick={() => void saveCommit()}>{tr(saving ? 'Saving…' : 'Save')}</Btn><Btn size="sm" disabled={saving} onClick={() => { setCommitRow(null); setSaveError(null); setChanges(null); setTicked([]); }}>{tr('Cancel')}</Btn></div> : null}
         {check.action === 'commit' && commitRow === check.id && saveError
           ? <p className="small inline-error" role="alert">{tr("Couldn't save a commit")}: {saveError}</p> : null}
       </div>

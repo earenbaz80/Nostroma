@@ -24,7 +24,7 @@ export function EngineInstall() {
     finally { setPending(false); }
   }
 
-  return <section className="st-card">
+  return <section className="ns-card">
     <div className="section-toolbar">
       <h2 className="h3">{tr('Engine files')}</h2>
       <Btn variant="primary" disabled={working} onClick={() => void start()}>{tr(working ? 'Installing the engine…' : 'Install engine')}</Btn>

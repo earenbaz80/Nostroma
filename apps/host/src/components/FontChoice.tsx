@@ -17,7 +17,7 @@ export function FontChoice() {
     else {
         setManual(false);
         setFontFamily(name);
-    } }}/>{tr(loading ? <small className="muted">{tr("Loading installed fonts\u2026")}</small> : null)}{!loading && !fonts.length ? <small className="muted">{tr("Your browser cannot list installed fonts. Enter the name of a font installed on your computer.")}</small> : null}{tr(manual ? <div className="font-choice-manual"><input className="st-input" aria-label={tr("Font family name")} placeholder={tr("Enter a font family name")} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && draft.trim()) {
+    } }}/>{tr(loading ? <small className="muted">{tr("Loading installed fonts\u2026")}</small> : null)}{!loading && !fonts.length ? <small className="muted">{tr("Your browser cannot list installed fonts. Enter the name of a font installed on your computer.")}</small> : null}{tr(manual ? <div className="font-choice-manual"><input className="ns-input" aria-label={tr("Font family name")} placeholder={tr("Enter a font family name")} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && draft.trim()) {
         setFontFamily(draft);
         setManual(false);
     } }}/><Btn size="sm" disabled={!draft.trim()} onClick={() => { setFontFamily(draft); setManual(false); }}>{tr("Apply font")}</Btn></div> : null)}</div>;

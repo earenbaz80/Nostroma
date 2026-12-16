@@ -129,13 +129,13 @@ function rememberFold(id: string, folded: boolean) {
  *  as they were. It opens again the way it was left last time. The summary is
  *  read on the closed header, so the segment need not be opened to know its state. */
 function Collapse({ id, title, summary, children }: { id: string; title: string; summary?: string; children: ReactNode }) {
-  return <details className="st-collapse" open={!isFolded(id)} onToggle={e => rememberFold(id, !e.currentTarget.open)}>
+  return <details className="ns-collapse" open={!isFolded(id)} onToggle={e => rememberFold(id, !e.currentTarget.open)}>
     <summary>
       <span style={{ fontSize: 'var(--ns-fs-lg)', color: 'var(--ns-ink)' }}>{tr(title)}</span>
-      {summary ? <span className="st-collapse__summary">{summary}</span> : null}
-      <Icon name="chevron" size={14} className="st-chev" />
+      {summary ? <span className="ns-collapse__summary">{summary}</span> : null}
+      <Icon name="chevron" size={14} className="ns-chev" />
     </summary>
-    <div className="st-collapse__body">{children}</div>
+    <div className="ns-collapse__body">{children}</div>
   </details>;
 }
 
@@ -348,7 +348,7 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
         <h2 className="h4" style={{ marginBottom: 0 }}>{tr('First run')}</h2>
         <Btn size="sm" variant="primary" disabled={firstRunBusy || !!firstRunPending || !!preview} onClick={() => void tryAgent()}>{tr(firstRunBusy ? 'Running…' : firstRunPending ? 'Waiting for you' : 'Try the agent')}</Btn>
       </div>
-      <div className="st-card">
+      <div className="ns-card">
         <p className="small muted">{tr('Creates a small example folder, asks the assistant for one change, and shows the file before and after. It uses a local model only, never an API model. Nothing is changed until you approve the change.')}</p>
         {firstRunError ? <ErrorNotice message={tr(firstRunError)} /> : null}
         {firstRunPending ? <div className="stack">
@@ -376,10 +376,10 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
           ? <Btn size="sm" disabled={busy || !!preview} onClick={stopSensitive}>{tr('Turn off sensitive tools')}</Btn>
           : <span className="small muted">{tr('Sensitive tools are off')}</span>}
       </div>
-      <div className="st-card">
+      <div className="ns-card">
         {active.length
           ? <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              {active.map(item => <span key={item.id} className="st-badge" title={item.about}>{item.label}</span>)}
+              {active.map(item => <span key={item.id} className="ns-badge" title={item.about}>{item.label}</span>)}
             </div>
           : <p className="small muted">{tr('No tools are on: the assistant can answer, but it cannot run commands, read files or search the web.')}</p>}
         {sensitive.length ? <p className="small muted" style={{ marginTop: 10 }}>{tr('The button turns off commands, file changes, background jobs, web pages, web search, the browser and your own command or tool servers. Nothing is deleted, and you can turn each one back on below.')}</p> : null}
@@ -402,7 +402,7 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
                   {g.asks ? <p className="xs muted">{tr("In Manual mode it asks before it changes anything.")}</p> : null}
                 </div>
               </Help>
-              <button className="st-toggle" role="switch" aria-checked={g.enabled} aria-label={tr(g.name)} disabled={busy} onClick={() => toggle(g.id, !g.enabled)} />
+              <button className="ns-toggle" role="switch" aria-checked={g.enabled} aria-label={tr(g.name)} disabled={busy} onClick={() => toggle(g.id, !g.enabled)} />
             </div>
           </Field>
           {g.asks ? <div className="input-field settings-tools__scope"><span>{tr('Available in')}</span><Select ariaLabel={tr('Available in')} value={g.onlyIn ?? 'all'} options={[{ value: 'all', label: tr('All workspaces') }, ...workspaces.map(w => ({ value: w.id, label: w.name }))]} disabled={busy} onChange={value => void save({ onlyIn: { [g.id]: value === 'all' ? null : value } })} /></div> : null}
@@ -414,7 +414,7 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
     <section className="settings-section">
       <Collapse id="project-instructions" title="Project instructions" summary={tr(state.projectInstructions ? 'On' : 'Off')}>
         <Field label={tr('Read the project’s own instructions')} hint={tr('The assistant reads AGENTS.md and CLAUDE.md from the project folder, up to 64 KB. It reads them only in that folder, never in a chat outside a project.')}>
-          <button className="st-toggle" role="switch" aria-checked={state.projectInstructions} aria-label={tr('Read the project’s own instructions')} disabled={busy} onClick={() => void save({ projectInstructions: !state.projectInstructions })} />
+          <button className="ns-toggle" role="switch" aria-checked={state.projectInstructions} aria-label={tr('Read the project’s own instructions')} disabled={busy} onClick={() => void save({ projectInstructions: !state.projectInstructions })} />
         </Field>
         {instructions ? <p className="small muted" data-project-instructions>
           {instructions.folder
@@ -429,7 +429,7 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
     <section className="settings-section">
       <Collapse id="project-checks" title="Project checks" summary={tr(state.checksAfterEdit ? 'On' : 'Off')}>
         <Field label={tr('Run the project’s checks after an edit')} hint={tr('After the assistant changes a file, run the checks your project already defines. Off unless you turn it on.')}>
-          <button className="st-toggle" role="switch" aria-checked={state.checksAfterEdit} aria-label={tr('Run the project’s checks after an edit')} disabled={busy} onClick={() => void save({ checksAfterEdit: !state.checksAfterEdit })} />
+          <button className="ns-toggle" role="switch" aria-checked={state.checksAfterEdit} aria-label={tr('Run the project’s checks after an edit')} disabled={busy} onClick={() => void save({ checksAfterEdit: !state.checksAfterEdit })} />
         </Field>
       </Collapse>
     </section>
@@ -437,7 +437,7 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
     <section className="settings-section">
       <Collapse id="turn-review" title="Review after each turn" summary={tr(state.reviewTurn ? 'On' : 'Off')}>
         <Field label={tr('Review after each turn')} hint={tr('At the end of an answer, the assistant checks whether something is worth keeping. It can suggest a memory or a skill; nothing is saved until you press Save.')}>
-          <button className="st-toggle" role="switch" aria-checked={state.reviewTurn} aria-label={tr('Review after each turn')} disabled={busy} onClick={() => void save({ reviewTurn: !state.reviewTurn })} />
+          <button className="ns-toggle" role="switch" aria-checked={state.reviewTurn} aria-label={tr('Review after each turn')} disabled={busy} onClick={() => void save({ reviewTurn: !state.reviewTurn })} />
         </Field>
       </Collapse>
     </section>
@@ -449,14 +449,14 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
         </Field>
         {keyed ? <Field label={tr('Your key')} hint={tr(state.search.keySet ? 'A key is saved on this computer. Enter a new one to replace it.' : 'Saved on this computer only. Nostroma never shows it again.')}>
           <div className="row">
-            <input className="st-input" style={{ width: 190 }} type="password" aria-label={tr('Your key')} autoComplete="new-password" spellCheck={false} placeholder={tr(state.search.keySet ? 'Leave blank to keep the saved key' : 'Paste your key')} value={key} onChange={e => setKey(e.target.value)} />
+            <input className="ns-input" style={{ width: 190 }} type="password" aria-label={tr('Your key')} autoComplete="new-password" spellCheck={false} placeholder={tr(state.search.keySet ? 'Leave blank to keep the saved key' : 'Paste your key')} value={key} onChange={e => setKey(e.target.value)} />
             <Btn size="sm" disabled={busy || !key.trim()} onClick={() => { void save({ search: { provider: state.search.provider, key: key.trim() } }); setKey(''); pushToast('success', tr('Key saved')); }}>{tr('Save key')}</Btn>
             <Btn size="sm" disabled={busy || (probe?.at === 'search' && probe.state === 'running') || (!key.trim() && !state.search.keySet)} onClick={() => void test({ at: 'search', kind: 'search', provider: state.search.provider, ...(key.trim() ? { key: key.trim() } : {}) })}>{tr('Check')}</Btn>
           </div>
         </Field> : null}
         {probeLine('search')}
         <Field label={tr('Let the assistant search the web without asking')} hint={tr('In Manual mode the assistant asks once per chat before it searches the web or opens a web page. Turn this on to skip that question.')}>
-          <button className="st-toggle" role="switch" aria-checked={state.webWithoutAsking} aria-label={tr('Let the assistant search the web without asking')} disabled={busy} onClick={() => void save({ webWithoutAsking: !state.webWithoutAsking })} />
+          <button className="ns-toggle" role="switch" aria-checked={state.webWithoutAsking} aria-label={tr('Let the assistant search the web without asking')} disabled={busy} onClick={() => void save({ webWithoutAsking: !state.webWithoutAsking })} />
         </Field>
       </Collapse>
     </section>
@@ -464,7 +464,7 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
     <section className="settings-section">
       <Collapse id="browser" title="Web browser" summary={state.browser.found ? tr(state.browser.enabled ? 'On' : 'Off') : tr('Not found')}>
         <Field label={tr('Use a web browser')} hint={state.browser.found ? tr('The assistant can open pages, click and type in {0}. In Manual mode every action asks first.', [state.browser.name ?? tr('your browser')]) : tr(state.browser.missing === 'component' ? 'The browser tool is not part of this installation.' : 'Chrome or Edge was not found on this computer. Install one, then come back and turn this on.')}>
-          <button className="st-toggle" role="switch" aria-checked={state.browser.enabled && state.browser.found} aria-label={tr('Use a web browser')} disabled={busy || !state.browser.found} onClick={() => void save({ browser: { enabled: !state.browser.enabled } })} />
+          <button className="ns-toggle" role="switch" aria-checked={state.browser.enabled && state.browser.found} aria-label={tr('Use a web browser')} disabled={busy || !state.browser.found} onClick={() => void save({ browser: { enabled: !state.browser.enabled } })} />
         </Field>
         <div className="input-field" style={{ marginTop: 8 }}><span>{tr('Available in')}</span><Select ariaLabel={tr('Available in')} value={state.browser.onlyIn ?? 'all'} options={[{ value: 'all', label: tr('All workspaces') }, ...workspaces.map(w => ({ value: w.id, label: w.name }))]} disabled={busy} onChange={value => void save({ onlyIn: { browser: value === 'all' ? null : value } })} /></div>
       </Collapse>
@@ -476,7 +476,7 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
       <div style={{ marginTop: 16 }}>
         <h3 className="h4" style={{ marginBottom: 6 }}>{tr('Recommended MCP servers')}</h3>
         <p className="small muted" style={{ marginBottom: 10 }}>{tr('A short list we checked. Nothing starts until you turn it on.')}</p>
-        <div className="st-card st-card--flush">
+        <div className="ns-card ns-card--flush">
           {DISCOVER_SERVERS.map(entry => {
             const added = state.custom.some(t => t.name.toLowerCase() === entry.name.toLowerCase());
             return <Field key={entry.id} label={entry.name} hint={<>{tr(entry.description)}<br/><code className="xs">{entry.command} {entry.args.join(' ')}</code> <span className="muted">· {tr('Requires {0}', [tr(entry.requires)])}</span>{entry.note ? <><br/><span className="xs muted">{tr(entry.note)}</span></> : null}</>}>
@@ -502,11 +502,11 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
         <h3 className="h4" style={{ marginBottom: 6 }}><a href="https://mcpservers.org/" target="_blank" rel="noreferrer noopener">mcpservers.org</a></h3>
         <p className="small muted" style={{ marginBottom: 10 }}>{tr("Add this server first, then turn it on and enable Tools in a chat. It stays off until you do.")}</p>
         <div className="row" style={{ gap: 8 }}>
-          <input className="st-input" type="url" aria-label={tr("Server URL")} placeholder="https://mcpservers.org/servers/playwright-mcp-server" value={directoryUrl} spellCheck={false} onChange={e => setDirectoryUrl(e.target.value)}/>
+          <input className="ns-input" type="url" aria-label={tr("Server URL")} placeholder="https://mcpservers.org/servers/playwright-mcp-server" value={directoryUrl} spellCheck={false} onChange={e => setDirectoryUrl(e.target.value)}/>
           <Btn size="sm" disabled={busy || directoryBusy || !!preview || !directoryUrl.trim()} onClick={() => void addFromSite()}>{tr('Add')}</Btn>
         </div>
       </div>
-      {state.custom.length ? <div className="st-card st-card--flush">
+      {state.custom.length ? <div className="ns-card ns-card--flush">
         {state.custom.map(t => <Fragment key={t.id}>
           <Field label={tr(t.name)} hint={<>{tr(t.about)} <span className="muted">· {tr(KIND_NAMES[t.kind])}</span>{t.onlyIn ? <><br/><span className="xs muted">{tr('Only in {0}', [workspaceName(t.onlyIn)])}</span></> : null}</>}>
           <div className="row">
@@ -523,7 +523,7 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
             </Help>            <Btn size="sm" disabled={busy} onClick={() => { setFormError(''); setProbe(null); setDraft({ id: t.id, name: t.name, about: t.about, kind: t.kind, instructions: t.instructions ?? '', command: t.command ?? '', address: t.address ?? '', args: (t.args ?? []).join('\n'), onlyIn: t.onlyIn ?? null }); }}>{tr('Edit')}</Btn>
             {t.kind === 'server' ? <Btn size="sm" disabled={busy || (probe?.at === `tool:${t.id}` && probe.state === 'running') || !t.address} onClick={() => void test({ at: `tool:${t.id}`, kind: 'server', address: t.address ?? '', args: t.args ?? [] })}>{tr('Check')}</Btn> : null}
             <Btn size="sm" disabled={busy} onClick={() => setRemove(t)}>{tr('Remove')}</Btn>
-            <button className="st-toggle" role="switch" aria-checked={t.enabled} aria-label={tr(t.name)} disabled={busy} onClick={() => void save({ custom: { [t.id]: !t.enabled } })} />
+            <button className="ns-toggle" role="switch" aria-checked={t.enabled} aria-label={tr(t.name)} disabled={busy} onClick={() => void save({ custom: { [t.id]: !t.enabled } })} />
           </div>
           </Field>
           {probeLine(`tool:${t.id}`)}
@@ -535,18 +535,18 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
 
     <Dialog open={draft !== null} title={tr(draft?.id ? 'Edit tool' : 'Add a tool')} compact onClose={() => setDraft(null)} actions={<><Btn onClick={() => setDraft(null)}>{tr('Cancel')}</Btn><Btn variant="primary" disabled={busy} onClick={() => void submit()}>{tr('Save tool')}</Btn></>}>
       {draft ? <div className="stack">
-        <label className="input-field" data-tool-field="name"><span>{tr('Name')}</span><input className="st-input" aria-label={tr('Name')} value={draft.name} placeholder={tr('For example: Release notes')} spellCheck={false} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
-        <label className="input-field" data-tool-field="about"><span>{tr('What it does')}</span><input className="st-input" aria-label={tr('What it does')} value={draft.about} placeholder={tr('One sentence. The assistant reads it to decide when to use the tool.')} onChange={e => setDraft({ ...draft, about: e.target.value })} /></label>
+        <label className="input-field" data-tool-field="name"><span>{tr('Name')}</span><input className="ns-input" aria-label={tr('Name')} value={draft.name} placeholder={tr('For example: Release notes')} spellCheck={false} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
+        <label className="input-field" data-tool-field="about"><span>{tr('What it does')}</span><input className="ns-input" aria-label={tr('What it does')} value={draft.about} placeholder={tr('One sentence. The assistant reads it to decide when to use the tool.')} onChange={e => setDraft({ ...draft, about: e.target.value })} /></label>
         <div className="input-field" data-tool-field="kind"><span>{tr('How it works')}</span><Select ariaLabel={tr('How it works')} value={draft.kind} options={KIND_CHOICES} onChange={value => setDraft({ ...draft, kind: value as Draft['kind'] })} /></div>
         {draft.kind !== 'instructions' ? <div className="input-field" data-tool-field="scope"><span>{tr('Available in')}</span><Select ariaLabel={tr('Available in')} value={draft.onlyIn ?? 'all'} options={[{ value: 'all', label: tr('All workspaces') }, ...workspaces.map(w => ({ value: w.id, label: w.name }))]} onChange={value => setDraft({ ...draft, onlyIn: value === 'all' ? null : value })} /></div> : null}
-        {draft.kind === 'instructions' ? <label className="input-field" data-tool-field="instructions"><span>{tr('Instructions')}</span><textarea className="st-input" rows={6} aria-label={tr('Instructions')} value={draft.instructions} placeholder={tr('Write what the assistant should do when it uses this tool.')} onChange={e => setDraft({ ...draft, instructions: e.target.value })} /></label> : null}
+        {draft.kind === 'instructions' ? <label className="input-field" data-tool-field="instructions"><span>{tr('Instructions')}</span><textarea className="ns-input" rows={6} aria-label={tr('Instructions')} value={draft.instructions} placeholder={tr('Write what the assistant should do when it uses this tool.')} onChange={e => setDraft({ ...draft, instructions: e.target.value })} /></label> : null}
         {draft.kind === 'command' ? <>
-          <label className="input-field" data-tool-field="command"><span>{tr('Command to run')}</span><input className="st-input" aria-label={tr('Command to run')} value={draft.command} placeholder={tr('For example: curl -I https://example.com')} spellCheck={false} onChange={e => setDraft({ ...draft, command: e.target.value })} /></label>
+          <label className="input-field" data-tool-field="command"><span>{tr('Command to run')}</span><input className="ns-input" aria-label={tr('Command to run')} value={draft.command} placeholder={tr('For example: curl -I https://example.com')} spellCheck={false} onChange={e => setDraft({ ...draft, command: e.target.value })} /></label>
           <p className="small muted">{tr('The assistant can pass text to the command. The command reads it from the NOSTROMA_INPUT setting. Its printed output goes back to the assistant.')}</p>
         </> : null}
         {draft.kind === 'server' ? <>
-          <label className="input-field" data-tool-field="address"><span>{tr('Web address or program')}</span><input className="st-input" aria-label={tr('Web address or program')} value={draft.address} placeholder={tr('https://… or the program that starts the server')} spellCheck={false} onChange={e => setDraft({ ...draft, address: e.target.value })} /></label>
-          <label className="input-field" data-tool-field="args"><span>{tr('Extra settings for the program ')}<span className="muted">{tr('(optional, one per line)')}</span></span><textarea className="st-input" rows={3} aria-label={tr('Extra settings for the program')} value={draft.args} spellCheck={false} onChange={e => setDraft({ ...draft, args: e.target.value })} /></label>
+          <label className="input-field" data-tool-field="address"><span>{tr('Web address or program')}</span><input className="ns-input" aria-label={tr('Web address or program')} value={draft.address} placeholder={tr('https://… or the program that starts the server')} spellCheck={false} onChange={e => setDraft({ ...draft, address: e.target.value })} /></label>
+          <label className="input-field" data-tool-field="args"><span>{tr('Extra settings for the program ')}<span className="muted">{tr('(optional, one per line)')}</span></span><textarea className="ns-input" rows={3} aria-label={tr('Extra settings for the program')} value={draft.args} spellCheck={false} onChange={e => setDraft({ ...draft, args: e.target.value })} /></label>
           <div className="row"><Btn size="sm" disabled={busy || (probe?.at === 'draft' && probe.state === 'running') || !draft.address.trim()} onClick={() => void test({ at: 'draft', kind: 'server', address: draft.address.trim(), args: draft.args.split('\n').map(a => a.trim()).filter(Boolean) })}>{tr('Check')}</Btn></div>
           {probeLine('draft')}
         </> : null}

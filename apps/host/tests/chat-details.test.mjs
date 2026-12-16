@@ -35,7 +35,7 @@ test('the code block has an icon preview button left of Copy, with an open state
   assert.ok(md.indexOf('<CodePreviewBtn') < md.indexOf('<CopyBtn'), 'preview first, copy after it');
   assert.match(btn, /aria-pressed=\{open\}/);
   assert.match(btn, /tr\(open \? 'Close preview' : 'Open preview'\)/);
-  assert.match(liquid, /\.st-code \.st-btn--icon\[data-open\]/);
+  assert.match(liquid, /\.ns-code \.ns-btn--icon\[data-open\]/);
 });
 
 test('reasoning opens by growing and fading, the line above never moves, and it has hover and press feedback', () => {
@@ -47,8 +47,8 @@ test('reasoning opens by growing and fading, the line above never moves, and it 
 });
 
 test('code blocks have room after them and are lighter than the text; the 12px floor of pass 37 is untouched', async () => {
-  assert.match(liquid, /\.st-bubble \.st-code \{\s*margin: 16px 0 20px;/);
-  assert.match(liquid, /\.st-code__head \{\s*min-height: 34px;/);
+  assert.match(liquid, /\.ns-bubble \.ns-code \{\s*margin: 16px 0 20px;/);
+  assert.match(liquid, /\.ns-code__head \{\s*min-height: 34px;/);
   const app = await read('src/styles/app.css');
   assert.match(app, /--ns-fs-read-sm: max\(12px, calc\(var\(--ns-content-fs, 12px\) \* \.8125\)\);/);
 });

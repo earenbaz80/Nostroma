@@ -339,7 +339,7 @@ body::after {
 }
 /* The lift fades like the rest of the motion, and no list is copied to get it:
    `--ns-key-lift` is a whole transition list, appended to the declaration that
-   already owns one (the app's `.st-btn` in liquid.css, the chips, the sidebar
+   already owns one (the app's `.ns-btn` in liquid.css, the chips, the sidebar
    keys) and given to every button that declares none. A class with its own
    transition still beats the element selector below, so it keeps fading its
    colours on its own list and adds this token where that list lives. 160ms, and
@@ -395,11 +395,11 @@ a.navsession:active {
 }
 /* These two sidebar actions are centred with `translate: 0 -50%`; their lift
    has to keep that offset or it would jump to the top of the row. */
-.ws__row > .st-btn--icon:not(:disabled):hover,
+.ws__row > .ns-btn--icon:not(:disabled):hover,
 .ws__session .session-overflow:not(:disabled):hover {
   translate: 0 calc(-50% - 2px);
 }
-.ws__row > .st-btn--icon:not(:disabled):active,
+.ws__row > .ns-btn--icon:not(:disabled):active,
 .ws__session .session-overflow:not(:disabled):active {
   translate: 0 calc(-50% + 1px);
 }
@@ -674,7 +674,7 @@ a.navsession:active {
    would anchor to them. Measured when this was added: .usage-home holds 264
    nodes and the icon one <use>, none of them positioned, and dropping the filter
    moves nothing. Keep portals out of them. */
-[data-skin='eink'] .ws__row.has-color .st-icon { filter: grayscale(1); }
+[data-skin='eink'] .ws__row.has-color .ns-icon { filter: grayscale(1); }
 [data-skin='eink'] .usage-home { filter: grayscale(1); }
 
 /* The eight folder colours the sidebar offers are picked in the menu; on paper
@@ -715,7 +715,7 @@ a.navsession:active {
 
 /* Code keeps the skin's palette instead of the amber theme's syntax colours. */
 [data-skin='matrix'] .syntax-code,
-[data-skin='matrix'] .st-code .syntax-code {
+[data-skin='matrix'] .ns-code .syntax-code {
   --syntax-comment: #3f7f46;
   --syntax-keyword: #7dff6a;
   --syntax-string: #b9ffb0;
@@ -725,7 +725,7 @@ a.navsession:active {
   --syntax-punctuation: #8be083;
 }
 [data-skin='solarized'] .syntax-code,
-[data-skin='solarized'] .st-code .syntax-code {
+[data-skin='solarized'] .ns-code .syntax-code {
   --syntax-comment: #586e75;
   --syntax-keyword: #859900;
   --syntax-string: #2aa198;
@@ -735,7 +735,7 @@ a.navsession:active {
   --syntax-punctuation: #93a1a1;
 }
 [data-skin='commander'] .syntax-code,
-[data-skin='commander'] .st-code .syntax-code {
+[data-skin='commander'] .ns-code .syntax-code {
   --syntax-comment: #55aaaa;
   --syntax-keyword: #ffff55;
   --syntax-string: #55ff55;
@@ -745,7 +745,7 @@ a.navsession:active {
   --syntax-punctuation: #f2f2f2;
 }
 [data-skin='eink'] .syntax-code,
-[data-skin='eink'] .st-code .syntax-code {
+[data-skin='eink'] .ns-code .syntax-code {
   --syntax-comment: #6e6e6e;
   --syntax-keyword: #000000;
   --syntax-string: #333333;

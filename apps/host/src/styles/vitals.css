@@ -34,11 +34,11 @@
   background: var(--ns-surface-2);
   color: var(--ns-ink);
 }
-.vitals__fold .st-icon {
+.vitals__fold .ns-icon {
   transform: rotate(180deg);
   transition: transform var(--ns-t-micro) var(--ns-ease);
 }
-.vitals[data-folded='true'] .vitals__fold .st-icon { transform: none; }
+.vitals[data-folded='true'] .vitals__fold .ns-icon { transform: none; }
 
 .vitals__reading {
   display: inline-flex;

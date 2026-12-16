@@ -7,15 +7,15 @@
 .appguide__search { width: 100%; }
 .appguide__indexrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 12px; }
 .appguide__index { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
-.appguide__index .st-btn { color: var(--ns-ink-muted); }
+.appguide__index .ns-btn { color: var(--ns-ink-muted); }
 .appguide__toggle-all { flex: none; white-space: nowrap; color: var(--ns-ink-muted); }
 .appguide__body { display: flex; flex-direction: column; gap: 24px; min-height: 0; overflow-y: auto; padding-right: 6px; }
 .appguide__section { display: flex; flex-direction: column; scroll-margin-top: 8px; }
 .appguide__fold { border: 0; border-radius: 0; background: transparent; }
 .appguide__fold > summary.appguide__summary { padding: 0; gap: 8px; align-items: flex-start; font-size: inherit; font-weight: 400; color: inherit; }
 .appguide__fold > summary.appguide__summary .h3 { margin: 0; }
-.appguide__fold > summary.appguide__summary .st-chev { margin-top: 7px; }
-.appguide__fold .st-collapse__body { padding: 8px 0 0; font-size: inherit; line-height: inherit; color: inherit; }
+.appguide__fold > summary.appguide__summary .ns-chev { margin-top: 7px; }
+.appguide__fold .ns-collapse__body { padding: 8px 0 0; font-size: inherit; line-height: inherit; color: inherit; }
 .appguide__fold .appguide__intro { margin: 0 0 8px; }
 .appguide__items { display: flex; flex-direction: column; }
 .appguide__item { display: grid; grid-template-columns: minmax(140px, 210px) minmax(0, 1fr); gap: 4px 18px; padding: 11px 16px; border-top: 1px solid var(--ns-line); font-size: var(--ns-fs-sm); line-height: 1.6; }

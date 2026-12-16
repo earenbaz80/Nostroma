@@ -43,7 +43,7 @@ export function ReviewProposalCard({ sessionId, messageId, tool }: {
       setBusy(false);
     }
   }
-  return <section className="st-card review-proposal" aria-label={tr(title)}>
+  return <section className="ns-card review-proposal" aria-label={tr(title)}>
     <div className="review-proposal__head"><Icon name={memory ? 'memory' : 'skills'} size={18}/><strong>{tr(title)}</strong></div>
     {memory
       ? <p>{proposal.text}</p>

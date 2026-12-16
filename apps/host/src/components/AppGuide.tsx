@@ -227,27 +227,27 @@ export function AppGuideContent({ embedded = false }: { embedded?: boolean } = {
   return <div className="appguide">
       <div className="appguide__head">
         {embedded ? null : <p className="small muted appguide__intro">{tr("What every screen, button and option does, and how to use it. The names here are the words the buttons carry.")}</p>}
-        <input className="st-input appguide__search" type="search" aria-label={tr("Search the guide")} placeholder={tr("Search the guide…")} value={query} onChange={e => setQuery(e.target.value)}/>
+        <input className="ns-input appguide__search" type="search" aria-label={tr("Search the guide")} placeholder={tr("Search the guide…")} value={query} onChange={e => setQuery(e.target.value)}/>
         {q
           ? <p className="xs muted" role="status">{tr(count === 1 ? '{0} entry matches.' : '{0} entries match.', [count])}</p>
             : <div className="appguide__indexrow">
                 <nav className="appguide__index" aria-label={tr("Guide sections")}>{GUIDE.map(section =>
-                  <button key={section.id} type="button" className="st-btn st-btn--ghost st-btn--sm" onClick={() => goTo(section.id)}>{guideText(section.title, guide?.[section.id]?.title)}</button>)}</nav>
-                <button type="button" className="st-btn st-btn--ghost st-btn--sm appguide__toggle-all" onClick={() => foldAll(!allFolded)}>{tr(allFolded ? "Expand all" : "Collapse all")}</button>
+                  <button key={section.id} type="button" className="ns-btn ns-btn--ghost ns-btn--sm" onClick={() => goTo(section.id)}>{guideText(section.title, guide?.[section.id]?.title)}</button>)}</nav>
+                <button type="button" className="ns-btn ns-btn--ghost ns-btn--sm appguide__toggle-all" onClick={() => foldAll(!allFolded)}>{tr(allFolded ? "Expand all" : "Collapse all")}</button>
               </div>}
       </div>
       <div className="appguide__body">
         {sections.map(section => <section className="appguide__section" id={`guide-${section.id}`} key={section.id}>
           {/* A search shows every match at once; otherwise each section folds on its own. */}
-          <details className="st-collapse appguide__fold" open={q ? true : !folded[section.id]}
+          <details className="ns-collapse appguide__fold" open={q ? true : !folded[section.id]}
             onToggle={event => { if (!q) fold(section.id, !event.currentTarget.open); }}>
             <summary className="appguide__summary" onClick={event => { if (q) event.preventDefault(); }}>
               <span className="h3">{guideText(section.title, guide?.[section.id]?.title)}</span>
-              <Icon name="chevron" size={14} className="st-chev" />
+              <Icon name="chevron" size={14} className="ns-chev" />
             </summary>
-            <div className="st-collapse__body">
+            <div className="ns-collapse__body">
               {section.intro ? <p className="small muted appguide__intro">{guideText(section.intro, guide?.[section.id]?.intro)}</p> : null}
-              <div className="st-card st-card--flush appguide__items">
+              <div className="ns-card ns-card--flush appguide__items">
                 {section.items.map(item => {
                   const translated = guide?.[section.id]?.items[item.name];
                   return <div className="appguide__item" key={item.name}>

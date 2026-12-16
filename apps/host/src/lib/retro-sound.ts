@@ -33,7 +33,7 @@ const SOUNDS = {
 } satisfies Record<string, Note[]>;
 
 export type RetroSound = keyof typeof SOUNDS;
-const HIT = 'button, a[href], summary, [role="button"], [role="menuitem"], [role="tab"], [role="switch"], input[type="checkbox"], input[type="radio"], .st-toggle';
+const HIT = 'button, a[href], summary, [role="button"], [role="menuitem"], [role="tab"], [role="switch"], input[type="checkbox"], input[type="radio"], .ns-toggle';
 /** Keys that can be an action without a modifier. Enter and Space are omitted:
  *  they click a control or send a message, and that path already has its sound. */
 const KEY_ACTIONS = new Set(['Escape', '?', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Delete']);
@@ -108,7 +108,7 @@ export function soundForControl(element: Element): RetroSound | null {
     const details = control.parentElement;
     return details?.tagName === 'DETAILS' && details.hasAttribute('open') ? 'close' : 'open';
   }
-  if (control.matches('[role="switch"], input[type="checkbox"], input[type="radio"], .st-toggle')) return 'toggle';
+  if (control.matches('[role="switch"], input[type="checkbox"], input[type="radio"], .ns-toggle')) return 'toggle';
   return 'tap';
 }
 

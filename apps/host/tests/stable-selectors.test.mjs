@@ -25,8 +25,8 @@ test('the rewind button uses its class, not a translated aria-label', async () =
   const chat = await read('screens/Chat.tsx');
   const ui = await read('components/ui.tsx');
   const css = await read('styles/annotation-fixes.css');
-  assert.match(chat, /<IconBtn name="refresh" title=\{tr\("Rewind to here"\)\} className="st-msg__rewind"/);
-  assert.match(ui, /className=\{cx\('st-btn st-btn--icon', active && 'is-on', className\)\}/);
-  assert.match(css, /\.st-msg--user \.st-msg__rewind \.st-icon/);
+  assert.match(chat, /<IconBtn name="refresh" title=\{tr\("Rewind to here"\)\} className="ns-msg__rewind"/);
+  assert.match(ui, /className=\{cx\('ns-btn ns-btn--icon', active && 'is-on', className\)\}/);
+  assert.match(css, /\.ns-msg--user \.ns-msg__rewind \.ns-icon/);
   assert.doesNotMatch(css, /\[aria-label='Rewind to here'\]/);
 });

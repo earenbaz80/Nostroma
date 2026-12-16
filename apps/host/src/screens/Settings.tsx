@@ -70,14 +70,14 @@ function rememberAppearanceFold(id: string, folded: boolean) {
 }
 /** An Appearance section folds under its own title; its reset stays on the header. */
 function AppearanceFold({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) {
-    return <details className="st-collapse st-card st-card--flush settings-appearance__fold" open={!isAppearanceFolded(id)} onToggle={e => rememberAppearanceFold(id, !e.currentTarget.open)}>
+    return <details className="ns-collapse ns-card ns-card--flush settings-appearance__fold" open={!isAppearanceFolded(id)} onToggle={e => rememberAppearanceFold(id, !e.currentTarget.open)}>
         <summary aria-label={tr(title)}>
             <span className="settings-appearance__fold-title" role="heading" aria-level={2}>{tr(title)}</span>
             <span className="spacer"/>
             {action ? <span className="settings-appearance__fold-action" onClick={event => { event.preventDefault(); event.stopPropagation(); }}>{action}</span> : null}
-            <Icon name="chevron" size={14} className="st-chev"/>
+            <Icon name="chevron" size={14} className="ns-chev"/>
         </summary>
-        <div className="st-collapse__body">{children}</div>
+        <div className="ns-collapse__body">{children}</div>
     </details>;
 }
 
@@ -125,13 +125,13 @@ export function SettingsScreen() {
         { section: 'General', label: 'Keyboard shortcuts', hint: 'Set the key combinations that feel natural to you.', aliases: 'command keys hotkeys', control: <Btn size="sm" onClick={() => setShortcuts(true)}>{tr("Edit shortcuts")}</Btn> },
         { section: 'Reading & focus', label: 'Appearance', hint: 'System follows your computer by default.', aliases: 'theme light dark system automatic amber matrix solarized norton commander ms-dos dos eink ink paper kindle mono grayscale black white', control: <Select value={prefs.theme} ariaLabel={tr("Appearance")} options={THEME_OPTIONS} onChange={setTheme}/> },
         { section: 'Reading & focus', label: 'Background', hint: 'The app’s own background, a picture from the wallpapers folder, or one you choose.', aliases: 'wallpaper fondo image picture background', wide: true, control: <WallpaperSetting/> },
-        { section: 'Reading & focus', label: 'Reading size', hint: 'Conversation text size. Interface controls stay separate.', aliases: 'font text zoom', control: <label className="row"><input aria-label={tr("Reading text size")} type="range" className="st-slider" min={CONTENT_FONT_RANGE.min} max={CONTENT_FONT_RANGE.max} value={prefs.contentFontSize} onChange={e => setContentFontSize(Number(e.target.value))}/><output>{tr(prefs.contentFontSize)}{tr(" px")}</output></label> },
+        { section: 'Reading & focus', label: 'Reading size', hint: 'Conversation text size. Interface controls stay separate.', aliases: 'font text zoom', control: <label className="row"><input aria-label={tr("Reading text size")} type="range" className="ns-slider" min={CONTENT_FONT_RANGE.min} max={CONTENT_FONT_RANGE.max} value={prefs.contentFontSize} onChange={e => setContentFontSize(Number(e.target.value))}/><output>{tr(prefs.contentFontSize)}{tr(" px")}</output></label> },
         { section: 'Reading & focus', label: 'Interface size', hint: 'Makes all text, buttons and menus in Nostroma larger or smaller.', aliases: 'zoom scale font text size bigger smaller 4k 90% 100% 110% 125% 150% 175% 200%', control: <Select value={String(prefs.uiScale)} ariaLabel={tr("Interface size")} options={UI_SCALES.map(v => ({ value: String(v), label: `${Math.round(v * 100)}%` }))} onChange={v => setUiScale(Number(v))}/> },
         { section: 'Reading & focus', label: 'Spacing', hint: 'Comfortable spacing by default.', aliases: 'density comfortable compact', control: <Select value={prefs.density} ariaLabel={tr("Interface spacing")} options={[{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]} onChange={setDensity}/> },
         { section: 'Reading & focus', label: 'Motion', hint: 'Reduced motion also disables smooth scrolling.', aliases: 'animation system full reduced', control: <Select value={prefs.motion} ariaLabel={tr("Motion")} options={[{ value: 'system', label: 'Follow system' }, { value: 'full', label: 'Full' }, { value: 'reduced', label: 'Reduced' }]} onChange={setMotion}/> },
         { section: 'Reading & focus', label: 'Transparency', hint: 'Translucent controls or solid surfaces. Text stays opaque.', aliases: 'blur glass liquid opaque translucent', control: <Select value={prefs.transparency} ariaLabel={tr("Transparency")} options={[{ value: 'translucent', label: 'Translucent' }, { value: 'opaque', label: 'Opaque' }]} onChange={setTransparency}/> },
-        { section: 'Reading & focus', label: 'CRT effect', hint: 'Scanlines and a soft vignette over the whole window, in every theme. On by default.', aliases: 'crt scanlines vignette retro monitor texture phosphor noise', control: <button className="st-toggle" role="switch" aria-checked={prefs.crt} aria-label={tr("CRT effect")} onClick={() => setCrt(!prefs.crt)}/> },
-        { section: 'Reading & focus', label: 'Focus reading', hint: 'Hides navigation in chat. Settings stays open above the conversation.', aliases: 'distraction quiet', control: <button className="st-toggle" role="switch" aria-checked={prefs.focus} aria-label={tr("Focus reading")} onClick={() => setFocus(!prefs.focus)}/> },
+        { section: 'Reading & focus', label: 'CRT effect', hint: 'Scanlines and a soft vignette over the whole window, in every theme. On by default.', aliases: 'crt scanlines vignette retro monitor texture phosphor noise', control: <button className="ns-toggle" role="switch" aria-checked={prefs.crt} aria-label={tr("CRT effect")} onClick={() => setCrt(!prefs.crt)}/> },
+        { section: 'Reading & focus', label: 'Focus reading', hint: 'Hides navigation in chat. Settings stays open above the conversation.', aliases: 'distraction quiet', control: <button className="ns-toggle" role="switch" aria-checked={prefs.focus} aria-label={tr("Focus reading")} onClick={() => setFocus(!prefs.focus)}/> },
         { section: 'Reading & focus', label: 'Show Nono', hint: 'The assistant beside the composer, with two eyes that follow the work and hand over one tip at a time. You can also hide it with a right-click, and show it again with the button in the chat header.', aliases: 'nono assistant eyes hide show mascot avatar companion right-click header', control: <ShowNonoSetting /> },
         { section: 'Reading & focus', label: 'Quiet Nono', hint: 'Nono stays still — no blinking, no looking around, and no breathing while an answer arrives.', aliases: 'nono still motion blink wander animation quiet resting', control: <QuietNonoSetting /> },
         { section: 'Reading & focus', label: 'Nono settings', hint: 'Show or quiet Nono, and see every expression it can make.', aliases: 'nono expressions faces configure customize settings', control: <Btn size="sm" onClick={() => setNonoSettingsOpen(true)}>{tr("Configure Nono")}</Btn> },
@@ -231,7 +231,7 @@ export function SettingsScreen() {
             return <section className="settings-section" key={section}>
               {panel.name === 'Appearance'
                 ? <AppearanceFold id={`section:${section}`} title={section} action={changed && resetSection ? <Btn size="sm" onClick={resetSection}>{tr("Reset defaults")}</Btn> : null}>{content}</AppearanceFold>
-                : <><div className="section-toolbar"><h2 className="h3" style={{ marginBottom: 14 }}>{tr(section)}</h2>{changed && resetSection ? <Btn size="sm" onClick={resetSection}>{tr("Reset defaults")}</Btn> : null}</div><div className="st-card st-card--flush">{content}</div></>}
+                : <><div className="section-toolbar"><h2 className="h3" style={{ marginBottom: 14 }}>{tr(section)}</h2>{changed && resetSection ? <Btn size="sm" onClick={resetSection}>{tr("Reset defaults")}</Btn> : null}</div><div className="ns-card ns-card--flush">{content}</div></>}
               {tr(section === 'General' && resetProblem ? <p className="xs" role="alert">{tr(resetProblem)}</p> : null)}
             </section>;
           }))}
@@ -268,13 +268,13 @@ function SettingsAppGuide() {
 /** Whether Nono is on the screen at all. Stored in the browser, like the corner it was dragged to. */
 function ShowNonoSetting() {
     const prefs = useNonoPrefs();
-    return <button className="st-toggle" role="switch" aria-checked={!prefs.hidden} aria-label={tr("Show Nono")}
+    return <button className="ns-toggle" role="switch" aria-checked={!prefs.hidden} aria-label={tr("Show Nono")}
         onClick={() => setNonoPrefs({ hidden: !prefs.hidden })}/>;
 }
 
 /** Whether Nono may move: no blinking, no looking around, no breathing. */
 function QuietNonoSetting() {
     const prefs = useNonoPrefs();
-    return <button className="st-toggle" role="switch" aria-checked={prefs.quiet} aria-label={tr("Quiet Nono")}
+    return <button className="ns-toggle" role="switch" aria-checked={prefs.quiet} aria-label={tr("Quiet Nono")}
         onClick={() => setNonoPrefs({ quiet: !prefs.quiet })}/>;
 }

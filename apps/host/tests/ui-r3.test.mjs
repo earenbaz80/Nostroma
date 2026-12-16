@@ -132,7 +132,7 @@ test('9: a chat that is working shows it on its sidebar row, and the model chip 
 test('10 (visual): the reply stays still while it streams, one live cue per step, a slot for the host to feed live output, a slower preview panel', async () => {
   const chat = read('src/screens/Chat.tsx'), css = read('src/styles/annotation-fixes.css'), app = read('src/styles/app.css'), liquid = read('src/styles/liquid.css');
   // Stop and Send are one height, so the message box no longer moves 5px when a reply starts and ends.
-  assert.match(css, /\.st-composer__bar > \.st-btn:not\(\.st-btn--icon\) \{ height: 32px; min-height: 32px; box-sizing: border-box; \}/);
+  assert.match(css, /\.ns-composer__bar > \.ns-btn:not\(\.ns-btn--icon\) \{ height: 32px; min-height: 32px; box-sizing: border-box; \}/);
   // In a reply with activity lines the line is the one live cue for a tool; the running card above the text is gone.
   assert.match(chat, /filter\(t => !t\.proposal && \(!grouped \|\| t\.state === 'proposed' \|\| t\.state === 'denied' \|\| t\.state === 'error'/);
   // The caret follows text, never an activity line.
@@ -219,7 +219,7 @@ test('10 (live file write): message.drafts is drawn through the open activity li
   assert.match(deliver, /useThrottled\(drafts, 350,/, 'about five frames a second are drawn about three times a second');
   assert.match(deliver, /<div className="act__tail" aria-hidden="true">/);
   assert.match(chat, /m\.streaming && m\.drafts\?\.length && !planCard \? <DraftLines drafts=\{m\.drafts\}/);
-  assert.match(chat, /\|\| !!m\.drafts\?\.length\) \? <div className="st-bubble">/, 'the reply shows before any text, as soon as a file starts');
+  assert.match(chat, /\|\| !!m\.drafts\?\.length\) \? <div className="ns-bubble">/, 'the reply shows before any text, as soon as a file starts');
   assert.match(chat, /!m\.drafts\?\.length && \(!grouped/, 'no caret while a file is being written');
   assert.match(app, /\.act__tail \{[^}]*height: calc\(3 \* 1\.45 \* var\(--ns-fs-xs\) \+ 16px\);[^}]*overflow: hidden;/, 'a box that is always three lines high');
   assert.ok(!/animation|transition/.test(app.slice(app.indexOf('.act__meta {'), app.indexOf('.act__output {'))), 'nothing in the write line animates, so reduced motion has nothing to hold still');

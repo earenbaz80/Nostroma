@@ -270,7 +270,7 @@
   background: color-mix(in srgb, var(--ns-surface-2) 55%, transparent);
 }
 
-.start__machine-cta .st-btn { flex: none; }
+.start__machine-cta .ns-btn { flex: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .start__machine-state[data-state='working'] i { animation: none; }
@@ -426,5 +426,5 @@
   .start__machine-context strong::after { display: none; }
 
   .start__machine-cta { padding: 12px 16px; }
-  .start__machine-cta .st-btn { width: 100%; justify-content: center; }
+  .start__machine-cta .ns-btn { width: 100%; justify-content: center; }
 }

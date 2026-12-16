@@ -111,7 +111,7 @@ async function openCatalogue(page) {
   // The opener is found by where it sits, not by its label: the row under
   // `Reading & focus` is the only non-wide control in that fold with a button,
   // and its label is translated in the nine languages.
-  const opener = page.locator('#settings-panel-Appearance details:has(.settings-subgroup) .field__control:not(.field__control--wide) button.st-btn');
+  const opener = page.locator('#settings-panel-Appearance details:has(.settings-subgroup) .field__control:not(.field__control--wide) button.ns-btn');
   /* The row is waited for as a condition, on Playwright's own ceiling: the
      pages the earlier passes used are closed before this one opens, and the
      catalogue opened in 0.6–0.9 s on the sixth page of this machine. */

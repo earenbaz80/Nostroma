@@ -46,7 +46,7 @@ export function PlanCard({ chatId, planId }: { chatId: string | null | undefined
     <div className="plan__edit">
       {draft.map((text, i) => <div className="plan__row" key={i}>
         <span className="plan__no" aria-hidden="true">{i + 1}</span>
-        <input className="st-input" value={text} aria-label={tr("Step {0}", [i + 1])} onChange={e => setDraft(d => d.map((t, j) => j === i ? e.target.value : t))}/>
+        <input className="ns-input" value={text} aria-label={tr("Step {0}", [i + 1])} onChange={e => setDraft(d => d.map((t, j) => j === i ? e.target.value : t))}/>
         <IconBtn name="x" size={15} title={tr("Remove this step")} disabled={draft.length < 2} onClick={() => setDraft(d => d.filter((_, j) => j !== i))}/>
       </div>)}
       <Btn size="sm" icon="plus" onClick={() => setDraft(d => [...d, ''])}>{tr("Add a step")}</Btn>

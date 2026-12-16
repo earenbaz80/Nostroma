@@ -40,7 +40,7 @@ test('a damaged save falls back to the defaults and the reading size stays insid
 test('code keeps its 12 px floor, so at the default it is the size of the prose and stays apart by its font, bar and background', () => {
   const css = src('src/styles/app.css');
   assert.match(css, /--ns-fs-read-sm: max\(12px, calc\(var\(--ns-content-fs, 12px\) \* \.8125\)\);/);
-  assert.match(css, /\.st-bubble \.st-code pre, \.st-bubble \.st-code pre code, \.st-bubble \.st-code \.syntax-text \{ font-size: var\(--ns-fs-read-sm\); \}/);
+  assert.match(css, /\.ns-bubble \.ns-code pre, \.ns-bubble \.ns-code pre code, \.ns-bubble \.ns-code \.syntax-text \{ font-size: var\(--ns-fs-read-sm\); \}/);
 });
 
 test('the Settings controls show the stored values as they are, with no second default of their own', () => {

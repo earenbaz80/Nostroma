@@ -232,7 +232,7 @@ export function ComposerControls({ session, onPreview, onAttach, onError, onSlas
     <ChatSkills/>
     <span className="spacer"/>
     <button ref={thinkingTrigger} className="composer-choice composer-effort" disabled={apiOnlyDefault} title={tr(apiOnlyDefault ? "Reasoning uses the API provider’s defaults." : "Reasoning effort: {0}", [apiOnlyDefault ? tr('Provider default') : effort])} aria-label={tr("Reasoning effort: {0}", [apiOnlyDefault ? tr('Provider default') : effort])} aria-haspopup="menu" aria-expanded={preferences === 'thinking'} onClick={() => { setMenu(false); setPreferences(v => v === 'thinking' ? null : 'thinking'); }}><Icon name="thinking" size={16}/><span className="composer-choice__label">{tr(apiOnlyDefault ? 'Default' : effort)}</span><Icon name="chevron" size={13}/></button>
-    {tr(menu ? <FloatingMenu anchor={trigger.current} above={trigger.current?.closest('.st-composer') as HTMLElement | null} title={tr("Add or open")} width={320} onClose={() => setMenu(false)}>
+    {tr(menu ? <FloatingMenu anchor={trigger.current} above={trigger.current?.closest('.ns-composer') as HTMLElement | null} title={tr("Add or open")} width={320} onClose={() => setMenu(false)}>
       <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { setMenu(false); files.current?.click(); }}><Icon name="attach"/><span className="menu-hint"><strong>{tr("Add files or photos")}</strong><small>{tr("They are sent with your next message")}</small></span><kbd className="menu-shortcut">{tr(shortcut)}</kbd></button>
       {chatId ? <>
         <button role="menuitem" className="menu__item composer-mode-option" title={projectFolder?.path} disabled={folderBusy || streaming} onClick={() => { if (!chatId) return; setMenu(false); void changeFolder(async () => {
@@ -263,6 +263,6 @@ export function ComposerControls({ session, onPreview, onAttach, onError, onSlas
                 onPreview(a);
                 setUrlOpen(false);
                 setUrl('');
-            }}>{tr("Open preview")}</Btn></>}><div className="form-stack"><label className="input-field"><span>{tr("Website address")}</span><input className="st-input" type="url" aria-invalid={!!error} value={url} onChange={e => { setUrl(e.target.value); setError(''); }} placeholder={tr("https://example.com")}/></label>{tr(error ? <ErrorNotice message={error}/> : null)}</div></Dialog>
+            }}>{tr("Open preview")}</Btn></>}><div className="form-stack"><label className="input-field"><span>{tr("Website address")}</span><input className="ns-input" type="url" aria-invalid={!!error} value={url} onChange={e => { setUrl(e.target.value); setError(''); }} placeholder={tr("https://example.com")}/></label>{tr(error ? <ErrorNotice message={error}/> : null)}</div></Dialog>
   </>;
 }

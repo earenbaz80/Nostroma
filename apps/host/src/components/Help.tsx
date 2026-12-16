@@ -14,7 +14,7 @@ export function Help({ title, name, children, menuItem = false }: { title: strin
     const trigger = useRef<HTMLButtonElement>(null);
     const label = `${tr(title)}: ${name}`;
     return <>
-        <button ref={trigger} type="button" role={menuItem ? 'menuitem' : undefined} className="st-btn st-btn--icon help-button" aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(v => !v)}>
+        <button ref={trigger} type="button" role={menuItem ? 'menuitem' : undefined} className="ns-btn ns-btn--icon help-button" aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(v => !v)}>
             <Icon name="info" size={16}/>
         </button>
         {open ? <Popover anchor={trigger.current} title={title} width={390} align="end" onClose={() => setOpen(false)}>{children}</Popover> : null}

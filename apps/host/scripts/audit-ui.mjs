@@ -115,7 +115,7 @@ const BLUR_ALLOWED = new Set([
   '.dialog-scrim', // the sheet's scrim: it frosts the whole working screen
   '.config-savebar', // floating commit controls
   '.mobile-bar', // compact navigation controls
-  '.st-toast--toned',
+  '.ns-toast--toned',
   '.nav', // the navigation layer over the ambient depth layer
 ]);
 
@@ -137,27 +137,27 @@ const ELEVATION_ALLOWED = new Set([
   '.dialog-surface', // modal content sheet
   '.message-overflow[open] > div', // floating message menu
   '.app[data-nav-open=\'true\'] > .nav', // dismissible navigation sheet
-  '.st-tab[aria-checked=\'true\']', // selected segmented control
+  '.ns-tab[aria-checked=\'true\']', // selected segmented control
   '.nav-new', // primary action affordance
-  '.nav-new.st-btn--primary', // the same affordance, with its accent recipe
-  '.st-drawer.sheet',
+  '.nav-new.ns-btn--primary', // the same affordance, with its accent recipe
+  '.ns-drawer.sheet',
   '.slashmenu',
   '.select__pop',
   '.menu',
   '.telepop',
   '.setup__panel',
   '.setupmodal__surface',
-  '.st-tablewrap',
-  '.st-toast--toned',
+  '.ns-tablewrap',
+  '.ns-toast--toned',
   // The jump-to-latest pill sits above a scrolling transcript, so it genuinely
   // overlaps moving content — the same test the other entries pass.
   '.jumplatest',
   '.quote-selection', // the Quote button that floats beside selected words (#4785)
-  '.st-btn--primary', // the accent fill's own lift
+  '.ns-btn--primary', // the accent fill's own lift
   '.workbench', // the dock floats over the conversation; as a drawer it is the whole layer
-  '.st-slider::-webkit-slider-thumb', // a control affordance: the thumb needs to read against its track
-  '.st-toggle::after', // same: the knob needs to read against its track
-  '.family-switch button[aria-selected="true"]', // a selected segmented control, like .st-tab
+  '.ns-slider::-webkit-slider-thumb', // a control affordance: the thumb needs to read against its track
+  '.ns-toggle::after', // same: the knob needs to read against its track
+  '.family-switch button[aria-selected="true"]', // a selected segmented control, like .ns-tab
   '.native-choice__col .native-resource-choice button[data-selected="true"]', // same
 ]);
 
@@ -166,7 +166,7 @@ const ELEVATION_ALLOWED = new Set([
  * press or type into; a surface is something content sits on, and those stay on
  * the kit's 8/14/20/24 scale.
  */
-const CAPSULE_CONTROLS = ['.st-btn', '.st-input', '.st-tab', '.navitem', '.navsession', '.slashmenu__item', '.treerow'];
+const CAPSULE_CONTROLS = ['.ns-btn', '.ns-input', '.ns-tab', '.navitem', '.navsession', '.slashmenu__item', '.treerow'];
 
 /** Literal colours that are deliberate and documented. */
 const DOCUMENTED_LITERALS = ['#05261b', '#12c68e', '#0a7a55'];

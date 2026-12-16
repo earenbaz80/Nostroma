@@ -131,7 +131,7 @@ try {
   await approveUntilIdle('05-web');
   await shot(page, '06-web-done');
   // The tool card of the transcript, whichever shape it has (the card while it runs, the summary once it is done).
-  check(await page.locator(`.st-msg ${anchors.tools.named('web_fetch')}`).count() >= 1, 'a web_fetch card is in the chat');
+  check(await page.locator(`.ns-msg ${anchors.tools.named('web_fetch')}`).count() >= 1, 'a web_fetch card is in the chat');
 
   // 4. Stop during helpers
   await send(PROMPT_STOP);
