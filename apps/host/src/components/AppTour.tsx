@@ -61,7 +61,7 @@ export const TOUR_STOPS: TourStop[] = [
     points: [
       'Write in the message box. Enter sends and Shift+Enter starts a new line.',
       'The + menu adds files, a folder or a slash command; the microphone dictates.',
-      'Mode chooses Build, Plan or Bypass permissions, and the model picker chooses what answers.',
+      'Mode chooses Build, Plan, Mission or Bypass permissions, and the model picker chooses what answers.',
     ],
     icon: 'chat',
     mood: 'happy',
