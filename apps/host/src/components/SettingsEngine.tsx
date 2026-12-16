@@ -4,6 +4,7 @@ import { useNative } from '../lib/native';
 import { changeInstalledEngine, engineGroupTitle, engineMake, engineSize, modelsNeedingNewer, useEngineList, type InstalledEngine } from '../lib/engines';
 import { ApiError } from '../lib/client';
 import { Btn, Dialog, ErrorNotice, Icon } from './ui';
+import { EngineUpdates } from './SettingsUpdates';
 
 /** Why this computer cannot run an engine: Control gives a code and its values, the page words it (so every language has it). */
 function unfitWords(engine: InstalledEngine): string {
@@ -19,7 +20,7 @@ function unfitWords(engine: InstalledEngine): string {
   }
 }
 
-/** Settings > Engine: the engines installed on this computer. Switch to any of them (the newest too) or delete one. Updating is in About. */
+/** Settings > Engine: the installed engine, its update check, and the engines installed on this computer. Switch to any of them (the newest too) or delete one. */
 export function SettingsEngine() {
   const native = useNative();
   const { list, failed, reload } = useEngineList();
@@ -70,12 +71,15 @@ export function SettingsEngine() {
   const needNewer = use ? modelsNeedingNewer(native, use) : [];
   const useGroup = use ? groups.find(g => g.family === use.family) : undefined;
   return <div className="stack stack--lg native-engine-settings">
+    <section className="ns-card engine-update-settings">
+      <EngineUpdates />
+    </section>
     <section className="ns-card engine-list">
       <div className="section-toolbar"><h2 className="h3">{tr("Installed engines")}</h2></div>
-      <p className="small muted">{tr("Switch to an older engine to test something, then switch back to the newest. Updating to the latest is in About.")}</p>
+      <p className="small muted">{tr("Switch to an older engine to test something, then switch back to the newest. Check for updates above to get the latest.")}</p>
       {list && !list.available ? <p className="small muted">{tr("Engines can be switched and deleted in the installed Nostroma app.")}</p> : null}
       {failed ? <p className="small inline-error" role="alert">{tr("The installed engines couldn't be read. Try again in a moment.")}</p> : null}
-      {list?.available && count === 0 ? <p className="small muted">{tr("No engine is installed on this computer yet. Update in About downloads the right one.")}</p> : null}
+      {list?.available && count === 0 ? <p className="small muted">{tr("No engine is installed on this computer yet. Check for updates in Engine downloads the right one.")}</p> : null}
       {groups.map(group => <div key={group.family} className="engine-group">
         {groups.length > 1 ? <h3 className="engine-group__title">{group.title ? tr(group.title) : engineGroupTitle(group, native?.catalog?.families)}</h3> : null}
         {group.engines.map(row)}
@@ -97,7 +101,7 @@ export function SettingsEngine() {
     <Dialog open={!!del} compact title={tr("Delete engine {0}?", [del?.version ?? ''])} onClose={() => { if (!pending) setDel(null); }}
       actions={<><Btn disabled={pending} onClick={() => setDel(null)}>{tr("Keep engine")}</Btn><Btn variant="danger" disabled={pending} onClick={() => del && void run('remove', del)}>{pending ? tr("Working…") : tr("Delete engine")}</Btn></>}>
       <p>{tr("This frees {0}. Your models and settings are kept.", [engineSize(del?.bytes ?? 0, localeTag())])}</p>
-      <p className="small muted">{del?.newest ? tr("The newest engine can be downloaded again with Update in About.") : tr("Nostroma can only download the newest engine, so a deleted older engine can't be brought back.")}</p>
+      <p className="small muted">{del?.newest ? tr("The newest engine can be downloaded again with Check for updates in Engine.") : tr("Nostroma can only download the newest engine, so a deleted older engine can't be brought back.")}</p>
     </Dialog>
   </div>;
 }

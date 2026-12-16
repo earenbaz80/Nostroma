@@ -470,7 +470,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       Engine: {
         name: 'Motor',
-        text: 'El motor instalado, su backend y la comprobación de actualizaciones. Aquí se instala para otra tarjeta gráfica o se reinstala tras cambiar de controlador.',
+        text: 'Los motores instalados, sus backends y la comprobación de actualizaciones del motor. Aquí se instala para otra tarjeta gráfica o se reinstala tras cambiar de controlador.',
       },
       Server: {
         name: 'Servidor',
@@ -478,7 +478,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       About: {
         name: 'Acerca de',
-        text: 'Quién la creó y cuándo, las versiones de la app, el host y el motor, la comprobación de actualizaciones y las notas sobre lo que se queda en este equipo. Las notas de privacidad dicen en palabras sencillas qué sale de la máquina: nada, salvo que uses un modelo de API o un túnel.',
+        text: 'Quién la creó y cuándo, la versión de la app, la comprobación de actualizaciones de la app y las notas sobre lo que se queda en este equipo. Las notas de privacidad dicen en palabras sencillas qué sale de la máquina: nada, salvo que uses un modelo de API o un túnel.',
       },
     },
   },

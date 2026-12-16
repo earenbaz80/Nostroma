@@ -174,7 +174,7 @@ test('with no model loaded the update behaves as before: no stop flag, no offer'
   } finally { await f.native.close(); f.cleanup(); }
 });
 
-test('the dialog: warns naming the model, progress in plain words, the offer, the old-engine offer, and only Settings > About and the Models screen mount it', () => {
+test('the dialog: warns naming the model, progress in plain words, the offer, the old-engine offer, and only Settings > Engine and the Models screen mount it', () => {
   const dialog = src('src/components/EngineUpdateDialog.tsx');
   assert.match(dialog, /args: \{ stopModel: true \}/);
   assert.match(dialog, /kind: 'restart-models'/);

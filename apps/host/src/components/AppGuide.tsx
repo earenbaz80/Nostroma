@@ -168,9 +168,9 @@ export const GUIDE: GuideSection[] = [
       { name: 'GitHub', catalogId: 's9551', text: 'Connect GitHub opens GitHub\'s device page in your browser and shows a device code to enter on GitHub. The account belongs to this profile only. A personal access token is also available. Without either, everything else works; only the GitHub actions are unavailable.' },
       { name: 'GitHub: OAuth App client ID', text: 'The client ID of the OAuth App registered for Nostroma. Enable Device Flow in that app; the client secret is not used and is never stored. Each profile keeps its own sign-in.' },
       { name: 'Storage', text: 'Where models, chats and downloaded files live, how much room they take, and how to move them to another folder or drive. Moving copies first and switches over when the copy is complete.' },
-      { name: 'Engine', text: 'The installed engine, its backend and the update check. Installing for another graphics card, or reinstalling after a driver change, happens here.' },
+      { name: 'Engine', text: 'The installed engines, their backends and the engine update check. Installing for another graphics card, or reinstalling after a driver change, happens here.' },
       { name: 'Server', text: 'The OpenAI-compatible address and key other apps use, the tunnel that exposes it beyond this computer, and the requests served. The address is copied with one click; the key can be shown and replaced.' },
-      { name: 'About', text: 'The creator and creation date, the versions of the app, the host and the engine, the update check, and the notes on what stays on this computer. The privacy notes say in plain words what leaves the machine: nothing, unless you use an API model or a tunnel.' },
+      { name: 'About', text: 'The creator and creation date, the app version, the app update check, and the notes on what stays on this computer. The privacy notes say in plain words what leaves the machine: nothing, unless you use an API model or a tunnel.' },
     ],
   },
   {
