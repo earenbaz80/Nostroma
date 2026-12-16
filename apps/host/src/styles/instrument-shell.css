@@ -629,3 +629,60 @@
     grid-row: 2;
   }
 }
+
+/* ------------------------------------------------------- the conversation --
+   The turn is printed, not chatted: the person's message is a sheet with an
+   edge, the assistant answers directly on the page, marked by one hairline
+   and the model that wrote it. Code and tables keep the full bubble width;
+   only running prose obeys the existing --ns-measure rule in app.css. */
+:root {
+  --ns-msg-edge: var(--ns-dialog-line, var(--ns-menu-line, var(--ns-line)));
+}
+
+:root .st-msg--user .st-bubble {
+  padding: 12px 16px;
+  background: var(--ns-surface);
+  color: var(--ns-ink);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--ns-msg-edge);
+  border-left-width: 2px;
+  border-left-color: var(--ns-accent);
+  box-shadow: none;
+}
+
+:root .st-msg--assistant .st-msg__model {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  color: var(--ns-ink-muted);
+  font-family: var(--ns-font-mono);
+  font-size: var(--ns-fs-xs);
+  font-weight: 500;
+  letter-spacing: .04em;
+  line-height: 1.4;
+}
+
+:root .st-msg--assistant .st-msg__model::before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  background: var(--ns-accent);
+}
+
+:root .st-msg--assistant .st-msg__model::after {
+  content: '';
+  flex: 1 1 24px;
+  height: 1px;
+  background: var(--ns-line);
+}
+
+:root .st-msg--assistant .st-msg__model-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
