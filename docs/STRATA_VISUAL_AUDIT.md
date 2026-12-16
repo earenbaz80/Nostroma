@@ -338,6 +338,8 @@ interfaz al 90 %, en los seis estados (1024, 1280 y 1440 px, Workbench cerrado y
 
 **Estado, 16 de diciembre de 2026:** en Ajustes → About quedaba el nombre repetido en tres títulos (el lockup `NOSTROMA`, la línea `Nostroma 0.2.17` y la fila `Nostroma 0.2.17` de Update). Queda solo el lockup como identidad: se quitó la línea `AboutVersions` y su regla CSS, y la fila de la app en Update pasa a llamarse `Version` (clave ya traducida) en lugar de `Nostroma`; los diálogos y la lógica de actualización siguen usando `Nostroma` como nombre interno. Se ajustó la aserción de `qa1-storage` para comprobar que la fila usa la versión de la app. Se verificó en Chromium a 1440×950 que About muestra el lockup y las filas `Version` y `Engine`, con 0 errores de página. Pasaron `npm run build`, `npm run typecheck`, `npm run audit`, `node --test tests/qa1-storage.test.mjs` y la comparación byte a byte de `components.css`; no se tocó `serve/web` ni se hizo push.
 
+**Estado, 16 de diciembre de 2026:** el selector de modo del composer y su menú ahora llevan icono. El botón muestra el icono del modo activo y cada fila del menú lleva el suyo: Build (`tool`, llave), Plan (`file`, hoja), Mission (`clock`, reloj) y Bypass permissions (`bolt`, rayo), todos del sprite existente. Se verificó en Chromium a 1440×950: Build muestra la llave, Plan la hoja tras elegirlo, y el menú abierto lista los cuatro modos con su icono, sin errores de página. Pasaron `npm run build`, `npm run typecheck`, `npm run audit` y la comparación byte a byte de `components.css`; no se tocó `serve/web` ni se hizo push.
+
 ## 6. Prioridades
 
 | Prioridad | Trabajo | Coste | Motivo |
