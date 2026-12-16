@@ -2942,9 +2942,12 @@ html[data-motion='reduced'] .loop-dots__run {
 .composer .ns-composer textarea {
   width: 100%;
 }
+/* The composer's plate turns accent on focus-within, so the inner field
+   needs no second ring around the text being written. */
+.composer .ns-composer textarea:focus,
 .composer .ns-composer textarea:focus-visible {
-  outline: 2px solid var(--ns-focus);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: none;
 }
 
 /* ---- end-of-turn suggestions -------------------------------------------- */
