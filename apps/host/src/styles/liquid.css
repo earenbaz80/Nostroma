@@ -318,21 +318,6 @@ body {
   gap: 8px 12px;
 }
 
-/* The selected section in the settings index is the same kind of state as the
-   selected row in the sidebar, so it takes the same treatment (accent tint and
-   a hairline ring), not a flat grey fill. */
-.settings-dialog .settingsindex__item[aria-selected='true'] {
-  background: color-mix(in srgb, var(--ns-accent) 9%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ns-accent) 15%, transparent);
-  color: var(--ns-ink);
-}
-.settings-dialog .settingsindex__item {
-  transition:
-    background-color var(--ns-t-control) var(--ns-ease-standard),
-    color var(--ns-t-control) var(--ns-ease-standard),
-    box-shadow var(--ns-t-control) var(--ns-ease-standard);
-}
-
 /* --------------------------------------------------- 7. failures, quietly ---
    An error card was a white box with a full-strength red rule around it — the
    loudest border in the app, on the one surface a person is already worried

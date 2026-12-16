@@ -375,7 +375,7 @@ export const GUIDE_KO: GuideTranslation = {
   },
   settings: {
     title: '설정',
-    intro: '모든 패널과 각 필드가 정하는 것. 검색 없는 대화 상자는 사이드바의 설정에서 엽니다.',
+    intro: '모든 패널과 각 필드가 정하는 것. 설정은 사이드바에서 전체 페이지로 열리며 왼쪽에 번호가 붙은 색인이 있습니다.',
     items: {
       'Appearance: Reset': {
         name: '모양: 초기화',

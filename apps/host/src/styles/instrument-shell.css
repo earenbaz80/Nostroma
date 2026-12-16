@@ -686,3 +686,205 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ==========================================================================
+   Phase 3, step 3 — Settings as a full page
+   --------------------------------------------------------------------------
+   Settings no longer opens as a dialog: it takes the main area, keeps the
+   sidebar and its header, and shows the panels in a numbered index on the
+   left. The index stays pinned while the page scrolls; numbers are painted by
+   a CSS counter so the tab labels stay the same words screen readers read.
+   ========================================================================== */
+
+:root .settings-page {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  min-width: 0;
+  min-height: 0;
+  padding-top: 4px;
+}
+
+:root .settings-page .settingsindex {
+  position: sticky;
+  top: 4px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  align-self: start;
+  flex-wrap: nowrap;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border-left: 2px solid var(--ns-line);
+  counter-reset: settings-panel;
+}
+
+:root .settings-page .settingsindex__item {
+  counter-increment: settings-panel;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: auto;
+  min-height: 36px;
+  padding: 7px 10px 7px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--ns-line-soft);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ns-ink-muted);
+  font: 500 12px/1.3 var(--ns-font);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--ns-t-control) var(--ns-ease-standard),
+    color var(--ns-t-control) var(--ns-ease-standard);
+}
+
+:root .settings-page .settingsindex__item::before {
+  content: counter(settings-panel, decimal-leading-zero);
+  flex: none;
+  width: 18px;
+  color: var(--ns-ink-muted);
+  font: 600 9px/1 var(--ns-font-mono);
+  letter-spacing: .08em;
+}
+
+:root .settings-page .settingsindex__item > svg {
+  flex: none;
+  color: inherit;
+  opacity: .8;
+}
+
+:root .settings-page .settingsindex__item:hover {
+  background: var(--ns-surface-2);
+  color: var(--ns-ink);
+}
+
+:root .settings-page .settingsindex__item[aria-selected='true'] {
+  background: color-mix(in srgb, var(--ns-accent) 8%, transparent);
+  box-shadow: inset 2px 0 0 var(--ns-accent);
+  color: var(--ns-ink);
+  font-weight: 600;
+}
+
+:root .settings-page .settingsindex__item[aria-selected='true']::before {
+  color: var(--ns-accent-text);
+}
+
+:root .settings-page .settingsindex__item[aria-selected='true'] > svg {
+  color: var(--ns-accent-text);
+  opacity: 1;
+}
+
+:root .settings-page .settings-pane {
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
+  padding-right: 0;
+}
+
+@media (max-width: 900px) {
+  :root .settings-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding-top: 0;
+  }
+
+  :root .settings-page .settingsindex {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-top: 2px solid var(--ns-line);
+    border-left: 0;
+  }
+
+  :root .settings-page .settingsindex__item {
+    min-height: 32px;
+    padding: 5px 8px;
+    border-right: 1px solid var(--ns-line-soft);
+    border-bottom: 1px solid var(--ns-line-soft);
+  }
+
+  :root .settings-page .settingsindex__item::before {
+    width: 16px;
+  }
+}
+
+/* The page adapts to the width of its own column, not the window: with the
+   Workbench open at 1024 or 1280 the main area is much narrower than the
+   viewport, so the index moves above the panels and form rows stack before
+   their labels and controls get squeezed or spill out of the pane. */
+:root .wrap:has(> .settings-page) {
+  container-type: inline-size;
+  container-name: settings-page;
+}
+
+@container settings-page (max-width: 760px) {
+  :root .settings-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding-top: 0;
+  }
+
+  :root .settings-page .settingsindex {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-top: 2px solid var(--ns-line);
+    border-left: 0;
+  }
+
+  :root .settings-page .settingsindex__item {
+    min-height: 32px;
+    padding: 5px 8px;
+    border-right: 1px solid var(--ns-line-soft);
+    border-bottom: 1px solid var(--ns-line-soft);
+  }
+
+  :root .settings-page .settingsindex__item::before {
+    width: 16px;
+  }
+}
+
+@container settings-page (max-width: 600px) {
+  :root .settings-page .field {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  :root .settings-page .field__main {
+    flex-basis: 100%;
+  }
+
+  :root .settings-page .field__control,
+  :root .settings-page .field__control--wide {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  :root .settings-page .field__control .select {
+    width: 100%;
+  }
+}
+
+/* The downloaded-model list needs the full row: at the fixed wide width its
+   model names end in an ellipsis even with room left in the pane. */
+:root .settings-page .field:has(.storage-models) {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+:root .settings-page .field:has(.storage-models) .field__main {
+  flex: 1 1 100%;
+}
+
+:root .settings-page .field:has(.storage-models) .field__control {
+  width: 100%;
+  justify-content: flex-start;
+}

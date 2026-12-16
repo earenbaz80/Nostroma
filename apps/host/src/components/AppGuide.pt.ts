@@ -380,7 +380,7 @@ export const GUIDE_PT: GuideTranslation = {
   },
   settings: {
     title: 'Configurações',
-    intro: 'Cada painel e o que seus campos decidem. A caixa de diálogo sem busca abre em Configurações, na barra lateral.',
+    intro: 'Cada painel e o que seus campos decidem. Configurações abre como página completa na barra lateral, com um índice numerado à esquerda.',
     items: {
       'Appearance: Reset': {
         name: 'Aparência: Redefinir',

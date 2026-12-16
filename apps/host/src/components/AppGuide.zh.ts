@@ -375,7 +375,7 @@ export const GUIDE_ZH: GuideTranslation = {
   },
   settings: {
     title: "设置",
-    intro: "每个面板及其字段决定什么。无搜索的对话框从侧边栏的“设置”打开。",
+    intro: "每个面板及其字段决定什么。“设置”从侧边栏作为完整页面打开，左侧有带编号的索引。",
     items: {
       'Appearance: Reset': {
         name: '外观：重置',

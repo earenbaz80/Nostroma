@@ -380,7 +380,7 @@ export const GUIDE_ES: GuideTranslation = {
   },
   settings: {
     title: 'Ajustes',
-    intro: 'Cada panel y lo que deciden sus campos. El diálogo sin buscador se abre desde Ajustes, en la barra lateral.',
+    intro: 'Cada panel y lo que deciden sus campos. Ajustes se abre como página completa desde la barra lateral, con un índice numerado a la izquierda.',
     items: {
       'Appearance: Reset': {
         name: 'Apariencia: Restablecer',
