@@ -2,11 +2,11 @@
 :root, [data-theme='dark'] {
   --ns-focus: var(--ns-ink-muted);
   --ns-dialog-height: min(560px, calc(100dvh - 48px));
-  /* The chart series take the skin's accent, the way the Monitor's own charts
-     already do (monitor.css): the CRT layer changes --ns-accent, and a chart
-     written against the original green stayed green inside it. The skins that
-     set their own pair (nostroma-crt.css) still win: they load later, at the
-     same specificity. */
+  /* The chart series take the base's accent, the way the Monitor's own charts
+     already do (monitor.css): the Nostroma base sets --ns-accent, and a chart
+     written against the original green stayed green inside it. The palette
+     skins that set their own pair (nostroma-crt.css) still win: they load later,
+     at the same specificity. */
   --ns-chart-decode: var(--ns-accent);
   --ns-chart-prefill: color-mix(in srgb, var(--ns-accent) 65%, black);
 }
