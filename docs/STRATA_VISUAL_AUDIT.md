@@ -18,6 +18,12 @@ Este documento no es un dictamen legal.
 > (sección 10). El 15 de diciembre se reescribió `nostroma.css` sin el bloque heredado de `app.css`
 > de Strata y se rehízo el marcado de `index.html`; las cifras están en la sección 10. Las mediciones
 > y descripciones anteriores de este informe se conservan como registro.
+>
+> **Estado actual, 16 de diciembre de 2026:** la Fase 2 de la app está aplicada y cerrada. La barra
+> lateral, la cabecera única, el Workbench con riel vertical, la conversación con hoja y etiqueta de
+> modelo y el composer rectangular viven en `apps/host/src/styles/instrument-shell.css` y
+> `apps/host/src/screens/Chat.tsx`. La medición de 1024, 1280 y 1440 px, con el Workbench abierto y
+> cerrado, está en la Fase 2 (sección 5): no hay scroll horizontal ni controles ni paneles cortados.
 
 ## 1. Resumen
 
@@ -212,6 +218,33 @@ Criterio de aceptación: una captura de la web debe reconocerse como Nostroma si
 5. Cambiar el composer: campo rectangular, barra de acciones separada por una línea, botón de envío
    cuadrado. Mantener las teclas y el comportamiento actuales.
 6. Revisar el ancho de lectura y el espacio del Workbench a 1024, 1280 y 1440 px.
+
+**Estado, 16 de diciembre de 2026:** los seis pasos están aplicados. La barra lateral mide 248 px
+(`--ns-nav-w`) y numera sus secciones; la conversación usa una sola cabecera con pestañas; el
+Workbench queda a la derecha con riel vertical de pestañas y un encabezado de 36 px; los mensajes
+son hojas para el usuario y texto con regla y etiqueta de modelo para el asistente; el composer es
+rectangular con barra de acciones separada. El paso 6 se midió el 16 de diciembre en Chromium sin
+cabeza con Playwright, ventana de 800 px de alto, tema oscuro, chat de seis mensajes y zoom de
+interfaz al 90 %, en los seis estados (1024, 1280 y 1440 px, Workbench cerrado y abierto):
+
+- **Sin scroll horizontal.** `documentElement.scrollWidth` es igual a `clientWidth` en los seis
+  estados, y el contenedor del chat también tiene `scrollWidth` igual a `clientWidth` (879 px
+  cerrado y 519 px abierto a 1024; 1163 y 803 a 1280; 1341 y 967 a 1440, en px CSS).
+- **Sin contenido fuera de la ventana.** 0 elementos fuera de la ventana, 0 controles fuera de la
+  ventana y 0 controles fuera del Workbench en los seis estados. El Workbench termina en el borde
+  derecho en los tres anchos y no tiene desborde horizontal interno (`scrollWidth` = `clientWidth`
+  en su caja y en su cuerpo). Sus cinco pestañas verticales (Live, Terminal, Browser, Files, Run)
+  caben completas (47/47 px cada una).
+- **Lectura y espacio.** La prosa del asistente mantiene un ancho máximo de 436,8 px en todos los
+  anchos. El ancho interior del chat es 791 px cerrado y 467 px abierto a 1024; 828 y 723 a 1280;
+  828 y 828 a 1440. Las etiquetas de modelo miden 200/200 px (sin corte) y los mensajes caben dentro
+  del chat en los seis estados.
+- **Elipsis.** Las únicas elipsis son rótulos con `data-overflow-x`, que se desplazan al pasar el
+  ratón o al recibir foco: el título largo de la sesión en la barra lateral, el selector de modelo
+  del composer y la etiqueta «No page yet» del Workbench (58/75 px a 1024 y 1280, 73/75 px a 1440).
+  No hay controles ni paneles cortados.
+- **Capturas y consola.** Se revisaron las seis capturas (1024, 1280 y 1440 px, Workbench cerrado y
+  abierto) y la consola no dio errores.
 
 ### Fase 3: pantallas de datos, 2 semanas
 
