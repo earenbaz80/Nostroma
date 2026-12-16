@@ -207,9 +207,9 @@ export const GUIDE_FR: GuideTranslation = {
     title: "Modèles",
     intro: "Ce qui peut répondre, et comment il arrive ici.",
     items: {
-      'Installed list': {
-        name: "Liste installée",
-        text: "Une ligne par fichier de modèle sur cet ordinateur, avec sa famille, sa quantification et sa taille. La ligne recommandée est celle qui convient le mieux à la mémoire de cette machine et elle est signalée ; la raison est écrite sur la ligne.",
+      'Version table': {
+        name: "Tableau des versions",
+        text: "Les versions de la famille de modèle choisie sont dans un seul tableau à quatre colonnes : Version, Taille, Mémoire et Adéquation. La Taille est le téléchargement ; la Mémoire est la RAM et la mémoire graphique nécessaires ; l’Adéquation dit Tient ou peut être plus lent, avec la part lue depuis le SSD. Les versions recommandées et téléchargées viennent en premier, Plus de versions ouvre le reste et la ligne sélectionnée est marquée. Utiliser votre propre GGUF… sous le tableau choisit plutôt un fichier local.",
       },
       'Load': {
         name: "Charger",
@@ -345,7 +345,7 @@ export const GUIDE_FR: GuideTranslation = {
     items: {
       'Now': {
         name: "Maintenant",
-        text: "La bande du haut indique ce que fait le moteur en ce moment : sa phase, le modèle chargé et la carte sur laquelle il tourne, et les trois chiffres qui bougent le plus vite. La barre en dessous montre la part de la réponse déjà écrite. Quand rien ne tourne, elle indique qu’il attend une requête.",
+        text: "La bande du haut indique ce que fait le moteur en ce moment : sa phase, le modèle chargé et la carte sur laquelle il tourne, et les trois chiffres qui bougent le plus vite. La barre en dessous montre la part de la réponse déjà écrite. Quand rien ne tourne, elle indique qu’il attend une requête. Chaque panneau a son nom écrit à la verticale dans la marge de gauche.",
       },
       'Speed': {
         name: "Vitesse",
@@ -353,7 +353,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'System health': {
         name: "Santé du système",
-        text: "Utilisation de la carte graphique, mémoire, température, puissance, contexte et cache dans un seul panneau. Chaque ligne a une barre et un repère pour la limite de la carte, pour qu’une mesure proche de la limite se voie avant de devenir un problème. Une valeur que la carte ne peut pas fournir affiche Indisponible, pas zéro. Détails ouvre les panneaux du modèle, du cache et MCP.",
+        text: "Utilisation de la carte graphique, mémoire, température, puissance, contexte et cache dans un seul panneau. Chaque ligne a une barre et un repère pour la limite de la carte, pour qu’une mesure proche de la limite se voie avant de devenir un problème. Une valeur que la carte ne peut pas fournir affiche Indisponible, pas zéro. Détails ouvre les panneaux du modèle, du cache et MCP. Deux graphiques en ligne sous les lignes gardent la dernière minute de charge et de température de la carte graphique.",
       },
       'Recent requests': {
         name: "Requêtes récentes",

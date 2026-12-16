@@ -91,7 +91,7 @@ export const GUIDE: GuideSection[] = [
   },
   {
     id: 'models', title: 'Models', intro: 'What can answer, and how it gets here.', items: [
-      { name: 'Installed list', text: 'One row per model file on this computer, with its family, quantisation and size. The recommended row is the one that best fits this machine’s memory and is marked so; the reason is written on the row.' },
+      { name: 'Version table', text: 'The versions of the chosen model family sit in one table with four columns: Version, Size, Memory and Fit. Size is the download; Memory is the RAM and graphics memory it needs; Fit says Fits or may run slower, with how much is read from the SSD. The recommended and downloaded versions come first, More versions opens the rest, and the selected row is marked. Use your own GGUF… below the table picks a local file instead.' },
       { name: 'Load', text: 'Reads the model into the graphics card and makes it the one that answers. Loading replaces whatever was loaded; the app asks first when the model is larger than the card and would spill into system memory.' },
       { name: 'Unload', text: 'Frees the card without deleting the file. Do it when another program needs the memory; the model stays in the list and loads again in seconds.' },
       { name: 'Too large', text: 'A model that cannot fit this card even with its spare memory. The row still offers a load so nothing is hidden, but it asks first and names the cost, because the reply will be slow rather than impossible.' },
@@ -135,9 +135,9 @@ export const GUIDE: GuideSection[] = [
   },
   {
     id: 'monitor', title: 'Monitor', intro: 'What the machine is doing while it answers.', items: [
-      { name: 'Now', text: 'The top band says what the engine is doing right now: its phase, the loaded model and the card it runs on, and the three figures that move fastest. The bar under them shows how much of the reply is written. When nothing runs it says that it waits for a request.' },
+      { name: 'Now', text: 'The top band says what the engine is doing right now: its phase, the loaded model and the card it runs on, and the three figures that move fastest. The bar under them shows how much of the reply is written. When nothing runs it says that it waits for a request. Each panel has its name written vertically in the left margin.' },
       { name: 'Speed', text: 'Generation and input speed are the two large figures. The graph beside them keeps the last minute of both, and hovering it reads the value at that moment. First token, reused cache and the number of requests sit under the graph, with the source of the figures beside the heading.' },
-      { name: 'System health', text: 'Graphics card use, memory, temperature, power, context and cache in one panel. Each row has a bar and a mark for the card’s limit, so a reading near the limit shows before it becomes a problem. A value the card cannot report shows Unavailable, not a zero. Details opens the model, cache and MCP panels.' },
+      { name: 'System health', text: 'Graphics card use, memory, temperature, power, context and cache in one panel. Each row has a bar and a mark for the card’s limit, so a reading near the limit shows before it becomes a problem. A value the card cannot report shows Unavailable, not a zero. Details opens the model, cache and MCP panels. Two line graphs under the rows keep the last minute of graphics card load and temperature.' },
       { name: 'Recent requests', text: 'Every request is one row: time, state, output tokens and speed. Choose a row to open it: prompt and output tokens, reused tokens, the source of the figures and, when it failed, the error. All and Errors filter the list, and Show all adds the rest.' },
       { name: 'This computer', text: 'The strip under the requests shows processor use, system RAM, disk reads and the energy used since the app started. Each one comes from the same reading the health panel uses.' },
       { name: 'Cost', text: 'When an electricity price is set in Settings, Details under Model adds what the graphics card has cost since the app started. Leave the price empty and the cost stays hidden.' },
