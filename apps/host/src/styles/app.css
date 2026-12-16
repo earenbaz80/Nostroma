@@ -561,7 +561,6 @@
   flex: none;
 }
 .ns-btn:disabled {
-  opacity: 0.45;
   cursor: not-allowed;
 }
 .ns-btn:not(:disabled):active {
@@ -4847,7 +4846,7 @@ textarea.ns-input {
 .variant-actions .check-label { font-size: 12px; }
 .variant-comparison { display: grid; gap: 24px; }
 .variant-comparison > section { padding-top: 16px; border-top: 1px solid var(--ns-line); }
-.select__opt[aria-disabled='true'] { opacity: .5; cursor: not-allowed; }
+.select__opt[aria-disabled='true'] { opacity: 1; color: var(--ns-ink-muted); cursor: not-allowed; }
 @media (max-width: 1190px) {
   .variant-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .variant-actions { grid-column: 2 / -1; justify-content: flex-end; }
@@ -4948,7 +4947,7 @@ textarea.ns-input {
 .composer-add { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; color: var(--ns-ink); background: var(--ns-surface-2); cursor: pointer; }
 .composer-choice { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--ns-ink-muted); padding: 7px 4px; border-radius: 8px; font: inherit; font-size: 12px; cursor: pointer; max-width: 100%; }
 .composer-choice:hover { background: var(--ns-surface-2); color: var(--ns-ink); }
-.composer-choice:disabled { opacity: .5; cursor: default; }
+.composer-choice:disabled { opacity: 1; color: var(--ns-ink-muted); cursor: default; }
 .toolcard, .toolcard[data-state='proposed'] { border: 1px solid var(--ns-line); border-radius: var(--ns-r-lg); background: var(--ns-surface); box-shadow: none; overflow: hidden; }
 .toolcard__body { padding: 8px 18px 16px; }
 .toolcard__preview { display: block; background: var(--ns-surface-2); color: var(--ns-ink); border: 1px solid var(--ns-line); border-radius: var(--ns-r-sm); padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -5037,7 +5036,7 @@ textarea.ns-input {
 .composer-menu-note { padding: 8px 12px; margin: 0; border-top: 1px solid var(--ns-line); line-height: 1.5; }
 button.menu__item { width: 100%; border: 0; background: transparent; font-family: inherit; text-align: left; cursor: pointer; }
 button.menu__item:hover { background: var(--ns-surface-2); }
-button.menu__item:disabled { opacity: .5; cursor: default; }
+button.menu__item:disabled { opacity: 1; color: var(--ns-ink-muted); cursor: default; }
 
 /* Follow-up annotations: quieter navigation, editable shortcuts and preview tabs. */
 .main__head.main__head--plain { background: var(--ns-surface); --ns-material-thin: none; mask-image: none; border-bottom-color: transparent; }
@@ -5180,7 +5179,7 @@ html[data-nono-cue] .nono-switch::after {
   cursor: pointer;
 }
 .chat-tabs__step:hover:not(:disabled) { background: var(--ns-surface-2); color: var(--ns-ink); }
-.chat-tabs__step:disabled { opacity: 0.3; cursor: default; }
+.chat-tabs__step:disabled { opacity: 1; color: var(--ns-ink-muted); cursor: default; }
 .chat-tabs__step[data-side='start'] .ns-icon { transform: rotate(90deg); }
 .chat-tabs__step[data-side='end'] .ns-icon { transform: rotate(-90deg); }
 /* How many chats are open, and every one of them when the strip cannot show them. */
@@ -5516,11 +5515,13 @@ html, body {
    line all come from the accent-surface tokens, so the button and the reader's
    own message bubble keep agreeing in both themes. */
 
+/* Disabled buttons stay readable: the flat fill, hairline and muted ink say
+   "disabled" without fading the label below AA. */
 .ns-btn:disabled {
    background: var(--ns-surface-2);
    border-color: var(--ns-line);
    color: var(--ns-ink-muted);
-   opacity: .65;
+   opacity: 1;
    box-shadow: none;
 
 }
@@ -5536,6 +5537,15 @@ input[type='checkbox'], input[type='radio'] {
 textarea {
    font-family: inherit;
 
+}
+
+::placeholder {
+   color: var(--ns-ink-muted);
+   opacity: 1;
+}
+
+.inline-error {
+   color: var(--ns-danger-text);
 }
 
 .error-notice {
@@ -6362,7 +6372,7 @@ textarea {
 .fcard__open { padding: 0 16px; border-radius: 8px 0 0 8px; }
 .fcard__more { width: 30px; display: grid; place-items: center; border-left: 0; border-radius: 0 8px 8px 0; padding: 0; }
 .fcard__open:hover, .fcard__more:hover { background: var(--ns-surface-2); }
-.fcard__open:disabled { opacity: .6; cursor: progress; }
+.fcard__open:disabled { opacity: 1; color: var(--ns-ink-muted); background: var(--ns-surface-2); cursor: progress; }
 .fcard__chev { transition: transform var(--ns-t-local) var(--ns-ease-standard); }
 .fcard__more[aria-expanded="true"] .fcard__chev { transform: rotate(180deg); }
 .pm { display: inline-flex; gap: 5px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -6479,7 +6489,7 @@ textarea {
 @keyframes native-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .7; } }
 .native-progress__stop { flex: none; appearance: none; border: 0; background: transparent; padding: 6px 4px; margin: -6px -4px; font: inherit; font-size: var(--ns-fs-sm); font-weight: 600; color: var(--ns-ink-muted); cursor: pointer; border-radius: 6px; transition: color var(--ns-t-micro) var(--ns-ease-standard); }
 .native-progress__stop:hover:not(:disabled) { color: var(--ns-ink); text-decoration: underline; text-underline-offset: 3px; }
-.native-progress__stop:disabled { cursor: default; opacity: .6; }
+.native-progress__stop:disabled { cursor: default; opacity: 1; }
 .native-progress__stop:focus-visible { outline: 2px solid var(--ns-accent); outline-offset: 2px; }
 .native-progress__bar { position: relative; height: 4px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--ns-ink) 9%, transparent); }
 .native-progress__bar > i { position: absolute; inset: 0; border-radius: inherit; background: var(--ns-accent); transform-origin: left center; transform: scaleX(0); transition: transform var(--ns-t-surface) var(--ns-ease-standard); }
@@ -6533,7 +6543,7 @@ html[data-motion='reduced'] .native-progress__bar[data-indeterminate] > i { anim
 .askq__opts { display: flex; flex-direction: column; gap: 6px; margin-left: 44px; }
 .askq__opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; border: 1px solid var(--ns-line); border-radius: var(--ns-r-md); background: var(--ns-surface); color: var(--ns-ink); font: inherit; text-align: left; cursor: pointer; }
 .askq__opt[data-on] { border-color: var(--ns-accent); background: var(--ns-accent-tint); }
-.askq__opt:disabled { opacity: .6; cursor: default; }
+.askq__opt:disabled { opacity: 1; color: var(--ns-ink-muted); cursor: default; }
 .askq__own { margin-left: 44px; width: calc(100% - 44px); }
 .askq__problem { margin: 0 14px 0 44px; }
 /* The answer buttons stay in view while the questions scroll inside the dock. */

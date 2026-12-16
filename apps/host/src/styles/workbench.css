@@ -318,7 +318,7 @@
 .workbench__icon:hover:not(:disabled) { color: var(--ns-accent-text); border-color: var(--ns-accent); }
 .workbench__link:disabled,
 .workbench__icon:disabled,
-.workbench__send:disabled { opacity: .35; cursor: default; }
+.workbench__send:disabled { opacity: 1; color: var(--ns-ink-muted); cursor: default; }
 .workbench__send {
   width: 28px;
   height: 28px;
@@ -436,7 +436,8 @@
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
-.sandbox__console-bar .workbench__link { min-height: 20px; padding: 0 6px; }
+.sandbox__console-bar .workbench__link { min-height: 20px; padding: 0 6px; color: var(--ns-ink-muted); }
+.sandbox__console-bar .workbench__link:hover:not(:disabled) { color: var(--ns-accent-text); border-color: var(--ns-line); }
 .sandbox__console-lines {
   flex: 1;
   min-height: 0;
@@ -451,7 +452,7 @@
 .sandbox__console-line b {
   flex: none;
   width: 38px;
-  color: var(--ns-ink-muted);
+  color: var(--ns-code-muted);
   font-size: 11px;
   font-weight: 600;
   line-height: 1.6;
@@ -459,8 +460,8 @@
   text-transform: uppercase;
 }
 .sandbox__console-line span { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.sandbox__console-line[data-level='warn'] span { color: var(--ns-warn-text); }
-.sandbox__console-line[data-level='error'] span { color: var(--ns-danger-text); }
+.sandbox__console-line[data-level='warn'] span { color: var(--ns-code-warn); }
+.sandbox__console-line[data-level='error'] span { color: var(--ns-code-danger); }
 /** A reload is a new run: the one before stays above it, under a dashed rule. */
 .sandbox__console-run {
   display: flex;
@@ -469,7 +470,7 @@
   margin: 6px 0 4px;
   padding-top: 5px;
   border-top: 1px dashed var(--ns-line);
-  color: var(--ns-ink-muted);
+  color: var(--ns-code-muted);
   font-size: 11px;
   letter-spacing: .06em;
   text-transform: uppercase;
@@ -496,7 +497,7 @@
   font-style: normal;
   font-variant-numeric: tabular-nums;
 }
-.sandbox__console-line[data-level='empty'] span { color: var(--ns-ink-muted); opacity: .8; }
+.sandbox__console-line[data-level='empty'] span { color: var(--ns-code-muted); opacity: 1; }
 
 /* ------------------------------------------------------------------ terminal */
 .terminal__output {
@@ -511,8 +512,8 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.terminal__welcome { color: var(--ns-ink-muted); }
-.terminal__dim { color: var(--ns-ink-muted); opacity: .72; }
+.terminal__welcome { color: var(--ns-code-muted); }
+.terminal__dim { color: var(--ns-code-dim); }
 /* A build can run for minutes: the stop key sits in the bar while it does. */
 .terminal__stop {
   color: var(--ns-danger-text);
@@ -546,24 +547,26 @@
 .ns-code__sandbox:hover { background: color-mix(in srgb, var(--ns-code-ink) 12%, transparent); }
 
 .terminal__line { display: block; }
-.terminal__line--command { color: var(--ns-accent-text); font-weight: 600; }
-.terminal__line--error { color: var(--ns-danger-text); }
-.terminal__line--meta { color: var(--ns-ink-muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.terminal__line--command { color: var(--ns-code-accent); font-weight: 600; }
+.terminal__line--error { color: var(--ns-code-danger); }
+.terminal__line--meta { color: var(--ns-code-muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
 .terminal__prompt-mark { flex: none; color: var(--ns-accent); font-weight: 700; }
+.terminal__output .terminal__prompt-mark { color: var(--ns-code-accent); }
 /* A file the output mentions: an inline link, not a key, so it must not lift. */
 .terminal__path {
   display: inline;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--ns-accent-text);
+  color: var(--ns-code-accent);
   font: inherit;
   cursor: pointer;
   text-decoration: underline dotted;
   text-underline-offset: 2px;
 }
 button.terminal__path:not(:disabled):hover {
-  background: var(--ns-accent-tint);
+  background: color-mix(in srgb, var(--ns-code-ink) 14%, transparent);
+  color: var(--ns-code-ink);
   translate: 0 0;
   filter: none;
 }
@@ -588,7 +591,7 @@ button.terminal__path:focus-visible { outline: 1px solid var(--ns-focus); outlin
   font: 12px var(--ns-font-mono);
   caret-color: var(--ns-accent);
 }
-.terminal__input::placeholder { color: var(--ns-ink-muted); opacity: .8; }
+.terminal__input::placeholder { color: var(--ns-ink-muted); opacity: 1; }
 
 /* ------------------------------------------------------------------- browser */
 .browser__bar {
