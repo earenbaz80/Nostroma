@@ -332,6 +332,8 @@ interfaz al 90 %, en los seis estados (1024, 1280 y 1440 px, Workbench cerrado y
 
 **Estado, 16 de diciembre de 2026:** se restauró el contador de tareas que necesitan atención junto a Tasks en el sidebar (`.navcount`). Volvieron el marcado de `TaskTree.tsx` y la regla `.navcount` de `board.css`; en Chromium a 1440×950 con tres tareas fallidas simuladas en `/api/tasks`, el encabezado muestra `Tasks` con la insignia `3` y el título `3 need your attention`, con 0 errores de página. Pasaron `npm run build`, `npm run typecheck`, `npm run audit` y la comparación byte a byte de `components.css`; no se tocó `serve/web` ni se hizo push.
 
+**Estado, 16 de diciembre de 2026:** se quitó el anillo de foco del `textarea` del composer, como excepción pedida a la restauración general de anillos. La regla de `app.css` ya no dibuja el contorno de 2 px ni el resplandor de 12 px alrededor del campo al escribir (`outline: none; box-shadow: none`); el foco sigue visible porque el plato exterior del composer cambia a `--ns-accent` con `:focus-within`. Se verificó en Chromium que al enfocar y escribir en el `textarea` su `outline` computado es `none`, su `box-shadow` es `none` y el plato pasa de `rgb(215, 195, 155)` a `rgb(143, 82, 0)`; el resto de los controles mantiene su anillo. Pasaron `npm run build`, `npm run typecheck`, `npm run audit` y la comparación byte a byte de `components.css`; no se tocó `serve/web` ni se hizo push.
+
 ## 6. Prioridades
 
 | Prioridad | Trabajo | Coste | Motivo |
