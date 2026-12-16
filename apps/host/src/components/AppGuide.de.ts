@@ -171,7 +171,7 @@ export const GUIDE_DE: GuideTranslation = {
   },
   workbench: {
     title: 'Workbench',
-    intro: 'Das Dock rechts, mit seinen Werkzeugen auf einer nummerierten Leiste, geöffnet über die Seitenleiste oder den Schalter im Chat.',
+    intro: 'Das Dock rechts, mit seinen Werkzeugen auf einer Leiste, geöffnet über die Seitenleiste oder den Schalter im Chat.',
     items: {
       Live: {
         name: 'Live',
@@ -285,7 +285,7 @@ export const GUIDE_DE: GuideTranslation = {
     items: {
       'The list': {
         name: 'Die Liste',
-        text: 'Eine Zeile pro Skill mit Name, Beschreibung und dem Arbeitsbereich, auf den er begrenzt ist, unter nummerierten Gruppenüberschriften: Empfohlen, Integriert, Hinzugefügt und Was Nono sich merkt. Ein Skill, der nie gelaufen ist, zeigt Nicht verwendet, was der schnellste Weg ist, einen mit zu engen Auslösern zu erkennen.',
+        text: 'Eine Zeile pro Skill mit Name, Beschreibung und dem Arbeitsbereich, auf den er begrenzt ist, unter Gruppenüberschriften: Empfohlen, Integriert, Hinzugefügt und Was Nono sich merkt. Ein Skill, der nie gelaufen ist, zeigt Nicht verwendet, was der schnellste Weg ist, einen mit zu engen Auslösern zu erkennen.',
       },
       'Search skills': {
         name: 'Skills suchen',
@@ -379,7 +379,7 @@ export const GUIDE_DE: GuideTranslation = {
   },
   settings: {
     title: 'Einstellungen',
-    intro: 'Jeder Bereich und was seine Felder entscheiden. Einstellungen öffnet sich als ganze Seite über die Seitenleiste, mit einem nummerierten Index links.',
+    intro: 'Jeder Bereich und was seine Felder entscheiden. Einstellungen öffnet sich als ganze Seite über die Seitenleiste, mit einem Index links.',
     items: {
       'Appearance: Reset': {
         name: 'Darstellung: Zurücksetzen',

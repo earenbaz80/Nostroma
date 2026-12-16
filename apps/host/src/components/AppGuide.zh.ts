@@ -171,7 +171,7 @@ export const GUIDE_ZH: GuideTranslation = {
   },
   workbench: {
     title: "Workbench",
-    intro: "右侧停靠栏，工具排在编号的竖轨上，可从侧边栏或聊天自己的开关打开。",
+    intro: "右侧停靠栏，工具排在竖轨上，可从侧边栏或聊天自己的开关打开。",
     items: {
       Live: {
         name: "实时",
@@ -285,7 +285,7 @@ export const GUIDE_ZH: GuideTranslation = {
     items: {
       "The list": {
         name: "列表",
-        text: "每项技能一行，显示名称、描述和限制的工作区，归于编号的分组标题下：推荐、内置、已添加以及 Nono 记住的内容。从未运行过的技能会显示“未使用”，这是发现触发条件过窄的技能最快的方法。",
+        text: "每项技能一行，显示名称、描述和限制的工作区，归于分组标题下：推荐、内置、已添加以及 Nono 记住的内容。从未运行过的技能会显示“未使用”，这是发现触发条件过窄的技能最快的方法。",
       },
       "Search skills": {
         name: "搜索技能",
@@ -379,7 +379,7 @@ export const GUIDE_ZH: GuideTranslation = {
   },
   settings: {
     title: "设置",
-    intro: "每个面板及其字段决定什么。“设置”从侧边栏作为完整页面打开，左侧有带编号的索引。",
+    intro: "每个面板及其字段决定什么。“设置”从侧边栏作为完整页面打开，左侧有索引。",
     items: {
       'Appearance: Reset': {
         name: '外观：重置',
