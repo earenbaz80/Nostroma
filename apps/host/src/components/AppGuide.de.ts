@@ -77,7 +77,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       Mode: {
         name: 'Modus',
-        text: 'Bauen führt die Werkzeuge aus, die der Assistent braucht. Planen verlangt zuerst einen schriftlichen Plan, den du genehmigst, bevor etwas läuft. Berechtigungen umgehen führt verbundene Werkzeuge aus, ohne bei jedem Schritt zu fragen — nutze es, wenn du der Aufgabe vertraust und sie unbeaufsichtigt zu Ende laufen soll.',
+        text: 'Bauen führt die Werkzeuge aus, die der Assistent braucht. Planen verlangt zuerst einen schriftlichen Plan, den du genehmigst, bevor etwas läuft. Mission gibt vollen Zugriff ohne Nachfrage, und die Nachricht startet ein Ziel, das weiterarbeitet, bis es erreicht ist. Berechtigungen umgehen führt verbundene Werkzeuge aus, ohne bei jedem Schritt zu fragen — nutze es, wenn du der Aufgabe vertraust und sie unbeaufsichtigt zu Ende laufen soll.',
       },
       Skills: {
         name: 'Skills',
@@ -440,12 +440,44 @@ export const GUIDE_DE: GuideTranslation = {
         text: 'Wie viel sich die Oberfläche bewegt und ob Flächen fest sind oder die Wand durchlassen. Reduzierte Bewegung beruhigt auch die Übergänge des Eingabefelds.',
       },
       'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono': {
-        name: 'Darstellung → Lesen & Fokus: Fokuslesen, Nono anzeigen, Nono beruhigen',
-        text: 'Fokuslesen ist das, was der Fokusmodus auf dem Bildschirm lässt. Nono anzeigen blendet den kleinen Begleiter des Assistenten ein oder aus, und Nono beruhigen hindert ihn am Kommentieren, während du arbeitest.',
+        name: 'Darstellung → Lesen & Fokus: Fokuslesen, Nono anzeigen, Nono in Ruhe',
+        text: 'Fokuslesen ist das, was der Fokusmodus auf dem Bildschirm lässt. Nono anzeigen blendet den kleinen Begleiter des Assistenten ein oder aus. Nono in Ruhe hält ihn still: kein Blinzeln, kein Umherschauen und kein Atmen, während eine Antwort eintrifft. Es schaltet Tipps nicht stumm; dafür gibt es Eine Stunde still, Ruhezeiten oder Diesen Tipp ausblenden.',
       },
       'Appearance → Reading & focus: Nono settings': {
         name: 'Darstellung → Lesen & Fokus: Nono-Einstellungen',
-        text: 'Öffnet einen Dialog mit den Schaltern Nono anzeigen und Nono beruhigen sowie jedem Ausdruck, den Nono machen kann: untätig, neugierig, denkend, wartend, fertig, fröhlich, ups und der Heiligenschein, wenn er etwas zu sagen hat.',
+        text: 'Öffnet einen scrollbaren Dialog mit den Bedienelementen für Nono, jedem Ausdruck, den es machen kann, und jedem Tipp, den es gezeigt hat. Die Bedienelemente unten stehen im Dialog.',
+      },
+      'Appearance → Reading & focus: Nono: Put Nono back': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Nono zurücksetzen (an den Rand)',
+        text: 'Schickt Nono an den Rand des Chats zurück, nachdem es an eine andere Stelle gezogen wurde.',
+      },
+      'Appearance → Reading & focus: Nono: Silence for an hour': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Eine Stunde still',
+        text: 'Hindert Nono eine Stunde lang daran, Tipps und Kommentare zu sagen, und lässt sein Gesicht sichtbar. Während es still ist, heißt der Knopf Nono wieder zulassen und zeigt die Zeit, zu der es zurückkommt.',
+      },
+      'Appearance → Reading & focus: Nono: Quiet hours': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Ruhezeiten',
+        text: 'Hindert Nono zwischen den Zeiten Von und Bis daran, Tipps und Kommentare zu sagen, und lässt sein Gesicht sichtbar. Beide leer lassen, um es auszuschalten.',
+      },
+      'Appearance → Reading & focus: Nono: Corner': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Ecke',
+        text: 'Wählt, wo Nono im Chat sitzt: Unten oder Oben.',
+      },
+      'Appearance → Reading & focus: Nono: Reset Nono': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Nono zurücksetzen (Einstellungen)',
+        text: 'Vergisst die Tipps, die Nono verborgen oder genutzt hat, was es schon gesagt hat und wo es sitzt, und setzt jede Einstellung auf ihren Anfangswert zurück.',
+      },
+      'Appearance → Reading & focus: Nono: Every tip': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Jeder Tipp',
+        text: 'Listet jeden Tipp, den Nono zeigen kann, mit eigenem Schalter Diesen Tipp ausblenden oder Diesen Tipp zeigen. Ein ausgeblendeter Tipp wird nie wieder gezeigt.',
+      },
+      'Appearance → Reading & focus: Nono: Expressions': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Ausdrücke',
+        text: 'Jeder Ausdruck, den Nono machen kann: Leerlauf, Neugierig, Denkt nach, Wartet, Fertig, Freudig, Hoppla, Traurig, Verärgert und Hat etwas zu sagen für den Heiligenschein und die Glühbirne, wenn es einen Tipp oder eine Frage hat.',
+      },
+      'Appearance → Reading & focus: Nono: Moments': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Die Momente',
+        text: 'Die acht Momente, die Nono von selbst macht: Blinzeln, Schlaf, Zwinkern, Lesen, Schreiben, Prüfen, Suche und Helfer.',
       },
       'Models provider': {
         name: 'Modellanbieter',
@@ -473,7 +505,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       About: {
         name: 'Über Nostroma',
-        text: 'Wer sie erstellt hat und wann, die App-Version, die App-Update-Prüfung und die Hinweise dazu, was auf diesem Computer bleibt. Die Datenschutzhinweise sagen klar, was die Maschine verlässt: nichts, außer du verwendest ein API-Modell oder einen Tunnel.',
+        text: 'Zeigt das Nostroma-Logo, wer die App erstellt hat und wann, die App-Version und die App-Update-Prüfung. Der Datenschutz steht getrennt daneben und hat drei kurze Blöcke: was auf diesem Computer bleibt, was ihn nur bei der Wahl eines API-Modells oder eines Tunnels verlässt, und was Protokolle und Werkzeuge speichern. Eine Zeile im Block Datenschutz weist darauf hin, dass Engine-Updates unter Einstellungen > Engine zu finden sind.',
       },
     },
   },

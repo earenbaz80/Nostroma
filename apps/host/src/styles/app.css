@@ -5024,8 +5024,9 @@ textarea.ns-input {
 .key-input .ns-input { min-width: 0; flex: 1; }
 .dialog-feature-icon { display: grid; place-items: center; width: 52px; height: 52px; border: 1px solid var(--ns-line); border-radius: 16px; background: var(--ns-surface-2); color: var(--ns-accent); }
 .key-url { overflow-wrap: anywhere; padding: 14px; background: var(--ns-surface-2); border-radius: 10px; }
-.settings-about-brand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 22px 20px 0; }
+.settings-about-brand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 22px 20px 16px; margin-bottom: 0; border-bottom: 1px solid var(--ns-line-soft); }
 .settings-about-created { margin: 0; color: var(--ns-ink-muted); font-size: var(--ns-fs-sm); }
+.settings-privacy-engine { margin: 14px 4px 8px; padding-top: 12px; border-top: 1px solid var(--ns-line-soft); color: var(--ns-ink-muted); font-size: var(--ns-fs-sm); line-height: 1.5; }
 .prompt-progress { display: flex; align-items: center; gap: 16px; }
 .prompt-progress > .ns-bar { flex: 1; }
 .tasks-page { display: flex; flex-direction: column; gap: 20px; }
@@ -6287,9 +6288,12 @@ textarea {
 .storage-model__name strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .storage-model__size { font-variant-numeric: tabular-nums; font-size: var(--ns-fs-sm); }
 
-/* ---- About > Privacy: plain text ---- */
-.privacy-notes { padding: 2px 0; }
-.privacy-notes p { margin: 0; max-width: 68ch; font-size: var(--ns-fs-sm); line-height: 1.6; color: var(--ns-ink-soft); }
+/* ---- About > Privacy: three short, readable blocks ---- */
+.privacy-notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.privacy-notes__block { min-width: 0; padding: 14px 16px; border: 1px solid var(--ns-line); border-radius: var(--ns-r-md); background: var(--ns-surface); }
+.privacy-notes__title { margin: 0 0 6px; font-size: var(--ns-fs-sm); font-weight: 700; color: var(--ns-ink); }
+.privacy-notes p { margin: 0; font-size: var(--ns-fs-sm); line-height: 1.6; color: var(--ns-ink-soft); overflow-wrap: anywhere; }
+@media (max-width: 900px) { .privacy-notes { grid-template-columns: 1fr; } }
 
 /* ---- an opened task: the name, and a last answer that is easy to read ---- */
 .task-name { margin: 0 0 2px; font-size: var(--ns-fs-xl); letter-spacing: -.02em; }

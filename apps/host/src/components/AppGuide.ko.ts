@@ -77,7 +77,7 @@ export const GUIDE_KO: GuideTranslation = {
       },
       Mode: {
         name: '모드',
-        text: '빌드는 어시스턴트에 필요한 도구를 실행합니다. 계획은 먼저 서면 계획을 요청하고, 승인한 뒤에 실행합니다. 권한 우회는 연결된 도구를 단계마다 묻지 않고 실행합니다. 작업을 신뢰하고 무인으로 끝내고 싶을 때 사용하세요.',
+        text: '빌드는 어시스턴트에 필요한 도구를 실행합니다. 계획은 먼저 서면 계획을 요청하고, 승인한 뒤에 실행합니다. 미션은 확인 없이 전체에 접근하며, 메시지가 완료될 때까지 계속 작업하는 목표를 시작합니다. 권한 우회는 연결된 도구를 단계마다 묻지 않고 실행합니다. 작업을 신뢰하고 무인으로 끝내고 싶을 때 사용하세요.',
       },
       Skills: {
         name: '스킬',
@@ -440,12 +440,44 @@ export const GUIDE_KO: GuideTranslation = {
         text: '인터페이스가 얼마나 움직이는지, 표면이 단색인지 벽이 비쳐 보이는지입니다. 움직임 줄이기는 작성기의 전환도 조용하게 합니다.',
       },
       'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono': {
-        name: '모양 → 읽기와 집중: 집중 읽기, Nono 표시, 조용한 Nono',
-        text: '집중 읽기는 집중 모드에서 화면에 남기는 것입니다. Nono 표시는 어시스턴트의 작은 동반자를 숨기거나 보여 주고, 조용한 Nono는 작업 중에 말을 걸지 않게 합니다.',
+        name: '모양 → 읽기와 집중: 집중 읽기, Nono 표시, Nono 정지',
+        text: '집중 읽기는 집중 모드에서 화면에 남기는 것입니다. Nono 표시는 어시스턴트의 작은 동반자를 숨기거나 보여 줍니다. Nono 정지는 그것을 멈춰 둡니다. 깜박이지도, 두리번거리지도, 답변이 오는 동안 숨 쉬지도 않습니다. 팁을 잠재우지는 않습니다. 팁을 잠재우려면 한 시간 조용히, 조용한 시간 또는 이 팁 숨기기를 사용하세요.',
       },
       'Appearance → Reading & focus: Nono settings': {
         name: '모양 → 읽기와 집중: Nono 설정',
-        text: 'Nono 표시와 조용한 Nono 스위치, Nono가 만들 수 있는 모든 표정(대기, 궁금, 생각, 기다림, 완료, 기쁨, 실수, 할 말이 있을 때의 후광)이 있는 대화 상자를 엽니다.',
+        text: '스크롤되는 대화 상자를 엽니다. Nono의 제어 항목, Nono가 만들 수 있는 모든 표정, 지금까지 보여 준 모든 팁이 있습니다. 아래의 제어 항목도 이 대화 상자 안에 있습니다.',
+      },
+      'Appearance → Reading & focus: Nono: Put Nono back': {
+        name: '모양 → 읽기와 집중: Nono: Nono 원래 자리로',
+        text: '다른 곳으로 끌어 옮긴 Nono를 채팅 가장자리로 되돌립니다.',
+      },
+      'Appearance → Reading & focus: Nono: Silence for an hour': {
+        name: '모양 → 읽기와 집중: Nono: 한 시간 조용히',
+        text: 'Nono가 한 시간 동안 팁과 코멘트를 말하지 못하게 하고 얼굴은 계속 보여 줍니다. 조용한 동안 버튼은 Nono 다시 켜기로 바뀌고 돌아오는 시각을 보여 줍니다.',
+      },
+      'Appearance → Reading & focus: Nono: Quiet hours': {
+        name: '모양 → 읽기와 집중: Nono: 조용한 시간',
+        text: '시작부터 끝까지의 시간 동안 Nono가 팁과 코멘트를 말하지 못하게 하고 얼굴은 계속 보여 줍니다. 둘 다 비우면 꺼집니다.',
+      },
+      'Appearance → Reading & focus: Nono: Corner': {
+        name: '모양 → 읽기와 집중: Nono: 모서리',
+        text: '채팅에서 Nono가 앉을 위치를 고릅니다: 아래 또는 위.',
+      },
+      'Appearance → Reading & focus: Nono: Reset Nono': {
+        name: '모양 → 읽기와 집중: Nono: Nono 초기화',
+        text: 'Nono가 숨기거나 사용한 팁, 이미 한 말, 앉을 위치를 잊고 모든 환경 설정을 처음 상태로 되돌립니다.',
+      },
+      'Appearance → Reading & focus: Nono: Every tip': {
+        name: '모양 → 읽기와 집중: Nono: 모든 팁',
+        text: 'Nono가 보여 줄 수 있는 모든 팁을 나열하고, 각각 이 팁 숨기기 또는 이 팁 표시 스위치를 둡니다. 숨긴 팁은 다시 표시되지 않습니다.',
+      },
+      'Appearance → Reading & focus: Nono: Expressions': {
+        name: '모양 → 읽기와 집중: Nono: 표정',
+        text: 'Nono가 만들 수 있는 모든 표정: 유휴 상태, 궁금함, 추론 중, 대기 중, 완료, 기쁨, 앗, 시무룩, 짜증, 그리고 팁이나 질문이 있을 때의 후광과 전구인 할 말이 있음.',
+      },
+      'Appearance → Reading & focus: Nono: Moments': {
+        name: '모양 → 읽기와 집중: Nono: 몸짓',
+        text: 'Nono가 스스로 하는 여덟 가지 몸짓: 깜박임, 잠, 윙크, 읽기, 쓰기, 확인 중, 검색, 헬퍼.',
       },
       'Models provider': {
         name: '모델 제공자',
@@ -473,7 +505,7 @@ export const GUIDE_KO: GuideTranslation = {
       },
       About: {
         name: '정보',
-        text: '제작자와 제작 날짜, 앱 버전, 앱 업데이트 확인, 이 컴퓨터에 남는 것에 대한 안내입니다. 개인정보 안내는 API 모델이나 터널을 쓰지 않는 한 아무것도 기계를 떠나지 않는다고 쉬운 말로 설명합니다.',
+        text: 'Nostroma 로고, 제작자와 제작 날짜, 앱 버전, 앱 업데이트 확인을 보여 줍니다. 개인정보 보호는 따로 표시되며, 이 컴퓨터에 남는 것, API 모델이나 터널을 선택할 때만 나가는 것, 로그와 도구가 보관하는 것의 세 가지 짧은 블록으로 나뉩니다. 개인정보 보호 블록에는 엔진 업데이트는 설정 > 엔진에 있다고 알려 주는 줄이 있습니다.',
       },
     },
   },

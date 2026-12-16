@@ -115,3 +115,27 @@ test('a row that reads the catalogue has its words in every catalogue', () => {
     }
   }
 });
+
+test('the Mode row names Mission beside Build, Plan and Bypass in every language', () => {
+  const mode = GUIDE.find(section => section.id === 'chat').items.find(item => item.name === 'Mode');
+  assert.ok(mode, 'the guide has a Mode row');
+  assert.match(mode.text, /\bMission\b/, 'the English row names Mission');
+  assert.match(mode.text, /\bBuild\b.*\bPlan\b.*\bMission\b.*\bBypass permissions\b/, 'Mission sits between Plan and Bypass permissions');
+  const mission = { es: 'Misión', de: 'Mission', fr: 'Mission', pt: 'Missão', ru: 'Миссия', zh: '使命', ja: 'ミッション', ko: '미션' };
+  for (const language of languages) {
+    const row = GUIDE_TRANSLATIONS[language].chat.items.Mode;
+    assert.ok(row.text.includes(mission[language]), `${language} names ${mission[language]}`);
+  }
+});
+
+test('the About row names the app update and puts the Engine pointer in the Privacy block in every language', () => {
+  const about = GUIDE.find(section => section.id === 'settings').items.find(item => item.name === 'About');
+  assert.ok(about, 'the guide has an About row');
+  assert.match(about.text, /app update check/);
+  assert.match(about.text, /Privacy block notes that engine updates are in Settings > Engine/);
+  const pointer = { es: 'Ajustes > Motor', de: 'Einstellungen > Engine', fr: 'Paramètres > Moteur', ja: '設定 > エンジン', ko: '설정 > 엔진', pt: 'Configurações > Mecanismo', ru: 'Настройки > Движок', zh: '设置 > 引擎' };
+  for (const language of languages) {
+    const row = GUIDE_TRANSLATIONS[language].settings.items.About;
+    assert.ok(row.text.includes(pointer[language]), `${language} points to ${pointer[language]}`);
+  }
+});

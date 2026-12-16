@@ -77,7 +77,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Mode': {
         name: "Mode",
-        text: "Construction exécute les outils dont l’assistant a besoin. Plan demande d’abord un plan écrit, que vous approuvez avant toute exécution. Ignorer les autorisations exécute les outils connectés sans demander à chaque étape — utilisez-le quand vous faites confiance à la tâche et voulez qu’elle se termine sans surveillance.",
+        text: "Construction exécute les outils dont l’assistant a besoin. Plan demande d’abord un plan écrit, que vous approuvez avant toute exécution. Mission donne un accès complet sans demander, et le message lance un objectif qui continue jusqu’à ce qu’il soit atteint. Ignorer les autorisations exécute les outils connectés sans demander à chaque étape — utilisez-le quand vous faites confiance à la tâche et voulez qu’elle se termine sans surveillance.",
       },
       'Skills': {
         name: "Compétences",
@@ -441,11 +441,43 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono': {
         name: "Apparence → Lecture et concentration : Lecture ciblée, Afficher Nono, Nono au repos",
-        text: "La lecture ciblée est ce que le mode concentration laisse à l’écran. Afficher Nono masque ou montre le petit compagnon de l’assistant, et Nono au repos l’empêche de commenter pendant que vous travaillez.",
+        text: "La lecture ciblée est ce que le mode concentration laisse à l’écran. Afficher Nono masque ou montre le petit compagnon de l’assistant. Nono au repos le tient immobile : sans clignements, sans regards autour et sans respiration pendant qu’une réponse arrive. Il ne fait pas taire les conseils ; utilisez Silence pendant une heure, Heures calmes ou Masquer ce conseil.",
       },
       'Appearance → Reading & focus: Nono settings': {
         name: "Apparence → Lecture et concentration : Réglages de Nono",
-        text: "Ouvre une boîte de dialogue avec les interrupteurs Afficher Nono et Nono au repos, et toutes les expressions que Nono peut faire : repos, curieux, réflexion, attente, terminé, heureux, oups, et le halo quand il a quelque chose à dire.",
+        text: "Ouvre une boîte de dialogue défilante avec les contrôles de Nono, toutes les expressions qu’il peut faire et tous les conseils qu’il a montrés. Les contrôles ci-dessous sont dans la boîte de dialogue.",
+      },
+      'Appearance → Reading & focus: Nono: Put Nono back': {
+        name: "Apparence → Lecture et concentration : Nono : Remettre Nono en place",
+        text: "Remet Nono au bord de la conversation après qu’il a été déplacé ailleurs.",
+      },
+      'Appearance → Reading & focus: Nono: Silence for an hour': {
+        name: "Apparence → Lecture et concentration : Nono : Silence pendant une heure",
+        text: "Empêche Nono de dire des conseils et des commentaires pendant une heure et garde son visage visible. Pendant le silence, le bouton affiche Réactiver Nono et l’heure de son retour.",
+      },
+      'Appearance → Reading & focus: Nono: Quiet hours': {
+        name: "Apparence → Lecture et concentration : Nono : Heures calmes",
+        text: "Empêche Nono de dire des conseils et des commentaires entre les heures De et À et garde son visage visible. Laissez les deux vides pour le désactiver.",
+      },
+      'Appearance → Reading & focus: Nono: Corner': {
+        name: "Apparence → Lecture et concentration : Nono : Coin",
+        text: "Choisit où Nono se place dans la conversation : Bas ou Haut.",
+      },
+      'Appearance → Reading & focus: Nono: Reset Nono': {
+        name: "Apparence → Lecture et concentration : Nono : Réinitialiser Nono",
+        text: "Oublie les conseils que Nono a masqués ou utilisés, ce qu’il a déjà dit et où il se place, et remet chaque préférence à son état initial.",
+      },
+      'Appearance → Reading & focus: Nono: Every tip': {
+        name: "Apparence → Lecture et concentration : Nono : Tous les conseils",
+        text: "Liste tous les conseils que Nono peut montrer, chacun avec son interrupteur Masquer ce conseil ou Afficher ce conseil. Un conseil masqué n’est plus jamais montré.",
+      },
+      'Appearance → Reading & focus: Nono: Expressions': {
+        name: "Apparence → Lecture et concentration : Nono : Expressions",
+        text: "Toutes les expressions que Nono peut faire : Inactif, Curieux, Réflexion, En attente, Terminé, Joyeux, Oups, Triste, Agacé et A quelque chose à dire pour le halo et l’ampoule quand il a un conseil ou une question.",
+      },
+      'Appearance → Reading & focus: Nono: Moments': {
+        name: "Apparence → Lecture et concentration : Nono : Les instants",
+        text: "Les huit instants que Nono fait tout seul : Clignement, Sommeil, Clin d’œil, Lecture, Écriture, Vérification, Recherche et Auxiliaire.",
       },
       'Models provider': {
         name: "Fournisseur de modèles",
@@ -473,7 +505,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'About': {
         name: "À propos",
-        text: "Qui l’a créée et quand, la version de l’application, la vérification des mises à jour de l’application et les notes sur ce qui reste sur cet ordinateur. Les notes de confidentialité disent simplement ce qui quitte la machine : rien, sauf si vous utilisez un modèle API ou un tunnel.",
+        text: "Affiche le logo Nostroma, qui l’a créée et quand, la version de l’application et la vérification des mises à jour de l’application. La confidentialité est présentée à part avec trois blocs courts : ce qui reste sur cet ordinateur, ce qui n’en sort que si vous choisissez un modèle API ou un tunnel, et ce que gardent les journaux et les outils. Une ligne dans le bloc Confidentialité indique que les mises à jour du moteur se font dans Paramètres > Moteur.",
       },
     },
   },

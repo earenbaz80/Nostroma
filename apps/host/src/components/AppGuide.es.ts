@@ -82,7 +82,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       Mode: {
         name: 'Modo',
-        text: 'Construir ejecuta las herramientas que necesita el asistente. Plan pide primero un plan escrito, que apruebas antes de que se ejecute nada. Omitir permisos ejecuta las herramientas conectadas sin preguntar en cada paso; úsalo cuando confíes en la tarea y quieras que termine sin supervisión.',
+        text: 'Construir ejecuta las herramientas que necesita el asistente. Plan pide primero un plan escrito, que apruebas antes de que se ejecute nada. Misión da acceso total sin preguntar, y el mensaje inicia un objetivo que sigue trabajando hasta terminarlo. Omitir permisos ejecuta las herramientas conectadas sin preguntar en cada paso; úsalo cuando confíes en la tarea y quieras que termine sin supervisión.',
       },
       Skills: {
         name: 'Habilidades',
@@ -445,12 +445,44 @@ export const GUIDE_ES: GuideTranslation = {
         text: 'Cuánto se anima la interfaz y si las superficies son sólidas o dejan pasar la pared. Reducir el movimiento también silencia las transiciones del compositor.',
       },
       'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono': {
-        name: 'Apariencia → Lectura y concentración: Lectura sin distracciones, Mostrar a Nono, Silenciar a Nono',
-        text: 'Lectura sin distracciones es lo que deja el modo de concentración en pantalla. Mostrar a Nono oculta o muestra el pequeño compañero del asistente, y Silenciar a Nono evita que comente mientras trabajas.',
+        name: 'Apariencia → Lectura y concentración: Lectura sin distracciones, Mostrar a Nono, Nono en reposo',
+        text: 'Lectura sin distracciones es lo que deja el modo de concentración en pantalla. Mostrar a Nono oculta o muestra el pequeño compañero del asistente. Nono en reposo lo deja quieto: sin parpadeos, sin mirar alrededor y sin respirar mientras llega una respuesta. No silencia los consejos; usa Silencio durante una hora, Horario de silencio u Ocultar este consejo.',
       },
       'Appearance → Reading & focus: Nono settings': {
         name: 'Apariencia → Lectura y concentración: Ajustes de Nono',
-        text: 'Abre un diálogo con los interruptores Mostrar a Nono y Silenciar a Nono, y todas las expresiones que puede hacer Nono: inactivo, curioso, pensando, esperando, listo, feliz, vaya, y el halo cuando tiene algo que decir.',
+        text: 'Abre un diálogo desplazable con los controles de Nono, todas las expresiones que puede hacer y todos los consejos que ha mostrado. Los controles de abajo están dentro del diálogo.',
+      },
+      'Appearance → Reading & focus: Nono: Put Nono back': {
+        name: 'Apariencia → Lectura y concentración: Nono: Devolver a Nono a su sitio',
+        text: 'Devuelve a Nono al borde del chat después de que lo arrastraste a otro lugar.',
+      },
+      'Appearance → Reading & focus: Nono: Silence for an hour': {
+        name: 'Apariencia → Lectura y concentración: Nono: Silencio durante una hora',
+        text: 'Impide que Nono diga consejos y comentarios durante una hora y mantiene su cara visible. Mientras está en silencio, el botón dice Reanudar a Nono y muestra la hora a la que vuelve.',
+      },
+      'Appearance → Reading & focus: Nono: Quiet hours': {
+        name: 'Apariencia → Lectura y concentración: Nono: Horario de silencio',
+        text: 'Impide que Nono diga consejos y comentarios entre las horas Desde y Hasta y mantiene su cara visible. Deja ambas vacías para desactivarlo.',
+      },
+      'Appearance → Reading & focus: Nono: Corner': {
+        name: 'Apariencia → Lectura y concentración: Nono: Esquina',
+        text: 'Elige dónde se sienta Nono en el chat: Abajo o Arriba.',
+      },
+      'Appearance → Reading & focus: Nono: Reset Nono': {
+        name: 'Apariencia → Lectura y concentración: Nono: Restablecer Nono',
+        text: 'Olvida los consejos que Nono ocultó o usó, lo que ya dijo y dónde se sienta, y devuelve cada preferencia a su valor inicial.',
+      },
+      'Appearance → Reading & focus: Nono: Every tip': {
+        name: 'Apariencia → Lectura y concentración: Nono: Todos los consejos',
+        text: 'Muestra todos los consejos que puede enseñar Nono, cada uno con su interruptor Ocultar este consejo o Mostrar este consejo. Un consejo oculto no se vuelve a mostrar.',
+      },
+      'Appearance → Reading & focus: Nono: Expressions': {
+        name: 'Apariencia → Lectura y concentración: Nono: Expresiones',
+        text: 'Todas las expresiones que puede hacer Nono: Inactivo, Curioso, Pensando, En espera, Hecho, Contento, Ups, Triste, Molesto y Tiene algo que decir, el halo y la bombilla cuando tiene un consejo o una pregunta.',
+      },
+      'Appearance → Reading & focus: Nono: Moments': {
+        name: 'Apariencia → Lectura y concentración: Nono: Los gestos',
+        text: 'Los ocho gestos que hace Nono por su cuenta: Parpadeo, Sueño, Guiño, Leer, Escribiendo, Comprobando, Búsqueda y Ayudante.',
       },
       'Models provider': {
         name: 'Proveedor de modelos',
@@ -478,7 +510,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       About: {
         name: 'Acerca de',
-        text: 'Quién la creó y cuándo, la versión de la app, la comprobación de actualizaciones de la app y las notas sobre lo que se queda en este equipo. Las notas de privacidad dicen en palabras sencillas qué sale de la máquina: nada, salvo que uses un modelo de API o un túnel.',
+        text: 'Muestra el logotipo de Nostroma, quién la creó y cuándo, la versión de la app y la comprobación de actualizaciones de la app. La privacidad va aparte y tiene tres bloques cortos: qué queda en este equipo, qué sale solo si eliges un modelo de API o un túnel, y qué guardan los registros y las herramientas. Una línea en el bloque Privacidad indica que las actualizaciones del motor están en Ajustes > Motor.',
       },
     },
   },

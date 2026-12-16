@@ -77,7 +77,7 @@ export const GUIDE_ZH: GuideTranslation = {
       },
       Mode: {
         name: "模式",
-        text: "构建会运行助手需要的工具。计划会先要求一份书面计划，你批准后才运行任何内容。绕过权限检查会在每一步都不询问的情况下运行已连接的工具——当你信任任务并希望它无人值守地完成时使用。",
+        text: "构建会运行助手需要的工具。计划会先要求一份书面计划，你批准后才运行任何内容。使命无需询问即可完全访问，消息会启动一个持续工作直到完成的目标。绕过权限检查会在每一步都不询问的情况下运行已连接的工具——当你信任任务并希望它无人值守地完成时使用。",
       },
       Skills: {
         name: "技能",
@@ -441,11 +441,43 @@ export const GUIDE_ZH: GuideTranslation = {
       },
       "Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono": {
         name: "外观 → 阅读与专注：专注阅读、显示 Nono、Nono 静止",
-        text: "专注阅读是专注模式留在屏幕上的内容。“显示 Nono”隐藏或显示助手的小同伴，“Nono 静止”会阻止它在工作时评论。",
+        text: "专注阅读是专注模式留在屏幕上的内容。“显示 Nono”隐藏或显示助手的小同伴。“Nono 静止”会让它保持不动：不眨眼、不四处张望，回答到来时也不呼吸。它不会让提示安静；请使用“安静一小时”“安静时段”或“隐藏这条提示”。",
       },
       "Appearance → Reading & focus: Nono settings": {
         name: "外观 → 阅读与专注：Nono 设置",
-        text: "打开一个对话框，包含“显示 Nono”和“Nono 静止”开关，以及 Nono 能做出的每种表情：空闲、好奇、思考、等待、完成、开心、出错，以及它有话要说时的光环。",
+        text: "打开一个可滚动的对话框，里面有 Nono 的控制项、它能做出的每种表情以及它显示过的全部提示。下面的控制项也在这个对话框里。",
+      },
+      "Appearance → Reading & focus: Nono: Put Nono back": {
+        name: "外观 → 阅读与专注：Nono：让 Nono 回到原位",
+        text: "当 Nono 被拖到别处时，把它送回聊天窗口的边缘。",
+      },
+      "Appearance → Reading & focus: Nono: Silence for an hour": {
+        name: "外观 → 阅读与专注：Nono：安静一小时",
+        text: "让 Nono 一小时不说提示和评论，但仍显示它的脸。安静期间按钮显示“恢复 Nono”，并显示它恢复的时间。",
+      },
+      "Appearance → Reading & focus: Nono: Quiet hours": {
+        name: "外观 → 阅读与专注：Nono：安静时段",
+        text: "让 Nono 在“从”到“到”的时间段内不说提示和评论，但仍显示它的脸。两项都留空即可关闭。",
+      },
+      "Appearance → Reading & focus: Nono: Corner": {
+        name: "外观 → 阅读与专注：Nono：角落",
+        text: "选择 Nono 在聊天中的位置：“下方”或“上方”。",
+      },
+      "Appearance → Reading & focus: Nono: Reset Nono": {
+        name: "外观 → 阅读与专注：Nono：重置 Nono",
+        text: "忘记 Nono 隐藏或用过的提示、它已说过的话以及它的位置，并让每项偏好恢复初始状态。",
+      },
+      "Appearance → Reading & focus: Nono: Every tip": {
+        name: "外观 → 阅读与专注：Nono：全部提示",
+        text: "列出 Nono 能显示的全部提示，每条都有自己的“隐藏这条提示”或“显示这条提示”开关。隐藏的提示不会再显示。",
+      },
+      "Appearance → Reading & focus: Nono: Expressions": {
+        name: "外观 → 阅读与专注：Nono：表情",
+        text: "Nono 能做出的每种表情：“空闲”“好奇”“思考”“等待中”“完成”“开心”“糟糕”“难过”“不耐烦”，以及有提示或问题时的光环和灯泡“有话要说”。",
+      },
+      "Appearance → Reading & focus: Nono: Moments": {
+        name: "外观 → 阅读与专注：Nono：瞬间",
+        text: "Nono 自己做出的八个瞬间：“眨眼”“睡觉”“眨一只眼”“读取”“书写”“检查中”“搜索”和“辅助”。",
       },
       "Models provider": {
         name: "模型提供商",
@@ -473,7 +505,7 @@ export const GUIDE_ZH: GuideTranslation = {
       },
       About: {
         name: "关于",
-        text: "创建者和创建日期、应用版本、应用更新检查，以及关于哪些内容留在这台电脑上的说明。隐私说明用平实的语言说明什么会离开这台机器：除非你使用 API 模型或隧道，否则什么都不会离开。",
+        text: "显示 Nostroma 标志、创建者和创建日期、应用版本以及应用更新检查。隐私说明单独成块，分为三个简短部分：什么留在这台电脑上，什么只在你选择 API 模型或隧道时才会离开，以及日志和工具会保留什么。隐私块中有一行文字说明引擎更新位于“设置 > 引擎”。",
       },
     },
   },

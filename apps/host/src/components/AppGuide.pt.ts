@@ -82,7 +82,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       Mode: {
         name: 'Modo',
-        text: 'Criar executa as ferramentas de que o assistente precisa. Planejar pede primeiro um plano escrito, que você aprova antes de qualquer execução. Ignorar permissões executa ferramentas conectadas sem perguntar a cada passo — use quando confiar na tarefa e quiser que ela termine sem supervisão.',
+        text: 'Criar executa as ferramentas de que o assistente precisa. Planejar pede primeiro um plano escrito, que você aprova antes de qualquer execução. Missão dá acesso total sem perguntar, e a mensagem inicia um objetivo que continua trabalhando até ser concluído. Ignorar permissões executa ferramentas conectadas sem perguntar a cada passo — use quando confiar na tarefa e quiser que ela termine sem supervisão.',
       },
       Skills: {
         name: 'Habilidades',
@@ -445,12 +445,44 @@ export const GUIDE_PT: GuideTranslation = {
         text: 'Quanto a interface anima, e se as superfícies são sólidas ou deixam o fundo aparecer. Movimento reduzido também silencia as transições do compositor.',
       },
       'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono': {
-        name: 'Aparência → Leitura e foco: Leitura em foco, Mostrar Nono, Nono silencioso',
-        text: 'Leitura em foco é o que o modo de foco deixa na tela. Mostrar Nono oculta ou mostra o pequeno companheiro do assistente, e Nono silencioso impede que ele comente enquanto você trabalha.',
+        name: 'Aparência → Leitura e foco: Leitura em foco, Mostrar o Nono, Nono em repouso',
+        text: 'Leitura em foco é o que o modo de foco deixa na tela. Mostrar o Nono oculta ou mostra o pequeno companheiro do assistente. Nono em repouso o deixa parado: sem piscar, sem olhar em volta e sem respirar enquanto uma resposta chega. Não cala as dicas; use Silêncio por uma hora, Horário de silêncio ou Ocultar esta dica.',
       },
       'Appearance → Reading & focus: Nono settings': {
         name: 'Aparência → Leitura e foco: Configurações do Nono',
-        text: 'Abre uma caixa de diálogo com os interruptores Mostrar Nono e Nono silencioso, e todas as expressões que Nono pode fazer: ocioso, curioso, pensando, esperando, concluído, feliz, ops, e o halo quando tem algo a dizer.',
+        text: 'Abre uma caixa de diálogo que rola, com os controles do Nono, todas as expressões que ele pode fazer e todas as dicas que ele já mostrou. Os controles abaixo ficam dentro da caixa de diálogo.',
+      },
+      'Appearance → Reading & focus: Nono: Put Nono back': {
+        name: 'Aparência → Leitura e foco: Nono: Colocar o Nono de volta',
+        text: 'Devolve o Nono à borda da conversa depois que ele foi arrastado para outro lugar.',
+      },
+      'Appearance → Reading & focus: Nono: Silence for an hour': {
+        name: 'Aparência → Leitura e foco: Nono: Silêncio por uma hora',
+        text: 'Impede o Nono de dizer dicas e comentários por uma hora e mantém a cara visível. Enquanto está em silêncio, o botão diz Retomar o Nono e mostra a hora em que ele volta.',
+      },
+      'Appearance → Reading & focus: Nono: Quiet hours': {
+        name: 'Aparência → Leitura e foco: Nono: Horário de silêncio',
+        text: 'Impede o Nono de dizer dicas e comentários entre as horas De e Até e mantém a cara visível. Deixe ambas vazias para desligar.',
+      },
+      'Appearance → Reading & focus: Nono: Corner': {
+        name: 'Aparência → Leitura e foco: Nono: Canto',
+        text: 'Escolhe onde o Nono fica na conversa: Abaixo ou Acima.',
+      },
+      'Appearance → Reading & focus: Nono: Reset Nono': {
+        name: 'Aparência → Leitura e foco: Nono: Repor Nono',
+        text: 'Esquece as dicas que o Nono ocultou ou usou, o que ele já disse e onde fica, e devolve cada preferência ao valor inicial.',
+      },
+      'Appearance → Reading & focus: Nono: Every tip': {
+        name: 'Aparência → Leitura e foco: Nono: Todas as dicas',
+        text: 'Lista todas as dicas que o Nono pode mostrar, cada uma com seu interruptor Ocultar esta dica ou Mostrar esta dica. Uma dica oculta nunca mais é mostrada.',
+      },
+      'Appearance → Reading & focus: Nono: Expressions': {
+        name: 'Aparência → Leitura e foco: Nono: Expressões',
+        text: 'Todas as expressões que o Nono pode fazer: Ocioso, Curioso, Raciocinando, Aguardando, Concluído, Contente, Ops, Triste, Irritado e Tem algo a dizer para o halo e a lâmpada quando ele tem uma dica ou uma pergunta.',
+      },
+      'Appearance → Reading & focus: Nono: Moments': {
+        name: 'Aparência → Leitura e foco: Nono: Os gestos',
+        text: 'Os oito gestos que o Nono faz sozinho: Piscar, Sono, Olho, Ler, Escrevendo, Verificando, Busca e Auxiliar.',
       },
       'Models provider': {
         name: 'Provedor de modelos',
@@ -478,7 +510,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       About: {
         name: 'Sobre',
-        text: 'Quem a criou e quando, a versão do aplicativo, a verificação de atualização do aplicativo, e as notas sobre o que fica neste computador. As notas de privacidade dizem em palavras simples o que sai da máquina: nada, a menos que você use um modelo de API ou um túnel.',
+        text: 'Mostra o logotipo da Nostroma, quem a criou e quando, a versão do aplicativo e a verificação de atualização do aplicativo. A privacidade fica separada e tem três blocos curtos: o que fica neste computador, o que só sai se você escolher um modelo de API ou um túnel, e o que os registros e as ferramentas guardam. Uma linha no bloco Privacidade informa que as atualizações do mecanismo ficam em Configurações > Mecanismo.',
       },
     },
   },
