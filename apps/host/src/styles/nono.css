@@ -1141,9 +1141,9 @@ html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none;
    never clipped on short windows. The tips and moments continue below, and a
    visible scrollbar shows there is more to read. */
 .dialog-surface.nono-settings-dialog {
-  width: min(1320px, calc(100vw - 48px));
-  height: min(1040px, calc(100dvh - 48px));
-  max-height: calc(100dvh - 48px);
+  width: min(calc(1320px / var(--ns-root-zoom, 1)), calc(100vw / var(--ns-root-zoom, 1) - 48px));
+  height: min(calc(1040px / var(--ns-root-zoom, 1)), calc(100dvh / var(--ns-root-zoom, 1) - 48px));
+  max-height: calc(100dvh / var(--ns-root-zoom, 1) - 48px);
 }
 .nono-settings-dialog .dialog-body {
   padding-block: 16px;
@@ -1192,29 +1192,29 @@ html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none;
 .nono-settings-dialog .nono-settings__times .ns-input { padding-inline: 6px; }
 .nono-settings__pane--gallery .nono-settings__expressions {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 5px 8px;
   margin-top: 8px;
 }
 .nono-settings-dialog .nono-settings__expression {
   gap: 4px;
   min-height: 100px;
-  padding: 9px 8px 8px;
+  padding: 8px 8px 6px;
 }
 .nono-settings-dialog .nono-settings__expression .nono-preview { height: 32px; }
 .nono-settings-dialog .nono-settings__expression figcaption span { line-height: 1.3; }
 .nono-settings__pane--gallery .nono-settings__title { margin-top: 18px; }
 @media (max-width: 860px) {
   .dialog-surface.nono-settings-dialog {
-    width: min(680px, calc(100vw - 24px));
-    height: min(1040px, calc(100dvh - 48px));
-    max-height: calc(100dvh - 48px);
+    width: min(calc(680px / var(--ns-root-zoom, 1)), calc(100vw / var(--ns-root-zoom, 1) - 24px));
+    height: min(calc(1040px / var(--ns-root-zoom, 1)), calc(100dvh / var(--ns-root-zoom, 1) - 48px));
+    max-height: calc(100dvh / var(--ns-root-zoom, 1) - 48px);
   }
   .nono-settings__layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
   .dialog-surface.nono-settings-dialog {
-    height: min(1040px, calc(100dvh - 24px));
-    max-height: calc(100dvh - 24px);
+    height: min(calc(1040px / var(--ns-root-zoom, 1)), calc(100dvh / var(--ns-root-zoom, 1) - 24px));
+    max-height: calc(100dvh / var(--ns-root-zoom, 1) - 24px);
   }
 }
 @media (max-width: 560px) {
