@@ -90,7 +90,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Model picker': {
         name: 'Seletor de modelo',
-        text: 'Mostra quem vai responder: um modelo local (Local) ou um modelo de API. Ao abrir, lista os modelos que podem responder agora e um caminho para Modelos para os demais. Trocar no meio do chat muda quem responde à próxima mensagem; as respostas anteriores ficam como estavam.',
+        text: 'Mostra quem vai responder: um modelo local (Local) ou um modelo de API. Ao abrir, lista os modelos que podem responder agora e um caminho para Modelos para os demais. Trocar no meio do chat muda quem responde à próxima mensagem; as respostas anteriores ficam como estavam. Cada resposta do assistente mostra acima o modelo que a escreveu.',
       },
       'Model summary': {
         name: 'Resumo do modelo',

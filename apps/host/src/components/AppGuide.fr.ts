@@ -85,7 +85,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Model picker': {
         name: "Sélecteur de modèle",
-        text: "Indique ce qui va répondre : un modèle local (Local) ou un modèle API. L’ouvrir liste les modèles disponibles maintenant et un accès à Modèles pour les autres. Changer en cours de conversation modifie qui répond au message suivant ; les réponses précédentes restent telles quelles.",
+        text: "Indique ce qui va répondre : un modèle local (Local) ou un modèle API. L’ouvrir liste les modèles disponibles maintenant et un accès à Modèles pour les autres. Changer en cours de conversation modifie qui répond au message suivant ; les réponses précédentes restent telles quelles. Chaque réponse de l’assistant affiche au-dessus le modèle qui l’a écrite.",
       },
       'Model summary': {
         name: "Résumé du modèle",

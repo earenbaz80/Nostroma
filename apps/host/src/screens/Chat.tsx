@@ -490,6 +490,11 @@ export function ChatScreen() {
     const remote = useStore(s => s.remoteModel), providers = useStore(s => s.providers);
     const apiModel = providers?.connections.find(c => c.id === remote?.connectionId)?.models.find(m => m.id === remote?.modelId);
     const loaded = apiModel ?? library?.variants.find((v) => v.id === library.loaded) ?? null;
+    const native = useNative();
+    const nativeCurrent = native?.instances.find(i => i.id === native.defaultId);
+    const runningVariant = library?.variants.find((v) => v.id === library.loaded);
+    // The label names the model that wrote the reply: the stored one first, the active one only when the message has none.
+    const activeModelLabel = apiModel?.name ?? nativeCurrent?.label ?? (runningVariant?.local ? runningVariant.name : runningVariant?.family) ?? tr('No model loaded');
     /**
      * Follow the stream only when the reader is already at the bottom. Scrolling
      * back through a long conversation should not be yanked forward by the next
@@ -747,7 +752,7 @@ export function ChatScreen() {
 
             <div className="chat__inner">
               {tr(session.messages.length === 0 ? (session.statsAvailable === false ? <p className="small muted">{tr("Editing from an earlier message. Update the prompt below.")}</p> :
-            <UsageDashboard loaded={!!loaded} onAsk={focusComposer} onMission={startMission}/>) : (session.messages.map((m, i) => (<Message key={m.id} message={m} isLast={i === session.messages.length - 1} onEditPrompt={messageHandlers.onEditPrompt} onPreview={messageHandlers.onPreview} onClosePreview={messageHandlers.onClosePreview} onOpenTimeSkip={messageHandlers.onOpenTimeSkip} timeSkipDone={!!allTimeSkipRuns.find(r => r.id === m.timeSkipId)?.completedAt} timeSkipReal={!!allTimeSkipRuns.find(r => r.id === m.timeSkipId)?.job} timeSkipRun={allTimeSkipRuns.find(r => r.id === m.timeSkipId)} onOpenLink={messageHandlers.onOpenLink}/>))))}
+            <UsageDashboard loaded={!!loaded} onAsk={focusComposer} onMission={startMission}/>) : (session.messages.map((m, i) => (<Message key={m.id} message={m} modelLabel={activeModelLabel} isLast={i === session.messages.length - 1} onEditPrompt={messageHandlers.onEditPrompt} onPreview={messageHandlers.onPreview} onClosePreview={messageHandlers.onClosePreview} onOpenTimeSkip={messageHandlers.onOpenTimeSkip} timeSkipDone={!!allTimeSkipRuns.find(r => r.id === m.timeSkipId)?.completedAt} timeSkipReal={!!allTimeSkipRuns.find(r => r.id === m.timeSkipId)?.job} timeSkipRun={allTimeSkipRuns.find(r => r.id === m.timeSkipId)} onOpenLink={messageHandlers.onOpenLink}/>))))}
               <QueuedMessages chatId={session.id}/>
             </div>
           </div>
@@ -951,8 +956,9 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
     </div>);
 }
 const Message = memo(MessageView);
-function MessageView({ message: m, isLast, onEditPrompt, onPreview, onClosePreview, onOpenLink, onOpenTimeSkip, timeSkipDone, timeSkipReal, timeSkipRun, }: {
+function MessageView({ message: m, modelLabel, isLast, onEditPrompt, onPreview, onClosePreview, onOpenLink, onOpenTimeSkip, timeSkipDone, timeSkipReal, timeSkipRun, }: {
     message: ChatMessage;
+    modelLabel: string;
     isLast: boolean;
     onEditPrompt: (text: string) => void;
     onPreview: (a: PreviewArtifact) => void;
@@ -992,6 +998,7 @@ function MessageView({ message: m, isLast, onEditPrompt, onPreview, onClosePrevi
       </div>);
     }
     return (<div className="st-msg st-msg--assistant" data-message-id={m.id} data-error={m.error ? 'true' : undefined}>
+      {tr(!m.local ? <div className="st-msg__model"><span className="st-msg__model-name">{tr(m.model || modelLabel)}</span></div> : null)}
       {tr(m.reasoning ? <ReasoningBlock message={m}/> : null)}
 
 
