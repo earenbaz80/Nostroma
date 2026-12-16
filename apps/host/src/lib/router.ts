@@ -50,21 +50,17 @@ export function parseLocation(hash: string): Location {
 }
 
 export function useLocation(): Location {
-  const [loc, setLoc] = useState<Location>(() => {
-    const initial = parseLocation(window.location.hash);
-    normalise(initial);
-    return initial;
-  });
-  useEffect(() => {
-    const onHash = () => {
-      const next = parseLocation(window.location.hash);
-      normalise(next);
-      setLoc(next);
-    };
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-  return loc;
+    const [loc, setLoc] = useState<Location>(() => parseLocation(window.location.hash));
+    useEffect(() => {
+        const onHash = () => setLoc(parseLocation(window.location.hash));
+        window.addEventListener('hashchange', onHash);
+        return () => window.removeEventListener('hashchange', onHash);
+    }, []);
+    /* Rewrite the address after every consumer has read the hash: normalising
+       inside hashchange (or the state initializer) changes the URL before the
+       other useLocation hooks parse it, and they lose a retired route's section. */
+    useEffect(() => { normalise(loc); }, [loc]);
+    return loc;
 }
 
 /**
