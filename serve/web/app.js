@@ -53,6 +53,45 @@ async function copyText(text, btn) {
   toast("success", tr("toast.copied", "Copied to clipboard"), "", 1800);
 }
 
+// ------------------------------------------------------------------ page errors
+// A connection or model failure stays in the page, under the header, not only in a toast or the console.
+// Each source owns one entry; the newest one is shown, and a source clears its own entry when it recovers.
+const pageErrors = new Map();
+let pageErrorShown = "";
+function samePageError(a, b) {
+  return !!a && !!b && a.kind === b.kind && a.titleKey === b.titleKey && a.title === b.title && a.detail === b.detail && a.detailKey === b.detailKey;
+}
+function setPageError(source, kind, titleKey, title, detail = "", detailKey = null) {
+  const next = {kind, titleKey, title, detail, detailKey};
+  if (samePageError(pageErrors.get(source), next)) return;
+  pageErrors.delete(source);
+  pageErrors.set(source, next);
+  renderPageError();
+}
+function clearPageError(source) {
+  if (pageErrors.delete(source)) renderPageError();
+}
+function renderPageError() {
+  const box = $("page-error");
+  if (!box) return;
+  const current = [...pageErrors.values()].at(-1);
+  const lang = (typeof NostromaI18n !== "undefined" && NostromaI18n.lang) || "";
+  const signature = current ? JSON.stringify([lang, current.kind, current.titleKey, current.title, current.detail, current.detailKey]) : "";
+  if (signature === pageErrorShown) return;
+  pageErrorShown = signature;
+  if (!current) {
+    box.hidden = true;
+    delete box.dataset.kind;
+  } else {
+    box.hidden = false;
+    box.dataset.kind = current.kind;
+    $("page-error-title").textContent = tr(current.titleKey, current.title);
+    const detail = current.detailKey ? tr(current.detailKey, current.detail) : (current.detail || "");
+    $("page-error-text").textContent = detail;
+    $("page-error-text").hidden = !detail;
+  }
+}
+
 // ------------------------------------------------------------------ theme and tabs
 // the system's theme until the user picks one (only a click is saved)
 function setTheme(t, save) {
@@ -116,11 +155,15 @@ function renderEmptyChat() {
 }
 async function loadHealth() {
   try {
-    health = await (await fetch("health")).json();
+    const r = await fetch("health");
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    health = await r.json();
+    clearPageError("health");
     renderEmptyChat();
     $("tab-btn-images").hidden = !health.image_generation;
     if (location.hash === "#images" && health.image_generation) showTab("images");
   } catch (e) {
+    setPageError("health", "connection", "pill.unreachable", "Server not reachable", "The server did not answer.", "model.noAnswer");
     setTimeout(loadHealth, 2000);
   }
 }
@@ -184,9 +227,11 @@ async function poll() {
     const r = await fetch(reqShowAll ? "metrics?requests=all" : "metrics", {headers: headers()});
     if (r.status === 401) {
       setPill("error", tr("pill.keyNeeded", "API key needed"));
+      setPageError("poll", "connection", "pill.keyNeeded", "API key needed", "This server needs a key: add it under About > Settings.", "toast.keyAbout");
       if (!keyWarned) { keyWarned = true; toast("warn", tr("pill.keyNeeded", "API key needed"), tr("toast.keyAbout", "This server needs a key: add it under About > Settings."), 6000); }
     } else if (r.ok) {
       const m = await r.json();
+      clearPageError("poll");
       if (metricsHold && epoch <= metricsHold.after && !metricsAgree(m.live, metricsHold.state)) {
         setTimeout(poll, 1000);
         return;
@@ -199,7 +244,10 @@ async function poll() {
       throw new Error(`HTTP ${r.status}`);
     }
   } catch (e) {
-    if (++metricsFailures === 3) setPill("error", tr("pill.unreachable", "Server not reachable"));
+    if (++metricsFailures === 3) {
+      setPill("error", tr("pill.unreachable", "Server not reachable"));
+      setPageError("poll", "connection", "pill.unreachable", "Server not reachable", "The server did not answer.", "model.noAnswer");
+    }
   }
   if (tab === "monitor" && ++mcpTick % 10 === 0) loadMcp();       // server states change rarely: every 10 s
   setTimeout(poll, 1000);
@@ -291,6 +339,9 @@ $("unload-btn").onclick = async () => {
   modelOp = loadingNow ? "load" : "unload";
   modelButton(now);
   if (loadingNow) toast("info", tr("model.loadingToast", "Loading the model"), tr("model.fewMinutes", "This can take a few minutes."));
+  const failKey = loadingNow ? "model.loadFailed" : "model.unloadFailed";
+  const failEnglish = loadingNow ? "Load failed" : "Unload failed";
+  const failTitle = loadingNow ? tr("model.loadFailed", "Load failed") : tr("model.unloadFailed", "Unload failed");
   const remember = (state) => {
     if (!lastMetrics) lastMetrics = {};
     lastMetrics.live = Object.assign({}, lastMetrics.live, {state, queued: 0});
@@ -303,16 +354,18 @@ $("unload-btn").onclick = async () => {
     const status = body.status || "";
     const msg = (body.error && body.error.message) ||
                 (r.status === 401 ? tr("toast.keyAbout2", "API key needed: add it under About > Settings.") : tr("toast.httpAnswer", "The server answered HTTP {code}.", {code: r.status}));
-    const failTitle = loadingNow ? tr("model.loadFailed", "Load failed") : tr("model.unloadFailed", "Unload failed");
     if (loadingNow) {
       if (r.ok && status === "loaded") {
         remember("idle");
+        clearPageError("model");
         toast("success", tr("model.loaded", "Model loaded"), tr("model.gpuInUse", "The GPU is in use."));
       } else {
         toast("error", failTitle, msg);
+        setPageError("model", "model", failKey, failEnglish, msg);
       }
     } else if (status === "unloaded" || status === "not loaded") {
       remember("unloaded");
+      clearPageError("model");
       toast(status === "unloaded" ? "success" : "info",
             status === "unloaded" ? tr("model.unloaded", "Model unloaded") : tr("model.alreadyUnloaded", "Already unloaded"),
             tr("model.gpuFree", "The GPU is free. Load, or the next message, brings it back."));
@@ -329,11 +382,13 @@ $("unload-btn").onclick = async () => {
         ? tr("model.imageBusy", "An image is generating. It finishes on its own.") : tr("model.stopFirstDot", "Stop the reply, then unload."));
     } else if (status === "unsupported") {
       toast("error", tr("model.unsupported", "Unload is not available"), "");
+      setPageError("model", "model", "model.unsupported", "Unload is not available");
     } else {
       toast("error", failTitle, msg);
     }
   } catch (e) {
-    toast("error", loadingNow ? tr("model.loadFailed", "Load failed") : tr("model.unloadFailed", "Unload failed"), tr("model.noAnswer", "The server did not answer."));
+    toast("error", failTitle, tr("model.noAnswer", "The server did not answer."));
+    setPageError("model", "model", failKey, failEnglish, "The server did not answer.", "model.noAnswer");
   } finally {
     modelOp = null;
     if (lastMetrics) render(lastMetrics); else modelButton({});
@@ -1230,6 +1285,7 @@ async function generateReply() {
   if (projectionLoaded()) body.experimental_speed_projection = !!settings.esp;
   if (settings.mcp !== false && mcpInfo.tools > 0) body.nostroma_mcp = true;   // this server may run MCP tools for it
 
+  clearPageError("model");
   let firstAt = null, thinkStart = null, usage = null, frame = 0;
   const paint = () => { frame = 0; updateAssistant(el, m, true); scrollDown(); };
   try {
@@ -1282,7 +1338,13 @@ async function generateReply() {
     }
   } catch (e) {
     if (e.name === "AbortError") m.stopped = true;
-    else { m.error = e.message || String(e); toast("error", tr("toast.requestFailed", "The request failed"), m.error, 6000); }
+    else {
+      m.error = e.message || String(e);
+      toast("error", tr("toast.requestFailed", "The request failed"), m.error, 6000);
+      if (e.name === "TypeError" || /failed to fetch|networkerror|load failed|fetch failed/i.test(m.error))
+        setPageError("model", "connection", "pill.unreachable", "Server not reachable", "The server did not answer.", "model.noAnswer");
+      else setPageError("model", "model", "toast.requestFailed", "The request failed", m.error);
+    }
   }
   const cut = busy.cut;                                      // an interjection ended it: kept as written, marked interrupted
   if (cut) m.interrupted = true;
@@ -1604,6 +1666,7 @@ $("lang").innerHTML = NostromaI18n.LANGUAGES.map(([code, name]) => `<option valu
 function showLanguage() {
   $("lang").value = NostromaI18n.lang;
   renderEmptyChat();
+  renderPageError();
   setSidebar(sidebarOpen, false);
   outputs();
   renderChat();
@@ -1668,9 +1731,14 @@ $("img-form").onsubmit = async (ev) => {
       $("img-results").prepend(fig);
     }
     $("img-hint").textContent = "Done. Right-click an image to save it.";
+    clearPageError("model");
   } catch (e) {
-    $("img-hint").textContent = "";
-    toast("error", "No image", String(e.message || e), 8000);
+    const msg = String(e.message || e);
+    $("img-hint").textContent = tr("toast.requestFailed", "The request failed") + ": " + msg;
+    toast("error", "No image", msg, 8000);
+    if (e.name === "TypeError" || /failed to fetch|networkerror|load failed|fetch failed/i.test(msg))
+      setPageError("model", "connection", "pill.unreachable", "Server not reachable", "The server did not answer.", "model.noAnswer");
+    else setPageError("model", "model", "toast.requestFailed", "The request failed", msg);
   } finally {
     imageBusy = false;
     $("img-go").disabled = false;
