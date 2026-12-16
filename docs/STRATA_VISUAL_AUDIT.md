@@ -326,6 +326,8 @@ interfaz al 90 %, en los seis estados (1024, 1280 y 1440 px, Workbench cerrado y
 
 **Estado, 16 de diciembre de 2026:** se quitaron también los números del sidebar: Tasks y Workspaces ya no muestran `01` ni `02` delante. Se eliminaron el contador `shell-section` y su pseudo-elemento `::before` de `instrument-shell.css`; las etiquetas conservan su disposición y el resto de la app sigue sin numeraciones decorativas. Pasaron `npm run build`, `npm run typecheck`, `npm run audit`, la comprobación en Chromium de que las etiquetas del sidebar no tienen `::before` con contenido y la comparación byte a byte de `components.css`; no se tocó `serve/web` ni se hizo push.
 
+**Estado, 16 de diciembre de 2026:** se quitó el contador de tareas que necesitan atención junto a Tasks en el sidebar (`.navcount`). El marcado de `TaskTree.tsx` y la regla `.navcount` de `board.css` ya no existen; el tablero conserva sus propios contadores con contexto. En Chromium a 1440×950, con tres tareas fallidas simuladas en `/api/tasks`, el encabezado del sidebar muestra solo `Tasks`, sin insignia, y las tres tareas aparecen en la lista; 0 errores de página. Pasaron `npm run build`, `npm run typecheck`, `npm run audit` y la comparación byte a byte de `components.css`; no se tocó `serve/web` ni se hizo push.
+
 ## 6. Prioridades
 
 | Prioridad | Trabajo | Coste | Motivo |

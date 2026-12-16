@@ -1,6 +1,4 @@
-/* The task board (Tasks > Board) and its sidebar count. Only the shared layer's tokens: no new colours. */
-
-.navcount { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 8px; padding: 0 5px; border-radius: var(--ns-r-pill); background: var(--ns-warn-tint); color: var(--ns-warn-text); font: 700 11px/1 var(--ns-font); letter-spacing: 0; text-transform: none; }
+/* The task board (Tasks > Board). Only the shared layer's tokens: no new colours. */
 .navsession__dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ns-accent); }
 .navsession__dot--warn { background: var(--ns-warn); }
 
