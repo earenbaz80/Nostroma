@@ -1141,9 +1141,10 @@ html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none;
    never clipped on short windows. The tips and moments continue below, and a
    visible scrollbar shows there is more to read. */
 .dialog-surface.nono-settings-dialog {
-  width: min(calc(1320px / var(--ns-root-zoom, 1)), calc(100vw / var(--ns-root-zoom, 1) - 48px));
-  height: min(calc(1040px / var(--ns-root-zoom, 1)), calc(100dvh / var(--ns-root-zoom, 1) - 48px));
-  max-height: calc(100dvh / var(--ns-root-zoom, 1) - 48px);
+  --nono-zoom: var(--ns-root-zoom, 1);
+  width: min(calc(1320px / var(--nono-zoom)), calc(100vw / var(--nono-zoom) - 48px));
+  height: min(calc(1040px / var(--nono-zoom)), calc(100dvh / var(--nono-zoom) - 48px));
+  max-height: calc(100dvh / var(--nono-zoom) - 48px);
 }
 .nono-settings-dialog .dialog-body {
   padding-block: 16px;
@@ -1205,16 +1206,14 @@ html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none;
 .nono-settings__pane--gallery .nono-settings__title { margin-top: 18px; }
 @media (max-width: 860px) {
   .dialog-surface.nono-settings-dialog {
-    width: min(calc(680px / var(--ns-root-zoom, 1)), calc(100vw / var(--ns-root-zoom, 1) - 24px));
-    height: min(calc(1040px / var(--ns-root-zoom, 1)), calc(100dvh / var(--ns-root-zoom, 1) - 48px));
-    max-height: calc(100dvh / var(--ns-root-zoom, 1) - 48px);
+    width: min(calc(680px / var(--nono-zoom)), calc(100vw / var(--nono-zoom) - 24px));
   }
   .nono-settings__layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
   .dialog-surface.nono-settings-dialog {
-    height: min(calc(1040px / var(--ns-root-zoom, 1)), calc(100dvh / var(--ns-root-zoom, 1) - 24px));
-    max-height: calc(100dvh / var(--ns-root-zoom, 1) - 24px);
+    height: min(calc(1040px / var(--nono-zoom)), calc(100dvh / var(--nono-zoom) - 24px));
+    max-height: calc(100dvh / var(--nono-zoom) - 24px);
   }
 }
 @media (max-width: 560px) {
@@ -1249,6 +1248,9 @@ html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none;
   .nono-settings__switch:has(> .ns-btn) > div:first-child,
   .nono-settings__switch:has(> .nono-settings__times) > div:first-child { flex: 1 1 100%; }
   .nono-settings__times { width: 100%; }
+  .nono-settings__tip { flex-wrap: wrap; gap: 6px 12px; }
+  .nono-settings__tip > span { flex-basis: 100%; }
+  .nono-settings__tip button { margin-left: auto; }
 }
 .nono-settings__title { margin: 26px 0 4px; }
 /* Every tip with the switch that puts it away, in one list: discovery and the
