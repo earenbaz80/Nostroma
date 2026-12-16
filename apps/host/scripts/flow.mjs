@@ -1013,34 +1013,35 @@ if (flow === 'branch') {
   await page.waitForTimeout(400);
   await page.fill('textarea', 'say hello');
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(7000);
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(6500);
 
   const view = () => page.evaluate(() => ({
     roles: [...document.querySelectorAll('.st-msg')].map((m) =>
       m.classList.contains('st-msg--user') ? 'user' : 'assistant'),
     url: location.hash.slice(0, 24),
   }));
+
+  // The reply's actions menu only appears once the answer has finished; wait for
+  // that menu instead of assuming a fixed delay is long enough.
+  const newest = page.locator('.st-msg--assistant').last();
+  const newestMenu = newest.locator(anchors.chat.actionsMenu);
+  await newestMenu.waitFor({ state: 'visible', timeout: 60000 });
   console.log('before    :', JSON.stringify(await view()));
 
   // Continue is only offered on the newest reply, so check it before branching
-  // away from the state that has one. The reply actions live behind the menu
-  // now: a button per action was replaced by "More response actions".
-  const newest = page.locator('.st-msg--assistant').last();
+  // away from the state that has one.
   await newest.hover();
-  await newest.locator('button[aria-label="More response actions"]').click();
+  await newestMenu.click();
   await page.waitForTimeout(300);
   const offered = await page.getByRole('menuitem', { name: 'Continue', exact: true }).count();
   console.log('continue is offered on the newest reply:', offered === 1);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(250);
-  await newest.locator('button[aria-label="More response actions"]').click();
+  await newestMenu.click();
   await page.waitForTimeout(300);
   await page.getByRole('menuitem', { name: 'Continue', exact: true }).click();
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(() => document.querySelectorAll('.st-msg--assistant').length >= 2, null, { timeout: 15000 });
   console.log('after continue:', JSON.stringify((await view()).roles), '<- a new turn was added');
-  await page.waitForTimeout(8000);
+  await page.locator('.st-msg--assistant').nth(1).locator(anchors.chat.actionsMenu).waitFor({ state: 'visible', timeout: 60000 });
 
   // remember the original so "untouched" means unchanged by the branch, not a
   // hardcoded length
@@ -1060,7 +1061,7 @@ if (flow === 'branch') {
   const firstUser = page.locator('.st-msg--user').first();
   await firstUser.hover();
   await page.waitForTimeout(300);
-  await firstUser.locator('button[aria-label="More message actions"]').click();
+  await firstUser.locator(anchors.chat.actionsMenu).click();
   await page.waitForTimeout(300);
   await page.getByRole('menuitem', { name: 'Branch from here' }).click();
   await page.waitForTimeout(1100);

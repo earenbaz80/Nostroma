@@ -39,6 +39,8 @@ export const anchors = {
     modelPickerApi: '.model-picker-api',
     // The agents button under the conversation, beside the context reading; its title carries the running count.
     agents: '.chat-agents',
+    // The menu that holds a message's actions; a reply shows it once the answer ends.
+    actionsMenu: '.st-msg__actions button[aria-haspopup="menu"]',
   },
   composer: {
     // The message box, and the + that opens its attach menu.
