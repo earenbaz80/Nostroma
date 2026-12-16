@@ -126,6 +126,14 @@
   --ns-danger: #9c2230; --ns-danger-tint: #f7dcd9; --ns-danger-text: #871c28;
 
   --ns-code-bg: #14100a;  --ns-code-ink: #ffcf8f;
+  /* Text on code surfaces, which stay dark in both themes. Ratios against
+     #14100a / #060402: muted 6.90/7.45, dim 5.28/5.70, accent 11.88/12.83,
+     warning 15.61/16.87 and danger 9.33/10.08. */
+  --ns-code-muted: #bf9555;
+  --ns-code-dim: #a5814a;
+  --ns-code-accent: #ffc34d;
+  --ns-code-warn: #ffe98f;
+  --ns-code-danger: #ff9a9a;
 
   /* The older blocks in app.css still read these; they must follow the theme
      or an audit dialog and the on/off switch stay green. */
