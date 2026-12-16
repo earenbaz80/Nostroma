@@ -3371,7 +3371,8 @@
 
 :root .guided-onboarding .onboard-folder-browser form .ns-input:focus {
   border-color: var(--ns-accent);
-  outline: none;
+  outline: 2px solid var(--ns-focus);
+  outline-offset: 2px;
   box-shadow: none;
 }
 
