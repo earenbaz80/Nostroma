@@ -5255,9 +5255,9 @@ html[data-nono-cue] .nono-switch::after {
   gap: 5px;
   font-size: var(--ns-fs-xs);
 }
-/* The model picker now lives in the composer's bar, where the Send button needs
-   the room: it keeps its name and loses the width it no longer has. */
-.ns-composer__bar .chat-model-picker { max-width: 168px; }
+/* The model picker lives in the composer's bar and is the main place the active
+   model is named, so it gets the width to show the family before the Local badge. */
+.ns-composer__bar .chat-model-picker { max-width: 240px; }
 .chat-toolbar__previews {
   display: flex;
   align-items: center;

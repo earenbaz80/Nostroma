@@ -35,7 +35,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Model chip': {
         name: 'Modell-Chip',
-        text: 'Die letzte Zeile zeigt das geladene Modell, seine Quantisierung und den Zustand der Engine. Klicke darauf, um Modelle zu öffnen, wo Modelle heruntergeladen, geladen und entladen werden.',
+        text: 'Die letzte Zeile zeigt den Zustand der Engine: Punkt und Zeile sagen, ob das Modell bereit, lädt, beschäftigt oder nicht geladen ist, welche Version und Grafikkarte es nutzt und welcher Chat anderswo arbeitet. Die Modellauswahl im Nachrichtenfeld nennt das aktive Modell; klicke hier, um Modelle zu öffnen.',
       },
       'Command palette': {
         name: 'Befehlspalette',
@@ -89,11 +89,11 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Model picker': {
         name: 'Modellauswahl',
-        text: 'Zeigt, wer antwortet: ein lokales Modell (Lokal) oder ein API-Modell. Beim Öffnen erscheinen die Modelle, die jetzt antworten können, und ein Weg zu Modelle für die übrigen. Ein Wechsel mitten im Chat ändert, wer die nächste Nachricht beantwortet; frühere Antworten bleiben, wie sie waren. Jede Antwort des Assistenten zeigt oben das Modell, das sie geschrieben hat.',
+        text: 'Zeigt, wer antwortet: ein lokales Modell (Lokal) oder ein API-Modell. Hier wird das aktive Modell genannt; der Chip in der Seitenleiste zeigt nur Engine-Zustand und Version. Beim Öffnen erscheinen die Modelle, die jetzt antworten können, und ein Weg zu Modelle für die übrigen. Ein Wechsel mitten im Chat ändert, wer die nächste Nachricht beantwortet; frühere Antworten bleiben, wie sie waren. Jede Antwort des Assistenten zeigt oben das Modell, das sie geschrieben hat.',
       },
       'Model summary': {
         name: 'Modellübersicht',
-        text: 'Das Feld oben in einem leeren Chat nennt das geladene Modell, seine Version, seinen Zustand, die Engine, die es bedient, die verwendeten Grafikkarten und sein Kontextfenster. Ohne geladenes Modell bietet es „Modell auswählen“ an, das die Seite Modelle öffnet; die Modellauswahl im Nachrichtenfeld wechselt ein geladenes Modell.',
+        text: 'Das Feld oben in einem leeren Chat zeigt den Zustand der Engine, die Engine, die das Modell bedient, und sein Kontextfenster; die Modellauswahl im Nachrichtenfeld nennt und wechselt das aktive Modell. Ohne geladenes Modell bietet es „Modell auswählen“ an, das die Seite Modelle öffnet.',
       },
       'Send and Stop': {
         name: 'Senden und Stoppen',

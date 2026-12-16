@@ -108,7 +108,7 @@ html[data-motion='reduced'] .tunnel-automatic .tunnel-stage__symbol .ns-icon, ht
 .ws__session .navsession { flex: 1; min-width: 0; }
 .navsession__title { min-width: 0; }
 .navsession__time { width: 64px; margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
-.chat-model-badge { flex: 0 1 auto; max-width: 220px; min-width: 0; border: 1px solid var(--ns-line); padding: 4px 7px; border-radius: 6px; color: var(--ns-ink-muted); font-size: var(--ns-fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-model-badge { flex: 0 1 auto; max-width: 240px; min-width: 0; border: 1px solid var(--ns-line); padding: 4px 7px; border-radius: 6px; color: var(--ns-ink-muted); font-size: var(--ns-fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-toolbar__conversation h1 { flex: 0 1 auto; }
 .chat-agents .ns-icon { transition: transform 180ms ease; }
 .chat-agents .ns-icon.is-open { transform: rotate(180deg); }
@@ -620,8 +620,9 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 .composer__inner { container-type:inline-size; container-name:composer-box; }
 @container composer-box (max-width:700px) {
   .ns-composer__bar .composer-choice:not(.composer-mode) .composer-choice__label,
-  .ns-composer__bar .chat-model-picker > span,
+  .ns-composer__bar .chat-model-picker > .chat-model-net,
   .ns-composer__bar .ns-btn__label { display:none; }
+  .ns-composer__bar .chat-model-picker { max-width: 190px; }
   .ns-composer__bar > .ns-btn:has(> .ns-btn__label) { width:32px; min-width:32px; padding-inline:0; }
   .ns-composer__bar .composer-choice { padding-inline:6px; }
   /* The readings row: the audit's word and the subagents' go, so the numbers
@@ -629,6 +630,14 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
   .chat-audit__label { display:none; }
   .chat-audit { padding-inline:4px; }
   .composer__foot .chat-agents__label { display:none; }
+}
+/* The model picker is the one place that names the active model on a phone:
+   keep its name, drop the Local/Remote badge and the family glyph before it,
+   and let the text ellipsise rather than disappear. */
+@container composer-box (max-width:460px) {
+  .ns-composer__bar .chat-model-picker { max-width: 132px; }
+  .ns-composer__bar .chat-model-picker > .ns-icon:first-child { display:none; }
+  .ns-composer__bar .chat-model-picker > span:first-of-type { max-width: 96px; }
 }
 @container chat-controls (max-width:560px) { .chat-workbench-toggle > span { display:none; } }
 .chat-toolbar__previews { container-type:inline-size; container-name:preview-toolbar; }

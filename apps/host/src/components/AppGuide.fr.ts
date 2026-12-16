@@ -35,7 +35,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Model chip': {
         name: "Pastille du modèle",
-        text: "La dernière ligne indique le modèle chargé, sa quantification et l’état du moteur. Cliquez dessus pour ouvrir Modèles, où les modèles sont téléchargés, chargés et déchargés.",
+        text: "La dernière ligne indique l’état du moteur : le point et la ligne disent si le modèle est prêt, en chargement, occupé ou non chargé, quelle version et quelle carte graphique il utilise et quelle conversation travaille ailleurs. Le sélecteur dans la zone de message nomme le modèle actif ; cliquez ici pour ouvrir Modèles.",
       },
       'Command palette': {
         name: "Palette de commandes",
@@ -89,11 +89,11 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Model picker': {
         name: "Sélecteur de modèle",
-        text: "Indique ce qui va répondre : un modèle local (Local) ou un modèle API. L’ouvrir liste les modèles disponibles maintenant et un accès à Modèles pour les autres. Changer en cours de conversation modifie qui répond au message suivant ; les réponses précédentes restent telles quelles. Chaque réponse de l’assistant affiche au-dessus le modèle qui l’a écrite.",
+        text: "Indique ce qui va répondre : un modèle local (Local) ou un modèle API. C’est l’endroit principal où le modèle actif est nommé ; la pastille de la barre latérale ne garde que l’état du moteur et la version. L’ouvrir liste les modèles disponibles maintenant et un accès à Modèles pour les autres. Changer en cours de conversation modifie qui répond au message suivant ; les réponses précédentes restent telles quelles. Chaque réponse de l’assistant affiche au-dessus le modèle qui l’a écrite.",
       },
       'Model summary': {
         name: "Résumé du modèle",
-        text: "L’encadré en haut d’une conversation vide indique le modèle chargé, sa version, son état, le moteur qui le sert, les cartes graphiques utilisées et sa fenêtre de contexte. Quand rien n’est chargé, il propose Choisir un modèle, qui ouvre la page Modèles ; le sélecteur de modèle dans la zone de message change le modèle chargé.",
+        text: "L’encadré en haut d’une conversation vide montre l’état du moteur, le moteur qui sert le modèle et sa fenêtre de contexte ; le sélecteur dans la zone de message est l’endroit où le modèle actif est nommé et changé. Quand rien n’est chargé, il propose Choisir un modèle, qui ouvre la page Modèles.",
       },
       'Send and Stop': {
         name: "Envoyer et Arrêter",
