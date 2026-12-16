@@ -1,5 +1,5 @@
 // The plus and the close mark share one 12 by 12 square, from 6 to 18 in the 24 box.
-// Strata draws its plus from 4 to 20, so a kit sync that brings that path back must fail
+// Strata draws its plus from 4 to 20, so a layer change that brings that path back must fail
 // here rather than in a screenshot.
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,22 +1,22 @@
 # Design-system notes
 
-How the app maps onto the Nostroma UI kit (`../ui`), plus the places where the kit
+How the app uses Nostroma's shared style layer (`src/styles/nostroma/`), plus the places where that layer
 and the app still disagree. Measurements here are computed, not eyeballed —
 contrast ratios use the WCAG 2.1 relative-luminance formula, with translucent
 tints composited over `--ns-surface` first.
 
-## 1. How the app consumes the kit
+## 1. How the app consumes the shared layer
 
-`src/styles/kit/{tokens,components}.css` are the checked-in kit styles and the source of truth
-(there is no generator; the kit was first imported from a separate design workspace that is not in this repository).
-`src/styles/app.css` sits on top and contains, in order: extensions to the kit's
+`src/styles/nostroma/{tokens,components}.css` are Nostroma's own shared layer and the source of truth.
+Nostroma owns it: there is no external design workspace, generator or sync script. `serve/web/` keeps its own palette tokens and a byte-identical copy of `components.css`.
+`src/styles/app.css` sits on top and contains, in order: extensions to the layer's
 classes, app shell layout, utilities, app-only components, and the first-run
 takeover. There are no gradients in it and no literal colours — every value is
-either a kit token or a layout constant.
+either a layer token or a layout constant.
 
-Every component the kit defines is in use:
+Every component the layer defines is in use:
 
-| Kit class | Where the app uses it |
+| Layer class | Where the app uses it |
 | --- | --- |
 | `.ns-header` | screen headers (`Screen`, Chat) |
 | `.ns-card` / `__head` / `__body` | every panel — 55 call sites |
@@ -36,11 +36,11 @@ Every component the kit defines is in use:
 | `.ns-toast` / `.ns-toasts` | notifications |
 | `.ns-icon` | all 32 Anron duotone icons |
 
-Two things the app adds that the kit does not define, both built only from kit
-tokens: `.ns-btn--sm` / `--lg` / `--block` / `--active` / `--ghost` (the kit ships
+Two things the app adds that the layer does not define, both built only from layer
+tokens: `.ns-btn--sm` / `--lg` / `--block` / `--active` / `--ghost` (the layer ships
 one button size) and `.ns-progress--sm` / `--lg` / `--indeterminate`.
 
-## 2. Findings in the kit itself
+## 2. Findings in the layer itself
 
 ### 2.1 Light-mode primary colour fails contrast — `blocker` — **corrected in the app layer**
 
@@ -49,14 +49,14 @@ and the user's own chat bubble**.
 
 | Theme | Pair | Idle | Hover | AA (4.5:1) |
 | --- | --- | --- | --- | --- |
-| light, kit as shipped | `#ffffff` on `#10b981` | **2.54** | 2.97 | fails |
-| dark, kit as shipped | `#052e20` on `#34d399` | 7.70 | 8.50 | passes |
+| light, layer as shipped | `#ffffff` on `#10b981` | **2.54** | 2.97 | fails |
+| dark, layer as shipped | `#052e20` on `#34d399` | 7.70 | 8.50 | passes |
 
-Dark mode is fine. Light mode — the theme the kit treats as default — is not, and
+Dark mode is fine. Light mode — the theme the layer treats as default — is not, and
 the label is 14px/700, so the 4.5:1 threshold applies rather than the large-text 3:1.
 
 **What the app does now.** `src/styles/app.css` overrides two tokens in light mode
-and nothing else, adopting the relationship the kit's own dark palette already
+and nothing else, adopting the relationship the layer's own dark palette already
 uses (dark ink on the accent fill):
 
 ```css
@@ -70,7 +70,7 @@ The hover had to move too: with a dark ink, darkening the fill on hover drops th
 ratio to 3.71:1, so the fill lifts instead. Blast radius is three surfaces
 (primary buttons, user bubble, brand mark) plus one hover rule; `--ns-accent`
 itself is untouched, so progress bars, gauges, toggles, sparklines and pills look
-exactly as before. Delete that block to return to the kit verbatim.
+exactly as before. Delete that block to return to the layer verbatim.
 
 **The alternative — option B.** Deepen the accent and keep the white label:
 
@@ -113,7 +113,7 @@ round / 12% duotone recipe) would let the tree say what it means.
 
 ## 3. DSH surfaces and where they live
 
-The kit supplies the surface; DSH supplies the shape of the product:
+The layer supplies the surface; DSH supplies the shape of the product:
 
 | DSH behaviour | In this app |
 | --- | --- |
@@ -129,11 +129,11 @@ The kit supplies the surface; DSH supplies the shape of the product:
 
 ## 3b. Motion, fluidity and focus
 
-The interaction layer added on top of the kit — see
+The interaction layer added on top of the layer — see
 [`interaction-guidelines.md`](interaction-guidelines.md) for the rules themselves.
 
-- **One motion scale**, fusing the kit's single pair (`--ns-ease` / `--ns-dur`,
-  left untouched so the kit's own classes keep their timing) with DSH's .1/.2/.3s
+- **One motion scale**, fusing the layer's single pair (`--ns-ease` / `--ns-dur`,
+  left untouched so the layer's own classes keep their timing) with DSH's .1/.2/.3s
   vocabulary: five duration tokens and five easings. Twenty-three bespoke
   keyframes collapsed onto two shared recipes (`st-enter`, `st-exit`) whose
   direction comes from custom properties.
@@ -176,9 +176,9 @@ The interaction layer added on top of the kit — see
 
 ## 3d. Liquid Glass geometry
 
-- **Capsules for controls, the kit's scale for surfaces.** Seven control classes
-  take `--ns-r-pill`; cards, drawers, modals and toasts keep 8/14/20/24. The kit
-  itself is untouched and still sync-checked, so this is an app-layer override —
+- **Capsules for controls, the layer's scale for surfaces.** Seven control classes
+  take `--ns-r-pill`; cards, drawers, modals and toasts keep 8/14/20/24. The shared
+  layer is owned by Nostroma and guarded by `npm run audit` and the copy tests, so this stays an app-layer override —
   all departures now live in one `6. system overrides` section at the end of
   `app.css`, because an override of an app-layer class has to come after it.
 - **Concentric corners** via `--ns-r-nested` (outer − gap, floored at zero).
@@ -212,8 +212,8 @@ The interaction layer added on top of the kit — see
   the hairline, and the check composites that border (79/255 against the page)
   instead of comparing a raw declared value, which would let a 2 %-alpha border
   pass.
-- **Eight icons authored** in the kit's duotone recipe — a `0.12`-opacity
-  `currentColor` fill plus a `1.5`-stroke path — because the kit had none of:
+- **Eight icons authored** in the layer's duotone recipe — a `0.12`-opacity
+  `currentColor` fill plus a `1.5`-stroke path — because the layer had none of:
   panel, search, sliders, folder, folder-plus, file, ellipsis, x. Sprite is now
   40 symbols, and the audit fails if `<Icon name>` references a missing one.
 - **Navigation restructured** to the harness shape: collapse row under the logo,
@@ -266,10 +266,10 @@ things that only show at real size:
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Metric rows lost their rhythm — one card's value wrapped to two lines and pushed its caption out of line with its neighbours | the kit's `.ns-metric__value` is the 32px *stat* size, used for names like "Apple M4 (8-core GPU)" | `Metric compact` renders text values at `--ns-fs-lg`, so names stay on one line and captions align |
+| Metric rows lost their rhythm — one card's value wrapped to two lines and pushed its caption out of line with its neighbours | the layer's `.ns-metric__value` is the 32px *stat* size, used for names like "Apple M4 (8-core GPU)" | `Metric compact` renders text values at `--ns-fs-lg`, so names stay on one line and captions align |
 | The composer's context meter was invisible — just a hairline on white | `.ns-progress` uses `--ns-surface-2` for its track, which disappears on the white composer | the composer swaps the track to `--ns-line`, the token meant for visible rules |
 | The engine chip repeated itself: "Loaded and ready · engine idle" | title and subtitle both described load state | title carries the model, subtitle carries readiness — the engine process itself belongs on Monitor |
-| Two values sat off the type scale (12.5px) | hand-written sizes | moved to the kit's 13px mono step |
+| Two values sat off the type scale (12.5px) | hand-written sizes | moved to the layer's 13px mono step |
 | Modal search fields drew a focus ring around an invisible box | the global `:focus-visible` outline, on a borderless autofocused input | `.ns-input--bare`: the field loses its border and marks focus with a rule underneath |
 | "Keyboard shortcuts" was listed twice — once for `⌘/`, once for `?` | the shortcut model assumed one binding per action | a shortcut now carries a list of *bindings*, rendered in one row as `⌘ /  or  ?` |
 

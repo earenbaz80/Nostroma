@@ -2,10 +2,10 @@
    Nostroma — base look and CRT texture
    ----------------------------------------------------------------------------
    The app's official base, not a removable skin. Imported from src/styles/sheets.ts
-   after the kit and the shared layers, so its declarations win at equal
+   after the shared Nostroma layer and the other layers, so its declarations win at equal
    specificity and nothing below can take the identity back. tests/crt-base.test.mjs
    fails if the import goes, if the palette or the square corners stop overriding
-   the kit, or if a later sheet re-declares those tokens.
+   that layer, or if a later sheet re-declares those tokens.
 
    What the base owns:
      · the palette — amber phosphor, with CGA-era green/cyan/yellow/red accents
@@ -682,7 +682,7 @@ a.navsession:active {
    with the colour it sets) and lose the hue, like the folders they paint. */
 [data-skin='eink'] .menu__swatch { filter: grayscale(1); }
 
-/* The kit's popover shadow is the one shadow mixed from a colour (slate
+/* The shared layer's popover shadow is the one shadow mixed from a colour (slate
    rgb(15, 23, 42), made for the light palette). A shadow on paper is ink. */
 [data-skin='eink'] {
   --ns-sh-pop: 0 10px 40px rgba(16, 16, 16, 0.10), 0 1px 3px rgba(16, 16, 16, 0.07);

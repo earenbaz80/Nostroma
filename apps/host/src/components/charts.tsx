@@ -45,7 +45,7 @@ export function ReferenceSpark({ data, maximum, tone = 'var(--ns-accent)', secon
   </div>;
 }
 /**
- * Charts — drawn to the kit's own recipes.
+ * Charts — drawn to the shared layer's own recipes.
  *
  * `Spark` is the reference sparkline (area at 12% + 1.5px line, 100×28 box).
  * `Gauge` is the reference 270° arc: r=50, stroke 10, dasharray 235.6 / 314.2,

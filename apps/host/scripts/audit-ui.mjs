@@ -4,7 +4,7 @@
  *
  *   node scripts/audit-ui.mjs
  *
- * Static checks over every stylesheet in src/styles and the synced kit copy.
+ * Static checks over every stylesheet in src/styles and the shared Nostroma layer.
  * Everything it asserts is a rule from src/styles/app.css's header comment or
  * docs/interaction-guidelines.md, so a failure means one of those documents and
  * the code disagree.
@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const STYLE_DIR = join(ROOT, 'src/styles');
-const KIT_COPY = join(ROOT, 'src/styles/kit');
+const NOSTROMA_LAYER = join(ROOT, 'src/styles/nostroma');
 
 /**
  * Every stylesheet in src/styles, read from the folder rather than listed, so a
@@ -56,7 +56,7 @@ const KIT_SCALES = {
   radius: new Set(['8px', '14px', '20px', '24px', '9999px', '999px', '50%', '6px', '10px', '12px', '15px', '16px', '2px', '1.5px', 'inherit', '0']),
   fontSize: new Set(['11px', '12px', '13px', '14px', '15px', '16px', '17px', '18px', '19px', '22px', '24px', '30px', '32px', '40px', 'inherit']),
   shadow: [
-    /^var\(--ns-sh-(card|bar|pop)\)/, // the kit's three elevation tokens
+    /^var\(--ns-sh-(card|bar|pop)\)/, // the layer's three elevation tokens
     /^var\(--ns-accent-surface-shadow\)/, // the accent-filled surfaces' own elevation
     /^none$/,
     /^inset/, // specular edges and focus rings
@@ -164,7 +164,7 @@ const ELEVATION_ALLOWED = new Set([
 /**
  * Controls, which Liquid Glass specifies as capsules. A control is something you
  * press or type into; a surface is something content sits on, and those stay on
- * the kit's 8/14/20/24 scale.
+ * the layer's 8/14/20/24 scale.
  */
 const CAPSULE_CONTROLS = ['.ns-btn', '.ns-input', '.ns-tab', '.navitem', '.navsession', '.slashmenu__item', '.treerow'];
 
@@ -256,7 +256,7 @@ function scanStylesheet(file, css) {
       }
     }
     if (prop === 'box-shadow' && !KIT_SCALES.shadow.some((re) => re.test(value))) {
-      fail(file, n, `shadow is not a kit token: "${value}" in ${selectorForLine}`);
+      fail(file, n, `shadow is not a layer token: "${value}" in ${selectorForLine}`);
     }
     if (/gradient|radial|conic/.test(value) && prop.startsWith('background') && !AMBIENT_SELECTORS.has(selector)) {
       fail(file, n, `gradient in ${selectorForLine} — the system is flat`);
@@ -324,12 +324,13 @@ for (const sheet of APP_SHEETS) scanStylesheet(sheet.name, sheet.css);
 const allAppCss = APP_SHEETS.map((sheet) => sheet.css).join('\n');
 const css = allAppCss;
 
-/* ------------------------------------------------- kit sync + motion scale -- */
+/* ----------------------------------------------- nostroma layer + motion scale -- */
 
 for (const file of ['tokens.css', 'components.css']) {
-  // The checked-in files in src/styles/kit are the source of the kit styles; there is no generator.
-  if (!existsSync(join(KIT_COPY, file))) fail('kit', 0, `${file} is missing from src/styles/kit (restore it from git)`);
+  // src/styles/nostroma is Nostroma's own shared layer, checked in here; there is no external generator or sync.
+  if (!existsSync(join(NOSTROMA_LAYER, file))) fail('nostroma', 0, `${file} is missing from src/styles/nostroma (restore it from git)`);
 }
+if (existsSync(join(STYLE_DIR, 'kit'))) fail('styles', 0, 'src/styles/kit came back: the shared styles live in src/styles/nostroma');
 
 // Which selectors have been given the capsule radius. Checked across the whole
 // cascade: a control is a capsule wherever the rule that says so lives.
@@ -386,7 +387,7 @@ for (const name of referenced) {
 // shipped with unstyled metric sub-lines and toast bodies.
 {
   const allCss = [];
-  for (const dir of ['src/styles', 'src/styles/kit']) {
+  for (const dir of ['src/styles', 'src/styles/nostroma']) {
     for (const f of readdirSync(join(ROOT, dir))) {
       if (f.endsWith('.css')) allCss.push(readFileSync(join(ROOT, dir, f), 'utf8'));
     }
@@ -421,18 +422,18 @@ for (const name of referenced) {
 // A `var(--ns-…)` with no definition is not an error the browser reports: the
 // declaration is simply dropped. `--ns-accent-line` sat in a reduced-motion
 // rule for several rounds, so the border it set never applied and the rule
-// looked deliberate. Only kit-prefixed tokens are checked, since app-local
+// looked deliberate. Only --ns tokens are checked, since app-local
 // custom properties are defined and consumed in the same file.
 {
   const appCss = readdirSync(join(ROOT, 'src/styles'))
     .filter((f) => f.endsWith('.css'))
     .map((f) => readFileSync(join(ROOT, 'src/styles', f), 'utf8'))
     .join('\n');
-  const kitCss = readdirSync(join(ROOT, 'src/styles/kit'))
+  const layerCss = readdirSync(join(ROOT, 'src/styles/nostroma'))
     .filter((f) => f.endsWith('.css'))
-    .map((f) => readFileSync(join(ROOT, 'src/styles/kit', f), 'utf8'))
+    .map((f) => readFileSync(join(ROOT, 'src/styles/nostroma', f), 'utf8'))
     .join('\n');
-  const all = `${appCss}\n${kitCss}`.replace(/\/\*[\s\S]*?\*\//g, '');
+  const all = `${appCss}\n${layerCss}`.replace(/\/\*[\s\S]*?\*\//g, '');
   const declared = new Set([...all.matchAll(/(--ns-[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
   /* Some tokens are set at runtime rather than written in a stylesheet —
      `--ns-content-fs` follows the reading-size preference. Without this the
@@ -531,7 +532,7 @@ for (const u of used) {
 }
 const SCALE = ['--ns-t-micro', '--ns-t-control', '--ns-t-local', '--ns-t-surface', '--ns-t-choreo'];
 notes.push(`motion scale: ${SCALE.filter((t) => tokens.has(t)).length}/5 tokens declared, ${used.size} in use`);
-notes.push(`kit copy: in sync with ../ui`);
+notes.push('nostroma layer: owned by Nostroma, shared with serve/web');
 
 /* ------------------------------------------------------------------ report -- */
 

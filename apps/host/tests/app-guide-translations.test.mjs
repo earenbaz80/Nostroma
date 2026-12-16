@@ -9,8 +9,8 @@ import { build } from 'esbuild';
 
 const root = resolve(import.meta.dirname, '..');
 
-/* The guide imports the UI kit, which reaches for the window when it loads. This
-   file reads data, not the screen, so the kit is replaced by placeholders. */
+/* The guide imports the UI layer, which reaches for the window when it loads. This
+   file reads data, not the screen, so the layer is replaced by placeholders. */
 const stubUi = {
   name: 'stub-ui',
   setup(b) {

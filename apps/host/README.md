@@ -45,13 +45,13 @@ The version numbers in `package.json` are the app's. They are checked against `d
 
 The checked-in files are the source. There is no generator and no sibling design folder.
 
-- Kit styles: `src/styles/kit/tokens.css` and `components.css`; app styles sit on top in `src/styles/*.css`.
-- **Control heights are scaled.** `app.css` gives `.ns-btn`, `.ns-input`, `.ns-tab`, `.ns-pill` and `.ns-badge` a height of `calc(kit px * var(--ns-ui-scale))`, and `annotation-fixes.css` does the same for `.ns-toggle`. A shorter field is the scale at work, not a size that left the kit.
+- Shared layer: `src/styles/nostroma/tokens.css` and `components.css`, owned by Nostroma (there is no external generator or `sync:kit`); app styles sit on top in `src/styles/*.css`.
+- **Control heights are scaled.** `app.css` gives `.ns-btn`, `.ns-input`, `.ns-tab`, `.ns-pill` and `.ns-badge` a height of `calc(layer px * var(--ns-ui-scale))`, and `annotation-fixes.css` does the same for `.ns-toggle`. A shorter field is the scale at work, not a size that left the kit.
 - **`.ns-input--bare` is the borderless search field** (palette, sidebar, dialogs). It is not a form field: its 26–30 px height and missing border are its design.
 - Icons: `public/icons/sprite.svg`. Add an icon as a `<symbol id="i-NAME">`; `npm run audit` fails on an icon that is used but missing.
 - Fonts: `public/fonts`.
-- The standalone server page (`serve/web/`) serves its own copy of `components.css`. The two copies are byte-identical and
-  `tests/kit-copy.test.mjs` fails when they differ: change both together.
+- The standalone server page (`serve/web/`) serves its own copy of the shared layer's `components.css`. The two copies are byte-identical and
+  `tests/kit-copy.test.mjs` fails when they differ or when the old `src/styles/kit/` folder comes back: change both together.
 
 ## Languages
 

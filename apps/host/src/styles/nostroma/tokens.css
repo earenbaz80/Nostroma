@@ -1,10 +1,10 @@
-/* Nostroma UI — tokens. Derived from the Gainsty design system.
+/* Nostroma shared layer — tokens. Owned by Nostroma; there is no external sync.
    Light is default; dark via <html data-theme="dark">.
-   Values marked (derived) are not in the Gainsty source and were added for the app. */
+   Values marked (derived) are not in the original Gainsty source and were added for the app. */
 
 /* No @font-face here: the app sets its own faces in nostroma-crt.css (IBM Plex Mono and
-   VT323) and that file replaces --ns-font everywhere, so the kit's GT Walsheim declarations
-   were never downloaded. The kit keeps a system stack for anyone who reads these tokens on their own. */
+   VT323) and that file replaces --ns-font everywhere, so the layer's GT Walsheim declarations
+   were never downloaded. The layer keeps a system stack for anyone who reads these tokens on their own. */
 
 :root{
   /* type */

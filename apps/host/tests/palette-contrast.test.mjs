@@ -10,7 +10,7 @@
 // guessed token, so changing what those controls paint changes what is measured
 // (the primary button is --ns-accent-surface, a color-mix, not a solid fill).
 //
-// The Control page (serve/web) serves its own copy of the kit and its own
+// The Control page (serve/web) serves its own copy of the shared layer and its own
 // palette, and it is the only producer of the four badge state tints: they left
 // the kit when the app stopped drawing them. The same reader measures them
 // there, so a colour the page paints cannot go unchecked because it is not one
@@ -26,7 +26,7 @@ import { resolve } from 'node:path';
 const SRC = resolve(import.meta.dirname, '..', 'src');
 const PAGE = resolve(import.meta.dirname, '..', '..', '..', 'serve', 'web');
 // Cascade order, the same list styles/sheets.ts loads for these six.
-const SHEETS = ['styles/kit/tokens.css', 'styles/kit/components.css', 'styles/app.css', 'styles/annotation-fixes.css', 'styles/liquid.css', 'styles/nostroma-crt.css']
+const SHEETS = ['styles/nostroma/tokens.css', 'styles/nostroma/components.css', 'styles/app.css', 'styles/annotation-fixes.css', 'styles/liquid.css', 'styles/nostroma-crt.css']
   .map(file => resolve(SRC, file));
 // What the Control page's index.html links, in that order: it owns its palette.
 const PAGE_SHEETS = ['tokens.css', 'components.css', 'app.css', 'nostroma.css'].map(file => resolve(PAGE, file));

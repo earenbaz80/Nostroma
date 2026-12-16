@@ -2,7 +2,7 @@
    Nostroma — the liquid layer
    ----------------------------------------------------------------------------
    Refinements on top of app.css. Everything here is expressed in the tokens the
-   app already declares (kit/tokens.css and app.css section 1), so light and dark
+   app already declares (nostroma/tokens.css and app.css section 1), so light and dark
    stay one layout and the reduced-motion / reduced-transparency gates still hold.
 
    The design intent, in one paragraph: the app should read as a single pane of
@@ -487,7 +487,7 @@ body {
    a small fill, well under the area that makes the accent glare.
 
    Once the track took var(--ns-accent) in every theme, a surface knob read
-   1.52:1 on the shipped dark theme's amber and 1.69:1 on the kit's dark green,
+   1.52:1 on the shipped dark theme's amber and 1.69:1 on the layer's dark green,
    so a switch that is on uses the accent's own ink for its knob: the one colour
    chosen to be read on that fill (10.14:1 and 7.70:1). The off state keeps the
    surface/ink knob, whose track is a neutral tint. */
