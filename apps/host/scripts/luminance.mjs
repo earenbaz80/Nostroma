@@ -146,8 +146,8 @@ const SURVEY = ({ largeArea, minThickness, ceiling }) => {
 };
 
 const routes = ['launch', 'chat', 'models', 'serving', 'monitor', 'tuning', 'workspace', 'skills', 'settings'];
-/** The dialog a retired route opens: router.ts sends #/settings, #/serving and
- *  #/skills to Chat with Settings over it. */
+/** The Settings page a retired route opens: router.ts sends #/settings, #/serving
+ *  and #/skills to Chat with Settings on top of it. */
 const SETTINGS_ROUTES = new Set(['settings', 'serving', 'skills']);
 let failures = 0;
 /** How many routes a real run surveys: a survey of none is not a pass. */
@@ -161,7 +161,7 @@ for (const route of routes) {
   await page.goto(`${BASE}/#/${route}`, { waitUntil: 'domcontentloaded' });
   /* The window is drawn: the boot cover is gone, the screen's root is up and
      the fonts it draws with are in. */
-  await waitForScreen(page, SETTINGS_ROUTES.has(route) ? '.settings-dialog' : '.main__body');
+  await waitForScreen(page, SETTINGS_ROUTES.has(route) ? '.settings-page' : '.main__body');
   const theme = await page.evaluate(() => document.documentElement.dataset.theme);
   if (theme !== 'dark') {
     await page.click('button[title="Switch to dark mode"]');

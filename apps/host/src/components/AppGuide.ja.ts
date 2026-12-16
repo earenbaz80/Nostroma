@@ -376,7 +376,7 @@ export const GUIDE_JA: GuideTranslation = {
   },
   settings: {
     title: '設定',
-    intro: '各パネルとそのフィールドが決めることです。検索のないダイアログは、サイドバーの「設定」から開きます。',
+    intro: '各パネルとそのフィールドが決めることです。「設定」はサイドバーからページ全体として開き、左に番号付きの索引があります。',
     items: {
       'Appearance: Reset': {
         name: '外観：リセット',

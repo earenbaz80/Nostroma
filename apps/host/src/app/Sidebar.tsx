@@ -48,6 +48,9 @@ export function Sidebar({ containerRef }: {
 }) {
     useBindings();
     const location = useLocation();
+    /* Settings is a full page in the main area; the sidebar marks it as the current destination. */
+    const settingsOpen = location.query.get('settings') === '1';
+    const navCurrent = settingsOpen ? 'settings' : location.route;
     /* Phones are the only windows where the sidebar covers the page: from 768px
        up it is the grid's column, and the conversation keeps the rest. */
     const drawer = useMedia('(max-width: 767px)');
@@ -223,10 +226,10 @@ export function Sidebar({ containerRef }: {
       <div className="nav__foot">
         <button className="enginechip" data-state={status === 'Ready' ? 'ready' : ['Reading prompt', 'Thinking', 'Generating', 'Loading'].includes(status) ? 'busy' : 'off'} onClick={() => go('models')} title={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])} aria-label={tr("{0} \u00B7 {1}", [modelName, modelQuant])}><span className="enginechip__family"><Icon name={modelFamilyIcon(current?.family)} size={20}/><span className="enginechip__dot"/></span><span className="enginechip__text nav__rail-hide"><span className="enginechip__title">{modelName}</span><span className="enginechip__sub">{workingLine ?? modelQuant}</span></span></button>
         <div className="nav__extra">
-          <NavLink route="monitor" label={tr("Monitor")} icon="activity" current={location.route}/>
-          <NavLink route="models" label={tr("Models")} icon="models" current={location.route === 'tuning' ? 'models' : location.route}/>
+          <NavLink route="monitor" label={tr("Monitor")} icon="activity" current={navCurrent}/>
+          <NavLink route="models" label={tr("Models")} icon="models" current={navCurrent === 'tuning' ? 'models' : navCurrent}/>
           <button type="button" className="navitem nav-workbench" title={tr("Workbench")} aria-label={tr("Workbench")} onClick={() => window.dispatchEvent(new Event('nostroma:toggle-workbench'))}><Icon name="layers"/><span className="navitem__text">{tr("Workbench")}</span></button>
-          <NavExtra current={location.route}/>
+          <NavExtra current={navCurrent}/>
         </div>
       </div>
       {/* The sidebar's own edge: dragging it widens the column. Not drawn in the

@@ -145,7 +145,7 @@ export const GUIDE: GuideSection[] = [
     ],
   },
   {
-    id: 'settings', title: 'Settings', intro: 'Every panel and what its fields decide. The search-free dialog opens from the sidebar’s Settings.', items: [
+    id: 'settings', title: 'Settings', intro: 'Every panel and what its fields decide. Settings opens as a full page from the sidebar, with a numbered index on the left.', items: [
       { name: 'Appearance → General: Language', text: 'The language of the interface and of the assistant’s own wording. It applies at once; a language whose catalog has not been fetched yet shows English until it arrives.' },
       { name: 'Appearance → General: While an answer is being written', text: 'What Enter does when you send while a reply is still streaming. Wait leaves your text in the box; Send after the answer queues it; Interrupt stops the reply and sends yours now.' },
       { name: 'Appearance → General: Sound when work finishes', text: 'A short sound when a long answer or a task finishes, so a slow job does not need watching. A quick answer made while you are looking at the window stays silent; long work and work finished in the background chime.' },

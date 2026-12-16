@@ -3,8 +3,9 @@ import { tr } from '../lib/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { closeSettings, rememberGuide } from '../lib/router';
 import { replayTour } from '../lib/app-tour';
-import { Btn, Dialog, Field, Icon, Select, type IconName } from '../components/ui';
+import { Btn, Dialog, Field, Icon, IconBtn, Select, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
+import { Screen } from '../components/layout';
 import { SettingsModels } from '../components/SettingsModels';
 import { SettingsTools } from '../components/SettingsTools';
 import { SkillsScreen } from './Skills';
@@ -93,6 +94,17 @@ export function SettingsScreen() {
     // was reading it, and choosing another panel says it was not.
     useEffect(() => rememberGuide(active === 'App guide'), [active]);
     const scrollRef = useRef<HTMLDivElement>(null);
+    useEffect(() => { scrollRef.current?.closest('.main__body')?.scrollTo({ top: 0 }); }, []);
+    // Escape closes the page as it closed the old overlay, unless a nested dialog is on top.
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.dialog-layer'))
+                return;
+            closeSettings();
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, []);
     const fields: {
         section: string;
         label: string;
@@ -180,9 +192,13 @@ export function SettingsScreen() {
     }
     function activate(name: typeof PANELS[number]['name']) {
         setSettingsSection(name);
-        scrollRef.current?.scrollTo({ top: 0 });
+        scrollRef.current?.closest('.main__body')?.scrollTo({ top: 0 });
     }
-    return <div className="settings-layout">
+    return <Screen width="wide" plainHeader title={tr("Settings")} actions={<>
+      <Btn size="sm" onClick={() => setResetAllOpen(true)}>{tr("Reset all settings")}</Btn>
+      <IconBtn name="x" title={tr("Close {0}", [tr("Settings")])} onClick={closeSettings}/>
+    </>}>
+    <div className="settings-layout settings-page">
     <nav className="settingsindex" role="tablist" aria-label={tr("Settings sections")} onKeyDown={e => {
             if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key))
                 return;
@@ -192,10 +208,9 @@ export function SettingsScreen() {
             activate(PANELS[next].name);
             document.getElementById(`settings-tab-${PANELS[next].name}`)?.focus();
         }}>
-      {tr(PANELS.map(panel => <button key={panel.name} role="tab" id={`settings-tab-${panel.name}`} aria-controls={`settings-panel-${panel.name}`} aria-selected={active === panel.name} tabIndex={active === panel.name ? 0 : -1} className="settingsindex__item" onClick={() => activate(panel.name)}><Icon name={panel.icon as IconName} size={17}/>{tr(panel.name === 'Models' ? 'Models provider' : panel.name)}</button>))}
+      {tr(PANELS.map(panel => <button key={panel.name} role="tab" id={`settings-tab-${panel.name}`} aria-controls={`settings-panel-${panel.name}`} aria-selected={active === panel.name} tabIndex={active === panel.name ? 0 : -1} aria-label={tr(panel.name === 'Models' ? 'Models provider' : panel.name)} className="settingsindex__item" onClick={() => activate(panel.name)}><Icon name={panel.icon as IconName} size={17}/>{tr(panel.name === 'Models' ? 'Models provider' : panel.name)}</button>))}
     </nav>
     <div className="settings-pane" ref={scrollRef}>
-      <div className="section-toolbar"><span/><Btn size="sm" onClick={() => setResetAllOpen(true)}>{tr("Reset all settings")}</Btn></div>
       {tr(PANELS.map(panel => <div key={panel.name} role="tabpanel" tabIndex={0} id={`settings-panel-${panel.name}`} aria-labelledby={`settings-tab-${panel.name}`} hidden={active !== panel.name}>
         {tr(panel.name === 'Models' ? <SettingsModels /> : panel.name === 'Tools' ? (active === panel.name ? <SettingsTools /> : null) : panel.name === 'Skills' ? (active === panel.name ? <SkillsScreen embedded /> : null) : panel.name === 'Profiles' ? (active === panel.name ? <SettingsProfiles /> : null) : panel.name === 'App guide' ? (active === panel.name ? <SettingsAppGuide /> : null) : panel.name === 'GitHub' ? <SettingsGithub /> : panel.name === 'Server' ? (active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Server")}</h2><ServerPanel/></section></div> : null) : panel.name === 'Engine' && active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Engine")}</h2><NativeOperations /></section></div> : active === panel.name ? <div className="stack stack--lg settings-body">
           {tr(panel.sections.map(section => {
@@ -225,7 +240,8 @@ export function SettingsScreen() {
       <Dialog open={resetAllOpen} compact title={tr("Reset every setting?")} onClose={() => setResetAllOpen(false)} actions={<><Btn onClick={() => setResetAllOpen(false)}>{tr("Cancel")}</Btn><Btn variant="danger" onClick={() => void resetAll()}>{tr("Reset")}</Btn></>}><p>{tr("Language, appearance, reading, sound, notifications, tray, port, electricity price and keyboard shortcuts go back to their shipped values. Chats, models and API keys are not touched, and your privacy choice is kept.")}</p></Dialog>
       <NonoSettingsDialog open={nonoSettingsOpen} onClose={() => setNonoSettingsOpen(false)}/>
     </div>
-  </div>;
+    </div>
+  </Screen>;
 }
 
 /** People and locks for this installation, with the selected profile shown in the sidebar. */

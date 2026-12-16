@@ -375,7 +375,7 @@ export const GUIDE_FR: GuideTranslation = {
   },
   settings: {
     title: "Paramètres",
-    intro: "Chaque panneau et ce que ses champs décident. La boîte de dialogue sans recherche s’ouvre depuis Paramètres dans la barre latérale.",
+    intro: "Chaque panneau et ce que ses champs décident. Paramètres s’ouvre en pleine page depuis la barre latérale, avec un index numéroté à gauche.",
     items: {
       'Appearance: Reset': {
         name: 'Apparence : Réinitialiser',

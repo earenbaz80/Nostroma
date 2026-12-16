@@ -375,7 +375,7 @@ export const GUIDE_DE: GuideTranslation = {
   },
   settings: {
     title: 'Einstellungen',
-    intro: 'Jeder Bereich und was seine Felder entscheiden. Der Dialog ohne Suche öffnet sich über Einstellungen in der Seitenleiste.',
+    intro: 'Jeder Bereich und was seine Felder entscheiden. Einstellungen öffnet sich als ganze Seite über die Seitenleiste, mit einem nummerierten Index links.',
     items: {
       'Appearance: Reset': {
         name: 'Darstellung: Zurücksetzen',

@@ -204,10 +204,10 @@ async function nonText(theme) {
   const boundaries = [];
   for (const route of ['chat', 'models', 'tuning', 'settings', 'serving', 'skills']) {
     await page.goto(`${BASE}/#/${route}`, { waitUntil: 'domcontentloaded' });
-    /* #/settings, #/serving and #/skills open the Settings dialog over Chat
-       (router.ts's RETIRED); the other three are the screen itself. */
-    const dialog = route === 'settings' || route === 'serving' || route === 'skills';
-    await waitForScreen(page, dialog ? '.settings-dialog' : '.main__body');
+    /* #/settings, #/serving and #/skills open Settings (router.ts's RETIRED);
+       the other three are their own screen. */
+    const settings = route === 'settings' || route === 'serving' || route === 'skills';
+    await waitForScreen(page, settings ? '.settings-page' : '.main__body');
     // Drive the keyboard so a real focus ring renders rather than a simulated one.
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
