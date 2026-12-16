@@ -473,7 +473,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       About: {
         name: 'Über Nostroma',
-        text: 'Die Versionen von App, Host und Engine, die Update-Prüfung und die Hinweise dazu, was auf diesem Computer bleibt. Die Datenschutzhinweise sagen klar, was die Maschine verlässt: nichts, außer du verwendest ein API-Modell oder einen Tunnel.',
+        text: 'Wer sie erstellt hat und wann, die Versionen von App, Host und Engine, die Update-Prüfung und die Hinweise dazu, was auf diesem Computer bleibt. Die Datenschutzhinweise sagen klar, was die Maschine verlässt: nichts, außer du verwendest ein API-Modell oder einen Tunnel.',
       },
     },
   },
