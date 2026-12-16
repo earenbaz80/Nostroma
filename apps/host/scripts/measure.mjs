@@ -10,7 +10,7 @@
  * most likely to silently regress when a width or a padding changes.
  *
  * Note: `--ns-measure` is expressed in `ch`, but `ch` is the width of the "0"
- * glyph, which is narrower than average running text in GT Walsheim. Measured
+ * glyph, which is narrower than average running text in proportional fonts. Measured
  * characters therefore run ~1.2× the ch value, which is why the assertion is on
  * the rendered result rather than on the token.
  *
