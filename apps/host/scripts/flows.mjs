@@ -152,8 +152,9 @@ if (!base) {
     cwd: ROOT,
     /* The example engine is asked for by name: an inherited NOSTROMA_REAL_ENGINE
        would otherwise make the seeded host real and skip every flow that needs
-       a real one for a second host. */
-    env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_WORKSPACE: workspace, NOSTROMA_PORT: String(port), NOSTROMA_REAL_ENGINE: '0' },
+       a real one for a second host. NOSTROMA_FORCE_DEMO also keeps the host
+       from adopting a real worker already listening on this computer. */
+    env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_WORKSPACE: workspace, NOSTROMA_PORT: String(port), NOSTROMA_REAL_ENGINE: '0', NOSTROMA_FORCE_DEMO: '1' },
     stdio: 'ignore',
   });
   if (!(await health(base, 60_000))) {
