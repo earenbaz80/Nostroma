@@ -435,5 +435,16 @@
   "The Models page marks the pack that best fits this machine, downloads with pause and resume, checks each file when it finishes, and loads or unloads without deleting anything. Unload from the composer picker or the sidebar model chip. Local and API models appear in the same picker.": "La page Modèles indique le pack qui convient le mieux à cette machine, télécharge avec pause et reprise, vérifie chaque fichier une fois téléchargé et charge ou décharge les modèles sans rien supprimer. Déchargez le modèle depuis le sélecteur de modèles du champ de saisie ou la puce de modèle de la barre latérale. Les modèles locaux et API apparaissent dans le même sélecteur.",
   "The Monitor shows generation and input speed, VRAM, temperature, power, context, cache and the last requests. Expert routing shows where recent requests came from: graphics memory, PCIe or CPU and RAM. Set an electricity price and it also shows what the card has cost since the app started.": "Le Moniteur affiche la vitesse de génération et d’entrée, la VRAM, la température, la puissance, le contexte, le cache et les dernières requêtes. Le routage des experts montre où les dernières requêtes ont été traitées : dans la mémoire graphique, via PCIe ou dans le CPU et la RAM. Renseignez un prix de l’électricité pour voir aussi ce que la carte a coûté depuis le démarrage de l’app.",
   "The right-hand dock holds a live preview, a terminal in the project folder, a browser inside the window and the file tree. A persistent strip lists page errors, so a broken preview is visible without watching it.": "Le panneau de droite contient un aperçu en direct, un terminal dans le dossier du projet, un navigateur dans la fenêtre et l’arborescence des fichiers. Une barre permanente liste les erreurs de la page : un aperçu cassé se voit sans avoir à le surveiller.",
-  "Unload from the composer or the sidebar chip": "Décharger le modèle depuis le champ de saisie ou la puce de la barre latérale"
+  "Unload from the composer or the sidebar chip": "Décharger le modèle depuis le champ de saisie ou la puce de la barre latérale",
+  "All": "Tous",
+  "Back to top": "Retour en haut",
+  "Collapse all": "Tout réduire",
+  "Expand all": "Tout développer",
+  "Filter model packs": "Filtrer les packs de modèles",
+  "Next image": "Image suivante",
+  "No packs match this search.": "Aucun pack ne correspond à cette recherche.",
+  "Previous image": "Image précédente",
+  "Qwen3.6": "Qwen3.6",
+  "Qwen3.8": "Qwen3.8",
+  "Search packs...": "Rechercher des packs..."
 }

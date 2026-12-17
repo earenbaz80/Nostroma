@@ -76,11 +76,49 @@
     });
   }
 
-  /* Header state */
-  if (header) {
-    const setHeaderState = () => header.classList.toggle("is-scrolled", window.scrollY > 8);
-    setHeaderState();
-    window.addEventListener("scroll", setHeaderState, { passive: true });
+  /* Header state, reading progress, active section and back to top */
+  const progressBar = $("[data-scroll-progress]");
+  const toTopButton = $("[data-to-top]");
+  const sectionLinks = $$('.desktop-nav a[href^="#"], .mobile-menu nav a[href^="#"]');
+  const sectionIds = [...new Set(sectionLinks.map((link) => link.getAttribute("href").slice(1)))];
+  const sectionElements = sectionIds.map((id) => document.getElementById(id)).filter(Boolean);
+
+  function updateScrollUI() {
+    const scrollY = window.scrollY || document.documentElement.scrollTop;
+    if (header) header.classList.toggle("is-scrolled", scrollY > 8);
+    if (progressBar) {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const ratio = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
+      progressBar.style.transform = `scaleX(${ratio})`;
+    }
+    if (toTopButton) toTopButton.hidden = scrollY < 600;
+    if (sectionElements.length) {
+      const offset = (header ? header.offsetHeight : 0) + Math.min(window.innerHeight * 0.28, 220);
+      let activeId = "";
+      for (const section of sectionElements) {
+        if (section.getBoundingClientRect().top <= offset) activeId = section.id;
+      }
+      sectionLinks.forEach((link) => {
+        const isActive = activeId && link.getAttribute("href") === `#${activeId}`;
+        link.classList.toggle("is-active", Boolean(isActive));
+        if (isActive) link.setAttribute("aria-current", "location");
+        else link.removeAttribute("aria-current");
+      });
+    }
+  }
+
+  function requestScrollUI() {
+    updateScrollUI();
+  }
+
+  updateScrollUI();
+  window.addEventListener("scroll", requestScrollUI, { passive: true });
+  window.addEventListener("resize", requestScrollUI);
+
+  if (toTopButton) {
+    toTopButton.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+    });
   }
 
   /* Language preference */
@@ -194,6 +232,225 @@
       copyTimer = window.setTimeout(() => {
         copyStatus.textContent = "";
       }, 2400);
+    });
+  }
+
+  /* Models catalog: search, family filter and collapsible pack groups */
+  const catalog = $(".catalog");
+  const catalogSearch = $("[data-catalog-search]");
+  const catalogEmpty = $("[data-catalog-empty]");
+  const catalogFilters = $$("[data-catalog-filter]");
+  const catalogFamilies = catalog ? $$(":scope > .family", catalog) : [];
+  const catalogDetails = catalog ? $$("details", catalog) : [];
+  const initialDetailsOpen = new Map();
+  catalogDetails.forEach((detail) => initialDetailsOpen.set(detail, detail.open));
+  let activeCatalogFilter = "all";
+
+  function normaliseSearch(value) {
+    return String(value || "")
+      .toLocaleLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim();
+  }
+
+  function updateCatalog() {
+    if (!catalog) return;
+    const query = normaliseSearch(catalogSearch?.value || "");
+    const filtering = activeCatalogFilter !== "all" || query !== "";
+    let visibleGroups = 0;
+
+    catalogFamilies.forEach((family) => {
+      const familyMatch = activeCatalogFilter === "all" || family.dataset.family === activeCatalogFilter;
+      const familyName = normaliseSearch(family.querySelector(".family-name")?.textContent || "");
+      let familyVisible = false;
+
+      $$(".pack-group", family).forEach((group) => {
+        const haystack = `${familyName} ${normaliseSearch(group.textContent)}`;
+        const matches = familyMatch && (!query || haystack.includes(query));
+        group.hidden = !matches;
+        if (matches) {
+          visibleGroups += 1;
+          familyVisible = true;
+          group.open = filtering ? true : Boolean(initialDetailsOpen.get(group));
+        } else {
+          group.open = Boolean(initialDetailsOpen.get(group));
+        }
+      });
+
+      family.hidden = !familyVisible;
+      family.open = filtering ? true : Boolean(initialDetailsOpen.get(family));
+    });
+
+    if (catalogEmpty) catalogEmpty.hidden = visibleGroups > 0;
+    updateAllToggles();
+  }
+
+  function resetCatalog() {
+    activeCatalogFilter = "all";
+    catalogFilters.forEach((chip) => {
+      chip.setAttribute("aria-pressed", String(chip.dataset.catalogFilter === "all"));
+    });
+    if (catalogSearch) catalogSearch.value = "";
+    updateCatalog();
+  }
+
+  catalogFilters.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      activeCatalogFilter = chip.dataset.catalogFilter || "all";
+      catalogFilters.forEach((item) => {
+        item.setAttribute("aria-pressed", String(item === chip));
+      });
+      updateCatalog();
+    });
+  });
+
+  catalogSearch?.addEventListener("input", updateCatalog);
+
+  /* Expand or collapse all details in the catalog or the FAQ */
+  const toggleAllButtons = $$("[data-expand-all]");
+
+  function detailsInScope(button) {
+    const scopeName = button.dataset.expandAll;
+    const scope = scopeName === "catalog" ? catalog : button.closest(".faq-main") || $("#faq");
+    if (!scope) return [];
+    return $$("details", scope).filter((detail) => !detail.hidden && !detail.closest("[hidden]"));
+  }
+
+  function updateAllToggles() {
+    toggleAllButtons.forEach((button) => {
+      const list = detailsInScope(button);
+      const allOpen = list.length > 0 && list.every((detail) => detail.open);
+      const expandLabel = $("[data-expand-label]", button);
+      const collapseLabel = $("[data-collapse-label]", button);
+      if (expandLabel) expandLabel.hidden = allOpen;
+      if (collapseLabel) collapseLabel.hidden = !allOpen;
+      button.setAttribute("aria-expanded", String(allOpen));
+    });
+  }
+
+  toggleAllButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      const list = detailsInScope(button);
+      const allOpen = list.length > 0 && list.every((detail) => detail.open);
+      list.forEach((detail) => {
+        detail.open = !allOpen;
+      });
+      updateAllToggles();
+    });
+  });
+
+  document.addEventListener(
+    "toggle",
+    (event) => {
+      if (event.target instanceof HTMLDetailsElement) updateAllToggles();
+    },
+    true,
+  );
+
+  /* Jump from a memory recommendation to its pack row */
+  $$("[data-pack-jump]").forEach((card) => {
+    card.addEventListener("click", (event) => {
+      const family = document.getElementById(card.dataset.packJump || "");
+      const packName = (card.dataset.packName || "").trim();
+      if (!family || !packName) return;
+      event.preventDefault();
+      resetCatalog();
+      family.hidden = false;
+      family.open = true;
+
+      let targetRow = null;
+      $$(".pack-group", family).forEach((group) => {
+        if (targetRow) return;
+        const row = $$(".pack-row", group).find(
+          (item) => item.querySelector(".pack-name")?.textContent.trim() === packName,
+        );
+        if (!row) return;
+        targetRow = row;
+        group.hidden = false;
+        group.open = true;
+        $$(".pack-row.is-highlighted", family).forEach((item) => item.classList.remove("is-highlighted"));
+        row.classList.add("is-highlighted");
+        row.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
+        window.setTimeout(() => row.classList.remove("is-highlighted"), 2600);
+      });
+
+      if (!targetRow) {
+        family.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+      }
+      updateAllToggles();
+    });
+  });
+
+  function revealHashTarget() {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!id) return;
+    const target = document.getElementById(id);
+    if (!target) return;
+    let detail = target.tagName === "DETAILS" ? target : target.closest("details");
+    while (detail) {
+      detail.open = true;
+      detail = detail.parentElement?.closest("details") || null;
+    }
+    updateAllToggles();
+  }
+
+  window.addEventListener("hashchange", revealHashTarget);
+  updateCatalog();
+  revealHashTarget();
+
+  /* App gallery lightbox */
+  const lightboxDialog = $("[data-lightbox-dialog]");
+  const lightboxImage = $("[data-lightbox-image]");
+  const lightboxCaption = $("[data-lightbox-caption]");
+  const lightboxCount = $("[data-lightbox-count]");
+  const lightboxLinks = $$("[data-lightbox]");
+  let lightboxIndex = 0;
+  let lightboxTrigger = null;
+
+  function showLightbox(index) {
+    if (!lightboxDialog || !lightboxImage || !lightboxLinks.length) return;
+    lightboxIndex = (index + lightboxLinks.length) % lightboxLinks.length;
+    const link = lightboxLinks[lightboxIndex];
+    const caption = link.querySelector(".app-gallery__caption")?.textContent.trim() || "";
+    lightboxImage.src = link.getAttribute("href") || "";
+    lightboxImage.alt = caption;
+    if (lightboxCaption) lightboxCaption.textContent = caption;
+    if (lightboxCount) lightboxCount.textContent = `${lightboxIndex + 1} / ${lightboxLinks.length}`;
+  }
+
+  if (lightboxDialog && lightboxImage && lightboxLinks.length && typeof lightboxDialog.showModal === "function") {
+    lightboxLinks.forEach((link, index) => {
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        lightboxTrigger = link;
+        showLightbox(index);
+        lightboxDialog.showModal();
+        $("[data-lightbox-close]", lightboxDialog)?.focus();
+      });
+    });
+
+    $("[data-lightbox-close]", lightboxDialog)?.addEventListener("click", () => lightboxDialog.close());
+    $("[data-lightbox-prev]", lightboxDialog)?.addEventListener("click", () => showLightbox(lightboxIndex - 1));
+    $("[data-lightbox-next]", lightboxDialog)?.addEventListener("click", () => showLightbox(lightboxIndex + 1));
+
+    lightboxDialog.addEventListener("click", (event) => {
+      if (event.target === lightboxDialog) lightboxDialog.close();
+    });
+
+    lightboxDialog.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        showLightbox(lightboxIndex - 1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        showLightbox(lightboxIndex + 1);
+      }
+    });
+
+    lightboxDialog.addEventListener("close", () => {
+      lightboxTrigger?.focus();
+      lightboxTrigger = null;
     });
   }
 

@@ -435,5 +435,16 @@
   "The Models page marks the pack that best fits this machine, downloads with pause and resume, checks each file when it finishes, and loads or unloads without deleting anything. Unload from the composer picker or the sidebar model chip. Local and API models appear in the same picker.": "モデルページはこのマシンに最も合うパックを示し、一時停止と再開に対応してダウンロードし、ダウンロード完了時に各ファイルを確認し、何も削除せずにモデルの読み込みと解除ができます。モデルの読み込み解除は、メッセージ欄のモデル選択かサイドバーのモデルチップから行えます。ローカルモデルと API モデルは同じ選択欄に表示されます。",
   "The Monitor shows generation and input speed, VRAM, temperature, power, context, cache and the last requests. Expert routing shows where recent requests came from: graphics memory, PCIe or CPU and RAM. Set an electricity price and it also shows what the card has cost since the app started.": "モニターは生成速度と入力速度、VRAM、温度、電力、コンテキスト、キャッシュ、直近のリクエストを表示します。エキスパートルーティングは直近のリクエストがどこで処理されたかを示します: グラフィックスメモリ、PCIe、CPU と RAM。電気料金を設定すると、アプリの起動以降にグラフィックカードにかかった電気代も表示します。",
   "The right-hand dock holds a live preview, a terminal in the project folder, a browser inside the window and the file tree. A persistent strip lists page errors, so a broken preview is visible without watching it.": "右側のドックにはライブプレビュー、プロジェクトフォルダーのターミナル、ウィンドウ内のブラウザー、ファイルツリーがあります。常に表示される帯にページエラーが一覧表示されるので、プレビューが壊れても見落としません。",
-  "Unload from the composer or the sidebar chip": "メッセージ欄またはサイドバーのモデルチップからモデルの読み込みを解除"
+  "Unload from the composer or the sidebar chip": "メッセージ欄またはサイドバーのモデルチップからモデルの読み込みを解除",
+  "All": "すべて",
+  "Back to top": "ページの先頭へ",
+  "Collapse all": "すべて折りたたむ",
+  "Expand all": "すべて展開",
+  "Filter model packs": "モデルパックを絞り込む",
+  "Next image": "次の画像",
+  "No packs match this search.": "この検索に一致するパックはありません。",
+  "Previous image": "前の画像",
+  "Qwen3.6": "Qwen3.6",
+  "Qwen3.8": "Qwen3.8",
+  "Search packs...": "パックを検索..."
 }

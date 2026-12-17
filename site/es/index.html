@@ -56,6 +56,8 @@
       </button>
     </div>
 
+    <span class="scroll-progress" aria-hidden="true"><i data-scroll-progress=""></i></span>
+
     <div class="mobile-menu" id="site-menu" data-menu="" hidden="">
       <nav aria-label="Móvil">
         <a href="#why">Por qué local <span>01</span></a>
@@ -290,21 +292,21 @@
             <h3>Empieza por tu RAM, no por tu tarjeta gráfica.</h3>
           </div>
           <div class="fit-grid">
-            <div>
+            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="IQ3_S">
               <strong>64 GB de RAM</strong>
               <p class="fit-pick"><span class="pack-tag">Recomendado</span> <span class="fit-pick__name">IQ3_S</span></p>
               <p>Todos los tamaños originales de Qwen3.8 caben. IQ3_S apenas necesita otras aplicaciones abiertas.</p>
-            </div>
-            <div>
+            </a>
+            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="Q2_0">
               <strong>48 GB de RAM</strong>
               <p class="fit-pick"><span class="pack-tag">Recomendado</span> <span class="fit-pick__name">Q2_0</span></p>
               <p>Q2_0 e IQ2_XS caben. Una tarjeta gráfica más grande es más rápida, pero no reduce la RAM necesaria.</p>
-            </div>
-            <div>
+            </a>
+            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="Q2_0">
               <strong>32 GB de RAM + tarjeta gráfica de 24 GB</strong>
               <p class="fit-pick"><span class="pack-tag">Recomendado</span> <span class="fit-pick__name">Q2_0</span></p>
               <p>Q2_0, IQ2_XS y Coder se ejecutan en modo de poca RAM: los expertos que no caben en la tarjeta gráfica se leen de la RAM y del SSD, y las respuestas son mucho más lentas.</p>
-            </div>
+            </a>
           </div>
           <p class="fit-note">
             Las cifras indican los pesos del modelo repartidos entre RAM y VRAM. Deja memoria para el sistema, el contexto y tu trabajo. El tamaño de descarga, el uso de disco y el uso de memoria no miden lo mismo.
@@ -313,23 +315,37 @@
           </p>
         </div>
 
-        <div class="catalog">
-          <article class="family" id="qwen38" data-reveal="">
-            <header class="family-head">
-              <div>
-                <p class="overline">Familia principal</p>
-                <h3 class="family-name">Qwen3.8-Flash-Next</h3>
-              </div>
-              <p class="family-copy">
-                Un modelo grande de mezcla de expertos. Los cuatro tamaños de ISTA-DASLab son los originales; los otros grupos son variantes o packs distintos del mismo modelo. Los packs del menú del instalador leen imágenes cuando el lector de imágenes está instalado.
-              </p>
-            </header>
+        <div class="catalog-tools" data-catalog-tools="">
+          <label class="catalog-search">
+            <span class="catalog-search__icon" aria-hidden="true">⌕</span>
+            <input class="catalog-search__input" type="search" data-catalog-search="" placeholder="Buscar packs..." aria-label="Buscar packs...">
+          </label>
+          <div class="catalog-filters" role="group" aria-label="Filtrar packs de modelos">
+            <button type="button" class="catalog-chip" data-catalog-filter="all" aria-pressed="true">Todos</button>
+            <button type="button" class="catalog-chip" data-catalog-filter="qwen38" aria-pressed="false">Qwen3.8</button>
+            <button type="button" class="catalog-chip" data-catalog-filter="qwen36" aria-pressed="false">Qwen3.6</button>
+          </div>
+          <button type="button" class="toggle-all catalog-toggle" data-expand-all="catalog">
+            <span data-expand-label="">Expandir todo</span><span data-collapse-label="" hidden="">Contraer todo</span>
+          </button>
+        </div>
+        <p class="catalog-empty" data-catalog-empty="" hidden="">Ningún pack coincide con esta búsqueda.</p>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+        <div class="catalog">
+          <details class="family" id="qwen38" data-family="qwen38" data-reveal="" open="">
+            <summary class="family-head">
+              <span class="overline">Familia principal</span>
+              <h3 class="family-name">Qwen3.8-Flash-Next</h3>
+              <span class="family-copy">
+                Un modelo grande de mezcla de expertos. Los cuatro tamaños de ISTA-DASLab son los originales; los otros grupos son variantes o packs distintos del mismo modelo. Los packs del menú del instalador leen imágenes cuando el lector de imágenes está instalado.
+              </span>
+            </summary>
+
+            <details class="pack-group" open="">
+              <summary class="pack-group__head">
                 <h4>ISTA-DASLab <span class="pack-tag">Recomendado</span></h4>
-                <p>Pesos originales. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#pick-by-memory" target="_blank" rel="noreferrer">Elige según la memoria <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta">Pesos originales. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#pick-by-memory" target="_blank" rel="noreferrer">Elige según la memoria <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list" role="table" aria-label="Packs de ISTA-DASLab para Qwen3.8-Flash-Next">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">Pack</span><span role="columnheader">RAM + VRAM</span><span role="columnheader">Descarga</span><span role="columnheader">En palabras sencillas</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Q2_0</span><span role="cell">37.6 GB</span><span role="cell" class="pack-muted">66–76 GB</span><span role="cell">El más rápido de los cuatro; buena calidad. Empieza aquí si tienes poca memoria.</span></li>
@@ -338,23 +354,23 @@
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">IQ3_S</span><span role="cell">54.8 GB</span><span role="cell" class="pack-muted">No indicado</span><span role="cell">El más lento; el mejor. Iguala al modelo completo en las pruebas publicadas.</span></li>
               </ul>
               <p class="pack-foot">La guía da 66–76 GB de descarga para los tres primeros tamaños en conjunto; IQ3_S no aparece allí.</p>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>Coder <span class="pack-tag pack-tag--quiet">Enfoque en código</span></h4>
-                <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#coder" target="_blank" rel="noreferrer">Guía de Coder <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#coder" target="_blank" rel="noreferrer">Guía de Coder <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list">
                 <li class="pack-row"><span class="pack-name">IQ1_M</span><span>~32 GB de RAM (plan)</span><span class="pack-muted">No indicado</span><span>La mitad de los expertos, elegidos para código. Más débil fuera del código y del texto que no está en inglés. Los autores informan del 91% de la puntuación SWE-bench Verified del modelo completo.</span></li>
               </ul>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>Unsloth <span class="pack-tag pack-tag--quiet">Más bits</span></h4>
-                <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QUANTS.md" target="_blank" rel="noreferrer">Notas de calidad y velocidad <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QUANTS.md" target="_blank" rel="noreferrer">Notas de calidad y velocidad <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list" role="table" aria-label="Packs de Unsloth para Qwen3.8-Flash-Next">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">Pack</span><span role="columnheader">RAM para todos los expertos</span><span role="columnheader">Descarga</span><span role="columnheader">En palabras sencillas</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-IQ4_XS</span><span role="cell">~72 GB</span><span role="cell">94 GB</span><span role="cell">El pack más pequeño de Unsloth. La primera opción de la configuración en este grupo.</span></li>
@@ -363,72 +379,70 @@
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q6_K_XL</span><span role="cell">~118 GB</span><span role="cell">169 GB</span><span role="cell">Muy cerca del modelo completo; planifica el disco.</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">~136 GB</span><span role="cell">188 GB</span><span role="cell">La referencia. La mayor descarga y el mayor consumo de memoria.</span></li>
               </ul>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>Gyro <span class="pack-tag pack-tag--quiet">Ahorro de memoria</span></h4>
-                <p>por agentionai. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/GYRO.md" target="_blank" rel="noreferrer">Guía de Gyro <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta">por agentionai. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/GYRO.md" target="_blank" rel="noreferrer">Guía de Gyro <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list" role="table" aria-label="Packs de Gyro para Qwen3.8-Flash-Next">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">Pack</span><span role="columnheader">Memoria</span><span role="columnheader">Descarga</span><span role="columnheader">En palabras sencillas</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Gyro-S</span><span role="cell">27.6 GB</span><span role="cell">58.5 GB</span><span role="cell">La opción más pequeña de todas; menor calidad. Un respaldo, no la opción más rápida.</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Gyro-M</span><span role="cell">35 GB</span><span role="cell">92.0 GB</span><span role="cell">Calidad similar a IQ3_XXS con menos memoria de GPU. 16–21% más lento que Q2_0 en las tarjetas medidas.</span></li>
               </ul>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>Swift 1.5 <span class="pack-tag pack-tag--quiet">Ajuste fino</span></h4>
-                <p>por UkisAI. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#swift-15" target="_blank" rel="noreferrer">Guía de Swift <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta">por UkisAI. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#swift-15" target="_blank" rel="noreferrer">Guía de Swift <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list">
                 <li class="pack-row"><span class="pack-name">IQ2_XS</span><span>Igual que ISTA IQ2_XS</span><span class="pack-muted">No indicado</span><span>Piensa mucho menos antes de responder; calidad similar. Se aplica su propia licencia.</span></li>
                 <li class="pack-row"><span class="pack-name">IQ3_XXS</span><span>Igual que ISTA IQ3_XXS</span><span class="pack-muted">No indicado</span><span>El mismo equilibrio con mayor precisión.</span></li>
                 <li class="pack-row"><span class="pack-name">IQ3_S</span><span>Igual que ISTA IQ3_S</span><span class="pack-muted">No indicado</span><span>El tamaño más grande de Swift.</span></li>
               </ul>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>NVFP4 <span class="pack-tag pack-tag--quiet">Solo NVIDIA</span></h4>
-                <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/NVFP4.md" target="_blank" rel="noreferrer">Guía de NVFP4 <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/NVFP4.md" target="_blank" rel="noreferrer">Guía de NVFP4 <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list">
                 <li class="pack-row"><span class="pack-name">NVFP4</span><span>~80 GB de RAM</span><span>128 GB</span><span>Conversión propia de Nostroma. La mejor calidad de las tres.</span></li>
                 <li class="pack-row"><span class="pack-name">NVFP4-NVIDIA</span><span>~80 GB de RAM</span><span>128 GB</span><span>El checkpoint de NVIDIA, convertido para Nostroma. Mismo tamaño y velocidad que NVFP4.</span></li>
                 <li class="pack-row"><span class="pack-name">NVFP4-QAD</span><span>~80 GB de RAM</span><span>102 GB de descarga + 110 GB de disco libre para prepararlo</span><span>El modelo de NVIDIA entrenado para FP4. Un poco más rápido con prompts cortos. La conversión tarda 20–40 minutos y usa disco temporal.</span></li>
               </ul>
               <p class="pack-foot">Solo NVIDIA. Las tarjetas RTX 50 ejecutan FP4 de forma nativa; las otras tarjetas NVIDIA ejecutan NVFP4 con precisión de 8 bits.</p>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>OrcaRouter Uncensored <span class="pack-tag pack-tag--quiet">Manual</span></h4>
-                <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ORCA.md" target="_blank" rel="noreferrer">Pasos de configuración <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ORCA.md" target="_blank" rel="noreferrer">Pasos de configuración <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list">
                 <li class="pack-row"><span class="pack-name">IQ3_XXS</span><span>~50 GiB de RAM + búferes</span><span>85.2 GB</span><span>Conversión manual desde el código fuente. La caché de VRAM se ajusta a la tarjeta. No es una opción del menú del instalador.</span></li>
               </ul>
-            </section>
-          </article>
+            </details>
+          </details>
 
-          <article class="family" id="qwen36" data-reveal="">
-            <header class="family-head">
-              <div>
-                <p class="overline">Segunda familia</p>
-                <h3 class="family-name">Qwen3.6-35B-A3B</h3>
-              </div>
-              <p class="family-copy">
+          <details class="family" id="qwen36" data-family="qwen36" data-reveal="" open="">
+            <summary class="family-head">
+              <span class="overline">Segunda familia</span>
+              <h3 class="family-name">Qwen3.6-35B-A3B</h3>
+              <span class="family-copy">
                 35 mil millones de parámetros, 3 mil millones activos por token, 256 expertos, Apache 2.0. Nostroma ejecuta los GGUF de Unsloth con la capa de borrador MTP en su propia ruta del motor. Lee imágenes y puede atender hasta ocho peticiones a la vez cuando la memoria lo permite. Solo NVIDIA y AMD.
-              </p>
-            </header>
+              </span>
+            </summary>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group" open="">
+              <summary class="pack-group__head">
                 <h4>Unsloth <span class="pack-tag">Único proveedor</span></h4>
-                <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QWEN36.md" target="_blank" rel="noreferrer">Guía de Qwen3.6 <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QWEN36.md" target="_blank" rel="noreferrer">Guía de Qwen3.6 <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list" role="table" aria-label="Packs de Unsloth para Qwen3.6-35B-A3B">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">Pack</span><span role="columnheader">RAM según el plan</span><span role="columnheader">Descarga</span><span role="columnheader">En palabras sencillas</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">32 GB</span><span role="cell">22.9 GB</span><span role="cell">4 bits, el más pequeño. Medido a 117.8 tokens/s en una R9700 y 59.7 en una RTX 3060 (solo decodificación).</span></li>
@@ -436,8 +450,8 @@
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">52 GB</span><span role="cell">37.8 GB</span><span role="cell">8 bits, lo más cerca del modelo completo.</span></li>
               </ul>
               <p class="pack-foot">Las velocidades se midieron con el motor 0.1.45, solo decodificación. El lector de imágenes añade 0.9 GB. El motor mantiene en la tarjeta todos los expertos que puede y calcula el resto en la CPU.</p>
-            </section>
-          </article>
+            </details>
+          </details>
         </div>
 
         <div class="model-facts">
@@ -499,46 +513,58 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
 
         <div class="app-gallery" data-reveal="">
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="../assets/images/app-settings.webp">
-              <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>Hazlo tuyo</figcaption>
+            <a class="app-gallery__open" href="../assets/images/app-settings.png" data-lightbox="">
+              <picture>
+                <source type="image/webp" srcset="../assets/images/app-settings.webp">
+                <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">Hazlo tuyo</span>
+            </a>
           </figure>
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="../assets/images/app-skills.webp">
-              <img src="../assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>Habilidades que se activan</figcaption>
+            <a class="app-gallery__open" href="../assets/images/app-skills.png" data-lightbox="">
+              <picture>
+                <source type="image/webp" srcset="../assets/images/app-skills.webp">
+                <img src="../assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">Habilidades que se activan</span>
+            </a>
           </figure>
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="../assets/images/app-tools.webp">
-              <img src="../assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>Un agente con frenos</figcaption>
+            <a class="app-gallery__open" href="../assets/images/app-tools.png" data-lightbox="">
+              <picture>
+                <source type="image/webp" srcset="../assets/images/app-tools.webp">
+                <img src="../assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">Un agente con frenos</span>
+            </a>
           </figure>
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="../assets/images/app-monitor.webp">
-              <img src="../assets/images/app-monitor.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>Monitor y enrutado de expertos</figcaption>
+            <a class="app-gallery__open" href="../assets/images/app-monitor.png" data-lightbox="">
+              <picture>
+                <source type="image/webp" srcset="../assets/images/app-monitor.webp">
+                <img src="../assets/images/app-monitor.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">Monitor y enrutado de expertos</span>
+            </a>
           </figure>
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="../assets/images/app-models.webp">
-              <img src="../assets/images/app-models.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>Modelos, gestionados</figcaption>
+            <a class="app-gallery__open" href="../assets/images/app-models.png" data-lightbox="">
+              <picture>
+                <source type="image/webp" srcset="../assets/images/app-models.webp">
+                <img src="../assets/images/app-models.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">Modelos, gestionados</span>
+            </a>
           </figure>
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="../assets/images/app-guide.webp">
-              <img src="../assets/images/app-guide.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>Guía de la aplicación</figcaption>
+            <a class="app-gallery__open" href="../assets/images/app-guide.png" data-lightbox="">
+              <picture>
+                <source type="image/webp" srcset="../assets/images/app-guide.webp">
+                <img src="../assets/images/app-guide.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">Guía de la aplicación</span>
+            </a>
           </figure>
         </div>
 
@@ -968,10 +994,22 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <h2 id="faq-title">Antes de<br><span class="ink-mark">instalar.</span></h2>
             <p class="lede">Respuestas breves. El resto, en las guías.</p>
             <a class="text-link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Guía completa de instalación <span aria-hidden="true">↗</span></a>
+            <div class="faq-guides">
+              <p class="mono-label">Recursos</p>
+              <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">Guía de modelos <span aria-hidden="true">↗</span></a>
+              <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer">Terminal <span aria-hidden="true">↗</span></a>
+              <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/SAFETY.md" target="_blank" rel="noreferrer">Privacidad y seguridad <span aria-hidden="true">↗</span></a>
+            </div>
           </div>
 
-          <div class="faq-list" data-reveal="">
-            <details>
+          <div class="faq-main" data-reveal="">
+            <div class="faq-tools">
+              <button type="button" class="toggle-all" data-expand-all="faq">
+                <span data-expand-label="">Expandir todo</span><span data-collapse-label="" hidden="">Contraer todo</span>
+              </button>
+            </div>
+            <div class="faq-list">
+              <details open="">
               <summary><span>¿Qué modelos puede ejecutar?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>En local: Qwen3.8-Flash-Next y Qwen3.6-35B-A3B, con 22 packs documentados. También puedes apuntarlo a archivos GGUF que ya tengas para esas familias. Aparte, puedes añadir modelos de API compatibles con OpenAI Chat Completions, OpenAI Responses o Anthropic Messages.</p>
             </details>
@@ -1003,6 +1041,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
               <summary><span>¿Cuánto ocupa la descarga del modelo?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>Desde 22.9 GB para Qwen3.6 UD-Q4_K_XL hasta 188 GB para Qwen3.8 Q8_0. Los tres tamaños originales más pequeños de ISTA-DASLab descargan 66–76 GB; Gyro-S descarga 58.5 GB. El tamaño de descarga, el uso de disco y el uso de memoria son números distintos. Deja espacio para el contexto y los archivos temporales.</p>
             </details>
+            </div>
           </div>
         </div>
       </div>
@@ -1055,6 +1094,23 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
       </div>
     </div>
   </footer>
+
+  <button class="to-top" type="button" data-to-top="" aria-label="Volver arriba" hidden="">↑</button>
+
+  <dialog class="lightbox" data-lightbox-dialog="" aria-labelledby="lightbox-caption">
+    <div class="lightbox__frame">
+      <button class="lightbox__close" type="button" data-lightbox-close="" aria-label="Cerrar">×</button>
+      <figure class="lightbox__figure">
+        <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" data-lightbox-image="">
+        <figcaption id="lightbox-caption" data-lightbox-caption=""></figcaption>
+      </figure>
+      <div class="lightbox__nav">
+        <button type="button" class="lightbox__arrow" data-lightbox-prev="" aria-label="Imagen anterior">←</button>
+        <span class="lightbox__count" data-lightbox-count=""></span>
+        <button type="button" class="lightbox__arrow" data-lightbox-next="" aria-label="Imagen siguiente">→</button>
+      </div>
+    </div>
+  </dialog>
 
   <script src="../script.js"></script>
 
