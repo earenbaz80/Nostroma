@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>Nostroma — 내 컴퓨터에서 쓰는 22개의 로컬 모델 팩</title>
-  <meta name="description" content="Nostroma에서 Qwen3.8-Flash-Next와 Qwen3.6-35B-A3B를 로컬로 실행하세요: 문서화된 22개 팩, 해당 모델의 기존 GGUF 파일, 원할 때 쓰는 API 모델. 채팅, 코딩, 그림 읽기, 도구 사용. Windows 사전 공개 0.2.16.">
+  <meta name="description" content="Nostroma에서 Qwen3.8-Flash-Next와 Qwen3.6-35B-A3B를 로컬로 실행하세요: 문서화된 22개 팩, 해당 모델의 기존 GGUF 파일, 원할 때 쓰는 API 모델. 채팅, 코딩, 그림 읽기, 작업 실행, 도구 사용. Windows 사전 공개 0.2.16.">
   <meta property="og:title" content="Nostroma — 내 컴퓨터에서 쓰는 22개의 로컬 팩">
   <meta property="og:description" content="두 Qwen 계열, 문서화된 22개 팩, 필요할 때 쓰는 API 모델. 계정도, 로컬 추론의 토큰당 청구도 없습니다.">
   <meta property="og:type" content="website">
@@ -111,7 +111,7 @@
           </h1>
 
           <p class="hero-lead" data-reveal="">
-            Nostroma는 Qwen3.8-Flash-Next와 Qwen3.6-35B-A3B를 직접 가진 하드웨어에서 실행합니다. 엔진은 그래픽 카드, 시스템 메모리, SSD를 함께 사용하므로 큰 모델의 가중치를 모두 VRAM에 올릴 필요가 없습니다. 채팅하고, 코딩하고, 그림을 읽고, 도구를 실행하세요. 더 필요하면 API 모델을 연결할 수 있습니다.
+            Nostroma는 Qwen3.8-Flash-Next와 Qwen3.6-35B-A3B를 직접 가진 하드웨어에서 실행합니다. 엔진은 그래픽 카드, 시스템 메모리, SSD를 함께 사용하므로 큰 모델의 가중치를 모두 VRAM에 올릴 필요가 없습니다. 채팅하고, 코딩하고, 그림을 읽고, 작업을 실행하고, 도구를 사용하세요. 더 필요하면 API 모델을 연결할 수 있습니다.
           </p>
 
           <div class="hero-actions" data-reveal="">
@@ -143,7 +143,7 @@
             <picture>
               <source type="image/avif" srcset="../assets/images/app-chat-600.avif 600w, ../assets/images/app-chat-750.avif 750w, ../assets/images/app-chat-1200.avif 1200w" sizes="(max-width: 760px) 90vw, 590px">
               <source type="image/webp" srcset="../assets/images/app-chat-600.webp 600w, ../assets/images/app-chat-750.webp 750w, ../assets/images/app-chat-1200.webp 1200w" sizes="(max-width: 760px) 90vw, 590px">
-              <img src="../assets/images/app-chat.png" width="1200" height="750" alt="작업과 대화하세요" decoding="async">
+              <img src="../assets/images/app-chat.png" width="1200" height="750" alt="채팅, 작업, 작업공간, Workbench가 있는 Nostroma 앱" decoding="async" fetchpriority="high">
             </picture>
             <span class="screen-corner screen-corner--tl" aria-hidden="true"></span>
             <span class="screen-corner screen-corner--br" aria-hidden="true"></span>
@@ -488,22 +488,52 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         <div class="features-head" data-reveal="">
           <h2 id="features-title">채팅 상자<br><span class="ink-mark">그 이상.</span></h2>
           <p class="lede">
-            앱은 대화를 파일, 도구, 컴퓨터 곁에 둡니다. 아래는 공개된 0.2.16 빌드에 있는 기능과 중요한 한계입니다.
+            앱은 대화를 파일, 도구, 컴퓨터 곁에 둡니다. 아래는 현재 0.2.17 소스 빌드에 있는 기능과 중요한 한계입니다.
           </p>
         </div>
 
         <div class="app-gallery" data-reveal="">
           <figure class="app-gallery__item">
-            <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-settings.webp">
+              <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
             <figcaption>내 것으로 만드세요</figcaption>
           </figure>
           <figure class="app-gallery__item">
-            <img src="../assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-skills.webp">
+              <img src="../assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
             <figcaption>조건에 맞으면 실행되는 스킬</figcaption>
           </figure>
           <figure class="app-gallery__item">
-            <img src="../assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-tools.webp">
+              <img src="../assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
             <figcaption>브레이크가 있는 에이전트</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-monitor.webp">
+              <img src="../assets/images/app-monitor.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
+            <figcaption>모니터와 전문가 라우팅</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-models.webp">
+              <img src="../assets/images/app-models.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
+            <figcaption>모델 관리</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-guide.webp">
+              <img src="../assets/images/app-guide.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
+            <figcaption>앱 가이드</figcaption>
           </figure>
         </div>
 
@@ -523,7 +553,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">02</span>
             <h3>프로젝트와 작업</h3>
-            <p>작업공간은 폴더입니다. 채팅, 모델 선택, 파일이 함께 유지됩니다. 작업은 프롬프트, 폴더, 일정으로 이루어지며 한 번, 매시간, 매일 또는 선택한 요일에 실행할 수 있습니다.</p>
+            <p>작업과 작업공간은 사이드바에 있습니다. 작업공간은 폴더이며 채팅, 모델 선택, 파일이 함께 유지됩니다. 작업은 프롬프트, 폴더, 일정으로 이루어지며 한 번, 매시간, 매일 또는 선택한 요일에 실행할 수 있습니다.</p>
             <ul class="fact-list">
               <li>작업 보드와 목록, 지금 실행</li>
               <li>채팅을 Markdown으로 공유</li>
@@ -533,7 +563,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">03</span>
             <h3>브레이크가 있는 에이전트</h3>
-            <p>Build는 필요한 도구를 실행합니다. Plan은 먼저 계획을 작성하고 승인을 기다립니다. 권한 우회는 연결된 도구를 단계마다 묻지 않고 실행합니다. 수동 모드에서는 변경하는 모든 호출이 승인 또는 거부를 기다립니다.</p>
+            <p>Build는 필요한 도구를 실행합니다. Plan은 먼저 계획을 작성하고 승인을 기다립니다. Mission은 목표를 정하고 완료될 때까지 계속 작업합니다. 권한 우회는 연결된 도구를 단계마다 묻지 않고 실행합니다. 수동 모드에서는 변경하는 모든 호출이 승인 또는 거부를 기다립니다.</p>
             <ul class="fact-list">
               <li>도구 카드가 실행한 것과 돌아온 결과를 보여 줍니다</li>
               <li>로컬 프로그램과 HTTP 도구 서버</li>
@@ -575,7 +605,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">07</span>
             <h3>Workbench</h3>
-            <p>오른쪽 도크에는 실시간 미리 보기, 프로젝트 폴더의 터미널, 창 안의 브라우저, 파일 트리가 있습니다. 배지가 페이지 오류를 세므로 미리 보기가 깨진 것을 지켜보지 않아도 알 수 있습니다.</p>
+            <p>오른쪽 도크에는 실시간 미리 보기, 프로젝트 폴더의 터미널, 창 안의 브라우저, 파일 트리가 있습니다. 고정된 띠가 페이지 오류를 나열하므로 미리 보기가 깨진 것을 지켜보지 않아도 알 수 있습니다.</p>
             <ul class="fact-list">
               <li>미리 보기가 편집 중인 파일을 따라갑니다</li>
               <li>폴더를 추가하거나 GitHub에서 프로젝트를 가져오세요</li>
@@ -586,22 +616,24 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">08</span>
             <h3>비용 보기</h3>
-            <p>Monitor는 생성 및 입력 속도, VRAM, 온도, 전력, 컨텍스트, 캐시, 최근 요청을 보여 줍니다. 전기 요금을 설정하면 앱 시작 후 카드가 쓴 비용도 표시합니다.</p>
+            <p>Monitor는 생성 및 입력 속도, VRAM, 온도, 전력, 컨텍스트, 캐시, 최근 요청을 보여 줍니다. 전문가 라우팅은 최근 요청이 어디에서 왔는지 보여 줍니다: 그래픽 메모리, PCIe 또는 CPU와 RAM. 전기 요금을 설정하면 앱 시작 후 카드가 쓴 비용도 표시합니다.</p>
             <ul class="fact-list">
               <li>상태: CPU, GPU, RAM</li>
               <li>일반 감사: 읽기 전용 상태 점검</li>
               <li>컨텍스트 크기, GPU 계층, 저장된 엔진 설정</li>
+              <li>전문가 라우팅: 그래픽 메모리, PCIe, CPU 비율</li>
             </ul>
           </article>
 
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">09</span>
             <h3>내 것으로 만드세요</h3>
-            <p>일곱 가지 테마(E-ink, Norton Commander 포함), 읽기와 인터페이스 크기 분리, 집중 모드, 글꼴과 배경, 완료음, 바꿀 수 있는 키보드 단축키.</p>
+            <p>일곱 가지 테마(E-ink, Norton Commander 포함), 읽기와 인터페이스 크기 분리, 집중 모드, 글꼴과 배경, 완료음, 바꿀 수 있는 키보드 단축키. Nono에는 조용함, 모서리, 표정, 순간을 위한 자체 설정이 있습니다.</p>
             <ul class="fact-list">
               <li>집중 모드는 테두리를 숨깁니다</li>
               <li>트레이로 최소화</li>
-              <li>작은 동반자 Nono는 숨기거나 소리를 끌 수 있습니다</li>
+              <li>Nono 설정: 조용함, 모서리, 표정, 순간</li>
+              <li>아홉 개 언어의 앱 가이드</li>
             </ul>
           </article>
 
@@ -619,11 +651,12 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">11</span>
             <h3>모델 관리</h3>
-            <p>모델 페이지는 이 컴퓨터에 가장 맞는 팩을 표시하고, 일시 정지와 재개로 다운로드하며, 완료된 파일을 확인하고, 아무것도 지우지 않고 로드하거나 내립니다. 로컬 모델과 API 모델이 같은 선택기에 나타납니다.</p>
+            <p>모델 페이지는 이 컴퓨터에 가장 맞는 팩을 표시하고, 일시 정지와 재개로 다운로드하며, 완료된 파일을 확인하고, 아무것도 지우지 않고 로드하거나 내립니다. 입력창 선택기나 사이드바 모델 칩에서 모델을 내릴 수 있습니다. 로컬 모델과 API 모델이 같은 선택기에 나타납니다.</p>
             <ul class="fact-list">
               <li>설치된 모델마다 크기를 보여 주는 행 하나</li>
               <li>너무 큰 모델도 숨기지 않고 표시하며, 경고에 비용을 표시합니다</li>
               <li>모델 폴더를 다른 드라이브로 옮길 수 있습니다</li>
+              <li>입력창 또는 사이드바 칩에서 모델 내리기</li>
             </ul>
           </article>
 
@@ -639,7 +672,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </article>
         </div>
 
-        <p class="features-next" data-reveal=""><strong>0.2.17 소스에는:</strong> GitHub 이슈와 풀 리퀘스트, 대화에서 배운 스킬, 커뮤니티 스킬, 복원 지점, 선택 잠금이 있는 프로필. 0.2.17은 아직 공개되지 않았습니다.</p>
+        <p class="features-next" data-reveal=""><strong>0.2.17 소스에는 또한:</strong> GitHub 이슈와 풀 리퀘스트, 대화에서 배운 스킬, 커뮤니티 스킬, 복원 지점, 선택 잠금이 있는 프로필. 0.2.17은 아직 공개되지 않았습니다.</p>
 
         <p class="features-note" data-reveal="">
           로컬 추론이 모든 기능이 오프라인이라는 뜻은 아닙니다. 다운로드, 업데이트, API 모델, 터널, 네트워크 도구는 별개입니다.

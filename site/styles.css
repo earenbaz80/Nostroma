@@ -2913,9 +2913,20 @@ body.menu-open {
   border: 1px solid var(--ink);
   background: var(--ink);
   box-shadow: 8px 8px 0 rgba(23, 19, 13, 0.08);
+  transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+
+.app-gallery__item:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 10px 10px 0 rgba(23, 19, 13, 0.12);
+}
+
+.app-gallery__item picture {
+  display: block;
 }
 
 .app-gallery__item img {
+  display: block;
   width: 100%;
   aspect-ratio: 1.92;
   object-fit: cover;

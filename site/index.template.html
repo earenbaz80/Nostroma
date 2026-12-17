@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>Nostroma — 22 local model packs, on your own computer</title>
-  <meta name="description" content="Run Qwen3.8-Flash-Next and Qwen3.6-35B-A3B locally: 22 documented packs, your own GGUF files for those models, and API models when you want them. Chat, code, read pictures and use tools. Windows pre-release {{version}}.">
+  <meta name="description" content="Run Qwen3.8-Flash-Next and Qwen3.6-35B-A3B locally: 22 documented packs, your own GGUF files for those models, and API models when you want them. Chat, code, read pictures, run tasks and use tools. Windows pre-release {{version}}.">
   <meta property="og:title" content="Nostroma — 22 local packs, on the machine you own">
   <meta property="og:description" content="Two Qwen families, 22 documented packs, API models when you need them. No account and no per-token bill for local inference.">
   <meta property="og:type" content="website">
@@ -115,7 +115,7 @@
           <p class="hero-lead" data-reveal>
             Nostroma runs Qwen3.8-Flash-Next and Qwen3.6-35B-A3B on hardware you own.
             The engine can use the graphics card, system memory and SSD together, so a large model
-            does not need all of its weights in VRAM. Chat, code, read pictures and run tools.
+            does not need all of its weights in VRAM. Chat, code, read pictures, run tasks and use tools.
             Connect API models when you want more.
           </p>
 
@@ -150,7 +150,7 @@
             <picture>
               <source type="image/avif" srcset="assets/images/app-chat-600.avif 600w, assets/images/app-chat-750.avif 750w, assets/images/app-chat-1200.avif 1200w" sizes="(max-width: 760px) 90vw, 590px">
               <source type="image/webp" srcset="assets/images/app-chat-600.webp 600w, assets/images/app-chat-750.webp 750w, assets/images/app-chat-1200.webp 1200w" sizes="(max-width: 760px) 90vw, 590px">
-              <img src="assets/images/app-chat.png" width="1200" height="750" alt="Chat with your work" decoding="async">
+              <img src="assets/images/app-chat.png" width="1200" height="750" alt="Nostroma app with chat, tasks, workspaces and the Workbench" decoding="async" fetchpriority="high">
             </picture>
             <span class="screen-corner screen-corner--tl" aria-hidden="true"></span>
             <span class="screen-corner screen-corner--br" aria-hidden="true"></span>
@@ -510,22 +510,52 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <h2 id="features-title">More than<br><span class="ink-mark">a chat box.</span></h2>
           <p class="lede">
             The app keeps the conversation next to the files, the tools and the machine.
-            These are the parts in the published {{version}} build, with the limits that matter.
+            These are the parts in the current {{nextVersion}} source build, with the limits that matter.
           </p>
         </div>
 
         <div class="app-gallery" data-reveal>
           <figure class="app-gallery__item">
-            <img src="assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <picture>
+              <source type="image/webp" srcset="assets/images/app-settings.webp">
+              <img src="assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
             <figcaption>Make it yours</figcaption>
           </figure>
           <figure class="app-gallery__item">
-            <img src="assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <picture>
+              <source type="image/webp" srcset="assets/images/app-skills.webp">
+              <img src="assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
             <figcaption>Skills that trigger</figcaption>
           </figure>
           <figure class="app-gallery__item">
-            <img src="assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <picture>
+              <source type="image/webp" srcset="assets/images/app-tools.webp">
+              <img src="assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
             <figcaption>An agent with brakes</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <picture>
+              <source type="image/webp" srcset="assets/images/app-monitor.webp">
+              <img src="assets/images/app-monitor.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
+            <figcaption>Monitor and expert routing</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <picture>
+              <source type="image/webp" srcset="assets/images/app-models.webp">
+              <img src="assets/images/app-models.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
+            <figcaption>Models, managed</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <picture>
+              <source type="image/webp" srcset="assets/images/app-guide.webp">
+              <img src="assets/images/app-guide.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
+            <figcaption>App guide</figcaption>
           </figure>
         </div>
 
@@ -545,7 +575,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal>
             <span class="feature-card__num">02</span>
             <h3>Projects and tasks</h3>
-            <p>A workspace is a folder. Its chats, model choice and files stay together. A task is a prompt, a folder and a schedule: once, hourly, daily or on chosen days.</p>
+            <p>Tasks and Workspaces live in the sidebar. A workspace is a folder: its chats, model choice and files stay together. A task is a prompt, a folder and a schedule: once, hourly, daily or on chosen days.</p>
             <ul class="fact-list">
               <li>Task board and list, run now</li>
               <li>Share chats as Markdown</li>
@@ -555,7 +585,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal>
             <span class="feature-card__num">03</span>
             <h3>An agent with brakes</h3>
-            <p>Build runs the tools it needs. Plan writes a plan first and waits for approval. Bypass permissions runs connected tools without asking at each step. In Manual mode, every changing call waits for Approve or Deny.</p>
+            <p>Build runs the tools it needs. Plan writes a plan first and waits for approval. Mission sets a goal and keeps working until it is done. Bypass permissions runs connected tools without asking at each step. In Manual mode, every changing call waits for Approve or Deny.</p>
             <ul class="fact-list">
               <li>Tool cards show what ran and what came back</li>
               <li>Local programs and HTTP tool servers</li>
@@ -597,7 +627,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal>
             <span class="feature-card__num">07</span>
             <h3>The Workbench</h3>
-            <p>The right-hand dock holds a live preview, a terminal in the project folder, a browser inside the window and the file tree. The badge counts page errors, so a broken preview is visible without watching it.</p>
+            <p>The right-hand dock holds a live preview, a terminal in the project folder, a browser inside the window and the file tree. A persistent strip lists page errors, so a broken preview is visible without watching it.</p>
             <ul class="fact-list">
               <li>Preview follows the file being edited</li>
               <li>Add a folder or a project from GitHub</li>
@@ -608,22 +638,24 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal>
             <span class="feature-card__num">08</span>
             <h3>See what it costs</h3>
-            <p>The Monitor shows generation and input speed, VRAM, temperature, power, context, cache and the last requests. Set an electricity price and it also shows what the card has cost since the app started.</p>
+            <p>The Monitor shows generation and input speed, VRAM, temperature, power, context, cache and the last requests. Expert routing shows where recent requests came from: graphics memory, PCIe or CPU and RAM. Set an electricity price and it also shows what the card has cost since the app started.</p>
             <ul class="fact-list">
               <li>Vitals: CPU, GPU and RAM</li>
               <li>General audit: a read-only health check</li>
               <li>Context size, GPU layers and saved engine settings</li>
+              <li>Expert routing: graphics memory, PCIe and CPU shares</li>
             </ul>
           </article>
 
           <article class="feature-card" data-reveal>
             <span class="feature-card__num">09</span>
             <h3>Make it yours</h3>
-            <p>Seven themes (including E-ink and Norton Commander), separate reading and interface sizes, focus mode, fonts and wallpapers, a finish sound and keyboard shortcuts you can change.</p>
+            <p>Seven themes (including E-ink and Norton Commander), separate reading and interface sizes, focus mode, fonts and wallpapers, a finish sound and keyboard shortcuts you can change. Nono has its own settings for quiet, corner, expressions and moments.</p>
             <ul class="fact-list">
               <li>Focus mode hides the frame</li>
               <li>Minimise to the tray</li>
-              <li>A small companion, Nono, can be hidden or quieted</li>
+              <li>Nono settings: quiet, corner, expressions and moments</li>
+              <li>App guide in nine languages</li>
             </ul>
           </article>
 
@@ -641,11 +673,12 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal>
             <span class="feature-card__num">11</span>
             <h3>Models, managed</h3>
-            <p>The Models page marks the pack that best fits this machine, downloads with pause and resume, checks each file when it finishes, and loads or unloads without deleting anything. Local and API models appear in the same picker.</p>
+            <p>The Models page marks the pack that best fits this machine, downloads with pause and resume, checks each file when it finishes, and loads or unloads without deleting anything. Unload from the composer picker or the sidebar model chip. Local and API models appear in the same picker.</p>
             <ul class="fact-list">
               <li>One row per installed model, with its size</li>
               <li>A model that is too large is shown, not hidden; the warning names the cost</li>
               <li>The model folder can move to another drive</li>
+              <li>Unload from the composer or the sidebar chip</li>
             </ul>
           </article>
 
@@ -661,7 +694,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </article>
         </div>
 
-        <p class="features-next" data-reveal><strong>In the {{nextVersion}} source:</strong> GitHub issues and pull requests, skills learned from a chat, community skills, restore points, and profiles with an optional lock. {{nextVersion}} is not published yet.</p>
+        <p class="features-next" data-reveal><strong>Also in the {{nextVersion}} source:</strong> GitHub issues and pull requests, skills learned from a chat, community skills, restore points, and profiles with an optional lock. {{nextVersion}} is not published yet.</p>
 
         <p class="features-note" data-reveal>
           Local inference does not mean every feature is offline. Downloads, updates, API models, tunnels and network tools are separate.
