@@ -153,7 +153,7 @@ test('download bar, download cards and pending counts follow release.json', asyn
     assert.ok(strings.some((value) => value.startsWith('The public download is 0.2.16. 0.2.17 is the next release: some packages are built and signed, 1 is still to build')));
     assert.ok(!strings.some((value) => /\b1 packages\b|\b1 are still\b/.test(value)));
 
-    // New state sentences have no translations yet, but the English page is written first.
+    // The singular pending strings have no translations yet, but the pages are written first.
     const built = run();
     assert.equal(built.status, 1, built.stdout + built.stderr);
     const html = await readFile(join(scratch, 'site', 'index.html'), 'utf8');
@@ -192,6 +192,12 @@ test('download bar, download cards and pending counts follow release.json', asyn
         '<p>Windows PowerShell, for release 0.2.16. It needs no administrator rights. The feed is set to the tag for this release. Then check the plan before anything downloads.</p>',
       ),
     );
+    const esHtml = await readFile(join(scratch, 'site', 'es', 'index.html'), 'utf8');
+    assert.ok(esHtml.includes('<span class="download-bar__meta">Windows x64 · 99 MB</span>'));
+    assert.ok(esHtml.includes('<span class="status-tag">Público</span>'));
+    assert.ok(esHtml.includes('Público 0.2.16'));
+    assert.ok(esHtml.includes('Nostroma 0.2.16 · motor 0.1.62 · Público'));
+    assert.ok(esHtml.includes('0.2.16 es para Windows x64;'));
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }

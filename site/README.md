@@ -52,6 +52,14 @@ of the known limits prose come from `docs/release-notes-<nextVersion>.md`;
 update the template for those. Run `--extract` and update translations when new
 platform text produces new English sentences.
 
+The build keeps the sentences for both values of `prerelease` in
+`source.json`, and the eight language files carry both sets. When you add or
+change a sentence that depends on `prerelease`, run
+`node site/build.mjs --extract`, add the new English strings to every
+`site/i18n/<language>.json`, run `node site/build.mjs` and confirm with
+`node site/build.mjs --check`. When you flip `prerelease`, the prepared
+sentences are already translated.
+
 ## Release guard
 
 `--check` fails when `nextVersion` is marked published but `version` still points
