@@ -2,10 +2,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Nostroma — 22 个本地模型包，在你自己的电脑上</title>
-  <meta name="description" content="在本地运行 Qwen3.8-Flash-Next 和 Qwen3.6-35B-A3B：22 个有文档的模型包、你自己为这些模型准备的 GGUF 文件，以及按需使用的 API 模型。可以聊天、写代码、读图、运行任务并使用工具。Windows 预发布版 0.2.16。">
-  <meta property="og:title" content="Nostroma — 22 个本地包，在你拥有的机器上">
-  <meta property="og:description" content="两个 Qwen 系列、22 个有文档的模型包，需要时使用 API 模型。没有账户，也没有本地推理的按 token 计费。">
+  <title>Nostroma — 23 个本地模型包，在你自己的电脑上</title>
+  <meta name="description" content="在本地运行 Qwen3.8-Flash-Next、Qwen3.6-35B-A3B 和 Qwen4-35B-A3B：23 个有文档的模型包、你自己为这些模型准备的 GGUF 文件，以及按需使用的 API 模型。可以聊天、写代码、读图、运行任务并使用工具。Windows 预发布版 0.2.16。">
+  <meta property="og:title" content="Nostroma — 23 个本地包，在你拥有的机器上">
+  <meta property="og:description" content="三个 Qwen 系列、23 个有文档的模型包，需要时使用 API 模型。没有账户，也没有本地推理的按 token 计费。">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Nostroma">
   <meta property="og:locale" content="zh_CN">
@@ -110,12 +110,12 @@
           </p>
 
           <h1 id="hero-title" data-reveal="">
-            22 个本地包。<br>
+            23 个本地包。<br>
             <span class="highlight">一台机器。</span>
           </h1>
 
           <p class="hero-lead" data-reveal="">
-            Nostroma 在你自己的硬件上运行 Qwen3.8-Flash-Next 和 Qwen3.6-35B-A3B。引擎可以同时使用显卡、系统内存和 SSD，所以大模型不需要把所有模型权重都放在 VRAM 中。可以聊天、写代码、读图、运行任务并使用工具。想要更多选择时，可以连接 API 模型。
+            Nostroma 在你自己的硬件上运行 Qwen3.8-Flash-Next、Qwen3.6-35B-A3B 和 Qwen4-35B-A3B。引擎可以同时使用显卡、系统内存和 SSD，所以大模型不需要把所有模型权重都放在 VRAM 中。可以聊天、写代码、读图、运行任务并使用工具。想要更多选择时，可以连接 API 模型。
           </p>
 
           <div class="hero-actions" data-reveal="">
@@ -183,7 +183,7 @@
       <div class="tape__track">
         <span>Qwen3.8-Flash-Next</span><i></i>
         <span>Qwen3.6-35B-A3B</span><i></i>
-        <span>22 个有文档的模型包</span><i></i>
+        <span>23 个有文档的模型包</span><i></i>
         <span>你自己的 GGUF 文件</span><i></i>
         <span>支持 API 模型</span><i></i>
         <span>无需账户</span><i></i>
@@ -226,7 +226,7 @@
             <li data-reveal="">
               <span class="why-num">03</span>
               <div>
-                <h3>两个本地系列。需要更多时再添加。</h3>
+                <h3>三个本地系列。需要更多时再添加。</h3>
                 <p>应用和终端都可以安装受支持的 Qwen 模型。同一个应用也可以使用来自 OpenAI 或 Anthropic 兼容 API 的模型，包括另一台电脑上的服务器。</p>
               </div>
             </li>
@@ -284,7 +284,7 @@
         <div class="models-head" data-reveal="">
           <h2 id="models-title">所有本地包。<br><span class="ink-mark">全部列出。</span></h2>
           <p class="lede">
-            两个 Qwen 系列、22 个有文档的模型包，以及这些系列你自己的文件。下面每个包都列出指南给出的内存需求。API 模型是分开的：它们在提供方运行，并向该账户收费。
+            三个 Qwen 系列、23 个有文档的模型包，以及这些系列你自己的文件。下面每个包都列出指南给出的内存需求。API 模型是分开的：它们在提供方运行，并向该账户收费。
           </p>
         </div>
 
@@ -543,8 +543,8 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         </div>
 
         <p class="catalog-note" data-reveal="">
-          Qwen4 进行中：Qwen4-35B-A3B 是实验性的。Nostroma 已经可以运行它，但支持尚未完成，它还不属于两个公开系列。
-          <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#qwen4-35b-a3b-experimental" target="_blank" rel="noreferrer">模型指南 <span aria-hidden="true">↗</span></a>
+          Qwen4-35B-A3B 是第三个系列。在 Windows 上使用 NVIDIA RTX 5060 Ti 16 GB 和 64 GB 内存测得，上下文最高 128K。仅文本，无草稿层；其他硬件尚未测试。
+          <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QWEN4.md" target="_blank" rel="noreferrer">模型指南 <span aria-hidden="true">↗</span></a>
         </p>
 
         <p class="catalog-note" data-reveal="">
@@ -930,7 +930,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         </div>
 
         <div class="hardware-note">
-          <p><strong>哪个模型在哪里运行。</strong> Qwen3.8-Flash-Next 可在 NVIDIA（Windows 和 Linux）、AMD（Windows 和 Linux）、Intel Arc（Linux）和 DGX Spark 上运行。源码构建也能在 Apple Silicon 上运行它和 Gyro。应用安装程序不支持 Apple Silicon。Qwen3.6-35B-A3B 可在 NVIDIA 和 AMD 上运行；不能在 Intel Arc 或 Apple Silicon 上运行。Qwen3.6 的 DGX Spark 包已存在，但尚未测试。</p>
+          <p><strong>哪个模型在哪里运行。</strong> Qwen3.8-Flash-Next 可在 NVIDIA（Windows 和 Linux）、AMD（Windows 和 Linux）、Intel Arc（Linux）和 DGX Spark 上运行。源码构建也能在 Apple Silicon 上运行它和 Gyro。应用安装程序不支持 Apple Silicon。Qwen3.6-35B-A3B 可在 NVIDIA 和 AMD 上运行；不能在 Intel Arc 或 Apple Silicon 上运行。Qwen3.6 的 DGX Spark 包已存在，但尚未测试。 Qwen4-35B-A3B 已在 Windows 上使用 NVIDIA（RTX 5060 Ti 16 GB、64 GB 内存）测得；其他硬件尚未测试。</p>
           <p>支持某款 GPU 并不代表每个模型、包或功能都能用。请查看你的显卡指南。 <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MAC.md" target="_blank" rel="noreferrer">Mac 源码说明 <span aria-hidden="true">↗</span></a></p>
         </div>
       </div>
@@ -1255,7 +1255,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <div class="faq-list">
               <details open="">
               <summary><span>它能运行哪些模型？</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>本地支持 Qwen3.8-Flash-Next 和 Qwen3.6-35B-A3B，共有 22 个有文档的模型包。你也可以让它使用这些模型系列已有的 GGUF 文件。另外，你可以添加支持 OpenAI Chat Completions、OpenAI Responses 或 Anthropic Messages 的 API 模型。</p>
+              <p>本地支持 Qwen3.8-Flash-Next、Qwen3.6-35B-A3B 和 Qwen4-35B-A3B，共有 23 个有文档的模型包。你也可以让它使用这些模型系列已有的 GGUF 文件。另外，你可以添加支持 OpenAI Chat Completions、OpenAI Responses 或 Anthropic Messages 的 API 模型。</p>
             </details>
             <details>
               <summary><span>我需要 37.6 GB 的 VRAM 吗？</span><span class="faq-plus" aria-hidden="true"></span></summary>

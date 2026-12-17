@@ -2,10 +2,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Nostroma — 22 packs de modelos locales, en tu propia computadora</title>
-  <meta name="description" content="Ejecuta Qwen3.8-Flash-Next y Qwen3.6-35B-A3B en local: 22 packs documentados, tus propios archivos GGUF para esos modelos y modelos de API cuando los quieras. Chatea, programa, lee imágenes, ejecuta tareas y usa herramientas. Versión preliminar 0.2.16 para Windows.">
-  <meta property="og:title" content="Nostroma — 22 packs locales, en la máquina que ya tienes">
-  <meta property="og:description" content="Dos familias Qwen, 22 packs documentados, modelos de API cuando los necesitas. Sin cuenta y sin factura por token para la inferencia local.">
+  <title>Nostroma — 23 packs de modelos locales, en tu propia computadora</title>
+  <meta name="description" content="Ejecuta Qwen3.8-Flash-Next, Qwen3.6-35B-A3B y Qwen4-35B-A3B en local: 23 packs documentados, tus propios archivos GGUF para esos modelos y modelos de API cuando los quieras. Chatea, programa, lee imágenes, ejecuta tareas y usa herramientas. Versión preliminar 0.2.16 para Windows.">
+  <meta property="og:title" content="Nostroma — 23 packs locales, en la máquina que ya tienes">
+  <meta property="og:description" content="Tres familias Qwen, 23 packs documentados, modelos de API cuando los necesitas. Sin cuenta y sin factura por token para la inferencia local.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Nostroma">
   <meta property="og:locale" content="es_ES">
@@ -110,12 +110,12 @@
           </p>
 
           <h1 id="hero-title" data-reveal="">
-            22 packs locales.<br>
+            23 packs locales.<br>
             <span class="highlight">Una máquina.</span>
           </h1>
 
           <p class="hero-lead" data-reveal="">
-            Nostroma ejecuta Qwen3.8-Flash-Next y Qwen3.6-35B-A3B en tu propio hardware. El motor puede usar a la vez la tarjeta gráfica, la memoria del sistema y el SSD, así que un modelo grande no necesita tener todos sus pesos en VRAM. Chatea, programa, lee imágenes, ejecuta tareas y usa herramientas. Conecta modelos de API cuando quieras más opciones.
+            Nostroma ejecuta Qwen3.8-Flash-Next, Qwen3.6-35B-A3B y Qwen4-35B-A3B en tu propio hardware. El motor puede usar a la vez la tarjeta gráfica, la memoria del sistema y el SSD, así que un modelo grande no necesita tener todos sus pesos en VRAM. Chatea, programa, lee imágenes, ejecuta tareas y usa herramientas. Conecta modelos de API cuando quieras más opciones.
           </p>
 
           <div class="hero-actions" data-reveal="">
@@ -183,7 +183,7 @@
       <div class="tape__track">
         <span>Qwen3.8-Flash-Next</span><i></i>
         <span>Qwen3.6-35B-A3B</span><i></i>
-        <span>22 packs documentados</span><i></i>
+        <span>23 packs documentados</span><i></i>
         <span>Tus propios archivos GGUF</span><i></i>
         <span>Modelos de API disponibles</span><i></i>
         <span>Sin cuenta</span><i></i>
@@ -226,7 +226,7 @@
             <li data-reveal="">
               <span class="why-num">03</span>
               <div>
-                <h3>Dos familias locales. Más cuando lo pides.</h3>
+                <h3>Tres familias locales. Más cuando lo pides.</h3>
                 <p>La app y la Terminal instalan modelos Qwen compatibles. La misma app también puede usar modelos de una API compatible con OpenAI o Anthropic, incluido un servidor en otra computadora.</p>
               </div>
             </li>
@@ -284,7 +284,7 @@
         <div class="models-head" data-reveal="">
           <h2 id="models-title">Todos los packs locales.<br><span class="ink-mark">En la lista.</span></h2>
           <p class="lede">
-            Dos familias Qwen, 22 packs documentados y tus propios archivos para esas familias. Cada pack de abajo indica la memoria que le da la guía. Los modelos de API son aparte: se ejecutan en el proveedor y facturan a esa cuenta.
+            Tres familias Qwen, 23 packs documentados y tus propios archivos para esas familias. Cada pack de abajo indica la memoria que le da la guía. Los modelos de API son aparte: se ejecutan en el proveedor y facturan a esa cuenta.
           </p>
         </div>
 
@@ -543,8 +543,8 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         </div>
 
         <p class="catalog-note" data-reveal="">
-          Qwen4 en proceso: Qwen4-35B-A3B es experimental. Nostroma ya puede ejecutarlo, pero el soporte aún no está terminado y no forma parte de las dos familias públicas.
-          <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#qwen4-35b-a3b-experimental" target="_blank" rel="noreferrer">Guía de modelos <span aria-hidden="true">↗</span></a>
+          Qwen4-35B-A3B es la tercera familia. Medido en Windows con una NVIDIA RTX 5060 Ti de 16 GB y 64 GB de RAM, hasta 128K de contexto. Solo texto, sin capa de borrador; otro hardware no está probado.
+          <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QWEN4.md" target="_blank" rel="noreferrer">Guía de modelos <span aria-hidden="true">↗</span></a>
         </p>
 
         <p class="catalog-note" data-reveal="">
@@ -930,7 +930,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         </div>
 
         <div class="hardware-note">
-          <p><strong>Qué modelo funciona en cada equipo.</strong> Qwen3.8-Flash-Next se ejecuta en NVIDIA (Windows y Linux), AMD (Windows y Linux), Intel Arc (Linux) y DGX Spark. Una compilación desde el código fuente también ejecuta este modelo y Gyro en Apple Silicon. El instalador de la app no es compatible con Apple silicon. Qwen3.6-35B-A3B se ejecuta en NVIDIA y AMD; no se ejecuta en Intel Arc ni en Apple silicon. El paquete de Qwen3.6 para DGX Spark existe, pero no se ha probado.</p>
+          <p><strong>Qué modelo funciona en cada equipo.</strong> Qwen3.8-Flash-Next se ejecuta en NVIDIA (Windows y Linux), AMD (Windows y Linux), Intel Arc (Linux) y DGX Spark. Una compilación desde el código fuente también ejecuta este modelo y Gyro en Apple Silicon. El instalador de la app no es compatible con Apple silicon. Qwen3.6-35B-A3B se ejecuta en NVIDIA y AMD; no se ejecuta en Intel Arc ni en Apple silicon. El paquete de Qwen3.6 para DGX Spark existe, pero no se ha probado. Qwen4-35B-A3B se midió en Windows con NVIDIA (RTX 5060 Ti 16 GB, 64 GB de RAM); otro hardware no está probado.</p>
           <p>Que una GPU sea compatible no significa que funcionen todos los modelos, packs o funciones. Consulta la guía de tu tarjeta. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MAC.md" target="_blank" rel="noreferrer">Notas de compilación para Mac <span aria-hidden="true">↗</span></a></p>
         </div>
       </div>
@@ -1255,7 +1255,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <div class="faq-list">
               <details open="">
               <summary><span>¿Qué modelos puede ejecutar?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>En local: Qwen3.8-Flash-Next y Qwen3.6-35B-A3B, con 22 packs documentados. También puedes apuntarlo a archivos GGUF que ya tengas para esas familias. Aparte, puedes añadir modelos de API compatibles con OpenAI Chat Completions, OpenAI Responses o Anthropic Messages.</p>
+              <p>En local: Qwen3.8-Flash-Next, Qwen3.6-35B-A3B y Qwen4-35B-A3B, con 23 packs documentados. También puedes apuntarlo a archivos GGUF que ya tengas para esas familias. Aparte, puedes añadir modelos de API compatibles con OpenAI Chat Completions, OpenAI Responses o Anthropic Messages.</p>
             </details>
             <details>
               <summary><span>¿Necesito 37.6 GB de VRAM?</span><span class="faq-plus" aria-hidden="true"></span></summary>
