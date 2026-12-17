@@ -507,6 +507,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Server',
         text: 'Die OpenAI-kompatible Adresse und der Schlüssel, die andere Apps verwenden, der Tunnel, der sie über diesen Computer hinaus freigibt, und die bedienten Anfragen. Die Adresse wird mit einem Klick kopiert; der Schlüssel kann angezeigt und ersetzt werden.',
       },
+      Phone: {
+        name: 'Telefon',
+        text: 'Koppelt diesen Computer mit der Nostroma-App für Android. Starte die Kopplung, um einen QR-Code und einen 6-stelligen Code anzuzeigen; das Telefon kann dann dein geladenes Modell nutzen und deine Chats hier lesen und schreiben. Verbundene Telefone erscheinen in einer Liste und lassen sich im selben Panel widerrufen. Lass die Kopplung an, während du das Telefon benutzt.',
+      },
       About: {
         name: 'Über Nostroma',
         text: 'Zeigt das Nostroma-Logo, wer die App erstellt hat und wann, die App-Version und die App-Update-Prüfung. Der Datenschutz steht getrennt daneben und hat drei kurze Blöcke: was auf diesem Computer bleibt, was ihn nur bei der Wahl eines API-Modells oder eines Tunnels verlässt, und was Protokolle und Werkzeuge speichern. Eine Zeile im Block Datenschutz weist darauf hin, dass Engine-Updates unter Einstellungen > Engine zu finden sind.',

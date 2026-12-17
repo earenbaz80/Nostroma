@@ -1,0 +1,213 @@
+/** The Android bridge: pairing with a one-use code, token auth, the chat mirror with conflicts, and the model API relay. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createChatStore } from '../server/chat-store.mjs';
+import { createPhoneBridge } from '../server/phone-bridge.mjs';
+import { qrMatrix, qrSvg } from '../server/qr.mjs';
+
+const session = (id, title = 'Phone chat') => ({
+  id, title, createdAt: '2026-12-17T10:00:00.000Z', updatedAt: '2026-12-17T10:00:01.000Z',
+  messages: [{ id: 'm1', role: 'user', content: 'Hola', at: '2026-12-17T10:00:01.000Z' }],
+  workspace: 'C:/Users/Someone/Projects/demo', tokensIn: 0, tokensOut: 0,
+});
+
+async function makeBridge(overrides = {}) {
+  const dataDir = await mkdtemp(join(tmpdir(), 'nostroma-phone-'));
+  const chatStore = createChatStore({ dir: dataDir });
+  const events = [];
+  const hub = { send: (event, payload) => events.push({ event, payload }) };
+  let lastAuth = null;
+  const openai = async (req, res, path) => {
+    lastAuth = req.headers.authorization ?? null;
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(path === '/v1/models' ? { object: 'list', data: [{ id: 'nostroma-test', object: 'model' }] } : { ok: true }));
+  };
+  const bridge = createPhoneBridge({
+    chatStore, openai, hub, dataDir, host: '127.0.0.1', port: 0, address: '127.0.0.1',
+    desktopName: 'Nostroma test', version: '0.2.17', apiKeySet: () => true,
+    getModels: () => ({ models: [{ id: 'nostroma-test', name: 'Test model' }], defaultModel: 'nostroma-test' }),
+    ...overrides,
+  });
+  return { bridge, chatStore, events, dataDir, lastAuth: () => lastAuth };
+}
+
+test('pairing: a one-use 6-digit code, a QR payload, and a stored device', async () => {
+  const { bridge, dataDir } = await makeBridge();
+  try {
+    const initial = bridge.state();
+    assert.equal(initial.active, false);
+    assert.deepEqual(initial.devices, []);
+    const started = await bridge.start();
+    assert.equal(started.active, true);
+    assert.match(started.code, /^\d{6}$/);
+    assert.equal(started.url, `http://127.0.0.1:${started.port}`);
+    assert.equal(started.payload, `nostroma://pair?url=${encodeURIComponent(started.url)}&code=${started.code}`);
+    assert.match(started.qrSvg, /^<svg /);
+
+    const wrong = await fetch(`${started.url}/pair/claim`, { method: 'POST', body: JSON.stringify({ code: '000000' }) });
+    assert.equal(wrong.status, 401);
+    assert.match((await wrong.json()).error, /wrong or expired/i);
+
+    const claim = await fetch(`${started.url}/pair/claim`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code: started.code, deviceName: 'Pixel', deviceId: 'phone-1' }),
+    });
+    assert.equal(claim.status, 200);
+    const paired = await claim.json();
+    assert.match(paired.token, /^[a-f0-9]{64}$/);
+    assert.equal(paired.desktopName, 'Nostroma test');
+    assert.equal(paired.baseUrl, started.url);
+    assert.equal(paired.version, '0.2.17');
+    assert.equal(paired.apiKeySet, true);
+    assert.deepEqual(paired.models, [{ id: 'nostroma-test', name: 'Test model' }]);
+    assert.equal(paired.defaultModel, 'nostroma-test');
+    assert.deepEqual(paired.device, { id: 'phone-1', name: 'Pixel' });
+
+    const again = await fetch(`${started.url}/pair/claim`, { method: 'POST', body: JSON.stringify({ code: started.code }) });
+    assert.equal(again.status, 401, 'the code works once');
+    const after = bridge.state();
+    assert.equal(after.code, null);
+    assert.equal(after.qrSvg, null);
+    assert.equal(after.devices.length, 1);
+    assert.equal(after.devices[0].name, 'Pixel');
+    assert.equal(after.devices[0].tokenHash, undefined, 'the token hash is not sent to the page');
+
+    const saved = JSON.parse(await readFile(join(dataDir, 'phone-devices.json'), 'utf8'));
+    assert.equal(saved.v, 1);
+    assert.equal(saved.devices.length, 1);
+    assert.notEqual(saved.devices[0].tokenHash, paired.token, 'only a hash is stored');
+    assert.match(saved.devices[0].tokenHash, /^[a-f0-9]{64}$/);
+  } finally { await bridge.stop(); await rm(dataDir, { recursive: true, force: true }); }
+});
+
+test('token auth: a missing or revoked token is refused; refresh invalidates the old code; stop closes the listener', async () => {
+  const { bridge, dataDir } = await makeBridge();
+  try {
+    const first = await bridge.start();
+    const firstCode = first.code;
+    const refreshed = bridge.refreshCode();
+    assert.match(refreshed.code, /^\d{6}$/);
+    if (firstCode !== refreshed.code) {
+      const old = await fetch(`${first.url}/pair/claim`, { method: 'POST', body: JSON.stringify({ code: firstCode }) });
+      assert.equal(old.status, 401, 'the old code is gone');
+    }
+    const claim = await fetch(`${first.url}/pair/claim`, { method: 'POST', body: JSON.stringify({ code: refreshed.code }) });
+    assert.equal(claim.status, 200);
+    const { token, device } = await claim.json();
+
+    assert.equal((await fetch(`${first.url}/mirror/chats`)).status, 401);
+    assert.equal((await fetch(`${first.url}/mirror/chats`, { headers: { authorization: 'Bearer nope' } })).status, 401);
+    const me = await fetch(`${first.url}/pair/me`, { headers: { authorization: `Bearer ${token}` } });
+    assert.equal(me.status, 200);
+    assert.equal((await me.json()).device.id, device.id);
+
+    bridge.revoke(device.id);
+    assert.equal((await fetch(`${first.url}/mirror/chats`, { headers: { authorization: `Bearer ${token}` } })).status, 401);
+    assert.equal(bridge.state().devices.length, 0);
+
+    const stopped = await bridge.stop();
+    assert.equal(stopped.active, false);
+    await assert.rejects(fetch(`${first.url}/mirror/chats`, { headers: { authorization: `Bearer ${token}` } }));
+  } finally { await bridge.stop(); await rm(dataDir, { recursive: true, force: true }); }
+});
+
+test('mirror: list, read, write with base revision, 409 without overwriting, delete, and events', async () => {
+  const { bridge, chatStore, events, dataDir } = await makeBridge();
+  try {
+    const started = await bridge.start();
+    const claimed = await (await fetch(`${started.url}/pair/claim`, { method: 'POST', body: JSON.stringify({ code: started.code }) })).json();
+    const auth = { authorization: `Bearer ${claimed.token}`, 'content-type': 'application/json' };
+    const base = started.url;
+
+    const empty = await (await fetch(`${base}/mirror/chats`, { headers: auth })).json();
+    assert.deepEqual([empty.v, empty.chats], [1, []]);
+
+    const body = session('and_1');
+    const put1 = await fetch(`${base}/mirror/chats/and_1`, { method: 'PUT', headers: { ...auth, 'x-nostroma-base-rev': '0' }, body: JSON.stringify(body) });
+    assert.equal(put1.status, 200);
+    const saved1 = await put1.json();
+    assert.deepEqual({ id: saved1.id, rev: saved1.rev, conflict: saved1.conflict }, { id: 'and_1', rev: 1, conflict: false });
+    assert.deepEqual(events.at(-1), { event: 'chats', payload: { id: 'and_1', rev: 1, from: 'phone' } });
+
+    const read = await fetch(`${base}/mirror/chats/and_1`, { headers: auth });
+    assert.equal(read.status, 200);
+    const readJson = await read.json();
+    assert.equal(readJson.rev, 1);
+    assert.deepEqual(readJson.session, body);
+    const list = await (await fetch(`${base}/mirror/chats`, { headers: auth })).json();
+    assert.equal(list.chats[0].title, 'Phone chat');
+
+    // An older base (or none) cannot overwrite the desktop's newer copy.
+    await chatStore.save('and_1', JSON.stringify(session('and_1', 'Desktop edit')), { baseRev: 1 });
+    const stale = await fetch(`${base}/mirror/chats/and_1`, { method: 'PUT', headers: { ...auth, 'x-nostroma-base-rev': '0' }, body: JSON.stringify({ ...body, title: 'Stale phone edit' }) });
+    assert.equal(stale.status, 409);
+    const conflict = await stale.json();
+    assert.equal(conflict.code, 'conflict');
+    assert.equal(conflict.rev, 2);
+    assert.equal(chatStore.rev('and_1'), 2);
+    assert.equal(JSON.parse(await chatStore.read('and_1')).session.title, 'Desktop edit');
+
+    const noBase = await fetch(`${base}/mirror/chats/and_1`, { method: 'PUT', headers: auth, body: JSON.stringify(body) });
+    assert.equal(noBase.status, 409);
+
+    const put3 = await fetch(`${base}/mirror/chats/and_1`, { method: 'PUT', headers: { ...auth, 'x-nostroma-base-rev': '2' }, body: JSON.stringify(session('and_1', 'Phone edit')) });
+    assert.equal(put3.status, 200);
+    assert.equal((await put3.json()).rev, 3);
+    assert.equal(JSON.parse(await chatStore.read('and_1')).session.title, 'Phone edit');
+
+    const badId = await fetch(`${base}/mirror/chats/and_1`, { method: 'PUT', headers: { ...auth, 'x-nostroma-base-rev': '3' }, body: JSON.stringify(session('other')) });
+    assert.equal(badId.status, 400);
+
+    // The strict save (used by the bridge) refuses a stale base even inside the store queue.
+    await assert.rejects(chatStore.save('and_1', JSON.stringify(session('and_1', 'Race')), { baseRev: 1, strict: true }), error => error.status === 409 && error.code === 'conflict');
+    assert.equal(JSON.parse(await chatStore.read('and_1')).session.title, 'Phone edit');
+
+    assert.equal((await fetch(`${base}/mirror/chats/nope`, { headers: auth })).status, 404);
+    const del = await fetch(`${base}/mirror/chats/and_1`, { method: 'DELETE', headers: auth });
+    assert.equal(del.status, 200);
+    assert.deepEqual(await del.json(), { id: 'and_1', removed: true });
+    assert.deepEqual(events.at(-1), { event: 'chats', payload: { id: 'and_1', deleted: true, from: 'phone' } });
+    assert.equal((await fetch(`${base}/mirror/chats/and_1`, { headers: auth })).status, 404);
+  } finally { await bridge.stop(); await rm(dataDir, { recursive: true, force: true }); }
+});
+
+test('model API relay: only paired tokens pass, and the desktop API key is injected for the OpenAI handler', async () => {
+  const { bridge, dataDir, lastAuth } = await makeBridge({ getApiKey: () => 'desktop-secret' });
+  try {
+    const started = await bridge.start();
+    assert.equal((await fetch(`${started.url}/v1/models`)).status, 401);
+    const claimed = await (await fetch(`${started.url}/pair/claim`, { method: 'POST', body: JSON.stringify({ code: started.code }) })).json();
+    const auth = { authorization: `Bearer ${claimed.token}`, 'content-type': 'application/json' };
+
+    const models = await fetch(`${started.url}/v1/models`, { headers: auth });
+    assert.equal(models.status, 200);
+    assert.equal((await models.json()).data[0].id, 'nostroma-test');
+    assert.equal(lastAuth(), 'Bearer desktop-secret');
+
+    const chat = await fetch(`${started.url}/v1/chat/completions`, { method: 'POST', headers: auth, body: JSON.stringify({ model: 'nostroma-test', messages: [{ role: 'user', content: 'Hola' }], stream: true }) });
+    assert.equal(chat.status, 200);
+    assert.deepEqual(await chat.json(), { ok: true });
+    assert.equal(lastAuth(), 'Bearer desktop-secret');
+
+    assert.equal((await fetch(`${started.url}/api/settings`, { headers: auth })).status, 404, 'host controls are not on the bridge');
+    assert.equal((await fetch(`${started.url}/mirror/chats`, { headers: { ...auth, origin: 'https://example.com' } })).status, 403, 'a browser page cannot use the bridge');
+  } finally { await bridge.stop(); await rm(dataDir, { recursive: true, force: true }); }
+});
+
+test('QR: versions 1-9 produce valid square matrices and SVG for the longest payload', () => {
+  const lengths = [1, 17, 32, 53, 78, 99, 122, 152, 180];
+  const versions = lengths.map(len => {
+    const { size, modules, version } = qrMatrix('a'.repeat(len));
+    assert.equal(size, 17 + 4 * version);
+    assert.equal(modules.length, size);
+    assert.ok(modules.every(row => row.length === size));
+    assert.ok(version >= 1 && version <= 9);
+    return version;
+  });
+  assert.deepEqual(versions, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.throws(() => qrMatrix('a'.repeat(181)), /too long/i);
+  assert.match(qrSvg('nostroma://pair?url=http%3A%2F%2F192.168.1.2%3A8793&code=123456'), /^<svg /);
+});

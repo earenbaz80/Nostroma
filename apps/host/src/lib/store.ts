@@ -63,6 +63,7 @@ import type {
   RemoteModelSelection,
   MonitorState,
   ServingState,
+  PhoneState,
   Session,
   SetupState,
   Skill,
@@ -79,7 +80,7 @@ export type ThemeSkin = Exclude<Theme, 'dark' | 'light' | 'system'>;
 /** Every Settings panel, in the order the index lists them. The icon and the field
  *  sections belong here too, so the index and the persisted section names cannot
  *  drift apart. */
-export const SETTINGS_PANELS = [{ name: 'Appearance', icon: 'sun', sections: ['General', 'Reading & focus'] }, { name: 'Models', icon: 'models', sections: [] }, { name: 'Tools', icon: 'tool', sections: [] }, { name: 'Skills', icon: 'skills', sections: [] }, { name: 'GitHub', icon: 'branch', sections: [] }, { name: 'Storage', icon: 'disk', sections: ['Storage'] }, { name: 'Engine', icon: 'engine', sections: [] }, { name: 'Server', icon: 'link', sections: [] }, { name: 'Profiles', icon: 'user', sections: [] }, { name: 'About', icon: 'info', sections: ['About', 'Privacy'] }, { name: 'App guide', icon: 'file', sections: [] }] as const;
+export const SETTINGS_PANELS = [{ name: 'Appearance', icon: 'sun', sections: ['General', 'Reading & focus'] }, { name: 'Models', icon: 'models', sections: [] }, { name: 'Tools', icon: 'tool', sections: [] }, { name: 'Skills', icon: 'skills', sections: [] }, { name: 'GitHub', icon: 'branch', sections: [] }, { name: 'Storage', icon: 'disk', sections: ['Storage'] }, { name: 'Engine', icon: 'engine', sections: [] }, { name: 'Server', icon: 'link', sections: [] }, { name: 'Phone', icon: 'phone', sections: [] }, { name: 'Profiles', icon: 'user', sections: [] }, { name: 'About', icon: 'info', sections: ['About', 'Privacy'] }, { name: 'App guide', icon: 'file', sections: [] }] as const;
 export type SettingsSection = typeof SETTINGS_PANELS[number]['name'];
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = SETTINGS_PANELS.map(panel => panel.name);
 const SETTINGS_SECTION_KEY = 'nostroma.settings.section.v1';
@@ -143,6 +144,7 @@ export interface AppState {
   /** The llama.cpp download the installer is running, or the last one it finished: Settings > Engine paints it (EngineInstall). */
   engineInstall: EngineInstallState | null;
   serving: ServingState | null;
+  phone: PhoneState | null;
   monitor: MonitorState | null;
   setup: SetupState | null;
   skills: Skill[];
@@ -277,6 +279,7 @@ let state: AppState = {
   engine: null,
   engineInstall: null,
   serving: null,
+  phone: null,
   monitor: null,
   setup: null,
   skills: [],
@@ -923,6 +926,9 @@ function applyEvent(e: StreamEvent) {
     case 'serving':
       set({ serving: newestServingState(state.serving, data as unknown as ServingState) });
       break;
+    case 'phone':
+      set({ phone: data as unknown as PhoneState });
+      break;
     case 'setup':
       set({ setup: data as unknown as SetupState });
       break;
@@ -1001,6 +1007,7 @@ export async function bootstrap() {
       providers: soft<ModelProviders>('/api/model-providers'),
       engine: soft<EngineConfig>('/api/engine'),
       imageModels: soft<ImageModelLibrary>('/api/image-models'),
+      phone: soft<PhoneState>('/api/phone'),
       runtime: soft<RuntimeModels>('/api/runtime'),
       engineInstall: soft<EngineInstallState>('/api/engine/binary'),
     };
@@ -1029,6 +1036,7 @@ export async function bootstrap() {
     void late.monitor.then(monitor => { if (monitor) set({ monitor }); });
     void late.skills.then(skills => { if (skills) set({ skills }); });
     void late.imageModels.then(imageModels => { if (imageModels) set({ imageModels }); });
+    void late.phone.then(phone => { if (phone) set({ phone }); });
     void late.runtime.then(runtime => { if (runtime) set({ runtime }); });
     void late.engineInstall.then(engineInstall => { if (engineInstall) set({ engineInstall }); });
     if (!shellAnnounced) { shellAnnounced = true; void announcePortNotice(); rememberShellLanguage(state.language); }
@@ -1272,6 +1280,30 @@ export async function pauseServing(paused: boolean) {
 export async function cancelRequest(id: string) {
   const result = await api.post<ServingState>(`/api/serving/requests/${id}/cancel`);
   set({ serving: newestServingState(state.serving, result) });
+}
+
+export async function startPhonePairing() {
+  const result = await api.post<PhoneState>('/api/phone/start');
+  set({ phone: result });
+  return result;
+}
+
+export async function stopPhonePairing() {
+  const result = await api.post<PhoneState>('/api/phone/stop');
+  set({ phone: result });
+  return result;
+}
+
+export async function refreshPhoneCode() {
+  const result = await api.post<PhoneState>('/api/phone/code');
+  set({ phone: result });
+  return result;
+}
+
+export async function revokePhoneDevice(id: string) {
+  const result = await api.del<PhoneState>(`/api/phone/devices/${encodeURIComponent(id)}`);
+  set({ phone: result });
+  return result;
 }
 
 export async function completeSetupStep(step: number, choices?: SetupState['choices'], dismissed = false) {

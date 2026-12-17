@@ -165,6 +165,12 @@
       <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
     </g>
   </symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24" fill="none">
+    <g stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
+      <rect x="6.5" y="2.5" width="11" height="19" rx="1.5"/>
+      <path d="M10.5 18.2h3"/>
+    </g>
+  </symbol>
   <symbol id="i-memory" viewBox="0 0 24 24" fill="none">
     <g stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
       <path d="M3 7h18v8H3z"/>
