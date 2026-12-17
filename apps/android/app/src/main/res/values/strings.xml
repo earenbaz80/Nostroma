@@ -35,4 +35,26 @@
     <string name="message_hint">Message Nostroma…</string>
     <string name="model_label">Model</string>
     <string name="no_models">No model loaded</string>
+    <string name="chat">Chat</string>
+    <string name="new_conversation">New conversation</string>
+    <string name="default_device_name">Android phone</string>
+    <string name="revision">rev %1$d</string>
+    <string name="pair_invalid_qr">That QR code is not a Nostroma pairing code.</string>
+    <string name="pair_incomplete_qr">That pairing code is incomplete. Make a new code on the desktop.</string>
+    <string name="pair_need_address">Enter the desktop address, starting with http://</string>
+    <string name="pair_need_code">Enter the 6-digit code shown on the desktop.</string>
+    <string name="pair_no_token">The desktop did not return a pairing token.</string>
+    <string name="pair_network_error">Couldn’t reach the desktop. Check the address and that both devices are on the same Wi-Fi.</string>
+    <string name="pair_failed">Pairing failed. Try again.</string>
+    <string name="create_chat_error">Couldn’t create the chat.</string>
+    <string name="empty_chat_error">The desktop returned an empty chat.</string>
+    <string name="chat_still_loading">The chat is still loading.</string>
+    <string name="send_error">Couldn’t send the message.</string>
+    <string name="no_answer_error">The model returned no answer.</string>
+    <string name="reply_failed_error">The reply failed.</string>
+    <string name="chat_changed_error">This chat changed on the desktop. Reopen it to get the latest copy.</string>
+    <string name="save_chat_error">Couldn’t save the chat.</string>
+    <string name="chat_deleted">Chat deleted</string>
+    <string name="delete_chat_error">Couldn’t delete the chat.</string>
+    <string name="generic_error">Something went wrong.</string>
 </resources>
