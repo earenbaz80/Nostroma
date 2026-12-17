@@ -916,6 +916,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <p class="download-file"><span>SHA-256</span> <code>b58b908859a4cc7b612cdf79bd865ac989a0cc97a9baab2292de168b8e0db644</code></p>
             <div class="download-links">
               <a href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16/SHA256SUMS.txt" target="_blank" rel="noreferrer">SHA-256 校验和 <span aria-hidden="true">↗</span></a>
+              <a href="#verify">验证 SHA-256 <span aria-hidden="true">↓</span></a>
               <a href="https://github.com/earenbaz80/Nostroma/releases/tag/v0.2.16" target="_blank" rel="noreferrer">发行说明 <span aria-hidden="true">↗</span></a>
             </div>
             <p class="download-note">
@@ -945,6 +946,44 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             </p>
           </article>
         </div>
+
+        <article class="verify-panel" id="verify" data-verify="">
+          <div class="verify-head">
+            <p class="mono-label">本地检查</p>
+            <h3>验证安装程序的 SHA-256</h3>
+            <p class="verify-copy">
+              选择你下载的安装包。此浏览器会在你的电脑上读取它，并将其 SHA-256 与
+              <a href="../release.json" data-release-link="" target="_blank" rel="noreferrer">release.json</a>。文件不会被上传。
+            </p>
+          </div>
+          <div class="verify-body">
+            <label class="verify-picker">
+              <span class="mono-label">安装包文件</span>
+              <input type="file" data-verify-file="" aria-label="安装包文件">
+            </label>
+            <p class="verify-reference">
+              <span class="mono-label">预期 SHA-256</span>
+              <code data-verify-expected="">—</code>
+            </p>
+          </div>
+          <p class="verify-status" data-verify-status="" role="status" aria-live="polite">选择安装包进行检查。文件留在这台电脑上。</p>
+          <div class="verify-result" data-verify-result="" hidden="">
+            <p class="verify-filename" data-verify-filename=""></p>
+            <dl class="verify-hashes">
+              <div><dt>文件 SHA-256</dt><dd><code data-verify-computed=""></code></dd></div>
+              <div><dt>release.json SHA-256</dt><dd><code data-verify-reference=""></code></dd></div>
+            </dl>
+          </div>
+          <div class="verify-texts" data-verify-texts="" hidden="" aria-hidden="true">
+            <span data-verify-text="loading">正在加载 release.json...</span>
+            <span data-verify-text="hashing">正在读取文件并在此浏览器中计算 SHA-256...</span>
+            <span data-verify-text="match">匹配。此文件是已发布的 Windows 安装程序。</span>
+            <span data-verify-text="mismatch">不匹配。文件的 SHA-256 与 release.json 不同。</span>
+            <span data-verify-text="load-error">无法加载 release.json。请检查连接并刷新页面。</span>
+            <span data-verify-text="crypto-error">此浏览器无法在此处计算 SHA-256。请通过 HTTPS 或 localhost 打开网站。</span>
+            <span data-verify-text="read-error">无法读取文件。请重新选择。</span>
+          </div>
+        </article>
 
         <div class="install-terminal" data-reveal="">
           <div>
@@ -1249,6 +1288,21 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
       </div>
     </div>
   </footer>
+
+  <aside class="download-bar" data-download-bar="" aria-label="下载">
+    <div class="download-bar__inner shell">
+      <div class="download-bar__info">
+        <span class="download-bar__label"><span>Nostroma</span> <span data-no-translate="">0.2.16</span></span>
+        <span class="download-bar__meta">Windows x64 预发布版 · 112 MB</span>
+      </div>
+      <div class="download-bar__actions">
+        <a class="button button--amber button--small download-bar__cta" href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16/Nostroma-0.2.16-windows-x64-setup.exe" target="_blank" rel="noreferrer">
+          下载 Windows 版 <span aria-hidden="true">↓</span>
+        </a>
+        <a class="download-bar__verify" href="#verify">验证 SHA-256</a>
+      </div>
+    </div>
+  </aside>
 
   <button class="to-top" type="button" data-to-top="" aria-label="返回顶部" hidden="">↑</button>
 

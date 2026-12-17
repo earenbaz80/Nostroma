@@ -79,7 +79,6 @@ jobs:
             --exclude README.md \
             --exclude build.mjs \
             --exclude index.template.html \
-            --exclude release.json \
             --exclude i18n/ \
             site/ gh-pages/
           touch gh-pages/.nojekyll

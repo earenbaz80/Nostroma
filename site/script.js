@@ -404,6 +404,96 @@
   updateCatalog();
   revealHashTarget();
 
+  /* Local installer SHA-256 check against release.json */
+  const verifyPanel = $("[data-verify]");
+  if (verifyPanel) {
+    const verifyInput = $("[data-verify-file]", verifyPanel);
+    const verifyExpected = $("[data-verify-expected]", verifyPanel);
+    const verifyComputed = $("[data-verify-computed]", verifyPanel);
+    const verifyReference = $("[data-verify-reference]", verifyPanel);
+    const verifyFilename = $("[data-verify-filename]", verifyPanel);
+    const verifyStatus = $("[data-verify-status]", verifyPanel);
+    const verifyResult = $("[data-verify-result]", verifyPanel);
+    const releaseLink = $("[data-release-link]", verifyPanel) || $("[data-release-link]");
+    const verifyTexts = new Map(
+      $$("[data-verify-text]", verifyPanel).map((node) => [node.dataset.verifyText, node.textContent.trim()]),
+    );
+    const verifyText = (key) => verifyTexts.get(key) || "";
+    let releaseInfo = null;
+    let releaseRequest = null;
+
+    function setVerifyStatus(message, state) {
+      if (!verifyStatus) return;
+      verifyStatus.textContent = message;
+      if (state) verifyStatus.dataset.state = state;
+      else delete verifyStatus.dataset.state;
+    }
+
+    async function loadRelease() {
+      if (releaseInfo) return releaseInfo;
+      if (releaseRequest) return releaseRequest;
+      const releaseUrl = releaseLink?.getAttribute("href") || "release.json";
+      releaseRequest = (async () => {
+        const response = await fetch(releaseUrl, { cache: "no-store" });
+        if (!response.ok) throw new Error(`release.json: ${response.status}`);
+        const data = await response.json();
+        const expected = data?.windows?.sha256;
+        if (typeof expected !== "string" || !/^[a-f0-9]{64}$/i.test(expected)) {
+          throw new Error("Invalid release.json");
+        }
+        const normalized = expected.toLowerCase();
+        if (verifyExpected) verifyExpected.textContent = normalized;
+        releaseInfo = { expected: normalized };
+        return releaseInfo;
+      })();
+      try {
+        return await releaseRequest;
+      } catch (error) {
+        releaseRequest = null;
+        throw error;
+      }
+    }
+
+    async function verifyFile(file) {
+      if (!file) return;
+      if (verifyResult) verifyResult.hidden = true;
+      if (!releaseInfo) setVerifyStatus(verifyText("loading"), "busy");
+      let info;
+      try {
+        info = await loadRelease();
+      } catch {
+        setVerifyStatus(verifyText("load-error"), "error");
+        return;
+      }
+      if (!window.crypto?.subtle?.digest) {
+        setVerifyStatus(verifyText("crypto-error"), "error");
+        return;
+      }
+      setVerifyStatus(verifyText("hashing"), "busy");
+      try {
+        const buffer = await file.arrayBuffer();
+        const digest = await window.crypto.subtle.digest("SHA-256", buffer);
+        const computed = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+        const isMatch = computed === info.expected;
+        if (verifyComputed) verifyComputed.textContent = computed;
+        if (verifyReference) verifyReference.textContent = info.expected;
+        if (verifyFilename) verifyFilename.textContent = file.name;
+        if (verifyResult) verifyResult.hidden = false;
+        setVerifyStatus(verifyText(isMatch ? "match" : "mismatch"), isMatch ? "match" : "mismatch");
+      } catch {
+        setVerifyStatus(verifyText("read-error"), "error");
+      }
+    }
+
+    verifyInput?.addEventListener("change", () => {
+      verifyFile(verifyInput.files?.[0]);
+    });
+
+    loadRelease().catch(() => {
+      if (!verifyInput?.files?.length) setVerifyStatus(verifyText("load-error"), "error");
+    });
+  }
+
   /* App gallery lightbox */
   const lightboxDialog = $("[data-lightbox-dialog]");
   const lightboxImage = $("[data-lightbox-image]");

@@ -916,6 +916,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <p class="download-file"><span>SHA-256</span> <code>b58b908859a4cc7b612cdf79bd865ac989a0cc97a9baab2292de168b8e0db644</code></p>
             <div class="download-links">
               <a href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16/SHA256SUMS.txt" target="_blank" rel="noreferrer">SHA-256 체크섬 <span aria-hidden="true">↗</span></a>
+              <a href="#verify">SHA-256 확인 <span aria-hidden="true">↓</span></a>
               <a href="https://github.com/earenbaz80/Nostroma/releases/tag/v0.2.16" target="_blank" rel="noreferrer">릴리스 노트 <span aria-hidden="true">↗</span></a>
             </div>
             <p class="download-note">
@@ -945,6 +946,44 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             </p>
           </article>
         </div>
+
+        <article class="verify-panel" id="verify" data-verify="">
+          <div class="verify-head">
+            <p class="mono-label">로컬 확인</p>
+            <h3>설치 프로그램 SHA-256 확인</h3>
+            <p class="verify-copy">
+              다운로드한 설치 프로그램을 선택하세요. 이 브라우저는 컴퓨터에서 파일을 읽고 SHA-256을 다음 항목과 비교합니다:
+              <a href="../release.json" data-release-link="" target="_blank" rel="noreferrer">release.json</a>. 파일은 업로드되지 않습니다.
+            </p>
+          </div>
+          <div class="verify-body">
+            <label class="verify-picker">
+              <span class="mono-label">설치 프로그램 파일</span>
+              <input type="file" data-verify-file="" aria-label="설치 프로그램 파일">
+            </label>
+            <p class="verify-reference">
+              <span class="mono-label">예상 SHA-256</span>
+              <code data-verify-expected="">—</code>
+            </p>
+          </div>
+          <p class="verify-status" data-verify-status="" role="status" aria-live="polite">설치 프로그램을 선택해 확인하세요. 파일은 이 컴퓨터에 남습니다.</p>
+          <div class="verify-result" data-verify-result="" hidden="">
+            <p class="verify-filename" data-verify-filename=""></p>
+            <dl class="verify-hashes">
+              <div><dt>파일 SHA-256</dt><dd><code data-verify-computed=""></code></dd></div>
+              <div><dt>release.json SHA-256</dt><dd><code data-verify-reference=""></code></dd></div>
+            </dl>
+          </div>
+          <div class="verify-texts" data-verify-texts="" hidden="" aria-hidden="true">
+            <span data-verify-text="loading">release.json 불러오는 중...</span>
+            <span data-verify-text="hashing">파일을 읽고 이 브라우저에서 SHA-256을 계산하는 중...</span>
+            <span data-verify-text="match">일치. 이 파일은 게시된 Windows 설치 프로그램입니다.</span>
+            <span data-verify-text="mismatch">불일치. 파일의 SHA-256이 release.json과 다릅니다.</span>
+            <span data-verify-text="load-error">release.json을 불러오지 못했습니다. 연결을 확인하고 페이지를 새로 고침하세요.</span>
+            <span data-verify-text="crypto-error">이 브라우저에서는 여기서 SHA-256을 계산할 수 없습니다. HTTPS 또는 localhost로 사이트를 여세요.</span>
+            <span data-verify-text="read-error">파일을 읽지 못했습니다. 다시 선택하세요.</span>
+          </div>
+        </article>
 
         <div class="install-terminal" data-reveal="">
           <div>
@@ -1249,6 +1288,21 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
       </div>
     </div>
   </footer>
+
+  <aside class="download-bar" data-download-bar="" aria-label="다운로드">
+    <div class="download-bar__inner shell">
+      <div class="download-bar__info">
+        <span class="download-bar__label"><span>Nostroma</span> <span data-no-translate="">0.2.16</span></span>
+        <span class="download-bar__meta">Windows x64 사전 출시 · 112 MB</span>
+      </div>
+      <div class="download-bar__actions">
+        <a class="button button--amber button--small download-bar__cta" href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16/Nostroma-0.2.16-windows-x64-setup.exe" target="_blank" rel="noreferrer">
+          Windows용 다운로드 <span aria-hidden="true">↓</span>
+        </a>
+        <a class="download-bar__verify" href="#verify">SHA-256 확인</a>
+      </div>
+    </div>
+  </aside>
 
   <button class="to-top" type="button" data-to-top="" aria-label="맨 위로" hidden="">↑</button>
 

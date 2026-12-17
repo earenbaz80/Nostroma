@@ -67,7 +67,8 @@ the code.
 On a push to `main`, `.github/workflows/site.yml` runs
 `node site/build.mjs --check` and copies the public files from `site/` to the
 `gh-pages` branch that GitHub Pages serves. The workflow leaves out
-`README.md`, `build.mjs`, `index.template.html`, `release.json` and `i18n/`.
+`README.md`, `build.mjs`, `index.template.html` and `i18n/`. It publishes
+`release.json` so the browser can verify a downloaded file against it.
 Do not edit `gh-pages` by hand. Keep the language folders next to `index.html`.
 
 The build uses `https://earenbaz80.github.io/Nostroma` for canonical,
