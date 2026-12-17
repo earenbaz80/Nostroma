@@ -1477,7 +1477,7 @@ class LocalPack(unittest.TestCase):
             listed = [(row.family, row.model) for row in cat.rows()]
             self.assertIn(("qwen4exp_q4_lite", "ud-q4_k_xl"), listed)
             self.assertEqual(cat.resolve("ud-q4_k_xl"), ("qwen4exp_q4_lite", "ud-q4_k_xl"))
-            self.assertEqual(cat.max_context("qwen4exp_q4_lite", "ud-q4_k_xl"), 32768)
+            self.assertEqual(cat.max_context("qwen4exp_q4_lite", "ud-q4_k_xl"), 131072)
 
     def test_runner_starts_the_listed_pack_with_its_shape_engine(self):
         with Home() as h, mock.patch("nostroma_control.engine_component.detect_backend", lambda environ=None: ("cuda", "test")):
@@ -1492,7 +1492,7 @@ class LocalPack(unittest.TestCase):
             a = cfg["args"]
             self.assertEqual(cfg["exe"], "component:nostroma-q4-lite")
             self.assertEqual(Path(a[a.index("--pack") + 1]), pack)
-            self.assertEqual(a[a.index("--max-context") + 1], "32768")
+            self.assertEqual(a[a.index("--max-context") + 1], "131072")
             self.assertIsNone(s.model_path)
 
     def test_runner_adopts_the_prepared_pack_without_manual_arguments(self):

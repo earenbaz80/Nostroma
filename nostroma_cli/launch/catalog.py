@@ -516,8 +516,9 @@ class Catalog:
         the one rule of the app, the Terminal and setup). A Mac keeps its unified-memory rule."""
         from nostroma_control import default_context
         self.local_packs()
-        if self.local_pack_for(family, model) is not None:
-            return 32768                                  # a prepared pack carries no context; its safe start is 32K
+        local = self.local_pack_for(family, model)
+        if local is not None:
+            return int(local.get("context") or 32768)      # known shapes use their measured context; other packs start at 32K
         hw = hw or self.hardware()
         if hw.get("mac") and hw.get("ram_gb"):
             mac = self.nostroma.mac()                           # a Mac: the context by unified memory (nostroma_control/mac_fit.py)

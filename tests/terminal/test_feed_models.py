@@ -373,7 +373,7 @@ class Qwen4FeedEntry(unittest.TestCase):
         self.assertEqual(f.models_dropped, ())
         (m,) = f.models
         self.assertEqual((m.id, m.family, m.shape, m.drafter, m.pictures, m.context, m.min_engine),
-                         ("qwen4-35b-a3b", "qwen4exp_q4_lite", "q4_lite", "none", False, 32768, "0.1.62"))
+                         ("qwen4-35b-a3b", "qwen4exp_q4_lite", "q4_lite", "none", False, 131072, "0.1.62"))
         (q,) = m.quants
         self.assertEqual((q.name, q.download_bytes), ("UD-Q4_K_XL", 36239364384))
         self.assertEqual([f.sha256 for f in q.files],
