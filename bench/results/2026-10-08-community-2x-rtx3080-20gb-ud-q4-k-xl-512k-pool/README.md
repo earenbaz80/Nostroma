@@ -283,18 +283,6 @@ Notes on these numbers:
 The two arms are identical settings, so the 0.956 ratio of the solo pair shows the size of the method's own noise
 (about 4%; the printed position bias is 0.94 / 1.06 for first / second in the round).
 
-### Monitor screenshots
-
-The two screenshots show peak instantaneous performance.
-
-![Nostroma Monitor during a prompt read](images/monitor-prefill-3124.png)
-
-*Prefill, 3,124 tok/s at 65,536 of 104,067 tokens (peak instantaneous)*
-
-![Nostroma Monitor during generation](images/monitor-decode-109.png)
-
-*Decode, 109.4 tok/s (peak instantaneous)*
-
 ### GPU telemetry
 
 GPU telemetry during the harness (2 s samples, [data/gpu.csv](data/gpu.csv)): maximum power 220.8 W (GPU 0) and 220.3 W

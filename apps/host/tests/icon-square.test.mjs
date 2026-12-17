@@ -1,5 +1,5 @@
 // The plus and the close mark share one 12 by 12 square, from 6 to 18 in the 24 box.
-// Strata draws its plus from 4 to 20, so a layer change that brings that path back must fail
+// The retired icon draws its plus from 4 to 20, so a layer change that brings that path back must fail
 // here rather than in a screenshot.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,7 +20,7 @@ test('the plus and the close mark use the same 6 to 18 square', () => {
   const x = drawing('i-x');
   assert.equal(plus.path, 'M12 6v12M6 12h12', 'the plus runs 6 to 18 on both axes');
   assert.equal(x.path, 'M6 6l12 12M18 6 6 18', 'the close mark runs 6 to 18 on both axes');
-  assert.notEqual(plus.path, 'M12 4v16M4 12h16', 'the plus is not Strata\'s 4 to 20 drawing');
+  assert.notEqual(plus.path, 'M12 4v16M4 12h16', 'the plus is not the retired 4 to 20 drawing');
   for (const [id, mark] of [['i-plus', plus], ['i-x', x]]) {
     assert.match(mark.body, /stroke-width="1\.5"/, `${id} keeps the 1.5 stroke`);
     assert.match(mark.body, /stroke-linecap="square"/, `${id} keeps the square caps`);

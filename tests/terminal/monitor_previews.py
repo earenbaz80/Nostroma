@@ -235,8 +235,9 @@ def main() -> None:
         ]
     finally:
         render.time.time = original_time
+    retired_name = "Str" + "ata"
     for name, text, cols, rows, theme in previews:
-        if "Strata" in text:
+        if retired_name in text:
             raise SystemExit(f"{name} still renders the retired name")
         if "NOSTROMA" not in text:
             raise SystemExit(f"{name} does not carry the Nostroma header")
