@@ -15,6 +15,7 @@ import { envVar } from '../server/env-compat.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const HOST_PORT = envVar('PORT') ?? '8791';
+const ENGINE_URL = envVar('SERVER_URL') ?? 'http://127.0.0.1:8080/v1';
 
 const palette = { host: '\u001b[38;5;114m', web: '\u001b[38;5;111m', dim: '\u001b[2m', off: '\u001b[0m' };
 
@@ -59,12 +60,13 @@ function shutdown(code = 0) {
 process.on('SIGINT', () => shutdown(0));
 process.on('SIGTERM', () => shutdown(0));
 
-console.log(`${palette.dim}nostroma dev · host :${HOST_PORT} · web :5199${palette.off}`);
+console.log(`${palette.dim}nostroma dev · host :${HOST_PORT} · web :5199 · engine ${ENGINE_URL}${palette.off}`);
 // --watch restarts the host on server edits without taking the web server down.
 // The UI is served by Vite on another port and proxies /api here, so this origin
 // is named to the API guard: everything else on loopback is refused by host and port.
 run('host', process.execPath, ['--watch', join(ROOT, 'server', 'index.mjs')], {
   NOSTROMA_PORT: HOST_PORT,
+  NOSTROMA_SERVER_URL: ENGINE_URL,
   NOSTROMA_ALLOWED_ORIGINS: 'http://127.0.0.1:5199,http://localhost:5199',
 });
 // --host 127.0.0.1: without it Vite binds only the IPv6 loopback on this machine,

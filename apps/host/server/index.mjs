@@ -954,7 +954,14 @@ async function api(req, res, path, method, url) {
   // --- events -------------------------------------------------------------
   if (path === '/api/events') return hub.add(res);
   if(path.startsWith('/api/native')){try{
-  if(path==='/api/native'&&method==='GET')return json(res,200,await native.refresh(url.searchParams.get('refresh')==='1'));
+  if(path==='/api/native'&&method==='GET'){
+    const state=await native.refresh(url.searchParams.get('refresh')==='1');
+    if(!state.instances?.length){
+      const external=monitor.externalEngineInstance(await monitor.readExternalEngine());
+      if(external)return json(res,200,{...state,defaultId:external.id,instances:[external],external:true});
+    }
+    return json(res,200,state);
+  }
   if(path==='/api/native'&&method==='PATCH')return json(res,200,await native.configure(await readBody(req)));
   if(path==='/api/native/directory'&&method==='POST')return json(res,200,native.setDownloadDirectory((await readBody(req)).directory));
   /* Settings > Storage > Models folder: pick (or type) a folder, say what it means, then start the choice. Copying is Control's (nostroma models move). */
@@ -1003,7 +1010,10 @@ async function api(req, res, path, method, url) {
   const nativeOperation=/^\/api\/native\/operations\/([a-z0-9-]+)\/cancel$/.exec(path);
   if(nativeOperation&&method==='POST')return json(res,200,await native.cancel(nativeOperation[1]));
   const nativeInstance=/^\/api\/native\/instances\/([a-z0-9-]+)\/(unload|default)$/.exec(path);
-  if(nativeInstance&&method==='POST')return json(res,200,nativeInstance[2]==='unload'?await native.unload(nativeInstance[1]):native.setDefault(nativeInstance[1]));
+  if(nativeInstance&&method==='POST'){
+    if(nativeInstance[1]===monitor.externalEngineId()&&nativeInstance[2]==='unload')return error(res,409,'The development engine bridge is read-only.');
+    return json(res,200,nativeInstance[2]==='unload'?await native.unload(nativeInstance[1]):native.setDefault(nativeInstance[1]));
+  }
   const nativeSettings=/^\/api\/native\/models\/([a-z0-9_.-]+)\/settings$/.exec(path);
   /* Expert mode shows what will actually run: the saved tuning's values come with the settings (null when none applies or unreadable). */
   if(nativeSettings&&method==='GET'){const settings=native.settings(nativeSettings[1]);let tuned=null;try{const t=await native.tuneEffective({model:nativeSettings[1],resourceProfile:url.searchParams.get('resourceProfile')||undefined,vision:url.searchParams.get('vision')||undefined});tuned=t.applied?t:null;}catch{tuned=null;}return json(res,200,{...settings,tuned,hints:await native.settingsHints?.(nativeSettings[1])});}

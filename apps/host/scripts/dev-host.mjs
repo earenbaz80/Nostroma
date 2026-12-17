@@ -10,4 +10,6 @@
 const VITE = 'http://127.0.0.1:5199,http://localhost:5199';
 const named = process.env.NOSTROMA_ALLOWED_ORIGINS;
 process.env.NOSTROMA_ALLOWED_ORIGINS = named ? `${named},${VITE}` : VITE;
+// The development Monitor reads the real engine on :8080 unless another server is named.
+if (!process.env.NOSTROMA_SERVER_URL) process.env.NOSTROMA_SERVER_URL = 'http://127.0.0.1:8080/v1';
 await import('../server/index.mjs');
