@@ -1,0 +1,81 @@
+name: Website
+
+# Check the generated pages and publish site/ to the gh-pages branch that
+# GitHub Pages serves. On main this replaces copying files to gh-pages by hand.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/site.yml
+      - apps/host/package-lock.json
+      - apps/host/package.json
+      - site/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: apps/host/package-lock.json
+      - name: Install parse5
+        working-directory: apps/host
+        run: npm ci --no-audit --no-fund
+      - name: Check site
+        run: node site/build.mjs --check
+
+  publish:
+    name: Publish site
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: gh-pages
+      - name: Stage site/ in gh-pages
+        run: |
+          rsync --archive --delete \
+            --exclude .git/ \
+            --exclude README.md \
+            --exclude build.mjs \
+            --exclude index.template.html \
+            --exclude release.json \
+            --exclude i18n/ \
+            site/ gh-pages/
+          touch gh-pages/.nojekyll
+      - name: Commit and push gh-pages
+        working-directory: gh-pages
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --all
+          if git diff --cached --quiet; then
+            echo 'The published site is already up to date.'
+            exit 0
+          fi
+          git commit -m "[Other] Publish the website from main" -m "Built from ${GITHUB_SHA}."
+          git push origin HEAD:gh-pages
