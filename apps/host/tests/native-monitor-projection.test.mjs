@@ -27,7 +27,7 @@ test('GPU histories retain their device scope and never spread one card reading 
  const across=nativeMonitorData({instances:[split],hardware:{gpus:[{index:0},{index:1}]}},two);
  assert.deepEqual(across.history[0].gpuIds,['gpu0','gpu1']);assert.equal(across.history[0].gpus,undefined);assert.deepEqual(across.hardware.gpus.map(gpu=>gpu.utilizationPct),[40,80]);
 });
-test('real engine metrics keep finish reasons, conversation cache and a missing expert total',()=>{
+test('real engine metrics keep finish reasons, conversation cache and a missing expert total',()=>{
  const real={...instance,metrics:{...instance.metrics,engine:{max_context:32768,expert_slots:5390,expert_cache_mib:10735},requests:[
   {id:'cut',time:100,finish:'length',prompt_tokens:91,reused:0,output_tokens:85,decode_tok_s:28.8,prompt_ms:6719.7,duration_s:9.8},
   {id:'stop',time:90,finish:'stop',prompt_tokens:50,reused:10,output_tokens:20,duration_s:1},
