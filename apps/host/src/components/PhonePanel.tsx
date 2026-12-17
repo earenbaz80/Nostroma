@@ -62,7 +62,7 @@ export function PhonePanel() {
       {live && phone ? (
         <section className="ns-card">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
-            <img src={qrSrc} width={240} height={240} alt={tr('Pairing QR code')} style={{ width: 240, height: 240, imageRendering: 'pixelated', borderRadius: 10, background: '#fff', flex: '0 0 auto' }} />
+            <img src={qrSrc} width={240} height={240} alt={tr('Pairing QR code')} style={{ width: 240, height: 240, imageRendering: 'pixelated', borderRadius: 10, background: '#fff', flex: '0 0 auto', alignSelf: 'center' }} />
             <div className="stack" style={{ flex: '1 1 280px', minWidth: 240 }}>
               <h3 className="h4">{tr('Scan this QR code with the Android app')}</h3>
               <p className="small muted">{tr('Or enter the desktop address and the 6-digit code in the Android app')}</p>
