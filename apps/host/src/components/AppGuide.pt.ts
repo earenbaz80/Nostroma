@@ -36,7 +36,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Fixed destinations': {
         name: 'Destinos fixos',
-        text: 'Monitor, Modelos, Workbench, Configurações, o perfil atual e Sair ficam no rodapé da barra lateral e não se movem enquanto os chats acima rolam. Cada um abre sua tela ou, no caso do Workbench, o painel à direita. Habilidades, Perfis e este guia são painéis dentro de Configurações.',
+        text: 'Monitor, Modelos, Workbench, Histórico, Configurações, o perfil atual e Sair ficam no rodapé da barra lateral e não se movem enquanto os chats acima rolam. Cada um abre sua tela ou, no caso do Workbench, o painel à direita; Histórico abre os avisos que já saíram. Habilidades, Perfis e este guia são painéis dentro de Configurações.',
       },
       'Model chip': {
         name: 'Indicador do modelo',
@@ -48,7 +48,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       History: {
         name: 'Histórico',
-        text: 'Os avisos aparecem um de cada vez acima da conversa, sem nunca cobri-la nem ao campo de mensagem. Histórico lista os avisos que já saíram, para você lê-los de novo depois que desaparecem.',
+        text: 'Os avisos aparecem um de cada vez acima da conversa, sem nunca cobri-la nem ao campo de mensagem. Quando um aviso sai, a linha Histórico no rodapé da barra lateral abre a lista para você lê-lo de novo. A linha aparece quando há um aviso para guardar, e o número ao lado mostra quantos estão salvos.',
       },
       'Focus mode': {
         name: 'Modo de foco',

@@ -36,7 +36,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       'Fixed destinations': {
         name: 'Destinos fijos',
-        text: 'Monitor, Modelos, Área de trabajo, Ajustes, el perfil actual y Salir están al pie de la barra lateral y no se mueven mientras los chats de arriba se desplazan. Cada uno abre su pantalla o, en el caso del Área de trabajo, el panel de la derecha. Habilidades, Perfiles y esta guía son paneles dentro de Ajustes.',
+        text: 'Monitor, Modelos, Área de trabajo, Historial, Ajustes, el perfil actual y Salir están al pie de la barra lateral y no se mueven mientras los chats de arriba se desplazan. Cada uno abre su pantalla o, en el caso del Área de trabajo, el panel de la derecha; Historial abre los avisos que ya se fueron. Habilidades, Perfiles y esta guía son paneles dentro de Ajustes.',
       },
       'Model chip': {
         name: 'Indicador del modelo',
@@ -48,7 +48,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       History: {
         name: 'Historial',
-        text: 'Los avisos aparecen de uno en uno sobre la conversación, así nunca la tapan ni tapan el cuadro de mensaje. Historial muestra los avisos que ya se fueron, para que puedas leerlos otra vez cuando desaparecen.',
+        text: 'Los avisos aparecen de uno en uno sobre la conversación, así nunca la tapan ni tapan el cuadro de mensaje. Cuando un aviso desaparece, la fila Historial al pie de la barra lateral abre la lista para que puedas leerlo otra vez. La fila aparece cuando hay un aviso que guardar, y el número junto a ella dice cuántos se guardan.',
       },
       'Focus mode': {
         name: 'Modo de concentración',

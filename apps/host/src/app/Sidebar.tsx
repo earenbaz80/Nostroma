@@ -20,7 +20,7 @@ import { MOD, runCommand } from '../lib/commands';
 import { bindingFor, bindingKeys, useBindings } from '../lib/shortcut-bindings';
 import { sinceWords } from '../lib/working-time';
 import { useLiveNow } from '../lib/live-clock';
-import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from '../components/ui';
+import { Btn, Dialog, Icon, IconBtn, Select, ToastHistory, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
 import { addWorkspace, connectWorkspaceGit, deleteSession, deleteSessions, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, setSettingsSection, shareWorkspace, startChatInWorkspace, stopChat, toggleArchive, turnStartedAt, togglePin, toggleRail, unloadModel, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
 import { PROFILE_CHANGED, profileState } from '../lib/profiles';
@@ -56,6 +56,9 @@ export function Sidebar({ containerRef }: {
     const drawer = useMedia('(max-width: 767px)');
     const rail = useStore(s => s.rail);
     const navOpen = useStore(s => s.navOpen);
+    const toastHistory = useStore(s => s.toastHistory);
+    const [historyOpen, setHistoryOpen] = useState(false);
+    useEffect(() => { if (!toastHistory.length) setHistoryOpen(false); }, [toastHistory.length]);
     const collapsed = drawer ? !navOpen : rail;
     /* The sidebar is the grid's first column, so the width the person drags is
        published as the token the grid reads: the panel keeps no inline width, and
@@ -254,6 +257,7 @@ export function Sidebar({ containerRef }: {
           <NavLink route="monitor" label={tr("Monitor")} icon="activity" current={navCurrent}/>
           <NavLink route="models" label={tr("Models")} icon="models" current={navCurrent === 'tuning' ? 'models' : navCurrent}/>
           <button type="button" className="navitem nav-workbench" title={tr("Workbench")} aria-label={tr("Workbench")} onClick={() => window.dispatchEvent(new Event('nostroma:toggle-workbench'))}><Icon name="layers"/><span className="navitem__text">{tr("Workbench")}</span></button>
+          {toastHistory.length ? <button type="button" className="navitem" title={tr("History")} aria-label={tr("History")} onClick={() => { setNavOpen(false); setHistoryOpen(true); }}><Icon name="clock"/><span className="navitem__text">{tr("History")}</span><span className="navitem__meta">{toastHistory.length}</span></button> : null}
           <NavExtra current={navCurrent}/>
         </div>
       </div>
@@ -302,6 +306,7 @@ export function Sidebar({ containerRef }: {
         }}
       ><span/></div> : null}
     </aside>
+    <Dialog open={historyOpen} compact title={tr("History")} onClose={() => setHistoryOpen(false)}><ToastHistory/></Dialog>
     {tr(wsMenu ? <FloatingMenu anchor={wsMenuTrigger.current} width={292} title={tr("Actions for {0}", [wsMenu.name])} onClose={() => setWsMenuId(null)}>
       <button role="menuitem" className="menu__item" onClick={() => { setWsName(wsMenu.name); setNavOpen(false); setRenameWsId(wsMenu.id); setWsMenuId(null); }}><Icon name="pencil"/>{tr("Rename")}</button>
       <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { setWsMenuId(null); setNavOpen(false); startChatInWorkspace(wsMenu.id); }}><Icon name="new-chat"/><span className="menu-hint"><strong>{tr("New chat here")}</strong><small>{tr("Starts in this folder")}</small></span></button>

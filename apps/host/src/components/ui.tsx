@@ -480,10 +480,10 @@ export function ActionError() {
     return <div className="verror row row--between"><ErrorNotice message={`${actionError.label}: ${userError(actionError.message)}`} onRetry={() => actionError.retry()}/><Btn variant="ghost" size="sm" onClick={() => dismissActionError()}>{tr("Dismiss")}</Btn></div>;
 }
 /* ------------------------------------------------------------------ toasts */
+const toastIcon = { success: 'check', info: 'info', warn: 'warning', error: 'error' } as const;
 export function Toasts() {
     const active = useStore((s) => s.toasts[0]);
-    const history = useStore((s) => s.toastHistory);
-    const iconFor = { success: 'check', info: 'info', warn: 'warning', error: 'error' } as const;
+    const iconFor = toastIcon;
     /* The live region lives in the page before a notice lands, and stays there with nothing in it: several screen readers
        do not announce a region that is inserted together with its text, so the undo would appear on screen and say nothing.
        `aria-relevant="additions"` keeps a notice leaving from being read as a change of the text already announced.
@@ -505,27 +505,22 @@ export function Toasts() {
             </button>
           </div>) : null)}
       </div>
-      {history.length ? (<details className="ns-toast-history">
-        <summary className="ns-btn ns-btn--sm ns-btn--ghost ns-toast-history__toggle">
-          <Icon name="clock" size={15}/>
-          <span>{tr("History")}</span>
-          <span className="ns-toast-history__count" aria-hidden="true">{history.length}</span>
-        </summary>
-        <div className="ns-toast-history__panel">
-          <ol className="ns-toast-history__list">
-            {tr(history.map((h) => (<li key={h.id} className="ns-toast-history__item" data-tone={h.tone}>
-              <span className="ns-toast-history__icon">
-                <Icon name={iconFor[h.tone]} size={16}/>
-              </span>
-              <div className="ns-toast-history__copy">
-                <div className="ns-toast-history__title">{tr(h.title)}</div>
-                {tr(h.body ? <div className="ns-toast-history__body">{tr(h.body)}</div> : null)}
-              </div>
-            </li>)))}
-          </ol>
-        </div>
-      </details>) : null}
     </div>);
+}
+/** The notices that have already left the screen, newest first, for the sidebar's History dialog. */
+export function ToastHistory() {
+    const history = useStore((s) => s.toastHistory);
+    return (<ol className="ns-toast-history__list">
+      {tr(history.map((h) => (<li key={h.id} className="ns-toast-history__item" data-tone={h.tone}>
+          <span className="ns-toast-history__icon">
+            <Icon name={toastIcon[h.tone]} size={16}/>
+          </span>
+          <div className="ns-toast-history__copy">
+            <div className="ns-toast-history__title">{tr(h.title)}</div>
+            {tr(h.body ? <div className="ns-toast-history__body">{tr(h.body)}</div> : null)}
+          </div>
+        </li>)))}
+    </ol>);
 }
 /* ------------------------------------------------------------------ metric */
 /**
