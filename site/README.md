@@ -38,6 +38,17 @@ file; the labels come from `apps/host/src/locales`.
 The English text is the key. If a sentence changes, the old translation no
 longer matches. Run `--extract`, update each language file, then `--check`.
 
+The release status section (`#releases`) is generated from `release.json`. The
+published version, next version and engine version are tokens. The build fills
+the status cards, summary text, pending counts and platform table from
+`platforms.published` and the `platforms.next` list. Each row in
+`platforms.next` has a `system`, a `packages` text and a `status` (`built`,
+`pending` or `excluded`); a pending row also has `packagesToBuild`. Do not edit
+those generated parts in `index.template.html`. The changes list and the rest
+of the known limits prose come from `docs/release-notes-<nextVersion>.md`;
+update the template for those. Run `--extract` and update translations when new
+platform text produces new English sentences.
+
 ## Release guard
 
 `--check` fails when `nextVersion` is marked published but `version` still points
