@@ -103,6 +103,52 @@ class Targets(unittest.TestCase):
             self.assertEqual(B.engine_targets("cmake", build), ["nostroma", "nostroma_kq"] if with_kq else ["nostroma"])
 
 
+class ShapeBuild(unittest.TestCase):
+    """SHAPE=q4_lite: compile the tree's geometry, check `--geometry`, and package with --shape and the Control version."""
+
+    def test_shape_uses_the_tree_geometry_header(self):
+        self.assertEqual(B.shape_setup(ROOT, [], "q4_lite"), ["-DNOSTROMA_GEOMETRY=q4_lite"])
+        got = B.configure_args(Path("S"), Path("Bd"), "cuda13", CUDA13, B.shape_setup(ROOT, [], "q4_lite"))
+        self.assertEqual(got[-1], "-DNOSTROMA_GEOMETRY=q4_lite")
+
+    def test_an_explicit_geometry_argument_wins(self):
+        extra = ["-DNOSTROMA_GEOMETRY_FILE=G:/packs/qwen4/geometry-q4_lite.hpp"]
+        self.assertEqual(B.shape_setup(ROOT, extra, "q4_lite"), [])
+
+    def test_a_bad_or_missing_shape_stops(self):
+        with self.assertRaises(SystemExit):
+            B.shape_setup(ROOT, [], "Q4-lite")
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(SystemExit):
+                B.shape_setup(Path(tmp), [], "q4_lite")
+
+    def test_the_built_binary_must_name_the_shape(self):
+        program = Path("nostroma.exe")
+        ok = mock.Mock(returncode=0, stdout="q4_lite\r\n", stderr="")
+        with mock.patch.object(B.subprocess, "run", return_value=ok) as run:
+            B.check_geometry(program, "q4_lite")
+        self.assertEqual(run.call_args.args[0], [str(program), "--geometry"])
+        wrong = mock.Mock(returncode=0, stdout="flash_next\n", stderr="")
+        with mock.patch.object(B.subprocess, "run", return_value=wrong):
+            with self.assertRaises(SystemExit) as caught:
+                B.check_geometry(program, "q4_lite")
+        self.assertIn("q4_lite", str(caught.exception.code))
+        self.assertIn("flash_next", str(caught.exception.code))
+        failed = mock.Mock(returncode=1, stdout="", stderr="bad")
+        with mock.patch.object(B.subprocess, "run", return_value=failed):
+            with self.assertRaises(SystemExit):
+                B.check_geometry(program, "q4_lite")
+
+    def test_package_command_adds_shape_and_current_control_min_runtime(self):
+        args = dict(version=B.project_version(ROOT), commit="a" * 40, cu="13.0", variant="cuda13", mindriver="580.65", archs=(120,))
+        got = B.package_command(ROOT, Path("stage"), Path("out"), shape="q4_lite", **args)
+        self.assertEqual(got[got.index("--shape") + 1], "q4_lite")
+        self.assertEqual(got[got.index("--min-runtime") + 1], B.project_version(ROOT))
+        plain = B.package_command(ROOT, Path("stage"), Path("out"), **args)
+        self.assertNotIn("--shape", plain)
+        self.assertNotIn("--min-runtime", plain)
+
+
 class Preflight(unittest.TestCase):
     """It stops before a build when packaging/toolchain_windows.py has a failure, and says how to fix it."""
 

@@ -3,6 +3,7 @@
 
     py -3 packaging\\build_cuda_windows.py cuda13     CUDA 13.0: sm_75 / 86 / 89 / 120 machine code + compute_120 PTX
     py -3 packaging\\build_cuda_windows.py cuda12     CUDA 12.9: sm_60 / 61 / 70 / 75 / 80 / 86 / 89 + compute_89 PTX, -DNOSTROMA_EXPERIMENTAL_SM60=ON
+    set SHAPE=q4_lite && py -3 packaging\\build_cuda_windows.py cuda13   the engine of a model shape (nostroma-q4-lite)
 
 Run it on a Windows PC with Visual Studio 2022 Build Tools (C++ workload), CMake + Ninja, Python 3.10+ and the CUDA toolkit of the variant
 (CUDA_PATH_V13_0 / CUDA_PATH_V12_9 as its installer sets them, or CUDA_PATH pointing at it). ggml and the picture reader's sources are the
@@ -17,6 +18,8 @@ Settings (environment, all optional):
                       the configure line names -DNOSTROMA_MMQ=OFF, and this comes after it)
   BUILD / BUILD_VISION_DIR / OUT   the engine build folder, the reader's build folder, the package folder
   ARCHS               the architecture list instead of the variant's (semicolons, e.g. 120; the last one also gets PTX), as in build_cuda_linux.sh
+  SHAPE               a model shape (q4_lite): configure with -DNOSTROMA_GEOMETRY=<SHAPE> unless NOSTROMA_CMAKE_EXTRA names one, verify
+                      `nostroma --geometry` names SHAPE, and package with --shape SHAPE and the current Control version as --min-runtime
   BUILD_JOBS          compile jobs (default 6: the CUDA compiler takes several GB of RAM per job)
   COMMIT              the source commit for the build id (default: git rev-parse HEAD; required in a tree without .git)
   NOSTROMA_GGML_DIR     a llama.cpp checkout to take ggml (and the reader's sources) from instead (an override, kept for two releases)
@@ -68,6 +71,37 @@ def parse_archs(text: str) -> tuple[int, ...]:
     if not archs:
         fail("ARCHS=%r is not a list of numbers like 75;86;89;120" % text)
     return archs
+
+
+SHAPE_NAME = re.compile(r"[a-z][a-z0-9_]*")
+
+
+def shape_setup(src: Path, extra: list[str], shape: str) -> list[str]:
+    """The configure argument for SHAPE, as packaging/shape_build.sh: the tree's geometry header, unless NOSTROMA_CMAKE_EXTRA names one."""
+    if not shape:
+        return []
+    if not SHAPE_NAME.fullmatch(shape):
+        fail("SHAPE=%s is not a geometry name (lower case, digits and _, like q4_lite)" % shape)
+    if any("-DNOSTROMA_GEOMETRY" in arg for arg in extra):
+        return []
+    header = src / "include" / "nostroma" / "core" / "geometries" / (shape + ".hpp")
+    if not header.is_file():
+        fail("no header include/nostroma/core/geometries/%s.hpp; name the model's header with "
+             "NOSTROMA_CMAKE_EXTRA=-DNOSTROMA_GEOMETRY_FILE=<abs path>" % shape)
+    return ["-DNOSTROMA_GEOMETRY=" + shape]
+
+
+def check_geometry(program: Path, shape: str, env: dict | None = None) -> None:
+    """With SHAPE set, the built program must name that shape in `--geometry` (packaging/shape_build.sh shape_check)."""
+    if not shape:
+        return
+    r = subprocess.run([str(program), "--geometry"], capture_output=True, text=True, errors="replace", env=env)
+    lines = (r.stdout or "").strip().splitlines()
+    named = lines[0].strip() if lines else ""
+    if r.returncode != 0 or named != shape:
+        fail("the engine built here says --geometry %r, not %r (the header's kGeometryName must be the shape's name)"
+             % (named or "exit %d" % r.returncode, shape))
+    print("shape_build: the engine is built for %s (nostroma --geometry)" % shape, flush=True)
 
 
 def configure_args(src: Path, build: Path, variant: str, cuda: Path, extra: list[str], ggml_dir: str = "",
@@ -178,6 +212,18 @@ def source_commit(src: Path) -> str:
     return commit
 
 
+def package_command(src: Path, stage: Path, out: Path, *, version: str, commit: str, cu: str, variant: str, mindriver: str,
+                    archs: tuple[int, ...], shape: str = "") -> list[str]:
+    """The package_engine.py command; for SHAPE its --shape and --min-runtime (the current Control version) are set."""
+    cmd = [sys.executable, str(src / "packaging" / "package_engine.py"), "--src", str(stage), "--backend", "cuda", "--version", version,
+           "--out", str(out), *[x for a in archs for x in ("--arch", "sm_%d" % a)], "--arch", "compute_%d" % archs[-1],
+           "--min-driver", "nvidia=" + mindriver, "--variant", variant, "--platform", "windows-x86_64",
+           "--build-id", "%s+cuda%s" % (commit[:12], cu), "--include", "nostroma-vision.exe", "--include", "nostroma_kq.dll"]
+    if shape:
+        cmd += ["--shape", shape, "--min-runtime", version]
+    return cmd
+
+
 def run(cmd: list[str], env: dict) -> None:
     print("+ " + subprocess.list2cmdline(cmd), flush=True)
     if subprocess.run(cmd, env=env).returncode != 0:
@@ -213,7 +259,9 @@ def main(argv: list[str]) -> int:
     out = Path(os.environ.get("OUT") or src / ("out-engine-win-" + variant))
     jobs = os.environ.get("BUILD_JOBS") or "6"
     extra = (os.environ.get("NOSTROMA_CMAKE_EXTRA") or "").split()
+    shape = (os.environ.get("SHAPE") or "").strip()
     version, commit = project_version(src), source_commit(src)
+    shape_config = shape_setup(src, extra, shape)
     preflight(variant, cu)
     cuda = find_cuda(variant)
     env = with_portable_tools(msvc_env())
@@ -221,7 +269,7 @@ def main(argv: list[str]) -> int:
     env["PATH"] = str(cuda / "bin") + os.pathsep + env.get("PATH", "")
     cmake = shutil.which("cmake", path=env["PATH"]) or fail("cmake not found")
 
-    run([cmake, *configure_args(src, build, variant, cuda, extra, os.environ.get("NOSTROMA_GGML_DIR", ""), archs)], env)
+    run([cmake, *configure_args(src, build, variant, cuda, [*extra, *shape_config], os.environ.get("NOSTROMA_GGML_DIR", ""), archs)], env)
     targets = engine_targets(cmake, build, env)
     print("engine targets: " + " ".join(targets), flush=True)
     run([cmake, "--build", str(build), "-j", jobs, "--target", *targets], env)
@@ -233,17 +281,16 @@ def main(argv: list[str]) -> int:
                 shutil.copy2(build / name, stage / name)
             elif name in targets or name == "nostroma.exe":
                 fail("the build made no %s" % name)
+        if shape:
+            check_geometry(stage / "nostroma.exe", shape, env)
         (stage / "BUILD.json").write_text(json.dumps({"version": version, "source": "packaging/build_cuda_windows.py", "commit": commit[:12],
                                                       "archs": list(archs), "ptx": True, "cuda": cu, "vision": "gpu-cuda" + cu.split(".")[0],
                                                       "portable": True}, indent=1), encoding="utf-8")
         venv = dict(env, VISION_BUILD_DIR=str(vision_dir), BUILD_JOBS=jobs, VISION_ARCHS=";".join(str(a) for a in archs))
         run(["cmd", "/d", "/c", str(src / "packaging" / "build_vision_windows.bat"), variant, str(stage)], venv)   # writes vision_archs
         out.mkdir(parents=True, exist_ok=True)
-        py = sys.executable
-        cmd = [py, str(src / "packaging" / "package_engine.py"), "--src", str(stage), "--backend", "cuda", "--version", version, "--out", str(out),
-               *[x for a in archs for x in ("--arch", "sm_%d" % a)], "--arch", "compute_%d" % archs[-1], "--min-driver", "nvidia=" + mindriver,
-               "--variant", variant, "--platform", "windows-x86_64", "--build-id", "%s+cuda%s" % (commit[:12], cu),
-               "--include", "nostroma-vision.exe", "--include", "nostroma_kq.dll"]
+        cmd = package_command(src, stage, out, version=version, commit=commit, cu=cu, variant=variant, mindriver=mindriver,
+                              archs=archs, shape=shape)
         run(cmd, env)
     finally:
         shutil.rmtree(stage, ignore_errors=True)
