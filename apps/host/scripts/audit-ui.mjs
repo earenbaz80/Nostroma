@@ -92,6 +92,7 @@ const INFINITE_OK = new Set([
   'nono-oops-breathe', // Nono: the two crosses breathing after a failed reply
   'nono-zzz', // Nono asleep: one z drifts up and out before the next
   'ns-nav-led', // the sidebar icon under the pointer: an LED, only while it is hovered or focused
+  'ns-exp-flow', // expert routing stream, shown only while the model reads or writes
 ]);
 
 /** Layout properties that must never be transitioned (they thrash layout). */

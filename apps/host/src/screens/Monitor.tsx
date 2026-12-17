@@ -20,6 +20,7 @@ import { useKept } from '../lib/kept-state';
 import type { Hardware, MonitorState, ServeRequest } from '../lib/types';
 import { useNative, nativeRouting, type NativeState } from '../lib/native';
 import { nativeMonitorData, withHostSensors } from '../lib/native-monitor';
+import { ExpertRouting } from '../components/ExpertRouting';
 const number = (value: number | null | undefined, digits = 0) => hasReading(value) ? value.toLocaleString(localeTag(), { maximumFractionDigits: digits, minimumFractionDigits: digits }) : '—';
 const percent = (used: number | null | undefined, total: number | null | undefined) => hasReading(used) && hasReading(total) && total > 0 ? Math.max(0, Math.min(100, used / total * 100)) : null;
 const sourceLabel = (source: string | undefined) => source === 'demo' ? 'Illustrative' : source === 'sensor' || source === 'engine' || source === 'reported' ? 'Measured' : source === 'estimated' ? 'Estimated' : 'Unavailable';
@@ -274,6 +275,8 @@ function LegacyMonitorScreen({ native }: {
           <Btn size="sm" variant="ghost" onClick={() => setDetailsOpen(true)}>{tr("Details")}</Btn>
         </div>
       </section>
+
+      <ExpertRouting requests={data.requests ?? []} phase={data.phase}/>
 
       <section className="mon-panel mon-activity" aria-label={tr("Recent requests")}>
         <span className="mon-spine" aria-hidden="true">{tr("Recent requests")}</span>

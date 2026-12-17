@@ -364,6 +364,10 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Estado del sistema',
         text: 'Uso de la tarjeta gráfica, memoria, temperatura, energía, contexto y caché en un panel. Cada fila tiene una barra y una marca del límite de la tarjeta, para que una lectura cerca del límite se vea antes de ser un problema. Un valor que la tarjeta no puede informar muestra No disponible, no un cero. Detalles abre los paneles de modelo, caché y MCP. Dos gráficas de línea bajo las filas guardan el último minuto de la carga y la temperatura de la tarjeta gráfica.',
       },
+      'Expert routing': {
+        name: 'Enrutado de expertos',
+        text: 'Un diagrama de dónde salieron los expertos enrutados de las últimas solicitudes: memoria de la tarjeta gráfica, el enlace PCIe o el procesador y la memoria del sistema. Las tres barras muestran la última solicitud y se mueven mientras el modelo lee o escribe; las barras pequeñas guardan una columna por solicitud terminada, la más nueva a la derecha. Las cifras vienen del motor cuando informa de dónde se sirvió cada consulta.',
+      },
       'Recent requests': {
         name: 'Solicitudes recientes',
         text: 'Cada solicitud es una fila: hora, estado, tokens de salida y velocidad. Elige una fila para abrirla: tokens de prompt y de salida, tokens reutilizados, la fuente de las cifras y, si falló, el error. Todas y Errores filtran la lista, y Mostrar todas agrega el resto.',
