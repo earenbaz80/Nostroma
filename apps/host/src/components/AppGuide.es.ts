@@ -512,6 +512,10 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Servidor',
         text: 'La dirección compatible con OpenAI y la clave que usan otras apps, el túnel que la expone fuera de este equipo y las solicitudes atendidas. La dirección se copia con un clic; la clave se puede mostrar y reemplazar.',
       },
+      Phone: {
+        name: 'Teléfono',
+        text: 'Empareja este equipo con la app de Android de Nostroma. Inicia el emparejamiento para mostrar un código QR y un código de 6 dígitos; el teléfono podrá usar tu modelo cargado y leer y escribir tus chats aquí. Los teléfonos conectados aparecen en una lista y se pueden revocar desde el mismo panel. Mantén el emparejamiento activo mientras usas el teléfono.',
+      },
       About: {
         name: 'Acerca de',
         text: 'Muestra el logotipo de Nostroma, quién la creó y cuándo, la versión de la app y la comprobación de actualizaciones de la app. La privacidad va aparte y tiene tres bloques cortos: qué queda en este equipo, qué sale solo si eliges un modelo de API o un túnel, y qué guardan los registros y las herramientas. Una línea en el bloque Privacidad indica que las actualizaciones del motor están en Ajustes > Motor.',

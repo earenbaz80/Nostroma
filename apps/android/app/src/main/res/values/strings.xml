@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nostroma</string>
+    <string name="pair_title">Pair your phone</string>
+    <string name="pair_lead">Pair this phone with Nostroma on your computer. The phone can use your loaded model and read and write your chats on that computer.</string>
+    <string name="scan_qr">Scan QR</string>
+    <string name="or_manual">Or enter the address and code by hand</string>
+    <string name="desktop_address">Desktop address</string>
+    <string name="desktop_address_hint">http://192.168.1.20:8793</string>
+    <string name="pairing_code">6-digit code</string>
+    <string name="pairing_code_hint">482913</string>
+    <string name="pair">Pair</string>
+    <string name="pairing">Pairing…</string>
+    <string name="scan_prompt">Scan the QR code in Nostroma on your computer</string>
+    <string name="chats">Chats</string>
+    <string name="refresh">Refresh</string>
+    <string name="unpair">Unpair</string>
+    <string name="new_chat">New chat</string>
+    <string name="no_chats">No chats on the desktop yet.</string>
+    <string name="loading">Loading…</string>
+    <string name="send">Send</string>
+    <string name="sending">Sending…</string>
+    <string name="model">Model</string>
+    <string name="delete_chat">Delete chat</string>
+    <string name="reload">Reload</string>
+    <string name="confirm_unpair">Unpair this phone?</string>
+    <string name="confirm_unpair_body">The saved token will be removed from this phone.</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="confirm_delete">Delete this chat?</string>
+    <string name="confirm_delete_body">The chat will be deleted from the desktop too.</string>
+    <string name="no_model">No model is loaded on the desktop.</string>
+    <string name="network_error">Couldn’t reach the desktop.</string>
+    <string name="menu_more">More</string>
+    <string name="message_hint">Message Nostroma…</string>
+    <string name="model_label">Model</string>
+    <string name="no_models">No model loaded</string>
+</resources>

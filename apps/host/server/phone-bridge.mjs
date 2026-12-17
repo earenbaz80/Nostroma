@@ -1,0 +1,301 @@
+/**
+ * A LAN bridge for the Android app.
+ *
+ * The bridge has its own listener and a short-lived pairing code. A phone
+ * exchanges the code for a token, then uses the token for the desktop's model
+ * API (`/v1/*`) and for the chats (`/mirror/chats`). It never serves the app
+ * UI or the host controls.
+ */
+import http from 'node:http';
+import os from 'node:os';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { error, json, readBody, readRaw, requestUrl, sameSecret, badRequest, uid } from './util.mjs';
+import { qrSvg } from './qr.mjs';
+
+export const CODE_TTL_MS = 5 * 60_000;
+const MAX_ATTEMPTS = 5;
+const ATTEMPT_WINDOW_MS = 60_000;
+
+const hashToken = token => createHash('sha256').update(String(token)).digest('hex');
+
+function lanAddress() {
+  try {
+    for (const list of Object.values(os.networkInterfaces())) {
+      for (const net of list ?? []) {
+        if (net.family === 'IPv4' && !net.internal) return net.address;
+      }
+    }
+  } catch { /* fall through */ }
+  return null;
+}
+
+export function createPhoneBridge({
+  chatStore,
+  openai,
+  hub,
+  dataDir,
+  getApiKey = () => null,
+  getModels = () => ({ models: [], defaultModel: null }),
+  desktopName = `Nostroma on ${os.hostname()}`,
+  version = '0.2.17',
+  host = '0.0.0.0',
+  port = 8793,
+  address = null,
+  changed = () => {},
+  privateFile = () => {},
+  apiKeySet = () => false,
+}) {
+  const devicesFile = join(dataDir, 'phone-devices.json');
+  let devices = [];
+  let listener = null;
+  let active = false;
+  let code = null;
+  let expiresAt = 0;
+  let attempts = new Map();
+  let boundPort = port;
+
+  function load() {
+    try {
+      if (!existsSync(devicesFile)) return;
+      const parsed = JSON.parse(readFileSync(devicesFile, 'utf8'));
+      if (parsed?.v !== 1 || !Array.isArray(parsed.devices)) return;
+      devices = parsed.devices.filter(d => d && typeof d.id === 'string' && typeof d.tokenHash === 'string' && typeof d.name === 'string')
+        .map(d => ({
+          id: d.id,
+          name: d.name.slice(0, 80),
+          tokenHash: d.tokenHash,
+          createdAt: typeof d.createdAt === 'string' ? d.createdAt : new Date().toISOString(),
+          lastSeenAt: typeof d.lastSeenAt === 'string' ? d.lastSeenAt : null,
+        }));
+    } catch { /* a damaged list starts empty */ }
+  }
+  function save() {
+    try {
+      mkdirSync(dataDir, { recursive: true });
+      writeFileSync(devicesFile, JSON.stringify({ v: 1, devices }, null, 2), { mode: 0o600 });
+      try { privateFile(devicesFile); } catch { /* best effort */ }
+    } catch { /* pairing keeps working for this run */ }
+  }
+  load();
+
+  const publicDevices = () => devices.map(({ tokenHash, ...device }) => device);
+  const newCode = () => {
+    code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    expiresAt = Date.now() + CODE_TTL_MS;
+    return code;
+  };
+  const baseUrl = () => {
+    const loopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
+    const hostPart = address ?? (loopback ? host : lanAddress()) ?? '127.0.0.1';
+    return `http://${hostPart}:${boundPort}`;
+  };
+  const pairingPayload = () => code ? `nostroma://pair?url=${encodeURIComponent(baseUrl())}&code=${code}` : null;
+
+  function state() {
+    const live = active && code && Date.now() < expiresAt;
+    const payload = active && code ? pairingPayload() : null;
+    const warn = active && host !== '127.0.0.1' && host !== 'localhost' && host !== '::1' && !lanAddress() && !address ? 'This computer has no local network address. Connect it to the same Wi-Fi as the phone.' : null;
+    return {
+      active,
+      url: active ? baseUrl() : null,
+      port: active ? boundPort : null,
+      code: live ? code : null,
+      expiresAt: active ? expiresAt : null,
+      payload: live ? payload : null,
+      qrSvg: live ? qrSvg(payload) : null,
+      devices: publicDevices(),
+      desktopName,
+      warning: warn,
+    };
+  }
+  const emit = () => { try { changed(state()); } catch { /* listeners must not break the bridge */ } };
+
+  function attemptAllowed(ip) {
+    const now = Date.now();
+    const row = attempts.get(ip);
+    if (!row || row.resetAt <= now) { attempts.set(ip, { count: 1, resetAt: now + ATTEMPT_WINDOW_MS }); return true; }
+    row.count++;
+    return row.count <= MAX_ATTEMPTS;
+  }
+  function attemptFailed(ip) {
+    const now = Date.now();
+    const row = attempts.get(ip);
+    if (!row || row.resetAt <= now) attempts.set(ip, { count: 1, resetAt: now + ATTEMPT_WINDOW_MS });
+  }
+  function attemptSucceeded(ip) { attempts.delete(ip); }
+
+  function authenticate(req) {
+    const header = req.headers?.authorization;
+    const token = typeof header === 'string' && header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+    if (!token) return null;
+    const hash = hashToken(token);
+    const device = devices.find(d => sameSecret(hash, d.tokenHash));
+    if (!device) return null;
+    device.lastSeenAt = new Date().toISOString();
+    return device;
+  }
+
+  function pairInfo(device) {
+    const models = getModels() ?? { models: [], defaultModel: null };
+    return {
+      desktopName,
+      baseUrl: baseUrl(),
+      version,
+      apiKeySet: !!apiKeySet(),
+      models: models.models ?? [],
+      defaultModel: models.defaultModel ?? null,
+      device: { id: device.id, name: device.name },
+    };
+  }
+
+  async function claim(req, res, url) {
+    const ip = String(req.socket?.remoteAddress ?? 'unknown');
+    if (!attemptAllowed(ip)) return error(res, 429, 'Too many attempts. Wait a minute and try again.');
+    let body;
+    try { body = await readBody(req, 16 * 1024); }
+    catch { attemptFailed(ip); return error(res, 400, 'The pairing request must be JSON.'); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) { attemptFailed(ip); return error(res, 400, 'The pairing request must be JSON.'); }
+    const given = typeof body.code === 'string' ? body.code.trim() : '';
+    if (!/^\d{6}$/.test(given)) { attemptFailed(ip); return error(res, 400, 'Enter the 6-digit code.'); }
+    if (!active || !code || Date.now() >= expiresAt) { attemptFailed(ip); return error(res, 401, 'That code is wrong or expired. Ask the desktop for a new code.'); }
+    if (!sameSecret(given, code)) { attemptFailed(ip); return error(res, 401, 'That code is wrong or expired. Ask the desktop for a new code.'); }
+    const token = randomBytes(32).toString('hex');
+    const requestedId = typeof body.deviceId === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(body.deviceId) ? body.deviceId : null;
+    const device = {
+      id: requestedId ?? uid('dev'),
+      name: (typeof body.deviceName === 'string' && body.deviceName.trim() ? body.deviceName.trim() : 'Android device').slice(0, 80),
+      tokenHash: hashToken(token),
+      createdAt: new Date().toISOString(),
+      lastSeenAt: new Date().toISOString(),
+    };
+    devices = devices.filter(d => d.id !== device.id);
+    devices.push(device);
+    code = null;
+    expiresAt = 0;
+    attemptSucceeded(ip);
+    save();
+    emit();
+    return json(res, 200, { token, ...pairInfo(device) });
+  }
+
+  async function handle(req, res) {
+    const url = requestUrl(req);
+    if (!url) return badRequest(res);
+    const path = url.pathname;
+    const method = req.method ?? 'GET';
+    res.setHeader('cache-control', 'no-store');
+    if (req.headers.origin) return error(res, 403, 'This bridge is for the Android app.');
+    if (method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+    try {
+      if (path === '/pair/claim' && method === 'POST') return await claim(req, res, url);
+      if (path === '/pair/claim') return error(res, 405, 'Method not allowed.');
+
+      const device = authenticate(req);
+      if (!device) return error(res, 401, 'Pair with the desktop first.');
+      if (path === '/pair/me' && method === 'GET') return json(res, 200, pairInfo(device));
+
+      if (/^\/v1\/(models|chat\/completions|messages)$/.test(path)) {
+        if (!((path === '/v1/models' || path === '/v1/chat/completions' || path === '/v1/messages') && ['GET', 'POST'].includes(method))) return error(res, 405, 'Method not allowed.');
+        const key = getApiKey();
+        const previous = req.headers.authorization;
+        if (key) req.headers.authorization = `Bearer ${key}`;
+        try { await openai(req, res, path, method); }
+        finally { if (key) { if (previous === undefined) delete req.headers.authorization; else req.headers.authorization = previous; } }
+        return undefined;
+      }
+
+      if (path === '/mirror/chats' && method === 'GET') return json(res, 200, chatStore.list());
+      if (path === '/mirror/chats') return error(res, 405, 'Method not allowed.');
+      const match = /^\/mirror\/chats\/([^/]+)$/.exec(path);
+      if (match) {
+        let id;
+        try { id = decodeURIComponent(match[1]); } catch { return error(res, 400, 'That is not a chat id.', { code: 'bad-id' }); }
+        if (method === 'GET') {
+          const text = await chatStore.read(id);
+          if (text === null) return error(res, 404, 'No such chat.', { code: 'not-found' });
+          res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-length': Buffer.byteLength(text), 'cache-control': 'no-store' });
+          res.end(text);
+          return undefined;
+        }
+        if (method === 'PUT') {
+          const text = (await readRaw(req, 256 * 1024 * 1024)).toString('utf8');
+          let session;
+          try { session = JSON.parse(text); } catch { return error(res, 400, 'The chat must be JSON.', { code: 'bad-json' }); }
+          if (!session || typeof session !== 'object' || Array.isArray(session) || session.id !== id) return error(res, 400, 'The chat does not match its id.', { code: 'bad-chat' });
+          const baseHeader = req.headers['x-nostroma-base-rev'];
+          const base = typeof baseHeader === 'string' && /^\d+$/.test(baseHeader) ? Number(baseHeader) : null;
+          const current = chatStore.rev(id);
+          if (current > 0 && base !== current) {
+            return error(res, 409, 'This chat changed on the desktop. Reopen it to get the latest copy.', { code: 'conflict', rev: current });
+          }
+          if (current === 0 && base !== null && base !== 0) {
+            return error(res, 409, 'This chat changed on the desktop. Reopen it to get the latest copy.', { code: 'conflict', rev: current });
+          }
+          let saved;
+          try { saved = await chatStore.save(id, text, { baseRev: current, strict: true }); }
+          catch (err) {
+            if (err?.status === 409) return error(res, 409, err.message, { code: 'conflict', rev: chatStore.rev(id) });
+            throw err;
+          }
+          hub?.send?.('chats', { id, rev: saved.rev, from: 'phone' });
+          return json(res, 200, saved);
+        }
+        if (method === 'DELETE') {
+          const removed = await chatStore.remove(id);
+          hub?.send?.('chats', { id, deleted: true, from: 'phone' });
+          return json(res, 200, removed);
+        }
+        return error(res, 405, 'Method not allowed.');
+      }
+      return error(res, 404, 'No route for this bridge.');
+    } catch (err) {
+      if (res.headersSent) { try { res.end(); } catch { /* closed */ } return undefined; }
+      return error(res, err?.status ?? 500, err?.message ?? 'The bridge could not answer.', err?.code ? { code: err.code } : {});
+    }
+  }
+
+  async function start() {
+    if (active) return state();
+    if (listener) throw new Error('Pairing is already starting.');
+    const server = http.createServer((req, res) => { void handle(req, res); });
+    listener = server;
+    try {
+      await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
+    } catch (err) {
+      listener = null;
+      throw err;
+    }
+    active = true;
+    boundPort = listener.address().port;
+    newCode();
+    emit();
+    return state();
+  }
+  async function stop() {
+    if (!listener) { active = false; code = null; expiresAt = 0; return state(); }
+    const current = listener;
+    listener = null;
+    active = false;
+    code = null;
+    expiresAt = 0;
+    current.closeAllConnections?.();
+    await new Promise(resolve => current.close(resolve));
+    emit();
+    return state();
+  }
+  function refreshCode() {
+    if (!active) throw new Error('Start pairing first.');
+    newCode();
+    emit();
+    return state();
+  }
+  function revoke(deviceId) {
+    const before = devices.length;
+    devices = devices.filter(d => d.id !== deviceId);
+    if (devices.length !== before) { save(); emit(); }
+    return state();
+  }
+  return { state, start, stop, refreshCode, revoke, devicesFile };
+}

@@ -136,9 +136,11 @@ export function createChatStore({ dir, io = realIo, privateDir = () => {}, now =
     },
     /**
      * Save one chat. `sessionText` is the chat's JSON as the page wrote it. Resolves { id, rev, bytes, conflict }.
-     * Rejects with a ChatStoreError (status 400 for a chat that is not a chat, 507 disk full, 403 refused, 500 other): nothing was changed.
+     * With `strict`, a save whose base revision is not the stored one rejects with a 409 conflict before writing:
+     * the Android bridge uses it so a phone cannot overwrite a desktop change that landed after its first check.
+     * Rejects with a ChatStoreError (status 400 for a chat that is not a chat, 409 conflict, 507 disk full, 403 refused, 500 other): nothing was changed.
      */
-    save(id, sessionText, { baseRev = null } = {}) {
+    save(id, sessionText, { baseRev = null, strict = false } = {}) {
       if (!validChatId(id)) return Promise.reject(new ChatStoreError('That is not a chat id.', 400, 'bad-id'));
       let session;
       try { session = JSON.parse(sessionText); } catch { return Promise.reject(new ChatStoreError('The chat must be JSON.', 400, 'bad-json')); }
@@ -146,6 +148,7 @@ export function createChatStore({ dir, io = realIo, privateDir = () => {}, now =
       const body = sessionText.trim();
       return queue(async () => {
         const current = index.get(id);
+        if (strict && (current?.rev ?? 0) !== Number(baseRev)) throw new ChatStoreError('This chat changed on the desktop. Reopen it to get the latest copy.', 409, 'conflict');
         const rev = (current?.rev ?? 0) + 1;
         let conflict = false;
         if (current && baseRev !== null && Number(baseRev) !== current.rev) { conflict = true; await keepDisplaced(id, current.rev); }
