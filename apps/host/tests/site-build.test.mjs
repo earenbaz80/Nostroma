@@ -165,7 +165,7 @@ test('download bar, download cards and pending counts follow release.json', asyn
     assert.ok(!html.includes('112 MB'));
     assert.ok(
       html.includes(
-        '<meta name="description" content="Run Qwen3.8-Flash-Next and Qwen3.6-35B-A3B locally: 22 documented packs, your own GGUF files for those models, and API models when you want them. Chat, code, read pictures, run tasks and use tools. Windows 0.2.16 is public.">',
+        '<meta name="description" content="Run Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B locally: 23 documented packs, your own GGUF files for those models, and API models when you want them. Chat, code, read pictures, run tasks and use tools. Windows 0.2.16 is public.">',
       ),
     );
     assert.ok(html.includes('Local inference <span class="slash">/</span> Public 0.2.16'));

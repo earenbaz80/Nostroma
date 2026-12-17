@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Nostroma — 22 local model packs, on your own computer</title>
+  <title>Nostroma — 23 local model packs, on your own computer</title>
   <!-- release:meta-description -->
-  <meta property="og:title" content="Nostroma — 22 local packs, on the machine you own">
-  <meta property="og:description" content="Two Qwen families, 22 documented packs, API models when you need them. No account and no per-token bill for local inference.">
+  <meta property="og:title" content="Nostroma — 23 local packs, on the machine you own">
+  <meta property="og:description" content="Three Qwen families, 23 documented packs, API models when you need them. No account and no per-token bill for local inference.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Nostroma">
   <meta property="og:locale" content="en_US">
@@ -112,12 +112,12 @@
           </p>
 
           <h1 id="hero-title" data-reveal>
-            22 local packs.<br>
+            23 local packs.<br>
             <span class="highlight">One machine.</span>
           </h1>
 
           <p class="hero-lead" data-reveal>
-            Nostroma runs Qwen3.8-Flash-Next and Qwen3.6-35B-A3B on hardware you own.
+            Nostroma runs Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B on hardware you own.
             The engine can use the graphics card, system memory and SSD together, so a large model
             does not need all of its weights in VRAM. Chat, code, read pictures, run tasks and use tools.
             Connect API models when you want more.
@@ -190,7 +190,7 @@
       <div class="tape__track">
         <span>Qwen3.8-Flash-Next</span><i></i>
         <span>Qwen3.6-35B-A3B</span><i></i>
-        <span>22 documented packs</span><i></i>
+        <span>23 documented packs</span><i></i>
         <span>Your own GGUF files</span><i></i>
         <span>API models welcome</span><i></i>
         <span>No account</span><i></i>
@@ -234,7 +234,7 @@
             <li data-reveal>
               <span class="why-num">03</span>
               <div>
-                <h3>Two local families. More when you ask.</h3>
+                <h3>Three local families. More when you ask.</h3>
                 <p>The app and Terminal install supported Qwen models. The same app can also use models from an OpenAI- or Anthropic-compatible API, including a server on another computer.</p>
               </div>
             </li>
@@ -295,7 +295,7 @@
         <div class="models-head" data-reveal>
           <h2 id="models-title">Every local pack.<br><span class="ink-mark">Listed.</span></h2>
           <p class="lede">
-            Two Qwen families, 22 documented packs, and your own files for those families.
+            Three Qwen families, 23 documented packs, and your own files for those families.
             Each pack below lists the memory the guides give it. API models are separate: they run at the
             provider and bill that account.
           </p>
@@ -561,8 +561,8 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         </div>
 
         <p class="catalog-note" data-reveal>
-          Qwen4 in progress: Qwen4-35B-A3B is experimental. Nostroma already runs it, but support is still unfinished and it is not one of the two public families yet.
-          <a href="{{repositoryUrl}}/blob/main/docs/MODELS.md#qwen4-35b-a3b-experimental" target="_blank" rel="noreferrer">Model guide <span aria-hidden="true">↗</span></a>
+          Qwen4-35B-A3B is the third family. Measured on Windows with an NVIDIA RTX 5060 Ti 16 GB and 64 GB of RAM, up to 128K context. Text only, no draft layer; other hardware is untested.
+          <a href="{{repositoryUrl}}/blob/main/docs/QWEN4.md" target="_blank" rel="noreferrer">Model guide <span aria-hidden="true">↗</span></a>
         </p>
 
         <p class="catalog-note" data-reveal>
@@ -956,7 +956,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         </div>
 
         <div class="hardware-note">
-          <p><strong>Which model runs where.</strong> Qwen3.8-Flash-Next runs on NVIDIA (Windows and Linux), AMD (Windows and Linux), Intel Arc (Linux) and DGX Spark. A source build also runs it and Gyro on Apple Silicon. The app installer does not support Apple silicon. Qwen3.6-35B-A3B runs on NVIDIA and AMD; it does not run on Intel Arc or Apple silicon. The DGX Spark package for Qwen3.6 is present but not tested.</p>
+          <p><strong>Which model runs where.</strong> Qwen3.8-Flash-Next runs on NVIDIA (Windows and Linux), AMD (Windows and Linux), Intel Arc (Linux) and DGX Spark. A source build also runs it and Gyro on Apple Silicon. The app installer does not support Apple silicon. Qwen3.6-35B-A3B runs on NVIDIA and AMD; it does not run on Intel Arc or Apple silicon. The DGX Spark package for Qwen3.6 is present but not tested. Qwen4-35B-A3B is measured on Windows with NVIDIA (RTX 5060 Ti 16 GB, 64 GB RAM); other hardware is untested.</p>
           <p>A supported GPU does not qualify every model, pack or feature. Check the guide for your card. <a href="{{repositoryUrl}}/blob/main/docs/MAC.md" target="_blank" rel="noreferrer">Mac source notes <span aria-hidden="true">↗</span></a></p>
         </div>
       </div>
@@ -1244,7 +1244,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <div class="faq-list">
               <details open>
               <summary><span>Which models can it run?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>Locally: Qwen3.8-Flash-Next and Qwen3.6-35B-A3B, with 22 documented packs. You can also point it at GGUF files you already have for those families. Separately, you can add API models that speak OpenAI Chat Completions, OpenAI Responses or Anthropic Messages.</p>
+              <p>Locally: Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B, with 23 documented packs. You can also point it at GGUF files you already have for those families. Separately, you can add API models that speak OpenAI Chat Completions, OpenAI Responses or Anthropic Messages.</p>
             </details>
             <details>
               <summary><span>Do I need 37.6 GB of VRAM?</span><span class="faq-plus" aria-hidden="true"></span></summary>
