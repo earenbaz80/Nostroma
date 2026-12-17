@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>Nostroma — 22 lokale Modellpakete, auf deinem eigenen Computer</title>
-  <meta name="description" content="Führe Qwen3.8-Flash-Next und Qwen3.6-35B-A3B lokal aus: 22 dokumentierte Pakete, deine eigenen GGUF-Dateien für diese Modelle und API-Modelle, wenn du sie willst. Chatte, programmiere, lies Bilder und nutze Werkzeuge. Windows-Vorabversion 0.2.16.">
+  <meta name="description" content="Führe Qwen3.8-Flash-Next und Qwen3.6-35B-A3B lokal aus: 22 dokumentierte Pakete, deine eigenen GGUF-Dateien für diese Modelle und API-Modelle, wenn du sie willst. Chatte, programmiere, lies Bilder, führe Aufgaben aus und nutze Werkzeuge. Windows-Vorabversion 0.2.16.">
   <meta property="og:title" content="Nostroma — 22 lokale Pakete, auf deiner eigenen Maschine">
   <meta property="og:description" content="Zwei Qwen-Familien, 22 dokumentierte Pakete, API-Modelle, wenn du sie brauchst. Kein Konto und keine Gebühr pro Token für lokale Inferenz.">
   <meta property="og:type" content="website">
@@ -111,7 +111,7 @@
           </h1>
 
           <p class="hero-lead" data-reveal="">
-            Nostroma führt Qwen3.8-Flash-Next und Qwen3.6-35B-A3B auf Hardware aus, die dir gehört. Die Engine kann Grafikkarte, Systemspeicher und SSD zusammen nutzen, damit ein großes Modell nicht alle Gewichte im VRAM braucht. Chatte, programmiere, lies Bilder und führe Werkzeuge aus. Verbinde API-Modelle, wenn du mehr willst.
+            Nostroma führt Qwen3.8-Flash-Next und Qwen3.6-35B-A3B auf Hardware aus, die dir gehört. Die Engine kann Grafikkarte, Systemspeicher und SSD zusammen nutzen, damit ein großes Modell nicht alle Gewichte im VRAM braucht. Chatte, programmiere, lies Bilder, führe Aufgaben aus und nutze Werkzeuge. Verbinde API-Modelle, wenn du mehr willst.
           </p>
 
           <div class="hero-actions" data-reveal="">
@@ -143,7 +143,7 @@
             <picture>
               <source type="image/avif" srcset="../assets/images/app-chat-600.avif 600w, ../assets/images/app-chat-750.avif 750w, ../assets/images/app-chat-1200.avif 1200w" sizes="(max-width: 760px) 90vw, 590px">
               <source type="image/webp" srcset="../assets/images/app-chat-600.webp 600w, ../assets/images/app-chat-750.webp 750w, ../assets/images/app-chat-1200.webp 1200w" sizes="(max-width: 760px) 90vw, 590px">
-              <img src="../assets/images/app-chat.png" width="1200" height="750" alt="Chatte mit deiner Arbeit" decoding="async">
+              <img src="../assets/images/app-chat.png" width="1200" height="750" alt="Nostroma-App mit Chat, Aufgaben, Arbeitsbereichen und dem Workbench" decoding="async" fetchpriority="high">
             </picture>
             <span class="screen-corner screen-corner--tl" aria-hidden="true"></span>
             <span class="screen-corner screen-corner--br" aria-hidden="true"></span>
@@ -488,22 +488,52 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         <div class="features-head" data-reveal="">
           <h2 id="features-title">Mehr als<br><span class="ink-mark">eine Chat-Box.</span></h2>
           <p class="lede">
-            Die App hält die Unterhaltung neben den Dateien, den Werkzeugen und der Maschine. Das sind die Teile im veröffentlichten Build 0.2.16, mit den wichtigen Grenzen.
+            Die App hält die Unterhaltung neben den Dateien, den Werkzeugen und der Maschine. Das sind die Teile im aktuellen Quellcode 0.2.17, mit den wichtigen Grenzen.
           </p>
         </div>
 
         <div class="app-gallery" data-reveal="">
           <figure class="app-gallery__item">
-            <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-settings.webp">
+              <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
             <figcaption>Mach es zu deinem</figcaption>
           </figure>
           <figure class="app-gallery__item">
-            <img src="../assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-skills.webp">
+              <img src="../assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
             <figcaption>Skills, die auslösen</figcaption>
           </figure>
           <figure class="app-gallery__item">
-            <img src="../assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-tools.webp">
+              <img src="../assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
             <figcaption>Ein Agent mit Bremsen</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-monitor.webp">
+              <img src="../assets/images/app-monitor.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
+            <figcaption>Monitor und Experten-Routing</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-models.webp">
+              <img src="../assets/images/app-models.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
+            <figcaption>Modelle, verwaltet</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-guide.webp">
+              <img src="../assets/images/app-guide.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
+            <figcaption>App-Handbuch</figcaption>
           </figure>
         </div>
 
@@ -523,7 +553,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">02</span>
             <h3>Projekte und Aufgaben</h3>
-            <p>Ein Arbeitsbereich ist ein Ordner. Seine Chats, die Modellwahl und die Dateien bleiben zusammen. Eine Aufgabe ist ein Prompt, ein Ordner und ein Zeitplan: einmal, stündlich, täglich oder an ausgewählten Tagen.</p>
+            <p>Aufgaben und Arbeitsbereiche stehen in der Seitenleiste. Ein Arbeitsbereich ist ein Ordner: Seine Chats, die Modellwahl und die Dateien bleiben zusammen. Eine Aufgabe ist ein Prompt, ein Ordner und ein Zeitplan: einmal, stündlich, täglich oder an ausgewählten Tagen.</p>
             <ul class="fact-list">
               <li>Aufgabenboard und -liste, jetzt ausführen</li>
               <li>Chats als Markdown teilen</li>
@@ -533,7 +563,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">03</span>
             <h3>Ein Agent mit Bremsen</h3>
-            <p>Build führt die nötigen Werkzeuge aus. Plan schreibt zuerst einen Plan und wartet auf die Freigabe. Bypass permissions führt verbundene Werkzeuge aus, ohne bei jedem Schritt zu fragen. Im manuellen Modus wartet jeder ändernde Aufruf auf Genehmigen oder Ablehnen.</p>
+            <p>Build führt die nötigen Werkzeuge aus. Plan schreibt zuerst einen Plan und wartet auf die Freigabe. Mission setzt ein Ziel und arbeitet weiter, bis es erreicht ist. Bypass permissions führt verbundene Werkzeuge aus, ohne bei jedem Schritt zu fragen. Im manuellen Modus wartet jeder ändernde Aufruf auf Genehmigen oder Ablehnen.</p>
             <ul class="fact-list">
               <li>Werkzeugkarten zeigen, was lief und was zurückkam</li>
               <li>Lokale Programme und HTTP-Toolserver</li>
@@ -575,7 +605,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">07</span>
             <h3>Die Workbench</h3>
-            <p>Das rechte Dock enthält eine Live-Vorschau, ein Terminal im Projektordner, einen Browser im Fenster und den Dateibaum. Die Anzeige zählt Seitenfehler, damit eine kaputte Vorschau sichtbar ist, ohne ständig hinzusehen.</p>
+            <p>Das rechte Dock enthält eine Live-Vorschau, ein Terminal im Projektordner, einen Browser im Fenster und den Dateibaum. Ein dauerhafter Streifen listet Seitenfehler, damit eine kaputte Vorschau sichtbar ist, ohne ständig hinzusehen.</p>
             <ul class="fact-list">
               <li>Die Vorschau folgt der bearbeiteten Datei</li>
               <li>Einen Ordner oder ein Projekt von GitHub hinzufügen</li>
@@ -586,22 +616,24 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">08</span>
             <h3>Sieh, was es kostet</h3>
-            <p>Der Monitor zeigt Generierungs- und Eingabegeschwindigkeit, VRAM, Temperatur, Leistung, Kontext, Cache und die letzten Anfragen. Wenn du einen Strompreis setzt, zeigt er auch, was die Karte seit dem Start der App gekostet hat.</p>
+            <p>Der Monitor zeigt Generierungs- und Eingabegeschwindigkeit, VRAM, Temperatur, Leistung, Kontext, Cache und die letzten Anfragen. Experten-Routing zeigt, woher die letzten Anfragen kamen: Grafikspeicher, PCIe oder CPU und RAM. Wenn du einen Strompreis setzt, zeigt er auch, was die Karte seit dem Start der App gekostet hat.</p>
             <ul class="fact-list">
               <li>Systemwerte: CPU, GPU und RAM</li>
               <li>Allgemeine Prüfung: ein schreibgeschützter Systemcheck</li>
               <li>Kontextgröße, GPU-Schichten und gespeicherte Engine-Einstellungen</li>
+              <li>Experten-Routing: Anteile von Grafikspeicher, PCIe und CPU</li>
             </ul>
           </article>
 
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">09</span>
             <h3>Mach es zu deinem</h3>
-            <p>Sieben Themes (darunter E-Ink und Norton Commander), getrennte Lese- und Oberflächengrößen, Fokusmodus, Schriften und Hintergrundbilder, ein Abschlussgeräusch und änderbare Tastenkürzel.</p>
+            <p>Sieben Themes (darunter E-Ink und Norton Commander), getrennte Lese- und Oberflächengrößen, Fokusmodus, Schriften und Hintergrundbilder, ein Abschlussgeräusch und änderbare Tastenkürzel. Nono hat eigene Einstellungen für Ruhe, Ecke, Ausdrücke und Momente.</p>
             <ul class="fact-list">
               <li>Fokusmodus blendet den Rahmen aus</li>
               <li>In den Infobereich minimieren</li>
-              <li>Ein kleiner Begleiter, Nono, kann ausgeblendet oder leise gestellt werden</li>
+              <li>Nono-Einstellungen: Ruhe, Ecke, Ausdrücke und Momente</li>
+              <li>App-Handbuch in neun Sprachen</li>
             </ul>
           </article>
 
@@ -619,11 +651,12 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">11</span>
             <h3>Modelle, verwaltet</h3>
-            <p>Die Seite Modelle markiert das Paket, das am besten zu dieser Maschine passt, lädt mit Pause und Fortsetzen herunter, prüft jede Datei nach dem Abschluss und lädt oder entlädt, ohne etwas zu löschen. Lokale und API-Modelle erscheinen im selben Auswahlfeld.</p>
+            <p>Die Seite Modelle markiert das Paket, das am besten zu dieser Maschine passt, lädt mit Pause und Fortsetzen herunter, prüft jede Datei nach dem Abschluss und lädt oder entlädt, ohne etwas zu löschen. Entlade das Modell über die Auswahl im Eingabefeld oder den Modell-Chip in der Seitenleiste. Lokale und API-Modelle erscheinen im selben Auswahlfeld.</p>
             <ul class="fact-list">
               <li>Eine Zeile pro installiertem Modell, mit seiner Größe</li>
               <li>Ein zu großes Modell wird angezeigt, nicht versteckt; die Warnung nennt die Kosten</li>
               <li>Der Modellordner kann auf ein anderes Laufwerk verschoben werden</li>
+              <li>Über das Eingabefeld oder den Chip in der Seitenleiste entladen</li>
             </ul>
           </article>
 
@@ -639,7 +672,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </article>
         </div>
 
-        <p class="features-next" data-reveal=""><strong>Im Quellcode von 0.2.17:</strong> GitHub-Issues und Pull Requests, aus einem Chat gelernte Skills, Community-Skills, Wiederherstellungspunkte und Profile mit optionaler Sperre. 0.2.17 ist noch nicht veröffentlicht.</p>
+        <p class="features-next" data-reveal=""><strong>Auch im Quellcode von 0.2.17:</strong> GitHub-Issues und Pull Requests, aus einem Chat gelernte Skills, Community-Skills, Wiederherstellungspunkte und Profile mit optionaler Sperre. 0.2.17 ist noch nicht veröffentlicht.</p>
 
         <p class="features-note" data-reveal="">
           Lokale Inferenz heißt nicht, dass jede Funktion offline ist. Downloads, Updates, API-Modelle, Tunnel und Netzwerkwerkzeuge sind getrennte Entscheidungen.
