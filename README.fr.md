@@ -26,7 +26,7 @@
 
 ## Présentation
 
-Nostroma fait tourner un grand modèle Qwen sur votre propre ordinateur. Deux familles de modèles, un moteur écrit pour elles, et trois façons de les utiliser : l'app, le Terminal et une API. Licence MIT, sans compte, sans facturation au token. Il répond sur `127.0.0.1` tant que vous ne demandez pas plus.
+Nostroma fait tourner un grand modèle Qwen sur votre propre ordinateur. Trois familles de modèles, un moteur écrit pour elles, et trois façons de les utiliser : l'app, le Terminal et une API. Licence MIT, sans compte, sans facturation au token. Il répond sur `127.0.0.1` tant que vous ne demandez pas plus.
 
 | Partie | Ce que vous obtenez |
 | --- | --- |
@@ -79,7 +79,7 @@ La vitesse du moteur lui-même sur une RTX 5070 ; les autres cartes et processeu
 
 <img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.6-35B-A3B** existe en UD-Q4_K_XL, UD-Q6_K_XL et Q8_0 chez Unsloth, les packs documentés pour ce modèle. [Guide du modèle](docs/QWEN36.md).
 
-**Qwen4-35B-A3B** est expérimental et toujours en cours. Nostroma peut déjà l’exécuter, mais la prise en charge de Qwen4 n’est pas terminée et il ne fait pas encore partie des deux familles publiques. [Guide du modèle](docs/MODELS.md#qwen4-35b-a3b-experimental).
+**Qwen4-35B-A3B** est la troisième famille. Première mesure sous Windows avec une NVIDIA RTX 5060 Ti 16 GB et 64 GB de RAM : texte uniquement, sans couche de brouillon et jusqu’à 128K de contexte. [Guide du modèle](docs/QWEN4.md).
 
 <a id="install"></a>
 

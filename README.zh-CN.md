@@ -26,7 +26,7 @@
 
 ## 简介
 
-Nostroma 在你自己的电脑上运行一个大 Qwen 模型。两个模型家族、一个为它们打造的引擎，三种用法：应用、终端和 API。MIT 许可，无需账号，没有按 token 计费。除非你要求更多，它只在 `127.0.0.1` 上应答。
+Nostroma 在你自己的电脑上运行一个大 Qwen 模型。三个模型家族、一个为它们打造的引擎，三种用法：应用、终端和 API。MIT 许可，无需账号，没有按 token 计费。除非你要求更多，它只在 `127.0.0.1` 上应答。
 
 | 组成 | 你能得到什么 |
 | --- | --- |
@@ -79,7 +79,7 @@ Nostroma 在你自己的电脑上运行一个大 Qwen 模型。两个模型家�
 
 <img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.6-35B-A3B** 提供 Unsloth 的 UD-Q4_K_XL、UD-Q6_K_XL 和 Q8_0，这是该模型有文档的包。[模型指南](docs/QWEN36.md)。
 
-**Qwen4-35B-A3B** 是实验性的，仍在开发中。Nostroma 已经可以运行它，但对 Qwen4 的支持尚未完成，它还不属于两个公开系列。[模型指南](docs/MODELS.md#qwen4-35b-a3b-experimental)。
+**Qwen4-35B-A3B** 是第三个系列。首次在 Windows 上使用 NVIDIA RTX 5060 Ti 16 GB 和 64 GB 内存测得：仅文本，无草稿层，上下文最高 128K。[模型指南](docs/QWEN4.md)。
 
 <a id="install"></a>
 
