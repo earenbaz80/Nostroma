@@ -81,7 +81,12 @@
   const toTopButton = $("[data-to-top]");
   const sectionLinks = $$('.desktop-nav a[href^="#"], .mobile-menu nav a[href^="#"]');
   const sectionIds = [...new Set(sectionLinks.map((link) => link.getAttribute("href").slice(1)))];
-  const sectionElements = sectionIds.map((id) => document.getElementById(id)).filter(Boolean);
+  const sectionElements = sectionIds
+    .map((id) => document.getElementById(id))
+    .filter(Boolean)
+    .sort((first, second) =>
+      first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+    );
 
   function updateScrollUI() {
     const scrollY = window.scrollY || document.documentElement.scrollTop;
@@ -382,6 +387,144 @@
     });
   });
 
+  /* Fit advisor: RAM and GPU to a recommended pack and memory status */
+  const advisor = $("[data-advisor]");
+  if (advisor) {
+    const ramSelect = $("[data-advisor-ram]", advisor);
+    const gpuSelect = $("[data-advisor-gpu]", advisor);
+    const resultPack = $("[data-advisor-pack]", advisor);
+    const resultModel = $("[data-advisor-model]", advisor);
+    const resultMemory = $("[data-advisor-memory]", advisor);
+    const resultSpeed = $("[data-advisor-speed]", advisor);
+    const resultDownload = $("[data-advisor-download]", advisor);
+    const resultNote = $("[data-advisor-note]", advisor);
+    const resultLink = $("[data-advisor-link]", advisor);
+    const advisorTexts = new Map(
+      $$("[data-advisor-text]", advisor).map((node) => [node.dataset.advisorText, node.textContent.trim()]),
+    );
+    const advisorText = (key) => advisorTexts.get(key) || "";
+    const qwen38 = "Qwen3.8-Flash-Next";
+    const qwen36 = "Qwen3.6-35B-A3B";
+
+    function advise(ram, gpu) {
+      const notApplicable = advisorText("not-applicable");
+      const packResult = (family, provider, pack, memory, speed, download, note = "") => ({
+        pack,
+        model: `${family === "qwen38" ? qwen38 : qwen36} · ${provider}`,
+        family,
+        packName: pack,
+        memory: advisorText(memory),
+        speed: advisorText(speed),
+        download: advisorText(download),
+        note,
+      });
+      const qwen38Pack = (provider, pack, memory, speed, download, note = "") =>
+        packResult("qwen38", provider, pack, memory, speed, download, note);
+      const qwen36Pack = (pack, memory, speed, download, note = "") =>
+        packResult("qwen36", "Unsloth", pack, memory, speed, download, note);
+      const noPack = (memory, note) => ({
+        pack: advisorText("pack-none"),
+        model: "",
+        memory,
+        speed: notApplicable,
+        download: notApplicable,
+        note,
+      });
+
+      if (gpu === "none") return noPack(notApplicable, advisorText("note-none"));
+      if (gpu === "apple") {
+        if (ram < 32) return noPack(advisorText("memory-not-enough"), `${advisorText("note-low-memory")} ${advisorText("note-apple")}`);
+        if (ram >= 64) {
+          return qwen38Pack("ISTA-DASLab", "Q2_0", "memory-fits", "speed-normal", "download-default", advisorText("note-apple-build"));
+        }
+        const streaming = ram < 48;
+        return qwen38Pack(
+          "Gyro",
+          "Gyro-S",
+          streaming ? "memory-stream" : "memory-fits",
+          streaming ? "speed-stream" : "speed-slower",
+          "download-gyro",
+          advisorText("note-apple"),
+        );
+      }
+
+      const [vendor, rawVram] = gpu.split(":");
+      const vram = Number(rawVram) || 0;
+      if (ram < 32) return noPack(advisorText("memory-not-enough"), advisorText("note-low-memory"));
+
+      const vendorNote = vendor === "amd" ? advisorText("note-amd") : vendor === "intel" ? advisorText("note-intel") : "";
+      const withNote = (...parts) => parts.filter(Boolean).join(" ");
+
+      if (ram >= 64) {
+        return qwen38Pack("ISTA-DASLab", "IQ3_S", "memory-fits", "speed-normal", "download-not-stated", vendorNote);
+      }
+
+      if (ram >= 48) {
+        return qwen38Pack("ISTA-DASLab", "Q2_0", "memory-fits", "speed-normal", "download-default", vendorNote);
+      }
+
+      if (vendor === "intel") {
+        const lowVram = vram < 24;
+        return qwen38Pack(
+          "ISTA-DASLab",
+          lowVram ? "IQ1_M" : "Q2_0",
+          "memory-lowram",
+          "speed-lowram",
+          lowVram ? "download-not-stated" : "download-default",
+          withNote(advisorText("note-lowram"), advisorText("note-intel")),
+        );
+      }
+
+      if (vram >= 24) {
+        return qwen38Pack(
+          "ISTA-DASLab",
+          "Q2_0",
+          "memory-lowram",
+          "speed-lowram",
+          "download-default",
+          withNote(advisorText("note-lowram"), vendorNote),
+        );
+      }
+
+      return qwen36Pack(
+        "UD-Q4_K_XL",
+        "memory-fits",
+        "speed-normal",
+        "download-qwen36",
+        withNote(advisorText("note-qwen36"), vendorNote),
+      );
+    }
+
+    function renderAdvisor() {
+      const result = advise(Number(ramSelect?.value || 0), gpuSelect?.value || "none");
+      if (resultPack) resultPack.textContent = result.pack;
+      if (resultModel) {
+        resultModel.textContent = result.model;
+        resultModel.hidden = !result.model;
+      }
+      if (resultMemory) resultMemory.textContent = result.memory;
+      if (resultSpeed) resultSpeed.textContent = result.speed;
+      if (resultDownload) resultDownload.textContent = result.download;
+      if (resultNote) {
+        resultNote.textContent = result.note || "";
+        resultNote.hidden = !result.note;
+      }
+      if (resultLink) {
+        const hasPack = Boolean(result.family && result.packName);
+        resultLink.hidden = !hasPack;
+        if (hasPack) {
+          resultLink.href = `#${result.family}`;
+          resultLink.dataset.packJump = result.family;
+          resultLink.dataset.packName = result.packName;
+        }
+      }
+    }
+
+    ramSelect?.addEventListener("change", renderAdvisor);
+    gpuSelect?.addEventListener("change", renderAdvisor);
+    renderAdvisor();
+  }
+
   function revealHashTarget() {
     const id = decodeURIComponent(window.location.hash.slice(1));
     if (!id) return;
@@ -398,6 +541,101 @@
   window.addEventListener("hashchange", revealHashTarget);
   updateCatalog();
   revealHashTarget();
+
+  /* Local installer SHA-256 check against release.json */
+  const verifyPanel = $("[data-verify]");
+  if (verifyPanel) {
+    const verifyInput = $("[data-verify-file]", verifyPanel);
+    const verifyExpected = $("[data-verify-expected]", verifyPanel);
+    const verifyComputed = $("[data-verify-computed]", verifyPanel);
+    const verifyReference = $("[data-verify-reference]", verifyPanel);
+    const verifyFilename = $("[data-verify-filename]", verifyPanel);
+    const verifyStatus = $("[data-verify-status]", verifyPanel);
+    const verifyResult = $("[data-verify-result]", verifyPanel);
+    const releaseLink = $("[data-release-link]", verifyPanel) || $("[data-release-link]");
+    const verifyTexts = new Map(
+      $$("[data-verify-text]", verifyPanel).map((node) => [node.dataset.verifyText, node.textContent.trim()]),
+    );
+    const verifyText = (key) => verifyTexts.get(key) || "";
+    let releaseInfo = null;
+    let releaseRequest = null;
+
+    function setVerifyStatus(message, state) {
+      if (!verifyStatus) return;
+      verifyStatus.textContent = message;
+      if (state) verifyStatus.dataset.state = state;
+      else delete verifyStatus.dataset.state;
+    }
+
+    async function loadRelease() {
+      if (releaseInfo) return releaseInfo;
+      if (releaseRequest) return releaseRequest;
+      const releaseUrl = releaseLink?.getAttribute("href") || "release.json";
+      releaseRequest = (async () => {
+        const response = await fetch(releaseUrl, { cache: "no-store" });
+        if (!response.ok) throw new Error(`release.json: ${response.status}`);
+        const data = await response.json();
+        const hashes = {};
+        for (const platform of ["windows", "linux"]) {
+          const value = data?.[platform]?.sha256;
+          if (typeof value !== "string" || !/^[a-f0-9]{64}$/i.test(value)) {
+            throw new Error("Invalid release.json");
+          }
+          hashes[platform] = value.toLowerCase();
+        }
+        if (verifyExpected) verifyExpected.textContent = hashes.windows;
+        releaseInfo = { hashes };
+        return releaseInfo;
+      })();
+      try {
+        return await releaseRequest;
+      } catch (error) {
+        releaseRequest = null;
+        throw error;
+      }
+    }
+
+    async function verifyFile(file) {
+      if (!file) return;
+      if (verifyResult) verifyResult.hidden = true;
+      if (!releaseInfo) setVerifyStatus(verifyText("loading"), "busy");
+      let info;
+      try {
+        info = await loadRelease();
+      } catch {
+        setVerifyStatus(verifyText("load-error"), "error");
+        return;
+      }
+      if (!window.crypto?.subtle?.digest) {
+        setVerifyStatus(verifyText("crypto-error"), "error");
+        return;
+      }
+      setVerifyStatus(verifyText("hashing"), "busy");
+      try {
+        const buffer = await file.arrayBuffer();
+        const digest = await window.crypto.subtle.digest("SHA-256", buffer);
+        const computed = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+        const platform = /\.appimage$/i.test(file.name) ? "linux" : "windows";
+        const expected = info.hashes[platform];
+        const isMatch = computed === expected;
+        if (verifyComputed) verifyComputed.textContent = computed;
+        if (verifyReference) verifyReference.textContent = expected;
+        if (verifyFilename) verifyFilename.textContent = file.name;
+        if (verifyResult) verifyResult.hidden = false;
+        setVerifyStatus(verifyText(isMatch ? "match" : "mismatch"), isMatch ? "match" : "mismatch");
+      } catch {
+        setVerifyStatus(verifyText("read-error"), "error");
+      }
+    }
+
+    verifyInput?.addEventListener("change", () => {
+      verifyFile(verifyInput.files?.[0]);
+    });
+
+    loadRelease().catch(() => {
+      if (!verifyInput?.files?.length) setVerifyStatus(verifyText("load-error"), "error");
+    });
+  }
 
   /* App gallery lightbox */
   const lightboxDialog = $("[data-lightbox-dialog]");

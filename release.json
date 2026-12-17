@@ -1,0 +1,66 @@
+{
+  "version": "0.2.16",
+  "nextVersion": "0.2.17",
+  "nextPublished": false,
+  "prerelease": true,
+  "engine": "0.1.62",
+  "repository": "earenbaz80/Nostroma",
+  "windows": {
+    "bytes": 112064846,
+    "sha256": "b58b908859a4cc7b612cdf79bd865ac989a0cc97a9baab2292de168b8e0db644"
+  },
+  "linux": {
+    "bytes": 241183224,
+    "sha256": "c5220f5ddd2e10ea8b62fec44b6d55634dac2bf7ba5dfbddf4c293227f925292"
+  },
+  "platforms": {
+    "published": "Windows x64 pre-release with NVIDIA CUDA only.",
+    "next": [
+      {
+        "system": "Windows x64",
+        "packages": "App, CUDA 13 installer, Control, CUDA 12 and CUDA 13 engines",
+        "status": "built"
+      },
+      {
+        "system": "Linux x64",
+        "packages": "AppImage and Control",
+        "status": "built"
+      },
+      {
+        "system": "Windows x64 AMD",
+        "packages": "HIP engines: RDNA 2, RDNA 3 and RX 9070",
+        "status": "pending",
+        "packagesToBuild": 3
+      },
+      {
+        "system": "Linux x64 AMD",
+        "packages": "HIP engines: Halo, RX 6000, RX 7900 and RX 9070",
+        "status": "pending",
+        "packagesToBuild": 4
+      },
+      {
+        "system": "Linux x64 NVIDIA",
+        "packages": "CUDA 12 and CUDA 13 engines",
+        "status": "pending",
+        "packagesToBuild": 2
+      },
+      {
+        "system": "Linux x64 Intel Arc",
+        "packages": "SYCL engine",
+        "status": "pending",
+        "packagesToBuild": 1
+      },
+      {
+        "system": "Linux ARM64",
+        "packages": "Control and CUDA 13 engine",
+        "status": "pending",
+        "packagesToBuild": 2
+      },
+      {
+        "system": "macOS",
+        "packages": "No package in {{nextVersion}}",
+        "status": "excluded"
+      }
+    ]
+  }
+}
