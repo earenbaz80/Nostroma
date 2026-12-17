@@ -86,11 +86,11 @@ The script needs fontTools and Brotli, because the face ships as WOFF2. Pillow i
 
 ## Brand text and look
 
-- Write the product name as **Nostroma**, one word, with the N monogram. Do not use the retired Strata name or its
+- Write the product name as **Nostroma**, one word, with the N monogram. Do not use the retired product name or its
   three-bar mark, and do not use the old Gainsty, Anron or GT Walsheim names in new material.
 - The app uses amber paper, a CRT texture, IBM Plex Mono and VT323, and its own 62-icon stroke set. Keep that look in
   captures and illustrations; do not replace it with a white or generic dashboard style.
-- The site uses Exo 2 for the wordmark and Outfit for body text. Keep the site's own amber palette and typography.
+- The site uses Exo 2 for the wordmark and body text. Keep the site's own amber palette and typography.
 - Do not whiten, recolor or restyle app screenshots. If a screen changes, re-take the capture from the current app.
 
 ## Accuracy rules
