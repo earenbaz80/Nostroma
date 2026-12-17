@@ -76,13 +76,13 @@ public class PairActivity extends AppCompatActivity {
     private void handleScan(String contents) {
         Uri uri = Uri.parse(contents == null ? "" : contents.trim());
         if (!"nostroma".equalsIgnoreCase(uri.getScheme()) || !"pair".equalsIgnoreCase(uri.getHost())) {
-            showError("That QR code is not a Nostroma pairing code.");
+            showError(getString(R.string.pair_invalid_qr));
             return;
         }
         String url = uri.getQueryParameter("url");
         String code = uri.getQueryParameter("code");
         if (url == null || url.trim().isEmpty() || code == null || code.trim().isEmpty()) {
-            showError("That pairing code is incomplete. Make a new code on the desktop.");
+            showError(getString(R.string.pair_incomplete_qr));
             return;
         }
         addressInput.setText(url);
@@ -95,11 +95,11 @@ public class PairActivity extends AppCompatActivity {
         final String url = NostromaClient.normalizeBaseUrl(rawUrl);
         final String code = rawCode == null ? "" : rawCode.trim();
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
-            showError("Enter the desktop address, starting with http://");
+            showError(getString(R.string.pair_need_address));
             return;
         }
         if (!code.matches("\\d{6}")) {
-            showError("Enter the 6-digit code shown on the desktop.");
+            showError(getString(R.string.pair_need_code));
             return;
         }
         hideKeyboard();
@@ -114,7 +114,7 @@ public class PairActivity extends AppCompatActivity {
                 }
                 JSONObject response = new JSONObject(result.body);
                 if (response.optString("token", "").isEmpty()) {
-                    throw new Exception("The desktop did not return a pairing token.");
+                    throw new Exception(getString(R.string.pair_no_token));
                 }
                 client.savePairing(response, url);
                 runOnUiThread(() -> {
@@ -125,9 +125,9 @@ public class PairActivity extends AppCompatActivity {
             } catch (NostromaClient.ApiException e) {
                 showErrorLater(e.getMessage());
             } catch (java.io.IOException e) {
-                showErrorLater("Couldn't reach the desktop. Check the address and that both devices are on the same Wi-Fi.");
+                showErrorLater(getString(R.string.pair_network_error));
             } catch (Exception e) {
-                showErrorLater(e.getMessage() == null ? "Pairing failed. Try again." : e.getMessage());
+                showErrorLater(e.getMessage() == null ? getString(R.string.pair_failed) : e.getMessage());
             } finally {
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) setWorking(false);
@@ -143,7 +143,7 @@ public class PairActivity extends AppCompatActivity {
     private void showErrorLater(String message) {
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
-            status.setText(message == null ? "Pairing failed. Try again." : message);
+            status.setText(message == null ? getString(R.string.pair_failed) : message);
         });
     }
 

@@ -32,10 +32,12 @@ public final class NostromaClient {
     private static final String KEY_SELECTED_MODEL = "selectedModel";
     private static final String KEY_VERSION = "version";
 
+    private final Context appContext;
     private final SharedPreferences prefs;
 
     public NostromaClient(Context context) {
-        prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        appContext = context.getApplicationContext();
+        prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
     public String getToken() { return prefs.getString(KEY_TOKEN, ""); }
@@ -161,7 +163,7 @@ public final class NostromaClient {
         JSONObject body = new JSONObject();
         try {
             body.put("code", code);
-            body.put("deviceName", "Android phone");
+            body.put("deviceName", appContext.getString(R.string.default_device_name));
             body.put("deviceId", deviceId());
         } catch (Exception e) {
             throw new IOException(e.getMessage());

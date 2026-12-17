@@ -47,7 +47,7 @@ public class ChatActivity extends AppCompatActivity {
     private boolean newChat;
     private long baseRev = 0;
     private JSONObject session;
-    private String chatTitle = "New chat";
+    private String chatTitle = "";
     private String selectedModel = "";
 
     private final List<ChatMessage> messages = new ArrayList<>();
@@ -113,12 +113,13 @@ public class ChatActivity extends AppCompatActivity {
         newChat = chatId == null || chatId.trim().isEmpty();
         if (newChat) {
             chatId = "and_" + System.currentTimeMillis() + "_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+            chatTitle = getString(R.string.new_chat);
             createNewSession();
             setTitleView(chatTitle);
             loadModels();
         } else {
             chatTitle = intent.getStringExtra(EXTRA_TITLE);
-            if (chatTitle == null || chatTitle.trim().isEmpty()) chatTitle = "Chat";
+            if (chatTitle == null || chatTitle.trim().isEmpty()) chatTitle = getString(R.string.chat);
             setTitleView(chatTitle);
             loadModels();
             loadChat();
@@ -130,7 +131,7 @@ public class ChatActivity extends AppCompatActivity {
         try {
             String now = Instant.now().toString();
             session.put("id", chatId);
-            session.put("title", "New chat");
+            session.put("title", getString(R.string.new_chat));
             session.put("defaultTitle", true);
             session.put("updatedAt", now);
             session.put("createdAt", now);
@@ -139,13 +140,20 @@ public class ChatActivity extends AppCompatActivity {
             session.put("tokensIn", 0);
             session.put("tokensOut", 0);
         } catch (Exception e) {
-            showError(e.getMessage() == null ? "Couldn't create the chat." : e.getMessage());
+            showError(e.getMessage() == null ? getString(R.string.create_chat_error) : e.getMessage());
         }
     }
 
     private void setTitleView(String title) {
-        chatTitle = title == null || title.trim().isEmpty() ? "New chat" : title;
+        chatTitle = title == null || title.trim().isEmpty() ? getString(R.string.new_chat) : title;
         titleView.setText(chatTitle);
+    }
+
+    private boolean isDefaultTitle(String title) {
+        return title == null || title.trim().isEmpty()
+                || getString(R.string.new_chat).equals(title)
+                || getString(R.string.new_conversation).equals(title)
+                || "New chat".equals(title) || "New conversation".equals(title);
     }
 
     private void loadChat() {
@@ -158,7 +166,7 @@ public class ChatActivity extends AppCompatActivity {
                 }
                 JSONObject root = new JSONObject(result.body);
                 JSONObject loaded = root.optJSONObject("session");
-                if (loaded == null) throw new Exception("The desktop returned an empty chat.");
+                if (loaded == null) throw new Exception(getString(R.string.empty_chat_error));
                 long rev = root.optLong("rev", 0);
                 runOnUiThread(() -> {
                     if (destroyed || isFinishing() || isDestroyed()) return;
@@ -167,7 +175,7 @@ public class ChatActivity extends AppCompatActivity {
                     newChat = false;
                     try {
                         String title = session.optString("title", "");
-                        setTitleView(title.isEmpty() ? "Chat" : title);
+                        setTitleView(title.isEmpty() ? getString(R.string.chat) : title);
                     } catch (Exception ignored) { }
                     rebuildMessages();
                     hideStatus();
@@ -273,7 +281,7 @@ public class ChatActivity extends AppCompatActivity {
     private void send() {
         if (sending) return;
         if (session == null) {
-            showError("The chat is still loading.");
+            showError(getString(R.string.chat_still_loading));
             return;
         }
         if (selectedModel == null || selectedModel.isEmpty()) {
@@ -303,12 +311,12 @@ public class ChatActivity extends AppCompatActivity {
             messages.add(userMessage);
 
             String title = session.optString("title", "");
-            boolean shouldName = newChat || title.trim().isEmpty() || "New chat".equals(title)
-                    || "New conversation".equals(title) || session.optBoolean("defaultTitle", false);
+            boolean shouldName = newChat || isDefaultTitle(title)
+                    || session.optBoolean("defaultTitle", false);
             if (shouldName) {
                 String nextTitle = text.replace('\n', ' ').trim();
                 if (nextTitle.length() > 60) nextTitle = nextTitle.substring(0, 60).trim() + "…";
-                if (nextTitle.isEmpty()) nextTitle = "Chat";
+                if (nextTitle.isEmpty()) nextTitle = getString(R.string.chat);
                 session.put("title", nextTitle);
                 session.put("defaultTitle", false);
                 setTitleView(nextTitle);
@@ -350,7 +358,7 @@ public class ChatActivity extends AppCompatActivity {
             sending = false;
             sendButton.setEnabled(true);
             sendButton.setText(R.string.send);
-            showError(e.getMessage() == null ? "Couldn't send the message." : e.getMessage());
+            showError(e.getMessage() == null ? getString(R.string.send_error) : e.getMessage());
         }
     }
 
@@ -440,7 +448,7 @@ public class ChatActivity extends AppCompatActivity {
                 }
             }
             if (destroyed) return;
-            if (content.length() == 0) throw new Exception("The model returned no answer.");
+            if (content.length() == 0) throw new Exception(getString(R.string.no_answer_error));
             assistantRaw.put("content", content.toString());
             assistantRaw.put("at", Instant.now().toString());
             assistantRaw.put("model", modelId);
@@ -455,7 +463,7 @@ public class ChatActivity extends AppCompatActivity {
             final String message = e instanceof NostromaClient.ApiException
                     ? e.getMessage()
                     : (e instanceof IOException ? getString(R.string.network_error)
-                    : (e.getMessage() == null ? "The reply failed." : e.getMessage()));
+                    : (e.getMessage() == null ? getString(R.string.reply_failed_error) : e.getMessage()));
             boolean removed = false;
             if (content.length() > 0) {
                 try {
@@ -494,6 +502,7 @@ public class ChatActivity extends AppCompatActivity {
     private void saveAfterSend(boolean fromStream) {
         boolean saved;
         String conflictMessage = null;
+        boolean reloadOnConflict = false;
         try {
             NostromaClient.HttpResult result = client.put("/mirror/chats/" + Uri.encode(chatId), session.toString(), baseRev);
             if (result.isSuccess()) {
@@ -502,7 +511,8 @@ public class ChatActivity extends AppCompatActivity {
                 saved = true;
             } else if (result.code == 409) {
                 JSONObject error = new JSONObject(result.body);
-                conflictMessage = error.optString("error", "This chat changed on the desktop. Reopen it to get the latest copy.");
+                conflictMessage = error.optString("error", getString(R.string.chat_changed_error));
+                reloadOnConflict = true;
                 saved = false;
             } else {
                 throw new NostromaClient.ApiException(result.code, NostromaClient.errorMessage(result));
@@ -510,16 +520,18 @@ public class ChatActivity extends AppCompatActivity {
         } catch (NostromaClient.ApiException e) {
             saved = false;
             conflictMessage = e.getMessage();
+            if (e.status == 409) reloadOnConflict = true;
         } catch (IOException e) {
             saved = false;
             conflictMessage = getString(R.string.network_error);
         } catch (Exception e) {
             saved = false;
-            conflictMessage = e.getMessage() == null ? "Couldn't save the chat." : e.getMessage();
+            conflictMessage = e.getMessage() == null ? getString(R.string.save_chat_error) : e.getMessage();
         }
 
         final boolean ok = saved;
         final String finalConflict = conflictMessage;
+        final boolean shouldReload = reloadOnConflict;
         runOnUiThread(() -> {
             if (destroyed || isFinishing() || isDestroyed()) return;
             sending = false;
@@ -529,7 +541,7 @@ public class ChatActivity extends AppCompatActivity {
                 hideStatus();
             } else if (finalConflict != null) {
                 showError(finalConflict);
-                if (finalConflict.toLowerCase().contains("changed") || finalConflict.toLowerCase().contains("conflict")) {
+                if (shouldReload || finalConflict.toLowerCase().contains("changed") || finalConflict.toLowerCase().contains("conflict")) {
                     loadChat();
                 }
             }
@@ -576,7 +588,7 @@ public class ChatActivity extends AppCompatActivity {
                 }
                 runOnUiThread(() -> {
                     if (destroyed || isFinishing() || isDestroyed()) return;
-                    Toast.makeText(this, "Chat deleted", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.chat_deleted, Toast.LENGTH_SHORT).show();
                     finish();
                 });
             } catch (NostromaClient.ApiException e) {
@@ -584,7 +596,7 @@ public class ChatActivity extends AppCompatActivity {
             } catch (IOException e) {
                 showError(getString(R.string.network_error));
             } catch (Exception e) {
-                showError(e.getMessage() == null ? "Couldn't delete the chat." : e.getMessage());
+                showError(e.getMessage() == null ? getString(R.string.delete_chat_error) : e.getMessage());
             }
         });
     }
@@ -600,7 +612,7 @@ public class ChatActivity extends AppCompatActivity {
     private void showError(String message) {
         runOnUiThread(() -> {
             if (destroyed || isFinishing() || isDestroyed()) return;
-            status.setText(message == null ? "Something went wrong." : message);
+            status.setText(message == null ? getString(R.string.generic_error) : message);
             status.setVisibility(View.VISIBLE);
         });
     }

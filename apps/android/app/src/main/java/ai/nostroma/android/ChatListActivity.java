@@ -105,7 +105,7 @@ public class ChatListActivity extends AppCompatActivity {
                         String id = item.optString("id", "");
                         if (id.isEmpty()) continue;
                         String title = item.optString("title", "");
-                        if (title.trim().isEmpty()) title = "New conversation";
+                        if (title.trim().isEmpty()) title = getString(R.string.new_conversation);
                         next.add(new ChatSummary(
                                 id,
                                 item.optLong("rev", 0),
@@ -212,7 +212,8 @@ public class ChatListActivity extends AppCompatActivity {
             TextView subtitle = row.findViewById(R.id.chatSubtitle);
             title.setText(chat.title);
             String date = formatDate(chat.updatedAt.isEmpty() ? chat.createdAt : chat.updatedAt);
-            String details = date.isEmpty() ? ("rev " + chat.rev) : (date + " · rev " + chat.rev);
+            String revision = getString(R.string.revision, chat.rev);
+            String details = date.isEmpty() ? revision : (date + " · " + revision);
             subtitle.setText(details);
             return row;
         }
