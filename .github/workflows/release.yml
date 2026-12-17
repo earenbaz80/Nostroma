@@ -560,12 +560,12 @@ jobs:
           find release-files -type f -exec cp -t release {} +
           cp packaging/install.sh packaging/install.ps1 release/
           python packaging/sha256sums.py release
-      - name: The tag must name the commit the engine packages were built from
+      - name: The tag must name the commit the engine and model-shape packages were built from
         env:
           TAG: ${{ inputs.tag }}
         run: |
           set -eu
-          mkdir -p release-check/engine
+          mkdir -p release-check/engine release-check/shapes
           found=0
           for package in release/nostroma-engine-*; do
             if [ -f "$package" ]; then cp "$package" release-check/engine/; found=1; fi
@@ -575,6 +575,9 @@ jobs:
             echo "because there is no built commit to compare with the tag."
             exit 1
           fi
+          for package in release/nostroma-q4-lite-*; do
+            if [ -f "$package" ]; then cp "$package" release-check/shapes/; fi
+          done
           python tools/check_release_hygiene.py --tag "$TAG" --release-dir release-check --no-exceptions
       - name: Upload the release bundle
         uses: actions/upload-artifact@v4

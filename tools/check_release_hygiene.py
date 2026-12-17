@@ -7,10 +7,10 @@
     python tools/check_release_hygiene.py --plan                  print what would be checked
 
 A release is built from one commit, and its tag must name that same commit.  The
-built commit is the ``commit`` of each engine package's ``BUILD.json``; a package
-that carries no commit cannot prove what it was built from, so it fails.  The tag
-is never moved, deleted, recreated or written: this script only runs ``git
-rev-parse``, ``git remote`` and ``git remote get-url``.
+built commit is the ``commit`` of each engine and model-shape package's
+``BUILD.json``; a package that carries no commit cannot prove what it was built
+from, so it fails.  The tag is never moved, deleted, recreated or written: this
+script only runs ``git rev-parse``, ``git remote`` and ``git remote get-url``.
 
 A clone must have one remote, and that remote must name
 ``earenbaz80/Nostroma``.  HTTPS, SSH and ``git@github.com:`` addresses are the
@@ -19,9 +19,9 @@ remote's fetch and push addresses are both checked, because a push to another
 repository would upload the wrong release.
 
 The release tag comes from docs/data/release.json unless --tag names one.  The
-built commit comes from the engine packages in RELEASE/engine, or from
---built-commit (12 to 40 hex digits; the 12 digits BUILD.json keeps match the
-tag's full commit as a prefix).
+built commit comes from the engine and model-shape packages in RELEASE/engine
+and RELEASE/shapes, or from --built-commit (12 to 40 hex digits; the 12 digits
+BUILD.json keeps match the tag's full commit as a prefix).
 
 A release whose tag was moved after its assets were uploaded is recorded in
 docs/data/release-exceptions.json, pinned to the exact tag and the exact built
@@ -110,7 +110,7 @@ def release_build_commits(release_dir):
     if not release_dir.is_dir():
         return commits, ["%s is not a folder" % release_dir]
     seen = False
-    for folder in (release_dir, release_dir / "engine"):
+    for folder in (release_dir, release_dir / "engine", release_dir / "shapes"):
         if not folder.is_dir():
             continue
         seen = True
