@@ -436,6 +436,8 @@ const productRules = [
   { name: "Qwen" },
   { name: "Qwen3.8-Flash-Next" },
   { name: "Qwen3.6-35B-A3B" },
+  { name: "Qwen4" },
+  { name: "Qwen4-35B-A3B" },
   { name: "Qwen-Image-2.1-Turbo" },
   { name: "Qwen3.6" },
   { name: "Qwen3.8" },
@@ -585,6 +587,12 @@ const modelsKey =
   "The Models page marks the pack that best fits this machine, downloads with pause and resume, checks each file when it finishes, and loads or unloads without deleting anything. Unload from the composer picker or the sidebar model chip. Local and API models appear in the same picker.";
 const monitorKey =
   "The Monitor shows generation and input speed, VRAM, temperature, power, context, cache and the last requests. Expert routing shows where recent requests came from: graphics memory, PCIe or CPU and RAM. Set an electricity price and it also shows what the card has cost since the app started.";
+const settingsAddConnectionKey =
+  "Add a connection in Settings → Models provider. The list comes from";
+const settingsCustomProviderKey =
+  "Yes. Add a provider or a custom address in Settings → Models provider. The provider bills that account, and the prompts leave your computer. Picture and reasoning support depend on the model.";
+const appGuideKey = "App guide";
+const appGuideLanguagesKey = "App guide in nine languages";
 
 const quietLabelRule = {
   id: "s9270",
@@ -636,6 +644,10 @@ const appLabelRules = [
   },
   { key: modelsKey, labels: [{ id: "s1073", name: "Models" }] },
   { key: monitorKey, labels: [{ id: "s1076", name: "Monitor" }] },
+  { key: settingsAddConnectionKey, labels: [{ id: "s1626", name: "Settings" }] },
+  { key: settingsCustomProviderKey, labels: [{ id: "s1626", name: "Settings" }] },
+  { key: appGuideKey, labels: [{ id: "s9294", name: "App guide" }] },
+  { key: appGuideLanguagesKey, labels: [{ id: "s9294", name: "App guide" }] },
 ];
 
 function getAppCatalogs(langCode) {
