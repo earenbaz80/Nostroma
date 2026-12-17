@@ -1108,6 +1108,10 @@
     padding: 14px 12px 16px 40px;
   }
 
+  :root .monitor-dashboard .mon-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   :root .monitor-dashboard .mon-health {
     border-top: 1px solid var(--ns-line-soft);
     border-left: 0;
