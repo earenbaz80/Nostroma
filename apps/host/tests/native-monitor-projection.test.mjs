@@ -52,3 +52,11 @@ test('finish error marks the request as error and a null finish_reason falls bac
  assert.equal(byId.failed.state,'error');assert.equal(byId.failed.finishReason,'error');
  assert.equal(byId.stopped.state,'done');assert.equal(byId.stopped.finishReason,'stop');
 });
+test('a partial or disabled conversation cache keeps only the reported fields',()=>{
+ const disabled=nativeMonitorData({instances:[{...instance,metrics:{...instance.metrics,conversation_cache:{enabled:false}}}],hardware:{gpus:[{index:0}]}},inventory).conversationCache;
+ assert.equal(disabled.source,'engine');assert.equal(disabled.enabled,false);
+ assert.equal(disabled.parked,undefined);assert.equal(disabled.memoryGb,undefined);assert.equal(disabled.budgetGb,undefined);assert.equal(disabled.lastEvent,undefined);
+ const partial=nativeMonitorData({instances:[{...instance,metrics:{...instance.metrics,conversation_cache:{enabled:true,parked:1,bytes:1024**3,budget_mib:6144,last_event:null,last_at:'bad'}}}],hardware:{gpus:[{index:0}]}},inventory).conversationCache;
+ assert.equal(partial.enabled,true);assert.equal(partial.parked,1);assert.equal(partial.memoryGb,1);assert.equal(partial.budgetGb,6);
+ assert.equal(partial.slots,undefined);assert.equal(partial.lastEvent,undefined);assert.equal(partial.lastAt,undefined);
+});
