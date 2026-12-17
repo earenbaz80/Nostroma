@@ -435,5 +435,16 @@
   "The Models page marks the pack that best fits this machine, downloads with pause and resume, checks each file when it finishes, and loads or unloads without deleting anything. Unload from the composer picker or the sidebar model chip. Local and API models appear in the same picker.": "Die Seite Modelle markiert das Paket, das am besten zu dieser Maschine passt, lädt mit Pause und Fortsetzen herunter, prüft jede Datei nach dem Download und lädt Modelle oder entlädt sie, ohne etwas zu löschen. Entlade das Modell über die Auswahl im Eingabefeld oder den Modell-Chip in der Seitenleiste. Lokale und API-Modelle erscheinen in derselben Auswahl.",
   "The Monitor shows generation and input speed, VRAM, temperature, power, context, cache and the last requests. Expert routing shows where recent requests came from: graphics memory, PCIe or CPU and RAM. Set an electricity price and it also shows what the card has cost since the app started.": "Der Monitor zeigt Generierungs- und Eingabegeschwindigkeit, VRAM, Temperatur, Leistung, Kontext, Cache und die letzten Anfragen. Experten-Routing zeigt, wo die letzten Anfragen ausgeführt wurden: im Grafikspeicher, über PCIe oder in CPU und RAM. Wenn du einen Strompreis hinterlegst, zeigt er außerdem, was die Karte seit dem Start der App an Strom gekostet hat.",
   "The right-hand dock holds a live preview, a terminal in the project folder, a browser inside the window and the file tree. A persistent strip lists page errors, so a broken preview is visible without watching it.": "Das rechte Dock enthält eine Live-Vorschau, ein Terminal im Projektordner, einen Browser im Fenster und den Dateibaum. Eine dauerhaft sichtbare Leiste listet Seitenfehler auf, damit man eine kaputte Vorschau sieht, ohne ständig hinzuschauen.",
-  "Unload from the composer or the sidebar chip": "Modell über das Eingabefeld oder den Modell-Chip in der Seitenleiste entladen"
+  "Unload from the composer or the sidebar chip": "Modell über das Eingabefeld oder den Modell-Chip in der Seitenleiste entladen",
+  "All": "Alle",
+  "Back to top": "Nach oben",
+  "Collapse all": "Alle einklappen",
+  "Expand all": "Alle ausklappen",
+  "Filter model packs": "Modell-Packs filtern",
+  "Next image": "Nächstes Bild",
+  "No packs match this search.": "Kein Pack entspricht dieser Suche.",
+  "Previous image": "Vorheriges Bild",
+  "Qwen3.6": "Qwen3.6",
+  "Qwen3.8": "Qwen3.8",
+  "Search packs...": "Packs suchen..."
 }

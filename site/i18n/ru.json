@@ -435,5 +435,16 @@
   "The Models page marks the pack that best fits this machine, downloads with pause and resume, checks each file when it finishes, and loads or unloads without deleting anything. Unload from the composer picker or the sidebar model chip. Local and API models appear in the same picker.": "Страница моделей выделяет пакет, который лучше всего подходит этому компьютеру, скачивает с паузой и возобновлением, проверяет каждый файл после скачивания и загружает или выгружает модели, ничего не удаляя. Выгрузить модель можно через селектор в поле ввода или через плашку модели на боковой панели. Локальные и API-модели отображаются в одном списке выбора.",
   "The Monitor shows generation and input speed, VRAM, temperature, power, context, cache and the last requests. Expert routing shows where recent requests came from: graphics memory, PCIe or CPU and RAM. Set an electricity price and it also shows what the card has cost since the app started.": "Монитор показывает скорость генерации и ввода, VRAM, температуру, энергопотребление, контекст, кэш и последние запросы. Маршрутизация экспертов показывает, где выполнялись последние запросы: в видеопамяти, через PCIe или в CPU и RAM. Укажите цену электроэнергии — и монитор покажет, во сколько обошлась видеокарта с момента запуска приложения.",
   "The right-hand dock holds a live preview, a terminal in the project folder, a browser inside the window and the file tree. A persistent strip lists page errors, so a broken preview is visible without watching it.": "Правая панель содержит предпросмотр в реальном времени, терминал в папке проекта, браузер внутри окна и дерево файлов. Постоянно видимая полоса показывает ошибки страницы, поэтому сломанный предпросмотр виден, даже если за ним не следить.",
-  "Unload from the composer or the sidebar chip": "Выгрузить модель через селектор в поле ввода или плашку на боковой панели"
+  "Unload from the composer or the sidebar chip": "Выгрузить модель через селектор в поле ввода или плашку на боковой панели",
+  "All": "Все",
+  "Back to top": "Наверх",
+  "Collapse all": "Свернуть всё",
+  "Expand all": "Развернуть всё",
+  "Filter model packs": "Фильтр пакетов моделей",
+  "Next image": "Следующее изображение",
+  "No packs match this search.": "Ни один пакет не соответствует этому запросу.",
+  "Previous image": "Предыдущее изображение",
+  "Qwen3.6": "Qwen3.6",
+  "Qwen3.8": "Qwen3.8",
+  "Search packs...": "Поиск пакетов..."
 }

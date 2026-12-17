@@ -435,5 +435,16 @@
   "The Models page marks the pack that best fits this machine, downloads with pause and resume, checks each file when it finishes, and loads or unloads without deleting anything. Unload from the composer picker or the sidebar model chip. Local and API models appear in the same picker.": "“模型”页面会标出最适合这台机器的包，下载支持暂停和继续，每个文件下载完成后都会检查，加载或卸载时不会删除任何文件。可以从输入框中的模型选择器或侧边栏的模型标签卸载模型。本地模型和 API 模型会出现在同一个选择器中。",
   "The Monitor shows generation and input speed, VRAM, temperature, power, context, cache and the last requests. Expert routing shows where recent requests came from: graphics memory, PCIe or CPU and RAM. Set an electricity price and it also shows what the card has cost since the app started.": "监控会显示生成速度和输入速度、VRAM、温度、功耗、上下文、缓存以及最近的请求。专家路由会显示最近的请求由哪部分处理：显存、PCIe，还是 CPU 和内存。设置电价后，它还会显示应用启动以来显卡花了多少电费。",
   "The right-hand dock holds a live preview, a terminal in the project folder, a browser inside the window and the file tree. A persistent strip lists page errors, so a broken preview is visible without watching it.": "右侧停靠栏包含实时预览、项目文件夹中的终端、窗口内的浏览器和文件树。一条常驻提示条会列出页面错误，所以不用一直盯着，也能发现预览出错。",
-  "Unload from the composer or the sidebar chip": "从输入框的模型选择器或侧边栏的模型标签卸载模型"
+  "Unload from the composer or the sidebar chip": "从输入框的模型选择器或侧边栏的模型标签卸载模型",
+  "All": "全部",
+  "Back to top": "返回顶部",
+  "Collapse all": "全部收起",
+  "Expand all": "全部展开",
+  "Filter model packs": "筛选模型包",
+  "Next image": "下一张图片",
+  "No packs match this search.": "没有模型包符合此搜索。",
+  "Previous image": "上一张图片",
+  "Qwen3.6": "Qwen3.6",
+  "Qwen3.8": "Qwen3.8",
+  "Search packs...": "搜索模型包..."
 }

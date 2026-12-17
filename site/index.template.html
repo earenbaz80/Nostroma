@@ -58,6 +58,8 @@
       </button>
     </div>
 
+    <span class="scroll-progress" aria-hidden="true"><i data-scroll-progress></i></span>
+
     <div class="mobile-menu" id="site-menu" data-menu hidden>
       <nav aria-label="Mobile">
         <a href="#why">Why local <span>01</span></a>
@@ -303,21 +305,21 @@
             <h3>Start with your RAM, not your card.</h3>
           </div>
           <div class="fit-grid">
-            <div>
+            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="IQ3_S">
               <strong>64 GB RAM</strong>
               <p class="fit-pick"><span class="pack-tag">Recommended</span> <span class="fit-pick__name">IQ3_S</span></p>
               <p>Every original Qwen3.8 size fits. IQ3_S needs little else open.</p>
-            </div>
-            <div>
+            </a>
+            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="Q2_0">
               <strong>48 GB RAM</strong>
               <p class="fit-pick"><span class="pack-tag">Recommended</span> <span class="fit-pick__name">Q2_0</span></p>
               <p>Q2_0 and IQ2_XS fit. A bigger card is faster but does not lower the RAM need.</p>
-            </div>
-            <div>
+            </a>
+            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="Q2_0">
               <strong>32 GB RAM + 24 GB card</strong>
               <p class="fit-pick"><span class="pack-tag">Recommended</span> <span class="fit-pick__name">Q2_0</span></p>
               <p>Q2_0, IQ2_XS and Coder run in low-RAM mode: the experts that do not fit on the card are read from RAM and the SSD, and answers are much slower.</p>
-            </div>
+            </a>
           </div>
           <p class="fit-note">
             Figures are the model's weights in RAM plus VRAM. Leave memory for the OS, the context and your work.
@@ -327,25 +329,39 @@
           </p>
         </div>
 
+        <div class="catalog-tools" data-catalog-tools>
+          <label class="catalog-search">
+            <span class="catalog-search__icon" aria-hidden="true">⌕</span>
+            <input class="catalog-search__input" type="search" data-catalog-search placeholder="Search packs..." aria-label="Search packs...">
+          </label>
+          <div class="catalog-filters" role="group" aria-label="Filter model packs">
+            <button type="button" class="catalog-chip" data-catalog-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="catalog-chip" data-catalog-filter="qwen38" aria-pressed="false">Qwen3.8</button>
+            <button type="button" class="catalog-chip" data-catalog-filter="qwen36" aria-pressed="false">Qwen3.6</button>
+          </div>
+          <button type="button" class="toggle-all catalog-toggle" data-expand-all="catalog">
+            <span data-expand-label>Expand all</span><span data-collapse-label hidden>Collapse all</span>
+          </button>
+        </div>
+        <p class="catalog-empty" data-catalog-empty hidden>No packs match this search.</p>
+
         <div class="catalog">
-          <article class="family" id="qwen38" data-reveal>
-            <header class="family-head">
-              <div>
-                <p class="overline">Primary family</p>
-                <h3 class="family-name">Qwen3.8-Flash-Next</h3>
-              </div>
-              <p class="family-copy">
+          <details class="family" id="qwen38" data-family="qwen38" data-reveal open>
+            <summary class="family-head">
+              <span class="overline">Primary family</span>
+              <h3 class="family-name">Qwen3.8-Flash-Next</h3>
+              <span class="family-copy">
                 A large mixture-of-experts model. The four ISTA-DASLab sizes are the original;
                 the other groups are variants or different packs of the same model. The packs in the
                 installer menu read pictures where the picture reader is installed.
-              </p>
-            </header>
+              </span>
+            </summary>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group" open>
+              <summary class="pack-group__head">
                 <h4>ISTA-DASLab <span class="pack-tag">Recommended</span></h4>
-                <p>Original weights. <a href="{{repositoryUrl}}/blob/main/docs/MODELS.md#pick-by-memory" target="_blank" rel="noreferrer">Pick by memory <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta">Original weights. <a href="{{repositoryUrl}}/blob/main/docs/MODELS.md#pick-by-memory" target="_blank" rel="noreferrer">Pick by memory <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list" role="table" aria-label="ISTA-DASLab Qwen3.8-Flash-Next packs">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">Pack</span><span role="columnheader">RAM + VRAM</span><span role="columnheader">Download</span><span role="columnheader">In plain words</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Q2_0</span><span role="cell">37.6 GB</span><span role="cell" class="pack-muted">66–76 GB</span><span role="cell">Fastest of the four; good quality. Start here if memory is tight.</span></li>
@@ -354,23 +370,23 @@
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">IQ3_S</span><span role="cell">54.8 GB</span><span role="cell" class="pack-muted">Not stated</span><span role="cell">Slowest; best. Matches the full model on the published tests.</span></li>
               </ul>
               <p class="pack-foot">The guide gives 66–76 GB of download for the first three sizes as a group; IQ3_S is not stated there.</p>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>Coder <span class="pack-tag pack-tag--quiet">Coding focus</span></h4>
-                <p><a href="{{repositoryUrl}}/blob/main/docs/MODELS.md#coder" target="_blank" rel="noreferrer">Coder guide <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta"><a href="{{repositoryUrl}}/blob/main/docs/MODELS.md#coder" target="_blank" rel="noreferrer">Coder guide <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list">
                 <li class="pack-row"><span class="pack-name">IQ1_M</span><span>~32 GB RAM plan</span><span class="pack-muted">Not stated</span><span>Half the experts, chosen on code. Weaker outside code and non-English text. The authors report 91% of the full model's SWE-bench Verified score.</span></li>
               </ul>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>Unsloth <span class="pack-tag pack-tag--quiet">More bits</span></h4>
-                <p><a href="{{repositoryUrl}}/blob/main/docs/QUANTS.md" target="_blank" rel="noreferrer">Quality and speed notes <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta"><a href="{{repositoryUrl}}/blob/main/docs/QUANTS.md" target="_blank" rel="noreferrer">Quality and speed notes <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list" role="table" aria-label="Unsloth Qwen3.8-Flash-Next packs">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">Pack</span><span role="columnheader">RAM for all experts</span><span role="columnheader">Download</span><span role="columnheader">In plain words</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-IQ4_XS</span><span role="cell">~72 GB</span><span role="cell">94 GB</span><span role="cell">The smallest Unsloth pack. Setup's first choice in this group.</span></li>
@@ -379,74 +395,72 @@
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q6_K_XL</span><span role="cell">~118 GB</span><span role="cell">169 GB</span><span role="cell">Very close to the full model; plan the disk.</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">~136 GB</span><span role="cell">188 GB</span><span role="cell">The reference. Largest download and memory cost.</span></li>
               </ul>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>Gyro <span class="pack-tag pack-tag--quiet">Memory saver</span></h4>
-                <p>by agentionai. <a href="{{repositoryUrl}}/blob/main/docs/GYRO.md" target="_blank" rel="noreferrer">Gyro guide <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta">by agentionai. <a href="{{repositoryUrl}}/blob/main/docs/GYRO.md" target="_blank" rel="noreferrer">Gyro guide <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list" role="table" aria-label="Gyro Qwen3.8-Flash-Next packs">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">Pack</span><span role="columnheader">Memory</span><span role="columnheader">Download</span><span role="columnheader">In plain words</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Gyro-S</span><span role="cell">27.6 GB</span><span role="cell">58.5 GB</span><span role="cell">The smallest option overall; lower quality. A fallback, not the speed pick.</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Gyro-M</span><span role="cell">35 GB</span><span role="cell">92.0 GB</span><span role="cell">About IQ3_XXS quality with less GPU memory. 16–21% slower than Q2_0 on the measured cards.</span></li>
               </ul>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>Swift 1.5 <span class="pack-tag pack-tag--quiet">Fine-tune</span></h4>
-                <p>by UkisAI. <a href="{{repositoryUrl}}/blob/main/docs/MODELS.md#swift-15" target="_blank" rel="noreferrer">Swift guide <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta">by UkisAI. <a href="{{repositoryUrl}}/blob/main/docs/MODELS.md#swift-15" target="_blank" rel="noreferrer">Swift guide <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list">
                 <li class="pack-row"><span class="pack-name">IQ2_XS</span><span>Same as ISTA IQ2_XS</span><span class="pack-muted">Not stated</span><span>Thinks much less before answering; about the same quality. Its own license applies.</span></li>
                 <li class="pack-row"><span class="pack-name">IQ3_XXS</span><span>Same as ISTA IQ3_XXS</span><span class="pack-muted">Not stated</span><span>The same trade at a higher precision.</span></li>
                 <li class="pack-row"><span class="pack-name">IQ3_S</span><span>Same as ISTA IQ3_S</span><span class="pack-muted">Not stated</span><span>The largest Swift size.</span></li>
               </ul>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>NVFP4 <span class="pack-tag pack-tag--quiet">NVIDIA only</span></h4>
-                <p><a href="{{repositoryUrl}}/blob/main/docs/NVFP4.md" target="_blank" rel="noreferrer">NVFP4 guide <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta"><a href="{{repositoryUrl}}/blob/main/docs/NVFP4.md" target="_blank" rel="noreferrer">NVFP4 guide <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list">
                 <li class="pack-row"><span class="pack-name">NVFP4</span><span>~80 GB RAM</span><span>128 GB</span><span>Nostroma's own conversion. Best quality of the three.</span></li>
                 <li class="pack-row"><span class="pack-name">NVFP4-NVIDIA</span><span>~80 GB RAM</span><span>128 GB</span><span>NVIDIA's checkpoint, converted for Nostroma. Same size and speed as NVFP4.</span></li>
                 <li class="pack-row"><span class="pack-name">NVFP4-QAD</span><span>~80 GB RAM</span><span>102 GB download + 110 GB free disk to prepare</span><span>NVIDIA's model trained for FP4. Slightly faster on short prompts. Conversion takes 20–40 minutes and temporary disk.</span></li>
               </ul>
               <p class="pack-foot">NVIDIA only. RTX 50 cards run FP4 natively; other NVIDIA cards run NVFP4 at 8-bit precision.</p>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>OrcaRouter Uncensored <span class="pack-tag pack-tag--quiet">Manual</span></h4>
-                <p><a href="{{repositoryUrl}}/blob/main/docs/ORCA.md" target="_blank" rel="noreferrer">Setup steps <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta"><a href="{{repositoryUrl}}/blob/main/docs/ORCA.md" target="_blank" rel="noreferrer">Setup steps <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list">
                 <li class="pack-row"><span class="pack-name">IQ3_XXS</span><span>~50 GiB RAM + buffers</span><span>85.2 GB</span><span>Manual source conversion. The VRAM cache sizes to the card. Not an installer menu choice.</span></li>
               </ul>
-            </section>
-          </article>
+            </details>
+          </details>
 
-          <article class="family" id="qwen36" data-reveal>
-            <header class="family-head">
-              <div>
-                <p class="overline">Second family</p>
-                <h3 class="family-name">Qwen3.6-35B-A3B</h3>
-              </div>
-              <p class="family-copy">
+          <details class="family" id="qwen36" data-family="qwen36" data-reveal open>
+            <summary class="family-head">
+              <span class="overline">Second family</span>
+              <h3 class="family-name">Qwen3.6-35B-A3B</h3>
+              <span class="family-copy">
                 35 billion parameters, 3 billion active per token, 256 experts, Apache 2.0.
                 Nostroma runs Unsloth's GGUFs with the MTP draft layer on its own engine path.
                 It reads pictures and can serve up to eight requests at once when memory allows. NVIDIA and AMD only.
-              </p>
-            </header>
+              </span>
+            </summary>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group" open>
+              <summary class="pack-group__head">
                 <h4>Unsloth <span class="pack-tag">Only provider</span></h4>
-                <p><a href="{{repositoryUrl}}/blob/main/docs/QWEN36.md" target="_blank" rel="noreferrer">Qwen3.6 guide <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta"><a href="{{repositoryUrl}}/blob/main/docs/QWEN36.md" target="_blank" rel="noreferrer">Qwen3.6 guide <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list" role="table" aria-label="Unsloth Qwen3.6-35B-A3B packs">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">Pack</span><span role="columnheader">RAM setup plans for</span><span role="columnheader">Download</span><span role="columnheader">In plain words</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">32 GB</span><span role="cell">22.9 GB</span><span role="cell">4-bit, the smallest. Measured at 117.8 tokens/s on an R9700 and 59.7 on an RTX 3060 (decode only).</span></li>
@@ -454,8 +468,8 @@
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">52 GB</span><span role="cell">37.8 GB</span><span role="cell">8-bit, the closest to the full model.</span></li>
               </ul>
               <p class="pack-foot">Speeds were measured with engine 0.1.45, decode only. The picture reader adds 0.9 GB. The engine keeps every expert it can on the card and computes the rest on the CPU.</p>
-            </section>
-          </article>
+            </details>
+          </details>
         </div>
 
         <div class="model-facts">
@@ -521,46 +535,58 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
 
         <div class="app-gallery" data-reveal>
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="assets/images/app-settings.webp">
-              <img src="assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>Make it yours</figcaption>
+            <a class="app-gallery__open" href="assets/images/app-settings.png" data-lightbox>
+              <picture>
+                <source type="image/webp" srcset="assets/images/app-settings.webp">
+                <img src="assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">Make it yours</span>
+            </a>
           </figure>
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="assets/images/app-skills.webp">
-              <img src="assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>Skills that trigger</figcaption>
+            <a class="app-gallery__open" href="assets/images/app-skills.png" data-lightbox>
+              <picture>
+                <source type="image/webp" srcset="assets/images/app-skills.webp">
+                <img src="assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">Skills that trigger</span>
+            </a>
           </figure>
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="assets/images/app-tools.webp">
-              <img src="assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>An agent with brakes</figcaption>
+            <a class="app-gallery__open" href="assets/images/app-tools.png" data-lightbox>
+              <picture>
+                <source type="image/webp" srcset="assets/images/app-tools.webp">
+                <img src="assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">An agent with brakes</span>
+            </a>
           </figure>
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="assets/images/app-monitor.webp">
-              <img src="assets/images/app-monitor.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>Monitor and expert routing</figcaption>
+            <a class="app-gallery__open" href="assets/images/app-monitor.png" data-lightbox>
+              <picture>
+                <source type="image/webp" srcset="assets/images/app-monitor.webp">
+                <img src="assets/images/app-monitor.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">Monitor and expert routing</span>
+            </a>
           </figure>
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="assets/images/app-models.webp">
-              <img src="assets/images/app-models.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>Models, managed</figcaption>
+            <a class="app-gallery__open" href="assets/images/app-models.png" data-lightbox>
+              <picture>
+                <source type="image/webp" srcset="assets/images/app-models.webp">
+                <img src="assets/images/app-models.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">Models, managed</span>
+            </a>
           </figure>
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="assets/images/app-guide.webp">
-              <img src="assets/images/app-guide.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>App guide</figcaption>
+            <a class="app-gallery__open" href="assets/images/app-guide.png" data-lightbox>
+              <picture>
+                <source type="image/webp" srcset="assets/images/app-guide.webp">
+                <img src="assets/images/app-guide.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">App guide</span>
+            </a>
           </figure>
         </div>
 
@@ -999,10 +1025,22 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <h2 id="faq-title">Before you<br><span class="ink-mark">install.</span></h2>
             <p class="lede">The short answers. The guides have the rest.</p>
             <a class="text-link" href="{{repositoryUrl}}/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Full install guide <span aria-hidden="true">↗</span></a>
+            <div class="faq-guides">
+              <p class="mono-label">Resources</p>
+              <a href="{{repositoryUrl}}/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">Model guide <span aria-hidden="true">↗</span></a>
+              <a href="{{repositoryUrl}}/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer">Terminal <span aria-hidden="true">↗</span></a>
+              <a href="{{repositoryUrl}}/blob/main/docs/SAFETY.md" target="_blank" rel="noreferrer">Privacy and safety <span aria-hidden="true">↗</span></a>
+            </div>
           </div>
 
-          <div class="faq-list" data-reveal>
-            <details>
+          <div class="faq-main" data-reveal>
+            <div class="faq-tools">
+              <button type="button" class="toggle-all" data-expand-all="faq">
+                <span data-expand-label>Expand all</span><span data-collapse-label hidden>Collapse all</span>
+              </button>
+            </div>
+            <div class="faq-list">
+              <details open>
               <summary><span>Which models can it run?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>Locally: Qwen3.8-Flash-Next and Qwen3.6-35B-A3B, with 22 documented packs. You can also point it at GGUF files you already have for those families. Separately, you can add API models that speak OpenAI Chat Completions, OpenAI Responses or Anthropic Messages.</p>
             </details>
@@ -1034,6 +1072,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
               <summary><span>How big is the model download?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>From 22.9 GB for Qwen3.6 UD-Q4_K_XL to 188 GB for Qwen3.8 Q8_0. The three smaller original ISTA-DASLab sizes download 66–76 GB; Gyro-S downloads 58.5 GB. Download size, disk use and memory use are different numbers. Leave room for the context and temporary files.</p>
             </details>
+            </div>
           </div>
         </div>
       </div>
@@ -1086,6 +1125,23 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
       </div>
     </div>
   </footer>
+
+  <button class="to-top" type="button" data-to-top aria-label="Back to top" hidden>↑</button>
+
+  <dialog class="lightbox" data-lightbox-dialog aria-labelledby="lightbox-caption">
+    <div class="lightbox__frame">
+      <button class="lightbox__close" type="button" data-lightbox-close aria-label="Close">×</button>
+      <figure class="lightbox__figure">
+        <img src="assets/images/app-settings.png" width="1440" height="750" alt="" data-lightbox-image>
+        <figcaption id="lightbox-caption" data-lightbox-caption></figcaption>
+      </figure>
+      <div class="lightbox__nav">
+        <button type="button" class="lightbox__arrow" data-lightbox-prev aria-label="Previous image">←</button>
+        <span class="lightbox__count" data-lightbox-count></span>
+        <button type="button" class="lightbox__arrow" data-lightbox-next aria-label="Next image">→</button>
+      </div>
+    </div>
+  </dialog>
 
   <script src="script.js"></script>
 </body>

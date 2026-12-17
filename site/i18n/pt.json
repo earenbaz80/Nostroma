@@ -435,5 +435,16 @@
   "The Models page marks the pack that best fits this machine, downloads with pause and resume, checks each file when it finishes, and loads or unloads without deleting anything. Unload from the composer picker or the sidebar model chip. Local and API models appear in the same picker.": "A página Modelos marca o pacote que melhor se encaixa nesta máquina, permite pausar e retomar o download, verifica cada arquivo ao terminar e carrega ou descarrega da memória sem apagar nada. Descarregue o modelo pelo seletor da caixa de mensagem ou pelo chip de modelo da barra lateral. Modelos locais e de API aparecem no mesmo seletor.",
   "The Monitor shows generation and input speed, VRAM, temperature, power, context, cache and the last requests. Expert routing shows where recent requests came from: graphics memory, PCIe or CPU and RAM. Set an electricity price and it also shows what the card has cost since the app started.": "O Monitor mostra a velocidade de geração e de entrada, VRAM, temperatura, potência, contexto, cache e as últimas requisições. O roteamento de especialistas mostra onde as últimas requisições foram atendidas: na memória gráfica, via PCIe ou na CPU e na RAM. Se você definir o preço da eletricidade, ele também mostra quanto a placa gastou em energia desde que o app foi iniciado.",
   "The right-hand dock holds a live preview, a terminal in the project folder, a browser inside the window and the file tree. A persistent strip lists page errors, so a broken preview is visible without watching it.": "O painel à direita reúne uma prévia ao vivo, um terminal na pasta do projeto, um navegador dentro da janela e a árvore de arquivos. Uma faixa sempre visível lista os erros da página, então uma prévia quebrada fica visível sem você precisar olhar.",
-  "Unload from the composer or the sidebar chip": "Descarregar o modelo pelo seletor da caixa de mensagem ou pelo chip da barra lateral"
+  "Unload from the composer or the sidebar chip": "Descarregar o modelo pelo seletor da caixa de mensagem ou pelo chip da barra lateral",
+  "All": "Todos",
+  "Back to top": "Voltar ao topo",
+  "Collapse all": "Recolher tudo",
+  "Expand all": "Expandir tudo",
+  "Filter model packs": "Filtrar packs de modelos",
+  "Next image": "Próxima imagem",
+  "No packs match this search.": "Nenhum pack corresponde a esta pesquisa.",
+  "Previous image": "Imagem anterior",
+  "Qwen3.6": "Qwen3.6",
+  "Qwen3.8": "Qwen3.8",
+  "Search packs...": "Pesquisar packs..."
 }
