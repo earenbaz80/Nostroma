@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/earenbaz80/Nostroma/releases/latest"><img src="https://img.shields.io/github/v/release/earenbaz80/Nostroma?label=download&color=0ab887" alt="下载 Nostroma"></a>
+  <a href="https://github.com/earenbaz80/Nostroma/releases/latest"><img src="https://img.shields.io/github/v/release/earenbaz80/Nostroma?include_prereleases&label=download&color=0ab887" alt="下载 Nostroma"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/earenbaz80/Nostroma" alt="MIT 许可证"></a>
 </p>
 
@@ -24,7 +24,7 @@
 
 ## 简介
 
-Nostroma 在你自己的电脑上运行一个大 Qwen 模型。一个模型家族、一个为它打造的引擎，三种用法：应用、终端和 API。MIT 许可，无需账号，没有按 token 计费。除非你要求更多，它只在 `127.0.0.1` 上应答。
+Nostroma 在你自己的电脑上运行一个大 Qwen 模型。两个模型家族、一个为它们打造的引擎，三种用法：应用、终端和 API。MIT 许可，无需账号，没有按 token 计费。除非你要求更多，它只在 `127.0.0.1` 上应答。
 
 | 组成 | 你能得到什么 |
 | --- | --- |
@@ -48,6 +48,21 @@ Nostroma 在你自己的电脑上运行一个大 Qwen 模型。一个模型家�
 | IQ2_XS | 39.2 GB | 快 | 更好 |
 | IQ3_XXS | 47.0 GB | 较慢 | 很好 |
 | IQ3_S | 54.8 GB | 最慢 | 最好；在公开测试中与完整模型持平 |
+
+### 实测速度
+
+以下是引擎自身在一张 RTX 5070 上的速度；其他显卡和 CPU 会有所不同。完整条件和所有长度见
+[实测速度](docs/DETAILS.md#speed-measured)。
+
+<!-- speed:readme:begin -->
+| 大小 | 读取 32K 提示（tokens/s） | 读取 128K 提示（tokens/s） | 写入简短回答（tokens/s） | 在 128K 下写入（tokens/s） |
+| --- | ---: | ---: | ---: | ---: |
+| Q2_0 | 2,171 | 2,107 | 87.3 | 73.7 |
+| IQ2_XS | 2,092 | 1,752 | 79.6 | 62.7 |
+| IQ3_XXS | 1,745 | 1,602 | 61.9 | 49.0 |
+| IQ3_S | 1,624 | 1,443 | 52.4 | 45.5 |
+| Coder | 2,177 | 2,208 | 58.9 | 43.0 |
+<!-- speed:readme:end -->
 
 **谁发布这些文件。** 先是 ISTA-DASLab，然后 Unsloth，再是其他。内存很少时安装程序可能预选另一个大小，同意之前先读计划。
 
@@ -94,6 +109,9 @@ curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/earenbaz80/Nos
 ```powershell
 irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex
 ```
+
+0.2.17 尚未发布，因此 `releases/latest` 不会提供它。发布后，在两条命令中把 `latest` 换成
+`download/v0.2.17`，直到 0.2.17 作为最新版本发布。
 
 ```sh
 nostroma launch
