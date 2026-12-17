@@ -413,6 +413,327 @@ function buildLanguage(lang, release) {
   return missing;
 }
 
+const appLocalesDir = path.resolve("apps/host/src/locales");
+const appCatalogCache = new Map();
+const matchText = (value) => value.replace(/\s+/g, " ").trim().toLowerCase();
+
+function matchesOf(value, pattern) {
+  const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
+  return [...value.matchAll(new RegExp(pattern.source, flags))];
+}
+
+function countMatches(value, pattern) {
+  return matchesOf(value, pattern).length;
+}
+
+function includesText(value, expected) {
+  return matchText(value).includes(matchText(expected));
+}
+
+const productRules = [
+  { name: "Nostroma" },
+  { name: "Nono" },
+  { name: "Qwen" },
+  { name: "Qwen3.8-Flash-Next" },
+  { name: "Qwen3.6-35B-A3B" },
+  { name: "Qwen-Image-2.1-Turbo" },
+  { name: "Qwen3.6" },
+  { name: "Qwen3.8" },
+  { name: "Gyro" },
+  { name: "Gyro-S" },
+  { name: "Gyro-M" },
+  { name: "ISTA-DASLab" },
+  { name: "Unsloth" },
+  { name: "OrcaRouter" },
+  { name: "Workbench" },
+  { name: "NVFP4" },
+  { name: "NVFP4-NVIDIA" },
+  { name: "NVFP4-QAD" },
+  { name: "Swift 1.5" },
+  { name: "E-ink", pattern: /E-ink/i },
+  { name: "Norton Commander" },
+  { name: "NVIDIA" },
+  { name: "AMD" },
+  { name: "Intel Arc", pattern: /Intel[\s-]Arc/ },
+  { name: "Windows" },
+  { name: "Linux" },
+  { name: "macOS" },
+  { name: "ARM64" },
+  { name: "GitHub" },
+  { name: "Claude Code" },
+  { name: "Codex CLI" },
+  { name: "OpenCode" },
+  { name: "oh-my-pi" },
+  { name: "pi.dev" },
+  { name: "Hermes Agent" },
+  { name: "OpenClaw" },
+  { name: "DeepSeek Harness" },
+  { name: "AppImage" },
+  { name: "Docker" },
+  { name: "CUDA" },
+  { name: "HIP" },
+  { name: "SYCL" },
+  { name: "Metal" },
+  { name: "GGUF" },
+  { name: "MCP" },
+  { name: "API" },
+  { name: "OpenAI" },
+  { name: "Anthropic" },
+  { name: "PCIe" },
+  { name: "R9700" },
+  { name: "RTX 20" },
+  { name: "RTX 3060" },
+  { name: "RTX 50", pattern: /RTX[\s-]50/ },
+].map((rule) => {
+  const sourcePattern = new RegExp(`(?<![\\w-])${escapeRegExp(rule.name)}(?![\\w-])`, "g");
+  const targetPattern = rule.pattern
+    ? new RegExp(rule.pattern.source, rule.pattern.flags.includes("g") ? rule.pattern.flags : `${rule.pattern.flags}g`)
+    : new RegExp(escapeRegExp(rule.name), "g");
+  return { ...rule, sourcePattern, targetPattern };
+});
+
+const commandPattern = /\bnostroma(?:\s+[a-z][a-z0-9-]*)?/g;
+const flagPattern = /(?<![\w-])--[a-z][a-z0-9-]*/g;
+const versionPattern = /(?<![A-Za-z0-9_.])v?\d+\.\d+\.\d+(?![A-Za-z0-9_])(?!\.\d)/g;
+const unitRules = [
+  { unit: "GiB", sourcePattern: /(?<![A-Za-z])GiB(?![A-Za-z])/g, forms: { ru: "ГиБ" } },
+  { unit: "GB", sourcePattern: /(?<![A-Za-z])GB(?![A-Za-z])/g, forms: { ru: "ГБ" } },
+  { unit: "MB", sourcePattern: /(?<![A-Za-z])MB(?![A-Za-z])/g, forms: { ru: "МБ" } },
+  {
+    unit: "tokens/s",
+    sourcePattern: /(?<![A-Za-z])tokens\/s(?![A-Za-z])/g,
+    forms: { de: "Tokens/s", ja: "トークン/秒", ko: "토큰/초", ru: "токенов/с" },
+  },
+  { unit: "%", sourcePattern: /%/g, forms: {} },
+];
+
+function unitTargetPattern(form, literalPercent) {
+  if (literalPercent) return /%/g;
+  const letters = /[А-Яа-яЁё]/.test(form) ? "A-Za-zА-Яа-яЁё" : "A-Za-z";
+  return new RegExp(`(?<![${letters}])${escapeRegExp(form)}(?![${letters}])`, "g");
+}
+
+const articlePattern = /^(?:the|die|der|das|den|dem|des|le|la|les|l['’]|un|une|el|los|las|os|as)\s+/i;
+const focusLabelTransforms = {
+  de: (value) => value.replace(/\s+verlassen$/, ""),
+  es: (value) => value.replace(/^salir del\s+/, ""),
+  fr: (value) => value.replace(/^quitter le\s+/, ""),
+  ja: (value) => value.replace(/を終了$/, ""),
+  ko: (value) => value.replace(/\s*종료$/, ""),
+  pt: (value) => value.replace(/^sair do\s+/, ""),
+  ru: (value) => value.replace(/^выйти из\s+/, ""),
+  zh: (value) => value.replace(/^退出/, ""),
+};
+
+function quietLabelTerm(value) {
+  return value
+    .replace(/\bnono\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^(?:in|en|au|em|без|を)\s*/i, "");
+}
+
+function focusLabelTerm(value, langCode) {
+  const transform = focusLabelTransforms[langCode];
+  return transform ? transform(value) : value;
+}
+
+const looseStopWords = new Set([
+  "de",
+  "del",
+  "do",
+  "da",
+  "du",
+  "des",
+  "le",
+  "la",
+  "les",
+  "the",
+  "of",
+  "in",
+  "en",
+  "au",
+  "em",
+  "из",
+  "без",
+]);
+
+function includesLoose(translation, expected) {
+  if (includesText(translation, expected)) return true;
+  const haystack = matchText(translation);
+  const words = matchText(expected)
+    .split(" ")
+    .filter((word) => word && !looseStopWords.has(word));
+  return (
+    words.length > 0 &&
+    words.every((word) => {
+      if (haystack.includes(word)) return true;
+      return word.length >= 4 && haystack.includes(word.slice(0, 4));
+    })
+  );
+}
+
+const modesKey =
+  "Build runs the tools it needs. Plan writes a plan first and waits for approval. Mission sets a goal and keeps working until it is done. Bypass permissions runs connected tools without asking at each step. In Manual mode, every changing call waits for Approve or Deny.";
+const nonoSettingsKey = "Nono settings: quiet, corner, expressions and moments";
+const themesKey =
+  "Seven themes (including E-ink and Norton Commander), separate reading and interface sizes, focus mode, fonts and wallpapers, a finish sound and keyboard shortcuts you can change. Nono has its own settings for quiet, corner, expressions and moments.";
+const focusModeKey = "Focus mode hides the frame";
+const tasksKey =
+  "Tasks and Workspaces live in the sidebar. A workspace is a folder: its chats, model choice and files stay together. A task is a prompt, a folder and a schedule: once, hourly, daily or on chosen days.";
+const modelsKey =
+  "The Models page marks the pack that best fits this machine, downloads with pause and resume, checks each file when it finishes, and loads or unloads without deleting anything. Unload from the composer picker or the sidebar model chip. Local and API models appear in the same picker.";
+const monitorKey =
+  "The Monitor shows generation and input speed, VRAM, temperature, power, context, cache and the last requests. Expert routing shows where recent requests came from: graphics memory, PCIe or CPU and RAM. Set an electricity price and it also shows what the card has cost since the app started.";
+
+const quietLabelRule = {
+  id: "s9270",
+  name: "Quiet Nono",
+  extract: quietLabelTerm,
+  extra: { ru: ["покоя"] },
+};
+const focusLabelRule = { id: "s0928", name: "Focus mode", extract: focusLabelTerm, loose: true };
+const appLabelRules = [
+  {
+    key: modesKey,
+    labels: [
+      { catalog: "chat", id: "chat01", name: "Build" },
+      { id: "s1293", name: "Plan" },
+      { catalog: "chat", id: "chat03", name: "Mission" },
+      { id: "s0155", name: "Bypass permissions" },
+      { id: "s1009", name: "Manual", variants: { ru: ["ручном"] } },
+      { id: "s0106", name: "Approve" },
+      { id: "s0497", name: "Deny" },
+    ],
+  },
+  {
+    key: nonoSettingsKey,
+    labels: [
+      { id: "s9337", name: "Nono settings" },
+      quietLabelRule,
+      { id: "s9492", name: "Corner" },
+      { id: "s9349", name: "Expressions" },
+      { id: "s9353", name: "The moments", stripArticle: true },
+    ],
+  },
+  {
+    key: themesKey,
+    labels: [
+      quietLabelRule,
+      { id: "s9492", name: "Corner" },
+      { id: "s9349", name: "Expressions" },
+      { id: "s9353", name: "The moments", stripArticle: true },
+      focusLabelRule,
+    ],
+  },
+  { key: focusModeKey, labels: [focusLabelRule] },
+  {
+    key: tasksKey,
+    labels: [
+      { id: "s1803", name: "Tasks" },
+      { id: "s2143", name: "Workspaces" },
+    ],
+  },
+  { key: modelsKey, labels: [{ id: "s1073", name: "Models" }] },
+  { key: monitorKey, labels: [{ id: "s1076", name: "Monitor" }] },
+];
+
+function getAppCatalogs(langCode) {
+  if (!appCatalogCache.has(langCode)) {
+    appCatalogCache.set(langCode, {
+      base: JSON.parse(fs.readFileSync(path.join(appLocalesDir, `${langCode}.json`), "utf8")),
+      chat: JSON.parse(fs.readFileSync(path.join(appLocalesDir, `chat-${langCode}.json`), "utf8")),
+    });
+  }
+  return appCatalogCache.get(langCode);
+}
+
+function appLabelText(raw, rule, langCode) {
+  let value = matchText(raw);
+  if (rule.extract) value = rule.extract(value, langCode);
+  if (rule.stripArticle) value = value.replace(articlePattern, "");
+  return value.trim();
+}
+
+function checkTerms(lang, source, dictionary) {
+  const problems = [];
+  const add = (category, key, detail) => problems.push(`${category}: ${detail} in ${JSON.stringify(key)}`);
+
+  for (const key of source) {
+    const translated = dictionary[key];
+    if (typeof translated !== "string") continue;
+
+    for (const rule of productRules) {
+      const required = countMatches(key, rule.sourcePattern);
+      if (!required) continue;
+      if (countMatches(translated, rule.targetPattern) < required) {
+        add("product", key, `expected ${JSON.stringify(rule.name)}`);
+      }
+    }
+
+    const seenCommands = new Set();
+    for (const match of matchesOf(key, commandPattern)) {
+      const command = match[0];
+      if (seenCommands.has(command)) continue;
+      seenCommands.add(command);
+      if (!translated.includes(command)) add("command", key, `expected ${JSON.stringify(command)}`);
+    }
+
+    const seenFlags = new Set();
+    for (const match of matchesOf(key, flagPattern)) {
+      const flag = match[0];
+      if (seenFlags.has(flag)) continue;
+      seenFlags.add(flag);
+      if (!translated.includes(flag)) add("command", key, `expected ${JSON.stringify(flag)}`);
+    }
+
+    const sourceVersions = matchesOf(key, versionPattern).map((match) => match[0]);
+    for (const version of new Set(sourceVersions)) {
+      const required = sourceVersions.filter((item) => item === version).length;
+      const target = new RegExp(
+        `(?<![A-Za-z0-9_.])${escapeRegExp(version)}(?![A-Za-z0-9_])(?!\\.\\d)`,
+        "g",
+      );
+      if (countMatches(translated, target) < required) {
+        add("version", key, `expected ${JSON.stringify(version)}`);
+      }
+    }
+
+    for (const unit of unitRules) {
+      const required = countMatches(key, unit.sourcePattern);
+      if (!required) continue;
+      const form = unit.forms[lang.code] || unit.unit;
+      const target = unitTargetPattern(form, unit.unit === "%");
+      if (countMatches(translated, target) < required) {
+        add("unit", key, `expected ${JSON.stringify(form)}`);
+      }
+    }
+  }
+
+  const catalogs = getAppCatalogs(lang.code);
+  for (const rule of appLabelRules) {
+    const translated = dictionary[rule.key];
+    if (typeof translated !== "string") continue;
+    for (const label of rule.labels) {
+      const catalog = label.catalog === "chat" ? catalogs.chat : catalogs.base;
+      const raw = catalog[label.id];
+      if (typeof raw !== "string" || !raw.trim()) {
+        add("label", rule.key, `app label ${label.id} is missing in the ${lang.code} locale`);
+        continue;
+      }
+      const expected = appLabelText(raw, label, lang.code);
+      const haystack = matchText(translated);
+      let matched = Boolean(expected) && haystack.includes(expected);
+      const allowed = [...(label.variants?.[lang.code] || []), ...(label.extra?.[lang.code] || [])];
+      if (!matched && allowed.some((value) => haystack.includes(matchText(value)))) matched = true;
+      if (!matched && label.loose) matched = includesLoose(translated, expected);
+      if (!matched) add("label", rule.key, `expected app label ${JSON.stringify(raw)} (${label.name})`);
+    }
+  }
+
+  return problems;
+}
+
 function checkLanguage(lang) {
   const source = JSON.parse(fs.readFileSync(path.join(i18nDir, "source.json"), "utf8"));
   const dictionary = JSON.parse(fs.readFileSync(path.join(i18nDir, `${lang.code}.json`), "utf8"));
@@ -422,6 +743,12 @@ function checkLanguage(lang) {
     console.log(`${lang.code}: ${missing.length} missing, ${extra.length} extra`);
     for (const key of missing) console.log(`  missing: ${JSON.stringify(key)}`);
     for (const key of extra) console.log(`  extra:   ${JSON.stringify(key)}`);
+    return false;
+  }
+  const problems = checkTerms(lang, source, dictionary);
+  if (problems.length) {
+    console.log(`${lang.code}: ${problems.length} term issues`);
+    for (const problem of problems) console.log(`  ${problem}`);
     return false;
   }
   console.log(`${lang.code}: ${source.length} strings`);
