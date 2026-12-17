@@ -87,7 +87,7 @@ def main() -> None:
         if not path.is_file():
             raise SystemExit(f"missing icon: {path}")
         pad = 10 if size <= 32 else 12
-        draw_icon(size, pad=pad, shape="square", opaque=True).save(path, optimize=True)
+        draw_icon(size, pad=pad).save(path, optimize=True)
     for density, (size, foreground) in ANDROID.items():
         folder = android_dir / f"mipmap-{density}"
         legacy = folder / "ic_launcher.png"
