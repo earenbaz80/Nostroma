@@ -8,6 +8,18 @@ import { spawnSync } from 'node:child_process';
 const repo = resolve(import.meta.dirname, '..', '..', '..');
 const site = join(repo, 'site');
 const build = join(site, 'build.mjs');
+const appLocales = join(repo, 'apps', 'host', 'src', 'locales');
+const appLanguages = ['en', 'zh', 'ja', 'de', 'fr', 'es', 'ru', 'pt', 'ko'];
+
+async function writeAppCatalogCopies(scratch) {
+  const target = join(scratch, 'apps', 'host', 'src', 'locales');
+  await mkdir(target, { recursive: true });
+  await Promise.all(
+    appLanguages
+      .flatMap((language) => [`${language}.json`, `chat-${language}.json`])
+      .map((name) => cp(join(appLocales, name), join(target, name))),
+  );
+}
 
 const nextPatch = (version) => {
   const parts = version.split('.').map(Number);
@@ -35,6 +47,7 @@ test('a release bump fails --check until the site is rebuilt, then passes', asyn
       join(scratch, 'apps', 'host', 'package.json'),
       JSON.stringify({ version: release.nextVersion }) + '\n',
     );
+    await writeAppCatalogCopies(scratch);
 
     const env = { ...process.env };
     delete env.SITE_URL;
@@ -94,6 +107,7 @@ test('--check rejects a relative SITE_URL for canonical and og:image', async () 
       join(scratch, 'apps', 'host', 'package.json'),
       JSON.stringify({ version: release.nextVersion }) + '\n',
     );
+    await writeAppCatalogCopies(scratch);
 
     const env = { ...process.env, SITE_URL: 'example.com' };
     const run = (...args) => spawnSync(process.execPath, [build, ...args], {
@@ -111,6 +125,62 @@ test('--check rejects a relative SITE_URL for canonical and og:image', async () 
       assert.match(checked.stdout, new RegExp(`${lang}: canonical is not an absolute URL`));
       assert.match(checked.stdout, new RegExp(`${lang}: og:image is not an absolute URL`));
     }
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+});
+
+test('--check fails when a Settings or App guide label differs from the app catalog', async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'nostroma-site-label-'));
+  try {
+    await cp(site, join(scratch, 'site'), {
+      recursive: true,
+      filter(source) {
+        const path = relative(site, source).split(sep).join('/');
+        return path !== 'assets' && !path.startsWith('assets/');
+      },
+    });
+
+    const release = JSON.parse(await readFile(join(scratch, 'site', 'release.json'), 'utf8'));
+    await mkdir(join(scratch, 'apps', 'host'), { recursive: true });
+    await writeFile(
+      join(scratch, 'apps', 'host', 'package.json'),
+      JSON.stringify({ version: release.nextVersion }) + '\n',
+    );
+    await writeAppCatalogCopies(scratch);
+
+    const env = { ...process.env };
+    delete env.SITE_URL;
+    const run = () => spawnSync(process.execPath, [build, '--check'], {
+      cwd: scratch,
+      env,
+      encoding: 'utf8',
+    });
+
+    const before = run();
+    assert.equal(before.status, 0, before.stdout + before.stderr);
+
+    const localePath = join(scratch, 'apps', 'host', 'src', 'locales', 'es.json');
+    const original = await readFile(localePath, 'utf8');
+    const catalog = JSON.parse(original);
+
+    for (const [id, wrongLabel, labelName] of [
+      ['s1626', 'Configuración', 'Settings'],
+      ['s9294', 'Manual de la aplicación', 'App guide'],
+    ]) {
+      await writeFile(localePath, JSON.stringify({ ...catalog, [id]: wrongLabel }, null, 2) + '\n');
+      const checked = run();
+      assert.equal(checked.status, 1, checked.stdout + checked.stderr);
+      assert.match(checked.stdout, /es: 2 term issues/);
+      assert.ok(
+        checked.stdout.includes(`expected app label "${wrongLabel}" (${labelName})`),
+        checked.stdout,
+      );
+    }
+
+    await writeFile(localePath, original);
+    const after = run();
+    assert.equal(after.status, 0, after.stdout + after.stderr);
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }
