@@ -7,6 +7,7 @@ Run it directly:
 """
 from __future__ import annotations
 
+import json
 import unittest
 from pathlib import Path
 
@@ -60,6 +61,8 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertTrue({"windows", "linux"}.issubset(self.needs("feed")))
         self.assertIn("windows-engine", self.needs("feed"))
         self.assertIn("linux-engine", self.needs("feed"))
+        self.assertIn("windows-shape-engine", self.needs("feed"))
+        self.assertIn("linux-shape-engine", self.needs("feed"))
         self.assertIn("always()", str(self.jobs["feed"].get("if", "")))
         run = "\n".join(str(step.get("run", "")) for step in self.steps("feed"))
         self.assertIn("build-feed", run)
@@ -108,9 +111,15 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertIn('--tag "$TAG"', runs[check])
         self.assertIn("--release-dir release-check", runs[check])
 
+    def test_linux_engine_build_records_its_commit_in_build_json(self):
+        script = (ROOT / "packaging" / "build_cuda_linux.sh").read_text(encoding="utf-8")
+        self.assertIn('commit=${COMMIT:-$(git rev-parse HEAD 2>/dev/null || true)}', script)
+        self.assertIn('commit12=$(printf \'%.12s\' "$commit")', script)
+        self.assertIn(r'\"commit\": \"$commit12\"', script)
+
     def test_the_draft_needs_every_job_that_builds_an_asset(self):
         condition = str(self.jobs["release-artifacts"].get("if", ""))
-        for job in ("windows", "linux", "windows-engine", "linux-engine"):
+        for job in ("windows", "linux", "windows-engine", "linux-engine", "windows-shape-engine", "linux-shape-engine"):
             with self.subTest(job=job):
                 self.assertIn("needs.%s.result == 'success'" % job, condition,
                               "a failed %s job stops the draft" % job)
@@ -133,6 +142,37 @@ class ReleaseWorkflowTest(unittest.TestCase):
         upload = next(i for i, step in enumerate(steps)
                       if str(step.get("uses", "")) == "actions/upload-artifact@v4")
         self.assertLess(steps.index(check), upload, "the refusal comes before the bundle is offered")
+
+    def test_shape_engines_are_built_and_uploaded_but_not_activated_in_the_feed(self):
+        for job, runner in (("windows-shape-engine", ["self-hosted", "windows", "cuda-13"]),
+                            ("linux-shape-engine", ["self-hosted", "linux", "cuda-13"])):
+            with self.subTest(job=job):
+                self.assertEqual(self.needs(job), ["prepare"])
+                self.assertEqual(self.jobs[job]["runs-on"], runner)
+                self.assertEqual(str(self.jobs[job].get("env", {}).get("SHAPE")), "q4_lite")
+                runs = "\n".join(str(step.get("run", "")) for step in self.steps(job))
+                self.assertIn("build_cuda_windows.py cuda13" if "windows" in job else "packaging/build_cuda_linux.sh", runs)
+                upload = next(step for step in self.steps(job)
+                              if str(step.get("uses", "")) == "actions/upload-artifact@v4")
+                self.assertTrue(str(upload.get("with", {}).get("name", "")).endswith("-shape"))
+        feed_steps = self.steps("feed")
+        runs = "\n".join(str(step.get("run", "")) for step in feed_steps)
+        self.assertIn("pattern: \"*-shape\"", self.text)
+        self.assertIn("pack-engine \"$folder\" --out release/shapes", runs)
+        self.assertIn("release/shapes/*.tar.gz", self.text)
+        build_feed = next(str(step.get("run", "")) for step in feed_steps if "build-feed" in str(step.get("run", "")))
+        self.assertNotIn("--shapes", build_feed)
+        self.assertNotIn("--models", build_feed)
+        manifest = json.loads((ROOT / "docs" / "data" / "release.json").read_text(encoding="utf-8-sig"))
+        self.assertFalse([asset for asset in manifest["assets"] if "q4-lite" in asset])
+
+    def test_linux_shape_build_carries_the_control_version_as_min_runtime(self):
+        script = (ROOT / "packaging" / "build_cuda_linux.sh").read_text(encoding="utf-8")
+        self.assertIn("ver=$(sed -n", script)
+        self.assertIn("CMakeLists.txt | head -1)", script)
+        self.assertIn('min_runtime=""', script)
+        self.assertIn('[ -z "${SHAPE:-}" ] || min_runtime="--min-runtime $ver"', script)
+        self.assertIn('$shape_pkg $min_runtime', script)
 
     def test_the_draft_is_only_made_for_a_bundle_that_was_assembled(self):
         self.assertIn("release-artifacts", self.needs("draft-release"))

@@ -14,10 +14,10 @@ name: Release assets
 # and `feed` runs with whatever assets exist. The feed never waits on a moved
 # tag or on a release being created.
 #
-# The draft is all or nothing: it needs the four jobs that build an asset, both
-# installers and both engines, because a release names each of them and a draft
-# that misses one cannot be installed on that platform or that card. A run that
-# loses one is rerun, not drafted. The check in `release-artifacts` stays as the
+# The draft is all or nothing: it needs the six jobs that build an asset, both
+# installers, both engines and both model-shape engines, because a release names
+# each of them and a draft that misses one cannot be installed on that platform or
+# that card. A run that loses one is rerun, not drafted. The check in `release-artifacts` stays as the
 # backstop for a feed that packs no engine package at all, which would leave
 # the tag nothing to be compared with.
 
@@ -313,6 +313,58 @@ jobs:
           if-no-files-found: error
           path: out-engine-${{ matrix.variant }}/*-linux-x86_64-cuda-*
 
+  windows-shape-engine:
+    name: Windows cuda13 Qwen4 shape engine
+    needs: prepare
+    runs-on: [self-hosted, windows, cuda-13]
+    env:
+      SHAPE: q4_lite
+      BUILD: build-win-cuda13-q4-lite
+      BUILD_VISION_DIR: build-vision-cuda13-q4-lite-win
+      OUT: out-engine-win-cuda13-q4-lite
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build the Qwen4 shape engine package
+        shell: pwsh
+        run: py -3 packaging/build_cuda_windows.py cuda13
+      - name: Upload the Qwen4 shape engine package folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-shape
+          if-no-files-found: error
+          path: out-engine-win-cuda13-q4-lite/*-windows-x86_64-cuda-*
+
+  linux-shape-engine:
+    name: Linux cuda13 Qwen4 shape engine
+    needs: prepare
+    runs-on: [self-hosted, linux, cuda-13]
+    env:
+      VARIANT: cuda13
+      SHAPE: q4_lite
+      BUILD: build-q4-lite-cuda13
+      BUILD_VISION_DIR: build-vision-q4-lite-cuda13
+      OUT: out-engine-q4-lite-cuda13
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build the Qwen4 shape engine package
+        run: packaging/build_cuda_linux.sh
+      - name: Upload the Qwen4 shape engine package folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-shape
+          if-no-files-found: error
+          path: out-engine-q4-lite-cuda13/*-linux-x86_64-cuda-*
+
   feed:
     name: Sign the engine packages and write the feed
     needs:
@@ -321,6 +373,8 @@ jobs:
       - linux
       - windows-engine
       - linux-engine
+      - windows-shape-engine
+      - linux-shape-engine
     if: ${{ always() && needs.prepare.result == 'success' && !cancelled() }}
     runs-on: ubuntu-24.04
     env:
@@ -366,6 +420,12 @@ jobs:
         with:
           path: release/engine-packages
           pattern: "*-engine"
+          merge-multiple: true
+      - name: Download the model-shape engine package folders
+        uses: actions/download-artifact@v4
+        with:
+          path: release/shape-packages
+          pattern: "*-shape"
           merge-multiple: true
       - name: Write the keys only inside the runner
         run: |
@@ -414,10 +474,22 @@ jobs:
             python packaging/feed_tool.py sign-package "$folder" --key "$RUNNER_TEMP/release-keys/feed-key.json"
             python packaging/feed_tool.py pack-engine "$folder" --out release/engine --url-prefix=
           done
+      - name: Sign and pack the model-shape engine packages
+        run: |
+          set -eu
+          shopt -s nullglob
+          mkdir -p release/shapes
+          for folder in release/shape-packages/*/; do
+            [ -f "$folder/engine-component.json" ] || continue
+            python packaging/feed_tool.py sign-package "$folder" --key "$RUNNER_TEMP/release-keys/feed-key.json"
+            python packaging/feed_tool.py pack-engine "$folder" --out release/shapes --url-prefix=
+          done
       - name: Build and verify the signed feed
         run: |
           set -eu
           shopt -s nullglob
+          # Shape engines (nostroma-q4-lite) are uploaded as assets but are not passed to build-feed
+          # until a signed package has been tested.
           args=(build-feed --out release --sequence "$SEQUENCE"
             --key "$RUNNER_TEMP/release-keys/feed-key.json"
             --engine release/engine --control release/control
@@ -444,6 +516,7 @@ jobs:
             release/latest.json
             release/engine/*.tar.gz
             release/engine/*.zip
+            release/shapes/*.tar.gz
             release/control/*
             release/windows/*
             release/linux/*
@@ -456,10 +529,12 @@ jobs:
       - linux
       - windows-engine
       - linux-engine
+      - windows-shape-engine
+      - linux-shape-engine
       - feed
-    # All or nothing, the same rule for the installers and the engines: the four
+    # All or nothing, the same rule for the installers and the engines: the six
     # jobs that build an asset. A draft that misses one cannot be installed.
-    if: ${{ always() && needs.prepare.result == 'success' && needs.windows.result == 'success' && needs.linux.result == 'success' && needs.windows-engine.result == 'success' && needs.linux-engine.result == 'success' && !cancelled() }}
+    if: ${{ always() && needs.prepare.result == 'success' && needs.windows.result == 'success' && needs.linux.result == 'success' && needs.windows-engine.result == 'success' && needs.linux-engine.result == 'success' && needs.windows-shape-engine.result == 'success' && needs.linux-shape-engine.result == 'success' && !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
       - name: Check out the tag, so its commit can be read

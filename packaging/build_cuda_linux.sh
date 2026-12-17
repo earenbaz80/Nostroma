@@ -4,6 +4,7 @@
 #   VARIANT=cuda12 packaging/build_cuda_linux.sh     # CUDA 12.9: GTX 10 (Pascal), Tesla P100, V100, and the newer cards up to sm_89
 #   VARIANT=cuda13 packaging/build_cuda_linux.sh     # CUDA 13: RTX 20 and newer (sm_75 .. sm_120)
 #   SHAPE=q4_lite packaging/build_cuda_linux.sh      # the engine of a model shape, its own component (packaging/shape_build.sh)
+#   COMMIT=<hex> packaging/build_cuda_linux.sh       # source commit recorded in BUILD.json (default: git rev-parse HEAD)
 #
 # Run it on a Linux x86_64 box with the CUDA toolkit of that variant on PATH (nvcc) and a Python 3 venv with requirements.txt and
 # requirements-build.txt. ggml comes from the vendored third_party/nostroma-ggml: nothing is downloaded. NOSTROMA_GGML_DIR=<llama.cpp checkout>
@@ -33,6 +34,14 @@ esac
 real=""; for a in $(echo "$archs" | tr ';,' '  '); do real="$real;${a}-real"; done; real=${real#;}
 last=$(echo "$archs" | tr ';,' '  ' | awk '{print $NF}')
 cd "$repo"
+commit=${COMMIT:-$(git rev-parse HEAD 2>/dev/null || true)}
+case "$commit" in
+  ""|*[!0-9a-f]*) echo "build_cuda_linux.sh: set COMMIT=<hex> (no git commit found here)" >&2; exit 2 ;;
+esac
+if [ "${#commit}" -lt 12 ] || [ "${#commit}" -gt 40 ]; then
+  echo "build_cuda_linux.sh: COMMIT must be 12 to 40 hex digits" >&2; exit 2
+fi
+commit12=$(printf '%.12s' "$commit")
 ggml=""; [ -z "${NOSTROMA_GGML_DIR:-}" ] || ggml="-DNOSTROMA_GGML_DIR=$NOSTROMA_GGML_DIR"
 . "$repo/packaging/shape_build.sh"; shape_setup "$repo"
 # NOSTROMA_CMAKE_EXTRA: more configure arguments for the engine build, e.g. the model shape of a new family:
@@ -77,14 +86,17 @@ if [ -f "$vision_dir/bin/nostroma-vision" ]; then
   cp "$vision_dir/bin/nostroma-vision" "$stage/"
   vision_json=", \"vision_archs\": \"$archs\""        # package_engine.py refuses a reader whose archs do not cover the engine's
 fi
-echo "{\"version\": \"$ver\", \"source\": \"packaging/build_cuda_linux.sh\", \"archs\": \"$archs\", \"cuda\": \"$cudafull\", \"portable\": true$vision_json}" > "$stage/BUILD.json"
+echo "{\"version\": \"$ver\", \"source\": \"packaging/build_cuda_linux.sh\", \"commit\": \"$commit12\", \"archs\": \"$archs\", \"cuda\": \"$cudafull\", \"portable\": true$vision_json}" > "$stage/BUILD.json"
 "$py" packaging/collect_libs.py --binary "$build/nostroma" --search /usr/local/cuda/lib64 --out "$stage" --also 'libcublasLt.so*'
 shape_check env LD_LIBRARY_PATH="$stage" "$stage/nostroma"
+# A shape package needs the Control that knows shape engines, as on Windows (packaging/build_cuda_windows.py).
+min_runtime=""
+[ -z "${SHAPE:-}" ] || min_runtime="--min-runtime $ver"
 arch_args=""; for a in $(echo "$archs" | tr ';,' '  '); do arch_args="$arch_args --arch sm_$a"; done
 mkdir -p "$out"
 # shellcheck disable=SC2086
 "$py" packaging/package_engine.py --src "$stage" --backend cuda --version "$ver" --out "$out" $arch_args --arch "compute_$last" \
     --min-driver nvidia=$mindriver --variant "$variant" --platform linux-x86_64 --build-id "release-${ver}-${variant}-${cudafull}" \
-    --include SYSTEM-LIBS.txt --include 'libnostroma_kq*' $shape_pkg
+    --include SYSTEM-LIBS.txt --include 'libnostroma_kq*' $shape_pkg $min_runtime
 for d in "$out"/*/; do "$py" packaging/package_engine.py --verify "$d"; "$py" packaging/binary_deps.py "$d"; done
 echo "built: $out"
