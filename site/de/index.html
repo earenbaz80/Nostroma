@@ -916,6 +916,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <p class="download-file"><span>SHA-256</span> <code>b58b908859a4cc7b612cdf79bd865ac989a0cc97a9baab2292de168b8e0db644</code></p>
             <div class="download-links">
               <a href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16/SHA256SUMS.txt" target="_blank" rel="noreferrer">SHA-256-Prüfsummen <span aria-hidden="true">↗</span></a>
+              <a href="#verify">SHA-256 prüfen <span aria-hidden="true">↓</span></a>
               <a href="https://github.com/earenbaz80/Nostroma/releases/tag/v0.2.16" target="_blank" rel="noreferrer">Versionshinweise <span aria-hidden="true">↗</span></a>
             </div>
             <p class="download-note">
@@ -945,6 +946,44 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             </p>
           </article>
         </div>
+
+        <article class="verify-panel" id="verify" data-verify="">
+          <div class="verify-head">
+            <p class="mono-label">Lokale Prüfung</p>
+            <h3>SHA-256 des Installers prüfen</h3>
+            <p class="verify-copy">
+              Wähle den Installer, den du heruntergeladen hast. Dieser Browser liest ihn auf deinem Computer und vergleicht seine SHA-256 mit
+              <a href="../release.json" data-release-link="" target="_blank" rel="noreferrer">release.json</a>. Die Datei wird nicht hochgeladen.
+            </p>
+          </div>
+          <div class="verify-body">
+            <label class="verify-picker">
+              <span class="mono-label">Installer-Datei</span>
+              <input type="file" data-verify-file="" aria-label="Installer-Datei">
+            </label>
+            <p class="verify-reference">
+              <span class="mono-label">Erwartete SHA-256</span>
+              <code data-verify-expected="">—</code>
+            </p>
+          </div>
+          <p class="verify-status" data-verify-status="" role="status" aria-live="polite">Wähle den Installer zum Prüfen. Die Datei bleibt auf diesem Computer.</p>
+          <div class="verify-result" data-verify-result="" hidden="">
+            <p class="verify-filename" data-verify-filename=""></p>
+            <dl class="verify-hashes">
+              <div><dt>SHA-256 der Datei</dt><dd><code data-verify-computed=""></code></dd></div>
+              <div><dt>SHA-256 von release.json</dt><dd><code data-verify-reference=""></code></dd></div>
+            </dl>
+          </div>
+          <div class="verify-texts" data-verify-texts="" hidden="" aria-hidden="true">
+            <span data-verify-text="loading">release.json wird geladen...</span>
+            <span data-verify-text="hashing">Datei wird gelesen und SHA-256 in diesem Browser berechnet...</span>
+            <span data-verify-text="match">Übereinstimmung. Diese Datei ist der veröffentlichte Installer für Windows.</span>
+            <span data-verify-text="mismatch">Keine Übereinstimmung. Die SHA-256 der Datei unterscheidet sich von release.json.</span>
+            <span data-verify-text="load-error">release.json konnte nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.</span>
+            <span data-verify-text="crypto-error">Dieser Browser kann SHA-256 hier nicht berechnen. Öffne die Seite über HTTPS oder localhost.</span>
+            <span data-verify-text="read-error">Die Datei konnte nicht gelesen werden. Wähle sie erneut.</span>
+          </div>
+        </article>
 
         <div class="install-terminal" data-reveal="">
           <div>
@@ -1249,6 +1288,21 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
       </div>
     </div>
   </footer>
+
+  <aside class="download-bar" data-download-bar="" aria-label="Herunterladen">
+    <div class="download-bar__inner shell">
+      <div class="download-bar__info">
+        <span class="download-bar__label"><span>Nostroma</span> <span data-no-translate="">0.2.16</span></span>
+        <span class="download-bar__meta">Windows x64 Vorabversion · 112 MB</span>
+      </div>
+      <div class="download-bar__actions">
+        <a class="button button--amber button--small download-bar__cta" href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16/Nostroma-0.2.16-windows-x64-setup.exe" target="_blank" rel="noreferrer">
+          Für Windows herunterladen <span aria-hidden="true">↓</span>
+        </a>
+        <a class="download-bar__verify" href="#verify">SHA-256 prüfen</a>
+      </div>
+    </div>
+  </aside>
 
   <button class="to-top" type="button" data-to-top="" aria-label="Nach oben" hidden="">↑</button>
 

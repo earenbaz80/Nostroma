@@ -464,7 +464,12 @@ function prefixAssets(node, prefix) {
       continue;
     }
     if (entry.name !== "src" && entry.name !== "href" && entry.name !== "content") continue;
-    if (entry.value === "styles.css" || entry.value === "script.js" || entry.value.startsWith("assets/")) {
+    if (
+      entry.value === "styles.css" ||
+      entry.value === "script.js" ||
+      entry.value === "release.json" ||
+      entry.value.startsWith("assets/")
+    ) {
       entry.value = prefix + entry.value;
     }
   }
