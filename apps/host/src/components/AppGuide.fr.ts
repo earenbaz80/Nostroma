@@ -43,7 +43,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       History: {
         name: "Historique",
-        text: "Les avis apparaissent un par un au-dessus de la conversation, sans jamais la masquer ni masquer la zone de message. Quand un avis disparaît, la ligne Historique en bas de la barre latérale ouvre la liste pour que vous puissiez le relire. La ligne apparaît dès qu’un avis est à conserver, et le nombre à côté indique combien sont enregistrés.",
+        text: "Les avis apparaissent un par un au-dessus de la conversation, sans jamais la masquer ni masquer la zone de message. Quand un avis disparaît, la ligne Historique en bas de la barre latérale ouvre la liste pour que vous puissiez le relire. La ligne apparaît dès qu’un avis est à conserver, et le nombre à côté indique combien sont enregistrés. Effacer l’historique supprime les avis enregistrés et ferme le dialogue.",
       },
       'Focus mode': {
         name: "Mode concentration",

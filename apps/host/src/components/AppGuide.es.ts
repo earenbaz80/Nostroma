@@ -48,7 +48,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       History: {
         name: 'Historial',
-        text: 'Los avisos aparecen de uno en uno sobre la conversación, así nunca la tapan ni tapan el cuadro de mensaje. Cuando un aviso desaparece, la fila Historial al pie de la barra lateral abre la lista para que puedas leerlo otra vez. La fila aparece cuando hay un aviso que guardar, y el número junto a ella dice cuántos se guardan.',
+        text: 'Los avisos aparecen de uno en uno sobre la conversación, así nunca la tapan ni tapan el cuadro de mensaje. Cuando un aviso desaparece, la fila Historial al pie de la barra lateral abre la lista para que puedas leerlo otra vez. La fila aparece cuando hay un aviso que guardar, y el número junto a ella dice cuántos se guardan. Borrar historial elimina los avisos guardados y cierra el diálogo.',
       },
       'Focus mode': {
         name: 'Modo de concentración',

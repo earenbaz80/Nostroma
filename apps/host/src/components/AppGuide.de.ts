@@ -43,7 +43,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       History: {
         name: 'Verlauf',
-        text: 'Hinweise erscheinen einzeln über der Unterhaltung und verdecken sie oder das Eingabefeld nie. Wenn ein Hinweis verschwindet, öffnet die Zeile Verlauf unten in der Seitenleiste die Liste, damit du ihn noch einmal lesen kannst. Die Zeile erscheint, sobald es einen Hinweis zum Aufbewahren gibt, und die Zahl daneben zeigt, wie viele gespeichert sind.',
+        text: 'Hinweise erscheinen einzeln über der Unterhaltung und verdecken sie oder das Eingabefeld nie. Wenn ein Hinweis verschwindet, öffnet die Zeile Verlauf unten in der Seitenleiste die Liste, damit du ihn noch einmal lesen kannst. Die Zeile erscheint, sobald es einen Hinweis zum Aufbewahren gibt, und die Zahl daneben zeigt, wie viele gespeichert sind. Verlauf löschen entfernt die gespeicherten Hinweise und schließt den Dialog.',
       },
       'Focus mode': {
         name: 'Fokusmodus',
