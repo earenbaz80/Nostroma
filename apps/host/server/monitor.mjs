@@ -66,6 +66,7 @@ let sensorsPending = false, sensorsAt = 0;
 let sensorsReadAt = 0;
 /* The Monitor screen asks (GET /api/monitor) every few seconds while it is open; a model that is loaded counts as live (#4066). */
 let watchedUntil = 0, drivesUntil = 0, liveProbe = () => false;
+let externalEngine = null, externalCache = null, externalPending = null;
 const hostStartedAt = Date.now();
 /** The drive-temperature reader is not started in the first minute of the host: the app's own start-up traffic is not a person looking at the Monitor (#4661). */
 export const DRIVES_AFTER_MS = 60000;
@@ -77,6 +78,78 @@ export function watch() {
   if (wasIdle) sensorsAt = 0;                                    // opening the Monitor after a quiet spell reads the card at once
 }
 export function setLiveProbe(probe) { liveProbe = typeof probe === 'function' ? probe : () => false; }
+/** The engine named by NOSTROMA_SERVER_URL, when this host did not start it. */
+export function externalEngineOrigin() {
+  const raw = envVar('SERVER_URL')?.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : null;
+  } catch { return null; }
+}
+export function externalEngineId() {
+  const origin = externalEngineOrigin();
+  if (!origin) return null;
+  const url = new URL(origin);
+  return `external-${url.port || (url.protocol === 'https:' ? '443' : '80')}`;
+}
+/** Poll the external engine's dashboard and status; null when it is not reachable or not a Nostroma engine. */
+export async function readExternalEngine({ maxAgeMs = 800 } = {}) {
+  const origin = externalEngineOrigin();
+  if (!origin) return null;
+  if (externalCache?.origin === origin) {
+    const age = Date.now() - externalCache.at;
+    if (externalCache.value ? age < maxAgeMs : age < 2000) return externalCache.value;
+  }
+  if (externalPending?.origin === origin) return externalPending.promise;
+  const promise = (async () => {
+    try {
+      const [metricsResponse, statusResponse] = await Promise.all([
+        fetch(`${origin}/metrics?requests=all`, { signal: AbortSignal.timeout(1500) }),
+        fetch(`${origin}/v1/status`, { signal: AbortSignal.timeout(1500) }).catch(() => null),
+      ]);
+      if (!metricsResponse.ok) throw new Error(String(metricsResponse.status));
+      const metrics = await metricsResponse.json();
+      if (!metrics?.engine || !metrics?.live) throw new Error('Unrecognized engine metrics');
+      const status = statusResponse?.ok ? await statusResponse.json().catch(() => null) : null;
+      const value = { origin, metrics, status };
+      externalCache = { origin, at: Date.now(), value };
+      return value;
+    } catch {
+      externalCache = { origin, at: Date.now(), value: null };
+      return null;
+    }
+  })();
+  externalPending = { origin, promise };
+  try { return await promise; } finally { if (externalPending?.promise === promise) externalPending = null; }
+}
+/** Read-only native instance shape for the Monitor's existing engine projection. */
+export function externalEngineInstance(read) {
+  if (!read) return null;
+  const url = new URL(read.origin);
+  const port = Number(url.port) || (url.protocol === 'https:' ? 443 : 80);
+  const engine = read.metrics.engine ?? {};
+  const live = read.metrics.live ?? {};
+  const model = String(read.status?.model ?? engine.model ?? 'local');
+  const context = Number(read.status?.context?.native ?? engine.max_context);
+  const started = Number(read.status?.started);
+  const at = Number(read.metrics.time);
+  return {
+    id: `external-${port}`,
+    apiModelId: model,
+    model,
+    label: model,
+    vision: engine.images === true,
+    context: Number.isFinite(context) && context > 0 ? context : undefined,
+    port,
+    gpus: [0],
+    status: 'ready',
+    phase: live.state === 'unloaded' ? 'idle' : typeof live.state === 'string' ? live.state : 'idle',
+    loadedAt: new Date((Number.isFinite(started) && started > 0 ? started : Number.isFinite(at) && at > 0 ? at : Date.now() / 1000) * 1000).toISOString(),
+    error: null,
+    metrics: read.metrics,
+  };
+}
 let systemReading=null;
 /* CPU and SSD temperatures (null where this PC cannot give one) and the GPU energy used since the host started (#3628). */
 let temperatures={cpuTempC:null,ssdTempC:null};
@@ -143,6 +216,7 @@ export function init(hub, hardware) {
   if (ticker) clearInterval(ticker);
   ticker = setInterval(tick, 1000);
   ticker.unref?.();
+  void readExternalEngine().then(read => { externalEngine = read; });
 }
 
 function approach(current, target, factor = 0.22) {
@@ -150,6 +224,7 @@ function approach(current, target, factor = 0.22) {
 }
 
 function tick() {
+  void readExternalEngine().then(read => { externalEngine = read; });
   const pace=sensorPace({live:supervisor.status().running||!!liveProbe(),watchedUntil});
   if(!sensorsPending&&Date.now()-sensorsAt>=pace.intervalMs){
     sensorsPending=true;sensorsAt=Date.now();
@@ -272,6 +347,24 @@ export function snapshot() {
       logCount: engine.logCount,
     },
   };
+  const origin = externalEngineOrigin();
+  if (externalEngine && externalEngine.origin === origin) {
+    const url = new URL(externalEngine.origin);
+    const port = Number(url.port) || (url.protocol === 'https:' ? 443 : 80);
+    const fallbackHardware = envVar('REAL_ENGINE') === '1' ? result.hardware : {
+      ...result.hardware,
+      gpus: state.hardware.gpus.filter(gpu => gpu.source === 'sensor'),
+      energyWh: null,
+      cpuTempC: null,
+      ssdTempC: null,
+    };
+    return originalDashboard(externalEngine.metrics, cachedHardware() ?? hwCache, {
+      ...result,
+      variantId: externalEngine.metrics.engine?.model ?? result.variantId,
+      hardware: fallbackHardware,
+      engine: { ...result.engine, status: 'running', running: true, port, modelId: externalEngine.metrics.engine?.model ?? null, metricsSource: 'engine' },
+    });
+  }
   return engine.running&&engineMetrics.source==='engine'&&engineMetrics.dashboard?originalDashboard(engineMetrics.dashboard,cachedHardware()??hwCache,result):result;
 }
 
