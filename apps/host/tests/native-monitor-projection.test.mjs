@@ -42,3 +42,13 @@ test('real engine metrics keep finish reasons, conversation cache and a missing 
  const noCache=nativeMonitorData({instances:[{...instance,metrics:{...instance.metrics,conversation_cache:undefined}}],hardware:{gpus:[{index:0}]}},inventory);
  assert.equal(noCache.conversationCache,undefined);
 });
+test('finish error marks the request as error and a null finish_reason falls back to finish',()=>{
+ const metrics={...instance.metrics,requests:[
+  {id:'failed',time:120,finish:'error',prompt_tokens:10,reused:0,output_tokens:0,duration_s:.2},
+  {id:'stopped',time:110,finish:'stop',finish_reason:null,prompt_tokens:20,reused:5,output_tokens:10,duration_s:1},
+ ]};
+ const data=nativeMonitorData({instances:[{...instance,metrics}],hardware:{gpus:[{index:0}]}},inventory);
+ const byId=Object.fromEntries(data.requests.map(r=>[r.id,r]));
+ assert.equal(byId.failed.state,'error');assert.equal(byId.failed.finishReason,'error');
+ assert.equal(byId.stopped.state,'done');assert.equal(byId.stopped.finishReason,'stop');
+});
