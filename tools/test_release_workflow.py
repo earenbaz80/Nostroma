@@ -110,6 +110,10 @@ class ReleaseWorkflowTest(unittest.TestCase):
                         "the tag is checked before the bundle is offered")
         self.assertIn('--tag "$TAG"', runs[check])
         self.assertIn("--release-dir release-check", runs[check])
+        self.assertIn("release/nostroma-engine-*", runs[check])
+        self.assertIn("release/nostroma-q4-lite-*", runs[check])
+        self.assertIn("release-check/shapes", runs[check])
+        self.assertLess(runs[check].index("release/nostroma-q4-lite-*"), runs[check].index("check_release_hygiene.py"))
 
     def test_linux_engine_build_records_its_commit_in_build_json(self):
         script = (ROOT / "packaging" / "build_cuda_linux.sh").read_text(encoding="utf-8")

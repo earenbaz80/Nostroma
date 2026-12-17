@@ -14,6 +14,7 @@ import check_release_hygiene as ch  # noqa: E402
 
 TAG = "v0.2.16"
 PACKAGE = "nostroma-engine-0.1.62-windows-x86_64-cuda-cuda13.tar.gz"
+SHAPE_PACKAGE = "nostroma-q4-lite-0.1.62-windows-x86_64-cuda-cuda13.tar.gz"
 REAL = "https://github.com/earenbaz80/Nostroma.git"
 
 
@@ -39,6 +40,16 @@ def engine(repo, built, name=PACKAGE):
     data = json.dumps({"version": "0.1.62", "commit": built}).encode("utf-8")
     with tarfile.open(folder / name, "w:gz") as archive:
         member = tarfile.TarInfo("nostroma-engine/BUILD.json")
+        member.size = len(data)
+        archive.addfile(member, io.BytesIO(data))
+
+
+def shape(repo, built=None, name=SHAPE_PACKAGE):
+    folder = repo / "RELEASE" / "shapes"
+    folder.mkdir(parents=True, exist_ok=True)
+    data = json.dumps({"version": "0.1.62", **({"commit": built} if built is not None else {})}).encode("utf-8")
+    with tarfile.open(folder / name, "w:gz") as archive:
+        member = tarfile.TarInfo("nostroma-q4-lite/BUILD.json")
         member.size = len(data)
         archive.addfile(member, io.BytesIO(data))
 
@@ -137,6 +148,33 @@ class ReleaseHygiene(unittest.TestCase):
         remote(self.repo, "github", REAL)
         problems = "\n".join(ch.check(self.repo, TAG, self.repo / "RELEASE"))
         self.assertIn("different built commits", problems)
+
+    def test_a_shape_package_with_the_same_commit_passes(self):
+        head = rev(self.repo)
+        run(self.repo, "tag", TAG)
+        engine(self.repo, head[:12])
+        shape(self.repo, head[:12])
+        remote(self.repo, "github", REAL)
+        self.assertEqual(ch.check(self.repo, TAG, self.repo / "RELEASE"), [])
+
+    def test_a_shape_package_with_another_commit_is_reported(self):
+        head = rev(self.repo)
+        run(self.repo, "tag", TAG)
+        engine(self.repo, head[:12])
+        shape(self.repo, "0123456789ab")
+        remote(self.repo, "github", REAL)
+        problems = "\n".join(ch.check(self.repo, TAG, self.repo / "RELEASE"))
+        self.assertIn("different built commits", problems)
+        self.assertIn("nostroma-q4-lite-0.1.62-windows-x86_64-cuda-cuda13.tar.gz was built from 0123456789ab", problems)
+
+    def test_a_shape_package_without_a_commit_is_reported(self):
+        head = rev(self.repo)
+        run(self.repo, "tag", TAG)
+        engine(self.repo, head[:12])
+        shape(self.repo)
+        remote(self.repo, "github", REAL)
+        problems = "\n".join(ch.check(self.repo, TAG, self.repo / "RELEASE"))
+        self.assertIn("nostroma-q4-lite-0.1.62-windows-x86_64-cuda-cuda13.tar.gz has no commit", problems)
 
     def test_a_missing_tag_is_reported(self):
         head = rev(self.repo)
