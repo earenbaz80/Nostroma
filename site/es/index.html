@@ -111,7 +111,7 @@
           </h1>
 
           <p class="hero-lead" data-reveal="">
-            Nostroma ejecuta Qwen3.8-Flash-Next y Qwen3.6-35B-A3B en hardware que ya tienes. El motor puede usar la tarjeta gráfica, la memoria del sistema y el SSD juntos, así que un modelo grande no necesita todos sus pesos en VRAM. Chatea, programa, lee imágenes, ejecuta tareas y usa herramientas. Conecta modelos de API cuando quieras más.
+            Nostroma ejecuta Qwen3.8-Flash-Next y Qwen3.6-35B-A3B en tu propio hardware. El motor puede usar a la vez la tarjeta gráfica, la memoria del sistema y el SSD, así que un modelo grande no necesita tener todos sus pesos en VRAM. Chatea, programa, lee imágenes, ejecuta tareas y usa herramientas. Conecta modelos de API cuando quieras más opciones.
           </p>
 
           <div class="hero-actions" data-reveal="">
@@ -488,7 +488,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         <div class="features-head" data-reveal="">
           <h2 id="features-title">Más que<br><span class="ink-mark">una ventana de chat.</span></h2>
           <p class="lede">
-            La app mantiene la conversación junto a los archivos, las herramientas y la máquina. Estas son las partes del código actual 0.2.17, con los límites que importan.
+            En la app, la conversación está junto a los archivos, las herramientas y la máquina. Estas son las funciones del código actual 0.2.17, con los límites que importan.
           </p>
         </div>
 
@@ -553,7 +553,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">02</span>
             <h3>Proyectos y tareas</h3>
-            <p>Tareas y Espacios de trabajo están en la barra lateral. Un espacio de trabajo es una carpeta: sus chats, la elección de modelo y los archivos se mantienen juntos. Una tarea es un prompt, una carpeta y un horario: una vez, cada hora, cada día o en días concretos.</p>
+            <p>Las tareas y los espacios de trabajo están en la barra lateral. Un espacio de trabajo es una carpeta: sus chats, el modelo elegido y los archivos se mantienen juntos. Una tarea es un prompt, una carpeta y un horario: una vez, cada hora, cada día o en días concretos.</p>
             <ul class="fact-list">
               <li>Tablero y lista de tareas, ejecutar ahora</li>
               <li>Comparte chats como Markdown</li>
@@ -563,7 +563,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">03</span>
             <h3>Un agente con frenos</h3>
-            <p>El modo Build ejecuta las herramientas que necesita. El modo Plan escribe primero un plan y espera aprobación. El modo Mission fija un objetivo y sigue trabajando hasta terminarlo. Omitir permisos ejecuta las herramientas conectadas sin preguntar en cada paso. En el modo Manual, cada llamada que cambia algo espera Aprobar o Denegar.</p>
+            <p>El modo Construir ejecuta las herramientas que necesita. El modo Plan redacta primero un plan y espera tu aprobación. El modo Misión fija un objetivo y sigue trabajando hasta cumplirlo. El modo Omitir permisos ejecuta las herramientas conectadas sin preguntar en cada paso. En el modo Manual, cada llamada que cambia algo espera a que elijas Aprobar o Denegar.</p>
             <ul class="fact-list">
               <li>Las tarjetas de herramientas muestran qué se ejecutó y qué devolvió</li>
               <li>Programas locales y servidores de herramientas HTTP</li>
@@ -605,7 +605,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">07</span>
             <h3>El Workbench</h3>
-            <p>El panel derecho contiene una vista previa en vivo, una terminal en la carpeta del proyecto, un navegador dentro de la ventana y el árbol de archivos. Una franja persistente lista los errores de la página, así que una vista previa rota se nota sin tener que mirarla.</p>
+            <p>El panel derecho contiene una vista previa en vivo, una terminal en la carpeta del proyecto, un navegador dentro de la ventana y el árbol de archivos. Una franja siempre visible muestra los errores de la página, así que una vista previa rota se nota sin tener que mirarla.</p>
             <ul class="fact-list">
               <li>La vista previa sigue el archivo que editas</li>
               <li>Añade una carpeta o un proyecto desde GitHub</li>
@@ -616,23 +616,23 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">08</span>
             <h3>Mira cuánto cuesta</h3>
-            <p>El Monitor muestra la velocidad de generación y de entrada, VRAM, temperatura, consumo, contexto, caché y las últimas peticiones. El enrutado de expertos muestra de dónde vinieron las últimas peticiones: memoria gráfica, PCIe o CPU y RAM. Si fijas un precio de la electricidad, también muestra cuánto ha costado la tarjeta desde que arrancó la app.</p>
+            <p>El Monitor muestra la velocidad de generación y de entrada, VRAM, temperatura, potencia, contexto, caché y las últimas peticiones. El enrutado de expertos muestra dónde se atendieron las últimas peticiones: en la memoria gráfica, por PCIe o en la CPU y la RAM. Si indicas un precio de la electricidad, también muestra cuánto ha gastado la tarjeta en electricidad desde que arrancó la app.</p>
             <ul class="fact-list">
               <li>Signos vitales: CPU, GPU y RAM</li>
               <li>Auditoría general: una revisión de estado de solo lectura</li>
               <li>Tamaño del contexto, capas de GPU y ajustes guardados del motor</li>
-              <li>Enrutado de expertos: cuotas de memoria gráfica, PCIe y CPU</li>
+              <li>Enrutado de expertos: proporción de memoria gráfica, PCIe y CPU</li>
             </ul>
           </article>
 
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">09</span>
             <h3>Hazlo tuyo</h3>
-            <p>Siete temas (incluidos E-ink y Norton Commander), tamaños separados para lectura e interfaz, modo enfoque, fuentes y fondos, un sonido al terminar y atajos de teclado que puedes cambiar. Nono tiene sus propios ajustes para silencio, esquina, expresiones y momentos.</p>
+            <p>Siete temas (incluidos E-ink y Norton Commander), tamaños de lectura y de interfaz independientes, modo de concentración, fuentes y fondos, un sonido al terminar y atajos de teclado que puedes cambiar. Nono tiene sus propios ajustes: reposo, esquina, expresiones y gestos.</p>
             <ul class="fact-list">
-              <li>El modo enfoque oculta el marco</li>
+              <li>El modo de concentración oculta el marco</li>
               <li>Minimiza a la bandeja</li>
-              <li>Ajustes de Nono: silencio, esquina, expresiones y momentos</li>
+              <li>Ajustes de Nono: reposo, esquina, expresiones y gestos</li>
               <li>Guía de la app en nueve idiomas</li>
             </ul>
           </article>
@@ -651,12 +651,12 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">11</span>
             <h3>Modelos, gestionados</h3>
-            <p>La página Modelos marca el pack que mejor encaja en esta máquina, descarga con pausa y reanudación, comprueba cada archivo al terminar y carga o libera de la memoria sin borrar nada. Descarga el modelo desde el selector del compositor o desde el chip de modelo de la barra lateral. Los modelos locales y de API aparecen en el mismo selector.</p>
+            <p>La página Modelos marca el pack que mejor encaja en esta máquina, permite pausar y reanudar la descarga, comprueba cada archivo al terminar y carga o libera el modelo de la memoria sin borrar nada. Libera el modelo desde el selector del compositor o el chip de modelo de la barra lateral. Los modelos locales y de API aparecen en el mismo selector.</p>
             <ul class="fact-list">
               <li>Una fila por modelo instalado, con su tamaño</li>
               <li>Un modelo demasiado grande se muestra, no se oculta; la advertencia indica el costo</li>
               <li>La carpeta de modelos se puede mover a otra unidad</li>
-              <li>Descarga el modelo desde el compositor o el chip de la barra lateral</li>
+              <li>Libera el modelo desde el selector del compositor o el chip de la barra lateral</li>
             </ul>
           </article>
 
@@ -672,7 +672,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </article>
         </div>
 
-        <p class="features-next" data-reveal=""><strong>También en el código de 0.2.17:</strong> Issues y pull requests de GitHub, habilidades aprendidas de un chat, habilidades de la comunidad, puntos de restauración y perfiles con bloqueo opcional. 0.2.17 todavía no está publicada.</p>
+        <p class="features-next" data-reveal=""><strong>También en el código fuente 0.2.17:</strong> Issues y pull requests de GitHub, habilidades aprendidas de un chat, habilidades de la comunidad, puntos de restauración y perfiles con bloqueo opcional. 0.2.17 todavía no está publicada.</p>
 
         <p class="features-note" data-reveal="">
           La inferencia local no significa que todas las funciones estén sin conexión. Las descargas, actualizaciones, modelos de API, túneles y herramientas de red son decisiones aparte.
