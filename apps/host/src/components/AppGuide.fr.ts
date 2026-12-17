@@ -31,7 +31,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Fixed destinations': {
         name: "Destinations fixes",
-        text: "Moniteur, Modèles, Workbench, Paramètres, le profil actuel et Quitter se trouvent en bas de la barre latérale et ne bougent pas pendant que les conversations défilent au-dessus. Chacun ouvre son écran ou, pour Workbench, le panneau de droite. Compétences, Profils et ce guide sont des panneaux dans Paramètres.",
+        text: "Moniteur, Modèles, Workbench, Historique, Paramètres, le profil actuel et Quitter se trouvent en bas de la barre latérale et ne bougent pas pendant que les conversations défilent au-dessus. Chacun ouvre son écran ou, pour Workbench, le panneau de droite ; Historique ouvre les avis déjà disparus. Compétences, Profils et ce guide sont des panneaux dans Paramètres.",
       },
       'Model chip': {
         name: "Pastille du modèle",
@@ -43,7 +43,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       History: {
         name: "Historique",
-        text: "Les avis apparaissent un par un au-dessus de la conversation, sans jamais la masquer ni masquer la zone de message. Historique liste les avis déjà disparus pour que vous puissiez les relire.",
+        text: "Les avis apparaissent un par un au-dessus de la conversation, sans jamais la masquer ni masquer la zone de message. Quand un avis disparaît, la ligne Historique en bas de la barre latérale ouvre la liste pour que vous puissiez le relire. La ligne apparaît dès qu’un avis est à conserver, et le nombre à côté indique combien sont enregistrés.",
       },
       'Focus mode': {
         name: "Mode concentration",

@@ -44,7 +44,7 @@ const mockClient = {
 /* One module graph for the store and the component that draws the notices, so the test and the UI share one copy of the
    store: pushToast here is the same function the notice's handlers reach. */
 const bundle = await build({
-  stdin: { contents: "export * from './src/lib/store';\nexport { Toasts } from './src/components/ui';", resolveDir: process.cwd(), loader: 'ts' },
+  stdin: { contents: "export * from './src/lib/store';\nexport { Toasts, ToastHistory } from './src/components/ui';", resolveDir: process.cwd(), loader: 'ts' },
   bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'silent', jsx: 'automatic',
   alias: { react: here('./helpers/react-stub.mjs'), 'react/jsx-runtime': here('./helpers/jsx-runtime-stub.mjs') },
   loader: { '.json': 'json' }, plugins: [mockClient],
@@ -178,10 +178,13 @@ test('notices show one at a time in order, and the ones that leave stay in the h
   assert.equal(active(second), true, 'the second takes its place');
   assert.equal(store.useStore((s) => s.toastHistory[0]?.id), first, 'the first is in the history');
 
-  // The history sits outside the live region, so moving a notice there is not announced again.
-  const historyNode = [].concat(store.Toasts().props.children).find((node) => node && String(node.props.className).includes('ns-toast-history'));
-  assert.ok(historyNode, 'the history is drawn');
-  assert.equal(walk(liveRegion(store.Toasts())).some((node) => node.props.children === 'first'), false, 'the history is not in the live region');
+  // The history lives in the sidebar's dialog, outside the live region and the toast strip, so a notice moving there is not announced again and adds no header row.
+  const strip = store.Toasts();
+  assert.equal(walk(strip).some((node) => String(node.props.className).includes('ns-toast-history')), false, 'the toast strip has no history row');
+  const historyTree = store.ToastHistory();
+  const historyItems = walk(historyTree).filter((node) => String(node.props.className).split(/\s+/).includes('ns-toast-history__item'));
+  assert.equal(historyItems.length, 1, 'the history list is drawn with the notice that left');
+  assert.equal(walk(liveRegion(strip)).some((node) => node.props.children === 'first'), false, 'the history is not in the live region');
 
   t.mock.timers.tick(store.toastWindowMs('Chat archived', 'second'));
   t.mock.timers.tick(340);

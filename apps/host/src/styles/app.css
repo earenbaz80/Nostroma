@@ -738,7 +738,8 @@ html[data-motion='reduced'] ::view-transition-new(root) {
 
 /* The app keeps the notice strip in the page flow above the conversation, so it
    never covers the transcript or the composer. Only the first notice is drawn;
-   the rest wait in the store queue, and History lists the ones that have gone. */
+   the rest wait in the store queue, and the sidebar's History dialog lists the
+   ones that have gone. The strip has no History row of its own. */
 .ns-toasts {
   position: static;
   z-index: auto;
@@ -756,43 +757,6 @@ html[data-motion='reduced'] ::view-transition-new(root) {
 .ns-toast-live:not(:empty) {
   margin-top: 8px;
 }
-.ns-toast-history {
-  margin-top: 8px;
-  max-width: 420px;
-}
-.ns-toast-live:not(:empty) + .ns-toast-history {
-  margin-top: 0;
-}
-.ns-toast-history__toggle {
-  list-style: none;
-  cursor: pointer;
-}
-.ns-toast-history__toggle::-webkit-details-marker {
-  display: none;
-}
-.ns-toast-history__toggle::marker {
-  content: '';
-}
-.ns-toast-history__count {
-  min-width: 20px;
-  padding: 0 6px;
-  border-radius: var(--ns-r-sm);
-  background: var(--ns-surface-2);
-  color: var(--ns-ink-muted);
-  font-size: var(--ns-fs-xs);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-.ns-toast-history__panel {
-  margin-top: 6px;
-  width: min(420px, 100%);
-  max-height: 240px;
-  overflow-y: auto;
-  padding: 10px 12px;
-  border: 1px solid var(--ns-line);
-  border-radius: var(--ns-r-md);
-  background: var(--ns-surface);
-}
 .ns-toast-history__list {
   display: flex;
   flex-direction: column;
@@ -800,6 +764,8 @@ html[data-motion='reduced'] ::view-transition-new(root) {
   margin: 0;
   padding: 0;
   list-style: none;
+  max-height: 320px;
+  overflow-y: auto;
 }
 .ns-toast-history__item {
   display: flex;

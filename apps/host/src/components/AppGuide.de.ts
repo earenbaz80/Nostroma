@@ -31,7 +31,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Fixed destinations': {
         name: 'Feste Ziele',
-        text: 'Monitor, Modelle, Workbench, Einstellungen, das aktuelle Profil und Beenden sitzen am unteren Rand der Seitenleiste und bleiben dort, während die Chats darüber scrollen. Jedes öffnet seinen Bildschirm oder, bei Workbench, das Dock rechts. Skills, Profile und diese Anleitung sind Bereiche in den Einstellungen.',
+        text: 'Monitor, Modelle, Workbench, Verlauf, Einstellungen, das aktuelle Profil und Beenden sitzen am unteren Rand der Seitenleiste und bleiben dort, während die Chats darüber scrollen. Jedes öffnet seinen Bildschirm oder, bei Workbench, das Dock rechts; Verlauf öffnet die Hinweise, die schon verschwunden sind. Skills, Profile und diese Anleitung sind Bereiche in den Einstellungen.',
       },
       'Model chip': {
         name: 'Modell-Chip',
@@ -43,7 +43,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       History: {
         name: 'Verlauf',
-        text: 'Hinweise erscheinen einzeln über der Unterhaltung und verdecken sie oder das Eingabefeld nie. Verlauf zeigt die Hinweise, die schon verschwunden sind, damit du sie später noch einmal lesen kannst.',
+        text: 'Hinweise erscheinen einzeln über der Unterhaltung und verdecken sie oder das Eingabefeld nie. Wenn ein Hinweis verschwindet, öffnet die Zeile Verlauf unten in der Seitenleiste die Liste, damit du ihn noch einmal lesen kannst. Die Zeile erscheint, sobald es einen Hinweis zum Aufbewahren gibt, und die Zahl daneben zeigt, wie viele gespeichert sind.',
       },
       'Focus mode': {
         name: 'Fokusmodus',
