@@ -133,7 +133,7 @@
           </div>
 
           <p class="hero-file" data-reveal>
-            <span>v{{version}} · 112 MB · Windows x64</span>
+            <span>v{{version}} · {{windowsSizeMb}} MB · Windows x64</span>
             <span class="hero-file__note">Pre-release. Linux is planned for {{nextVersion}}.</span>
           </p>
 
@@ -986,15 +986,12 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="download-panel download-panel--primary" data-reveal>
             <div class="download-top">
               <span class="mono-label">Windows / x64</span>
-              <span class="status-tag">Pre-release</span>
+              <span class="status-tag"><!-- release:windows-state --></span>
             </div>
             <h3 class="download-platform">Windows 10 / 11</h3>
-            <p class="download-copy">
-              Install for your user. No administrator rights required.
-              The current build is a Windows x64 pre-release.
-            </p>
+            <p class="download-copy"><!-- release:windows-copy --></p>
             <a class="button button--amber button--wide" href="{{repositoryUrl}}/releases/download/v{{version}}/Nostroma-{{version}}-windows-x64-setup.exe" target="_blank" rel="noreferrer">
-              Download {{version}} <span class="button__meta">112 MB · ↓</span>
+              Download {{version}} <span class="button__meta"><!-- release:windows-button-meta --></span>
             </a>
             <p class="download-file"><span>File</span> <code>Nostroma-{{version}}-windows-x64-setup.exe</code></p>
             <p class="download-file"><span>SHA-256</span> <code>{{windowsSha256}}</code></p>
@@ -1340,7 +1337,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
     <div class="download-bar__inner shell">
       <div class="download-bar__info">
         <span class="download-bar__label"><span>Nostroma</span> <span data-no-translate>{{version}}</span></span>
-        <span class="download-bar__meta">Windows x64 pre-release · 112 MB</span>
+        <span class="download-bar__meta"><!-- release:download-bar-meta --></span>
       </div>
       <div class="download-bar__actions">
         <a class="button button--amber button--small download-bar__cta" href="{{repositoryUrl}}/releases/download/v{{version}}/Nostroma-{{version}}-windows-x64-setup.exe" target="_blank" rel="noreferrer">
