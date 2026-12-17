@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/earenbaz80/Nostroma/releases/latest"><img src="https://img.shields.io/github/v/release/earenbaz80/Nostroma?label=download&color=0ab887" alt="Télécharger Nostroma"></a>
+  <a href="https://github.com/earenbaz80/Nostroma/releases/latest"><img src="https://img.shields.io/github/v/release/earenbaz80/Nostroma?include_prereleases&label=download&color=0ab887" alt="Télécharger Nostroma"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/earenbaz80/Nostroma" alt="Licence MIT"></a>
 </p>
 
@@ -24,7 +24,7 @@
 
 ## Présentation
 
-Nostroma fait tourner un grand modèle Qwen sur votre propre ordinateur. Une famille de modèles, un moteur écrit pour elle, et trois façons de l'utiliser : l'app, le Terminal et une API. Licence MIT, sans compte, sans facturation au token. Il répond sur `127.0.0.1` tant que vous ne demandez pas plus.
+Nostroma fait tourner un grand modèle Qwen sur votre propre ordinateur. Deux familles de modèles, un moteur écrit pour elles, et trois façons de les utiliser : l'app, le Terminal et une API. Licence MIT, sans compte, sans facturation au token. Il répond sur `127.0.0.1` tant que vous ne demandez pas plus.
 
 | Partie | Ce que vous obtenez |
 | --- | --- |
@@ -48,6 +48,21 @@ Deux modèles, un seul moteur. Tous deux sont Qwen, et le premier est celui dont
 | IQ2_XS | 39.2 GB | rapide | meilleure |
 | IQ3_XXS | 47.0 GB | plus lent | très bonne |
 | IQ3_S | 54.8 GB | le plus lent | la meilleure ; égale au modèle complet sur les tests publiés |
+
+### Vitesse mesurée
+
+La vitesse du moteur lui-même sur une RTX 5070 ; les autres cartes et processeurs diffèrent. Les conditions complètes et toutes les longueurs sont dans
+[vitesse mesurée](docs/DETAILS.md#speed-measured).
+
+<!-- speed:readme:begin -->
+| Taille | Lit une invite de 32K (tokens/s) | Lit une invite de 128K (tokens/s) | Écrit une réponse courte (tokens/s) | Écrit à 128K (tokens/s) |
+| --- | ---: | ---: | ---: | ---: |
+| Q2_0 | 2,171 | 2,107 | 87.3 | 73.7 |
+| IQ2_XS | 2,092 | 1,752 | 79.6 | 62.7 |
+| IQ3_XXS | 1,745 | 1,602 | 61.9 | 49.0 |
+| IQ3_S | 1,624 | 1,443 | 52.4 | 45.5 |
+| Coder | 2,177 | 2,208 | 58.9 | 43.0 |
+<!-- speed:readme:end -->
 
 **Qui publie les fichiers.** D'abord ISTA-DASLab, puis Unsloth, puis les autres. Avec peu de mémoire, l'installation peut présélectionner une autre taille : lisez le plan avant d'accepter.
 
@@ -94,6 +109,9 @@ curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/earenbaz80/Nos
 ```powershell
 irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex
 ```
+
+0.2.17 n'est pas encore publié, donc `releases/latest` ne le sert pas. Une fois la version publiée, remplacez `latest` par
+`download/v0.2.17` dans les deux commandes jusqu'à ce que 0.2.17 soit publié comme dernière version.
 
 ```sh
 nostroma launch
