@@ -359,6 +359,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Systemzustand',
         text: 'Grafikkartennutzung, Speicher, Temperatur, Leistung, Kontext und Cache in einem Bereich. Jede Zeile hat einen Balken und eine Markierung für das Limit der Karte, sodass ein Wert nahe dem Limit auffällt, bevor er zum Problem wird. Einen Wert, den die Karte nicht melden kann, zeigt Nicht verfügbar, keine Null. Details öffnet die Bereiche Modell, Cache und MCP. Zwei Liniendiagramme unter den Zeilen halten die letzte Minute von Grafikkartenlast und -temperatur fest.',
       },
+      'Expert routing': {
+        name: 'Experten-Routing',
+        text: 'Ein Diagramm dazu, woher die gerouteten Experten der letzten Anfragen kamen: Grafikkartenspeicher, PCIe-Verbindung oder Prozessor und Arbeitsspeicher. Die drei Balken zeigen die letzte Anfrage und bewegen sich, während das Modell liest oder schreibt; die kleinen Balken halten je abgeschlossener Anfrage eine Spalte fest, die neueste rechts. Die Werte kommen von der Engine, wenn sie meldet, woher jeder Zugriff bedient wurde.',
+      },
       'Recent requests': {
         name: 'Letzte Anfragen',
         text: 'Jede Anfrage ist eine Zeile: Zeit, Zustand, Ausgabe-Token und Geschwindigkeit. Wähle eine Zeile, um sie zu öffnen: Prompt- und Ausgabe-Token, wiederverwendete Token, die Quelle der Werte und bei einem Fehler den Fehler. Alle und Fehler filtern die Liste, und Alle anzeigen ergänzt den Rest.',

@@ -359,6 +359,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Santé du système",
         text: "Utilisation de la carte graphique, mémoire, température, puissance, contexte et cache dans un seul panneau. Chaque ligne a une barre et un repère pour la limite de la carte, pour qu’une mesure proche de la limite se voie avant de devenir un problème. Une valeur que la carte ne peut pas fournir affiche Indisponible, pas zéro. Détails ouvre les panneaux du modèle, du cache et MCP. Deux graphiques en ligne sous les lignes gardent la dernière minute de charge et de température de la carte graphique.",
       },
+      'Expert routing': {
+        name: 'Routage des experts',
+        text: 'Un schéma de l’origine des experts routés des dernières requêtes : mémoire graphique, liaison PCIe ou processeur et mémoire système. Les trois barres montrent la dernière requête et bougent pendant que le modèle lit ou écrit ; les petites barres gardent une colonne par requête terminée, la plus récente à droite. Les chiffres viennent du moteur lorsqu’il indique d’où chaque recherche a été servie.',
+      },
       'Recent requests': {
         name: "Requêtes récentes",
         text: "Chaque requête est une ligne : heure, état, jetons de sortie et vitesse. Choisissez une ligne pour l’ouvrir : jetons d’entrée et de sortie, jetons réutilisés, source des chiffres et, en cas d’échec, l’erreur. Tout et Erreurs filtrent la liste, et Tout afficher ajoute le reste.",

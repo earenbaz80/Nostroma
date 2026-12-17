@@ -364,6 +364,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Saúde do sistema',
         text: 'Uso da placa de vídeo, memória, temperatura, energia, contexto e cache em um painel. Cada linha tem uma barra e uma marca para o limite da placa, para uma leitura perto do limite aparecer antes de virar problema. Um valor que a placa não informa mostra Indisponível, não zero. Detalhes abre os painéis de modelo, cache e MCP. Dois gráficos de linha sob as linhas guardam o último minuto de carga e temperatura da placa de vídeo.',
       },
+      'Expert routing': {
+        name: 'Roteamento de especialistas',
+        text: 'Um diagrama de onde vieram os especialistas roteados das últimas solicitações: memória da placa gráfica, o enlace PCIe ou o processador e a memória do sistema. As três barras mostram a última solicitação e se movem enquanto o modelo lê ou escreve; as barras pequenas guardam uma coluna por solicitação concluída, a mais nova à direita. Os números vêm do motor quando ele informa onde cada consulta foi atendida.',
+      },
       'Recent requests': {
         name: 'Solicitações recentes',
         text: 'Cada solicitação é uma linha: hora, estado, tokens de saída e velocidade. Escolha uma linha para abri-la: tokens de prompt e saída, tokens reutilizados, a origem dos números e, quando falhou, o erro. Todas e Erros filtram a lista, e Mostrar todas acrescenta o resto.',
