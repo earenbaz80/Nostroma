@@ -35,7 +35,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Model chip': {
         name: "Pastille du modèle",
-        text: "La dernière ligne indique l’état du moteur : le point et la ligne disent si le modèle est prêt, en chargement, occupé ou non chargé, quelle version et quelle carte graphique il utilise et quelle conversation travaille ailleurs. Le sélecteur dans la zone de message nomme le modèle actif ; cliquez ici pour ouvrir Modèles.",
+        text: "La dernière ligne indique l’état du moteur : le point et la ligne disent si le modèle est prêt, en chargement, occupé ou non chargé, quelle version et quelle carte graphique il utilise et quelle conversation travaille ailleurs. Le sélecteur dans la zone de message nomme le modèle actif ; cliquez ici pour ouvrir Modèles. Le bouton d’éjection à côté de la ligne, Décharger le modèle, libère le modèle chargé de la mémoire.",
       },
       'Command palette': {
         name: "Palette de commandes",

@@ -1,6 +1,6 @@
 import {sessionTitle} from '../lib/session-title';
 import { tr } from '../lib/i18n';
-import { useNative } from '../lib/native';
+import { nativeAction, useNative } from '../lib/native';
 import { modelFamilyIcon } from '../lib/model-icons';
 import { TaskTree } from './TaskTree';
 /** Quiet navigation, with the same destinations at every window size. */
@@ -22,7 +22,7 @@ import { sinceWords } from '../lib/working-time';
 import { useLiveNow } from '../lib/live-clock';
 import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
-import { addWorkspace, connectWorkspaceGit, deleteSession, deleteSessions, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, setSettingsSection, shareWorkspace, startChatInWorkspace, stopChat, toggleArchive, turnStartedAt, togglePin, toggleRail, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
+import { addWorkspace, connectWorkspaceGit, deleteSession, deleteSessions, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, setSettingsSection, shareWorkspace, startChatInWorkspace, stopChat, toggleArchive, turnStartedAt, togglePin, toggleRail, unloadModel, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
 import { PROFILE_CHANGED, profileState } from '../lib/profiles';
 import { CopyBtn } from '../components/CopyBtn';
 import { projectDefaults } from '../lib/workspace-defaults';
@@ -118,6 +118,9 @@ export function Sidebar({ containerRef }: {
     const activeSession = useStore(s => s.activeSession);
     // The chats that have a turn running now (the board reads the same list). The count is what makes this redraw when one starts or ends.
     const liveCount = useStore(s => s.liveChats);
+    const streaming = useStore(s => !!s.streaming);
+    const unloading = useStore(s => !!s.busy?.unload);
+    const [ejecting, setEjecting] = useState(false);
     const working = new Set(liveCount ? liveChatIds() : []);
     // How long each turn has been running, moved on while one is: the rail's tooltip says it next to the chat's description.
     const now = useLiveNow(working.size > 0);
@@ -186,6 +189,25 @@ export function Sidebar({ containerRef }: {
     const chatsOf = (w: Workspace) => sessions.filter(s => s.workspace === w.path || !!w.aliases?.includes(s.workspace));
     const bulkChats = bulkWs ? chatsOf(bulkWs).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt.localeCompare(a.updatedAt)) : [];
     const closeBulk = () => { setBulkWs(null); setBulkIds([]); };
+    const canEject = !!(nativeCurrent || current);
+    const ejectDisabled = ejecting || unloading || streaming || liveCount > 0 || (nativeCurrent ? nativeCurrent.status !== 'ready' : status === 'Loading');
+    async function ejectModel() {
+        if (!nativeCurrent && !current)
+            return;
+        setEjecting(true);
+        try {
+            if (nativeCurrent)
+                await nativeAction(`instances/${nativeCurrent.id}/unload`);
+            else
+                await unloadModel();
+        }
+        catch (e) {
+            pushToast('error', 'Unload failed', e instanceof Error ? e.message : String(e));
+        }
+        finally {
+            setEjecting(false);
+        }
+    }
     function openMenu(id: string, trigger: HTMLElement) { menuTrigger.current = trigger; setMenuId(id); }
     function closeMenu() { setMenuId(null); menuTrigger.current?.focus(); }
     return <>
@@ -224,7 +246,10 @@ export function Sidebar({ containerRef }: {
       {/* The model chip and the destinations under it are a fixed foot: only the
           chats and projects above scroll, so these never move away. */}
       <div className="nav__foot">
-        <button className="enginechip" data-state={status === 'Ready' ? 'ready' : ['Reading prompt', 'Thinking', 'Generating', 'Loading'].includes(status) ? 'busy' : 'off'} onClick={() => go('models')} title={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])} aria-label={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])}><span className="enginechip__family"><Icon name={modelFamilyIcon(current?.family)} size={20}/><span className="enginechip__dot"/></span><span className="enginechip__text nav__rail-hide"><span className="enginechip__title">{tr(status)}</span><span className="enginechip__sub">{workingLine ?? modelQuant}</span></span></button>
+        <div className="enginechip-row row">
+          <button className="enginechip" data-state={status === 'Ready' ? 'ready' : ['Reading prompt', 'Thinking', 'Generating', 'Loading'].includes(status) ? 'busy' : 'off'} onClick={() => go('models')} title={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])} aria-label={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])}><span className="enginechip__family"><Icon name={modelFamilyIcon(current?.family)} size={20}/><span className="enginechip__dot"/></span><span className="enginechip__text nav__rail-hide"><span className="enginechip__title">{tr(status)}</span><span className="enginechip__sub">{workingLine ?? modelQuant}</span></span></button>
+          {canEject ? <IconBtn name="eject" title={tr("Unload model")} disabled={ejectDisabled} onClick={() => void ejectModel()} className="enginechip__eject"/> : null}
+        </div>
         <div className="nav__extra">
           <NavLink route="monitor" label={tr("Monitor")} icon="activity" current={navCurrent}/>
           <NavLink route="models" label={tr("Models")} icon="models" current={navCurrent === 'tuning' ? 'models' : navCurrent}/>

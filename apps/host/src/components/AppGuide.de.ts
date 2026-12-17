@@ -35,7 +35,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Model chip': {
         name: 'Modell-Chip',
-        text: 'Die letzte Zeile zeigt den Zustand der Engine: Punkt und Zeile sagen, ob das Modell bereit, lädt, beschäftigt oder nicht geladen ist, welche Version und Grafikkarte es nutzt und welcher Chat anderswo arbeitet. Die Modellauswahl im Nachrichtenfeld nennt das aktive Modell; klicke hier, um Modelle zu öffnen.',
+        text: 'Die letzte Zeile zeigt den Zustand der Engine: Punkt und Zeile sagen, ob das Modell bereit, lädt, beschäftigt oder nicht geladen ist, welche Version und Grafikkarte es nutzt und welcher Chat anderswo arbeitet. Die Modellauswahl im Nachrichtenfeld nennt das aktive Modell; klicke hier, um Modelle zu öffnen. Die Auswurftaste neben der Zeile, Modell entladen, entlädt das geladene Modell aus dem Speicher.',
       },
       'Command palette': {
         name: 'Befehlspalette',

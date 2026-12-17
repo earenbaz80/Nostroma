@@ -1615,6 +1615,13 @@ button {
 .app[data-rail='true'] .enginechip:hover {
   background: var(--ns-surface-2);
 }
+.app[data-rail='true'] .enginechip__eject {
+  border: 0;
+  background: transparent;
+}
+.app[data-rail='true'] .enginechip__eject:hover:not(:disabled) {
+  background: var(--ns-surface-2);
+}
 .app[data-rail='true'] .enginechip__dot {
   width: 10px;
   height: 10px;
@@ -1725,6 +1732,32 @@ button {
 }
 
 /* The engine chip is the sidebar's status line: model + live state. */
+.nav__foot .enginechip-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.enginechip-row .enginechip {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+.enginechip__eject {
+  width: 40px;
+  height: auto;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid var(--ns-line);
+  border-radius: 14px;
+  background: var(--ns-surface-2);
+  color: var(--ns-ink-muted);
+}
+.enginechip__eject:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--ns-ink-muted) 42%, var(--ns-line));
+  color: var(--ns-ink);
+}
 .enginechip {
   display: flex;
   align-items: center;
