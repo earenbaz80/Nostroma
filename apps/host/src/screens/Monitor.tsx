@@ -150,6 +150,7 @@ function LegacyMonitorScreen({ native }: {
     const cacheKnown = ['engine', 'demo'].includes(data.expertCache.source ?? '');
     const cacheMemory = cacheKnown ? data.expertCache.memoryGb : null;
     const cachePercent = hasReading(cacheMemory) ? percent(cacheMemory, gpuCapacity(defaultDevices)) : cacheKnown ? percent(data.expertCache.used, data.expertCache.total) : null;
+    const cacheText = !cacheKnown ? '—' : hasReading(data.expertCache.total) ? `${number(data.expertCache.used)} / ${number(data.expertCache.total)}` : hasReading(cacheMemory) ? `${number(cacheMemory, 1)} GB` : number(data.expertCache.used);
     // What the GPU used and cost since Nostroma started, the fan and clock, and the temperatures this PC can give.
     const energyWh = data.hardware.energyWh, fan = gpuValue('fanPct', 'max'), clock = gpuValue('clockMhz', 'max');
     const readingsStrip = [
@@ -257,7 +258,7 @@ function LegacyMonitorScreen({ native }: {
           <HealthRow label="GPU temp" value={hasReading(temperature) ? `${number(temperature)} °C` : '—'} fill={percent(temperature, tempLimit)} marker={100} tone={hasReading(temperature) && temperature >= tempLimit ? 'danger' : hasReading(temperature) && temperature > tempLimit * 0.9 ? 'warn' : undefined}/>
           <HealthRow label="Power" value={hasReading(power) ? `${number(power)} W` : '—'} fill={percent(power, powerLimit)} marker={100}/>
           <HealthRow label="Context" value={contextKnown ? `${tokens(contextUsed)} / ${contextLabel(data.context.maxTokens)}` : '—'} fill={contextPct} marker={100}/>
-          <HealthRow label="Cache" value={cacheKnown ? `${number(data.expertCache.used)} / ${number(data.expertCache.total)}` : '—'} fill={cachePercent} tone={hasReading(cachePercent) && cachePercent > 90 ? 'warn' : undefined}/>
+          <HealthRow label="Cache" value={cacheText} fill={cachePercent} tone={hasReading(cachePercent) && cachePercent > 90 ? 'warn' : undefined}/>
         </div>
         <div className="mon-traces">
           <div className="mon-trace">
