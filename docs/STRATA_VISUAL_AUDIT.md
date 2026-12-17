@@ -31,7 +31,9 @@ Este documento no es un dictamen legal.
 > ni la marca de Strata en la interfaz actual; sí restos en iconos móviles, capturas de la Terminal,
 > código heredado y atribución. La hoja de ruta de la sección 12 ya aplicó los iconos móviles, las
 > capturas de la Terminal, el selector SYCL y los nombres de animación; quedan solo los registros
-> históricos, fuentes y atribuciones que se decidió conservar.
+> históricos, fuentes y atribuciones que se decidió conservar. La prueba del selector SYCL con el
+> servidor real y el motor simulado, y la reproducción sin cambios de los 33 iconos y las 7 capturas,
+> quedaron registradas en la sección 12.
 
 ## 1. Resumen
 
@@ -827,7 +829,7 @@ los puntos de las fases 1 y 2 se aplicaron el mismo día.
 
 | # | Acción | Cambio | Estado |
 |---|---|---|---|
-| 3 | Selector SYCL | `sycl/serve/web/switcher.css` usa `--ns-*` en lugar de `--st-*`; los ocho tokens existen en `serve/web/tokens.css`. No se arrancó el servidor SYCL: se comprobó el CSS y los tokens de forma estática. | Aplicada |
+| 3 | Selector SYCL | `sycl/serve/web/switcher.css` usa `--ns-*` en lugar de `--st-*`; los ocho tokens existen en `serve/web/tokens.css`. Se probó con el servidor real que instala `sycl/serve/server_intel.py` y un motor simulado (`tests/sycl/test_model_switcher_web.py`, 2 pruebas): sirve `switcher.css` y `switcher.js`, los inyecta en `/` y filtra las opciones al puerto de la página. | Aplicada |
 | 4 | Nombres de animación `st-*` | Los 22 nombres pasan a `ns-*` en `app.css`, `liquid.css`, `annotation-fixes.css`, `time-skip.css`, `boot.css`, `audit-ui.mjs`, `flow.mjs`, pruebas y notas de diseño; también los prefijos temporales `st-qa2-` y `st-bundled-engine-` de las pruebas. | Aplicada |
 
 ### Fase 3. Decisiones que no se tocan (conservar)
@@ -840,10 +842,11 @@ los puntos de las fases 1 y 2 se aplicaron el mismo día.
 
 ### Verificación
 
-- Iconos: 33 PNG reescritos; se revisaron a ojo `ios/AppIcon-512@2x.png` y `android/mipmap-xxxhdpi/ic_launcher.png`, `ic_launcher_round.png` e `ic_launcher_foreground.png` con la N.
-- Capturas: 7 PNG revisados a ojo, sin «Strata», con cabecera NOSTROMA y título «Nostroma Monitor»; el script comprueba que no aparece «Strata» y que sí aparece «NOSTROMA».
+- Iconos: 33 PNG reescritos (18 iOS y 15 Android); se revisaron a ojo `ios/AppIcon-512@2x.png` y `android/mipmap-xxxhdpi/ic_launcher.png`, `ic_launcher_round.png` e `ic_launcher_foreground.png` con la N. Volver a ejecutar `python apps/desktop/scripts/make-mobile-icons.py` reproduce los 33 PNG sin cambios en git.
+- Capturas: 7 PNG revisados a ojo, sin «Strata», con cabecera NOSTROMA y título «Nostroma Monitor»; el script comprueba que no aparece «Strata» y que sí aparece «NOSTROMA». Volver a ejecutar `python tests/terminal/monitor_previews.py` reproduce las 7 capturas sin cambios en git.
 - Host: `node --test tests/ui-r3.test.mjs tests/chat-details.test.mjs tests/motion-preferences.test.mjs` (24 pruebas), `node --test tests/developer-previews.test.mjs tests/crt-base.test.mjs tests/brand-word.test.mjs` (11 pruebas), `npm run audit`, `npm run typecheck` y `npm run build` terminan sin error.
-- Selector SYCL: comprobación estática de que los tokens `var(--ns-*)` de `switcher.css` existen en `tokens.css`; no se arrancó el servidor SYCL.
+- Selector SYCL: `python -m pytest tests/sycl/test_model_switcher_web.py -q` (2 pruebas) pasa con el servidor real que instala `server_intel.py` y un motor simulado de respuestas fijas: comprueba que `switcher.css` no usa `--st-*` y que sus tokens `var(--ns-*)` existen en `serve/web/tokens.css`; inicia los servidores HTTP y verifica que `install_switcher` sirve `switcher.css` y `switcher.js`, los inyecta en `/` y filtra las opciones al puerto de la página.
+- Monitor en desarrollo: `scripts/dev.mjs` y `scripts/dev-host.mjs` usan `NOSTROMA_SERVER_URL=http://127.0.0.1:8080/v1` por defecto; el host expone el motor real como instancia externa de solo lectura (`external-8080`), bloquea su descarga con 409 y `/api/monitor` devuelve las solicitudes reales. En `http://127.0.0.1:5199/#/monitor` se vio «Expert routing» con fuente «Measured», 12 barras y la última solicitud 97% / 0% / 2%, sin desborde horizontal; la consola solo mostró 404 de `/api/chat/attach`, ajeno al Monitor.
 - Repositorio: `sh .github/scripts/check-strata.sh` y `git diff --check` en verde; este informe conserva CRLF.
 
 Con las fases 1 y 2 aplicadas, no queda marca de Strata en la interfaz ni en los iconos o capturas visibles del producto. Los restos que quedan son el código funcional compartido (sección 11) y los registros históricos, fuentes y atribuciones de la fase 3.
