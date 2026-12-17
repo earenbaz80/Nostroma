@@ -461,7 +461,7 @@ function fillReleaseStatus(html, release, dictionary, missing) {
   return html.replace(/<!-- release:[a-z-]+ -->/g, (match) => replacements[match] ?? match);
 }
 
-function releaseStatusStrings(release) {
+function releaseStringsFor(release) {
   const strings = new Set();
   const add = (value) => {
     const normalized = normalise(replaceTokens(value, SOURCE_RELEASE));
@@ -490,6 +490,14 @@ function releaseStatusStrings(release) {
   add(systemsIntroText(release));
   add(limitPublishedText(release));
   add(limitPendingText(release));
+  return strings;
+}
+
+function releaseStatusStrings(release) {
+  const strings = new Set();
+  for (const prerelease of [true, false]) {
+    for (const value of releaseStringsFor({ ...release, prerelease })) strings.add(value);
+  }
   return strings;
 }
 
