@@ -1255,7 +1255,7 @@ class Runner:
             if isinstance(found, dict):
                 self._local_pack = found
                 if s.context is None:
-                    s.context = 32768                     # a prepared pack carries no context; this is its safe start
+                    s.context = int(found.get("context") or 32768)   # known shapes use their measured context; other packs start at 32K
         if isinstance(self._local_pack, dict):
             adopted = self.adopt_prepared_files("", chosen=True)
             if adopted is not None:
@@ -1542,7 +1542,7 @@ class Runner:
                     s.family, s.model = family, model
                     s.model_path = str(found["model_dir"])
                     if s.context is None:
-                        s.context = 32768                    # the pack carries no context; this is a safe start, and --context changes it
+                        s.context = int(found.get("context") or 32768)   # known shapes use their measured context; --context changes it
                     self.emit("model", f"Found the prepared pack {Path(found['pack']).name} for {found['shape']}; "
                                         f"it runs on the engine of that model shape.", None)
                     return

@@ -21,6 +21,9 @@ from nostroma_control import shape_engine
 SHARD = re.compile(r"^(?P<stem>.+)-(?P<i>\d{5})-of-(?P<n>\d{5})\.gguf$", re.IGNORECASE)
 _GEOMETRY = re.compile(r'kGeometryName\s*=\s*"([^"]+)"')
 _TAG = re.compile(r"[^a-z0-9._-]+")
+# Measured context for a prepared pack's shape when no feed entry is known (q4_lite: Qwen4-35B-A3B, RTX 5060 Ti 16 GB, 64 GB RAM).
+SHAPE_CONTEXT = {"q4_lite": 131072}
+LOCAL_PACK_CONTEXT = 32768
 
 
 def _json(path: Path) -> dict:
@@ -164,7 +167,7 @@ def _pack_matches(pack: Path, model_dir: Path, names: set[str]) -> bool:
 def detect(path: str | os.PathLike[str], data_dirs=()) -> dict | None:
     """A prepared pack for the files at `path` (a pack folder, a model folder, or one `.gguf`), or None.
 
-    Returns ``{shape, pack, shards, model_dir, model, title}``.  The pack's own geometry and source files decide;
+    Returns ``{shape, pack, shards, model_dir, context, model, title}``.  The pack's own geometry and source files decide;
     a name is never enough to choose a shape.
     """
     given = Path(path)
@@ -199,7 +202,9 @@ def detect(path: str | os.PathLike[str], data_dirs=()) -> dict | None:
     model = re.sub(r"^qwen4[-_]", "", model) or "model"
     shown = re.match(r"^(.+?)-(?:UD-|IQ\d|Q\d)", bare, re.IGNORECASE)
     title = (shown.group(1) if shown else bare).replace("_", " ").replace("-", " ").strip() or model
-    return {"shape": shape_of_pack(pack), "pack": pack, "shards": shards, "model_dir": model_dir,
+    shape = shape_of_pack(pack)
+    return {"shape": shape, "pack": pack, "shards": shards, "model_dir": model_dir,
+            "context": SHAPE_CONTEXT.get(shape, LOCAL_PACK_CONTEXT),
             "model": model, "title": title}
 
 
