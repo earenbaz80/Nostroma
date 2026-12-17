@@ -507,6 +507,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Serveur",
         text: "L’adresse compatible OpenAI et la clé qu’utilisent d’autres applications, le tunnel qui l’expose au-delà de cet ordinateur, et les requêtes servies. L’adresse se copie en un clic ; la clé peut être affichée et remplacée.",
       },
+      Phone: {
+        name: 'Téléphone',
+        text: 'Associe cet ordinateur à l’application Android Nostroma. Démarrez l’association pour afficher un code QR et un code à 6 chiffres ; le téléphone peut ensuite utiliser votre modèle chargé et lire et modifier vos chats ici. Les téléphones connectés apparaissent dans une liste et peuvent être révoqués depuis le même panneau. Gardez l’association active pendant que vous utilisez le téléphone.',
+      },
       'About': {
         name: "À propos",
         text: "Affiche le logo Nostroma, qui l’a créée et quand, la version de l’application et la vérification des mises à jour de l’application. La confidentialité est présentée à part avec trois blocs courts : ce qui reste sur cet ordinateur, ce qui n’en sort que si vous choisissez un modèle API ou un tunnel, et ce que gardent les journaux et les outils. Une ligne dans le bloc Confidentialité indique que les mises à jour du moteur se font dans Paramètres > Moteur.",

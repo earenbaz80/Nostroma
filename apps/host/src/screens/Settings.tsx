@@ -13,6 +13,7 @@ import { AppGuideContent } from '../components/AppGuide';
 import { ProfilesPanel } from '../components/Profiles';
 import { SettingsGithub } from '../components/SettingsGithub';
 import { ServerPanel } from './Serving';
+import { PhonePanel } from '../components/PhonePanel';
 import { SettingsStorage } from '../components/SettingsStorage';
 import { NonoSettingsDialog } from '../components/NonoSettings';
 import { PrivacyNotes } from '../components/PrivacyNotes';
@@ -215,7 +216,7 @@ export function SettingsScreen() {
     </nav>
     <div className="settings-pane" ref={scrollRef}>
       {tr(PANELS.map(panel => <div key={panel.name} role="tabpanel" tabIndex={0} id={`settings-panel-${panel.name}`} aria-labelledby={`settings-tab-${panel.name}`} hidden={active !== panel.name}>
-        {tr(panel.name === 'Models' ? <SettingsModels /> : panel.name === 'Tools' ? (active === panel.name ? <SettingsTools /> : null) : panel.name === 'Skills' ? (active === panel.name ? <SkillsScreen embedded /> : null) : panel.name === 'Profiles' ? (active === panel.name ? <SettingsProfiles /> : null) : panel.name === 'App guide' ? (active === panel.name ? <SettingsAppGuide /> : null) : panel.name === 'GitHub' ? <SettingsGithub /> : panel.name === 'Server' ? (active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Server")}</h2><ServerPanel/></section></div> : null) : panel.name === 'Engine' && active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Engine")}</h2><NativeOperations /></section></div> : active === panel.name ? <div className="stack stack--lg settings-body">
+        {tr(panel.name === 'Models' ? <SettingsModels /> : panel.name === 'Tools' ? (active === panel.name ? <SettingsTools /> : null) : panel.name === 'Skills' ? (active === panel.name ? <SkillsScreen embedded /> : null) : panel.name === 'Profiles' ? (active === panel.name ? <SettingsProfiles /> : null) : panel.name === 'App guide' ? (active === panel.name ? <SettingsAppGuide /> : null) : panel.name === 'GitHub' ? <SettingsGithub /> : panel.name === 'Server' ? (active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Server")}</h2><ServerPanel/></section></div> : null) : panel.name === 'Phone' ? (active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Phone")}</h2><PhonePanel/></section></div> : null) : panel.name === 'Engine' && active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Engine")}</h2><NativeOperations /></section></div> : active === panel.name ? <div className="stack stack--lg settings-body">
           {tr(panel.sections.map(section => {
             const changed = fields.some(f => f.section === section && isChanged(f.label));
             const resetSection = section === 'General' ? () => void resetGeneral()
