@@ -11,7 +11,7 @@ import '../styles/sheets';
  * classes, not from the data, so the page mounts them here, in every theme.
  *
  * Both states are the very spans NativeModels renders, with their classes: no
- * component of the kit stands in for them, and none is left to go stale.
+ * component of the shared layer stands in for them, and none is left to go stale.
  *
  * Opened by scripts/contrast.mjs at /status-pills.html?theme=…, one per theme and
  * skin. A development page: `vite build` only takes index.html, so it never ships.
@@ -31,9 +31,9 @@ async function boot() {
   store.setTheme(theme as Parameters<typeof store.setTheme>[0]);
   react.createRoot(document.getElementById('root')!).render(
     <main className="main" style={{ padding: 40 }}>
-      <section className="st-card" style={{ padding: 16, display: 'flex', gap: 12, alignItems: 'center' }}>
-        <span className="st-pill">Downloaded</span>
-        <span className="st-pill st-pill--accent">Loaded</span>
+      <section className="ns-card" style={{ padding: 16, display: 'flex', gap: 12, alignItems: 'center' }}>
+        <span className="ns-pill">Downloaded</span>
+        <span className="ns-pill ns-pill--accent">Loaded</span>
       </section>
     </main>,
   );

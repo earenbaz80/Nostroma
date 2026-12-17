@@ -4,7 +4,7 @@ import { shownEngineVersion } from '../src/lib/engine-version.ts';
 import { engineRefusal, markEngine } from '../server/engine-version.mjs';
 import { nativeFixture, finishJob } from './helpers/native-fixture.mjs';
 
-test('About never shows the host placeholder engine version while the real one is still being read', () => {
+test('The Engine version row never shows the host placeholder engine version while the real one is still being read', () => {
   assert.equal(shownEngineVersion({ available: false }, 'nostroma-engine 0.1.0'), undefined);
   assert.equal(shownEngineVersion(null, 'nostroma-engine 0.1.0'), undefined);
   assert.equal(shownEngineVersion({ available: true, installed: { engine: { version: '0.1.48' } } }, 'nostroma-engine 0.1.0'), '0.1.48');

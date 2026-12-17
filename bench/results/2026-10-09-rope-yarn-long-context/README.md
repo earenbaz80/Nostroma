@@ -1,7 +1,5 @@
 # Existing RoPE and YaRN at 512K and 1M
 
-![Three-code recall and fresh prefill time](overview.png)
-
 This report uses **Nostroma's existing YaRN implementation on unmodified main**.
 It adds a reproducible probe, per-run measurements, and a figure; no inference
 code, cache converter, or serving default changes are included.

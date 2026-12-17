@@ -71,12 +71,12 @@ export function NativeLocalModel({ onBack }: { onBack: () => void }) {
     return <Screen plainHeader title={tr("Model")} actions={<Btn onClick={onBack}>{tr("Back")}</Btn>}>
   <div className="native-model-layout">
    <div className="stack stack--lg">
-    <section className="st-card native-choice"><h2 className="h3">{tr("Use a local GGUF…")}</h2>
+    <section className="ns-card native-choice"><h2 className="h3">{tr("Use a local GGUF…")}</h2>
      <p className="small muted">{tr("Already have a supported model on this computer? Choose the folder that holds its files, or one of its .gguf files. Nostroma checks them, prepares the model and loads it. Nothing is copied or downloaded.")}</p>
-     <label className="input-field"><span>{tr("Folder with the GGUF files, or one .gguf file")}</span><input className="st-input" value={typed} placeholder={tr("Full path to the folder or the file")} spellCheck={false} onChange={e => setTyped(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && typed.trim()) void check(typed); }}/></label>
+     <label className="input-field"><span>{tr("Folder with the GGUF files, or one .gguf file")}</span><input className="ns-input" value={typed} placeholder={tr("Full path to the folder or the file")} spellCheck={false} onChange={e => setTyped(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && typed.trim()) void check(typed); }}/></label>
      <div className="native-settings-actions"><Btn icon="folder" disabled={pending || !!active} onClick={() => void check('')}>{tr("Choose folder")}</Btn><Btn disabled={pending || !typed.trim() || !!active} onClick={() => void check(typed)}>{tr(pending && !jobId ? 'Checking…' : 'Check files')}</Btn></div>
     </section>
-    {tr(checked ? <section className="st-card native-choice">{tr(usable ? <>
+    {tr(checked ? <section className="ns-card native-choice">{tr(usable ? <>
       <h2 className="h3">{tr(family ? family.title : 'Model found')}</h2>
       <p><strong>{tr(version ? catalogVersionLabel(version) : selection?.model ?? '')}</strong> · {tr(selection?.model ?? '')}</p>
       <p className="small muted">{tr("{0} files · {1}", [checked.preview.file_count, sizeGb(checked.preview.total_bytes / 1024 ** 3)])}</p>
@@ -92,7 +92,7 @@ export function NativeLocalModel({ onBack }: { onBack: () => void }) {
     {tr(active ? <NativeProgress job={active}/> : job?.state === 'error' ? <ErrorNotice message={job.error ?? job.summary} detail={job.details}/> : job?.state === 'done' ? <p className="small" role="status"><Icon name="check" size={15}/> {tr(job.summary)}</p> : null)}
     {tr(error ? <ErrorNotice message={error}/> : null)}
    </div>
-   <aside className="stack stack--lg"><section className="st-card"><h2 className="h4">{tr("This computer")}</h2><p>{tr(native?.hardware?.ram_gb || '—')}{tr(" GB RAM")}</p>{tr(native?.hardware?.gpus.length ? native.hardware.gpus.map(g => <p className="small" key={g.index}>{tr(g.name)} · {tr(g.vram_gb)}{tr(" GB")}</p>) : null)}</section></aside>
+   <aside className="stack stack--lg"><section className="ns-card"><h2 className="h4">{tr("This computer")}</h2><p>{tr(native?.hardware?.ram_gb || '—')}{tr(" GB RAM")}</p>{tr(native?.hardware?.gpus.length ? native.hardware.gpus.map(g => <p className="small" key={g.index}>{tr(g.name)} · {tr(g.vram_gb)}{tr(" GB")}</p>) : null)}</section></aside>
   </div>
  </Screen>;
 }

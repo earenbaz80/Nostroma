@@ -1,4 +1,4 @@
-/* The task board (Tasks > Board) and its sidebar count. Only the kit's tokens: no new colours. */
+/* The task board (Tasks > Board) and its sidebar count. Only the shared layer's tokens: no new colours. */
 
 .navcount { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 8px; padding: 0 5px; border-radius: var(--ns-r-pill); background: var(--ns-warn-tint); color: var(--ns-warn-text); font: 700 11px/1 var(--ns-font); letter-spacing: 0; text-transform: none; }
 .navsession__dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ns-accent); }
@@ -46,7 +46,7 @@
 html[data-motion='reduced'] .bcard__bar i { animation: none; width: 100%; opacity: 0.45; }
 .bcard__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .bcard__actions .spacer { flex: 1; }
-.bcard__actions .st-btn--icon { width: 32px; height: 32px; }
+.bcard__actions .ns-btn--icon { width: 32px; height: 32px; }
 .bchip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: var(--ns-r-pill); font-size: 11px; font-weight: 700; background: var(--ns-surface-2); color: var(--ns-ink-muted); border: 1px solid var(--ns-line); }
 [data-theme='dark'] .bchip { background: var(--ns-surface); }
 .bchip--good { background: var(--ns-accent-tint); color: var(--ns-accent-text); border-color: transparent; }
@@ -62,10 +62,10 @@ html[data-motion='reduced'] .bcard__bar i { animation: none; width: 100%; opacit
 .upnext .i { color: var(--ns-ink-muted); }
 .upnext .sep { width: 1px; height: 18px; background: var(--ns-line); margin-right: 8px; }
 
-.tasks-actions .st-tabs { flex: none; }
+.tasks-actions .ns-tabs { flex: none; }
 .bcol--done .bcard__actions { flex-wrap: nowrap; }
-.bcol--done .bcard__actions > .st-btn { flex: none; }
+.bcol--done .bcard__actions > .ns-btn { flex: none; }
 .bchip { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bchip svg { flex: none; }
 .bcol--done .bcard__actions { gap: 4px; }
-.bcol--done .bcard__actions .st-btn--ghost { padding-inline: 8px; }
+.bcol--done .bcard__actions .ns-btn--ghost { padding-inline: 8px; }

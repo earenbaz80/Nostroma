@@ -72,7 +72,7 @@ export function ProfileGate({ children }: {
             <p className="small">{tr('Enter the password for {0} to open its chats, spaces and settings.', [state.name])}</p>
             <form className="stack" onSubmit={event => { event.preventDefault(); submit(); }}>
                 <label className="input-field"><span>{tr('Password')}</span>
-                    <input className="st-input" type="password" autoFocus autoComplete="current-password" spellCheck={false}
+                    <input className="ns-input" type="password" autoFocus autoComplete="current-password" spellCheck={false}
                         value={password} disabled={busy} aria-label={tr('Password')}
                         onChange={event => { setPassword(event.target.value); setError(''); }}/>
                 </label>
@@ -266,7 +266,7 @@ export function ProfilesPanel({ open = true }: {
                     </div> : null}
                     {askingThis ? <form className="stack" onSubmit={event => { event.preventDefault(); use(profile.id, askingThis.password); }}>
                         <label className="input-field"><span>{tr('Password')}</span>
-                            <input className="st-input" type="password" autoFocus spellCheck={false} disabled={busy}
+                            <input className="ns-input" type="password" autoFocus spellCheck={false} disabled={busy}
                                 value={askingThis.password} aria-label={tr('Password')}
                                 onChange={event => setAsking({ id: profile.id, password: event.target.value })}/>
                         </label>
@@ -281,7 +281,7 @@ export function ProfilesPanel({ open = true }: {
                         <form className="row" style={{ gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}
                             onSubmit={event => { event.preventDefault(); rename(); }}>
                             <label className="input-field" style={{ flex: '1 1 180px', minWidth: 0 }}><span>{tr('Name')}</span>
-                                <input className="st-input" value={editingThis.name} disabled={busy} maxLength={40}
+                                <input className="ns-input" value={editingThis.name} disabled={busy} maxLength={40}
                                     aria-label={tr('Name')}
                                     onChange={event => setEditing({ ...editingThis, name: event.target.value, confirm: false })}/>
                             </label>
@@ -292,12 +292,12 @@ export function ProfilesPanel({ open = true }: {
                                 {/* The password it already has is asked for anyone but the profile this run opened as, the
                                     same reading as the chip: a profile chosen for the next start is still someone else's. */}
                                 {profile.protected && profile.id !== state.running ? <label className="input-field" style={{ flex: '1 1 140px', minWidth: 0 }}><span>{tr('Current password')}</span>
-                                    <input className="st-input" type="password" spellCheck={false} disabled={busy}
+                                    <input className="ns-input" type="password" spellCheck={false} disabled={busy}
                                         value={editingThis.current} aria-label={tr('Current password')}
                                         onChange={event => setEditing({ ...editingThis, current: event.target.value, confirm: false })}/>
                                 </label> : null}
                                 <label className="input-field" style={{ flex: '1 1 140px', minWidth: 0 }}><span>{tr('Password')}</span>
-                                    <input className="st-input" type="password" autoComplete="new-password" spellCheck={false}
+                                    <input className="ns-input" type="password" autoComplete="new-password" spellCheck={false}
                                         disabled={busy} value={editingThis.password} aria-label={tr('Password')}
                                         onChange={event => setEditing({ ...editingThis, password: event.target.value, confirm: false })}/>
                                 </label>
@@ -318,11 +318,11 @@ export function ProfilesPanel({ open = true }: {
         </ul>
         <form className="stack" onSubmit={event => { event.preventDefault(); create(); }}>
             <label className="input-field"><span>{tr('Name')}</span>
-                <input className="st-input" value={name} disabled={busy} maxLength={40} aria-label={tr('Name')}
+                <input className="ns-input" value={name} disabled={busy} maxLength={40} aria-label={tr('Name')}
                     onChange={event => setName(event.target.value)}/>
             </label>
             <label className="input-field"><span>{tr('Password')}</span>
-                <input className="st-input" type="password" autoComplete="new-password" spellCheck={false} value={password}
+                <input className="ns-input" type="password" autoComplete="new-password" spellCheck={false} value={password}
                     disabled={busy} aria-label={tr('Password')} onChange={event => setPassword(event.target.value)}/>
             </label>
             <p className="small">{tr('Leave it empty to open with a click; six characters or more asks for it at every start.')}</p>

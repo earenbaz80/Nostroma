@@ -1,9 +1,9 @@
-name: Strata names
+name: Retired model names
 
 # Fails if the retired uppercase model prefix or the old two-word model name
 # comes back into the tracked text tree. There is no path filter on purpose: a
 # README, a locale file or any source file can reintroduce the old name.
-# Run the same check locally: sh .github/scripts/check-strata.sh
+# Run the same check locally: sh .github/scripts/check-retired-names.sh
 
 on:
   push:
@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: strata-names-${{ github.ref }}
+  group: retired-names-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -26,5 +26,5 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check for retired Strata names
-        run: sh .github/scripts/check-strata.sh
+      - name: Check for retired model names
+        run: sh .github/scripts/check-retired-names.sh

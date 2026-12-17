@@ -46,6 +46,5 @@ for i,r in enumerate(rows):
 fig.text(.055,.125,'One prompt per condition; three facts amid repeated filler. Zero cached tokens reused.',fontsize=11,color=MUTED)
 fig.text(.055,.090,'512K success does not establish a safe cutoff. Fresh YaRN at 1M does not validate cache migration.',fontsize=11,color=MUTED)
 fig.text(.055,.055,'Actual inputs: 524,288 / 1,048,576 tokens. Allocation: 1,048,832 (includes output headroom).',fontsize=10,color=MUTED)
-fig.savefig(HERE/'overview.png',dpi=180,facecolor=BG)
 fig.savefig(HERE/'overview.svg',facecolor=BG)
 plt.close(fig)

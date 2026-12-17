@@ -1,4 +1,5 @@
 import { tr } from '../lib/i18n';
+import { reducedMotion } from '../lib/responsive';
 import { useState } from 'react';
 import { Btn } from './ui';
 import { safePreviewUrl, type PreviewArtifact } from '../lib/artifacts';
@@ -13,7 +14,7 @@ function Media({ item: m, onPreview }: {
     item: NonNullable<ChatMessage['media']>[number];
     onPreview: (a: PreviewArtifact) => void;
 }) {
-    const [playing, setPlaying] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches), [error, setError] = useState(false);
+    const [playing, setPlaying] = useState(() => !reducedMotion()), [error, setError] = useState(false);
     const src = safePreviewUrl(m.src), poster = m.poster ? safePreviewUrl(m.poster) : null;
     if (!src)
         return null;

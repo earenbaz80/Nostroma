@@ -52,7 +52,7 @@ class WebLoadUnloadMarkup(unittest.TestCase):
 
     def test_the_header_row_keeps_the_buttons_on_a_phone(self):
         self.assertIn("#unload-btn", self.css)
-        self.assertIn(".st-header--clip #pill-text", self.css)
+        self.assertIn(".ns-header--clip #pill-text", self.css)
         for width in ("955px", "457px", "382px"):
             self.assertIn(f"@media (max-width: {width})", self.css)
 

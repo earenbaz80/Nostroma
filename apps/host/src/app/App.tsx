@@ -3,7 +3,7 @@ import { tr } from '../lib/i18n';
 import { useNative } from '../lib/native';
 import { Component, Suspense, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSurfaceFocus } from '../lib/focus';
-import { closeSettings, reopenGuide, useLocation } from '../lib/router';
+import { reopenGuide, useLocation } from '../lib/router';
 import { bootOnce, bootstrap, setNavOpen, setFocus, setSettingsSection, startActiveChatsWatch, useStore, } from '../lib/store';
 import { APP_TOUR_EVENT, markTourDone, tourDone } from '../lib/app-tour';
 import { installRetroSounds, setRetroSoundsEnabled } from '../lib/retro-sound';
@@ -13,7 +13,7 @@ import { ShortcutsDialog } from './Shortcuts';
 import { FolderPathDialog } from '../components/FolderPathDialog';
 import { MOD, handleAppShortcut, runCommand } from '../lib/commands';
 import { useMedia } from '../lib/responsive';
-import { ActionError, Btn, Dialog, IconBtn, Toasts } from '../components/ui';
+import { ActionError, Btn, IconBtn, Toasts } from '../components/ui';
 import { Brand } from '../components/Brand';
 import { WindowBar } from '../components/WindowBar';
 import { Workbench } from '../components/Workbench';
@@ -121,15 +121,15 @@ function AppShell() {
             shown by the shell rather than on one screen that happened to mount it. */}
         <ActionError />
         {tr(focus && location.route === 'chat' ? <FocusBar /> : null)}
-        {tr(!ready ? <BootSkeleton /> : <Suspense fallback={<BootSkeleton />}><RouteView route={routeShown}/></Suspense>)}
+        <Toasts />
+        {tr(!ready ? <BootSkeleton /> : <Suspense fallback={<BootSkeleton />}>{settingsWanted ? (settingsCode ? <settingsCode.SettingsScreen /> : <BootSkeleton />) : <RouteView route={routeShown}/>}</Suspense>)}
         {/* The face follows the person to the screens beside the chat, with the
             advice of each screen. It hides itself with the same switch. */}
-        {routeShown === 'tasks' ? <Nono surface="tasks" /> : null}
-        {routeShown === 'models' || routeShown === 'tuning' ? <Nono surface="models" /> : null}
+        {!settingsWanted && routeShown === 'tasks' ? <Nono surface="tasks" /> : null}
+        {!settingsWanted && (routeShown === 'models' || routeShown === 'tuning') ? <Nono surface="models" /> : null}
       </main>
       <Workbench />
       <CommandPalette open={paletteOpen}/>
-      <Dialog open={settingsWanted && !!settingsCode} title={tr("Settings")} className="settings-dialog" onClose={closeSettings}>{settingsCode ? <settingsCode.SettingsScreen /> : null}</Dialog>
       <ShortcutsDialog />
       <FolderPathDialog />
       {tr(setupShown ? (<div className="setupmodal" role="dialog" aria-modal="true" aria-label={tr("Set up Nostroma")}>
@@ -139,7 +139,6 @@ function AppShell() {
           </div>
         </div>) : null)}
       {tourOpen && tourCode ? <tourCode.AppTour onClose={closeTour}/> : null}
-      <Toasts />
       </div>
     </>);
 }

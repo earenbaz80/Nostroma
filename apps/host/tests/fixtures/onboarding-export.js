@@ -20,7 +20,7 @@
    // Embed the app's original vector paths, retaining the same viewBox and fill.
    const spriteText=await (await fetch('/icons/sprite.svg')).text();
    const sprite=new DOMParser().parseFromString(spriteText,'image/svg+xml');
-   for(const use of document.querySelectorAll('#root .st-icon use')){
+   for(const use of document.querySelectorAll('#root .ns-icon use')){
     const symbol=sprite.getElementById(use.getAttribute('href').split('#')[1]);
     if(!symbol)throw new Error('An app icon could not be embedded');
     const svg=use.closest('svg'),viewBox=svg.getAttribute('viewBox'),transform=svg.style.transform;

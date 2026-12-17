@@ -14,7 +14,7 @@ export function FolderPathDialog() {
     <form className="stack" onSubmit={event => { event.preventDefault(); submit(); }}>
       <p className="small" role="status">{tr(prompt?.message ?? '')}</p>
       <label className="input-field"><span>{tr("Folder path")}</span>
-        <input className="st-input" autoFocus value={path} onChange={event => setPath(event.target.value)} placeholder={tr("/home/you/Documents")} spellCheck={false} aria-label={tr("Folder path")}/>
+        <input className="ns-input" autoFocus value={path} onChange={event => setPath(event.target.value)} placeholder={tr("/home/you/Documents")} spellCheck={false} aria-label={tr("Folder path")}/>
       </label>
     </form>
   </Dialog>;

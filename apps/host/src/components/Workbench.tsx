@@ -557,22 +557,22 @@ function RunPane({ active }: { active: boolean }) {
     <div className="workbench__settings">
       <label className="input-field">
         <span>{tr('Model')}</span>
-        <input className="st-input" value={name || tr('No model loaded')} readOnly />
+        <input className="ns-input" value={name || tr('No model loaded')} readOnly />
       </label>
       <div className="sampling-field">
         <div className="row row--between"><label className="strong" htmlFor="run-temp">{tr('Temperature')}</label><output htmlFor="run-temp">{value('sample.temp').toFixed(2)}</output></div>
-        <input id="run-temp" type="range" className="st-slider" min={0} max={2} step={0.05} value={value('sample.temp')} disabled={pending || !engine} onChange={event => edit('sample.temp', Number(event.target.value))} />
+        <input id="run-temp" type="range" className="ns-slider" min={0} max={2} step={0.05} value={value('sample.temp')} disabled={pending || !engine} onChange={event => edit('sample.temp', Number(event.target.value))} />
         <p className="small muted">{tr('Lower is focused; higher is more varied.')}</p>
       </div>
       <div className="sampling-field">
         <div className="row row--between"><label className="strong" htmlFor="run-topp">{tr('Top-p')}</label><output htmlFor="run-topp">{value('sample.topP').toFixed(2)}</output></div>
-        <input id="run-topp" type="range" className="st-slider" min={0} max={1} step={0.01} value={value('sample.topP')} disabled={pending || !engine} onChange={event => edit('sample.topP', Number(event.target.value))} />
+        <input id="run-topp" type="range" className="ns-slider" min={0} max={1} step={0.01} value={value('sample.topP')} disabled={pending || !engine} onChange={event => edit('sample.topP', Number(event.target.value))} />
         <p className="small muted">{tr('Limits sampling to the most likely vocabulary.')}</p>
       </div>
       <label className="input-field">
         <span>{tr('Max output tokens')}</span>
         <input
-          className="st-input"
+          className="ns-input"
           type="number"
           inputMode="numeric"
           min={0}
@@ -1031,7 +1031,7 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
           ? <p className="small">{tr('This project is already on GitHub: {0}', [projectOnGithub])}</p>
           : publishLogin
             ? <>
-                <label className="input-field"><span>{tr('Repository name')}</span><input className="st-input" autoFocus value={publishName} disabled={publishBusy} onChange={event => setPublishName(event.target.value)}/></label>
+                <label className="input-field"><span>{tr('Repository name')}</span><input className="ns-input" autoFocus value={publishName} disabled={publishBusy} onChange={event => setPublishName(event.target.value)}/></label>
                 <label className="row small"><input type="checkbox" checked={publishPrivate} disabled={publishBusy} onChange={event => setPublishPrivate(event.target.checked)}/>{tr('Private repository')}</label>
                 <p className="small muted">{tr('Nostroma creates the repository, commits this folder and pushes it. Signed in as {0}.', [publishLogin])}</p>
               </>
@@ -1619,7 +1619,7 @@ function FilesPane({ active, pending, onOpened }: {
     </div>
     <Dialog open={githubOpen} title={tr('Add a repository from GitHub')} onClose={() => setGithubOpen(false)} actions={<><Btn onClick={() => setGithubOpen(false)}>{tr('Cancel')}</Btn><Btn variant="primary" disabled={cloning || !repo.trim()} onClick={() => void cloneFromGithub()}>{tr(cloning ? 'Cloning…' : 'Clone repository')}</Btn></>}>
       <div className="stack">
-        <label className="input-field"><span>{tr('Repository')}</span><input className="st-input" data-github-repo autoFocus value={repo} placeholder={tr('owner/name or a github.com address')} onChange={e => setRepo(e.target.value)}/></label>
+        <label className="input-field"><span>{tr('Repository')}</span><input className="ns-input" data-github-repo autoFocus value={repo} placeholder={tr('owner/name or a github.com address')} onChange={e => setRepo(e.target.value)}/></label>
         <p className="small muted">{tr('Nostroma clones it into Documents/Nostroma/Projects and adds it as a workspace. A private repository needs a token in Settings.')}</p>
       </div>
     </Dialog>

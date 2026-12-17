@@ -16,7 +16,7 @@ export function Screen({ title, sub, actions, children, width = 'normal', bare, 
     back?: { label: string; onClick: () => void };
 }) {
     return (<>
-      <header className={cx("st-header main__head", plainHeader && "main__head--plain")}>
+      <header className={cx("ns-header main__head", plainHeader && "main__head--plain")}>
         <div className="main__titles">
           <div className="main__title-line">{tr(back ? <button type="button" className="main__back" onClick={back.onClick}><Icon name="chevron" size={14}/>{tr(back.label)}</button> : null)}<h1 className="main__title">{tr(title)}</h1>{tr(titleDetail ? <span className="main__title-detail">{tr(titleDetail)}</span> : null)}</div>
           {tr(sub ? <p className="main__sub">{tr(sub)}</p> : null)}

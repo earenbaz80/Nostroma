@@ -188,18 +188,21 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
   return <Dialog
     open={open}
     sheet
+    className="nono-settings-dialog"
     title={tr('Nono settings')}
     onClose={onClose}
     actions={<Btn onClick={onClose}>{tr('Done')}</Btn>}
   >
-    <p className="small muted">{tr('Choose how Nono behaves, and see every expression it can make.')}</p>
+    <p className="small muted nono-settings__intro">{tr('Choose how Nono behaves, and see every expression it can make.')}</p>
+    <div className="nono-settings__layout">
+    <div className="nono-settings__pane nono-settings__pane--controls">
     <div className="nono-settings__switches">
       <div className="nono-settings__switch">
         <div>
           <div className="field__label">{tr('Show Nono')}</div>
           <p className="field__hint">{tr('The assistant beside the composer, with two eyes that follow the work and hand over one tip at a time.')}</p>
         </div>
-        <button type="button" className="st-toggle" role="switch" aria-checked={!prefs.hidden} aria-label={tr('Show Nono')}
+        <button type="button" className="ns-toggle" role="switch" aria-checked={!prefs.hidden} aria-label={tr('Show Nono')}
           onClick={() => setNonoPrefs({ hidden: !prefs.hidden })}/>
       </div>
       <div className="nono-settings__switch">
@@ -207,7 +210,7 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
           <div className="field__label">{tr('Quiet Nono')}</div>
           <p className="field__hint">{tr('Nono stays still — no blinking, no looking around, and no breathing while an answer arrives.')}</p>
         </div>
-        <button type="button" className="st-toggle" role="switch" aria-checked={prefs.quiet} aria-label={tr('Quiet Nono')}
+        <button type="button" className="ns-toggle" role="switch" aria-checked={prefs.quiet} aria-label={tr('Quiet Nono')}
           onClick={() => setNonoPrefs({ quiet: !prefs.quiet })}/>
       </div>
       <div className="nono-settings__switch">
@@ -236,9 +239,9 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
           <p className="field__hint">{tr('Nono says nothing between these times, and keeps its face. Leave both empty to turn them off.')}</p>
         </div>
         <div className="nono-settings__times">
-          <label className="input-field"><span>{tr('From')}</span><input className="st-input" type="time" value={clockOf(prefs.quietFrom)}
+          <label className="input-field"><span>{tr('From')}</span><input className="ns-input" type="time" value={clockOf(prefs.quietFrom)}
             onChange={(event) => setNonoPrefs({ quietFrom: minuteOf(event.target.value) })}/></label>
-          <label className="input-field"><span>{tr('To')}</span><input className="st-input" type="time" value={clockOf(prefs.quietTo)}
+          <label className="input-field"><span>{tr('To')}</span><input className="ns-input" type="time" value={clockOf(prefs.quietTo)}
             onChange={(event) => setNonoPrefs({ quietTo: minuteOf(event.target.value) })}/></label>
         </div>
       </div>
@@ -248,7 +251,7 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
           <p className="field__hint">{tr('Put Nono at the top corner of the chat instead of the bottom.')}</p>
         </div>
         <div className="nono-settings__times" role="group" aria-label={tr('Corner')}>
-          {(['bottom', 'top'] as const).map((corner) => <button key={corner} type="button" className="st-btn st-btn--sm"
+          {(['bottom', 'top'] as const).map((corner) => <button key={corner} type="button" className="ns-btn ns-btn--sm"
             aria-pressed={prefs.corner === corner}
             onClick={() => setNonoPrefs({ corner })}>{tr(corner === 'bottom' ? 'Bottom' : 'Top')}</button>)}
         </div>
@@ -270,16 +273,16 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
         const muted = prefs.muted.includes(tip.key);
         return <div className="nono-settings__tip" key={tip.key}>
           <span className="small">{tip.text}</span>
-          <button type="button" className="st-btn st-btn--ghost st-btn--sm" aria-pressed={muted}
+          <button type="button" className="ns-btn ns-btn--ghost ns-btn--sm" aria-pressed={muted}
             onClick={() => setNonoPrefs({ muted: muted ? prefs.muted.filter((one) => one !== tip.key) : [...prefs.muted, tip.key] })}>
             {tr(muted ? 'Show this tip' : 'Hide this tip')}
           </button>
         </div>;
       })}
     </div>
+    </div>
+    <div className="nono-settings__pane nono-settings__pane--gallery">
     <h3 className="h4 nono-settings__title">{tr('Expressions')}</h3>
-    <p className="small muted">{tr('Nono changes its eyes with what the chat is doing. This is every face it can make.')}</p>
-    <p className="small muted">{tr('Point at an expression, or tap it, to see it. Follow system: still when the system asks for less motion. Full moves it even then, and Reduced keeps it still.')}</p>
     <div className="nono-settings__expressions">
       {(Object.entries(EXPRESSIONS) as [Mood, { label: string; hint: string }][]).map(([mood, expression]) =>
         <figure className="nono-settings__expression" key={mood} data-expression={mood}
@@ -297,6 +300,8 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
         <figcaption><strong>{tr(OFFER.label)}</strong><span className="xs muted">{tr(OFFER.hint)}</span></figcaption>
       </figure>
     </div>
+    <p className="small muted">{tr('Nono changes its eyes with what the chat is doing. This is every face it can make.')}</p>
+    <p className="small muted">{tr('Point at an expression, or tap it, to see it. Follow system: still when the system asks for less motion. Full moves it even then, and Reduced keeps it still.')}</p>
     <h3 className="h4 nono-settings__title">{tr('The moments')}</h3>
     <p className="small muted">{tr('Nono also blinks, sleeps, winks, reads, writes and checks on its own. These it makes, whatever the chat is doing.')}</p>
     <div className="nono-settings__expressions">
@@ -305,6 +310,8 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
           <NonoPreview mood="idle" moment={moment}/>
           <figcaption><strong>{tr(words.label)}</strong><span className="xs muted">{tr(words.hint)}</span></figcaption>
         </figure>)}
+    </div>
+    </div>
     </div>
   </Dialog>;
 }

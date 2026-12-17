@@ -161,6 +161,15 @@ export function compactionHeadroom(context, outputBudget) {
  * chat_template_kwargs.enable_thinking false; the rest send it true plus reasoning_effort (the server maps high and max to its top level).
  */
 export const LOCAL_EFFORTS = Object.freeze({ off: null, low: 'low', medium: 'medium', high: 'high', max: 'high' });
+/** The same levels for a local server whose template has no `medium` (xhigh, high, low and off; its default is high). */
+export const LOCAL_EFFORTS_NO_MEDIUM = Object.freeze({ off: null, low: 'low', medium: 'high', high: 'high', max: 'high' });
+/** The effort table for a local server: the one without medium only when its own template said it rejects medium. */
+export const localEfforts = supportsMedium => supportsMedium === false ? LOCAL_EFFORTS_NO_MEDIUM : LOCAL_EFFORTS;
+/** The effort for the direct chat path: off is none, max is high, and medium is high only where the template has no medium. */
+export function nostromaEffort(level, noMedium = false) {
+  const key = String(level ?? '').toLowerCase();
+  return (noMedium ? { off: 'none', medium: 'high', max: 'high' } : { off: 'none', max: 'high' })[key] ?? key;
+}
 /** The menu's words to the Harness's level names. */
 export const EFFORT_LEVEL = Object.freeze({ off: 'off', low: 'low', medium: 'medium', high: 'high', max: 'max' });
 /**
@@ -241,7 +250,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
       models: [{
         id: inst.modelId, name: inst.label || inst.modelId, contextWindow: context, maxTokens: localOutputBudget(context),
         input: inst.vision ? ['text', 'image'] : ['text'],
-        reasoning: true, reasoningEfforts: LOCAL_EFFORTS,
+        reasoning: true, reasoningEfforts: localEfforts(inst.supportsMedium),
       }],
     };
     compaction.push({ provider: route, model: inst.modelId, headroomTokens: compactionHeadroom(context, localOutputBudget(context)) });
@@ -281,7 +290,7 @@ export function buildProfile({ local = [], connections = [], gate = true, tools 
         // Pictures are on by default (owner rule): only an explicit no (the person's switch, or the server's own model list or /props) leaves them out.
         // (any OpenAI-style API: a cloud model the person marked, or whose model list says it reads pictures, takes image_url the same way)
         input: protocol === 'openai-completions' && m.vision !== false ? ['text', 'image'] : ['text'],
-        ...(ownServer ? { reasoning: true, reasoningEfforts: LOCAL_EFFORTS } : openRouter && m.reasoning === true ? { reasoning: true, reasoningEfforts: OPENROUTER_EFFORTS } : {}),
+        ...(ownServer ? { reasoning: true, reasoningEfforts: localEfforts(m.supportsMedium) } : openRouter && m.reasoning === true ? { reasoning: true, reasoningEfforts: OPENROUTER_EFFORTS } : {}),
       })),
     };
     const fp = fingerprint(providers[route], conn.apiKey ?? '');

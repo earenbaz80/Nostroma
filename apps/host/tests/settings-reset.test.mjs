@@ -21,7 +21,7 @@ test('the blocks, the marks and the section resets', () => {
   assert.match(page, /const resetSection = section === 'General' \? \(\) => void resetGeneral\(\)\n\s+: section === 'Reading & focus' \? resetReading\n\s+: null;/);
   assert.match(page, /function resetReading\(\) \{\n        resetAppearance\(\);\n        setFocus\(false\);\n        setNonoPrefs\(\{ hidden: false, quiet: false \}\);\n    \}/, 'and the section reset also brings the companion back');
   assert.match(page, /action=\{changed && resetSection \? <Btn size="sm" onClick=\{resetSection\}>\{tr\("Reset defaults"\)\}<\/Btn> : null\}/, 'the fold title holds the reset');
-  assert.match(page, /\{changed && resetSection \? <Btn size="sm" onClick=\{resetSection\}>\{tr\("Reset defaults"\)\}<\/Btn> : null\}<\/div><div className="st-card st-card--flush">/, 'and the other panels hold it in the toolbar');
+  assert.match(page, /\{changed && resetSection \? <Btn size="sm" onClick=\{resetSection\}>\{tr\("Reset defaults"\)\}<\/Btn> : null\}<\/div><div className="ns-card ns-card--flush">/, 'and the other panels hold it in the toolbar');
   const css = src('styles/app.css');
   assert.match(css, /\.settings-subgroup \{ padding: 16px 18px 0;/);
 });

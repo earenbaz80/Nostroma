@@ -10,7 +10,7 @@ type Source = string | (() => string | Promise<string>);
 /** A round icon button that copies `text`: the icon turns into a check mark for a moment, and a screen reader hears "Copied". */
 export function CopyBtn({ text, label, title, disabled, size = 19 }: { text: Source; label: string; title: string; disabled?: boolean; size?: number }) {
     const { copied, copy } = useCopy();
-    return <button type="button" className={cx('st-btn st-btn--icon', copied && 'is-copied')} data-copied={copied || undefined} title={tr(copied ? 'Copied' : title)} aria-label={tr(title)} disabled={disabled} onClick={() => void copy(text, label)}>
+    return <button type="button" className={cx('ns-btn ns-btn--icon', copied && 'is-copied')} data-copied={copied || undefined} title={tr(copied ? 'Copied' : title)} aria-label={tr(title)} disabled={disabled} onClick={() => void copy(text, label)}>
       <Icon name={copied ? 'check' : 'copy'} size={size}/>
       <span className="sr-only" role="status">{copied ? tr('Copied') : ''}</span>
     </button>;

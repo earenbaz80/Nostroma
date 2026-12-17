@@ -1,16 +1,18 @@
 /* ============================================================================
-   Nostroma — retro CRT layer
+   Nostroma — base look and CRT texture
    ----------------------------------------------------------------------------
-   A skin on top of the kit, not a fork of it. Imported from src/styles/sheets.ts,
-   so every declaration here wins over the kit and app.css at equal specificity.
-   This is the app's base, not an optional layer: tests/crt-base.test.mjs fails
-   if the import goes, or if the palette or the square corners stop overriding
-   the kit.
+   The app's official base, not a removable skin. Imported from src/styles/sheets.ts
+   after the shared Nostroma layer and the other layers, so its declarations win at equal
+   specificity and nothing below can take the identity back. tests/crt-base.test.mjs
+   fails if the import goes, if the palette or the square corners stop overriding
+   that layer, or if a later sheet re-declares those tokens.
 
-   What it changes:
+   What the base owns:
      · the palette — amber phosphor, with CGA-era green/cyan/yellow/red accents
      · the geometry — every radius is 0; nothing in the app has a rounded corner
+     · the type — IBM Plex Mono for the interface, VT323 for the display face
      · a light CRT texture — scanlines and a soft vignette over the whole window
+     · the four palette skins — Matrix, Solarized, Commander and E-ink
 
    The two themes stay different on purpose: the dark theme is the amber-on-black
    terminal, the light theme is the same phosphor printed on paper, so the
@@ -18,14 +20,6 @@
    ========================================================================== */
 
 /* ------------------------------------------------------------ the typeface */
-/* Exo 2 replaces the kit's GT Walsheim everywhere the app sets --ns-font, and
-   it is the only latin face in the stack, so no word ever changes face halfway.
-   One variable file covers 400-900 and every letter the nine shipped languages
-   use: latin, latin-ext (ą ł ż ś ć), cyrillic and its punctuation. It has no
-   arrows (→ ↗), which fall to the system list, and no CJK, so Japanese,
-   Korean and Chinese text is set by the system fonts as a whole.
-   --ns-font-mono points at the same face, so code, paths and counters are set
-   in it too; only the fallbacks behind it are monospaced. */
 /* IBM Plex Mono carries the interface: a monospaced machine face with enough
    weight range to keep labels, paths and counters legible. VT323 is the display
    face for the wordmark and the Workbench heading, where its 1980s terminal
@@ -132,6 +126,14 @@
   --ns-danger: #9c2230; --ns-danger-tint: #f7dcd9; --ns-danger-text: #871c28;
 
   --ns-code-bg: #14100a;  --ns-code-ink: #ffcf8f;
+  /* Text on code surfaces, which stay dark in both themes. Ratios against
+     #14100a / #060402: muted 6.90/7.45, dim 5.28/5.70, accent 11.88/12.83,
+     warning 15.61/16.87 and danger 9.33/10.08. */
+  --ns-code-muted: #bf9555;
+  --ns-code-dim: #a5814a;
+  --ns-code-accent: #ffc34d;
+  --ns-code-warn: #ffe98f;
+  --ns-code-danger: #ff9a9a;
 
   /* The older blocks in app.css still read these; they must follow the theme
      or an audit dialog and the on/off switch stay green. */
@@ -207,7 +209,7 @@
 /* -------------------------------------------------------------- no corners */
 /* The token values first, so anything that computes from them agrees, then a
    blanket rule for the ~460 literal radii (50%, 10px, 20px, pills) the app and
-   its CSS carry. This is the one thing the skin is allowed to be !important
+   its CSS carry. This is the one thing the base is allowed to be !important
    about: "no rounded corners" means none, including circles. */
 :root {
   --ns-r-sm: 0px;
@@ -240,7 +242,7 @@
 
 /* Scanlines and vignette, painted by the page itself so they cover every
    surface — transcript, sidebar, dialogs, the sandbox — without touching
-   layout. The layer never takes a click, and Settings > Appearance > CRT effect
+   layout. The texture never takes a click, and Settings > Appearance > CRT effect
    turns it off (attribute set by the store, not a second copy of the texture). */
 body::after {
   content: '';
@@ -268,7 +270,8 @@ body::after {
    breathes the way a status LED on an old machine did. Only the mark glows;
    the name beside it stays still, which is what keeps it from reading as a
    loading state. With reduced motion (the system setting or the app's own
-   Motion control) the glow holds at its dim value instead of pulsing. */
+   Motion control) it keeps pulsing more slowly, because light alone is not
+   movement; the placeholder ran a single breath and froze dim before this. */
 :root {
   --nostroma-led-halo: rgba(143, 82, 0, 0.28);
   --nostroma-led-core: rgba(143, 82, 0, 0.55);
@@ -345,7 +348,7 @@ body::after {
 }
 /* The lift fades like the rest of the motion, and no list is copied to get it:
    `--ns-key-lift` is a whole transition list, appended to the declaration that
-   already owns one (the app's `.st-btn` in liquid.css, the chips, the sidebar
+   already owns one (the app's `.ns-btn` in liquid.css, the chips, the sidebar
    keys) and given to every button that declares none. A class with its own
    transition still beats the element selector below, so it keeps fading its
    colours on its own list and adds this token where that list lives. 160ms, and
@@ -401,11 +404,11 @@ a.navsession:active {
 }
 /* These two sidebar actions are centred with `translate: 0 -50%`; their lift
    has to keep that offset or it would jump to the top of the row. */
-.ws__row > .st-btn--icon:not(:disabled):hover,
+.ws__row > .ns-btn--icon:not(:disabled):hover,
 .ws__session .session-overflow:not(:disabled):hover {
   translate: 0 calc(-50% - 2px);
 }
-.ws__row > .st-btn--icon:not(:disabled):active,
+.ws__row > .ns-btn--icon:not(:disabled):active,
 .ws__session .session-overflow:not(:disabled):active {
   translate: 0 calc(-50% + 1px);
 }
@@ -585,7 +588,7 @@ a.navsession:active {
   --ns-btn-lift-glow: rgba(255, 255, 85, 0.14);
 }
 
-/* The shared selected row mixes the accent at 45%; over this skin's blue the
+/* The shared selected row mixes the accent at 45%; over this palette's blue the
    bright yellow leaves the 14 px white label at 4.23:1. A 35% mix keeps the
    yellow wash and clears the 4.5:1 AA line. */
 [data-skin='commander'] .navitem:not(.nav-recent__chat)[aria-current='page'] {
@@ -680,7 +683,7 @@ a.navsession:active {
    would anchor to them. Measured when this was added: .usage-home holds 264
    nodes and the icon one <use>, none of them positioned, and dropping the filter
    moves nothing. Keep portals out of them. */
-[data-skin='eink'] .ws__row.has-color .st-icon { filter: grayscale(1); }
+[data-skin='eink'] .ws__row.has-color .ns-icon { filter: grayscale(1); }
 [data-skin='eink'] .usage-home { filter: grayscale(1); }
 
 /* The eight folder colours the sidebar offers are picked in the menu; on paper
@@ -688,7 +691,7 @@ a.navsession:active {
    with the colour it sets) and lose the hue, like the folders they paint. */
 [data-skin='eink'] .menu__swatch { filter: grayscale(1); }
 
-/* The kit's popover shadow is the one shadow mixed from a colour (slate
+/* The shared layer's popover shadow is the one shadow mixed from a colour (slate
    rgb(15, 23, 42), made for the light palette). A shadow on paper is ink. */
 [data-skin='eink'] {
   --ns-sh-pop: 0 10px 40px rgba(16, 16, 16, 0.10), 0 1px 3px rgba(16, 16, 16, 0.07);
@@ -721,7 +724,7 @@ a.navsession:active {
 
 /* Code keeps the skin's palette instead of the amber theme's syntax colours. */
 [data-skin='matrix'] .syntax-code,
-[data-skin='matrix'] .st-code .syntax-code {
+[data-skin='matrix'] .ns-code .syntax-code {
   --syntax-comment: #3f7f46;
   --syntax-keyword: #7dff6a;
   --syntax-string: #b9ffb0;
@@ -731,7 +734,7 @@ a.navsession:active {
   --syntax-punctuation: #8be083;
 }
 [data-skin='solarized'] .syntax-code,
-[data-skin='solarized'] .st-code .syntax-code {
+[data-skin='solarized'] .ns-code .syntax-code {
   --syntax-comment: #586e75;
   --syntax-keyword: #859900;
   --syntax-string: #2aa198;
@@ -741,7 +744,7 @@ a.navsession:active {
   --syntax-punctuation: #93a1a1;
 }
 [data-skin='commander'] .syntax-code,
-[data-skin='commander'] .st-code .syntax-code {
+[data-skin='commander'] .ns-code .syntax-code {
   --syntax-comment: #55aaaa;
   --syntax-keyword: #ffff55;
   --syntax-string: #55ff55;
@@ -751,7 +754,7 @@ a.navsession:active {
   --syntax-punctuation: #f2f2f2;
 }
 [data-skin='eink'] .syntax-code,
-[data-skin='eink'] .st-code .syntax-code {
+[data-skin='eink'] .ns-code .syntax-code {
   --syntax-comment: #6e6e6e;
   --syntax-keyword: #000000;
   --syntax-string: #333333;

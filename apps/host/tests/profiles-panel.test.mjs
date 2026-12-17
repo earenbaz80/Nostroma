@@ -427,7 +427,7 @@ test("the host's words reach a reader in their own language", async () => {
     assert.ok(edit, 'the row offers its edit in Spanish too');
     await flush(async () => { edit.click(); await new Promise(r => setTimeout(r, 0)); });
 
-    const field = ana.querySelector('form input.st-input');
+    const field = ana.querySelector('form input.ns-input');
     const setter = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
     await flush(async () => {
       setter.call(field, 'Beto');

@@ -1,7 +1,7 @@
 /** Saved API connections. Secrets never leave the host's private credentials file. */
 import { MODELS_DEV_PROVIDERS, MODELS_DEV_DOCS } from './provider-catalog.mjs';
 import { modelReadsPictures, modelSupportsReasoning } from './vision-probe.mjs';
-import { isOpenRouter, OPENROUTER_EFFORTS } from './agent/profile.mjs';
+import { isOpenRouter, OPENROUTER_EFFORTS, nostromaEffort } from './agent/profile.mjs';
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -70,7 +70,7 @@ export function normalizeBaseUrl(value) {
 const publicConnection = ({ apiKey, ...connection }) => ({ ...connection, apiKeySet: !!apiKey });
 const numeric = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 
-export function createModelProviders({ directory, changed = () => {}, fetchImpl = fetch, knownThinks = () => null }) {
+export function createModelProviders({ directory, changed = () => {}, fetchImpl = fetch, knownThinks = () => null, knownMedium = () => undefined }) {
   mkdirSync(directory, { recursive: true });
   const file = join(directory, 'model-providers.json');
   let connections = [];
@@ -180,7 +180,7 @@ export function createModelProviders({ directory, changed = () => {}, fetchImpl 
     const choice = typeof thinking === 'string' ? thinking.toLowerCase() : '';
     if (protocol === 'openai-chat' && (model.reasoning ?? knownThinks(connection, model.id)) === true && ['off', 'low', 'medium', 'high', 'max'].includes(choice)) {
       if (isOpenRouter(connection)) payload.reasoning = { effort: OPENROUTER_EFFORTS[choice] };
-      else payload.reasoning_effort = ({ off: 'none', max: 'high' })[choice] ?? choice;
+      else payload.reasoning_effort = nostromaEffort(choice, knownMedium(connection, model.id) === false);
     }
     const requestSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(10 * 60 * 1000)]) : AbortSignal.timeout(10 * 60 * 1000);
     const res = await request(connection, protocol === 'anthropic' ? 'messages' : protocol === 'openai-responses' ? 'responses' : 'chat/completions', { method: 'POST', body: JSON.stringify(payload), signal: requestSignal });

@@ -83,6 +83,16 @@ const shot = async (name) => {
   console.log(join(shots, `${name}.png`));
 };
 
+/** Skills is a Settings panel now: open Settings and choose its Skills tab. */
+const openSkillsSettings = async (settle = 600) => {
+  await page.goto(`${BASE}/#/settings`, { waitUntil: 'domcontentloaded' });
+  const tab = page.locator(anchors.settings.tab('Skills'));
+  await tab.waitFor({ state: 'visible', timeout: 20000 });
+  await tab.click();
+  await page.locator(`${anchors.settings.panel('Skills')} ${anchors.skills.search}`).waitFor({ state: 'visible', timeout: 20000 });
+  if (settle) await page.waitForTimeout(settle);
+};
+
 await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(1200);
 
@@ -158,13 +168,12 @@ if (flow === 'addskill') {
     calls.push(r.request().method());
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ cancelled: true }) });
   });
-  await page.goto(`${BASE}/#/skills`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1800);
+  await openSkillsSettings();
 
   await page.fill(anchors.skills.search, 'commit');
   await page.waitForTimeout(400);
   const typed = await page.inputValue(anchors.skills.search);
-  await page.getByRole('button', { name: 'Add skill' }).click();
+  await page.locator(anchors.skills.actions).getByRole('button', { name: 'Add skill' }).click();
   await page.waitForTimeout(1100);
   const after = await page.inputValue(anchors.skills.search);
   console.log('search box untouched:', after === typed, '<- the button used to clear it, and do nothing else');
@@ -349,7 +358,7 @@ if (flow === 'effectpanel') {
       const boxes = [...range.getClientRects()].map((b) => Math.round(b.width));
       return { label: label.textContent.trim(), value: value.textContent.trim(), lines: boxes.length, widths: boxes };
     });
-    const notes = [...document.querySelectorAll('.st-card ul li')].map((li) => li.textContent.trim());
+    const notes = [...document.querySelectorAll('.ns-card ul li')].map((li) => li.textContent.trim());
     return { rows, notes, breakdown: notes.filter((n) => /weights/.test(n)).length };
   });
   out.rows.forEach((r) => console.log(`  ${r.label.padEnd(16)} ${r.lines} line(s)  ${JSON.stringify(r.widths)}  ${r.value}`));
@@ -366,10 +375,10 @@ if (flow === 'loadguard') {
     [...document.querySelectorAll('.listrow')]
       .filter((r) => r.querySelector('.listrow__title'))
       .map((r) => {
-        const btn = r.querySelector('.listrow__side .st-btn');
+        const btn = r.querySelector('.listrow__side .ns-btn');
         return {
           model: r.querySelector('.listrow__title').textContent.trim().slice(0, 20),
-          verdict: [...r.querySelectorAll('.st-pill')].map((x) => x.textContent.trim()).join('/'),
+          verdict: [...r.querySelectorAll('.ns-pill')].map((x) => x.textContent.trim()).join('/'),
           button: btn?.textContent.trim(),
           primary: btn ? btn.className.includes('primary') : null,
         };
@@ -391,7 +400,7 @@ if (flow === 'loadguard') {
   });
   await page.evaluate(() => {
     const r = [...document.querySelectorAll('.listrow')].find((x) => /Too large/.test(x.textContent));
-    r?.querySelector('.listrow__side .st-btn')?.click();
+    r?.querySelector('.listrow__side .ns-btn')?.click();
   });
   await page.waitForTimeout(1200);
   console.log('asks first        :', asked !== null);
@@ -425,15 +434,15 @@ if (flow === 'focusmode') {
       const r = el.getBoundingClientRect();
       return { l: Math.round(r.left), r: Math.round(r.right), h: Math.round(r.height) };
     };
-    const bubble = g('.st-msg--assistant .st-bubble');
-    const composer = g('.st-composer');
+    const bubble = g('.ns-msg--assistant .ns-bubble');
+    const composer = g('.ns-composer');
     return {
       composer: composer?.h,
       reading: Math.round(document.querySelector('.main__body.chat').getBoundingClientRect().height),
       alignL: bubble && composer ? bubble.l - composer.l : null,
       alignR: bubble && composer ? composer.r - bubble.r : null,
       hints: (() => { const e = document.querySelector('.composer__hints'); return e ? getComputedStyle(e).display : 'absent'; })(),
-      icons: [...document.querySelectorAll('.st-composer__bar .st-btn--icon')].filter((x) => getComputedStyle(x).display !== 'none').length,
+      icons: [...document.querySelectorAll('.ns-composer__bar .ns-btn--icon')].filter((x) => getComputedStyle(x).display !== 'none').length,
       telemetry: (() => { const e = document.querySelector('.telemetry'); return e ? getComputedStyle(e).display : 'absent'; })(),
       canType: !!document.querySelector(ta),
       barKeys: [...document.querySelectorAll('.focusbar__keys > span')].map((s) => s.textContent.replace(/\s+/g, ' ').trim()),
@@ -458,12 +467,12 @@ if (flow === 'focusmode') {
   console.log('exit is quiet:', focus.exitLabel === '', '| labelled', JSON.stringify(focus.exitTitle));
 
   /* Earlier turns recede — or did not, for as long as this mode has existed.
-     `.st-msg` carried `animation: st-enter ... both`, and an animated value
+     `.ns-msg` carried `animation: ns-enter ... both`, and an animated value
      outranks a normal declaration, so the keyframe's closing `opacity: 1` held
      every turn at full strength. The dimming rule was in the stylesheet,
      matched the element, and lost the cascade. */
   const opacities = await page.evaluate(() =>
-    [...document.querySelectorAll('.chat__inner > .st-msg')].map((m) => getComputedStyle(m).opacity));
+    [...document.querySelectorAll('.chat__inner > .ns-msg')].map((m) => getComputedStyle(m).opacity));
   const earlier = opacities.slice(0, -2);
   const current = opacities.slice(-2);
   console.log('earlier turns recede :', earlier.length > 0 && earlier.every((o) => Number(o) < 0.9),
@@ -552,10 +561,10 @@ if (flow === 'aboutengine') {
   await page.goto(`${BASE}/#/settings`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(2100);
   const metrics = await page.evaluate(() =>
-    [...document.querySelectorAll('.settings-body .st-metric')]
+    [...document.querySelectorAll('.settings-body .ns-metric')]
       .map((m) => ({
-        label: m.querySelector('.st-metric__label')?.textContent.trim(),
-        value: m.querySelector('.st-metric__value')?.textContent.trim(),
+        label: m.querySelector('.ns-metric__label')?.textContent.trim(),
+        value: m.querySelector('.ns-metric__value')?.textContent.trim(),
         sub: m.querySelector('.spec__sub')?.textContent.trim(),
       }))
       .filter((m) => m.label));
@@ -718,7 +727,7 @@ if (flow === 'herorest') {
       /* Scoped to the hero. The page has five other progress bars — VRAM, RAM,
          temperature and two unlabelled — and an unscoped query finds those and
          reports the hero as unchanged. */
-      bar: (document.querySelector('.stack .st-card')?.querySelectorAll('.st-progress').length ?? 0) > 0,
+      bar: (document.querySelector('.stack .ns-card')?.querySelectorAll('.ns-progress').length ?? 0) > 0,
     };
   });
   console.log('idle — resting block :', idle.resting);
@@ -734,10 +743,10 @@ if (flow === 'herorest') {
   });
   await page.waitForTimeout(2200);
   const busy = await page.evaluate(() => ({
-    phase: document.querySelector('.stack .st-card .h2')?.textContent,
+    phase: document.querySelector('.stack .ns-card .h2')?.textContent,
     resting: !!document.querySelector('.herorest'),
-    bar: (document.querySelector('.stack .st-card')?.querySelectorAll('.st-progress').length ?? 0) > 0,
-    label: [...document.querySelectorAll('.stack .st-card .muted')].map((e) => e.textContent)[0],
+    bar: (document.querySelector('.stack .ns-card')?.querySelectorAll('.ns-progress').length ?? 0) > 0,
+    label: [...document.querySelectorAll('.stack .ns-card .muted')].map((e) => e.textContent)[0],
   }));
   console.log('busy — phase         :', JSON.stringify(busy.phase));
   console.log('busy — progress bar  :', busy.bar, '| labelled', JSON.stringify(busy.label), '| resting hidden:', !busy.resting);
@@ -780,7 +789,7 @@ if (flow === 'whythisone') {
   const out = await page.evaluate(() => {
     const why = document.querySelector('.whyline');
     return {
-      recommendedPills: [...document.querySelectorAll('.st-pill')].filter((x) => /Recommended/.test(x.textContent)).length,
+      recommendedPills: [...document.querySelectorAll('.ns-pill')].filter((x) => /Recommended/.test(x.textContent)).length,
       why: why?.textContent.replace(/\s+/g, ' ').trim() ?? null,
       onRow: why?.closest('.listrow')?.querySelector('.listrow__title')?.textContent.trim().slice(0, 28) ?? null,
       // exactly one variant is recommended, so exactly one explains itself
@@ -795,8 +804,7 @@ if (flow === 'whythisone') {
 }
 
 if (flow === 'skillgroups') {
-  await page.goto(`${BASE}/#/skills`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1900);
+  await openSkillsSettings();
   // Each group is a section labelled by its own heading ("Built-in skills", "Added skills");
   // a skill is a row, and its title is the heading inside it.
   const read = () => page.evaluate(() => ({
@@ -923,8 +931,8 @@ if (flow === 'jumplatest') {
     const el = document.querySelector('.main__body.chat');
     return Math.round(el.scrollHeight - el.scrollTop - el.clientHeight);
   });
-  console.log('turns            :', await short.locator('.st-msg').count());
-  console.log('content-visibility:', await short.evaluate(() => getComputedStyle(document.querySelector('.st-msg')).contentVisibility));
+  console.log('turns            :', await short.locator('.ns-msg').count());
+  console.log('content-visibility:', await short.evaluate(() => getComputedStyle(document.querySelector('.ns-msg')).contentVisibility));
   console.log('pinned at rest   : gap', await gap(), '| pill:', await short.locator('.jumplatest').count(), '<- 0 and hidden');
   await short.evaluate(() => { document.querySelector('.main__body.chat').scrollTop = 0; });
   await short.waitForTimeout(900);
@@ -990,8 +998,7 @@ if (flow === 'empties') {
       : null;
   });
 
-  await page.goto(`${BASE}/#/skills`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1500);
+  await openSkillsSettings();
   await page.fill(anchors.skills.search, 'zzzzz');
   await page.waitForTimeout(600);
   console.log('skills filtered  :', JSON.stringify(await read()));
@@ -1006,34 +1013,35 @@ if (flow === 'branch') {
   await page.waitForTimeout(400);
   await page.fill('textarea', 'say hello');
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(7000);
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(6500);
 
   const view = () => page.evaluate(() => ({
-    roles: [...document.querySelectorAll('.st-msg')].map((m) =>
-      m.classList.contains('st-msg--user') ? 'user' : 'assistant'),
+    roles: [...document.querySelectorAll('.ns-msg')].map((m) =>
+      m.classList.contains('ns-msg--user') ? 'user' : 'assistant'),
     url: location.hash.slice(0, 24),
   }));
+
+  // The reply's actions menu only appears once the answer has finished; wait for
+  // that menu instead of assuming a fixed delay is long enough.
+  const newest = page.locator('.ns-msg--assistant').last();
+  const newestMenu = newest.locator(anchors.chat.actionsMenu);
+  await newestMenu.waitFor({ state: 'visible', timeout: 60000 });
   console.log('before    :', JSON.stringify(await view()));
 
   // Continue is only offered on the newest reply, so check it before branching
-  // away from the state that has one. The reply actions live behind the menu
-  // now: a button per action was replaced by "More response actions".
-  const newest = page.locator('.st-msg--assistant').last();
+  // away from the state that has one.
   await newest.hover();
-  await newest.locator('button[aria-label="More response actions"]').click();
+  await newestMenu.click();
   await page.waitForTimeout(300);
   const offered = await page.getByRole('menuitem', { name: 'Continue', exact: true }).count();
   console.log('continue is offered on the newest reply:', offered === 1);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(250);
-  await newest.locator('button[aria-label="More response actions"]').click();
+  await newestMenu.click();
   await page.waitForTimeout(300);
   await page.getByRole('menuitem', { name: 'Continue', exact: true }).click();
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(() => document.querySelectorAll('.ns-msg--assistant').length >= 2, null, { timeout: 15000 });
   console.log('after continue:', JSON.stringify((await view()).roles), '<- a new turn was added');
-  await page.waitForTimeout(8000);
+  await page.locator('.ns-msg--assistant').nth(1).locator(anchors.chat.actionsMenu).waitFor({ state: 'visible', timeout: 60000 });
 
   // remember the original so "untouched" means unchanged by the branch, not a
   // hardcoded length
@@ -1050,10 +1058,10 @@ if (flow === 'branch') {
 
   // now branch, from the very first user turn; "Branch from here" is a menu
   // item of the message's "More message actions" menu.
-  const firstUser = page.locator('.st-msg--user').first();
+  const firstUser = page.locator('.ns-msg--user').first();
   await firstUser.hover();
   await page.waitForTimeout(300);
-  await firstUser.locator('button[aria-label="More message actions"]').click();
+  await firstUser.locator(anchors.chat.actionsMenu).click();
   await page.waitForTimeout(300);
   await page.getByRole('menuitem', { name: 'Branch from here' }).click();
   await page.waitForTimeout(1100);
@@ -1103,7 +1111,7 @@ if (flow === 'actionerror') {
       document.querySelector('.verror')?.textContent.replace(/\s+/g, ' ').trim().slice(0, 160) ?? null);
     const banner = await inline();
     console.log('inline error  :', JSON.stringify(banner));
-    const toasts = await page.evaluate(() => [...document.querySelectorAll('.st-toast')]
+    const toasts = await page.evaluate(() => [...document.querySelectorAll('.ns-toast')]
       .map((t) => t.textContent.replace(/\s+/g, ' ').trim().slice(0, 120)));
     console.log('toasts        :', JSON.stringify(toasts),
       toasts.length ? '<- the failure is said twice' : '<- the banner carries it, nothing repeats it');
@@ -1166,24 +1174,23 @@ if (flow === 'sessionmenu') {
     [...document.querySelectorAll('.menu__item')].map((i) => i.textContent.trim()))));
   await page.click('.menu__item--danger');
   await page.waitForTimeout(400);
-  await page.click('.st-btn--danger');
+  await page.click('.ns-btn--danger');
   await page.waitForTimeout(600);
   console.log('after delete:', await count());
 
   await page.evaluate(() => document.querySelector('.navsession').focus());
   await page.keyboard.press('Delete');
   await page.waitForTimeout(350);
-  console.log('Delete key arms confirm:', (await page.locator('.st-btn--danger').count()) > 0);
+  console.log('Delete key arms confirm:', (await page.locator('.ns-btn--danger').count()) > 0);
   await page.keyboard.press('Escape');
   await shot('200-session-menu');
 }
 
 if (flow === 'skills') {
-  await page.goto(`${BASE}/#/skills`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1500);
+  await openSkillsSettings();
   const rows = await page.locator('.skill-row').count();
   console.log('skills listed:', rows);
-  await page.click('.help-button >> nth=0');
+  await page.locator(anchors.skills.help).first().click();
   await page.waitForTimeout(400);
   const detail = await page.evaluate(() => {
     const el = document.querySelector('.help-copy');
@@ -1240,12 +1247,12 @@ if (flow === 'retryedit') {
   await page.waitForTimeout(7000);
 
   const counts = () => page.evaluate(() => ({
-    user: document.querySelectorAll('.st-msg--user').length,
-    assistant: document.querySelectorAll('.st-msg--assistant').length,
+    user: document.querySelectorAll('.ns-msg--user').length,
+    assistant: document.querySelectorAll('.ns-msg--assistant').length,
   }));
   console.log('after a turn  :', JSON.stringify(await counts()));
 
-  await page.hover('.st-msg--assistant');
+  await page.hover('.ns-msg--assistant');
   await page.waitForTimeout(250);
   await page.click('button[title="Ask again"]');
   await page.waitForTimeout(600);
@@ -1255,7 +1262,7 @@ if (flow === 'retryedit') {
   await page.waitForTimeout(6000);
   console.log('after retry   :', JSON.stringify(await counts()));
 
-  await page.hover('.st-msg--user');
+  await page.hover('.ns-msg--user');
   await page.waitForTimeout(250);
   // The button is "Rewind to here" now: the same move, named for what it does
   // to the conversation rather than for the old "Edit and ask again".
@@ -1368,7 +1375,7 @@ if (flow === 'sampling') {
   await page.click('text=Response settings');
   await page.waitForTimeout(900);
   await shot('95-sampling-drawer');
-  const slider = page.locator('.st-slider').first();
+  const slider = page.locator('.ns-slider').first();
   await slider.focus();
   for (let i = 0; i < 6; i += 1) await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(900);

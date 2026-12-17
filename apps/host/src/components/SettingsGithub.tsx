@@ -251,7 +251,7 @@ export function SettingsGithub() {
 
   return <section className="settings-section" data-github-settings>
     <h2 className="h3" style={{ marginBottom: 14 }}>{tr('GitHub')}</h2>
-    <div className="st-card st-card--flush">
+    <div className="ns-card ns-card--flush">
       <div className="stack" style={{ padding: 14 }}>
         <p className="small muted" style={{ margin: 0 }}>{tr('Each profile connects its own GitHub account.')}</p>
         {state.connected ? <>
@@ -274,7 +274,7 @@ export function SettingsGithub() {
       </div>
     </div>
 
-    {signIn ? <div className="st-card" style={{ marginTop: 14 }} data-github-signin>
+    {signIn ? <div className="ns-card" style={{ marginTop: 14 }} data-github-signin>
       <div className="stack" style={{ padding: 14 }}>
         <p className="small" style={{ margin: 0 }}>{tr('Enter this code on GitHub')}</p>
         <div className="row" style={{ gap: 10, alignItems: 'center' }}>
@@ -288,12 +288,12 @@ export function SettingsGithub() {
       </div>
     </div> : null}
 
-    <div className="st-card" style={{ marginTop: 14 }} data-github-oauth>
+    <div className="ns-card" style={{ marginTop: 14 }} data-github-oauth>
       <div className="stack" style={{ padding: 14 }}>
         <h3 className="h3" style={{ marginBottom: 10 }}>{tr('Nostroma OAuth App')}</h3>
         <Field label={tr('OAuth App client ID')} hint={tr('The client ID of the OAuth App registered for Nostroma. Enable Device Flow in that app. Do not paste the client secret.')}>
           <div className="stack">
-            <input className="st-input" type="text" autoComplete="off" spellCheck={false} maxLength={200} data-github-client-id aria-label={tr('OAuth App client ID')} value={clientId} placeholder="Ov23li…" onChange={e => setClientId(e.target.value)}/>
+            <input className="ns-input" type="text" autoComplete="off" spellCheck={false} maxLength={200} data-github-client-id aria-label={tr('OAuth App client ID')} value={clientId} placeholder="Ov23li…" onChange={e => setClientId(e.target.value)}/>
             <div className="row">
               <Btn variant="primary" disabled={!!busy} onClick={() => void saveClientId()}>{busy === 'client' ? '…' : tr('Save client ID')}</Btn>
               <button type="button" className="workbench__link" onClick={() => void openExternal('https://github.com/settings/applications/new')}>{tr('Create an OAuth App')}</button>
@@ -303,12 +303,12 @@ export function SettingsGithub() {
       </div>
     </div>
 
-    <details className="st-card" style={{ marginTop: 14 }}>
+    <details className="ns-card" style={{ marginTop: 14 }}>
       <summary className="small" style={{ cursor: 'pointer' }}>{tr('Use a personal access token')}</summary>
       <div style={{ paddingTop: 12 }}>
         <Field label={tr('Personal access token')} hint={tr('A token with repo access lets Nostroma clone private repositories. It stays on this computer and is only sent to github.com.')}>
           <div className="stack">
-            <input className="st-input" type="password" autoComplete="off" data-github-token aria-label={tr('Personal access token')} value={token} placeholder={state.connected ? '••••••••' : 'ghp_…'} onChange={e => setToken(e.target.value)}/>
+            <input className="ns-input" type="password" autoComplete="off" data-github-token aria-label={tr('Personal access token')} value={token} placeholder={state.connected ? '••••••••' : 'ghp_…'} onChange={e => setToken(e.target.value)}/>
             <div className="row">
               <Btn variant="primary" disabled={!!busy || !token.trim()} onClick={() => void save()}>{tr('Save token')}</Btn>
               <button type="button" className="workbench__link" onClick={() => void openExternal('https://github.com/settings/tokens/new?scopes=repo&description=Nostroma')}>github.com/settings/tokens</button>
@@ -319,7 +319,7 @@ export function SettingsGithub() {
     </details>
 
     {state.connected ? <>
-      <div className="st-card" style={{ marginTop: 14 }}>
+      <div className="ns-card" style={{ marginTop: 14 }}>
         <h3 className="h3" style={{ marginBottom: 10 }}>{tr('Your repositories')}</h3>
         {!reposReady ? <p className="small muted">…</p> : null}
         {reposReady && !repos.length ? <p className="small muted">{tr('No repositories found.')}</p> : null}
@@ -332,13 +332,13 @@ export function SettingsGithub() {
         </div>)}
       </div>
 
-      <div className="st-card" style={{ marginTop: 14 }}>
+      <div className="ns-card" style={{ marginTop: 14 }}>
         <h3 className="h3" style={{ marginBottom: 10 }}>{tr('Create a repository for a project')}</h3>
         <p className="small muted" style={{ marginTop: 0 }}>{tr('Nostroma starts Git and pushes the folder to GitHub. Check that the folder has no secrets first.')}</p>
         <div className="stack">
           <Select ariaLabel={tr('Create a repository for a project')} value={projectId} options={workspaces.map(ws => ({ value: ws.id, label: `${ws.name}${ws.repo ? ` — ${ws.repo}` : ''}` }))} onChange={setProjectId} disabled={!!busy || !workspaces.length}/>
           <Field label={tr('Repository name')}>
-            <input className="st-input" aria-label={tr('Repository name')} value={repoName} onChange={e => setRepoName(e.target.value)} disabled={!!busy}/>
+            <input className="ns-input" aria-label={tr('Repository name')} value={repoName} onChange={e => setRepoName(e.target.value)} disabled={!!busy}/>
           </Field>
           <label className="row small" style={{ gap: 8 }}>
             <input type="checkbox" checked={isPrivate} onChange={e => setIsPrivate(e.target.checked)} disabled={!!busy}/>
@@ -350,7 +350,7 @@ export function SettingsGithub() {
         </div>
       </div>
 
-      <div className="st-card" style={{ marginTop: 14 }}>
+      <div className="ns-card" style={{ marginTop: 14 }}>
         <h3 className="h3" style={{ marginBottom: 10 }}>{tr('Link a project to an existing repository')}</h3>
         <div className="stack">
           <Select ariaLabel={tr('Link a project to an existing repository')} value={linkProjectId} options={workspaces.map(ws => ({ value: ws.id, label: `${ws.name}${ws.repo ? ` — ${ws.repo}` : ''}` }))} onChange={setLinkProjectId} disabled={!!busy || !workspaces.length}/>

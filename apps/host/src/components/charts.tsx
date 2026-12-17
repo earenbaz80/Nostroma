@@ -2,7 +2,7 @@ import { tr } from '../lib/i18n';
 import { useState } from 'react';
 import { referencePaths } from '../lib/monitor-chart';
 /** Original Monitor chart geometry, including the separate prefill line and sensor gaps. */
-export function ReferenceSpark({ data, maximum, tone = 'var(--ns-accent)', secondary, label, unit, timestamps }: {
+export function ReferenceSpark({ data, maximum, tone = 'var(--ns-accent)', secondary, label, unit, timestamps, fill = true, grid = false }: {
     data: (number | null | undefined)[];
     maximum?: number;
     tone?: string;
@@ -14,13 +14,17 @@ export function ReferenceSpark({ data, maximum, tone = 'var(--ns-accent)', secon
     label: string;
     unit: string;
     timestamps: number[];
+    /** Area tint under the line. Off for a line-only instrument trace. */
+    fill?: boolean;
+    /** Three horizontal guide rules across the plot. */
+    grid?: boolean;
 }) {
     const [hover, setHover] = useState<number | null>(null);
     const primary = referencePaths(data, maximum), other = secondary ? referencePaths(secondary.data) : null;
     const empty = !data.some(value => typeof value === 'number' && Number.isFinite(value)) && !secondary?.data.some(value => typeof value === 'number' && Number.isFinite(value));
     const value = (values: (number | null | undefined)[]) => hover !== null && typeof values[hover] === 'number' && Number.isFinite(values[hover]) ? `${Math.round(values[hover]! * 10) / 10} ${unit}` : 'Unavailable';
     const ago = hover !== null && timestamps[hover] != null ? Math.max(0, Math.round(((timestamps.at(-1) ?? 0) - timestamps[hover]) / 1000)) : 0;
-    const line = (paths: ReturnType<typeof referencePaths>['paths'], color: string) => paths.map((path, i) => <g key={i} style={{ color }}><path d={path.area} fill="currentColor" opacity=".12"/><path d={path.line} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/></g>);
+    const line = (paths: ReturnType<typeof referencePaths>['paths'], color: string) => paths.map((path, i) => <g key={i} style={{ color }}>{fill ? <path d={path.area} fill="currentColor" opacity=".12"/> : null}<path d={path.line} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/></g>);
     return <div className="spark monitor-spark" tabIndex={data.length > 1 ? 0 : undefined} role="group" aria-label={tr("{0}, last 60 seconds. Use arrow keys to inspect samples.", [label])} onMouseMove={event => {
             const rect = event.currentTarget.getBoundingClientRect();
             if (rect.width && data.length)
@@ -32,6 +36,7 @@ export function ReferenceSpark({ data, maximum, tone = 'var(--ns-accent)', secon
             setHover(current => event.key === 'Home' ? 0 : event.key === 'End' ? data.length - 1 : Math.max(0, Math.min(data.length - 1, (current ?? data.length - 1) + (event.key === 'ArrowLeft' ? -1 : 1))));
         }}>
     <svg viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label={tr("{0}, last 60 seconds", [label])}>
+ {tr(grid ? <path d="M0,4 H100 M0,16 H100 M0,28 H100" fill="none" stroke="var(--ns-line)" strokeWidth="1" opacity=".55" vectorEffect="non-scaling-stroke"/> : null)}
  {tr(empty ? <path d="M0,28 L100,28" fill="none" stroke="var(--ns-line)" strokeDasharray="3 3" strokeWidth="1" vectorEffect="non-scaling-stroke"/> : null)}
       {tr(line(primary.paths, tone))}{tr(other && secondary ? line(other.paths, secondary.tone) : null)}
       {tr(hover !== null && data.length > 1 ? <line x1={hover / (data.length - 1) * 100} x2={hover / (data.length - 1) * 100} y1="2" y2="32" stroke={tone} strokeWidth="1" opacity=".45" vectorEffect="non-scaling-stroke"/> : null)}
@@ -40,7 +45,7 @@ export function ReferenceSpark({ data, maximum, tone = 'var(--ns-accent)', secon
   </div>;
 }
 /**
- * Charts — drawn to the kit's own recipes.
+ * Charts — drawn to the shared layer's own recipes.
  *
  * `Spark` is the reference sparkline (area at 12% + 1.5px line, 100×28 box).
  * `Gauge` is the reference 270° arc: r=50, stroke 10, dasharray 235.6 / 314.2,
@@ -138,10 +143,10 @@ export function Gauge({ value, size = 150, label, sub, tone = 'var(--ns-accent)'
 }) {
     const clamped = Math.max(0, Math.min(100, value));
     const dash = (ARC * clamped) / 100;
-    return (<div className="st-gauge" style={{ width: size, height: size }}>
+    return (<div className="ns-gauge" style={{ width: size, height: size }}>
       <svg viewBox="0 0 120 120" width={size} height={size} role="img" aria-label={tr(label ?? `${Math.round(clamped)}%`)}>
-        <circle className="st-gauge__track" cx="60" cy="60" r="50" fill="none" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${ARC} ${CIRC}`} transform="rotate(135 60 60)"/>
-        <circle className="st-gauge__fill" cx="60" cy="60" r="50" fill="none" stroke={tone} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${dash} ${CIRC}`} transform="rotate(135 60 60)" style={{ transition: 'stroke-dasharray 400ms var(--ns-ease)', opacity: dash >= 3 ? 1 : 0 }}/>
+        <circle className="ns-gauge__track" cx="60" cy="60" r="50" fill="none" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${ARC} ${CIRC}`} transform="rotate(135 60 60)"/>
+        <circle className="ns-gauge__fill" cx="60" cy="60" r="50" fill="none" stroke={tone} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${dash} ${CIRC}`} transform="rotate(135 60 60)" style={{ transition: 'stroke-dasharray 400ms var(--ns-ease)', opacity: dash >= 3 ? 1 : 0 }}/>
       </svg>
       <div className="gauge__readout">
         <span style={{ fontSize: size * 0.2, fontWeight: 900, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>

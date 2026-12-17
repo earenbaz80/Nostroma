@@ -11,6 +11,7 @@ import { EventEmitter } from 'node:events';
 import { createAppUi, openInBrowser, startOpener, APP_UPDATE_UNAVAILABLE, BROWSER_UPDATE_MESSAGE } from '../server/app-ui.mjs';
 import { checkComponentUpdates } from '../server/updates.mjs';
 import { APP_UPDATES_OFF } from '../server/update-messages.mjs';
+import { waitForHostStart } from './helpers/own-host.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const delay = ms => new Promise(r => setTimeout(r, ms));
@@ -145,8 +146,7 @@ async function startHost(extraEnv, identify = async () => true) {
     for (const name of ['NOSTROMA_UI_MODE', 'NOSTROMA_SHUTDOWN_TOKEN', 'NOSTROMA_OPENER']) delete env[name];
     const host = spawn(process.execPath, ['server/index.mjs'], { cwd: root, stdio: 'ignore', env: { ...env, ...extraEnv } });
     const exited = new Promise(resolve => host.on('exit', code => resolve(code)));
-    let up = false;
-    for (let i = 0; i < 300 && !up && host.exitCode === null; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
+    const up = await waitForHostStart(host, { exit: exited, port });
     const base = `http://127.0.0.1:${port}`;
     /* The health answer alone is not proof: the port may belong to another host
        that started after freePort() closed its probe. Only a live child that

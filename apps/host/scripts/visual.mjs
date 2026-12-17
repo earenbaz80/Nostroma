@@ -86,7 +86,7 @@ const executablePath = requireChromium();
    row sets its own visibility, and it kept painting. The styles apply to the capture
    only; the app keeps them at run time. */
 const FREEZE = `
-  .boot, .apptour, .dialog-layer:has(.apptour), .connbar, .st-toasts { display: none !important; }
+  .boot, .apptour, .dialog-layer:has(.apptour), .connbar, .ns-toasts { display: none !important; }
   .vitals, .navsession__time, .composer__foot { opacity: 0 !important; }
   *, *::before, *::after {
     animation: none !important;

@@ -3,7 +3,7 @@
 Current:
 
 - [interaction-guidelines.md](interaction-guidelines.md): motion, materials, navigation and contrast rules. `scripts/audit-ui.mjs` and the style sheets cite its sections.
-- [design-system-notes.md](design-system-notes.md): how the app uses the kit styles in `src/styles/kit/`.
+- [design-system-notes.md](design-system-notes.md): how the app uses the shared Nostroma layer in `src/styles/nostroma/`.
 - [BACKLOG.md](BACKLOG.md): UI requirements from the October 2026 campaign that are still open or unchecked.
 - [../README.md](../README.md): start here (build, preview, tests).
 

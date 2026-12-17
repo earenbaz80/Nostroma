@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createVisionProbe, effectiveVision, modelReadsPictures } from '../server/vision-probe.mjs';
+import { createVisionProbe, effectiveVision, modelReadsPictures, templateEfforts } from '../server/vision-probe.mjs';
 import { createModelProviders } from '../server/model-providers.mjs';
 
 const answer = (routes, seen = []) => async (url, init) => {
@@ -53,6 +53,18 @@ test('a provider list that names image input is believed without asking /props',
   const probe = createVisionProbe({ fetcher: answer({ '/v1/models': { data: [{ id: 'gpt', architecture: { input_modalities: ['text', 'image'] } }] } }, seen) });
   assert.equal(await probe.check({ id: 'c', baseUrl: 'https://api.example.com/v1' }, 'gpt'), true);
   assert.deepEqual(seen, ['/v1/models']);
+});
+
+test('a local server template says whether it accepts medium; a server without medium is told so', async () => {
+  assert.deepEqual(templateEfforts("{% if resolved_reasoning_effort not in ('xhigh', 'medium', 'low') %}"), ['xhigh', 'medium', 'low']);
+  assert.deepEqual(templateEfforts("{% if reasoning_effort not in ('xhigh', 'high', 'low', 'off') %}"), ['xhigh', 'high', 'low', 'off']);
+  assert.equal(templateEfforts('plain template'), null);
+  const qwen38 = createVisionProbe({ fetcher: answer({ '/v1/models': { data: [{ id: 'm' }] }, '/props': { modalities: { vision: false }, chat_template: "{% if resolved_reasoning_effort not in ('xhigh', 'medium', 'low') %}" } }) });
+  await qwen38.check({ id: 'a', baseUrl: 'http://127.0.0.1:8080/v1' }, 'm');
+  assert.equal(qwen38.knownMedium({ id: 'a' }, 'm'), true);
+  const qwen4 = createVisionProbe({ fetcher: answer({ '/v1/models': { data: [{ id: 'm' }] }, '/props': { modalities: { vision: false }, chat_template: "{% if reasoning_effort not in ('xhigh', 'high', 'low', 'off') %}" } }) });
+  await qwen4.check({ id: 'b', baseUrl: 'http://127.0.0.1:8080/v1' }, 'm');
+  assert.equal(qwen4.knownMedium({ id: 'b' }, 'm'), false);
 });
 
 test('the tick "This model reads pictures" is saved with the model and survives a reload', t => {

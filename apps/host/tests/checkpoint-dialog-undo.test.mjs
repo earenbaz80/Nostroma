@@ -224,7 +224,7 @@ test('a restore keeps its copy in the dialog after the notice is dismissed, and 
         assert.equal(await readFile(seeded.changed, 'utf8'), 'before', 'the restore put the file back');
         await assert.rejects(access(seeded.missing), { code: 'ENOENT' }, 'the skipped file is not recreated');
 
-        const notice = page.locator('.st-toast').filter({ hasText: 'Files restored' });
+        const notice = page.locator('.ns-toast').filter({ hasText: 'Files restored' });
         await notice.waitFor({ timeout: 15000 });
         await notice.getByRole('button', { name: 'Dismiss', exact: true }).click();
         await notice.waitFor({ state: 'hidden', timeout: 5000 });

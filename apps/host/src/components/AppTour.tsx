@@ -61,7 +61,7 @@ export const TOUR_STOPS: TourStop[] = [
     points: [
       'Write in the message box. Enter sends and Shift+Enter starts a new line.',
       'The + menu adds files, a folder or a slash command; the microphone dictates.',
-      'Mode chooses Build, Plan or Bypass permissions, and the model picker chooses what answers.',
+      'Mode chooses Build, Plan, Mission or Bypass permissions, and the model picker chooses what answers.',
     ],
     icon: 'chat',
     mood: 'happy',
@@ -261,7 +261,6 @@ export function AppTour({ onClose }: { onClose: () => void }) {
           </p>
         </div>
         <div className="apptour__progress">
-          <span>{tr('Step {0} of {1}', [step + 1, TOUR_STOPS.length])}</span>
           <div className="apptour__bars" role="group" aria-label={tr('App areas')}>
             {TOUR_STOPS.map((item, index) => <button
               key={item.say}

@@ -10,7 +10,7 @@
 // guessed token, so changing what those controls paint changes what is measured
 // (the primary button is --ns-accent-surface, a color-mix, not a solid fill).
 //
-// The Control page (serve/web) serves its own copy of the kit and its own
+// The Control page (serve/web) serves its own copy of the shared layer and its own
 // palette, and it is the only producer of the four badge state tints: they left
 // the kit when the app stopped drawing them. The same reader measures them
 // there, so a colour the page paints cannot go unchecked because it is not one
@@ -26,7 +26,7 @@ import { resolve } from 'node:path';
 const SRC = resolve(import.meta.dirname, '..', 'src');
 const PAGE = resolve(import.meta.dirname, '..', '..', '..', 'serve', 'web');
 // Cascade order, the same list styles/sheets.ts loads for these six.
-const SHEETS = ['styles/kit/tokens.css', 'styles/kit/components.css', 'styles/app.css', 'styles/annotation-fixes.css', 'styles/liquid.css', 'styles/nostroma-crt.css']
+const SHEETS = ['styles/nostroma/tokens.css', 'styles/nostroma/components.css', 'styles/app.css', 'styles/annotation-fixes.css', 'styles/liquid.css', 'styles/nostroma-crt.css']
   .map(file => resolve(SRC, file));
 // What the Control page's index.html links, in that order: it owns its palette.
 const PAGE_SHEETS = ['tokens.css', 'components.css', 'app.css', 'nostroma.css'].map(file => resolve(PAGE, file));
@@ -34,7 +34,7 @@ const PAGE_SHEETS = ['tokens.css', 'components.css', 'app.css', 'nostroma.css'].
 /** Whether one compound selector applies to a state: a root, the dark attribute
  *  and a skin attribute are the only parts the palettes use. */
 function partApplies(part, state) {
-  if (part === ':root' || part.startsWith('.st-toggle')) return true;
+  if (part === ':root' || part.startsWith('.ns-toggle')) return true;
   if (part.includes(':not([data-theme=\'dark\'])') && state.dark) return false;
   // The dark attribute inside :not() is the light case, so look for it only
   // outside that negation.
@@ -49,7 +49,7 @@ function partApplies(part, state) {
  *  one element (a class after a palette selector) are not part of the palette. */
 function applies(selector, state) {
   if (!selector) return false;
-  if (/\.(?!st-toggle)/.test(selector.replace(/::?[a-z-]+/g, ''))) return false;
+  if (/\.(?!ns-toggle)/.test(selector.replace(/::?[a-z-]+/g, ''))) return false;
   return selector.split(/\s+/).every(part => partApplies(part, state));
 }
 
@@ -137,14 +137,14 @@ function reader(files) {
     return null;
   }
 
-  /** The background that paints `.st-toggle[aria-checked='true']::after` in this
+  /** The background that paints `.ns-toggle[aria-checked='true']::after` in this
    *  state: the last matching toggle rule wins. */
   function knob(state) {
     let value = null;
     for (const { selector, body } of blocks) {
-      if (!selector.includes('.st-toggle') || !selector.includes('::after')) continue;
+      if (!selector.includes('.ns-toggle') || !selector.includes('::after')) continue;
       if (selector.includes(':not([aria-checked=\'true\'])')) continue;   // the off state
-      if (!selector.includes('[aria-checked=\'true\']') && !/\.st-toggle(::after)?$/.test(selector.trim())) continue;
+      if (!selector.includes('[aria-checked=\'true\']') && !/\.ns-toggle(::after)?$/.test(selector.trim())) continue;
       if (!applies(selector, state)) continue;
       const next = declared(body, 'background');
       if (next) value = next;
@@ -181,12 +181,12 @@ const PAGE_STATES = [false, true].map(dark => ({ name: `page ${dark ? 'dark' : '
 /** Each control: what paints its foreground and background, and the threshold
  *  its kind carries. A fill with an alpha is composited over `under` first. */
 const CONTROLS = [
-  { name: 'primary button label', selector: '.st-btn--primary', fgProp: 'color', bgProp: 'background', min: 4.5 },
-  { name: 'status pill label', selector: '.st-pill', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
-  { name: 'accent pill label', selector: '.st-pill--accent', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
-  { name: 'info pill label', selector: '.st-pill--info', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
-  { name: 'warn pill label', selector: '.st-pill--warn', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
-  { name: 'danger pill label', selector: '.st-pill--danger', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'primary button label', selector: '.ns-btn--primary', fgProp: 'color', bgProp: 'background', min: 4.5 },
+  { name: 'status pill label', selector: '.ns-pill', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'accent pill label', selector: '.ns-pill--accent', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'info pill label', selector: '.ns-pill--info', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'warn pill label', selector: '.ns-pill--warn', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'danger pill label', selector: '.ns-pill--danger', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
   { name: 'status dot on a card', fg: '--ns-accent', bg: '--ns-surface', min: 3 },
   { name: 'focus ring on a card', fg: '--ns-focus', bg: '--ns-surface', min: 3 },
   { name: 'focus ring on the page', fg: '--ns-focus', bg: '--ns-bg', min: 3 },
@@ -196,10 +196,10 @@ const CONTROLS = [
  *  in its own nostroma.css now, so a missing one is a missing measurement (an
  *  error), not a row that quietly disappears. */
 const BADGE_TINTS = [
-  { name: 'reading badge label', selector: '.st-badge--reading', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
-  { name: 'generating badge label', selector: '.st-badge--generating', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
-  { name: 'queued badge label', selector: '.st-badge--queued', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
-  { name: 'error badge label', selector: '.st-badge--error', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'reading badge label', selector: '.ns-badge--reading', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'generating badge label', selector: '.ns-badge--generating', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'queued badge label', selector: '.ns-badge--queued', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
+  { name: 'error badge label', selector: '.ns-badge--error', fgProp: 'color', bgProp: 'background', min: 4.5, under: '--ns-surface' },
 ];
 
 test('every control painted with the accent clears its own threshold in every palette and theme', () => {
@@ -249,9 +249,9 @@ test('the on switch knob clears 3:1 against its track in every palette and theme
 
 test('the on switch uses the accent ink for its knob, and the dark override skips the on state', () => {
   const liquid = readFileSync(resolve(SRC, 'styles/liquid.css'), 'utf8');
-  assert.match(liquid, /\.st-toggle\[aria-checked='true'\]::after\s*\{[^}]*background:\s*var\(--ns-accent-ink\)/,
+  assert.match(liquid, /\.ns-toggle\[aria-checked='true'\]::after\s*\{[^}]*background:\s*var\(--ns-accent-ink\)/,
     'the on knob takes --ns-accent-ink');
-  assert.match(liquid, /\[data-theme='dark'\]\s*\.st-toggle:not\(\[aria-checked='true'\]\)::after/,
+  assert.match(liquid, /\[data-theme='dark'\]\s*\.ns-toggle:not\(\[aria-checked='true'\]\)::after/,
     'the dark knob override stays on the off state');
 });
 

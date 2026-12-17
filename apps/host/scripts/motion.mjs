@@ -168,9 +168,9 @@ const clips = {
     await page.keyboard.press('Enter');
     /* The turn is answered when the transcript holds a reply or the toast that
        says there is no model, and the store stops calling it live. */
-    await waitForAny(page, ['.st-msg--assistant', '.st-toast'], { timeout: 30000 });
+    await waitForAny(page, ['.ns-msg--assistant', '.ns-toast'], { timeout: 30000 });
     await page.waitForFunction(() => document.documentElement.dataset.streaming !== 'true', null, { timeout: 60000 });
-    const details = page.locator('.st-collapse').first();
+    const details = page.locator('.ns-collapse').first();
     if (await details.count()) {
       for (let fold = 0; fold < 2; fold += 1) {
         await details.locator('summary').click();
@@ -404,7 +404,7 @@ try {
       const regions = new Map();
       for (const el of loops) {
         const region =
-          el.closest('.st-card, .st-drawer, section, aside, table') ?? document.querySelector('.main__body') ?? document.body;
+          el.closest('.ns-card, .ns-drawer, section, aside, table') ?? document.querySelector('.main__body') ?? document.body;
         const label = region.className?.toString().split(' ').slice(0, 2).join('.') || region.tagName.toLowerCase();
         regions.set(label, (regions.get(label) ?? 0) + 1);
       }

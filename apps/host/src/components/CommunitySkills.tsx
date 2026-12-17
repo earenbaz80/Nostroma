@@ -99,7 +99,7 @@ export function CommunitySkills({ open, onClose }: {
     <div className="stack stack--sm">
       <p className="small muted">{tr('Copies a folder from GitHub into your skills folder. A skill is instructions the model reads; nothing here runs by itself.')}</p>
       <div className="row">
-        <input className="st-input" type="search" aria-label={tr('Search community skills')} placeholder={tr('Search community skills')} value={query} onChange={e => setQuery(e.target.value)} style={{ flex: 1 }}/>
+        <input className="ns-input" type="search" aria-label={tr('Search community skills')} placeholder={tr('Search community skills')} value={query} onChange={e => setQuery(e.target.value)} style={{ flex: 1 }}/>
         <Btn size="sm" icon="search" disabled={searching} onClick={() => void search()}>{tr(searching ? 'Searching GitHub…' : 'Search GitHub')}</Btn>
       </div>
       {error ? <ErrorNotice message={error}/> : null}

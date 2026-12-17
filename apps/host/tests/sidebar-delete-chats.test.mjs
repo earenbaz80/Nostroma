@@ -70,6 +70,8 @@ const stubs = new Map([
     export const deleteSessions = () => 0;
     // The rail's Stop of a chat that is answering: the test reads the id it was asked to stop.
     export const stopChat = (id) => { globalThis.__sidebarTestStopped = id; };
+    // Eject from the model chip: count the legacy unloads.
+    export const unloadModel = async () => { globalThis.__sidebarTestUnload = (globalThis.__sidebarTestUnload ?? 0) + 1; return true; };
     // When each turn was born, as the host says: the tile's tooltip turns it into "how long it has run".
     export const turnStartedAt = (id) => (globalThis.__sidebarTestSince ?? {})[id] ?? null;
     export const selectSession = () => {};
@@ -87,10 +89,13 @@ const stubs = new Map([
     export const holdToast = () => {};
     export const releaseToast = () => {};
   `],
-  ['lib/native', 'export const useNative = () => null;'],
+  ['lib/native', `
+    export const useNative = () => globalThis.__sidebarTestNative ?? null;
+    export const nativeAction = async (path) => { globalThis.__sidebarTestNativePath = path; };
+  `],
   ['lib/app-mode', 'export const useAppMode = () => ({ canQuit: false });'],
   ['lib/router', `
-    export const useLocation = () => ({ route: 'chat', sessionId: null });
+    export const useLocation = () => ({ route: 'chat', sessionId: null, query: new URLSearchParams() });
     export const href = (route, id) => '#' + route + (id ? '/' + id : '');
     export const navigate = () => {};
   `],
@@ -349,5 +354,60 @@ test('the chip says "Working · {0}" for a turn the host reports, and "{0} chats
 
   assert.equal(chipLine(), 'View model versions', 'with no turn the chip says nothing about chats');
 
+});
+
+/* The eject button beside the model chip frees the loaded model from memory: it is shown only while a model is loaded
+   and stays disabled while a turn is running or an unload is already in flight. */
+const eject = () => document.querySelector('.enginechip__eject');
+
+test('the eject button unloads the loaded library model and is hidden when none is loaded', async () => {
+  globalThis.__sidebarTestNative = null;
+  globalThis.__sidebarTestUnload = 0;
+  __set({
+    liveChats: 0,
+    streaming: false,
+    busy: {},
+    activeSession: 's_a',
+    library: {
+      mode: 'real', current: 'v1', loaded: 'v1',
+      variants: [{ id: 'v1', name: 'Local uno', family: 'qwen', label: 'Qwen', quant: 'Q4', state: 'loaded' }],
+      downloads: { active: 0, queued: 0, totalGbToday: 0 },
+      disk: { modelsDir: '', usedGb: 0, freeGb: 0 },
+    },
+  });
+  await flush(async () => { root_.render(element()); });
+  const button = eject();
+  assert.ok(button, 'a loaded model has an eject button');
+  assert.equal(button.getAttribute('aria-label'), 'Unload model', 'the button names what it does');
+  await flush(async () => { button.click(); });
+  assert.equal(globalThis.__sidebarTestUnload, 1, 'pressing it unloads the library model');
+
+  __set({ streaming: true });
+  await flush(async () => { root_.render(element()); });
+  assert.equal(eject().disabled, true, 'a running answer keeps the eject button disabled');
+  await flush(async () => { eject().click(); });
+  assert.equal(globalThis.__sidebarTestUnload, 1, 'a disabled button sends no unload');
+
+  __set({ library: null, streaming: false });
+  await flush(async () => { root_.render(element()); });
+  assert.equal(eject(), null, 'no loaded model means no eject button');
+});
+
+test('the eject button unloads the default native instance', async () => {
+  globalThis.__sidebarTestNativePath = null;
+  globalThis.__sidebarTestNative = {
+    defaultId: 'n1',
+    instances: [{ id: 'n1', label: 'Nativo uno', model: 'qwen', status: 'ready', phase: 'idle', gpus: [], metrics: null }],
+  };
+  __set({ liveChats: 0, streaming: false, busy: {}, library: null });
+  await flush(async () => { root_.render(element()); });
+  const button = eject();
+  assert.ok(button, 'a loaded native model has an eject button');
+  await flush(async () => { button.click(); });
+  assert.equal(globalThis.__sidebarTestNativePath, 'instances/n1/unload', 'pressing it unloads the native instance');
+  __set({ streaming: true });
+  await flush(async () => { root_.render(element()); });
+  assert.equal(eject().disabled, true, 'a running answer keeps the native eject button disabled');
+  globalThis.__sidebarTestNative = null;
 });
 

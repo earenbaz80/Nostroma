@@ -9,11 +9,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { transform } from 'esbuild';
 import { ROOMY_HOST } from './helpers/hardware.mjs';
+import { waitForHostStart } from './helpers/own-host.mjs';
 import { plainNoModel } from '../server/no-model-text.mjs';
 
 /** Sending a chat while no model can answer: say so in plain words, with the one next step, and start no run. */
 const root = fileURLToPath(new URL('..', import.meta.url));
-const delay = ms => new Promise(r => setTimeout(r, ms));
 async function freePort() { const s = createServer(); await new Promise(r => s.listen(0, '127.0.0.1', r)); const p = s.address().port; await new Promise(r => s.close(r)); return p; }
 
 test('the engine\'s own "no model" wording is turned into plain words with the next step', () => {
@@ -49,9 +49,12 @@ test('over HTTP, a chat with no model loaded gets one plain error and no reply',
   const home = await mkdtemp(join(tmpdir(), 'nostroma-nomodel-'));
   const port = await freePort();
   const host = spawn(process.execPath, ['server/index.mjs'], { cwd: root, stdio: 'ignore', env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_MODELS_DIR: join(home, 'models'), NOSTROMA_PORT: String(port), NOSTROMA_SHARE_PORT: String(await freePort()), NOSTROMA_TUNNEL_PORT: String(await freePort()), NOSTROMA_REAL_ENGINE: '0', NOSTROMA_TEST_HARDWARE: ROOMY_HOST } });
-  t.after(async () => { host.kill(); await new Promise(r => host.once('exit', r)); await rm(home, { recursive: true, force: true }).catch(() => {}); });
-  let up = false;
-  for (let i = 0; i < 300 && !up; i++) { try { up = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { await delay(100); } }
+  const exit = new Promise(r => host.once('exit', (code, signal) => r({ code, signal })));
+  t.after(async () => {
+    if (host.exitCode === null && host.signalCode === null) { host.kill(); await exit; }
+    await rm(home, { recursive: true, force: true }).catch(() => {});
+  });
+  const up = await waitForHostStart(host, { exit, port });
   assert.ok(up, 'host started');
   const response = await fetch(`http://127.0.0.1:${port}/api/chat/stream`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: 'hello', sessionId: 'chat-1', mode: 'manual' }) });
   const frames = (await response.text()).split('\n').filter(Boolean).map(line => JSON.parse(line));

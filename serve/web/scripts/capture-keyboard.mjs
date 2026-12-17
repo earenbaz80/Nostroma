@@ -524,7 +524,7 @@ for (const [width, height] of widths) {
     await reveal("#mcp-row");
     await reveal("#esp-row");
     await ringCase(page, "apply", "#s-apply");
-    await ringCase(page, "switch", '.st-drawer .st-toggle[aria-checked="true"]');
+    await ringCase(page, "switch", '.ns-drawer .ns-toggle[aria-checked="true"]');
     await page.keyboard.press("Escape");
     await page.waitForTimeout(200);
 

@@ -134,14 +134,15 @@ async function press(key, options = {}) {
   });
 }
 
-test('the card names the model summary and offers a model when none is loaded', async () => {
+test('the card keeps only engine state and context, and offers a model when none is loaded', async () => {
   const screen = await openStart();
   try {
     assert.equal(card()?.getAttribute('role'), 'group', 'the card is a group, so the label reaches a screen reader');
     assert.equal(card()?.getAttribute('aria-label'), 'Model summary');
-    assert.equal(card()?.querySelector('.start__machine-name')?.textContent.trim(), 'No model loaded');
+    assert.equal(card()?.querySelector('.start__machine-name'), null, 'the composer picker names the model, not this card');
     assert.equal(card()?.querySelector('.start__machine-context strong')?.textContent.trim(), 'Not reported');
     assert.equal(card()?.querySelector('.start__machine-state')?.getAttribute('aria-label'), 'State: Idle');
+    assert.equal(card()?.querySelector('.start__machine-chip')?.textContent.trim(), 'No engine');
 
     const button = cta();
     assert.equal(button?.textContent.trim(), 'Choose a model', 'the empty card offers the way to a model');
@@ -152,11 +153,11 @@ test('the card names the model summary and offers a model when none is loaded', 
   }
 });
 
-test('the three numbers run the three ways in, and the buttons say the same', async () => {
+test('the three shortcuts run the three ways in, and the buttons show no key labels', async () => {
   const screen = await openStart();
   try {
     assert.deepEqual(verbs().map(verbTitle), ['Ask something', 'Open a folder', 'Start a mission']);
-    assert.deepEqual(verbs().map((button) => button.querySelector('kbd')?.textContent), ['1', '2', '3']);
+    assert.deepEqual(verbs().map((button) => button.querySelector('kbd')), [null, null, null]);
 
     await press('1');
     await press('2');

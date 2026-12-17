@@ -122,7 +122,7 @@ test('9: a chat that is working shows it on its sidebar row, and the model chip 
   // a stroked SVG circle (round caps), not a bordered box: it stays round at fractional sizes and turning angles
   assert.match(bar, /<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle className="navsession__track" cx="8" cy="8" r="6"\/>/);
   // The ring's own rules carry no row prefix since the rail draws the same circle: one rule serves both places.
-  assert.match(css, /\.navsession__working svg \{[^}]*animation: st-spin 1\.1s linear infinite;/, 'one turn, existing keyframes');
+  assert.match(css, /\.navsession__working svg \{[^}]*animation: ns-spin 1\.1s linear infinite;/, 'one turn, existing keyframes');
   assert.match(css, /\.navsession__arc \{[^}]*stroke-linecap: round;/);
   assert.doesNotMatch(css, /\.navsession__working \{[^}]*border-radius/, 'no bordered box');
   assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.navsession__working svg \{\s*animation: none;/, 'reduced motion holds it still');
@@ -132,7 +132,7 @@ test('9: a chat that is working shows it on its sidebar row, and the model chip 
 test('10 (visual): the reply stays still while it streams, one live cue per step, a slot for the host to feed live output, a slower preview panel', async () => {
   const chat = read('src/screens/Chat.tsx'), css = read('src/styles/annotation-fixes.css'), app = read('src/styles/app.css'), liquid = read('src/styles/liquid.css');
   // Stop and Send are one height, so the message box no longer moves 5px when a reply starts and ends.
-  assert.match(css, /\.st-composer__bar > \.st-btn:not\(\.st-btn--icon\) \{ height: 32px; min-height: 32px; box-sizing: border-box; \}/);
+  assert.match(css, /\.ns-composer__bar > \.ns-btn:not\(\.ns-btn--icon\) \{ height: 32px; min-height: 32px; box-sizing: border-box; \}/);
   // In a reply with activity lines the line is the one live cue for a tool; the running card above the text is gone.
   assert.match(chat, /filter\(t => !t\.proposal && \(!grouped \|\| t\.state === 'proposed' \|\| t\.state === 'denied' \|\| t\.state === 'error'/);
   // The caret follows text, never an activity line.
@@ -147,8 +147,8 @@ test('10 (visual): the reply stays still while it streams, one live cue per step
   assert.match(deliver, /live && group\.live\?\.output \? <p className="act__output"/);
   assert.match(app, /\.act\[data-live\] \.act__line \{ color: var\(--ns-ink\); \}/);
   // The sidebar preview opens and closes in 460 ms (the motion scale's own step, existing easings); reduced motion makes it 1 ms.
-  assert.match(liquid, /animation: st-panel-in var\(--ns-t-choreo\) var\(--ns-ease-enter\) both;/);
-  assert.match(liquid, /animation: st-panel-out var\(--ns-t-choreo\) var\(--ns-ease-exit\) both;/);
+  assert.match(liquid, /animation: ns-panel-in var\(--ns-t-choreo\) var\(--ns-ease-enter\) both;/);
+  assert.match(liquid, /animation: ns-panel-out var\(--ns-t-choreo\) var\(--ns-ease-exit\) both;/);
   assert.match(app, /--ns-t-choreo: 460ms;/);
   assert.match(app, /@media \(prefers-reduced-motion: reduce\) \{\s*:root \{[^}]*--ns-t-choreo: 1ms;/);
   assert.match(app, /\[data-motion='reduced'\] \{[^}]*--ns-t-choreo: 1ms;/);
@@ -219,7 +219,7 @@ test('10 (live file write): message.drafts is drawn through the open activity li
   assert.match(deliver, /useThrottled\(drafts, 350,/, 'about five frames a second are drawn about three times a second');
   assert.match(deliver, /<div className="act__tail" aria-hidden="true">/);
   assert.match(chat, /m\.streaming && m\.drafts\?\.length && !planCard \? <DraftLines drafts=\{m\.drafts\}/);
-  assert.match(chat, /\|\| !!m\.drafts\?\.length\) \? <div className="st-bubble">/, 'the reply shows before any text, as soon as a file starts');
+  assert.match(chat, /\|\| !!m\.drafts\?\.length\) \? <div className="ns-bubble">/, 'the reply shows before any text, as soon as a file starts');
   assert.match(chat, /!m\.drafts\?\.length && \(!grouped/, 'no caret while a file is being written');
   assert.match(app, /\.act__tail \{[^}]*height: calc\(3 \* 1\.45 \* var\(--ns-fs-xs\) \+ 16px\);[^}]*overflow: hidden;/, 'a box that is always three lines high');
   assert.ok(!/animation|transition/.test(app.slice(app.indexOf('.act__meta {'), app.indexOf('.act__output {'))), 'nothing in the write line animates, so reduced motion has nothing to hold still');

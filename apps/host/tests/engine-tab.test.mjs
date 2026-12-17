@@ -90,7 +90,7 @@ test('createControl asks the same commands the Terminal runs, and none of them a
   ]);
 });
 
-test('About: an engine already on this computer is offered as an update that switches to it, with nothing to download', async () => {
+test('Update check: an engine already on this computer is offered as an update that switches to it, with nothing to download', async () => {
   const control = { version: '0.1.55', updateCheck: async () => ({ feed: {}, control: { status: 'current', installed: '0.1.55' }, app: { status: 'current' },
     engine: { status: 'available', installed: { version: '0.1.54' }, offered: { version: '0.1.55' }, download_bytes: 0, installed_locally: '0.1.55-linux-x86_64-cuda-cuda13' } }) };
   const result = await checkComponentUpdates({ control, appVersion: '0.2.9' });
@@ -123,19 +123,22 @@ test('a switch to an older engine warns about the installed models that need a n
   assert.match(page, /disabled=\{pending \|\| running\}/, 'only a loaded model stops the button; the warning does not');
 });
 
-test('the Engine tab lists and switches, and has no update; About has the update and no rollback', () => {
+test('the Engine tab lists, switches and checks for engine updates; About checks the app and has no rollback', () => {
   const engine = src('src/components/SettingsEngine.tsx');
   assert.match(src('src/components/NativeOperations.tsx'), /<SettingsEngine \/>/, 'the Engine tab shows the list');
   assert.match(engine, /Installed engines/);
-  assert.doesNotMatch(engine, /Check for updates|update-engine|fetchUpdateCheck/);
+  assert.match(engine, /<EngineUpdates \/>/, 'the Engine tab shows the engine update check');
+  assert.doesNotMatch(engine, /update-engine|fetchUpdateCheck/, 'the engine list uses the shared update panel');
   const ops = src('src/components/NativeOperations.tsx');
   assert.doesNotMatch(ops, /Update component|Check for updates|Update engine\?|fetchUpdateCheck|update-engine/);
   assert.match(ops, /View logs/, 'the logs stay on the Engine tab');
-  const about = src('src/components/SettingsUpdates.tsx');
-  assert.doesNotMatch(about, /Roll back|rollback|Restore previous engine|Previous engine available/i);
-  assert.match(about, /Check for updates/);
-  assert.match(about, /'update-engine'/);
-  assert.match(about, /'update-nostroma'/);
+  const updates = src('src/components/SettingsUpdates.tsx');
+  assert.doesNotMatch(updates, /Roll back|rollback|Restore previous engine|Previous engine available/i);
+  assert.match(updates, /Check for updates/);
+  assert.match(updates, /export function SettingsUpdates/);
+  assert.match(updates, /export function EngineUpdates/);
+  assert.match(updates, /'update-engine'/);
+  assert.match(updates, /'update-nostroma'/);
 });
 
 test('the engine in use has no Delete button; every other row has Use this (when it can run here) and Delete', () => {

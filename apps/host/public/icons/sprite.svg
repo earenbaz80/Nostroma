@@ -81,6 +81,12 @@
       <path d="M9 8h6M9 16h6"/>
     </g>
   </symbol>
+  <symbol id="i-eject" viewBox="0 0 24 24" fill="none">
+    <g stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M5 15 12 7l7 8H5Z"/>
+      <path d="M5 19h14"/>
+    </g>
+  </symbol>
   <symbol id="i-ellipsis" viewBox="0 0 24 24" fill="none">
     <g stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
       <path d="M4.5 10.5h3v3h-3zM10.5 10.5h3v3h-3zM16.5 10.5h3v3h-3z"/>
@@ -203,6 +209,12 @@
   <symbol id="i-plus" viewBox="0 0 24 24" fill="none">
     <g stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
       <path d="M12 6v12M6 12h12"/>
+    </g>
+  </symbol>
+  <symbol id="i-reasoning" viewBox="0 0 24 24" fill="none">
+    <g stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M8 15h8c0-1.8 1-2.7 1.8-3.9a6 6 0 1 0-11.6 0C7 12.3 8 13.2 8 15Z"/>
+      <path d="M9 18h6M10 21h4"/>
     </g>
   </symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24" fill="none">
