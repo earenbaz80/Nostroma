@@ -288,27 +288,81 @@
           </p>
         </div>
 
-        <div class="fit-band" data-reveal="">
+        <div class="fit-band fit-band--advisor" data-advisor="" data-reveal="">
           <div class="fit-band__head">
             <p class="eyebrow">从这里开始</p>
-            <h3>先看 RAM，而不是显卡。</h3>
+            <h3 id="advisor-title">能在我的电脑上运行吗？</h3>
+            <p class="advisor__intro">选择你的内存和显卡。答案基于已公布的内存估算。</p>
           </div>
-          <div class="fit-grid">
-            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="IQ3_S">
-              <strong>64 GB RAM</strong>
-              <p class="fit-pick"><span class="pack-tag">推荐</span> <span class="fit-pick__name">IQ3_S</span></p>
-              <p>所有原始 Qwen3.8 规格都能装下。IQ3_S 几乎不需要同时打开其他程序。</p>
-            </a>
-            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="Q2_0">
-              <strong>48 GB RAM</strong>
-              <p class="fit-pick"><span class="pack-tag">推荐</span> <span class="fit-pick__name">Q2_0</span></p>
-              <p>Q2_0 和 IQ2_XS 能装下。更大的显卡更快，但不会降低 RAM 需求。</p>
-            </a>
-            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="Q2_0">
-              <strong>32 GB RAM + 24 GB 显卡</strong>
-              <p class="fit-pick"><span class="pack-tag">推荐</span> <span class="fit-pick__name">Q2_0</span></p>
-              <p>Q2_0、IQ2_XS 和 Coder 在低内存模式下运行：放不进显卡的专家从 RAM 和 SSD 读取，回答会慢很多。</p>
-            </a>
+          <div class="advisor__form">
+            <label class="advisor__field">
+              <span class="mono-label">RAM</span>
+              <select class="advisor__select" data-advisor-ram="" aria-label="RAM">
+                <option value="16">16 GB 或更少</option>
+                <option value="32">32 GB</option>
+                <option value="48" selected="">48 GB</option>
+                <option value="64">64 GB 或更多</option>
+              </select>
+            </label>
+            <label class="advisor__field">
+              <span class="mono-label">GPU</span>
+              <select class="advisor__select" data-advisor-gpu="" aria-label="GPU">
+                <option value="nvidia:8">NVIDIA RTX · 8 GB</option>
+                <option value="nvidia:12">NVIDIA RTX · 12 GB</option>
+                <option value="nvidia:16">NVIDIA RTX · 16 GB</option>
+                <option value="nvidia:24" selected="">NVIDIA RTX · 24 GB</option>
+                <option value="nvidia:32">NVIDIA RTX · 32 GB+</option>
+                <option value="amd:8">AMD Radeon RX · 8 GB</option>
+                <option value="amd:12">AMD Radeon RX · 12 GB</option>
+                <option value="amd:16">AMD Radeon RX · 16 GB</option>
+                <option value="amd:24">AMD Radeon RX · 24 GB</option>
+                <option value="amd:32">AMD Radeon RX · 32 GB+</option>
+                <option value="intel:12">Intel Arc · 12 GB (Linux)</option>
+                <option value="intel:16">Intel Arc · 16 GB (Linux)</option>
+                <option value="intel:24">Intel Arc · 24 GB+ (Linux)</option>
+                <option value="intel:32">Intel Arc · 32 GB+ (Linux)</option>
+                <option value="apple">Apple Silicon（源码构建）</option>
+                <option value="none">没有兼容的 GPU</option>
+              </select>
+            </label>
+          </div>
+          <div class="advisor__result" data-advisor-result="" aria-live="polite" aria-atomic="true">
+            <div class="advisor__result-head">
+              <div>
+                <p class="mono-label">推荐模型包</p>
+                <p class="advisor__pack"><strong data-advisor-pack="">Q2_0</strong> <span class="advisor__model" data-advisor-model="">Qwen3.8-Flash-Next · ISTA-DASLab</span></p>
+              </div>
+              <a class="button button--amber button--small advisor__cta" href="#qwen38" data-advisor-link="" data-pack-jump="qwen38" data-pack-name="Q2_0">在目录中打开模型包 <span aria-hidden="true">↓</span></a>
+            </div>
+            <dl class="advisor__facts">
+              <div><dt>内存</dt><dd data-advisor-memory="">可放入内存</dd></div>
+              <div><dt>速度</dt><dd data-advisor-speed="">正常</dd></div>
+              <div><dt>下载</dt><dd data-advisor-download="">66–76 GB</dd></div>
+            </dl>
+          </div>
+          <p class="advisor__note" data-advisor-note="" hidden=""></p>
+          <div class="advisor__texts" data-advisor-texts="" hidden="" aria-hidden="true">
+            <span data-advisor-text="memory-fits">可放入内存</span>
+            <span data-advisor-text="memory-lowram">可在低内存模式下运行</span>
+            <span data-advisor-text="memory-stream">从 SSD 流式读取</span>
+            <span data-advisor-text="memory-not-enough">内存不足</span>
+            <span data-advisor-text="not-applicable">不适用</span>
+            <span data-advisor-text="speed-normal">正常</span>
+            <span data-advisor-text="speed-slower">较慢的后备方案</span>
+            <span data-advisor-text="speed-lowram">慢得多</span>
+            <span data-advisor-text="speed-stream">是，从 SSD 读取</span>
+            <span data-advisor-text="pack-none">没有兼容的模型包</span>
+            <span data-advisor-text="download-default">66–76 GB</span>
+            <span data-advisor-text="download-qwen36">22.9 GB</span>
+            <span data-advisor-text="download-gyro">58.5 GB</span>
+            <span data-advisor-text="download-not-stated">未注明</span>
+            <span data-advisor-text="note-lowram">显卡放不下的专家会从 RAM 和 SSD 读取，因此回答会慢很多。</span>
+            <span data-advisor-text="note-qwen36">Qwen3.6 在 NVIDIA 和 AMD 上可放入 32 GB 方案。它会把尽可能多的专家保留在显卡上，其余在 CPU 上计算。</span>
+            <span data-advisor-text="note-low-memory">有记录的最小方案从 32 GB RAM 开始。Gyro-S 需要 27.6 GB 的 RAM 和 VRAM。</span>
+            <span data-advisor-text="note-intel">Intel Arc 在 Linux 上通过终端运行 Qwen3.8-Flash-Next。Qwen3.6 无法在 Intel Arc 上运行。每张显卡的限制请查看 Intel Arc 指南。</span>
+            <span data-advisor-text="note-apple">Apple Silicon 使用源码构建，不使用应用安装包。Gyro-S 是节省内存的后备方案，速度更慢。</span>
+            <span data-advisor-text="note-amd">AMD Radeon RX 目前在终端中运行；应用包计划在 0.2.17 推出。RX 6000 的验证方式与较新的显卡不同。</span>
+            <span data-advisor-text="note-none">Nostroma 需要受支持的 NVIDIA 或 AMD GPU、Linux 上的 Intel Arc，或用于源码构建的 Apple Silicon。</span>
           </div>
           <p class="fit-note">
             这些数字是模型权重在 RAM 和 VRAM 中占用的总量。给操作系统、上下文和你的工作留出内存。下载大小、磁盘占用和内存占用不是一回事。
