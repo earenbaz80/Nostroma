@@ -28,7 +28,8 @@
     "motion:budget": "node scripts/motionbudget.mjs",
     "preview:ui": "node scripts/preview-ui.mjs",
     "brand:png-vs-svg": "node scripts/brand-png-check.mjs",
-    "test": "node scripts/test.mjs"
+    "test": "node scripts/test.mjs",
+    "test:site": "node --test tests/site-browser.test.mjs"
   },
   "dependencies": {
     "html-to-image": "^1.11.13",

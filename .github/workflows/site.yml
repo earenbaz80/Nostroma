@@ -10,6 +10,8 @@ on:
       - .github/workflows/site.yml
       - apps/host/package-lock.json
       - apps/host/package.json
+      - apps/host/scripts/browser.mjs
+      - apps/host/tests/site-browser.test.mjs
       - site/**
   workflow_dispatch:
 
@@ -24,7 +26,7 @@ jobs:
   check:
     name: Check site
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,8 +39,22 @@ jobs:
       - name: Install parse5
         working-directory: apps/host
         run: npm ci --no-audit --no-fund
+      - name: Chromium, pinned by the lockfile
+        working-directory: apps/host
+        run: |
+          version=$(node -p "require('./node_modules/playwright-core/package.json').version")
+          echo "playwright-core $version"
+          npx playwright-core install --with-deps chromium
+      - name: Chromium path
+        working-directory: apps/host
+        run: |
+          path=$(node -p "require('playwright-core').chromium.executablePath()")
+          echo "NOSTROMA_CHROME=$path" >> "$GITHUB_ENV"
       - name: Check site
         run: node site/build.mjs --check
+      - name: Browser tests
+        working-directory: apps/host
+        run: npm run test:site
 
   publish:
     name: Publish site
