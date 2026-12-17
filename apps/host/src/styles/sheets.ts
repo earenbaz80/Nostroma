@@ -6,12 +6,12 @@
    before.
 
    Order matters, and the comments say why:
-   - the kit's tokens and components first, then the app's own rules;
-   - the skin over everything;
+   - the shared Nostroma layer's tokens and components first, then the app's own rules;
+   - the Nostroma base, which owns the palette and geometry over that layer;
    - workbench last of the layout rules, the assistant after it. */
 
-import './kit/tokens.css';
-import './kit/components.css';
+import './nostroma/tokens.css';
+import './nostroma/components.css';
 import './app.css';
 
 import './annotation-fixes.css';
@@ -41,7 +41,8 @@ import './engine-tab.css';
 // header of that file for the order of the layers and why it sits here.
 import './liquid.css';
 
-// Nostroma's skin: amber-phosphor palette and square corners, over everything.
+// Nostroma's base: amber-phosphor palette, faces and square corners. It loads
+// after the shared layer and liquid.css so it is the last word on those.
 import './nostroma-crt.css';
 
 // The right-side local tools dock, last so its layout rules see every screen.

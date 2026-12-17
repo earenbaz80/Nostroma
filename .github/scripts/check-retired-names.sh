@@ -1,7 +1,7 @@
 #!/bin/sh
 # Fail if the retired model prefix or the old two-word model name comes back
 # into the tracked text tree.
-# Usage: sh .github/scripts/check-strata.sh [<revision>]
+# Usage: sh .github/scripts/check-retired-names.sh [<revision>]
 # With no revision it checks the working tree, as CI does after checkout.
 
 set -u
@@ -17,9 +17,9 @@ else
 fi
 
 # Built from pieces so this file does not match its own check.
-prefix='STRATA'
+prefix='STR''ATA'
 prefix="${prefix}_"
-old_name='Strata'
+old_name='Str''ata'
 old_name="$old_name Models"
 
 status=0

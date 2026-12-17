@@ -114,7 +114,7 @@ try {
   await page.waitForTimeout(500);
   await shot(page, '07-after-reopen');
   check(await page.locator(anchors.tools.live).count() === 0, 'no tool is waiting after the reopened turn');
-  if (process.env.EXPECT_AFTER) check(await page.locator('.st-bubble', { hasText: new RegExp(process.env.EXPECT_AFTER) }).count() >= 1, `the reopened chat answered (${process.env.EXPECT_AFTER})`);
+  if (process.env.EXPECT_AFTER) check(await page.locator('.ns-bubble', { hasText: new RegExp(process.env.EXPECT_AFTER) }).count() >= 1, `the reopened chat answered (${process.env.EXPECT_AFTER})`);
   // 5. the model choice belongs to the chat: a new chat starts on the local model again
   await page.getByRole('button', { name: 'New chat' }).first().click();
   await page.waitForTimeout(600);
@@ -136,7 +136,7 @@ try {
     await page.getByRole('menuitemradio', { name: new RegExp(MODEL) }).first().click();
     check(await page.getByRole('button', { name: 'Send' }).count() === 1, 'the second chat can send while the first is mid-turn');
     await send(process.env.PROMPT_B ?? 'SCRIPT:echo the other chat');
-    await page.locator('.st-bubble', { hasText: process.env.EXPECT_B ?? 'the other chat' }).first().waitFor({ timeout: 60000 });
+    await page.locator('.ns-bubble', { hasText: process.env.EXPECT_B ?? 'the other chat' }).first().waitFor({ timeout: 60000 });
     const stillRunning = await page.evaluate(() => document.documentElement.dataset.streaming);
     await shot(page, '09-two-chats-second-done');
     check(stillRunning === 'true', 'the first chat is still running when the second one has answered');
@@ -144,7 +144,7 @@ try {
     await page.locator('a.navsession').first().click();
     await page.waitForTimeout(500);
     await shot(page, '10-two-chats-first-done');
-    check(await page.locator('.st-bubble', { hasText: /w149/ }).count() >= 1, 'the first chat finished its own stream');
+    check(await page.locator('.ns-bubble', { hasText: /w149/ }).count() >= 1, 'the first chat finished its own stream');
   }
   check(problems.length === 0, `no page errors (${problems.join(' | ') || 'none'})`);
 } catch (error) {

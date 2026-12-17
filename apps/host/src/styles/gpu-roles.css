@@ -1,8 +1,8 @@
-/* Main / Helper / Off for every graphics card (GpuRoles.tsx). Tokens are the app's (styles/kit/tokens.css). */
+/* Main / Helper / Off for every graphics card (GpuRoles.tsx). Tokens are the app's (styles/nostroma/tokens.css). */
 .gpuroles { display:flex; flex-direction:column; gap:10px; margin-top:14px; }
 .gpuroles__head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 .gpuroles__link { background:none; border:0; padding:0; color:var(--ns-accent-text); font:600 var(--ns-fs-sm)/1.4 var(--ns-font); cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
-.gpuroles__link:disabled { opacity:.5; cursor:default; }
+.gpuroles__link:disabled { opacity:1; color:var(--ns-ink-muted); cursor:default; }
 .gpuroles__reco { display:flex; gap:10px; align-items:flex-start; padding:12px 14px; border-radius:var(--ns-r-md); background:var(--ns-accent-tint); color:var(--ns-ink); }
 .gpuroles__reco svg { flex:none; margin-top:2px; color:var(--ns-accent-text); }
 .gpuroles__reco[data-custom="true"] { background:var(--ns-surface-2); }
@@ -28,14 +28,15 @@
 .gpuroles__roles button[aria-checked="true"] { background:var(--ns-accent); color:var(--ns-accent-ink); font-weight:700; }
 .gpuroles__roles button[aria-checked="true"][data-r="helper"] { background:var(--ns-info); color:#fff; }
 .gpuroles__roles button[aria-checked="true"][data-r="off"] { background:var(--ns-ink-muted); color:var(--ns-surface); }
-.gpuroles__roles button:disabled { opacity:.4; cursor:not-allowed; }
+.gpuroles__roles button:disabled { opacity:1; cursor:not-allowed; }
+.gpuroles__roles button:disabled:not([aria-checked="true"]) { color:var(--ns-ink-muted); }
 .gpuroles__roles button:focus-visible, .gpuroles__link:focus-visible, .gpuroles__details summary:focus-visible { outline:2px solid var(--ns-focus); outline-offset:2px; }
 .gpuroles__note { margin-top:10px; display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:10px; font-size:var(--ns-fs-sm); line-height:1.5; }
 .gpuroles__note svg { flex:none; margin-top:2px; }
 .gpuroles__note p { margin:0; flex:1; }
 .gpuroles__note--warn { background:var(--ns-warn-tint); color:var(--ns-warn-text); }
 .gpuroles__note--info { background:var(--ns-info-tint); color:var(--ns-info-text); }
-.gpuroles__note .st-btn { flex:none; align-self:center; }
+.gpuroles__note .ns-btn { flex:none; align-self:center; }
 .gpuroles__toast:empty { display:none; }
 .gpuroles__toast { margin-top:2px; }
 .gpuroles__details { margin-top:4px; border-top:1px solid var(--ns-line-soft); padding-top:12px; }

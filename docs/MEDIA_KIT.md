@@ -1,12 +1,12 @@
 # Nostroma media and video guide
 
-For people and AI tools creating an article, overview or video. Version references checked: 10 December 2026, for Nostroma 0.2.17. The editorial review is from 23 November 2026.
+For people and AI tools creating an article, overview or video. Version references checked: 16 December 2026, for Nostroma 0.2.17. The editorial review is from 16 December 2026.
 Use [AI_REFERENCE.md](AI_REFERENCE.md) for product facts and [README.md](../README.md) for the public introduction.
 
 ## Short description
 
 Nostroma runs supported AI models on your own computer. Use its desktop app to chat and work with code and images,
-use its terminal app, or connect a coding tool. One installer per system (Windows, Linux, Mac). Nostroma's code is free and open source under the MIT license.
+use its terminal app, or connect a coding tool. One installer for Windows and Linux; macOS builds from source. Nostroma's code is free and open source under the MIT license.
 
 Suggested opening: **“Run powerful AI on your own computer. Chat, code and work with images, locally.”**
 
@@ -27,13 +27,21 @@ This is an outline, not evidence that any particular model, workflow or benchmar
 ## Existing assets
 
 Use the existing assets with accurate captions. None of them establishes a current default model or universal
-performance. The desktop capture is the current interface on first start, with no engine running and no model loaded;
-it shows the screens, not a measurement.
+performance. The desktop captures show the current amber interface; the first-start capture has no engine running and
+no model loaded, and shows the screens, not a measurement. The amber paper, CRT texture and dark amber theme are part
+of the interface: do not whiten, recolor or restyle the screenshots.
 
 | Asset | File | Suggested caption / context |
 | --- | --- | --- |
 | Logo, light background | [nostroma-lockup-light.svg](../apps/host/public/brand/nostroma-lockup-light.svg) | Nostroma |
-| Desktop app | [app-chat.png](media/app-chat.png) | First start with no model loaded: the chat list, the three first steps and the message box. Re-take it after a UI change. |
+| Desktop app, first start | [app-chat.png](media/app-chat.png) | First start with no model loaded: the chat list, the three first steps and the message box. Amber paper and CRT texture are part of the interface; do not whiten it. Re-take it after a UI change. |
+| Desktop app, dark | [app-chat-dark.png](media/app-chat-dark.png) | The same first-start screen in the dark amber theme. |
+| Desktop app, Models | [app-models.png](media/app-models.png) | Models: local packs, downloads and the loaded model. |
+| Desktop app, Monitor | [app-monitor.png](media/app-monitor.png) | Monitor: live speed, GPU and memory readings from the fixture host. Illustrative, not a benchmark. |
+| Desktop app, Settings | [app-settings.png](media/app-settings.png) | Settings: Appearance, with General and Reading & focus. |
+| Desktop app, Skills | [app-skills.png](media/app-skills.png) | Settings → Skills: the installed skills and their actions. |
+| Desktop app, Workbench | [app-workbench.png](media/app-workbench.png) | Workbench: the local tools dock beside the chat. |
+| Interface set | [shell-prototype/](media/shell-prototype/) | Current app at 1024, 1280 and 1440 px in light and dark, with Workbench closed, open and on Run, plus composer close-ups. The amber and dark amber themes are intentional. |
 | Logo, dark background | [nostroma-lockup-dark.svg](../apps/host/public/brand/nostroma-lockup-dark.svg) | Nostroma |
 | Coding demo thumbnail | [pagoda-preview.webp](media/pagoda-preview.webp) | A voxel garden generated locally. |
 | Coding demo video | [Pagoda.mp4](https://github.com/earenbaz80/Nostroma/releases/download/v0.1.10/Pagoda.mp4) | Existing 49-second demo, documented with an RTX 5070, IQ3_S and 128K context. Keep it separate from the GUI and TUI screenshots. |
@@ -41,6 +49,7 @@ it shows the screens, not a measurement.
 | Logo, high contrast | [nostroma-lockup-high-contrast.svg](../apps/host/public/brand/nostroma-lockup-high-contrast.svg) | Nostroma, for low-vision use on the light background. |
 | Logo in context, light | [lockup-in-context-light.png](media/lockup-in-context-light.png) | The lockup on the light theme's own background. |
 | Logo in context, dark | [lockup-in-context-dark.png](media/lockup-in-context-dark.png) | The lockup on the dark theme's own background. |
+| Logo in context, high contrast | [lockup-in-context-high-contrast.png](media/lockup-in-context-high-contrast.png) | The lockup on the high-contrast theme's own background. |
 
 ## Regenerating the lockups
 
@@ -74,6 +83,15 @@ change to the brand folder, with fontTools pinned to `4.68.0`, so a stale SVG fa
 
 The script needs fontTools and Brotli, because the face ships as WOFF2. Pillow is needed only for
 `--png` and `--preview`.
+
+## Brand text and look
+
+- Write the product name as **Nostroma**, one word, with the N monogram. Do not use the retired product name or its
+  three-bar mark, and do not use the old Gainsty, Anron or GT Walsheim names in new material.
+- The app uses amber paper, a CRT texture, IBM Plex Mono and VT323, and its own 62-icon stroke set. Keep that look in
+  captures and illustrations; do not replace it with a white or generic dashboard style.
+- The site uses Exo 2 for the wordmark and body text. Keep the site's own amber palette and typography.
+- Do not whiten, recolor or restyle app screenshots. If a screen changes, re-take the capture from the current app.
 
 ## Accuracy rules
 

@@ -48,6 +48,15 @@ test('direct OpenRouter chat uses the same effort format and Max mapping as agen
   assert.equal(Object.hasOwn(payload,'reasoning_effort'),false);
  }
 });
+test('a local template that rejects medium sends high for Medium and keeps the other levels',async t=>{
+ const mock=await createMockModelApi(),directory=mkdtempSync(join(tmpdir(),'nostroma-api-effort-local-'));
+ t.after(async()=>{await mock.close();rmSync(directory,{recursive:true,force:true});});
+ const service=createModelProviders({directory,knownMedium:()=>false});
+ const saved=service.save({kind:'custom',name:'Local',baseUrl:mock.baseUrl,protocol:'openai-chat',apiKey:'k',models:[{id:'local-reasoning',reasoning:true}]}).connections[0];
+ const selection={connectionId:saved.id,modelId:'local-reasoning'};
+ await service.stream({selection,message:'Test',thinking:'Medium',onFrame:()=>{}});assert.equal(mock.requests.at(-1).body.reasoning_effort,'high');
+ await service.stream({selection,message:'Test',thinking:'Low',onFrame:()=>{}});assert.equal(mock.requests.at(-1).body.reasoning_effort,'low');
+});
 test('saved false and unknown support cannot be overridden by request capability fields',async t=>{
  for(const reasoning of [false,null]){
   const f=await fixture(t,{models:[{id:'mock-chat',reasoning}]});

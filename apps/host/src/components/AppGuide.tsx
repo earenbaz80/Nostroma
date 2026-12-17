@@ -40,8 +40,9 @@ export const GUIDE: GuideSection[] = [
       { name: 'Chat rows', text: 'Click a row to open that conversation. Right-click it, or use its ⋯, to rename, pin, archive or delete the chat. A focused row also answers the Delete key with the same confirmation. Archived chats stay findable with Show archived chats and can be unarchived from the same menu.' },
       { name: 'Task tree', text: 'Under Workspaces, Task board and each scheduled task. The pencil opens a task for editing, the trash deletes it, and a clock beside a name means the task is switched off. A dot means it needs attention.' },
       { name: 'Fixed destinations', text: 'Monitor, Models, Workbench, Settings, the current profile and Quit sit at the foot of the sidebar and never move away while the chats above scroll. Each one opens its screen or, for Workbench, the dock on the right. Skills, Profiles and this guide are panels inside Settings.' },
-      { name: 'Model chip', text: 'The last row shows the loaded model, its quantisation and the engine state. Click it to open Models, where models are downloaded, loaded and unloaded.' },
+      { name: 'Model chip', text: 'The last row shows the engine state: the dot and the line say whether the model is ready, loading, busy or not loaded, which version and graphics card it uses, and which chat is working elsewhere. The model picker in the message box names the active model; click this row to open Models. The eject button beside the row, labelled Unload model, frees the loaded model from memory.' },
       { name: 'Command palette', text: 'Ctrl+K (Cmd+K on a Mac) opens one field over your chats, screens and actions. Start a line with > to search commands only, or with @ to search files in the workspace. Enter runs the highlighted row.' },
+      { name: 'History', text: 'Notices appear one at a time above the conversation, so they never cover it or the message box. History lists the notices that have already gone, so you can read one again after it disappears.' },
       { name: 'Focus mode', text: 'Ctrl+Shift+F (Cmd+Shift+F) hides the sidebar, the bars and the readings so only the conversation and the message box remain. Escape, or the button at the corner, brings the rest back.' },
       { name: 'Keyboard shortcuts', text: 'Ctrl+/ (Cmd+/) lists every binding. The same list can be edited in Settings, under Keyboard shortcuts, so a combination that clashes with another app can be changed.' },
       { name: 'Tour with Nono', text: 'Plays the first-run tour again. Nono shows each area of the app, and you can skip it at any time. It also opens from Settings → App guide.' },
@@ -52,11 +53,11 @@ export const GUIDE: GuideSection[] = [
       { name: 'Message box', text: 'Type your message; Enter sends it and Shift+Enter starts a new line. What Enter does while an answer is still being written is chosen in Settings, under While an answer is being written.' },
       { name: '+ (Add or open)', text: 'One menu for everything you can put beside a message: files or photos, a folder as the project to work in, a file to open in the preview, and the list of slash commands. Attachments show as chips above the box and are sent with your next message; the × on a chip removes it.' },
       { name: 'Microphone', text: 'Dictates into the message box (Ctrl+Shift+D). It stops when you stop talking or press it again; the text lands where the cursor was.' },
-      { name: 'Mode', text: 'Build runs the tools the assistant needs. Plan asks for a written plan first, which you approve before anything runs. Bypass permissions runs connected tools without asking at each step — use it when you trust the task and want it to finish unattended.' },
+      { name: 'Mode', text: 'Build runs the tools the assistant needs. Plan asks for a written plan first, which you approve before anything runs. Mission gives full access without asking, and the message starts a goal that keeps working until it is done. Bypass permissions runs connected tools without asking at each step — use it when you trust the task and want it to finish unattended.' },
       { name: 'Skills', text: 'Which skills are switched on for automatic use. The number beside the name is how many are on; opening it lists each one with its own switch, so a skill can be turned off for one stretch of work without leaving the chat.' },
       { name: 'Reasoning effort', text: 'How long the model may think before it answers, and the budget for that thinking. Off answers at once; higher efforts suit hard code and long plans. With an API model the provider’s own default is used instead.' },
-      { name: 'Model picker', text: 'Shows what will answer: a local model (Local) or an API model. Opening it lists the models that can answer now and a way to Models for the rest. Switching mid-chat changes who answers the next message; earlier replies stay as they were.' },
-      { name: 'Model summary', text: 'The box at the top of an empty chat names the loaded model, its version, its state, the engine that serves it, the graphics cards it uses and its context window. With nothing loaded it offers Choose a model, which opens the Models page; the model picker in the message box changes a loaded model.' },
+      { name: 'Model picker', text: 'Shows what will answer: a local model (Local) or an API model. This is the main place the active model is named; the sidebar chip keeps only the engine state and version. Opening it lists the models that can answer now, a way to Models for the rest and, while a local model is loaded, Unload model to free its memory without deleting the file. Switching mid-chat changes who answers the next message; earlier replies stay as they were. Each reply from the assistant shows the model that wrote it above the text.' },
+      { name: 'Model summary', text: 'The box at the top of an empty chat shows the engine state, the engine that serves the model and its context window; the model picker in the message box is where the active model is named and changed. With nothing loaded it offers Choose a model, which opens the Models page.' },
       { name: 'Send and Stop', text: 'Send shows only its icon; its name is in a tooltip. It posts the message and its attachments. While an answer is being written the same button is Stop: it ends the reply where it is and keeps what has arrived. In a narrow window Stop shows only its icon too.' },
       { name: 'Slash commands', text: 'Typing / in the message box opens the commands the app understands, such as /compact to summarise an old conversation and /time-skip to try a change on a copy. The list filters as you type; Enter runs the highlighted one.' },
       { name: 'Message actions', text: 'Hover a message for its actions. Copy takes the whole text. Ask again re-runs the last reply, replacing it. Continue asks for another turn from the newest reply. Quote carries a message into your next prompt. Branch from here copies the conversation up to that point into a new chat, leaving the original untouched. On your own message, Edit and ask again puts the text back in the box and re-sends it.' },
@@ -78,7 +79,7 @@ export const GUIDE: GuideSection[] = [
     ],
   },
   {
-    id: 'workbench', title: 'Workbench', intro: 'The dock on the right, opened from the sidebar or the chat’s own toggle.', items: [
+    id: 'workbench', title: 'Workbench', intro: 'The dock on the right, with its tools on a rail, opened from the sidebar or the chat’s own toggle.', items: [
       { name: 'Live', text: 'The page or site the conversation is building, served from the project folder. Reload redraws it, and Following project keeps it on the file you are editing.' },
       { name: 'Run', text: 'The sampling the model answers with: Temperature, Top-p and Max output tokens. Save writes them to the engine and the next request uses them; Reset defaults puts the recommended values back.' },
       { name: 'Project bar', text: 'The row over the preview: reload the page, show or hide its code, export the whole project as a ZIP file, and publish the project to GitHub. Publishing creates the repository and pushes the folder.' },
@@ -91,7 +92,7 @@ export const GUIDE: GuideSection[] = [
   },
   {
     id: 'models', title: 'Models', intro: 'What can answer, and how it gets here.', items: [
-      { name: 'Installed list', text: 'One row per model file on this computer, with its family, quantisation and size. The recommended row is the one that best fits this machine’s memory and is marked so; the reason is written on the row.' },
+      { name: 'Version table', text: 'The versions of the chosen model family sit in one table with four columns: Version, Size, Memory and Fit. Size is the download; Memory is the RAM and graphics memory it needs; Fit says Fits or may run slower, with how much is read from the SSD. The recommended and downloaded versions come first, More versions opens the rest, and the selected row is marked. Use your own GGUF… below the table picks a local file instead.' },
       { name: 'Load', text: 'Reads the model into the graphics card and makes it the one that answers. Loading replaces whatever was loaded; the app asks first when the model is larger than the card and would spill into system memory.' },
       { name: 'Unload', text: 'Frees the card without deleting the file. Do it when another program needs the memory; the model stays in the list and loads again in seconds.' },
       { name: 'Too large', text: 'A model that cannot fit this card even with its spare memory. The row still offers a load so nothing is hidden, but it asks first and names the cost, because the reply will be slow rather than impossible.' },
@@ -114,7 +115,7 @@ export const GUIDE: GuideSection[] = [
   },
   {
     id: 'skills', title: 'Skills', intro: 'Instructions the assistant applies by itself when your message matches. You manage them in Settings → Skills.', items: [
-      { name: 'The list', text: 'One row per skill with its name, its description and the workspace it is limited to. A skill that has never run says Not used, which is the quickest way to spot one whose triggers are too narrow.' },
+      { name: 'The list', text: 'One row per skill with its name, its description and the workspace it is limited to, under group heads: Recommended, Built-in, Added and What Nono remembers. A skill that has never run says Not used, which is the quickest way to spot one whose triggers are too narrow.' },
       { name: 'Search skills', text: 'Filters the list by name and description as you type. It is a filter only: the skills themselves are unchanged by searching.' },
       { name: 'Available in (All workspaces / one)', text: 'All workspaces lets the skill apply everywhere. One workspace narrows it to that project, so a rule about its conventions does not follow you into another project.' },
       { name: 'New skill', text: 'Writes a skill here: a name, a description, the words or situations that should trigger it, and the instructions themselves. The instructions are what the model reads when it applies, so they are written as directions, not as a summary.' },
@@ -135,9 +136,10 @@ export const GUIDE: GuideSection[] = [
   },
   {
     id: 'monitor', title: 'Monitor', intro: 'What the machine is doing while it answers.', items: [
-      { name: 'Now', text: 'The top band says what the engine is doing right now: its phase, the loaded model and the card it runs on, and the three figures that move fastest. The bar under them shows how much of the reply is written. When nothing runs it says that it waits for a request.' },
+      { name: 'Now', text: 'The top band says what the engine is doing right now: its phase, the loaded model and the card it runs on, and the three figures that move fastest. The bar under them shows how much of the reply is written. When nothing runs it says that it waits for a request. Each panel has its name written vertically in the left margin.' },
       { name: 'Speed', text: 'Generation and input speed are the two large figures. The graph beside them keeps the last minute of both, and hovering it reads the value at that moment. First token, reused cache and the number of requests sit under the graph, with the source of the figures beside the heading.' },
-      { name: 'System health', text: 'Graphics card use, memory, temperature, power, context and cache in one panel. Each row has a bar and a mark for the card’s limit, so a reading near the limit shows before it becomes a problem. A value the card cannot report shows Unavailable, not a zero. Details opens the model, cache and MCP panels.' },
+      { name: 'System health', text: 'Graphics card use, memory, temperature, power, context and cache in one panel. Each row has a bar and a mark for the card’s limit, so a reading near the limit shows before it becomes a problem. A value the card cannot report shows Unavailable, not a zero. Details opens the model, cache and MCP panels. Two line graphs under the rows keep the last minute of graphics card load and temperature.' },
+      { name: 'Expert routing', text: 'A diagram of where the routed experts of recent requests came from: graphics memory, the PCIe link or the processor and system RAM. The three bars show the latest request and move while the model reads or writes; the small bars keep one column per finished request, newest on the right. Figures come from the engine when it reports where each lookup was served.' },
       { name: 'Recent requests', text: 'Every request is one row: time, state, output tokens and speed. Choose a row to open it: prompt and output tokens, reused tokens, the source of the figures and, when it failed, the error. All and Errors filter the list, and Show all adds the rest.' },
       { name: 'This computer', text: 'The strip under the requests shows processor use, system RAM, disk reads and the energy used since the app started. Each one comes from the same reading the health panel uses.' },
       { name: 'Cost', text: 'When an electricity price is set in Settings, Details under Model adds what the graphics card has cost since the app started. Leave the price empty and the cost stays hidden.' },
@@ -145,7 +147,7 @@ export const GUIDE: GuideSection[] = [
     ],
   },
   {
-    id: 'settings', title: 'Settings', intro: 'Every panel and what its fields decide. The search-free dialog opens from the sidebar’s Settings.', items: [
+    id: 'settings', title: 'Settings', intro: 'Every panel and what its fields decide. Settings opens as a full page from the sidebar, with an index on the left.', items: [
       { name: 'Appearance → General: Language', text: 'The language of the interface and of the assistant’s own wording. It applies at once; a language whose catalog has not been fetched yet shows English until it arrives.' },
       { name: 'Appearance → General: While an answer is being written', text: 'What Enter does when you send while a reply is still streaming. Wait leaves your text in the box; Send after the answer queues it; Interrupt stops the reply and sends yours now.' },
       { name: 'Appearance → General: Sound when work finishes', text: 'A short sound when a long answer or a task finishes, so a slow job does not need watching. A quick answer made while you are looking at the window stays silent; long work and work finished in the background chime.' },
@@ -159,17 +161,25 @@ export const GUIDE: GuideSection[] = [
       { name: 'Appearance → Reading & focus: Appearance', text: 'The theme. System follows the computer; the named themes (Light, Dark, Matrix, Solarized, Norton Commander, E-ink) set it for Nostroma alone.' },
       { name: 'Appearance → Reading & focus: Background', text: 'The wall behind the conversation: the app’s own, a picture from the wallpapers folder, or one you choose. A picture is copied into the app’s folder, so moving the original does not break it.' },
       { name: 'Appearance → Reading & focus: Motion, Transparency', text: 'How much the interface animates, and whether surfaces are solid or let the wall through. Reduced motion also quiets the composer’s own transitions.' },
-      { name: 'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono', text: 'Focus reading is what focus mode leaves on screen. Show Nono hides or shows the assistant’s small companion, and Quiet Nono stops it from commenting while you work.' },
-      { name: 'Appearance → Reading & focus: Nono settings', text: 'Opens a dialog with the Show Nono and Quiet Nono switches, and every expression Nono can make: idle, curious, thinking, waiting, done, happy, oops, and the halo when it has something to say.' },
+      { name: 'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono', text: 'Focus reading is what focus mode leaves on screen. Show Nono hides or shows the assistant’s small companion. Quiet Nono keeps it still: no blinking, no looking around, and no breathing while an answer arrives. It does not silence tips; use Silence for an hour, Quiet hours or Hide this tip.' },
+      { name: 'Appearance → Reading & focus: Nono settings', text: 'Opens a dialog that scrolls, with the controls for Nono, every expression it can make and every tip it has shown. The controls below sit inside the dialog.' },
+      { name: 'Appearance → Reading & focus: Nono: Put Nono back', text: 'Sends Nono back to the edge of the chat after it has been dragged somewhere else.' },
+      { name: 'Appearance → Reading & focus: Nono: Silence for an hour', text: 'Stops Nono from saying tips and comments for an hour, and keeps its face visible. While it is silent, the button reads Resume Nono and shows the time it comes back.' },
+      { name: 'Appearance → Reading & focus: Nono: Quiet hours', text: 'Stops Nono from saying tips and comments between the From and To times, and keeps its face visible. Leave both empty to turn it off.' },
+      { name: 'Appearance → Reading & focus: Nono: Corner', text: 'Chooses where Nono sits in the chat: Bottom or Top.' },
+      { name: 'Appearance → Reading & focus: Nono: Reset Nono', text: 'Forgets the tips Nono hid or used, what it already said and where it sits, and puts every preference back where it started.' },
+      { name: 'Appearance → Reading & focus: Nono: Every tip', text: 'Lists every tip Nono can show, each with its own Hide this tip or Show this tip switch. A hidden tip is never shown again.' },
+      { name: 'Appearance → Reading & focus: Nono: Expressions', text: 'Every expression Nono can make: Idle, Curious, Thinking, Waiting, Done, Happy, Oops, Sad, Annoyed, and Has something to say for the halo and bulb when it has a tip or a question.' },
+      { name: 'Appearance → Reading & focus: Nono: Moments', text: 'The eight moments Nono makes on its own: Blink, Sleep, Wink, Read, Writing, Checking, Search and Helper.' },
       { name: 'Appearance: Reset', catalogId: 's9541', text: 'Reset defaults under a section returns the fields in that section to their shipped values. Reset all settings does the same for Appearance, Reading & focus and General; the confirmation names what it leaves alone: chats, models, API keys and your privacy choice stay.' },
       { name: 'Models provider', text: 'The model connections and their keys. Each connection adds its models to the chat picker, where the model for a chat is chosen. A key is stored on this computer and never shown again in full; replacing it is a paste over the mask.' },
       { name: 'Tools', text: 'The local programs and HTTP servers the assistant may call as tools, each switched on or off. A tool reaches only the folders and addresses named in its own configuration.' },
       { name: 'GitHub', catalogId: 's9551', text: 'Connect GitHub opens GitHub\'s device page in your browser and shows a device code to enter on GitHub. The account belongs to this profile only. A personal access token is also available. Without either, everything else works; only the GitHub actions are unavailable.' },
       { name: 'GitHub: OAuth App client ID', text: 'The client ID of the OAuth App registered for Nostroma. Enable Device Flow in that app; the client secret is not used and is never stored. Each profile keeps its own sign-in.' },
       { name: 'Storage', text: 'Where models, chats and downloaded files live, how much room they take, and how to move them to another folder or drive. Moving copies first and switches over when the copy is complete.' },
-      { name: 'Engine', text: 'The installed engine, its backend and the update check. Installing for another graphics card, or reinstalling after a driver change, happens here.' },
+      { name: 'Engine', text: 'The installed engines, their backends and the engine update check. Installing for another graphics card, or reinstalling after a driver change, happens here.' },
       { name: 'Server', text: 'The OpenAI-compatible address and key other apps use, the tunnel that exposes it beyond this computer, and the requests served. The address is copied with one click; the key can be shown and replaced.' },
-      { name: 'About', text: 'The versions of the app, the host and the engine, the update check, and the notes on what stays on this computer. The privacy notes say in plain words what leaves the machine: nothing, unless you use an API model or a tunnel.' },
+      { name: 'About', text: 'Shows the Nostroma lockup, the creator and creation date, the app version and the app update check. Privacy is separate and has three short blocks: what stays on this computer, what leaves only if you choose an API model or a tunnel, and what logs and tools keep. A line in the Privacy block notes that engine updates are in Settings > Engine.' },
     ],
   },
   {
@@ -227,27 +237,27 @@ export function AppGuideContent({ embedded = false }: { embedded?: boolean } = {
   return <div className="appguide">
       <div className="appguide__head">
         {embedded ? null : <p className="small muted appguide__intro">{tr("What every screen, button and option does, and how to use it. The names here are the words the buttons carry.")}</p>}
-        <input className="st-input appguide__search" type="search" aria-label={tr("Search the guide")} placeholder={tr("Search the guide…")} value={query} onChange={e => setQuery(e.target.value)}/>
+        <input className="ns-input appguide__search" type="search" aria-label={tr("Search the guide")} placeholder={tr("Search the guide…")} value={query} onChange={e => setQuery(e.target.value)}/>
         {q
           ? <p className="xs muted" role="status">{tr(count === 1 ? '{0} entry matches.' : '{0} entries match.', [count])}</p>
             : <div className="appguide__indexrow">
                 <nav className="appguide__index" aria-label={tr("Guide sections")}>{GUIDE.map(section =>
-                  <button key={section.id} type="button" className="st-btn st-btn--ghost st-btn--sm" onClick={() => goTo(section.id)}>{guideText(section.title, guide?.[section.id]?.title)}</button>)}</nav>
-                <button type="button" className="st-btn st-btn--ghost st-btn--sm appguide__toggle-all" onClick={() => foldAll(!allFolded)}>{tr(allFolded ? "Expand all" : "Collapse all")}</button>
+                  <button key={section.id} type="button" className="ns-btn ns-btn--ghost ns-btn--sm" onClick={() => goTo(section.id)}>{guideText(section.title, guide?.[section.id]?.title)}</button>)}</nav>
+                <button type="button" className="ns-btn ns-btn--ghost ns-btn--sm appguide__toggle-all" onClick={() => foldAll(!allFolded)}>{tr(allFolded ? "Expand all" : "Collapse all")}</button>
               </div>}
       </div>
       <div className="appguide__body">
         {sections.map(section => <section className="appguide__section" id={`guide-${section.id}`} key={section.id}>
           {/* A search shows every match at once; otherwise each section folds on its own. */}
-          <details className="st-collapse appguide__fold" open={q ? true : !folded[section.id]}
+          <details className="ns-collapse appguide__fold" open={q ? true : !folded[section.id]}
             onToggle={event => { if (!q) fold(section.id, !event.currentTarget.open); }}>
             <summary className="appguide__summary" onClick={event => { if (q) event.preventDefault(); }}>
               <span className="h3">{guideText(section.title, guide?.[section.id]?.title)}</span>
-              <Icon name="chevron" size={14} className="st-chev" />
+              <Icon name="chevron" size={14} className="ns-chev" />
             </summary>
-            <div className="st-collapse__body">
+            <div className="ns-collapse__body">
               {section.intro ? <p className="small muted appguide__intro">{guideText(section.intro, guide?.[section.id]?.intro)}</p> : null}
-              <div className="st-card st-card--flush appguide__items">
+              <div className="ns-card ns-card--flush appguide__items">
                 {section.items.map(item => {
                   const translated = guide?.[section.id]?.items[item.name];
                   return <div className="appguide__item" key={item.name}>

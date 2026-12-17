@@ -24,7 +24,7 @@ test('when nothing works the person is told, never left with a silent click', as
 });
 test('the typed message keeps its line breaks (#3720) and the chat uses the shared copy', async () => {
   const css = await readFile(new URL('../src/styles/app.css', import.meta.url), 'utf8');
-  assert.match(css, /\.st-bubble__text\s*\{[^}]*white-space:\s*pre-wrap/);
+  assert.match(css, /\.ns-bubble__text\s*\{[^}]*white-space:\s*pre-wrap/);
   const chat = await readFile(new URL('../src/screens/Chat.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(chat, /void navigator\.clipboard\.writeText/);
 });

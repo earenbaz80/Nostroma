@@ -50,7 +50,7 @@ const shots = [
   ["04-undo-bar", async () => {
     const p = await openPage(browser, mock, { width: 1280, height: 800, seed: { chat: CHAT, ...on() } });
     await p.evaluate(() => { openRewind(2); });
-    await p.$eval(".history-panel .st-btn--primary", (b) => b.click());
+    await p.$eval(".history-panel .ns-btn--primary", (b) => b.click());
     await sleep(200);
     return p;
   }],
@@ -63,7 +63,7 @@ const shots = [
   ["06-branch-from-here", async () => {
     const p = await openPage(browser, mock, { width: 1280, height: 800, seed: { chat: CHAT, ...on() } });
     await p.evaluate(() => { openRewind(2); });
-    await p.evaluate(() => [...document.querySelectorAll(".history-panel .st-btn")].find((b) => b.textContent === "Branch from here").click());
+    await p.evaluate(() => [...document.querySelectorAll(".history-panel .ns-btn")].find((b) => b.textContent === "Branch from here").click());
     await sleep(300);
     return p;
   }],
@@ -105,7 +105,7 @@ const shots = [
   ["14-chat-settings", async () => {
     const p = await openPage(browser, mock, { width: 1280, height: 900, seed: { chat: CHAT } });
     await p.click("#sampling-btn"); await sleep(500);
-    await p.$eval(".st-drawer__body", (e) => { e.scrollTop = e.scrollHeight; });
+    await p.$eval(".ns-drawer__body", (e) => { e.scrollTop = e.scrollHeight; });
     await sleep(200);
     return p;
   }],
@@ -133,7 +133,7 @@ const shots = [
   ["19-german-chat-settings", async () => {
     const p = await openPage(browser, mock, { width: 1280, height: 900, query: "?lang=de", seed: { chat: CHAT } });
     await p.click("#sampling-btn"); await sleep(500);
-    await p.$eval(".st-drawer__body", (e) => { e.scrollTop = e.scrollHeight; });
+    await p.$eval(".ns-drawer__body", (e) => { e.scrollTop = e.scrollHeight; });
     await sleep(200);
     return p;
   }],

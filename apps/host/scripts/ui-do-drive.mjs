@@ -104,7 +104,7 @@ cases.approval = async () => {
     await scroller.evaluate(el => { el.scrollTop = 0; });
     await page.waitForTimeout(300);
     check(await inView(anchors.approval.dock), `${tag}: the card stays in the window when the reader is at the top`);
-    const composerTop = await page.locator('.composer .st-composer').boundingBox();
+    const composerTop = await page.locator('.composer .ns-composer').boundingBox();
     const dockBox = await dock.boundingBox();
     check(dockBox.y + dockBox.height <= composerTop.y, `${tag}: the card sits above the message box`);
     check((await page.evaluate(() => document.documentElement.scrollWidth)) <= w, `${tag}: no sideways scroll`);
@@ -136,7 +136,7 @@ cases.copy = async () => {
     const tag = `${scheme}-${sizeName}`;
     const sessions = [chat('s1', 'Copy', [user('u1', 'Show me a command'), reply('a1', codeReply), user('u2', 'Thanks'), reply('a2', 'You are welcome. Second reply.')])];
     const page = await open(scheme, w, h, sessions);
-    await page.locator('.st-msg--assistant').last().waitFor({ timeout: 15000 });
+    await page.locator('.ns-msg--assistant').last().waitFor({ timeout: 15000 });
     const flag = async loc => loc.evaluate(el => ({ copied: el.hasAttribute('data-copied'), icon: el.querySelector('use')?.getAttribute('href') ?? '' }));
     const read = () => page.evaluate(() => navigator.clipboard.readText());
     // The last reply's copy button (an icon in the action row).
@@ -147,15 +147,15 @@ cases.copy = async () => {
     let f = await flag(copyResponse.last());
     check(f.copied && f.icon.endsWith('i-check'), `${tag}: Copy response turns into a check mark`, JSON.stringify(f));
     check((await read()) === 'You are welcome. Second reply.', `${tag}: the reply is on the clipboard`);
-    const row = page.locator('.st-msg--assistant').last().locator('.st-msg__actions');
+    const row = page.locator('.ns-msg--assistant').last().locator('.ns-msg__actions');
     check(await row.evaluate(el => getComputedStyle(el).opacity) === '1', `${tag}: the action row stays visible while it says so, mouse away`);
-    check(/Copied/.test(await page.locator('.st-msg--assistant').last().locator('[role=status]').first().innerText()), `${tag}: a screen reader hears Copied`);
+    check(/Copied/.test(await page.locator('.ns-msg--assistant').last().locator('[role=status]').first().innerText()), `${tag}: a screen reader hears Copied`);
     await shot(page, `4748-${tag}-reply`);
     await page.waitForTimeout(2200);
     f = await flag(copyResponse.last());
     check(!f.copied && f.icon.endsWith('i-copy'), `${tag}: after about two seconds it is a Copy button again`, JSON.stringify(f));
     // The code block.
-    const code = page.locator('.st-code__head').getByRole('button', { name: 'Copy code' });
+    const code = page.locator('.ns-code__head').getByRole('button', { name: 'Copy code' });
     await code.click();
     await page.waitForTimeout(250);
     f = await flag(code);
@@ -164,8 +164,8 @@ cases.copy = async () => {
     await shot(page, `4748-${tag}-code`);
     await page.waitForTimeout(2200);
     // The menu item of an earlier reply: says Copied, then the menu closes.
-    await page.locator('.st-msg--assistant').first().hover();
-    await page.locator('.st-msg--assistant').first().getByRole('button', { name: 'More response actions' }).click();
+    await page.locator('.ns-msg--assistant').first().hover();
+    await page.locator('.ns-msg--assistant').first().getByRole('button', { name: 'More response actions' }).click();
     const item = page.getByRole('menuitem', { name: 'Copy response' });
     await item.click();
     await page.waitForTimeout(250);
@@ -180,7 +180,7 @@ cases.copy = async () => {
   // A refused clipboard: nothing says Copied on the button, and the person is told in a toast.
   {
     const page = await open('light', 1280, 860, [chat('s1', 'Refused', [user('u1', 'Hi'), reply('a1', 'Hello there.')])]);
-    await page.locator('.st-msg--assistant').last().waitFor({ timeout: 15000 });
+    await page.locator('.ns-msg--assistant').last().waitFor({ timeout: 15000 });
     await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true }); document.execCommand = () => false; });
     const b = page.getByRole('button', { name: 'Copy response' }).last();
     await b.click();
@@ -347,7 +347,7 @@ cases.progress = async () => {
     check(a1 !== a2, `${tag}: the time keeps counting`, `${a1} -> ${a2}`);
     check(/The buttons below wait until this finishes/.test(await page.locator('.native-wait-note').innerText()), `${tag}: a sentence says why the buttons are greyed out`);
     const border = await card.evaluate(el => getComputedStyle(el).borderTopColor);
-    const other = await page.locator('.st-card:not(.native-progress)').first().evaluate(el => getComputedStyle(el).borderTopColor);
+    const other = await page.locator('.ns-card:not(.native-progress)').first().evaluate(el => getComputedStyle(el).borderTopColor);
     check(border !== other, `${tag}: the card has its own border colour`, `${border} vs ${other}`);
     check((await page.evaluate(() => document.documentElement.scrollWidth)) <= w, `${tag}: no sideways scroll`);
     await card.scrollIntoViewIfNeeded();
@@ -400,10 +400,10 @@ cases.width = async () => {
   for (const scheme of ['light', 'dark']) for (const [sizeName, [w, h]] of Object.entries(sizes)) {
     const tag = `${scheme}-${sizeName}`;
     const page = await open(scheme, w, h, [chat('s1', 'Width', [user('u1', 'Write'), reply('a1', text)])]);
-    await page.locator('.st-bubble ul').first().waitFor({ timeout: 15000 });
+    await page.locator('.ns-bubble ul').first().waitFor({ timeout: 15000 });
     const m = await page.evaluate(() => {
-      const b = document.querySelector('.st-msg--assistant .st-bubble'), r = el => Math.round(el.getBoundingClientRect().width);
-      return { bubble: r(b), p: r(b.querySelector('p')), ul: r(b.querySelector('ul')), ol: r(b.querySelector('ol')), table: r(b.querySelector('.md-table-wrap')), code: r(b.querySelector('.st-code')) };
+      const b = document.querySelector('.ns-msg--assistant .ns-bubble'), r = el => Math.round(el.getBoundingClientRect().width);
+      return { bubble: r(b), p: r(b.querySelector('p')), ul: r(b.querySelector('ul')), ol: r(b.querySelector('ol')), table: r(b.querySelector('.md-table-wrap')), code: r(b.querySelector('.ns-code')) };
     });
     const note = JSON.stringify(m);
     if (w > 700) {
@@ -549,13 +549,13 @@ cases.helper = async () => {
 cases.busy = async () => {
   const fresh = (scheme, w, h, whileBusy) => open(scheme, w, h, [chat('s1', 'Busy', [])], { prefs: whileBusy ? { whileBusy } : {} });
   const send = async (page, text) => { await page.locator(anchors.composer.textarea).fill(text); await page.keyboard.press('Enter'); };
-  const lastReply = page => page.locator('.st-msg--assistant .st-bubble').last();
+  const lastReply = page => page.locator('.ns-msg--assistant .ns-bubble').last();
   for (const scheme of ['light', 'dark']) {
     const w = 1280, h = 860, tag = scheme;
     // Wait (the default): Enter while it answers sends nothing, the message stays in the box, and a note says why.
     let page = await fresh(scheme, w, h, null);
     await send(page, 'SCRIPT:slow 80');
-    await page.locator('.st-msg--assistant').first().waitFor({ timeout: 15000 });
+    await page.locator('.ns-msg--assistant').first().waitFor({ timeout: 15000 });
     await page.locator(anchors.composer.textarea).fill('my second message');
     await page.keyboard.press('Enter');
     await page.waitForTimeout(600);
@@ -568,33 +568,33 @@ cases.busy = async () => {
     // Send after: it waits (shown), and goes when the answer is done, after the whole first answer.
     page = await fresh(scheme, w, h, 'queue');
     await send(page, 'SCRIPT:slow 80');
-    await page.locator('.st-msg--assistant').first().waitFor({ timeout: 15000 });
+    await page.locator('.ns-msg--assistant').first().waitFor({ timeout: 15000 });
     await page.locator(anchors.composer.textarea).fill('SCRIPT:echo the second answer');
     check(/Enter sends it when the answer is done/.test(await page.locator('.composer__busy-hint').innerText()), `${tag}: Send after: the hint says what Enter will do`);
     await page.keyboard.press('Enter');
     await page.locator('.parked').waitFor({ timeout: 3000 });
     check(/Waiting to send/.test(await page.locator('.parked').innerText()) && /second answer/.test(await page.locator('.parked').innerText()), `${tag}: Send after: the waiting message is shown`);
     if (scheme === 'light') await shot(page, `4783-${tag}-waiting`);
-    await page.locator('.st-msg--assistant').nth(1).waitFor({ timeout: 30000 });
+    await page.locator('.ns-msg--assistant').nth(1).waitFor({ timeout: 30000 });
     await page.waitForFunction(() => document.querySelectorAll('.parked').length === 0, null, { timeout: 15000 });
-    const firstText = await page.locator('.st-msg--assistant .st-bubble').first().innerText();
+    const firstText = await page.locator('.ns-msg--assistant .ns-bubble').first().innerText();
     check(/w79/.test(firstText), `${tag}: Send after: the first answer was written to its end`, firstText.slice(-30));
     check(/the second answer/.test(await lastReply(page).innerText()), `${tag}: Send after: then the second message was answered`);
     await page.context().close();
     // Interrupt: the answer stops where it is, what is written stays, and the message goes at once.
     page = await fresh(scheme, w, h, 'interject');
     await send(page, 'SCRIPT:slow 600');
-    await page.locator('.st-msg--assistant').first().waitFor({ timeout: 15000 });
+    await page.locator('.ns-msg--assistant').first().waitFor({ timeout: 15000 });
     await page.waitForTimeout(800);
     await page.locator(anchors.composer.textarea).fill('SCRIPT:echo interrupted and answered');
     check(/Enter stops the answer here and sends it now/.test(await page.locator('.composer__busy-hint').innerText()), `${tag}: Interrupt: the hint says what Enter will do`);
     await page.keyboard.press('Enter');
     const t0 = Date.now();
-    await page.locator('.st-msg--assistant').nth(1).waitFor({ timeout: 30000 });
+    await page.locator('.ns-msg--assistant').nth(1).waitFor({ timeout: 30000 });
     check(Date.now() - t0 < 12000, `${tag}: Interrupt: the new message was answered long before the first answer would have ended`, `${Date.now() - t0} ms`);
-    const cut = await page.locator('.st-msg--assistant .st-bubble').first().innerText();
+    const cut = await page.locator('.ns-msg--assistant .ns-bubble').first().innerText();
     check(cut.includes('w0') && !cut.includes('w599'), `${tag}: Interrupt: the first answer stopped where it was and stays`, `${cut.length} characters`);
-    await page.waitForFunction(() => /interrupted and answered/.test([...document.querySelectorAll('.st-msg--assistant .st-bubble')].at(-1)?.innerText ?? ''), null, { timeout: 15000 }).catch(() => {});
+    await page.waitForFunction(() => /interrupted and answered/.test([...document.querySelectorAll('.ns-msg--assistant .ns-bubble')].at(-1)?.innerText ?? ''), null, { timeout: 15000 }).catch(() => {});
     check(/interrupted and answered/.test(await lastReply(page).innerText()), `${tag}: Interrupt: the second message was answered`);
     if (scheme === 'light') await shot(page, `4783-${tag}-interrupted`);
     check(page.problems.length === 0, `${tag}: no page error`, page.problems.join('; '));
@@ -608,16 +608,16 @@ cases.quote = async () => {
   for (const scheme of ['light', 'dark']) for (const [sizeName, [w, h]] of Object.entries(sizes)) {
     const tag = `${scheme}-${sizeName}`;
     const page = await open(scheme, w, h, [chat('s1', 'Quote', [user('u1', 'Why run a model locally?'), reply('a1', long), user('u2', 'Thanks, one more question'), reply('a2', 'Ask away.')])]);
-    await page.locator('.st-msg--assistant').first().waitFor({ timeout: 15000 });
+    await page.locator('.ns-msg--assistant').first().waitFor({ timeout: 15000 });
     // A whole turn, from the message menu.
-    await page.locator('.st-msg--assistant').first().hover();
-    await page.locator('.st-msg--assistant').first().getByRole('button', { name: 'More response actions' }).click();
+    await page.locator('.ns-msg--assistant').first().hover();
+    await page.locator('.ns-msg--assistant').first().getByRole('button', { name: 'More response actions' }).click();
     await page.getByRole('menuitem', { name: 'Quote' }).click();
     await page.locator('.quote').first().waitFor({ timeout: 5000 });
     check(/Quoting the assistant/.test(await page.locator('.quote').first().innerText()) && /First point/.test(await page.locator('.quote').first().innerText()), `${tag}: Quote in the message menu puts the turn above the box`);
     // Just a passage: select the second sentence and quote it.
     await page.evaluate(() => {
-      const p = document.querySelector('.st-msg--assistant .st-bubble p');
+      const p = document.querySelector('.ns-msg--assistant .ns-bubble p');
       const node = p.firstChild; const at = node.textContent.indexOf('Second point'); const end = node.textContent.indexOf('Third point');
       const r = document.createRange(); r.setStart(node, at); r.setEnd(node, end);
       const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
@@ -639,7 +639,7 @@ cases.quote = async () => {
     await page.keyboard.press('Enter');
     await page.locator('.sent-quote').first().waitFor({ timeout: 15000 });
     await page.waitForTimeout(300);
-    const sent = await page.locator('.st-msg--user').last().innerText();
+    const sent = await page.locator('.ns-msg--user').last().innerText();
     check(/Second point: nothing has to be uploaded/.test(sent) && /SCRIPT:echo thanks for the quote/.test(sent) && !/Quoting:/.test(sent) && !/「/.test(sent), `${tag}: the sent message shows the quote apart from the reply, without the markup`, sent.replace(/\n+/g, ' | ').slice(0, 160));
     const got = worker.requests.at(-1)?.raw ?? '';
     check(got.includes('Quoting:\\n「Second point: nothing has to be uploaded to a service.」\\n→ Reply: SCRIPT:echo thanks for the quote'), `${tag}: the model receives the quote in its fixed form`, got.slice(-220));
@@ -730,7 +730,7 @@ cases.select = async () => {
   const paras = Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1}. This is a sentence of a long answer that goes on for a while so that the reply overflows the window.`).join('\n\n');
   // The words of the reply, not the sidebar's: the drag starts and ends in a paragraph of the message bubble.
   const pick = async (page, fromText, toText) => {
-    const a = await page.locator('.st-bubble').getByText(fromText).first().boundingBox(), b = await page.locator('.st-bubble').getByText(toText).first().boundingBox();
+    const a = await page.locator('.ns-bubble').getByText(fromText).first().boundingBox(), b = await page.locator('.ns-bubble').getByText(toText).first().boundingBox();
     await page.mouse.move(a.x + 2, a.y + a.height / 2);
     await page.mouse.down();
     await page.mouse.move(b.x + b.width - 4, b.y + b.height / 2, { steps: 12 });
@@ -741,30 +741,30 @@ cases.select = async () => {
       if (!s || !s.rangeCount) return '';
       const node = s.getRangeAt(0).commonAncestorContainer;
       const el = node instanceof Element ? node : node.parentElement;
-      return el?.closest('.st-bubble') ? s.toString() : '';
+      return el?.closest('.ns-bubble') ? s.toString() : '';
     });
   };
   const page = await open('light', 1280, 860, [chat('s1', 'Select', [user('u1', 'Write a lot'), reply('a1', paras)])]);
-  await page.locator('.st-bubble p').first().waitFor({ timeout: 15000 });
+  await page.locator('.ns-bubble p').first().waitFor({ timeout: 15000 });
   await page.locator('.main__body.chat').evaluate(el => { el.scrollTop = el.scrollHeight; });
   await page.waitForTimeout(400);
   // After the reply has finished: a drag across several paragraphs.
-  const visible = await page.evaluate(() => [...document.querySelectorAll('.st-bubble p')].filter(p => { const r = p.getBoundingClientRect(); return r.top > 100 && r.bottom < innerHeight - 220; }).map(p => p.textContent.slice(0, 12)));
+  const visible = await page.evaluate(() => [...document.querySelectorAll('.ns-bubble p')].filter(p => { const r = p.getBoundingClientRect(); return r.top > 100 && r.bottom < innerHeight - 220; }).map(p => p.textContent.slice(0, 12)));
   const first = visible[0], last = visible.at(-1);
   const got = await pick(page, first, last);
   check(got.includes(first) && got.includes(last) && got.split('\n').filter(Boolean).length >= visible.length, `finished reply: a drag across ${visible.length} paragraphs selects all of them`, `${got.length} characters`);
   await page.context().close();
   // While a reply streams: select a passage of the older reply, and see whether the selection and the view stay.
   const page2 = await open('light', 1280, 860, [chat('s1', 'Select', [user('u1', 'Write a lot'), reply('a1', paras)])]);
-  await page2.locator('.st-bubble p').first().waitFor({ timeout: 15000 });
+  await page2.locator('.ns-bubble p').first().waitFor({ timeout: 15000 });
   await page2.locator(anchors.composer.textarea).fill('SCRIPT:slow 400');
   await page2.keyboard.press('Enter');
   await page2.waitForTimeout(1500);
-  const v2 = await page2.evaluate(() => [...document.querySelector('.st-msg--assistant').querySelectorAll('.st-bubble p')].filter(p => { const r = p.getBoundingClientRect(); return r.top > 100 && r.bottom < innerHeight - 220; }).map(p => p.textContent.slice(0, 12)));
+  const v2 = await page2.evaluate(() => [...document.querySelector('.ns-msg--assistant').querySelectorAll('.ns-bubble p')].filter(p => { const r = p.getBoundingClientRect(); return r.top > 100 && r.bottom < innerHeight - 220; }).map(p => p.textContent.slice(0, 12)));
   if (v2.length >= 2) {
     // The selection is made in code here (a drag moves with the layout and made this probe flaky): words of the older reply, as a drag would select them.
     const sel0 = await page2.evaluate(([a, b]) => {
-      const ps = [...document.querySelector('.st-msg--assistant').querySelectorAll('.st-bubble p')], from = ps.find(p => p.textContent.startsWith(a)), to = ps.find(p => p.textContent.startsWith(b));
+      const ps = [...document.querySelector('.ns-msg--assistant').querySelectorAll('.ns-bubble p')], from = ps.find(p => p.textContent.startsWith(a)), to = ps.find(p => p.textContent.startsWith(b));
       const r = document.createRange(); r.setStart(from.firstChild, 0); r.setEnd(to.lastChild, to.lastChild.textContent.length);
       const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); return s.toString();
     }, [v2[0], v2.at(-1)]);
@@ -775,7 +775,7 @@ cases.select = async () => {
       if (!s || !s.rangeCount) return '';
       const node = s.getRangeAt(0).commonAncestorContainer;
       const el = node instanceof Element ? node : node.parentElement;
-      return el?.closest('.st-bubble') ? s.toString() : '';
+      return el?.closest('.ns-bubble') ? s.toString() : '';
     });
     const top1 = await page2.locator('.main__body.chat').evaluate(el => el.scrollTop);
     console.log(`INFO streaming: selection ${sel0.length} -> ${sel1.length} characters, scrollTop ${Math.round(top0)} -> ${Math.round(top1)}`);

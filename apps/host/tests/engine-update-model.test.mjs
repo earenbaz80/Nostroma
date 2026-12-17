@@ -174,7 +174,7 @@ test('with no model loaded the update behaves as before: no stop flag, no offer'
   } finally { await f.native.close(); f.cleanup(); }
 });
 
-test('the dialog: warns naming the model, progress in plain words, the offer, the old-engine offer, and only Settings > About and the Models screen mount it', () => {
+test('the dialog: warns naming the model, progress in plain words, the offer, the old-engine offer, and only Settings > Engine and the Models screen mount it', () => {
   const dialog = src('src/components/EngineUpdateDialog.tsx');
   assert.match(dialog, /args: \{ stopModel: true \}/);
   assert.match(dialog, /kind: 'restart-models'/);
@@ -189,6 +189,18 @@ test('the dialog: warns naming the model, progress in plain words, the offer, th
   assert.match(src('src/components/SettingsUpdates.tsx'), /<Dialog open=\{!!confirm && !\(confirm === 'update-engine' && withModel\)\}/, 'with no model loaded the older dialog is the one shown');
   assert.equal((src('src/components/NativeModels.tsx').match(/<EngineUpdateDialog /g) ?? []).length, 1);
   assert.match(src('server/index.mjs'), /\/api\/native\/engine-restart\/dismiss/);
+});
+
+test('Update engine? explains that it updates the engine only, apart from the app installer confirmation', () => {
+  const settings = src('src/components/SettingsUpdates.tsx');
+  assert.match(settings, /confirm === 'update-nostroma' \? "The native installer updates the installation[^"]*" : "Updates the engine only\. The Nostroma app is not changed[^"]*"/);
+  const en = JSON.parse(src('src/locales/en.json'));
+  assert.equal(en.s9902, 'Updates the engine only. The Nostroma app is not changed, and model files and settings are kept. Unload native models before updating.');
+  for (const language of ['es', 'de', 'fr', 'ja', 'ko', 'pt', 'ru', 'zh']) {
+    const catalog = JSON.parse(src(`src/locales/${language}.json`));
+    assert.ok(catalog.s9902?.trim(), `${language} has the engine-only note`);
+    assert.notEqual(catalog.s9902, en.s9902, `${language} translates the engine-only note`);
+  }
 });
 
 test('the notice for a newer engine stays an ordinary quiet card: no toast, no banner, no timer, no network', () => {

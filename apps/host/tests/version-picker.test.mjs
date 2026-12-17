@@ -108,7 +108,7 @@ test('the size the verdict measures is the files without the lookup table (fit_g
 
 test("the list is for one base model: the page passes only the chosen model's versions", async () => {
   const screen = await readFile(new URL('../src/components/NativeModels.tsx', import.meta.url), 'utf8');
-  assert.match(screen, /<VersionPicker [^>]*versions=\{selectedFamily\?\.sizes \?\? \[\]\}/);
+  assert.match(screen, /<VersionTable [^>]*versions=\{selectedFamily\?\.sizes \?\? \[\]\}/);
   assert.ok(!/models=\{families\}/.test(screen));
 });
 

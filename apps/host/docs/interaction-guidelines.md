@@ -6,7 +6,7 @@ measure` / `npm run motion` (runtime), so a violation fails a command rather tha
 a code review.
 
 Companion documents: [`design-system-notes.md`](design-system-notes.md) for how
-the app maps onto the kit, [`dsh-recon.md`](../../../history/apps/host/docs/dsh-recon.md) (archived) for the product this
+the app maps onto the shared layer, [`dsh-recon.md`](../../../history/apps/host/docs/dsh-recon.md) (archived) for the product this
 one is modelled on.
 
 ---
@@ -117,11 +117,11 @@ and one rule that overrides enthusiasm:
 
 **Nostroma complies, and the audit keeps it that way.** The surfaces carrying a
 material are exactly six, all control-layer: `.main__head`, `.focusbar`,
-`.composer`, `.slashmenu`, `.scrim`, `.st-toast--toned`. No card, list, table or
+`.composer`, `.slashmenu`, `.scrim`, `.ns-toast--toned`. No card, list, table or
 media container has one. `npm run luminance` walks every route and fails if a
 material is ever found inside another material.
 
-- **Capsules are for controls; the kit's 8/14/20/24 scale is for surfaces.** A
+- **Capsules are for controls; the layer's 8/14/20/24 scale is for surfaces.** A
   button, field, nav row or menu item is something you press or type into and is
   a capsule; a card, drawer, modal or toast is something content sits on and
   stays a rounded rectangle. Capsule-on-a-surface reads as a chip floating in a
@@ -243,7 +243,7 @@ alarm.
 The failures are always pairings — a label on a filled button, text on a
 translucent tint, muted copy on a quiet panel. So contrast is measured on the
 rendered result, with translucent backgrounds composited over their ancestors,
-and every interactive state measured separately. The kit's primary button once
+and every interactive state measured separately. The shared layer's primary button once
 passed at rest and failed on hover; a single measurement would have missed it.
 
 Minimums: **4.5:1** for body text, **3:1** for text ≥ 24 px or ≥ 18.66 px bold.

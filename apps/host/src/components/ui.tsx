@@ -2,10 +2,10 @@ import { tr } from '../lib/i18n';
 /**
  * Nostroma primitives.
  *
- * These wrap the kit's own component classes (`st-*` from ui/components.css)
- * rather than inventing a parallel set, so the app and the design reference stay
- * the same system. Anything added here is a documented extension that only uses
- * kit tokens — see src/styles/app.css.
+ * These wrap the shared layer's own component classes (`ns-*` from
+ * src/styles/nostroma/components.css) rather than inventing a parallel set, so the
+ * app and the page stay the same system. Anything added here is a documented
+ * extension that only uses layer tokens — see src/styles/app.css.
  */
 import { createContext, useContext, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type AriaAttributes, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -17,7 +17,7 @@ import { measureFrame, placeAnchored } from '../lib/overlay-place';
 /* -------------------------------------------------------------------- icon */
 export type IconName = 'pause' | 'play' | 'activity' | 'plus' | 'shield' | 'computer'
 // Authored for the shell: see docs/design-system-notes.md.
- | 'panel' | 'search' | 'sliders' | 'folder' | 'folder-plus' | 'file' | 'ellipsis' | 'pencil' | 'pin' | 'x' | 'attach' | 'bolt' | 'branch' | 'chat' | 'check' | 'chevron' | 'clock' | 'copy' | 'cpu' | 'disk' | 'download' | 'drawer' | 'error' | 'experts' | 'gauge' | 'gpu' | 'image' | 'info' | 'expand' | 'contract' | 'layers' | 'models' | 'skills' | 'settings-cog' | 'engine' | 'family-qwen' | 'family-qwen-14' | 'model-file' | 'link' | 'memory' | 'mic' | 'moon' | 'new-chat' | 'nono' | 'refresh' | 'send' | 'settings' | 'stop' | 'sun' | 'thermometer' | 'thinking' | 'tool' | 'trash' | 'user' | 'warning';
+ | 'panel' | 'search' | 'sliders' | 'folder' | 'folder-plus' | 'file' | 'ellipsis' | 'pencil' | 'pin' | 'x' | 'attach' | 'bolt' | 'branch' | 'chat' | 'check' | 'chevron' | 'clock' | 'copy' | 'cpu' | 'disk' | 'download' | 'drawer' | 'eject' | 'error' | 'experts' | 'gauge' | 'gpu' | 'image' | 'info' | 'expand' | 'contract' | 'layers' | 'models' | 'skills' | 'settings-cog' | 'engine' | 'family-qwen' | 'family-qwen-14' | 'model-file' | 'link' | 'memory' | 'mic' | 'moon' | 'new-chat' | 'nono' | 'refresh' | 'send' | 'settings' | 'stop' | 'sun' | 'thermometer' | 'thinking' | 'reasoning' | 'tool' | 'trash' | 'user' | 'warning';
 export function Icon({ name, size, className, style, }: {
     name: IconName;
     size?: number;
@@ -35,7 +35,7 @@ export function Icon({ name, size, className, style, }: {
        from before this change paints the old mark where it is asked for. */
     const version = name === 'settings-cog' ? '?v=sidebar-5' : name === 'skills' ? '?v=skills-24' : name === 'drawer' ? '?v=drawer-2' : '';
     const href = small ? '/icons/sprite.svg?v=skills-16c#i-skills-16' : `/icons/sprite.svg${version}#i-${name}`;
-    return (<svg className={cx('st-icon', className)} style={{ width: size, height: size, ...style }} aria-hidden="true" focusable="false">
+    return (<svg className={cx('ns-icon', className)} style={{ width: size, height: size, ...style }} aria-hidden="true" focusable="false">
       <use href={href}/>
     </svg>);
 }
@@ -55,7 +55,7 @@ type BtnProps = AriaAttributes & {
     className?: string;
 };
 export function Btn({ children, variant = 'secondary', size = 'md', icon, iconRight, block, title, disabled, active, type = 'button', onClick, className, ...aria }: BtnProps) {
-    return (<button {...aria} type={type} title={tr(title)} disabled={disabled} onClick={onClick} className={cx('st-btn', `st-btn--${variant}`, size === 'sm' && 'st-btn--sm', size === 'lg' && 'st-btn--lg', block && 'st-btn--block', active && 'st-btn--active', className)}>
+    return (<button {...aria} type={type} title={tr(title)} disabled={disabled} onClick={onClick} className={cx('ns-btn', `ns-btn--${variant}`, size === 'sm' && 'ns-btn--sm', size === 'lg' && 'ns-btn--lg', block && 'ns-btn--block', active && 'ns-btn--active', className)}>
       {tr(icon ? <Icon name={icon}/> : null)}
       {tr(children)}
       {tr(iconRight ? <Icon name={iconRight}/> : null)}
@@ -72,7 +72,7 @@ export function IconBtn({ name, title, onClick, disabled, active, size = 19, cla
     /** A stable hook for layout, so a translated label never has to be a selector. */
     className?: string;
 }) {
-    return (<button type="button" className={cx('st-btn st-btn--icon', active && 'is-on', className)} aria-pressed={active} title={tr(title)} aria-label={tr(title)} onClick={onClick} disabled={disabled}>
+    return (<button type="button" className={cx('ns-btn ns-btn--icon', active && 'is-on', className)} aria-pressed={active} title={tr(title)} aria-label={tr(title)} onClick={onClick} disabled={disabled}>
       <Icon name={name} size={size}/>
     </button>);
 }
@@ -83,7 +83,7 @@ export function Panel({ children, className, pad, }: {
     pad?: boolean;
     accent?: boolean;
 }) {
-    return <section className={cx('st-card', !pad && 'st-card--flush', className)}>{tr(children)}</section>;
+    return <section className={cx('ns-card', !pad && 'ns-card--flush', className)}>{tr(children)}</section>;
 }
 export function PanelHead({ title, sub, right, icon, }: {
     title: ReactNode;
@@ -91,8 +91,8 @@ export function PanelHead({ title, sub, right, icon, }: {
     right?: ReactNode;
     icon?: IconName;
 }) {
-    return (<header className="st-card__head">
-      {tr(icon ? <Icon name={icon} size={18} className="st-card__headicon"/> : null)}
+    return (<header className="ns-card__head">
+      {tr(icon ? <Icon name={icon} size={18} className="ns-card__headicon"/> : null)}
       <div className="col" style={{ minWidth: 0, flex: 1 }}>
         {/* A real h3 so the document has an outline below the h2 section heads;
             styled exactly as before. */}
@@ -110,8 +110,8 @@ export function Bar({ value, tone = 'accent', size, indeterminate, label = 'Prog
     indeterminate?: boolean;
     label?: string;
 }) {
-    return (<div className={cx('st-progress', size === 'sm' && 'st-progress--sm', size === 'lg' && 'st-progress--lg', indeterminate && 'st-progress--indeterminate')} data-tone={tone === 'accent' ? undefined : tone} role="progressbar" aria-label={tr(label)} aria-valuenow={indeterminate ? undefined : Math.round(value)} aria-valuemin={0} aria-valuemax={100}>
-      <div className="st-progress__bar" style={{ width: `${Math.max(0, Math.min(100, value))}%` }}/>
+    return (<div className={cx('ns-progress', size === 'sm' && 'ns-progress--sm', size === 'lg' && 'ns-progress--lg', indeterminate && 'ns-progress--indeterminate')} data-tone={tone === 'accent' ? undefined : tone} role="progressbar" aria-label={tr(label)} aria-valuenow={indeterminate ? undefined : Math.round(value)} aria-valuemin={0} aria-valuemax={100}>
+      <div className="ns-progress__bar" style={{ width: `${Math.max(0, Math.min(100, value))}%` }}/>
     </div>);
 }
 /* ---------------------------------------------------------------- segments */
@@ -130,8 +130,8 @@ export function Seg<T extends string>({ value, options, onChange, ariaLabel, pan
     /** Supply the associated panel ID for actual tabs; omit for segmented values. */
     panelId?: string;
 }) {
-    return (<div className="st-tabs" role={panelId ? 'tablist' : 'radiogroup'} aria-label={tr(ariaLabel)}>
-      {tr(options.map((o) => (<button key={o.value} type="button" role={panelId ? 'tab' : 'radio'} id={panelId ? `${panelId}-tab-${o.value}` : undefined} className="st-tab" aria-checked={panelId ? undefined : value === o.value} aria-selected={panelId ? value === o.value : undefined} aria-controls={panelId} disabled={o.disabled} tabIndex={value === o.value ? 0 : -1} onKeyDown={e => {
+    return (<div className="ns-tabs" role={panelId ? 'tablist' : 'radiogroup'} aria-label={tr(ariaLabel)}>
+      {tr(options.map((o) => (<button key={o.value} type="button" role={panelId ? 'tab' : 'radio'} id={panelId ? `${panelId}-tab-${o.value}` : undefined} className="ns-tab" aria-checked={panelId ? undefined : value === o.value} aria-selected={panelId ? value === o.value : undefined} aria-controls={panelId} disabled={o.disabled} tabIndex={value === o.value ? 0 : -1} onKeyDown={e => {
                 if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key))
                     return;
                 e.preventDefault();
@@ -385,7 +385,7 @@ export function Select<T extends string>({ value, valueSuffix, options, onChange
         }
     }
     return (<>
-      <button ref={triggerRef} type="button" className="st-input select select__trigger" role="combobox" disabled={disabled} aria-expanded={open} aria-haspopup="listbox" aria-controls={open ? listId : undefined} aria-label={tr(ariaLabel)} aria-labelledby={ariaLabel ? undefined : field?.label} aria-describedby={field?.description} aria-activedescendant={open ? `${listId}-${cursor}` : undefined} onClick={() => (open ? close() : openMenu())} onKeyDown={onKeyDown}>
+      <button ref={triggerRef} type="button" className="ns-input select select__trigger" role="combobox" disabled={disabled} aria-expanded={open} aria-haspopup="listbox" aria-controls={open ? listId : undefined} aria-label={tr(ariaLabel)} aria-labelledby={ariaLabel ? undefined : field?.label} aria-describedby={field?.description} aria-activedescendant={open ? `${listId}-${cursor}` : undefined} onClick={() => (open ? close() : openMenu())} onKeyDown={onKeyDown}>
         <span className="select__value">{valueSuffix ? <><span>{label}</span>{valueSuffix}</> : label}</span>
         <Icon name="chevron" size={16}/>
       </button>
@@ -481,30 +481,55 @@ export function ActionError() {
 }
 /* ------------------------------------------------------------------ toasts */
 export function Toasts() {
-    const toasts = useStore((s) => s.toasts);
+    const active = useStore((s) => s.toasts[0]);
+    const history = useStore((s) => s.toastHistory);
     const iconFor = { success: 'check', info: 'info', warn: 'warning', error: 'error' } as const;
     /* The live region lives in the page before a notice lands, and stays there with nothing in it: several screen readers
        do not announce a region that is inserted together with its text, so the undo would appear on screen and say nothing.
-       `aria-relevant="additions"` keeps a notice leaving from being read as a change of the text already announced. */
-    return (<div className="st-toasts" aria-live="polite" aria-relevant="additions" aria-atomic="false">
-      {tr(toasts.map((t) => (<div key={t.id} className="st-toast st-toast--toned" data-tone={t.tone} data-leaving={t.leaving || undefined} onMouseEnter={() => holdToast(t.id)} onMouseLeave={() => releaseToast(t.id)} onFocusCapture={() => holdToast(t.id)} onBlurCapture={() => releaseToast(t.id)} onTouchStart={() => holdToast(t.id)} onTouchEnd={() => releaseToast(t.id)}>
-          <span className="st-toast__icon">
-            <Icon name={iconFor[t.tone]} size={20}/>
-          </span>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="st-toast__title">{tr(t.title)}</div>
-            {tr(t.body ? <div className="st-toast__body">{tr(t.body)}</div> : null)}
-            {tr(t.action ? <button type="button" className="st-btn st-btn--sm" style={{ marginTop: 8 }} onClick={t.action.run}>{tr(t.action.label)}</button> : null)}
-          </div>
-          <button type="button" className="st-btn st-btn--icon st-btn--sm" onClick={() => dismissToast(t.id)} aria-label={tr("Dismiss")}>
-            <Icon name="chevron" size={15} style={{ transform: 'rotate(90deg)' }}/>
-          </button>
-        </div>)))}
+       `aria-relevant="additions"` keeps a notice leaving from being read as a change of the text already announced.
+       Only the first notice in the queue is drawn; the history sits outside the live region so a notice moving into it
+       is not announced a second time. */
+    return (<div className="ns-toasts">
+      <div className="ns-toast-live" aria-live="polite" aria-relevant="additions" aria-atomic="false">
+        {tr(active ? (<div key={active.id} className="ns-toast ns-toast--toned" data-tone={active.tone} data-leaving={active.leaving || undefined} onMouseEnter={() => holdToast(active.id)} onMouseLeave={() => releaseToast(active.id)} onFocusCapture={() => holdToast(active.id)} onBlurCapture={() => releaseToast(active.id)} onTouchStart={() => holdToast(active.id)} onTouchEnd={() => releaseToast(active.id)}>
+            <span className="ns-toast__icon">
+              <Icon name={iconFor[active.tone]} size={20}/>
+            </span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="ns-toast__title">{tr(active.title)}</div>
+              {tr(active.body ? <div className="ns-toast__body">{tr(active.body)}</div> : null)}
+              {tr(active.action ? <button type="button" className="ns-btn ns-btn--sm" style={{ marginTop: 8 }} onClick={active.action.run}>{tr(active.action.label)}</button> : null)}
+            </div>
+            <button type="button" className="ns-btn ns-btn--icon ns-btn--sm" onClick={() => dismissToast(active.id)} aria-label={tr("Dismiss")}>
+              <Icon name="chevron" size={15} style={{ transform: 'rotate(90deg)' }}/>
+            </button>
+          </div>) : null)}
+      </div>
+      {history.length ? (<details className="ns-toast-history">
+        <summary className="ns-btn ns-btn--sm ns-btn--ghost ns-toast-history__toggle">
+          <Icon name="clock" size={15}/>
+          <span>{tr("History")}</span>
+          <span className="ns-toast-history__count" aria-hidden="true">{history.length}</span>
+        </summary>
+        <div className="ns-toast-history__panel">
+          <ol className="ns-toast-history__list">
+            {tr(history.map((h) => (<li key={h.id} className="ns-toast-history__item" data-tone={h.tone}>
+              <span className="ns-toast-history__icon">
+                <Icon name={iconFor[h.tone]} size={16}/>
+              </span>
+              <div className="ns-toast-history__copy">
+                <div className="ns-toast-history__title">{tr(h.title)}</div>
+                {tr(h.body ? <div className="ns-toast-history__body">{tr(h.body)}</div> : null)}
+              </div>
+            </li>)))}
+          </ol>
+        </div>
+      </details>) : null}
     </div>);
 }
 /* ------------------------------------------------------------------ metric */
 /**
- * A metric tile: the kit's `.st-metric` inside a card, which is how the design
+ * A metric tile: the layer's `.ns-metric` inside a card, which is how the design
  * reference lays out every number in the app.
  */
 export function Metric({ label, value, unit, sub, icon, spark, compact, children, }: {
@@ -514,23 +539,23 @@ export function Metric({ label, value, unit, sub, icon, spark, compact, children
     sub?: ReactNode;
     icon?: IconName;
     spark?: ReactNode;
-    /** Text values read better a step down from the kit's 32px stat size. */
+    /** Text values read better a step down from the layer's 32px stat size. */
     compact?: boolean;
     children?: ReactNode;
 }) {
-    return (<section className="st-card">
-      <div className="st-metric">
-        <div className="st-metric__label">
+    return (<section className="ns-card">
+      <div className="ns-metric">
+        <div className="ns-metric__label">
           {tr(icon ? <Icon name={icon} size={18}/> : null)}
           {tr(label)}
         </div>
-        <div className={cx('st-metric__value', compact && 'st-metric__value--text')}>
+        <div className={cx('ns-metric__value', compact && 'ns-metric__value--text')}>
           {tr(value)}
-          {tr(unit ? <span className="st-metric__unit">{tr(unit)}</span> : null)}
+          {tr(unit ? <span className="ns-metric__unit">{tr(unit)}</span> : null)}
         </div>
         {tr(sub ? <div className="spec__sub">{tr(sub)}</div> : null)}
         {tr(children)}
-        {tr(spark ? <div className="st-metric__spark">{tr(spark)}</div> : null)}
+        {tr(spark ? <div className="ns-metric__spark">{tr(spark)}</div> : null)}
       </div>
     </section>);
 }

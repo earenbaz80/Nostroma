@@ -27,7 +27,7 @@ export function PcFitCard({ gpuName, ramGb, vramGb, fit, inUse = null, live = nu
   const showFit = !!fit?.known && !selectedLoaded;
   const isLoaded = loaded.length > 0;
   const streamed = Math.max(0, ...loaded.map(m => (m.fit.known ? m.fit.spillGb : 0)));
-  return <section className="st-card pc-card" data-loaded={isLoaded ? true : undefined}>
+  return <section className="ns-card pc-card" data-loaded={isLoaded ? true : undefined}>
     {isLoaded ? <h2 className="h4">{tr("This computer")}</h2> : <div><h2 className="h4">{tr("This computer")}</h2>
       <p className="small muted">{tr(gpuName ? tr("{0} · {1} graphics memory", [gpuName, gb(vramGb)]) : tr("No supported graphics card reported by this installation."))}{ramGb ? tr(" · {0} RAM", [gb(ramGb)]) : ''}</p></div>}
     {tr(live && (live.freeVramGb !== null || live.freeRamGb !== null) ? <div className="pc-free">

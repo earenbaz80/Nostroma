@@ -1,6 +1,6 @@
 {
  "et01": "Motores instalados",
- "et02": "Cambia a un motor anterior para probar algo y vuelve después al más reciente. La actualización a la última versión está en «Acerca de».",
+ "et02": "Cambia a un motor anterior para probar algo y vuelve después al más reciente. Usa «Buscar actualizaciones» arriba para obtener la última versión.",
  "et03": "Los motores se pueden cambiar y eliminar en la aplicación Nostroma instalada.",
  "et04": "No se pudieron leer los motores instalados. Inténtalo de nuevo en un momento.",
  "et05": "Todavía no hay ningún motor instalado en este equipo. «Instalar el motor» descarga el adecuado.",
@@ -31,7 +31,7 @@
  "et30": "Falta la descripción de este motor o está dañada, así que no se puede iniciar.",
  "et31": "Nostroma no reconoció ningún motor para este equipo. El modelo se descargará, pero puede que no funcione hasta que se instale el motor adecuado (Ajustes → Motor).",
  "et32": "Nostroma no reconoció ningún motor para este equipo. El modelo está descargado, pero no puede funcionar hasta que se instale el motor adecuado. Abre Ajustes → Motor.",
- "et33": "Actualiza el motor (Ajustes → Acerca de) y vuelve a intentarlo.",
+ "et33": "Actualiza el motor (Ajustes → Motor) y vuelve a intentarlo.",
  "et34": "Hay un modelo en ejecución, así que no se cambió nada. Descarga el modelo en «Modelos» y vuelve a intentarlo.",
  "et35": "Este es el motor en uso. Cambia primero a otro y luego elimínalo.",
  "et36": "Un programa todavía usa este motor, así que no se eliminó. Descarga tus modelos y vuelve a intentarlo.",

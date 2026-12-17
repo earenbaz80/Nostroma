@@ -84,21 +84,23 @@ export function MemoryPanel() {
     }
 
     return <section className="skill-group memory" aria-label={tr('What Nono remembers')}>
-      <h3 className="h4">{tr('What Nono remembers')}</h3>
-      <p className="small muted">{tr('Short notes that stay between chats. Only what you or the assistant choose to keep.')}</p>
+      <header className="skill-group__head">
+        <h3 className="h4">{tr('What Nono remembers')}</h3>
+        <p className="small muted">{tr('Short notes that stay between chats. Only what you or the assistant choose to keep.')}</p>
+      </header>
       {tr(error ? <ErrorNotice message={error} action={tr('Retry')} onRetry={() => void load()}/> : null)}
       <div className="memory-add">
-        <textarea className="st-input" rows={2} maxLength={600} value={draft} placeholder={tr('A fact about how you like to work…')} onChange={e => setDraft(e.target.value)}/>
+        <textarea className="ns-input" rows={2} maxLength={600} value={draft} placeholder={tr('A fact about how you like to work…')} onChange={e => setDraft(e.target.value)}/>
         <div className="row row--between">
           <span className="xs muted">{tr('{0} of {1} characters used', [data?.chars ?? 0, data?.maxChars ?? 2200])}</span>
           <Btn size="sm" variant="primary" disabled={busy || !draft.trim()} onClick={() => void add()}>{tr('Remember')}</Btn>
         </div>
       </div>
-      {data?.entries.length ? <div className="memory-list">{data.entries.map(entry => <article className="skill-row memory-row" key={entry.id}>
-        <span className="skill-symbol"><Icon name="memory" size={22}/></span>
+      {data?.entries.length ? <div className="skill-group__rows memory-list">{data.entries.map(entry => <article className="skill-row memory-row" key={entry.id}>
+        <span className="skill-symbol"><Icon name="memory" size={18}/></span>
         <div className="skill-copy">
           {editing?.id === entry.id
-            ? <textarea className="st-input" rows={2} maxLength={600} value={editing.text} onChange={e => setEditing({ ...editing, text: e.target.value })}/>
+            ? <textarea className="ns-input" rows={2} maxLength={600} value={editing.text} onChange={e => setEditing({ ...editing, text: e.target.value })}/>
             : <p>{entry.text}</p>}
         </div>
         <div className="skill-row-actions">

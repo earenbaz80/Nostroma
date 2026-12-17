@@ -36,7 +36,7 @@ export function DoneSoundSetting() {
     const on = useStore(s => s.doneSound);
     return <span className="row">
         <span data-no-retro-sound><Btn size="sm" onClick={() => playDoneSound()}>{tr("Play sound")}</Btn></span>
-        <button className="st-toggle" role="switch" aria-checked={on} aria-label={tr("Sound when work finishes")} onClick={() => setDoneSound(!on)}/>
+        <button className="ns-toggle" role="switch" aria-checked={on} aria-label={tr("Sound when work finishes")} onClick={() => setDoneSound(!on)}/>
     </span>;
 }
 
@@ -50,20 +50,20 @@ export function RetroSoundSetting() {
     }
     return <span className="row" data-no-retro-sound>
         <Btn size="sm" onClick={() => playRetroSound('send', true)}>{tr("Play sound")}</Btn>
-        <button className="st-toggle" role="switch" aria-checked={on} aria-label={tr("Retro sounds")} onClick={toggle}/>
+        <button className="ns-toggle" role="switch" aria-checked={on} aria-label={tr("Retro sounds")} onClick={toggle}/>
     </span>;
 }
 
 /** A desktop notification when Manual mode waits for an approval (#3477). */
 export function ApprovalNotifySetting() {
     const on = useStore(s => s.approvalNotify);
-    return <button className="st-toggle" role="switch" aria-checked={on} aria-label={tr("Notify me when Nostroma needs an answer")}
+    return <button className="ns-toggle" role="switch" aria-checked={on} aria-label={tr("Notify me when Nostroma needs an answer")}
         onClick={() => { if (!on) void askNotificationPermission(); setApprovalNotify(!on); }}/>;
 }
 
 /** Keep the app running in the tray when its window is closed (#3477). Desktop app on Windows and macOS only. */
 export function TraySetting({ shell, save }: { shell: ShellState; save: (patch: { tray: boolean }) => Promise<string | null> }) {
-    return <button className="st-toggle" role="switch" aria-checked={shell.minimizeToTray} aria-label={tr("Minimise to tray")} onClick={() => void save({ tray: !shell.minimizeToTray })}/>;
+    return <button className="ns-toggle" role="switch" aria-checked={shell.minimizeToTray} aria-label={tr("Minimise to tray")} onClick={() => void save({ tray: !shell.minimizeToTray })}/>;
 }
 
 /** The port the app's window and local address use (#3402). Empty lets Nostroma choose; the choice applies the next time Nostroma starts. */
@@ -80,7 +80,7 @@ export function PortSetting({ shell, save }: { shell: ShellState; save: (patch: 
     };
     return <span className="stack">
         <span className="row">
-            <input className="st-input" inputMode="numeric" size={7} aria-label={tr("Port (empty = automatic)")} placeholder={String(shell.defaultPort)} value={text}
+            <input className="ns-input" inputMode="numeric" size={7} aria-label={tr("Port (empty = automatic)")} placeholder={String(shell.defaultPort)} value={text}
                 onChange={e => setText(e.target.value.replace(/[^0-9]/g, '').slice(0, 5))} onBlur={() => void commit()} onKeyDown={e => { if (e.key === 'Enter') void commit(); }}/>
         </span>
         <span className="xs muted">{tr("Using port {0} now.", [shell.port])}</span>

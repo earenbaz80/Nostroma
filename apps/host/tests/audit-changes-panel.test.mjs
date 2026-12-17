@@ -149,7 +149,7 @@ test('saving sends the ticked files, and only those', async () => {
   try {
     await click('Save in a commit');
     await flush(async () => { boxes()[1].click(); });
-    const field = globalThis.document.querySelector('.audit-row__action input.st-input');
+    const field = globalThis.document.querySelector('.audit-row__action input.ns-input');
     assert.ok(field, 'the message has its field');
     await type(field, 'Only the text files');
     assert.equal(buttonSaying('Save').disabled, false);

@@ -18,7 +18,7 @@ export function ElectricityPrice() {
     const choices = useMemo(() => currencyChoices(money.locale), [money.locale]);
     return <span className="stack">
         <span className="row">
-            <input className="st-input" inputMode="decimal" size={7} aria-label={tr("Price per kWh")} placeholder="0.30" value={text} onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') commit(); }}/>
+            <input className="ns-input" inputMode="decimal" size={7} aria-label={tr("Price per kWh")} placeholder="0.30" value={text} onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') commit(); }}/>
             <span className="small muted">{money.currency ? tr("per kWh, in {0}", [currencyLabel(money.currency, money.locale)]) : tr("per kWh")}</span>
             <Btn size="sm" onClick={() => setPicking(v => !v)}>{tr("Change currency")}</Btn>
         </span>

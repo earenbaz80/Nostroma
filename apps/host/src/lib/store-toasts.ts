@@ -8,12 +8,23 @@ export interface Toast {
   action?: { label: string; run: () => void };
 }
 
-/** The part of the store the toasts read: one list, replaced as a whole. */
-export interface ToastHost {
-  toasts: Toast[];
+/** A notice that has already left the screen, kept so it can be read again. */
+export interface ToastHistoryEntry {
+  id: string;
+  tone: Toast['tone'];
+  title: string;
+  body?: string;
+  at: number;
 }
 
-export type ToastSet = (update: { toasts: Toast[] } | ((s: ToastHost) => { toasts: Toast[] })) => void;
+/** The part of the store the toasts read: the pending queue and the history. */
+export interface ToastHost {
+  toasts: Toast[];
+  toastHistory: ToastHistoryEntry[];
+}
+
+export type ToastPatch = Partial<Pick<ToastHost, 'toasts' | 'toastHistory'>>;
+export type ToastSet = (update: ToastPatch | ((s: ToastHost) => ToastPatch)) => void;
 
 export interface ToastDeps {
   get: () => ToastHost;
@@ -24,6 +35,8 @@ export interface ToastDeps {
 const TOAST_MS = 5200;
 /** About 200 words a minute, which is 17 characters a second: a long notice needs more than the 5.2 s a short one stands. */
 const TOAST_CHARS_PER_SECOND = 17;
+const HISTORY_LIMIT = 50;
+const LEAVE_MS = 340;
 
 /**
  * How long a notice stands: the 5.2 s floor, or the time its own text takes to read when that is longer, so a long
@@ -35,45 +48,62 @@ export function toastWindowMs(title: string, body?: string): number {
 }
 
 /**
- * The notice stack. A notice stands for `ms` milliseconds (as long as its text takes to read, at least five seconds,
- * and never for one that carries an action: those wait for the reader). A notice that offers something to do can still
- * pass its own window, and is then held and resumed by the same clock as every other notice, so pointing at it,
- * focusing it or keeping a finger on it stops it going while it is being read.
+ * The notice queue. One notice is on screen at a time; the rest wait in order and each gets its own full window once
+ * it is shown. A notice that carries an action waits for the reader. Pointing at, focusing or touching the notice
+ * stops its clock, and letting go gives it a full window again. Every notice that leaves the screen goes to the
+ * history, newest first.
  */
 export function createToasts({ get, set, makeId }: ToastDeps) {
   /** Dismissal timers, held so a hovered toast can be paused rather than lost. */
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   /** How long each toast stands once its clock runs, so one paused by a pointer resumes with its own window. */
   const windows = new Map<string, number>();
-  /** Notices a pointer or the keyboard is on: the stack cap leaves these alone, whatever arrives after them. */
+  /** Notices a pointer or the keyboard is on: they keep their clock stopped while they are being read. */
   const held = new Set<string>();
+  /** The short exit animation of the notice on screen, before the next one takes its place. */
+  const exits = new Map<string, ReturnType<typeof setTimeout>>();
+
+  function clearTimer(id: string) {
+    const timer = timers.get(id);
+    if (timer) clearTimeout(timer);
+    timers.delete(id);
+  }
+
+  function startTimer(id: string) {
+    if (held.has(id) || timers.has(id)) return;
+    const ms = windows.get(id);
+    if (!ms) return;
+    timers.set(id, setTimeout(() => dismissToast(id), ms));
+  }
+
+  function remember(toast: Toast, history: ToastHistoryEntry[]): ToastHistoryEntry[] {
+    const entry: ToastHistoryEntry = {
+      id: toast.id,
+      tone: toast.tone,
+      title: toast.title,
+      ...(toast.body ? { body: toast.body } : {}),
+      at: Date.now(),
+    };
+    return [entry, ...history].slice(0, HISTORY_LIMIT);
+  }
+
+  function promoteNext() {
+    const next = get().toasts[0];
+    if (next && !next.leaving) startTimer(next.id);
+  }
 
   /**
-   * Shows a notice. The stack cap: past three, the oldest notice that nobody is reading and that carries no action
-   * collapses, rather than pushing the rest off-screen. A notice being read, or one whose action is the only way back
-   * (the unsaved chats), stays even if that makes the stack taller: dropping it is the cut this cap exists to avoid,
-   * and its id is remembered by its caller, so it would not come back.
+   * Adds a notice to the queue. When nothing is on screen it starts at once; otherwise it waits its turn and its
+   * clock starts only when it reaches the front.
    */
   function pushToast(tone: Toast['tone'], title: string, body?: string, action?: Toast['action'], ms = action ? 0 : toastWindowMs(title, body)): string {
     const id = makeId('toast');
-    const next = [...get().toasts, { id, tone, title, body, ...(action ? { action } : {}) }];
-    let kept = next;
-    if (next.length > 3) {
-      const removable = next.filter((t) => !t.action && !held.has(t.id));
-      const drop = new Set(removable.slice(0, Math.min(next.length - 3, removable.length)).map((t) => t.id));
-      for (const gone of next) {
-        if (!drop.has(gone.id)) continue;
-        const t = timers.get(gone.id);
-        if (t) clearTimeout(t);
-        timers.delete(gone.id);
-        windows.delete(gone.id);
-      }
-      kept = next.filter((t) => !drop.has(t.id));
-    }
-    set({ toasts: kept });
+    const toast: Toast = { id, tone, title, ...(body ? { body } : {}), ...(action ? { action } : {}) };
+    const wasEmpty = get().toasts.length === 0;
+    set((s) => ({ toasts: [...s.toasts, toast] }));
     if (ms > 0) {
       windows.set(id, ms);
-      timers.set(id, setTimeout(() => dismissToast(id), ms));
+      if (wasEmpty) startTimer(id);
     }
     return id;
   }
@@ -86,29 +116,54 @@ export function createToasts({ get, set, makeId }: ToastDeps) {
    */
   function holdToast(id: string) {
     held.add(id);
-    const t = timers.get(id);
-    if (t) clearTimeout(t);
-    timers.delete(id);
+    clearTimer(id);
   }
 
   function releaseToast(id: string) {
     held.delete(id);
     if (timers.has(id)) return;
-    if (!get().toasts.some((t) => t.id === id && !t.leaving)) return;
-    const ms = windows.get(id);
-    if (!ms) return; // a notice with no window of its own waits for the reader
-    timers.set(id, setTimeout(() => dismissToast(id), ms));
+    const active = get().toasts[0];
+    if (!active || active.id !== id || active.leaving) return;
+    startTimer(id);
+  }
+
+  function finishDismiss(id: string) {
+    exits.delete(id);
+    const current = get().toasts.find((t) => t.id === id);
+    if (!current) {
+      windows.delete(id);
+      return;
+    }
+    windows.delete(id);
+    set((s) => ({
+      toasts: s.toasts.filter((t) => t.id !== id),
+      toastHistory: remember(current, s.toastHistory),
+    }));
+    promoteNext();
   }
 
   function dismissToast(id: string) {
+    const queue = get().toasts;
+    const target = queue.find((t) => t.id === id);
+    if (!target || target.leaving) return;
     held.delete(id);
-    const t = timers.get(id);
-    if (t) clearTimeout(t);
-    timers.delete(id);
-    windows.delete(id);
-    set((s) => ({ toasts: s.toasts.map((x) => (x.id === id ? { ...x, leaving: true } : x)) }));
-    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })), 340);
+    clearTimer(id);
+    if (queue[0]?.id !== id) {
+      // A queued notice has no exit animation: take it out and keep it in the history.
+      windows.delete(id);
+      set((s) => ({
+        toasts: s.toasts.filter((t) => t.id !== id),
+        toastHistory: remember(target, s.toastHistory),
+      }));
+      return;
+    }
+    set((s) => ({ toasts: s.toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t)) }));
+    exits.set(id, setTimeout(() => finishDismiss(id), LEAVE_MS));
   }
 
-  return { pushToast, holdToast, releaseToast, dismissToast };
+  function clearToastHistory() {
+    set({ toastHistory: [] });
+  }
+
+  return { pushToast, holdToast, releaseToast, dismissToast, clearToastHistory };
 }

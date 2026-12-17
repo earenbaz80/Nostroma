@@ -38,7 +38,7 @@ export function QuestionCard({ sessionId, ask }: { sessionId: string; ask: Agent
             const on = cur.selected.includes(o.label);
             return <button type="button" key={o.label} role={q.multiSelect ? 'checkbox' : 'radio'} aria-checked={on} className="askq__opt" data-on={on || undefined} disabled={busy} onClick={() => pick(q, o.label)}><span>{o.label}</span>{o.description ? <small className="muted">{o.description}</small> : null}</button>;
           })}</div> : null}
-          <input className="st-input askq__own" aria-label={tr("Type your own answer")} placeholder={tr("Type your own answer")} value={cur.custom} maxLength={2000} disabled={busy} onChange={e => type(q, e.target.value)}/>
+          <input className="ns-input askq__own" aria-label={tr("Type your own answer")} placeholder={tr("Type your own answer")} value={cur.custom} maxLength={2000} disabled={busy} onChange={e => type(q, e.target.value)}/>
         </div>;
       })}
       {problem ? <p className="small inline-error askq__problem" role="alert">{problem}</p> : null}

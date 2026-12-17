@@ -1,10 +1,11 @@
-import { tr } from '../lib/i18n';
+import { localeTag, tr } from '../lib/i18n';
 /** Settings panels share the existing preference controls. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { closeSettings, rememberGuide } from '../lib/router';
 import { replayTour } from '../lib/app-tour';
-import { Btn, Dialog, Field, Icon, Select, type IconName } from '../components/ui';
+import { Btn, Dialog, Field, Icon, IconBtn, Select, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
+import { Screen } from '../components/layout';
 import { SettingsModels } from '../components/SettingsModels';
 import { SettingsTools } from '../components/SettingsTools';
 import { SkillsScreen } from './Skills';
@@ -15,7 +16,7 @@ import { ServerPanel } from './Serving';
 import { SettingsStorage } from '../components/SettingsStorage';
 import { NonoSettingsDialog } from '../components/NonoSettings';
 import { PrivacyNotes } from '../components/PrivacyNotes';
-import { AboutVersions, SettingsUpdates } from '../components/SettingsUpdates';
+import { SettingsUpdates } from '../components/SettingsUpdates';
 import { NativeOperations } from '../components/NativeOperations';
 import { FontChoice } from '../components/FontChoice';
 import { WallpaperSetting } from '../components/WallpaperSetting';
@@ -28,6 +29,9 @@ import { resetBindings, useBindings } from '../lib/shortcut-bindings';
 import { DEFAULT_CONTENT_FS, DEFAULT_UI_SCALE } from '../lib/default-sizes';
 import { CONTENT_FONT_RANGE, setContentFontSize, setCrt, setDensity, setFocus, setMotion, setShortcuts, setTheme, setTransparency, setUiScale, UI_SCALES, useStore, setSettingsSection, SETTINGS_PANELS as PANELS } from '../lib/store';
 import { setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
+/** Who made Nostroma and when: shown once, under the brand in Settings → About. */
+const CREATOR = 'Edel Arencibia Báez';
+const CREATED_ON = new Date(Date.UTC(2026, 10, 18));
 const THEME_OPTIONS: { value: Theme; label: string }[] = [
     { value: 'system', label: 'System' },
     { value: 'light', label: 'Light' },
@@ -69,14 +73,14 @@ function rememberAppearanceFold(id: string, folded: boolean) {
 }
 /** An Appearance section folds under its own title; its reset stays on the header. */
 function AppearanceFold({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) {
-    return <details className="st-collapse st-card st-card--flush settings-appearance__fold" open={!isAppearanceFolded(id)} onToggle={e => rememberAppearanceFold(id, !e.currentTarget.open)}>
+    return <details className="ns-collapse ns-card ns-card--flush settings-appearance__fold" open={!isAppearanceFolded(id)} onToggle={e => rememberAppearanceFold(id, !e.currentTarget.open)}>
         <summary aria-label={tr(title)}>
             <span className="settings-appearance__fold-title" role="heading" aria-level={2}>{tr(title)}</span>
             <span className="spacer"/>
             {action ? <span className="settings-appearance__fold-action" onClick={event => { event.preventDefault(); event.stopPropagation(); }}>{action}</span> : null}
-            <Icon name="chevron" size={14} className="st-chev"/>
+            <Icon name="chevron" size={14} className="ns-chev"/>
         </summary>
-        <div className="st-collapse__body">{children}</div>
+        <div className="ns-collapse__body">{children}</div>
     </details>;
 }
 
@@ -93,6 +97,17 @@ export function SettingsScreen() {
     // was reading it, and choosing another panel says it was not.
     useEffect(() => rememberGuide(active === 'App guide'), [active]);
     const scrollRef = useRef<HTMLDivElement>(null);
+    useEffect(() => { scrollRef.current?.closest('.main__body')?.scrollTo({ top: 0 }); }, []);
+    // Escape closes the page as it closed the old overlay, unless a nested dialog is on top.
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.dialog-layer'))
+                return;
+            closeSettings();
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, []);
     const fields: {
         section: string;
         label: string;
@@ -113,13 +128,13 @@ export function SettingsScreen() {
         { section: 'General', label: 'Keyboard shortcuts', hint: 'Set the key combinations that feel natural to you.', aliases: 'command keys hotkeys', control: <Btn size="sm" onClick={() => setShortcuts(true)}>{tr("Edit shortcuts")}</Btn> },
         { section: 'Reading & focus', label: 'Appearance', hint: 'System follows your computer by default.', aliases: 'theme light dark system automatic amber matrix solarized norton commander ms-dos dos eink ink paper kindle mono grayscale black white', control: <Select value={prefs.theme} ariaLabel={tr("Appearance")} options={THEME_OPTIONS} onChange={setTheme}/> },
         { section: 'Reading & focus', label: 'Background', hint: 'The app’s own background, a picture from the wallpapers folder, or one you choose.', aliases: 'wallpaper fondo image picture background', wide: true, control: <WallpaperSetting/> },
-        { section: 'Reading & focus', label: 'Reading size', hint: 'Conversation text size. Interface controls stay separate.', aliases: 'font text zoom', control: <label className="row"><input aria-label={tr("Reading text size")} type="range" className="st-slider" min={CONTENT_FONT_RANGE.min} max={CONTENT_FONT_RANGE.max} value={prefs.contentFontSize} onChange={e => setContentFontSize(Number(e.target.value))}/><output>{tr(prefs.contentFontSize)}{tr(" px")}</output></label> },
+        { section: 'Reading & focus', label: 'Reading size', hint: 'Conversation text size. Interface controls stay separate.', aliases: 'font text zoom', control: <label className="row"><input aria-label={tr("Reading text size")} type="range" className="ns-slider" min={CONTENT_FONT_RANGE.min} max={CONTENT_FONT_RANGE.max} value={prefs.contentFontSize} onChange={e => setContentFontSize(Number(e.target.value))}/><output>{tr(prefs.contentFontSize)}{tr(" px")}</output></label> },
         { section: 'Reading & focus', label: 'Interface size', hint: 'Makes all text, buttons and menus in Nostroma larger or smaller.', aliases: 'zoom scale font text size bigger smaller 4k 90% 100% 110% 125% 150% 175% 200%', control: <Select value={String(prefs.uiScale)} ariaLabel={tr("Interface size")} options={UI_SCALES.map(v => ({ value: String(v), label: `${Math.round(v * 100)}%` }))} onChange={v => setUiScale(Number(v))}/> },
         { section: 'Reading & focus', label: 'Spacing', hint: 'Comfortable spacing by default.', aliases: 'density comfortable compact', control: <Select value={prefs.density} ariaLabel={tr("Interface spacing")} options={[{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]} onChange={setDensity}/> },
         { section: 'Reading & focus', label: 'Motion', hint: 'Reduced motion also disables smooth scrolling.', aliases: 'animation system full reduced', control: <Select value={prefs.motion} ariaLabel={tr("Motion")} options={[{ value: 'system', label: 'Follow system' }, { value: 'full', label: 'Full' }, { value: 'reduced', label: 'Reduced' }]} onChange={setMotion}/> },
         { section: 'Reading & focus', label: 'Transparency', hint: 'Translucent controls or solid surfaces. Text stays opaque.', aliases: 'blur glass liquid opaque translucent', control: <Select value={prefs.transparency} ariaLabel={tr("Transparency")} options={[{ value: 'translucent', label: 'Translucent' }, { value: 'opaque', label: 'Opaque' }]} onChange={setTransparency}/> },
-        { section: 'Reading & focus', label: 'CRT effect', hint: 'Scanlines and a soft vignette over the whole window, in every theme. On by default.', aliases: 'crt scanlines vignette retro monitor texture phosphor noise', control: <button className="st-toggle" role="switch" aria-checked={prefs.crt} aria-label={tr("CRT effect")} onClick={() => setCrt(!prefs.crt)}/> },
-        { section: 'Reading & focus', label: 'Focus reading', hint: 'Hides navigation in chat. Settings stays open above the conversation.', aliases: 'distraction quiet', control: <button className="st-toggle" role="switch" aria-checked={prefs.focus} aria-label={tr("Focus reading")} onClick={() => setFocus(!prefs.focus)}/> },
+        { section: 'Reading & focus', label: 'CRT effect', hint: 'Scanlines and a soft vignette over the whole window, in every theme. On by default.', aliases: 'crt scanlines vignette retro monitor texture phosphor noise', control: <button className="ns-toggle" role="switch" aria-checked={prefs.crt} aria-label={tr("CRT effect")} onClick={() => setCrt(!prefs.crt)}/> },
+        { section: 'Reading & focus', label: 'Focus reading', hint: 'Hides navigation in chat. Settings stays open above the conversation.', aliases: 'distraction quiet', control: <button className="ns-toggle" role="switch" aria-checked={prefs.focus} aria-label={tr("Focus reading")} onClick={() => setFocus(!prefs.focus)}/> },
         { section: 'Reading & focus', label: 'Show Nono', hint: 'The assistant beside the composer, with two eyes that follow the work and hand over one tip at a time. You can also hide it with a right-click, and show it again with the button in the chat header.', aliases: 'nono assistant eyes hide show mascot avatar companion right-click header', control: <ShowNonoSetting /> },
         { section: 'Reading & focus', label: 'Quiet Nono', hint: 'Nono stays still — no blinking, no looking around, and no breathing while an answer arrives.', aliases: 'nono still motion blink wander animation quiet resting', control: <QuietNonoSetting /> },
         { section: 'Reading & focus', label: 'Nono settings', hint: 'Show or quiet Nono, and see every expression it can make.', aliases: 'nono expressions faces configure customize settings', control: <Btn size="sm" onClick={() => setNonoSettingsOpen(true)}>{tr("Configure Nono")}</Btn> },
@@ -180,9 +195,13 @@ export function SettingsScreen() {
     }
     function activate(name: typeof PANELS[number]['name']) {
         setSettingsSection(name);
-        scrollRef.current?.scrollTo({ top: 0 });
+        scrollRef.current?.closest('.main__body')?.scrollTo({ top: 0 });
     }
-    return <div className="settings-layout">
+    return <Screen width="wide" plainHeader title={tr("Settings")} actions={<>
+      <Btn size="sm" onClick={() => setResetAllOpen(true)}>{tr("Reset all settings")}</Btn>
+      <IconBtn name="x" title={tr("Close {0}", [tr("Settings")])} onClick={closeSettings}/>
+    </>}>
+    <div className="settings-layout settings-page">
     <nav className="settingsindex" role="tablist" aria-label={tr("Settings sections")} onKeyDown={e => {
             if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key))
                 return;
@@ -192,10 +211,9 @@ export function SettingsScreen() {
             activate(PANELS[next].name);
             document.getElementById(`settings-tab-${PANELS[next].name}`)?.focus();
         }}>
-      {tr(PANELS.map(panel => <button key={panel.name} role="tab" id={`settings-tab-${panel.name}`} aria-controls={`settings-panel-${panel.name}`} aria-selected={active === panel.name} tabIndex={active === panel.name ? 0 : -1} className="settingsindex__item" onClick={() => activate(panel.name)}><Icon name={panel.icon as IconName} size={17}/>{tr(panel.name === 'Models' ? 'Models provider' : panel.name)}</button>))}
+      {tr(PANELS.map(panel => <button key={panel.name} role="tab" id={`settings-tab-${panel.name}`} aria-controls={`settings-panel-${panel.name}`} aria-selected={active === panel.name} tabIndex={active === panel.name ? 0 : -1} aria-label={tr(panel.name === 'Models' ? 'Models provider' : panel.name)} className="settingsindex__item" onClick={() => activate(panel.name)}><Icon name={panel.icon as IconName} size={17}/>{tr(panel.name === 'Models' ? 'Models provider' : panel.name)}</button>))}
     </nav>
     <div className="settings-pane" ref={scrollRef}>
-      <div className="section-toolbar"><span/><Btn size="sm" onClick={() => setResetAllOpen(true)}>{tr("Reset all settings")}</Btn></div>
       {tr(PANELS.map(panel => <div key={panel.name} role="tabpanel" tabIndex={0} id={`settings-panel-${panel.name}`} aria-labelledby={`settings-tab-${panel.name}`} hidden={active !== panel.name}>
         {tr(panel.name === 'Models' ? <SettingsModels /> : panel.name === 'Tools' ? (active === panel.name ? <SettingsTools /> : null) : panel.name === 'Skills' ? (active === panel.name ? <SkillsScreen embedded /> : null) : panel.name === 'Profiles' ? (active === panel.name ? <SettingsProfiles /> : null) : panel.name === 'App guide' ? (active === panel.name ? <SettingsAppGuide /> : null) : panel.name === 'GitHub' ? <SettingsGithub /> : panel.name === 'Server' ? (active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Server")}</h2><ServerPanel/></section></div> : null) : panel.name === 'Engine' && active === panel.name ? <div className="stack stack--lg settings-body"><section className="settings-section"><h2 className="h3" style={{ marginBottom: 14 }}>{tr("Engine")}</h2><NativeOperations /></section></div> : active === panel.name ? <div className="stack stack--lg settings-body">
           {tr(panel.sections.map(section => {
@@ -204,10 +222,15 @@ export function SettingsScreen() {
                 : section === 'Reading & focus' ? resetReading
                 : null;
             const content = <>
-              {tr(section === 'About' ? <div className="settings-about-brand"><Brand variant="lockup" height={28}/><AboutVersions/></div> : null)}
+              {tr(section === 'About' ? <>
+                <div className="settings-about-brand"><Brand variant="lockup" height={28}/><p className="settings-about-created">{tr("Created by {0} on {1}", [CREATOR, CREATED_ON.toLocaleDateString(localeTag(), { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })])}</p></div>
+                <SettingsUpdates />
+              </> : null)}
               {tr(section === 'Storage' ? <SettingsStorage /> : null)}
-              {tr(section === 'Privacy' ? <PrivacyNotes /> : null)}
-              {tr(section === 'Update' ? <SettingsUpdates /> : null)}
+              {tr(section === 'Privacy' ? <>
+                <PrivacyNotes />
+                <p className="settings-privacy-engine">{tr("Engine updates are in Settings > Engine.")}</p>
+              </> : null)}
               {tr(groupedFields(section).map(group => <div key={group || section}>
                 {tr(group ? <h3 className="h4 settings-subgroup">{tr(group)}</h3> : null)}
                 {tr(fields.filter(f => f.section === section && (FIELD_GROUPS[f.label] ?? '') === group).map(f => <Field key={f.label} label={isChanged(f.label) ? <>{tr(f.label)} <span className="xs muted">{tr("Changed")}</span></> : tr(f.label)} hint={tr(f.hint)} wide={f.wide}>{tr(f.control)}</Field>))}
@@ -216,7 +239,7 @@ export function SettingsScreen() {
             return <section className="settings-section" key={section}>
               {panel.name === 'Appearance'
                 ? <AppearanceFold id={`section:${section}`} title={section} action={changed && resetSection ? <Btn size="sm" onClick={resetSection}>{tr("Reset defaults")}</Btn> : null}>{content}</AppearanceFold>
-                : <><div className="section-toolbar"><h2 className="h3" style={{ marginBottom: 14 }}>{tr(section)}</h2>{changed && resetSection ? <Btn size="sm" onClick={resetSection}>{tr("Reset defaults")}</Btn> : null}</div><div className="st-card st-card--flush">{content}</div></>}
+                : <><div className="section-toolbar"><h2 className="h3" style={{ marginBottom: 14 }}>{tr(section)}</h2>{changed && resetSection ? <Btn size="sm" onClick={resetSection}>{tr("Reset defaults")}</Btn> : null}</div><div className="ns-card ns-card--flush">{content}</div></>}
               {tr(section === 'General' && resetProblem ? <p className="xs" role="alert">{tr(resetProblem)}</p> : null)}
             </section>;
           }))}
@@ -225,7 +248,8 @@ export function SettingsScreen() {
       <Dialog open={resetAllOpen} compact title={tr("Reset every setting?")} onClose={() => setResetAllOpen(false)} actions={<><Btn onClick={() => setResetAllOpen(false)}>{tr("Cancel")}</Btn><Btn variant="danger" onClick={() => void resetAll()}>{tr("Reset")}</Btn></>}><p>{tr("Language, appearance, reading, sound, notifications, tray, port, electricity price and keyboard shortcuts go back to their shipped values. Chats, models and API keys are not touched, and your privacy choice is kept.")}</p></Dialog>
       <NonoSettingsDialog open={nonoSettingsOpen} onClose={() => setNonoSettingsOpen(false)}/>
     </div>
-  </div>;
+    </div>
+  </Screen>;
 }
 
 /** People and locks for this installation, with the selected profile shown in the sidebar. */
@@ -252,13 +276,13 @@ function SettingsAppGuide() {
 /** Whether Nono is on the screen at all. Stored in the browser, like the corner it was dragged to. */
 function ShowNonoSetting() {
     const prefs = useNonoPrefs();
-    return <button className="st-toggle" role="switch" aria-checked={!prefs.hidden} aria-label={tr("Show Nono")}
+    return <button className="ns-toggle" role="switch" aria-checked={!prefs.hidden} aria-label={tr("Show Nono")}
         onClick={() => setNonoPrefs({ hidden: !prefs.hidden })}/>;
 }
 
 /** Whether Nono may move: no blinking, no looking around, no breathing. */
 function QuietNonoSetting() {
     const prefs = useNonoPrefs();
-    return <button className="st-toggle" role="switch" aria-checked={prefs.quiet} aria-label={tr("Quiet Nono")}
+    return <button className="ns-toggle" role="switch" aria-checked={prefs.quiet} aria-label={tr("Quiet Nono")}
         onClick={() => setNonoPrefs({ quiet: !prefs.quiet })}/>;
 }

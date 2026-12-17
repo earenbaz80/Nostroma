@@ -150,7 +150,7 @@ export function CommandPalette({ open }: {
       <div ref={modalRef} className="modal modal--palette" data-open={open} role="dialog" aria-modal="true" aria-label={tr("Command palette")} inert={!open}>
         <div className="modal__head">
           <Icon name="chat" size={18} style={{ color: 'var(--ns-ink-muted)' }}/>
-          <input ref={inputRef} className="st-input st-input--bare" style={{ flex: 1 }} placeholder={tr(narrow ? "Search chats, screens, actions…" : "Search chats, screens or actions…")} aria-label={tr("Search commands")} aria-activedescendant={flat[cursor] ? `command-${flat[cursor].id}` : undefined} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKeyDown}/>
+          <input ref={inputRef} className="ns-input ns-input--bare" style={{ flex: 1 }} placeholder={tr(narrow ? "Search chats, screens, actions…" : "Search chats, screens or actions…")} aria-label={tr("Search commands")} aria-activedescendant={flat[cursor] ? `command-${flat[cursor].id}` : undefined} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKeyDown}/>
           <kbd className="kbd">{tr("esc")}</kbd>
         </div>
         <div className="palette__list">

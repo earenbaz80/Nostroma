@@ -20,6 +20,7 @@ import { useKept } from '../lib/kept-state';
 import type { Hardware, MonitorState, ServeRequest } from '../lib/types';
 import { useNative, nativeRouting, type NativeState } from '../lib/native';
 import { nativeMonitorData, withHostSensors } from '../lib/native-monitor';
+import { ExpertRouting } from '../components/ExpertRouting';
 const number = (value: number | null | undefined, digits = 0) => hasReading(value) ? value.toLocaleString(localeTag(), { maximumFractionDigits: digits, minimumFractionDigits: digits }) : '—';
 const percent = (used: number | null | undefined, total: number | null | undefined) => hasReading(used) && hasReading(total) && total > 0 ? Math.max(0, Math.min(100, used / total * 100)) : null;
 const sourceLabel = (source: string | undefined) => source === 'demo' ? 'Illustrative' : source === 'sensor' || source === 'engine' || source === 'reported' ? 'Measured' : source === 'estimated' ? 'Estimated' : 'Unavailable';
@@ -150,6 +151,7 @@ function LegacyMonitorScreen({ native }: {
     const cacheKnown = ['engine', 'demo'].includes(data.expertCache.source ?? '');
     const cacheMemory = cacheKnown ? data.expertCache.memoryGb : null;
     const cachePercent = hasReading(cacheMemory) ? percent(cacheMemory, gpuCapacity(defaultDevices)) : cacheKnown ? percent(data.expertCache.used, data.expertCache.total) : null;
+    const cacheText = !cacheKnown ? '—' : hasReading(data.expertCache.total) ? `${number(data.expertCache.used)} / ${number(data.expertCache.total)}` : hasReading(cacheMemory) ? `${number(cacheMemory, 1)} GB` : number(data.expertCache.used);
     // What the GPU used and cost since Nostroma started, the fan and clock, and the temperatures this PC can give.
     const energyWh = data.hardware.energyWh, fan = gpuValue('fanPct', 'max'), clock = gpuValue('clockMhz', 'max');
     const readingsStrip = [
@@ -185,10 +187,11 @@ function LegacyMonitorScreen({ native }: {
     const nowSub = multipleScope ? `${number(data.queue.running)} active · ${number(data.queue.waiting)} queued` : data.phase === 'idle' ? 'Waiting for a request' : data.phaseLabel;
     const overview = <div className="stack stack--lg monitor-capture monitor-dashboard" ref={snapshotRef}>
     {tr(frozen ? <header className="section-toolbar"><div><div className="snapshot__brand-title"><Brand variant="lockup" height={24} decorative/></div><p className="small muted">{tr(frozen.modelLabel)} · {tr(frozen.time)}</p></div></header> : null)}
-    {tr(multipleModels ? <section className="st-card"><h2 className="h4">{tr("Model performance")}</h2><div className="st-tablewrap"><table className="st-table native-performance-table"><thead><tr><th>{tr("Model / device")}</th><th>{tr("Generating tok/s")}</th><th>{tr("Reading tok/s")}</th><th>{tr("State")}</th><th>{tr("Active / queued")}</th></tr></thead><tbody>{tr(runtime?.instances.map(i => { const recent = (data.requests ?? []).find(r => r.instanceId === i.id); const nowWriting = i.phase === 'generating' || i.phase === 'thinking', nowReading = i.phase === 'reading'; return <tr key={i.id}><td><button className="text-btn strong" onClick={() => chooseInstance(i.id)}>{tr(instanceLabel(i))}</button><small>{tr(deviceLabel(i.gpuIds, inventory))}</small></td><td>{tr(number(nowWriting ? i.outputTps : recent?.tps, 1))}<small>{tr(nowWriting ? 'Now' : recent ? 'Last request' : 'No request yet')}</small></td><td>{tr(number(nowReading ? i.promptTps : recent?.promptTps, 0))}<small>{tr(nowReading ? 'Now' : recent ? 'Last request' : 'No request yet')}</small></td><td>{tr(i.phase)}{tr(runtime.mode === 'simulated' ? <small>{tr("Illustrative")}</small> : null)}</td><td>{tr(number(i.active))} / {tr(number(i.queued))}</td></tr>; }))}</tbody></table></div></section> : null)}
+    {tr(multipleModels ? <section className="ns-card"><h2 className="h4">{tr("Model performance")}</h2><div className="ns-tablewrap"><table className="ns-table native-performance-table"><thead><tr><th>{tr("Model / device")}</th><th>{tr("Generating tok/s")}</th><th>{tr("Reading tok/s")}</th><th>{tr("State")}</th><th>{tr("Active / queued")}</th></tr></thead><tbody>{tr(runtime?.instances.map(i => { const recent = (data.requests ?? []).find(r => r.instanceId === i.id); const nowWriting = i.phase === 'generating' || i.phase === 'thinking', nowReading = i.phase === 'reading'; return <tr key={i.id}><td><button className="text-btn strong" onClick={() => chooseInstance(i.id)}>{tr(instanceLabel(i))}</button><small>{tr(deviceLabel(i.gpuIds, inventory))}</small></td><td>{tr(number(nowWriting ? i.outputTps : recent?.tps, 1))}<small>{tr(nowWriting ? 'Now' : recent ? 'Last request' : 'No request yet')}</small></td><td>{tr(number(nowReading ? i.promptTps : recent?.promptTps, 0))}<small>{tr(nowReading ? 'Now' : recent ? 'Last request' : 'No request yet')}</small></td><td>{tr(i.phase)}{tr(runtime.mode === 'simulated' ? <small>{tr("Illustrative")}</small> : null)}</td><td>{tr(number(i.active))} / {tr(number(i.queued))}</td></tr>; }))}</tbody></table></div></section> : null)}
     {tr(multipleModels ? <p className="xs muted monitor-scope-note">{tr(selectedInstance ? selectedInstance.gpuIds.length ? 'Requests, context and speed are scoped to this model. GPU readings include all work on the selected devices.' : 'CPU-only model. Requests and context are scoped to this model; system metrics are shared host measurements.' : 'Select a model for its context and speed. GPU readings and system RAM are shared host measurements.')}</p> : null)}
 
     <section className="mon-now monitor-state" aria-label={tr("Model state")} data-snapshot-skip>
+      <span className="mon-spine" aria-hidden="true">{tr("Now")}</span>
       <div className="mon-now__head">
         <span className="mon-live" data-phase={phase}/>
         <strong>{tr(nowPhase)}</strong>
@@ -216,6 +219,7 @@ function LegacyMonitorScreen({ native }: {
 
     <div className="mon-grid">
       <section className="mon-panel mon-speed" aria-label={tr("Speed")}>
+        <span className="mon-spine" aria-hidden="true">{tr("Speed")}</span>
         <div className="mon-panel__head">
           <div><span className="mon-eyebrow">{tr("Now")}</span><h2>{tr("Speed")}</h2></div>
           <span className="mon-source" data-source={throughput}>{tr(throughput)}</span>
@@ -233,7 +237,7 @@ function LegacyMonitorScreen({ native }: {
           </div>
         </div> : null)}
         <div className="mon-chart">
-          <ReferenceSpark label={tr("Speed")} data={history.map(s => throughputKnown ? s.outputTps : null)} secondary={{ data: history.map(s => throughputKnown ? s.promptTps : null), label: tr('Prefill'), tone: 'var(--ns-chart-prefill)' }} tone="var(--ns-chart-decode)" unit="tok/s" timestamps={timestamps}/>
+          <ReferenceSpark label={tr("Speed")} data={history.map(s => throughputKnown ? s.outputTps : null)} secondary={{ data: history.map(s => throughputKnown ? s.promptTps : null), label: tr('Prefill'), tone: 'var(--ns-chart-prefill)' }} tone="var(--ns-chart-decode)" unit="tok/s" timestamps={timestamps} fill={false} grid/>
         </div>
         <div className="mon-speed__foot">
           <div><span>{tr("First token")}</span><strong className="num">{tr(hasReading(data.totals.ttftMs) && data.totals.ttftMs > 0 ? duration(data.totals.ttftMs) : '—')}</strong></div>
@@ -243,6 +247,7 @@ function LegacyMonitorScreen({ native }: {
       </section>
 
       <section className="mon-panel mon-health" aria-label={tr("System health")}>
+        <span className="mon-spine" aria-hidden="true">{tr("System health")}</span>
         <div className="mon-panel__head">
           <div><span className="mon-eyebrow">{tr("This computer")}</span><h2>{tr("System health")}</h2></div>
           <span className="mon-source" data-source={gpuSource('utilizationPct', 'mean')}>{tr(gpuSource('utilizationPct', 'mean'))}</span>
@@ -254,14 +259,27 @@ function LegacyMonitorScreen({ native }: {
           <HealthRow label="GPU temp" value={hasReading(temperature) ? `${number(temperature)} °C` : '—'} fill={percent(temperature, tempLimit)} marker={100} tone={hasReading(temperature) && temperature >= tempLimit ? 'danger' : hasReading(temperature) && temperature > tempLimit * 0.9 ? 'warn' : undefined}/>
           <HealthRow label="Power" value={hasReading(power) ? `${number(power)} W` : '—'} fill={percent(power, powerLimit)} marker={100}/>
           <HealthRow label="Context" value={contextKnown ? `${tokens(contextUsed)} / ${contextLabel(data.context.maxTokens)}` : '—'} fill={contextPct} marker={100}/>
-          <HealthRow label="Cache" value={cacheKnown ? `${number(data.expertCache.used)} / ${number(data.expertCache.total)}` : '—'} fill={cachePercent} tone={hasReading(cachePercent) && cachePercent > 90 ? 'warn' : undefined}/>
+          <HealthRow label="Cache" value={cacheText} fill={cachePercent} tone={hasReading(cachePercent) && cachePercent > 90 ? 'warn' : undefined}/>
+        </div>
+        <div className="mon-traces">
+          <div className="mon-trace">
+            <span className="mon-eyebrow">{tr("GPU load")}</span>
+            <ReferenceSpark label={tr("GPU load")} data={history.map(s => s.gpuLoad)} tone="var(--ns-chart-decode)" unit="%" timestamps={timestamps} fill={false} grid/>
+          </div>
+          <div className="mon-trace">
+            <span className="mon-eyebrow">{tr("GPU temp")}</span>
+            <ReferenceSpark label={tr("GPU temp")} data={history.map(s => s.gpuTempC)} tone="var(--ns-chart-prefill)" unit="°C" timestamps={timestamps} fill={false} grid/>
+          </div>
         </div>
         <div className="mon-health__foot">
           <Btn size="sm" variant="ghost" onClick={() => setDetailsOpen(true)}>{tr("Details")}</Btn>
         </div>
       </section>
 
+      <ExpertRouting requests={data.requests ?? []} phase={data.phase}/>
+
       <section className="mon-panel mon-activity" aria-label={tr("Recent requests")}>
+        <span className="mon-spine" aria-hidden="true">{tr("Recent requests")}</span>
         <div className="mon-panel__head">
           <div><span className="mon-eyebrow">{tr("Requests")}</span><h2>{tr("Recent requests")}</h2></div>
           <div className="mon-activity__actions">
@@ -326,7 +344,7 @@ function LegacyMonitorScreen({ native }: {
           </dl>
         </div> : null)}
         {tr(detailTab === 'mcp' && data.mcp?.servers.length ? <div className="mon-details__mcp">
-          <p className="small muted">{tr("{0} tools · {1} of {2} servers connected", [number(data.mcp.tools), number(data.mcp.servers.filter(server => ['ready', 'stopped'].includes(server.state)).length), number(data.mcp.servers.length)])}</p>{tr(data.mcp.servers.map(server => <div key={server.name} className="mon-mcp-row"><div className="row row--between"><strong>{server.name}</strong><span className="small muted">{tr({ ready: 'Connected', starting: 'Starting', failed: 'Failed', stopped: 'Stopped', idle: 'Waiting' }[server.state] ?? server.state)}</span></div><p className="xs muted">{server.transport}{tr(server.transport ? ' · ' : '')}{tr(server.tools.length)}{tr(" tools")}{tr(server.info?.name ? ` · ${server.info.name}${server.info.version ? ` ${server.info.version}` : ''}` : '')}</p>{tr(server.error ? <p className="small inline-error">{tr(server.error)}</p> : null)}<div className="mon-mcp-tools">{tr(server.tools.map(tool => <span key={tool.name} title={tr(tool.description)} className="st-badge">{tool.name}</span>))}</div></div>))}
+          <p className="small muted">{tr("{0} tools · {1} of {2} servers connected", [number(data.mcp.tools), number(data.mcp.servers.filter(server => ['ready', 'stopped'].includes(server.state)).length), number(data.mcp.servers.length)])}</p>{tr(data.mcp.servers.map(server => <div key={server.name} className="mon-mcp-row"><div className="row row--between"><strong>{server.name}</strong><span className="small muted">{tr({ ready: 'Connected', starting: 'Starting', failed: 'Failed', stopped: 'Stopped', idle: 'Waiting' }[server.state] ?? server.state)}</span></div><p className="xs muted">{server.transport}{tr(server.transport ? ' · ' : '')}{tr(server.tools.length)}{tr(" tools")}{tr(server.info?.name ? ` · ${server.info.name}${server.info.version ? ` ${server.info.version}` : ''}` : '')}</p>{tr(server.error ? <p className="small inline-error">{tr(server.error)}</p> : null)}<div className="mon-mcp-tools">{tr(server.tools.map(tool => <span key={tool.name} title={tr(tool.description)} className="ns-badge">{tool.name}</span>))}</div></div>))}
         </div> : null)}
       </div>
     </Dialog>

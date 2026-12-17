@@ -40,11 +40,15 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Model chip': {
         name: 'Indicador do modelo',
-        text: 'A última linha mostra o modelo carregado, sua quantização e o estado do motor. Clique para abrir Modelos, onde os modelos são baixados, carregados e descarregados.',
+        text: 'A última linha mostra o estado do motor: o ponto e a linha indicam se o modelo está pronto, carregando, ocupado ou não carregado, qual versão e placa de vídeo usa e qual chat trabalha em outra vista. O seletor na caixa de mensagem nomeia o modelo ativo; clique aqui para abrir Modelos. O botão de ejetar ao lado da linha, Descarregar modelo, libera o modelo carregado da memória.',
       },
       'Command palette': {
         name: 'Paleta de comandos',
         text: 'Ctrl+K (Cmd+K no Mac) abre um campo sobre seus chats, telas e ações. Comece uma linha com > para buscar apenas comandos, ou com @ para buscar arquivos no espaço de trabalho. Enter executa a linha destacada.',
+      },
+      History: {
+        name: 'Histórico',
+        text: 'Os avisos aparecem um de cada vez acima da conversa, sem nunca cobri-la nem ao campo de mensagem. Histórico lista os avisos que já saíram, para você lê-los de novo depois que desaparecem.',
       },
       'Focus mode': {
         name: 'Modo de foco',
@@ -78,7 +82,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       Mode: {
         name: 'Modo',
-        text: 'Criar executa as ferramentas de que o assistente precisa. Planejar pede primeiro um plano escrito, que você aprova antes de qualquer execução. Ignorar permissões executa ferramentas conectadas sem perguntar a cada passo — use quando confiar na tarefa e quiser que ela termine sem supervisão.',
+        text: 'Criar executa as ferramentas de que o assistente precisa. Planejar pede primeiro um plano escrito, que você aprova antes de qualquer execução. Missão dá acesso total sem perguntar, e a mensagem inicia um objetivo que continua trabalhando até ser concluído. Ignorar permissões executa ferramentas conectadas sem perguntar a cada passo — use quando confiar na tarefa e quiser que ela termine sem supervisão.',
       },
       Skills: {
         name: 'Habilidades',
@@ -90,11 +94,11 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Model picker': {
         name: 'Seletor de modelo',
-        text: 'Mostra quem vai responder: um modelo local (Local) ou um modelo de API. Ao abrir, lista os modelos que podem responder agora e um caminho para Modelos para os demais. Trocar no meio do chat muda quem responde à próxima mensagem; as respostas anteriores ficam como estavam.',
+        text: 'Mostra quem vai responder: um modelo local (Local) ou um modelo de API. É o lugar principal onde o modelo ativo é nomeado; o indicador da barra lateral guarda só o estado do motor e a versão. Ao abrir, lista os modelos que podem responder agora, um caminho para Modelos para os demais e, enquanto um modelo local estiver carregado, Descarregar modelo para liberar a memória sem apagar o arquivo. Trocar no meio do chat muda quem responde à próxima mensagem; as respostas anteriores ficam como estavam. Cada resposta do assistente mostra acima o modelo que a escreveu.',
       },
       'Model summary': {
         name: 'Resumo do modelo',
-        text: 'A caixa no topo de um chat vazio informa o modelo carregado, sua versão, seu estado, o motor que o serve, as placas de vídeo usadas e a janela de contexto. Sem nada carregado, ela oferece Escolha um modelo, que abre a página Modelos; o seletor de modelo na caixa de mensagem troca o modelo carregado.',
+        text: 'A caixa no topo de um chat vazio mostra o estado do motor, o motor que serve o modelo e sua janela de contexto; o seletor na caixa de mensagem é onde o modelo ativo é nomeado e trocado. Sem nada carregado, ela oferece Escolha um modelo, que abre a página Modelos.',
       },
       'Send and Stop': {
         name: 'Enviar e Parar',
@@ -172,7 +176,7 @@ export const GUIDE_PT: GuideTranslation = {
   },
   workbench: {
     title: 'Workbench',
-    intro: 'O painel à direita, aberto pela barra lateral ou pelo alternador do chat.',
+    intro: 'O painel à direita, com as ferramentas num trilho, aberto pela barra lateral ou pelo alternador do chat.',
     items: {
       Live: {
         name: 'Ao vivo',
@@ -212,9 +216,9 @@ export const GUIDE_PT: GuideTranslation = {
     title: 'Modelos',
     intro: 'O que pode responder, e como chega aqui.',
     items: {
-      'Installed list': {
-        name: 'Lista instalada',
-        text: 'Uma linha por arquivo de modelo neste computador, com a família, a quantização e o tamanho. A linha recomendada é a que melhor se ajusta à memória desta máquina e fica marcada; o motivo está escrito na linha.',
+      'Version table': {
+        name: 'Tabela de versões',
+        text: 'As versões da família de modelo escolhida ficam em uma única tabela com quatro colunas: Versão, Tamanho, Memória e Ajuste. Tamanho é o download; Memória é a RAM e a memória gráfica de que precisa; Ajuste diz Cabe ou pode rodar mais devagar, com quanto é lido do SSD. As versões recomendadas e baixadas vêm primeiro, Mais versões abre o resto e a linha selecionada fica marcada. Usar seu próprio GGUF… abaixo da tabela escolhe um arquivo local em vez disso.',
       },
       Load: {
         name: 'Carregar',
@@ -286,7 +290,7 @@ export const GUIDE_PT: GuideTranslation = {
     items: {
       'The list': {
         name: 'A lista',
-        text: 'Uma linha por habilidade com o nome, a descrição e o espaço de trabalho ao qual ela se limita. Uma habilidade que nunca rodou diz Não usada, o que é a forma mais rápida de notar uma cujos gatilhos são estreitos demais.',
+        text: 'Uma linha por habilidade com o nome, a descrição e o espaço de trabalho ao qual ela se limita, sob cabeçalhos de grupo: Recomendadas, Integradas, Adicionadas e O que o Nono lembra. Uma habilidade que nunca rodou diz Não usada, o que é a forma mais rápida de notar uma cujos gatilhos são estreitos demais.',
       },
       'Search skills': {
         name: 'Buscar habilidades',
@@ -350,7 +354,7 @@ export const GUIDE_PT: GuideTranslation = {
     items: {
       Now: {
         name: 'Agora',
-        text: 'A faixa superior diz o que o motor está fazendo agora: a fase, o modelo carregado e a placa em que roda, e os três números que mais se movem. A barra abaixo mostra quanto da resposta foi escrito. Quando nada roda, ela diz que espera uma solicitação.',
+        text: 'A faixa superior diz o que o motor está fazendo agora: a fase, o modelo carregado e a placa em que roda, e os três números que mais se movem. A barra abaixo mostra quanto da resposta foi escrito. Quando nada roda, ela diz que espera uma solicitação. Cada painel traz o nome escrito na vertical na margem esquerda.',
       },
       Speed: {
         name: 'Velocidade',
@@ -358,7 +362,11 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'System health': {
         name: 'Saúde do sistema',
-        text: 'Uso da placa de vídeo, memória, temperatura, energia, contexto e cache em um painel. Cada linha tem uma barra e uma marca para o limite da placa, para uma leitura perto do limite aparecer antes de virar problema. Um valor que a placa não informa mostra Indisponível, não zero. Detalhes abre os painéis de modelo, cache e MCP.',
+        text: 'Uso da placa de vídeo, memória, temperatura, energia, contexto e cache em um painel. Cada linha tem uma barra e uma marca para o limite da placa, para uma leitura perto do limite aparecer antes de virar problema. Um valor que a placa não informa mostra Indisponível, não zero. Detalhes abre os painéis de modelo, cache e MCP. Dois gráficos de linha sob as linhas guardam o último minuto de carga e temperatura da placa de vídeo.',
+      },
+      'Expert routing': {
+        name: 'Roteamento de especialistas',
+        text: 'Um diagrama de onde vieram os especialistas roteados das últimas solicitações: memória da placa gráfica, o enlace PCIe ou o processador e a memória do sistema. As três barras mostram a última solicitação e se movem enquanto o modelo lê ou escreve; as barras pequenas guardam uma coluna por solicitação concluída, a mais nova à direita. Os números vêm do motor quando ele informa onde cada consulta foi atendida.',
       },
       'Recent requests': {
         name: 'Solicitações recentes',
@@ -380,7 +388,7 @@ export const GUIDE_PT: GuideTranslation = {
   },
   settings: {
     title: 'Configurações',
-    intro: 'Cada painel e o que seus campos decidem. A caixa de diálogo sem busca abre em Configurações, na barra lateral.',
+    intro: 'Cada painel e o que seus campos decidem. Configurações abre como página completa na barra lateral, com um índice à esquerda.',
     items: {
       'Appearance: Reset': {
         name: 'Aparência: Redefinir',
@@ -441,12 +449,44 @@ export const GUIDE_PT: GuideTranslation = {
         text: 'Quanto a interface anima, e se as superfícies são sólidas ou deixam o fundo aparecer. Movimento reduzido também silencia as transições do compositor.',
       },
       'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono': {
-        name: 'Aparência → Leitura e foco: Leitura em foco, Mostrar Nono, Nono silencioso',
-        text: 'Leitura em foco é o que o modo de foco deixa na tela. Mostrar Nono oculta ou mostra o pequeno companheiro do assistente, e Nono silencioso impede que ele comente enquanto você trabalha.',
+        name: 'Aparência → Leitura e foco: Leitura em foco, Mostrar o Nono, Nono em repouso',
+        text: 'Leitura em foco é o que o modo de foco deixa na tela. Mostrar o Nono oculta ou mostra o pequeno companheiro do assistente. Nono em repouso o deixa parado: sem piscar, sem olhar em volta e sem respirar enquanto uma resposta chega. Não cala as dicas; use Silêncio por uma hora, Horário de silêncio ou Ocultar esta dica.',
       },
       'Appearance → Reading & focus: Nono settings': {
         name: 'Aparência → Leitura e foco: Configurações do Nono',
-        text: 'Abre uma caixa de diálogo com os interruptores Mostrar Nono e Nono silencioso, e todas as expressões que Nono pode fazer: ocioso, curioso, pensando, esperando, concluído, feliz, ops, e o halo quando tem algo a dizer.',
+        text: 'Abre uma caixa de diálogo que rola, com os controles do Nono, todas as expressões que ele pode fazer e todas as dicas que ele já mostrou. Os controles abaixo ficam dentro da caixa de diálogo.',
+      },
+      'Appearance → Reading & focus: Nono: Put Nono back': {
+        name: 'Aparência → Leitura e foco: Nono: Colocar o Nono de volta',
+        text: 'Devolve o Nono à borda da conversa depois que ele foi arrastado para outro lugar.',
+      },
+      'Appearance → Reading & focus: Nono: Silence for an hour': {
+        name: 'Aparência → Leitura e foco: Nono: Silêncio por uma hora',
+        text: 'Impede o Nono de dizer dicas e comentários por uma hora e mantém a cara visível. Enquanto está em silêncio, o botão diz Retomar o Nono e mostra a hora em que ele volta.',
+      },
+      'Appearance → Reading & focus: Nono: Quiet hours': {
+        name: 'Aparência → Leitura e foco: Nono: Horário de silêncio',
+        text: 'Impede o Nono de dizer dicas e comentários entre as horas De e Até e mantém a cara visível. Deixe ambas vazias para desligar.',
+      },
+      'Appearance → Reading & focus: Nono: Corner': {
+        name: 'Aparência → Leitura e foco: Nono: Canto',
+        text: 'Escolhe onde o Nono fica na conversa: Abaixo ou Acima.',
+      },
+      'Appearance → Reading & focus: Nono: Reset Nono': {
+        name: 'Aparência → Leitura e foco: Nono: Repor Nono',
+        text: 'Esquece as dicas que o Nono ocultou ou usou, o que ele já disse e onde fica, e devolve cada preferência ao valor inicial.',
+      },
+      'Appearance → Reading & focus: Nono: Every tip': {
+        name: 'Aparência → Leitura e foco: Nono: Todas as dicas',
+        text: 'Lista todas as dicas que o Nono pode mostrar, cada uma com seu interruptor Ocultar esta dica ou Mostrar esta dica. Uma dica oculta nunca mais é mostrada.',
+      },
+      'Appearance → Reading & focus: Nono: Expressions': {
+        name: 'Aparência → Leitura e foco: Nono: Expressões',
+        text: 'Todas as expressões que o Nono pode fazer: Ocioso, Curioso, Raciocinando, Aguardando, Concluído, Contente, Ops, Triste, Irritado e Tem algo a dizer para o halo e a lâmpada quando ele tem uma dica ou uma pergunta.',
+      },
+      'Appearance → Reading & focus: Nono: Moments': {
+        name: 'Aparência → Leitura e foco: Nono: Os gestos',
+        text: 'Os oito gestos que o Nono faz sozinho: Piscar, Sono, Olho, Ler, Escrevendo, Verificando, Busca e Auxiliar.',
       },
       'Models provider': {
         name: 'Provedor de modelos',
@@ -466,7 +506,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       Engine: {
         name: 'Mecanismo',
-        text: 'O motor instalado, seu backend e a verificação de atualização. Instalar para outra placa de vídeo, ou reinstalar depois de uma mudança de driver, acontece aqui.',
+        text: 'Os motores instalados, seus backends e a verificação de atualização do motor. Instalar para outra placa de vídeo, ou reinstalar depois de uma mudança de driver, acontece aqui.',
       },
       Server: {
         name: 'Servidor',
@@ -474,7 +514,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       About: {
         name: 'Sobre',
-        text: 'As versões do aplicativo, do host e do motor, a verificação de atualização, e as notas sobre o que fica neste computador. As notas de privacidade dizem em palavras simples o que sai da máquina: nada, a menos que você use um modelo de API ou um túnel.',
+        text: 'Mostra o logotipo da Nostroma, quem a criou e quando, a versão do aplicativo e a verificação de atualização do aplicativo. A privacidade fica separada e tem três blocos curtos: o que fica neste computador, o que só sai se você escolher um modelo de API ou um túnel, e o que os registros e as ferramentas guardam. Uma linha no bloco Privacidade informa que as atualizações do mecanismo ficam em Configurações > Mecanismo.',
       },
     },
   },

@@ -105,7 +105,7 @@ test('#4748 the shared copy shows its state on the control for about two seconds
   assert.match(btn, /role="status">\{copied \? tr\('Copied'\) : ''\}/, 'a screen reader hears Copied');
   assert.match(btn, /e\.stopPropagation\(\)/, 'the menu does not close before the person sees it');
   const css = src('styles/app.css');
-  assert.match(css, /\.st-msg__actions:has\(\[data-copied\]\)\s*\{\s*opacity:\s*1/, 'the hover-only action row stays while it says Copied');
+  assert.match(css, /\.ns-msg__actions:has\(\[data-copied\]\)\s*\{\s*opacity:\s*1/, 'the hover-only action row stays while it says Copied');
 });
 
 test('#4748 Copied is translated in every language', async () => {
@@ -249,9 +249,9 @@ test('#4798 the three new Serving sentences are translated', async () => {
 // ---------------------------------------------------------------------------------------------------------------------- #4722
 test('#4722 paragraphs, lists and quotes share one measure; tables and code blocks keep the full column', () => {
   const css = src('styles/app.css');
-  assert.match(css, /\.st-msg--assistant \.st-bubble :is\(p, ul, ol, blockquote\) \{\s*max-width: var\(--ns-measure\);\s*\}/);
-  assert.doesNotMatch(css, /\.st-bubble \.md-li/, 'no rule names the class that the renderer never emits');
-  assert.doesNotMatch(css, /\.st-bubble[^{]*(table|\.md-table|\.st-code)[^{]*\{[^}]*max-width: var\(--ns-measure\)/);
+  assert.match(css, /\.ns-msg--assistant \.ns-bubble :is\(p, ul, ol, blockquote\) \{\s*max-width: var\(--ns-measure\);\s*\}/);
+  assert.doesNotMatch(css, /\.ns-bubble \.md-li/, 'no rule names the class that the renderer never emits');
+  assert.doesNotMatch(css, /\.ns-bubble[^{]*(table|\.md-table|\.ns-code)[^{]*\{[^}]*max-width: var\(--ns-measure\)/);
   // The renderer really emits bare lists, which is what the rule now targets.
   const md = src('components/Markdown.tsx');
   assert.match(md, /ordered \? <ol key=\{key\}>\{tr\(items\)\}<\/ol> : <ul key=\{key\}>/);

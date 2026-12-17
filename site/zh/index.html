@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>Nostroma — 22 个本地模型包，在你自己的电脑上</title>
-  <meta name="description" content="在本地运行 Qwen3.8-Flash-Next 和 Qwen3.6-35B-A3B：22 个有文档的模型包、你已有的这些模型的 GGUF 文件，以及需要时使用的 API 模型。聊天、写代码、读图并使用工具。Windows 预发布 0.2.16。">
+  <meta name="description" content="在本地运行 Qwen3.8-Flash-Next 和 Qwen3.6-35B-A3B：22 个有文档的模型包、你已有的这些模型的 GGUF 文件，以及需要时使用的 API 模型。聊天、写代码、读图、运行任务并使用工具。Windows 预发布 0.2.16。">
   <meta property="og:title" content="Nostroma — 22 个本地包，在你拥有的机器上">
   <meta property="og:description" content="两个 Qwen 系列、22 个有文档的模型包，需要时使用 API 模型。没有账户，也没有本地推理的按 token 计费。">
   <meta property="og:type" content="website">
@@ -111,7 +111,7 @@
           </h1>
 
           <p class="hero-lead" data-reveal="">
-            Nostroma 在你拥有的硬件上运行 Qwen3.8-Flash-Next 和 Qwen3.6-35B-A3B。引擎可以同时使用显卡、系统内存和 SSD，所以大模型不需要把所有模型权重都放在 VRAM 中。聊天、写代码、读图并运行工具。需要更多能力时，连接 API 模型。
+            Nostroma 在你拥有的硬件上运行 Qwen3.8-Flash-Next 和 Qwen3.6-35B-A3B。引擎可以同时使用显卡、系统内存和 SSD，所以大模型不需要把所有模型权重都放在 VRAM 中。聊天、写代码、读图、运行任务并使用工具。需要更多能力时，连接 API 模型。
           </p>
 
           <div class="hero-actions" data-reveal="">
@@ -143,7 +143,7 @@
             <picture>
               <source type="image/avif" srcset="../assets/images/app-chat-600.avif 600w, ../assets/images/app-chat-750.avif 750w, ../assets/images/app-chat-1200.avif 1200w" sizes="(max-width: 760px) 90vw, 590px">
               <source type="image/webp" srcset="../assets/images/app-chat-600.webp 600w, ../assets/images/app-chat-750.webp 750w, ../assets/images/app-chat-1200.webp 1200w" sizes="(max-width: 760px) 90vw, 590px">
-              <img src="../assets/images/app-chat.png" width="1200" height="750" alt="边工作，边聊天" decoding="async">
+              <img src="../assets/images/app-chat.png" width="1200" height="750" alt="带有聊天、任务、工作区和 Workbench 的 Nostroma 应用" decoding="async" fetchpriority="high">
             </picture>
             <span class="screen-corner screen-corner--tl" aria-hidden="true"></span>
             <span class="screen-corner screen-corner--br" aria-hidden="true"></span>
@@ -488,22 +488,52 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         <div class="features-head" data-reveal="">
           <h2 id="features-title">不只是<br><span class="ink-mark">一个聊天框。</span></h2>
           <p class="lede">
-            应用把对话放在文件、工具和机器旁边。这些是已发布的 0.2.16 版本中的功能，并说明了重要限制。
+            应用把对话放在文件、工具和机器旁边。这些是当前 0.2.17 源码版本中的功能，并说明了重要限制。
           </p>
         </div>
 
         <div class="app-gallery" data-reveal="">
           <figure class="app-gallery__item">
-            <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-settings.webp">
+              <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
             <figcaption>按你的方式定制</figcaption>
           </figure>
           <figure class="app-gallery__item">
-            <img src="../assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-skills.webp">
+              <img src="../assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
             <figcaption>会触发的技能</figcaption>
           </figure>
           <figure class="app-gallery__item">
-            <img src="../assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-tools.webp">
+              <img src="../assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
             <figcaption>有约束的智能体</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-monitor.webp">
+              <img src="../assets/images/app-monitor.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
+            <figcaption>监控与专家路由</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-models.webp">
+              <img src="../assets/images/app-models.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
+            <figcaption>模型管理</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-guide.webp">
+              <img src="../assets/images/app-guide.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
+            <figcaption>应用指南</figcaption>
           </figure>
         </div>
 
@@ -523,7 +553,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">02</span>
             <h3>项目和任务</h3>
-            <p>工作区是一个文件夹。它的聊天、模型选择和文件都放在一起。任务是一条提示词、一个文件夹和一个时间表：一次、每小时、每天或在选定的日期。</p>
+            <p>任务和工作区位于侧边栏。工作区是一个文件夹：它的聊天、模型选择和文件都放在一起。任务是一条提示词、一个文件夹和一个时间表：一次、每小时、每天或在选定的日期。</p>
             <ul class="fact-list">
               <li>任务板和列表，立即运行</li>
               <li>将聊天分享为 Markdown</li>
@@ -533,7 +563,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">03</span>
             <h3>有约束的智能体</h3>
-            <p>Build 会运行需要的工具。Plan 先写计划并等待批准。绕过权限检查会在每一步都不询问就运行已连接的工具。在手动模式下，每个会修改内容的调用都要等待批准或拒绝。</p>
+            <p>Build 会运行需要的工具。Plan 先写计划并等待批准。Mission 设定目标并持续工作直到完成。绕过权限检查会在每一步都不询问就运行已连接的工具。在手动模式下，每个会修改内容的调用都要等待批准或拒绝。</p>
             <ul class="fact-list">
               <li>工具卡片显示运行了什么以及返回了什么</li>
               <li>本地程序和 HTTP 工具服务器</li>
@@ -575,7 +605,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">07</span>
             <h3>Workbench</h3>
-            <p>右侧停靠栏包含实时预览、项目文件夹中的终端、窗口内浏览器和文件树。徽章会统计页面错误数量，所以即使不盯着，也能发现预览出错。</p>
+            <p>右侧停靠栏包含实时预览、项目文件夹中的终端、窗口内浏览器和文件树。固定条会列出页面错误，所以即使不盯着，也能发现预览出错。</p>
             <ul class="fact-list">
               <li>预览会跟随正在编辑的文件</li>
               <li>从 GitHub 添加文件夹或项目</li>
@@ -586,22 +616,24 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">08</span>
             <h3>查看开销</h3>
-            <p>监控显示生成和输入速度、VRAM、温度、功耗、上下文、缓存和最近的请求。设置电价后，它还会显示应用启动以来显卡产生的费用。</p>
+            <p>监控显示生成和输入速度、VRAM、温度、功耗、上下文、缓存和最近的请求。专家路由显示最近请求来自哪里：显存、PCIe 或 CPU 和内存。设置电价后，它还会显示应用启动以来显卡产生的费用。</p>
             <ul class="fact-list">
               <li>关键指标：CPU、GPU 和 RAM</li>
               <li>常规审计：只读健康检查</li>
               <li>上下文大小、GPU 层数和已保存的引擎设置</li>
+              <li>专家路由：显存、PCIe 和 CPU 占比</li>
             </ul>
           </article>
 
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">09</span>
             <h3>按你的方式定制</h3>
-            <p>七种主题（包括 E-ink 和 Norton Commander）、独立的阅读和界面字号、专注模式、字体和壁纸、完成提示音，以及可更改的键盘快捷键。</p>
+            <p>七种主题（包括 E-ink 和 Norton Commander）、独立的阅读和界面字号、专注模式、字体和壁纸、完成提示音，以及可更改的键盘快捷键。Nono 有独立的安静、角落、表情和时刻设置。</p>
             <ul class="fact-list">
               <li>专注模式会隐藏边框</li>
               <li>最小化到托盘</li>
-              <li>小助手 Nono 可以隐藏或静音</li>
+              <li>Nono 设置：安静、角落、表情和时刻</li>
+              <li>九种语言的应用指南</li>
             </ul>
           </article>
 
@@ -619,11 +651,12 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">11</span>
             <h3>模型管理</h3>
-            <p>“模型”页面会标出最适合这台机器的包，下载支持暂停和继续，完成时检查每个文件，并可加载或卸载而不删除任何内容。本地和 API 模型出现在同一个选择器中。</p>
+            <p>“模型”页面会标出最适合这台机器的包，下载支持暂停和继续，完成时检查每个文件，并可加载或卸载而不删除任何内容。可从输入框选择器或侧边栏模型标签卸载模型。本地和 API 模型出现在同一个选择器中。</p>
             <ul class="fact-list">
               <li>每个已安装模型一行，显示大小</li>
               <li>过大的模型会显示出来，而不是被隐藏；警告会说明代价</li>
               <li>模型文件夹可以移到另一个驱动器</li>
+              <li>从输入框或侧边栏标签卸载模型</li>
             </ul>
           </article>
 
@@ -639,7 +672,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </article>
         </div>
 
-        <p class="features-next" data-reveal=""><strong>在 0.2.17 源码中：</strong> GitHub 问题和拉取请求、从聊天中学到的技能、社区技能、还原点，以及可加锁的用户档案。0.2.17 尚未发布。</p>
+        <p class="features-next" data-reveal=""><strong>0.2.17 源码中还有：</strong> GitHub 问题和拉取请求、从聊天中学到的技能、社区技能、还原点，以及可加锁的用户档案。0.2.17 尚未发布。</p>
 
         <p class="features-note" data-reveal="">
           本地推理不代表所有功能都在离线运行。下载、更新、API 模型、隧道和网络工具是分开的。

@@ -35,11 +35,15 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Model chip': {
         name: "Pastille du modèle",
-        text: "La dernière ligne indique le modèle chargé, sa quantification et l’état du moteur. Cliquez dessus pour ouvrir Modèles, où les modèles sont téléchargés, chargés et déchargés.",
+        text: "La dernière ligne indique l’état du moteur : le point et la ligne disent si le modèle est prêt, en chargement, occupé ou non chargé, quelle version et quelle carte graphique il utilise et quelle conversation travaille ailleurs. Le sélecteur dans la zone de message nomme le modèle actif ; cliquez ici pour ouvrir Modèles. Le bouton d’éjection à côté de la ligne, Décharger le modèle, libère le modèle chargé de la mémoire.",
       },
       'Command palette': {
         name: "Palette de commandes",
         text: "Ctrl+K (Cmd+K sur Mac) ouvre un champ au-dessus de vos conversations, écrans et actions. Commencez une ligne par > pour ne chercher que des commandes, ou par @ pour chercher des fichiers dans l’espace de travail. Entrée exécute la ligne sélectionnée.",
+      },
+      History: {
+        name: "Historique",
+        text: "Les avis apparaissent un par un au-dessus de la conversation, sans jamais la masquer ni masquer la zone de message. Historique liste les avis déjà disparus pour que vous puissiez les relire.",
       },
       'Focus mode': {
         name: "Mode concentration",
@@ -73,7 +77,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Mode': {
         name: "Mode",
-        text: "Construction exécute les outils dont l’assistant a besoin. Plan demande d’abord un plan écrit, que vous approuvez avant toute exécution. Ignorer les autorisations exécute les outils connectés sans demander à chaque étape — utilisez-le quand vous faites confiance à la tâche et voulez qu’elle se termine sans surveillance.",
+        text: "Construction exécute les outils dont l’assistant a besoin. Plan demande d’abord un plan écrit, que vous approuvez avant toute exécution. Mission donne un accès complet sans demander, et le message lance un objectif qui continue jusqu’à ce qu’il soit atteint. Ignorer les autorisations exécute les outils connectés sans demander à chaque étape — utilisez-le quand vous faites confiance à la tâche et voulez qu’elle se termine sans surveillance.",
       },
       'Skills': {
         name: "Compétences",
@@ -85,11 +89,11 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Model picker': {
         name: "Sélecteur de modèle",
-        text: "Indique ce qui va répondre : un modèle local (Local) ou un modèle API. L’ouvrir liste les modèles disponibles maintenant et un accès à Modèles pour les autres. Changer en cours de conversation modifie qui répond au message suivant ; les réponses précédentes restent telles quelles.",
+        text: "Indique ce qui va répondre : un modèle local (Local) ou un modèle API. C’est l’endroit principal où le modèle actif est nommé ; la pastille de la barre latérale ne garde que l’état du moteur et la version. L’ouvrir liste les modèles disponibles maintenant, un accès à Modèles pour les autres et, tant qu’un modèle local est chargé, Décharger le modèle pour libérer sa mémoire sans supprimer le fichier. Changer en cours de conversation modifie qui répond au message suivant ; les réponses précédentes restent telles quelles. Chaque réponse de l’assistant affiche au-dessus le modèle qui l’a écrite.",
       },
       'Model summary': {
         name: "Résumé du modèle",
-        text: "L’encadré en haut d’une conversation vide indique le modèle chargé, sa version, son état, le moteur qui le sert, les cartes graphiques utilisées et sa fenêtre de contexte. Quand rien n’est chargé, il propose Choisir un modèle, qui ouvre la page Modèles ; le sélecteur de modèle dans la zone de message change le modèle chargé.",
+        text: "L’encadré en haut d’une conversation vide montre l’état du moteur, le moteur qui sert le modèle et sa fenêtre de contexte ; le sélecteur dans la zone de message est l’endroit où le modèle actif est nommé et changé. Quand rien n’est chargé, il propose Choisir un modèle, qui ouvre la page Modèles.",
       },
       'Send and Stop': {
         name: "Envoyer et Arrêter",
@@ -167,7 +171,7 @@ export const GUIDE_FR: GuideTranslation = {
   },
   workbench: {
     title: "Workbench",
-    intro: "Le panneau de droite, ouvert depuis la barre latérale ou le bouton de la conversation.",
+    intro: "Le panneau de droite, avec ses outils sur un rail, ouvert depuis la barre latérale ou le bouton de la conversation.",
     items: {
       'Live': {
         name: "En direct",
@@ -207,9 +211,9 @@ export const GUIDE_FR: GuideTranslation = {
     title: "Modèles",
     intro: "Ce qui peut répondre, et comment il arrive ici.",
     items: {
-      'Installed list': {
-        name: "Liste installée",
-        text: "Une ligne par fichier de modèle sur cet ordinateur, avec sa famille, sa quantification et sa taille. La ligne recommandée est celle qui convient le mieux à la mémoire de cette machine et elle est signalée ; la raison est écrite sur la ligne.",
+      'Version table': {
+        name: "Tableau des versions",
+        text: "Les versions de la famille de modèle choisie sont dans un seul tableau à quatre colonnes : Version, Taille, Mémoire et Adéquation. La Taille est le téléchargement ; la Mémoire est la RAM et la mémoire graphique nécessaires ; l’Adéquation dit Tient ou peut être plus lent, avec la part lue depuis le SSD. Les versions recommandées et téléchargées viennent en premier, Plus de versions ouvre le reste et la ligne sélectionnée est marquée. Utiliser votre propre GGUF… sous le tableau choisit plutôt un fichier local.",
       },
       'Load': {
         name: "Charger",
@@ -281,7 +285,7 @@ export const GUIDE_FR: GuideTranslation = {
     items: {
       'The list': {
         name: "La liste",
-        text: "Une ligne par compétence avec son nom, sa description et l’espace de travail auquel elle est limitée. Une compétence qui n’a jamais tourné indique Inutilisée, le moyen le plus rapide de repérer celles dont les déclencheurs sont trop étroits.",
+        text: "Une ligne par compétence avec son nom, sa description et l’espace de travail auquel elle est limitée, sous des titres de groupe : Recommandées, Intégrées, Ajoutées et Ce que Nono retient. Une compétence qui n’a jamais tourné indique Inutilisée, le moyen le plus rapide de repérer celles dont les déclencheurs sont trop étroits.",
       },
       'Search skills': {
         name: "Rechercher des compétences",
@@ -345,7 +349,7 @@ export const GUIDE_FR: GuideTranslation = {
     items: {
       'Now': {
         name: "Maintenant",
-        text: "La bande du haut indique ce que fait le moteur en ce moment : sa phase, le modèle chargé et la carte sur laquelle il tourne, et les trois chiffres qui bougent le plus vite. La barre en dessous montre la part de la réponse déjà écrite. Quand rien ne tourne, elle indique qu’il attend une requête.",
+        text: "La bande du haut indique ce que fait le moteur en ce moment : sa phase, le modèle chargé et la carte sur laquelle il tourne, et les trois chiffres qui bougent le plus vite. La barre en dessous montre la part de la réponse déjà écrite. Quand rien ne tourne, elle indique qu’il attend une requête. Chaque panneau a son nom écrit à la verticale dans la marge de gauche.",
       },
       'Speed': {
         name: "Vitesse",
@@ -353,7 +357,11 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'System health': {
         name: "Santé du système",
-        text: "Utilisation de la carte graphique, mémoire, température, puissance, contexte et cache dans un seul panneau. Chaque ligne a une barre et un repère pour la limite de la carte, pour qu’une mesure proche de la limite se voie avant de devenir un problème. Une valeur que la carte ne peut pas fournir affiche Indisponible, pas zéro. Détails ouvre les panneaux du modèle, du cache et MCP.",
+        text: "Utilisation de la carte graphique, mémoire, température, puissance, contexte et cache dans un seul panneau. Chaque ligne a une barre et un repère pour la limite de la carte, pour qu’une mesure proche de la limite se voie avant de devenir un problème. Une valeur que la carte ne peut pas fournir affiche Indisponible, pas zéro. Détails ouvre les panneaux du modèle, du cache et MCP. Deux graphiques en ligne sous les lignes gardent la dernière minute de charge et de température de la carte graphique.",
+      },
+      'Expert routing': {
+        name: 'Routage des experts',
+        text: 'Un schéma de l’origine des experts routés des dernières requêtes : mémoire graphique, liaison PCIe ou processeur et mémoire système. Les trois barres montrent la dernière requête et bougent pendant que le modèle lit ou écrit ; les petites barres gardent une colonne par requête terminée, la plus récente à droite. Les chiffres viennent du moteur lorsqu’il indique d’où chaque recherche a été servie.',
       },
       'Recent requests': {
         name: "Requêtes récentes",
@@ -375,7 +383,7 @@ export const GUIDE_FR: GuideTranslation = {
   },
   settings: {
     title: "Paramètres",
-    intro: "Chaque panneau et ce que ses champs décident. La boîte de dialogue sans recherche s’ouvre depuis Paramètres dans la barre latérale.",
+    intro: "Chaque panneau et ce que ses champs décident. Paramètres s’ouvre en pleine page depuis la barre latérale, avec un index à gauche.",
     items: {
       'Appearance: Reset': {
         name: 'Apparence : Réinitialiser',
@@ -437,11 +445,43 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono': {
         name: "Apparence → Lecture et concentration : Lecture ciblée, Afficher Nono, Nono au repos",
-        text: "La lecture ciblée est ce que le mode concentration laisse à l’écran. Afficher Nono masque ou montre le petit compagnon de l’assistant, et Nono au repos l’empêche de commenter pendant que vous travaillez.",
+        text: "La lecture ciblée est ce que le mode concentration laisse à l’écran. Afficher Nono masque ou montre le petit compagnon de l’assistant. Nono au repos le tient immobile : sans clignements, sans regards autour et sans respiration pendant qu’une réponse arrive. Il ne fait pas taire les conseils ; utilisez Silence pendant une heure, Heures calmes ou Masquer ce conseil.",
       },
       'Appearance → Reading & focus: Nono settings': {
         name: "Apparence → Lecture et concentration : Réglages de Nono",
-        text: "Ouvre une boîte de dialogue avec les interrupteurs Afficher Nono et Nono au repos, et toutes les expressions que Nono peut faire : repos, curieux, réflexion, attente, terminé, heureux, oups, et le halo quand il a quelque chose à dire.",
+        text: "Ouvre une boîte de dialogue défilante avec les contrôles de Nono, toutes les expressions qu’il peut faire et tous les conseils qu’il a montrés. Les contrôles ci-dessous sont dans la boîte de dialogue.",
+      },
+      'Appearance → Reading & focus: Nono: Put Nono back': {
+        name: "Apparence → Lecture et concentration : Nono : Remettre Nono en place",
+        text: "Remet Nono au bord de la conversation après qu’il a été déplacé ailleurs.",
+      },
+      'Appearance → Reading & focus: Nono: Silence for an hour': {
+        name: "Apparence → Lecture et concentration : Nono : Silence pendant une heure",
+        text: "Empêche Nono de dire des conseils et des commentaires pendant une heure et garde son visage visible. Pendant le silence, le bouton affiche Réactiver Nono et l’heure de son retour.",
+      },
+      'Appearance → Reading & focus: Nono: Quiet hours': {
+        name: "Apparence → Lecture et concentration : Nono : Heures calmes",
+        text: "Empêche Nono de dire des conseils et des commentaires entre les heures De et À et garde son visage visible. Laissez les deux vides pour le désactiver.",
+      },
+      'Appearance → Reading & focus: Nono: Corner': {
+        name: "Apparence → Lecture et concentration : Nono : Coin",
+        text: "Choisit où Nono se place dans la conversation : Bas ou Haut.",
+      },
+      'Appearance → Reading & focus: Nono: Reset Nono': {
+        name: "Apparence → Lecture et concentration : Nono : Réinitialiser Nono",
+        text: "Oublie les conseils que Nono a masqués ou utilisés, ce qu’il a déjà dit et où il se place, et remet chaque préférence à son état initial.",
+      },
+      'Appearance → Reading & focus: Nono: Every tip': {
+        name: "Apparence → Lecture et concentration : Nono : Tous les conseils",
+        text: "Liste tous les conseils que Nono peut montrer, chacun avec son interrupteur Masquer ce conseil ou Afficher ce conseil. Un conseil masqué n’est plus jamais montré.",
+      },
+      'Appearance → Reading & focus: Nono: Expressions': {
+        name: "Apparence → Lecture et concentration : Nono : Expressions",
+        text: "Toutes les expressions que Nono peut faire : Inactif, Curieux, Réflexion, En attente, Terminé, Joyeux, Oups, Triste, Agacé et A quelque chose à dire pour le halo et l’ampoule quand il a un conseil ou une question.",
+      },
+      'Appearance → Reading & focus: Nono: Moments': {
+        name: "Apparence → Lecture et concentration : Nono : Les instants",
+        text: "Les huit instants que Nono fait tout seul : Clignement, Sommeil, Clin d’œil, Lecture, Écriture, Vérification, Recherche et Auxiliaire.",
       },
       'Models provider': {
         name: "Fournisseur de modèles",
@@ -461,7 +501,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Engine': {
         name: "Moteur",
-        text: "Le moteur installé, son backend et la vérification des mises à jour. Installer pour une autre carte graphique, ou réinstaller après un changement de pilote, se fait ici.",
+        text: "Les moteurs installés, leurs backends et la vérification des mises à jour du moteur. Installer pour une autre carte graphique, ou réinstaller après un changement de pilote, se fait ici.",
       },
       'Server': {
         name: "Serveur",
@@ -469,7 +509,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'About': {
         name: "À propos",
-        text: "Les versions de l’application, de l’hôte et du moteur, la vérification des mises à jour et les notes sur ce qui reste sur cet ordinateur. Les notes de confidentialité disent simplement ce qui quitte la machine : rien, sauf si vous utilisez un modèle API ou un tunnel.",
+        text: "Affiche le logo Nostroma, qui l’a créée et quand, la version de l’application et la vérification des mises à jour de l’application. La confidentialité est présentée à part avec trois blocs courts : ce qui reste sur cet ordinateur, ce qui n’en sort que si vous choisissez un modèle API ou un tunnel, et ce que gardent les journaux et les outils. Une ligne dans le bloc Confidentialité indique que les mises à jour du moteur se font dans Paramètres > Moteur.",
       },
     },
   },

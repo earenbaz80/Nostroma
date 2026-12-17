@@ -9,7 +9,7 @@
  * filled button, text on a translucent tint, muted copy on a quiet panel.
  *
  * Translucent backgrounds are composited over their ancestors before the ratio
- * is computed, and every interactive state is measured separately — the kit's
+ * is computed, and every interactive state is measured separately — the layer's
  * primary button passes at rest and fails on hover, which a single measurement
  * would have missed.
  *
@@ -55,6 +55,86 @@ const LOADING_NATIVE = {
  *  fails and says why. */
 const REQUIRED = new Set(['accent pill', 'monitor state', 'monitor loading state', 'monitor reading state', 'monitor queued state', 'monitor error state']);
 
+/** Rows measured on the states stage, in the plain themes only (the skins have
+ *  their own shell probes). The stage mounts the app's own classes so the
+ *  colours come from the cascade: quiet copy on paper, disabled labels, amber
+ *  on paper, failures, and text on the always-dark code surfaces. */
+const STATE_LABELS = [
+  'muted text on page', 'muted text on card', 'muted text on surface 2',
+  'placeholder on input', 'placeholder in terminal',
+  'amber text on page', 'amber text on card', 'amber fill on page', 'amber fill on card',
+  'disabled primary button', 'disabled secondary button', 'disabled danger button',
+  'disabled ghost button', 'disabled workbench link', 'disabled workbench icon', 'disabled workbench send',
+  'disabled tab arrow', 'disabled composer chip', 'disabled task step',
+  'disabled select option', 'disabled menu item',
+  'error notice heading', 'error notice body', 'field error', 'inline error',
+  'workbench error', 'error pill', 'error toast title', 'error toast body',
+  'terminal welcome', 'terminal dim', 'terminal command', 'terminal meta',
+  'terminal error', 'terminal path',
+  'console bar', 'console label', 'console warning', 'console error', 'console run',
+  'code block header', 'code block text',
+];
+
+const STATE_HTML = `
+  <p id="contrast-muted-page" class="small muted">Muted text on the page</p>
+  <div class="ns-card" style="padding:12px;margin:8px 0"><p id="contrast-muted-card" class="small muted" style="margin:0">Muted text on a card</p></div>
+  <div style="background:var(--ns-surface-2);padding:12px;margin:8px 0"><p id="contrast-muted-surface2" class="small muted" style="margin:0">Muted text on surface 2</p></div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0">
+    <input id="contrast-placeholder-input" class="ns-input" placeholder="Search settings">
+    <div class="terminal__form" style="margin:0;flex:1;min-width:220px"><span class="terminal__prompt-mark" aria-hidden="true">❯</span><input id="contrast-placeholder-terminal" class="terminal__input" placeholder="Type a command and press Enter."></div>
+  </div>
+  <div class="ns-card" style="padding:12px;margin:8px 0">
+    <a id="contrast-amber-text-card" href="#">Accent link on paper</a>
+    <span id="contrast-amber-fill-card" style="display:block;width:44px;height:10px;background:var(--ns-accent);margin-top:8px"></span>
+  </div>
+  <a id="contrast-amber-text-page" href="#" style="display:inline-block;margin:8px 0">Accent link on paper</a>
+  <span id="contrast-amber-fill-page" style="display:block;width:44px;height:10px;background:var(--ns-accent);margin:8px 0"></span>
+  <div class="ns-card" style="display:flex;flex-wrap:wrap;gap:8px;padding:12px;margin:8px 0">
+    <button id="contrast-disabled-primary" class="ns-btn ns-btn--primary" disabled>Save changes</button>
+    <button id="contrast-disabled-secondary" class="ns-btn ns-btn--secondary" disabled>Cancel</button>
+    <button id="contrast-disabled-danger" class="ns-btn ns-btn--danger" disabled>Remove task</button>
+    <button id="contrast-disabled-ghost" class="ns-btn ns-btn--ghost" disabled>Details</button>
+    <div style="display:inline-flex;align-items:center;padding:3px;background:var(--ns-surface-2)"><button id="contrast-disabled-workbench" class="workbench__link" disabled>Open in browser</button></div>
+    <div style="display:inline-flex;align-items:center;padding:3px;background:var(--ns-surface)"><button id="contrast-disabled-workbench-icon" class="workbench__icon" disabled aria-label="Back">‹</button></div>
+    <div style="display:inline-flex;align-items:center;padding:3px;background:var(--ns-surface)"><button id="contrast-disabled-workbench-send" class="workbench__send" disabled aria-label="Go">›</button></div>
+    <div style="display:inline-flex;align-items:center;padding:3px;background:var(--ns-surface)"><button id="contrast-disabled-tab-arrow" class="chat-tabs__step" disabled aria-label="Scroll tabs left"><svg class="ns-icon" width="13" height="13" aria-hidden="true"></svg></button></div>
+    <div class="composer" style="display:inline-block"><div class="ns-composer__bar" style="padding:4px"><button id="contrast-disabled-composer-chip" class="composer-choice" disabled>Default</button></div></div>
+    <div class="ns-tabs task-editor-steps" role="tablist" aria-label="Task setup steps"><button class="ns-tab" type="button" role="tab" aria-selected="true">Instructions</button><button id="contrast-disabled-task-step" class="ns-tab" type="button" role="tab" aria-selected="false" disabled>Schedule</button></div>
+    <div style="display:inline-block;padding:4px;background:var(--ns-surface)"><div id="contrast-disabled-select" class="select__opt" aria-disabled="true">Disabled option</div></div>
+    <div style="display:inline-block;padding:4px;background:var(--ns-surface)"><button id="contrast-disabled-menu" class="menu__item" disabled>Show in folder</button></div>
+  </div>
+  <div class="ns-card" style="padding:12px;margin:8px 0">
+    <div id="contrast-error-notice" class="error-notice" role="alert">
+      <svg class="ns-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor"/></svg>
+      <div><strong id="contrast-error-heading">Couldn’t save this change.</strong><p id="contrast-error-body">Check the folder and try again.</p><details class="error-detail"><summary class="small">Details</summary><pre class="small muted">Error: permission denied</pre></details><button class="ns-btn ns-btn--secondary ns-btn--sm" type="button">Try again</button></div>
+    </div>
+    <p id="contrast-field-error" class="field-problem">Enter a number between 1 and 100.</p>
+    <p id="contrast-inline-error" class="small inline-error">Couldn’t load tasks.</p>
+    <div id="contrast-workbench-error" class="workbench__error">The command failed.</div>
+    <span id="contrast-error-pill" class="ns-pill ns-pill--danger">Error</span>
+    <span id="contrast-error-toast" class="ns-toast ns-toast--error"><svg class="ns-icon" width="18" height="18" aria-hidden="true"></svg><div><div id="contrast-error-toast-title" class="ns-toast__title">Couldn’t send</div><div id="contrast-error-toast-body">Check the model.</div></div></span>
+  </div>
+  <div id="contrast-terminal" class="terminal__output" style="padding:12px;min-height:0;margin:8px 0">
+    <span class="terminal__welcome">Type a command and press Enter.<span class="terminal__dim">The terminal runs on this computer.</span></span>
+    <span class="terminal__line terminal__line--command"><span class="terminal__prompt-mark">❯</span> echo hello</span>
+    <span class="terminal__line terminal__line--meta">Running…</span>
+    <span class="terminal__line terminal__line--error">Command failed</span>
+    <button class="terminal__path" type="button">notes.md</button>
+  </div>
+  <div id="contrast-console" class="sandbox__console" style="height:auto;min-height:150px;margin:8px 0">
+    <div class="sandbox__console-bar">Console <span class="sandbox__console-count">2</span> <button class="workbench__link" type="button">Clear</button></div>
+    <div class="sandbox__console-lines">
+      <div class="sandbox__console-line"><b>Log</b><span>Hello</span></div>
+      <div class="sandbox__console-line" data-level="warn"><b>Warn</b><span>Careful</span></div>
+      <div class="sandbox__console-line" data-level="error"><b>Error</b><span>Boom</span></div>
+      <div class="sandbox__console-run">Run <span class="sandbox__console-run-page">page</span> <span class="sandbox__console-run-at">now</span></div>
+    </div>
+  </div>
+  <div id="contrast-code" class="ns-code" style="margin:8px 0">
+    <div class="ns-code__head"><span>bash</span></div>
+    <pre>echo hello</pre>
+  </div>`;
+
 const executablePath = requireChromium();
 
 if (!executablePath) {
@@ -81,36 +161,89 @@ const PROBE = (only) => {
     for (let i = stack.length - 2; i >= 0; i -= 1) acc = over(stack[i], acc);
     return acc;
   };
+  /* Group opacity fades the whole element, label and fill together. Composite
+     both over what sits behind the faded group so a re-added `opacity: .5` on
+     a disabled button cannot pass on its raw token colours. */
+  const opacityOf = (el) => {
+    let opacity = 1;
+    let top = null;
+    let n = el;
+    while (n && n.nodeType === 1) {
+      const o = parseFloat(getComputedStyle(n).opacity);
+      if (Number.isFinite(o) && o < 1) { opacity *= o; top = n; }
+      n = n.parentElement;
+    }
+    return { opacity, top };
+  };
+  const paint = (el, color) => {
+    const inside = bgOf(el);
+    const { opacity, top } = opacityOf(el);
+    const outer = top && top.parentElement ? bgOf(top.parentElement) : inside;
+    const text = color.a < 1 ? over(color, inside) : color;
+    if (opacity >= 1) return { fg: text, bg: inside };
+    return {
+      fg: over({ ...text, a: opacity }, outer),
+      bg: over({ ...inside, a: opacity }, outer),
+    };
+  };
   /* `info` measures a row without making it a door: it is printed with its
      ratio so a number exists, and a low one does not fail the run. */
-  const probe = (label, sel, size, info = false) => {
+  const probe = (label, sel, size, info = false, minNeed = null) => {
     const el = document.querySelector(sel);
     if (!el) return { label, missing: true };
     const px = size ?? parseFloat(getComputedStyle(el).fontSize);
-    const bg = bgOf(el);
-    const f0 = parse(getComputedStyle(el).color);
-    const fg = f0.a < 1 ? over(f0, bg) : f0;
+    const { fg, bg } = paint(el, parse(getComputedStyle(el).color));
     const r = ratio(fg, bg);
     const bold = Number(getComputedStyle(el).fontWeight) >= 700;
     const large = px >= 24 || (px >= 18.66 && bold);
-    const need = large ? 3 : 4.5;
+    const need = minNeed ?? (large ? 3 : 4.5);
     return { label, ratio: r, px: Math.round(px), need, pass: r >= need, info };
   };
+  const probeDisabled = (label, sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return { label, missing: true };
+    const result = probe(label, sel);
+    const cs = getComputedStyle(el);
+    const edge = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0 ? cs.outlineStyle : cs.borderTopStyle;
+    const dashed = edge === 'dashed' || edge === 'dotted';
+    return { ...result, extra: dashed ? 'dashed edge' : `NO dashed edge (${edge})`, pass: result.pass && dashed };
+  };
+  const probePlaceholder = (label, sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return { label, missing: true };
+    const ps = getComputedStyle(el, '::placeholder');
+    const px = parseFloat(getComputedStyle(el).fontSize) || 14;
+    const color = parse(ps.color);
+    const pop = parseFloat(ps.opacity);
+    const painted = paint(el, { ...color, a: color.a * (Number.isFinite(pop) ? pop : 1) });
+    const r = ratio(painted.fg, painted.bg);
+    return { label, ratio: r, px: Math.round(px), need: 4.5, pass: r >= 4.5, info: false };
+  };
+  const probeFill = (label, sel, minNeed = 3) => {
+    const el = document.querySelector(sel);
+    if (!el) return { label, missing: true };
+    const bg = bgOf(el.parentElement);
+    const raw = parse(getComputedStyle(el).backgroundColor);
+    const fill = raw.a < 1 ? over(raw, bg) : raw;
+    const r = ratio(fill, bg);
+    return { label, ratio: r, px: 0, need: minNeed, pass: r >= minNeed, info: false };
+  };
   return [
-    probe('primary button', '.st-btn--primary'),
-    probe('secondary button', '.st-btn--secondary'),
+    probe('primary button', '.ns-btn--primary'),
+    probe('secondary button', '.ns-btn--secondary'),
     probe('body copy', '.main__sub'),
-    probe('muted meta', '.st-msg__meta', 12),
+    /* The user message's meta is hidden until hover; the visible muted meta is the reply's. */
+    probe('muted meta', '.ns-msg--assistant .ns-msg__meta', 12),
     probe('sidebar nav', '.navitem__text'),
     probe('sidebar group label', '.navgroup__label', 11),
-    probe('user bubble', '.st-msg--user .st-bubble'),
-    probe('assistant bubble', '.st-msg--assistant .st-bubble'),
-    /* No 'generating badge' row: `.st-badge--generating` had one producer, the
-       kit's `Pill`, and nothing in the app rendered it — the row measured a
+    probe('user bubble', '.ns-msg--user .ns-bubble'),
+    probe('assistant bubble', '.ns-msg--assistant .ns-bubble'),
+    /* No 'generating badge' row: `.ns-badge--generating` had one producer, the
+       layer's `Pill`, and nothing in the app rendered it — the row measured a
        colour no screen showed. The status a person sees is Monitor's own state
        below (`.mon-live[data-phase]` and the phase `<strong>`, painted by
        monitor.css), which is not that class and not a pill. */
-    probe('accent pill', '.st-pill--accent', 13),
+    probe('accent pill', '.ns-pill--accent', 13),
     /* The status the screen shows at rest: Monitor draws `.mon-now__head` on
        `#/monitor`, in every theme, with a `.mon-live` dot carrying `data-phase`
        and the phase in `<strong>`. It is probed on the real screen so the row
@@ -132,12 +265,57 @@ const PROBE = (only) => {
        normal ink. It is measured on the real screen with the host's answer
        seeded, because no engine on a test machine ever reports this phase. */
     probe('monitor loading state', '.mon-now__head .mon-live[data-phase="loading"] + strong'),
-    probe('table header', '.st-table th', 11),
+    probe('table header', '.ns-table th', 11),
     probe('mono code', '.mono', 13),
     /* The file preview is the dock's Files pane: `.filepreview__body` belonged to
        the workspace detail panel, which no component renders any more, so this
        row was always null and the filter below dropped it in silence. */
     probe('file preview', '.files__text', 11),
+    /* State pairings: quiet copy, disabled labels, amber on paper, failures
+       and text on the always-dark code surfaces. The stage mounts the app's
+       own classes; a missing row is caught by the required check below. */
+    probe('muted text on page', '#contrast-muted-page'),
+    probe('muted text on card', '#contrast-muted-card'),
+    probe('muted text on surface 2', '#contrast-muted-surface2'),
+    probePlaceholder('placeholder on input', '#contrast-placeholder-input'),
+    probePlaceholder('placeholder in terminal', '#contrast-placeholder-terminal'),
+    probe('amber text on page', '#contrast-amber-text-page'),
+    probe('amber text on card', '#contrast-amber-text-card'),
+    probeFill('amber fill on page', '#contrast-amber-fill-page'),
+    probeFill('amber fill on card', '#contrast-amber-fill-card'),
+    probeDisabled('disabled primary button', '#contrast-disabled-primary'),
+    probeDisabled('disabled secondary button', '#contrast-disabled-secondary'),
+    probeDisabled('disabled danger button', '#contrast-disabled-danger'),
+    probeDisabled('disabled ghost button', '#contrast-disabled-ghost'),
+    probeDisabled('disabled workbench link', '#contrast-disabled-workbench'),
+    probeDisabled('disabled workbench icon', '#contrast-disabled-workbench-icon'),
+    probeDisabled('disabled workbench send', '#contrast-disabled-workbench-send'),
+    probeDisabled('disabled tab arrow', '#contrast-disabled-tab-arrow'),
+    probeDisabled('disabled composer chip', '#contrast-disabled-composer-chip'),
+    probeDisabled('disabled task step', '#contrast-disabled-task-step'),
+    probe('disabled select option', '#contrast-disabled-select'),
+    probe('disabled menu item', '#contrast-disabled-menu'),
+    probe('error notice heading', '#contrast-error-heading'),
+    probe('error notice body', '#contrast-error-body'),
+    probe('field error', '#contrast-field-error'),
+    probe('inline error', '#contrast-inline-error'),
+    probe('workbench error', '#contrast-workbench-error'),
+    probe('error pill', '#contrast-error-pill'),
+    probe('error toast title', '#contrast-error-toast-title'),
+    probe('error toast body', '#contrast-error-toast-body'),
+    probe('terminal welcome', '#contrast-terminal .terminal__welcome'),
+    probe('terminal dim', '#contrast-terminal .terminal__dim'),
+    probe('terminal command', '#contrast-terminal .terminal__line--command'),
+    probe('terminal meta', '#contrast-terminal .terminal__line--meta'),
+    probe('terminal error', '#contrast-terminal .terminal__line--error'),
+    probe('terminal path', '#contrast-terminal .terminal__path'),
+    probe('console bar', '#contrast-console .sandbox__console-bar'),
+    probe('console label', '#contrast-console .sandbox__console-line b'),
+    probe('console warning', '#contrast-console .sandbox__console-line[data-level="warn"] span'),
+    probe('console error', '#contrast-console .sandbox__console-line[data-level="error"] span'),
+    probe('console run', '#contrast-console .sandbox__console-run'),
+    probe('code block header', '#contrast-code .ns-code__head'),
+    probe('code block text', '#contrast-code pre'),
     /* The accent-filled surfaces in dark mode are the same two elements as
        `primary button` and `user bubble` above: probing them again under another
        label printed the same number twice. */
@@ -204,10 +382,10 @@ async function nonText(theme) {
   const boundaries = [];
   for (const route of ['chat', 'models', 'tuning', 'settings', 'serving', 'skills']) {
     await page.goto(`${BASE}/#/${route}`, { waitUntil: 'domcontentloaded' });
-    /* #/settings, #/serving and #/skills open the Settings dialog over Chat
-       (router.ts's RETIRED); the other three are the screen itself. */
-    const dialog = route === 'settings' || route === 'serving' || route === 'skills';
-    await waitForScreen(page, dialog ? '.settings-dialog' : '.main__body');
+    /* #/settings, #/serving and #/skills open Settings (router.ts's RETIRED);
+       the other three are their own screen. */
+    const settings = route === 'settings' || route === 'serving' || route === 'skills';
+    await waitForScreen(page, settings ? '.settings-page' : '.main__body');
     // Drive the keyboard so a real focus ring renders rather than a simulated one.
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
@@ -237,7 +415,7 @@ async function nonText(theme) {
         }
       }
       const info = [];
-      for (const [label, sel] of [['input boundary', '.st-input'], ['card boundary', '.st-card']]) {
+      for (const [label, sel] of [['input boundary', '.ns-input'], ['card boundary', '.ns-card']]) {
         const el = document.querySelector(sel);
         if (!el) continue;
         const cs = getComputedStyle(el);
@@ -246,7 +424,7 @@ async function nonText(theme) {
         if (border && bw > 0) info.push({ label, ratio: ratio(border, under(el)) });
       }
       // A switch's state is carried by knob position; the track reinforces it.
-      const sw = document.querySelector('.st-toggle');
+      const sw = document.querySelector('.ns-toggle');
       if (sw) {
         const track = parse(getComputedStyle(sw).backgroundColor);
         if (track && track.a > 0.15) {
@@ -271,12 +449,13 @@ watchProgress(45);
 const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
 let failures = 0;
 /**
- * The judged pairs a real run measures on a fresh host with no model (167 on
- * this build), so a run that prints only the rows it happened to find cannot
- * pass: a route that stopped rendering, or a loop that never ran, leaves
- * fewer rows and no failure.
+ * The judged pairs a real run measures on a fresh host with no model (245 on
+ * this build, including the 42 state pairings in each of light and dark), so a
+ * run that prints only the rows it happened to find cannot pass: a route that
+ * stopped rendering, or a loop that never ran, leaves fewer rows and no
+ * failure.
  */
-const FLOOR = 167;
+const FLOOR = 245;
 let judged = 0;
 
 /* The folder the file preview opens. The app's own can be empty - a fresh
@@ -309,6 +488,19 @@ async function measure(theme, hoverSelector, view, only = null) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await applyTheme(page, theme);
+  if (view === 'states') {
+    /* The state stage sits over the app so the classes inherit the app's own
+       cascade, including the theme and skin tokens. */
+    await page.evaluate((html) => {
+      document.getElementById('contrast-state')?.remove();
+      const root = document.createElement('div');
+      root.id = 'contrast-state';
+      root.style.cssText = 'position:fixed;inset:0;z-index:2147483647;overflow:auto;padding:24px;background:var(--ns-bg);color:var(--ns-ink);';
+      root.innerHTML = html;
+      document.body.appendChild(root);
+    }, STATE_HTML);
+    await waitForScreen(page, '#contrast-state');
+  }
   if (view === 'models') {
     await page.goto(`${BASE}/#/models`, { waitUntil: 'domcontentloaded' });
     await waitForScreen(page, '.main__body');
@@ -323,7 +515,7 @@ async function measure(theme, hoverSelector, view, only = null) {
        row. Monitor's own live state does not need a stage: the screen draws it
        on `#/monitor`, so `view === 'monitor'` measures it where it lives. */
     await page.goto(`${BASE}/status-pills.html?theme=${encodeURIComponent(theme)}`, { waitUntil: 'domcontentloaded' });
-    await waitForScreen(page, '.st-pill--accent');
+    await waitForScreen(page, '.ns-pill--accent');
   }
   if (view === 'monitor') {
     await page.goto(`${BASE}/#/monitor`, { waitUntil: 'domcontentloaded' });
@@ -350,7 +542,7 @@ async function measure(theme, hoverSelector, view, only = null) {
     /* The send answers on screen: a bubble when a model replies, and the toast
        that says there is no model when there is none. The old 6.2 s waited for
        a bubble this machine never draws, so the row measured nothing. */
-    await waitForAny(page, ['.st-msg--user .st-bubble', '.st-toast']);
+    await waitForAny(page, ['.ns-msg--user .ns-bubble', '.ns-toast']);
   }
   if (view === 'files') {
     /* The dock's Files pane, on the folder made above, is the only place a file
@@ -395,8 +587,8 @@ async function measure(theme, hoverSelector, view, only = null) {
  *  there, and sending a conversation per skin would triple the run without
  *  adding a pairing. */
 const RUNS = [
-  { name: 'light', theme: 'light', views: ['chrome', 'models', 'monitor', 'monitor-loading', 'monitor-badges', 'conversation', 'files', 'pills'] },
-  { name: 'dark', theme: 'dark', views: ['chrome', 'models', 'monitor', 'monitor-loading', 'monitor-badges', 'conversation', 'files', 'pills'] },
+  { name: 'light', theme: 'light', views: ['chrome', 'models', 'monitor', 'monitor-loading', 'monitor-badges', 'conversation', 'files', 'pills', 'states'] },
+  { name: 'dark', theme: 'dark', views: ['chrome', 'models', 'monitor', 'monitor-loading', 'monitor-badges', 'conversation', 'files', 'pills', 'states'] },
   ...['matrix', 'solarized', 'commander', 'eink'].map(theme => ({ name: theme, theme, views: ['chrome', 'models', 'monitor', 'monitor-loading', 'monitor-badges', 'pills'] })),
 ];
 
@@ -431,23 +623,26 @@ for (const run of RUNS) {
 
   const found = new Set();
   for (const view of run.views) {
-    /* The seeded loading view is only for its one row; the other probes have
-       their own views and would report missing elements. */
-    const { results, errors } = await measure(run.theme, null, view, view === 'monitor-loading' ? ['monitor loading state'] : null);
+    /* The seeded loading view is only for its one row; the state stage only
+       probes the state rows. The other probes have their own views and would
+       report missing elements. */
+    const only = view === 'monitor-loading' ? ['monitor loading state'] : view === 'states' ? STATE_LABELS : null;
+    const { results, errors } = await measure(run.theme, null, view, only);
     console.log(`\n${run.name} · ${view}`);
     for (const r of results) {
       if (r.missing) continue;
       found.add(r.label);
       if (!r.info) judged += 1;
       if (!r.pass && !r.info) failures += 1;
-      console.log(`  ${String(r.ratio).padStart(6)}  need ${r.need}  ${r.info ? '(info)  ' : `${r.pass ? 'PASS' : 'FAIL'}  `} ${r.label} (${r.px}px)`);
+      console.log(`  ${String(r.ratio).padStart(6)}  need ${r.need}  ${r.info ? '(info)  ' : `${r.pass ? 'PASS' : 'FAIL'}  `} ${r.label}${r.px ? ` (${r.px}px)` : ''}${r.extra ? ` · ${r.extra}` : ''}`);
     }
     if (errors.length) {
       failures += errors.length;
       console.log(`  page errors: ${errors.join('; ')}`);
     }
   }
-  for (const label of REQUIRED) {
+  const required = run.views.includes('states') ? [...REQUIRED, ...STATE_LABELS] : [...REQUIRED];
+  for (const label of required) {
     if (found.has(label)) continue;
     failures += 1;
     console.log(`       —  need —      FAIL  ${label}: not rendered in any view, so it could not be measured (the pill needs a loaded model; Monitor's state needs the screen to have drawn)`);
@@ -456,7 +651,7 @@ for (const run of RUNS) {
 
 await dropMade();
 
-// Hover is where the kit's primary button used to fail.
+// Hover is where the layer's primary button used to fail.
 /**
  * How a tinted control stays visible, which differs by theme.
  *
@@ -476,7 +671,7 @@ async function fillVsPage(theme) {
   await installColour(page);
   const out = await page.evaluate(() => {
     const { parse, over, lum, ratio } = window.nostromaColour;
-    const btn = document.querySelector('.st-btn--primary');
+    const btn = document.querySelector('.ns-btn--primary');
     if (!btn) return null;
     const fill = parse(getComputedStyle(btn).backgroundColor);
     if (!fill) return null;

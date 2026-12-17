@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/earenbaz80/Nostroma/releases/latest"><img src="https://img.shields.io/github/v/release/earenbaz80/Nostroma?label=download&color=0ab887" alt="Nostroma をダウンロード"></a>
+  <a href="https://github.com/earenbaz80/Nostroma/releases/latest"><img src="https://img.shields.io/github/v/release/earenbaz80/Nostroma?include_prereleases&label=download&color=0ab887" alt="Nostroma をダウンロード"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/earenbaz80/Nostroma" alt="MIT ライセンス"></a>
 </p>
 
@@ -24,7 +24,7 @@
 
 ## 概要
 
-Nostroma は大きな Qwen モデルを自分のパソコンで動かします。1つのモデルファミリー、そのために作られた1つのエンジン、そして3つの使い方：アプリ、ターミナル、API。MIT ライセンス、アカウント不要、トークン課金なし。より広く公開しない限り `127.0.0.1` で応答します。
+Nostroma は大きな Qwen モデルを自分のパソコンで動かします。2つのモデルファミリー、それらのために作られた1つのエンジン、そして3つの使い方：アプリ、ターミナル、API。MIT ライセンス、アカウント不要、トークン課金なし。より広く公開しない限り `127.0.0.1` で応答します。
 
 | 構成 | 得られるもの |
 | --- | --- |
@@ -48,6 +48,21 @@ Nostroma は大きな Qwen モデルを自分のパソコンで動かします�
 | IQ2_XS | 39.2 GB | 速い | より良い |
 | IQ3_XXS | 47.0 GB | 遅め | とても良い |
 | IQ3_S | 54.8 GB | 最も遅い | 最良。公開テストではフルモデルと同等 |
+
+### 実測速度
+
+エンジン自体の速度は RTX 5070 での値です。他のカードや CPU では異なります。完全な条件とすべての長さは
+[実測の速度](docs/DETAILS.md#speed-measured) にあります。
+
+<!-- speed:readme:begin -->
+| サイズ | 32K プロンプトを読む (tokens/s) | 128K プロンプトを読む (tokens/s) | 短い回答を書く (tokens/s) | 128K で書く (tokens/s) |
+| --- | ---: | ---: | ---: | ---: |
+| Q2_0 | 2,171 | 2,107 | 87.3 | 73.7 |
+| IQ2_XS | 2,092 | 1,752 | 79.6 | 62.7 |
+| IQ3_XXS | 1,745 | 1,602 | 61.9 | 49.0 |
+| IQ3_S | 1,624 | 1,443 | 52.4 | 45.5 |
+| Coder | 2,177 | 2,208 | 58.9 | 43.0 |
+<!-- speed:readme:end -->
 
 **ファイルの提供元。** まず ISTA-DASLab、次に Unsloth、その次にその他。メモリが少ないとセットアップが別のサイズを勧めることがあるので、同意する前に計画を読んでください。
 
@@ -94,6 +109,9 @@ curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/earenbaz80/Nos
 ```powershell
 irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex
 ```
+
+0.2.17 はまだ公開されていないため、`releases/latest` では取得できません。リリース後、0.2.17 が最新リリースとして公開されるまでは、
+両方のコマンドで `latest` を `download/v0.2.17` に置き換えてください。
 
 ```sh
 nostroma launch

@@ -19,7 +19,7 @@ const stubs = {
   setup(b) {
     b.onResolve({ filter: /^\.\/i18n$/ }, () => ({ path: './i18n', namespace: 'stub' }));
     b.onResolve({ filter: /^\.\.\/lib\/overlay-place$/ }, () => ({ path: '../lib/overlay-place', namespace: 'shim' }));
-    // The Popover's close button: the test reads the panel's position, not its controls, and the real kit pulls the store into the bundle.
+    // The Popover's close button: the test reads the panel's position, not its controls, and the real layer pulls the store into the bundle.
     b.onResolve({ filter: /^\.\/ui$/ }, () => ({ path: './ui', namespace: 'ui' }));
     b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export const tr = (s) => s;', loader: 'js' }));
     b.onLoad({ filter: /.*/, namespace: 'ui' }, () => ({ contents: 'export const IconBtn = () => null;', loader: 'js' }));

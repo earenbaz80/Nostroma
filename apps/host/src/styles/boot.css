@@ -101,7 +101,7 @@
    the host is asked it is an activity sweep, not a nearly-full bar. */
 .boot__track[data-waiting] > span {
   width: 34%;
-  animation: st-slide 1.4s var(--ns-ease-in-out) infinite;
+  animation: ns-slide 1.4s var(--ns-ease-in-out) infinite;
   transition: none;
 }
 
@@ -138,3 +138,6 @@
   .boot__track > span { transition: none; }
   .boot__track[data-waiting] > span { animation: none; width: 100%; opacity: .35; }
 }
+html[data-motion='reduced'] .boot { transition: none; }
+html[data-motion='reduced'] .boot__track > span { transition: none; }
+html[data-motion='reduced'] .boot__track[data-waiting] > span { animation: none; width: 100%; opacity: .35; }

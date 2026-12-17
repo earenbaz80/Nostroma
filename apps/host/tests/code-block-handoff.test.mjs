@@ -44,26 +44,26 @@ const fence = (language, code) => `Here:\n\n\`\`\`${language}\n${code}\n\`\`\`\n
 
 test('an html block offers the sandbox, not the terminal', () => {
   const html = page(fence('html', '<h1>hi</h1>'));
-  assert.match(html, /st-code__sandbox/);
+  assert.match(html, /ns-code__sandbox/);
   assert.match(html, />Sandbox</);
-  assert.doesNotMatch(html, /st-code__run/);
+  assert.doesNotMatch(html, /ns-code__run/);
 });
 
 test('a script block offers the sandbox too', () => {
-  assert.match(page(fence('js', 'console.log(1)')), /st-code__sandbox/);
-  assert.match(page(fence('javascript', 'console.log(1)')), /st-code__sandbox/);
+  assert.match(page(fence('js', 'console.log(1)')), /ns-code__sandbox/);
+  assert.match(page(fence('javascript', 'console.log(1)')), /ns-code__sandbox/);
 });
 
 test('a shell block still offers the terminal and no sandbox', () => {
   const html = page(fence('bash', 'ls -la'));
-  assert.match(html, /st-code__run/);
+  assert.match(html, /ns-code__run/);
   assert.match(html, />Run</);
-  assert.doesNotMatch(html, /st-code__sandbox/);
+  assert.doesNotMatch(html, /ns-code__sandbox/);
 });
 
 test('a block the sandbox cannot run offers neither', () => {
   const html = page(fence('python', 'print(1)'));
-  assert.doesNotMatch(html, /st-code__sandbox|st-code__run/);
+  assert.doesNotMatch(html, /ns-code__sandbox|ns-code__run/);
   assert.equal(opensInSandbox('python'), false);
   assert.equal(opensInSandbox('ts'), false);
   assert.equal(opensInSandbox('HTML'), true);

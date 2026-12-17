@@ -9,7 +9,7 @@
   box.innerHTML = '<span class="model-switch__k">Model</span><select aria-label="Model on the GPU"></select>' +
                   '<span class="model-switch__s" role="status"></span>';
   const sel = box.querySelector("select"), status = box.querySelector(".model-switch__s");
-  document.querySelector(".st-header__spacer").after(box);
+  document.querySelector(".ns-header__spacer").after(box);
   let switching = null;
 
   async function load() {

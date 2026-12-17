@@ -92,8 +92,8 @@ function chatItem(c) {
   row.dataset.id = c.id;
   row.innerHTML = `<button class="chat-item__title" data-open-chat title="${esc(t)}">${esc(t)}</button>` +
     `<span class="chat-item__actions">` +
-    `<button class="st-btn st-btn--icon" data-rename aria-label="${esc(tr("sidebar.rename", "Rename this chat"))}" title="${esc(tr("sidebar.renameShort", "Rename"))}">${icon("edit")}</button>` +
-    `<button class="st-btn st-btn--icon" data-delete aria-label="${esc(tr("sidebar.delete", "Delete this chat"))}" title="${esc(tr("sidebar.deleteShort", "Delete"))}">${icon("trash")}</button>` +
+    `<button class="ns-btn ns-btn--icon" data-rename aria-label="${esc(tr("sidebar.rename", "Rename this chat"))}" title="${esc(tr("sidebar.renameShort", "Rename"))}">${icon("edit")}</button>` +
+    `<button class="ns-btn ns-btn--icon" data-delete aria-label="${esc(tr("sidebar.delete", "Delete this chat"))}" title="${esc(tr("sidebar.deleteShort", "Delete"))}">${icon("trash")}</button>` +
     `</span>`;
   return row;
 }
@@ -165,7 +165,7 @@ function deleteChat(c) {
 // rename: the row turns into a field; Enter or a click outside keeps the name, Escape gives it up
 function renameChat(row, c) {
   const title = row.querySelector(".chat-item__title");
-  const input = node("input", "st-input chat-item__input");
+  const input = node("input", "ns-input chat-item__input");
   input.value = H.chatTitle(c, untitled());
   input.setAttribute("aria-label", tr("sidebar.nameFor", "Name for this chat"));
   title.replaceWith(input);
@@ -202,7 +202,7 @@ function renderParent() {
   bar.innerHTML = "";
   bar.appendChild(node("span", "muted", tr("branch.from", "Branched from “{title}”", {title: p.title})));
   if (alive) {
-    const b = node("button", "st-btn st-btn--secondary", tr("branch.open", "Open the original"));
+    const b = node("button", "ns-btn ns-btn--secondary", tr("branch.open", "Open the original"));
     b.type = "button";
     b.onclick = () => openChat(p.id);
     bar.appendChild(b);
@@ -221,7 +221,7 @@ function renderUndoBar() {
     el = node("div", "history-undo");
     el.id = "history-undo";
     el.setAttribute("role", "status");
-    el.innerHTML = "<span></span><button type=\"button\" class=\"st-btn st-btn--secondary\"></button>";
+    el.innerHTML = "<span></span><button type=\"button\" class=\"ns-btn ns-btn--secondary\"></button>";
     el.querySelector("button").onclick = undoHistory;
     $("composer").before(el);
   }
@@ -260,7 +260,7 @@ function msgActions(m, i) {
   const row = node("div", "history-actions");
   const lock = historyLocked();
   const add = (label, title, run) => {
-    const b = node("button", "st-btn st-btn--secondary", label);
+    const b = node("button", "ns-btn ns-btn--secondary", label);
     b.type = "button"; b.title = title; b.disabled = lock; b.onclick = run;
     row.appendChild(b);
   };
@@ -282,7 +282,7 @@ function historyReady() {
 }
 // the action rows under the messages follow the switch, without replacing any message (an answer may be streaming into one)
 function syncActions() {
-  for (const el of $("chat").querySelectorAll(".st-msg")) {
+  for (const el of $("chat").querySelectorAll(".ns-msg")) {
     const i = +el.dataset.i;
     const old = el.querySelector(".history-actions");
     if (old) old.remove();
@@ -317,9 +317,9 @@ function editAnswerAt(i) {
   const m = messages[i], el = $("chat").querySelector(`[data-i="${i}"]`);
   const later = messages.length - i - 1;
   const box = node("div", "history-editor");
-  box.innerHTML = "<label></label><textarea class=\"st-input\" rows=\"6\"></textarea><p class=\"muted small\"></p>" +
-    "<div class=\"history-editor__actions\"><button type=\"button\" class=\"st-btn st-btn--primary\" data-edit-save></button>" +
-    "<button type=\"button\" class=\"st-btn st-btn--secondary\" data-edit-cancel></button></div>";
+  box.innerHTML = "<label></label><textarea class=\"ns-input\" rows=\"6\"></textarea><p class=\"muted small\"></p>" +
+    "<div class=\"history-editor__actions\"><button type=\"button\" class=\"ns-btn ns-btn--primary\" data-edit-save></button>" +
+    "<button type=\"button\" class=\"ns-btn ns-btn--secondary\" data-edit-cancel></button></div>";
   const label = tr("hist.editLabel", "Edit the answer");
   box.querySelector("label").textContent = label;
   const input = box.querySelector("textarea");
@@ -365,7 +365,7 @@ function openRewind(i) {
   box.setAttribute("aria-label", tr("rewind.title", "Rewind to here"));
   const choice = (label, text, run, primary) => {
     const row = node("div", "history-choice");
-    const b = node("button", `st-btn ${primary ? "st-btn--primary" : "st-btn--secondary"}`, label);
+    const b = node("button", `ns-btn ${primary ? "ns-btn--primary" : "ns-btn--secondary"}`, label);
     b.type = "button"; b.onclick = run;
     row.appendChild(b);
     row.appendChild(node("span", "muted small", text));
@@ -383,7 +383,7 @@ function openRewind(i) {
   } else {
     box.appendChild(node("p", "muted small", tr("rewind.noList", "To start a new chat from here instead, turn on Saved chats in Chat settings.")));
   }
-  const cancel = node("button", "st-btn st-btn--secondary", tr("cancel", "Cancel"));
+  const cancel = node("button", "ns-btn ns-btn--secondary", tr("cancel", "Cancel"));
   cancel.type = "button"; cancel.onclick = closePanel;
   box.appendChild(cancel);
   box.onkeydown = (e) => { if (e.key === "Escape") { e.preventDefault(); closePanel(); } };

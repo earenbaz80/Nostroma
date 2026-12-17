@@ -118,7 +118,7 @@ test('Tools summary is empty and offers no sensitive-tool shutdown when the only
     assert.match(summary.textContent, /No tools are on: the assistant can answer, but it cannot run commands, read files or search the web\./,
       'the open workspace shows the empty state, not the tool narrowed to another workspace');
     assert.doesNotMatch(summary.textContent, /Terminal commands/, 'the other workspace tool is not listed as active');
-    assert.equal(summary.querySelectorAll('.st-badge').length, 0, 'there are no active-tool badges');
+    assert.equal(summary.querySelectorAll('.ns-badge').length, 0, 'there are no active-tool badges');
 
     assert.match(summary.textContent, /Sensitive tools are off/, 'the summary says there is nothing sensitive to stop');
     assert.ok(![...summary.querySelectorAll('button')].some(button => button.textContent.trim() === 'Turn off sensitive tools'),

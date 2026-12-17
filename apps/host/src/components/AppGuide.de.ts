@@ -35,11 +35,15 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Model chip': {
         name: 'Modell-Chip',
-        text: 'Die letzte Zeile zeigt das geladene Modell, seine Quantisierung und den Zustand der Engine. Klicke darauf, um Modelle zu öffnen, wo Modelle heruntergeladen, geladen und entladen werden.',
+        text: 'Die letzte Zeile zeigt den Zustand der Engine: Punkt und Zeile sagen, ob das Modell bereit, lädt, beschäftigt oder nicht geladen ist, welche Version und Grafikkarte es nutzt und welcher Chat anderswo arbeitet. Die Modellauswahl im Nachrichtenfeld nennt das aktive Modell; klicke hier, um Modelle zu öffnen. Die Auswurftaste neben der Zeile, Modell entladen, entlädt das geladene Modell aus dem Speicher.',
       },
       'Command palette': {
         name: 'Befehlspalette',
         text: 'Strg+K (Cmd+K auf einem Mac) öffnet ein Feld über deinen Chats, Bildschirmen und Aktionen. Beginne eine Zeile mit >, um nur Befehle zu suchen, oder mit @, um Dateien im Arbeitsbereich zu suchen. Enter führt die markierte Zeile aus.',
+      },
+      History: {
+        name: 'Verlauf',
+        text: 'Hinweise erscheinen einzeln über der Unterhaltung und verdecken sie oder das Eingabefeld nie. Verlauf zeigt die Hinweise, die schon verschwunden sind, damit du sie später noch einmal lesen kannst.',
       },
       'Focus mode': {
         name: 'Fokusmodus',
@@ -73,7 +77,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       Mode: {
         name: 'Modus',
-        text: 'Bauen führt die Werkzeuge aus, die der Assistent braucht. Planen verlangt zuerst einen schriftlichen Plan, den du genehmigst, bevor etwas läuft. Berechtigungen umgehen führt verbundene Werkzeuge aus, ohne bei jedem Schritt zu fragen — nutze es, wenn du der Aufgabe vertraust und sie unbeaufsichtigt zu Ende laufen soll.',
+        text: 'Bauen führt die Werkzeuge aus, die der Assistent braucht. Planen verlangt zuerst einen schriftlichen Plan, den du genehmigst, bevor etwas läuft. Mission gibt vollen Zugriff ohne Nachfrage, und die Nachricht startet ein Ziel, das weiterarbeitet, bis es erreicht ist. Berechtigungen umgehen führt verbundene Werkzeuge aus, ohne bei jedem Schritt zu fragen — nutze es, wenn du der Aufgabe vertraust und sie unbeaufsichtigt zu Ende laufen soll.',
       },
       Skills: {
         name: 'Skills',
@@ -85,11 +89,11 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Model picker': {
         name: 'Modellauswahl',
-        text: 'Zeigt, wer antwortet: ein lokales Modell (Lokal) oder ein API-Modell. Beim Öffnen erscheinen die Modelle, die jetzt antworten können, und ein Weg zu Modelle für die übrigen. Ein Wechsel mitten im Chat ändert, wer die nächste Nachricht beantwortet; frühere Antworten bleiben, wie sie waren.',
+        text: 'Zeigt, wer antwortet: ein lokales Modell (Lokal) oder ein API-Modell. Hier wird das aktive Modell genannt; der Chip in der Seitenleiste zeigt nur Engine-Zustand und Version. Beim Öffnen erscheinen die Modelle, die jetzt antworten können, ein Weg zu Modelle für die übrigen und, solange ein lokales Modell geladen ist, Modell entladen, um seinen Speicher zu leeren, ohne die Datei zu löschen. Ein Wechsel mitten im Chat ändert, wer die nächste Nachricht beantwortet; frühere Antworten bleiben, wie sie waren. Jede Antwort des Assistenten zeigt oben das Modell, das sie geschrieben hat.',
       },
       'Model summary': {
         name: 'Modellübersicht',
-        text: 'Das Feld oben in einem leeren Chat nennt das geladene Modell, seine Version, seinen Zustand, die Engine, die es bedient, die verwendeten Grafikkarten und sein Kontextfenster. Ohne geladenes Modell bietet es „Modell auswählen“ an, das die Seite Modelle öffnet; die Modellauswahl im Nachrichtenfeld wechselt ein geladenes Modell.',
+        text: 'Das Feld oben in einem leeren Chat zeigt den Zustand der Engine, die Engine, die das Modell bedient, und sein Kontextfenster; die Modellauswahl im Nachrichtenfeld nennt und wechselt das aktive Modell. Ohne geladenes Modell bietet es „Modell auswählen“ an, das die Seite Modelle öffnet.',
       },
       'Send and Stop': {
         name: 'Senden und Stoppen',
@@ -167,7 +171,7 @@ export const GUIDE_DE: GuideTranslation = {
   },
   workbench: {
     title: 'Workbench',
-    intro: 'Das Dock rechts, geöffnet über die Seitenleiste oder den Schalter im Chat.',
+    intro: 'Das Dock rechts, mit seinen Werkzeugen auf einer Leiste, geöffnet über die Seitenleiste oder den Schalter im Chat.',
     items: {
       Live: {
         name: 'Live',
@@ -207,9 +211,9 @@ export const GUIDE_DE: GuideTranslation = {
     title: 'Modelle',
     intro: 'Was antworten kann und wie es hierher kommt.',
     items: {
-      'Installed list': {
-        name: 'Installierte Modelle',
-        text: 'Eine Zeile pro Modelldatei auf diesem Computer, mit Familie, Quantisierung und Größe. Die empfohlene Zeile passt am besten zum Speicher dieser Maschine und ist entsprechend markiert; der Grund steht in der Zeile.',
+      'Version table': {
+        name: 'Versionstabelle',
+        text: 'Die Versionen der gewählten Modellfamilie stehen in einer Tabelle mit vier Spalten: Version, Größe, Speicher und Passend. Größe ist der Download; Speicher ist der RAM und Grafikspeicher, den die Version braucht; Passend sagt Passt oder kann langsamer laufen, mit der Angabe, wie viel von der SSD gelesen wird. Empfohlene und heruntergeladene Versionen stehen oben, Weitere Versionen öffnet den Rest, und die gewählte Zeile ist markiert. Eigene GGUF-Datei verwenden… unter der Tabelle wählt stattdessen eine lokale Datei.',
       },
       Load: {
         name: 'Laden',
@@ -281,7 +285,7 @@ export const GUIDE_DE: GuideTranslation = {
     items: {
       'The list': {
         name: 'Die Liste',
-        text: 'Eine Zeile pro Skill mit Name, Beschreibung und dem Arbeitsbereich, auf den er begrenzt ist. Ein Skill, der nie gelaufen ist, zeigt Nicht verwendet, was der schnellste Weg ist, einen mit zu engen Auslösern zu erkennen.',
+        text: 'Eine Zeile pro Skill mit Name, Beschreibung und dem Arbeitsbereich, auf den er begrenzt ist, unter Gruppenüberschriften: Empfohlen, Integriert, Hinzugefügt und Was Nono sich merkt. Ein Skill, der nie gelaufen ist, zeigt Nicht verwendet, was der schnellste Weg ist, einen mit zu engen Auslösern zu erkennen.',
       },
       'Search skills': {
         name: 'Skills suchen',
@@ -345,7 +349,7 @@ export const GUIDE_DE: GuideTranslation = {
     items: {
       Now: {
         name: 'Jetzt',
-        text: 'Das obere Band sagt, was die Engine gerade tut: ihre Phase, das geladene Modell und die Karte, auf der es läuft, und die drei Werte, die sich am schnellsten bewegen. Der Balken darunter zeigt, wie viel der Antwort geschrieben ist. Wenn nichts läuft, steht dort, dass sie auf eine Anfrage wartet.',
+        text: 'Das obere Band sagt, was die Engine gerade tut: ihre Phase, das geladene Modell und die Karte, auf der es läuft, und die drei Werte, die sich am schnellsten bewegen. Der Balken darunter zeigt, wie viel der Antwort geschrieben ist. Wenn nichts läuft, steht dort, dass sie auf eine Anfrage wartet. Jeder Bereich trägt seinen Namen senkrecht am linken Rand.',
       },
       Speed: {
         name: 'Geschwindigkeit',
@@ -353,7 +357,11 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'System health': {
         name: 'Systemzustand',
-        text: 'Grafikkartennutzung, Speicher, Temperatur, Leistung, Kontext und Cache in einem Bereich. Jede Zeile hat einen Balken und eine Markierung für das Limit der Karte, sodass ein Wert nahe dem Limit auffällt, bevor er zum Problem wird. Einen Wert, den die Karte nicht melden kann, zeigt Nicht verfügbar, keine Null. Details öffnet die Bereiche Modell, Cache und MCP.',
+        text: 'Grafikkartennutzung, Speicher, Temperatur, Leistung, Kontext und Cache in einem Bereich. Jede Zeile hat einen Balken und eine Markierung für das Limit der Karte, sodass ein Wert nahe dem Limit auffällt, bevor er zum Problem wird. Einen Wert, den die Karte nicht melden kann, zeigt Nicht verfügbar, keine Null. Details öffnet die Bereiche Modell, Cache und MCP. Zwei Liniendiagramme unter den Zeilen halten die letzte Minute von Grafikkartenlast und -temperatur fest.',
+      },
+      'Expert routing': {
+        name: 'Experten-Routing',
+        text: 'Ein Diagramm dazu, woher die gerouteten Experten der letzten Anfragen kamen: Grafikkartenspeicher, PCIe-Verbindung oder Prozessor und Arbeitsspeicher. Die drei Balken zeigen die letzte Anfrage und bewegen sich, während das Modell liest oder schreibt; die kleinen Balken halten je abgeschlossener Anfrage eine Spalte fest, die neueste rechts. Die Werte kommen von der Engine, wenn sie meldet, woher jeder Zugriff bedient wurde.',
       },
       'Recent requests': {
         name: 'Letzte Anfragen',
@@ -375,7 +383,7 @@ export const GUIDE_DE: GuideTranslation = {
   },
   settings: {
     title: 'Einstellungen',
-    intro: 'Jeder Bereich und was seine Felder entscheiden. Der Dialog ohne Suche öffnet sich über Einstellungen in der Seitenleiste.',
+    intro: 'Jeder Bereich und was seine Felder entscheiden. Einstellungen öffnet sich als ganze Seite über die Seitenleiste, mit einem Index links.',
     items: {
       'Appearance: Reset': {
         name: 'Darstellung: Zurücksetzen',
@@ -436,12 +444,44 @@ export const GUIDE_DE: GuideTranslation = {
         text: 'Wie viel sich die Oberfläche bewegt und ob Flächen fest sind oder die Wand durchlassen. Reduzierte Bewegung beruhigt auch die Übergänge des Eingabefelds.',
       },
       'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono': {
-        name: 'Darstellung → Lesen & Fokus: Fokuslesen, Nono anzeigen, Nono beruhigen',
-        text: 'Fokuslesen ist das, was der Fokusmodus auf dem Bildschirm lässt. Nono anzeigen blendet den kleinen Begleiter des Assistenten ein oder aus, und Nono beruhigen hindert ihn am Kommentieren, während du arbeitest.',
+        name: 'Darstellung → Lesen & Fokus: Fokuslesen, Nono anzeigen, Nono in Ruhe',
+        text: 'Fokuslesen ist das, was der Fokusmodus auf dem Bildschirm lässt. Nono anzeigen blendet den kleinen Begleiter des Assistenten ein oder aus. Nono in Ruhe hält ihn still: kein Blinzeln, kein Umherschauen und kein Atmen, während eine Antwort eintrifft. Es schaltet Tipps nicht stumm; dafür gibt es Eine Stunde still, Ruhezeiten oder Diesen Tipp ausblenden.',
       },
       'Appearance → Reading & focus: Nono settings': {
         name: 'Darstellung → Lesen & Fokus: Nono-Einstellungen',
-        text: 'Öffnet einen Dialog mit den Schaltern Nono anzeigen und Nono beruhigen sowie jedem Ausdruck, den Nono machen kann: untätig, neugierig, denkend, wartend, fertig, fröhlich, ups und der Heiligenschein, wenn er etwas zu sagen hat.',
+        text: 'Öffnet einen scrollbaren Dialog mit den Bedienelementen für Nono, jedem Ausdruck, den es machen kann, und jedem Tipp, den es gezeigt hat. Die Bedienelemente unten stehen im Dialog.',
+      },
+      'Appearance → Reading & focus: Nono: Put Nono back': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Nono zurücksetzen (an den Rand)',
+        text: 'Schickt Nono an den Rand des Chats zurück, nachdem es an eine andere Stelle gezogen wurde.',
+      },
+      'Appearance → Reading & focus: Nono: Silence for an hour': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Eine Stunde still',
+        text: 'Hindert Nono eine Stunde lang daran, Tipps und Kommentare zu sagen, und lässt sein Gesicht sichtbar. Während es still ist, heißt der Knopf Nono wieder zulassen und zeigt die Zeit, zu der es zurückkommt.',
+      },
+      'Appearance → Reading & focus: Nono: Quiet hours': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Ruhezeiten',
+        text: 'Hindert Nono zwischen den Zeiten Von und Bis daran, Tipps und Kommentare zu sagen, und lässt sein Gesicht sichtbar. Beide leer lassen, um es auszuschalten.',
+      },
+      'Appearance → Reading & focus: Nono: Corner': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Ecke',
+        text: 'Wählt, wo Nono im Chat sitzt: Unten oder Oben.',
+      },
+      'Appearance → Reading & focus: Nono: Reset Nono': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Nono zurücksetzen (Einstellungen)',
+        text: 'Vergisst die Tipps, die Nono verborgen oder genutzt hat, was es schon gesagt hat und wo es sitzt, und setzt jede Einstellung auf ihren Anfangswert zurück.',
+      },
+      'Appearance → Reading & focus: Nono: Every tip': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Jeder Tipp',
+        text: 'Listet jeden Tipp, den Nono zeigen kann, mit eigenem Schalter Diesen Tipp ausblenden oder Diesen Tipp zeigen. Ein ausgeblendeter Tipp wird nie wieder gezeigt.',
+      },
+      'Appearance → Reading & focus: Nono: Expressions': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Ausdrücke',
+        text: 'Jeder Ausdruck, den Nono machen kann: Leerlauf, Neugierig, Denkt nach, Wartet, Fertig, Freudig, Hoppla, Traurig, Verärgert und Hat etwas zu sagen für den Heiligenschein und die Glühbirne, wenn es einen Tipp oder eine Frage hat.',
+      },
+      'Appearance → Reading & focus: Nono: Moments': {
+        name: 'Darstellung → Lesen & Fokus: Nono: Die Momente',
+        text: 'Die acht Momente, die Nono von selbst macht: Blinzeln, Schlaf, Zwinkern, Lesen, Schreiben, Prüfen, Suche und Helfer.',
       },
       'Models provider': {
         name: 'Modellanbieter',
@@ -461,7 +501,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       Engine: {
         name: 'Engine',
-        text: 'Die installierte Engine, ihr Backend und die Update-Prüfung. Die Installation für eine andere Grafikkarte oder eine Neuinstallation nach einem Treiberwechsel passiert hier.',
+        text: 'Die installierten Engines, ihre Backends und die Engine-Update-Prüfung. Die Installation für eine andere Grafikkarte oder eine Neuinstallation nach einem Treiberwechsel passiert hier.',
       },
       Server: {
         name: 'Server',
@@ -469,7 +509,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       About: {
         name: 'Über Nostroma',
-        text: 'Die Versionen von App, Host und Engine, die Update-Prüfung und die Hinweise dazu, was auf diesem Computer bleibt. Die Datenschutzhinweise sagen klar, was die Maschine verlässt: nichts, außer du verwendest ein API-Modell oder einen Tunnel.',
+        text: 'Zeigt das Nostroma-Logo, wer die App erstellt hat und wann, die App-Version und die App-Update-Prüfung. Der Datenschutz steht getrennt daneben und hat drei kurze Blöcke: was auf diesem Computer bleibt, was ihn nur bei der Wahl eines API-Modells oder eines Tunnels verlässt, und was Protokolle und Werkzeuge speichern. Eine Zeile im Block Datenschutz weist darauf hin, dass Engine-Updates unter Einstellungen > Engine zu finden sind.',
       },
     },
   },
