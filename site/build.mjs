@@ -165,6 +165,7 @@ function loadRelease() {
     if (!semver.test(raw[key] || "")) fail(`${key} must look like 0.0.0`);
   }
   if (typeof raw.nextPublished !== "boolean") fail("nextPublished must be true or false");
+  if (typeof raw.prerelease !== "boolean") fail("prerelease must be true or false");
   if (!repositoryName.test(raw.repository || "")) fail("repository must look like owner/name");
 
   for (const platform of ["windows", "linux"]) {
@@ -213,6 +214,10 @@ function loadRelease() {
   };
 }
 
+function windowsSizeMb(release) {
+  return String(Math.round(release.windows.bytes / 1e6));
+}
+
 function releaseTokens(release) {
   return {
     version: release.version,
@@ -220,6 +225,7 @@ function releaseTokens(release) {
     engine: release.engine,
     repositoryUrl: release.base,
     windowsSha256: release.windows.sha256,
+    windowsSizeMb: windowsSizeMb(release),
     linuxUrl: release.linuxUrl,
   };
 }
@@ -282,12 +288,42 @@ function joinList(items) {
   return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
+function stillToBuildText(pending) {
+  if (pending === 0) return "No packages are still to build.";
+  if (pending === 1) return "1 package is still to build.";
+  return `${pending} packages are still to build.`;
+}
+
+function releaseStateLabel(release) {
+  return release.prerelease ? "Pre-release" : "Public";
+}
+
+function downloadBarMetaText(release) {
+  return release.prerelease
+    ? "Windows x64 pre-release · {{windowsSizeMb}} MB"
+    : "Windows x64 · {{windowsSizeMb}} MB";
+}
+
+function windowsDownloadCopyText(release) {
+  return release.prerelease
+    ? "Install for your user. No administrator rights required. The current build is a Windows x64 pre-release."
+    : "Install for your user. No administrator rights required. The current build is Windows x64.";
+}
+
+function windowsButtonMetaText() {
+  return "{{windowsSizeMb}} MB · ↓";
+}
+
 function releaseHeadlineText(release) {
   const pending = pendingPackageCount(release);
   if (release.nextPublished) {
     return "The public download is {{version}}. {{nextVersion}} is published and listed below.";
   }
-  return `The public download is {{version}}. {{nextVersion}} is the next release: some packages are built and signed, ${pending} are still to build, and none are published yet.`;
+  if (pending === 0) {
+    return "The public download is {{version}}. {{nextVersion}} is the next release: every package is built and signed, and none are published yet.";
+  }
+  const remaining = pending === 1 ? "1 is still to build" : `${pending} are still to build`;
+  return `The public download is {{version}}. {{nextVersion}} is the next release: some packages are built and signed, ${remaining}, and none are published yet.`;
 }
 
 function nextCardCopyText(release) {
@@ -295,8 +331,8 @@ function nextCardCopyText(release) {
   const built = release.platforms.next
     .filter((item) => item.status === "built")
     .map((item) => item.system);
-  if (!built.length) return `No package is built yet. ${pending} packages are still to build.`;
-  return `Built and signed for ${joinList(built)}. ${pending} packages are still to build.`;
+  if (!built.length) return `No package is built yet. ${stillToBuildText(pending)}`;
+  return `Built and signed for ${joinList(built)}. ${stillToBuildText(pending)}`;
 }
 
 function systemsIntroText(release) {
@@ -316,6 +352,7 @@ function limitPublishedText(release) {
 function limitPendingText(release) {
   const pending = pendingPackageCount(release);
   if (pending === 0) return "No packages are still to build.";
+  if (pending === 1) return "1 package is still to build. The table above lists every pending platform and package.";
   return `${pending} packages are still to build. The table above lists every pending platform and package.`;
 }
 
@@ -355,6 +392,10 @@ function fillReleaseStatus(html, release, dictionary, missing) {
     "<!-- release:published-copy -->": text(release.platforms.published),
     "<!-- release:next-tag -->": nextStatusTagHtml(release, dictionary, missing),
     "<!-- release:next-copy -->": text(nextCardCopyText(release)),
+    "<!-- release:download-bar-meta -->": text(downloadBarMetaText(release)),
+    "<!-- release:windows-state -->": text(releaseStateLabel(release)),
+    "<!-- release:windows-copy -->": text(windowsDownloadCopyText(release)),
+    "<!-- release:windows-button-meta -->": text(windowsButtonMetaText()),
     "<!-- release:systems-intro -->": text(systemsIntroText(release)),
     "<!-- release:platform-rows -->": renderPlatformRows(release, dictionary, missing),
     "<!-- release:limit-published -->": text(limitPublishedText(release)),
@@ -375,6 +416,10 @@ function releaseStatusStrings(release) {
     add(item.packages);
   }
   for (const label of releaseStatusLabelKeys) add(label);
+  add(releaseStateLabel(release));
+  add(downloadBarMetaText(release));
+  add(windowsDownloadCopyText(release));
+  add(windowsButtonMetaText());
   add(releaseHeadlineText(release));
   add(nextCardCopyText(release));
   add(systemsIntroText(release));

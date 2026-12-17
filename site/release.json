@@ -2,6 +2,7 @@
   "version": "0.2.16",
   "nextVersion": "0.2.17",
   "nextPublished": false,
+  "prerelease": true,
   "engine": "0.1.62",
   "repository": "earenbaz80/Nostroma",
   "windows": {
