@@ -512,6 +512,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Servidor',
         text: 'O endereço compatível com OpenAI e a chave que outros aplicativos usam, o túnel que o expõe além deste computador, e as solicitações atendidas. O endereço é copiado com um clique; a chave pode ser mostrada e substituída.',
       },
+      Phone: {
+        name: 'Telefone',
+        text: 'Emparelha este computador com o aplicativo Android do Nostroma. Inicie o emparelhamento para mostrar um código QR e um código de 6 dígitos; o telefone pode então usar o modelo carregado e ler e escrever seus chats aqui. Os telefones conectados aparecem em uma lista e podem ser revogados no mesmo painel. Mantenha o emparelhamento ativo enquanto usar o telefone.',
+      },
       About: {
         name: 'Sobre',
         text: 'Mostra o logotipo da Nostroma, quem a criou e quando, a versão do aplicativo e a verificação de atualização do aplicativo. A privacidade fica separada e tem três blocos curtos: o que fica neste computador, o que só sai se você escolher um modelo de API ou um túnel, e o que os registros e as ferramentas guardam. Uma linha no bloco Privacidade informa que as atualizações do mecanismo ficam em Configurações > Mecanismo.',

@@ -132,7 +132,7 @@ export interface StreamEvent {
 export function onEvent(handler: (e: StreamEvent) => void, onStatus?: (s: 'live' | 'offline') => void) {
   let source: EventSource;
   let seenAt = Date.now();
-  const names = ['engine', 'engine-install', 'monitor', 'models', 'native', 'image-models', 'runtime', 'providers', 'serving', 'download', 'log', 'setup', 'skills', 'task', 'goal', 'timeskip', 'plan', 'queue', 'chats', 'turn'];
+  const names = ['engine', 'engine-install', 'monitor', 'models', 'native', 'image-models', 'runtime', 'providers', 'serving', 'phone', 'download', 'log', 'setup', 'skills', 'task', 'goal', 'timeskip', 'plan', 'queue', 'chats', 'turn'];
   const connect = () => {
     source?.close();
     seenAt = Date.now();

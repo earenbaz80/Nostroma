@@ -63,11 +63,12 @@ import * as serving from './serving.mjs';
 import * as store from './store.mjs';
 import { waitWords } from './profiles.mjs';
 import { createChatStore } from './chat-store.mjs';
+import { createPhoneBridge } from './phone-bridge.mjs';
 import { handleChats, matchChats } from './chats.mjs';
 import { createOpenAI } from './routes/openai.mjs';
 import { createStatic } from './static.mjs';
 import { zipFolder } from './project-archive.mjs';
-import { makePrivateDir } from './private-file.mjs';
+import { makePrivate, makePrivateDir } from './private-file.mjs';
 import * as supervisor from './supervisor.mjs';
 import * as engineInstall from './engine-install.mjs';
 import { detectBackend, currentBackend, streamChat, inferenceLine } from './inference.mjs';
@@ -851,6 +852,24 @@ const sharePort = await findFreePort(Number(envVar('SHARE_PORT') ?? PORT + 1), '
 const localShare = createLocalShare({ handle: openai, hasKey: () => !!store.get().serving?.apiKey, port: sharePort, changed: () => serving.setSharing(localShare.state()) });
 const tunnelPort = await findFreePort(Number(envVar('TUNNEL_PORT') ?? PORT + 2), '127.0.0.1', { skip: [PORT, sharePort] });
 const tunnelOrigin = createLocalShare({ handle: openai, hasKey: () => !!store.get().serving?.apiKey, host: '127.0.0.1', port: tunnelPort });
+/* The Android bridge: its own LAN listener, started only when pairing is turned on. The port is probed on loopback so
+   Windows does not ask for firewall access at start-up. */
+const phonePort = await findFreePort(Number(envVar('PHONE_PORT') ?? PORT + 20), '127.0.0.1', { skip: [PORT, sharePort, tunnelPort] });
+const phoneBridge = createPhoneBridge({
+  chatStore, openai, hub, dataDir: store.DATA_DIR, port: phonePort, host: envVar('PHONE_BIND') ?? '0.0.0.0', version: appVersion(),
+  desktopName: `Nostroma on ${machineName()}`,
+  getApiKey: () => store.get().serving?.apiKey ?? null,
+  apiKeySet: () => !!store.get().serving?.apiKey,
+  getModels: () => {
+    const runtime = runtimeState();
+    const instances = runtime.instances ?? [];
+    const models = instances.map(i => ({ id: i.apiModelId ?? i.id, name: i.family ?? i.label ?? i.apiModelId ?? i.id }));
+    const primary = instances.find(i => i.apiModelId === runtime.defaultId) ?? instances.find(i => i.id === runtime.defaultId) ?? instances[0];
+    return { models, defaultModel: primary ? (primary.apiModelId ?? primary.id) : null };
+  },
+  privateFile: makePrivate,
+  changed: state => { rawSend('phone', state); },
+});
 const connector = createConnectorInstaller({ directory: join(store.HOME, 'engine', 'cloudflare'), componentDirectory: join(componentsDirectory(), 'cloudflared') });
 const cloudflare = createCloudflare({ origin: tunnelOrigin, originUrl: `http://127.0.0.1:${tunnelPort}`, hasKey: () => !!store.get().serving?.apiKey, changed: serving.setTunnel, locate: connector.locate, prepareConnector: connector.ensure, connectorInfo: connector.connector, findRunning: findRunningConnector });
 await cloudflare.inspect();
@@ -1624,6 +1643,24 @@ async function api(req, res, path, method, url) {
     }
   }
   if (path === '/api/engine/export' && method === 'GET') return json(res, 200, await engine.exportConfig());
+
+  // --- phone bridge -------------------------------------------------------
+  if (path === '/api/phone' && method === 'GET') return json(res, 200, phoneBridge.state());
+  if (path === '/api/phone/start' && method === 'POST') {
+    try { return json(res, 200, await phoneBridge.start()); } catch (e) { return error(res, 400, e.message); }
+  }
+  if (path === '/api/phone/stop' && method === 'POST') {
+    try { return json(res, 200, await phoneBridge.stop()); } catch (e) { return error(res, 400, e.message); }
+  }
+  if (path === '/api/phone/code' && method === 'POST') {
+    try { return json(res, 200, phoneBridge.refreshCode()); } catch (e) { return error(res, 400, e.message); }
+  }
+  const phoneDevice = /^\/api\/phone\/devices\/([^/]+)$/.exec(path);
+  if (phoneDevice && method === 'DELETE') {
+    let id;
+    try { id = decodeURIComponent(phoneDevice[1]); } catch { return error(res, 400, 'That device id is not readable.'); }
+    return json(res, 200, phoneBridge.revoke(id));
+  }
 
   // --- serving ------------------------------------------------------------
   if (path === '/api/serving/tunnel' && method === 'GET') return json(res, 200, await cloudflare.inspect());

@@ -251,6 +251,26 @@ export interface ServeRequest {
 
 export interface TunnelState { status: 'idle' | 'starting' | 'connected' | 'stopping' | 'error'; mode: 'quick' | 'domain' | null; url: string | null; error: string | null; warning?: string | null; installed: boolean; originUrl: string; connector?: { path: string; version: string | null; source: string; label: string; summary: string } | null; external?: { kind: 'service' | 'process'; others: number[]; own: number[]; message: string } | null; }
 
+export interface PhoneDevice {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string | null;
+}
+
+export interface PhoneState {
+  active: boolean;
+  url: string | null;
+  port: number | null;
+  code: string | null;
+  expiresAt: number | null;
+  payload: string | null;
+  qrSvg: string | null;
+  devices: PhoneDevice[];
+  desktopName: string;
+  warning?: string | null;
+}
+
 export interface ServingState {
   tunnel?: TunnelState;
   sharing?: { active: boolean; url: string | null; warning?: string | null };
