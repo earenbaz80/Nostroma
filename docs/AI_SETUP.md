@@ -18,6 +18,7 @@ Model availability, provider preference and API details are in [AI_REFERENCE.md]
 
 - Check OS, CPU architecture, graphics cards, driver, available RAM/VRAM and free disk space.
 - Use the [hardware guides](INSTALL.md#what-you-need). Linux and Windows packages are x86-64. Older GPUs, Intel Arc and low-memory machines have specific limits.
+- Qwen4-35B-A3B is the third family. It is measured on Windows with NVIDIA (RTX 5060 Ti 16 GB, 64 GB RAM) up to 128K context, text only with no draft layer; other hardware is untested ([QWEN4.md](QWEN4.md)).
 - Model support is separate from hardware support. <!-- cap:summary:qwen36 -->Qwen3.6-35B-A3B runs in the desktop app and in the Terminal. Hardware: NVIDIA on Windows; NVIDIA on Linux; AMD on Windows; AMD on Linux. Package present but not tested: NVIDIA DGX Spark. Does not run on: Intel Arc on Linux, Apple silicon. Per-hardware limits and measurements: [CAPABILITIES.md](CAPABILITIES.md#qwen36).<!-- /cap -->
 - Check the **chosen pack's** memory and disk needs. Do not reuse a Flash-Next estimate for every family.
   Unified memory is one pool, not RAM plus VRAM. A completed download does not establish that a model can run.
@@ -82,6 +83,7 @@ can differ. Gyro is a memory-saving fallback, currently slower, not a general sp
 | Unsloth Flash-Next | `--family unsloth --model UD-Q4_K_XL` (check the pack's backend limits) |
 | Gyro Flash-Next | `--family gyro --model Gyro-S` |
 | Unsloth Qwen3.6 | `--family qwen36 --model UD-Q4_K_XL` |
+| Unsloth Qwen4 (prepared pack) | `--model-path "<models>/Qwen4-35B-A3B/UD-Q4_K_XL" --context 128k --vision off` (see [QWEN4.md](QWEN4.md)) |
 
 These are choices, not an instruction to install every row. The full list and memory estimates are in
 [MODELS.md](MODELS.md). For example, inspect the ISTA-DASLab Q2_0 plan:

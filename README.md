@@ -24,7 +24,7 @@
 
 ## What it is
 
-Nostroma runs a large Qwen model on your own computer. Two model families, one engine built for them, and three ways to use
+Nostroma runs a large Qwen model on your own computer. Three model families, an engine built for them, and three ways to use
 it: the app, the Terminal and an API. MIT licensed, no account, no per-token bill. It answers on `127.0.0.1` unless you
 ask for more.
 
@@ -83,7 +83,7 @@ memory tier, so read the plan before you agree to it.
 <img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.6-35B-A3B** comes as Unsloth's
 UD-Q4_K_XL, UD-Q6_K_XL and Q8_0, the documented packs for this model. [Model guide](docs/QWEN36.md).
 
-**Qwen4-35B-A3B** is experimental and still in progress. Nostroma already runs it, but Qwen4 support is not finished and it is not one of the two public families yet. [Model guide](docs/MODELS.md#qwen4-35b-a3b-experimental).
+**Qwen4-35B-A3B** is the third family. First measured on Windows with an NVIDIA RTX 5060 Ti 16 GB and 64 GB of RAM: text only, no draft layer, and up to 128K context. [Model guide](docs/QWEN4.md).
 
 ## Install
 
