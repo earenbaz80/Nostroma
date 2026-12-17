@@ -420,6 +420,18 @@
       if (gpu === "none") return noPack(notApplicable, advisorText("note-none"));
       if (gpu === "apple") {
         if (ram < 32) return noPack(advisorText("memory-not-enough"), `${advisorText("note-low-memory")} ${advisorText("note-apple")}`);
+        if (ram >= 64) {
+          return {
+            pack: "Q2_0",
+            model: `${qwen38} · ISTA-DASLab`,
+            family: "qwen38",
+            packName: "Q2_0",
+            memory: advisorText("memory-fits"),
+            speed: advisorText("speed-normal"),
+            download: advisorText("download-default"),
+            note: advisorText("note-apple-build"),
+          };
+        }
         const streaming = ram < 48;
         return {
           pack: "Gyro-S",
@@ -436,9 +448,6 @@
       const [vendor, rawVram] = gpu.split(":");
       const vram = Number(rawVram) || 0;
       if (ram < 32) return noPack(advisorText("memory-not-enough"), advisorText("note-low-memory"));
-      if (vendor === "intel" && ram < 48 && vram < 16) {
-        return noPack(advisorText("memory-not-enough"), advisorText("note-intel"));
-      }
 
       const vendorNote = vendor === "amd" ? advisorText("note-amd") : vendor === "intel" ? advisorText("note-intel") : "";
       const withNote = (...parts) => parts.filter(Boolean).join(" ");
@@ -470,16 +479,27 @@
       }
 
       if (vendor === "intel") {
-        const lowRam = vram >= 24;
+        if (vram < 24) {
+          return {
+            pack: "IQ1_M",
+            model: `${qwen38} · ISTA-DASLab`,
+            family: "qwen38",
+            packName: "IQ1_M",
+            memory: advisorText("memory-lowram"),
+            speed: advisorText("speed-lowram"),
+            download: advisorText("download-not-stated"),
+            note: withNote(advisorText("note-lowram"), advisorText("note-intel")),
+          };
+        }
         return {
           pack: "Q2_0",
           model: `${qwen38} · ISTA-DASLab`,
           family: "qwen38",
           packName: "Q2_0",
-          memory: advisorText(lowRam ? "memory-lowram" : "memory-fits"),
-          speed: advisorText(lowRam ? "speed-lowram" : "speed-normal"),
+          memory: advisorText("memory-lowram"),
+          speed: advisorText("speed-lowram"),
           download: advisorText("download-default"),
-          note: withNote(lowRam ? advisorText("note-lowram") : "", advisorText("note-intel")),
+          note: withNote(advisorText("note-lowram"), advisorText("note-intel")),
         };
       }
 
@@ -588,13 +608,16 @@
         const response = await fetch(releaseUrl, { cache: "no-store" });
         if (!response.ok) throw new Error(`release.json: ${response.status}`);
         const data = await response.json();
-        const expected = data?.windows?.sha256;
-        if (typeof expected !== "string" || !/^[a-f0-9]{64}$/i.test(expected)) {
-          throw new Error("Invalid release.json");
+        const hashes = {};
+        for (const platform of ["windows", "linux"]) {
+          const value = data?.[platform]?.sha256;
+          if (typeof value !== "string" || !/^[a-f0-9]{64}$/i.test(value)) {
+            throw new Error("Invalid release.json");
+          }
+          hashes[platform] = value.toLowerCase();
         }
-        const normalized = expected.toLowerCase();
-        if (verifyExpected) verifyExpected.textContent = normalized;
-        releaseInfo = { expected: normalized };
+        if (verifyExpected) verifyExpected.textContent = hashes.windows;
+        releaseInfo = { hashes };
         return releaseInfo;
       })();
       try {
@@ -625,9 +648,11 @@
         const buffer = await file.arrayBuffer();
         const digest = await window.crypto.subtle.digest("SHA-256", buffer);
         const computed = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-        const isMatch = computed === info.expected;
+        const platform = /\.appimage$/i.test(file.name) ? "linux" : "windows";
+        const expected = info.hashes[platform];
+        const isMatch = computed === expected;
         if (verifyComputed) verifyComputed.textContent = computed;
-        if (verifyReference) verifyReference.textContent = info.expected;
+        if (verifyReference) verifyReference.textContent = expected;
         if (verifyFilename) verifyFilename.textContent = file.name;
         if (verifyResult) verifyResult.hidden = false;
         setVerifyStatus(verifyText(isMatch ? "match" : "mismatch"), isMatch ? "match" : "mismatch");

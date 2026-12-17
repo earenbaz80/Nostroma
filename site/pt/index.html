@@ -361,6 +361,7 @@
             <span data-advisor-text="note-low-memory">O menor plano documentado começa em 32 GB de RAM. Gyro-S precisa de 27.6 GB entre RAM e VRAM.</span>
             <span data-advisor-text="note-intel">Intel Arc executa Qwen3.8-Flash-Next no Linux pelo Terminal. Qwen3.6 não executa no Intel Arc. Consulte o guia do Intel Arc para os limites de cada placa.</span>
             <span data-advisor-text="note-apple">Apple Silicon usa uma compilação do código, não o instalador do app. O Gyro-S é o recurso que economiza memória e é mais lento.</span>
+            <span data-advisor-text="note-apple-build">O Apple Silicon usa uma compilação do código-fonte, não o instalador do aplicativo.</span>
             <span data-advisor-text="note-amd">O AMD Radeon RX roda hoje no Terminal; o pacote do app está planejado para 0.2.17. A validação das RX 6000 é diferente das placas mais novas.</span>
             <span data-advisor-text="note-none">Nostroma precisa de uma GPU NVIDIA ou AMD compatível, Intel Arc no Linux ou Apple Silicon para compilar do código.</span>
           </div>
@@ -1031,7 +1032,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <div class="verify-texts" data-verify-texts="" hidden="" aria-hidden="true">
             <span data-verify-text="loading">Carregando release.json...</span>
             <span data-verify-text="hashing">Lendo o arquivo e calculando o SHA-256 neste navegador...</span>
-            <span data-verify-text="match">Coincide. Este arquivo é o instalador do Windows publicado.</span>
+            <span data-verify-text="match">Coincide. O SHA-256 do arquivo corresponde ao publicado.</span>
             <span data-verify-text="mismatch">Não coincide. O SHA-256 do arquivo é diferente do de release.json.</span>
             <span data-verify-text="load-error">Não foi possível carregar release.json. Verifique a conexão e recarregue a página.</span>
             <span data-verify-text="crypto-error">Este navegador não pode calcular SHA-256 aqui. Abra o site por HTTPS ou localhost.</span>

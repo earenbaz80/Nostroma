@@ -3994,7 +3994,8 @@ body.menu-open {
 /* Fixed download bar */
 
 :root {
-  --download-bar-height: 66px;
+  --download-bar-height: 67px;
+  --download-bar-inner-height: 66px;
 }
 
 body {
@@ -4021,7 +4022,7 @@ html {
   align-items: center;
   justify-content: space-between;
   gap: 12px 20px;
-  min-height: var(--download-bar-height);
+  min-height: var(--download-bar-inner-height);
   padding-block: 10px;
 }
 

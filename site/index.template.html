@@ -374,6 +374,7 @@
             <span data-advisor-text="note-low-memory">The smallest documented plan starts at 32 GB of RAM. Gyro-S needs 27.6 GB across RAM and VRAM.</span>
             <span data-advisor-text="note-intel">Intel Arc runs Qwen3.8-Flash-Next on Linux through the Terminal. Qwen3.6 does not run on Intel Arc. Check the Intel Arc guide for per-card limits.</span>
             <span data-advisor-text="note-apple">Apple Silicon uses a source build, not the app installer. Gyro-S is the memory-saving fallback and is slower.</span>
+            <span data-advisor-text="note-apple-build">Apple Silicon uses a source build, not the app installer.</span>
             <span data-advisor-text="note-amd">AMD Radeon RX runs in the Terminal today; the app package is planned for {{nextVersion}}. RX 6000 validation differs from newer cards.</span>
             <span data-advisor-text="note-none">Nostroma needs a supported NVIDIA or AMD GPU, Intel Arc on Linux, or Apple Silicon for a source build.</span>
           </div>
@@ -1062,7 +1063,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <div class="verify-texts" data-verify-texts hidden aria-hidden="true">
             <span data-verify-text="loading">Loading release.json...</span>
             <span data-verify-text="hashing">Reading the file and computing SHA-256 in this browser...</span>
-            <span data-verify-text="match">Match. This file is the published Windows installer.</span>
+            <span data-verify-text="match">Match. This file matches the published SHA-256.</span>
             <span data-verify-text="mismatch">No match. The file SHA-256 is different from release.json.</span>
             <span data-verify-text="load-error">Could not load release.json. Check the connection and reload the page.</span>
             <span data-verify-text="crypto-error">This browser cannot compute SHA-256 here. Open the site over HTTPS or localhost.</span>

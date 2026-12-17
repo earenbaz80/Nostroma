@@ -361,6 +361,7 @@
             <span data-advisor-text="note-low-memory">Самый маленький задокументированный план начинается с 32 ГБ RAM. Gyro-S требуется 27.6 ГБ RAM и VRAM.</span>
             <span data-advisor-text="note-intel">Intel Arc запускает Qwen3.8-Flash-Next в Linux через Терминал. Qwen3.6 не работает на Intel Arc. Ограничения для каждой карты смотрите в руководстве Intel Arc.</span>
             <span data-advisor-text="note-apple">Apple Silicon использует сборку из исходников, а не установщик приложения. Gyro-S — запасной вариант с экономией памяти, он медленнее.</span>
+            <span data-advisor-text="note-apple-build">Apple Silicon использует сборку из исходного кода, а не установщик приложения.</span>
             <span data-advisor-text="note-amd">AMD Radeon RX сегодня работает в Терминале; пакет приложения запланирован на 0.2.17. Валидация RX 6000 отличается от более новых карт.</span>
             <span data-advisor-text="note-none">Nostroma нужна поддерживаемая GPU NVIDIA или AMD, Intel Arc в Linux или Apple Silicon для сборки из исходников.</span>
           </div>
@@ -1031,7 +1032,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <div class="verify-texts" data-verify-texts="" hidden="" aria-hidden="true">
             <span data-verify-text="loading">Загрузка release.json...</span>
             <span data-verify-text="hashing">Чтение файла и вычисление SHA-256 в этом браузере...</span>
-            <span data-verify-text="match">Совпадение. Этот файл — опубликованный установщик Windows.</span>
+            <span data-verify-text="match">Совпадение. SHA-256 файла совпадает с опубликованным.</span>
             <span data-verify-text="mismatch">Не совпадает. SHA-256 файла отличается от release.json.</span>
             <span data-verify-text="load-error">Не удалось загрузить release.json. Проверьте подключение и обновите страницу.</span>
             <span data-verify-text="crypto-error">Этот браузер не может вычислить SHA-256 здесь. Откройте сайт по HTTPS или через localhost.</span>

@@ -10,6 +10,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -90,13 +91,18 @@ after(async () => {
   if (siteServer) await new Promise((done) => siteServer.close(done));
 });
 
-async function openPage({ viewport = { width: 1280, height: 900 } } = {}) {
+async function openPage({ viewport = { width: 1280, height: 900 }, releaseData } = {}) {
   const context = await browser.newContext({
     viewport,
     locale: 'en-US',
     reducedMotion: 'reduce',
   });
   const page = await context.newPage();
+  if (releaseData) {
+    await page.route('**/release.json', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(releaseData) }),
+    );
+  }
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -326,6 +332,10 @@ test('navigation: section links, active state, back-to-top and the fixed downloa
 
     assert.equal(await bar.evaluate((el) => getComputedStyle(el).position), 'fixed');
     assert.equal(await bar.evaluate((el) => getComputedStyle(el).bottom), '0px');
+    assert.equal(
+      await page.evaluate(() => parseFloat(getComputedStyle(document.body).paddingBottom)),
+      await bar.evaluate((el) => el.getBoundingClientRect().height),
+    );
     assert.match(
       await bar.locator('.download-bar__cta').getAttribute('href'),
       new RegExp(`/releases/download/v${release.version}/Nostroma-${release.version}-windows-x64-setup\\.exe$`),
@@ -376,6 +386,105 @@ test('navigation: section links, active state, back-to-top and the fixed downloa
     await page.waitForFunction(() => window.scrollY < 5);
     await page.waitForFunction(() => document.querySelector('[data-to-top]').hidden === true);
     assert.equal(await header.evaluate((el) => el.classList.contains('is-scrolled')), false);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('advisor: recommends a pack for Apple Silicon and Intel Arc from the documented limits', { skip, timeout: 60000 }, async () => {
+  const { context, page, errors } = await openPage();
+  try {
+    const ram = page.locator('[data-advisor-ram]');
+    const gpu = page.locator('[data-advisor-gpu]');
+    const pack = page.locator('[data-advisor-pack]');
+    const memory = page.locator('[data-advisor-memory]');
+    const speed = page.locator('[data-advisor-speed]');
+    const link = page.locator('[data-advisor-link]');
+
+    await ram.selectOption('64');
+    await gpu.selectOption('apple');
+    await page.waitForFunction(() => document.querySelector('[data-advisor-pack]')?.textContent === 'Q2_0');
+    assert.equal((await memory.textContent()).trim(), 'Fits in memory');
+    assert.equal((await speed.textContent()).trim(), 'Normal');
+    assert.equal(await link.getAttribute('data-pack-name'), 'Q2_0');
+    assert.match(await page.locator('[data-advisor-note]').textContent(), /source build/);
+
+    await ram.selectOption('48');
+    await page.waitForFunction(() => document.querySelector('[data-advisor-pack]')?.textContent === 'Gyro-S');
+    assert.equal((await memory.textContent()).trim(), 'Fits in memory');
+    assert.equal((await speed.textContent()).trim(), 'Slower fallback');
+    assert.equal(await link.getAttribute('data-pack-name'), 'Gyro-S');
+
+    await ram.selectOption('32');
+    await gpu.selectOption('intel:12');
+    await page.waitForFunction(() => document.querySelector('[data-advisor-pack]')?.textContent === 'IQ1_M');
+    assert.equal((await memory.textContent()).trim(), 'Fits in low-RAM mode');
+    assert.equal((await speed.textContent()).trim(), 'Much slower');
+    assert.equal(await link.getAttribute('href'), '#qwen38');
+    assert.equal(await link.getAttribute('data-pack-name'), 'IQ1_M');
+
+    await gpu.selectOption('intel:16');
+    await page.waitForFunction(() => document.querySelector('[data-advisor-pack]')?.textContent === 'IQ1_M');
+
+    await gpu.selectOption('intel:24');
+    await page.waitForFunction(() => document.querySelector('[data-advisor-pack]')?.textContent === 'Q2_0');
+    assert.equal((await memory.textContent()).trim(), 'Fits in low-RAM mode');
+    assert.equal(await link.getAttribute('data-pack-name'), 'Q2_0');
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test('verify: local SHA-256 check matches Windows and Linux files and reports a mismatch', { skip, timeout: 60000 }, async () => {
+  const windowsFile = Buffer.from('nostroma windows installer fixture');
+  const linuxFile = Buffer.from('nostroma linux appimage fixture');
+  const digest = (buffer) => createHash('sha256').update(buffer).digest('hex');
+  const data = {
+    ...release,
+    windows: { ...release.windows, sha256: digest(windowsFile) },
+    linux: { ...release.linux, sha256: digest(linuxFile) },
+  };
+  const { context, page, errors } = await openPage({ releaseData: data });
+  try {
+    const input = page.locator('[data-verify-file]');
+    const status = page.locator('[data-verify-status]');
+
+    assert.equal(await page.locator('[data-verify-expected]').textContent(), data.windows.sha256);
+    await input.setInputFiles({
+      name: 'Nostroma-0.2.16-windows-x64-setup.exe',
+      mimeType: 'application/octet-stream',
+      buffer: windowsFile,
+    });
+    await page.waitForFunction(() => document.querySelector('[data-verify-status]')?.dataset.state === 'match');
+    assert.equal(await page.locator('[data-verify-computed]').textContent(), data.windows.sha256);
+    assert.equal(await page.locator('[data-verify-reference]').textContent(), data.windows.sha256);
+    assert.equal(await page.locator('[data-verify-result]').isVisible(), true);
+    assert.match(await status.textContent(), /^Match\./);
+
+    await input.setInputFiles({
+      name: 'Nostroma-0.2.16-linux-x86_64.AppImage',
+      mimeType: 'application/octet-stream',
+      buffer: linuxFile,
+    });
+    await page.waitForFunction(
+      (hash) =>
+        document.querySelector('[data-verify-status]')?.dataset.state === 'match' &&
+        document.querySelector('[data-verify-reference]')?.textContent === hash,
+      data.linux.sha256,
+    );
+    assert.equal(await page.locator('[data-verify-computed]').textContent(), data.linux.sha256);
+    assert.equal(await page.locator('[data-verify-filename]').textContent(), 'Nostroma-0.2.16-linux-x86_64.AppImage');
+
+    await input.setInputFiles({
+      name: 'Nostroma-0.2.16-linux-x86_64.AppImage',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from('tampered fixture'),
+    });
+    await page.waitForFunction(() => document.querySelector('[data-verify-status]')?.dataset.state === 'mismatch');
+    assert.equal(await page.locator('[data-verify-reference]').textContent(), data.linux.sha256);
+    assert.match(await status.textContent(), /^No match\./);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
