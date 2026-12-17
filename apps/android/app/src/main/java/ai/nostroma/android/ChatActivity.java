@@ -614,7 +614,23 @@ public class ChatActivity extends AppCompatActivity {
 
     private void scrollToBottom() {
         if (messages.isEmpty()) return;
-        messageList.post(() -> messageList.setSelection(messages.size() - 1));
+        final int last = messages.size() - 1;
+        messageList.post(() -> {
+            if (destroyed || isFinishing() || isDestroyed()) return;
+            messageList.setSelection(last);
+            // setSelection puts the top of a tall item at the top of the list.
+            // Shift it up so the end of a long reply stays visible while it streams.
+            messageList.post(() -> {
+                if (destroyed || isFinishing() || isDestroyed()) return;
+                int index = last - messageList.getFirstVisiblePosition();
+                if (index < 0 || index >= messageList.getChildCount()) return;
+                View child = messageList.getChildAt(index);
+                if (child == null) return;
+                int viewport = messageList.getHeight() - messageList.getPaddingTop() - messageList.getPaddingBottom();
+                int overflow = child.getHeight() - viewport;
+                if (overflow > 0) messageList.setSelectionFromTop(last, -overflow);
+            });
+        });
     }
 
     private void hideKeyboard() {
