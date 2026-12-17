@@ -408,6 +408,20 @@
 
     function advise(ram, gpu) {
       const notApplicable = advisorText("not-applicable");
+      const packResult = (family, provider, pack, memory, speed, download, note = "") => ({
+        pack,
+        model: `${family === "qwen38" ? qwen38 : qwen36} · ${provider}`,
+        family,
+        packName: pack,
+        memory: advisorText(memory),
+        speed: advisorText(speed),
+        download: advisorText(download),
+        note,
+      });
+      const qwen38Pack = (provider, pack, memory, speed, download, note = "") =>
+        packResult("qwen38", provider, pack, memory, speed, download, note);
+      const qwen36Pack = (pack, memory, speed, download, note = "") =>
+        packResult("qwen36", "Unsloth", pack, memory, speed, download, note);
       const noPack = (memory, note) => ({
         pack: advisorText("pack-none"),
         model: "",
@@ -421,28 +435,17 @@
       if (gpu === "apple") {
         if (ram < 32) return noPack(advisorText("memory-not-enough"), `${advisorText("note-low-memory")} ${advisorText("note-apple")}`);
         if (ram >= 64) {
-          return {
-            pack: "Q2_0",
-            model: `${qwen38} · ISTA-DASLab`,
-            family: "qwen38",
-            packName: "Q2_0",
-            memory: advisorText("memory-fits"),
-            speed: advisorText("speed-normal"),
-            download: advisorText("download-default"),
-            note: advisorText("note-apple-build"),
-          };
+          return qwen38Pack("ISTA-DASLab", "Q2_0", "memory-fits", "speed-normal", "download-default", advisorText("note-apple-build"));
         }
         const streaming = ram < 48;
-        return {
-          pack: "Gyro-S",
-          model: `${qwen38} · Gyro`,
-          family: "qwen38",
-          packName: "Gyro-S",
-          memory: advisorText(streaming ? "memory-stream" : "memory-fits"),
-          speed: advisorText(streaming ? "speed-stream" : "speed-slower"),
-          download: advisorText("download-gyro"),
-          note: advisorText("note-apple"),
-        };
+        return qwen38Pack(
+          "Gyro",
+          "Gyro-S",
+          streaming ? "memory-stream" : "memory-fits",
+          streaming ? "speed-stream" : "speed-slower",
+          "download-gyro",
+          advisorText("note-apple"),
+        );
       }
 
       const [vendor, rawVram] = gpu.split(":");
@@ -453,79 +456,43 @@
       const withNote = (...parts) => parts.filter(Boolean).join(" ");
 
       if (ram >= 64) {
-        return {
-          pack: "IQ3_S",
-          model: `${qwen38} · ISTA-DASLab`,
-          family: "qwen38",
-          packName: "IQ3_S",
-          memory: advisorText("memory-fits"),
-          speed: advisorText("speed-normal"),
-          download: advisorText("download-not-stated"),
-          note: vendorNote,
-        };
+        return qwen38Pack("ISTA-DASLab", "IQ3_S", "memory-fits", "speed-normal", "download-not-stated", vendorNote);
       }
 
       if (ram >= 48) {
-        return {
-          pack: "Q2_0",
-          model: `${qwen38} · ISTA-DASLab`,
-          family: "qwen38",
-          packName: "Q2_0",
-          memory: advisorText("memory-fits"),
-          speed: advisorText("speed-normal"),
-          download: advisorText("download-default"),
-          note: vendorNote,
-        };
+        return qwen38Pack("ISTA-DASLab", "Q2_0", "memory-fits", "speed-normal", "download-default", vendorNote);
       }
 
       if (vendor === "intel") {
-        if (vram < 24) {
-          return {
-            pack: "IQ1_M",
-            model: `${qwen38} · ISTA-DASLab`,
-            family: "qwen38",
-            packName: "IQ1_M",
-            memory: advisorText("memory-lowram"),
-            speed: advisorText("speed-lowram"),
-            download: advisorText("download-not-stated"),
-            note: withNote(advisorText("note-lowram"), advisorText("note-intel")),
-          };
-        }
-        return {
-          pack: "Q2_0",
-          model: `${qwen38} · ISTA-DASLab`,
-          family: "qwen38",
-          packName: "Q2_0",
-          memory: advisorText("memory-lowram"),
-          speed: advisorText("speed-lowram"),
-          download: advisorText("download-default"),
-          note: withNote(advisorText("note-lowram"), advisorText("note-intel")),
-        };
+        const lowVram = vram < 24;
+        return qwen38Pack(
+          "ISTA-DASLab",
+          lowVram ? "IQ1_M" : "Q2_0",
+          "memory-lowram",
+          "speed-lowram",
+          lowVram ? "download-not-stated" : "download-default",
+          withNote(advisorText("note-lowram"), advisorText("note-intel")),
+        );
       }
 
       if (vram >= 24) {
-        return {
-          pack: "Q2_0",
-          model: `${qwen38} · ISTA-DASLab`,
-          family: "qwen38",
-          packName: "Q2_0",
-          memory: advisorText("memory-lowram"),
-          speed: advisorText("speed-lowram"),
-          download: advisorText("download-default"),
-          note: withNote(advisorText("note-lowram"), vendorNote),
-        };
+        return qwen38Pack(
+          "ISTA-DASLab",
+          "Q2_0",
+          "memory-lowram",
+          "speed-lowram",
+          "download-default",
+          withNote(advisorText("note-lowram"), vendorNote),
+        );
       }
 
-      return {
-        pack: "UD-Q4_K_XL",
-        model: `${qwen36} · Unsloth`,
-        family: "qwen36",
-        packName: "UD-Q4_K_XL",
-        memory: advisorText("memory-fits"),
-        speed: advisorText("speed-normal"),
-        download: advisorText("download-qwen36"),
-        note: withNote(advisorText("note-qwen36"), vendorNote),
-      };
+      return qwen36Pack(
+        "UD-Q4_K_XL",
+        "memory-fits",
+        "speed-normal",
+        "download-qwen36",
+        withNote(advisorText("note-qwen36"), vendorNote),
+      );
     }
 
     function renderAdvisor() {
