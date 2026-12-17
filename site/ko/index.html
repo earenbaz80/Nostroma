@@ -361,6 +361,7 @@
             <span data-advisor-text="note-low-memory">문서화된 가장 작은 계획은 32 GB RAM부터 시작합니다. Gyro-S는 RAM과 VRAM을 합쳐 27.6 GB가 필요합니다.</span>
             <span data-advisor-text="note-intel">Intel Arc는 Linux의 터미널에서 Qwen3.8-Flash-Next를 실행합니다. Qwen3.6은 Intel Arc에서 실행되지 않습니다. 카드별 제한은 Intel Arc 가이드를 확인하세요.</span>
             <span data-advisor-text="note-apple">Apple Silicon은 앱 설치 프로그램이 아닌 소스 빌드를 사용합니다. Gyro-S는 메모리를 아끼는 대체 옵션이며 더 느립니다.</span>
+            <span data-advisor-text="note-apple-build">Apple Silicon은 앱 설치 프로그램이 아니라 소스 빌드를 사용합니다.</span>
             <span data-advisor-text="note-amd">AMD Radeon RX는 현재 터미널에서 실행되며 앱 패키지는 0.2.17에 예정되어 있습니다. RX 6000 검증은 최신 카드와 다릅니다.</span>
             <span data-advisor-text="note-none">Nostroma에는 지원되는 NVIDIA 또는 AMD GPU, Linux의 Intel Arc, 또는 소스 빌드용 Apple Silicon이 필요합니다.</span>
           </div>
@@ -1031,7 +1032,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <div class="verify-texts" data-verify-texts="" hidden="" aria-hidden="true">
             <span data-verify-text="loading">release.json 불러오는 중...</span>
             <span data-verify-text="hashing">파일을 읽고 이 브라우저에서 SHA-256을 계산하는 중...</span>
-            <span data-verify-text="match">일치. 이 파일은 게시된 Windows 설치 프로그램입니다.</span>
+            <span data-verify-text="match">일치. 파일의 SHA-256이 게시된 값과 일치합니다.</span>
             <span data-verify-text="mismatch">불일치. 파일의 SHA-256이 release.json과 다릅니다.</span>
             <span data-verify-text="load-error">release.json을 불러오지 못했습니다. 연결을 확인하고 페이지를 새로 고침하세요.</span>
             <span data-verify-text="crypto-error">이 브라우저에서는 여기서 SHA-256을 계산할 수 없습니다. HTTPS 또는 localhost로 사이트를 여세요.</span>

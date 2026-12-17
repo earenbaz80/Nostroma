@@ -1005,7 +1005,12 @@ function checkPages(release, english) {
   let ok = checkPage("en", path.join(root, "index.html"), english);
   ok = checkAbsoluteUrls("en", english) && ok;
   for (const lang of translatedLanguages) {
-    const { html } = renderLanguage(lang, release);
+    const { html, missing } = renderLanguage(lang, release);
+    if (missing.size) {
+      console.log(`${lang.code}: ${missing.size} untranslated strings for the current release`);
+      for (const key of [...missing].slice(0, 20)) console.log(`  ${JSON.stringify(key)}`);
+      ok = false;
+    }
     ok = checkPage(lang.code, path.join(root, lang.code, "index.html"), html) && ok;
     ok = checkAbsoluteUrls(lang.code, html) && ok;
   }

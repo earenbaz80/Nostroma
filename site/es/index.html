@@ -361,6 +361,7 @@
             <span data-advisor-text="note-low-memory">El plan documentado más pequeño empieza en 32 GB de RAM. Gyro-S necesita 27.6 GB entre RAM y VRAM.</span>
             <span data-advisor-text="note-intel">Intel Arc ejecuta Qwen3.8-Flash-Next en Linux a través de la Terminal. Qwen3.6 no se ejecuta en Intel Arc. Consulta la guía de Intel Arc para los límites de cada tarjeta.</span>
             <span data-advisor-text="note-apple">Apple Silicon usa una compilación desde el código, no el instalador de la app. Gyro-S es el respaldo que ahorra memoria y es más lento.</span>
+            <span data-advisor-text="note-apple-build">Apple Silicon usa una compilación desde el código, no el instalador de la app.</span>
             <span data-advisor-text="note-amd">AMD Radeon RX funciona hoy en la Terminal; el paquete de la app está planificado para 0.2.17. La validación de las RX 6000 es distinta de la de las tarjetas más nuevas.</span>
             <span data-advisor-text="note-none">Nostroma necesita una GPU NVIDIA o AMD compatible, Intel Arc en Linux o Apple Silicon para compilar desde el código.</span>
           </div>
@@ -1031,7 +1032,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <div class="verify-texts" data-verify-texts="" hidden="" aria-hidden="true">
             <span data-verify-text="loading">Cargando release.json...</span>
             <span data-verify-text="hashing">Leyendo el archivo y calculando el SHA-256 en este navegador...</span>
-            <span data-verify-text="match">Coincide. Este archivo es el instalador de Windows publicado.</span>
+            <span data-verify-text="match">Coincide. El SHA-256 del archivo es el publicado.</span>
             <span data-verify-text="mismatch">No coincide. El SHA-256 del archivo es distinto del de release.json.</span>
             <span data-verify-text="load-error">No se pudo cargar release.json. Comprueba la conexión y recarga la página.</span>
             <span data-verify-text="crypto-error">Este navegador no puede calcular SHA-256 aquí. Abre la web por HTTPS o localhost.</span>

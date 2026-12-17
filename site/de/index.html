@@ -361,6 +361,7 @@
             <span data-advisor-text="note-low-memory">Der kleinste dokumentierte Plan beginnt bei 32 GB RAM. Gyro-S braucht 27.6 GB aus RAM und VRAM.</span>
             <span data-advisor-text="note-intel">Intel Arc führt Qwen3.8-Flash-Next unter Linux über das Terminal aus. Qwen3.6 läuft nicht auf Intel Arc. Prüfe die Intel Arc-Anleitung für die Grenzen je Karte.</span>
             <span data-advisor-text="note-apple">Apple Silicon verwendet einen Build aus dem Quellcode, nicht den App-Installer. Gyro-S ist der Speicher-sparende Rückgriff und langsamer.</span>
+            <span data-advisor-text="note-apple-build">Apple Silicon verwendet einen Build aus dem Quellcode, nicht den App-Installer.</span>
             <span data-advisor-text="note-amd">AMD Radeon RX läuft heute im Terminal; das App-Paket ist für 0.2.17 geplant. Die Validierung der RX 6000 unterscheidet sich von neueren Karten.</span>
             <span data-advisor-text="note-none">Nostroma braucht eine unterstützte GPU von NVIDIA oder AMD, Intel Arc unter Linux oder Apple Silicon für einen Build aus dem Quellcode.</span>
           </div>
@@ -1031,7 +1032,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <div class="verify-texts" data-verify-texts="" hidden="" aria-hidden="true">
             <span data-verify-text="loading">release.json wird geladen...</span>
             <span data-verify-text="hashing">Datei wird gelesen und SHA-256 in diesem Browser berechnet...</span>
-            <span data-verify-text="match">Übereinstimmung. Diese Datei ist der veröffentlichte Installer für Windows.</span>
+            <span data-verify-text="match">Übereinstimmung. Die SHA-256 der Datei entspricht der veröffentlichten.</span>
             <span data-verify-text="mismatch">Keine Übereinstimmung. Die SHA-256 der Datei unterscheidet sich von release.json.</span>
             <span data-verify-text="load-error">release.json konnte nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.</span>
             <span data-verify-text="crypto-error">Dieser Browser kann SHA-256 hier nicht berechnen. Öffne die Seite über HTTPS oder localhost.</span>

@@ -361,6 +361,7 @@
             <span data-advisor-text="note-low-memory">有记录的最小方案从 32 GB RAM 开始。Gyro-S 需要 27.6 GB 的 RAM 和 VRAM。</span>
             <span data-advisor-text="note-intel">Intel Arc 在 Linux 上通过终端运行 Qwen3.8-Flash-Next。Qwen3.6 无法在 Intel Arc 上运行。每张显卡的限制请查看 Intel Arc 指南。</span>
             <span data-advisor-text="note-apple">Apple Silicon 使用源码构建，不使用应用安装包。Gyro-S 是节省内存的后备方案，速度更慢。</span>
+            <span data-advisor-text="note-apple-build">Apple Silicon 使用从源代码构建，而不是应用安装程序。</span>
             <span data-advisor-text="note-amd">AMD Radeon RX 目前在终端中运行；应用包计划在 0.2.17 推出。RX 6000 的验证方式与较新的显卡不同。</span>
             <span data-advisor-text="note-none">Nostroma 需要受支持的 NVIDIA 或 AMD GPU、Linux 上的 Intel Arc，或用于源码构建的 Apple Silicon。</span>
           </div>
@@ -1031,7 +1032,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <div class="verify-texts" data-verify-texts="" hidden="" aria-hidden="true">
             <span data-verify-text="loading">正在加载 release.json...</span>
             <span data-verify-text="hashing">正在读取文件并在此浏览器中计算 SHA-256...</span>
-            <span data-verify-text="match">匹配。此文件是已发布的 Windows 安装程序。</span>
+            <span data-verify-text="match">匹配。文件的 SHA-256 与已发布的值一致。</span>
             <span data-verify-text="mismatch">不匹配。文件的 SHA-256 与 release.json 不同。</span>
             <span data-verify-text="load-error">无法加载 release.json。请检查连接并刷新页面。</span>
             <span data-verify-text="crypto-error">此浏览器无法在此处计算 SHA-256。请通过 HTTPS 或 localhost 打开网站。</span>
