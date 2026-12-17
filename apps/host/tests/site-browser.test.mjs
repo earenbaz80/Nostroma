@@ -74,9 +74,11 @@ function startSiteServer() {
 let siteServer;
 let siteBase;
 let browser;
+let release;
 
 before(async () => {
   if (!chrome) return;
+  release = JSON.parse(await readFile(join(siteDir, 'release.json'), 'utf8'));
   const started = await startSiteServer();
   siteServer = started.server;
   siteBase = started.base;
@@ -316,11 +318,18 @@ test('gallery: lightbox opens, navigates with buttons and keys, and returns focu
   }
 });
 
-test('navigation: section links, active state and back-to-top', { skip, timeout: 60000 }, async () => {
+test('navigation: section links, active state, back-to-top and the fixed download bar', { skip, timeout: 60000 }, async () => {
   const { context, page, errors } = await openPage();
   try {
+    const bar = page.locator('[data-download-bar]');
     const header = page.locator('[data-header]');
 
+    assert.equal(await bar.evaluate((el) => getComputedStyle(el).position), 'fixed');
+    assert.equal(await bar.evaluate((el) => getComputedStyle(el).bottom), '0px');
+    assert.match(
+      await bar.locator('.download-bar__cta').getAttribute('href'),
+      new RegExp(`/releases/download/v${release.version}/Nostroma-${release.version}-windows-x64-setup\\.exe$`),
+    );
     assert.equal(await page.locator('.desktop-nav').isVisible(), true);
     assert.equal(await page.locator('[data-menu-toggle]').isVisible(), false);
 
@@ -337,6 +346,29 @@ test('navigation: section links, active state and back-to-top', { skip, timeout:
     await page.waitForFunction(() => location.hash === '#install');
     await page.waitForFunction(() => document.querySelector('.desktop-nav a[aria-current="location"]')?.getAttribute('href') === '#install');
     assert.equal(await page.locator('.desktop-nav a[href="#install"]').evaluate((el) => el.classList.contains('is-active')), true);
+
+    await bar.locator('.download-bar__verify').click();
+    await page.waitForFunction(() => location.hash === '#verify');
+    const verifyTop = await page.locator('#verify').evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    assert.ok(verifyTop >= 0 && verifyTop < 220, `#verify top was ${verifyTop}`);
+    assert.equal(await page.locator('[data-verify-status]').isVisible(), true);
+
+    await page.locator('.desktop-nav a[href="#releases"]').click();
+    await page.waitForFunction(() => location.hash === '#releases');
+    await page.waitForFunction(() => document.querySelector('.desktop-nav a[aria-current="location"]')?.getAttribute('href') === '#releases');
+    const releasesTop = await page.locator('#releases').evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    assert.ok(releasesTop >= 0 && releasesTop < 220, `#releases top was ${releasesTop}`);
+    assert.equal(await page.locator('.release-card').count(), 3);
+    assert.equal(await page.locator('.release-system:not(.release-system--head)').count(), 8);
+    assert.equal(await page.locator('.release-changes li').count(), 5);
+    assert.equal(await page.locator('.release-limits__list li').count(), 5);
+    assert.equal((await page.locator('.release-card--current .release-number').textContent()).trim(), release.version);
+    assert.equal((await page.locator('.release-card .release-number').nth(1).textContent()).trim(), release.nextVersion);
+    assert.equal((await page.locator('.release-card .release-number').nth(2).textContent()).trim(), release.engine);
+    assert.equal(
+      await page.locator('.release-links a').getAttribute('href'),
+      `https://github.com/${release.repository}/blob/main/docs/release-notes-${release.nextVersion}.md`,
+    );
 
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await page.waitForFunction(() => !document.querySelector('[data-to-top]').hidden);
@@ -526,6 +558,15 @@ test('accessibility: structure, labels, ARIA, skip link, contrast and reduced mo
         '.fit-note',
         '.catalog-search__input',
         '.catalog-chip',
+        '.download-bar__label',
+        '.download-bar__verify',
+        '.download-bar__cta',
+        '.verify-copy',
+        '.release-head .lede',
+        '.release-card__copy',
+        '.release-tag--wait',
+        '.release-changes p',
+        '.release-limits__list li',
         '.footer-bottom',
       ];
       const contrast = contrastSelectors.map((selector) => {
