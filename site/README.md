@@ -31,7 +31,9 @@ node site/build.mjs             # write the English page and the eight translate
 ```
 
 The check also compares every generated page with the current template and
-release data. If a page is stale, run the build.
+release data. If a page is stale, run the build. It also verifies product
+names, commands, versions, units and the localized app labels in every language
+file; the labels come from `apps/host/src/locales`.
 
 The English text is the key. If a sentence changes, the old translation no
 longer matches. Run `--extract`, update each language file, then `--check`.
