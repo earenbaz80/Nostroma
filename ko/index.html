@@ -56,6 +56,8 @@
       </button>
     </div>
 
+    <span class="scroll-progress" aria-hidden="true"><i data-scroll-progress=""></i></span>
+
     <div class="mobile-menu" id="site-menu" data-menu="" hidden="">
       <nav aria-label="모바일">
         <a href="#why">로컬인 이유 <span>01</span></a>
@@ -290,21 +292,21 @@
             <h3>그래픽 카드가 아니라 RAM부터 보세요.</h3>
           </div>
           <div class="fit-grid">
-            <div>
+            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="IQ3_S">
               <strong>64 GB RAM</strong>
               <p class="fit-pick"><span class="pack-tag">권장</span> <span class="fit-pick__name">IQ3_S</span></p>
               <p>모든 원본 Qwen3.8 크기가 들어갑니다. IQ3_S는 다른 프로그램을 거의 열지 않아도 됩니다.</p>
-            </div>
-            <div>
+            </a>
+            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="Q2_0">
               <strong>48 GB RAM</strong>
               <p class="fit-pick"><span class="pack-tag">권장</span> <span class="fit-pick__name">Q2_0</span></p>
               <p>Q2_0과 IQ2_XS가 들어갑니다. 그래픽 카드가 더 크면 빠르지만 필요한 RAM은 줄지 않습니다.</p>
-            </div>
-            <div>
+            </a>
+            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="Q2_0">
               <strong>32 GB RAM + 24 GB 그래픽 카드</strong>
               <p class="fit-pick"><span class="pack-tag">권장</span> <span class="fit-pick__name">Q2_0</span></p>
               <p>Q2_0, IQ2_XS, Coder는 저메모리 모드로 실행됩니다. 그래픽 카드에 들어가지 않는 전문가는 RAM과 SSD에서 읽으며 답변은 훨씬 느립니다.</p>
-            </div>
+            </a>
           </div>
           <p class="fit-note">
             수치는 RAM과 VRAM을 합친 모델 가중치입니다. OS, 컨텍스트, 작업을 위해 메모리를 남겨 두세요. 다운로드 크기, 디스크 사용량, 메모리 사용량은 서로 다른 수치입니다.
@@ -313,23 +315,37 @@
           </p>
         </div>
 
-        <div class="catalog">
-          <article class="family" id="qwen38" data-reveal="">
-            <header class="family-head">
-              <div>
-                <p class="overline">기본 계열</p>
-                <h3 class="family-name">Qwen3.8-Flash-Next</h3>
-              </div>
-              <p class="family-copy">
-                대형 전문가 혼합(MoE) 모델입니다. ISTA-DASLab의 네 가지 크기가 원본이며, 다른 그룹은 같은 모델의 변형이나 다른 팩입니다. 설치 프로그램 메뉴의 팩은 이미지 리더가 설치된 경우 그림을 읽습니다.
-              </p>
-            </header>
+        <div class="catalog-tools" data-catalog-tools="">
+          <label class="catalog-search">
+            <span class="catalog-search__icon" aria-hidden="true">⌕</span>
+            <input class="catalog-search__input" type="search" data-catalog-search="" placeholder="팩 검색..." aria-label="팩 검색...">
+          </label>
+          <div class="catalog-filters" role="group" aria-label="모델 팩 필터">
+            <button type="button" class="catalog-chip" data-catalog-filter="all" aria-pressed="true">전체</button>
+            <button type="button" class="catalog-chip" data-catalog-filter="qwen38" aria-pressed="false">Qwen3.8</button>
+            <button type="button" class="catalog-chip" data-catalog-filter="qwen36" aria-pressed="false">Qwen3.6</button>
+          </div>
+          <button type="button" class="toggle-all catalog-toggle" data-expand-all="catalog">
+            <span data-expand-label="">모두 펼치기</span><span data-collapse-label="" hidden="">모두 접기</span>
+          </button>
+        </div>
+        <p class="catalog-empty" data-catalog-empty="" hidden="">이 검색과 일치하는 팩이 없습니다.</p>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+        <div class="catalog">
+          <details class="family" id="qwen38" data-family="qwen38" data-reveal="" open="">
+            <summary class="family-head">
+              <span class="overline">기본 계열</span>
+              <h3 class="family-name">Qwen3.8-Flash-Next</h3>
+              <span class="family-copy">
+                대형 전문가 혼합(MoE) 모델입니다. ISTA-DASLab의 네 가지 크기가 원본이며, 다른 그룹은 같은 모델의 변형이나 다른 팩입니다. 설치 프로그램 메뉴의 팩은 이미지 리더가 설치된 경우 그림을 읽습니다.
+              </span>
+            </summary>
+
+            <details class="pack-group" open="">
+              <summary class="pack-group__head">
                 <h4>ISTA-DASLab <span class="pack-tag">권장</span></h4>
-                <p>원본 가중치. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#pick-by-memory" target="_blank" rel="noreferrer">메모리로 고르기 <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta">원본 가중치. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#pick-by-memory" target="_blank" rel="noreferrer">메모리로 고르기 <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list" role="table" aria-label="ISTA-DASLab Qwen3.8-Flash-Next 팩">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">팩</span><span role="columnheader">RAM + VRAM</span><span role="columnheader">다운로드</span><span role="columnheader">쉬운 설명</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Q2_0</span><span role="cell">37.6 GB</span><span role="cell" class="pack-muted">66–76 GB</span><span role="cell">네 가지 중 가장 빠르고 품질도 좋습니다. 메모리가 빠듯하면 여기서 시작하세요.</span></li>
@@ -338,23 +354,23 @@
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">IQ3_S</span><span role="cell">54.8 GB</span><span role="cell" class="pack-muted">명시되지 않음</span><span role="cell">가장 느리지만 가장 좋습니다. 공개된 테스트에서 전체 모델과 같습니다.</span></li>
               </ul>
               <p class="pack-foot">가이드는 작은 세 크기를 묶어 66–76 GB 다운로드로 안내하며, IQ3_S는 거기에 명시되지 않았습니다.</p>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>Coder <span class="pack-tag pack-tag--quiet">코딩 중심</span></h4>
-                <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#coder" target="_blank" rel="noreferrer">Coder 가이드 <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#coder" target="_blank" rel="noreferrer">Coder 가이드 <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list">
                 <li class="pack-row"><span class="pack-name">IQ1_M</span><span>~32 GB RAM 구성</span><span class="pack-muted">명시되지 않음</span><span>전문가 절반을 코드에 맞춰 고릅니다. 코드 밖과 비영어 텍스트에서는 약합니다. 제작자는 전체 모델 SWE-bench Verified 점수의 91%를 보고합니다.</span></li>
               </ul>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>Unsloth <span class="pack-tag pack-tag--quiet">더 많은 비트</span></h4>
-                <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QUANTS.md" target="_blank" rel="noreferrer">품질 및 속도 노트 <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QUANTS.md" target="_blank" rel="noreferrer">품질 및 속도 노트 <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list" role="table" aria-label="Unsloth Qwen3.8-Flash-Next 팩">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">팩</span><span role="columnheader">모든 전문가용 RAM</span><span role="columnheader">다운로드</span><span role="columnheader">쉬운 설명</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-IQ4_XS</span><span role="cell">~72 GB</span><span role="cell">94 GB</span><span role="cell">가장 작은 Unsloth 팩입니다. 이 그룹에서 설정이 가장 먼저 선택합니다.</span></li>
@@ -363,72 +379,70 @@
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q6_K_XL</span><span role="cell">~118 GB</span><span role="cell">169 GB</span><span role="cell">전체 모델에 매우 가깝습니다. 디스크를 계획하세요.</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">~136 GB</span><span role="cell">188 GB</span><span role="cell">기준 팩. 다운로드와 메모리 비용이 가장 큽니다.</span></li>
               </ul>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>Gyro <span class="pack-tag pack-tag--quiet">메모리 절약</span></h4>
-                <p>제작: agentionai. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/GYRO.md" target="_blank" rel="noreferrer">Gyro 가이드 <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta">제작: agentionai. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/GYRO.md" target="_blank" rel="noreferrer">Gyro 가이드 <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list" role="table" aria-label="Gyro Qwen3.8-Flash-Next 팩">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">팩</span><span role="columnheader">메모리</span><span role="columnheader">다운로드</span><span role="columnheader">쉬운 설명</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Gyro-S</span><span role="cell">27.6 GB</span><span role="cell">58.5 GB</span><span role="cell">전체에서 가장 작지만 품질이 낮습니다. 빠른 선택이 아닌 대안입니다.</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Gyro-M</span><span role="cell">35 GB</span><span role="cell">92.0 GB</span><span role="cell">IQ3_XXS에 가까운 품질을 더 적은 GPU 메모리로 냅니다. 측정한 카드에서 Q2_0보다 16–21% 느립니다.</span></li>
               </ul>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>Swift 1.5 <span class="pack-tag pack-tag--quiet">파인튜닝</span></h4>
-                <p>제작: UkisAI. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#swift-15" target="_blank" rel="noreferrer">Swift 가이드 <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta">제작: UkisAI. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md#swift-15" target="_blank" rel="noreferrer">Swift 가이드 <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list">
                 <li class="pack-row"><span class="pack-name">IQ2_XS</span><span>ISTA IQ2_XS와 동일</span><span class="pack-muted">명시되지 않음</span><span>답변 전에 훨씬 적게 생각하며 품질은 비슷합니다. 자체 라이선스가 적용됩니다.</span></li>
                 <li class="pack-row"><span class="pack-name">IQ3_XXS</span><span>ISTA IQ3_XXS와 동일</span><span class="pack-muted">명시되지 않음</span><span>같은 균형을 더 높은 정밀도로.</span></li>
                 <li class="pack-row"><span class="pack-name">IQ3_S</span><span>ISTA IQ3_S와 동일</span><span class="pack-muted">명시되지 않음</span><span>가장 큰 Swift 크기.</span></li>
               </ul>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>NVFP4 <span class="pack-tag pack-tag--quiet">NVIDIA 전용</span></h4>
-                <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/NVFP4.md" target="_blank" rel="noreferrer">NVFP4 가이드 <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/NVFP4.md" target="_blank" rel="noreferrer">NVFP4 가이드 <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list">
                 <li class="pack-row"><span class="pack-name">NVFP4</span><span>~80 GB RAM</span><span>128 GB</span><span>Nostroma가 직접 변환한 팩입니다. 세 가지 중 품질이 가장 좋습니다.</span></li>
                 <li class="pack-row"><span class="pack-name">NVFP4-NVIDIA</span><span>~80 GB RAM</span><span>128 GB</span><span>NVIDIA의 체크포인트를 Nostroma용으로 변환했습니다. NVFP4와 크기 및 속도가 같습니다.</span></li>
                 <li class="pack-row"><span class="pack-name">NVFP4-QAD</span><span>~80 GB RAM</span><span>102 GB 다운로드 + 준비용 여유 디스크 110 GB</span><span>NVIDIA가 FP4용으로 학습한 모델입니다. 짧은 프롬프트에서 조금 더 빠릅니다. 변환에는 20–40분과 임시 디스크가 필요합니다.</span></li>
               </ul>
               <p class="pack-foot">NVIDIA 전용입니다. RTX 50 카드는 FP4를 기본 지원하며, 다른 NVIDIA 카드는 NVFP4를 8비트 정밀도로 실행합니다.</p>
-            </section>
+            </details>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group">
+              <summary class="pack-group__head">
                 <h4>OrcaRouter Uncensored <span class="pack-tag pack-tag--quiet">수동</span></h4>
-                <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ORCA.md" target="_blank" rel="noreferrer">설정 단계 <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ORCA.md" target="_blank" rel="noreferrer">설정 단계 <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list">
                 <li class="pack-row"><span class="pack-name">IQ3_XXS</span><span>~50 GiB RAM + 버퍼</span><span>85.2 GB</span><span>수동 소스 변환입니다. VRAM 캐시는 카드 크기에 맞춥니다. 설치 프로그램 메뉴의 선택지가 아닙니다.</span></li>
               </ul>
-            </section>
-          </article>
+            </details>
+          </details>
 
-          <article class="family" id="qwen36" data-reveal="">
-            <header class="family-head">
-              <div>
-                <p class="overline">두 번째 계열</p>
-                <h3 class="family-name">Qwen3.6-35B-A3B</h3>
-              </div>
-              <p class="family-copy">
+          <details class="family" id="qwen36" data-family="qwen36" data-reveal="" open="">
+            <summary class="family-head">
+              <span class="overline">두 번째 계열</span>
+              <h3 class="family-name">Qwen3.6-35B-A3B</h3>
+              <span class="family-copy">
                 350억 개 매개변수, 토큰당 30억 개 활성, 256개 전문가, Apache 2.0. Nostroma는 자체 엔진 경로에서 MTP 드래프트 계층과 함께 Unsloth의 GGUF를 실행합니다. 그림을 읽고, 메모리가 허용하면 최대 8개 요청을 동시에 처리할 수 있습니다. NVIDIA와 AMD 전용입니다.
-              </p>
-            </header>
+              </span>
+            </summary>
 
-            <section class="pack-group">
-              <header class="pack-group__head">
+            <details class="pack-group" open="">
+              <summary class="pack-group__head">
                 <h4>Unsloth <span class="pack-tag">유일한 제공자</span></h4>
-                <p><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QWEN36.md" target="_blank" rel="noreferrer">Qwen3.6 가이드 <span aria-hidden="true">↗</span></a></p>
-              </header>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QWEN36.md" target="_blank" rel="noreferrer">Qwen3.6 가이드 <span aria-hidden="true">↗</span></a></span>
+              </summary>
               <ul class="pack-list" role="table" aria-label="Unsloth Qwen3.6-35B-A3B 팩">
                 <li role="row" class="pack-row pack-row--head"><span role="columnheader">팩</span><span role="columnheader">RAM 구성 계획</span><span role="columnheader">다운로드</span><span role="columnheader">쉬운 설명</span></li>
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">32 GB</span><span role="cell">22.9 GB</span><span role="cell">4비트, 가장 작습니다. R9700에서 117.8토큰/초, RTX 3060에서 59.7토큰/초로 측정했습니다(디코드 전용).</span></li>
@@ -436,8 +450,8 @@
                 <li role="row" class="pack-row"><span role="cell" class="pack-name">Q8_0</span><span role="cell">52 GB</span><span role="cell">37.8 GB</span><span role="cell">8비트, 전체 모델에 가장 가깝습니다.</span></li>
               </ul>
               <p class="pack-foot">속도는 엔진 0.1.45에서 디코드만 측정했습니다. 이미지 리더는 0.9 GB를 더합니다. 엔진은 카드에 들어가는 모든 전문가를 유지하고 나머지는 CPU에서 계산합니다.</p>
-            </section>
-          </article>
+            </details>
+          </details>
         </div>
 
         <div class="model-facts">
@@ -499,46 +513,58 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
 
         <div class="app-gallery" data-reveal="">
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="../assets/images/app-settings.webp">
-              <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>내 것으로 만드세요</figcaption>
+            <a class="app-gallery__open" href="../assets/images/app-settings.png" data-lightbox="">
+              <picture>
+                <source type="image/webp" srcset="../assets/images/app-settings.webp">
+                <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">내 것으로 만드세요</span>
+            </a>
           </figure>
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="../assets/images/app-skills.webp">
-              <img src="../assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>조건에 맞으면 실행되는 스킬</figcaption>
+            <a class="app-gallery__open" href="../assets/images/app-skills.png" data-lightbox="">
+              <picture>
+                <source type="image/webp" srcset="../assets/images/app-skills.webp">
+                <img src="../assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">조건에 맞으면 실행되는 스킬</span>
+            </a>
           </figure>
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="../assets/images/app-tools.webp">
-              <img src="../assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>브레이크가 있는 에이전트</figcaption>
+            <a class="app-gallery__open" href="../assets/images/app-tools.png" data-lightbox="">
+              <picture>
+                <source type="image/webp" srcset="../assets/images/app-tools.webp">
+                <img src="../assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">브레이크가 있는 에이전트</span>
+            </a>
           </figure>
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="../assets/images/app-monitor.webp">
-              <img src="../assets/images/app-monitor.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>모니터와 전문가 라우팅</figcaption>
+            <a class="app-gallery__open" href="../assets/images/app-monitor.png" data-lightbox="">
+              <picture>
+                <source type="image/webp" srcset="../assets/images/app-monitor.webp">
+                <img src="../assets/images/app-monitor.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">모니터와 전문가 라우팅</span>
+            </a>
           </figure>
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="../assets/images/app-models.webp">
-              <img src="../assets/images/app-models.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>모델 관리</figcaption>
+            <a class="app-gallery__open" href="../assets/images/app-models.png" data-lightbox="">
+              <picture>
+                <source type="image/webp" srcset="../assets/images/app-models.webp">
+                <img src="../assets/images/app-models.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">모델 관리</span>
+            </a>
           </figure>
           <figure class="app-gallery__item">
-            <picture>
-              <source type="image/webp" srcset="../assets/images/app-guide.webp">
-              <img src="../assets/images/app-guide.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
-            </picture>
-            <figcaption>앱 안내</figcaption>
+            <a class="app-gallery__open" href="../assets/images/app-guide.png" data-lightbox="">
+              <picture>
+                <source type="image/webp" srcset="../assets/images/app-guide.webp">
+                <img src="../assets/images/app-guide.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+              </picture>
+              <span class="app-gallery__caption">앱 안내</span>
+            </a>
           </figure>
         </div>
 
@@ -968,10 +994,22 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <h2 id="faq-title">설치하기<br><span class="ink-mark">전에.</span></h2>
             <p class="lede">짧은 답변입니다. 나머지는 가이드에 있습니다.</p>
             <a class="text-link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">전체 설치 가이드 <span aria-hidden="true">↗</span></a>
+            <div class="faq-guides">
+              <p class="mono-label">리소스</p>
+              <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">모델 가이드 <span aria-hidden="true">↗</span></a>
+              <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer">터미널 <span aria-hidden="true">↗</span></a>
+              <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/SAFETY.md" target="_blank" rel="noreferrer">개인정보와 안전 <span aria-hidden="true">↗</span></a>
+            </div>
           </div>
 
-          <div class="faq-list" data-reveal="">
-            <details>
+          <div class="faq-main" data-reveal="">
+            <div class="faq-tools">
+              <button type="button" class="toggle-all" data-expand-all="faq">
+                <span data-expand-label="">모두 펼치기</span><span data-collapse-label="" hidden="">모두 접기</span>
+              </button>
+            </div>
+            <div class="faq-list">
+              <details open="">
               <summary><span>어떤 모델을 실행할 수 있나요?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>로컬에서는 Qwen3.8-Flash-Next와 Qwen3.6-35B-A3B를 문서화된 22개 팩으로 실행합니다. 해당 계열의 기존 GGUF 파일을 지정할 수도 있습니다. 별도로 OpenAI Chat Completions, OpenAI Responses 또는 Anthropic Messages를 지원하는 API 모델을 추가할 수 있습니다.</p>
             </details>
@@ -1003,6 +1041,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
               <summary><span>모델 다운로드는 얼마나 큰가요?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>Qwen3.6 UD-Q4_K_XL의 22.9 GB부터 Qwen3.8 Q8_0의 188 GB까지입니다. 원본 ISTA-DASLab의 작은 세 크기는 66–76 GB를 다운로드하며 Gyro-S는 58.5 GB입니다. 다운로드 크기, 디스크 사용량, 메모리 사용량은 서로 다른 수치입니다. 컨텍스트와 임시 파일을 위한 공간도 남겨 두세요.</p>
             </details>
+            </div>
           </div>
         </div>
       </div>
@@ -1055,6 +1094,23 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
       </div>
     </div>
   </footer>
+
+  <button class="to-top" type="button" data-to-top="" aria-label="맨 위로" hidden="">↑</button>
+
+  <dialog class="lightbox" data-lightbox-dialog="" aria-labelledby="lightbox-caption">
+    <div class="lightbox__frame">
+      <button class="lightbox__close" type="button" data-lightbox-close="" aria-label="닫기">×</button>
+      <figure class="lightbox__figure">
+        <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" data-lightbox-image="">
+        <figcaption id="lightbox-caption" data-lightbox-caption=""></figcaption>
+      </figure>
+      <div class="lightbox__nav">
+        <button type="button" class="lightbox__arrow" data-lightbox-prev="" aria-label="이전 이미지">←</button>
+        <span class="lightbox__count" data-lightbox-count=""></span>
+        <button type="button" class="lightbox__arrow" data-lightbox-next="" aria-label="다음 이미지">→</button>
+      </div>
+    </div>
+  </dialog>
 
   <script src="../script.js"></script>
 
