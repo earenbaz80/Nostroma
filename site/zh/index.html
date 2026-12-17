@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>Nostroma — 22 个本地模型包，在你自己的电脑上</title>
-  <meta name="description" content="在本地运行 Qwen3.8-Flash-Next 和 Qwen3.6-35B-A3B：22 个有文档的模型包、你已有的这些模型的 GGUF 文件，以及需要时使用的 API 模型。聊天、写代码、读图、运行任务并使用工具。Windows 预发布 0.2.16。">
+  <meta name="description" content="在本地运行 Qwen3.8-Flash-Next 和 Qwen3.6-35B-A3B：22 个有文档的模型包、你自己为这些模型准备的 GGUF 文件，以及按需使用的 API 模型。可以聊天、写代码、读图、运行任务并使用工具。Windows 预发布版 0.2.16。">
   <meta property="og:title" content="Nostroma — 22 个本地包，在你拥有的机器上">
   <meta property="og:description" content="两个 Qwen 系列、22 个有文档的模型包，需要时使用 API 模型。没有账户，也没有本地推理的按 token 计费。">
   <meta property="og:type" content="website">
@@ -111,7 +111,7 @@
           </h1>
 
           <p class="hero-lead" data-reveal="">
-            Nostroma 在你拥有的硬件上运行 Qwen3.8-Flash-Next 和 Qwen3.6-35B-A3B。引擎可以同时使用显卡、系统内存和 SSD，所以大模型不需要把所有模型权重都放在 VRAM 中。聊天、写代码、读图、运行任务并使用工具。需要更多能力时，连接 API 模型。
+            Nostroma 在你自己的硬件上运行 Qwen3.8-Flash-Next 和 Qwen3.6-35B-A3B。引擎可以同时使用显卡、系统内存和 SSD，所以大模型不需要把所有模型权重都放在 VRAM 中。可以聊天、写代码、读图、运行任务并使用工具。想要更多选择时，可以连接 API 模型。
           </p>
 
           <div class="hero-actions" data-reveal="">
@@ -488,7 +488,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         <div class="features-head" data-reveal="">
           <h2 id="features-title">不只是<br><span class="ink-mark">一个聊天框。</span></h2>
           <p class="lede">
-            应用把对话放在文件、工具和机器旁边。这些是当前 0.2.17 源码版本中的功能，并说明了重要限制。
+            应用把对话与文件、工具和电脑放在一起。以下是当前 0.2.17 源码版中的功能，以及需要注意的限制。
           </p>
         </div>
 
@@ -553,7 +553,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">02</span>
             <h3>项目和任务</h3>
-            <p>任务和工作区位于侧边栏。工作区是一个文件夹：它的聊天、模型选择和文件都放在一起。任务是一条提示词、一个文件夹和一个时间表：一次、每小时、每天或在选定的日期。</p>
+            <p>任务和工作区位于侧边栏。工作区是一个文件夹：它的聊天、所选模型和文件都保存在一起。任务包含提示词、文件夹和时间表：可以只运行一次、每小时、每天，或在选定的日期运行。</p>
             <ul class="fact-list">
               <li>任务板和列表，立即运行</li>
               <li>将聊天分享为 Markdown</li>
@@ -563,7 +563,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">03</span>
             <h3>有约束的智能体</h3>
-            <p>Build 会运行需要的工具。Plan 先写计划并等待批准。Mission 设定目标并持续工作直到完成。绕过权限检查会在每一步都不询问就运行已连接的工具。在手动模式下，每个会修改内容的调用都要等待批准或拒绝。</p>
+            <p>构建会运行需要的工具。计划模式先写出一份计划并等待批准。使命模式设定目标并持续工作，直到完成。绕过权限检查会运行已连接的工具，不会每一步都询问。在手动模式下，每个会修改内容的调用都要等待批准或拒绝。</p>
             <ul class="fact-list">
               <li>工具卡片显示运行了什么以及返回了什么</li>
               <li>本地程序和 HTTP 工具服务器</li>
@@ -605,7 +605,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">07</span>
             <h3>Workbench</h3>
-            <p>右侧停靠栏包含实时预览、项目文件夹中的终端、窗口内浏览器和文件树。固定条会列出页面错误，所以即使不盯着，也能发现预览出错。</p>
+            <p>右侧停靠栏包含实时预览、项目文件夹中的终端、窗口内的浏览器和文件树。一条常驻提示条会列出页面错误，所以不用一直盯着，也能发现预览出错。</p>
             <ul class="fact-list">
               <li>预览会跟随正在编辑的文件</li>
               <li>从 GitHub 添加文件夹或项目</li>
@@ -616,7 +616,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">08</span>
             <h3>查看开销</h3>
-            <p>监控显示生成和输入速度、VRAM、温度、功耗、上下文、缓存和最近的请求。专家路由显示最近请求来自哪里：显存、PCIe 或 CPU 和内存。设置电价后，它还会显示应用启动以来显卡产生的费用。</p>
+            <p>监控会显示生成速度和输入速度、VRAM、温度、功耗、上下文、缓存以及最近的请求。专家路由会显示最近的请求由哪部分处理：显存、PCIe，还是 CPU 和内存。设置电价后，它还会显示应用启动以来显卡花了多少电费。</p>
             <ul class="fact-list">
               <li>关键指标：CPU、GPU 和 RAM</li>
               <li>常规审计：只读健康检查</li>
@@ -628,11 +628,11 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">09</span>
             <h3>按你的方式定制</h3>
-            <p>七种主题（包括 E-ink 和 Norton Commander）、独立的阅读和界面字号、专注模式、字体和壁纸、完成提示音，以及可更改的键盘快捷键。Nono 有独立的安静、角落、表情和时刻设置。</p>
+            <p>有七种主题（包括 E-ink 和 Norton Commander），阅读和界面字号可分别调整，还有专注模式、字体和壁纸、完成提示音以及可更改的键盘快捷键。Nono 还有自己的设置：静止、角落、表情和瞬间。</p>
             <ul class="fact-list">
               <li>专注模式会隐藏边框</li>
               <li>最小化到托盘</li>
-              <li>Nono 设置：安静、角落、表情和时刻</li>
+              <li>Nono 设置：静止、角落、表情和瞬间</li>
               <li>九种语言的应用指南</li>
             </ul>
           </article>
@@ -651,12 +651,12 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">11</span>
             <h3>模型管理</h3>
-            <p>“模型”页面会标出最适合这台机器的包，下载支持暂停和继续，完成时检查每个文件，并可加载或卸载而不删除任何内容。可从输入框选择器或侧边栏模型标签卸载模型。本地和 API 模型出现在同一个选择器中。</p>
+            <p>“模型”页面会标出最适合这台机器的包，下载支持暂停和继续，每个文件下载完成后都会检查，加载或卸载时不会删除任何文件。可以从输入框中的模型选择器或侧边栏的模型标签卸载模型。本地模型和 API 模型会出现在同一个选择器中。</p>
             <ul class="fact-list">
               <li>每个已安装模型一行，显示大小</li>
               <li>过大的模型会显示出来，而不是被隐藏；警告会说明代价</li>
               <li>模型文件夹可以移到另一个驱动器</li>
-              <li>从输入框或侧边栏标签卸载模型</li>
+              <li>从输入框的模型选择器或侧边栏的模型标签卸载模型</li>
             </ul>
           </article>
 
