@@ -249,7 +249,7 @@ body {
 }
 .dialog-surface {
   box-shadow: var(--ns-sh-pop), inset 0 1px 0 var(--ns-specular);
-  animation: st-enter var(--ns-t-local) var(--ns-ease-enter);
+  animation: ns-enter var(--ns-t-local) var(--ns-ease-enter);
 }
 /* The edge of a plate is one recipe and lives beside the plate, in
    instrument-shell.css: which plates stay clear and which surfaces paint the 1px
@@ -796,10 +796,10 @@ body {
   inset: -4px;
   border-radius: 50%;
   background: color-mix(in srgb, var(--ns-info) 22%, transparent);
-  animation: st-breathe 1.9s var(--ns-ease-standard) infinite;
+  animation: ns-breathe 1.9s var(--ns-ease-standard) infinite;
   pointer-events: none;
 }
-@keyframes st-breathe {
+@keyframes ns-breathe {
   0%, 100% {
     opacity: .3;
     transform: scale(.8);
@@ -817,7 +817,7 @@ body {
   overflow: visible;
   shape-rendering: geometricPrecision;
   filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--ns-info) 50%, transparent));
-  animation: st-spin 1.1s linear infinite;
+  animation: ns-spin 1.1s linear infinite;
   will-change: transform;
 }
 /* The row says it from its own edge: a two-pixel accent line that breathes with the halo, so the working chat is found by the row's shape and not only by
@@ -831,7 +831,7 @@ body {
   width: 2px;
   border-radius: 2px;
   background: var(--ns-info);
-  animation: st-breathe 1.9s var(--ns-ease-standard) infinite;
+  animation: ns-breathe 1.9s var(--ns-ease-standard) infinite;
   pointer-events: none;
 }
 .navsession__track,
@@ -1504,7 +1504,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
    panel arrives and leaves calmly, with the same easings as before; reduced
    motion makes the step 1 ms. */
 .chatsplit .artifact-panel {
-  animation: st-panel-in var(--ns-t-choreo) var(--ns-ease-enter) both;
+  animation: ns-panel-in var(--ns-t-choreo) var(--ns-ease-enter) both;
 }
 .chatsplit .artifact-panel[data-leaving] {
   position: absolute;
@@ -1512,13 +1512,13 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   width: min(48%, 640px);
   z-index: 3;
   pointer-events: none;
-  animation: st-panel-out var(--ns-t-choreo) var(--ns-ease-exit) both;
+  animation: ns-panel-out var(--ns-t-choreo) var(--ns-ease-exit) both;
 }
 .artifact-content {
-  animation: st-enter var(--ns-t-control) var(--ns-ease-enter) both;
+  animation: ns-enter var(--ns-t-control) var(--ns-ease-enter) both;
   --ns-from-y: 4px;
 }
-@keyframes st-panel-in {
+@keyframes ns-panel-in {
   from {
     opacity: 0;
     transform: translateX(var(--ns-panel-shift));
@@ -1528,7 +1528,7 @@ html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
     transform: none;
   }
 }
-@keyframes st-panel-out {
+@keyframes ns-panel-out {
   from {
     opacity: 1;
     transform: none;

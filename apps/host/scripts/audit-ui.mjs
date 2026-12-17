@@ -79,19 +79,19 @@ const LOOP_DURATION_OK = new Set([
 
 /** The only infinite animations allowed, and why. */
 const INFINITE_OK = new Set([
-  'st-slide',  // indeterminate progress
-  'st-pulse',  // busy dot
-  'st-typing', // assistant is composing
-  'st-blink',  // text caret
-  'st-scan',   // hardware probe sweep (first run only)
-  'st-spin',   // install stage spinner
-  'st-ripple', // "ready" ring, first run only
-  'st-loop-dots', // the working signal (LoopDots), shown only while a turn runs
-  'st-breathe', // a chat that is still working: the halo and the row's edge
+  'ns-slide',  // indeterminate progress
+  'ns-pulse',  // busy dot
+  'ns-typing', // assistant is composing
+  'ns-blink',  // text caret
+  'ns-scan',   // hardware probe sweep (first run only)
+  'ns-spin',   // install stage spinner
+  'ns-ripple', // "ready" ring, first run only
+  'ns-loop-dots', // the working signal (LoopDots), shown only while a turn runs
+  'ns-breathe', // a chat that is still working: the halo and the row's edge
   'nono-think', // Nono: the breath while a reply streams
   'nono-oops-breathe', // Nono: the two crosses breathing after a failed reply
   'nono-zzz', // Nono asleep: one z drifts up and out before the next
-  'st-nav-led', // the sidebar icon under the pointer: an LED, only while it is hovered or focused
+  'ns-nav-led', // the sidebar icon under the pointer: an LED, only while it is hovered or focused
 ]);
 
 /** Layout properties that must never be transitioned (they thrash layout). */

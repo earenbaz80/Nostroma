@@ -122,7 +122,7 @@ test('9: a chat that is working shows it on its sidebar row, and the model chip 
   // a stroked SVG circle (round caps), not a bordered box: it stays round at fractional sizes and turning angles
   assert.match(bar, /<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle className="navsession__track" cx="8" cy="8" r="6"\/>/);
   // The ring's own rules carry no row prefix since the rail draws the same circle: one rule serves both places.
-  assert.match(css, /\.navsession__working svg \{[^}]*animation: st-spin 1\.1s linear infinite;/, 'one turn, existing keyframes');
+  assert.match(css, /\.navsession__working svg \{[^}]*animation: ns-spin 1\.1s linear infinite;/, 'one turn, existing keyframes');
   assert.match(css, /\.navsession__arc \{[^}]*stroke-linecap: round;/);
   assert.doesNotMatch(css, /\.navsession__working \{[^}]*border-radius/, 'no bordered box');
   assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.navsession__working svg \{\s*animation: none;/, 'reduced motion holds it still');
@@ -147,8 +147,8 @@ test('10 (visual): the reply stays still while it streams, one live cue per step
   assert.match(deliver, /live && group\.live\?\.output \? <p className="act__output"/);
   assert.match(app, /\.act\[data-live\] \.act__line \{ color: var\(--ns-ink\); \}/);
   // The sidebar preview opens and closes in 460 ms (the motion scale's own step, existing easings); reduced motion makes it 1 ms.
-  assert.match(liquid, /animation: st-panel-in var\(--ns-t-choreo\) var\(--ns-ease-enter\) both;/);
-  assert.match(liquid, /animation: st-panel-out var\(--ns-t-choreo\) var\(--ns-ease-exit\) both;/);
+  assert.match(liquid, /animation: ns-panel-in var\(--ns-t-choreo\) var\(--ns-ease-enter\) both;/);
+  assert.match(liquid, /animation: ns-panel-out var\(--ns-t-choreo\) var\(--ns-ease-exit\) both;/);
   assert.match(app, /--ns-t-choreo: 460ms;/);
   assert.match(app, /@media \(prefers-reduced-motion: reduce\) \{\s*:root \{[^}]*--ns-t-choreo: 1ms;/);
   assert.match(app, /\[data-motion='reduced'\] \{[^}]*--ns-t-choreo: 1ms;/);

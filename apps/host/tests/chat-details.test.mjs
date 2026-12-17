@@ -54,8 +54,8 @@ test('code blocks have room after them and are lighter than the text; the 12px f
 });
 
 test('the sidebar preview comes in and goes out with motion, from the one motion scale, and the reduced-motion gate zeroes the distance', () => {
-  assert.match(liquid, /\.chatsplit \.artifact-panel \{\s*animation: st-panel-in var\(--ns-t-choreo\) var\(--ns-ease-enter\) both;/);
-  assert.match(liquid, /\[data-leaving\] \{[^}]*animation: st-panel-out var\(--ns-t-choreo\) var\(--ns-ease-exit\) both;/);
+  assert.match(liquid, /\.chatsplit \.artifact-panel \{\s*animation: ns-panel-in var\(--ns-t-choreo\) var\(--ns-ease-enter\) both;/);
+  assert.match(liquid, /\[data-leaving\] \{[^}]*animation: ns-panel-out var\(--ns-t-choreo\) var\(--ns-ease-exit\) both;/);
   assert.match(liquid, /@media \(prefers-reduced-motion: reduce\) \{\s*:root \{ --ns-press-scale: 1; --ns-panel-shift: 0px; \}/);
 });
 

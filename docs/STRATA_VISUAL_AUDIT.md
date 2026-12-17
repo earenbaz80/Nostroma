@@ -27,7 +27,11 @@ Este documento no es un dictamen legal.
 >
 > **Estado actual, 17 de diciembre de 2026:** se cerraron los tres hallazgos de la proyección nativa
 > del Monitor (fin, caché de conversación y fila Cache) y se verificó el punto Responsive de la Fase 5.
-> El detalle está en la sección 5.
+> El detalle está en la sección 5. La nueva auditoría de esa fecha (sección 11) no encontró el nombre
+> ni la marca de Strata en la interfaz actual; sí restos en iconos móviles, capturas de la Terminal,
+> código heredado y atribución. La hoja de ruta de la sección 12 ya aplicó los iconos móviles, las
+> capturas de la Terminal, el selector SYCL y los nombres de animación; quedan solo los registros
+> históricos, fuentes y atribuciones que se decidió conservar.
 
 ## 1. Resumen
 
@@ -685,3 +689,161 @@ capturas escribió. Para comparar dos versiones, dos carpetas distintas y un com
 `--rev` solo cambia las dos hojas que cubre.
 
 `.shots/` está fuera de git, así que las imágenes no se versionan.
+
+## 11. Nueva auditoría: qué queda de Strata (17 de diciembre de 2026)
+
+Repetí la comparación contra el mismo commit de Strata,
+`68d642db54d4e41054f74ff09d9d173dbcaa446d`. Descargué el repositorio completo de Strata y lo comparé
+con el árbol de Nostroma en `52276457` (sin cambios pendientes). No abrí la app ni el servidor en vivo
+en esta pasada: usé los archivos versionados, hashes SHA-256, las hojas de estilo y las imágenes.
+
+**Método.** En las líneas normalicé el prefijo retirado (`--st-` y `st-` por `x-`, igual que `--ns-`
+y `ns-`) y el nombre de marca («Strata» por «Nostroma»), quité las líneas en blanco y, en CSS, las
+líneas que son solo una llave y las que empiezan con `@media`. Cuento cuántas líneas de Strata
+aparecen en el archivo de Nostroma y el orden con `difflib.SequenceMatcher`. Para binarios comparé el
+SHA-256 de cada archivo versionado de Nostroma contra todos los archivos del repositorio de Strata.
+Para iconos comparé los nombres de `<symbol>` y los trazos `d`. Para texto busqué en todos los
+archivos versionados, incluidos binarios, «Strata» (sin distinguir mayúsculas, incluido el prefijo de
+modelo retirado), `Niko1221`, `Gainsty`, `GT Walsheim`, `Anron`, `Outfit` y `--st-`. Revisé a ojo las
+imágenes que coincidían o que podían llevar marca.
+
+**Lo que ya es propio**
+
+- **Texto y marca visible:** «Strata» no aparece en el HTML, CSS, JS, TSX, JSON, SVG ni los catálogos
+  de idioma del producto, la web ni el sitio. Solo está en cinco archivos internos: el verificador de
+  CI (`.github/scripts/check-strata.sh`), su workflow, un comentario de `icon-square.test.mjs`, la
+  regla de `docs/MEDIA_KIT.md` y este informe. La marca N, el lockup, el favicon (mismo SHA-256 en
+  app, web y sitio), los iconos PWA y los iconos de escritorio son propios; el favicon y los revisados
+  (`icon.png`, `icon-192.png`) muestran la N ámbar.
+- **Tipografía de la app y la web:** la app y `serve/web` usan IBM Plex Mono 400/600 (y VT323 en la
+  app); `serve/web/fonts` no tiene Outfit ni GT Walsheim. La app sirve Exo 2 para el lockup, IBM Plex
+  Mono y VT323. Las fuentes GT Walsheim y Outfit de Strata no se sirven al usuario.
+- **Iconos:** la app tiene 64 iconos propios; Strata tiene 58, con 56 nombres compartidos, 0 trazos
+  `d` idénticos y 0 cuerpos idénticos. El sprite web tiene 33 iconos; comparte 32 nombres con el de
+  Strata y ningún dibujo es idéntico.
+- **Web del servidor:** `serve/web/nostroma.css` conserva 4 de 342 líneas (1,2 %) de la `app.css` de
+  Strata y 0,3 % de orden; `nostroma-monitor.css` tiene 0 de 342 (0,0 %). `tokens.css` conserva 15 de
+  70 líneas (21,4 %) y 21,0 % de orden. `index.html` conserva 41 de 342 líneas (12,0 %) y 3,5 % de
+  orden contando la sangría; sin sangría aparecen 135 (39,5 %), en su mayoría etiquetas de cierre y
+  atributos compartidos. El Monitor (`monitor.html`) tiene título «Nostroma API Monitor», la marca N
+  dibujada en SVG y su propia hoja; conserva el mismo cuerpo de identificadores y controles que el
+  Monitor de Strata.
+- **Capturas y sitio:** las capturas actuales de `docs/media`, `mockups` y `site/assets/images` que
+  revisé (por ejemplo `site/assets/images/app-chat.png`) muestran la interfaz ámbar con la N.
+
+**Lo que queda de Strata**
+
+1. **Iconos de Android e iOS (33 PNG).** Son idénticos byte a byte a los de Strata: negro redondeado
+   con tres barras horizontales blancas y verdes, la marca de Strata. Revisé
+   `ios/AppIcon-512@2x.png` y `android/mipmap-xxxhdpi/ic_launcher.png`. Los iconos de escritorio y los
+   PWA ya son la N. `tauri.conf.json` empaqueta `icons/icon.png` e `icons/icon.ico` para escritorio,
+   pero los directorios `android/` e `ios/` están versionados y el icono adaptable de Android usa esos
+   PNG. Hay que regenerarlos desde la N.
+2. **Capturas de la Terminal en la documentación (7 PNG).** `docs/terminal-previews/*.png` son
+   idénticos a los de Strata y están enlazados desde `docs/TERMINAL.md` (seis de ellos;
+   `serving-110-stage-inflight.png` está en la carpeta). La revisión de `serving-80-light.png`
+   muestra «Strata Monitor», «STRATA Serving» y «without stopping Strata». Hay que regenerarlas con la
+   Terminal actual.
+3. **Historial de benchmarks (5 imágenes).** Dos capturas del Monitor web antiguo
+   (`bench/results/2026-10-08-community-2x-rtx3080-20gb-ud-q4-k-xl-512k-pool/images/monitor-decode-109.png`
+   y `monitor-prefill-3124.png`) muestran «Strata» y la interfaz verde anterior;
+   `bench/results/2026-10-09-rope-yarn-long-context/overview.png` dice «Existing Strata on untouched
+   main». Son evidencia histórica del 8 y 9 de octubre de 2026 y no interfaz actual.
+   `p4-prefill-roofline.png` y `green.png` también son idénticos pero no muestran la marca. Decidir
+   si se conservan como registro histórico.
+4. **Hoja del selector de modelo del servidor SYCL.** `sycl/serve/web/switcher.css` usa tokens
+   `--st-*` (`--st-s-2`, `--st-fs-sm`, `--st-ink-muted`, etc.) que ya no existen en
+   `serve/web/tokens.css` (hoy son `--ns-*`). `sycl/serve/server_intel.py` inyecta esa hoja en la
+   página principal actual, así que el selector de modelo pierde colores, borde y foco. Es el único
+   archivo de producción con tokens `--st-`.
+5. **Nombres internos `st-*`.** No queda ninguna clase `st-` en el marcado, pero sí 22 nombres de
+   animación (`@keyframes st-*` y sus usos) en `app.css` y `liquid.css`, además de referencias en
+   `audit-ui.mjs` y notas de diseño. No se ven en pantalla.
+6. **Fuentes y assets heredados.** El sitio carga Outfit (`site/assets/fonts/outfit-*.woff2`,
+   idénticos a los de la web de Strata) por decisión propia documentada en `docs/MEDIA_KIT.md` (Exo 2
+   para el lockup y Outfit para el cuerpo). `apps/host/scripts/fonts/GTWalsheimPro-Bold.woff2` es
+   idéntico al de Strata y queda como maestro de `prepare-brand-assets.py`; no se sirve, y el
+   manifiesto advierte que ejecutar ese script con los originales restauraría el lockup y el favicon
+   viejos. `apps/host/public/nostroma-done-sound.wav` es idéntico a `strata-done-sound.wav` (solo
+   cambió el nombre). Los ejemplos `fieldnotes-*`, `docs/media/pagoda-preview.webp`,
+   `docs/media/models/qwen.svg` y los archivos de KaTeX en `serve/web/vendor` también son idénticos,
+   pero son contenido de ejemplo o de terceros.
+7. **Atribución y nombres internos.** `LICENSE` dice «Copyright (c) 2026 Niko1221 and the Nostroma
+   contributors»; `Niko1221` también aparece en `third_party/sfnx/NOTICE.md`, un método de benchmark
+   y `tools/trellis/make_corpus.py`. Los nombres de archivo `check-strata.sh`, `strata-names.yml` y
+   este informe quedan como referencias internas. Es atribución y control, no marca visible.
+
+**Código compartido**
+
+La identidad visible cambió, pero el código no es totalmente distinto: Nostroma es el sucesor y
+conserva la base funcional. Con el método de líneas:
+
+- **Capa de componentes:** `apps/host/src/styles/nostroma/components.css` (y su copia idéntica en
+  `serve/web/components.css`) conserva 101 de 112 líneas de Strata (90,2 %) y 93,1 % de orden. Los
+  tokens cambiaron el color, la tipografía y los radios, pero muchas recetas de componentes son las
+  mismas.
+- **CSS de la app:** `apps/host/src/styles/app.css` conserva 4.959 de 6.217 líneas de Strata
+  (79,8 %) y 71,8 % de orden. Otras hojas mantienen casi todas las líneas de Strata: `monitor.css`
+  93/93, `engine-tab.css` 17/17, `board.css` 60/61, `time-skip.css` 169/170; y en menor medida
+  `onboarding.css` 154/217 (71,0 %), `annotation-fixes.css` 475/827 (57,4 %), `liquid.css`
+  2.830/5.708 (49,6 %) y `model-run.css` 38/312 (12,2 %).
+- **JavaScript de la web:** `monitor.js` 120/124 (96,8 %), `chats-ui.js` 441/458 (96,3 %),
+  `chatstore.js` 63/65 (96,9 %), `math.js` 137/138 (99,3 %), `math-adapter.js` 34/34 (100 %),
+  `preview.js` 76/76 (100 %), `i18n.js` 71/78 (91,0 %), `app.js` 1.547/1.883 (82,2 %), `history.js`
+  93/215 (43,3 %); los catálogos `en.json` y `es.json` conservan 93,9 %. `monitor.html` conserva 31
+  de 38 líneas (81,6 %), sobre todo el cuerpo de controles e identificadores, con título, marca y
+  hoja propios.
+
+**Conclusión**
+
+Nostroma ya no se ve como Strata en la app de escritorio, la web del servidor, el sitio, la marca,
+las fuentes ni los iconos de escritorio: usa N, papel ámbar, IBM Plex Mono, esquinas rectas, iconos
+redibujados y una web con 1,2 % de líneas de Strata. No es cierto que «no quede nada»: quedan los 33
+iconos de Android/iOS con la marca de Strata, las 7 capturas de la Terminal en la documentación y tres
+capturas históricas de benchmarks con el nombre visible; además del CSS `--st-*` del selector SYCL,
+los 22 nombres de animación `st-*`, las fuentes Outfit del sitio y GT Walsheim del maestro de marca,
+el sonido renombrado y la atribución de licencia. En código estructural, la capa de componentes
+(90,2 %), la `app.css` (79,8 %) y el JavaScript del servidor (82 % a 100 %) siguen siendo en gran
+parte los de Strata; eso es herencia funcional, no identidad visible.
+
+Lo que falta para cerrar la identidad visible son tres arreglos concretos: regenerar los iconos
+móviles, regenerar las capturas de la Terminal y cambiar los tokens `--st-*` de `switcher.css` por
+`--ns-*`.
+
+## 12. Hoja de ruta de cierre (17 de diciembre de 2026)
+
+La sección 11 separa tres clases de restos: lo que se ve y se puede arreglar ya, lo que es código heredado sin
+marca visible y lo que conviene conservar como registro o por atribución. Esta hoja de ruta ordena el cierre;
+los puntos de las fases 1 y 2 se aplicaron el mismo día.
+
+### Fase 1. Identidad visible (aplicada)
+
+| # | Acción | Cambio | Estado |
+|---|---|---|---|
+| 1 | Iconos Android e iOS (33 PNG) | Generados desde la N con `apps/desktop/scripts/make-mobile-icons.py`: los 18 iconos iOS usan la baldosa oscura `#0b0803` y la N ámbar; Android usa `ic_launcher` redondeado, `ic_launcher_round` circular y `ic_launcher_foreground` transparente con la N dentro de la zona segura. `values/ic_launcher_background.xml` pasa de `#FFFFFF` a `#0b0803`. | Aplicada |
+| 2 | Capturas de la Terminal (7 PNG) | `docs/terminal-previews/*.png` regeneradas por `tests/terminal/monitor_previews.py` desde `nostroma_cli.render.render_view`, con «Nostroma Monitor», cabecera NOSTROMA, temas actuales y datos de ejemplo «layout fixture». Dos ejecuciones escriben los mismos bytes; `docs/TERMINAL.md` enlaza ya las siete, incluida `serving-110-stage-inflight.png`. | Aplicada |
+
+### Fase 2. Código heredado sin marca visible (aplicada)
+
+| # | Acción | Cambio | Estado |
+|---|---|---|---|
+| 3 | Selector SYCL | `sycl/serve/web/switcher.css` usa `--ns-*` en lugar de `--st-*`; los ocho tokens existen en `serve/web/tokens.css`. No se arrancó el servidor SYCL: se comprobó el CSS y los tokens de forma estática. | Aplicada |
+| 4 | Nombres de animación `st-*` | Los 22 nombres pasan a `ns-*` en `app.css`, `liquid.css`, `annotation-fixes.css`, `time-skip.css`, `boot.css`, `audit-ui.mjs`, `flow.mjs`, pruebas y notas de diseño; también los prefijos temporales `st-qa2-` y `st-bundled-engine-` de las pruebas. | Aplicada |
+
+### Fase 3. Decisiones que no se tocan (conservar)
+
+| # | Resto | Decisión |
+|---|---|---|
+| 5 | Historial de benchmarks (5 imágenes) | Se conservan intactas: son evidencia fechada de octubre de 2026 de la interfaz anterior, no interfaz actual. Rehacerlas falsearía el registro. |
+| 6 | Fuentes y assets heredados | Outfit sigue en el sitio por decisión editorial documentada en `docs/MEDIA_KIT.md`; GT Walsheim queda como maestro interno de `prepare-brand-assets.py` y no se sirve; el sonido renombrado, los ejemplos `fieldnotes-*`, `pagoda-preview.webp`, `qwen.svg` y KaTeX se conservan por ser contenido de ejemplo, de terceros o sin marca visible. |
+| 7 | Atribución y controles internos | `LICENSE`, `third_party/sfnx/NOTICE.md` y las menciones a Niko1221 se conservan por atribución; `check-strata.sh`, `strata-names.yml` y este informe se conservan como control interno. |
+
+### Verificación
+
+- Iconos: 33 PNG reescritos; se revisaron a ojo `ios/AppIcon-512@2x.png` y `android/mipmap-xxxhdpi/ic_launcher.png`, `ic_launcher_round.png` e `ic_launcher_foreground.png` con la N.
+- Capturas: 7 PNG revisados a ojo, sin «Strata», con cabecera NOSTROMA y título «Nostroma Monitor»; el script comprueba que no aparece «Strata» y que sí aparece «NOSTROMA».
+- Host: `node --test tests/ui-r3.test.mjs tests/chat-details.test.mjs tests/motion-preferences.test.mjs` (24 pruebas), `node --test tests/developer-previews.test.mjs tests/crt-base.test.mjs tests/brand-word.test.mjs` (11 pruebas), `npm run audit`, `npm run typecheck` y `npm run build` terminan sin error.
+- Selector SYCL: comprobación estática de que los tokens `var(--ns-*)` de `switcher.css` existen en `tokens.css`; no se arrancó el servidor SYCL.
+- Repositorio: `sh .github/scripts/check-strata.sh` y `git diff --check` en verde; este informe conserva CRLF.
+
+Con las fases 1 y 2 aplicadas, no queda marca de Strata en la interfaz ni en los iconos o capturas visibles del producto. Los restos que quedan son el código funcional compartido (sección 11) y los registros históricos, fuentes y atribuciones de la fase 3.

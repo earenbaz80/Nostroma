@@ -29,7 +29,7 @@
 .ts-document li[data-changed] { background: color-mix(in srgb, var(--ns-accent-tint) 65%, var(--ns-surface)); }
 .ts-step-icon { display: grid; place-items: center; width: 24px; height: 24px; color: var(--ns-ink-muted); flex: none; }
 .ts-document li[data-changed] .ts-step-icon { color: var(--ns-accent-text); }
-.ts-selected .ts-document li { animation: st-enter var(--ns-t-local) var(--ns-ease-enter) both; animation-delay: calc(var(--ts-order) * var(--ns-t-micro)); --ns-from-y: 4px; }
+.ts-selected .ts-document li { animation: ns-enter var(--ns-t-local) var(--ns-ease-enter) both; animation-delay: calc(var(--ts-order) * var(--ns-t-micro)); --ns-from-y: 4px; }
 .ts-document pre [data-changed] { background: var(--ns-accent-tint); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 3px 4px; }
 .ts-success { padding: 14px 12px; border: 1px solid var(--ns-line-soft); border-radius: var(--ns-r-sm); background: var(--ns-surface-2); }
 .ts-success h4 { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 500; margin: 0 0 8px; color: var(--ns-ink-muted); }
@@ -115,7 +115,7 @@
 .ts-compare-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 32px 0 18px; }
 .ts-compare-heading h3 { margin: 0; font-size: 16px; font-weight: 700; }
 .ts-compare-heading .ns-btn { font-weight: 500; color: var(--ns-ink-muted); }
-.ts-comparison { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 24px; animation: st-enter var(--ns-t-surface) var(--ns-ease-enter) both; --ns-from-y: 6px; }
+.ts-comparison { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 24px; animation: ns-enter var(--ns-t-surface) var(--ns-ease-enter) both; --ns-from-y: 6px; }
 .ts-comparison-column { min-width: 0; display: flex; flex-direction: column; }
 .ts-column-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .ts-column-heading h4 { margin: 0; font-size: 13px; font-weight: 500; }

@@ -18,7 +18,7 @@ const CHROME = envVar('CHROME') ?? (process.platform === 'win32' ? 'C:/Program F
 const checks = [];
 const check = (ok, what) => { checks.push(!!ok); console.log(ok ? 'PASS' : 'FAIL', what); };
 async function startHost(port) {
-  const home = mkdtempSync(join(tmpdir(), 'st-qa2-'));
+  const home = mkdtempSync(join(tmpdir(), 'ns-qa2-'));
   const child = spawn(process.execPath, [HOST + '/server/index.mjs', '--dist', HOST + '/dist'], { cwd: HOST, env: { ...process.env, NOSTROMA_HOME: home, NOSTROMA_PORT: String(port), NOSTROMA_REAL_ENGINE: '0', NOSTROMA_WORKSPACE: home }, stdio: 'ignore', windowsHide: true });
   for (let i = 0; i < 80; i++) { try { const r = await fetch('http://127.0.0.1:' + port + '/'); if (r.status < 500) break; } catch { /* wait */ } await new Promise(r => setTimeout(r, 250)); }
   await fetch('http://127.0.0.1:' + port + '/api/setup/step', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ step: 1, dismissed: true }) }).catch(() => {});
