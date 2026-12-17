@@ -83,6 +83,8 @@ memory tier, so read the plan before you agree to it.
 <img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.6-35B-A3B** comes as Unsloth's
 UD-Q4_K_XL, UD-Q6_K_XL and Q8_0, the documented packs for this model. [Model guide](docs/QWEN36.md).
 
+**Qwen4-35B-A3B** is experimental and still in progress. Nostroma already runs it, but Qwen4 support is not finished and it is not one of the two public families yet. [Model guide](docs/MODELS.md#qwen4-35b-a3b-experimental).
+
 ## Install
 
 ### Desktop app

@@ -79,6 +79,8 @@ La velocidad del propio motor en una RTX 5070; otras tarjetas y CPU varían. Las
 
 <img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.6-35B-A3B** llega como UD-Q4_K_XL, UD-Q6_K_XL y Q8_0 de Unsloth, los paquetes documentados para este modelo. [Guía del modelo](docs/QWEN36.md).
 
+**Qwen4-35B-A3B** es experimental y aún está en proceso. Nostroma ya puede ejecutarlo, pero el soporte de Qwen4 no está terminado y no forma parte de las dos familias públicas. [Guía del modelo](docs/MODELS.md#qwen4-35b-a3b-experimental).
+
 <a id="install"></a>
 
 ## Instalación

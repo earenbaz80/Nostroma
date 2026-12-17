@@ -81,6 +81,8 @@ RTX 5070 한 장에서 측정한 엔진 자체의 속도이며, 다른 카드와
 <img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.6-35B-A3B**는 Unsloth의 UD-Q4_K_XL,
 UD-Q6_K_XL, Q8_0으로 제공됩니다. 이 모델에 대해 문서화된 팩입니다. [모델 안내](docs/QWEN36.md).
 
+**Qwen4-35B-A3B**는 실험적이며 아직 진행 중입니다. Nostroma에서 이미 실행할 수 있지만 Qwen4 지원은 아직 완료되지 않았고 두 공개 패밀리에 아직 포함되지 않습니다. [모델 안내](docs/MODELS.md#qwen4-35b-a3b-experimental).
+
 <a id="install"></a>
 
 ## 설치

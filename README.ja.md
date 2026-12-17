@@ -79,6 +79,8 @@ Nostroma は大きな Qwen モデルを自分のパソコンで動かします�
 
 <img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.6-35B-A3B** は Unsloth の UD-Q4_K_XL、UD-Q6_K_XL、Q8_0 で提供されます。このモデルの文書化されたパックです。[モデルガイド](docs/QWEN36.md)。
 
+**Qwen4-35B-A3B** は実験的で、現在進行中です。Nostroma ではすでに実行できますが、Qwen4 のサポートは完了しておらず、2 つの公開ファミリーにはまだ含まれていません。[モデルガイド](docs/MODELS.md#qwen4-35b-a3b-experimental)。
+
 <a id="install"></a>
 
 ## インストール
