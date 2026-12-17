@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>Nostroma — 22 種のローカルモデルパックを、あなたのコンピューターで</title>
-  <meta name="description" content="Qwen3.8-Flash-Next と Qwen3.6-35B-A3B をローカルで実行: 22 種のパック、これらのモデル用のお手持ちの GGUF ファイル、必要なときの API モデル。チャット、コード、画像の読み取り、ツールの実行。Windows プレリリース 0.2.16。">
+  <meta name="description" content="Qwen3.8-Flash-Next と Qwen3.6-35B-A3B をローカルで実行: 22 種のパック、これらのモデル用のお手持ちの GGUF ファイル、必要なときの API モデル。チャット、コード、画像の読み取り、タスクの実行、ツールの使用。Windows プレリリース 0.2.16。">
   <meta property="og:title" content="Nostroma — 22 種のローカルパックを、あなたのマシンで">
   <meta property="og:description" content="2 つの Qwen ファミリー、22 種のパック、必要なときの API モデル。アカウントも、ローカル推論のトークン課金もありません。">
   <meta property="og:type" content="website">
@@ -111,7 +111,7 @@
           </h1>
 
           <p class="hero-lead" data-reveal="">
-            Nostroma は、22 種のローカルパックで Qwen3.8-Flash-Next と Qwen3.6-35B-A3B をお手持ちのハードウェア上で実行します。エンジンは GPU、システムメモリ、SSD をまとめて使えるため、大きなモデルでも重みのすべてを VRAM に置く必要はありません。チャット、コード、画像の読み取り、ツールの実行ができます。さらに使いたいときは API モデルも接続できます。
+            Nostroma は Qwen3.8-Flash-Next と Qwen3.6-35B-A3B をお手持ちのハードウェア上で実行します。エンジンは GPU、システムメモリ、SSD をまとめて使えるため、大きなモデルでも重みのすべてを VRAM に置く必要はありません。チャット、コード、画像の読み取り、タスクの実行、ツールの使用ができます。さらに使いたいときは API モデルも接続できます。
           </p>
 
           <div class="hero-actions" data-reveal="">
@@ -143,7 +143,7 @@
             <picture>
               <source type="image/avif" srcset="../assets/images/app-chat-600.avif 600w, ../assets/images/app-chat-750.avif 750w, ../assets/images/app-chat-1200.avif 1200w" sizes="(max-width: 760px) 90vw, 590px">
               <source type="image/webp" srcset="../assets/images/app-chat-600.webp 600w, ../assets/images/app-chat-750.webp 750w, ../assets/images/app-chat-1200.webp 1200w" sizes="(max-width: 760px) 90vw, 590px">
-              <img src="../assets/images/app-chat.png" width="1200" height="750" alt="作業とチャット" decoding="async">
+              <img src="../assets/images/app-chat.png" width="1200" height="750" alt="チャット、タスク、ワークスペース、Workbench を備えた Nostroma アプリ" decoding="async" fetchpriority="high">
             </picture>
             <span class="screen-corner screen-corner--tl" aria-hidden="true"></span>
             <span class="screen-corner screen-corner--br" aria-hidden="true"></span>
@@ -488,22 +488,52 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         <div class="features-head" data-reveal="">
           <h2 id="features-title">ただのチャット<br><span class="ink-mark">ではない。</span></h2>
           <p class="lede">
-            アプリは会話をファイル、ツール、マシンのそばに置きます。これらは公開中の 0.2.16 ビルドの機能で、重要な制限も示しています。
+            アプリは会話をファイル、ツール、マシンのそばに置きます。これらは現在の 0.2.17 ソースビルドの機能で、重要な制限も示しています。
           </p>
         </div>
 
         <div class="app-gallery" data-reveal="">
           <figure class="app-gallery__item">
-            <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-settings.webp">
+              <img src="../assets/images/app-settings.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
             <figcaption>自分好みに</figcaption>
           </figure>
           <figure class="app-gallery__item">
-            <img src="../assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-skills.webp">
+              <img src="../assets/images/app-skills.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
             <figcaption>自動で動くスキル</figcaption>
           </figure>
           <figure class="app-gallery__item">
-            <img src="../assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-tools.webp">
+              <img src="../assets/images/app-tools.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
             <figcaption>ブレーキ付きエージェント</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-monitor.webp">
+              <img src="../assets/images/app-monitor.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
+            <figcaption>モニターとエキスパートルーティング</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-models.webp">
+              <img src="../assets/images/app-models.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
+            <figcaption>モデル管理</figcaption>
+          </figure>
+          <figure class="app-gallery__item">
+            <picture>
+              <source type="image/webp" srcset="../assets/images/app-guide.webp">
+              <img src="../assets/images/app-guide.png" width="1440" height="750" alt="" loading="lazy" decoding="async">
+            </picture>
+            <figcaption>アプリガイド</figcaption>
           </figure>
         </div>
 
@@ -523,7 +553,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">02</span>
             <h3>プロジェクトとタスク</h3>
-            <p>ワークスペースはフォルダーです。チャット、モデル選択、ファイルをまとめて保持します。タスクはプロンプト、フォルダー、スケジュール（1 回、毎時、毎日、指定曜日）です。</p>
+            <p>タスクとワークスペースはサイドバーにあります。ワークスペースはフォルダーで、チャット、モデル選択、ファイルをまとめて保持します。タスクはプロンプト、フォルダー、スケジュール（1 回、毎時、毎日、指定曜日）です。</p>
             <ul class="fact-list">
               <li>タスクボードとリスト、今すぐ実行</li>
               <li>チャットを Markdown で共有</li>
@@ -533,7 +563,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">03</span>
             <h3>ブレーキ付きエージェント</h3>
-            <p>Build は必要なツールを実行します。Plan は先に計画を書き、承認を待ちます。「権限の確認を省略」は接続ツールを各ステップで確認せず実行します。手動モードでは、変更を伴う呼び出しごとに承認または拒否を待ちます。</p>
+            <p>Build は必要なツールを実行します。Plan は先に計画を書き、承認を待ちます。Mission は目標を設定し、完了するまで作業を続けます。「権限の確認を省略」は接続ツールを各ステップで確認せず実行します。手動モードでは、変更を伴う呼び出しごとに承認または拒否を待ちます。</p>
             <ul class="fact-list">
               <li>ツールカードは実行内容と返答を表示</li>
               <li>ローカルプログラムと HTTP ツールサーバー</li>
@@ -575,7 +605,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">07</span>
             <h3>Workbench</h3>
-            <p>右側のドックにはライブプレビュー、プロジェクトフォルダーのターミナル、ウィンドウ内ブラウザー、ファイルツリーがあります。バッジはページエラーを数えるため、プレビューが壊れても見逃しません。</p>
+            <p>右側のドックにはライブプレビュー、プロジェクトフォルダーのターミナル、ウィンドウ内ブラウザー、ファイルツリーがあります。固定のストリップがページエラーを一覧表示するため、プレビューが壊れても見逃しません。</p>
             <ul class="fact-list">
               <li>プレビューは編集中のファイルに追従</li>
               <li>GitHub からフォルダーまたはプロジェクトを追加</li>
@@ -586,22 +616,24 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">08</span>
             <h3>コストを確認</h3>
-            <p>モニターは生成速度と入力速度、VRAM、温度、電力、コンテキスト、キャッシュ、直近のリクエストを表示します。電気料金を設定すると、アプリ起動後にカードが使ったコストも表示します。</p>
+            <p>モニターは生成速度と入力速度、VRAM、温度、電力、コンテキスト、キャッシュ、直近のリクエストを表示します。エキスパートルーティングは直近のリクエストがどこから来たかを示します: グラフィックスメモリ、PCIe、CPU と RAM。電気料金を設定すると、アプリ起動後にカードが使ったコストも表示します。</p>
             <ul class="fact-list">
               <li>バイタル: CPU、GPU、RAM</li>
               <li>総合診断: 読み取り専用のヘルスチェック</li>
               <li>コンテキストサイズ、GPU レイヤー、保存済みエンジン設定</li>
+              <li>エキスパートルーティング: グラフィックスメモリ、PCIe、CPU の割合</li>
             </ul>
           </article>
 
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">09</span>
             <h3>自分好みに</h3>
-            <p>7 つのテーマ（E-ink と Norton Commander を含む）、本文と UI の個別サイズ、フォーカスモード、フォントと壁紙、完了音、変更可能なキーボードショートカット。</p>
+            <p>7 つのテーマ（E-ink と Norton Commander を含む）、本文と UI の個別サイズ、フォーカスモード、フォントと壁紙、完了音、変更可能なキーボードショートカット。Nono には静かさ、位置、表情、瞬間の専用設定があります。</p>
             <ul class="fact-list">
               <li>フォーカスモードで枠を隠す</li>
               <li>トレイに最小化</li>
-              <li>小さな相棒 Nono は非表示にしたり、静かにしたりできます</li>
+              <li>Nono の設定: 静かさ、位置、表情、瞬間</li>
+              <li>9 言語のアプリガイド</li>
             </ul>
           </article>
 
@@ -619,11 +651,12 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">11</span>
             <h3>モデル管理</h3>
-            <p>モデルページはこのマシンに最も合うパックを示し、一時停止と再開付きでダウンロードし、完了時に各ファイルを確認し、何も削除せずに読み込み・解放します。ローカルモデルと API モデルは同じピッカーに表示されます。</p>
+            <p>モデルページはこのマシンに最も合うパックを示し、一時停止と再開付きでダウンロードし、完了時に各ファイルを確認し、何も削除せずに読み込み・解放します。モデルの解放はコンポーザーの選択欄またはサイドバーのモデルチップから行えます。ローカルモデルと API モデルは同じピッカーに表示されます。</p>
             <ul class="fact-list">
               <li>インストール済みモデルごとに 1 行、サイズ付き</li>
               <li>大きすぎるモデルも隠さず表示し、警告でコストを示します</li>
               <li>モデルフォルダーは別ドライブに移動できます</li>
+              <li>コンポーザーまたはサイドバーのチップからモデルを解放</li>
             </ul>
           </article>
 
@@ -639,7 +672,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </article>
         </div>
 
-        <p class="features-next" data-reveal=""><strong>0.2.17 のソースでは:</strong> GitHub の issue とプルリクエスト、チャットから学んだスキル、コミュニティスキル、復元ポイント、任意のロック付きプロファイル。0.2.17 はまだ公開されていません。</p>
+        <p class="features-next" data-reveal=""><strong>0.2.17 のソースにはほかにも:</strong> GitHub の issue とプルリクエスト、チャットから学んだスキル、コミュニティスキル、復元ポイント、任意のロック付きプロファイル。0.2.17 はまだ公開されていません。</p>
 
         <p class="features-note" data-reveal="">
           ローカル推論でも、すべての機能がオフラインというわけではありません。ダウンロード、更新、API モデル、トンネル、有効にしたネットワークツールは別の判断です。
