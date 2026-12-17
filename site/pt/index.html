@@ -288,27 +288,81 @@
           </p>
         </div>
 
-        <div class="fit-band" data-reveal="">
+        <div class="fit-band fit-band--advisor" data-advisor="" data-reveal="">
           <div class="fit-band__head">
             <p class="eyebrow">Comece aqui</p>
-            <h3>Comece pela sua RAM, não pela placa de vídeo.</h3>
+            <h3 id="advisor-title">Funciona no meu computador?</h3>
+            <p class="advisor__intro">Escolha sua memória e placa de vídeo. A resposta usa as estimativas de memória publicadas.</p>
           </div>
-          <div class="fit-grid">
-            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="IQ3_S">
-              <strong>64 GB de RAM</strong>
-              <p class="fit-pick"><span class="pack-tag">Recomendado</span> <span class="fit-pick__name">IQ3_S</span></p>
-              <p>Todos os tamanhos originais do Qwen3.8 cabem. O IQ3_S quase não precisa de outros programas abertos.</p>
-            </a>
-            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="Q2_0">
-              <strong>48 GB de RAM</strong>
-              <p class="fit-pick"><span class="pack-tag">Recomendado</span> <span class="fit-pick__name">Q2_0</span></p>
-              <p>Q2_0 e IQ2_XS cabem. Uma placa de vídeo maior é mais rápida, mas não reduz a necessidade de RAM.</p>
-            </a>
-            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="Q2_0">
-              <strong>32 GB de RAM + placa de vídeo de 24 GB</strong>
-              <p class="fit-pick"><span class="pack-tag">Recomendado</span> <span class="fit-pick__name">Q2_0</span></p>
-              <p>Q2_0, IQ2_XS e Coder rodam em modo de pouca RAM: os especialistas que não cabem na placa de vídeo são lidos da RAM e do SSD, e as respostas são bem mais lentas.</p>
-            </a>
+          <div class="advisor__form">
+            <label class="advisor__field">
+              <span class="mono-label">RAM</span>
+              <select class="advisor__select" data-advisor-ram="" aria-label="RAM">
+                <option value="16">16 GB ou menos</option>
+                <option value="32">32 GB</option>
+                <option value="48" selected="">48 GB</option>
+                <option value="64">64 GB ou mais</option>
+              </select>
+            </label>
+            <label class="advisor__field">
+              <span class="mono-label">GPU</span>
+              <select class="advisor__select" data-advisor-gpu="" aria-label="GPU">
+                <option value="nvidia:8">NVIDIA RTX · 8 GB</option>
+                <option value="nvidia:12">NVIDIA RTX · 12 GB</option>
+                <option value="nvidia:16">NVIDIA RTX · 16 GB</option>
+                <option value="nvidia:24" selected="">NVIDIA RTX · 24 GB</option>
+                <option value="nvidia:32">NVIDIA RTX · 32 GB+</option>
+                <option value="amd:8">AMD Radeon RX · 8 GB</option>
+                <option value="amd:12">AMD Radeon RX · 12 GB</option>
+                <option value="amd:16">AMD Radeon RX · 16 GB</option>
+                <option value="amd:24">AMD Radeon RX · 24 GB</option>
+                <option value="amd:32">AMD Radeon RX · 32 GB+</option>
+                <option value="intel:12">Intel Arc · 12 GB (Linux)</option>
+                <option value="intel:16">Intel Arc · 16 GB (Linux)</option>
+                <option value="intel:24">Intel Arc · 24 GB+ (Linux)</option>
+                <option value="intel:32">Intel Arc · 32 GB+ (Linux)</option>
+                <option value="apple">Apple Silicon (compilação do código)</option>
+                <option value="none">Sem GPU compatível</option>
+              </select>
+            </label>
+          </div>
+          <div class="advisor__result" data-advisor-result="" aria-live="polite" aria-atomic="true">
+            <div class="advisor__result-head">
+              <div>
+                <p class="mono-label">Pack recomendado</p>
+                <p class="advisor__pack"><strong data-advisor-pack="">Q2_0</strong> <span class="advisor__model" data-advisor-model="">Qwen3.8-Flash-Next · ISTA-DASLab</span></p>
+              </div>
+              <a class="button button--amber button--small advisor__cta" href="#qwen38" data-advisor-link="" data-pack-jump="qwen38" data-pack-name="Q2_0">Abrir pack no catálogo <span aria-hidden="true">↓</span></a>
+            </div>
+            <dl class="advisor__facts">
+              <div><dt>Memória</dt><dd data-advisor-memory="">Cabe na memória</dd></div>
+              <div><dt>Velocidade</dt><dd data-advisor-speed="">Normal</dd></div>
+              <div><dt>Baixar</dt><dd data-advisor-download="">66–76 GB</dd></div>
+            </dl>
+          </div>
+          <p class="advisor__note" data-advisor-note="" hidden=""></p>
+          <div class="advisor__texts" data-advisor-texts="" hidden="" aria-hidden="true">
+            <span data-advisor-text="memory-fits">Cabe na memória</span>
+            <span data-advisor-text="memory-lowram">Cabe em modo de pouca RAM</span>
+            <span data-advisor-text="memory-stream">Lê do SSD</span>
+            <span data-advisor-text="memory-not-enough">Memória insuficiente</span>
+            <span data-advisor-text="not-applicable">Não se aplica</span>
+            <span data-advisor-text="speed-normal">Normal</span>
+            <span data-advisor-text="speed-slower">Alternativa mais lenta</span>
+            <span data-advisor-text="speed-lowram">Muito mais lento</span>
+            <span data-advisor-text="speed-stream">Sim, lê do SSD</span>
+            <span data-advisor-text="pack-none">Nenhum pack compatível</span>
+            <span data-advisor-text="download-default">66–76 GB</span>
+            <span data-advisor-text="download-qwen36">22.9 GB</span>
+            <span data-advisor-text="download-gyro">58.5 GB</span>
+            <span data-advisor-text="download-not-stated">Não informado</span>
+            <span data-advisor-text="note-lowram">Os especialistas que não cabem na placa são lidos da RAM e do SSD, então as respostas são bem mais lentas.</span>
+            <span data-advisor-text="note-qwen36">Qwen3.6 cabe no plano de 32 GB em NVIDIA e AMD. Mantém na placa todos os especialistas que pode e calcula o resto na CPU.</span>
+            <span data-advisor-text="note-low-memory">O menor plano documentado começa em 32 GB de RAM. Gyro-S precisa de 27.6 GB entre RAM e VRAM.</span>
+            <span data-advisor-text="note-intel">Intel Arc executa Qwen3.8-Flash-Next no Linux pelo Terminal. Qwen3.6 não executa no Intel Arc. Consulte o guia do Intel Arc para os limites de cada placa.</span>
+            <span data-advisor-text="note-apple">Apple Silicon usa uma compilação do código, não o instalador do app. O Gyro-S é o recurso que economiza memória e é mais lento.</span>
+            <span data-advisor-text="note-amd">O AMD Radeon RX roda hoje no Terminal; o pacote do app está planejado para 0.2.17. A validação das RX 6000 é diferente das placas mais novas.</span>
+            <span data-advisor-text="note-none">Nostroma precisa de uma GPU NVIDIA ou AMD compatível, Intel Arc no Linux ou Apple Silicon para compilar do código.</span>
           </div>
           <p class="fit-note">
             Os números representam os pesos do modelo em RAM e VRAM. Deixe memória para o sistema, o contexto e seu trabalho. Tamanho do download, uso de disco e uso de memória não são a mesma coisa.

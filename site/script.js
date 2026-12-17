@@ -387,6 +387,157 @@
     });
   });
 
+  /* Fit advisor: RAM and GPU to a recommended pack and memory status */
+  const advisor = $("[data-advisor]");
+  if (advisor) {
+    const ramSelect = $("[data-advisor-ram]", advisor);
+    const gpuSelect = $("[data-advisor-gpu]", advisor);
+    const resultPack = $("[data-advisor-pack]", advisor);
+    const resultModel = $("[data-advisor-model]", advisor);
+    const resultMemory = $("[data-advisor-memory]", advisor);
+    const resultSpeed = $("[data-advisor-speed]", advisor);
+    const resultDownload = $("[data-advisor-download]", advisor);
+    const resultNote = $("[data-advisor-note]", advisor);
+    const resultLink = $("[data-advisor-link]", advisor);
+    const advisorTexts = new Map(
+      $$("[data-advisor-text]", advisor).map((node) => [node.dataset.advisorText, node.textContent.trim()]),
+    );
+    const advisorText = (key) => advisorTexts.get(key) || "";
+    const qwen38 = "Qwen3.8-Flash-Next";
+    const qwen36 = "Qwen3.6-35B-A3B";
+
+    function advise(ram, gpu) {
+      const notApplicable = advisorText("not-applicable");
+      const noPack = (memory, note) => ({
+        pack: advisorText("pack-none"),
+        model: "",
+        memory,
+        speed: notApplicable,
+        download: notApplicable,
+        note,
+      });
+
+      if (gpu === "none") return noPack(notApplicable, advisorText("note-none"));
+      if (gpu === "apple") {
+        if (ram < 32) return noPack(advisorText("memory-not-enough"), `${advisorText("note-low-memory")} ${advisorText("note-apple")}`);
+        const streaming = ram < 48;
+        return {
+          pack: "Gyro-S",
+          model: `${qwen38} · Gyro`,
+          family: "qwen38",
+          packName: "Gyro-S",
+          memory: advisorText(streaming ? "memory-stream" : "memory-fits"),
+          speed: advisorText(streaming ? "speed-stream" : "speed-slower"),
+          download: advisorText("download-gyro"),
+          note: advisorText("note-apple"),
+        };
+      }
+
+      const [vendor, rawVram] = gpu.split(":");
+      const vram = Number(rawVram) || 0;
+      if (ram < 32) return noPack(advisorText("memory-not-enough"), advisorText("note-low-memory"));
+      if (vendor === "intel" && ram < 48 && vram < 16) {
+        return noPack(advisorText("memory-not-enough"), advisorText("note-intel"));
+      }
+
+      const vendorNote = vendor === "amd" ? advisorText("note-amd") : vendor === "intel" ? advisorText("note-intel") : "";
+      const withNote = (...parts) => parts.filter(Boolean).join(" ");
+
+      if (ram >= 64) {
+        return {
+          pack: "IQ3_S",
+          model: `${qwen38} · ISTA-DASLab`,
+          family: "qwen38",
+          packName: "IQ3_S",
+          memory: advisorText("memory-fits"),
+          speed: advisorText("speed-normal"),
+          download: advisorText("download-not-stated"),
+          note: vendorNote,
+        };
+      }
+
+      if (ram >= 48) {
+        return {
+          pack: "Q2_0",
+          model: `${qwen38} · ISTA-DASLab`,
+          family: "qwen38",
+          packName: "Q2_0",
+          memory: advisorText("memory-fits"),
+          speed: advisorText("speed-normal"),
+          download: advisorText("download-default"),
+          note: vendorNote,
+        };
+      }
+
+      if (vendor === "intel") {
+        const lowRam = vram >= 24;
+        return {
+          pack: "Q2_0",
+          model: `${qwen38} · ISTA-DASLab`,
+          family: "qwen38",
+          packName: "Q2_0",
+          memory: advisorText(lowRam ? "memory-lowram" : "memory-fits"),
+          speed: advisorText(lowRam ? "speed-lowram" : "speed-normal"),
+          download: advisorText("download-default"),
+          note: withNote(lowRam ? advisorText("note-lowram") : "", advisorText("note-intel")),
+        };
+      }
+
+      if (vram >= 24) {
+        return {
+          pack: "Q2_0",
+          model: `${qwen38} · ISTA-DASLab`,
+          family: "qwen38",
+          packName: "Q2_0",
+          memory: advisorText("memory-lowram"),
+          speed: advisorText("speed-lowram"),
+          download: advisorText("download-default"),
+          note: withNote(advisorText("note-lowram"), vendorNote),
+        };
+      }
+
+      return {
+        pack: "UD-Q4_K_XL",
+        model: `${qwen36} · Unsloth`,
+        family: "qwen36",
+        packName: "UD-Q4_K_XL",
+        memory: advisorText("memory-fits"),
+        speed: advisorText("speed-normal"),
+        download: advisorText("download-qwen36"),
+        note: withNote(advisorText("note-qwen36"), vendorNote),
+      };
+    }
+
+    function renderAdvisor() {
+      const result = advise(Number(ramSelect?.value || 0), gpuSelect?.value || "none");
+      if (resultPack) resultPack.textContent = result.pack;
+      if (resultModel) {
+        resultModel.textContent = result.model;
+        resultModel.hidden = !result.model;
+      }
+      if (resultMemory) resultMemory.textContent = result.memory;
+      if (resultSpeed) resultSpeed.textContent = result.speed;
+      if (resultDownload) resultDownload.textContent = result.download;
+      if (resultNote) {
+        resultNote.textContent = result.note || "";
+        resultNote.hidden = !result.note;
+      }
+      if (resultLink) {
+        const hasPack = Boolean(result.family && result.packName);
+        resultLink.hidden = !hasPack;
+        if (hasPack) {
+          resultLink.href = `#${result.family}`;
+          resultLink.dataset.packJump = result.family;
+          resultLink.dataset.packName = result.packName;
+        }
+      }
+    }
+
+    ramSelect?.addEventListener("change", renderAdvisor);
+    gpuSelect?.addEventListener("change", renderAdvisor);
+    renderAdvisor();
+  }
+
   function revealHashTarget() {
     const id = decodeURIComponent(window.location.hash.slice(1));
     if (!id) return;

@@ -288,27 +288,81 @@
           </p>
         </div>
 
-        <div class="fit-band" data-reveal="">
+        <div class="fit-band fit-band--advisor" data-advisor="" data-reveal="">
           <div class="fit-band__head">
             <p class="eyebrow">ここから始める</p>
-            <h3>グラフィックカードではなく RAM から始めよう。</h3>
+            <h3 id="advisor-title">自分のマシンで動く？</h3>
+            <p class="advisor__intro">メモリとグラフィックカードを選んでください。回答は公開されているメモリの見積もりに基づきます。</p>
           </div>
-          <div class="fit-grid">
-            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="IQ3_S">
-              <strong>64 GB RAM</strong>
-              <p class="fit-pick"><span class="pack-tag">推奨</span> <span class="fit-pick__name">IQ3_S</span></p>
-              <p>Qwen3.8 のオリジナルサイズはすべて収まります。IQ3_S は他のアプリをほとんど開かずに済みます。</p>
-            </a>
-            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="Q2_0">
-              <strong>48 GB RAM</strong>
-              <p class="fit-pick"><span class="pack-tag">推奨</span> <span class="fit-pick__name">Q2_0</span></p>
-              <p>Q2_0 と IQ2_XS が収まります。グラフィックカードを大きくすると速くなりますが、必要な RAM は減りません。</p>
-            </a>
-            <a class="fit-card" href="#qwen38" data-pack-jump="qwen38" data-pack-name="Q2_0">
-              <strong>32 GB RAM + 24 GB グラフィックカード</strong>
-              <p class="fit-pick"><span class="pack-tag">推奨</span> <span class="fit-pick__name">Q2_0</span></p>
-              <p>Q2_0、IQ2_XS、Coder は低 RAM モードで実行されます。グラフィックカードに載らないエキスパートは RAM と SSD から読むため、回答はかなり遅くなります。</p>
-            </a>
+          <div class="advisor__form">
+            <label class="advisor__field">
+              <span class="mono-label">RAM</span>
+              <select class="advisor__select" data-advisor-ram="" aria-label="RAM">
+                <option value="16">16 GB 以下</option>
+                <option value="32">32 GB</option>
+                <option value="48" selected="">48 GB</option>
+                <option value="64">64 GB 以上</option>
+              </select>
+            </label>
+            <label class="advisor__field">
+              <span class="mono-label">GPU</span>
+              <select class="advisor__select" data-advisor-gpu="" aria-label="GPU">
+                <option value="nvidia:8">NVIDIA RTX · 8 GB</option>
+                <option value="nvidia:12">NVIDIA RTX · 12 GB</option>
+                <option value="nvidia:16">NVIDIA RTX · 16 GB</option>
+                <option value="nvidia:24" selected="">NVIDIA RTX · 24 GB</option>
+                <option value="nvidia:32">NVIDIA RTX · 32 GB+</option>
+                <option value="amd:8">AMD Radeon RX · 8 GB</option>
+                <option value="amd:12">AMD Radeon RX · 12 GB</option>
+                <option value="amd:16">AMD Radeon RX · 16 GB</option>
+                <option value="amd:24">AMD Radeon RX · 24 GB</option>
+                <option value="amd:32">AMD Radeon RX · 32 GB+</option>
+                <option value="intel:12">Intel Arc · 12 GB (Linux)</option>
+                <option value="intel:16">Intel Arc · 16 GB (Linux)</option>
+                <option value="intel:24">Intel Arc · 24 GB+ (Linux)</option>
+                <option value="intel:32">Intel Arc · 32 GB+ (Linux)</option>
+                <option value="apple">Apple Silicon（ソースビルド）</option>
+                <option value="none">対応する GPU がありません</option>
+              </select>
+            </label>
+          </div>
+          <div class="advisor__result" data-advisor-result="" aria-live="polite" aria-atomic="true">
+            <div class="advisor__result-head">
+              <div>
+                <p class="mono-label">おすすめパック</p>
+                <p class="advisor__pack"><strong data-advisor-pack="">Q2_0</strong> <span class="advisor__model" data-advisor-model="">Qwen3.8-Flash-Next · ISTA-DASLab</span></p>
+              </div>
+              <a class="button button--amber button--small advisor__cta" href="#qwen38" data-advisor-link="" data-pack-jump="qwen38" data-pack-name="Q2_0">カタログでパックを開く <span aria-hidden="true">↓</span></a>
+            </div>
+            <dl class="advisor__facts">
+              <div><dt>メモリ</dt><dd data-advisor-memory="">メモリに収まる</dd></div>
+              <div><dt>速度</dt><dd data-advisor-speed="">通常</dd></div>
+              <div><dt>ダウンロード</dt><dd data-advisor-download="">66–76 GB</dd></div>
+            </dl>
+          </div>
+          <p class="advisor__note" data-advisor-note="" hidden=""></p>
+          <div class="advisor__texts" data-advisor-texts="" hidden="" aria-hidden="true">
+            <span data-advisor-text="memory-fits">メモリに収まる</span>
+            <span data-advisor-text="memory-lowram">低 RAM モードで収まる</span>
+            <span data-advisor-text="memory-stream">SSD から読み込み</span>
+            <span data-advisor-text="memory-not-enough">メモリが足りません</span>
+            <span data-advisor-text="not-applicable">該当なし</span>
+            <span data-advisor-text="speed-normal">通常</span>
+            <span data-advisor-text="speed-slower">遅いフォールバック</span>
+            <span data-advisor-text="speed-lowram">かなり遅い</span>
+            <span data-advisor-text="speed-stream">はい、SSD から読み込みます</span>
+            <span data-advisor-text="pack-none">対応するパックがありません</span>
+            <span data-advisor-text="download-default">66–76 GB</span>
+            <span data-advisor-text="download-qwen36">22.9 GB</span>
+            <span data-advisor-text="download-gyro">58.5 GB</span>
+            <span data-advisor-text="download-not-stated">記載なし</span>
+            <span data-advisor-text="note-lowram">カードに載らないエキスパートは RAM と SSD から読むため、回答はかなり遅くなります。</span>
+            <span data-advisor-text="note-qwen36">Qwen3.6 は NVIDIA と AMD の 32 GB プランに収まります。カードに載る限りのエキスパートをカードに残し、残りは CPU で計算します。</span>
+            <span data-advisor-text="note-low-memory">文書化されている最小プランは 32 GB の RAM からです。Gyro-S には RAM と VRAM を合わせて 27.6 GB が必要です。</span>
+            <span data-advisor-text="note-intel">Intel Arc は Linux のターミナルから Qwen3.8-Flash-Next を実行します。Qwen3.6 は Intel Arc では動きません。カードごとの制限は Intel Arc ガイドを確認してください。</span>
+            <span data-advisor-text="note-apple">Apple Silicon はアプリのインストーラーではなくソースビルドを使います。Gyro-S はメモリを節約するフォールバックで、より遅いです。</span>
+            <span data-advisor-text="note-amd">AMD Radeon RX は現在ターミナルで動作し、アプリパッケージは 0.2.17 で予定されています。RX 6000 の検証は新しいカードとは異なります。</span>
+            <span data-advisor-text="note-none">Nostroma には対応する NVIDIA または AMD GPU、Linux の Intel Arc、またはソースビルド用の Apple Silicon が必要です。</span>
           </div>
           <p class="fit-note">
             数値は、モデルの重みが RAM と VRAM にまたがって占める量です。OS、コンテキスト、作業用のメモリを残してください。ダウンロードサイズ、ディスク使用量、メモリ使用量はそれぞれ別のものです。
