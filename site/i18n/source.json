@@ -304,6 +304,7 @@
   "Qwen3.6-35B-A3B",
   "Qwen3.8-Flash-Next",
   "Qwen3.8-Flash-Next runs on NVIDIA (Windows and Linux), AMD (Windows and Linux), Intel Arc (Linux) and DGX Spark. A source build also runs it and Gyro on Apple Silicon. The app installer does not support Apple silicon. Qwen3.6-35B-A3B runs on NVIDIA and AMD; it does not run on Intel Arc or Apple silicon. The DGX Spark package for Qwen3.6 is present but not tested.",
+  "Qwen4 in progress: Qwen4-35B-A3B is experimental. Nostroma already runs it, but support is still unfinished and it is not one of the two public families yet.",
   "Radeon RX 6000 / 7000 / 9000",
   "RAM",
   "RAM + VRAM",

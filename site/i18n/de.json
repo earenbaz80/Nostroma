@@ -215,6 +215,7 @@
   "MIT licensed": "MIT-lizenziert",
   "Mobile": "Mobil",
   "Model guide": "Modellanleitung",
+  "Qwen4 in progress: Qwen4-35B-A3B is experimental. Nostroma already runs it, but support is still unfinished and it is not one of the two public families yet.": "Qwen4 in Arbeit: Qwen4-35B-A3B ist experimentell. Nostroma kann es bereits ausführen, aber die Unterstützung ist noch nicht fertig und es gehört noch nicht zu den beiden öffentlichen Familien.",
   "Models": "Modelle",
   "Models from a provider": "Modelle von einem Anbieter",
   "Models, managed": "Modelle, verwaltet",

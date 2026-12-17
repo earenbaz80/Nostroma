@@ -215,6 +215,7 @@
   "MIT licensed": "MIT ライセンス",
   "Mobile": "モバイル",
   "Model guide": "モデルガイド",
+  "Qwen4 in progress: Qwen4-35B-A3B is experimental. Nostroma already runs it, but support is still unfinished and it is not one of the two public families yet.": "Qwen4 は進行中: Qwen4-35B-A3B は実験的です。Nostroma ではすでに実行できますが、サポートはまだ完了しておらず、2 つの公開ファミリーには含まれていません。",
   "Models": "モデル",
   "Models from a provider": "プロバイダーのモデル",
   "Models, managed": "モデル管理",
