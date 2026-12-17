@@ -163,6 +163,35 @@ test('download bar, download cards and pending counts follow release.json', asyn
     assert.ok(html.includes('Install for your user. No administrator rights required. The current build is Windows x64.'));
     assert.ok(html.includes('1 package is still to build.'));
     assert.ok(!html.includes('112 MB'));
+    assert.ok(
+      html.includes(
+        '<meta name="description" content="Run Qwen3.8-Flash-Next and Qwen3.6-35B-A3B locally: 22 documented packs, your own GGUF files for those models, and API models when you want them. Chat, code, read pictures, run tasks and use tools. Windows 0.2.16 is public.">',
+      ),
+    );
+    assert.ok(html.includes('Local inference <span class="slash">/</span> Public 0.2.16'));
+    assert.ok(html.includes('<span class="hero-file__note">Linux is planned for 0.2.17.</span>'));
+    assert.ok(html.includes('<dd>0.2.16 <span class="badge-inline">Public</span></dd>'));
+    assert.ok(
+      html.includes(
+        '<p class="mobile-menu__meta">Nostroma 0.2.16 · engine 0.1.62 · Windows x64<br>Linux AppImage planned for 0.2.17</p>',
+      ),
+    );
+    assert.ok(html.includes('<span>Nostroma 0.2.16 · engine 0.1.62 · Public</span>'));
+    assert.ok(
+      html.includes(
+        '<p>The current public build, 0.2.16, is a Windows x64 release with NVIDIA CUDA only. Linux, AMD, Intel Arc and ARM64 packages are planned for 0.2.17. Until then, the releases page is the source of truth.</p>',
+      ),
+    );
+    assert.ok(
+      html.includes(
+        '<p class="install-intro">The installer carries no engine. On first start, Nostroma downloads the engine for the graphics card it finds, with progress and resume. Then choose a model and chat. 0.2.16 is Windows x64; the Linux and AMD/Intel packages are planned for 0.2.17.</p>',
+      ),
+    );
+    assert.ok(
+      html.includes(
+        '<p>Windows PowerShell, for release 0.2.16. It needs no administrator rights. The feed is set to the tag for this release. Then check the plan before anything downloads.</p>',
+      ),
+    );
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }

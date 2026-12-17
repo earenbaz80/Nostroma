@@ -314,6 +314,54 @@ function windowsButtonMetaText() {
   return "{{windowsSizeMb}} MB · ↓";
 }
 
+function heroStateText(release) {
+  return release.prerelease ? "Pre-release {{version}}" : "Public {{version}}";
+}
+
+function heroFileNoteText(release) {
+  return release.prerelease
+    ? "Pre-release. Linux is planned for {{nextVersion}}."
+    : "Linux is planned for {{nextVersion}}.";
+}
+
+function mobileMenuMetaText(release) {
+  return release.prerelease
+    ? "Nostroma {{version}} · engine {{engine}} · Windows x64 pre-release"
+    : "Nostroma {{version}} · engine {{engine}} · Windows x64";
+}
+
+function footerMetaText(release) {
+  return `Nostroma {{version}} · engine {{engine}} · ${releaseStateLabel(release)}`;
+}
+
+function faqBuildText(release) {
+  return release.prerelease
+    ? "The current public build, {{version}}, is a Windows x64 pre-release with NVIDIA CUDA only. Linux, AMD, Intel Arc and ARM64 packages are planned for {{nextVersion}}. Until then, the releases page is the source of truth."
+    : "The current public build, {{version}}, is a Windows x64 release with NVIDIA CUDA only. Linux, AMD, Intel Arc and ARM64 packages are planned for {{nextVersion}}. Until then, the releases page is the source of truth.";
+}
+
+function installIntroText(release) {
+  return release.prerelease
+    ? "The installer carries no engine. On first start, Nostroma downloads the engine for the graphics card it finds, with progress and resume. Then choose a model and chat. {{version}} is a Windows x64 pre-release; the Linux and AMD/Intel packages are planned for {{nextVersion}}."
+    : "The installer carries no engine. On first start, Nostroma downloads the engine for the graphics card it finds, with progress and resume. Then choose a model and chat. {{version}} is Windows x64; the Linux and AMD/Intel packages are planned for {{nextVersion}}.";
+}
+
+function installTerminalNoteText(release) {
+  return release.prerelease
+    ? "Windows PowerShell, for release {{version}}. It needs no administrator rights. The feed is set to the tag because {{version}} is a pre-release. Then check the plan before anything downloads."
+    : "Windows PowerShell, for release {{version}}. It needs no administrator rights. The feed is set to the tag for this release. Then check the plan before anything downloads.";
+}
+
+function metaDescriptionText(release) {
+  const platform = release.prerelease ? "Windows pre-release {{version}}" : "Windows {{version}} is public";
+  return `Run Qwen3.8-Flash-Next and Qwen3.6-35B-A3B locally: 22 documented packs, your own GGUF files for those models, and API models when you want them. Chat, code, read pictures, run tasks and use tools. ${platform}.`;
+}
+
+function metaDescriptionHtml(release, dictionary, missing) {
+  const content = escapeHtml(localizedReleaseText(metaDescriptionText(release), release, dictionary, missing));
+  return `<meta name="description" content="${content}">`;
+}
+
 function releaseHeadlineText(release) {
   const pending = pendingPackageCount(release);
   if (release.nextPublished) {
@@ -396,6 +444,15 @@ function fillReleaseStatus(html, release, dictionary, missing) {
     "<!-- release:windows-state -->": text(releaseStateLabel(release)),
     "<!-- release:windows-copy -->": text(windowsDownloadCopyText(release)),
     "<!-- release:windows-button-meta -->": text(windowsButtonMetaText()),
+    "<!-- release:state-label -->": text(releaseStateLabel(release)),
+    "<!-- release:hero-state -->": text(heroStateText(release)),
+    "<!-- release:hero-file-note -->": text(heroFileNoteText(release)),
+    "<!-- release:mobile-meta -->": text(mobileMenuMetaText(release)),
+    "<!-- release:footer-meta -->": text(footerMetaText(release)),
+    "<!-- release:faq-build -->": text(faqBuildText(release)),
+    "<!-- release:install-intro -->": text(installIntroText(release)),
+    "<!-- release:install-terminal-note -->": text(installTerminalNoteText(release)),
+    "<!-- release:meta-description -->": metaDescriptionHtml(release, dictionary, missing),
     "<!-- release:systems-intro -->": text(systemsIntroText(release)),
     "<!-- release:platform-rows -->": renderPlatformRows(release, dictionary, missing),
     "<!-- release:limit-published -->": text(limitPublishedText(release)),
@@ -420,6 +477,14 @@ function releaseStatusStrings(release) {
   add(downloadBarMetaText(release));
   add(windowsDownloadCopyText(release));
   add(windowsButtonMetaText());
+  add(heroStateText(release));
+  add(heroFileNoteText(release));
+  add(mobileMenuMetaText(release));
+  add(footerMetaText(release));
+  add(faqBuildText(release));
+  add(installIntroText(release));
+  add(installTerminalNoteText(release));
+  add(metaDescriptionText(release));
   add(releaseHeadlineText(release));
   add(nextCardCopyText(release));
   add(systemsIntroText(release));
