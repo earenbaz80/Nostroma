@@ -48,7 +48,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       History: {
         name: 'Histórico',
-        text: 'Os avisos aparecem um de cada vez acima da conversa, sem nunca cobri-la nem ao campo de mensagem. Quando um aviso sai, a linha Histórico no rodapé da barra lateral abre a lista para você lê-lo de novo. A linha aparece quando há um aviso para guardar, e o número ao lado mostra quantos estão salvos.',
+        text: 'Os avisos aparecem um de cada vez acima da conversa, sem nunca cobri-la nem ao campo de mensagem. Quando um aviso sai, a linha Histórico no rodapé da barra lateral abre a lista para você lê-lo de novo. A linha aparece quando há um aviso para guardar, e o número ao lado mostra quantos estão salvos. Limpar histórico remove os avisos salvos e fecha o diálogo.',
       },
       'Focus mode': {
         name: 'Modo de foco',

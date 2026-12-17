@@ -3972,5 +3972,6 @@
   "s9947": "No phones are paired yet.",
   "s9948": "Paired {0}",
   "s9949": "Revoke {0}",
-  "s9950": "Both devices must be on the same Wi-Fi network."
+  "s9950": "Both devices must be on the same Wi-Fi network.",
+  "s9951": "Clear history"
 }

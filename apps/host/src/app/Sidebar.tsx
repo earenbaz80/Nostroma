@@ -22,7 +22,7 @@ import { sinceWords } from '../lib/working-time';
 import { useLiveNow } from '../lib/live-clock';
 import { Btn, Dialog, Icon, IconBtn, Select, ToastHistory, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
-import { addWorkspace, connectWorkspaceGit, deleteSession, deleteSessions, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, setSettingsSection, shareWorkspace, startChatInWorkspace, stopChat, toggleArchive, turnStartedAt, togglePin, toggleRail, unloadModel, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
+import { addWorkspace, clearToastHistory, connectWorkspaceGit, deleteSession, deleteSessions, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, setSettingsSection, shareWorkspace, startChatInWorkspace, stopChat, toggleArchive, turnStartedAt, togglePin, toggleRail, unloadModel, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
 import { PROFILE_CHANGED, profileState } from '../lib/profiles';
 import { CopyBtn } from '../components/CopyBtn';
 import { projectDefaults } from '../lib/workspace-defaults';
@@ -306,7 +306,7 @@ export function Sidebar({ containerRef }: {
         }}
       ><span/></div> : null}
     </aside>
-    <Dialog open={historyOpen} compact title={tr("History")} onClose={() => setHistoryOpen(false)}><ToastHistory/></Dialog>
+    <Dialog open={historyOpen} compact title={tr("History")} onClose={() => setHistoryOpen(false)} actions={<Btn onClick={() => clearToastHistory()}>{tr("Clear history")}</Btn>}><ToastHistory/></Dialog>
     {tr(wsMenu ? <FloatingMenu anchor={wsMenuTrigger.current} width={292} title={tr("Actions for {0}", [wsMenu.name])} onClose={() => setWsMenuId(null)}>
       <button role="menuitem" className="menu__item" onClick={() => { setWsName(wsMenu.name); setNavOpen(false); setRenameWsId(wsMenu.id); setWsMenuId(null); }}><Icon name="pencil"/>{tr("Rename")}</button>
       <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { setWsMenuId(null); setNavOpen(false); startChatInWorkspace(wsMenu.id); }}><Icon name="new-chat"/><span className="menu-hint"><strong>{tr("New chat here")}</strong><small>{tr("Starts in this folder")}</small></span></button>
