@@ -40,7 +40,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       'Model chip': {
         name: 'Indicador del modelo',
-        text: 'La última fila muestra el estado del motor: el punto y la línea indican si el modelo está listo, cargando, ocupado o sin cargar, qué versión y tarjeta gráfica usa y qué chat trabaja en otra vista. El selector del cuadro de mensaje nombra el modelo activo; haz clic aquí para abrir Modelos.',
+        text: 'La última fila muestra el estado del motor: el punto y la línea indican si el modelo está listo, cargando, ocupado o sin cargar, qué versión y tarjeta gráfica usa y qué chat trabaja en otra vista. El selector del cuadro de mensaje nombra el modelo activo; haz clic aquí para abrir Modelos. El botón de expulsar junto a la fila, Descargar modelo de la memoria, libera el modelo cargado de la memoria.',
       },
       'Command palette': {
         name: 'Paleta de comandos',
