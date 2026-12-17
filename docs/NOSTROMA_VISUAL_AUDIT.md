@@ -32,8 +32,9 @@ Este documento no es un dictamen legal.
 > capturas de la Terminal, selector SYCL, nombres de animación, sitio con Exo 2 sin Outfit, retiro
 > del maestro GT Walsheim y su generador, sonido regenerado y tres capturas de benchmarks con la
 > marca anterior eliminadas con sus enlaces. Los controles internos y este informe ya no usan el
-> nombre anterior en sus archivos. Quedan la atribución de `LICENSE` y de avisos de terceros, los
-> registros históricos y el código funcional compartido. La prueba del selector SYCL con el
+> nombre anterior en sus archivos. `LICENSE` ya nombra a earenbaz80 y a los contribuyentes de
+> Nostroma, y no a Niko1221. Quedan la atribución de avisos de terceros, los registros históricos y
+> el código funcional compartido. La prueba del selector SYCL con el
 > servidor real y el motor simulado, y la reproducción sin cambios de los 33 iconos y las 7 capturas,
 > quedaron registradas en la sección 12.
 
@@ -696,7 +697,7 @@ capturas escribió. Para comparar dos versiones, dos carpetas distintas y un com
 
 ## 11. Nueva auditoría: qué queda de Strata (17 de diciembre de 2026)
 
-Esta sección conserva el relevamiento anterior a la hoja de ruta; la sección 12 registra los cambios
+Esta sección parte del relevamiento anterior a la hoja de ruta; la sección 12 registra los cambios
 aplicados después y el estado final.
 
 Repetí la comparación contra el mismo commit de Strata,
@@ -776,8 +777,9 @@ imágenes que coincidían o que podían llevar marca.
    `fieldnotes-*`, `docs/media/pagoda-preview.webp`, `docs/media/models/qwen.svg` y los archivos de
    KaTeX en `serve/web/vendor` también son idénticos, pero son contenido de ejemplo o de terceros.
 7. **Atribución y nombres internos.** `LICENSE` quedó con «Copyright (c) 2026 earenbaz80 and the
-   Nostroma contributors»; los avisos de terceros, como `third_party/sfnx/NOTICE.md`, y las menciones
-   a Niko1221 en un método de benchmark y `tools/trellis/make_corpus.py` se conservan sin cambios.
+   Nostroma contributors» y ya no nombra a Niko1221; los avisos de terceros, como
+   `third_party/sfnx/NOTICE.md`, y las menciones a Niko1221 en un método de benchmark y
+   `tools/trellis/make_corpus.py` se conservan sin cambios.
    Los controles internos (`.github/scripts/check-retired-names.sh` y
    `.github/workflows/retired-names.yml`) y este informe (`NOSTROMA_VISUAL_AUDIT.md`) quedaron como
    referencias internas, ya sin el nombre anterior en sus archivos. Es atribución y control, no marca visible.
@@ -812,7 +814,8 @@ cerraron los restos visibles: los 33 iconos de Android/iOS, las 7 capturas de la
 capturas de benchmarks con la marca anterior, el selector SYCL, los nombres de animación, Outfit en
 el sitio, el maestro GT Walsheim y su generador, y el sonido copiado. Quedan el código estructural
 compartido, los registros históricos, los dos archivos de benchmark sin marca visible y la
-atribución de `LICENSE` y avisos de terceros. En código estructural, la capa de componentes
+atribución de avisos de terceros. El copyright de `LICENSE` ya nombra a earenbaz80 y a los
+contribuyentes de Nostroma, no a Niko1221. En código estructural, la capa de componentes
 (90,2 %), la `app.css` (79,8 %) y el JavaScript del servidor (82 % a 100 %) siguen siendo en gran
 parte los de Strata; eso es herencia funcional, no identidad visible.
 
@@ -820,7 +823,7 @@ parte los de Strata; eso es herencia funcional, no identidad visible.
 
 La sección 11 separa tres clases de restos: lo que se ve y se puede arreglar ya, lo que es código heredado sin
 marca visible y lo que conviene conservar como registro o por atribución. Esta hoja de ruta ordena el cierre;
-los puntos de las fases 1 y 2 se aplicaron el mismo día.
+los puntos de las fases 1, 2 y 3 se aplicaron el mismo día.
 
 ### Fase 1. Identidad visible (aplicada)
 
@@ -836,13 +839,13 @@ los puntos de las fases 1 y 2 se aplicaron el mismo día.
 | 3 | Selector SYCL | `sycl/serve/web/switcher.css` usa `--ns-*` en lugar de `--st-*`; los ocho tokens existen en `serve/web/tokens.css`. Se probó con el servidor real que instala `sycl/serve/server_intel.py` y un motor simulado (`tests/sycl/test_model_switcher_web.py`, 2 pruebas): sirve `switcher.css` y `switcher.js`, los inyecta en `/` y filtra las opciones al puerto de la página. | Aplicada |
 | 4 | Nombres de animación `st-*` | Los 22 nombres pasan a `ns-*` en `app.css`, `liquid.css`, `annotation-fixes.css`, `time-skip.css`, `boot.css`, `audit-ui.mjs`, `flow.mjs`, pruebas y notas de diseño; también los prefijos temporales `st-qa2-` y `st-bundled-engine-` de las pruebas. | Aplicada |
 
-### Fase 3. Decisiones que no se tocan (conservar)
+### Fase 3. Cierre de restos y atribución
 
-| # | Resto | Decisión |
+| # | Resto | Cambio |
 |---|---|---|
 | 5 | Historial de benchmarks | Se quitaron las 3 capturas que mostraban la marca anterior y sus enlaces en los README (`monitor-prefill-3124.png`, `monitor-decode-109.png` y `overview.png`). Quedan `p4-prefill-roofline.png` y `green.png`, idénticas pero sin marca visible, como datos y gráficos del registro. |
 | 6 | Fuentes y assets heredados | El sitio usa Exo 2 para título y cuerpo; se borraron los dos `outfit-*.woff2` y `docs/media/OFL-Outfit.txt`, y se actualizó `docs/MEDIA_KIT.md`. Se borraron `GTWalsheimPro-Bold.woff2` y el generador viejo `prepare-brand-assets.py`, y se limpió `source-manifest.json`. `nostroma-done-sound.wav` se regeneró con un chime original. Se conservan los ejemplos `fieldnotes-*`, `pagoda-preview.webp`, `qwen.svg` y KaTeX por ser contenido de ejemplo o de terceros. |
-| 7 | Atribución y controles internos | `LICENSE` usa ahora `Copyright (c) 2026 earenbaz80 and the Nostroma contributors`; `third_party/sfnx/NOTICE.md` y las menciones a Niko1221 se conservan sin cambios por atribución. Los controles internos se renombraron a `.github/scripts/check-retired-names.sh` y `.github/workflows/retired-names.yml`, el comentario de `icon-square.test.mjs` y la regla de `docs/MEDIA_KIT.md` ya no usan el nombre anterior, y este informe pasó a `docs/NOSTROMA_VISUAL_AUDIT.md`. |
+| 7 | Atribución y controles internos | `LICENSE` usa ahora `Copyright (c) 2026 earenbaz80 and the Nostroma contributors` y ya no nombra a Niko1221; `third_party/sfnx/NOTICE.md` y las menciones a Niko1221 en un método de benchmark y `tools/trellis/make_corpus.py` se conservan sin cambios por atribución. Los controles internos se renombraron a `.github/scripts/check-retired-names.sh` y `.github/workflows/retired-names.yml`, el comentario de `icon-square.test.mjs` y la regla de `docs/MEDIA_KIT.md` ya no usan el nombre anterior, y este informe pasó a `docs/NOSTROMA_VISUAL_AUDIT.md`. |
 
 ### Verificación
 
@@ -856,4 +859,4 @@ los puntos de las fases 1 y 2 se aplicaron el mismo día.
 - Benchmarks: se quitaron las tres capturas visibles y sus enlaces; no quedan referencias a ellas fuera de este informe.
 - Repositorio: `sh .github/scripts/check-retired-names.sh` y `git diff --check` en verde; este informe conserva CRLF.
 
-Con las fases 1 y 2 aplicadas y la limpieza posterior de fuentes, sonido, capturas visibles y controles internos, no queda marca visible de Strata en la interfaz ni en los iconos o capturas visibles del producto. Los restos que quedan son el código funcional compartido (sección 11), los registros históricos, los archivos de benchmark sin marca visible y la atribución legal de `LICENSE`. Los avisos de terceros no se tocaron.
+Con las fases 1, 2 y 3 aplicadas, no queda marca visible de Strata en la interfaz ni en los iconos o capturas visibles del producto. Los restos que quedan son el código funcional compartido (sección 11), los registros históricos, los archivos de benchmark sin marca visible y la atribución de avisos de terceros. `LICENSE` ya nombra a earenbaz80 y a los contribuyentes de Nostroma, no a Niko1221. Los avisos de terceros no se tocaron.
