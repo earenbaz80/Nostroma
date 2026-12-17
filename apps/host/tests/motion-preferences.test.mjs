@@ -37,7 +37,7 @@ test('the app Reduced switch has the same CSS gates as the system setting', asyn
   assert.match(app, /\[data-motion='reduced'\] \{[^}]*--ns-dur: 1ms;[^}]*--ns-t-choreo: 1ms;/);
   assert.match(app, /\[data-motion='reduced'\] \*,[\s\S]*?animation-iteration-count: 1 !important;/);
   assert.match(app, /html\[data-motion='reduced'\] \.tune-hero__big,[\s\S]*?animation: none !important;/);
-  assert.match(app, /html\[data-motion='reduced'\] \.main__sub \{\s*animation-name: st-subtitle-fade;/);
+  assert.match(app, /html\[data-motion='reduced'\] \.main__sub \{\s*animation-name: ns-subtitle-fade;/);
   assert.match(app, /html\[data-motion='reduced'\] \.jumplatest\[data-finished\] \{\s*color: var\(--ns-accent-text\);\s*border-color: var\(--ns-accent\);/);
   assert.match(app, /html\[data-motion='reduced'\] \.chatsplit,[\s\S]*?transition: none;/);
   assert.match(app, /html\[data-motion='reduced'\] \.ns-btn:active:not\(:disabled\) \{\s*transform: none;/);

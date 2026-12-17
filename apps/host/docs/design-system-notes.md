@@ -134,7 +134,7 @@ The interaction layer added on top of the layer — see
 - **One motion scale**, fusing the layer's single pair (`--ns-ease` / `--ns-dur`,
   left untouched so the layer's own classes keep their timing) with DSH's .1/.2/.3s
   vocabulary: five duration tokens and five easings. Twenty-three bespoke
-  keyframes collapsed onto two shared recipes (`st-enter`, `st-exit`) whose
+  keyframes collapsed onto two shared recipes (`ns-enter`, `ns-exit`) whose
   direction comes from custom properties.
 - **Reduced motion substitutes opacity for movement** instead of the previous
   blanket `0.01ms`, which had also removed state feedback. The distance

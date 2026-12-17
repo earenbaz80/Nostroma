@@ -22,7 +22,7 @@ function makePackage(root, version, { body = 'engine-' + version, backend = 'cud
   return name;
 }
 const setup = () => {
-  const base = mkdtempSync(join(tmpdir(), 'st-bundled-engine-'));
+  const base = mkdtempSync(join(tmpdir(), 'ns-bundled-engine-'));
   const bundle = join(base, 'engine-bundle'), components = join(base, 'components');
   mkdirSync(bundle); mkdirSync(components);
   return { base, bundle, components, engine: join(components, 'engine'), cleanup: () => rmSync(base, { recursive: true, force: true }) };

@@ -467,7 +467,7 @@ if (flow === 'focusmode') {
   console.log('exit is quiet:', focus.exitLabel === '', '| labelled', JSON.stringify(focus.exitTitle));
 
   /* Earlier turns recede — or did not, for as long as this mode has existed.
-     `.ns-msg` carried `animation: st-enter ... both`, and an animated value
+     `.ns-msg` carried `animation: ns-enter ... both`, and an animated value
      outranks a normal declaration, so the keyframe's closing `opacity: 1` held
      every turn at full strength. The dimming rule was in the stylesheet,
      matched the element, and lost the cascade. */

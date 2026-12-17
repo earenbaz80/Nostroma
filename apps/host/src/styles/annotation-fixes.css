@@ -48,7 +48,7 @@
 .editor-tabs { display: inline-flex; gap: 4px; border-radius: 12px; padding: 4px; background: var(--ns-surface-2); margin-bottom: 20px; }
 .editor-tabs button { border: 0; border-radius: 9px; background: none; color: var(--ns-ink-muted); padding: 8px 14px; font: inherit; font-size: var(--ns-fs-sm); cursor: pointer; }
 .editor-tabs button[aria-selected='true'] { background: var(--ns-surface); color: var(--ns-ink); box-shadow: var(--ns-sh-card); }
-.settings-tab-panel { animation: st-enter 180ms var(--ns-ease-enter); }
+.settings-tab-panel { animation: ns-enter 180ms var(--ns-ease-enter); }
 .skill-instructions.ns-input { min-height: 230px; max-height: 260px; resize: vertical; font-family: var(--ns-font-mono); font-size: 13px; }
 .skill-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .skill-detail-grid--name { grid-template-columns: minmax(0, 1fr) 80px; }
@@ -152,7 +152,7 @@ html[data-motion='reduced'] .chat-agents .ns-icon { transition: none; }
    app's Motion switch and the system setting both still the rest. */
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion='reduced']) :is(.chatsplit, .chat-toolbar, .ws__group .ws__session) button:not(:disabled):is(:hover, :focus-visible) svg.ns-icon {
-    animation: st-nav-led 1.8s var(--ns-ease-standard) infinite;
+    animation: ns-nav-led 1.8s var(--ns-ease-standard) infinite;
   }
 }
 .composer-mic { display: grid; place-items: center; flex: none; width: 32px; height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--ns-ink-muted); cursor: pointer; }
@@ -229,7 +229,7 @@ html[data-motion='reduced'] .voice-wave span, html[data-motion='reduced'] .agent
 .model-picker-state { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--ns-ink-muted); }
 .model-picker-option[aria-checked='true'] .model-picker-state { color: var(--ns-accent-text); }
 .model-picker-manage { border-top: 1px solid var(--ns-line); margin-top: 6px; padding-top: 12px; }
-.dictation-feedback { position: fixed; right: 24px; bottom: 110px; width: min(320px, calc(100dvw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; z-index: var(--layer-popover); padding: 16px; border: 1px solid var(--ns-line); border-radius: 18px; background: var(--ns-surface); box-shadow: var(--ns-sh-pop); animation: st-enter 200ms var(--ns-ease-enter) both; }
+.dictation-feedback { position: fixed; right: 24px; bottom: 110px; width: min(320px, calc(100dvw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; z-index: var(--layer-popover); padding: 16px; border: 1px solid var(--ns-line); border-radius: 18px; background: var(--ns-surface); box-shadow: var(--ns-sh-pop); animation: ns-enter 200ms var(--ns-ease-enter) both; }
 .dictation-feedback__head { display: flex; align-items: center; gap: 8px; }
 .dictation-feedback__head strong { flex: 1; font-size: var(--ns-fs-sm); }
 .dictation-feedback__icon { display: flex; color: var(--ns-ink-muted); }

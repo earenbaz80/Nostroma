@@ -73,7 +73,7 @@
 /* Two shared recipes replace the nine bespoke entrance keyframes this file used
    to carry. Direction and distance come from custom properties, so a surface
    declares where it comes *from* and inherits identical timing behaviour. */
-@keyframes st-enter {
+@keyframes ns-enter {
   from {
     opacity: 0;
     transform: translate(var(--ns-from-x, 0), var(--ns-from-y, 8px)) scale(var(--ns-from-scale, 1));
@@ -83,7 +83,7 @@
     transform: none;
   }
 }
-@keyframes st-exit {
+@keyframes ns-exit {
   from {
     opacity: 1;
     transform: none;
@@ -191,7 +191,7 @@ html[data-motion='reduced'] .dropzone svg {
   animation: none !important;
 }
 html[data-motion='reduced'] .main__sub {
-  animation-name: st-subtitle-fade;
+  animation-name: ns-subtitle-fade;
 }
 html[data-motion='reduced'] .jumplatest[data-finished] {
   color: var(--ns-accent-text);
@@ -281,18 +281,18 @@ html[data-motion='reduced'] ::view-transition-new(root) {
   animation-timing-function: var(--ns-ease-standard);
 }
 ::view-transition-old(root) {
-  animation-name: st-vt-out;
+  animation-name: ns-vt-out;
 }
 ::view-transition-new(root) {
-  animation-name: st-vt-in;
+  animation-name: ns-vt-in;
 }
-@keyframes st-vt-out {
+@keyframes ns-vt-out {
   to {
     opacity: 0;
     transform: translateY(-4px);
   }
 }
-@keyframes st-vt-in {
+@keyframes ns-vt-in {
   from {
     opacity: 0;
     transform: translateY(6px);
@@ -332,14 +332,14 @@ html[data-motion='reduced'] ::view-transition-new(root) {
   background: color-mix(in srgb, var(--ns-ink) 16%, transparent);
   opacity: 0;
   pointer-events: none;
-  animation-name: st-headline;
+  animation-name: ns-headline;
   animation-duration: auto;
   animation-timing-function: linear;
   animation-fill-mode: both;
   animation-timeline: --transcript;
   animation-range: 0 48px;
 }
-@keyframes st-headline {
+@keyframes ns-headline {
   to {
     opacity: 1;
   }
@@ -348,14 +348,14 @@ html[data-motion='reduced'] ::view-transition-new(root) {
 /* The subtitle has done its job once you start reading; it retires rather than
    sitting there repeating the obvious. */
 .main__sub {
-  animation-name: st-subtitle;
+  animation-name: ns-subtitle;
   animation-duration: auto;
   animation-timing-function: linear;
   animation-fill-mode: both;
   animation-timeline: --transcript;
   animation-range: 0 64px;
 }
-@keyframes st-subtitle {
+@keyframes ns-subtitle {
   to {
     opacity: 0;
     transform: translateY(-4px);
@@ -369,7 +369,7 @@ html[data-motion='reduced'] ::view-transition-new(root) {
   }
   /* The subtitle still retires, it just does not travel. */
   .main__sub {
-    animation-name: st-subtitle-fade;
+    animation-name: ns-subtitle-fade;
     animation-duration: auto;
     animation-timing-function: linear;
     animation-fill-mode: both;
@@ -377,7 +377,7 @@ html[data-motion='reduced'] ::view-transition-new(root) {
     animation-range: 0 64px;
   }
 }
-@keyframes st-subtitle-fade {
+@keyframes ns-subtitle-fade {
   to {
     opacity: 0;
   }
@@ -452,7 +452,7 @@ html[data-motion='reduced'] ::view-transition-new(root) {
 }
 .focusbar[data-state='busy'] .focusbar__dot {
   background: var(--ns-info);
-  animation: st-pulse 1.6s var(--ns-ease-in-out) infinite;
+  animation: ns-pulse 1.6s var(--ns-ease-in-out) infinite;
 }
 .focusbar[data-state='ready'] .focusbar__dot {
   background: var(--ns-accent);
@@ -666,9 +666,9 @@ html[data-motion='reduced'] ::view-transition-new(root) {
 }
 .ns-progress--indeterminate .ns-progress__bar {
   width: 34% !important;
-  animation: st-slide 1.4s var(--ns-ease-in-out) infinite;
+  animation: ns-slide 1.4s var(--ns-ease-in-out) infinite;
 }
-@keyframes st-slide {
+@keyframes ns-slide {
   0% {
     transform: translateX(-104%);
   }
@@ -733,7 +733,7 @@ html[data-motion='reduced'] ::view-transition-new(root) {
 }
 .ns-toast[data-leaving='true'] {
   --ns-to-y: 6px;
-  animation: st-exit var(--ns-t-control) var(--ns-ease-exit) both;
+  animation: ns-exit var(--ns-t-control) var(--ns-ease-exit) both;
 }
 
 /* The app keeps the notice strip in the page flow above the conversation, so it
@@ -1755,7 +1755,7 @@ button {
 .enginechip[data-state='busy'] .enginechip__dot {
   background: var(--ns-info);
   box-shadow: 0 0 0 4px var(--ns-info-tint);
-  animation: st-pulse 1.6s var(--ns-ease-in-out) infinite;
+  animation: ns-pulse 1.6s var(--ns-ease-in-out) infinite;
 }
 .enginechip[data-state='warn'] .enginechip__dot {
   background: var(--ns-warn);
@@ -1789,7 +1789,7 @@ button {
   font-size: var(--ns-fs-xs);
   color: var(--ns-ink-muted);
 }
-@keyframes st-pulse {
+@keyframes ns-pulse {
   0%,
   100% {
     opacity: 1;
@@ -2326,9 +2326,9 @@ textarea.ns-input {
   height: 2px;
   background: var(--ns-accent);
   transform-origin: center;
-  animation: st-mark var(--ns-t-local) var(--ns-ease-enter) both;
+  animation: ns-mark var(--ns-t-local) var(--ns-ease-enter) both;
 }
-@keyframes st-mark {
+@keyframes ns-mark {
   from {
     transform: scaleX(0);
   }
@@ -2528,7 +2528,7 @@ textarea.ns-input {
 /* Reveal-on-mount, used sparingly at the top of a screen. */
 .reveal {
   --ns-from-y: 8px;
-  animation: st-enter var(--ns-t-surface) var(--ns-ease-enter) both;
+  animation: ns-enter var(--ns-t-surface) var(--ns-ease-enter) both;
 }
 .reveal[data-i='1'] {
   animation-delay: 40ms;
@@ -2757,14 +2757,14 @@ textarea.ns-input {
 
      `both` keeps the final keyframe applying after the animation ends, and an
      animated value outranks a normal declaration in the cascade — so the
-     `opacity: 1` at the end of st-enter pinned every turn at full strength and
+     `opacity: 1` at the end of ns-enter pinned every turn at full strength and
      silently defeated focus mode's "earlier turns recede" rule. The rule was in
      the stylesheet, matched the element, and lost anyway.
 
      `backwards` still covers the element before the animation starts, and the
      keyframe's end state (opacity 1, no transform) is the element's natural
      state, so nothing snaps when it finishes. */
-  animation: st-enter var(--ns-t-local) var(--ns-ease-enter) backwards;
+  animation: ns-enter var(--ns-t-local) var(--ns-ease-enter) backwards;
 }
 .ns-msg--assistant {
   max-width: 100%;
@@ -2843,9 +2843,9 @@ textarea.ns-input {
 /* three dots and a long silence, so a small group travels the loop while the faint dots hold the shape */
 .loop-dots__run {
   stroke-dasharray: 0.1 5.2 0.1 5.2 0.1 52;
-  animation: st-loop-dots 3.2s linear infinite;
+  animation: ns-loop-dots 3.2s linear infinite;
 }
-@keyframes st-loop-dots {
+@keyframes ns-loop-dots {
   to {
     stroke-dashoffset: -62.7;
   }
@@ -2868,9 +2868,9 @@ html[data-motion='reduced'] .loop-dots__run {
   vertical-align: -2px;
   background: var(--ns-accent);
   border-radius: 2px;
-  animation: st-blink 1s steps(2, start) infinite;
+  animation: ns-blink 1s steps(2, start) infinite;
 }
-@keyframes st-blink {
+@keyframes ns-blink {
   50% {
     opacity: 0;
   }
@@ -2978,7 +2978,7 @@ html[data-motion='reduced'] .loop-dots__run {
   border: 1px solid var(--ns-line);
   border-radius: var(--ns-r-lg);
   background: var(--ns-surface);
-  animation: st-enter var(--ns-t-surface) var(--ns-ease-enter) both;
+  animation: ns-enter var(--ns-t-surface) var(--ns-ease-enter) both;
 }
 .searchchats__head { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ns-ink-soft); font-size: var(--ns-fs-sm); }
 .searchchats__head > svg { flex: none; color: var(--ns-icon); }
@@ -3010,7 +3010,7 @@ html[data-motion='reduced'] .loop-dots__run {
   background: var(--ns-surface);
   overflow: hidden;
   --ns-from-y: 8px;
-  animation: st-enter var(--ns-t-surface) var(--ns-ease-enter) both;
+  animation: ns-enter var(--ns-t-surface) var(--ns-ease-enter) both;
 }
 .toolcard[data-state='proposed'] {
   border-color: var(--ns-warn);
@@ -3073,7 +3073,7 @@ html[data-motion='reduced'] .loop-dots__run {
   box-shadow: var(--ns-sh-pop), inset 0 1px 0 var(--ns-specular-soft);
   z-index: 30;
   --ns-from-y: 6px; --ns-from-scale: 0.99;
-  animation: st-enter var(--ns-t-control) var(--ns-ease-enter) both;
+  animation: ns-enter var(--ns-t-control) var(--ns-ease-enter) both;
 }
 .slashmenu__label {
   font-size: 11px;
@@ -3189,9 +3189,9 @@ html[data-motion='reduced'] .loop-dots__run {
   height: 2px;
   background: var(--ns-accent);
   opacity: 0.85;
-  animation: st-scan 1.15s var(--ns-ease-in-out) infinite;
+  animation: ns-scan 1.15s var(--ns-ease-in-out) infinite;
 }
-@keyframes st-scan {
+@keyframes ns-scan {
   0% {
     transform: translateY(0);
     opacity: 0;
@@ -3207,7 +3207,7 @@ html[data-motion='reduced'] .loop-dots__run {
     opacity: 0;
   }
 }
-@keyframes st-markpop {
+@keyframes ns-markpop {
   0% {
     transform: scale(0.4);
     opacity: 0;
@@ -3227,9 +3227,9 @@ html[data-motion='reduced'] .loop-dots__run {
   border-radius: 50%;
   border: 2px solid var(--ns-info-tint);
   border-top-color: var(--ns-info);
-  animation: st-spin 720ms linear infinite;
+  animation: ns-spin 720ms linear infinite;
 }
-@keyframes st-spin {
+@keyframes ns-spin {
   to {
     transform: rotate(360deg);
   }
@@ -3242,7 +3242,7 @@ html[data-motion='reduced'] .loop-dots__run {
   text-align: center;
   padding: 20px 0 4px;
 }
-@keyframes st-ringpop {
+@keyframes ns-ringpop {
   0% {
     transform: scale(0.6);
     opacity: 0;
@@ -3255,7 +3255,7 @@ html[data-motion='reduced'] .loop-dots__run {
     transform: scale(1);
   }
 }
-@keyframes st-ripple {
+@keyframes ns-ripple {
   from {
     transform: scale(1);
     opacity: 0.45;
@@ -3467,10 +3467,10 @@ html[data-motion='reduced'] .loop-dots__run {
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion='reduced']) .navitem:is(:hover, :focus-visible) > svg:not(.navitem__meta),
   :root:not([data-motion='reduced']) .ws__name:is(:hover, :focus-visible) > .ns-icon:not(.ws__chev) {
-    animation: st-nav-led 1.8s var(--ns-ease-standard) infinite;
+    animation: ns-nav-led 1.8s var(--ns-ease-standard) infinite;
   }
 }
-@keyframes st-nav-led {
+@keyframes ns-nav-led {
   0%, 100% {
     opacity: 1;
     filter: drop-shadow(0 0 0 transparent);
@@ -3558,7 +3558,7 @@ html[data-motion='reduced'] .loop-dots__run {
   border-radius: var(--ns-r-md);
   box-shadow: var(--ns-sh-pop), inset 0 1px 0 var(--ns-specular);
   --ns-from-y: 6px;
-  animation: st-enter var(--ns-t-control) var(--ns-ease-enter) both;
+  animation: ns-enter var(--ns-t-control) var(--ns-ease-enter) both;
 }
 .menu__item {
   display: flex;
@@ -3617,7 +3617,7 @@ html[data-motion='reduced'] .loop-dots__run {
   overflow-x: hidden;
   overflow-y: auto;
   --ns-from-scale: 0.99;
-  animation: st-enter var(--ns-t-local) var(--ns-ease-enter) both;
+  animation: ns-enter var(--ns-t-local) var(--ns-ease-enter) both;
 }
 /* The wizard is built as a full-window overlay (`position: fixed; inset: 0`),
    which contributes no height when nested inside a box. Inside the modal it
@@ -3689,7 +3689,7 @@ html[data-motion='reduced'] .loop-dots__run {
   border-radius: var(--ns-r-lg);
   box-shadow: var(--ns-sh-pop), inset 0 1px 0 var(--ns-specular);
   --ns-from-y: 6px;
-  animation: st-enter var(--ns-t-control) var(--ns-ease-enter) both;
+  animation: ns-enter var(--ns-t-control) var(--ns-ease-enter) both;
 }
 .telepop__head {
   display: flex;
@@ -4051,7 +4051,7 @@ html[data-motion='reduced'] .loop-dots__run {
   font: 600 var(--ns-fs-sm) var(--ns-font);
   cursor: pointer;
   box-shadow: var(--ns-sh-pop), inset 0 1px 0 var(--ns-specular);
-  animation: st-enter var(--ns-t-local) var(--ns-ease-enter) both;
+  animation: ns-enter var(--ns-t-local) var(--ns-ease-enter) both;
 }
 .jumplatest:hover {
   color: var(--ns-ink);
@@ -4060,9 +4060,9 @@ html[data-motion='reduced'] .loop-dots__run {
    moves would pull the eye off whatever the reader is actually reading. */
 .jumplatest[data-finished] {
   /* One dip and back, on the longest token in the scale — a cue, not a loop. */
-  animation: st-cue var(--ns-t-choreo) var(--ns-ease-in-out) both;
+  animation: ns-cue var(--ns-t-choreo) var(--ns-ease-in-out) both;
 }
-@keyframes st-cue {
+@keyframes ns-cue {
   0%, 100% { opacity: 1; }
   45% { opacity: 0.4; }
 }
@@ -4419,7 +4419,7 @@ textarea.ns-input {
   color: var(--ns-ink);
   box-shadow: var(--ns-sh-pop);
   overflow: hidden;
-  animation: st-enter var(--ns-t-local) var(--ns-ease-enter);
+  animation: ns-enter var(--ns-t-local) var(--ns-ease-enter);
 }
 .dialog-surface--sheet {
   width: min(680px, 100%);
@@ -5452,7 +5452,7 @@ html[data-nono-cue] .nono-switch::after {
 .tunnel-progress [data-current='true'] button { color: var(--ns-ink); }
 .tunnel-progress [data-current='true'] button > span { border-color: var(--ns-accent); background: var(--ns-accent-tint); color: var(--ns-accent-text); }
 .tunnel-progress [data-complete='true'] button > span { border-color: var(--ns-accent); color: var(--ns-accent-text); }
-.tunnel-stage { display: flex; flex-direction: column; gap: 16px; min-height: 285px; --ns-from-y: 6px; animation: st-enter var(--ns-t-local) var(--ns-ease-enter) both; }
+.tunnel-stage { display: flex; flex-direction: column; gap: 16px; min-height: 285px; --ns-from-y: 6px; animation: ns-enter var(--ns-t-local) var(--ns-ease-enter) both; }
 .tunnel-stage > p, .tunnel-stage h3 { margin: 0; }
 .tunnel-stage h3:focus-visible { outline: none; }
 .tunnel-stage p { line-height: 1.6; }
@@ -6076,7 +6076,7 @@ textarea {
 .version-more:hover, .version-more:focus-visible { background: var(--ns-surface-2); color: var(--ns-ink); }
 .version-more__chev { transition: transform var(--ns-t-local) var(--ns-ease-standard); }
 .version-more__chev.is-open { transform: rotate(180deg); }
-.version-more__rows { animation: st-enter var(--ns-t-local) var(--ns-ease-enter) both; --ns-from-y: -4px; }
+.version-more__rows { animation: ns-enter var(--ns-t-local) var(--ns-ease-enter) both; --ns-from-y: -4px; }
 .version-row__tags { display: inline-flex; flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
 .version-tag { padding: 0 8px; border-radius: var(--ns-r-pill); font-size: var(--ns-fs-xs); font-weight: 600; line-height: 20px; white-space: nowrap; }
 .version-tag--have { box-shadow: inset 0 0 0 1px var(--ns-line); color: var(--ns-ink-soft); }
@@ -6136,7 +6136,7 @@ textarea {
 .tune-step[data-s="done"]:not(:last-child)::after { background: var(--ns-accent); }
 .tune-step__badge { width: 44px; height: 44px; border-radius: var(--ns-r-md); display: grid; place-items: center; background: var(--ns-surface-2); border: 1px solid var(--ns-line); color: var(--ns-ink-muted); position: relative; }
 .tune-step[data-s="run"] .tune-step__badge { background: var(--ns-accent-tint); color: var(--ns-accent-text); border-color: var(--ns-accent); }
-.tune-step[data-s="run"] .tune-step__state::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: currentColor; animation: st-pulse 1.6s var(--ns-ease-in-out) infinite; }
+.tune-step[data-s="run"] .tune-step__state::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: currentColor; animation: ns-pulse 1.6s var(--ns-ease-in-out) infinite; }
 .tune-step[data-s="done"] .tune-step__badge { background: var(--ns-accent); color: var(--ns-accent-ink); border-color: transparent; animation: tune-pop 260ms var(--ns-ease); }
 .tune-step__text { display: flex; flex-direction: column; min-width: 0; }
 .tune-step__text small { color: var(--ns-ink-muted); font-size: var(--ns-fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -6229,7 +6229,7 @@ textarea {
 .tsw__ver--b i { background: color-mix(in srgb, var(--ns-accent) 55%, var(--ns-line)); }
 .tsw__flow { position: relative; height: 40px; }
 .tsw__flow::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--ns-line); }
-.tsw__flow i { position: absolute; top: 50%; left: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--ns-accent); animation: st-pulse 1.6s var(--ns-ease-in-out) infinite; }
+.tsw__flow i { position: absolute; top: 50%; left: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--ns-accent); animation: ns-pulse 1.6s var(--ns-ease-in-out) infinite; }
 .tsw__flow i:nth-child(1) { left: 18%; } .tsw__flow i:nth-child(2) { left: 50%; animation-delay: .2s; } .tsw__flow i:nth-child(3) { left: 82%; animation-delay: .4s; }
 .tsw__bar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--ns-line-soft); }
 .tsw__step { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -6383,7 +6383,7 @@ textarea {
 .plan__step[data-state="done"] .plan__no { background: var(--ns-accent); border-color: transparent; color: var(--ns-accent-ink); }
 .plan__step[data-state="failed"] .plan__no { border-color: var(--ns-danger); color: var(--ns-danger); }
 .plan__step[data-state="running"] { font-weight: 700; }
-.plan__step[data-state="running"] .plan__no { border-color: var(--ns-accent); color: var(--ns-accent-text); animation: st-pulse 1.6s var(--ns-ease-in-out) infinite; }
+.plan__step[data-state="running"] .plan__no { border-color: var(--ns-accent); color: var(--ns-accent-text); animation: ns-pulse 1.6s var(--ns-ease-in-out) infinite; }
 .plan__text small { display: block; font-weight: 400; color: var(--ns-ink-muted); font-size: var(--ns-fs-sm); margin-top: 2px; }
 @media (prefers-reduced-motion: reduce) { .plan__step[data-state="running"] .plan__no { animation: none; } }
 .plan__note { margin: 0; padding: 0 16px 12px; color: var(--ns-ink-muted); font-size: var(--ns-fs-sm); }
@@ -6469,7 +6469,7 @@ textarea {
 .act__line:disabled { cursor: default; }
 .act__chev { color: var(--ns-icon); transition: transform var(--ns-t-local) var(--ns-ease-standard); }
 .act[data-open] .act__chev { transform: rotate(180deg); }
-.act__live { width: 6px; height: 6px; border-radius: 50%; background: var(--ns-accent); animation: st-pulse 1.6s var(--ns-ease-in-out) infinite; }
+.act__live { width: 6px; height: 6px; border-radius: 50%; background: var(--ns-accent); animation: ns-pulse 1.6s var(--ns-ease-in-out) infinite; }
 /* The step that is running reads as the current one (ink, not the muted past-tense of the lines above it) and its last output sits under it on one fixed line. */
 .act[data-live] .act__line { color: var(--ns-ink); }
 /* A file the model is writing right now: its size beside the name (figures do not jitter), and the last three lines in a box that is always three lines
