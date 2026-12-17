@@ -40,6 +40,21 @@ const SOURCE_RELEASE = {
   engine: "0.1.62",
 };
 
+const platformStates = new Set(["built", "pending", "excluded"]);
+const platformStatusLabels = {
+  built: "Built, not published",
+  pending: "Still to build",
+  excluded: "Not included",
+};
+const platformStatusClasses = { built: "built", pending: "wait", excluded: "out" };
+const releaseStatusLabelKeys = [
+  "Built, not published",
+  "Public",
+  "Not published",
+  "Still to build",
+  "Not included",
+];
+
 const languages = [
   { code: "en", htmlLang: "en", locale: "en_US" },
   { code: "zh", htmlLang: "zh-CN", locale: "zh_CN" },
@@ -158,6 +173,31 @@ function loadRelease() {
     if (!sha256.test(item.sha256 || "")) fail(`${platform}.sha256 must be 64 lowercase hex characters`);
   }
 
+  const platforms = raw.platforms;
+  if (!platforms || typeof platforms !== "object" || Array.isArray(platforms)) {
+    fail("platforms must be an object");
+  }
+  if (typeof platforms.published !== "string" || !platforms.published.trim()) {
+    fail("platforms.published must be a non-empty string");
+  }
+  if (!Array.isArray(platforms.next) || !platforms.next.length) {
+    fail("platforms.next must be a non-empty list");
+  }
+  platforms.next.forEach((item, index) => {
+    const where = `platforms.next[${index}]`;
+    if (!item || typeof item !== "object" || Array.isArray(item)) fail(`${where} must be an object`);
+    if (typeof item.system !== "string" || !item.system.trim()) fail(`${where}.system must be a non-empty string`);
+    if (typeof item.packages !== "string" || !item.packages.trim()) fail(`${where}.packages must be a non-empty string`);
+    if (!platformStates.has(item.status)) fail(`${where}.status must be built, pending or excluded`);
+    if (item.status === "pending") {
+      if (!Number.isInteger(item.packagesToBuild) || item.packagesToBuild <= 0) {
+        fail(`${where}.packagesToBuild must be a positive integer for a pending platform`);
+      }
+    } else if (item.packagesToBuild !== undefined) {
+      fail(`${where}.packagesToBuild is only allowed on pending platforms`);
+    }
+  });
+
   const base = `https://github.com/${raw.repository}`;
   const linuxUrl = raw.nextPublished
     ? `${base}/releases/download/v${raw.nextVersion}/Nostroma-${raw.nextVersion}-linux-x86_64.AppImage`
@@ -221,7 +261,130 @@ function applyRelease(doc, release) {
   });
 }
 
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function pendingPackageCount(release) {
+  return release.platforms.next.reduce(
+    (total, item) => total + (item.status === "pending" ? item.packagesToBuild : 0),
+    0,
+  );
+}
+
+function joinList(items) {
+  if (items.length <= 1) return items[0] || "";
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+function releaseHeadlineText(release) {
+  const pending = pendingPackageCount(release);
+  if (release.nextPublished) {
+    return "The public download is {{version}}. {{nextVersion}} is published and listed below.";
+  }
+  return `The public download is {{version}}. {{nextVersion}} is the next release: some packages are built and signed, ${pending} are still to build, and none are published yet.`;
+}
+
+function nextCardCopyText(release) {
+  const pending = pendingPackageCount(release);
+  const built = release.platforms.next
+    .filter((item) => item.status === "built")
+    .map((item) => item.system);
+  if (!built.length) return `No package is built yet. ${pending} packages are still to build.`;
+  return `Built and signed for ${joinList(built)}. ${pending} packages are still to build.`;
+}
+
+function systemsIntroText(release) {
+  if (release.nextPublished) {
+    return "Built files are part of {{nextVersion}}. The current download is {{version}}.";
+  }
+  return "Built files are not public yet. The current download stays on {{version}}.";
+}
+
+function limitPublishedText(release) {
+  if (release.nextPublished) {
+    return "{{nextVersion}} is published. Open the releases page to download it.";
+  }
+  return "{{nextVersion}} is not published yet. No {{nextVersion}} file can be downloaded.";
+}
+
+function limitPendingText(release) {
+  const pending = pendingPackageCount(release);
+  if (pending === 0) return "No packages are still to build.";
+  return `${pending} packages are still to build. The table above lists every pending platform and package.`;
+}
+
+function localizedReleaseText(value, release, dictionary, missing) {
+  const source = replaceTokens(value, SOURCE_RELEASE);
+  const translated = dictionary ? translateValue(source, dictionary, missing) : source;
+  return replaceTokens(replaceSourceVersions(translated, release), releaseTokens(release));
+}
+
+function nextStatusTagHtml(release, dictionary, missing) {
+  const label = release.nextPublished ? "Public" : "Not published";
+  const tone = release.nextPublished ? "public" : "wait";
+  const text = localizedReleaseText(label, release, dictionary, missing);
+  return `<span class="release-tag release-tag--${tone}">${escapeHtml(text)}</span>`;
+}
+
+function renderPlatformRows(release, dictionary, missing) {
+  const rows = release.platforms.next.map((item) => {
+    const label = release.nextPublished && item.status === "built" ? "Public" : platformStatusLabels[item.status];
+    const tone = platformStatusClasses[item.status];
+    const system = escapeHtml(localizedReleaseText(item.system, release, dictionary, missing));
+    const packages = escapeHtml(localizedReleaseText(item.packages, release, dictionary, missing));
+    const status = escapeHtml(localizedReleaseText(label, release, dictionary, missing));
+    return `<article class="release-system" role="row" data-reveal>
+            <span class="release-system__name" role="cell">${system}</span>
+            <span class="release-system__packages" role="cell">${packages}</span>
+            <span class="release-system__state" role="cell"><span class="release-tag release-tag--${tone}">${status}</span></span>
+          </article>`;
+  });
+  return rows.join("\n          ");
+}
+
+function fillReleaseStatus(html, release, dictionary, missing) {
+  const text = (value) => escapeHtml(localizedReleaseText(value, release, dictionary, missing));
+  const replacements = {
+    "<!-- release:summary -->": text(releaseHeadlineText(release)),
+    "<!-- release:published-copy -->": text(release.platforms.published),
+    "<!-- release:next-tag -->": nextStatusTagHtml(release, dictionary, missing),
+    "<!-- release:next-copy -->": text(nextCardCopyText(release)),
+    "<!-- release:systems-intro -->": text(systemsIntroText(release)),
+    "<!-- release:platform-rows -->": renderPlatformRows(release, dictionary, missing),
+    "<!-- release:limit-published -->": text(limitPublishedText(release)),
+    "<!-- release:limit-pending -->": text(limitPendingText(release)),
+  };
+  return html.replace(/<!-- release:[a-z-]+ -->/g, (match) => replacements[match] ?? match);
+}
+
+function releaseStatusStrings(release) {
+  const strings = new Set();
+  const add = (value) => {
+    const normalized = normalise(replaceTokens(value, SOURCE_RELEASE));
+    if (hasLetter(normalized)) strings.add(normalized);
+  };
+  add(release.platforms.published);
+  for (const item of release.platforms.next) {
+    add(item.system);
+    add(item.packages);
+  }
+  for (const label of releaseStatusLabelKeys) add(label);
+  add(releaseHeadlineText(release));
+  add(nextCardCopyText(release));
+  add(systemsIntroText(release));
+  add(limitPublishedText(release));
+  add(limitPendingText(release));
+  return strings;
+}
+
 function extract() {
+  const release = loadRelease();
   const doc = parse(materializeSource(fs.readFileSync(sourcePath, "utf8")));
   const strings = new Set();
   walk(doc, { skipText: false }, (node, options) => {
@@ -242,6 +405,7 @@ function extract() {
       if (hasLetter(value)) strings.add(value);
     }
   }
+  for (const value of releaseStatusStrings(release)) strings.add(value);
   fs.mkdirSync(i18nDir, { recursive: true });
   fs.writeFileSync(
     path.join(i18nDir, "source.json"),
@@ -376,7 +540,8 @@ function addHeadTags(doc, lang) {
 }
 
 function renderEnglish(release) {
-  const doc = parse(replaceTokens(fs.readFileSync(sourcePath, "utf8"), releaseTokens(release)));
+  const template = fillReleaseStatus(fs.readFileSync(sourcePath, "utf8"), release, null, null);
+  const doc = parse(replaceTokens(template, releaseTokens(release)));
   addHeadTags(doc, languages[0]);
   return serialize(doc, { scriptingEnabled: false });
 }
@@ -402,7 +567,8 @@ function renderLanguage(lang, release) {
   addHeadTags(doc, lang);
   applyRelease(doc, release);
 
-  return { html: serialize(doc, { scriptingEnabled: false }), missing };
+  const serialized = serialize(doc, { scriptingEnabled: false });
+  return { html: fillReleaseStatus(serialized, release, dictionary, missing), missing };
 }
 
 function buildLanguage(lang, release) {

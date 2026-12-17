@@ -11,5 +11,55 @@
   "linux": {
     "bytes": 241183224,
     "sha256": "c5220f5ddd2e10ea8b62fec44b6d55634dac2bf7ba5dfbddf4c293227f925292"
+  },
+  "platforms": {
+    "published": "Windows x64 pre-release with NVIDIA CUDA only.",
+    "next": [
+      {
+        "system": "Windows x64",
+        "packages": "App, CUDA 13 installer, Control, CUDA 12 and CUDA 13 engines",
+        "status": "built"
+      },
+      {
+        "system": "Linux x64",
+        "packages": "AppImage and Control",
+        "status": "built"
+      },
+      {
+        "system": "Windows x64 AMD",
+        "packages": "HIP engines: RDNA 2, RDNA 3 and RX 9070",
+        "status": "pending",
+        "packagesToBuild": 3
+      },
+      {
+        "system": "Linux x64 AMD",
+        "packages": "HIP engines: Halo, RX 6000, RX 7900 and RX 9070",
+        "status": "pending",
+        "packagesToBuild": 4
+      },
+      {
+        "system": "Linux x64 NVIDIA",
+        "packages": "CUDA 12 and CUDA 13 engines",
+        "status": "pending",
+        "packagesToBuild": 2
+      },
+      {
+        "system": "Linux x64 Intel Arc",
+        "packages": "SYCL engine",
+        "status": "pending",
+        "packagesToBuild": 1
+      },
+      {
+        "system": "Linux ARM64",
+        "packages": "Control and CUDA 13 engine",
+        "status": "pending",
+        "packagesToBuild": 2
+      },
+      {
+        "system": "macOS",
+        "packages": "No package in {{nextVersion}}",
+        "status": "excluded"
+      }
+    ]
   }
 }
