@@ -81,7 +81,12 @@
   const toTopButton = $("[data-to-top]");
   const sectionLinks = $$('.desktop-nav a[href^="#"], .mobile-menu nav a[href^="#"]');
   const sectionIds = [...new Set(sectionLinks.map((link) => link.getAttribute("href").slice(1)))];
-  const sectionElements = sectionIds.map((id) => document.getElementById(id)).filter(Boolean);
+  const sectionElements = sectionIds
+    .map((id) => document.getElementById(id))
+    .filter(Boolean)
+    .sort((first, second) =>
+      first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+    );
 
   function updateScrollUI() {
     const scrollY = window.scrollY || document.documentElement.scrollTop;
