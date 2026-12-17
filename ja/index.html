@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>Nostroma — 22 種のローカルモデルパックを、あなたのコンピューターで</title>
-  <meta name="description" content="Qwen3.8-Flash-Next と Qwen3.6-35B-A3B をローカルで実行: 22 種のパック、これらのモデル用のお手持ちの GGUF ファイル、必要なときの API モデル。チャット、コード、画像の読み取り、タスクの実行、ツールの使用。Windows プレリリース 0.2.16。">
+  <meta name="description" content="Qwen3.8-Flash-Next と Qwen3.6-35B-A3B をローカルで実行: 22 種のドキュメント付きパック、これらのモデル用のお手持ちの GGUF ファイル、必要なときの API モデル。チャット、コーディング、画像の読み取り、タスクの実行、ツールの使用ができます。Windows 向けプレリリース 0.2.16。">
   <meta property="og:title" content="Nostroma — 22 種のローカルパックを、あなたのマシンで">
   <meta property="og:description" content="2 つの Qwen ファミリー、22 種のパック、必要なときの API モデル。アカウントも、ローカル推論のトークン課金もありません。">
   <meta property="og:type" content="website">
@@ -111,7 +111,7 @@
           </h1>
 
           <p class="hero-lead" data-reveal="">
-            Nostroma は Qwen3.8-Flash-Next と Qwen3.6-35B-A3B をお手持ちのハードウェア上で実行します。エンジンは GPU、システムメモリ、SSD をまとめて使えるため、大きなモデルでも重みのすべてを VRAM に置く必要はありません。チャット、コード、画像の読み取り、タスクの実行、ツールの使用ができます。さらに使いたいときは API モデルも接続できます。
+            Nostroma は Qwen3.8-Flash-Next と Qwen3.6-35B-A3B をお手持ちのハードウェア上で実行します。エンジンは GPU、システムメモリ、SSD をまとめて使えるため、大きなモデルでも重みのすべてを VRAM に置く必要はありません。チャット、コーディング、画像の読み取り、タスクの実行、ツールの使用ができます。さらに使いたい場合は、API モデルも接続できます。
           </p>
 
           <div class="hero-actions" data-reveal="">
@@ -488,7 +488,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         <div class="features-head" data-reveal="">
           <h2 id="features-title">ただのチャット<br><span class="ink-mark">ではない。</span></h2>
           <p class="lede">
-            アプリは会話をファイル、ツール、マシンのそばに置きます。これらは現在の 0.2.17 ソースビルドの機能で、重要な制限も示しています。
+            アプリでは、会話がファイル、ツール、マシンのすぐ隣にあります。現在の 0.2.17 ソースビルドに含まれる機能と、押さえておきたい制限を紹介します。
           </p>
         </div>
 
@@ -553,7 +553,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">02</span>
             <h3>プロジェクトとタスク</h3>
-            <p>タスクとワークスペースはサイドバーにあります。ワークスペースはフォルダーで、チャット、モデル選択、ファイルをまとめて保持します。タスクはプロンプト、フォルダー、スケジュール（1 回、毎時、毎日、指定曜日）です。</p>
+            <p>タスクとワークスペースはサイドバーにあります。ワークスペースはフォルダーで、チャット、選んだモデル、ファイルがひとまとめになります。タスクはプロンプト、フォルダー、スケジュールで構成され、スケジュールは 1 回、毎時、毎日、指定した日から選べます。</p>
             <ul class="fact-list">
               <li>タスクボードとリスト、今すぐ実行</li>
               <li>チャットを Markdown で共有</li>
@@ -563,7 +563,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">03</span>
             <h3>ブレーキ付きエージェント</h3>
-            <p>Build は必要なツールを実行します。Plan は先に計画を書き、承認を待ちます。Mission は目標を設定し、完了するまで作業を続けます。「権限の確認を省略」は接続ツールを各ステップで確認せず実行します。手動モードでは、変更を伴う呼び出しごとに承認または拒否を待ちます。</p>
+            <p>ビルドは必要なツールを実行します。計画モードは最初に計画を書き、承認を待ちます。ミッションは目標を設定し、完了するまで作業を続けます。「権限の確認を省略」は接続済みのツールを手順ごとに確認せずに実行します。手動モードでは、変更を伴う呼び出しごとに承認または拒否を待ちます。</p>
             <ul class="fact-list">
               <li>ツールカードは実行内容と返答を表示</li>
               <li>ローカルプログラムと HTTP ツールサーバー</li>
@@ -605,7 +605,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">07</span>
             <h3>Workbench</h3>
-            <p>右側のドックにはライブプレビュー、プロジェクトフォルダーのターミナル、ウィンドウ内ブラウザー、ファイルツリーがあります。固定のストリップがページエラーを一覧表示するため、プレビューが壊れても見逃しません。</p>
+            <p>右側のドックにはライブプレビュー、プロジェクトフォルダーのターミナル、ウィンドウ内のブラウザー、ファイルツリーがあります。常に表示される帯にページエラーが一覧表示されるので、プレビューが壊れても見落としません。</p>
             <ul class="fact-list">
               <li>プレビューは編集中のファイルに追従</li>
               <li>GitHub からフォルダーまたはプロジェクトを追加</li>
@@ -616,7 +616,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">08</span>
             <h3>コストを確認</h3>
-            <p>モニターは生成速度と入力速度、VRAM、温度、電力、コンテキスト、キャッシュ、直近のリクエストを表示します。エキスパートルーティングは直近のリクエストがどこから来たかを示します: グラフィックスメモリ、PCIe、CPU と RAM。電気料金を設定すると、アプリ起動後にカードが使ったコストも表示します。</p>
+            <p>モニターは生成速度と入力速度、VRAM、温度、電力、コンテキスト、キャッシュ、直近のリクエストを表示します。エキスパートルーティングは直近のリクエストがどこで処理されたかを示します: グラフィックスメモリ、PCIe、CPU と RAM。電気料金を設定すると、アプリの起動以降にグラフィックカードにかかった電気代も表示します。</p>
             <ul class="fact-list">
               <li>バイタル: CPU、GPU、RAM</li>
               <li>総合診断: 読み取り専用のヘルスチェック</li>
@@ -628,11 +628,11 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">09</span>
             <h3>自分好みに</h3>
-            <p>7 つのテーマ（E-ink と Norton Commander を含む）、本文と UI の個別サイズ、フォーカスモード、フォントと壁紙、完了音、変更可能なキーボードショートカット。Nono には静かさ、位置、表情、瞬間の専用設定があります。</p>
+            <p>7 つのテーマ（E-ink と Norton Commander を含む）があり、表示サイズと UI サイズは個別に設定できます。集中モード、フォントと壁紙、完了音、変更可能なキーボードショートカットも用意されています。Nono には、静止、位置、表情、しぐさの専用設定があります。</p>
             <ul class="fact-list">
-              <li>フォーカスモードで枠を隠す</li>
+              <li>集中モードで枠を隠す</li>
               <li>トレイに最小化</li>
-              <li>Nono の設定: 静かさ、位置、表情、瞬間</li>
+              <li>Nono の設定: 静止、位置、表情、しぐさ</li>
               <li>9 言語のアプリガイド</li>
             </ul>
           </article>
@@ -651,12 +651,12 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">11</span>
             <h3>モデル管理</h3>
-            <p>モデルページはこのマシンに最も合うパックを示し、一時停止と再開付きでダウンロードし、完了時に各ファイルを確認し、何も削除せずに読み込み・解放します。モデルの解放はコンポーザーの選択欄またはサイドバーのモデルチップから行えます。ローカルモデルと API モデルは同じピッカーに表示されます。</p>
+            <p>モデルページはこのマシンに最も合うパックを示し、一時停止と再開に対応してダウンロードし、ダウンロード完了時に各ファイルを確認し、何も削除せずにモデルの読み込みと解除ができます。モデルの読み込み解除は、メッセージ欄のモデル選択かサイドバーのモデルチップから行えます。ローカルモデルと API モデルは同じ選択欄に表示されます。</p>
             <ul class="fact-list">
               <li>インストール済みモデルごとに 1 行、サイズ付き</li>
               <li>大きすぎるモデルも隠さず表示し、警告でコストを示します</li>
               <li>モデルフォルダーは別ドライブに移動できます</li>
-              <li>コンポーザーまたはサイドバーのチップからモデルを解放</li>
+              <li>メッセージ欄またはサイドバーのモデルチップからモデルの読み込みを解除</li>
             </ul>
           </article>
 
@@ -672,7 +672,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </article>
         </div>
 
-        <p class="features-next" data-reveal=""><strong>0.2.17 のソースにはほかにも:</strong> GitHub の issue とプルリクエスト、チャットから学んだスキル、コミュニティスキル、復元ポイント、任意のロック付きプロファイル。0.2.17 はまだ公開されていません。</p>
+        <p class="features-next" data-reveal=""><strong>0.2.17 のソースにはほかにもあります:</strong> GitHub の issue とプルリクエスト、チャットから学んだスキル、コミュニティスキル、復元ポイント、任意のロック付きプロファイル。0.2.17 はまだ公開されていません。</p>
 
         <p class="features-note" data-reveal="">
           ローカル推論でも、すべての機能がオフラインというわけではありません。ダウンロード、更新、API モデル、トンネル、有効にしたネットワークツールは別の判断です。
