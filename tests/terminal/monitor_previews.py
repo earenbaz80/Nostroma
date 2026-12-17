@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import re
 import sys
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,6 +25,7 @@ from nostroma_cli.render import render_view  # noqa: E402
 OUT = ROOT / "docs" / "terminal-previews"
 FIXED = 1_790_000_000.0
 GIB = 2**30
+CONNECTION = "http://127.0.0.1:8095"
 
 FONTS = (
     "C:/Windows/Fonts/CascadiaMono.ttf",
@@ -88,7 +88,7 @@ def stages() -> dict:
 
 def snapshot(now: float, *, queued: int = 2, topology: dict | None = None, batch: bool = False,
              in_flight: bool = False, requests: list[dict] | None = None,
-             live_requests: list[dict] | None = None, recent: list[dict] | None = None) -> dict:
+             recent: list[dict] | None = None) -> dict:
     work = {
         "slots_requested": 8, "slots_effective": 8, "active": 6, "occupied_slots": 6,
         "queued": 5, "waiting": 2, "outside_slots": None, "groups": 4,
@@ -107,8 +107,6 @@ def snapshot(now: float, *, queued: int = 2, topology: dict | None = None, batch
         "slots": slots(),
         "requests": serving_requests(now, queued) if requests is None else requests,
     }
-    if live_requests is not None:
-        work["requests"] = live_requests
     return {
         "schema_version": 1, "source": "layout fixture", "sampled_at": now,
         "instance": {"boot_time": int(now - 3600), "server": "nostroma"},
@@ -140,12 +138,12 @@ def requests_fixture(now: float) -> dict:
         {"id": "done-02", "finish": "length", "prompt_tokens": 2048, "reused": 128, "output_tokens": 256,
          "duration_s": 8.4, "prompt_ms": 300.0, "decode_ms": 8100.0, "first_engine_token_s": 0.90},
     ]
-    return snapshot(now, live_requests=live, recent=recent)
+    return snapshot(now, requests=live, recent=recent)
 
 
 def style_line(line: str, theme: dict) -> list[tuple[str, str]]:
     """Split a rendered line into (text, colour) runs using the monitor's own accent."""
-    muted = line.startswith(("Sample age", "1-6 views", "Read only", "Sample age"))
+    muted = line.startswith(("Sample age", "1-6 views", "Read only"))
     accent_line = line.startswith(("NOSTROMA", "REQUEST FLOW", "GPU SENSORS", "Occupied slots by group",
                                    "Engine stage layers", "Batch rows/window", "Stage in-flight"))
     base = theme["accent"] if accent_line else theme["mute"] if muted else theme["fg"]
@@ -180,9 +178,7 @@ def draw_window(text: str, target: Path, *, cols: int, rows: int, theme_name: st
     window_mask = Image.new("L", (width, height), 0)
     ImageDraw.Draw(window_mask).rounded_rectangle((0, 0, width - 1, height - 1), radius=radius, fill=255)
     inner = Image.new("RGBA", (width, height), theme["bg"])
-    draw = ImageDraw.Draw(inner)
-    draw.rectangle((0, 0, width, title_h), fill="#292929")
-    inner = Image.alpha_composite(Image.new("RGBA", (width, height), (0, 0, 0, 0)), inner)
+    ImageDraw.Draw(inner).rectangle((0, 0, width, title_h), fill="#292929")
     image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     image.paste(inner, (0, 0), window_mask)
     draw = ImageDraw.Draw(image)
@@ -214,27 +210,27 @@ def main() -> None:
         wide_stages = snapshot(FIXED, topology=stages())
         previews = [
             ("serving-110-color.png", render_view(snapshot(FIXED, queued=5), "serving", 110, 30,
-                                                   connection="http://127.0.0.1:8095"),
+                                                   connection=CONNECTION),
              110, 30, "dark"),
             ("serving-80-light.png", render_view(snapshot(FIXED), "serving", 80, 24,
-                                                 connection="http://127.0.0.1:8095"),
+                                                 connection=CONNECTION),
              80, 24, "light"),
             ("requests-80-detail.png", render_view(requests_fixture(FIXED), "requests", 80, 24,
-                                                   connection="http://127.0.0.1:8095", selected=2, detail=True),
+                                                   connection=CONNECTION, selected=2, detail=True),
              80, 24, "dark"),
             ("serving-80-slot-detail.png", render_view(snapshot(FIXED), "serving", 80, 24,
-                                                       connection="http://127.0.0.1:8095",
+                                                       connection=CONNECTION,
                                                        serving_pane="groups", selected=5, detail=True),
              80, 24, "dark"),
             ("serving-110-stages.png", render_view(wide_stages, "serving", 110, 30,
-                                                   connection="http://127.0.0.1:8095"),
+                                                   connection=CONNECTION),
              110, 30, "dark"),
             ("serving-110-batch-sample.png", render_view(snapshot(FIXED, topology=stages(), batch=True),
-                                                         "serving", 110, 30, connection="http://127.0.0.1:8095"),
+                                                         "serving", 110, 30, connection=CONNECTION),
              110, 30, "dark"),
             ("serving-110-stage-inflight.png", render_view(snapshot(FIXED, topology=stages(), batch=True,
                                                                     in_flight=True),
-                                                           "serving", 110, 30, connection="http://127.0.0.1:8095"),
+                                                           "serving", 110, 30, connection=CONNECTION),
              110, 30, "dark"),
         ]
     finally:
