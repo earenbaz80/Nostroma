@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -27,7 +28,11 @@ struct Engine {
     const llama_vocab * vocab = nullptr;
     int32_t n_ctx = 0;
     int32_t n_batch = 512;
+    int32_t n_threads = 4;
+    std::string model_path;
+    std::mutex backend_mutex;
     std::string backend = "CPU";
+    std::atomic<bool> using_gpu{false};
     std::atomic<bool> stop{false};
     std::atomic<bool> busy{false};
 };
@@ -48,6 +53,74 @@ void ensure_backend() {
         llama_log_set(log_callback, nullptr);
         llama_backend_init();
     });
+}
+
+bool logits_valid(llama_context * ctx, const llama_vocab * vocab) {
+    const float * logits = llama_get_logits_ith(ctx, -1);
+    if (!logits) return false;
+    const int n_vocab = llama_vocab_n_tokens(vocab);
+    if (n_vocab <= 0) return false;
+    for (int i = 0; i < n_vocab; ++i) {
+        if (!std::isfinite(logits[i])) return false;
+    }
+    return true;
+}
+
+bool replay_context(Engine * engine, std::vector<llama_token> & prompt_tokens,
+                    std::vector<llama_token> & generated_tokens) {
+    llama_memory_clear(llama_get_memory(engine->ctx), true);
+    const int32_t n_prompt = static_cast<int32_t>(prompt_tokens.size());
+    for (int32_t offset = 0; offset < n_prompt; offset += engine->n_batch) {
+        const int32_t chunk = std::min(engine->n_batch, n_prompt - offset);
+        llama_batch batch = llama_batch_get_one(prompt_tokens.data() + offset, chunk);
+        if (llama_decode(engine->ctx, batch) != 0) return false;
+    }
+    for (size_t i = 0; i < generated_tokens.size(); ++i) {
+        llama_batch batch = llama_batch_get_one(&generated_tokens[i], 1);
+        if (llama_decode(engine->ctx, batch) != 0) return false;
+    }
+    return true;
+}
+
+bool switch_to_cpu(Engine * engine) {
+    LOGE("Vulkan inference failed, switching to CPU");
+    if (engine->ctx) llama_free(engine->ctx);
+    if (engine->model) llama_model_free(engine->model);
+    engine->ctx = nullptr;
+    engine->model = nullptr;
+    engine->vocab = nullptr;
+
+    llama_model_params mparams = llama_model_default_params();
+    mparams.n_gpu_layers = 0;
+    llama_model * model = llama_model_load_from_file(engine->model_path.c_str(), mparams);
+    if (!model) {
+        LOGE("CPU fallback model load failed");
+        return false;
+    }
+
+    llama_context_params cparams = llama_context_default_params();
+    cparams.n_ctx = static_cast<uint32_t>(engine->n_ctx);
+    cparams.n_batch = engine->n_batch;
+    cparams.n_ubatch = engine->n_batch;
+    cparams.n_threads = engine->n_threads;
+    cparams.n_threads_batch = engine->n_threads;
+    llama_context * ctx = llama_init_from_model(model, cparams);
+    if (!ctx) {
+        LOGE("CPU fallback context init failed");
+        llama_model_free(model);
+        return false;
+    }
+
+    engine->model = model;
+    engine->ctx = ctx;
+    engine->vocab = llama_model_get_vocab(model);
+    engine->using_gpu.store(false);
+    {
+        std::lock_guard<std::mutex> lock(engine->backend_mutex);
+        engine->backend = "CPU";
+    }
+    LOGI("model switched to CPU backend");
+    return true;
 }
 
 std::string jstring_to_utf8(JNIEnv * env, jstring value) {
@@ -223,6 +296,9 @@ Java_ai_nostroma_android_local_LocalEngine_nativeInit(JNIEnv * env, jobject /*th
     engine->vocab = llama_model_get_vocab(model);
     engine->n_ctx = ctx_size;
     engine->n_batch = 512;
+    engine->n_threads = n_threads;
+    engine->model_path = path;
+    engine->using_gpu.store(used_gpu);
     engine->backend = used_gpu ? "Vulkan" : "CPU";
     LOGI("model ready (backend=%s)", engine->backend.c_str());
     return reinterpret_cast<jlong>(engine);
@@ -253,7 +329,12 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_ai_nostroma_android_local_LocalEngine_nativeBackendInfo(JNIEnv * env, jobject /*thiz*/, jlong handle) {
     if (handle == 0) return env->NewStringUTF("CPU");
     Engine * engine = reinterpret_cast<Engine *>(handle);
-    return env->NewStringUTF(engine->backend.c_str());
+    std::string backend;
+    {
+        std::lock_guard<std::mutex> lock(engine->backend_mutex);
+        backend = engine->backend;
+    }
+    return env->NewStringUTF(backend.c_str());
 }
 
 extern "C" JNIEXPORT jstring JNICALL
@@ -305,19 +386,19 @@ Java_ai_nostroma_android_local_LocalEngine_nativeGenerate(JNIEnv * env, jobject 
         return nullptr;
     }
 
-    llama_memory_clear(llama_get_memory(engine->ctx), true);
-
-    // Feed the prompt in batches of n_batch.
-    for (int32_t offset = 0; offset < got; offset += engine->n_batch) {
-        const int32_t chunk = std::min(engine->n_batch, got - offset);
-        llama_batch batch = llama_batch_get_one(tokens.data() + offset, chunk);
-        const int32_t rc = llama_decode(engine->ctx, batch);
-        if (rc != 0) {
-            LOGE("prompt decode failed (%d)", rc);
-            release();
-            throw_illegal(env, "The local model could not read the prompt.");
-            return nullptr;
-        }
+    std::vector<llama_token> generated;
+    bool prompt_ok = replay_context(engine, tokens, generated) &&
+                     logits_valid(engine->ctx, engine->vocab);
+    if (!prompt_ok && engine->using_gpu.load()) {
+        prompt_ok = switch_to_cpu(engine) &&
+                    replay_context(engine, tokens, generated) &&
+                    logits_valid(engine->ctx, engine->vocab);
+    }
+    if (!prompt_ok) {
+        LOGE("prompt inference failed");
+        release();
+        throw_illegal(env, "The local model could not read the prompt.");
+        return nullptr;
     }
 
     llama_sampler_chain_params sparams = llama_sampler_chain_default_params();
@@ -366,9 +447,25 @@ Java_ai_nostroma_android_local_LocalEngine_nativeGenerate(JNIEnv * env, jobject 
         }
     };
 
+    bool failed = false;
+    bool decode_failed = false;
     for (int32_t i = 0; i < remaining && !engine->stop.load(); ++i) {
+        if (decode_failed || !logits_valid(engine->ctx, engine->vocab)) {
+            decode_failed = false;
+            if (engine->using_gpu.load() && switch_to_cpu(engine) &&
+                replay_context(engine, tokens, generated) &&
+                logits_valid(engine->ctx, engine->vocab)) {
+                LOGI("generation continues on CPU after invalid GPU output");
+            } else {
+                LOGE("invalid logits without usable CPU fallback");
+                failed = true;
+                break;
+            }
+        }
+
         llama_token token = llama_sampler_sample(chain, engine->ctx, -1);
         if (llama_vocab_is_eog(engine->vocab, token)) break;
+        generated.push_back(token);
 
         int32_t piece_len = llama_token_to_piece(engine->vocab, token, buf, sizeof(buf), 0, false);
         if (piece_len < 0) {
@@ -384,13 +481,13 @@ Java_ai_nostroma_android_local_LocalEngine_nativeGenerate(JNIEnv * env, jobject 
             llama_batch next = llama_batch_get_one(&token, 1);
             const int32_t rc = llama_decode(engine->ctx, next);
             if (rc != 0) {
-                LOGE("decode failed (%d)", rc);
-                break;
+                LOGE("decode failed (%d), retrying on CPU", rc);
+                decode_failed = true;
             }
         }
     }
 
-    if (!pending.empty()) {
+    if (!failed && !pending.empty()) {
         // Flush leftover bytes as a complete string (usually nothing).
         if (sink && on_token) {
             const std::string ready = utf8_prefix(pending, pending.size());
@@ -408,5 +505,9 @@ Java_ai_nostroma_android_local_LocalEngine_nativeGenerate(JNIEnv * env, jobject 
 
     llama_sampler_free(chain);
     release();
+    if (failed) {
+        throw_illegal(env, "The local model could not generate a valid answer.");
+        return nullptr;
+    }
     return utf8_to_jstring(env, output);
 }

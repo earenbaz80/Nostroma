@@ -1,6 +1,6 @@
 package ai.nostroma.android.local
 
-/** JNI wrapper over the vendored llama.cpp CPU engine. */
+/** JNI wrapper over the vendored llama.cpp engine (Vulkan with CPU fallback). */
 class LocalEngine {
     @Volatile
     private var handle: Long = 0L

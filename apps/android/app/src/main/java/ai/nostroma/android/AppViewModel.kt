@@ -1336,11 +1336,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                     val outputTokens = maxTokens.coerceAtMost(localContext)
-                    engine.generate(prompt, outputTokens, temperature, topP, LocalEngine.TokenSink { piece ->
-                        sb.append(piece)
-                        val snapshot = sb.toString()
-                        mainHandler.post { applyStreaming(chat.id, assistantId, snapshot) }
-                    })
+                    try {
+                        engine.generate(prompt, outputTokens, temperature, topP, LocalEngine.TokenSink { piece ->
+                            sb.append(piece)
+                            val snapshot = sb.toString()
+                            mainHandler.post { applyStreaming(chat.id, assistantId, snapshot) }
+                        })
+                    } finally {
+                        val backend = engine.backendInfo()
+                        mainHandler.post { localBackend = backend }
+                    }
                 }
                 val finalText = sb.toString().trim()
                 if (finalText.isEmpty()) {
