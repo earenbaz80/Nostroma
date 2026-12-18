@@ -40,9 +40,15 @@ class LocalEngine {
         if (current != 0L) nativeStop(current)
     }
 
+    fun backendInfo(): String {
+        val current = handle
+        return if (current != 0L) nativeBackendInfo(current) else "CPU"
+    }
+
     private external fun nativeInit(path: String, contextSize: Int, threads: Int): Long
     private external fun nativeFree(handle: Long)
     private external fun nativeStop(handle: Long)
+    private external fun nativeBackendInfo(handle: Long): String
     private external fun nativeGenerate(
         handle: Long,
         prompt: String,

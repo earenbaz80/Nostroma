@@ -744,7 +744,7 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(Modifier.padding(14.dp)) {
-                Text(stringResource(R.string.settings_local_body), color = NostromaColors.Ink, fontSize = 14.sp)
+                Text(stringResource(R.string.settings_local_body, vm.localBackend), color = NostromaColors.Ink, fontSize = 14.sp)
                 Spacer(Modifier.height(6.dp))
                 val localName = vm.localModelName(vm.selectedLocalModel)
                     ?: stringResource(R.string.local_model_none)

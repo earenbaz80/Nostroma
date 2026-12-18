@@ -96,6 +96,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var localLoaded by mutableStateOf(false)
         private set
+    var localBackend by mutableStateOf("CPU")
+        private set
     var darkTheme by mutableStateOf(store.darkTheme)
         private set
     var temperature by mutableStateOf(store.temperature)
@@ -693,6 +695,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             loadedLocalPath = null
             localLoaded = false
             localReloadPending = false
+            localBackend = "CPU"
         }
         file.delete()
         File(modelsDir, model.fileName + ".part").delete()
@@ -770,6 +773,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 loadedLocalPath = null
                 localLoaded = false
                 localReloadPending = false
+                localBackend = "CPU"
                 info = getApplication<Application>().getString(R.string.engine_settings_reload)
             }
         } else {
@@ -786,6 +790,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         loadedLocalPath = null
         localLoaded = false
         localReloadPending = false
+        localBackend = "CPU"
         info = "Model unloaded."
     }
 
@@ -1320,7 +1325,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         engine.load(file.absolutePath, localContext, threads)
                         loadedLocalPath = file.absolutePath
                         localReloadPending = false
-                        mainHandler.post { localLoaded = true }
+                        val backend = engine.backendInfo()
+                        mainHandler.post {
+                            localBackend = backend
+                            localLoaded = true
+                        }
                         mainHandler.post {
                             modelLoading = false
                             info = null

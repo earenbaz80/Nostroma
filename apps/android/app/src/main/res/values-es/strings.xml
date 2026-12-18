@@ -59,7 +59,7 @@
     <string name="settings_mode_lead">Remoto usa una computadora vinculada en la red local. Este teléfono usa un modelo local.</string>
     <string name="settings_remote">Conexión con la computadora</string>
     <string name="settings_local">Motor local</string>
-    <string name="settings_local_body">llama.cpp · CPU · arm64-v8a</string>
+    <string name="settings_local_body">llama.cpp · %1$s · arm64-v8a</string>
     <string name="settings_local_model">Modelo local</string>
     <string name="settings_manage_models">Gestionar modelos</string>
     <string name="settings_pair_another">Vincular o cambiar computadora</string>

@@ -1,10 +1,11 @@
-// JNI bridge between the Android app and the vendored llama.cpp CPU engine.
+// JNI bridge between the Android app and the vendored llama.cpp engine (Vulkan with CPU fallback).
 #include <jni.h>
 #include <android/log.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -12,6 +13,7 @@
 #include <vector>
 
 #include "llama.h"
+#include "ggml-backend.h"
 
 #define TAG "NostromaLlama"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
@@ -25,6 +27,7 @@ struct Engine {
     const llama_vocab * vocab = nullptr;
     int32_t n_ctx = 0;
     int32_t n_batch = 512;
+    std::string backend = "CPU";
     std::atomic<bool> stop{false};
     std::atomic<bool> busy{false};
 };
@@ -167,10 +170,30 @@ Java_ai_nostroma_android_local_LocalEngine_nativeInit(JNIEnv * env, jobject /*th
     }
     LOGI("loading model %s (ctx=%d, threads=%d)", path.c_str(), (int) contextSize, (int) threads);
 
-    llama_model_params mparams = llama_model_default_params();
-    mparams.n_gpu_layers = 0;
+    std::string gpu_name;
+    for (auto type : {GGML_BACKEND_DEVICE_TYPE_GPU, GGML_BACKEND_DEVICE_TYPE_IGPU}) {
+        ggml_backend_dev_t dev = ggml_backend_dev_by_type(type);
+        if (dev) {
+            const char * name = ggml_backend_dev_name(dev);
+            if (name && *name) {
+                gpu_name = name;
+                break;
+            }
+        }
+    }
+    LOGI("available GPU device: %s", gpu_name.empty() ? "none" : gpu_name.c_str());
 
+    llama_model_params mparams = llama_model_default_params();
+    mparams.n_gpu_layers = gpu_name.empty() ? 0 : 99;
+
+    bool used_gpu = !gpu_name.empty();
     llama_model * model = llama_model_load_from_file(path.c_str(), mparams);
+    if (!model && used_gpu) {
+        LOGE("GPU model load failed, retrying on CPU");
+        mparams.n_gpu_layers = 0;
+        model = llama_model_load_from_file(path.c_str(), mparams);
+        used_gpu = false;
+    }
     if (!model) {
         LOGE("model load failed: %s", path.c_str());
         throw_illegal(env, "Could not load the model file.");
@@ -186,7 +209,6 @@ Java_ai_nostroma_android_local_LocalEngine_nativeInit(JNIEnv * env, jobject /*th
     cparams.n_ubatch = 512;
     cparams.n_threads = n_threads;
     cparams.n_threads_batch = n_threads;
-
     llama_context * ctx = llama_init_from_model(model, cparams);
     if (!ctx) {
         LOGE("context init failed");
@@ -201,7 +223,8 @@ Java_ai_nostroma_android_local_LocalEngine_nativeInit(JNIEnv * env, jobject /*th
     engine->vocab = llama_model_get_vocab(model);
     engine->n_ctx = ctx_size;
     engine->n_batch = 512;
-    LOGI("model ready");
+    engine->backend = used_gpu ? "Vulkan" : "CPU";
+    LOGI("model ready (backend=%s)", engine->backend.c_str());
     return reinterpret_cast<jlong>(engine);
 }
 
@@ -224,6 +247,13 @@ Java_ai_nostroma_android_local_LocalEngine_nativeStop(JNIEnv * /*env*/, jobject 
     if (handle == 0) return;
     Engine * engine = reinterpret_cast<Engine *>(handle);
     engine->stop.store(true);
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_ai_nostroma_android_local_LocalEngine_nativeBackendInfo(JNIEnv * env, jobject /*thiz*/, jlong handle) {
+    if (handle == 0) return env->NewStringUTF("CPU");
+    Engine * engine = reinterpret_cast<Engine *>(handle);
+    return env->NewStringUTF(engine->backend.c_str());
 }
 
 extern "C" JNIEXPORT jstring JNICALL
