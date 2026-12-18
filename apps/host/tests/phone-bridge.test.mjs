@@ -197,6 +197,85 @@ test('model API relay: only paired tokens pass, and the desktop API key is injec
   } finally { await bridge.stop(); await rm(dataDir, { recursive: true, force: true }); }
 });
 
+test('remote screens: engine, models, skills, tasks, workspaces and monitor need the paired token and use the host callbacks', async () => {
+  let skills = [{ id: 'code-review', name: 'Code review', enabled: true }];
+  const taskCalls = [];
+  const tasks = [{ id: 'task-1', title: 'Nightly check', status: 'idle', enabled: true }];
+  const { bridge, dataDir } = await makeBridge({
+    getEngine: async () => ({ server: { running: true, status: 'running' }, engine: { backend: 'cuda' } }),
+    getModelsInfo: () => ({ loaded: 'qwen', defaultModel: 'qwen', variants: [{ id: 'qwen', name: 'Qwen', installed: true, loaded: true }] }),
+    unloadModel: async () => ({ loaded: null, defaultModel: null, variants: [] }),
+    getSkills: () => skills,
+    setSkillEnabled: (id, enabled) => {
+      skills = skills.map(s => s.id === id ? { ...s, enabled } : s);
+      return skills;
+    },
+    getTasks: () => tasks,
+    taskAction: (id, action) => {
+      if (id !== 'task-1') { const error = new Error('Task not found.'); error.status = 404; throw error; }
+      taskCalls.push([id, action]);
+      return { accepted: action === 'run', tasks };
+    },
+    getWorkspaces: () => [{ id: 'root', name: 'Nostroma', path: '/home/person/Nostroma/Workspace' }],
+    getMonitor: () => ({ phase: 'idle', outputTps: 0, hardware: { gpuLoad: 3 } }),
+  });
+  try {
+    const started = await bridge.start();
+    const base = started.url;
+    assert.equal((await fetch(`${base}/remote/engine`)).status, 401, 'remote screens need a paired token');
+    const claimed = await (await fetch(`${base}/pair/claim`, { method: 'POST', body: JSON.stringify({ code: started.code }) })).json();
+    const auth = { authorization: `Bearer ${claimed.token}`, 'content-type': 'application/json' };
+    const read = async path => {
+      const response = await fetch(`${base}${path}`, { headers: auth });
+      assert.equal(response.status, 200, path);
+      return response.json();
+    };
+
+    assert.equal((await read('/remote/engine')).server.running, true);
+    const models = await read('/remote/models');
+    assert.equal(models.variants[0].id, 'qwen');
+    assert.equal(models.loaded, 'qwen');
+    const unloaded = await fetch(`${base}/remote/models/unload`, { method: 'POST', headers: auth, body: '{}' });
+    assert.equal(unloaded.status, 200);
+    assert.equal((await unloaded.json()).loaded, null);
+
+    const skillList = await read('/remote/skills');
+    assert.equal(skillList.skills[0].enabled, true);
+    const toggled = await fetch(`${base}/remote/skills/code-review`, { method: 'PATCH', headers: auth, body: JSON.stringify({ enabled: false }) });
+    assert.equal(toggled.status, 200);
+    assert.equal((await toggled.json()).skills[0].enabled, false);
+    const badSkill = await fetch(`${base}/remote/skills/code-review`, { method: 'PATCH', headers: auth, body: JSON.stringify({ enabled: 'no' }) });
+    assert.equal(badSkill.status, 400, 'the switch must be a boolean');
+
+    assert.equal((await read('/remote/tasks')).tasks[0].id, 'task-1');
+    const run = await fetch(`${base}/remote/tasks/task-1/run`, { method: 'POST', headers: auth, body: '{}' });
+    assert.equal(run.status, 200);
+    assert.equal((await run.json()).accepted, true);
+    assert.deepEqual(taskCalls, [['task-1', 'run']]);
+    assert.equal((await fetch(`${base}/remote/tasks/task-1/run`, { headers: auth })).status, 405);
+    assert.equal((await fetch(`${base}/remote/tasks/task-9/run`, { method: 'POST', headers: auth, body: '{}' })).status, 404);
+
+    assert.equal((await read('/remote/workspaces')).workspaces[0].name, 'Nostroma');
+    assert.equal((await read('/remote/monitor')).phase, 'idle');
+    assert.equal((await fetch(`${base}/remote/engine`, { method: 'POST', headers: auth })).status, 405);
+    assert.equal((await fetch(`${base}/remote/unknown`, { headers: auth })).status, 404);
+    assert.equal((await fetch(`${base}/api/settings`, { headers: auth })).status, 404, 'host controls stay off the bridge');
+  } finally { await bridge.stop(); await rm(dataDir, { recursive: true, force: true }); }
+});
+
+test('remote screens: actions report unavailable when the host did not provide them', async () => {
+  const { bridge, dataDir } = await makeBridge();
+  try {
+    const started = await bridge.start();
+    const claimed = await (await fetch(`${started.url}/pair/claim`, { method: 'POST', body: JSON.stringify({ code: started.code }) })).json();
+    const auth = { authorization: `Bearer ${claimed.token}`, 'content-type': 'application/json' };
+    assert.equal((await fetch(`${started.url}/remote/models/unload`, { method: 'POST', headers: auth, body: '{}' })).status, 501);
+    assert.equal((await fetch(`${started.url}/remote/tasks/t1/run`, { method: 'POST', headers: auth, body: '{}' })).status, 501);
+    assert.deepEqual(await (await fetch(`${started.url}/remote/skills`, { headers: auth })).json(), { skills: [] });
+    assert.deepEqual(await (await fetch(`${started.url}/remote/tasks`, { headers: auth })).json(), { tasks: [] });
+  } finally { await bridge.stop(); await rm(dataDir, { recursive: true, force: true }); }
+});
+
 test('QR: versions 1-9 produce valid square matrices and SVG for the longest payload', () => {
   const lengths = [1, 17, 32, 53, 78, 99, 122, 152, 180];
   const versions = lengths.map(len => {

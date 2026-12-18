@@ -26,10 +26,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -46,6 +51,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,8 +87,13 @@ fun NostromaApp(vm: AppViewModel) {
             var tab by rememberSaveable { mutableStateOf(0) }
             var showPair by rememberSaveable { mutableStateOf(false) }
             val needPair = vm.mode == AppMode.REMOTE && !vm.paired
+            val isRemote = vm.mode == AppMode.REMOTE
 
-            if (vm.mode == AppMode.REMOTE && (needPair || showPair)) {
+            LaunchedEffect(vm.mode) {
+                if (!isRemote && (tab in 2..6 || tab == 8)) tab = 0
+            }
+
+            if (isRemote && (needPair || showPair)) {
                 PairScreen(
                     vm = vm,
                     canClose = vm.paired,
@@ -108,9 +119,41 @@ fun NostromaApp(vm: AppViewModel) {
                             icon = { Icon(Icons.Default.Face, null) },
                             label = { Text(stringResource(R.string.tab_models)) }
                         )
+                        if (isRemote) {
+                            NavigationRailItem(
+                                selected = tab == 2,
+                                onClick = { tab = 2 },
+                                icon = { Icon(Icons.Default.Build, null) },
+                                label = { Text(stringResource(R.string.tab_engine)) }
+                            )
+                            NavigationRailItem(
+                                selected = tab == 3,
+                                onClick = { tab = 3 },
+                                icon = { Icon(Icons.Default.Star, null) },
+                                label = { Text(stringResource(R.string.tab_skills)) }
+                            )
+                            NavigationRailItem(
+                                selected = tab == 4,
+                                onClick = { tab = 4 },
+                                icon = { Icon(Icons.Default.DateRange, null) },
+                                label = { Text(stringResource(R.string.tab_tasks)) }
+                            )
+                            NavigationRailItem(
+                                selected = tab == 5,
+                                onClick = { tab = 5 },
+                                icon = { Icon(Icons.Default.List, null) },
+                                label = { Text(stringResource(R.string.tab_workspaces)) }
+                            )
+                            NavigationRailItem(
+                                selected = tab == 6,
+                                onClick = { tab = 6 },
+                                icon = { Icon(Icons.Default.Info, null) },
+                                label = { Text(stringResource(R.string.tab_monitor)) }
+                            )
+                        }
                         NavigationRailItem(
-                            selected = tab == 2,
-                            onClick = { tab = 2 },
+                            selected = tab == 7,
+                            onClick = { tab = 7 },
                             icon = { Icon(Icons.Default.Settings, null) },
                             label = { Text(stringResource(R.string.tab_settings)) }
                         )
@@ -132,6 +175,12 @@ fun NostromaApp(vm: AppViewModel) {
                                 }
                             }
                             1 -> ModelsScreen(vm = vm, modifier = Modifier.fillMaxSize())
+                            2, 3, 4, 5, 6 -> if (isRemote) {
+                                RemoteTabContent(tab, vm, onBack = null)
+                            } else {
+                                ModelsScreen(vm = vm, modifier = Modifier.fillMaxSize())
+                            }
+                            8 -> RemoteHubScreen(vm = vm, onOpen = { tab = it })
                             else -> SettingsScreen(
                                 vm = vm,
                                 modifier = Modifier.fillMaxSize(),
@@ -162,9 +211,17 @@ fun NostromaApp(vm: AppViewModel) {
                                     icon = { Icon(Icons.Default.Face, null) },
                                     label = { Text(stringResource(R.string.tab_models)) }
                                 )
+                                if (isRemote) {
+                                    NavigationBarItem(
+                                        selected = tab in 2..6 || tab == 8,
+                                        onClick = { tab = 8 },
+                                        icon = { Icon(Icons.Default.List, null) },
+                                        label = { Text(stringResource(R.string.tab_remote)) }
+                                    )
+                                }
                                 NavigationBarItem(
-                                    selected = tab == 2,
-                                    onClick = { tab = 2 },
+                                    selected = tab == 7,
+                                    onClick = { tab = 7 },
                                     icon = { Icon(Icons.Default.Settings, null) },
                                     label = { Text(stringResource(R.string.tab_settings)) }
                                 )
@@ -189,6 +246,12 @@ fun NostromaApp(vm: AppViewModel) {
                                 }
                             }
                             1 -> ModelsScreen(vm = vm, modifier = Modifier.fillMaxSize())
+                            2, 3, 4, 5, 6 -> if (isRemote) {
+                                RemoteTabContent(tab, vm, onBack = { tab = 8 })
+                            } else {
+                                ModelsScreen(vm = vm, modifier = Modifier.fillMaxSize())
+                            }
+                            8 -> RemoteHubScreen(vm = vm, onOpen = { tab = it })
                             else -> SettingsScreen(
                                 vm = vm,
                                 modifier = Modifier.fillMaxSize(),
@@ -202,6 +265,17 @@ fun NostromaApp(vm: AppViewModel) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RemoteTabContent(tab: Int, vm: AppViewModel, onBack: (() -> Unit)?) {
+    when (tab) {
+        2 -> RemoteEngineScreen(vm, onBack)
+        3 -> RemoteSkillsScreen(vm, onBack)
+        4 -> RemoteTasksScreen(vm, onBack)
+        5 -> RemoteWorkspacesScreen(vm, onBack)
+        6 -> RemoteMonitorScreen(vm, onBack)
     }
 }
 

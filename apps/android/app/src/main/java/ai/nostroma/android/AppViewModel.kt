@@ -17,6 +17,12 @@ import ai.nostroma.android.data.ModelCatalog
 import ai.nostroma.android.data.ModelDownloader
 import ai.nostroma.android.data.ModelOption
 import ai.nostroma.android.data.RemoteClient
+import ai.nostroma.android.data.RemoteEngineInfo
+import ai.nostroma.android.data.RemoteMonitorInfo
+import ai.nostroma.android.data.RemoteModelsInfo
+import ai.nostroma.android.data.RemoteSkill
+import ai.nostroma.android.data.RemoteTask
+import ai.nostroma.android.data.RemoteWorkspace
 import ai.nostroma.android.data.Store
 import ai.nostroma.android.data.UiMessage
 import ai.nostroma.android.local.LocalEngine
@@ -96,6 +102,28 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var maxTokens by mutableStateOf(store.maxTokens)
         private set
 
+    // Remote desktop screens
+    var remoteEngine by mutableStateOf<RemoteEngineInfo?>(null)
+        private set
+    var remoteModelsInfo by mutableStateOf<RemoteModelsInfo?>(null)
+        private set
+    var remoteSkills by mutableStateOf<List<RemoteSkill>>(emptyList())
+        private set
+    var remoteTasks by mutableStateOf<List<RemoteTask>>(emptyList())
+        private set
+    var remoteWorkspaces by mutableStateOf<List<RemoteWorkspace>>(emptyList())
+        private set
+    var remoteMonitor by mutableStateOf<RemoteMonitorInfo?>(null)
+        private set
+    var remoteLoading by mutableStateOf(false)
+        private set
+    var remoteError by mutableStateOf<String?>(null)
+        private set
+    var remoteWorkingId by mutableStateOf<String?>(null)
+        private set
+    private var remoteActive = 0
+    private var monitorActive = false
+
     // Local models
     var selectedLocalModel by mutableStateOf(store.selectedLocalModel)
         private set
@@ -167,6 +195,111 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun clearMessages() {
         error = null
         info = null
+    }
+
+    // ---- Remote desktop screens ----
+
+    fun clearRemoteError() {
+        remoteError = null
+    }
+
+    private fun remoteWork(id: String? = null, work: suspend () -> Unit) {
+        viewModelScope.launch {
+            remoteActive++
+            remoteLoading = true
+            remoteError = null
+            if (id != null) remoteWorkingId = id
+            try {
+                work()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                remoteError = messageFor(e)
+            } finally {
+                if (id != null) remoteWorkingId = null
+                remoteActive = (remoteActive - 1).coerceAtLeast(0)
+                remoteLoading = remoteActive > 0
+            }
+        }
+    }
+
+    fun refreshRemoteEngine() {
+        if (mode != AppMode.REMOTE) return
+        remoteWork {
+            remoteEngine = withContext(Dispatchers.IO) { remote.fetchEngine() }
+        }
+    }
+
+    fun refreshRemoteModelsInfo() {
+        if (mode != AppMode.REMOTE) return
+        remoteWork {
+            remoteModelsInfo = withContext(Dispatchers.IO) { remote.fetchRemoteModels() }
+        }
+    }
+
+    fun unloadRemoteModel() {
+        if (mode != AppMode.REMOTE || remoteWorkingId != null) return
+        remoteWork("unload") {
+            remoteModelsInfo = withContext(Dispatchers.IO) { remote.unloadRemoteModel() }
+            refreshRemoteModels()
+            remoteEngine = withContext(Dispatchers.IO) { remote.fetchEngine() }
+        }
+    }
+
+    fun refreshRemoteSkills() {
+        if (mode != AppMode.REMOTE) return
+        remoteWork {
+            remoteSkills = withContext(Dispatchers.IO) { remote.fetchSkills() }
+        }
+    }
+
+    fun toggleRemoteSkill(skill: RemoteSkill) {
+        if (mode != AppMode.REMOTE || remoteWorkingId != null) return
+        remoteWork(skill.id) {
+            remoteSkills = withContext(Dispatchers.IO) { remote.setSkillEnabled(skill.id, !skill.enabled) }
+        }
+    }
+
+    fun refreshRemoteTasks() {
+        if (mode != AppMode.REMOTE) return
+        remoteWork {
+            remoteTasks = withContext(Dispatchers.IO) { remote.fetchTasks() }
+        }
+    }
+
+    fun remoteTaskAction(task: RemoteTask, action: String) {
+        if (mode != AppMode.REMOTE || remoteWorkingId != null) return
+        remoteWork(task.id) {
+            val updated = withContext(Dispatchers.IO) { remote.taskAction(task.id, action) }
+            if (updated != null) remoteTasks = updated else refreshRemoteTasks()
+            if (action != "run") {
+                // The list comes from the host; a running task updates on the next refresh.
+            }
+        }
+    }
+
+    fun refreshRemoteWorkspaces() {
+        if (mode != AppMode.REMOTE) return
+        remoteWork {
+            remoteWorkspaces = withContext(Dispatchers.IO) { remote.fetchWorkspaces() }
+        }
+    }
+
+    fun refreshRemoteMonitor() {
+        if (mode != AppMode.REMOTE) return
+        if (monitorActive) return
+        monitorActive = true
+        viewModelScope.launch {
+            try {
+                remoteMonitor = withContext(Dispatchers.IO) { remote.fetchMonitor() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                remoteError = messageFor(e)
+            } finally {
+                monitorActive = false
+            }
+        }
     }
 
     fun switchMode(next: AppMode) {

@@ -855,6 +855,141 @@ const tunnelOrigin = createLocalShare({ handle: openai, hasKey: () => !!store.ge
 /* The Android bridge: its own LAN listener, started only when pairing is turned on. The port is probed on loopback so
    Windows does not ask for firewall access at start-up. */
 const phonePort = await findFreePort(Number(envVar('PHONE_PORT') ?? PORT + 20), '127.0.0.1', { skip: [PORT, sharePort, tunnelPort] });
+const remoteInstances = () => {
+  const runtime = runtimeState();
+  return (runtime.instances ?? []).map(i => ({
+    id: i.id,
+    variantId: i.variantId ?? null,
+    family: i.family ?? i.name ?? null,
+    name: i.name ?? i.family ?? i.variantId ?? i.id,
+    quant: i.quant ?? null,
+    apiModelId: i.apiModelId ?? i.id,
+    status: i.status ?? null,
+    phase: i.phase ?? null,
+    loadedAt: i.loadedAt ?? null,
+    active: i.active ?? 0,
+    queued: i.queued ?? 0,
+    context: i.context ? { usedTokens: i.context.usedTokens ?? 0, maxTokens: i.context.maxTokens ?? 0, pct: i.context.pct ?? 0 } : null,
+    memoryGb: i.memory?.totalGb ?? null,
+  }));
+};
+const remoteModelInfo = () => {
+  const runtime = runtimeState();
+  const lib = runtimeModels.libraryState(models.library());
+  const primary = (runtime.instances ?? []).find(i => i.id === runtime.defaultId) ?? (runtime.instances ?? [])[0];
+  return {
+    mode: lib.mode ?? runtime.mode ?? null,
+    loaded: lib.loaded ?? null,
+    defaultModel: primary ? (primary.apiModelId ?? primary.id) : (lib.loaded ?? null),
+    instances: remoteInstances(),
+    variants: (lib.variants ?? []).map(v => ({
+      id: v.id,
+      name: v.name ?? v.label ?? v.id,
+      family: v.family ?? null,
+      quant: v.quant ?? null,
+      state: v.state ?? 'available',
+      diskGb: v.diskGb ?? null,
+      installed: v.state === 'installed' || v.state === 'loaded',
+      loaded: v.state === 'loaded',
+      error: v.error ?? null,
+      progress: typeof v.progress === 'number' ? v.progress : null,
+    })),
+    disk: lib.disk ? { usedGb: lib.disk.usedGb ?? null, freeGb: lib.disk.freeGb ?? null } : null,
+  };
+};
+const remoteSkills = () => skillState.map(s => ({
+  id: s.id,
+  name: s.name,
+  description: s.description ?? '',
+  source: s.source ?? '',
+  enabled: s.enabled !== false,
+  onlyIn: s.onlyIn ?? null,
+  triggers: Array.isArray(s.triggers) ? s.triggers.slice(0, 12) : [],
+  useCount: s.useCount ?? 0,
+  lastUsedAt: s.lastUsedAt ?? null,
+  sizeKb: s.sizeKb ?? null,
+}));
+const remoteTask = t => ({
+  id: t.id,
+  title: t.title,
+  prompt: String(t.prompt ?? '').slice(0, 2000),
+  frequency: t.frequency ?? '',
+  at: t.at ?? '',
+  weekday: t.weekday ?? null,
+  timeZone: t.timeZone ?? '',
+  mode: t.mode ?? 'plan',
+  enabled: t.enabled !== false,
+  archived: !!t.archived,
+  status: t.status ?? 'idle',
+  nextRunAt: t.nextRunAt ?? null,
+  lastRunAt: t.lastRunAt ?? null,
+  finishedAt: t.finishedAt ?? null,
+  output: typeof t.output === 'string' ? t.output.slice(0, 6000) : null,
+  error: t.error ?? null,
+  attention: t.attention ?? null,
+  demo: !!t.demo,
+  files: Array.isArray(t.files) ? t.files.slice(0, 20) : [],
+});
+const remoteTasks = () => tasks.list().map(remoteTask);
+const remoteMonitor = () => {
+  monitor.watch();
+  const m = monitor.snapshot();
+  const hw = m.hardware ?? {};
+  return {
+    phase: m.phase ?? 'idle',
+    phaseLabel: m.phaseLabel ?? '',
+    variantId: m.variantId ?? null,
+    outputTps: m.outputTps ?? 0,
+    promptTps: m.promptTps ?? 0,
+    prompt: m.prompt ?? null,
+    generation: m.generation ?? null,
+    queue: m.queue ?? null,
+    context: m.context ?? null,
+    totals: m.totals ?? null,
+    telemetry: m.telemetry ?? null,
+    hardware: {
+      gpuLoad: hw.gpuLoad ?? null,
+      vramUsedGb: hw.vramUsedGb ?? null,
+      vramTotalGb: hw.vramTotalGb ?? null,
+      ramUsedGb: hw.ramUsedGb ?? null,
+      ramTotalGb: hw.ramTotalGb ?? null,
+      gpuTempC: hw.gpuTempC ?? null,
+      tempLimitC: hw.tempLimitC ?? null,
+      powerW: hw.powerW ?? null,
+      cpuLoad: hw.cpuLoad ?? null,
+      cpuTempC: hw.cpuTempC ?? null,
+      diskReadGbs: hw.diskReadGbs ?? null,
+      diskWriteMbs: hw.diskWriteMbs ?? null,
+    },
+    engine: m.engine ? {
+      status: m.engine.status ?? null,
+      running: !!m.engine.running,
+      modelId: m.engine.modelId ?? null,
+      port: m.engine.port ?? null,
+      pid: m.engine.pid ?? null,
+      startedAt: m.engine.startedAt ?? null,
+    } : null,
+    requests: (m.requests ?? []).slice(0, 12).map(r => ({
+      id: r.id,
+      at: r.at ?? null,
+      state: r.state ?? '',
+      model: r.model ?? null,
+      tokensIn: r.tokensIn ?? null,
+      tokensOut: r.tokensOut ?? null,
+      tps: r.tps ?? null,
+      durationMs: r.durationMs ?? null,
+      error: r.error ?? null,
+    })),
+    history: (m.history ?? []).slice(-30).map(h => ({
+      t: h.t,
+      outputTps: h.outputTps ?? 0,
+      promptTps: h.promptTps ?? 0,
+      gpuLoad: h.gpuLoad ?? null,
+      vramUsedGb: h.vramUsedGb ?? null,
+      gpuTempC: h.gpuTempC ?? null,
+    })),
+  };
+};
 const phoneBridge = createPhoneBridge({
   chatStore, openai, hub, dataDir: store.DATA_DIR, port: phonePort, host: envVar('PHONE_BIND') ?? '0.0.0.0', version: appVersion(),
   desktopName: `Nostroma on ${machineName()}`,
@@ -867,6 +1002,120 @@ const phoneBridge = createPhoneBridge({
     const primary = instances.find(i => i.apiModelId === runtime.defaultId) ?? instances.find(i => i.id === runtime.defaultId) ?? instances[0];
     return { models, defaultModel: primary ? (primary.apiModelId ?? primary.id) : null };
   },
+  getEngine: async () => {
+    const status = supervisor.status();
+    const runtime = runtimeState();
+    const cfg = await engine.config();
+    const hw = hardware.cachedHardware() ?? boot;
+    return {
+      desktopName: `Nostroma on ${machineName()}`,
+      version: appVersion(),
+      server: {
+        status: status.status ?? null,
+        running: !!status.running,
+        pid: status.pid ?? null,
+        port: status.port ?? null,
+        modelId: status.modelId ?? null,
+        startedAt: status.startedAt ?? null,
+        binary: status.binary?.source ? `llama.cpp · ${status.binary.source}` : null,
+        error: status.error ?? null,
+        logs: status.logCount ?? 0,
+      },
+      engine: {
+        running: !!cfg.engine?.running,
+        status: cfg.engine?.status ?? status.status ?? null,
+        version: cfg.engine?.version ?? null,
+        backend: cfg.engine?.backend ?? null,
+        uptimeSec: cfg.engine?.uptimeSec ?? 0,
+      },
+      config: {
+        context: cfg.beginner?.contextLength ?? null,
+        priority: cfg.beginner?.priority ?? null,
+        readImages: !!cfg.beginner?.readImages,
+        dirty: !!cfg.dirty,
+      },
+      hardware: {
+        accelerator: hw?.accelerator?.label ?? null,
+        backend: hw?.accelerator?.backend ?? null,
+        ramTotalGb: hw?.memory?.totalGb ?? null,
+        cpuCores: hw?.cpu?.cores ?? null,
+        gpus: Array.isArray(hw?.gpus) ? hw.gpus.map(g => ({ name: g.name ?? g.vendor ?? 'GPU', vramGb: g.vramGb ?? null })) : [],
+      },
+      runtime: {
+        revision: runtime.revision ?? 0,
+        mode: runtime.mode ?? null,
+        defaultId: runtime.defaultId ?? null,
+        instances: remoteInstances(),
+        memory: runtime.memory ? { ramGb: runtime.memory.ramGb ?? 0, totalGb: runtime.memory.totalGb ?? 0, fits: !!runtime.memory.fits } : null,
+      },
+    };
+  },
+  getModelsInfo: remoteModelInfo,
+  unloadModel: async () => {
+    if (!models.REAL) {
+      const runtime = runtimeState();
+      for (const instance of runtime.instances ?? []) runtimeModels.unload(instance.id);
+    } else {
+      await models.unload({ onPhase: () => monitor.idle('Model unloaded') });
+      engine.markStopped();
+      hub.send('engine', await engine.config());
+    }
+    return remoteModelInfo();
+  },
+  getSkills: () => {
+    const known = new Map(skillState.map(s => [s.id, s]));
+    skillState = skills().map(s => {
+      const before = known.get(s.id);
+      return before
+        ? { ...s, enabled: before.enabled, onlyIn: before.onlyIn ?? null, useCount: before.useCount, lastUsedAt: before.lastUsedAt }
+        : { ...s, onlyIn: null, useCount: 0, lastUsedAt: null };
+    });
+    syncAgentSkills();
+    return remoteSkills();
+  },
+  setSkillEnabled: (skillId, enabled) => {
+    if (!skillState.some(s => s.id === skillId)) {
+      const err = new Error('Skill not found.');
+      err.status = 404;
+      throw err;
+    }
+    skillState = skillState.map(s => s.id === skillId ? { ...s, enabled } : s);
+    store.update({ skillPreferences: Object.fromEntries(skillState.map(s => [s.id, { enabled: s.enabled, onlyIn: s.onlyIn ?? null }])) });
+    syncAgentSkills();
+    hub.send('skills', skillState);
+    return remoteSkills();
+  },
+  getTasks: remoteTasks,
+  taskAction: (id, action) => {
+    const task = tasks.list().find(t => t.id === id);
+    if (!task) {
+      const err = new Error('Task not found.');
+      err.status = 404;
+      throw err;
+    }
+    if (action === 'run') {
+      if (task.archived) throw new Error('Restore this task first.');
+      if (task.status === 'running') throw new Error('This task is already running.');
+      void tasks.execute(id);
+      return { accepted: true, tasks: remoteTasks() };
+    }
+    if (action === 'stop') {
+      tasks.stop(id);
+      return { stopped: true, tasks: remoteTasks() };
+    }
+    if (task.status === 'running') throw new Error('Stop the current run before editing.');
+    if (task.archived) throw new Error('Restore this task first.');
+    tasks.put({ enabled: !task.enabled }, id);
+    return { tasks: remoteTasks() };
+  },
+  getWorkspaces: () => workspaces.map(w => ({
+    id: w.id,
+    name: w.name ?? w.path,
+    path: w.path,
+    color: w.color ?? null,
+    archived: !!w.archived,
+  })),
+  getMonitor: remoteMonitor,
   privateFile: makePrivate,
   changed: state => { rawSend('phone', state); },
 });

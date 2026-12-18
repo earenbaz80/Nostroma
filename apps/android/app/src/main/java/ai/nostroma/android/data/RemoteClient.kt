@@ -197,6 +197,329 @@ class RemoteClient(private val store: Store) {
         }
     }
 
+    // ---- Remote screens ----
+
+    fun fetchEngine(): RemoteEngineInfo {
+        val root = getJson("/remote/engine")
+        val server = root.optJSONObject("server") ?: JSONObject()
+        val engine = root.optJSONObject("engine") ?: JSONObject()
+        val config = root.optJSONObject("config") ?: JSONObject()
+        val hardware = root.optJSONObject("hardware") ?: JSONObject()
+        val runtime = root.optJSONObject("runtime") ?: JSONObject()
+        val gpus = ArrayList<String>()
+        hardware.optJSONArray("gpus")?.let { array ->
+            for (i in 0 until array.length()) {
+                val gpu = array.optJSONObject(i) ?: continue
+                val name = gpu.optString("name", "GPU")
+                val vram = gpu.optDoubleOrNull("vramGb")
+                gpus.add(if (vram != null) String.format("%.1f GB · %s", vram, name) else name)
+            }
+        }
+        val memory = runtime.optJSONObject("memory")
+        return RemoteEngineInfo(
+            desktopName = root.optString("desktopName", "Nostroma"),
+            version = root.optString("version", ""),
+            serverRunning = server.optBoolean("running", false),
+            serverStatus = server.optString("status", ""),
+            serverPort = server.optIntOrNull("port"),
+            serverModelId = server.optStringOrNull("modelId"),
+            serverStartedAt = server.optStringOrNull("startedAt"),
+            serverBinary = server.optStringOrNull("binary"),
+            serverError = server.optStringOrNull("error"),
+            engineVersion = engine.optStringOrNull("version"),
+            backend = engine.optStringOrNull("backend") ?: hardware.optStringOrNull("backend"),
+            uptimeSec = engine.optInt("uptimeSec", 0),
+            context = config.optStringOrNull("context"),
+            priority = config.optStringOrNull("priority"),
+            dirty = config.optBoolean("dirty", false),
+            accelerator = hardware.optStringOrNull("accelerator"),
+            ramTotalGb = hardware.optDoubleOrNull("ramTotalGb"),
+            cpuCores = hardware.optIntOrNull("cpuCores"),
+            gpus = gpus,
+            runtimeMode = runtime.optStringOrNull("mode"),
+            runtimeFits = memory?.optBoolean("fits", true) ?: true,
+            instances = parseInstances(runtime.optJSONArray("instances"))
+        )
+    }
+
+    fun fetchRemoteModels(): RemoteModelsInfo {
+        return parseModelsInfo(getJson("/remote/models"))
+    }
+
+    fun unloadRemoteModel(): RemoteModelsInfo {
+        val result = request("POST", "/remote/models/unload", "{}", emptyMap(), auth = true)
+        if (!result.isSuccess) throw ApiException(result.code, errorMessage(result))
+        return parseModelsInfo(JSONObject(result.body))
+    }
+
+    fun fetchSkills(): List<RemoteSkill> {
+        val array = getJson("/remote/skills").optJSONArray("skills") ?: return emptyList()
+        val out = ArrayList<RemoteSkill>()
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val id = item.optString("id", "")
+            if (id.isEmpty()) continue
+            val triggers = ArrayList<String>()
+            item.optJSONArray("triggers")?.let { list ->
+                for (t in 0 until list.length()) {
+                    val trigger = list.optString(t, "")
+                    if (trigger.isNotEmpty()) triggers.add(trigger)
+                }
+            }
+            out.add(
+                RemoteSkill(
+                    id = id,
+                    name = item.optString("name", id),
+                    description = item.optString("description", ""),
+                    source = item.optString("source", ""),
+                    enabled = item.optBoolean("enabled", true),
+                    triggers = triggers,
+                    useCount = item.optInt("useCount", 0),
+                    lastUsedAt = item.optStringOrNull("lastUsedAt")
+                )
+            )
+        }
+        return out
+    }
+
+    fun setSkillEnabled(id: String, enabled: Boolean): List<RemoteSkill> {
+        val body = JSONObject().put("enabled", enabled).toString()
+        val result = request("PATCH", "/remote/skills/" + Uri.encode(id), body, emptyMap(), auth = true)
+        if (!result.isSuccess) throw ApiException(result.code, errorMessage(result))
+        val array = JSONObject(result.body).optJSONArray("skills") ?: return emptyList()
+        val out = ArrayList<RemoteSkill>()
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val skillId = item.optString("id", "")
+            if (skillId.isEmpty()) continue
+            val triggers = ArrayList<String>()
+            item.optJSONArray("triggers")?.let { list ->
+                for (t in 0 until list.length()) {
+                    val trigger = list.optString(t, "")
+                    if (trigger.isNotEmpty()) triggers.add(trigger)
+                }
+            }
+            out.add(
+                RemoteSkill(
+                    id = skillId,
+                    name = item.optString("name", skillId),
+                    description = item.optString("description", ""),
+                    source = item.optString("source", ""),
+                    enabled = item.optBoolean("enabled", true),
+                    triggers = triggers,
+                    useCount = item.optInt("useCount", 0),
+                    lastUsedAt = item.optStringOrNull("lastUsedAt")
+                )
+            )
+        }
+        return out
+    }
+
+    fun fetchTasks(): List<RemoteTask> {
+        val array = getJson("/remote/tasks").optJSONArray("tasks") ?: return emptyList()
+        return parseTasks(array)
+    }
+
+    fun taskAction(id: String, action: String): List<RemoteTask>? {
+        val result = request("POST", "/remote/tasks/" + Uri.encode(id) + "/" + action, "{}", emptyMap(), auth = true)
+        if (!result.isSuccess) throw ApiException(result.code, errorMessage(result))
+        val array = JSONObject(result.body).optJSONArray("tasks") ?: return null
+        return parseTasks(array)
+    }
+
+    fun fetchWorkspaces(): List<RemoteWorkspace> {
+        val array = getJson("/remote/workspaces").optJSONArray("workspaces") ?: return emptyList()
+        val out = ArrayList<RemoteWorkspace>()
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val id = item.optString("id", "")
+            if (id.isEmpty()) continue
+            out.add(
+                RemoteWorkspace(
+                    id = id,
+                    name = item.optString("name", id),
+                    path = item.optString("path", ""),
+                    color = item.optStringOrNull("color"),
+                    archived = item.optBoolean("archived", false)
+                )
+            )
+        }
+        return out
+    }
+
+    fun fetchMonitor(): RemoteMonitorInfo {
+        val root = getJson("/remote/monitor")
+        val queue = root.optJSONObject("queue")
+        val context = root.optJSONObject("context")
+        val totals = root.optJSONObject("totals")
+        val hardware = root.optJSONObject("hardware") ?: JSONObject()
+        val engine = root.optJSONObject("engine")
+        val requests = ArrayList<RemoteRequest>()
+        root.optJSONArray("requests")?.let { array ->
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                requests.add(
+                    RemoteRequest(
+                        id = item.optString("id", "req_$i"),
+                        at = item.optStringOrNull("at"),
+                        state = item.optString("state", ""),
+                        model = item.optStringOrNull("model"),
+                        tokensIn = item.optIntOrNull("tokensIn"),
+                        tokensOut = item.optIntOrNull("tokensOut"),
+                        tps = item.optDoubleOrNull("tps"),
+                        durationMs = item.optIntOrNull("durationMs"),
+                        error = item.optStringOrNull("error")
+                    )
+                )
+            }
+        }
+        val history = ArrayList<Double>()
+        root.optJSONArray("history")?.let { array ->
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                history.add(item.optDouble("outputTps", 0.0).takeIf { !it.isNaN() } ?: 0.0)
+            }
+        }
+        return RemoteMonitorInfo(
+            phase = root.optString("phase", "idle"),
+            phaseLabel = root.optString("phaseLabel", ""),
+            variantId = root.optStringOrNull("variantId"),
+            outputTps = root.optDouble("outputTps", 0.0).takeIf { !it.isNaN() } ?: 0.0,
+            promptTps = root.optDouble("promptTps", 0.0).takeIf { !it.isNaN() } ?: 0.0,
+            queueRunning = queue?.optInt("running", 0) ?: 0,
+            queueWaiting = queue?.optInt("waiting", 0) ?: 0,
+            contextUsed = context?.optInt("usedTokens", 0) ?: 0,
+            contextMax = context?.optInt("maxTokens", 0) ?: 0,
+            contextPct = context?.optDouble("pct", 0.0)?.takeIf { !it.isNaN() } ?: 0.0,
+            totalsRequests = totals?.optInt("requests", 0) ?: 0,
+            totalsTokensIn = totals?.optInt("tokensIn", 0) ?: 0,
+            totalsTokensOut = totals?.optInt("tokensOut", 0) ?: 0,
+            totalsAvgTps = totals?.optDouble("avgTps", 0.0)?.takeIf { !it.isNaN() } ?: 0.0,
+            totalsTtftMs = totals?.optInt("ttftMs", 0) ?: 0,
+            gpuLoad = hardware.optDoubleOrNull("gpuLoad"),
+            vramUsedGb = hardware.optDoubleOrNull("vramUsedGb"),
+            vramTotalGb = hardware.optDoubleOrNull("vramTotalGb"),
+            ramUsedGb = hardware.optDoubleOrNull("ramUsedGb"),
+            ramTotalGb = hardware.optDoubleOrNull("ramTotalGb"),
+            gpuTempC = hardware.optDoubleOrNull("gpuTempC"),
+            tempLimitC = hardware.optDoubleOrNull("tempLimitC"),
+            powerW = hardware.optDoubleOrNull("powerW"),
+            cpuLoad = hardware.optDoubleOrNull("cpuLoad"),
+            cpuTempC = hardware.optDoubleOrNull("cpuTempC"),
+            engineRunning = engine?.optBoolean("running", false) ?: false,
+            engineStatus = engine?.optStringOrNull("status"),
+            engineModelId = engine?.optStringOrNull("modelId"),
+            requests = requests,
+            history = history
+        )
+    }
+
+    private fun parseInstances(array: JSONArray?): List<RemoteInstance> {
+        val out = ArrayList<RemoteInstance>()
+        if (array == null) return out
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val id = item.optString("id", "")
+            if (id.isEmpty()) continue
+            val context = item.optJSONObject("context")
+            out.add(
+                RemoteInstance(
+                    id = id,
+                    variantId = item.optString("variantId", id),
+                    name = item.optString("name", item.optString("family", id)),
+                    apiModelId = item.optString("apiModelId", id),
+                    status = item.optString("status", ""),
+                    phase = item.optString("phase", ""),
+                    tokensUsed = context?.optInt("usedTokens", 0) ?: 0,
+                    maxTokens = context?.optInt("maxTokens", 0) ?: 0,
+                    active = item.optInt("active", 0),
+                    queued = item.optInt("queued", 0),
+                    memoryGb = item.optDoubleOrNull("memoryGb")
+                )
+            )
+        }
+        return out
+    }
+
+    private fun parseModelsInfo(root: JSONObject): RemoteModelsInfo {
+        val variants = ArrayList<RemoteVariant>()
+        root.optJSONArray("variants")?.let { array ->
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val id = item.optString("id", "")
+                if (id.isEmpty()) continue
+                variants.add(
+                    RemoteVariant(
+                        id = id,
+                        name = item.optString("name", id),
+                        family = item.optString("family", ""),
+                        quant = item.optString("quant", ""),
+                        state = item.optString("state", "available"),
+                        installed = item.optBoolean("installed", false),
+                        loaded = item.optBoolean("loaded", false),
+                        diskGb = item.optDoubleOrNull("diskGb"),
+                        error = item.optStringOrNull("error")
+                    )
+                )
+            }
+        }
+        val disk = root.optJSONObject("disk")
+        return RemoteModelsInfo(
+            loaded = root.optStringOrNull("loaded"),
+            defaultModel = root.optStringOrNull("defaultModel"),
+            mode = root.optStringOrNull("mode"),
+            instances = parseInstances(root.optJSONArray("instances")),
+            variants = variants,
+            diskUsedGb = disk?.optDoubleOrNull("usedGb"),
+            diskFreeGb = disk?.optDoubleOrNull("freeGb")
+        )
+    }
+
+    private fun parseTasks(array: JSONArray): List<RemoteTask> {
+        val out = ArrayList<RemoteTask>()
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val id = item.optString("id", "")
+            if (id.isEmpty()) continue
+            val files = ArrayList<String>()
+            item.optJSONArray("files")?.let { list ->
+                for (f in 0 until list.length()) {
+                    val value = list.optString(f, "")
+                    if (value.isNotEmpty()) files.add(value)
+                }
+            }
+            out.add(
+                RemoteTask(
+                    id = id,
+                    title = item.optString("title", "Task"),
+                    prompt = item.optString("prompt", ""),
+                    frequency = item.optString("frequency", ""),
+                    at = item.optString("at", ""),
+                    weekday = item.optIntOrNull("weekday"),
+                    timeZone = item.optString("timeZone", ""),
+                    mode = item.optString("mode", "plan"),
+                    enabled = item.optBoolean("enabled", true),
+                    archived = item.optBoolean("archived", false),
+                    status = item.optString("status", "idle"),
+                    nextRunAt = item.optStringOrNull("nextRunAt"),
+                    lastRunAt = item.optStringOrNull("lastRunAt"),
+                    finishedAt = item.optStringOrNull("finishedAt"),
+                    output = item.optStringOrNull("output"),
+                    error = item.optStringOrNull("error"),
+                    attention = item.optStringOrNull("attention"),
+                    files = files
+                )
+            )
+        }
+        return out
+    }
+
+    private fun getJson(path: String): JSONObject {
+        val result = get(path)
+        if (!result.isSuccess) throw ApiException(result.code, errorMessage(result))
+        return JSONObject(result.body)
+    }
+
     private fun get(path: String) = request("GET", path, null, emptyMap(), auth = true)
     private fun delete(path: String) = request("DELETE", path, null, emptyMap(), auth = true)
 
@@ -248,6 +571,24 @@ class RemoteClient(private val store: Store) {
         val trimmed = result.body.trim()
         if (trimmed.isNotEmpty() && trimmed.length < 300) return trimmed
         return "HTTP " + result.code
+    }
+
+    private fun JSONObject.optStringOrNull(key: String): String? {
+        if (isNull(key)) return null
+        val value = optString(key, "")
+        return value.ifEmpty { null }
+    }
+
+    private fun JSONObject.optIntOrNull(key: String): Int? {
+        if (isNull(key) || !has(key)) return null
+        val value = optInt(key, Int.MIN_VALUE)
+        return if (value == Int.MIN_VALUE) null else value
+    }
+
+    private fun JSONObject.optDoubleOrNull(key: String): Double? {
+        if (isNull(key) || !has(key)) return null
+        val value = optDouble(key, Double.NaN)
+        return if (value.isNaN()) null else value
     }
 
     private fun readAll(stream: InputStream?): String {

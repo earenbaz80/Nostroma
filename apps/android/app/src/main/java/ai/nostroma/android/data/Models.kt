@@ -42,6 +42,152 @@ data class UiMessage(
     val streaming: Boolean = false
 )
 
+data class RemoteInstance(
+    val id: String,
+    val variantId: String,
+    val name: String,
+    val apiModelId: String,
+    val status: String,
+    val phase: String,
+    val tokensUsed: Int,
+    val maxTokens: Int,
+    val active: Int,
+    val queued: Int,
+    val memoryGb: Double?
+)
+
+data class RemoteEngineInfo(
+    val desktopName: String,
+    val version: String,
+    val serverRunning: Boolean,
+    val serverStatus: String,
+    val serverPort: Int?,
+    val serverModelId: String?,
+    val serverStartedAt: String?,
+    val serverBinary: String?,
+    val serverError: String?,
+    val engineVersion: String?,
+    val backend: String?,
+    val uptimeSec: Int,
+    val context: String?,
+    val priority: String?,
+    val dirty: Boolean,
+    val accelerator: String?,
+    val ramTotalGb: Double?,
+    val cpuCores: Int?,
+    val gpus: List<String>,
+    val runtimeMode: String?,
+    val runtimeFits: Boolean,
+    val instances: List<RemoteInstance>
+)
+
+data class RemoteVariant(
+    val id: String,
+    val name: String,
+    val family: String,
+    val quant: String,
+    val state: String,
+    val installed: Boolean,
+    val loaded: Boolean,
+    val diskGb: Double?,
+    val error: String?
+)
+
+data class RemoteModelsInfo(
+    val loaded: String?,
+    val defaultModel: String?,
+    val mode: String?,
+    val instances: List<RemoteInstance>,
+    val variants: List<RemoteVariant>,
+    val diskUsedGb: Double?,
+    val diskFreeGb: Double?
+)
+
+data class RemoteSkill(
+    val id: String,
+    val name: String,
+    val description: String,
+    val source: String,
+    val enabled: Boolean,
+    val triggers: List<String>,
+    val useCount: Int,
+    val lastUsedAt: String?
+)
+
+data class RemoteTask(
+    val id: String,
+    val title: String,
+    val prompt: String,
+    val frequency: String,
+    val at: String,
+    val weekday: Int?,
+    val timeZone: String,
+    val mode: String,
+    val enabled: Boolean,
+    val archived: Boolean,
+    val status: String,
+    val nextRunAt: String?,
+    val lastRunAt: String?,
+    val finishedAt: String?,
+    val output: String?,
+    val error: String?,
+    val attention: String?,
+    val files: List<String>
+)
+
+data class RemoteWorkspace(
+    val id: String,
+    val name: String,
+    val path: String,
+    val color: String?,
+    val archived: Boolean
+)
+
+data class RemoteRequest(
+    val id: String,
+    val at: String?,
+    val state: String,
+    val model: String?,
+    val tokensIn: Int?,
+    val tokensOut: Int?,
+    val tps: Double?,
+    val durationMs: Int?,
+    val error: String?
+)
+
+data class RemoteMonitorInfo(
+    val phase: String,
+    val phaseLabel: String,
+    val variantId: String?,
+    val outputTps: Double,
+    val promptTps: Double,
+    val queueRunning: Int,
+    val queueWaiting: Int,
+    val contextUsed: Int,
+    val contextMax: Int,
+    val contextPct: Double,
+    val totalsRequests: Int,
+    val totalsTokensIn: Int,
+    val totalsTokensOut: Int,
+    val totalsAvgTps: Double,
+    val totalsTtftMs: Int,
+    val gpuLoad: Double?,
+    val vramUsedGb: Double?,
+    val vramTotalGb: Double?,
+    val ramUsedGb: Double?,
+    val ramTotalGb: Double?,
+    val gpuTempC: Double?,
+    val tempLimitC: Double?,
+    val powerW: Double?,
+    val cpuLoad: Double?,
+    val cpuTempC: Double?,
+    val engineRunning: Boolean,
+    val engineStatus: String?,
+    val engineModelId: String?,
+    val requests: List<RemoteRequest>,
+    val history: List<Double>
+)
+
 class ApiException(val status: Int, message: String) : Exception(message)
 
 fun formatBytes(bytes: Long): String {

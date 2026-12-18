@@ -54,7 +54,7 @@ export function PhonePanel() {
               : <Btn variant="primary" icon="phone" disabled={!phone || !!pending} onClick={() => void run('start', startPhonePairing)}>{tr('Start pairing')}</Btn>}
           </div>
         </div>
-        <p className="small muted" style={{ marginTop: 12 }}>{tr('Pair this computer with the Android app. The phone can use your loaded model and read and write your chats here. Keep pairing on while you use the phone.')}</p>
+        <p className="small muted" style={{ marginTop: 12 }}>{tr('Pair this computer with the Android app. The phone can use your loaded model, read and write your chats here, and see the engine, models, skills, tasks, workspaces and monitor from this computer. Keep pairing on while you use the phone.')}</p>
         <p className="xs muted">{tr('Both devices must be on the same Wi-Fi network.')}</p>
         {error ? <ErrorNotice message={error} /> : null}
       </section>

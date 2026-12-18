@@ -3,8 +3,9 @@
  *
  * The bridge has its own listener and a short-lived pairing code. A phone
  * exchanges the code for a token, then uses the token for the desktop's model
- * API (`/v1/*`) and for the chats (`/mirror/chats`). It never serves the app
- * UI or the host controls.
+ * API (`/v1/*`), the chat mirror (`/mirror/chats`) and a small read-mostly
+ * set of remote screens (`/remote/*`: engine, models, skills, tasks,
+ * workspaces and monitor). It never serves the app UI or the host controls.
  */
 import http from 'node:http';
 import os from 'node:os';
@@ -46,6 +47,15 @@ export function createPhoneBridge({
   changed = () => {},
   privateFile = () => {},
   apiKeySet = () => false,
+  getEngine = () => null,
+  getModelsInfo = () => null,
+  unloadModel = null,
+  getSkills = () => [],
+  setSkillEnabled = null,
+  getTasks = () => [],
+  taskAction = null,
+  getWorkspaces = () => [],
+  getMonitor = () => null,
 }) {
   const devicesFile = join(dataDir, 'phone-devices.json');
   let devices = [];
@@ -195,6 +205,59 @@ export function createPhoneBridge({
       const device = authenticate(req);
       if (!device) return error(res, 401, 'Pair with the desktop first.');
       if (path === '/pair/me' && method === 'GET') return json(res, 200, pairInfo(device));
+
+      if (path === '/remote/engine') {
+        if (method !== 'GET') return error(res, 405, 'Method not allowed.');
+        return json(res, 200, (await getEngine()) ?? {});
+      }
+      if (path === '/remote/models') {
+        if (method !== 'GET') return error(res, 405, 'Method not allowed.');
+        return json(res, 200, (await getModelsInfo()) ?? {});
+      }
+      if (path === '/remote/models/unload') {
+        if (method !== 'POST') return error(res, 405, 'Method not allowed.');
+        if (!unloadModel) return error(res, 501, 'Unloading a model is not available on this desktop.');
+        try { return json(res, 200, (await unloadModel()) ?? {}); }
+        catch (err) { return error(res, err?.status ?? 409, err?.message ?? 'The model could not be unloaded.'); }
+      }
+      if (path === '/remote/skills') {
+        if (method !== 'GET') return error(res, 405, 'Method not allowed.');
+        return json(res, 200, { skills: (await getSkills()) ?? [] });
+      }
+      const remoteSkill = /^\/remote\/skills\/([^/]+)$/.exec(path);
+      if (remoteSkill) {
+        if (method !== 'PATCH') return error(res, 405, 'Method not allowed.');
+        if (!setSkillEnabled) return error(res, 501, 'Changing a skill is not available on this desktop.');
+        let id;
+        try { id = decodeURIComponent(remoteSkill[1]); } catch { return error(res, 400, 'That is not a skill id.'); }
+        const body = await readBody(req, 16 * 1024);
+        if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.enabled !== 'boolean') {
+          return error(res, 400, 'Send whether the skill is on.');
+        }
+        try { return json(res, 200, { skills: (await setSkillEnabled(id, body.enabled)) ?? [] }); }
+        catch (err) { return error(res, err?.status ?? 400, err?.message ?? 'The skill could not be changed.'); }
+      }
+      if (path === '/remote/tasks') {
+        if (method !== 'GET') return error(res, 405, 'Method not allowed.');
+        return json(res, 200, { tasks: (await getTasks()) ?? [] });
+      }
+      const remoteTask = /^\/remote\/tasks\/([^/]+)\/(run|stop|toggle)$/.exec(path);
+      if (remoteTask) {
+        if (method !== 'POST') return error(res, 405, 'Method not allowed.');
+        if (!taskAction) return error(res, 501, 'Changing a task is not available on this desktop.');
+        let id;
+        try { id = decodeURIComponent(remoteTask[1]); } catch { return error(res, 400, 'That is not a task id.'); }
+        try { return json(res, 200, (await taskAction(id, remoteTask[2])) ?? {}); }
+        catch (err) { return error(res, err?.status ?? 400, err?.message ?? 'The task could not be changed.'); }
+      }
+      if (path === '/remote/workspaces') {
+        if (method !== 'GET') return error(res, 405, 'Method not allowed.');
+        return json(res, 200, { workspaces: (await getWorkspaces()) ?? [] });
+      }
+      if (path === '/remote/monitor') {
+        if (method !== 'GET') return error(res, 405, 'Method not allowed.');
+        return json(res, 200, (await getMonitor()) ?? {});
+      }
 
       if (/^\/v1\/(models|chat\/completions|messages)$/.test(path)) {
         if (!((path === '/v1/models' || path === '/v1/chat/completions' || path === '/v1/messages') && ['GET', 'POST'].includes(method))) return error(res, 405, 'Method not allowed.');

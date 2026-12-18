@@ -386,6 +386,10 @@ private fun ChatRow(
 
 @Composable
 fun ModelsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
+    if (vm.mode == AppMode.REMOTE) {
+        RemoteModelsScreen(vm, modifier.fillMaxSize())
+        return
+    }
     val revision = vm.localRevision
     Column(
         modifier
@@ -400,64 +404,6 @@ fun ModelsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             color = NostromaColors.Ink
         )
         Spacer(Modifier.height(10.dp))
-
-        if (vm.mode == AppMode.REMOTE) {
-            Text(
-                stringResource(R.string.models_remote),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = NostromaColors.Ink
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.models_remote_lead),
-                color = NostromaColors.InkMuted,
-                fontSize = 13.sp
-            )
-            Spacer(Modifier.height(8.dp))
-            if (vm.remoteModels.isEmpty()) {
-                Text(
-                    stringResource(R.string.no_model),
-                    color = NostromaColors.InkMuted,
-                    fontSize = 14.sp
-                )
-            }
-            for (model in vm.remoteModels) {
-                val selected = model.id == vm.selectedRemoteModel
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (selected) NostromaColors.Amber.copy(alpha = 0.28f) else NostromaColors.Surface,
-                    border = BorderStroke(1.dp, if (selected) NostromaColors.AmberDark else NostromaColors.Line),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable {
-                        vm.selectRemoteModel(model.id)
-                    }
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(model.name, color = NostromaColors.Ink, fontWeight = FontWeight.Medium)
-                            Text(model.id, color = NostromaColors.InkMuted, fontSize = 12.sp)
-                        }
-                        if (selected) {
-                            Text(
-                                stringResource(R.string.selected_model),
-                                color = NostromaColors.AmberDark,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-            }
-            OutlinedButton(onClick = { vm.refreshRemoteModels() }) {
-                Icon(Icons.Default.Refresh, null, modifier = Modifier.height(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.refresh))
-            }
-            Spacer(Modifier.height(18.dp))
-        }
 
         Text(
             stringResource(R.string.models_local),
