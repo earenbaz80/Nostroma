@@ -912,8 +912,8 @@ private fun LocalEngineSettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(onClick = {
                 val tokens = (maxTokensText.toIntOrNull() ?: vm.maxTokens).coerceIn(32, contextSize)
-                vm.updateGenerationSettings(vm.temperature, vm.topP, tokens)
                 vm.updateLocalEngineSettings(contextSize, threads, systemPrompt)
+                vm.updateGenerationSettings(vm.temperature, vm.topP, tokens)
                 onDismiss()
             }) { Text(stringResource(R.string.save)) }
         },
