@@ -675,6 +675,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteLocalModel(id: String) {
         val model = localModelById(id) ?: return
+        DownloadService.cancelNow(id)
         val file = localModelFile(model)
         if (loadedLocalPath == file.absolutePath || engine.isLoaded) {
             try {

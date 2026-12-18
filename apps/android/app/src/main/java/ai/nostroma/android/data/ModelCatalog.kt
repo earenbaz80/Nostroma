@@ -109,6 +109,7 @@ object ModelDownloader {
                     onProgress(written, total)
                 }
             }
+            currentCoroutineContext().ensureActive()
             if (!part.renameTo(target)) {
                 part.copyTo(target, overwrite = true)
                 part.delete()

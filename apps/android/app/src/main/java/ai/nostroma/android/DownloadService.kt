@@ -44,6 +44,7 @@ class DownloadService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         createChannel()
     }
 
@@ -79,12 +80,14 @@ class DownloadService : Service() {
 
     private fun startDownload(id: String) {
         val model = ModelCatalog.byId(id) ?: return
+        if (cancelled.remove(id)) return
         if (jobs[id]?.isActive == true) return
         val part = File(modelsDir, model.fileName + ".part")
         states.update { current ->
             current + (id to DownloadState(id, part.length(), model.sizeBytes, active = true))
         }
         val job = scope.launch(start = CoroutineStart.LAZY) {
+            val self = coroutineContext[Job]
             try {
                 ModelDownloader.download(model, modelsDir) { done, total ->
                     states.update { current ->
@@ -98,23 +101,28 @@ class DownloadService : Service() {
                         updateNotification()
                     }
                 }
-                states.update { it - id }
+                states.update { current -> if (jobs[id] === self) current - id else current }
             } catch (e: CancellationException) {
-                states.update { it - id }
+                states.update { current -> if (jobs[id] === self) current - id else current }
                 throw e
             } catch (e: Exception) {
-                val downloaded = File(modelsDir, model.fileName + ".part").length()
-                states.update {
-                    it + (id to DownloadState(
-                        modelId = id,
-                        downloaded = downloaded,
-                        total = model.sizeBytes,
-                        active = false,
-                        error = e.message ?: getString(R.string.download_failed)
-                    ))
+                if (jobs[id] === self) {
+                    val downloaded = File(modelsDir, model.fileName + ".part").length()
+                    states.update {
+                        it + (id to DownloadState(
+                            modelId = id,
+                            downloaded = downloaded,
+                            total = model.sizeBytes,
+                            active = false,
+                            error = e.message ?: getString(R.string.download_failed)
+                        ))
+                    }
                 }
             } finally {
-                jobs.remove(id)
+                if (self != null) jobs.remove(id, self) else jobs.remove(id)
+                if (cancelled.remove(id)) {
+                    File(modelsDir, model.fileName + ".part").delete()
+                }
                 persistActive()
                 if (jobs.isEmpty()) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
@@ -131,8 +139,16 @@ class DownloadService : Service() {
     }
 
     private fun cancelDownload(id: String) {
-        jobs[id]?.cancel()
+        val job = jobs.remove(id)
+        job?.cancel()
         states.update { it - id }
+        persistActive()
+        if (jobs.isEmpty()) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        } else {
+            updateNotification()
+        }
     }
 
     private fun persistActive() {
@@ -219,6 +235,7 @@ class DownloadService : Service() {
     }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
         scope.cancel()
         super.onDestroy()
     }
@@ -233,12 +250,22 @@ class DownloadService : Service() {
         private const val EXTRA_ID = "model_id"
 
         val states = MutableStateFlow<Map<String, DownloadState>>(emptyMap())
+        private val cancelled = ConcurrentHashMap.newKeySet<String>()
+        @Volatile
+        private var instance: DownloadService? = null
 
         fun start(context: Context, modelId: String) {
+            cancelled.remove(modelId)
             val intent = Intent(context, DownloadService::class.java)
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_ID, modelId)
             ContextCompat.startForegroundService(context, intent)
+        }
+
+        /** Cancels the job in this process before the caller deletes the model files. */
+        fun cancelNow(modelId: String) {
+            cancelled.add(modelId)
+            instance?.cancelDownload(modelId)
         }
 
         fun cancel(context: Context, modelId: String) {
