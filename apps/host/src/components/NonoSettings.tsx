@@ -14,7 +14,7 @@ const EXPRESSIONS: Record<Mood, { label: string; hint: string }> = {
   curious: { label: 'Curious', hint: 'You are typing, a message arrived, or you picked words.' },
   thinking: { label: 'Thinking', hint: 'An answer is streaming.' },
   waiting: { label: 'Waiting', hint: 'Nono needs your answer.' },
-  done: { label: 'Done', hint: 'The last answer just ended, and the eyes make a check.' },
+  done: { label: 'Done', hint: 'The last answer just ended, and the eyes nod in green.' },
   happy: { label: 'Happy', hint: 'The pointer is on Nono, or its tip is open.' },
   oops: { label: 'Oops', hint: 'The last reply failed.' },
   sad: { label: 'Sad', hint: 'A long answer has come, and the face sits with it.' },
@@ -105,6 +105,7 @@ function NonoPreview({ mood, offer = false, mark, moment, asked = 0 }: { mood: M
     {moment === 'asleep' ? <span className="nono__zzz" aria-hidden="true"><span>z</span><span>z</span><span>z</span></span> : null}
     <span className="nono__face">
       <span className="nono__eyes"><span className="nono__eye"/><span className="nono__eye"/></span>
+      <span className="nono__twist"/>
     </span>
     {/* Drawn by the stylesheet, never by the type: the mark is beside the
         face, so the tile keeps one shape that reads as Nono. */}
@@ -112,9 +113,8 @@ function NonoPreview({ mood, offer = false, mark, moment, asked = 0 }: { mood: M
   </div>;
 }
 
-/** One breath of the slowest mood: the eyes cross for the interface's control
- *  length and then turn once (`nono-think`, 1.9 s), so a tap's look shows the
- *  whole crossing and the whole turn, and the tile waits again after it. */
+/** One breath of the slowest mood: the dot grid twists for one turn (`nono-twist`,
+ *  1.9 s), so a tap's look shows the whole twist and the tile waits again after it. */
 const LOOK_MS = 2060;
 
 /** A minute of the day as the time field shows it, or nothing when it is off. */
@@ -128,8 +128,8 @@ const minuteOf = (value: string) => {
  *  Nono does, the button that puts a dragged face back, and every expression it
  *  can make. A pointer plays the tile it is over; a finger, which cannot hover,
  *  asks for one breath with a tap. */
-/** The poses that turn the eye its own way: the pointer's corner would ride
- *  with the turn, so those tiles keep their own shape. */
+/** The poses with a shape of their own: the pointer's corner would ride
+ *  with the shape, so those tiles keep their own clip. */
 const TURNED: Mood[] = ['thinking', 'done', 'happy'];
 
 export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -150,9 +150,8 @@ export function NonoSettingsDialog({ open, onClose }: { open: boolean; onClose: 
    *  because its pointer already plays the tile. */
   /* A tile wears the same soft corner as the live face: the pointer's direction
      is handed to the eye, which rounds towards it, and the expression stays as
-     it is. The three poses that turn the eye (thinking, done, happy) keep their
-     own clip: a pointer corner would be painted away from the pointer as the
-     eye turns. */
+     it is. The three poses with a shape of their own (thinking, done, happy)
+     keep their own clip: a pointer corner would not fit the shape they draw. */
   function aimCorner(event: ReactPointerEvent<HTMLElement>) {
     const face = event.currentTarget.querySelector<HTMLElement>('.nono-preview');
     if (!face) return;

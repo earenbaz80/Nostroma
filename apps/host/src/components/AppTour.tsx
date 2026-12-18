@@ -251,6 +251,9 @@ export function AppTour({ onClose }: { onClose: () => void }) {
       <aside className="apptour__guide">
         <div className="apptour__nono" data-mood={mood} aria-hidden="true">
           <span className="apptour__eyes"><i/><i/></span>
+          {/* While a line is written: the same amber dot grid that twists inside
+              the live face, so the tour does not keep the old crossed turn. */}
+          <span className="apptour__twist"/>
         </div>
         <div className="apptour__speech">
           <span className="apptour__who">{tr('Nono, your guide')}</span>

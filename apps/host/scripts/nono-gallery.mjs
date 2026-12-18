@@ -120,6 +120,10 @@ async function openCatalogue(page) {
   if (openers !== 1) throw new Error(`the Nono settings row has ${openers} openers, not 1`);
   await opener.click();
   await page.waitForSelector(TILE);
+  /* Opening the dialogue leaves the pointer over the row's opener, which sits
+     under one of the tiles: a hover there would play that tile's moment before
+     the pass that says the whole catalogue is still. */
+  await page.mouse.move(0, 0);
   /* The shared colour maths, installed once for the page: the checking arc's
      paint is read with it, the same definition the contrast probe uses. */
   await installColour(page);
@@ -437,15 +441,15 @@ async function expectPoseOnly(page, state) {
  * the catalogue looking right by itself.
  */
 const SHAPES = {
-  /* The working eyes turn, so both ends are a round cap. */
+  /* The hidden eye box behind the dot grid, with a round cap. */
   thinking: ['inset(0px round 4px)', 'inset(0px round 4px)'],
   /* Two triangles for the eyes' own box. */
   happy: ['polygon(50% 0%, 100% 100%, 0% 100%)', 'polygon(50% 0%, 100% 100%, 0% 100%)'],
   /* One lid cut each, mirrored. */
   sad: ['polygon(0px 4px, 100% 0px, 100% 100%, 0px 100%)', 'polygon(0px 0px, 100% 4px, 100% 100%, 0px 100%)'],
   annoyed: ['polygon(0px 0px, 100% 4px, 100% 100%, 0px 100%)', 'polygon(0px 4px, 100% 0px, 100% 100%, 0px 100%)'],
-  /* Two rounded squares, the check. */
-  done: ['inset(0px round 2px)', 'inset(0px round 2px)'],
+  /* The happy squint in green: two triangles, point up. */
+  done: ['polygon(50% 0%, 100% 100%, 0% 100%)', 'polygon(50% 0%, 100% 100%, 0% 100%)'],
   /* A glance down: the base eye with its bottom edge rounded, whatever the
      look's own travel says. */
   curious: ['inset(0px round 0px 0px 4px 4px)', 'inset(0px round 0px 0px 4px 4px)'],
@@ -477,11 +481,11 @@ const SCALES = {
   curious: ['0.7', '1'],
   /* One eye up, one down, like a question mark. */
   waiting: ['1 1.15', '1 0.45'],
-  /* Two check strokes, a hair taller than the bar. */
-  done: ['1 1.06', '1 1.06'],
+  /* The squint the green triangles are drawn on. */
+  done: ['1 0.62', '1 0.62'],
   /* The squint the triangles are drawn on. */
   happy: ['1 0.62', '1 0.62'],
-  /* The two strokes turning inside the progress ring. */
+  /* The eye box behind the dot grid. */
   thinking: ['1 0.62', '1 0.62'],
 };
 
@@ -490,6 +494,7 @@ const SCALES = {
  *  and not about one palette's hex. A mood missing here keeps the base paint. */
 const PAINTS = {
   happy: 'var(--nono-happy, var(--ns-info))',
+  /* The confirmation is green, the success token. */
   done: 'var(--nono-done, var(--ns-accent))',
   /* The crosses are their two bars, so the eye itself paints nothing. */
   oops: 'transparent',
@@ -1000,6 +1005,11 @@ try {
       const nono = document.querySelector('.nono');
       if (!nono) return null;
       const eyes = nono.querySelector('.nono__eyes');
+      /* The saved chat can end in any state — a failed reply leaves the face in
+         `oops`, whose shake owns the pair — so the face is set neutral for the
+         one read: the gesture is measured on its own, whatever the chat shows. */
+      const mood = nono.getAttribute('data-mood');
+      nono.dataset.mood = 'idle';
       nono.dataset.read = '';
       const style = getComputedStyle(eyes);
       const name = style.animationName, count = style.animationIterationCount;
@@ -1021,6 +1031,7 @@ try {
       ]);
       const still = getComputedStyle(eyes).transform;
       nono.removeAttribute('data-read');
+      if (mood === null) delete nono.dataset.mood; else nono.dataset.mood = mood;
       return { name, count, moving, ended, still };
     });
     if (!read) fail('the chat has no face, so the read gesture cannot be measured');

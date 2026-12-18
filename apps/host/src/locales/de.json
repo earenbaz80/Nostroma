@@ -3692,7 +3692,6 @@
   "s9341": "Du tippst, eine Nachricht ist angekommen oder du hast Wörter ausgewählt.",
   "s9342": "Gerade wird eine Antwort ausgegeben.",
   "s9343": "Nono braucht deine Antwort.",
-  "s9344": "Die letzte Antwort ist gerade zu Ende gegangen, und die Augen bilden ein Häkchen.",
   "s9345": "Der Zeiger ist auf Nono.",
   "s9346": "Die letzte Antwort ist fehlgeschlagen.",
   "s9347": "Der Halo, wenn Nono einen Tipp oder eine Frage hat.",
@@ -3973,5 +3972,6 @@
   "s9948": "Gekoppelt {0}",
   "s9949": "{0} widerrufen",
   "s9950": "Beide Geräte müssen im selben WLAN sein.",
-  "s9951": "Verlauf löschen"
+  "s9951": "Verlauf löschen",
+  "s9952": "Die letzte Antwort ist gerade zu Ende gegangen, und die Augen nicken grün."
 }

@@ -3692,7 +3692,6 @@
   "s9341": "Vous tapez, un message est arrivé ou vous avez sélectionné des mots.",
   "s9342": "Une réponse est en cours de génération.",
   "s9343": "Nono attend votre réponse.",
-  "s9344": "La dernière réponse vient de se terminer, et les yeux forment une coche.",
   "s9345": "Le pointeur est sur Nono.",
   "s9346": "La dernière réponse a échoué.",
   "s9347": "Le halo quand Nono a un conseil ou une question.",
@@ -3973,5 +3972,6 @@
   "s9948": "Associé {0}",
   "s9949": "Révoquer {0}",
   "s9950": "Les deux appareils doivent être sur le même réseau Wi-Fi.",
-  "s9951": "Effacer l’historique"
+  "s9951": "Effacer l’historique",
+  "s9952": "La dernière réponse vient de se terminer, et les yeux hochent la tête en vert."
 }

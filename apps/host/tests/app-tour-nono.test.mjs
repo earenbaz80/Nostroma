@@ -1,8 +1,7 @@
 // The tour's Nono is only the eyes: no frame, a pool of shade behind them and a
-// shadow under them. While a line is written the eyes cross into an X, and that
-// X must turn; a still amber cross is the old bug, so the turn is read here from
-// the stylesheet, keyframe by keyframe, and the three reduced-motion doors are
-// checked to still silence it.
+// shadow under them. While a line is written it uses the live face's own working
+// state, an amber grid of dots that twists in place; the old crossed turn is
+// gone, and the reduced-motion doors silence the twist.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -16,24 +15,28 @@ function block(pattern) {
   return pattern.exec(css)?.[1] ?? '';
 }
 
-const thinkingEyes = block(/\.apptour__nono\[data-mood='thinking'\] \.apptour__eyes \{([\s\S]*?)\}/);
-const turn = block(/@keyframes apptour-think \{([\s\S]*?)\n\}/);
+const thinkingTwist = block(/\.apptour__nono\[data-mood='thinking'\] \.apptour__twist \{([\s\S]*?)\}/);
+const twist = block(/\n\.apptour__twist \{([\s\S]*?)\}/);
 
-test('the thinking X turns instead of standing still', () => {
-  assert.match(thinkingEyes, /animation: apptour-think calc\(var\(--ns-t-choreo\) \* 6\) linear infinite/, 'the crossed pair owns a looping turn');
-  assert.ok(turn, 'the turn has its own keyframes');
-  const angles = [...turn.matchAll(/rotate\((-?[\d.]+)deg\)/g)].map((match) => Number(match[1]));
-  assert.ok(angles.length >= 2, 'the turn names more than one angle');
-  assert.notEqual(Math.max(...angles) - Math.min(...angles), 0, 'the angles differ, so the eyes move');
-  assert.ok(Math.abs(Math.max(...angles) - Math.min(...angles)) >= 180, 'half a turn at least, so it reads as loading');
+test('while it thinks the tour Nono twists the live face\u2019s amber dot grid', () => {
+  const tour = readFileSync(join(root, 'src', 'components', 'AppTour.tsx'), 'utf8');
+  assert.match(tour, /<span className="apptour__twist"\/>/, 'the tour face carries the dot grid');
+  assert.ok(twist, 'the grid has its rule');
+  assert.match(twist, /background: var\(--ns-warn\);/, 'the grid is amber, the working colour');
+  assert.match(twist, /mask-image: radial-gradient\(circle, #000 2\.8px, transparent 3\.1px\);/, 'the dots are a stencil over one flat amber block');
+  assert.match(twist, /mask-size: 12px 12px;/, 'the dots sit on a square pitch');
+  assert.match(twist, /display: none;/, 'the grid is hidden outside thinking');
+  assert.match(thinkingTwist, /display: block;/, 'thinking shows the grid');
+  assert.match(thinkingTwist, /animation: nono-twist 1\.9s linear infinite/, 'and loops the live face\u2019s own twist, with no easing');
+  assert.doesNotMatch(css, /apptour-think/, 'the old crossed turn is gone');
+  assert.doesNotMatch(css, /apptour-breathe/, 'and the pool no longer breathes beside it');
+  assert.doesNotMatch(css, /\.apptour__nono\[data-mood='thinking'\] \.apptour__eyes i:first-child \{ translate: 14px 0; rotate: 45deg; \}/, 'the eyes no longer cross');
 });
 
-test('the thinking pose is still the crossed amber eyes', () => {
-  assert.match(css, /\.apptour__nono\[data-mood='thinking'\] \.apptour__eyes i \{\s+background: var\(--ns-warn\);/, 'both eyes take the amber');
-  assert.match(css, /\.apptour__nono\[data-mood='thinking'\] \.apptour__eyes i \{[\s\S]*?clip-path: inset\(0 round 8\.5px\);/, 'the turning eyes take the round cap, like the live face');
+test('the thinking pose hides the eyes behind the grid', () => {
+  assert.match(css, /\.apptour__nono\[data-mood='thinking'\] \.apptour__eyes i \{ opacity: 0; animation: none; \}/, 'the eyes turn transparent and stop blinking while the grid works');
   assert.match(css, /\.apptour__eyes i \{[\s\S]*?clip-path: none;/, 'every other pose stays a square bar');
-  assert.match(css, /\.apptour__nono\[data-mood='thinking'\] \.apptour__eyes i:first-child \{ translate: 14px 0; rotate: 45deg; \}/, 'the first eye crosses to the middle');
-  assert.match(css, /\.apptour__nono\[data-mood='thinking'\] \.apptour__eyes i:last-child \{ translate: -14px 0; rotate: -45deg; \}/, 'and the last one crosses from the other side');
+  assert.match(css, /\.apptour__nono\[data-mood='thinking'\] \.apptour__eyes \{ animation: none; \}/, 'the pair itself no longer floats or turns');
 });
 
 test('Nono has no frame, only the eyes and their shade', () => {
@@ -49,10 +52,11 @@ test('Nono has no frame, only the eyes and their shade', () => {
   assert.match(shadow, /filter: blur\(/, 'and the shadow stays soft');
 });
 
-test('reduced motion still silences the turn', () => {
+test('reduced motion still silences the twist', () => {
   const system = block(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/);
-  assert.match(system, /\.apptour__eyes,/, 'the system door names the pair');
+  assert.match(system, /\.apptour__twist,/, 'the system door names the grid');
   assert.match(system, /animation: none !important;/, 'and stops it');
-  const app = block(/:root\[data-motion='reduced'\] \.apptour__eyes,[\s\S]*?\{([\s\S]*?)\}/);
-  assert.match(app, /animation: none !important;/, "the app's Motion switch stops it too");
+  const app = block(/(:root\[data-motion='reduced'\] \.apptour__eyes,[\s\S]*?\{[\s\S]*?\})/);
+  assert.match(app, /\.apptour__twist,/, 'the app\u2019s Motion switch names the grid too');
+  assert.match(app, /animation: none !important;/, 'and stops it');
 });

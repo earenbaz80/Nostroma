@@ -88,7 +88,7 @@ const INFINITE_OK = new Set([
   'ns-ripple', // "ready" ring, first run only
   'ns-loop-dots', // the working signal (LoopDots), shown only while a turn runs
   'ns-breathe', // a chat that is still working: the halo and the row's edge
-  'nono-think', // Nono: the breath while a reply streams
+  'nono-twist', // Nono: the dot grid twisting while a reply streams
   'nono-oops-breathe', // Nono: the two crosses breathing after a failed reply
   'nono-zzz', // Nono asleep: one z drifts up and out before the next
   'ns-nav-led', // the sidebar icon under the pointer: an LED, only while it is hovered or focused

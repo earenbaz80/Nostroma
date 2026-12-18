@@ -3692,7 +3692,6 @@
   "s9341": "You are typing, a message arrived, or you picked words.",
   "s9342": "An answer is streaming.",
   "s9343": "Nono needs your answer.",
-  "s9344": "The last answer just ended, and the eyes make a check.",
   "s9345": "The pointer is on Nono.",
   "s9346": "The last reply failed.",
   "s9347": "The halo when Nono has a tip or a question.",
@@ -3973,5 +3972,6 @@
   "s9948": "Paired {0}",
   "s9949": "Revoke {0}",
   "s9950": "Both devices must be on the same Wi-Fi network.",
-  "s9951": "Clear history"
+  "s9951": "Clear history",
+  "s9952": "The last answer just ended, and the eyes nod in green."
 }

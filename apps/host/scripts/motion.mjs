@@ -270,7 +270,7 @@ try {
     '.modal',
   );
 
-  /* The breathing while a reply streams, and the two crosses when one fails,
+  /* The twist while a reply streams, and the two crosses when one fails,
      carry state rather than decoration: they run, and they stop when motion is
      reduced. The crosses live on the eye's pseudos, which a selector of
      elements never sees, so they are read by their pseudo. Nothing else on
@@ -278,9 +278,9 @@ try {
   async function nonoMotion() {
     const readNono = (page) =>
       page.evaluate(() => {
-        /* The turn lives in the eye, not the pair: the pair carries the ring
-           that fills with the reply, and a turn there would carry it round. */
-        const turning = getComputedStyle(document.querySelector('[data-nono-state="thinking"] .nono__eye')).animationName;
+        /* The twist lives in the dot grid, not the pair: the pair carries the
+           ring that fills with the reply, and a turn there would carry it round. */
+        const turning = getComputedStyle(document.querySelector('[data-nono-state="thinking"] .nono__twist')).animationName;
         const eye = document.querySelector('[data-nono-state="oops"] .nono__eye');
         const crosses = eye ? getComputedStyle(eye, '::before').animationName : null;
         return `${turning} / ${crosses}`;
@@ -292,16 +292,16 @@ try {
     const stopped = await readNono(still);
     await still.close();
     console.log(`  Nono: turning "${running}" while it streams and fails, "${stopped}" with motion reduced`);
-    if (!running.startsWith('nono-think')) failures.push('nono: the turn does not run while a reply streams');
+    if (!running.startsWith('nono-twist')) failures.push('nono: the twist does not run while a reply streams');
     if (!running.endsWith('nono-oops-breathe')) failures.push('nono: the crosses do not breathe after a failed reply');
-    if (stopped !== 'none / none') failures.push('nono: the turn still runs when motion is reduced');
+    if (stopped !== 'none / none') failures.push('nono: the twist still runs when motion is reduced');
   }
   await nonoMotion();
 
   /* Settings → Motion → Full is the person's own answer, and it wins over the
      system's: with the system asking for less motion the face still moves. The
      turn travels — one breath of 460 ms, the length app.css hands .nono back —
-     and the breath while a reply streams keeps repeating. The stage paints the
+     and the twist while a reply streams keeps repeating. The stage paints the
      attributes the stylesheet reads, which is what this measures; the
      component's own read clock is covered by tests/nono.test.mjs. */
   async function nonoFull() {
@@ -335,12 +335,12 @@ try {
         };
       });
       const spin = await page.evaluate(() => {
-        const eye = document.querySelector('[data-nono-state="thinking"] .nono__eye');
-        const style = getComputedStyle(eye);
+        const twist = document.querySelector('[data-nono-state="thinking"] .nono__twist');
+        const style = getComputedStyle(twist);
         return {
           name: style.animationName,
           count: style.animationIterationCount,
-          played: eye.getAnimations().find((one) => one.animationName === 'nono-think')?.playState ?? null,
+          played: twist.getAnimations().find((one) => one.animationName === 'nono-twist')?.playState ?? null,
         };
       });
       console.log(`  Nono · Full, system reduced: turn "${turn.name}" ${turn.length} (${turn.travelled} positions), spin "${spin.name}" ×${spin.count} (${spin.played})`);
@@ -348,7 +348,7 @@ try {
       if (turn.length !== '0.46s') failures.push(`nono · Full: the turn is ${turn.length}, not 0.46 s`);
       if (turn.played !== 'running') failures.push('nono · Full: the turn is declared but not running');
       if (turn.travelled < 2) failures.push('nono · Full: the pair does not travel while the file is read');
-      if (spin.name !== 'nono-think') failures.push('nono · Full: the turn does not run with the system reduced');
+      if (spin.name !== 'nono-twist') failures.push('nono · Full: the twist does not run with the system reduced');
       if (spin.count !== 'infinite') failures.push(`nono · Full: the turn repeats ${spin.count}, not forever`);
       if (spin.played !== 'running') failures.push('nono · Full: the turn is declared but not running');
     } finally {

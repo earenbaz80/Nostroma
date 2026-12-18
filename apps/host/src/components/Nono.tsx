@@ -18,7 +18,7 @@ import { playRetroSound, type RetroSound } from '../lib/retro-sound';
  * Each eye is its own pupil: it travels up, down and to the sides towards what
  * is worth looking at, and drifts to a new corner now and then when nothing is,
  * while the pair leans towards the pointer and towards the conversation while
- * someone types. It shows curiosity, thinking, a
+ * someone types. It shows curiosity, a twisting grid of dots while it thinks, a
  * happy squint, an "oops" or a wink as things happen. The button is the help:
  * each click moves to the next tip. The blink is irregular rather than a
  * metronome: one lid most of the time, a pair now and then, a slow one once in a
@@ -2553,6 +2553,10 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
         <span className="nono__eye" />
         <span className="nono__eye" />
       </span>
+      {/* The working state: a small grid of dots that twists and turns inside
+          the reply's ring while an answer arrives. It sits beside the pair so
+          the two eyes keep their own box and their first/last-child rules. */}
+      <span className="nono__twist" aria-hidden="true" />
     </button>
     {!screen && otherCount > 0 ? <span className="nono__count" ref={badge} aria-hidden="true">{otherCount > 9 ? '9+' : otherCount}</span> : null}
     {/* Drawn by the stylesheet, never by the type: the mark is beside the

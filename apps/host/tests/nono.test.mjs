@@ -662,21 +662,24 @@ test('a streaming reply narrows the eyes', () => {
   assert.match(page({ streaming: true }), /data-mood="thinking"/);
 });
 
-test('a streaming reply crosses the eyes, and then turns them in the amber', () => {
+test('a streaming reply twists a grid of dots in the amber inside the ring', () => {
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
-  /* A streaming reply is the two eyes crossing and then turning, in the
-     palette's amber: the crossing is the change every other expression runs
-     (the eye's own transitions), and the turn is each eye's own loop, so the
-     ring that fills with the reply keeps its place — a turn of the pair would
-     carry the gauge round with it. scripts/motion.mjs measures the turn in the
-     browser, and scripts/nono-gallery.mjs the catalogue's tile. */
-  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__eye:first-child \{ translate: 7px 0; rotate: 45deg; \}/, 'the first eye crosses to the middle');
-  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__eye:last-child \{ translate: -7px 0; rotate: -45deg; \}/, 'and the last one crosses from the other side');
-  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__eye \{\s*scale: 1 \.62;\s*background: var\(--ns-warn\);/, 'both cross at one length, in the amber');
-  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__eye:first-child,\s*\.nono\[data-mood='thinking'\] \.nono__eye:last-child \{\s*animation: nono-think 1\.9s linear var\(--ns-t-control\) infinite;/, 'the turn waits for the crossing, then loops without easing');
-  assert.match(css, /@keyframes nono-think \{\s*from \{ transform: rotate\(0deg\); \}\s*to \{ transform: rotate\(360deg\); \}/, 'the turn is a whole circle');
-  assert.match(css, /clip-path var\(--ns-t-control\) var\(--ns-ease\),\s*background var\(--ns-t-control\) var\(--ns-ease\);/, 'the crossing travels with the eye\u2019s own transitions');
-  assert.doesNotMatch(css, /nono-think-ring/, 'the rim never turned on a clock of its own');
+  /* A streaming reply is a 5 × 5 grid of amber dots twisting around itself
+     inside the reply's ring. The twist lives on one element, so the ring
+     keeps its place and only one loop runs while the answer arrives; the two
+     eyes keep their box and amber shape for the ring and the audits, and turn
+     transparent. scripts/motion.mjs measures the twist in the browser, and
+     scripts/nono-gallery.mjs the catalogue's tile. */
+  assert.match(page({ streaming: true }), /class="nono__twist" aria-hidden="true"/, 'the working face carries the dot grid');
+  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__eye \{[\s\S]*?background: var\(--ns-warn\);[\s\S]*?opacity: 0;/, 'the eyes keep their amber box for the ring and are transparent');
+  assert.match(css, /\.nono__twist \{[\s\S]*?display: none;[\s\S]*?background: var\(--ns-warn\);[\s\S]*?mask-image: radial-gradient\(circle, #000 1\.6px, transparent 1\.8px\);[\s\S]*?mask-size: 6px 6px;/, 'the grid is amber through a dot stencil, hidden outside thinking');
+  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__twist \{\s*display: block;\s*animation: nono-twist 1\.9s linear infinite;/, 'thinking shows the grid and loops its twist without easing');
+  assert.match(css, /@keyframes nono-twist \{[\s\S]*?rotateZ\(45deg\)[\s\S]*?rotateZ\(90deg\)/, 'the loop turns the lattice a quarter turn through its diagonal');
+  assert.match(css, /:root:not\(\[data-motion='full'\]\) \.nono\[data-mood\] \.nono__twist \{ animation: none; \}/, 'less motion keeps a still lattice');
+  assert.match(css, /\[data-motion='reduced'\] \.nono\[data-mood\] \.nono__twist \{ animation: none; \}/, 'the app switch stops it too');
+  assert.match(css, /\.nono\[data-quiet\] \.nono__twist \{ animation: none; \}/, 'and Nono\u2019s Quiet stops it');
+  assert.match(css, /:root\[data-motion='full'\] \.nono\[data-mood='thinking'\]:not\(\[data-quiet\]\) \.nono__twist \{\s*animation-iteration-count: infinite !important;/, 'Full gives the twist back over the system');
+  assert.match(css, /clip-path var\(--ns-t-control\) var\(--ns-ease\),\s*background var\(--ns-t-control\) var\(--ns-ease\);/, 'the eye keeps its own transitions for the pose change');
   assert.doesNotMatch(css, /cubic-bezier\(\.4, 0, \.6, 1\)/, 'no curve is left from the breath');
 });
 
@@ -786,10 +789,6 @@ test('a step writing a file narrows the pair and ticks the far eye twice', () =>
   assert.match(tick, /animation: nono-type var\(--ns-t-choreo\) var\(--ns-ease\) 1;/, 'one tick, never a loop');
   assert.match(css, /@keyframes nono-type \{[\s\S]*?18%, 58% \{ transform: translateX\(1\.5px\); \}/, 'the far eye ticks twice');
   assert.match(css, /\.nono\[data-typing\] \.nono__eye \{ scale: 1 \.72; \}/, 'the pair narrows while it writes');
-  /* The thought's own loop is the one the budget counts, so writing has to
-     replace it rather than add another: the turn steps aside, and the eye's
-     tick is the only animation there. */
-  assert.match(css, /\.nono\[data-typing\]\[data-mood\] \.nono__eye \{ animation: none; \}/, 'the thought\u2019s turn steps aside while it writes');
   /* A blink still closes the lids: its rule is one part heavier than the narrow
      pose, so the face does not stop blinking while a file is written. */
   assert.match(css, /:root \.nono\[data-blink\] \.nono__eye \{/, 'the blink keeps its own weight');
@@ -964,7 +963,7 @@ test('a touch screen asks for one breath with a tap, and never keeps it', () => 
   assert.match(page, /if \(!window\.matchMedia\('\(hover: none\)'\)\.matches\)/, 'only a finger asks for it');
   assert.match(page, /figure\.dataset\.look = '';/, 'the tap starts one breath');
   assert.match(page, /delete figure\.dataset\.look;/, 'and takes it back after the loop');
-  assert.match(page, /const LOOK_MS = 2060;/, 'the crossing and one whole turn of the slowest mood');
+  assert.match(page, /const LOOK_MS = 2060;/, 'one whole turn of the slowest mood');
 });
 
 test('every loop on Nono is registered, and its crosses are inside the checks', () => {
@@ -976,7 +975,7 @@ test('every loop on Nono is registered, and its crosses are inside the checks', 
      its duration on the audit's token list: a loop the stylesheet adds without
      that is one nobody registered. */
   const loops = new Set([...css.matchAll(/animation:\s*(nono-[a-z-]+)[^;]*infinite/g)].map((m) => m[1]));
-  assert.deepEqual([...loops].sort(), ['nono-oops-breathe', 'nono-think', 'nono-zzz'], 'the three loops the stylesheet declares');
+  assert.deepEqual([...loops].sort(), ['nono-oops-breathe', 'nono-twist', 'nono-zzz'], 'the three loops the stylesheet declares');
   const allow = audit.slice(audit.indexOf('const INFINITE_OK'), audit.indexOf('const LAYOUT_PROPS'));
   for (const name of loops) assert.ok(allow.includes(`'${name}'`), `${name} is on the audit's allowlist`);
   /* The crosses breathe on the eye's pseudos, which a selector of elements
@@ -1023,26 +1022,44 @@ test('a happy reply turns the eyes into two triangles in the blue', () => {
      transition carries the morph, so the squint arrives and the triangle comes
      with it. The blue is a token of its own (`--nono-happy`), never `--ns-info`:
      the light CRT theme's info is a deep teal, which drew a night sky there. */
-  const happy = css.match(/\.nono\[data-mood='happy'\] \.nono__eye \{([\s\S]*?)\n\}/)?.[1] ?? '';
-  assert.ok(happy, 'the happy eye has a rule');
-  assert.match(happy, /scale: 1 \.62;/, 'the squint the arrival settles on stays');
+  const squint = css.match(/\.nono\[data-mood='happy'\] \.nono__eye,\s*\.nono\[data-mood='done'\] \.nono__eye \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  assert.ok(squint, 'the happy and done eyes share their squint');
+  assert.match(squint, /scale: 1 \.62;/, 'the squint the arrival settles on stays');
+  assert.match(squint, /clip-path: polygon\(50% 0%, 100% 100%, 0% 100%\);/, 'the eye is a triangle, point up');
+  const happy = css.match(/\.nono\[data-mood='happy'\] \.nono__eye \{ (background:[^;]+;) \}/)?.[1] ?? '';
+  assert.ok(happy, 'the happy eye has its paint');
   assert.match(happy, /background: var\(--nono-happy, var\(--ns-info\)\);/, 'the triangles keep the happy blue, with the palette’s info only as a fallback');
   assert.doesNotMatch(happy, /background: var\(--ns-info\);/, 'the deep teal of a palette’s info never paints the smile');
-  assert.match(happy, /clip-path: polygon\(50% 0%, 100% 100%, 0% 100%\);/, 'the eye is a triangle, point up');
 });
 
-test('an answer that came all right turns the eyes into a green check', () => {
+test('an answer that came all right is the happy squint in green, nodding yes', () => {
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
-  /* The sign is the two eyes rotated a quarter past upright each, meeting at the
-     bottom, so the pair draws a check where it already sits. The green is a
-     token of its own, never the palette's amber accent: on the light CRT theme
-     the accent is amber, and the check would read as a warning. */
-  const done = css.match(/\.nono\[data-mood='done'\] \.nono__eye \{([\s\S]*?)\n\}/)?.[1] ?? '';
-  assert.ok(done, 'the done eye has a rule');
+  /* The confirmation is the same two triangles as the happy face, painted in
+     the green of success, and the pair nods twice as if saying yes. The green
+     is a token of its own, never the palette's amber accent: on the light CRT
+     theme the accent is amber, and the sign would read as a warning. */
+  const done = css.match(/\.nono\[data-mood='done'\] \.nono__eye \{ (background:[^;]+;) \}/)?.[1] ?? '';
+  assert.ok(done, 'the done eye has its paint');
   assert.match(done, /background: var\(--nono-done, var\(--ns-accent\)\);/, 'the sign is the green, with the accent only as a fallback');
-  assert.doesNotMatch(done, /background: var\(--ns-accent\);/, 'the amber accent never paints the check');
-  assert.match(css, /\.nono\[data-mood='done'\] \.nono__eye:first-child \{ rotate: 45deg; \}/, 'the left eye turns to the short stroke');
-  assert.match(css, /\.nono\[data-mood='done'\] \.nono__eye:last-child \{ rotate: -45deg; \}/, 'and the right one to the long stroke');
+  assert.doesNotMatch(done, /background: var\(--ns-accent\);/, 'the amber accent never paints the confirmation');
+  const squint = css.match(/\.nono\[data-mood='happy'\] \.nono__eye,\s*\.nono\[data-mood='done'\] \.nono__eye \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  assert.match(squint, /scale: 1 \.62;/, 'the eyes take the happy squint');
+  assert.match(squint, /clip-path: polygon\(50% 0%, 100% 100%, 0% 100%\);/, 'each eye is a triangle, point up');
+  assert.doesNotMatch(css, /\.nono\[data-mood='done'\] \.nono__eye:(first|last)-child \{ rotate:/, 'the old check strokes are gone');
+  const frames = css.match(/@keyframes nono-done-nod \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  assert.match(frames, /0%, 100% \{ transform: translateY\(0\); \}/, 'the pair starts and ends where it sits');
+  assert.match(frames, /translateY\(2\.5px\)/, 'it dips down, as a nod');
+  assert.match(css, /\.nono\[data-mood='done'\] \.nono__eyes \{ --nono-moment: nono-done-nod; \}/, 'the done pair names its nod');
+  const live = css.match(/:is\(\.nono\[data-mood='happy'\], \.nono\[data-mood='done'\]\) \.nono__eyes \{\s*animation: var\(--nono-moment\) ([^;]+);\s*\}/)?.[1] ?? '';
+  assert.ok(live, 'the two moments share their rule');
+  assert.match(live, /var\(--ns-t-choreo\)/, 'the moment keeps the choreo token, so a lesser-motion page collapses it');
+  assert.match(live, / 1$/, 'the moment is one iteration, never a loop');
+  assert.match(css, /\.nono-settings__expression :is\(\.nono\[data-mood='happy'\], \.nono\[data-mood='done'\]\) \.nono__eyes \{ animation: none; \}/, 'the resting catalogue tile does not nod or bounce');
+  for (const gate of [
+    /:root:not\(\[data-motion='full'\]\) :is\(\.nono\[data-mood='happy'\], \.nono\[data-mood='done'\]\) \.nono__eyes/,
+    /\[data-motion='reduced'\] :is\(\.nono\[data-mood='happy'\], \.nono\[data-mood='done'\]\) \.nono__eyes/,
+    /:is\(\.nono\[data-quiet\]\[data-mood='happy'\], \.nono\[data-quiet\]\[data-mood='done'\]\) \.nono__eyes/,
+  ]) assert.match(css, gate, `a lesser-motion door stops the moment (${gate})`);
   const layer = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nostroma', 'tokens.css'), 'utf8');
   const crt = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nostroma-crt.css'), 'utf8');
   assert.match(layer, /--nono-done:#12854a;/, 'the layer’s light theme paints it green');
@@ -1057,20 +1074,17 @@ test('a happy face arrives with one bounce, and every lesser-motion door stops i
      property (`transform`), because a look owns `translate`, the lean owns
      `rotate` and a blink owns `scale`. Its length is the choreo token, so the
      app's own reduced-motion scale collapses it as it does the read. */
-  const live = css.match(/\n\.nono\[data-mood='happy'\] \.nono__eyes \{ animation: nono-happy-bounce ([^;]+); \}/)?.[1] ?? '';
-  assert.ok(live, 'the happy pair has its bounce');
-  assert.match(live, /var\(--ns-t-choreo\)/, 'the bounce keeps the choreo token, so a lesser-motion page collapses it');
-  assert.match(live, / 1$/, 'the bounce is one iteration, never a loop');
+  assert.match(css, /\.nono\[data-mood='happy'\] \.nono__eyes \{ --nono-moment: nono-happy-bounce; \}/, 'the happy pair names its bounce');
   const frames = css.match(/@keyframes nono-happy-bounce \{([\s\S]*?)\n\}/)?.[1] ?? '';
   assert.match(frames, /0%, 100% \{ transform: translateY\(0\); \}/, 'the pair comes back to where it was');
   assert.doesNotMatch(frames, /translate:/, 'the bounce never takes the look’s own `translate`');
   /* The catalogue is still at rest: the bounce is asked for by the pointer or
      the tap, and the resting tile declares none. */
-  assert.match(css, /\.nono-settings__expression \.nono\[data-mood='happy'\] \.nono__eyes \{ animation: none; \}/, 'the resting catalogue tile does not bounce');
+  assert.match(css, /\.nono-settings__expression :is\(\.nono\[data-mood='happy'\], \.nono\[data-mood='done'\]\) \.nono__eyes \{ animation: none; \}/, 'the resting catalogue tile does not bounce');
   for (const gate of [
-    /:root:not\(\[data-motion='full'\]\) \.nono\[data-mood='happy'\] \.nono__eyes/,
-    /\[data-motion='reduced'\] \.nono\[data-mood='happy'\] \.nono__eyes/,
-    /\.nono\[data-quiet\]\[data-mood='happy'\] \.nono__eyes/,
+    /:root:not\(\[data-motion='full'\]\) :is\(\.nono\[data-mood='happy'\], \.nono\[data-mood='done'\]\) \.nono__eyes/,
+    /\[data-motion='reduced'\] :is\(\.nono\[data-mood='happy'\], \.nono\[data-mood='done'\]\) \.nono__eyes/,
+    /:is\(\.nono\[data-quiet\]\[data-mood='happy'\], \.nono\[data-quiet\]\[data-mood='done'\]\) \.nono__eyes/,
   ]) assert.match(css, gate, `a lesser-motion door stops the bounce (${gate})`);
 });
 

@@ -3692,7 +3692,6 @@
   "s9341": "Estás escribiendo, llegó un mensaje o elegiste palabras.",
   "s9342": "Se está generando una respuesta.",
   "s9343": "Nono necesita tu respuesta.",
-  "s9344": "La última respuesta acaba de terminar, y los ojos forman una marca.",
   "s9345": "El puntero está sobre Nono.",
   "s9346": "La última respuesta falló.",
   "s9347": "El halo cuando Nono tiene un consejo o una pregunta.",
@@ -3973,5 +3972,6 @@
   "s9948": "Emparejado {0}",
   "s9949": "Revocar {0}",
   "s9950": "Ambos dispositivos deben estar en la misma red Wi-Fi.",
-  "s9951": "Borrar historial"
+  "s9951": "Borrar historial",
+  "s9952": "La última respuesta acaba de terminar, y los ojos asienten en verde."
 }
