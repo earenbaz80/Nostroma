@@ -586,7 +586,13 @@ private fun LocalModelCard(
                             Text(stringResource(R.string.delete_model))
                         }
                     } else if (model.imported) {
-                        Spacer(Modifier.weight(1f))
+                        Text(
+                            stringResource(R.string.file_missing),
+                            color = NostromaColors.Error,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
                         OutlinedButton(onClick = onDelete) {
                             Text(stringResource(R.string.delete_model))
                         }
@@ -823,7 +829,7 @@ fun SettingsScreen(
 private fun LocalEngineSettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     var contextSize by remember { mutableStateOf(vm.localContext) }
     var threads by remember { mutableStateOf(vm.localThreads) }
-    var maxTokensText by remember { mutableStateOf(vm.maxTokens.toString()) }
+    var maxTokensText by remember { mutableStateOf(vm.maxTokens.coerceAtMost(vm.localContext).toString()) }
     var systemPrompt by remember { mutableStateOf(vm.localSystemPrompt) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -842,7 +848,11 @@ private fun LocalEngineSettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                         ChoiceChip(
                             label = size.toString(),
                             selected = contextSize == size,
-                            onClick = { contextSize = size }
+                            onClick = {
+                                contextSize = size
+                                val current = maxTokensText.toIntOrNull() ?: vm.maxTokens
+                                maxTokensText = current.coerceIn(32, size).toString()
+                            }
                         )
                     }
                 }
@@ -871,8 +881,13 @@ private fun LocalEngineSettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = maxTokensText,
-                    onValueChange = { maxTokensText = it.filter { ch -> ch.isDigit() }.take(4) },
+                    onValueChange = { value ->
+                        val digits = value.filter { ch -> ch.isDigit() }.take(4)
+                        val parsed = digits.toIntOrNull()
+                        maxTokensText = if (parsed != null && parsed > contextSize) contextSize.toString() else digits
+                    },
                     label = { Text(stringResource(R.string.max_tokens)) },
+                    supportingText = { Text(stringResource(R.string.max_tokens_limit, contextSize)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
@@ -896,7 +911,7 @@ private fun LocalEngineSettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = {
-                val tokens = maxTokensText.toIntOrNull()?.coerceIn(32, 8192) ?: vm.maxTokens
+                val tokens = (maxTokensText.toIntOrNull() ?: vm.maxTokens).coerceIn(32, contextSize)
                 vm.updateGenerationSettings(vm.temperature, vm.topP, tokens)
                 vm.updateLocalEngineSettings(contextSize, threads, systemPrompt)
                 onDismiss()

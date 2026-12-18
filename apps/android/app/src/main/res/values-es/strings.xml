@@ -91,6 +91,7 @@
     <string name="temperature">Temperatura</string>
     <string name="top_p">Top-p</string>
     <string name="max_tokens">Máximo de tokens</string>
+    <string name="max_tokens_limit">Hasta %1$d tokens</string>
     <string name="save">Guardar</string>
     <string name="theme_dark">Tema oscuro</string>
     <string name="appearance">Apariencia</string>

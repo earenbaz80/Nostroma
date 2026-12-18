@@ -150,6 +150,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     @Volatile
     private var loadedLocalPath: String? = null
     @Volatile
+    private var localReloadPending = false
+    @Volatile
     private var userCancelled = false
 
     private fun initialMode(): AppMode {
@@ -645,13 +647,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val fileName = item.optString("fileName", "")
                 if (id.isEmpty() || fileName.isEmpty()) continue
                 val file = File(modelsDir, fileName)
-                if (!file.exists() || file.length() <= 0L) continue
+                val exists = file.exists() && file.length() > 0L
                 out.add(LocalModel(
                     id = id,
                     name = item.optString("name", fileName.removeSuffix(".gguf")),
                     fileName = fileName,
                     url = "",
-                    sizeBytes = item.optLong("sizeBytes", file.length()),
+                    sizeBytes = if (exists) file.length() else item.optLong("sizeBytes", 0L),
                     summary = getApplication<Application>().getString(R.string.imported_from_phone),
                     imported = true
                 ))
@@ -684,6 +686,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             loadedLocalPath = null
             localLoaded = false
+            localReloadPending = false
         }
         file.delete()
         File(modelsDir, model.fileName + ".part").delete()
@@ -735,14 +738,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         store.localContext = newContext
         store.localThreads = newThreads
         store.localSystemPrompt = newPrompt
+        val clampedTokens = maxTokens.coerceAtMost(newContext)
+        if (clampedTokens != maxTokens) {
+            maxTokens = clampedTokens
+            store.maxTokens = clampedTokens
+        }
         if (reload) {
-            try {
-                engine.close()
-            } catch (_: Exception) {
+            if (generating) {
+                localReloadPending = true
+                info = getApplication<Application>().getString(R.string.engine_settings_reload)
+            } else {
+                try {
+                    engine.close()
+                } catch (_: Exception) {
+                }
+                loadedLocalPath = null
+                localLoaded = false
+                localReloadPending = false
+                info = getApplication<Application>().getString(R.string.engine_settings_reload)
             }
-            loadedLocalPath = null
-            localLoaded = false
-            info = getApplication<Application>().getString(R.string.engine_settings_reload)
         } else {
             info = getApplication<Application>().getString(R.string.engine_settings_saved)
         }
@@ -756,6 +770,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         loadedLocalPath = null
         localLoaded = false
+        localReloadPending = false
         info = "Model unloaded."
     }
 
@@ -1280,7 +1295,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val prompt = buildLocalPrompt(requestMessages)
 
                 withContext(Dispatchers.IO) {
-                    if (loadedLocalPath != file.absolutePath || !engine.isLoaded) {
+                    if (loadedLocalPath != file.absolutePath || !engine.isLoaded || localReloadPending) {
                         mainHandler.post {
                             modelLoading = true
                             info = "Loading ${model.name}…"
@@ -1289,13 +1304,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         val threads = if (localThreads > 0) localThreads else Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
                         engine.load(file.absolutePath, localContext, threads)
                         loadedLocalPath = file.absolutePath
+                        localReloadPending = false
                         mainHandler.post { localLoaded = true }
                         mainHandler.post {
                             modelLoading = false
                             info = null
                         }
                     }
-                    engine.generate(prompt, maxTokens, temperature, topP, LocalEngine.TokenSink { piece ->
+                    val outputTokens = maxTokens.coerceAtMost(localContext)
+                    engine.generate(prompt, outputTokens, temperature, topP, LocalEngine.TokenSink { piece ->
                         sb.append(piece)
                         val snapshot = sb.toString()
                         mainHandler.post { applyStreaming(chat.id, assistantId, snapshot) }
@@ -1344,7 +1361,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun buildLocalPrompt(messages: List<Pair<String, String>>): String {
         val system = localSystemPrompt.ifBlank { Store.DEFAULT_LOCAL_SYSTEM_PROMPT }
         val recent = ArrayList<Pair<String, String>>()
-        val historyTokens = (localContext - maxTokens).coerceAtLeast(512)
+        val outputTokens = maxTokens.coerceAtMost(localContext)
+        val historyTokens = (localContext - outputTokens).coerceAtLeast(512)
         var budget = historyTokens * 3
         for (i in messages.indices.reversed()) {
             val (role, content) = messages[i]
