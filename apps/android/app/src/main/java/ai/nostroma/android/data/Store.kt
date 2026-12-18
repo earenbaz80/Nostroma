@@ -55,6 +55,26 @@ class Store(context: Context) {
         get() = prefs.getInt("maxTokens", 512)
         set(value) = prefs.edit().putInt("maxTokens", value).apply()
 
+    var importedModelsJson: String
+        get() = prefs.getString("importedModelsJson", "[]") ?: "[]"
+        set(value) = prefs.edit().putString("importedModelsJson", value).apply()
+
+    var localContext: Int
+        get() = prefs.getInt("localContext", 4096)
+        set(value) = prefs.edit().putInt("localContext", value).apply()
+
+    var localThreads: Int
+        get() = prefs.getInt("localThreads", 0)
+        set(value) = prefs.edit().putInt("localThreads", value).apply()
+
+    var localSystemPrompt: String
+        get() = prefs.getString("localSystemPrompt", DEFAULT_LOCAL_SYSTEM_PROMPT) ?: DEFAULT_LOCAL_SYSTEM_PROMPT
+        set(value) = prefs.edit().putString("localSystemPrompt", value).apply()
+
+    companion object {
+        const val DEFAULT_LOCAL_SYSTEM_PROMPT = "You are Nono, the friendly assistant inside Nostroma. Answer clearly and briefly."
+    }
+
     val isPaired: Boolean
         get() = token.isNotEmpty() && baseUrl.isNotEmpty()
 

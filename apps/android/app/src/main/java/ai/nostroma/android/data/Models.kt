@@ -21,7 +21,8 @@ data class LocalModel(
     val fileName: String,
     val url: String,
     val sizeBytes: Long,
-    val summary: String
+    val summary: String,
+    val imported: Boolean = false
 )
 
 data class DownloadState(

@@ -1,5 +1,10 @@
 package ai.nostroma.android.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -49,9 +55,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.nostroma.android.AppMode
@@ -60,7 +69,6 @@ import ai.nostroma.android.BuildConfig
 import ai.nostroma.android.R
 import ai.nostroma.android.data.ChatSummary
 import ai.nostroma.android.data.LocalModel
-import ai.nostroma.android.data.ModelCatalog
 import ai.nostroma.android.data.formatBytes
 
 @Composable
@@ -391,6 +399,29 @@ fun ModelsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
         return
     }
     val revision = vm.localRevision
+    val context = LocalContext.current
+    var pendingDownload by remember { mutableStateOf<String?>(null) }
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        pendingDownload?.let { vm.downloadModel(it) }
+        pendingDownload = null
+    }
+    val requestDownload: (String) -> Unit = { id ->
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingDownload = id
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            vm.downloadModel(id)
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) vm.importLocalModel(uri)
+    }
     Column(
         modifier
             .fillMaxSize()
@@ -420,7 +451,33 @@ fun ModelsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(10.dp))
 
-        for (model in ModelCatalog.models) {
+        OutlinedButton(
+            onClick = { importLauncher.launch(arrayOf("*/*")) },
+            enabled = !vm.importing
+        ) {
+            Text(stringResource(R.string.import_gguf))
+        }
+        if (vm.importing) {
+            Spacer(Modifier.height(8.dp))
+            val progress = vm.importProgress
+            if (progress != null) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = NostromaColors.Amber
+                )
+            } else {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = NostromaColors.Amber
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.importing), color = NostromaColors.InkMuted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(10.dp))
+
+        for (model in vm.allLocalModels()) {
             val installed = remember(revision, model.id) { vm.isLocalInstalled(model.id) }
             val selected = vm.selectedLocalModel == model.id
             val state = vm.downloads[model.id]
@@ -429,7 +486,7 @@ fun ModelsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                 installed = installed,
                 selected = selected,
                 state = state,
-                onDownload = { vm.downloadModel(model.id) },
+                onDownload = { requestDownload(model.id) },
                 onCancel = { vm.cancelDownload(model.id) },
                 onUse = { vm.selectLocalModel(model.id) },
                 onDelete = { vm.deleteLocalModel(model.id) }
@@ -437,6 +494,12 @@ fun ModelsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
         }
 
         Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.models_download_note),
+            color = NostromaColors.InkMuted,
+            fontSize = 12.sp
+        )
+        Spacer(Modifier.height(4.dp))
         Text(
             stringResource(R.string.models_note),
             color = NostromaColors.InkMuted,
@@ -522,6 +585,11 @@ private fun LocalModelCard(
                         OutlinedButton(onClick = onDelete) {
                             Text(stringResource(R.string.delete_model))
                         }
+                    } else if (model.imported) {
+                        Spacer(Modifier.weight(1f))
+                        OutlinedButton(onClick = onDelete) {
+                            Text(stringResource(R.string.delete_model))
+                        }
                     } else {
                         Spacer(Modifier.weight(1f))
                         Button(
@@ -548,6 +616,7 @@ fun SettingsScreen(
     onOpenModels: () -> Unit
 ) {
     var confirmUnpair by remember { mutableStateOf(false) }
+    var showLocalSettings by remember { mutableStateOf(false) }
     Column(
         modifier
             .fillMaxSize()
@@ -671,22 +740,37 @@ fun SettingsScreen(
             Column(Modifier.padding(14.dp)) {
                 Text(stringResource(R.string.settings_local_body), color = NostromaColors.Ink, fontSize = 14.sp)
                 Spacer(Modifier.height(6.dp))
-                val localName = ModelCatalog.byId(vm.selectedLocalModel)?.name
+                val localName = vm.localModelName(vm.selectedLocalModel)
                     ?: stringResource(R.string.local_model_none)
                 Text(
                     stringResource(R.string.settings_local_model) + ": " + localName,
                     color = NostromaColors.InkMuted,
                     fontSize = 13.sp
                 )
+                Spacer(Modifier.height(4.dp))
+                val threadsLabel = if (vm.localThreads == 0) {
+                    stringResource(R.string.threads_auto)
+                } else {
+                    vm.localThreads.toString()
+                }
+                Text(
+                    stringResource(R.string.local_settings_summary, vm.localContext, threadsLabel, vm.maxTokens),
+                    color = NostromaColors.InkMuted,
+                    fontSize = 13.sp
+                )
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { showLocalSettings = true }) {
+                        Text(stringResource(R.string.engine_settings))
+                    }
                     OutlinedButton(onClick = onOpenModels) {
                         Text(stringResource(R.string.settings_manage_models))
                     }
-                    if (vm.localLoaded) {
-                        OutlinedButton(onClick = { vm.unloadLocalModel() }) {
-                            Text(stringResource(R.string.unload_model))
-                        }
+                }
+                if (vm.localLoaded) {
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(onClick = { vm.unloadLocalModel() }) {
+                        Text(stringResource(R.string.unload_model))
                     }
                 }
             }
@@ -727,6 +811,117 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { confirmUnpair = false }) { Text(stringResource(R.string.cancel)) }
             }
+        )
+    }
+
+    if (showLocalSettings) {
+        LocalEngineSettingsDialog(vm = vm, onDismiss = { showLocalSettings = false })
+    }
+}
+
+@Composable
+private fun LocalEngineSettingsDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    var contextSize by remember { mutableStateOf(vm.localContext) }
+    var threads by remember { mutableStateOf(vm.localThreads) }
+    var maxTokensText by remember { mutableStateOf(vm.maxTokens.toString()) }
+    var systemPrompt by remember { mutableStateOf(vm.localSystemPrompt) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.engine_settings)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    stringResource(R.string.local_context),
+                    color = NostromaColors.Ink,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (size in listOf(2048, 4096, 8192)) {
+                        ChoiceChip(
+                            label = size.toString(),
+                            selected = contextSize == size,
+                            onClick = { contextSize = size }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    stringResource(R.string.local_threads),
+                    color = NostromaColors.Ink,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ChoiceChip(
+                        label = stringResource(R.string.threads_auto),
+                        selected = threads == 0,
+                        onClick = { threads = 0 }
+                    )
+                    for (n in listOf(2, 4, 6, 8)) {
+                        ChoiceChip(
+                            label = n.toString(),
+                            selected = threads == n,
+                            onClick = { threads = n }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = maxTokensText,
+                    onValueChange = { maxTokensText = it.filter { ch -> ch.isDigit() }.take(4) },
+                    label = { Text(stringResource(R.string.max_tokens)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = systemPrompt,
+                    onValueChange = { systemPrompt = it },
+                    label = { Text(stringResource(R.string.system_prompt)) },
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.local_settings_note),
+                    color = NostromaColors.InkMuted,
+                    fontSize = 12.sp
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val tokens = maxTokensText.toIntOrNull()?.coerceIn(32, 8192) ?: vm.maxTokens
+                vm.updateGenerationSettings(vm.temperature, vm.topP, tokens)
+                vm.updateLocalEngineSettings(contextSize, threads, systemPrompt)
+                onDismiss()
+            }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
+}
+
+@Composable
+private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) NostromaColors.Amber else NostromaColors.Surface,
+        border = BorderStroke(1.dp, if (selected) NostromaColors.Amber else NostromaColors.Line),
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
+        Text(
+            label,
+            color = NostromaColors.Ink,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
         )
     }
 }

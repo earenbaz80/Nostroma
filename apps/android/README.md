@@ -57,11 +57,24 @@ The session uses HTTP on the local network and a random pairing token. The token
 
 Open **Models**, download one of the Qwen2.5 GGUF models from Hugging Face, select **Use**, then switch to **This phone**. Local chats are saved on the phone in the app's private storage. Model files are stored in the app's external files folder (`Android/data/ai.nostroma.android/files/models`).
 
-Downloads are resumable through HTTP Range requests on a `.part` file. A download runs while the app is open; if it is cancelled or the app closes, press Download again to continue. Inference runs on CPU only in this version (no GPU offload), with a 4096-token context; temperature, top-p and the output token limit can be changed under **Response settings** in the chat. Qwen4-35B-A3B does not fit on a phone; use the desktop for large models.
+Downloads are resumable through HTTP Range requests on a `.part` file. They run in a foreground service (`DownloadService`, type `dataSync`) with a progress notification, so they keep going when the app is in the background or closed. Pause a download from its card or all downloads from the notification; press Download again to resume. On Android 13 and newer the app asks for notification permission before the first download.
+
+**Import GGUF:** press **Import GGUF…** in Models and pick a `.gguf` file with the system file picker. The app checks the GGUF header, copies the file into the models folder and lists it with the catalog models; imported models can be selected, used and deleted like the downloaded ones.
+
+**Engine settings:** under **Settings → Local engine → Engine settings** you can change the context size (2048, 4096 or 8192 tokens), CPU threads (Auto, 2, 4, 6 or 8), the maximum output tokens and the system prompt. The values are saved on the phone. Context and thread changes apply the next time the model loads; if a model is loaded, the app unloads it so the next message reloads it with the new settings. Temperature and top-p stay under **Response settings** in the chat. Qwen4-35B-A3B does not fit on a phone; use the desktop for large models.
+
+## GPU (Vulkan/OpenCL) evaluation
+
+This build runs inference on the CPU only. The evaluation for a GPU backend:
+
+- The test phone (SM-F971B, Qualcomm) reports `android.hardware.vulkan.compute`, Vulkan level 1 and Vulkan 1.4.0. The NDK 27.0.12077973 ships Vulkan headers, `libvulkan.so` and `glslc.exe` (shader-tools).
+- The vendored engine (`third_party/nostroma-llama`, llama.cpp pin `3cf03257f219afbe7334045ff7c6a06ac68c627d`) does not include the Vulkan or OpenCL backends: `UPSTREAM.md` lists them under “Not here”, and `ggml/src/CMakeLists.txt` has no `ggml-vulkan` or `ggml-opencl` targets. Turning on `GGML_VULKAN` or `GGML_OPENCL` fails without adding those upstream sources.
+- The NDK has no OpenCL headers or `libOpenCL.so`; OpenCL on Android needs the Khronos headers and the vendor `libOpenCL.so` loaded at runtime.
+
+**Vulkan is the viable next step:** vendor `ggml-vulkan` from the same llama.cpp pin, enable `GGML_VULKAN`, pass the NDK `glslc` to the build, link `vulkan`, and offload layers with a CPU fallback. OpenCL would also need `ggml-opencl`, the OpenCL headers and per-GPU tuning. Neither backend is enabled in this stage; both need testing on a real phone.
 
 ## Not yet covered
 
-- The local engine has no GPU backend in this build.
+- The local engine has no GPU backend in this build (see the evaluation above).
 - Replies render Markdown and code, but there are no message attachments, photos, voice input or LaTeX rendering yet.
-- A download does not keep running in the background after the app is closed.
 - Remote screens are read-mostly: loading models, creating or editing tasks and changing workspaces stay on the desktop.

@@ -65,7 +65,6 @@ import ai.nostroma.android.ActiveChat
 import ai.nostroma.android.AppMode
 import ai.nostroma.android.AppViewModel
 import ai.nostroma.android.R
-import ai.nostroma.android.data.ModelCatalog
 import ai.nostroma.android.data.ModelOption
 import ai.nostroma.android.data.UiMessage
 import java.util.Locale
@@ -115,7 +114,7 @@ private fun ChatScreen(vm: AppViewModel, chat: ActiveChat, expanded: Boolean, on
     val options: List<ModelOption> = if (vm.mode == AppMode.REMOTE) {
         vm.remoteModels
     } else {
-        ModelCatalog.models
+        vm.allLocalModels()
             .filter { vm.isLocalInstalled(it.id) }
             .map { ModelOption(it.id, it.name) }
     }

@@ -1,8 +1,10 @@
 package ai.nostroma.android
 
 import android.app.Application
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,7 +16,6 @@ import ai.nostroma.android.data.DownloadState
 import ai.nostroma.android.data.LocalChatStore
 import ai.nostroma.android.data.LocalModel
 import ai.nostroma.android.data.ModelCatalog
-import ai.nostroma.android.data.ModelDownloader
 import ai.nostroma.android.data.ModelOption
 import ai.nostroma.android.data.RemoteClient
 import ai.nostroma.android.data.RemoteEngineInfo
@@ -28,12 +29,13 @@ import ai.nostroma.android.data.UiMessage
 import ai.nostroma.android.local.LocalEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.time.Instant
 import java.util.UUID
@@ -49,6 +51,8 @@ data class ActiveChat(
     val session: JSONObject
 )
 
+private data class ImportedFile(val file: File, val size: Long)
+
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val store = Store(application)
     private val remote = RemoteClient(store)
@@ -56,7 +60,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val engine = LocalEngine()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val modelsDir = File(application.getExternalFilesDir(null) ?: application.filesDir, "models").apply { mkdirs() }
-    private val downloadJobs = HashMap<String, Job>()
 
     // Pairing / remote state
     var paired by mutableStateOf(store.isPaired)
@@ -131,6 +134,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var localRevision by mutableStateOf(0)
         private set
+    var importedModels by mutableStateOf(loadImportedModels())
+        private set
+    var importing by mutableStateOf(false)
+        private set
+    var importProgress by mutableStateOf<Float?>(null)
+        private set
+    var localContext by mutableStateOf(store.localContext)
+        private set
+    var localThreads by mutableStateOf(store.localThreads)
+        private set
+    var localSystemPrompt by mutableStateOf(store.localSystemPrompt)
+        private set
 
     @Volatile
     private var loadedLocalPath: String? = null
@@ -150,9 +165,32 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (selectedRemoteModel.isBlank()) normalizeRemoteModel()
         val savedLocal = selectedLocalModel
         if (savedLocal.isBlank() || !isLocalInstalled(savedLocal)) {
-            val installed = ModelCatalog.models.firstOrNull { isLocalInstalled(it.id) }
+            val installed = allLocalModels().firstOrNull { isLocalInstalled(it.id) }
             selectedLocalModel = installed?.id ?: ""
             store.selectedLocalModel = selectedLocalModel
+        }
+        viewModelScope.launch {
+            DownloadService.states.collect { map ->
+                val previous = downloads
+                downloads = map
+                for ((id, old) in previous) {
+                    if (!old.active || map[id] != null) continue
+                    val model = localModelById(id) ?: continue
+                    localRevision++
+                    if (isLocalInstalled(id)) {
+                        if (selectedLocalModel.isBlank() || !isLocalInstalled(selectedLocalModel)) {
+                            selectedLocalModel = id
+                            store.selectedLocalModel = id
+                        }
+                        info = getApplication<Application>().getString(R.string.download_ready, model.name)
+                    } else {
+                        info = getApplication<Application>().getString(R.string.download_paused)
+                    }
+                }
+                for ((id, state) in map) {
+                    if (state.error != null && previous[id]?.error != state.error) localRevision++
+                }
+            }
         }
         refreshChats()
         if (mode == AppMode.REMOTE && paired) refreshRemoteModels()
@@ -441,10 +479,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- Local models ----
 
+    fun allLocalModels(): List<LocalModel> = ModelCatalog.models + importedModels
+
+    fun localModelById(id: String): LocalModel? = allLocalModels().firstOrNull { it.id == id }
+
+    fun localModelName(id: String): String? = localModelById(id)?.name
+
     fun localModelFile(model: LocalModel): File = File(modelsDir, model.fileName)
 
     fun isLocalInstalled(id: String): Boolean {
-        val model = ModelCatalog.byId(id) ?: return false
+        val model = localModelById(id) ?: return false
         val file = localModelFile(model)
         return file.exists() && file.length() > 0L
     }
@@ -461,58 +505,176 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun downloadModel(id: String) {
         val model = ModelCatalog.byId(id) ?: return
-        if (downloadJobs[id]?.isActive == true) return
         val part = File(modelsDir, model.fileName + ".part")
         downloads = downloads + (id to DownloadState(id, part.length(), model.sizeBytes, active = true))
-        val job = viewModelScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    ModelDownloader.download(model, modelsDir) { done, total ->
-                        mainHandler.post {
-                            val current = downloads[id]
-                            if (current != null) {
-                                downloads = downloads + (id to current.copy(downloaded = done, total = total))
-                            }
-                        }
-                    }
-                }
-                downloads = downloads - id
-                downloadJobs.remove(id)
-                localRevision++
-                if (selectedLocalModel.isBlank() || !isLocalInstalled(selectedLocalModel)) {
-                    selectedLocalModel = id
-                    store.selectedLocalModel = id
-                }
-                info = "${model.name} is ready."
-            } catch (e: CancellationException) {
-                downloads = downloads - id
-                downloadJobs.remove(id)
-                localRevision++
-                info = "Download paused. Press download to continue."
-                throw e
-            } catch (e: Exception) {
-                downloadJobs.remove(id)
-                downloads = downloads + (id to DownloadState(
-                    modelId = id,
-                    downloaded = downloads[id]?.downloaded ?: 0L,
-                    total = model.sizeBytes,
-                    active = false,
-                    error = messageFor(e)
-                ))
-                localRevision++
-            }
-        }
-        downloadJobs[id] = job
+        error = null
+        info = null
+        DownloadService.start(getApplication(), id)
     }
 
     fun cancelDownload(id: String) {
-        downloadJobs.remove(id)?.cancel()
+        DownloadService.cancel(getApplication(), id)
         downloads = downloads - id
         localRevision++
     }
 
+    fun importLocalModel(uri: Uri) {
+        if (importing) return
+        importing = true
+        importProgress = null
+        error = null
+        info = null
+        viewModelScope.launch {
+            var temp: File? = null
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val resolver = getApplication<Application>().contentResolver
+                    var display = "imported.gguf"
+                    var declaredSize = -1L
+                    resolver.query(
+                        uri,
+                        arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                        null,
+                        null,
+                        null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                            if (nameIndex >= 0) {
+                                cursor.getString(nameIndex)?.takeIf { it.isNotBlank() }?.let { display = it }
+                            }
+                            val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                            if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) declaredSize = cursor.getLong(sizeIndex)
+                        }
+                    }
+                    val target = uniqueTarget(sanitizeFileName(display))
+                    val tmp = File(modelsDir, target.name + ".importing")
+                    temp = tmp
+                    val input = resolver.openInputStream(uri)
+                        ?: throw IllegalStateException(getApplication<Application>().getString(R.string.import_failed))
+                    var copied = 4L
+                    input.use { ins ->
+                        FileOutputStream(tmp).use { out ->
+                            val header = ByteArray(4)
+                            val first = ins.read(header)
+                            if (first < 4 || String(header, 0, 4, Charsets.US_ASCII) != "GGUF") {
+                                throw IllegalStateException(getApplication<Application>().getString(R.string.import_invalid))
+                            }
+                            out.write(header, 0, 4)
+                            val buffer = ByteArray(1024 * 1024)
+                            var lastProgress = 0f
+                            while (true) {
+                                val read = ins.read(buffer)
+                                if (read == -1) break
+                                out.write(buffer, 0, read)
+                                copied += read
+                                if (declaredSize > 0L) {
+                                    val progress = (copied.toFloat() / declaredSize.toFloat()).coerceIn(0f, 1f)
+                                    if (progress - lastProgress >= 0.01f) {
+                                        lastProgress = progress
+                                        mainHandler.post { importProgress = progress }
+                                    }
+                                }
+                            }
+                            out.fd.sync()
+                        }
+                    }
+                    if (!tmp.renameTo(target)) {
+                        tmp.copyTo(target, overwrite = true)
+                        tmp.delete()
+                    }
+                    temp = null
+                    ImportedFile(target, copied)
+                }
+                val id = "imported_" + System.currentTimeMillis()
+                val model = LocalModel(
+                    id = id,
+                    name = result.file.name.removeSuffix(".gguf"),
+                    fileName = result.file.name,
+                    url = "",
+                    sizeBytes = result.size,
+                    summary = getApplication<Application>().getString(R.string.imported_from_phone),
+                    imported = true
+                )
+                importedModels = importedModels + model
+                saveImportedModels(importedModels)
+                selectedLocalModel = id
+                store.selectedLocalModel = id
+                localRevision++
+                info = getApplication<Application>().getString(R.string.imported_ready, model.name)
+            } catch (e: CancellationException) {
+                temp?.delete()
+                throw e
+            } catch (e: Exception) {
+                temp?.delete()
+                error = e.message ?: getApplication<Application>().getString(R.string.import_failed)
+            } finally {
+                importing = false
+                importProgress = null
+            }
+        }
+    }
+
+    private fun sanitizeFileName(raw: String): String {
+        var name = raw.substringAfterLast('/').substringAfterLast('\\').trim()
+        if (name.isEmpty()) name = "imported.gguf"
+        val base = if (name.endsWith(".gguf", ignoreCase = true)) name.substring(0, name.length - 5) else name
+        val clean = base.replace(Regex("[^A-Za-z0-9._-]"), "_").trim('.').ifEmpty { "imported" }.take(80)
+        return "$clean.gguf"
+    }
+
+    private fun uniqueTarget(fileName: String): File {
+        var target = File(modelsDir, fileName)
+        if (!target.exists()) return target
+        val base = fileName.removeSuffix(".gguf")
+        var n = 2
+        while (target.exists()) {
+            target = File(modelsDir, "$base-$n.gguf")
+            n++
+        }
+        return target
+    }
+
+    private fun loadImportedModels(): List<LocalModel> {
+        val out = ArrayList<LocalModel>()
+        try {
+            val array = JSONArray(store.importedModelsJson)
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val id = item.optString("id", "")
+                val fileName = item.optString("fileName", "")
+                if (id.isEmpty() || fileName.isEmpty()) continue
+                val file = File(modelsDir, fileName)
+                if (!file.exists() || file.length() <= 0L) continue
+                out.add(LocalModel(
+                    id = id,
+                    name = item.optString("name", fileName.removeSuffix(".gguf")),
+                    fileName = fileName,
+                    url = "",
+                    sizeBytes = item.optLong("sizeBytes", file.length()),
+                    summary = getApplication<Application>().getString(R.string.imported_from_phone),
+                    imported = true
+                ))
+            }
+        } catch (_: Exception) {
+        }
+        return out
+    }
+
+    private fun saveImportedModels(models: List<LocalModel>) {
+        val array = JSONArray()
+        for (model in models) {
+            array.put(JSONObject()
+                .put("id", model.id)
+                .put("name", model.name)
+                .put("fileName", model.fileName)
+                .put("sizeBytes", model.sizeBytes))
+        }
+        store.importedModelsJson = array.toString()
+    }
+
     fun deleteLocalModel(id: String) {
-        val model = ModelCatalog.byId(id) ?: return
+        val model = localModelById(id) ?: return
         val file = localModelFile(model)
         if (loadedLocalPath == file.absolutePath || engine.isLoaded) {
             try {
@@ -524,20 +686,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         file.delete()
         File(modelsDir, model.fileName + ".part").delete()
+        DownloadService.clearState(id)
         downloads = downloads - id
+        if (model.imported) {
+            importedModels = importedModels.filterNot { it.id == id }
+            saveImportedModels(importedModels)
+        }
         if (selectedLocalModel == id) {
             selectedLocalModel = ""
             store.selectedLocalModel = ""
         }
         if (selectedLocalModel.isBlank()) {
-            val installed = ModelCatalog.models.firstOrNull { isLocalInstalled(it.id) }
+            val installed = allLocalModels().firstOrNull { isLocalInstalled(it.id) }
             if (installed != null) {
                 selectedLocalModel = installed.id
                 store.selectedLocalModel = installed.id
             }
         }
         localRevision++
-        info = "${model.name} deleted."
+        info = getApplication<Application>().getString(R.string.model_deleted, model.name)
     }
 
     // ---- Preferences and engine ----
@@ -554,6 +721,30 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         store.temperature = this.temperature
         store.topP = this.topP
         store.maxTokens = this.maxTokens
+    }
+
+    fun updateLocalEngineSettings(contextSize: Int, threads: Int, systemPrompt: String) {
+        val newContext = contextSize.coerceIn(1024, 32768)
+        val newThreads = threads.coerceIn(0, 16)
+        val newPrompt = systemPrompt.trim().ifEmpty { Store.DEFAULT_LOCAL_SYSTEM_PROMPT }
+        val reload = localLoaded && (newContext != localContext || newThreads != localThreads)
+        localContext = newContext
+        localThreads = newThreads
+        localSystemPrompt = newPrompt
+        store.localContext = newContext
+        store.localThreads = newThreads
+        store.localSystemPrompt = newPrompt
+        if (reload) {
+            try {
+                engine.close()
+            } catch (_: Exception) {
+            }
+            loadedLocalPath = null
+            localLoaded = false
+            info = getApplication<Application>().getString(R.string.engine_settings_reload)
+        } else {
+            info = getApplication<Application>().getString(R.string.engine_settings_saved)
+        }
     }
 
     fun unloadLocalModel() {
@@ -1082,7 +1273,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val sb = StringBuilder()
             try {
-                val model = ModelCatalog.byId(modelId) ?: throw IllegalStateException("Unknown model.")
+                val model = localModelById(modelId) ?: throw IllegalStateException("Unknown model.")
                 val file = localModelFile(model)
                 if (!file.exists()) throw IllegalStateException("Download the model first.")
                 val prompt = buildLocalPrompt(requestMessages)
@@ -1094,8 +1285,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             info = "Loading ${model.name}…"
                         }
                         engine.close()
-                        val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
-                        engine.load(file.absolutePath, 4096, threads)
+                        val threads = if (localThreads > 0) localThreads else Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+                        engine.load(file.absolutePath, localContext, threads)
                         loadedLocalPath = file.absolutePath
                         mainHandler.post { localLoaded = true }
                         mainHandler.post {
@@ -1150,9 +1341,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun buildLocalPrompt(messages: List<Pair<String, String>>): String {
-        val system = "You are Nono, the friendly assistant inside Nostroma. Answer clearly and briefly."
+        val system = localSystemPrompt.ifBlank { Store.DEFAULT_LOCAL_SYSTEM_PROMPT }
         val recent = ArrayList<Pair<String, String>>()
-        var budget = 8000
+        val historyTokens = (localContext - maxTokens).coerceAtLeast(512)
+        var budget = historyTokens * 3
         for (i in messages.indices.reversed()) {
             val (role, content) = messages[i]
             if (recent.isNotEmpty() && content.length > budget) break
@@ -1279,8 +1471,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         remote.cancelStream()
-        for (job in downloadJobs.values) job.cancel()
-        downloadJobs.clear()
         try {
             engine.close()
         } catch (_: Exception) {
