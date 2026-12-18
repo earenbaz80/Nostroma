@@ -1,0 +1,51 @@
+package ai.nostroma.android.local
+
+/** JNI wrapper over the vendored llama.cpp CPU engine. */
+class LocalEngine {
+    @Volatile
+    private var handle: Long = 0L
+
+    val isLoaded: Boolean get() = handle != 0L
+
+    @Synchronized
+    fun load(modelPath: String, contextSize: Int = 4096, threads: Int = 4) {
+        close()
+        val next = nativeInit(modelPath, contextSize, threads)
+        if (next == 0L) throw IllegalStateException("Could not load the model.")
+        handle = next
+    }
+
+    @Synchronized
+    fun close() {
+        val current = handle
+        handle = 0L
+        if (current != 0L) nativeFree(current)
+    }
+
+    /** Blocks the calling thread and calls [sink] for each decoded text piece. */
+    fun generate(prompt: String, maxTokens: Int, sink: TokenSink): String {
+        val current = handle
+        if (current == 0L) throw IllegalStateException("No model is loaded.")
+        return nativeGenerate(current, prompt, maxTokens, sink)
+    }
+
+    fun stop() {
+        val current = handle
+        if (current != 0L) nativeStop(current)
+    }
+
+    private external fun nativeInit(path: String, contextSize: Int, threads: Int): Long
+    private external fun nativeFree(handle: Long)
+    private external fun nativeStop(handle: Long)
+    private external fun nativeGenerate(handle: Long, prompt: String, maxTokens: Int, sink: TokenSink): String
+
+    fun interface TokenSink {
+        fun onToken(piece: String)
+    }
+
+    companion object {
+        init {
+            System.loadLibrary("nostroma_jni")
+        }
+    }
+}

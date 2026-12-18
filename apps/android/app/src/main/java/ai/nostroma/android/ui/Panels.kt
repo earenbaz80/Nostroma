@@ -1,0 +1,576 @@
+package ai.nostroma.android.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ai.nostroma.android.AppMode
+import ai.nostroma.android.AppViewModel
+import ai.nostroma.android.BuildConfig
+import ai.nostroma.android.R
+import ai.nostroma.android.data.ChatSummary
+import ai.nostroma.android.data.LocalModel
+import ai.nostroma.android.data.ModelCatalog
+import ai.nostroma.android.data.formatBytes
+
+@Composable
+fun ModeSwitch(vm: AppViewModel, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ModeChip(
+            label = stringResource(R.string.mode_remote),
+            selected = vm.mode == AppMode.REMOTE,
+            onClick = { vm.switchMode(AppMode.REMOTE) },
+            modifier = Modifier.weight(1f)
+        )
+        ModeChip(
+            label = stringResource(R.string.mode_local),
+            selected = vm.mode == AppMode.LOCAL,
+            onClick = { vm.switchMode(AppMode.LOCAL) },
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    if (selected) {
+        Button(
+            onClick = onClick,
+            modifier = modifier.height(40.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = NostromaColors.Amber,
+                contentColor = NostromaColors.Ink
+            )
+        ) {
+            Text(label, maxLines = 1, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            modifier = modifier.height(40.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp),
+            border = BorderStroke(1.dp, NostromaColors.Line)
+        ) {
+            Text(label, maxLines = 1, fontSize = 13.sp, color = NostromaColors.Ink)
+        }
+    }
+}
+
+@Composable
+fun ChatListPane(
+    vm: AppViewModel,
+    modifier: Modifier = Modifier,
+    onOpenChat: (ChatSummary) -> Unit,
+    onNewChat: () -> Unit,
+    selectedId: String?,
+    showModeSwitch: Boolean
+) {
+    Column(modifier.padding(horizontal = 12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NonoFace(
+                size = 30.dp,
+                mood = if (vm.loadingChats || vm.generating) NonoMood.THINKING else NonoMood.IDLE
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.tab_chats),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = NostromaColors.Ink
+                )
+                Text(
+                    if (vm.mode == AppMode.REMOTE) vm.desktopName else stringResource(R.string.mode_local),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = NostromaColors.InkMuted,
+                    fontSize = 12.sp
+                )
+            }
+            IconButton(onClick = { vm.refreshChats() }, enabled = !vm.loadingChats) {
+                Icon(Icons.Default.Refresh, stringResource(R.string.refresh))
+            }
+        }
+        if (showModeSwitch) {
+            ModeSwitch(vm)
+        }
+        Spacer(Modifier.height(8.dp))
+        if (vm.loadingChats) {
+            LinearProgressIndicator(Modifier.fillMaxWidth(), color = NostromaColors.Amber)
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (vm.chats.isEmpty() && !vm.loadingChats) {
+                Text(
+                    stringResource(if (vm.mode == AppMode.REMOTE) R.string.no_chats_remote else R.string.no_chats_local),
+                    color = NostromaColors.InkMuted,
+                    fontSize = 15.sp,
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp)
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(vertical = 6.dp)
+                ) {
+                    items(vm.chats, key = { it.id }) { chat ->
+                        ChatRow(
+                            chat = chat,
+                            selected = chat.id == selectedId,
+                            onClick = { onOpenChat(chat) }
+                        )
+                    }
+                }
+            }
+        }
+        Button(
+            onClick = onNewChat,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).height(46.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = NostromaColors.Amber,
+                contentColor = NostromaColors.Ink
+            )
+        ) {
+            Icon(Icons.Default.Add, null, modifier = Modifier.height(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.new_chat), fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun ChatRow(chat: ChatSummary, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) NostromaColors.Amber.copy(alpha = 0.28f) else NostromaColors.Surface,
+        border = BorderStroke(1.dp, if (selected) NostromaColors.AmberDark else NostromaColors.Line),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(
+                chat.title,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                fontWeight = FontWeight.Medium,
+                color = NostromaColors.Ink,
+                fontSize = 15.sp
+            )
+            val stamp = (if (chat.updatedAt.isBlank()) chat.createdAt else chat.updatedAt)
+                .replace("T", " ")
+                .take(16)
+            if (stamp.isNotBlank()) {
+                Spacer(Modifier.height(3.dp))
+                Text(stamp, color = NostromaColors.InkMuted, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+fun ModelsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
+    val revision = vm.localRevision
+    Column(
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
+        Text(
+            stringResource(R.string.tab_models),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = NostromaColors.Ink
+        )
+        Spacer(Modifier.height(10.dp))
+
+        if (vm.mode == AppMode.REMOTE) {
+            Text(
+                stringResource(R.string.models_remote),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = NostromaColors.Ink
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.models_remote_lead),
+                color = NostromaColors.InkMuted,
+                fontSize = 13.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            if (vm.remoteModels.isEmpty()) {
+                Text(
+                    stringResource(R.string.no_model),
+                    color = NostromaColors.InkMuted,
+                    fontSize = 14.sp
+                )
+            }
+            for (model in vm.remoteModels) {
+                val selected = model.id == vm.selectedRemoteModel
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (selected) NostromaColors.Amber.copy(alpha = 0.28f) else NostromaColors.Surface,
+                    border = BorderStroke(1.dp, if (selected) NostromaColors.AmberDark else NostromaColors.Line),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable {
+                        vm.selectRemoteModel(model.id)
+                    }
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(model.name, color = NostromaColors.Ink, fontWeight = FontWeight.Medium)
+                            Text(model.id, color = NostromaColors.InkMuted, fontSize = 12.sp)
+                        }
+                        if (selected) {
+                            Text(
+                                stringResource(R.string.selected_model),
+                                color = NostromaColors.AmberDark,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+            OutlinedButton(onClick = { vm.refreshRemoteModels() }) {
+                Icon(Icons.Default.Refresh, null, modifier = Modifier.height(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.refresh))
+            }
+            Spacer(Modifier.height(18.dp))
+        }
+
+        Text(
+            stringResource(R.string.models_local),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = NostromaColors.Ink
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(R.string.models_local_lead),
+            color = NostromaColors.InkMuted,
+            fontSize = 13.sp,
+            lineHeight = 18.sp
+        )
+        Spacer(Modifier.height(10.dp))
+
+        for (model in ModelCatalog.models) {
+            val installed = remember(revision, model.id) { vm.isLocalInstalled(model.id) }
+            val selected = vm.selectedLocalModel == model.id
+            val state = vm.downloads[model.id]
+            LocalModelCard(
+                model = model,
+                installed = installed,
+                selected = selected,
+                state = state,
+                onDownload = { vm.downloadModel(model.id) },
+                onCancel = { vm.cancelDownload(model.id) },
+                onUse = { vm.selectLocalModel(model.id) },
+                onDelete = { vm.deleteLocalModel(model.id) }
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.models_note),
+            color = NostromaColors.InkMuted,
+            fontSize = 12.sp
+        )
+    }
+}
+
+@Composable
+private fun LocalModelCard(
+    model: LocalModel,
+    installed: Boolean,
+    selected: Boolean,
+    state: ai.nostroma.android.data.DownloadState?,
+    onDownload: () -> Unit,
+    onCancel: () -> Unit,
+    onUse: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = NostromaColors.Surface,
+        border = BorderStroke(1.dp, if (selected) NostromaColors.Amber else NostromaColors.Line),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(model.name, color = NostromaColors.Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Spacer(Modifier.height(2.dp))
+                    Text(model.summary, color = NostromaColors.InkMuted, fontSize = 13.sp)
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(formatBytes(model.sizeBytes), color = NostromaColors.InkMuted, fontSize = 12.sp)
+            }
+            if (state != null && state.active) {
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    progress = { state.fraction },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = NostromaColors.Amber
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${formatBytes(state.downloaded)} / ${formatBytes(state.total)}",
+                        color = NostromaColors.InkMuted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedButton(onClick = onCancel, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                        Text(stringResource(R.string.cancel_download), fontSize = 12.sp)
+                    }
+                }
+            } else {
+                if (state?.error != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(state.error, color = NostromaColors.Error, fontSize = 12.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (installed) {
+                        Text(
+                            stringResource(R.string.installed),
+                            color = NostromaColors.Green,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (selected) {
+                            OutlinedButton(onClick = {}, enabled = false) {
+                                Text(stringResource(R.string.selected_model))
+                            }
+                        } else {
+                            Button(
+                                onClick = onUse,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = NostromaColors.Amber,
+                                    contentColor = NostromaColors.Ink
+                                )
+                            ) { Text(stringResource(R.string.use_model)) }
+                        }
+                        OutlinedButton(onClick = onDelete) {
+                            Text(stringResource(R.string.delete_model))
+                        }
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                        Button(
+                            onClick = onDownload,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = NostromaColors.Amber,
+                                contentColor = NostromaColors.Ink
+                            )
+                        ) {
+                            Text(stringResource(R.string.download))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsScreen(
+    vm: AppViewModel,
+    modifier: Modifier = Modifier,
+    onOpenPair: () -> Unit,
+    onOpenModels: () -> Unit
+) {
+    var confirmUnpair by remember { mutableStateOf(false) }
+    Column(
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
+        Text(
+            stringResource(R.string.tab_settings),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = NostromaColors.Ink
+        )
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            stringResource(R.string.settings_mode),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = NostromaColors.Ink
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(R.string.settings_mode_lead),
+            color = NostromaColors.InkMuted,
+            fontSize = 13.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        ModeSwitch(vm)
+        Spacer(Modifier.height(20.dp))
+
+        Text(
+            stringResource(R.string.settings_remote),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = NostromaColors.Ink
+        )
+        Spacer(Modifier.height(6.dp))
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = NostromaColors.Surface,
+            border = BorderStroke(1.dp, NostromaColors.Line),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(14.dp)) {
+                if (vm.paired) {
+                    Text(vm.desktopName, color = NostromaColors.Ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Spacer(Modifier.height(2.dp))
+                    Text(vm.desktopUrl, color = NostromaColors.InkMuted, fontSize = 13.sp)
+                    if (vm.desktopVersion.isNotBlank()) {
+                        Text("Nostroma ${vm.desktopVersion}", color = NostromaColors.InkMuted, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onOpenPair) {
+                            Text(stringResource(R.string.settings_pair_another), fontSize = 12.sp)
+                        }
+                        OutlinedButton(onClick = { confirmUnpair = true }) {
+                            Text(stringResource(R.string.unpair), fontSize = 12.sp)
+                        }
+                    }
+                } else {
+                    Text(
+                        stringResource(R.string.pair_lead),
+                        color = NostromaColors.InkMuted,
+                        fontSize = 13.sp
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = onOpenPair,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NostromaColors.Amber,
+                            contentColor = NostromaColors.Ink
+                        )
+                    ) { Text(stringResource(R.string.pair)) }
+                }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+
+        Text(
+            stringResource(R.string.settings_local),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = NostromaColors.Ink
+        )
+        Spacer(Modifier.height(6.dp))
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = NostromaColors.Surface,
+            border = BorderStroke(1.dp, NostromaColors.Line),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(14.dp)) {
+                Text(stringResource(R.string.settings_local_body), color = NostromaColors.Ink, fontSize = 14.sp)
+                Spacer(Modifier.height(6.dp))
+                val localName = ModelCatalog.byId(vm.selectedLocalModel)?.name
+                    ?: stringResource(R.string.local_model_none)
+                Text(
+                    stringResource(R.string.settings_local_model) + ": " + localName,
+                    color = NostromaColors.InkMuted,
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(onClick = onOpenModels) {
+                    Text(stringResource(R.string.settings_manage_models))
+                }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+
+        Text(
+            stringResource(R.string.settings_about),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = NostromaColors.Ink
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            stringResource(R.string.app_name) + " " + BuildConfig.VERSION_NAME,
+            color = NostromaColors.Ink,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Text(
+            stringResource(R.string.settings_about_body),
+            color = NostromaColors.InkMuted,
+            fontSize = 13.sp
+        )
+    }
+
+    if (confirmUnpair) {
+        AlertDialog(
+            onDismissRequest = { confirmUnpair = false },
+            title = { Text(stringResource(R.string.unpair_title)) },
+            text = { Text(stringResource(R.string.unpair_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmUnpair = false
+                    vm.unpair()
+                }) { Text(stringResource(R.string.unpair), color = NostromaColors.Error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmUnpair = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+}

@@ -1,0 +1,75 @@
+package ai.nostroma.android.data
+
+import android.content.Context
+import java.util.UUID
+
+/** Pairing state, selected models and app mode, kept in private preferences. */
+class Store(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("nostroma", Context.MODE_PRIVATE)
+
+    var token: String
+        get() = prefs.getString("token", "") ?: ""
+        set(value) = prefs.edit().putString("token", value).apply()
+
+    var baseUrl: String
+        get() = prefs.getString("baseUrl", "") ?: ""
+        set(value) = prefs.edit().putString("baseUrl", value).apply()
+
+    var desktopName: String
+        get() = prefs.getString("desktopName", "Nostroma") ?: "Nostroma"
+        set(value) = prefs.edit().putString("desktopName", value).apply()
+
+    var version: String
+        get() = prefs.getString("version", "") ?: ""
+        set(value) = prefs.edit().putString("version", value).apply()
+
+    var remoteModelsJson: String
+        get() = prefs.getString("remoteModelsJson", "[]") ?: "[]"
+        set(value) = prefs.edit().putString("remoteModelsJson", value).apply()
+
+    var selectedRemoteModel: String
+        get() = prefs.getString("selectedRemoteModel", "") ?: ""
+        set(value) = prefs.edit().putString("selectedRemoteModel", value).apply()
+
+    var selectedLocalModel: String
+        get() = prefs.getString("selectedLocalModel", "") ?: ""
+        set(value) = prefs.edit().putString("selectedLocalModel", value).apply()
+
+    var mode: String
+        get() = prefs.getString("mode", "") ?: ""
+        set(value) = prefs.edit().putString("mode", value).apply()
+
+    val isPaired: Boolean
+        get() = token.isNotEmpty() && baseUrl.isNotEmpty()
+
+    val deviceId: String
+        get() {
+            var id = prefs.getString("deviceId", "") ?: ""
+            if (id.isEmpty()) {
+                id = "android-" + UUID.randomUUID().toString()
+                prefs.edit().putString("deviceId", id).apply()
+            }
+            return id
+        }
+
+    fun savePairing(token: String, baseUrl: String, desktopName: String, version: String, modelsJson: String) {
+        prefs.edit()
+            .putString("token", token)
+            .putString("baseUrl", baseUrl)
+            .putString("desktopName", desktopName)
+            .putString("version", version)
+            .putString("remoteModelsJson", modelsJson)
+            .apply()
+    }
+
+    fun clearPairing() {
+        prefs.edit()
+            .remove("token")
+            .remove("baseUrl")
+            .remove("desktopName")
+            .remove("version")
+            .remove("remoteModelsJson")
+            .remove("selectedRemoteModel")
+            .apply()
+    }
+}
