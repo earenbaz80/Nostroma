@@ -407,6 +407,7 @@ private fun ChatScreen(vm: AppViewModel, chat: ActiveChat, expanded: Boolean, on
             initialTemperature = vm.temperature,
             initialTopP = vm.topP,
             initialMaxTokens = vm.maxTokens,
+            maxTokensLimit = if (vm.mode == AppMode.LOCAL) vm.localContext else null,
             onDismiss = { showSettings = false },
             onSave = { temperature, topP, maxTokens ->
                 vm.updateGenerationSettings(temperature, topP, maxTokens)
@@ -421,12 +422,16 @@ private fun ResponseSettingsDialog(
     initialTemperature: Float,
     initialTopP: Float,
     initialMaxTokens: Int,
+    maxTokensLimit: Int?,
     onDismiss: () -> Unit,
     onSave: (Float, Float, Int) -> Unit
 ) {
     var temperature by remember { mutableStateOf(initialTemperature) }
     var topP by remember { mutableStateOf(initialTopP) }
-    var maxTokensText by remember { mutableStateOf(initialMaxTokens.toString()) }
+    var maxTokensText by remember {
+        val effective = if (maxTokensLimit != null) initialMaxTokens.coerceAtMost(maxTokensLimit) else initialMaxTokens
+        mutableStateOf(effective.toString())
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.response_settings)) },
@@ -457,8 +462,19 @@ private fun ResponseSettingsDialog(
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = maxTokensText,
-                    onValueChange = { value -> maxTokensText = value.filter { it.isDigit() }.take(5) },
+                    onValueChange = { value ->
+                        val digits = value.filter { it.isDigit() }.take(5)
+                        val parsed = digits.toIntOrNull()
+                        maxTokensText = if (maxTokensLimit != null && parsed != null && parsed > maxTokensLimit) {
+                            maxTokensLimit.toString()
+                        } else {
+                            digits
+                        }
+                    },
                     label = { Text(stringResource(R.string.max_tokens)) },
+                    supportingText = maxTokensLimit?.let { limit ->
+                        { Text(stringResource(R.string.max_tokens_limit, limit)) }
+                    },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
@@ -468,10 +484,18 @@ private fun ResponseSettingsDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val tokens = maxTokensText.toIntOrNull()
-                    if (tokens != null) onSave(temperature, topP, tokens)
+                    val tokens = maxTokensText.toIntOrNull() ?: return@TextButton
+                    val effective = if (maxTokensLimit != null) {
+                        tokens.coerceIn(32, maxTokensLimit)
+                    } else {
+                        tokens.coerceIn(32, 8192)
+                    }
+                    onSave(temperature, topP, effective)
                 },
-                enabled = maxTokensText.toIntOrNull()?.let { it in 32..8192 } == true
+                enabled = maxTokensText.toIntOrNull()?.let { tokens ->
+                    val upper = maxTokensLimit ?: 8192
+                    tokens in 32..upper
+                } == true
             ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {

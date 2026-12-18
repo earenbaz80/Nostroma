@@ -211,4 +211,5 @@
     <string name="engine_settings_saved">Ajustes del motor guardados.</string>
     <string name="engine_settings_reload">Ajustes guardados. El modelo se recarga en el próximo mensaje.</string>
     <string name="model_deleted">%1$s eliminado.</string>
+    <string name="delete_loaded_generating">Detené la respuesta antes de borrar el modelo cargado.</string>
 </resources>

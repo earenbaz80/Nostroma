@@ -171,6 +171,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             selectedLocalModel = installed?.id ?: ""
             store.selectedLocalModel = selectedLocalModel
         }
+        if (mode == AppMode.LOCAL) clampMaxTokensToLocalContext()
         viewModelScope.launch {
             DownloadService.states.collect { map ->
                 val previous = downloads
@@ -350,6 +351,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         info = null
         mode = next
         store.mode = if (next == AppMode.REMOTE) "remote" else "local"
+        if (next == AppMode.LOCAL) clampMaxTokensToLocalContext()
         refreshChats()
         if (next == AppMode.REMOTE && paired) refreshRemoteModels()
     }
@@ -677,9 +679,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteLocalModel(id: String) {
         val model = localModelById(id) ?: return
-        DownloadService.cancelNow(id)
         val file = localModelFile(model)
-        if (loadedLocalPath == file.absolutePath || engine.isLoaded) {
+        if (generating && loadedLocalPath == file.absolutePath) {
+            error = getApplication<Application>().getString(R.string.delete_loaded_generating)
+            return
+        }
+        DownloadService.cancelNow(id)
+        if (loadedLocalPath == file.absolutePath) {
             try {
                 engine.close()
             } catch (_: Exception) {
@@ -718,10 +724,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         store.darkTheme = darkTheme
     }
 
+    private fun clampMaxTokensToLocalContext() {
+        val clamped = maxTokens.coerceAtMost(localContext)
+        if (clamped != maxTokens) {
+            maxTokens = clamped
+            store.maxTokens = clamped
+        }
+    }
+
     fun updateGenerationSettings(temperature: Float, topP: Float, maxTokens: Int) {
         this.temperature = temperature.coerceIn(0f, 2f)
         this.topP = topP.coerceIn(0.05f, 1f)
-        this.maxTokens = maxTokens.coerceIn(32, 8192)
+        val limit = if (mode == AppMode.LOCAL) localContext else 8192
+        this.maxTokens = maxTokens.coerceIn(32, limit)
         store.temperature = this.temperature
         store.topP = this.topP
         store.maxTokens = this.maxTokens

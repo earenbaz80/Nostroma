@@ -211,4 +211,5 @@
     <string name="engine_settings_saved">Engine settings saved.</string>
     <string name="engine_settings_reload">Engine settings saved. The model reloads on the next message.</string>
     <string name="model_deleted">%1$s deleted.</string>
+    <string name="delete_loaded_generating">Stop the response before deleting the loaded model.</string>
 </resources>
