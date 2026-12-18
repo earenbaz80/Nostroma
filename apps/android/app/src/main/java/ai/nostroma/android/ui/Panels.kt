@@ -1,6 +1,7 @@
 package ai.nostroma.android.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,30 +13,39 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,6 +116,17 @@ fun ChatListPane(
     selectedId: String?,
     showModeSwitch: Boolean
 ) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var showArchived by rememberSaveable { mutableStateOf(false) }
+    var renameTarget by remember { mutableStateOf<ChatSummary?>(null) }
+    var deleteTarget by remember { mutableStateOf<ChatSummary?>(null) }
+    val visible = vm.chats.filter { chat ->
+        (showArchived || !chat.archived) &&
+            (query.isBlank() || chat.title.contains(query.trim(), ignoreCase = true))
+    }.sortedWith(
+        compareByDescending<ChatSummary> { it.pinned }
+            .thenByDescending { if (it.updatedAt.isBlank()) it.createdAt else it.updatedAt }
+    )
     Column(modifier.padding(horizontal = 12.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
@@ -139,13 +160,46 @@ fun ChatListPane(
             ModeSwitch(vm)
         }
         Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text(stringResource(R.string.search_chats), fontSize = 13.sp) },
+            leadingIcon = {
+                Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp), tint = NostromaColors.InkMuted)
+            },
+            shape = RoundedCornerShape(12.dp)
+        )
+        if (vm.mode == AppMode.LOCAL) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { showArchived = !showArchived }) {
+                    Text(
+                        stringResource(if (showArchived) R.string.hide_archived else R.string.show_archived),
+                        fontSize = 12.sp
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                if (query.isNotBlank() || showArchived) {
+                    TextButton(onClick = {
+                        query = ""
+                        showArchived = false
+                    }) {
+                        Text(stringResource(R.string.cancel), fontSize = 12.sp)
+                    }
+                }
+            }
+        } else {
+            Spacer(Modifier.height(8.dp))
+        }
         if (vm.loadingChats) {
             LinearProgressIndicator(Modifier.fillMaxWidth(), color = NostromaColors.Amber)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (vm.chats.isEmpty() && !vm.loadingChats) {
+            if (visible.isEmpty() && !vm.loadingChats) {
                 Text(
-                    stringResource(if (vm.mode == AppMode.REMOTE) R.string.no_chats_remote else R.string.no_chats_local),
+                    if (query.isNotBlank()) stringResource(R.string.no_results)
+                    else stringResource(if (vm.mode == AppMode.REMOTE) R.string.no_chats_remote else R.string.no_chats_local),
                     color = NostromaColors.InkMuted,
                     fontSize = 15.sp,
                     modifier = Modifier.align(Alignment.Center).padding(24.dp)
@@ -156,11 +210,16 @@ fun ChatListPane(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(vertical = 6.dp)
                 ) {
-                    items(vm.chats, key = { it.id }) { chat ->
+                    items(visible, key = { it.id }) { chat ->
                         ChatRow(
                             chat = chat,
                             selected = chat.id == selectedId,
-                            onClick = { onOpenChat(chat) }
+                            showLocalActions = vm.mode == AppMode.LOCAL,
+                            onClick = { onOpenChat(chat) },
+                            onRename = { renameTarget = chat },
+                            onTogglePin = { vm.togglePin(chat) },
+                            onToggleArchive = { vm.toggleArchive(chat) },
+                            onDelete = { deleteTarget = chat }
                         )
                     }
                 }
@@ -179,31 +238,147 @@ fun ChatListPane(
             Text(stringResource(R.string.new_chat), fontWeight = FontWeight.SemiBold)
         }
     }
+
+    renameTarget?.let { target ->
+        var text by remember(target.id) { mutableStateOf(target.title) }
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            title = { Text(stringResource(R.string.rename_chat_title)) },
+            text = {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.renameChat(target, text)
+                        renameTarget = null
+                    },
+                    enabled = text.isNotBlank()
+                ) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameTarget = null }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text(stringResource(R.string.delete_chat_title)) },
+            text = { Text(stringResource(R.string.delete_chat_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.deleteChatById(target)
+                    deleteTarget = null
+                }) { Text(stringResource(R.string.delete), color = NostromaColors.Error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
 }
 
 @Composable
-private fun ChatRow(chat: ChatSummary, selected: Boolean, onClick: () -> Unit) {
+private fun ChatRow(
+    chat: ChatSummary,
+    selected: Boolean,
+    showLocalActions: Boolean,
+    onClick: () -> Unit,
+    onRename: () -> Unit,
+    onTogglePin: () -> Unit,
+    onToggleArchive: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var menu by remember { mutableStateOf(false) }
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = if (selected) NostromaColors.Amber.copy(alpha = 0.28f) else NostromaColors.Surface,
         border = BorderStroke(1.dp, if (selected) NostromaColors.AmberDark else NostromaColors.Line),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(
-                chat.title,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                fontWeight = FontWeight.Medium,
-                color = NostromaColors.Ink,
-                fontSize = 15.sp
-            )
-            val stamp = (if (chat.updatedAt.isBlank()) chat.createdAt else chat.updatedAt)
-                .replace("T", " ")
-                .take(16)
-            if (stamp.isNotBlank()) {
-                Spacer(Modifier.height(3.dp))
-                Text(stamp, color = NostromaColors.InkMuted, fontSize = 12.sp)
+        Row(
+            Modifier.padding(start = 12.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f).padding(vertical = 2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (chat.pinned) {
+                        Box(
+                            Modifier
+                                .size(7.dp)
+                                .background(NostromaColors.Amber, CircleShape)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(
+                        chat.title,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.Medium,
+                        color = if (chat.archived) NostromaColors.InkMuted else NostromaColors.Ink,
+                        fontSize = 15.sp
+                    )
+                }
+                val stamp = (if (chat.updatedAt.isBlank()) chat.createdAt else chat.updatedAt)
+                    .replace("T", " ")
+                    .take(16)
+                if (stamp.isNotBlank()) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        if (chat.archived) "${stamp} · ${stringResource(R.string.archive)}" else stamp,
+                        color = NostromaColors.InkMuted,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+            Box {
+                IconButton(onClick = { menu = true }, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        stringResource(R.string.chat_actions),
+                        tint = NostromaColors.InkMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.rename)) },
+                        onClick = {
+                            menu = false
+                            onRename()
+                        }
+                    )
+                    if (showLocalActions) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (chat.pinned) R.string.unpin else R.string.pin)) },
+                            onClick = {
+                                menu = false
+                                onTogglePin()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (chat.archived) R.string.unarchive else R.string.archive)) },
+                            onClick = {
+                                menu = false
+                                onToggleArchive()
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.delete_chat), color = NostromaColors.Error) },
+                        onClick = {
+                            menu = false
+                            onDelete()
+                        }
+                    )
+                }
             }
         }
     }
@@ -458,6 +633,34 @@ fun SettingsScreen(
         Spacer(Modifier.height(20.dp))
 
         Text(
+            stringResource(R.string.appearance),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = NostromaColors.Ink
+        )
+        Spacer(Modifier.height(6.dp))
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = NostromaColors.Surface,
+            border = BorderStroke(1.dp, NostromaColors.Line),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    stringResource(R.string.theme_dark),
+                    color = NostromaColors.Ink,
+                    fontSize = 14.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(checked = vm.darkTheme, onCheckedChange = { vm.toggleTheme() })
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+
+        Text(
             stringResource(R.string.settings_remote),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
@@ -530,8 +733,15 @@ fun SettingsScreen(
                     fontSize = 13.sp
                 )
                 Spacer(Modifier.height(10.dp))
-                OutlinedButton(onClick = onOpenModels) {
-                    Text(stringResource(R.string.settings_manage_models))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onOpenModels) {
+                        Text(stringResource(R.string.settings_manage_models))
+                    }
+                    if (vm.localLoaded) {
+                        OutlinedButton(onClick = { vm.unloadLocalModel() }) {
+                            Text(stringResource(R.string.unload_model))
+                        }
+                    }
                 }
             }
         }

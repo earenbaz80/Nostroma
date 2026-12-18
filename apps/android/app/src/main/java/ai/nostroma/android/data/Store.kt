@@ -39,6 +39,22 @@ class Store(context: Context) {
         get() = prefs.getString("mode", "") ?: ""
         set(value) = prefs.edit().putString("mode", value).apply()
 
+    var darkTheme: Boolean
+        get() = prefs.getBoolean("darkTheme", false)
+        set(value) = prefs.edit().putBoolean("darkTheme", value).apply()
+
+    var temperature: Float
+        get() = prefs.getFloat("temperature", 0.7f)
+        set(value) = prefs.edit().putFloat("temperature", value).apply()
+
+    var topP: Float
+        get() = prefs.getFloat("topP", 0.9f)
+        set(value) = prefs.edit().putFloat("topP", value).apply()
+
+    var maxTokens: Int
+        get() = prefs.getInt("maxTokens", 512)
+        set(value) = prefs.edit().putInt("maxTokens", value).apply()
+
     val isPaired: Boolean
         get() = token.isNotEmpty() && baseUrl.isNotEmpty()
 

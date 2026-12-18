@@ -5,7 +5,9 @@ data class ChatSummary(
     val rev: Long,
     val title: String,
     val updatedAt: String,
-    val createdAt: String
+    val createdAt: String,
+    val pinned: Boolean = false,
+    val archived: Boolean = false
 )
 
 data class ModelOption(

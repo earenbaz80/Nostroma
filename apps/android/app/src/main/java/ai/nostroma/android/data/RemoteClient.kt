@@ -72,7 +72,9 @@ class RemoteClient(private val store: Store) {
                     rev = item.optLong("rev", 0L),
                     title = title,
                     updatedAt = item.optString("updatedAt", ""),
-                    createdAt = item.optString("createdAt", "")
+                    createdAt = item.optString("createdAt", ""),
+                    pinned = item.optBoolean("pinned", false),
+                    archived = item.optBoolean("archived", false)
                 )
             )
         }
@@ -116,6 +118,9 @@ class RemoteClient(private val store: Store) {
     fun streamChat(
         model: String,
         messages: List<Pair<String, String>>,
+        temperature: Float,
+        topP: Float,
+        maxTokens: Int,
         onDelta: (String) -> Unit,
         onUsage: ((Int, Int) -> Unit)? = null
     ) {
@@ -127,6 +132,9 @@ class RemoteClient(private val store: Store) {
             .put("model", model)
             .put("messages", wire)
             .put("stream", true)
+            .put("temperature", temperature.toDouble())
+            .put("top_p", topP.toDouble())
+            .put("max_tokens", maxTokens)
             .toString()
 
         val url = URL(store.baseUrl + "/v1/chat/completions")

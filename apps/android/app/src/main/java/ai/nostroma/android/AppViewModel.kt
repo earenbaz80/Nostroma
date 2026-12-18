@@ -85,6 +85,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var modelLoading by mutableStateOf(false)
         private set
+    var localLoaded by mutableStateOf(false)
+        private set
+    var darkTheme by mutableStateOf(store.darkTheme)
+        private set
+    var temperature by mutableStateOf(store.temperature)
+        private set
+    var topP by mutableStateOf(store.topP)
+        private set
+    var maxTokens by mutableStateOf(store.maxTokens)
+        private set
 
     // Local models
     var selectedLocalModel by mutableStateOf(store.selectedLocalModel)
@@ -377,6 +387,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             } catch (_: Exception) {
             }
             loadedLocalPath = null
+            localLoaded = false
         }
         file.delete()
         File(modelsDir, model.fileName + ".part").delete()
@@ -394,6 +405,33 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         localRevision++
         info = "${model.name} deleted."
+    }
+
+    // ---- Preferences and engine ----
+
+    fun toggleTheme() {
+        darkTheme = !darkTheme
+        store.darkTheme = darkTheme
+    }
+
+    fun updateGenerationSettings(temperature: Float, topP: Float, maxTokens: Int) {
+        this.temperature = temperature.coerceIn(0f, 2f)
+        this.topP = topP.coerceIn(0.05f, 1f)
+        this.maxTokens = maxTokens.coerceIn(32, 8192)
+        store.temperature = this.temperature
+        store.topP = this.topP
+        store.maxTokens = this.maxTokens
+    }
+
+    fun unloadLocalModel() {
+        if (generating) return
+        try {
+            engine.close()
+        } catch (_: Exception) {
+        }
+        loadedLocalPath = null
+        localLoaded = false
+        info = "Model unloaded."
     }
 
     // ---- Chats ----
@@ -503,6 +541,239 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 error = messageFor(e)
             }
         }
+    }
+
+    fun deleteChatById(summary: ChatSummary) {
+        if (generating && activeChat?.id == summary.id) stopGeneration()
+        error = null
+        viewModelScope.launch {
+            try {
+                if (mode == AppMode.REMOTE) {
+                    withContext(Dispatchers.IO) { remote.deleteChat(summary.id) }
+                } else {
+                    withContext(Dispatchers.IO) { localStore.delete(summary.id) }
+                }
+                if (activeChat?.id == summary.id) activeChat = null
+                localRevision++
+                refreshChats()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = messageFor(e)
+            }
+        }
+    }
+
+    fun renameChat(summary: ChatSummary, rawTitle: String) {
+        val title = rawTitle.trim().take(120)
+        if (title.isEmpty()) return
+        error = null
+        if (mode == AppMode.LOCAL) {
+            viewModelScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        localStore.update(summary.id) { session ->
+                            session.put("title", title)
+                            session.put("defaultTitle", false)
+                            session.put("updatedAt", Instant.now().toString())
+                        }
+                    }
+                    val current = activeChat
+                    if (current != null && current.id == summary.id) {
+                        activeChat = current.copy(title = title)
+                    }
+                    localRevision++
+                    refreshLocalChats()
+                } catch (e: Exception) {
+                    error = messageFor(e)
+                }
+            }
+        } else {
+            viewModelScope.launch {
+                try {
+                    val newRev = withContext(Dispatchers.IO) {
+                        val (rev, session) = remote.fetchChat(summary.id)
+                        session.put("title", title)
+                        session.put("defaultTitle", false)
+                        session.put("updatedAt", Instant.now().toString())
+                        remote.saveChat(summary.id, session, rev)
+                    }
+                    val current = activeChat
+                    if (current != null && current.id == summary.id) {
+                        activeChat = current.copy(title = title, baseRev = newRev)
+                    }
+                    refreshChats()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    error = messageFor(e)
+                }
+            }
+        }
+    }
+
+    fun togglePin(summary: ChatSummary) {
+        if (mode != AppMode.LOCAL) return
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    localStore.update(summary.id) { it.put("pinned", !summary.pinned) }
+                }
+                localRevision++
+                refreshLocalChats()
+            } catch (e: Exception) {
+                error = messageFor(e)
+            }
+        }
+    }
+
+    fun toggleArchive(summary: ChatSummary) {
+        if (mode != AppMode.LOCAL) return
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    localStore.update(summary.id) { it.put("archived", !summary.archived) }
+                }
+                if (!summary.archived && activeChat?.id == summary.id) activeChat = null
+                localRevision++
+                refreshLocalChats()
+            } catch (e: Exception) {
+                error = messageFor(e)
+            }
+        }
+    }
+
+    fun editAndResend(messageId: String) {
+        val chat = activeChat ?: return
+        if (generating) return
+        val index = chat.messages.indexOfFirst { it.id == messageId }
+        if (index < 0 || chat.messages[index].role != "user") return
+        val content = chat.messages[index].content
+        val session = chat.session
+        val raw = session.optJSONArray("messages") ?: return
+        val next = JSONArray()
+        var dropped = false
+        for (i in 0 until raw.length()) {
+            val item = raw.optJSONObject(i) ?: continue
+            if (item.optString("id", "") == messageId) dropped = true
+            if (!dropped) next.put(item)
+        }
+        session.put("messages", next)
+        activeChat = chat.copy(messages = chat.messages.take(index))
+        send(content)
+    }
+
+    fun regenerateLast() {
+        val chat = activeChat ?: return
+        if (generating) return
+        val index = chat.messages.indexOfLast { it.role == "assistant" }
+        if (index < 0 || chat.messages[index].streaming) return
+        val old = chat.messages[index]
+        val remoteMode = mode == AppMode.REMOTE
+        val modelId = if (remoteMode) selectedRemoteModel else selectedLocalModel
+        if (modelId.isEmpty()) {
+            error = if (remoteMode) "No model is loaded on the desktop." else "Download and select a model in Models."
+            return
+        }
+        if (!remoteMode && !isLocalInstalled(modelId)) {
+            error = "Download the local model first."
+            return
+        }
+        error = null
+        info = null
+        userCancelled = false
+        val session = chat.session
+        val raw = session.optJSONArray("messages") ?: JSONArray().also { session.put("messages", it) }
+        val kept = JSONArray()
+        for (i in 0 until raw.length()) {
+            val item = raw.optJSONObject(i) ?: continue
+            if (item.optString("id", "") != old.id) kept.put(item)
+        }
+        val assistantRaw = newMessage("assistant", "", modelId)
+        kept.put(assistantRaw)
+        session.put("messages", kept)
+        session.put("updatedAt", Instant.now().toString())
+        val assistantId = assistantRaw.optString("id", "")
+        val updated = chat.copy(
+            isNew = false,
+            messages = chat.messages.take(index) + UiMessage(assistantId, "assistant", "", streaming = true)
+        )
+        activeChat = updated
+        generating = true
+        val requestMessages = requestMessagesFrom(kept)
+        if (remoteMode) {
+            generateRemote(updated, assistantId, modelId, requestMessages)
+        } else {
+            generateLocal(updated, assistantId, modelId, requestMessages)
+        }
+    }
+
+    fun branchChat(messageId: String) {
+        val chat = activeChat ?: return
+        if (generating) return
+        val index = chat.messages.indexOfFirst { it.id == messageId }
+        if (index < 0) return
+        error = null
+        val picked = chat.messages.take(index + 1)
+        val id = if (mode == AppMode.LOCAL) {
+            "loc_" + System.currentTimeMillis() + "_" + UUID.randomUUID().toString().replace("-", "").take(8)
+        } else {
+            "and_" + System.currentTimeMillis() + "_" + UUID.randomUUID().toString().replace("-", "").take(8)
+        }
+        val session = createSession(id)
+        val baseTitle = chat.title.ifBlank { "Chat" }
+        val title = (baseTitle.take(50) + " (branch)")
+        session.put("title", title)
+        session.put("defaultTitle", false)
+        val messages = JSONArray()
+        for (message in picked) {
+            messages.put(newMessage(message.role, message.content, null))
+        }
+        session.put("messages", messages)
+        val fresh = ActiveChat(id, title, 0L, true, picked, session)
+        activeChat = fresh
+        if (mode == AppMode.REMOTE) {
+            viewModelScope.launch {
+                try {
+                    val newRev = withContext(Dispatchers.IO) { remote.saveChat(id, session, 0L) }
+                    val current = activeChat
+                    if (current != null && current.id == id) {
+                        activeChat = current.copy(baseRev = newRev, isNew = false)
+                    }
+                    refreshChats()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    error = messageFor(e)
+                }
+            }
+        } else {
+            viewModelScope.launch {
+                try {
+                    withContext(Dispatchers.IO) { localStore.save(session) }
+                    val current = activeChat
+                    if (current != null && current.id == id) {
+                        activeChat = current.copy(isNew = false)
+                    }
+                    localRevision++
+                    refreshLocalChats()
+                } catch (e: Exception) {
+                    error = messageFor(e)
+                }
+            }
+        }
+    }
+
+    fun exportChatText(): String {
+        val chat = activeChat ?: return ""
+        val sb = StringBuilder()
+        sb.append("# ").append(chat.title).append("\n\n")
+        for (message in chat.messages) {
+            if (message.content.isBlank()) continue
+            sb.append(if (message.role == "user") "**You:**" else "**Nostroma:**")
+                .append("\n\n").append(message.content).append("\n\n")
+        }
+        return sb.toString()
     }
 
     private fun createSession(id: String): JSONObject {
@@ -629,6 +900,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     remote.streamChat(
                         model = modelId,
                         messages = requestMessages,
+                        temperature = temperature,
+                        topP = topP,
+                        maxTokens = maxTokens,
                         onDelta = { piece ->
                             sb.append(piece)
                             val snapshot = sb.toString()
@@ -690,12 +964,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
                         engine.load(file.absolutePath, 4096, threads)
                         loadedLocalPath = file.absolutePath
+                        mainHandler.post { localLoaded = true }
                         mainHandler.post {
                             modelLoading = false
                             info = null
                         }
                     }
-                    engine.generate(prompt, 512, LocalEngine.TokenSink { piece ->
+                    engine.generate(prompt, maxTokens, temperature, topP, LocalEngine.TokenSink { piece ->
                         sb.append(piece)
                         val snapshot = sb.toString()
                         mainHandler.post { applyStreaming(chat.id, assistantId, snapshot) }

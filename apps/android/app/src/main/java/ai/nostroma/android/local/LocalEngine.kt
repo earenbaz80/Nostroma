@@ -23,10 +23,16 @@ class LocalEngine {
     }
 
     /** Blocks the calling thread and calls [sink] for each decoded text piece. */
-    fun generate(prompt: String, maxTokens: Int, sink: TokenSink): String {
+    fun generate(
+        prompt: String,
+        maxTokens: Int,
+        temperature: Float,
+        topP: Float,
+        sink: TokenSink
+    ): String {
         val current = handle
         if (current == 0L) throw IllegalStateException("No model is loaded.")
-        return nativeGenerate(current, prompt, maxTokens, sink)
+        return nativeGenerate(current, prompt, maxTokens, temperature, topP, sink)
     }
 
     fun stop() {
@@ -37,7 +43,14 @@ class LocalEngine {
     private external fun nativeInit(path: String, contextSize: Int, threads: Int): Long
     private external fun nativeFree(handle: Long)
     private external fun nativeStop(handle: Long)
-    private external fun nativeGenerate(handle: Long, prompt: String, maxTokens: Int, sink: TokenSink): String
+    private external fun nativeGenerate(
+        handle: Long,
+        prompt: String,
+        maxTokens: Int,
+        temperature: Float,
+        topP: Float,
+        sink: TokenSink
+    ): String
 
     fun interface TokenSink {
         fun onToken(piece: String)

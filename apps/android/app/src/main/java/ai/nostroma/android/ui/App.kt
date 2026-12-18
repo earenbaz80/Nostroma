@@ -69,7 +69,7 @@ import com.journeyapps.barcodescanner.ScanOptions
 
 @Composable
 fun NostromaApp(vm: AppViewModel) {
-    NostromaTheme {
+    NostromaTheme(dark = vm.darkTheme) {
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()

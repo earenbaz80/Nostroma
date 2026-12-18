@@ -21,11 +21,22 @@ class LocalChatStore(context: Context) {
                     rev = 0L,
                     title = title,
                     updatedAt = session.optString("updatedAt", ""),
-                    createdAt = session.optString("createdAt", "")
+                    createdAt = session.optString("createdAt", ""),
+                    pinned = session.optBoolean("pinned", false),
+                    archived = session.optBoolean("archived", false)
                 )
             )
         }
-        return list.sortedByDescending { it.updatedAt }
+        return list.sortedWith(
+            compareByDescending<ChatSummary> { it.pinned }.thenByDescending { it.updatedAt }
+        )
+    }
+
+    @Synchronized
+    fun update(id: String, change: (JSONObject) -> Unit) {
+        val session = get(id) ?: return
+        change(session)
+        save(session)
     }
 
     @Synchronized

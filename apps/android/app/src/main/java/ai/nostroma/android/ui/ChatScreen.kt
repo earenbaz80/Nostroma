@@ -1,8 +1,8 @@
 package ai.nostroma.android.ui
 
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -35,10 +36,10 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,8 +52,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,6 +68,8 @@ import ai.nostroma.android.R
 import ai.nostroma.android.data.ModelCatalog
 import ai.nostroma.android.data.ModelOption
 import ai.nostroma.android.data.UiMessage
+import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun ChatArea(vm: AppViewModel, expanded: Boolean, onBack: () -> Unit = {}) {
@@ -92,8 +99,18 @@ private fun ChatScreen(vm: AppViewModel, chat: ActiveChat, expanded: Boolean, on
     var input by rememberSaveable(chat.id) { mutableStateOf("") }
     var showModels by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val shareText: (String) -> Unit = { text ->
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(Intent.createChooser(intent, null))
+    }
 
     val options: List<ModelOption> = if (vm.mode == AppMode.REMOTE) {
         vm.remoteModels
@@ -180,6 +197,15 @@ private fun ChatScreen(vm: AppViewModel, chat: ActiveChat, expanded: Boolean, on
                             }
                         )
                     }
+                    if (vm.mode == AppMode.LOCAL && vm.localLoaded) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.unload_model)) },
+                            onClick = {
+                                showModels = false
+                                vm.unloadLocalModel()
+                            }
+                        )
+                    }
                 }
             }
             Box {
@@ -193,6 +219,31 @@ private fun ChatScreen(vm: AppViewModel, chat: ActiveChat, expanded: Boolean, on
                             onClick = {
                                 showMenu = false
                                 vm.reloadChat()
+                            }
+                        )
+                    }
+                    if (messages.any { it.content.isNotBlank() }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.export_chat)) },
+                            onClick = {
+                                showMenu = false
+                                shareText(vm.exportChatText())
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.response_settings)) },
+                        onClick = {
+                            showMenu = false
+                            showSettings = true
+                        }
+                    )
+                    if (vm.mode == AppMode.LOCAL && vm.localLoaded) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.unload_model)) },
+                            onClick = {
+                                showMenu = false
+                                vm.unloadLocalModel()
                             }
                         )
                     }
@@ -252,7 +303,32 @@ private fun ChatScreen(vm: AppViewModel, chat: ActiveChat, expanded: Boolean, on
             itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
                 MessageBubble(
                     message = message,
-                    celebrate = message.role == "assistant" && index == messages.lastIndex && !vm.generating
+                    celebrate = message.role == "assistant" && index == messages.lastIndex && !vm.generating,
+                    canRegenerate = message.role == "assistant" && index == messages.lastIndex && !vm.generating,
+                    onCopy = { clipboard.setText(AnnotatedString(message.content)) },
+                    onShare = { shareText(message.content) },
+                    onQuote = {
+                        val quoted = message.content.lines().joinToString("\n") { "> $it" }
+                        input = if (input.isBlank()) "$quoted\n\n" else "$quoted\n\n$input"
+                    },
+                    onEditResend = {
+                        vm.editAndResend(message.id)
+                    },
+                    onRegenerate = { vm.regenerateLast() },
+                    onBranch = { vm.branchChat(message.id) }
+                )
+            }
+        }
+
+        val tokensIn = chat.session.optInt("tokensIn", 0)
+        val tokensOut = chat.session.optInt("tokensOut", 0)
+        if (tokensIn > 0 || tokensOut > 0) {
+            Surface(color = NostromaColors.PaperDark) {
+                Text(
+                    stringResource(R.string.tokens_used, tokensIn, tokensOut),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+                    color = NostromaColors.InkMuted,
+                    fontSize = 11.sp
                 )
             }
         }
@@ -326,11 +402,99 @@ private fun ChatScreen(vm: AppViewModel, chat: ActiveChat, expanded: Boolean, on
             }
         )
     }
+
+    if (showSettings) {
+        ResponseSettingsDialog(
+            initialTemperature = vm.temperature,
+            initialTopP = vm.topP,
+            initialMaxTokens = vm.maxTokens,
+            onDismiss = { showSettings = false },
+            onSave = { temperature, topP, maxTokens ->
+                vm.updateGenerationSettings(temperature, topP, maxTokens)
+                showSettings = false
+            }
+        )
+    }
 }
 
 @Composable
-private fun MessageBubble(message: UiMessage, celebrate: Boolean) {
+private fun ResponseSettingsDialog(
+    initialTemperature: Float,
+    initialTopP: Float,
+    initialMaxTokens: Int,
+    onDismiss: () -> Unit,
+    onSave: (Float, Float, Int) -> Unit
+) {
+    var temperature by remember { mutableStateOf(initialTemperature) }
+    var topP by remember { mutableStateOf(initialTopP) }
+    var maxTokensText by remember { mutableStateOf(initialMaxTokens.toString()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.response_settings)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(R.string.temperature) + ": " + String.format(Locale.US, "%.2f", temperature),
+                    color = NostromaColors.Ink,
+                    fontSize = 13.sp
+                )
+                Slider(
+                    value = temperature,
+                    onValueChange = { temperature = (it * 100).roundToInt() / 100f },
+                    valueRange = 0f..2f,
+                    steps = 19
+                )
+                Text(
+                    stringResource(R.string.top_p) + ": " + String.format(Locale.US, "%.2f", topP),
+                    color = NostromaColors.Ink,
+                    fontSize = 13.sp
+                )
+                Slider(
+                    value = topP,
+                    onValueChange = { topP = (it * 100).roundToInt() / 100f },
+                    valueRange = 0.05f..1f,
+                    steps = 18
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = maxTokensText,
+                    onValueChange = { value -> maxTokensText = value.filter { it.isDigit() }.take(5) },
+                    label = { Text(stringResource(R.string.max_tokens)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val tokens = maxTokensText.toIntOrNull()
+                    if (tokens != null) onSave(temperature, topP, tokens)
+                },
+                enabled = maxTokensText.toIntOrNull()?.let { it in 32..8192 } == true
+            ) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
+}
+
+@Composable
+private fun MessageBubble(
+    message: UiMessage,
+    celebrate: Boolean,
+    canRegenerate: Boolean,
+    onCopy: () -> Unit,
+    onShare: () -> Unit,
+    onQuote: () -> Unit,
+    onEditResend: () -> Unit,
+    onRegenerate: () -> Unit,
+    onBranch: () -> Unit
+) {
     val isUser = message.role == "user"
+    var menu by remember(message.id) { mutableStateOf(false) }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
@@ -351,7 +515,7 @@ private fun MessageBubble(message: UiMessage, celebrate: Boolean) {
             border = if (isUser) null else BorderStroke(1.dp, NostromaColors.Line),
             modifier = Modifier.widthIn(max = 640.dp)
         ) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp)) {
                 if (message.streaming && message.content.isEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         NonoFace(size = 26.dp, mood = NonoMood.THINKING)
@@ -363,13 +527,78 @@ private fun MessageBubble(message: UiMessage, celebrate: Boolean) {
                         )
                     }
                 } else {
-                    SelectionContainer {
-                        Text(
-                            message.content,
-                            color = NostromaColors.Ink,
-                            fontSize = 15.sp,
-                            lineHeight = 22.sp
-                        )
+                    Row(verticalAlignment = Alignment.Top) {
+                        Box(Modifier.weight(1f, fill = false)) {
+                            SelectionContainer {
+                                MarkdownText(
+                                    source = message.content,
+                                    modifier = Modifier.padding(end = 6.dp)
+                                )
+                            }
+                        }
+                        if (!message.streaming) {
+                            Box {
+                                IconButton(
+                                    onClick = { menu = true },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.MoreVert,
+                                        stringResource(R.string.chat_actions),
+                                        tint = NostromaColors.InkMuted,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.copy)) },
+                                        onClick = {
+                                            menu = false
+                                            onCopy()
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.share)) },
+                                        onClick = {
+                                            menu = false
+                                            onShare()
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.quote)) },
+                                        onClick = {
+                                            menu = false
+                                            onQuote()
+                                        }
+                                    )
+                                    if (isUser) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.edit_resend)) },
+                                            onClick = {
+                                                menu = false
+                                                onEditResend()
+                                            }
+                                        )
+                                    }
+                                    if (!isUser && canRegenerate) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.ask_again)) },
+                                            onClick = {
+                                                menu = false
+                                                onRegenerate()
+                                            }
+                                        )
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.branch)) },
+                                        onClick = {
+                                            menu = false
+                                            onBranch()
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

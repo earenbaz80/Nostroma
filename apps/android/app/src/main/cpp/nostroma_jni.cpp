@@ -228,7 +228,8 @@ Java_ai_nostroma_android_local_LocalEngine_nativeStop(JNIEnv * /*env*/, jobject 
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_ai_nostroma_android_local_LocalEngine_nativeGenerate(JNIEnv * env, jobject /*thiz*/, jlong handle,
-                                                           jstring jprompt, jint maxTokens, jobject sink) {
+                                                           jstring jprompt, jint maxTokens, jfloat temperature,
+                                                           jfloat topP, jobject sink) {
     if (handle == 0) {
         throw_illegal(env, "No model is loaded.");
         return nullptr;
@@ -291,10 +292,15 @@ Java_ai_nostroma_android_local_LocalEngine_nativeGenerate(JNIEnv * env, jobject 
 
     llama_sampler_chain_params sparams = llama_sampler_chain_default_params();
     llama_sampler * chain = llama_sampler_chain_init(sparams);
-    llama_sampler_chain_add(chain, llama_sampler_init_top_k(40));
-    llama_sampler_chain_add(chain, llama_sampler_init_top_p(0.9f, 1));
-    llama_sampler_chain_add(chain, llama_sampler_init_temp(0.7f));
-    llama_sampler_chain_add(chain, llama_sampler_init_dist(0xFFFFFFFFu));
+    if (temperature <= 0.01f) {
+        llama_sampler_chain_add(chain, llama_sampler_init_greedy());
+    } else {
+        const float p = topP > 0.01f && topP <= 1.0f ? topP : 0.9f;
+        llama_sampler_chain_add(chain, llama_sampler_init_top_k(40));
+        llama_sampler_chain_add(chain, llama_sampler_init_top_p(p, 1));
+        llama_sampler_chain_add(chain, llama_sampler_init_temp(temperature));
+        llama_sampler_chain_add(chain, llama_sampler_init_dist(0xFFFFFFFFu));
+    }
 
     jclass sink_class = sink ? env->GetObjectClass(sink) : nullptr;
     jmethodID on_token = sink_class ? env->GetMethodID(sink_class, "onToken", "(Ljava/lang/String;)V") : nullptr;
