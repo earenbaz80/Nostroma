@@ -1344,7 +1344,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         })
                     } finally {
                         val backend = engine.backendInfo()
-                        mainHandler.post { localBackend = backend }
+                        val ready = engine.isLoaded
+                        mainHandler.post {
+                            localBackend = backend
+                            if (!ready) localLoaded = false
+                        }
                     }
                 }
                 val finalText = sb.toString().trim()

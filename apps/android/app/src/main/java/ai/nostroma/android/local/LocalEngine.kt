@@ -5,7 +5,11 @@ class LocalEngine {
     @Volatile
     private var handle: Long = 0L
 
-    val isLoaded: Boolean get() = handle != 0L
+    val isLoaded: Boolean
+        get() {
+            val current = handle
+            return current != 0L && nativeReady(current)
+        }
 
     @Synchronized
     fun load(modelPath: String, contextSize: Int = 4096, threads: Int = 4) {
@@ -47,6 +51,7 @@ class LocalEngine {
 
     private external fun nativeInit(path: String, contextSize: Int, threads: Int): Long
     private external fun nativeFree(handle: Long)
+    private external fun nativeReady(handle: Long): Boolean
     private external fun nativeStop(handle: Long)
     private external fun nativeBackendInfo(handle: Long): String
     private external fun nativeGenerate(

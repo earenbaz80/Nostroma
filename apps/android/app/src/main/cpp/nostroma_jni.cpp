@@ -55,6 +55,10 @@ void ensure_backend() {
     });
 }
 
+bool engine_ready(const Engine * engine) {
+    return engine && engine->model && engine->ctx && engine->vocab;
+}
+
 bool logits_valid(llama_context * ctx, const llama_vocab * vocab) {
     const float * logits = llama_get_logits_ith(ctx, -1);
     if (!logits) return false;
@@ -89,12 +93,17 @@ bool switch_to_cpu(Engine * engine) {
     engine->ctx = nullptr;
     engine->model = nullptr;
     engine->vocab = nullptr;
+    engine->using_gpu.store(false);
+    {
+        std::lock_guard<std::mutex> lock(engine->backend_mutex);
+        engine->backend = "CPU";
+    }
 
     llama_model_params mparams = llama_model_default_params();
     mparams.n_gpu_layers = 0;
     llama_model * model = llama_model_load_from_file(engine->model_path.c_str(), mparams);
     if (!model) {
-        LOGE("CPU fallback model load failed");
+        LOGE("CPU fallback model load failed; reload is required");
         return false;
     }
 
@@ -106,7 +115,7 @@ bool switch_to_cpu(Engine * engine) {
     cparams.n_threads_batch = engine->n_threads;
     llama_context * ctx = llama_init_from_model(model, cparams);
     if (!ctx) {
-        LOGE("CPU fallback context init failed");
+        LOGE("CPU fallback context init failed; reload is required");
         llama_model_free(model);
         return false;
     }
@@ -114,11 +123,6 @@ bool switch_to_cpu(Engine * engine) {
     engine->model = model;
     engine->ctx = ctx;
     engine->vocab = llama_model_get_vocab(model);
-    engine->using_gpu.store(false);
-    {
-        std::lock_guard<std::mutex> lock(engine->backend_mutex);
-        engine->backend = "CPU";
-    }
     LOGI("model switched to CPU backend");
     return true;
 }
@@ -325,6 +329,13 @@ Java_ai_nostroma_android_local_LocalEngine_nativeStop(JNIEnv * /*env*/, jobject 
     engine->stop.store(true);
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_ai_nostroma_android_local_LocalEngine_nativeReady(JNIEnv * /*env*/, jobject /*thiz*/, jlong handle) {
+    if (handle == 0) return JNI_FALSE;
+    Engine * engine = reinterpret_cast<Engine *>(handle);
+    return engine_ready(engine) ? JNI_TRUE : JNI_FALSE;
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_ai_nostroma_android_local_LocalEngine_nativeBackendInfo(JNIEnv * env, jobject /*thiz*/, jlong handle) {
     if (handle == 0) return env->NewStringUTF("CPU");
@@ -346,6 +357,10 @@ Java_ai_nostroma_android_local_LocalEngine_nativeGenerate(JNIEnv * env, jobject 
         return nullptr;
     }
     Engine * engine = reinterpret_cast<Engine *>(handle);
+    if (!engine_ready(engine)) {
+        throw_illegal(env, "The local model is not loaded. Load it again.");
+        return nullptr;
+    }
     bool expected = false;
     if (!engine->busy.compare_exchange_strong(expected, true)) {
         throw_illegal(env, "The local model is already answering.");
