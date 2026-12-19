@@ -400,7 +400,7 @@ export function Workbench() {
 
   return <aside className="workbench" aria-label={tr('Workbench')} id="workbench" ref={rail}>
     {    /* The dock's own edge: dragging it left widens the panel. Hidden by the
-        stylesheet below 1024px, where the panel is a full-height drawer. */}
+        stylesheet below 768px, where the panel is a full-height drawer over a phone. */}
     <div
       className="workbench__resize"
       role="separator"

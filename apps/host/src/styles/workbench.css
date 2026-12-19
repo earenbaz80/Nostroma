@@ -17,13 +17,18 @@
    does. That is why a saved width (or the first drag) looked ignored until
    `transition: none` was forced. The dock's column is dragged, not animated, so
    with the dock on the rail snaps and the width lands where it was set. */
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
+  /* Until someone drags the edge, the dock opens wide enough to read a page:
+     about a third of the window, kept between 380 and 480 screen pixels so the
+     conversation still has room. The width is divided by the interface zoom,
+     like the drawer's, so the default stays the same physical size at every
+     Interface size. */
   .app:has(> .workbench) {
-    grid-template-columns: var(--ns-nav-w) minmax(0, 1fr) var(--workbench-w, clamp(360px, 26vw, 460px));
+    grid-template-columns: var(--ns-nav-w) minmax(0, 1fr) var(--workbench-w, clamp(calc(380px / var(--ns-root-zoom, 1)), calc(33vw / var(--ns-root-zoom, 1)), calc(480px / var(--ns-root-zoom, 1))));
     transition: none;
   }
   .app[data-rail='true']:has(> .workbench) {
-    grid-template-columns: var(--ns-nav-w-rail) minmax(0, 1fr) var(--workbench-w, clamp(360px, 26vw, 460px));
+    grid-template-columns: var(--ns-nav-w-rail) minmax(0, 1fr) var(--workbench-w, clamp(calc(380px / var(--ns-root-zoom, 1)), calc(33vw / var(--ns-root-zoom, 1)), calc(480px / var(--ns-root-zoom, 1))));
   }
 }
 
@@ -35,7 +40,7 @@
 .app[data-chat-strip='true'] > .main > * { visibility: hidden; }
 /* Only beside the dock's own column: in the drawer layout the dock floats over the conversation, and a visible
    composer would sit under it, half of it covered. */
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   .app[data-chat-strip='true'] .chatfoot { visibility: visible; }
 }
 
@@ -88,10 +93,10 @@
 [data-workbench-resizing='true'] * { cursor: col-resize !important; user-select: none !important; }
 [data-workbench-resizing='true'] .workbench iframe { pointer-events: none; }
 
-@media (max-width: 1023px) {
-  /* A drawer, not a column: its width is the window's, so there is no edge to
-     drag. It never covers the conversation on a desktop window: below 1024px the
-     chat would have no floor left beside the sidebar. */
+/* A drawer, not a column, only on a phone: below 768px there is no room beside
+   the chat. From 768px up the dock is the grid's own third column, so opening it
+   never covers the conversation. */
+@media (max-width: 767px) {
   .workbench {
     position: fixed;
     z-index: 40;
@@ -99,34 +104,11 @@
     /* Interface size is a zoom on <html>, which scales a fixed box's width: the
        drawer came out 10% short and left a strip of the page on its left. The
        width is divided by the zoom, so 100vw reaches the window's edge. */
-    width: min(calc(560px / var(--ns-root-zoom, 1)), calc(100vw / var(--ns-root-zoom, 1)));
+    width: calc(100vw / var(--ns-root-zoom, 1));
     border-left: 1px solid var(--ns-accent);
     box-shadow: var(--ns-sh-pop);
   }
   .workbench__resize { display: none; }
-}
-
-/* From 768px the sidebar is on screen, 248px wide. The drawer stops at its right
-   edge instead of riding over its inner margin: 560px at these widths would
-   start 15px before the sidebar ends. */
-@media (min-width: 768px) and (max-width: 1023px) {
-  .app > .workbench {
-    width: min(calc(560px / var(--ns-root-zoom, 1)), calc(100vw / var(--ns-root-zoom, 1) - var(--ns-nav-w)));
-  }
-  /* Beside the 56px rail the whole drawer fits from 768px up, so it keeps the
-     560px it has from 784px on instead of shrinking to 545px. */
-  .app[data-rail='true'] > .workbench {
-    width: calc(560px / var(--ns-root-zoom, 1));
-  }
-}
-
-/* Below 768px there is no sidebar, and the drawer is the whole window, as it
-   already is at 390px. The 560px cap only left a strip of the page to its left
-   between 561px and 767px, too narrow to hold the composer. */
-@media (max-width: 767px) {
-  .app > .workbench {
-    width: calc(100vw / var(--ns-root-zoom, 1));
-  }
 }
 
 /* ------------------------------------------------------------------ the head */
@@ -925,4 +907,31 @@ button.terminal__path:focus-visible { outline: 1px solid var(--ns-focus); outlin
 .live__follow[aria-pressed='true'] {
   color: var(--ns-accent-text);
   border-color: var(--ns-accent);
+}
+
+/* The dock keeps the same physical width at every Interface size, which is a zoom
+   on <html>, so its own CSS width falls with the zoom: 475px at 100%, 380 at 125%,
+   317 at 150% and 237 at 200%; the drawer at 200% on a 900px window is 280px. The
+   toolbars follow the dock's own width so nothing inside it runs past its edge. */
+.workbench {
+  container-type: inline-size;
+  container-name: workbench;
+}
+@container workbench (max-width: 340px) {
+  .workbench__bar { flex-wrap: wrap; row-gap: 4px; }
+  .workbench__bar > .workbench__file { flex: 1 1 100%; min-width: 0; }
+  .workbench__bar > .live__follow { flex: 1 1 auto; min-width: 0; justify-content: flex-start; }
+  .live__head { flex-wrap: wrap; row-gap: 3px; padding-block: 3px; }
+  .live__head .live__devices { margin-left: 0; flex-wrap: wrap; }
+}
+@container workbench (max-width: 320px) {
+  .workbench__tabs button { padding: 0 1px; font-size: 9px; letter-spacing: 0; }
+}
+@container workbench (max-width: 230px) {
+  .workbench__head { gap: 4px; min-height: 32px; padding: 0 6px; }
+  .workbench__head > .brand { display: none; }
+  .workbench__title { font-size: 13px; letter-spacing: .06em; }
+  .workbench__sub { font-size: 8px; letter-spacing: .06em; }
+  .workbench__tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .workbench__tabs button { height: 34px; padding: 0 2px; font-size: 9px; gap: 2px; }
 }

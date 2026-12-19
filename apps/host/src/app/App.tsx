@@ -61,6 +61,19 @@ function AppShell() {
     /* The only layout the CSS names is the phone's: from 768px up the sidebar is
        the grid's first column at every width, so there is no compact mode. */
     const mobile = useMedia('(max-width: 767px)');
+    /* From 768px the Workbench is a column beside the chat. On a narrow window its
+       opening folds the sidebar to its rail, so the conversation keeps enough room
+       beside the dock instead of being squeezed. */
+    const narrowDock = useMedia('(max-width: 1023px)');
+    const [dockOpen, setDockOpen] = useState(false);
+    useEffect(() => {
+        const root = document.documentElement;
+        const sync = () => setDockOpen(root.hasAttribute('data-workbench-open'));
+        sync();
+        const watch = new MutationObserver(sync);
+        watch.observe(root, { attributes: true, attributeFilter: ['data-workbench-open'] });
+        return () => watch.disconnect();
+    }, []);
     const navOpen = useStore(s => s.navOpen);
     const navRef = useRef<HTMLElement>(null);
     // Only a phone has a drawer to close: above 767px the sidebar is a column, so
@@ -105,7 +118,7 @@ function AppShell() {
     const routeShown = useDeferredValue(location.route);
     return (<>
       <WindowBar />
-      <div className="app" data-rail={mobile ? !navOpen : rail} data-layout={mobile ? 'mobile' : undefined} data-nav-open={navOpen || undefined} data-focus={focus && location.route === 'chat' || undefined}>
+      <div className="app" data-rail={mobile ? !navOpen : rail || (dockOpen && narrowDock)} data-layout={mobile ? 'mobile' : undefined} data-nav-open={navOpen || undefined} data-focus={focus && location.route === 'chat' || undefined}>
       <Sidebar containerRef={navRef}/>
       <BootScreen ready={ready}/>
       {tr(navOpen && mobile ? <button className="nav-scrim" tabIndex={-1} aria-hidden="true" aria-label={tr("Close navigation")} onClick={() => setNavOpen(false)}/> : null)}
