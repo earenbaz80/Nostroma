@@ -61,6 +61,19 @@ function AppShell() {
     /* The only layout the CSS names is the phone's: from 768px up the sidebar is
        the grid's first column at every width, so there is no compact mode. */
     const mobile = useMedia('(max-width: 767px)');
+    /* Interface size is a zoom on <html>, which media queries do not see: at 125% on a
+       900px window the page has 720px, at 150% 600px and at 200% 450px. Below 860px of
+       page width the full sidebar would leave the chat too little room, so the sidebar
+       folds to its rail, as it already does on a narrow window. */
+    const uiScale = useStore(s => s.uiScale);
+    const [pageWidth, setPageWidth] = useState(() => Math.round((typeof window === 'undefined' ? 0 : window.innerWidth) / (uiScale || 1)));
+    useEffect(() => {
+        const measure = () => setPageWidth(Math.round(window.innerWidth / (uiScale || 1)));
+        measure();
+        window.addEventListener('resize', measure);
+        return () => window.removeEventListener('resize', measure);
+    }, [uiScale]);
+    const tight = !mobile && pageWidth > 0 && pageWidth <= 860;
     /* From 768px the Workbench is a column beside the chat. On a narrow window its
        opening folds the sidebar to its rail, so the conversation keeps enough room
        beside the dock instead of being squeezed. */
@@ -118,7 +131,7 @@ function AppShell() {
     const routeShown = useDeferredValue(location.route);
     return (<>
       <WindowBar />
-      <div className="app" data-rail={mobile ? !navOpen : rail || (dockOpen && narrowDock)} data-layout={mobile ? 'mobile' : undefined} data-nav-open={navOpen || undefined} data-focus={focus && location.route === 'chat' || undefined}>
+      <div className="app" data-rail={mobile ? !navOpen : rail || tight || (dockOpen && narrowDock)} data-layout={mobile ? 'mobile' : undefined} data-nav-open={navOpen || undefined} data-focus={focus && location.route === 'chat' || undefined}>
       <Sidebar containerRef={navRef}/>
       <BootScreen ready={ready}/>
       {tr(navOpen && mobile ? <button className="nav-scrim" tabIndex={-1} aria-hidden="true" aria-label={tr("Close navigation")} onClick={() => setNavOpen(false)}/> : null)}
