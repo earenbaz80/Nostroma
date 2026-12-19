@@ -219,9 +219,13 @@ export const GUIDE_FR: GuideTranslation = {
         name: 'Famille de modèles',
         text: 'Le titre en haut de Modèles ouvre la liste des familles de modèles. En choisir une affiche ses versions dans le tableau. Un modèle du flux de mises à jour apparaît après les familles intégrées ; quand le moteur installé ne peut pas l’exécuter, le menu le liste avec la raison simple et ne le propose pas.',
       },
+      'Model search': {
+        name: 'Recherche de modèles',
+        text: 'Le champ de recherche au-dessus du tableau des versions parcourt tous les modèles et versions par nom, famille, taille ou ID exact du modèle. Les listes filtrent par taille, famille et statut (téléchargé, tient sur ce PC ou peut être plus lent) et trient par ordre du catalogue, taille du téléchargement ou nom. Choisissez un résultat pour ouvrir ce modèle et cette version dans le tableau ; Effacer les filtres revient à la liste simple. Le catalogue des modèles n’indique pas de date de création, il n’y a donc pas de filtre par date.',
+      },
       'Version table': {
         name: "Tableau des versions",
-        text: "Les versions de la famille de modèle choisie sont dans un seul tableau à quatre colonnes : Version, Taille, Mémoire et Adéquation. La Taille est le téléchargement ; la Mémoire est la RAM et la mémoire graphique nécessaires ; l’Adéquation dit Tient ou peut être plus lent, avec la part lue depuis le SSD. Les versions recommandées et téléchargées viennent en premier, Plus de versions ouvre le reste et la ligne sélectionnée est marquée. Sous le nom de la version, chaque ligne indique le modèle de base et son ID exact de modèle. Utiliser votre propre GGUF… sous le tableau choisit plutôt un fichier local.",
+        text: "Les versions de la famille de modèle choisie sont dans un seul tableau à quatre colonnes : Version, Taille, Mémoire et Adéquation. La Taille est le téléchargement ; la Mémoire est la RAM et la mémoire graphique nécessaires ; l’Adéquation dit Tient ou peut être plus lent, avec la part lue depuis le SSD. Les versions recommandées et téléchargées viennent en premier, Plus de versions ouvre le reste et la ligne sélectionnée est marquée. Sous le nom de la version, chaque ligne indique le modèle de base et son ID exact de modèle. Utiliser votre propre GGUF… sous le tableau choisit plutôt un fichier local. Survolez une version, ou placez le focus dessus au clavier, pour voir une infobulle qui indique à quoi elle est bonne et ses compromis.",
       },
       'Load': {
         name: "Charger",

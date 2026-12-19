@@ -224,9 +224,13 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Familia de modelos',
         text: 'El título de la parte superior de Modelos abre la lista de familias de modelos. Al elegir una se muestran sus versiones en la tabla. Un modelo del feed de actualizaciones aparece después de las familias integradas; cuando el motor instalado no puede ejecutarlo, el menú lo muestra con el motivo en claro y no lo ofrece.',
       },
+      'Model search': {
+        name: 'Búsqueda de modelos',
+        text: 'El cuadro de búsqueda sobre la tabla de versiones recorre todos los modelos y versiones por nombre, familia, tamaño o ID exacto del modelo. Las listas filtran por tamaño, familia y estado (descargado, cabe en este PC o puede funcionar más lento) y ordenan por orden del catálogo, tamaño de descarga o nombre. Elige un resultado para abrir ese modelo y versión en la tabla; Borrar filtros vuelve a la lista simple. El catálogo de modelos no incluye fechas de creación, así que no hay filtro por fecha.',
+      },
       'Version table': {
         name: 'Tabla de versiones',
-        text: 'Las versiones de la familia de modelo elegida están en una sola tabla con cuatro columnas: Versión, Tamaño, Memoria y Ajuste. Tamaño es la descarga; Memoria es la RAM y la memoria gráfica que necesita; Ajuste dice Cabe o puede ir más lento, con cuánto se lee del SSD. Las versiones recomendadas y descargadas van primero, Más versiones abre el resto y la fila seleccionada está marcada. Bajo el nombre de la versión, cada fila muestra el modelo base y su ID exacto del modelo. Usar tu propio GGUF… debajo de la tabla elige un archivo local en su lugar.',
+        text: 'Las versiones de la familia de modelo elegida están en una sola tabla con cuatro columnas: Versión, Tamaño, Memoria y Ajuste. Tamaño es la descarga; Memoria es la RAM y la memoria gráfica que necesita; Ajuste dice Cabe o puede ir más lento, con cuánto se lee del SSD. Las versiones recomendadas y descargadas van primero, Más versiones abre el resto y la fila seleccionada está marcada. Bajo el nombre de la versión, cada fila muestra el modelo base y su ID exacto del modelo. Usar tu propio GGUF… debajo de la tabla elige un archivo local en su lugar. Pasa el puntero sobre una versión, o enfócala con el teclado, para ver un tooltip que dice para qué es buena y cuáles son sus ventajas y desventajas.',
       },
       Load: {
         name: 'Cargar',

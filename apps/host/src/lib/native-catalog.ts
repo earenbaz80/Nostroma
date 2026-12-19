@@ -14,6 +14,44 @@ export const PICTURE_FETCH_FAMILIES = ['qwen', 'coder', 'unsloth', 'gyro', 'swif
 export const fetchesPictures = (version: { sourceFamily?: string } | undefined, packaged: boolean | undefined) => !!version && packaged === true && PICTURE_FETCH_FAMILIES.includes(version.sourceFamily ?? '');
 /** The one line that says how a version differs from its neighbours (the three NVFP4 versions); empty for the rest. */
 export const versionNote=(model:string)=>{const nv=nvfp4Version(model);return nv?tr(nv.note):'';};
+/** One plain sentence per version: what it is good for and what it costs, from the size and family notes in setup.py. */
+const VERSION_USE:Record<string,string>={
+ Q2_0:'Good for the fastest replies and for a computer with little memory or disk. It is the smallest 2-bit size, so its answers have lower quality than the larger versions.',
+ IQ2_XS:'Good for everyday chat when memory or disk space is tight. It gives slightly better answers than Q2_0 and stays close in speed.',
+ IQ3_XXS:'Good for balanced general use, from quick questions to harder tasks. It gives better answers than the 2-bit sizes and is slower.',
+ IQ3_S:'Good for the best answers on difficult tasks when speed matters less. It matches the full model and needs a 64 GB PC with little else running; it is the slowest version.',
+ IQ1_M:'Good for code, tools and pictures on a PC with about 32 GB of RAM. It keeps the coding and tool skills of the Coder model, but is weaker outside coding.',
+ 'UD-IQ1_M':'Good for the smallest download and light memory use. Around 1 bit gives the lowest quality of the Unsloth sizes, so use it for simple tasks.',
+ 'UD-Q2_0':'Good for fast, light use on a small setup. Its 2-bit size keeps quality modest; pick a larger version for harder work.',
+ 'UD-IQ2_XS':'Good for everyday chat with a small download. This 2-bit size gives a little more quality than UD-Q2_0 at close speed.',
+ 'UD-Q2_K_XL':'Good for low-memory PCs that want more quality than plain 2-bit. Some 3-bit experts improve answers with a modest size increase.',
+ 'UD-IQ3_XXS':'Good for balanced general use. This 3-bit size gives better answers than the 2-bit versions and needs less memory than the 4-bit ones.',
+ 'UD-Q3_K_XL':'Good for stronger answers when there is room for a bigger model. It mixes 3-bit and some 4-bit experts for quality above UD-IQ3_XXS.',
+ 'UD-IQ4_XS':'Good for everyday work, with quality above IQ3_S and below UD-Q4_K_XL. On a PC with less than about 80 GB of RAM, part of it is read from the SSD.',
+ 'UD-IQ4_XS-v31':'Good for everyday work with quality between IQ3_S and UD-Q4_K_XL. It is a newer Unsloth file with other tensor types; below about 80 GB of RAM, part is read from the SSD.',
+ 'UD-Q4_K_XL':'Good for the best balance of quality, speed and memory for most people. This 4-bit size sits between UD-IQ4_XS and UD-Q5_K_XL in quality.',
+ 'UD-Q5_K_XL':'Good for high quality on a PC with about 108 GB of RAM. It is close to Q8_0 in quality and larger than UD-Q4_K_XL.',
+ 'UD-Q6_K_XL':'Good for very high quality on a large PC with about 118 GB of RAM. This 6-bit size is closer to the full model and heavier than UD-Q5_K_XL.',
+ Q8_0:'Good for reference quality on a very large PC with about 136 GB of RAM (192 GB recommended). This 8-bit size keeps every expert at Q8_0 and is the largest version.',
+ 'Gyro-S':'Good for computers with very little memory (about 28 GB of VRAM and RAM together). It is the smallest option, with lower quality than the 2–3-bit sizes, and Q2_0 is faster.',
+ 'Gyro-M':'Good for a memory-saving setup of about 35 GB of VRAM and RAM together. It gives about IQ3_XXS quality with about 20% less GPU memory and is slower than Q2_0 on 12 GB cards.',
+ NVFP4:'Good for NVIDIA cards, especially RTX 50 cards with FP4 tensor cores. It is the best-quality NVFP4 version (GPTQ) and needs about 80 GB of RAM; other NVIDIA cards run it at 8-bit precision.',
+ 'NVFP4-NVIDIA':'Good for NVIDIA cards that want the same size and speed as NVFP4. It is NVIDIA\'s own NVFP4 checkpoint with plain rounding, converted for Nostroma; it needs about 80 GB of RAM.',
+ 'NVFP4-QAD':'Good for slightly faster short prompts on NVIDIA cards, especially RTX 50. This FP4 model was trained for FP4, downloads 102 GB and is converted once (about 20–40 minutes and 110 GB more disk); other NVIDIA cards run it at 8-bit precision.'
+};
+const QWEN36_USE:Record<string,string>={
+ 'UD-Q4_K_XL':'Good for everyday Qwen3.6 use on a PC with about 32 GB of RAM. It is 4-bit and the smallest Qwen3.6 size.',
+ 'UD-Q6_K_XL':'Good for higher quality on a PC with about 44 GB of RAM. This 6-bit size is closer to the full Qwen3.6 model.',
+ Q8_0:'Good for the closest to the full Qwen3.6 model on a PC with about 52 GB of RAM. This 8-bit size is the largest Qwen3.6 version.'
+};
+const SWIFT_USE='Swift 1.5 is tuned to think less: its authors report 63% fewer thinking tokens and answers 1.8 times sooner.';
+/** What a version is good for and its trade-offs, in the person's language. */
+export function versionGoodFor(v:{model:string;sourceFamily?:string}):string{
+ if(v.sourceFamily==='qwen36')return tr(QWEN36_USE[v.model]??'');
+ const base=tr(VERSION_USE[v.model]??'');
+ if(!base)return '';
+ return v.sourceFamily==='swift'?`${base} ${tr(SWIFT_USE)}`:base;
+}
 /** Display groups are distinct from the engine's installation family IDs. */
 export function nativeCatalogModels(families:NativeFamily[]):CatalogModel[]{
  if(!families.length)return[];

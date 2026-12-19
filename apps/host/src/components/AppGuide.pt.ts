@@ -224,9 +224,13 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Família de modelos',
         text: 'O título no topo de Modelos abre a lista de famílias de modelos. Escolher uma mostra as versões na tabela. Um modelo do feed de atualizações aparece depois das famílias integradas; quando o mecanismo instalado não consegue executá-lo, o menu o lista com o motivo simples e não o oferece.',
       },
+      'Model search': {
+        name: 'Busca de modelos',
+        text: 'O campo de busca acima da tabela de versões procura em todos os modelos e versões por nome, família, tamanho ou ID exato do modelo. As listas filtram por tamanho, família e status (baixado, cabe neste PC ou pode ficar mais lento) e ordenam por ordem do catálogo, tamanho do download ou nome. Escolha um resultado para abrir esse modelo e versão na tabela; Limpar filtros volta à lista simples. O catálogo de modelos não inclui datas de criação, por isso não há filtro por data.',
+      },
       'Version table': {
         name: 'Tabela de versões',
-        text: 'As versões da família de modelo escolhida ficam em uma única tabela com quatro colunas: Versão, Tamanho, Memória e Ajuste. Tamanho é o download; Memória é a RAM e a memória gráfica de que precisa; Ajuste diz Cabe ou pode rodar mais devagar, com quanto é lido do SSD. As versões recomendadas e baixadas vêm primeiro, Mais versões abre o resto e a linha selecionada fica marcada. Sob o nome da versão, cada linha mostra o modelo base e o ID exato do modelo. Usar seu próprio GGUF… abaixo da tabela escolhe um arquivo local em vez disso.',
+        text: 'As versões da família de modelo escolhida ficam em uma única tabela com quatro colunas: Versão, Tamanho, Memória e Ajuste. Tamanho é o download; Memória é a RAM e a memória gráfica de que precisa; Ajuste diz Cabe ou pode rodar mais devagar, com quanto é lido do SSD. As versões recomendadas e baixadas vêm primeiro, Mais versões abre o resto e a linha selecionada fica marcada. Sob o nome da versão, cada linha mostra o modelo base e o ID exato do modelo. Usar seu próprio GGUF… abaixo da tabela escolhe um arquivo local em vez disso. Passe o ponteiro sobre uma versão, ou foque-a pelo teclado, para ver uma dica que diz para que ela é boa e quais são os seus prós e contras.',
       },
       Load: {
         name: 'Carregar',

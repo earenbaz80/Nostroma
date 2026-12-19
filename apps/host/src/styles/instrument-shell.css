@@ -894,6 +894,229 @@
   color: var(--ns-ink);
 }
 
+:root .version-tooltip {
+  width: 360px;
+  max-width: calc(100dvw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  gap: 6px;
+}
+
+:root .version-tooltip strong {
+  font-family: var(--ns-font-mono);
+  font-size: 12px;
+  letter-spacing: .02em;
+}
+
+:root .version-tooltip .version-tooltip__text {
+  color: var(--ns-ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* -------------------------------------------------------- Models: search
+   Find a model across every family: a search field, four compact filters and
+   a result list that opens the chosen version in the table below. */
+:root .model-finder {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0 0 8px;
+}
+
+:root .model-finder__label {
+  display: block;
+}
+
+:root .model-finder__search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+:root .model-finder__search > .ns-icon {
+  position: absolute;
+  left: 9px;
+  color: var(--ns-icon);
+  pointer-events: none;
+}
+
+:root .model-finder__search .ns-input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding-left: 30px;
+  padding-right: 30px;
+  font-size: var(--ns-fs-sm);
+}
+
+:root .model-finder__search .ns-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+:root .model-finder__clear {
+  position: absolute;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ns-ink-muted);
+  cursor: pointer;
+}
+
+:root .model-finder__clear:hover,
+:root .model-finder__clear:focus-visible {
+  color: var(--ns-ink);
+  background: var(--ns-surface-2);
+}
+
+:root .model-finder__filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 8px;
+}
+
+:root .model-finder__filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+:root .model-finder__filter > span {
+  color: var(--ns-ink-muted);
+  font: 600 9px/1.2 var(--ns-font-mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+:root .model-finder__filter .select {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+  font-size: var(--ns-fs-sm);
+}
+
+:root .model-finder__results {
+  border: 1px solid var(--ns-line);
+  background: var(--ns-surface);
+  max-height: 330px;
+  overflow: auto;
+}
+
+:root .model-finder__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ns-line);
+  background: var(--ns-surface-2);
+}
+
+:root .model-finder__reset {
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ns-accent-text);
+  font: 600 10px/1.2 var(--ns-font-mono);
+  letter-spacing: .04em;
+  cursor: pointer;
+}
+
+:root .model-finder__reset:hover,
+:root .model-finder__reset:focus-visible {
+  text-decoration: underline;
+}
+
+:root .model-finder__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root .model-finder__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--ns-line-soft);
+  background: transparent;
+  color: var(--ns-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+:root .model-finder__list li:last-child .model-finder__item {
+  border-bottom: 0;
+}
+
+:root .model-finder__item:hover,
+:root .model-finder__item:focus-visible {
+  background: var(--ns-surface-2);
+}
+
+:root .model-finder__item[aria-pressed='true'] {
+  background: var(--ns-accent-tint);
+  box-shadow: inset 2px 0 0 var(--ns-accent);
+}
+
+:root .model-finder__item-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 6px;
+}
+
+:root .model-finder__item-main strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+:root .model-finder__item .version-tag {
+  padding: 0 5px;
+  border: 1px solid var(--ns-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ns-ink-muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+:root .model-finder__item small {
+  color: var(--ns-ink-muted);
+  font-size: var(--ns-fs-xs);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+:root .model-finder__id code {
+  color: var(--ns-ink-soft);
+  font-family: var(--ns-font-mono);
+  font-size: inherit;
+}
+
+:root .model-finder__empty {
+  margin: 0;
+  padding: 12px 8px;
+}
+
+@media (max-width: 420px) {
+  :root .model-finder__filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ==========================================================================
    Phase 3, step 2 — the Monitor as an instrument panel
    --------------------------------------------------------------------------

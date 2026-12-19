@@ -219,9 +219,13 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Modellfamilie',
         text: 'Der Titel oben in Modelle öffnet die Liste der Modellfamilien. Wenn du eine auswählst, zeigt die Tabelle ihre Versionen. Ein Modell aus dem Update-Feed steht nach den eingebauten Familien; kann der installierte Motor es nicht ausführen, listet das Menü es mit dem schlichten Grund auf und bietet es nicht an.',
       },
+      'Model search': {
+        name: 'Modelle suchen',
+        text: 'Das Suchfeld über der Versionstabelle durchsucht alle Modelle und Versionen nach Name, Familie, Größe oder genauer Modell-ID. Die Listen filtern nach Größe, Familie und Status (heruntergeladen, passt auf diesen PC oder läuft möglicherweise langsamer) und sortieren nach Katalogreihenfolge, Downloadgröße oder Name. Wähle ein Ergebnis, um das Modell und die Version in der Tabelle zu öffnen; Filter zurücksetzen bringt die einfache Liste zurück. Der Modellkatalog enthält keine Erstellungsdaten, daher gibt es keinen Datumsfilter.',
+      },
       'Version table': {
         name: 'Versionstabelle',
-        text: 'Die Versionen der gewählten Modellfamilie stehen in einer Tabelle mit vier Spalten: Version, Größe, Speicher und Passend. Größe ist der Download; Speicher ist der RAM und Grafikspeicher, den die Version braucht; Passend sagt Passt oder kann langsamer laufen, mit der Angabe, wie viel von der SSD gelesen wird. Empfohlene und heruntergeladene Versionen stehen oben, Weitere Versionen öffnet den Rest, und die gewählte Zeile ist markiert. Unter dem Versionsnamen zeigt jede Zeile das Basismodell und seine genaue Modell-ID. Eigene GGUF-Datei verwenden… unter der Tabelle wählt stattdessen eine lokale Datei.',
+        text: 'Die Versionen der gewählten Modellfamilie stehen in einer Tabelle mit vier Spalten: Version, Größe, Speicher und Passend. Größe ist der Download; Speicher ist der RAM und Grafikspeicher, den die Version braucht; Passend sagt Passt oder kann langsamer laufen, mit der Angabe, wie viel von der SSD gelesen wird. Empfohlene und heruntergeladene Versionen stehen oben, Weitere Versionen öffnet den Rest, und die gewählte Zeile ist markiert. Unter dem Versionsnamen zeigt jede Zeile das Basismodell und seine genaue Modell-ID. Eigene GGUF-Datei verwenden… unter der Tabelle wählt stattdessen eine lokale Datei. Fahre mit dem Zeiger über eine Version oder fokussiere sie mit der Tastatur, um einen Tooltip zu sehen, der sagt, wofür sie gut ist und was ihre Vor- und Nachteile sind.',
       },
       Load: {
         name: 'Laden',
