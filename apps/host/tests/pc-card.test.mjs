@@ -21,8 +21,8 @@ test('free graphics memory and free RAM come first, as real readings', () => {
   setTranslationLanguage('en');
   const html = card({ fit: fit(0), live });
   assert.match(html, /Free right now/);
-  assert.match(html, /Graphics memory<\/span><b>10\.3 GB free<\/b>/);
-  assert.match(html, /RAM<\/span><b>49\.8 GB free<\/b>/);
+  assert.match(html, /Graphics memory<\/span><span class="pc-meter__nums"><b>10\.3 GB free<\/b>/);
+  assert.match(html, /RAM<\/span><span class="pc-meter__nums"><b>49\.8 GB free<\/b>/);
   assert.match(html, /of 12 GB/);
   assert.doesNotMatch(card({ fit: fit(0), live: null }), /Free right now/, 'no readings: no invented numbers');
 });
@@ -40,7 +40,7 @@ test('a loaded model leaves the free memory and nothing else: no hardware line, 
   const fits = card({ fit: fit(0), live, loaded: [{ id: 'iq3_s', label: 'Qwen3.8-Flash-Next · IQ3_S', fit: fit(0) }], selectedLoaded: true });
   assert.match(fits, /This computer/);
   assert.match(fits, /Free right now/);
-  assert.match(fits, /Graphics memory<\/span><b>10\.3 GB free<\/b>/);
+  assert.match(fits, /Graphics memory<\/span><span class="pc-meter__nums"><b>10\.3 GB free<\/b>/);
   for (const gone of [/RTX 5070/, /graphics memory · /, /Qwen3\.8-Flash-Next/, /Loaded/, /It takes about/, /<dl/, /<dt>/, /SSD/, /pc-loaded/]) assert.doesNotMatch(fits, gone, String(gone));
   // A loaded model that really streams from the SSD keeps how fast it reads right now; nothing else comes back.
   const spills = card({ fit: fit(18), live: { ...live, diskReadGbs: 1.2 }, loaded: [{ id: 'q', label: 'Qwen3.8-Flash-Next · UD-Q4_K_XL', fit: fit(18, 12, 53) }], selectedLoaded: true });

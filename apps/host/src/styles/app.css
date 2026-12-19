@@ -6089,9 +6089,15 @@ textarea {
 .pc-card { display: flex; flex-direction: column; gap: 18px; }
 .pc-card p { margin: 2px 0 0; }
 .pc-meter { display: flex; flex-direction: column; gap: 7px; }
-.pc-meter__top { display: flex; align-items: baseline; gap: 8px; font-size: var(--ns-fs-sm); }
-.pc-meter__top span:first-child { font-weight: 700; margin-right: auto; }
-.pc-meter__top b { font-size: var(--ns-fs-lg); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.pc-meter__top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: var(--ns-fs-sm); }
+.pc-meter__top span:first-child { font-weight: 700; margin-right: auto; white-space: nowrap; }
+/* Free and total stay together, and neither a number nor its unit breaks
+   mid-phrase: when the row is too narrow the pair moves under the label. */
+/* Free and total stay together on one line while they fit; on a narrow card they
+   wrap under the label, and each figure keeps its number and unit together. */
+.pc-meter__nums { display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 2px 8px; margin-left: auto; max-width: 100%; min-width: 0; }
+.pc-meter__nums b { font-size: var(--ns-fs-lg); letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pc-meter__nums .muted { white-space: nowrap; }
 .pc-meter__track { height: 10px; border-radius: var(--ns-r-pill); background: var(--ns-surface-2); border: 1px solid var(--ns-line); overflow: hidden; }
 .pc-meter__track i { display: block; height: 100%; background: var(--ns-accent); border-radius: var(--ns-r-pill); }
 .pc-note { font-size: var(--ns-fs-sm); color: var(--ns-ink-soft); }
