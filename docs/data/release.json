@@ -36,6 +36,8 @@
   "nostroma-feed-linux-aarch64.json",
   "nostroma-feed-linux-aarch64.json.sig",
   "nostroma-feed.json",
-  "nostroma-feed.json.sig"
+  "nostroma-feed.json.sig",
+  "nostroma-q4-lite-0.1.62-linux-x86_64-cuda-cuda13.tar.gz",
+  "nostroma-q4-lite-0.1.62-windows-x86_64-cuda-cuda13.tar.gz"
  ]
 }

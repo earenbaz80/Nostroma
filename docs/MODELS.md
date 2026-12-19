@@ -254,6 +254,8 @@ nostroma launch --model-path "G:/Nostroma Models/models/Qwen4-35B-A3B/UD-Q4_K_XL
 
 The feed entry is [packaging/qwen4-35b-a3b.entry.json](../packaging/qwen4-35b-a3b.entry.json); it pins revision
 `3260a77d6f04ad2a5b227b1915b6a1d148140fad`, both shard SHA-256 values, `drafter: none` and a 131072-token context.
+The signed feed lists the model with its `q4_lite` engine for Windows and Linux CUDA 13, so the app's Models page offers
+it for download and fetches the engine when it is chosen.
 
 For more detail on pack preparation, testing and limits, see [QWEN4.md](QWEN4.md).
 

@@ -244,6 +244,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Pasta de modelos',
         text: 'Onde ficam os arquivos de modelo. Pode ser movida em Configurações → Armazenamento; a lista segue a pasta, então um disco externo pode guardar os modelos e o aplicativo continua a vê-los.',
       },
+      'Qwen4 35B A3B': {
+        name: 'Qwen4 35B A3B',
+        text: 'Um modelo do feed de atualizações, listado depois das famílias integradas. Ao instalá-lo, baixa o próprio mecanismo para este computador do feed assinado. Funciona só com texto, sem camada de rascunho, até 128K de contexto.',
+      },
     },
   },
   engine: {

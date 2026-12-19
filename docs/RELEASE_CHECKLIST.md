@@ -79,6 +79,7 @@ installers take their bytes, hashes and signatures from the block above.
 | `install.sh`, `install.ps1` | Copies of `packaging/install.sh` and `packaging/install.ps1` | Their built-in address is the release folder | yes |
 | `nostroma-control-<control version>-<platform>.tar.gz`, `nostroma-control-<control version>-<platform>.zip` | `apps/desktop/scripts/stage-control.py`, then `feed_tool.py pack-control` | `--format zip` for `windows-x86_64`; the archive must hold `bin/nostroma` | yes |
 | `nostroma-engine-<engine version>-<platform>-<backend>[-<variant>].tar.gz` | The build script for the box, then `packaging/package_engine.py`, `feed_tool.py sign-package` and `feed_tool.py pack-engine` | One package per target and backend | yes |
+| `nostroma-q4-lite-<engine version>-<platform>-<backend>[-<variant>].tar.gz` | The release workflow's Qwen4 shape jobs, then `feed_tool.py sign-package` and `feed_tool.py pack-engine` | The `q4_lite` engine for Qwen4-35B-A3B (Windows and Linux CUDA 13); listed in the feed's `shape_engines` member | no |
 | `Nostroma-<product version>-windows-x64-setup.exe` (+ `.sig`) | `npx tauri build --bundles nsis --config src-tauri/tauri.update.conf.json`, then `npx tauri signer sign --app-version <product version>` | No engine inside; it embeds Control | yes |
 | `Nostroma-<product version>-linux-x86_64.AppImage` (+ `.sig`) | `npx tauri build --bundles appimage --config src-tauri/tauri.update.conf.json`, then `npx tauri signer sign --app-version <product version>` | No engine inside | yes |
 | `qwen3.8-flash-next-dflash2.nostroma1.q4_0-selq4.pack` | `tools/dflash2_pack.py --q4_0 --q4_0-selector`, then `feed_tool.py pack-drafter` | `--backends metal,cuda,hip`; 339,694,592 bytes, SHA-256 `0c0d563b…f0e5` | yes |
@@ -108,8 +109,8 @@ there is nothing to copy. They were for Nostroma 0.2.13 and earlier.
 4. **Build and pack the two drafters.** Use `tools/dflash2_pack.py`, then `feed_tool.py pack-drafter` into
    `RELEASE/drafters`. The two tuned packs are built and in `RELEASE/upload`; check them against
    `data/dflash2-tuned/NOTICE.md`. The feed lists them.
-5. **Build the feed.** Use a `sequence` above the last published feed. Pass `--engine`, `--control`, `--app-json` and
-   `--drafters`. Do not carry the `dsv41` packages: the last published feed has no `dsv41` member. The
+5. **Build the feed.** Use a `sequence` above the last published feed. Pass `--engine`, `--control`, `--shapes`,
+   `--models packaging`, `--app-json` and `--drafters`. Do not carry the `dsv41` packages: the last published feed has no `dsv41` member. The
    second `build-feed` for aarch64 (the file `nostroma-feed-linux-aarch64.json`) takes the same `--drafters`
    folder, or the DGX Spark, which runs the tuned drafter, never gets it.
 6. **Verify.** Run `python packaging/feed_tool.py verify-feed RELEASE --pub nostroma_control/update_keys.json` and

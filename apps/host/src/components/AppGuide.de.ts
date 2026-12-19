@@ -239,6 +239,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Modellordner',
         text: 'Wo Modelldateien liegen. Der Ordner lässt sich in den Einstellungen unter Speicher verschieben; die Liste folgt dem Ordner, sodass ein externes Laufwerk die Modelle halten kann und die App sie weiterhin sieht.',
       },
+      'Qwen4 35B A3B': {
+        name: 'Qwen4 35B A3B',
+        text: 'Ein Modell aus dem Update-Feed, nach den eingebauten Familien aufgeführt. Beim Installieren lädt es seinen eigenen Motor für diesen Computer aus dem signierten Feed. Es läuft nur mit Text, ohne Entwurfsschicht, bis 128K Kontext.',
+      },
     },
   },
   engine: {

@@ -35,7 +35,8 @@ not additional top-level families.
 | Qwen4-35B-A3B | Feed entry in [packaging/qwen4-35b-a3b.entry.json](../packaging/qwen4-35b-a3b.entry.json), engine shape `q4_lite` | [QWEN4.md](QWEN4.md). It runs on the desktop app and in the Terminal with its own `q4_lite` engine on Windows NVIDIA (measured on an RTX 5060 Ti 16 GB with 64 GB RAM), text only, no draft layer, up to 128K context. Other hardware and package coverage are untested. |
 
 The Qwen4 model-shape engine and model ship in the signed feed as separate components (`nostroma-q4-lite` and
-`qwen4-35b-a3b`). Check the feed package for the target platform before promising an installer download.
+`qwen4-35b-a3b`). The feed carries the `q4_lite` engine for Windows and Linux CUDA 13; other platforms and backends
+have no package yet.
 
 A field this page does not state is
 **unknown**, not zero and not unsupported. DeepSeek Harness is a coding tool; its presence does not establish support

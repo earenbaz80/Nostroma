@@ -7,7 +7,9 @@ Qwen3.8-Flash-Next and Qwen3.6-35B-A3B. For sizes and installation, see [MODELS.
 ## What runs today
 
 Qwen4-35B-A3B runs from Unsloth's `UD-Q4_K_XL` files (36.2 GB download) on its own `q4_lite` engine. The feed entry is
-[packaging/qwen4-35b-a3b.entry.json](../packaging/qwen4-35b-a3b.entry.json). The integration starts with:
+[packaging/qwen4-35b-a3b.entry.json](../packaging/qwen4-35b-a3b.entry.json). The signed feed lists the model and its
+`nostroma-q4-lite` engine packages for Windows and Linux CUDA 13, so the desktop app's Models page and `nostroma launch`
+offer Qwen4-35B-A3B and fetch the engine when it is chosen. The integration starts with:
 
 - **Text only:** pictures are off. An `mmproj` file can be present, but the engine does not use it for Qwen4.
 - **No draft layer:** it uses the in-file MTP block only as counted metadata. Do not attach the Qwen3.8 MTP or Flash-Next
@@ -57,8 +59,8 @@ Engine startup reached the answering state in about 45–60 seconds at 64K and 1
 - **Context:** 128K is the largest measured context. 256K and beyond were not tested.
 - **Features:** pictures, parallel slots beyond one request, tuning presets and draft acceleration are not measured for
   Qwen4. Keep `--parallel 1`, `--vision off` and no draft layer.
-- **Packaging:** a Qwen4 run needs the prepared pack and the `q4_lite` engine component. Check the feed package for your
-  platform before promising an installer download.
+- **Packaging:** the signed feed carries the `qwen4-35b-a3b` model entry and the `nostroma-q4-lite` engine packages for
+  Windows and Linux CUDA 13. Other platforms and backends have no Qwen4 engine package yet.
 
 ## Testing
 

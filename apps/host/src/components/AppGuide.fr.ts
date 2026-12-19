@@ -239,6 +239,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Dossier des modèles",
         text: "L’endroit où vivent les fichiers de modèle. Il se déplace dans Paramètres → Stockage ; la liste suit le dossier, donc un disque externe peut contenir les modèles et l’application les voit toujours.",
       },
+      'Qwen4 35B A3B': {
+        name: "Qwen4 35B A3B",
+        text: "Un modèle du flux de mises à jour, listé après les familles intégrées. Son installation télécharge son propre moteur pour cet ordinateur depuis le flux signé. Il fonctionne en texte seul, sans couche de brouillon, jusqu’à 128K de contexte.",
+      },
     },
   },
   engine: {

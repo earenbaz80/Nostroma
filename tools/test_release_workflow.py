@@ -147,7 +147,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
                       if str(step.get("uses", "")) == "actions/upload-artifact@v4")
         self.assertLess(steps.index(check), upload, "the refusal comes before the bundle is offered")
 
-    def test_shape_engines_are_built_and_uploaded_but_not_activated_in_the_feed(self):
+    def test_shape_engines_and_the_qwen4_model_are_activated_in_the_feed(self):
         for job, runner in (("windows-shape-engine", ["self-hosted", "windows", "cuda-13"]),
                             ("linux-shape-engine", ["self-hosted", "linux", "cuda-13"])):
             with self.subTest(job=job):
@@ -165,10 +165,14 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertIn("pack-engine \"$folder\" --out release/shapes", runs)
         self.assertIn("release/shapes/*.tar.gz", self.text)
         build_feed = next(str(step.get("run", "")) for step in feed_steps if "build-feed" in str(step.get("run", "")))
-        self.assertNotIn("--shapes", build_feed)
-        self.assertNotIn("--models", build_feed)
+        self.assertIn("--shapes release/shapes", build_feed)
+        self.assertIn("--models packaging", build_feed)
+        entry = json.loads((ROOT / "packaging" / "qwen4-35b-a3b.entry.json").read_text(encoding="utf-8-sig"))
+        self.assertEqual(entry["family"], "qwen4exp_q4_lite")
         manifest = json.loads((ROOT / "docs" / "data" / "release.json").read_text(encoding="utf-8-sig"))
-        self.assertFalse([asset for asset in manifest["assets"] if "q4-lite" in asset])
+        version = manifest["engine_version"]
+        for platform in ("windows-x86_64", "linux-x86_64"):
+            self.assertIn(f"nostroma-q4-lite-{version}-{platform}-cuda-cuda13.tar.gz", manifest["assets"])
 
     def test_linux_shape_build_carries_the_control_version_as_min_runtime(self):
         script = (ROOT / "packaging" / "build_cuda_linux.sh").read_text(encoding="utf-8")

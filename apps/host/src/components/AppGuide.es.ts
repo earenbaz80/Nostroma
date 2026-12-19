@@ -244,6 +244,10 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Carpeta de modelos',
         text: 'Dónde viven los archivos de modelo. Se puede mover en Ajustes → Almacenamiento; la lista sigue la carpeta, así que un disco externo puede contener los modelos y la app los sigue viendo.',
       },
+      'Qwen4 35B A3B': {
+        name: 'Qwen4 35B A3B',
+        text: 'Un modelo del feed de actualizaciones, listado después de las familias integradas. Al instalarlo se descarga su propio motor para este equipo desde el feed firmado. Funciona solo con texto, sin capa de borrador, hasta 128K de contexto.',
+      },
     },
   },
   engine: {

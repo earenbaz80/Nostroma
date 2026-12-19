@@ -99,6 +99,7 @@ export const GUIDE: GuideSection[] = [
       { name: 'Downloads', text: 'Each download names its size and roughly how long it will take on this connection. A download can be paused and resumed; the file is checked when it finishes, and a partial file is not offered as a model.' },
       { name: 'API models', text: 'Providers you added under Models provider appear here as models with an API mark. They answer without loading anything into the card, and they bill the provider’s account, not this machine.' },
       { name: 'Model folder', text: 'Where model files live. It can be moved in Settings → Storage; the list follows the folder, so an external drive can hold the models and the app still sees them.' },
+      { name: 'Qwen4 35B A3B', text: 'A model from the update feed, listed after the built-in families. Installing it downloads its own engine for this computer from the signed feed. It runs text only, with no draft layer, up to 128K context.' },
     ],
   },
   {
