@@ -8,6 +8,7 @@ import { useNative } from '../lib/native';
 import { NativeDeleteDialog } from './NativeDelete';
 import { ModelsFolderCard } from './ModelsFolderDialog';
 import { nativeShortName } from '../lib/native-names';
+import { postWithFolderFallback } from '../lib/folder-pick';
 export function SettingsStorage() {
     const state = useStore(s => s);
     const native = useNative();
@@ -16,6 +17,7 @@ export function SettingsStorage() {
     const [pending, setPending] = useState(false), [error, setError] = useState('');
     const [editing, setEditing] = useState(false), [directory, setDirectory] = useState('');
     const [directoryPending, setDirectoryPending] = useState(false), [directoryError, setDirectoryError] = useState(''), [notice, setNotice] = useState('');
+    const [picking, setPicking] = useState(false);
     const library = state.library;
     const versions = library ? pickerGroups(library).flatMap(group => group.versions) : [];
     // ONE list and ONE total: the optimized models (sizes from their real files, shared files counted once) and the other local models together.
@@ -46,6 +48,22 @@ export function SettingsStorage() {
         }
         finally {
             setDirectoryPending(false);
+        }
+    }
+    async function pickDirectory() {
+        setPicking(true);
+        setDirectoryError('');
+        setNotice('');
+        try {
+            const result = await postWithFolderFallback<{ path?: string; cancelled?: boolean }>('/api/models-dir/pick') as { path?: string };
+            if (result.path)
+                setDirectory(result.path);
+        }
+        catch (e) {
+            setDirectoryError((e as Error).message);
+        }
+        finally {
+            setPicking(false);
         }
     }
     const unavailable = !version || pickerVersionState(version, library?.loaded ?? null).busy || (running && !lifecycle.allowed);
@@ -92,7 +110,10 @@ export function SettingsStorage() {
                     void saveDirectory(directory);
             }}>
         <label htmlFor="model-directory-path" className="small">{tr("Directory path")}</label>
-        <input id="model-directory-path" className="ns-input" value={directory} onChange={e => { setDirectory(e.target.value); setDirectoryError(''); }} autoFocus disabled={directoryPending} placeholder={tr("Full path to an existing folder")} spellCheck={false}/>
+        <div className="storage-directory__pick">
+          <input id="model-directory-path" className="ns-input" value={directory} onChange={e => { setDirectory(e.target.value); setDirectoryError(''); }} autoFocus disabled={directoryPending || picking} placeholder={tr("Full path to an existing folder")} spellCheck={false}/>
+          <Btn type="button" size="sm" icon="folder" disabled={directoryPending || picking} onClick={() => void pickDirectory()}>{tr("Choose folder")}</Btn>
+        </div>
         <p className="small muted">{tr("Existing files stay where they are. Nostroma checks this folder for supported GGUF files.")}</p>
         {tr(changing && loadedCount > 0 ? <p className="small">{tr(loadedCount === 1 ? 'The loaded model will be unloaded.' : `All ${loadedCount} loaded models will be unloaded.`)}{tr(" Load a model again after switching.")}</p> : null)}
         <div className="row"><Btn variant="primary" type="submit" disabled={directoryPending || directoryBlocked || !directory.trim()}>{tr(directoryPending ? 'Checking files…' : changing && loadedCount > 0 ? 'Unload and change directory' : changing ? 'Use this directory' : 'Check folder')}</Btn></div>

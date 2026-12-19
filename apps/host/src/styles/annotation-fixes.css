@@ -461,6 +461,8 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 .storage-directory__path { display: block; padding: 12px 14px; border-radius: 10px; background: var(--ns-surface-2); margin: 14px 0; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; user-select: text; }
 .storage-directory__edit { display: grid; gap: 10px; }
 .storage-directory__edit .ns-input { width: 100%; min-width: 0; }
+.storage-directory__pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.storage-directory__pick .ns-input { flex: 1 1 220px; width: auto; }
 .storage-directory__notice { display: flex; align-items: flex-start; gap: 8px; color: var(--ns-ink-soft); }
 @media (max-width: 560px) {
   .key-input { flex-wrap: wrap; }

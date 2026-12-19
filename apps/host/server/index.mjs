@@ -2546,6 +2546,19 @@ async function api(req, res, path, method, url) {
     }
   }
 
+  /* Settings > Storage > Model directory: the native folder chooser, with the same fallback as the other pickers. */
+  if (path === '/api/models-dir/pick' && method === 'POST') {
+    try {
+      const typed = await typedFolder((await readBody(req)).path, { isAbsolute });
+      const picked = typed ? { path: typed } : await chooseFolder('Choose a folder for your models');
+      if (picked.unavailable) {const u=chooserUnavailable(picked);return error(res,501,u.message,{code:u.code});};
+      if (picked.cancelled) return json(res, 200, { cancelled: true });
+      return json(res, 200, { path: picked.path });
+    } catch (e) {
+      return error(res, 400, e.message);
+    }
+  }
+
   if (path === '/api/workspaces/pick' && method === 'POST') {
     try {
       const typed = await typedFolder((await readBody(req)).path, { isAbsolute });
