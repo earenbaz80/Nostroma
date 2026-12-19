@@ -7,7 +7,11 @@
 | I want to… | Guide |
 | --- | --- |
 | Install or update | [Desktop app and Terminal](INSTALL.md) |
+| Use the desktop app | [Desktop app guide](APP.md) |
+| Use the Android app | [Android app guide](ANDROID.md) |
+| Meet Nono, the assistant beside the chat | [Nono](NONO.md) |
 | Choose a model and check memory | [Models and quantizations](MODELS.md) |
+| Run Qwen4-35B-A3B on its own engine | [Qwen4](QWEN4.md) |
 | See which model runs on which hardware | [Model and hardware table](CAPABILITIES.md) |
 | Start from the command line | [Terminal launch](TERMINAL_LAUNCH.md) |
 | Connect a coding tool | [Tool connections](TERMINAL_LAUNCH.md#connect-your-apps-nostroma-connect) |

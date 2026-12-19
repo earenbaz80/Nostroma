@@ -780,6 +780,28 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
               <li>Command shortcuts can be changed</li>
             </ul>
           </article>
+
+          <article class="feature-card" data-reveal>
+            <span class="feature-card__num">13</span>
+            <h3>Nono, beside the chat</h3>
+            <p>Nono is the assistant's small companion beside the message box: two narrow bars with eyes that follow what the work is doing. It twists while an answer arrives, nods in green when the answer ends, sleeps when nothing happens, and hands over one tip at a time with its halo and bulb. Click it for the next tip, drag it to another place, or right-click to hide it.</p>
+            <ul class="fact-list">
+              <li>Hide a tip with Undo, or silence Nono for an hour</li>
+              <li>Quiet Nono, quiet hours and its corner</li>
+              <li>Every expression and moment in its own settings</li>
+            </ul>
+          </article>
+
+          <article class="feature-card" data-reveal>
+            <span class="feature-card__num">14</span>
+            <h3>On your phone</h3>
+            <p>The Nostroma Android app keeps the same amber shell in your hand. In Remote mode it pairs with this computer by QR code or a 6-digit code and uses the loaded model and your chats. In This phone mode it runs small GGUF models on the phone with Vulkan and a CPU fallback. Granite Code 8B and Seed-Coder 8B are in its model list. The app is built from source; the release assets do not include an APK yet.</p>
+            <ul class="fact-list">
+              <li>Remote: pair on the local network; the chat list comes from the desktop</li>
+              <li>This phone: Qwen2.5, Qwen2.5-Coder, Qwen3, Granite Code and Seed-Coder</li>
+              <li>Background downloads, Load and Eject, Workbench and Remote screens</li>
+            </ul>
+          </article>
         </div>
 
         <p class="features-next" data-reveal><strong>Also in the {{nextVersion}} source:</strong> GitHub issues and pull requests, skills learned from a chat, community skills, restore points, and profiles with an optional lock. {{nextVersion}} is not published yet.</p>
@@ -800,8 +822,8 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         </header>
 
         <div class="interface-head" data-reveal>
-          <h2 id="interfaces-title">Three ways in.<br><span class="ink-mark">One machine.</span></h2>
-          <p class="lede">Use the window, stay in the terminal, or point a coding tool at the local server. The model is the same.</p>
+          <h2 id="interfaces-title">Four ways in.<br><span class="ink-mark">One machine.</span></h2>
+          <p class="lede">Use the window, pair your phone, stay in the terminal, or point a coding tool at the local server. The model is the same.</p>
         </div>
 
         <div class="interface-rows">
@@ -833,6 +855,16 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             </div>
             <span class="interface-row__tag">OpenAI · Anthropic</span>
             <a class="interface-row__link" href="{{repositoryUrl}}/blob/main/docs/DETAILS.md#using-it" target="_blank" rel="noreferrer" aria-label="Read the API details">Docs <span aria-hidden="true">↗</span></a>
+          </article>
+
+          <article class="interface-row" data-reveal>
+            <span class="interface-row__num">04</span>
+            <div class="interface-row__copy">
+              <h3>Android app</h3>
+              <p>Pair your phone with this computer in Remote mode, or run small models on the phone itself. Built from the source tree; no APK in the release assets yet.</p>
+            </div>
+            <span class="interface-row__tag">Remote · This phone</span>
+            <a class="interface-row__link" href="{{repositoryUrl}}/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer" aria-label="Read the Android app guide">Docs <span aria-hidden="true">↗</span></a>
           </article>
         </div>
 
@@ -1267,6 +1299,14 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
               <p>Nostroma's code is MIT licensed. There is no account and no per-token bill for local inference. Model weights and other components have their own licenses and terms. Electricity is yours.</p>
             </details>
             <details>
+              <summary><span>Is there an Android app?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Yes, in the source tree. It pairs with this computer in Remote mode, or runs small local models on the phone in This phone mode. The release assets do not include an APK yet; build it from the apps/android folder with Gradle. The Android app guide in the docs has the steps and limits.</p>
+            </details>
+            <details>
+              <summary><span>What is Nono?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Nono is the assistant's small companion in the desktop app. Its eyes follow what the chat is doing: it twists while an answer arrives, nods in green when the answer ends and sleeps when nothing happens. Click it for a tip, drag it to another corner, or hide it, quiet it and set quiet hours in its own settings. On Android the Nono face twists beside Thinking… while a reply arrives.</p>
+            </details>
+            <details>
               <summary><span>Why is the Linux build not here yet?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p><!-- release:faq-build --></p>
             </details>
@@ -1301,6 +1341,9 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
           <div>
             <span class="footer-label">Resources</span>
             <a href="{{repositoryUrl}}/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Install guide</a>
+            <a href="{{repositoryUrl}}/blob/main/docs/APP.md" target="_blank" rel="noreferrer">Desktop app guide</a>
+            <a href="{{repositoryUrl}}/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer">Android app guide</a>
+            <a href="{{repositoryUrl}}/blob/main/docs/NONO.md" target="_blank" rel="noreferrer">Nono guide</a>
             <a href="{{repositoryUrl}}/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">Model guide</a>
             <a href="{{repositoryUrl}}/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer">Terminal</a>
             <a href="{{repositoryUrl}}/blob/main/docs/SAFETY.md" target="_blank" rel="noreferrer">Privacy and safety</a>

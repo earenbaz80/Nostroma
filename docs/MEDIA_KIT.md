@@ -1,27 +1,30 @@
 # Nostroma media and video guide
 
-For people and AI tools creating an article, overview or video. Version references checked: 16 December 2026, for Nostroma 0.2.17. The editorial review is from 16 December 2026.
+For people and AI tools creating an article, overview or video. Version references checked: 19 December 2026, for Nostroma 0.2.17. The editorial review is from 16 December 2026.
 Use [AI_REFERENCE.md](AI_REFERENCE.md) for product facts and [README.md](../README.md) for the public introduction.
 
 ## Short description
 
 Nostroma runs supported AI models on your own computer. Use its desktop app to chat and work with code and images,
-use its terminal app, or connect a coding tool. One installer for Windows and Linux; macOS builds from source. Nostroma's code is free and open source under the MIT license.
+use its Android app on a phone, use its terminal app, or connect a coding tool. One installer for Windows and Linux; macOS builds from source. Nostroma's code is free and open source under the MIT license.
 
 Suggested opening: **“Run powerful AI on your own computer. Chat, code and work with images, locally.”**
 
 ## A short video outline
 
 1. **Show the desktop app.** A chat and a visible result explain the product quickly.
-2. **Show the choice of interfaces.** The desktop app for a visual workspace; the terminal app for keyboard-driven use.
-3. **Show the three model families.** Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B.
+2. **Show the choice of interfaces.** The desktop app for a visual workspace; the Android app for Remote mode or small
+   local models on the phone ([ANDROID.md](ANDROID.md)); the terminal app for keyboard-driven use.
+3. **Show Nono.** The assistant companion beside the chat: it follows the work, thinks, nods in green when an answer
+   ends, and hands over one tip at a time ([NONO.md](NONO.md)).
+4. **Show the three model families.** Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B.
    Explain the [availability limits](AI_REFERENCE.md#model-families). For Qwen4, state the measured setup
    (Windows, NVIDIA RTX 5060 Ti 16 GB, 64 GB RAM, up to 128K, text only, no draft layer) and link [QWEN4.md](QWEN4.md).
-4. **Choose a model for the machine.** Prefer ISTA-DASLab, then Unsloth, Gyro and other providers where compatible.
+5. **Choose a model for the machine.** Prefer ISTA-DASLab, then Unsloth, Gyro and other providers where compatible.
    Gyro is a memory-saving option, currently slower. State the model, quantization and hardware used in any live demo.
-5. **Connect a familiar tool.** Examples include Claude Code, Codex CLI, OpenCode, oh-my-pi, pi.dev and Hermes Agent.
+6. **Connect a familiar tool.** Examples include Claude Code, Codex CLI, OpenCode, oh-my-pi, pi.dev and Hermes Agent.
    Show a real successful connection if demonstrating one.
-6. **Close with the download link.** [Download Nostroma](https://github.com/earenbaz80/Nostroma/releases/latest).
+7. **Close with the download link.** [Download Nostroma](https://github.com/earenbaz80/Nostroma/releases/latest).
 
 This is an outline, not evidence that any particular model, workflow or benchmark was tested for the video.
 
@@ -51,6 +54,9 @@ of the interface: do not whiten, recolor or restyle the screenshots.
 | Logo in context, light | [lockup-in-context-light.png](media/lockup-in-context-light.png) | The lockup on the light theme's own background. |
 | Logo in context, dark | [lockup-in-context-dark.png](media/lockup-in-context-dark.png) | The lockup on the dark theme's own background. |
 | Logo in context, high contrast | [lockup-in-context-high-contrast.png](media/lockup-in-context-high-contrast.png) | The lockup on the high-contrast theme's own background. |
+
+There are no Android or Nono captures in this kit yet. For text and feature facts use [APP.md](APP.md),
+[ANDROID.md](ANDROID.md) and [NONO.md](NONO.md).
 
 ## Regenerating the lockups
 

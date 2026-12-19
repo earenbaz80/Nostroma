@@ -758,6 +758,28 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
               <li>命令快捷键可以更改</li>
             </ul>
           </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">13</span>
+            <h3>Nono，在聊天旁边</h3>
+            <p>Nono 是消息框旁边的小助手伙伴：两条窄栏带着眼睛，跟随工作正在做的事。回答到来时它会旋转，回答结束时绿色点头，无事发生时会睡觉，并用光环和灯泡一次递出一条提示。点击它查看下一条提示，拖动到别处，或右键点击隐藏它。</p>
+            <ul class="fact-list">
+              <li>用撤销隐藏一条提示，或让 Nono 安静一小时</li>
+              <li>Nono 静止、安静时段和它的角落</li>
+              <li>在它自己的设置中查看每个表情和时刻</li>
+            </ul>
+          </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">14</span>
+            <h3>在你的手机上</h3>
+            <p>Nostroma 的 Android 应用在手边保留同样的琥珀色外壳。在 Remote 模式下，它通过二维码或 6 位验证码与这台电脑配对，使用已加载的模型和你的聊天。在“此手机”模式下，它在手机上通过 Vulkan 和 CPU 备用方案运行小型 GGUF 模型。Granite Code 8B 和 Seed-Coder 8B 在其模型列表中。该应用从源代码构建；发布文件中还没有 APK。</p>
+            <ul class="fact-list">
+              <li>Remote：在本地网络中配对；聊天列表来自桌面</li>
+              <li>此手机：Qwen2.5、Qwen2.5-Coder、Qwen3、Granite Code 和 Seed-Coder</li>
+              <li>后台下载、加载与弹出、Workbench 和 Remote 屏幕</li>
+            </ul>
+          </article>
         </div>
 
         <p class="features-next" data-reveal=""><strong>0.2.17 源码中还有：</strong> GitHub 问题和拉取请求、从聊天中学到的技能、社区技能、还原点，以及可加锁的用户档案。0.2.17 尚未发布。</p>
@@ -778,8 +800,8 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         </header>
 
         <div class="interface-head" data-reveal="">
-          <h2 id="interfaces-title">三种入口。<br><span class="ink-mark">一台机器。</span></h2>
-          <p class="lede">使用窗口、留在终端，或把编程工具指向本地服务器。模型是同一个。</p>
+          <h2 id="interfaces-title">四种入口。<br><span class="ink-mark">一台机器。</span></h2>
+          <p class="lede">使用窗口、配对手机、留在终端，或把编程工具指向本地服务器。模型是同一个。</p>
         </div>
 
         <div class="interface-rows">
@@ -811,6 +833,16 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             </div>
             <span class="interface-row__tag">OpenAI · Anthropic</span>
             <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/DETAILS.md#using-it" target="_blank" rel="noreferrer" aria-label="阅读 API 详情">文档 <span aria-hidden="true">↗</span></a>
+          </article>
+
+          <article class="interface-row" data-reveal="">
+            <span class="interface-row__num">04</span>
+            <div class="interface-row__copy">
+              <h3>Android 应用</h3>
+              <p>在 Remote 模式下把手机与这台电脑配对，或者直接在手机上运行小模型。从源代码构建；发布文件中还没有 APK。</p>
+            </div>
+            <span class="interface-row__tag">Remote · 此手机</span>
+            <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer" aria-label="阅读 Android 应用指南">文档 <span aria-hidden="true">↗</span></a>
           </article>
         </div>
 
@@ -1278,6 +1310,14 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
               <p>Nostroma 的代码采用 MIT 许可证。没有账户，也没有本地推理的按 token 计费。模型权重和其他组件有各自的许可证和条款。电费由你承担。</p>
             </details>
             <details>
+              <summary><span>有 Android 应用吗？</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>有，在源代码中。它在 Remote 模式下与这台电脑配对，或在“此手机”模式下在手机上运行小型本地模型。发布文件中还没有 APK；请用 Gradle 从 apps/android 文件夹构建。文档中的 Android 应用指南有步骤和限制。</p>
+            </details>
+            <details>
+              <summary><span>什么是 Nono？</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Nono 是桌面应用中的小助手伙伴。它的眼睛跟随聊天正在做的事：回答到来时它会旋转，回答结束时绿色点头，无事发生时会睡觉。点击它查看提示，拖动到另一个角落，或者隐藏它、让它静止，并在它自己的设置中安排安静时段。在 Android 上，回答到来时 Nono 的脸会在“思考中…”旁旋转。</p>
+            </details>
+            <details>
               <summary><span>为什么还没有 Linux 版本？</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>当前公开版本 0.2.16 是仅支持 NVIDIA CUDA 的 Windows x64 预发布版。Linux、AMD、Intel Arc 和 ARM64 包计划在 0.2.17 提供。在此之前，发布页面是最终依据。</p>
             </details>
@@ -1312,6 +1352,9 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
           <div>
             <span class="footer-label">资源</span>
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">安装指南</a>
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/APP.md" target="_blank" rel="noreferrer">桌面应用指南</a>
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer">Android 应用指南</a>
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/NONO.md" target="_blank" rel="noreferrer">Nono 指南</a>
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">模型指南</a>
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer">终端</a>
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/SAFETY.md" target="_blank" rel="noreferrer">隐私与安全</a>

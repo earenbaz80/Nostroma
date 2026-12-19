@@ -100,6 +100,10 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Resumen del modelo',
         text: 'El cuadro de la parte superior de un chat vacío muestra el estado del motor, el motor que sirve al modelo y su ventana de contexto; el selector del cuadro de mensaje es donde se nombra y cambia el modelo activo. Si no hay nada cargado, ofrece Elegir un modelo y abre la página Modelos.',
       },
+      Nono: {
+        name: 'Nono',
+        text: 'El asistente junto al cuadro de mensaje: sus ojos siguen lo que hace el chat, se retuerce mientras llega una respuesta y asiente en verde cuando la respuesta termina. Haz clic en él para ver el siguiente consejo; arrástralo para moverlo; haz clic derecho para ocultarlo. El halo y la bombilla indican que tiene algo que decir. Cada consejo se puede ocultar con Deshacer, y sus ajustes están en Apariencia → Lectura y concentración → Ajustes de Nono.',
+      },
       'Send and Stop': {
         name: 'Enviar y Detener',
         text: 'Enviar muestra solo su icono; su nombre está en una información emergente. Publica el mensaje y sus adjuntos. Mientras se escribe una respuesta, el mismo botón es Detener: termina la respuesta donde está y conserva lo que ya llegó. En una ventana estrecha, Detener también muestra solo su icono.',
@@ -216,6 +220,10 @@ export const GUIDE_ES: GuideTranslation = {
     title: 'Modelos',
     intro: 'Qué puede responder y cómo llega hasta aquí.',
     items: {
+      'Model family': {
+        name: 'Familia de modelos',
+        text: 'El título de la parte superior de Modelos abre la lista de familias de modelos. Al elegir una se muestran sus versiones en la tabla. Un modelo del feed de actualizaciones aparece después de las familias integradas; cuando el motor instalado no puede ejecutarlo, el menú lo muestra con el motivo en claro y no lo ofrece.',
+      },
       'Version table': {
         name: 'Tabla de versiones',
         text: 'Las versiones de la familia de modelo elegida están en una sola tabla con cuatro columnas: Versión, Tamaño, Memoria y Ajuste. Tamaño es la descarga; Memoria es la RAM y la memoria gráfica que necesita; Ajuste dice Cabe o puede ir más lento, con cuánto se lee del SSD. Las versiones recomendadas y descargadas van primero, Más versiones abre el resto y la fila seleccionada está marcada. Usar tu propio GGUF… debajo de la tabla elige un archivo local en su lugar.',
@@ -412,6 +420,10 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Apariencia → General: Sonido al terminar un trabajo',
         text: 'Un sonido breve cuando termina una respuesta larga o una tarea, para no tener que vigilar un trabajo lento. Una respuesta rápida mientras miras la ventana no suena; el trabajo largo y el que termina en segundo plano sí.',
       },
+      'Appearance → General: Retro sounds': {
+        name: 'Apariencia → General: Sonidos retro',
+        text: 'Sonidos retro breves para clics, menús, acciones y las expresiones de Nono. Empiezan apagados hasta que los activas.',
+      },
       'Appearance → General: Notify me when Nostroma needs an answer': {
         name: 'Apariencia → General: Avisarme cuando Nostroma necesite una respuesta',
         text: 'Una notificación de escritorio cuando el asistente espera una aprobación y Nostroma está en segundo plano. Es lo que hace usable el modo Manual mientras trabajas en otra cosa.',
@@ -451,6 +463,10 @@ export const GUIDE_ES: GuideTranslation = {
       'Appearance → Reading & focus: Motion, Transparency': {
         name: 'Apariencia → Lectura y concentración: Movimiento, Transparencia',
         text: 'Cuánto se anima la interfaz y si las superficies son sólidas o dejan pasar la pared. Reducir el movimiento también silencia las transiciones del compositor.',
+      },
+      'Appearance → Reading & focus: CRT effect': {
+        name: 'Apariencia → Lectura y concentración: Efecto CRT',
+        text: 'Líneas de barrido y un viñeteado suave sobre toda la ventana, en todos los temas. Activado por defecto.',
       },
       'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono': {
         name: 'Apariencia → Lectura y concentración: Lectura sin distracciones, Mostrar a Nono, Nono en reposo',
@@ -519,6 +535,10 @@ export const GUIDE_ES: GuideTranslation = {
       Phone: {
         name: 'Teléfono',
         text: 'Empareja este equipo con la app de Android de Nostroma. Inicia el emparejamiento para mostrar un código QR y un código de 6 dígitos; el teléfono podrá usar tu modelo cargado y leer y escribir tus chats aquí. Los teléfonos conectados aparecen en una lista y se pueden revocar desde el mismo panel. Mantén el emparejamiento activo mientras usas el teléfono.',
+      },
+      'App guide': {
+        name: 'Guía de la aplicación',
+        text: 'Abre este manual: una fila por cada pantalla, botón y opción, con búsqueda, secciones plegables y Expandir todo o Contraer todo. También es donde se puede volver a ver el recorrido con Nono.',
       },
       About: {
         name: 'Acerca de',

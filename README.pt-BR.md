@@ -5,8 +5,8 @@
   </picture>
 </p>
 
-<h3 align="center">Qwen3.8-Flash-Next em uma placa de vídeo que você já tem.</h3>
-<p align="center">Um modelo de mistura de especialistas cujos pesos precisam de 37,6 GB de RAM e VRAM juntos, a serviço do app e das suas ferramentas de código.</p>
+<h3 align="center">Três famílias Qwen no computador que você já tem.</h3>
+<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B e Qwen4-35B-A3B, a serviço do app de desktop, do app Android, do Terminal e das suas ferramentas de código.</p>
 
 <p align="center">
   <a href="#what-it-is">O que é</a> · <a href="#models">Modelos</a> · <a href="#install"><b>Instalação</b></a> ·
@@ -30,9 +30,12 @@ O Nostroma roda um modelo Qwen grande no seu próprio computador. Três família
 
 | Parte | O que você recebe |
 | --- | --- |
-| **O app** | Uma janela com o chat, seus arquivos e uma prévia ao vivo lado a lado. Um instalador por sistema, sem terminal. |
+| **O app** | Uma janela com o chat, seus arquivos e uma prévia ao vivo lado a lado. Um instalador por sistema, sem terminal. O [guia do app de desktop](docs/APP.md) explica todos os recursos. |
 | **O Terminal** | O comando `nostroma`: instala um modelo, serve e acompanha. Scripts e agentes usam esta parte. |
 | **O motor** | Compilações CUDA, HIP, SYCL e Metal do motor do modelo, e um servidor que fala as APIs da OpenAI e da Anthropic. |
+| **O app Android** | Um app de celular com dois modos: usar o modelo e os chats de um computador emparelhado, ou rodar modelos pequenos no próprio celular. Veja o [guia do app Android](docs/ANDROID.md). |
+
+O app de desktop inclui o **Nono**, um pequeno companheiro ao lado da caixa de mensagem que acompanha o chat e entrega uma dica por vez. Ele é descrito em [docs/NONO.md](docs/NONO.md).
 
 O modelo é uma mistura de especialistas: só alguns especialistas trabalham em cada token. O motor mantém na memória os especialistas em uso e lê o resto do disco, então um conjunto de pesos de 37,6 GB roda em uma placa. O app e o servidor respondem da mesma máquina.
 
@@ -40,7 +43,7 @@ O modelo é uma mistura de especialistas: só alguns especialistas trabalham em 
 
 ## Modelos
 
-Dois modelos, um motor. Os dois são Qwen, e o primeiro é o assunto desta página.
+Três famílias, um motor. Esta página descreve o Qwen3.8-Flash-Next; Qwen3.6-35B-A3B e Qwen4-35B-A3B têm guias próprios: [QWEN36](docs/QWEN36.md), [QWEN4](docs/QWEN4.md), e todos os pacotes estão em [MODELS](docs/MODELS.md).
 
 <img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.8-Flash-Next** é o principal. Os números contam os pesos em RAM e VRAM juntos; deixe memória para o sistema e para outros programas.
 
@@ -91,7 +94,7 @@ A velocidade do próprio motor em uma RTX 5070; outras placas e CPUs variam. As 
 
 <sub>`Nostroma-0.2.17-windows-x64-setup.exe` · `Nostroma-0.2.17-linux-x86_64.AppImage`</sub>
 
-Instale o app, escolha um modelo e comece a conversar. O instalador não traz motor: no primeiro início o app baixa o da sua placa de vídeo. [Ajuda com o instalador](docs/INSTALL.md#the-app)
+Instale o app, escolha um modelo e comece a conversar. O instalador não traz motor: no primeiro início o app baixa o da sua placa de vídeo. [Ajuda com o instalador](docs/INSTALL.md#the-app) · [Guia do app de desktop](docs/APP.md) · [Nono](docs/NONO.md) · [App Android](docs/ANDROID.md)
 
 <p align="center">
   <img src="docs/media/app-chat.png" width="900" alt="O app Nostroma depois de instalar: a lista de conversas à esquerda, uma conversa nova com os primeiros passos no meio e a caixa de mensagem embaixo">

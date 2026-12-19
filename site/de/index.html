@@ -758,6 +758,28 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
               <li>Befehlskürzel lassen sich ändern</li>
             </ul>
           </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">13</span>
+            <h3>Nono, neben dem Chat</h3>
+            <p>Nono ist der kleine Begleiter des Assistenten neben dem Eingabefeld: zwei schmale Balken mit Augen, die der Arbeit folgen. Er dreht sich, während eine Antwort eintrifft, nickt grün, wenn die Antwort endet, schläft, wenn nichts passiert, und gibt mit seinem Halo und seiner Glühbirne immer einen Tipp weiter. Klicke ihn für den nächsten Tipp an, ziehe ihn an eine andere Stelle oder klicke mit der rechten Maustaste, um ihn zu verstecken.</p>
+            <ul class="fact-list">
+              <li>Blende einen Tipp mit Rückgängig aus oder bring Nono eine Stunde zum Schweigen</li>
+              <li>Nono in Ruhe, stille Stunden und seine Ecke</li>
+              <li>Alle Ausdrücke und Momente in seinen eigenen Einstellungen</li>
+            </ul>
+          </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">14</span>
+            <h3>Auf deinem Telefon</h3>
+            <p>Die Nostroma Android-App behält dieselbe bernsteinfarbene Hülle in deiner Hand. Im Remote-Modus koppelt sie sich per QR-Code oder 6-stelligem Code mit diesem Computer und nutzt das geladene Modell und deine Chats. Im Modus Dieses Telefon laufen kleine GGUF-Modelle auf dem Telefon mit Vulkan und einem CPU-Fallback. Granite Code 8B und Seed-Coder 8B stehen in ihrer Modellliste. Die App wird aus dem Quellcode gebaut; die Release-Dateien enthalten noch keine APK.</p>
+            <ul class="fact-list">
+              <li>Remote: im lokalen Netzwerk koppeln; die Chatliste kommt vom Desktop</li>
+              <li>Dieses Telefon: Qwen2.5, Qwen2.5-Coder, Qwen3, Granite Code und Seed-Coder</li>
+              <li>Hintergrund-Downloads, Laden und Auswerfen, Workbench und Remote-Ansichten</li>
+            </ul>
+          </article>
         </div>
 
         <p class="features-next" data-reveal=""><strong>Auch im Quellcode von 0.2.17:</strong> GitHub-Issues und Pull Requests, aus einem Chat gelernte Skills, Community-Skills, Wiederherstellungspunkte und Profile mit optionaler Sperre. 0.2.17 ist noch nicht veröffentlicht.</p>
@@ -778,8 +800,8 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         </header>
 
         <div class="interface-head" data-reveal="">
-          <h2 id="interfaces-title">Drei Zugänge.<br><span class="ink-mark">Eine Maschine.</span></h2>
-          <p class="lede">Nutze das Fenster, bleib im Terminal oder verbinde ein Programmierwerkzeug mit dem lokalen Server. Das Modell ist dasselbe.</p>
+          <h2 id="interfaces-title">Vier Zugänge.<br><span class="ink-mark">Eine Maschine.</span></h2>
+          <p class="lede">Nutze das Fenster, koppele dein Telefon, bleib im Terminal oder verbinde ein Programmierwerkzeug mit dem lokalen Server. Das Modell ist dasselbe.</p>
         </div>
 
         <div class="interface-rows">
@@ -811,6 +833,16 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             </div>
             <span class="interface-row__tag">OpenAI · Anthropic</span>
             <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/DETAILS.md#using-it" target="_blank" rel="noreferrer" aria-label="API-Details lesen">Doku <span aria-hidden="true">↗</span></a>
+          </article>
+
+          <article class="interface-row" data-reveal="">
+            <span class="interface-row__num">04</span>
+            <div class="interface-row__copy">
+              <h3>Android-App</h3>
+              <p>Verbinde dein Telefon im Remote-Modus mit diesem Computer oder lass kleine Modelle direkt auf dem Telefon laufen. Wird aus dem Quellcode gebaut; in den Release-Dateien gibt es noch keine APK.</p>
+            </div>
+            <span class="interface-row__tag">Remote · Dieses Telefon</span>
+            <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer" aria-label="Lies die Anleitung für die Android-App">Doku <span aria-hidden="true">↗</span></a>
           </article>
         </div>
 
@@ -1278,6 +1310,14 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
               <p>Nostromas Code ist MIT-lizenziert. Es gibt kein Konto und keine Gebühr pro Token für lokale Inferenz. Modellgewichte und andere Komponenten haben eigene Lizenzen und Bedingungen. Strom zahlst du selbst.</p>
             </details>
             <details>
+              <summary><span>Gibt es eine Android-App?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Ja, im Quellcode. Sie koppelt sich im Remote-Modus mit diesem Computer oder führt kleine lokale Modelle im Modus Dieses Telefon auf dem Telefon aus. Die Release-Dateien enthalten noch keine APK; baue sie mit Gradle aus dem Ordner apps/android. Die Anleitung für die Android-App in der Dokumentation hat die Schritte und Grenzen.</p>
+            </details>
+            <details>
+              <summary><span>Was ist Nono?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Nono ist der kleine Begleiter des Assistenten in der Desktop-App. Seine Augen folgen dem, was der Chat gerade tut: Er dreht sich, während eine Antwort eintrifft, nickt grün, wenn die Antwort endet, und schläft, wenn nichts passiert. Klicke ihn für einen Tipp an, ziehe ihn in eine andere Ecke oder verstecke ihn, stelle ihn ruhig und lege stille Stunden in seinen eigenen Einstellungen fest. Unter Android dreht sich Nonos Gesicht neben Denkt…, während eine Antwort eintrifft.</p>
+            </details>
+            <details>
               <summary><span>Warum ist der Linux-Build noch nicht da?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>Der aktuelle öffentliche Build 0.2.16 ist eine Windows-x64-Vorabversion mit ausschließlich NVIDIA CUDA. Linux-, AMD-, Intel-Arc- und ARM64-Pakete sind für 0.2.17 geplant. Bis dahin ist die Releases-Seite die maßgebliche Quelle.</p>
             </details>
@@ -1312,6 +1352,9 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
           <div>
             <span class="footer-label">Ressourcen</span>
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Installationsanleitung</a>
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/APP.md" target="_blank" rel="noreferrer">Anleitung für die Desktop-App</a>
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer">Anleitung für die Android-App</a>
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/NONO.md" target="_blank" rel="noreferrer">Nono-Anleitung</a>
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">Modellanleitung</a>
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer">Terminal</a>
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/SAFETY.md" target="_blank" rel="noreferrer">Datenschutz und Sicherheit</a>

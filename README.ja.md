@@ -5,8 +5,8 @@
   </picture>
 </p>
 
-<h3 align="center">手持ちのグラフィックカード1枚で動く Qwen3.8-Flash-Next。</h3>
-<p align="center">重みに RAM と VRAM を合わせて 37.6 GB を必要とする Mixture-of-Experts モデルを、アプリとコーディングツールに。</p>
+<h3 align="center">手持ちのコンピューターで動く 3 つの Qwen ファミリー。</h3>
+<p align="center">Qwen3.8-Flash-Next、Qwen3.6-35B-A3B、Qwen4-35B-A3B を、デスクトップアプリ、Android アプリ、ターミナル、コーディングツールに。</p>
 
 <p align="center">
   <a href="#what-it-is">概要</a> · <a href="#models">モデル</a> · <a href="#install"><b>インストール</b></a> ·
@@ -30,9 +30,12 @@ Nostroma は大きな Qwen モデルを自分のパソコンで動かします�
 
 | 構成 | 得られるもの |
 | --- | --- |
-| **アプリ** | チャット、ファイル、ライブプレビューを1つのウィンドウに並べた画面。OS ごとにインストーラー1つ、ターミナル不要。 |
+| **アプリ** | チャット、ファイル、ライブプレビューを1つのウィンドウに並べた画面。OS ごとにインストーラー1つ、ターミナル不要。[デスクトップアプリガイド](docs/APP.md) に全機能があります。 |
 | **ターミナル** | `nostroma` コマンド：モデルを導入し、提供し、監視します。スクリプトとエージェントはこちらを使います。 |
 | **エンジン** | モデルエンジンの CUDA・HIP・SYCL・Metal ビルドと、OpenAI と Anthropic の API を話すサーバー。 |
+| **Android アプリ** | ペアにしたコンピューターのモデルとチャットを使うか、スマートフォン自体で小さなモデルを動かす2モードのアプリ。[Android アプリガイド](docs/ANDROID.md) を参照。 |
+
+デスクトップアプリには **Nono** がいます。メッセージ欄のそばでチャットを追い、一度に 1 つのヒントを渡す小さな相棒です。[docs/NONO.md](docs/NONO.md) に説明があります。
 
 モデルは Mixture-of-Experts です。1つのトークンに関わる専門家はごく一部です。エンジンは使用中の専門家をメモリに置き、残りはディスクから読むので、37.6 GB の重みがカード1枚で動きます。アプリとサーバーは同じマシンから応答します。
 
@@ -40,7 +43,7 @@ Nostroma は大きな Qwen モデルを自分のパソコンで動かします�
 
 ## モデル
 
-モデルは2つ、エンジンは1つ。どちらも Qwen で、このページの主役は1つ目です。
+3 つのファミリー、1 つのエンジン。このページは Qwen3.8-Flash-Next を説明します。Qwen3.6-35B-A3B と Qwen4-35B-A3B には専用ガイドがあります：[QWEN36](docs/QWEN36.md)、[QWEN4](docs/QWEN4.md)。すべてのパックは [MODELS](docs/MODELS.md) にあります。
 
 <img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.8-Flash-Next** が主役です。表の数値は RAM と VRAM に載る重みの合計です。システムと他のプログラム用にメモリを残してください。
 
@@ -91,7 +94,7 @@ Nostroma は大きな Qwen モデルを自分のパソコンで動かします�
 
 <sub>`Nostroma-0.2.17-windows-x64-setup.exe` · `Nostroma-0.2.17-linux-x86_64.AppImage`</sub>
 
-アプリを入れてモデルを選べば、すぐにチャットできます。インストーラーにエンジンは入っていません。初回起動時に、グラフィックカードに合うエンジンをダウンロードします。 [インストーラーのヘルプ](docs/INSTALL.md#the-app)
+アプリを入れてモデルを選べば、すぐにチャットできます。インストーラーにエンジンは入っていません。初回起動時に、グラフィックカードに合うエンジンをダウンロードします。 [インストーラーのヘルプ](docs/INSTALL.md#the-app) · [デスクトップアプリガイド](docs/APP.md) · [Nono](docs/NONO.md) · [Android アプリ](docs/ANDROID.md)
 
 <p align="center">
   <img src="docs/media/app-chat.png" width="900" alt="インストール後の Nostroma アプリ：左がチャット一覧、中央が最初の手順を表示した新しい会話、下がメッセージ入力欄">

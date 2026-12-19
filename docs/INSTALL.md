@@ -2,7 +2,8 @@
 
 This page is for anyone installing or updating Nostroma (version 0.2.17). Use the **desktop app** for a graphical
 interface, or the **Terminal** for `nostroma launch` and coding tools. Both use released engine packages. A normal
-install does not need a source checkout or a startup `.bat` file.
+install does not need a source checkout or a startup `.bat` file. The **Android app** is in the source tree and built
+with Gradle; no APK is in the release assets yet ([Android app guide](ANDROID.md)).
 
 ## Quick start
 
@@ -10,6 +11,7 @@ install does not need a source checkout or a startup `.bat` file.
 | --- | --- |
 | A window with chat | Download the installer from the [latest release](https://github.com/earenbaz80/Nostroma/releases/latest) ([steps](#the-app)) |
 | The terminal, or my coding tool | Run the one-line install, then `nostroma launch` ([steps](#the-terminal)) |
+| The phone app | Build it from the source tree ([steps and limits](ANDROID.md)) |
 
 [Requirements](#what-you-need) · [Desktop app](#the-app) · [Terminal](#the-terminal) ·
 [Update](#updating) · [Files and folders](#where-things-are-stored) · [Build from source](SOURCE_INSTALL.md)

@@ -240,10 +240,10 @@ test('FAQ: answers open and close individually and with the section control', { 
     const details = page.locator('.faq-list details');
     const toggle = page.locator('[data-expand-all="faq"]');
 
-    assert.equal(await details.count(), 8);
+    assert.equal(await details.count(), 10);
     assert.deepEqual(
       await details.evaluateAll((items) => items.map((item) => item.open)),
-      [true, false, false, false, false, false, false, false],
+      [true, false, false, false, false, false, false, false, false, false],
     );
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
 

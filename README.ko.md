@@ -5,8 +5,8 @@
   </picture>
 </p>
 
-<h3 align="center">이미 가지고 있는 그래픽 카드 한 장에서 Qwen3.8-Flash-Next를 실행하세요.</h3>
-<p align="center">RAM과 VRAM을 합쳐 37.6 GB의 가중치가 필요한 전문가 혼합 모델이며, 앱과 코딩 도구에 제공됩니다.</p>
+<h3 align="center">이미 가지고 있는 컴퓨터에서 실행하는 세 가지 Qwen 패밀리.</h3>
+<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B, Qwen4-35B-A3B를 데스크톱 앱, Android 앱, 터미널, 코딩 도구에 제공합니다.</p>
 
 <p align="center">
   <a href="#what-it-is">소개</a> · <a href="#models">모델</a> · <a href="#install"><b>설치</b></a> ·
@@ -30,9 +30,12 @@ Nostroma는 여러분의 컴퓨터에서 큰 Qwen 모델을 실행합니다. 모
 
 | 구성 요소 | 제공하는 것 |
 | --- | --- |
-| **앱** | 채팅, 파일, 실시간 미리보기가 나란히 있는 창. 운영체제마다 설치 파일이 하나이며 터미널이 필요 없습니다. |
+| **앱** | 채팅, 파일, 실시간 미리보기가 나란히 있는 창. 운영체제마다 설치 파일이 하나이며 터미널이 필요 없습니다. [데스크톱 앱 안내](docs/APP.md)에 모든 기능이 있습니다. |
 | **터미널** | `nostroma` 명령: 모델을 설치하고 실행하며 상태를 지켜봅니다. 스크립트와 에이전트가 이 부분을 사용합니다. |
 | **엔진** | 모델 엔진의 CUDA, HIP, SYCL, Metal 빌드, 그리고 OpenAI 및 Anthropic API를 지원하는 서버. |
+| **Android 앱** | 페어링한 컴퓨터의 모델과 채팅을 쓰거나 휴대폰 자체에서 작은 모델을 실행하는 두 가지 모드의 앱. [Android 앱 안내](docs/ANDROID.md)를 보세요. |
+
+데스크톱 앱에는 **Nono**가 있습니다. 메시지 상자 옆에서 채팅을 따라가며 한 번에 팁 하나를 건네는 작은 동반자입니다. [docs/NONO.md](docs/NONO.md)에 설명이 있습니다.
 
 이 모델은 전문가 혼합 방식입니다. 토큰마다 소수의 전문가만 활성화됩니다. 엔진은 사용 중인 전문가는 메모리에 유지하고 나머지는 디스크에서 읽으므로, 37.6 GB가 필요한 가중치 묶음이 그래픽 카드 한 장에서 실행됩니다. 앱과 서버는 같은 컴퓨터에서 응답합니다.
 
@@ -40,7 +43,7 @@ Nostroma는 여러분의 컴퓨터에서 큰 Qwen 모델을 실행합니다. 모
 
 ## 모델
 
-두 모델, 하나의 엔진. 둘 다 Qwen이며, 첫 번째가 이 페이지에서 다루는 모델입니다.
+세 가지 패밀리, 하나의 엔진. 이 페이지는 Qwen3.8-Flash-Next를 설명합니다. Qwen3.6-35B-A3B와 Qwen4-35B-A3B에는 각자의 안내가 있습니다: [QWEN36](docs/QWEN36.md), [QWEN4](docs/QWEN4.md). 모든 팩은 [MODELS](docs/MODELS.md)에 있습니다.
 
 <img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.8-Flash-Next**가 주력 모델입니다. 수치는 RAM과 VRAM의 가중치를 합친 크기이며, 시스템과 다른 프로그램이 사용할 메모리는 남겨 두세요.
 
@@ -94,7 +97,7 @@ UD-Q6_K_XL, Q8_0으로 제공됩니다. 이 모델에 대해 문서화된 팩입
 <sub>`Nostroma-0.2.17-windows-x64-setup.exe` · `Nostroma-0.2.17-linux-x86_64.AppImage`</sub>
 
 앱을 설치하고 모델을 고른 다음 채팅을 시작하세요. 설치 파일에는 엔진이 없습니다. 첫 실행 시 앱이 그래픽 카드에 맞는
-엔진을 다운로드합니다. [설치 파일 도움말](docs/INSTALL.md#the-app)
+엔진을 다운로드합니다. [설치 파일 도움말](docs/INSTALL.md#the-app) · [데스크톱 앱 안내](docs/APP.md) · [Nono](docs/NONO.md) · [Android 앱](docs/ANDROID.md)
 
 <p align="center">
   <img src="docs/media/app-chat.png" width="900" alt="설치 후 Nostroma 앱: 왼쪽의 채팅 목록, 가운데의 첫 단계가 표시된 새 대화, 아래쪽의 메시지 입력창">

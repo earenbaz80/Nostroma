@@ -95,6 +95,10 @@ export const GUIDE_ZH: GuideTranslation = {
         name: "模型摘要",
         text: "空白聊天顶部的框显示引擎状态、为模型服务的引擎和上下文窗口；活动模型的名称和切换都在消息框中的模型选择器里。没有加载模型时，它会提供“选择模型”按钮，打开模型页面。",
       },
+      "Nono": {
+        name: "Nono",
+        text: "消息框旁边的助手：它的眼睛跟随聊天正在做的事，回答到来时旋转，回答结束时绿色点头。点击它查看下一条提示；拖动它移动位置；右键点击可隐藏它。光环和灯泡表示它有话要说。每条提示都可以用撤销隐藏，它的设置位于 外观 → 阅读与专注 → Nono 设置。",
+      },
       "Send and Stop": {
         name: "发送与停止",
         text: "发送只显示图标；名称在工具提示中。它会发送消息及其附件。回答生成期间，同一按钮变为停止：它会在当前位置结束回答，并保留已经到达的内容。在窄窗口中，停止也只显示图标。",
@@ -211,6 +215,10 @@ export const GUIDE_ZH: GuideTranslation = {
     title: "模型",
     intro: "什么可以回答，以及它如何来到这里。",
     items: {
+      "Model family": {
+        name: "模型系列",
+        text: "模型页面顶部的标题会打开模型系列列表。选择一个系列后，表格会显示它的版本。来自更新源的模型列在内置系列之后；当已安装的引擎无法运行它时，菜单会列出它并给出简单原因，而不会提供选择。",
+      },
       "Version table": {
         name: "版本表",
         text: "所选模型系列的版本放在一张四列表格中：版本、大小、内存和适应窗口。大小是下载大小；内存是需要的 RAM 和显存；适应窗口显示可以运行或运行可能会更慢，以及从 SSD 读取的量。推荐和已下载的版本排在最前，更多版本打开其余版本，选中的行带标记。表格下方的使用你自己的 GGUF…可选择本地文件。",
@@ -407,6 +415,10 @@ export const GUIDE_ZH: GuideTranslation = {
         name: "外观 → 常规：工作完成时的声音",
         text: "长回答或任务完成时播放简短声音，因此慢任务无需一直盯着。你在窗口前看到的快速回答保持安静；长工作和后台完成的工作会响铃。",
       },
+      "Appearance → General: Retro sounds": {
+        name: "外观 → 常规：复古音效",
+        text: "用于点击、菜单、操作和 Nono 表情的简短复古音效。默认关闭，直到你打开它。",
+      },
       "Appearance → General: Notify me when Nostroma needs an answer": {
         name: "外观 → 常规：Nostroma 需要回答时通知我",
         text: "助手等待批准且 Nostroma 在后台时显示桌面通知。它让手动模式在你于别处工作时也能使用。",
@@ -446,6 +458,10 @@ export const GUIDE_ZH: GuideTranslation = {
       "Appearance → Reading & focus: Motion, Transparency": {
         name: "外观 → 阅读与专注：动效、透明度",
         text: "界面动画的程度，以及表面是实心还是让墙透出。减少动效也会让输入框自身的过渡更安静。",
+      },
+      "Appearance → Reading & focus: CRT effect": {
+        name: "外观 → 阅读与专注：CRT 效果",
+        text: "覆盖整个窗口的扫描线和柔和暗角，适用于所有主题。默认开启。",
       },
       "Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono": {
         name: "外观 → 阅读与专注：专注阅读、显示 Nono、Nono 静止",
@@ -514,6 +530,10 @@ export const GUIDE_ZH: GuideTranslation = {
       Phone: {
         name: '手机',
         text: '将此电脑与 Nostroma Android 应用配对。开始配对后会显示二维码和 6 位验证码；随后手机可以使用你已加载的模型，并在此读取和写入你的聊天。已连接的手机显示在列表中，可在同一面板中撤销。使用手机时请保持配对开启。',
+      },
+      "App guide": {
+        name: "应用指南",
+        text: "打开这份手册：每个屏幕、按钮和选项占一行，支持搜索、可折叠的分区以及全部展开或全部收起。也可以在这里重新播放 Nono 引导。",
       },
       About: {
         name: "关于",

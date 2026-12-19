@@ -95,6 +95,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Modellübersicht',
         text: 'Das Feld oben in einem leeren Chat zeigt den Zustand der Engine, die Engine, die das Modell bedient, und sein Kontextfenster; die Modellauswahl im Nachrichtenfeld nennt und wechselt das aktive Modell. Ohne geladenes Modell bietet es „Modell auswählen“ an, das die Seite Modelle öffnet.',
       },
+      'Nono': {
+        name: 'Nono',
+        text: 'Der Assistent neben dem Eingabefeld: Seine Augen folgen dem, was der Chat gerade tut, er dreht sich, während eine Antwort eintrifft, und nickt grün, wenn die Antwort endet. Klicke ihn für den nächsten Tipp an; ziehe ihn, um ihn zu verschieben; klicke mit der rechten Maustaste, um ihn zu verstecken. Halo und Glühbirne zeigen, dass er etwas zu sagen hat. Jeder Tipp lässt sich mit Rückgängig ausblenden, und seine Einstellungen sind unter Darstellung → Lesen & Fokus → Nono-Einstellungen.',
+      },
       'Send and Stop': {
         name: 'Senden und Stoppen',
         text: 'Senden zeigt nur sein Symbol; sein Name steht in einem Tooltip. Es sendet die Nachricht und ihre Anhänge. Während eine Antwort geschrieben wird, ist dieselbe Schaltfläche Stopp: Sie beendet die Antwort an der aktuellen Stelle und behält, was angekommen ist. In einem schmalen Fenster zeigt Stopp ebenfalls nur sein Symbol.',
@@ -211,6 +215,10 @@ export const GUIDE_DE: GuideTranslation = {
     title: 'Modelle',
     intro: 'Was antworten kann und wie es hierher kommt.',
     items: {
+      'Model family': {
+        name: 'Modellfamilie',
+        text: 'Der Titel oben in Modelle öffnet die Liste der Modellfamilien. Wenn du eine auswählst, zeigt die Tabelle ihre Versionen. Ein Modell aus dem Update-Feed steht nach den eingebauten Familien; kann der installierte Motor es nicht ausführen, listet das Menü es mit dem schlichten Grund auf und bietet es nicht an.',
+      },
       'Version table': {
         name: 'Versionstabelle',
         text: 'Die Versionen der gewählten Modellfamilie stehen in einer Tabelle mit vier Spalten: Version, Größe, Speicher und Passend. Größe ist der Download; Speicher ist der RAM und Grafikspeicher, den die Version braucht; Passend sagt Passt oder kann langsamer laufen, mit der Angabe, wie viel von der SSD gelesen wird. Empfohlene und heruntergeladene Versionen stehen oben, Weitere Versionen öffnet den Rest, und die gewählte Zeile ist markiert. Eigene GGUF-Datei verwenden… unter der Tabelle wählt stattdessen eine lokale Datei.',
@@ -407,6 +415,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Darstellung → Allgemein: Ton, wenn die Arbeit fertig ist',
         text: 'Ein kurzer Ton, wenn eine lange Antwort oder eine Aufgabe fertig wird, damit eine langsame Arbeit nicht beobachtet werden muss. Eine schnelle Antwort, während du auf das Fenster schaust, bleibt still; lange Arbeit und im Hintergrund beendete Arbeit klingen.',
       },
+      'Appearance → General: Retro sounds': {
+        name: 'Darstellung → Allgemein: Retro-Töne',
+        text: 'Kurze Retro-Töne für Klicks, Menüs, Aktionen und Nonos Ausdrücke. Aus, bis du sie einschaltest.',
+      },
       'Appearance → General: Notify me when Nostroma needs an answer': {
         name: 'Darstellung → Allgemein: Benachrichtigen, wenn Nostroma eine Antwort braucht',
         text: 'Eine Desktop-Benachrichtigung, wenn der Assistent auf eine Genehmigung wartet und Nostroma im Hintergrund ist. Sie macht den manuellen Modus nutzbar, während du anderswo arbeitest.',
@@ -446,6 +458,10 @@ export const GUIDE_DE: GuideTranslation = {
       'Appearance → Reading & focus: Motion, Transparency': {
         name: 'Darstellung → Lesen & Fokus: Bewegung, Transparenz',
         text: 'Wie viel sich die Oberfläche bewegt und ob Flächen fest sind oder die Wand durchlassen. Reduzierte Bewegung beruhigt auch die Übergänge des Eingabefelds.',
+      },
+      'Appearance → Reading & focus: CRT effect': {
+        name: 'Darstellung → Lesen & Fokus: CRT-Effekt',
+        text: 'Scanlinien und eine weiche Vignette über das ganze Fenster, in jedem Thema. Standardmäßig an.',
       },
       'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono': {
         name: 'Darstellung → Lesen & Fokus: Fokuslesen, Nono anzeigen, Nono in Ruhe',
@@ -514,6 +530,10 @@ export const GUIDE_DE: GuideTranslation = {
       Phone: {
         name: 'Telefon',
         text: 'Koppelt diesen Computer mit der Nostroma-App für Android. Starte die Kopplung, um einen QR-Code und einen 6-stelligen Code anzuzeigen; das Telefon kann dann dein geladenes Modell nutzen und deine Chats hier lesen und schreiben. Verbundene Telefone erscheinen in einer Liste und lassen sich im selben Panel widerrufen. Lass die Kopplung an, während du das Telefon benutzt.',
+      },
+      'App guide': {
+        name: 'App-Anleitung',
+        text: 'Öffnet dieses Handbuch: eine Zeile für jeden Bildschirm, jede Schaltfläche und jede Option, mit Suche, faltbaren Abschnitten sowie Alle ausklappen oder Alle einklappen. Hier lässt sich auch die Tour mit Nono erneut abspielen.',
       },
       About: {
         name: 'Über Nostroma',

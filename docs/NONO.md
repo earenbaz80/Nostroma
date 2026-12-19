@@ -1,0 +1,85 @@
+# Nono, the assistant beside the chat
+
+Nono is the desktop app's small companion. It shows what the chat is doing and hands over one tip at a time.
+This page describes what it does and where its controls are.
+
+## Where Nono sits
+
+Nono is the pair of narrow bars with two eyes at the bottom corner of the chat, above the message box. You can drag it
+to another place; the app remembers where you left it. **Put Nono back** returns it to the edge. Its corner can also be
+set to **Bottom** or **Top** in its settings.
+
+Click Nono for the next tip. Right-click it to hide it; the button in the chat header shows it again. Nono is visible
+and moving by default.
+
+## Faces and moments
+
+Nono's eyes change with the conversation. The dialog lists every expression:
+
+| Expression | When it comes |
+| --- | --- |
+| Idle | Nothing needs the eyes. |
+| Curious | You are typing, a message arrived, or you picked words. |
+| Thinking | An answer is streaming. |
+| Waiting | Nono needs your answer. |
+| Done | The last answer just ended; the eyes nod in green. |
+| Happy | The pointer is on Nono, or its tip is open. |
+| Oops | The last reply failed. |
+| Sad | A long answer has come, and the face sits with it. |
+| Annoyed | A step in the last reply failed or was refused. |
+
+A halo and a bulb (or a question mark) beside the face mark that Nono has something to say or a question.
+
+The eight moments happen on their own: **Blink**, **Sleep**, **Wink**, **Read**, **Writing**, **Checking**, **Search**
+and **Helper**. For example, Nono sleeps and shows three z's after a while with no activity, reads when a file opens,
+and nods twice when a helper starts.
+
+## Tips and offers
+
+Nono shows one tip at a time. A tip can carry one action button that does what the sentence says, such as opening a
+sandbox, running a shell block in the Workbench terminal, or starting a plan. A tip also has **Hide this tip**, which
+puts it away for good and offers **Undo**, and a close button.
+
+Tips also appear for what just happened:
+
+- When the context window is above 75% or 90% full, a tip offers **Compact**.
+- In a long chat, a tip offers to start a new chat.
+- On a project with uncommitted files, Nono offers a review: it writes the review request into the message box, and
+  you decide whether to send it. Nono never sends it by itself.
+- The Task, Models and Workbench screens carry their own tips.
+
+When a reply fails or a step is refused, Nono can show a cue with **Look into it**, **Explain it** or **Later**
+instead of a tip. After a reply finishes while the window was away, it says what changed: files changed and steps
+that failed.
+
+## Settings
+
+Open **Settings → Reading & focus → Nono settings** (the **Configure Nono** button). The dialog scrolls and holds:
+
+- **Show Nono**: hides or shows the face.
+- **Quiet Nono**: keeps Nono still — no blinking, no looking around, and no breathing while an answer arrives. It does
+  not silence tips.
+- **Put Nono back**: sends a dragged Nono back to the edge.
+- **Silence for an hour**: stops tips and comments for an hour and keeps the face. The button then reads
+  **Resume Nono** and the hint shows the time it comes back.
+- **Quiet hours**: no tips between **From** and **To**. Leave both empty to turn it off.
+- **Corner**: **Bottom** or **Top**.
+- **Reset Nono**: forgets the tips you hid or used, what it said and where it sits, and puts every preference back.
+- **Every tip**: each tip with its own **Hide this tip** or **Show this tip** switch. A hidden tip is never shown again.
+- **Expressions** and **The moments**: every face and moment above, with a hint for when it comes. Point at a tile or
+  tap it to see the expression.
+
+Nono's preferences (show, quiet, hidden tips, silence time, quiet hours, corner and place) are stored in this
+browser's local storage, not in the profile's app settings.
+
+## On Android
+
+The Android app shows the Nono face in the chat while a reply loads or streams: the amber face twists beside
+**Thinking…** until the reply ends. It does not show tips or carry the desktop settings. See the
+[Android app guide](ANDROID.md).
+
+## What Nono is not
+
+Nono is an interface feature, not a model. It does not answer questions, does not call a provider, and does not send
+anything to a server. Its tips and its place are local to the window. See [SAFETY.md](SAFETY.md) for what the app keeps
+on this computer.

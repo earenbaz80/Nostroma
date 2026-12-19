@@ -5,8 +5,8 @@
   </picture>
 </p>
 
-<h3 align="center">Qwen3.8-Flash-Next sur une carte graphique que vous possédez déjà.</h3>
-<p align="center">Un modèle à mélange d'experts dont les poids demandent 37,6 Go de RAM et de VRAM au total, au service de l'app et de vos outils de code.</p>
+<h3 align="center">Trois familles Qwen sur l'ordinateur que vous possédez déjà.</h3>
+<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B et Qwen4-35B-A3B, au service de l'application de bureau, de l'application Android, du Terminal et de vos outils de code.</p>
 
 <p align="center">
   <a href="#what-it-is">Présentation</a> · <a href="#models">Modèles</a> · <a href="#install"><b>Installation</b></a> ·
@@ -30,9 +30,12 @@ Nostroma fait tourner un grand modèle Qwen sur votre propre ordinateur. Trois f
 
 | Partie | Ce que vous obtenez |
 | --- | --- |
-| **L'app** | Une fenêtre avec la discussion, vos fichiers et un aperçu en direct côte à côte. Un installateur par système, sans terminal. |
+| **L'app** | Une fenêtre avec la discussion, vos fichiers et un aperçu en direct côte à côte. Un installateur par système, sans terminal. Le [guide de l'application de bureau](docs/APP.md) présente toutes ses fonctions. |
 | **Le Terminal** | La commande `nostroma` : elle installe un modèle, le sert et le surveille. Les scripts et les agents utilisent cette partie. |
 | **Le moteur** | Les builds CUDA, HIP, SYCL et Metal du moteur du modèle, et un serveur qui parle les API OpenAI et Anthropic. |
+| **L'application Android** | Une application de téléphone à deux modes : utiliser le modèle et les discussions d'un ordinateur associé, ou exécuter de petits modèles sur le téléphone lui-même. Voir le [guide de l'application Android](docs/ANDROID.md). |
+
+L'application de bureau inclut **Nono**, un petit compagnon à côté de la zone de message qui suit la discussion et transmet un conseil à la fois. Il est décrit dans [docs/NONO.md](docs/NONO.md).
 
 Le modèle est un mélange d'experts : seuls quelques experts travaillent sur un token. Le moteur garde en mémoire les experts en usage et lit le reste sur le disque, donc un jeu de poids de 37,6 Go tient sur une carte. L'app et le serveur répondent depuis la même machine.
 
@@ -40,7 +43,7 @@ Le modèle est un mélange d'experts : seuls quelques experts travaillent sur un
 
 ## Modèles
 
-Deux modèles, un seul moteur. Tous deux sont Qwen, et le premier est celui dont parle cette page.
+Trois familles, un seul moteur. Cette page décrit Qwen3.8-Flash-Next ; Qwen3.6-35B-A3B et Qwen4-35B-A3B ont leurs propres guides : [QWEN36](docs/QWEN36.md), [QWEN4](docs/QWEN4.md), et tous les packs sont dans [MODELS](docs/MODELS.md).
 
 <img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.8-Flash-Next** est le principal. Les chiffres comptent les poids en RAM et en VRAM ; laissez de la mémoire au système et aux autres programmes.
 
@@ -91,7 +94,7 @@ La vitesse du moteur lui-même sur une RTX 5070 ; les autres cartes et processeu
 
 <sub>`Nostroma-0.2.17-windows-x64-setup.exe` · `Nostroma-0.2.17-linux-x86_64.AppImage`</sub>
 
-Installez l'app, choisissez un modèle, commencez à discuter. L'installateur n'embarque pas de moteur : au premier démarrage, l'app télécharge celui de votre carte graphique. [Aide pour l'installateur](docs/INSTALL.md#the-app)
+Installez l'app, choisissez un modèle, commencez à discuter. L'installateur n'embarque pas de moteur : au premier démarrage, l'app télécharge celui de votre carte graphique. [Aide pour l'installateur](docs/INSTALL.md#the-app) · [Guide de l'application de bureau](docs/APP.md) · [Nono](docs/NONO.md) · [Application Android](docs/ANDROID.md)
 
 <p align="center">
   <img src="docs/media/app-chat.png" width="900" alt="L'application Nostroma après l'installation : la liste des conversations à gauche, une nouvelle conversation avec ses premières étapes au centre, la zone de message en bas">

@@ -5,8 +5,8 @@
   </picture>
 </p>
 
-<h3 align="center">在你已有的显卡上运行 Qwen3.8-Flash-Next。</h3>
-<p align="center">混合专家模型，权重需要内存与显存合计 37.6 GB，为应用和你的编程工具服务。</p>
+<h3 align="center">三个 Qwen 系列，运行在你已经拥有的电脑上。</h3>
+<p align="center">Qwen3.8-Flash-Next、Qwen3.6-35B-A3B 和 Qwen4-35B-A3B，为桌面应用、Android 应用、终端和你的编程工具服务。</p>
 
 <p align="center">
   <a href="#what-it-is">简介</a> · <a href="#models">模型</a> · <a href="#install"><b>安装</b></a> ·
@@ -30,9 +30,12 @@ Nostroma 在你自己的电脑上运行一个大 Qwen 模型。三个模型家�
 
 | 组成 | 你能得到什么 |
 | --- | --- |
-| **应用** | 一个窗口，聊天、你的文件和实时预览并排。每个系统一个安装包，不用终端。 |
+| **应用** | 一个窗口，聊天、你的文件和实时预览并排。每个系统一个安装包，不用终端。[桌面应用指南](docs/APP.md) 介绍了全部功能。 |
 | **终端** | `nostroma` 命令：安装模型、提供服务并监控它。脚本和智能体用这一部分。 |
 | **引擎** | 模型引擎的 CUDA、HIP、SYCL 和 Metal 版本，以及支持 OpenAI 与 Anthropic API 的服务器。 |
+| **Android 应用** | 手机应用，两种模式：使用已配对电脑的模型和聊天，或直接在手机上运行小型模型。参见 [Android 应用指南](docs/ANDROID.md)。 |
+
+桌面应用包含 **Nono**：消息框旁边的小伙伴，跟随聊天并一次递出一条提示。详见 [docs/NONO.md](docs/NONO.md)。
 
 模型是混合专家：每个 token 只有少数专家参与计算。引擎把正在用的专家留在内存里，其余从磁盘读取，所以需要 37.6 GB 的权重能跑在一张卡上。应用和服务器在同一台机器上应答。
 
@@ -40,7 +43,7 @@ Nostroma 在你自己的电脑上运行一个大 Qwen 模型。三个模型家�
 
 ## 模型
 
-两个模型，一个引擎。两者都是 Qwen，本页主要讲第一个。
+三个系列，一个引擎。本页介绍 Qwen3.8-Flash-Next；Qwen3.6-35B-A3B 和 Qwen4-35B-A3B 各有自己的指南：[QWEN36](docs/QWEN36.md)、[QWEN4](docs/QWEN4.md)，全部包见 [MODELS](docs/MODELS.md)。
 
 <img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.8-Flash-Next** 是主要的那个。表中的数字是内存与显存合计的权重；给系统和其它程序留出内存。
 
@@ -91,7 +94,7 @@ Nostroma 在你自己的电脑上运行一个大 Qwen 模型。三个模型家�
 
 <sub>`Nostroma-0.2.17-windows-x64-setup.exe` · `Nostroma-0.2.17-linux-x86_64.AppImage`</sub>
 
-安装应用、选择模型、开始聊天。安装包不含引擎：首次启动时应用会下载适合你显卡的引擎。 [安装帮助](docs/INSTALL.md#the-app)
+安装应用、选择模型、开始聊天。安装包不含引擎：首次启动时应用会下载适合你显卡的引擎。 [安装帮助](docs/INSTALL.md#the-app) · [桌面应用指南](docs/APP.md) · [Nono](docs/NONO.md) · [Android 应用](docs/ANDROID.md)
 
 <p align="center">
   <img src="docs/media/app-chat.png" width="900" alt="安装后的 Nostroma 应用：左侧是会话列表，中间是新会话及其最初的步骤，底部是消息输入框">

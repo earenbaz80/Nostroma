@@ -1,13 +1,13 @@
 # Nostroma reference for AI tools and automated readers
 
-Version references checked: 10 December 2026 against the 0.2.17 release tree (app and Terminal 0.2.17; Control 0.1.62, engines 0.1.62).
+Version references checked: 19 December 2026 against the 0.2.17 release tree (app and Terminal 0.2.17; Control 0.1.62, engines 0.1.62).
 App, Control and engine versions differ; use the release notes and the installed component information. This page
 holds the technical context behind the short [README](../README.md). Use [AI_SETUP.md](AI_SETUP.md) to install Nostroma for a user,
 [AGENTS.md](../AGENTS.md) for repository work, and [MEDIA_KIT.md](MEDIA_KIT.md) for articles or videos.
 
 ## Product facts and sources
 
-- Nostroma runs supported language models locally, with a desktop app, a terminal app, and an inference engine.
+- Nostroma runs supported language models locally, with a desktop app, an Android app, a terminal app, and an inference engine.
 - The engine uses the GPU, system RAM and, for applicable models and memory modes, SSD storage.
   See [how it works](HOW_IT_WORKS.md) and [engine details](DETAILS.md).
 - There is one app installer per system (`Nostroma-0.2.17-windows-x64-setup.exe`,
@@ -20,6 +20,15 @@ holds the technical context behind the short [README](../README.md). Use [AI_SET
   See [LICENSE](../LICENSE) and [component/model licensing](HOW_IT_WORKS.md#license).
 - Local inference does not mean every feature is offline. Downloads, updates, remote tools and user-enabled
   network access have separate behavior. Use [SAFETY.md](SAFETY.md) for privacy and network claims.
+- The desktop app includes **Nono**, the assistant companion beside the message box: a face that follows what the
+  chat does, shows one tip at a time and has its own settings (show, quiet, silence, quiet hours, corner, expressions
+  and moments). It is an interface feature, not a model, and it sends nothing to a server. On Android the Nono face
+  twists beside **Thinking…** while a reply loads or streams. See [NONO.md](NONO.md).
+- The **Android app** is in `apps/android` (Kotlin and Jetpack Compose, built from source; there is no APK in the
+  release assets yet). It works in Remote mode (pairs with a Nostroma desktop on the local network and uses its model
+  and chats) and This phone mode (runs small Q4_K_M GGUF models on the phone with Vulkan and a CPU fallback, including
+  Qwen2.5, Qwen3, Granite Code 8B and Seed-Coder 8B). Qwen4-35B-A3B does not run on the phone. See
+  [ANDROID.md](ANDROID.md).
 - Verify the current app and engine versions in the [release notes](https://github.com/earenbaz80/Nostroma/releases).
   A screenshot, translated README or historical benchmark is not a version source.
 

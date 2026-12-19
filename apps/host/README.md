@@ -3,6 +3,8 @@
 This folder is the app's Node host (`server/`) and its web interface (`src/`, React and Vite). The desktop shell that wraps
 them is [`../desktop`](../desktop) (Tauri). The engine and Nostroma Control are Python and C++ and live elsewhere in the
 repository; see [docs/SOURCE_INSTALL.md](../../docs/SOURCE_INSTALL.md) and [packaging/README.md](../../packaging/README.md).
+The public guide to the app's features is [docs/APP.md](../../docs/APP.md); Nono is in [docs/NONO.md](../../docs/NONO.md) and the
+Android app in [docs/ANDROID.md](../../docs/ANDROID.md).
 
 ## Start from a fresh clone
 

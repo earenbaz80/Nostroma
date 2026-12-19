@@ -5,8 +5,8 @@
   </picture>
 </p>
 
-<h3 align="center">Qwen3.8-Flash-Next auf einer Grafikkarte, die du schon hast.</h3>
-<p align="center">Ein Mixture-of-Experts-Modell, dessen Gewichte 37,6 GB RAM und VRAM zusammen brauchen — für die App und für deine Coding-Tools.</p>
+<h3 align="center">Drei Qwen-Familien auf dem Computer, den du schon hast.</h3>
+<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B und Qwen4-35B-A3B — für die Desktop-App, die Android-App, das Terminal und deine Coding-Tools.</p>
 
 <p align="center">
   <a href="#what-it-is">Was es ist</a> · <a href="#models">Modelle</a> · <a href="#install"><b>Installation</b></a> ·
@@ -30,9 +30,12 @@ Nostroma betreibt ein großes Qwen-Modell auf deinem eigenen Computer. Drei Mode
 
 | Teil | Was du bekommst |
 | --- | --- |
-| **Die App** | Ein Fenster mit dem Chat, deinen Dateien und einer Live-Vorschau nebeneinander. Ein Installer pro System, kein Terminal. |
+| **Die App** | Ein Fenster mit dem Chat, deinen Dateien und einer Live-Vorschau nebeneinander. Ein Installer pro System, kein Terminal. Die [Anleitung für die Desktop-App](docs/APP.md) erklärt alle Funktionen. |
 | **Das Terminal** | Der Befehl `nostroma`: er installiert ein Modell, stellt es bereit und überwacht es. Skripte und Agenten nutzen diesen Teil. |
 | **Die Engine** | CUDA-, HIP-, SYCL- und Metal-Builds der Modell-Engine und ein Server, der die OpenAI- und die Anthropic-API spricht. |
+| **Die Android-App** | Eine Telefon-App mit zwei Modi: das Modell und die Chats eines gekoppelten Computers nutzen oder kleine Modelle auf dem Telefon selbst ausführen. Siehe [Anleitung für die Android-App](docs/ANDROID.md). |
+
+Die Desktop-App enthält **Nono**, einen kleinen Begleiter neben dem Eingabefeld, der den Chat verfolgt und immer einen Tipp weitergibt. Beschrieben in [docs/NONO.md](docs/NONO.md).
 
 Das Modell ist ein Mixture of Experts: an einem Token arbeiten nur wenige Experten. Die Engine hält die gerade genutzten Experten im Speicher und liest den Rest von der Platte, deshalb läuft eine Gewichtsmenge von 37,6 GB auf einer Karte. App und Server antworten von derselben Maschine.
 
@@ -40,7 +43,7 @@ Das Modell ist ein Mixture of Experts: an einem Token arbeiten nur wenige Expert
 
 ## Modelle
 
-Zwei Modelle, eine Engine. Beide sind Qwen, und das erste ist das, um das es auf dieser Seite geht.
+Drei Familien, eine Engine. Diese Seite beschreibt Qwen3.8-Flash-Next; Qwen3.6-35B-A3B und Qwen4-35B-A3B haben eigene Anleitungen: [QWEN36](docs/QWEN36.md), [QWEN4](docs/QWEN4.md), und alle Pakete stehen in [MODELS](docs/MODELS.md).
 
 <img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.8-Flash-Next** ist das wichtigste Modell. Die Zahlen umfassen die Gewichte in RAM und VRAM zusammen; lass Speicher für das System und andere Programme frei.
 
@@ -91,7 +94,7 @@ Die Geschwindigkeit der Engine selbst auf einer RTX 5070; andere Karten und CPUs
 
 <sub>`Nostroma-0.2.17-windows-x64-setup.exe` · `Nostroma-0.2.17-linux-x86_64.AppImage`</sub>
 
-Installiere die App, wähle ein Modell und leg mit dem Chat los. Der Installer bringt keine Engine mit: beim ersten Start lädt die App die passende für deine Grafikkarte. [Hilfe zum Installer](docs/INSTALL.md#the-app)
+Installiere die App, wähle ein Modell und leg mit dem Chat los. Der Installer bringt keine Engine mit: beim ersten Start lädt die App die passende für deine Grafikkarte. [Hilfe zum Installer](docs/INSTALL.md#the-app) · [Anleitung für die Desktop-App](docs/APP.md) · [Nono](docs/NONO.md) · [Android-App](docs/ANDROID.md)
 
 <p align="center">
   <img src="docs/media/app-chat.png" width="900" alt="Die Nostroma-App nach der Installation: links die Chatliste, in der Mitte eine neue Unterhaltung mit ihren ersten Schritten, unten das Eingabefeld">

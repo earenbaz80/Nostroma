@@ -1,5 +1,7 @@
 # Nostroma for Android
 
+The public guide is [docs/ANDROID.md](../../docs/ANDROID.md).
+
 Native Android app in Kotlin and Jetpack Compose. It works in two modes:
 
 - **Remote:** pair with a Nostroma desktop on the same local network (QR code, or address and 6-digit code). The phone uses the desktop model and reads and writes the desktop chats through `/mirror/chats` and `/v1/chat/completions`.

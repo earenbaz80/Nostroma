@@ -5,8 +5,8 @@
   </picture>
 </p>
 
-<h3 align="center">Qwen3.8-Flash-Next on one graphics card you already own.</h3>
-<p align="center">A mixture-of-experts model whose weights need 37.6 GB of RAM and VRAM together, served to the app and to your coding tools.</p>
+<h3 align="center">Three Qwen families on the computer you already own.</h3>
+<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B, served to the desktop app, the Android app, the Terminal and your coding tools.</p>
 
 <p align="center">
   <a href="#what-it-is">What it is</a> · <a href="#models">Models</a> · <a href="#install"><b>Install</b></a> ·
@@ -30,9 +30,13 @@ ask for more.
 
 | Part | What you get |
 | --- | --- |
-| **The app** | A window with the chat, your files and a live preview side by side. One installer per system, no terminal. |
+| **The app** | A window with the chat, your files and a live preview side by side. One installer per system, no terminal. The [desktop app guide](docs/APP.md) covers every feature. |
+| **The Android app** | A phone app with two modes: use the model and chats of a paired computer, or run small models on the phone itself. See the [Android app guide](docs/ANDROID.md). |
 | **The Terminal** | The `nostroma` command: it installs a model, serves it and watches it. Scripts and agents use this part. |
 | **The engine** | CUDA, HIP, SYCL and Metal builds of the model engine, and a server that speaks the OpenAI and Anthropic APIs. |
+
+The desktop app includes **Nono**, a small companion beside the message box that follows the chat and hands over one tip at
+a time. It is described in [docs/NONO.md](docs/NONO.md).
 
 The model is a mixture of experts: only a few experts work on any one token. The engine keeps the experts in use in memory
 and reads the rest from disk, so a set of weights that needs 37.6 GB runs on one card. The app and the server answer from
@@ -40,7 +44,7 @@ the same machine.
 
 ## Models
 
-Two models, one engine. Both are Qwen, and the first is the one this page is about.
+Three families, one engine. This page describes Qwen3.8-Flash-Next; Qwen3.6-35B-A3B and Qwen4-35B-A3B have their own guides: [QWEN36](docs/QWEN36.md), [QWEN4](docs/QWEN4.md), and all packs are in [MODELS](docs/MODELS.md).
 
 <img src="docs/media/models/qwen.svg" width="22" alt="" align="middle"> &nbsp;**Qwen3.8-Flash-Next** is the main one. The
 figures count the weights in RAM and VRAM together; leave memory for the system and for other
@@ -94,7 +98,7 @@ UD-Q4_K_XL, UD-Q6_K_XL and Q8_0, the documented packs for this model. [Model gui
 <sub>`Nostroma-0.2.17-windows-x64-setup.exe` · `Nostroma-0.2.17-linux-x86_64.AppImage`</sub>
 
 Install the app, choose a model, start chatting. The installer carries no engine: on first start the app downloads the one
-for your graphics card. [Help with the installer](docs/INSTALL.md#the-app)
+for your graphics card. [Help with the installer](docs/INSTALL.md#the-app) · [Desktop app guide](docs/APP.md) · [Nono](docs/NONO.md) · [Android app](docs/ANDROID.md)
 
 <p align="center">
   <img src="docs/media/app-chat.png" width="900" alt="Nostroma app after installing: the chat list on the left, a new conversation with its first steps in the middle, and the message box at the bottom">

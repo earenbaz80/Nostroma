@@ -95,6 +95,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Résumé du modèle",
         text: "L’encadré en haut d’une conversation vide montre l’état du moteur, le moteur qui sert le modèle et sa fenêtre de contexte ; le sélecteur dans la zone de message est l’endroit où le modèle actif est nommé et changé. Quand rien n’est chargé, il propose Choisir un modèle, qui ouvre la page Modèles.",
       },
+      'Nono': {
+        name: 'Nono',
+        text: 'L’assistant à côté de la zone de message : ses yeux suivent ce que fait le chat, il se tord pendant qu’une réponse arrive et hoche la tête en vert quand la réponse se termine. Cliquez dessus pour le conseil suivant ; faites-le glisser pour le déplacer ; cliquez avec le bouton droit pour le masquer. Le halo et l’ampoule indiquent qu’il a quelque chose à dire. Chaque conseil peut être masqué avec Annuler, et ses réglages sont sous Apparence → Lecture et concentration → Réglages de Nono.',
+      },
       'Send and Stop': {
         name: "Envoyer et Arrêter",
         text: "Envoyer n’affiche que son icône ; son nom est dans une infobulle. Il envoie le message et ses pièces jointes. Pendant qu’une réponse s’écrit, le même bouton devient Arrêter : il termine la réponse là où elle en est et garde ce qui est arrivé. Dans une fenêtre étroite, Arrêter n’affiche lui aussi que son icône.",
@@ -211,6 +215,10 @@ export const GUIDE_FR: GuideTranslation = {
     title: "Modèles",
     intro: "Ce qui peut répondre, et comment il arrive ici.",
     items: {
+      'Model family': {
+        name: 'Famille de modèles',
+        text: 'Le titre en haut de Modèles ouvre la liste des familles de modèles. En choisir une affiche ses versions dans le tableau. Un modèle du flux de mises à jour apparaît après les familles intégrées ; quand le moteur installé ne peut pas l’exécuter, le menu le liste avec la raison simple et ne le propose pas.',
+      },
       'Version table': {
         name: "Tableau des versions",
         text: "Les versions de la famille de modèle choisie sont dans un seul tableau à quatre colonnes : Version, Taille, Mémoire et Adéquation. La Taille est le téléchargement ; la Mémoire est la RAM et la mémoire graphique nécessaires ; l’Adéquation dit Tient ou peut être plus lent, avec la part lue depuis le SSD. Les versions recommandées et téléchargées viennent en premier, Plus de versions ouvre le reste et la ligne sélectionnée est marquée. Utiliser votre propre GGUF… sous le tableau choisit plutôt un fichier local.",
@@ -407,6 +415,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Apparence → Général : Son à la fin du travail",
         text: "Un son court quand une longue réponse ou une tâche se termine, pour ne pas devoir surveiller un travail lent. Une réponse rapide pendant que vous regardez la fenêtre reste silencieuse ; les travaux longs et ceux terminés en arrière-plan sonnent.",
       },
+      'Appearance → General: Retro sounds': {
+        name: 'Apparence → Général : Sons rétro',
+        text: 'De courts sons rétro pour les clics, les menus, les actions et les expressions de Nono. Désactivés jusqu’à ce que vous les activiez.',
+      },
       'Appearance → General: Notify me when Nostroma needs an answer': {
         name: "Apparence → Général : Me prévenir quand Nostroma a besoin d’une réponse",
         text: "Une notification de bureau quand l’assistant attend une approbation et que Nostroma est en arrière-plan. C’est ce qui rend le mode Manuel utilisable pendant que vous travaillez ailleurs.",
@@ -446,6 +458,10 @@ export const GUIDE_FR: GuideTranslation = {
       'Appearance → Reading & focus: Motion, Transparency': {
         name: "Apparence → Lecture et concentration : Animations, Transparence",
         text: "Le degré d’animation de l’interface, et si les surfaces sont opaques ou laissent voir le fond. Réduire les animations calme aussi les transitions de la zone de saisie.",
+      },
+      'Appearance → Reading & focus: CRT effect': {
+        name: 'Apparence → Lecture et concentration : Effet CRT',
+        text: 'Des lignes de balayage et un léger vignettage sur toute la fenêtre, dans tous les thèmes. Activé par défaut.',
       },
       'Appearance → Reading & focus: Focus reading, Show Nono, Quiet Nono': {
         name: "Apparence → Lecture et concentration : Lecture ciblée, Afficher Nono, Nono au repos",
@@ -514,6 +530,10 @@ export const GUIDE_FR: GuideTranslation = {
       Phone: {
         name: 'Téléphone',
         text: 'Associe cet ordinateur à l’application Android Nostroma. Démarrez l’association pour afficher un code QR et un code à 6 chiffres ; le téléphone peut ensuite utiliser votre modèle chargé et lire et modifier vos chats ici. Les téléphones connectés apparaissent dans une liste et peuvent être révoqués depuis le même panneau. Gardez l’association active pendant que vous utilisez le téléphone.',
+      },
+      'App guide': {
+        name: 'Guide de l’application',
+        text: 'Ouvre ce manuel : une ligne pour chaque écran, bouton et option, avec recherche, sections repliables et Tout développer ou Tout replier. C’est aussi ici que la visite avec Nono peut être rejouée.',
       },
       'About': {
         name: "À propos",
