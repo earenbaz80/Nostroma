@@ -6290,8 +6290,8 @@ textarea {
 @media (max-width: 560px) { .tsc-pair, .tsc-heads { grid-template-columns: 1fr; } .tsc-pair--text > div + div { border-left: 0; padding-left: 0; } }
 
 /* ---- Settings > Storage: downloaded optimized models ---- */
-.storage-models { list-style: none; margin: 0; padding: 0; border: 1px solid var(--ns-line); border-radius: var(--ns-r-md); overflow: hidden; }
-.storage-model { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; padding: 8px 12px 8px 14px; }
+.storage-models { width: 100%; list-style: none; margin: 0; padding: 0; border: 1px solid var(--ns-line); border-radius: var(--ns-r-md); overflow: hidden; }
+.storage-model { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 8px 12px 8px 14px; }
 .storage-model + .storage-model { border-top: 1px solid var(--ns-line-soft); }
 .storage-model__name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .storage-model__title { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
