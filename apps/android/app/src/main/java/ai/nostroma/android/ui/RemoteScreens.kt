@@ -18,8 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -33,13 +32,13 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,6 +54,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.sp
 import ai.nostroma.android.AppMode
 import ai.nostroma.android.AppViewModel
 import ai.nostroma.android.R
+import ai.nostroma.android.data.DeviceInfo
+import ai.nostroma.android.data.formatBytes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.util.Locale
@@ -76,38 +78,46 @@ private fun RemoteFrame(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .background(NostromaColors.PaperDark)
-                .padding(horizontal = 4.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.Default.ArrowBack, stringResource(R.string.back))
+        Surface(color = NostromaColors.Surface) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, stringResource(R.string.back), tint = NostromaColors.Ink)
+                    }
+                } else {
+                    Spacer(Modifier.width(12.dp))
                 }
-            } else {
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(
-                title,
-                modifier = Modifier.weight(1f),
-                fontWeight = FontWeight.SemiBold,
-                color = NostromaColors.Ink,
-                fontSize = 17.sp
-            )
-            if (onRefresh != null) {
-                IconButton(onClick = onRefresh, enabled = !vm.remoteLoading) {
-                    Icon(Icons.Default.Refresh, stringResource(R.string.refresh))
+                Text(
+                    title.uppercase(),
+                    modifier = Modifier.weight(1f),
+                    fontFamily = NostromaDisplay,
+                    color = NostromaColors.Ink,
+                    fontSize = 26.sp,
+                    lineHeight = 28.sp,
+                    letterSpacing = 1.2.sp
+                )
+                if (onRefresh != null) {
+                    IconButton(onClick = onRefresh, enabled = !vm.remoteLoading) {
+                        Icon(Icons.Default.Refresh, stringResource(R.string.refresh))
+                    }
                 }
             }
         }
+        HorizontalDivider(color = NostromaColors.Line)
         if (vm.remoteLoading) {
-            LinearProgressIndicator(Modifier.fillMaxWidth(), color = NostromaColors.Amber)
+            LinearProgressIndicator(
+                Modifier.fillMaxWidth(),
+                color = NostromaColors.Amber,
+                trackColor = NostromaColors.PaperDark
+            )
         }
         vm.remoteError?.let { message ->
-            Surface(color = NostromaColors.Error.copy(alpha = 0.12f)) {
+            Surface(color = NostromaColors.ErrorTint) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -137,20 +147,15 @@ private fun RemoteFrame(
 }
 
 @Composable
-private fun InfoCard(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = NostromaColors.Surface,
-        border = BorderStroke(1.dp, NostromaColors.Line),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+internal fun InfoCard(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    NostromaCard(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
             if (title != null) {
                 Text(
                     title,
                     color = NostromaColors.Ink,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp
+                    fontSize = 13.sp
                 )
                 Spacer(Modifier.height(8.dp))
             }
@@ -160,7 +165,7 @@ private fun InfoCard(title: String? = null, content: @Composable ColumnScope.() 
 }
 
 @Composable
-private fun KeyValueRow(label: String, value: String) {
+internal fun KeyValueRow(label: String, value: String) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 3.dp),
         verticalAlignment = Alignment.Top
@@ -184,7 +189,7 @@ private fun KeyValueRow(label: String, value: String) {
 }
 
 @Composable
-private fun ProgressRow(label: String, fraction: Double?, valueText: String) {
+internal fun ProgressRow(label: String, fraction: Double?, valueText: String) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = NostromaColors.InkMuted, fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -201,18 +206,7 @@ private fun ProgressRow(label: String, fraction: Double?, valueText: String) {
 
 @Composable
 private fun Pill(text: String, color: Color = NostromaColors.AmberDark) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = color.copy(alpha = 0.16f)
-    ) {
-        Text(
-            text,
-            color = color,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-        )
-    }
+    NostromaBadge(text, color)
 }
 
 private fun fmt1(value: Double?): String = value?.let { String.format(Locale.US, "%.1f", it) } ?: "–"
@@ -278,8 +272,9 @@ fun RemoteEngineScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                 } else {
                     for (instance in engine.instances) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RectangleShape,
                             color = NostromaColors.PaperDark,
+                            border = BorderStroke(1.dp, NostromaColors.LineSoft),
                             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                         ) {
                             Column(Modifier.padding(10.dp)) {
@@ -393,6 +388,7 @@ fun RemoteModelsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                     }
                     val hasLoaded = info.loaded != null || info.instances.isNotEmpty()
                     OutlinedButton(
+                        shape = RectangleShape,
                         onClick = { confirmUnload = true },
                         enabled = hasLoaded && vm.remoteWorkingId == null
                     ) {
@@ -404,8 +400,9 @@ fun RemoteModelsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                         for (option in vm.remoteModels) {
                             val selected = option.id == vm.selectedRemoteModel
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (selected) NostromaColors.Amber.copy(alpha = 0.25f) else NostromaColors.PaperDark,
+                                shape = RectangleShape,
+                                color = if (selected) NostromaColors.AmberTint else NostromaColors.PaperDark,
+                                border = BorderStroke(1.dp, if (selected) NostromaColors.Amber else NostromaColors.LineSoft),
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp).clickable {
                                     vm.selectRemoteModel(option.id)
                                 }
@@ -484,6 +481,7 @@ fun RemoteModelsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
     }
     if (confirmUnload) {
         AlertDialog(
+            shape = RectangleShape,
             onDismissRequest = { confirmUnload = false },
             title = { Text(stringResource(R.string.unload_confirm_title)) },
             text = { Text(stringResource(R.string.unload_confirm_body)) },
@@ -522,7 +520,7 @@ fun RemoteSkillsScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                             Text(skill.source, color = NostromaColors.InkMuted, fontSize = 11.sp)
                         }
                     }
-                    Switch(
+                    SquareSwitch(
                         checked = skill.enabled,
                         onCheckedChange = { vm.toggleRemoteSkill(skill) },
                         enabled = vm.remoteWorkingId == null
@@ -639,7 +637,7 @@ fun RemoteTasksScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                 ) {
                     if (!task.archived) {
                         Text(stringResource(R.string.on_schedule), color = NostromaColors.InkMuted, fontSize = 12.sp)
-                        Switch(
+                        SquareSwitch(
                             checked = task.enabled,
                             onCheckedChange = { vm.remoteTaskAction(task, "toggle") },
                             enabled = task.status != "running" && vm.remoteWorkingId == null
@@ -647,6 +645,7 @@ fun RemoteTasksScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                         Spacer(Modifier.weight(1f))
                         if (task.status == "running") {
                             OutlinedButton(
+                                shape = RectangleShape,
                                 onClick = { vm.remoteTaskAction(task, "stop") },
                                 enabled = vm.remoteWorkingId == null,
                                 contentPadding = PaddingValues(horizontal = 12.dp)
@@ -656,9 +655,10 @@ fun RemoteTasksScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                                 onClick = { vm.remoteTaskAction(task, "run") },
                                 enabled = vm.remoteWorkingId == null,
                                 contentPadding = PaddingValues(horizontal = 12.dp),
+                                shape = RectangleShape,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = NostromaColors.Amber,
-                                    contentColor = NostromaColors.Ink
+                                    contentColor = NostromaColors.OnAmber
                                 )
                             ) { Text(stringResource(R.string.run_now), fontSize = 12.sp) }
                         }
@@ -697,7 +697,7 @@ fun RemoteWorkspacesScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
                     Box(
                         Modifier
                             .size(10.dp)
-                            .background(dot ?: NostromaColors.Amber, CircleShape)
+                            .background(dot ?: NostromaColors.Amber, RectangleShape)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
@@ -881,7 +881,7 @@ private fun MonitorGraph(values: List<Double>) {
         Modifier
             .fillMaxWidth()
             .height(56.dp)
-            .background(NostromaColors.PaperDark, RoundedCornerShape(8.dp))
+            .background(NostromaColors.PaperDark, RectangleShape)
             .padding(4.dp)
     ) {
         if (values.isEmpty()) return@Canvas
@@ -889,11 +889,10 @@ private fun MonitorGraph(values: List<Double>) {
         val width = size.width / values.size
         values.forEachIndexed { index, value ->
             val height = (value.toFloat() / maxValue) * size.height
-            drawRoundRect(
+            drawRect(
                 color = color.copy(alpha = 0.85f),
                 topLeft = Offset(index * width + 1f, size.height - height),
-                size = Size((width - 2f).coerceAtLeast(1f), height.coerceAtLeast(0f)),
-                cornerRadius = CornerRadius(2f, 2f)
+                size = Size((width - 2f).coerceAtLeast(1f), height.coerceAtLeast(0f))
             )
         }
     }
@@ -901,31 +900,20 @@ private fun MonitorGraph(values: List<Double>) {
 
 @Composable
 fun RemoteHubScreen(vm: AppViewModel, onOpen: (Int) -> Unit) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            NonoFace(size = 42.dp, mood = if (vm.remoteLoading) NonoMood.THINKING else NonoMood.IDLE)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.remote_destinations),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = NostromaColors.Ink
-                )
-                Text(
-                    vm.desktopName,
-                    color = NostromaColors.InkMuted,
-                    fontSize = 13.sp
-                )
-            }
-        }
-        Text(stringResource(R.string.remote_hub_lead), color = NostromaColors.InkMuted, fontSize = 13.sp)
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(
+            title = stringResource(R.string.tab_remote),
+            subtitle = vm.desktopName
+        )
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+        Text(stringResource(R.string.remote_hub_lead), color = NostromaColors.InkMuted, fontSize = 12.sp, lineHeight = 18.sp)
         if (vm.mode != AppMode.REMOTE) {
             Text(stringResource(R.string.remote_only_remote_mode), color = NostromaColors.InkMuted, fontSize = 13.sp)
         } else {
@@ -960,31 +948,174 @@ fun RemoteHubScreen(vm: AppViewModel, onOpen: (Int) -> Unit) {
                 onClick = { onOpen(6) }
             )
         }
+        }
+    }
+}
+
+@Composable
+fun LocalMonitorScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
+    val context = LocalContext.current
+    var snapshot by remember { mutableStateOf(DeviceInfo.read(context)) }
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            snapshot = DeviceInfo.read(context)
+            delay(3000)
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        Surface(color = NostromaColors.Surface) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(60.dp)
+                    .padding(start = if (onBack != null) 4.dp else 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, stringResource(R.string.back), tint = NostromaColors.Ink)
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.tab_monitor).uppercase(),
+                        fontFamily = NostromaDisplay,
+                        color = NostromaColors.Ink,
+                        fontSize = 30.sp,
+                        lineHeight = 30.sp,
+                        letterSpacing = 1.5.sp
+                    )
+                    val model = vm.localModelName(vm.selectedLocalModel) ?: stringResource(R.string.no_model)
+                    Text(
+                        vm.localBackend + " · " + model,
+                        color = NostromaColors.InkMuted,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(onClick = { snapshot = DeviceInfo.read(context) }) {
+                    Icon(Icons.Default.Refresh, stringResource(R.string.refresh), tint = NostromaColors.Ink)
+                }
+            }
+        }
+        HorizontalDivider(color = NostromaColors.Line)
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(stringResource(R.string.monitor_local_lead), color = NostromaColors.InkMuted, fontSize = 13.sp)
+            InfoCard(title = stringResource(R.string.mode_local)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    NonoFace(
+                        size = 36.dp,
+                        mood = if (vm.generating || vm.modelLoading) NonoMood.THINKING else NonoMood.IDLE
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            when {
+                                vm.modelLoading -> stringResource(R.string.loading_model)
+                                vm.localLoaded -> stringResource(R.string.status_loaded)
+                                else -> stringResource(R.string.no_model_loaded)
+                            },
+                            color = NostromaColors.Ink,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 15.sp
+                        )
+                        Text(
+                            vm.localBackend + " · llama.cpp · arm64-v8a",
+                            color = NostromaColors.InkMuted,
+                            fontSize = 11.sp
+                        )
+                    }
+                    Pill(
+                        vm.localBackend,
+                        if (vm.localBackend.equals("Vulkan", ignoreCase = true)) NostromaColors.AmberDark else NostromaColors.InkMuted
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                KeyValueRow(
+                    stringResource(R.string.loaded_model),
+                    vm.localModelName(vm.selectedLocalModel) ?: stringResource(R.string.no_model_loaded)
+                )
+                KeyValueRow(stringResource(R.string.context), vm.localContext.toString())
+                val threadsLabel = if (vm.localThreads == 0) stringResource(R.string.threads_auto) else vm.localThreads.toString()
+                KeyValueRow(stringResource(R.string.local_threads), threadsLabel)
+                KeyValueRow(
+                    stringResource(R.string.temperature) + " · " + stringResource(R.string.max_tokens),
+                    String.format(Locale.US, "%.2f", vm.temperature) + " · " + vm.maxTokens
+                )
+            }
+            InfoCard(title = stringResource(R.string.hardware)) {
+                ProgressRow(
+                    stringResource(R.string.gpu_load),
+                    snapshot.gpuLoadPercent?.toDouble(),
+                    snapshot.gpuLoadPercent?.let { String.format(Locale.US, "%.0f%%", it) } ?: "–"
+                )
+                val gpuInfo = buildString {
+                    snapshot.gpuModel?.takeIf { it.isNotBlank() }?.let { append(it) }
+                    snapshot.gpuClockMhz?.let {
+                        if (isNotEmpty()) append(" · ")
+                        append("$it MHz")
+                    }
+                }.ifBlank { "–" }
+                KeyValueRow(stringResource(R.string.gpu_model), gpuInfo)
+                ProgressRow(
+                    stringResource(R.string.ram),
+                    snapshot.ramFraction * 100.0,
+                    formatBytes(snapshot.usedRamBytes) + " / " + formatBytes(snapshot.totalRamBytes)
+                )
+                KeyValueRow(stringResource(R.string.available), formatBytes(snapshot.availRamBytes))
+                KeyValueRow(stringResource(R.string.cpu_cores), snapshot.cpuCores.toString())
+                KeyValueRow(
+                    stringResource(R.string.accelerator),
+                    if (vm.localBackend.equals("Vulkan", ignoreCase = true)) "GPU · Vulkan" else "CPU"
+                )
+                KeyValueRow(stringResource(R.string.device), snapshot.deviceModel)
+                KeyValueRow("Android", snapshot.androidRelease)
+            }
+            InfoCard(title = stringResource(R.string.settings_storage)) {
+                ProgressRow(
+                    stringResource(R.string.storage_device),
+                    snapshot.storageFraction * 100.0,
+                    formatBytes(snapshot.usedStorageBytes) + " / " + formatBytes(snapshot.totalStorageBytes)
+                )
+                KeyValueRow(stringResource(R.string.storage_free), formatBytes(snapshot.freeStorageBytes))
+                KeyValueRow(
+                    stringResource(R.string.disk_usage),
+                    formatBytes(snapshot.modelsBytes) + " · " + snapshot.modelFiles
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun RemoteHubRow(icon: ImageVector, title: String, description: String, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = NostromaColors.Surface,
-        border = BorderStroke(1.dp, NostromaColors.Line),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
-    ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    NostromaCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Surface(
-                shape = CircleShape,
-                color = NostromaColors.Amber.copy(alpha = 0.25f),
+                shape = RectangleShape,
+                color = NostromaColors.AmberTint,
+                border = BorderStroke(1.dp, NostromaColors.Amber.copy(alpha = 0.45f)),
                 modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, tint = NostromaColors.Ink, modifier = Modifier.size(20.dp))
+                    Icon(icon, null, tint = NostromaColors.AmberDark, modifier = Modifier.size(19.dp))
                 }
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = NostromaColors.Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                Text(description, color = NostromaColors.InkMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, color = NostromaColors.Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(description, color = NostromaColors.InkMuted, fontSize = 11.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

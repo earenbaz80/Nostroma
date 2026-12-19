@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +16,7 @@ import ai.nostroma.android.data.ChatSummary
 import ai.nostroma.android.data.DownloadState
 import ai.nostroma.android.data.LocalChatStore
 import ai.nostroma.android.data.LocalModel
+import ai.nostroma.android.data.LocalPromptFormat
 import ai.nostroma.android.data.ModelCatalog
 import ai.nostroma.android.data.ModelOption
 import ai.nostroma.android.data.RemoteClient
@@ -48,7 +50,8 @@ data class ActiveChat(
     val baseRev: Long,
     val isNew: Boolean,
     val messages: List<UiMessage>,
-    val session: JSONObject
+    val session: JSONObject,
+    val chatMode: String = "manual"
 )
 
 private data class ImportedFile(val file: File, val size: Long)
@@ -99,6 +102,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var localBackend by mutableStateOf("CPU")
         private set
     var darkTheme by mutableStateOf(store.darkTheme)
+        private set
+    var crtEffect by mutableStateOf(store.crtEffect)
+        private set
+    var sidebarRail by mutableStateOf(store.sidebarRail)
+        private set
+    var compactMode by mutableStateOf(store.compactMode)
+        private set
+    var workbenchWidth by mutableStateOf(store.workbenchWidth)
         private set
     var temperature by mutableStateOf(store.temperature)
         private set
@@ -238,6 +249,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun clearMessages() {
         error = null
         info = null
+    }
+
+    fun setChatMode(choice: String) {
+        val chat = activeChat ?: return
+        if (choice != "manual" && choice != "plan" && choice != "mission" && choice != "bypass") return
+        val session = chat.session
+        val preferences = session.optJSONObject("preferences") ?: JSONObject().also { session.put("preferences", it) }
+        if (choice == "mission") {
+            preferences.put("mode", "bypass")
+            preferences.put("mission", true)
+        } else {
+            preferences.put("mode", choice)
+            preferences.put("mission", false)
+        }
+        val updated = chat.copy(chatMode = choice)
+        activeChat = updated
+        if (!chat.isNew) persistActiveChat(updated)
     }
 
     // ---- Remote desktop screens ----
@@ -499,6 +527,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return file.exists() && file.length() > 0L
     }
 
+    fun isLocalModelLoaded(id: String): Boolean {
+        if (!localLoaded) return false
+        val model = localModelById(id) ?: return false
+        return loadedLocalPath == localModelFile(model).absolutePath
+    }
+
     fun selectLocalModel(id: String) {
         if (!isLocalInstalled(id)) {
             error = "Download the model first."
@@ -727,6 +761,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         store.darkTheme = darkTheme
     }
 
+    fun toggleCrtEffect() {
+        crtEffect = !crtEffect
+        store.crtEffect = crtEffect
+    }
+
+    fun toggleSidebarRail() {
+        sidebarRail = !sidebarRail
+        store.sidebarRail = sidebarRail
+    }
+
+    fun toggleCompactMode() {
+        compactMode = !compactMode
+        store.compactMode = compactMode
+    }
+
+    fun saveWorkbenchWidth(width: Int) {
+        workbenchWidth = width.coerceIn(200, 1600)
+        store.workbenchWidth = workbenchWidth
+    }
+
     private fun clampMaxTokensToLocalContext() {
         val clamped = maxTokens.coerceAtMost(localContext)
         if (clamped != maxTokens) {
@@ -737,9 +791,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateGenerationSettings(temperature: Float, topP: Float, maxTokens: Int) {
         this.temperature = temperature.coerceIn(0f, 2f)
-        this.topP = topP.coerceIn(0.05f, 1f)
-        val limit = if (mode == AppMode.LOCAL) localContext else 8192
-        this.maxTokens = maxTokens.coerceIn(32, limit)
+        this.topP = topP.coerceIn(0f, 1f)
+        val limit = if (mode == AppMode.LOCAL) localContext else 1048576
+        this.maxTokens = maxTokens.coerceIn(0, limit)
         store.temperature = this.temperature
         store.topP = this.topP
         store.maxTokens = this.maxTokens
@@ -782,7 +836,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun unloadLocalModel() {
-        if (generating) return
+        if (generating || modelLoading) return
         try {
             engine.close()
         } catch (_: Exception) {
@@ -806,7 +860,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             "and_" + System.currentTimeMillis() + "_" + UUID.randomUUID().toString().replace("-", "").take(8)
         }
         val session = createSession(id)
-        activeChat = ActiveChat(id, "New chat", 0L, true, emptyList(), session)
+        activeChat = ActiveChat(id, "New chat", 0L, true, emptyList(), session, chatModeFrom(session))
     }
 
     fun closeChat() {
@@ -826,12 +880,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (mode == AppMode.REMOTE) {
                     val (rev, session) = withContext(Dispatchers.IO) { remote.fetchChat(summary.id) }
                     val title = session.optString("title", "").ifBlank { summary.title }
-                    activeChat = ActiveChat(summary.id, title, rev, false, rebuildMessages(session), session)
+                    activeChat = ActiveChat(summary.id, title, rev, false, rebuildMessages(session), session, chatModeFrom(session))
                 } else {
                     val loaded = withContext(Dispatchers.IO) { localStore.get(summary.id) }
                     if (loaded == null) throw IllegalStateException("The chat is no longer on this phone.")
                     val title = loaded.optString("title", "").ifBlank { summary.title }
-                    activeChat = ActiveChat(summary.id, title, 0L, false, rebuildMessages(loaded), loaded)
+                    activeChat = ActiveChat(summary.id, title, 0L, false, rebuildMessages(loaded), loaded, chatModeFrom(loaded))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -854,11 +908,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 if (mode == AppMode.REMOTE) {
                     val (rev, session) = withContext(Dispatchers.IO) { remote.fetchChat(id) }
-                    activeChat = ActiveChat(id, session.optString("title", chat.title), rev, false, rebuildMessages(session), session)
+                    activeChat = ActiveChat(id, session.optString("title", chat.title), rev, false, rebuildMessages(session), session, chatModeFrom(session))
                 } else {
                     val loaded = withContext(Dispatchers.IO) { localStore.get(id) }
                         ?: throw IllegalStateException("The chat is no longer on this phone.")
-                    activeChat = ActiveChat(id, loaded.optString("title", chat.title), 0L, false, rebuildMessages(loaded), loaded)
+                    activeChat = ActiveChat(id, loaded.optString("title", chat.title), 0L, false, rebuildMessages(loaded), loaded, chatModeFrom(loaded))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -1090,7 +1144,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             messages.put(newMessage(message.role, message.content, null))
         }
         session.put("messages", messages)
-        val fresh = ActiveChat(id, title, 0L, true, picked, session)
+        val parentPreferences = chat.session.optJSONObject("preferences")
+        if (parentPreferences != null) session.put("preferences", JSONObject(parentPreferences.toString()))
+        val fresh = ActiveChat(id, title, 0L, true, picked, session, chat.chatMode)
         activeChat = fresh
         if (mode == AppMode.REMOTE) {
             viewModelScope.launch {
@@ -1134,6 +1190,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 .append("\n\n").append(message.content).append("\n\n")
         }
         return sb.toString()
+    }
+
+    private fun chatModeFrom(session: JSONObject): String {
+        val preferences = session.optJSONObject("preferences") ?: return "manual"
+        if (preferences.optBoolean("mission", false)) return "mission"
+        return when (val saved = preferences.optString("mode", "manual")) {
+            "plan", "bypass" -> saved
+            else -> "manual"
+        }
     }
 
     private fun createSession(id: String): JSONObject {
@@ -1255,6 +1320,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val sb = StringBuilder()
             var tokensIn = 0
             var tokensOut = 0
+            var lastPosted = ""
+            var lastPostAt = 0L
             try {
                 withContext(Dispatchers.IO) {
                     remote.streamChat(
@@ -1266,7 +1333,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         onDelta = { piece ->
                             sb.append(piece)
                             val snapshot = sb.toString()
-                            mainHandler.post { applyStreaming(chat.id, assistantId, snapshot) }
+                            val now = SystemClock.uptimeMillis()
+                            if (snapshot != lastPosted && now - lastPostAt >= 80L) {
+                                lastPosted = snapshot
+                                lastPostAt = now
+                                mainHandler.post { applyStreaming(chat.id, assistantId, snapshot) }
+                            }
                         },
                         onUsage = { pin, pout ->
                             if (pin > 0) tokensIn = pin
@@ -1307,12 +1379,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         requestMessages: List<Pair<String, String>>
     ) {
         viewModelScope.launch {
-            val sb = StringBuilder()
+            val raw = StringBuilder()
+            var lastPosted = ""
+            var lastPostAt = 0L
             try {
                 val model = localModelById(modelId) ?: throw IllegalStateException("Unknown model.")
                 val file = localModelFile(model)
                 if (!file.exists()) throw IllegalStateException("Download the model first.")
-                val prompt = buildLocalPrompt(requestMessages)
+                val prompt = buildLocalPrompt(requestMessages, model)
 
                 withContext(Dispatchers.IO) {
                     if (loadedLocalPath != file.absolutePath || !engine.isLoaded || localReloadPending) {
@@ -1335,12 +1409,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             info = null
                         }
                     }
-                    val outputTokens = maxTokens.coerceAtMost(localContext)
+                    val outputTokens = (if (maxTokens > 0) maxTokens else 512).coerceAtMost(localContext)
                     try {
                         engine.generate(prompt, outputTokens, temperature, topP, LocalEngine.TokenSink { piece ->
-                            sb.append(piece)
-                            val snapshot = sb.toString()
-                            mainHandler.post { applyStreaming(chat.id, assistantId, snapshot) }
+                            raw.append(piece)
+                            val snapshot = visibleLocalText(raw.toString())
+                            val now = SystemClock.uptimeMillis()
+                            if (snapshot != lastPosted && now - lastPostAt >= 80L) {
+                                lastPosted = snapshot
+                                lastPostAt = now
+                                mainHandler.post { applyStreaming(chat.id, assistantId, snapshot) }
+                            }
                         })
                     } finally {
                         val backend = engine.backendInfo()
@@ -1351,7 +1430,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                 }
-                val finalText = sb.toString().trim()
+                val finalText = visibleLocalText(raw.toString()).trim()
                 if (finalText.isEmpty()) {
                     removePlaceholder(chat.id, assistantId)
                     if (!userCancelled) error = "The model returned no answer."
@@ -1362,7 +1441,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val partial = sb.toString().trim()
+                val partial = visibleLocalText(raw.toString()).trim()
                 if (partial.isNotEmpty()) {
                     finishAssistant(chat.id, assistantId, partial, modelId, 0, 0)
                     persistActiveChat(chat)
@@ -1391,10 +1470,28 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun buildLocalPrompt(messages: List<Pair<String, String>>): String {
+    private fun disablesThinking(model: LocalModel): Boolean =
+        model.thinking || (model.imported && model.fileName.contains("qwen3", ignoreCase = true) &&
+            !model.fileName.contains("2507", ignoreCase = true) &&
+            !model.fileName.contains("coder", ignoreCase = true))
+
+    /** Drops a leading Qwen3 think block from streamed or final local output. */
+    private fun visibleLocalText(raw: String): String {
+        val start = raw.indexOfFirst { !it.isWhitespace() }
+        if (start < 0) return ""
+        val text = raw.substring(start)
+        if (text.startsWith("<think>", ignoreCase = true)) {
+            val end = text.indexOf("</think>", startIndex = 7, ignoreCase = true)
+            return if (end < 0) "" else text.substring(end + 8).trimStart()
+        }
+        if (text.length < 7 && "<think>".startsWith(text, ignoreCase = true)) return ""
+        return raw
+    }
+
+    private fun buildLocalPrompt(messages: List<Pair<String, String>>, model: LocalModel): String {
         val system = localSystemPrompt.ifBlank { Store.DEFAULT_LOCAL_SYSTEM_PROMPT }
         val recent = ArrayList<Pair<String, String>>()
-        val outputTokens = maxTokens.coerceAtMost(localContext)
+        val outputTokens = (if (maxTokens > 0) maxTokens else 512).coerceAtMost(localContext)
         val historyTokens = (localContext - outputTokens).coerceAtLeast(512)
         var budget = historyTokens * 3
         for (i in messages.indices.reversed()) {
@@ -1405,13 +1502,44 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             if (budget <= 0) break
         }
         val sb = StringBuilder()
-        sb.append("<|im_start|>system\n").append(system).append("<|im_end|>\n")
-        for ((role, content) in recent) {
-            sb.append("<|im_start|>").append(role).append("\n").append(content).append("<|im_end|>\n")
+        when (promptFormatFor(model)) {
+            LocalPromptFormat.GRANITE -> {
+                // IBM Granite Code chat template: System / Question / Answer blocks.
+                sb.append("System:\n").append(system).append("\n\n")
+                for ((role, content) in recent) {
+                    val label = if (role == "assistant") "Answer:" else "Question:"
+                    sb.append(label).append("\n").append(content).append("\n\n")
+                }
+                sb.append("Answer:\n")
+            }
+            LocalPromptFormat.SEED_CODER -> {
+                // Seed-Coder chat template: begin token, role, newline, content, end token for each message.
+                val bos = "<[begin\u2581of\u2581sentence]>"
+                val eos = "<[end\u2581of\u2581sentence]>"
+                sb.append(bos).append("system\n").append(system.trim()).append(eos)
+                for ((role, content) in recent) {
+                    sb.append(bos).append(role).append("\n").append(content.trim()).append(eos)
+                }
+                sb.append(bos).append("assistant\n")
+            }
+            LocalPromptFormat.CHAT_ML -> {
+                sb.append("<|im_start|>system\n").append(system).append("<|im_end|>\n")
+                for ((role, content) in recent) {
+                    sb.append("<|im_start|>").append(role).append("\n").append(content).append("<|im_end|>\n")
+                }
+                sb.append("<|im_start|>assistant\n")
+                // Qwen3 thinks by default. An empty think block turns thinking off (hard switch).
+                if (disablesThinking(model)) sb.append("<think>\n\n</think>\n\n")
+            }
         }
-        sb.append("<|im_start|>assistant\n")
         return sb.toString()
     }
+
+    private fun promptFormatFor(model: LocalModel): LocalPromptFormat =
+        if (model.promptFormat != LocalPromptFormat.CHAT_ML) model.promptFormat
+        else if (model.imported && model.fileName.contains("granite", ignoreCase = true)) LocalPromptFormat.GRANITE
+        else if (model.imported && model.fileName.contains("seed-coder", ignoreCase = true)) LocalPromptFormat.SEED_CODER
+        else LocalPromptFormat.CHAT_ML
 
     private fun applyStreaming(chatId: String, messageId: String, snapshot: String) {
         val chat = activeChat ?: return

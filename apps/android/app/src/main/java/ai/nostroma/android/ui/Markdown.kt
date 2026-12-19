@@ -13,7 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -114,7 +115,7 @@ private fun RenderBlocks(source: String, fontSize: TextUnit, lineHeight: TextUni
                         Modifier
                             .width(3.dp)
                             .height(20.dp)
-                            .background(NostromaColors.Amber, RoundedCornerShape(2.dp))
+                            .background(NostromaColors.Amber, RectangleShape)
                     )
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -201,8 +202,9 @@ private fun MarkdownTable(header: List<String>, rows: List<List<String>>, fontSi
     val columns = maxOf(header.size, rows.maxOfOrNull { it.size } ?: 0)
     if (columns == 0) return
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RectangleShape,
         color = NostromaColors.PaperDark,
+        border = androidx.compose.foundation.BorderStroke(1.dp, NostromaColors.Line),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.fillMaxWidth().padding(6.dp)) {
@@ -238,39 +240,47 @@ private fun MarkdownTable(header: List<String>, rows: List<List<String>>, fontSi
 private fun CodeBlock(language: String, code: String) {
     val clipboard = LocalClipboardManager.current
     var copied by remember(code) { mutableStateOf(false) }
-    val background = if (NostromaColors.dark) Color(0xFF14100A) else Color(0xFFE9DFC9)
+    val background = NostromaColors.CodeBg
+    val codeInk = NostromaColors.CodeInk
+    val muted = Color(0xFFBF9555)
+    val accent = Color(0xFFFFC34D)
     Column(
         Modifier
             .fillMaxWidth()
-            .background(background, RoundedCornerShape(10.dp))
-            .border(1.dp, NostromaColors.Line, RoundedCornerShape(10.dp))
+            .background(background, RectangleShape)
+            .border(1.dp, NostromaColors.Line, RectangleShape)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 10.dp, end = 2.dp, top = 2.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
             Text(
-                language.ifBlank { "code" },
-                color = NostromaColors.InkMuted,
-                fontSize = 11.sp,
+                language.ifBlank { "code" }.uppercase(),
+                color = muted,
+                fontSize = 10.sp,
+                letterSpacing = 0.8.sp,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = {
-                clipboard.setText(AnnotatedString(code))
-                copied = true
-            }) {
+            TextButton(
+                onClick = {
+                    clipboard.setText(AnnotatedString(code))
+                    copied = true
+                },
+                colors = ButtonDefaults.textButtonColors(contentColor = accent)
+            ) {
                 Text(
                     if (copied) androidx.compose.ui.res.stringResource(ai.nostroma.android.R.string.copied)
                     else androidx.compose.ui.res.stringResource(ai.nostroma.android.R.string.copy),
-                    fontSize = 11.sp
+                    fontSize = 10.sp,
+                    letterSpacing = 0.5.sp
                 )
             }
         }
         Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 10.dp, end = 10.dp, bottom = 10.dp)) {
             Text(
                 code,
-                color = NostromaColors.Ink,
-                fontFamily = FontFamily.Monospace,
+                color = codeInk,
+                fontFamily = NostromaMono,
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
                 softWrap = false
@@ -286,7 +296,7 @@ private fun InlineText(
     bold: Boolean = false,
     italic: Boolean = false
 ): AnnotatedString {
-    val linkColor = NostromaColors.AmberDark
+    val linkColor = if (baseColor == NostromaColors.OnAmber) NostromaColors.OnAmber else NostromaColors.AmberDark
     return remember(text, baseColor, bold, italic, linkColor) {
         buildAnnotatedString {
             appendInline(this, text, baseColor, linkColor, bold, italic)
@@ -340,9 +350,10 @@ private fun appendInline(
                     builder.withStyle(
                         style.merge(
                             SpanStyle(
-                                fontFamily = FontFamily.Monospace,
-                                background = NostromaColors.PaperDark,
-                                fontSize = 14.sp
+                                fontFamily = NostromaMono,
+                                color = NostromaColors.CodeInk,
+                                background = NostromaColors.CodeBg,
+                                fontSize = 13.sp
                             )
                         )
                     ) { append(text.substring(i + 1, end)) }

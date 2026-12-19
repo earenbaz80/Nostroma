@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -29,6 +30,9 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 enum class NonoMood { IDLE, THINKING, DONE }
+
+/** Nono keeps the bright face art from the desktop even on the amber CRT palette. */
+private val NonoFaceColor = Color(0xFFF2B233)
 
 /** The Nostroma face: amber box with dark eyes, amber twist dots while thinking, green nod when done. */
 @Composable
@@ -80,7 +84,7 @@ fun NonoFace(size: Dp = 40.dp, mood: NonoMood = NonoMood.IDLE, modifier: Modifie
                         val px = cx + r * cos(angle)
                         val py = cy + r * sin(angle)
                         drawCircle(
-                            color = NostromaColors.Amber,
+                            color = NonoFaceColor,
                             radius = cell * 0.30f,
                             center = Offset(px, py)
                         )
@@ -89,7 +93,7 @@ fun NonoFace(size: Dp = 40.dp, mood: NonoMood = NonoMood.IDLE, modifier: Modifie
             }
 
             NonoMood.DONE -> {
-                drawRoundRect(color = NostromaColors.Amber, cornerRadius = corner)
+                drawRoundRect(color = NonoFaceColor, cornerRadius = corner)
                 val eyeW = w * 0.22f
                 val eyeH = h * 0.24f
                 val top = h * 0.38f
@@ -106,7 +110,7 @@ fun NonoFace(size: Dp = 40.dp, mood: NonoMood = NonoMood.IDLE, modifier: Modifie
             }
 
             else -> {
-                drawRoundRect(color = NostromaColors.Amber, cornerRadius = corner)
+                drawRoundRect(color = NonoFaceColor, cornerRadius = corner)
                 val eyeW = w * 0.14f
                 val eyeH = h * 0.24f
                 val top = h * 0.38f

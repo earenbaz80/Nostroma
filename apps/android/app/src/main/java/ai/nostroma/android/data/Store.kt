@@ -40,19 +40,35 @@ class Store(context: Context) {
         set(value) = prefs.edit().putString("mode", value).apply()
 
     var darkTheme: Boolean
-        get() = prefs.getBoolean("darkTheme", false)
+        get() = prefs.getBoolean("darkTheme", true)
         set(value) = prefs.edit().putBoolean("darkTheme", value).apply()
 
+    var crtEffect: Boolean
+        get() = prefs.getBoolean("crtEffect", true)
+        set(value) = prefs.edit().putBoolean("crtEffect", value).apply()
+
+    var sidebarRail: Boolean
+        get() = prefs.getBoolean("sidebarRail", false)
+        set(value) = prefs.edit().putBoolean("sidebarRail", value).apply()
+
+    var compactMode: Boolean
+        get() = prefs.getBoolean("compactMode", false)
+        set(value) = prefs.edit().putBoolean("compactMode", value).apply()
+
+    var workbenchWidth: Int
+        get() = prefs.getInt("workbenchWidth", 0)
+        set(value) = prefs.edit().putInt("workbenchWidth", value).apply()
+
     var temperature: Float
-        get() = prefs.getFloat("temperature", 0.7f)
+        get() = prefs.getFloat("temperature", 0.6f)
         set(value) = prefs.edit().putFloat("temperature", value).apply()
 
     var topP: Float
-        get() = prefs.getFloat("topP", 0.9f)
+        get() = prefs.getFloat("topP", 0.95f)
         set(value) = prefs.edit().putFloat("topP", value).apply()
 
     var maxTokens: Int
-        get() = prefs.getInt("maxTokens", 512)
+        get() = prefs.getInt("maxTokens", 0)
         set(value) = prefs.edit().putInt("maxTokens", value).apply()
 
     var importedModelsJson: String

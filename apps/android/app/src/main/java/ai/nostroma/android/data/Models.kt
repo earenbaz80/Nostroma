@@ -15,6 +15,8 @@ data class ModelOption(
     val name: String
 )
 
+enum class LocalPromptFormat { CHAT_ML, GRANITE, SEED_CODER }
+
 data class LocalModel(
     val id: String,
     val name: String,
@@ -22,7 +24,9 @@ data class LocalModel(
     val url: String,
     val sizeBytes: Long,
     val summary: String,
-    val imported: Boolean = false
+    val imported: Boolean = false,
+    val thinking: Boolean = false,
+    val promptFormat: LocalPromptFormat = LocalPromptFormat.CHAT_ML
 )
 
 data class DownloadState(

@@ -7,7 +7,7 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Small GGUF models that fit on a phone. Files come from the official Qwen Hugging Face repos. */
+/** Small GGUF models that fit on a phone. Files come from the official Qwen, Unsloth, IBM Granite and ByteDance Seed Hugging Face repos. */
 object ModelCatalog {
     val models = listOf(
         LocalModel(
@@ -33,6 +33,83 @@ object ModelCatalog {
             url = "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf",
             sizeBytes = 2104932768L,
             summary = "Better answers. Needs a phone with more RAM."
+        ),
+        LocalModel(
+            id = "qwen25-coder-15b",
+            name = "Qwen2.5-Coder 1.5B · Q4_K_M",
+            fileName = "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+            url = "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+            sizeBytes = 1117320768L,
+            summary = "Coding model. Balanced speed and quality."
+        ),
+        LocalModel(
+            id = "qwen25-coder-3b",
+            name = "Qwen2.5-Coder 3B · Q4_K_M",
+            fileName = "qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+            url = "https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct-GGUF/resolve/main/qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+            sizeBytes = 2104932800L,
+            summary = "Coding model. Better code answers. Needs a phone with more RAM."
+        ),
+        LocalModel(
+            id = "qwen25-coder-7b",
+            name = "Qwen2.5-Coder 7B · Q4_K_M",
+            fileName = "qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+            url = "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main/qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+            sizeBytes = 4683073536L,
+            summary = "Best code quality here. Needs a phone with a lot of RAM."
+        ),
+        LocalModel(
+            id = "qwen3-06b",
+            name = "Qwen3 0.6B · Q4_K_M",
+            fileName = "Qwen3-0.6B-Q4_K_M.gguf",
+            url = "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf",
+            sizeBytes = 396705472L,
+            summary = "Very fast. Good for short answers.",
+            thinking = true
+        ),
+        LocalModel(
+            id = "qwen3-17b",
+            name = "Qwen3 1.7B · Q4_K_M",
+            fileName = "Qwen3-1.7B-Q4_K_M.gguf",
+            url = "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
+            sizeBytes = 1107409472L,
+            summary = "Balanced quality and speed.",
+            thinking = true
+        ),
+        LocalModel(
+            id = "qwen3-4b",
+            name = "Qwen3 4B · Q4_K_M",
+            fileName = "Qwen3-4B-Q4_K_M.gguf",
+            url = "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
+            sizeBytes = 2497280256L,
+            summary = "Better answers. Needs a phone with more RAM.",
+            thinking = true
+        ),
+        LocalModel(
+            id = "qwen3-4b-2507",
+            name = "Qwen3 4B Instruct 2507 · Q4_K_M",
+            fileName = "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+            url = "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+            sizeBytes = 2497281120L,
+            summary = "Newer Qwen3 model. Good general answers and code. Needs a phone with more RAM."
+        ),
+        LocalModel(
+            id = "granite-code-8b",
+            name = "Granite Code 8B Instruct · Q4_K_M",
+            fileName = "granite-8b-code-instruct.Q4_K_M.gguf",
+            url = "https://huggingface.co/ibm-granite/granite-8b-code-instruct-4k-GGUF/resolve/main/granite-8b-code-instruct.Q4_K_M.gguf",
+            sizeBytes = 4882857152L,
+            summary = "Coding model from IBM. Uses its own IBM prompt format. Needs a phone with a lot of RAM.",
+            promptFormat = LocalPromptFormat.GRANITE
+        ),
+        LocalModel(
+            id = "seed-coder-8b",
+            name = "Seed-Coder 8B Instruct · Q4_K_M",
+            fileName = "Seed-Coder-8B-Instruct-Q4_K_M.gguf",
+            url = "https://huggingface.co/unsloth/Seed-Coder-8B-Instruct-GGUF/resolve/main/Seed-Coder-8B-Instruct-Q4_K_M.gguf",
+            sizeBytes = 5071410624L,
+            summary = "Coding model from ByteDance. Uses its own Seed-Coder prompt format. Needs a phone with a lot of RAM.",
+            promptFormat = LocalPromptFormat.SEED_CODER
         )
     )
 

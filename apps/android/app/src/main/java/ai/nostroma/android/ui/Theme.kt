@@ -1,38 +1,136 @@
 package ai.nostroma.android.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
+import ai.nostroma.android.R
 
+/** Desktop CRT base palette: amber paper in light, amber phosphor in dark. */
 object NostromaColors {
     var dark by mutableStateOf(false)
 
-    val Paper get() = if (dark) Color(0xFF17130D) else Color(0xFFF3ECDD)
-    val PaperDark get() = if (dark) Color(0xFF221C14) else Color(0xFFE7DDC9)
-    val Surface get() = if (dark) Color(0xFF262017) else Color(0xFFFFF9EE)
-    val Ink get() = if (dark) Color(0xFFF3ECDD) else Color(0xFF17130D)
-    val InkMuted get() = if (dark) Color(0xFFB8AC97) else Color(0xFF6B6252)
-    val Amber get() = Color(0xFFF2B233)
-    val AmberDark get() = if (dark) Color(0xFFF5C25A) else Color(0xFFD99A1E)
-    val Line get() = if (dark) Color(0xFF3A3224) else Color(0xFFC9BEA8)
-    val Error get() = if (dark) Color(0xFFE2705B) else Color(0xFF9B2C1B)
-    val Green get() = if (dark) Color(0xFF6FCF97) else Color(0xFF2E8B57)
+    val Paper get() = if (dark) Color(0xFF0B0803) else Color(0xFFF3E8D2)
+    val PaperDark get() = if (dark) Color(0xFF1D1710) else Color(0xFFEEE0C1)
+    val Surface get() = if (dark) Color(0xFF14100A) else Color(0xFFFBF4E3)
+    val Ink get() = if (dark) Color(0xFFFFE7C2) else Color(0xFF2B1E0A)
+    val InkSoft get() = if (dark) Color(0xFFF2CF9C) else Color(0xFF48351A)
+    val InkMuted get() = if (dark) Color(0xFFBF9555) else Color(0xFF6B5228)
+    val Amber get() = if (dark) Color(0xFFFFB000) else Color(0xFF8F5200)
+    val AmberDark get() = if (dark) Color(0xFFFFC34D) else Color(0xFF7A4400)
+    val AccentText get() = AmberDark
+    val Icon get() = if (dark) Color(0xFFE6C193) else Color(0xFF4A3618)
+    val CodeMuted get() = Color(0xFFBF9555)
+    val CodeAccent get() = Color(0xFFFFC34D)
+    val CodeWarn = Color(0xFFFFE98F)
+    val CodeDanger = Color(0xFFFF9A9A)
+    val DialogLine get() = if (dark) Color(0xFF66502F) else Color(0xFFA38B62)
+    val AmberHover get() = if (dark) Color(0xFFFFC338) else Color(0xFF6D3E00)
+    val OnAmber get() = if (dark) Color(0xFF1A1200) else Color(0xFFFFF6E2)
+    val AmberTint get() = if (dark) Color(0x21FFB000) else Color(0xFFF6E4BD)
+    val Line get() = if (dark) Color(0xFF3D2F19) else Color(0xFFD7C39B)
+    val LineSoft get() = if (dark) Color(0xFF261E12) else Color(0xFFE6D7B4)
+    val Error get() = if (dark) Color(0xFFFF5A5A) else Color(0xFF9C2230)
+    val ErrorTint get() = if (dark) Color(0x21FF5A5A) else Color(0xFFF7DCD9)
+    val Green get() = if (dark) Color(0xFF34D399) else Color(0xFF12854A)
+    val Info get() = if (dark) Color(0xFF5AD7FF) else Color(0xFF0A5B6B)
+    val Focus get() = if (dark) Color(0xFF6FE9FF) else Color(0xFF0A5563)
+    val CodeBg get() = if (dark) Color(0xFF060402) else Color(0xFF14100A)
+    val CodeInk get() = if (dark) Color(0xFFFFCF8F) else Color(0xFFFFCF8F)
     val White = Color(0xFFFFFFFF)
 }
+
+val NostromaMono: FontFamily = FontFamily(
+    Font(R.font.ibm_plex_mono_regular, FontWeight.Normal),
+    Font(R.font.ibm_plex_mono_regular, FontWeight.Medium),
+    Font(R.font.ibm_plex_mono_semibold, FontWeight.SemiBold),
+    Font(R.font.ibm_plex_mono_semibold, FontWeight.Bold),
+    Font(R.font.ibm_plex_mono_semibold, FontWeight.Black)
+)
+
+val NostromaDisplay: FontFamily = FontFamily(
+    Font(R.font.vt323_regular, FontWeight.Normal)
+)
+
+private fun mono(size: Int, weight: FontWeight = FontWeight.Normal, lineHeight: Int = size + 5) = TextStyle(
+    fontFamily = NostromaMono,
+    fontWeight = weight,
+    fontSize = size.sp,
+    lineHeight = lineHeight.sp
+)
+
+private fun display(size: Int, lineHeight: Int = size) = TextStyle(
+    fontFamily = NostromaDisplay,
+    fontWeight = FontWeight.Normal,
+    fontSize = size.sp,
+    lineHeight = lineHeight.sp,
+    letterSpacing = 1.sp
+)
+
+val NostromaTypography = Typography(
+    displayLarge = display(48, 50),
+    displayMedium = display(40, 42),
+    displaySmall = display(34, 36),
+    headlineLarge = display(32, 34),
+    headlineMedium = display(30, 32),
+    headlineSmall = display(28, 30),
+    titleLarge = mono(17, FontWeight.SemiBold, 22),
+    titleMedium = mono(14, FontWeight.SemiBold, 19),
+    titleSmall = mono(13, FontWeight.SemiBold, 18),
+    bodyLarge = mono(15, FontWeight.Normal, 22),
+    bodyMedium = mono(14, FontWeight.Normal, 21),
+    bodySmall = mono(12, FontWeight.Normal, 18),
+    labelLarge = mono(13, FontWeight.SemiBold, 16),
+    labelMedium = mono(12, FontWeight.SemiBold, 15),
+    labelSmall = mono(11, FontWeight.Medium, 14)
+)
 
 private fun scheme(dark: Boolean) = if (dark) {
     darkColorScheme(
         primary = NostromaColors.Amber,
-        onPrimary = Color(0xFF17130D),
-        primaryContainer = Color(0xFF4A3A16),
+        onPrimary = NostromaColors.OnAmber,
+        primaryContainer = NostromaColors.AmberTint,
         onPrimaryContainer = NostromaColors.Ink,
         secondary = NostromaColors.InkMuted,
-        onSecondary = Color(0xFF17130D),
+        onSecondary = NostromaColors.OnAmber,
         secondaryContainer = NostromaColors.PaperDark,
         onSecondaryContainer = NostromaColors.Ink,
         background = NostromaColors.Paper,
@@ -42,17 +140,18 @@ private fun scheme(dark: Boolean) = if (dark) {
         surfaceVariant = NostromaColors.PaperDark,
         onSurfaceVariant = NostromaColors.InkMuted,
         outline = NostromaColors.Line,
+        outlineVariant = NostromaColors.LineSoft,
         error = NostromaColors.Error,
         onError = NostromaColors.White
     )
 } else {
     lightColorScheme(
         primary = NostromaColors.Amber,
-        onPrimary = Color(0xFF17130D),
-        primaryContainer = NostromaColors.Amber,
-        onPrimaryContainer = Color(0xFF17130D),
+        onPrimary = NostromaColors.OnAmber,
+        primaryContainer = NostromaColors.AmberTint,
+        onPrimaryContainer = NostromaColors.Ink,
         secondary = NostromaColors.InkMuted,
-        onSecondary = NostromaColors.White,
+        onSecondary = NostromaColors.OnAmber,
         secondaryContainer = NostromaColors.PaperDark,
         onSecondaryContainer = NostromaColors.Ink,
         background = NostromaColors.Paper,
@@ -62,13 +161,197 @@ private fun scheme(dark: Boolean) = if (dark) {
         surfaceVariant = NostromaColors.PaperDark,
         onSurfaceVariant = NostromaColors.InkMuted,
         outline = NostromaColors.Line,
+        outlineVariant = NostromaColors.LineSoft,
         error = NostromaColors.Error,
         onError = NostromaColors.White
     )
 }
 
 @Composable
-fun NostromaTheme(dark: Boolean = false, content: @Composable () -> Unit) {
+fun NostromaTheme(dark: Boolean = false, compact: Boolean = false, content: @Composable () -> Unit) {
     NostromaColors.dark = dark
-    MaterialTheme(colorScheme = scheme(dark), content = content)
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides if (compact) {
+            Density(density = density.density * 0.93f, fontScale = density.fontScale)
+        } else {
+            density
+        }
+    ) {
+        MaterialTheme(
+            colorScheme = scheme(dark),
+            typography = NostromaTypography,
+            content = content
+        )
+    }
+}
+
+/** Square-cornered panel used across screens, matching the desktop card. */
+@Composable
+fun NostromaCard(
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        shape = RectangleShape,
+        color = NostromaColors.Surface,
+        border = BorderStroke(1.dp, if (selected) NostromaColors.Amber else NostromaColors.Line),
+        shadowElevation = if (NostromaColors.dark) 0.dp else 1.dp,
+        modifier = modifier
+    ) {
+        Column(Modifier.fillMaxWidth(), content = content)
+    }
+}
+
+/** Small uppercase mono label, like the desktop sidebar groups. */
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text.uppercase(),
+        modifier = modifier,
+        color = NostromaColors.InkMuted,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 1.4.sp
+    )
+}
+
+@Composable
+fun NostromaBadge(text: String, color: Color = NostromaColors.AmberDark) {
+    Surface(
+        shape = RectangleShape,
+        color = color.copy(alpha = 0.14f),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.45f))
+    ) {
+        Text(
+            text.uppercase(),
+            color = color,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.8.sp,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+        )
+    }
+}
+
+/** Desktop brand lockup: square N tile plus the VT323 wordmark. */
+@Composable
+fun NostromaBrand(modifier: Modifier = Modifier, markSize: Dp = 30.dp) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(markSize)
+                .background(NostromaColors.Amber),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                "N",
+                color = NostromaColors.OnAmber,
+                fontFamily = NostromaDisplay,
+                fontSize = (markSize.value * 1.05f).sp,
+                lineHeight = (markSize.value * 1.05f).sp
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            "OSTROMA",
+            color = NostromaColors.Ink,
+            fontFamily = NostromaDisplay,
+            fontSize = (markSize.value * 1.08f).sp,
+            lineHeight = (markSize.value * 1.08f).sp,
+            letterSpacing = 2.sp
+        )
+    }
+}
+
+/** Desktop-style page header: surface bar, display title, muted subtitle. */
+@Composable
+fun ScreenHeader(
+    title: String,
+    subtitle: String? = null,
+    actions: @Composable () -> Unit = {}
+) {
+    Column(Modifier.fillMaxWidth().background(NostromaColors.Surface)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(60.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title.uppercase(),
+                    fontFamily = NostromaDisplay,
+                    fontSize = 30.sp,
+                    lineHeight = 30.sp,
+                    letterSpacing = 1.5.sp,
+                    color = NostromaColors.Ink
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        subtitle,
+                        color = NostromaColors.InkMuted,
+                        fontSize = 11.sp,
+                        maxLines = 1
+                    )
+                }
+            }
+            actions()
+        }
+        HorizontalDivider(color = NostromaColors.Line)
+    }
+}
+
+/** Square toggle matching the desktop CRT geometry. */
+@Composable
+fun SquareSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    Box(
+        modifier
+            .size(width = 42.dp, height = 24.dp)
+            .background(if (checked) NostromaColors.Amber else NostromaColors.PaperDark, RectangleShape)
+            .border(1.dp, if (checked) NostromaColors.Amber else NostromaColors.Line, RectangleShape)
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .padding(3.dp),
+        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+    ) {
+        Box(
+            Modifier
+                .size(16.dp)
+                .background(if (checked) NostromaColors.OnAmber else NostromaColors.InkMuted, RectangleShape)
+        )
+    }
+}
+
+/** Subtle desktop CRT texture: scanlines and a soft edge vignette. */
+@Composable
+fun CrtTexture(modifier: Modifier = Modifier) {
+    val lineColor = if (NostromaColors.dark) Color(0x26000000) else Color(0x0A2B1E0A)
+    val vignette = if (NostromaColors.dark) Color(0x4D000000) else Color(0x122B1E0A)
+    Canvas(modifier) {
+        val step = 3.dp.toPx()
+        var y = 0f
+        while (y < size.height) {
+            drawLine(
+                color = lineColor,
+                start = Offset(0f, y),
+                end = Offset(size.width, y),
+                strokeWidth = 1f
+            )
+            y += step
+        }
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.Transparent, vignette),
+                center = Offset(size.width / 2f, size.height / 2f),
+                radius = maxOf(size.width, size.height) * 0.72f
+            )
+        )
+    }
 }
