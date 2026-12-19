@@ -23,6 +23,14 @@
   pointer-events: none;
 }
 
+/* In the chat the bottom face lives inside the composer's own column, so on a
+   wide window its right edge stays on the composer's right edge instead of the
+   window's. It keeps its place on the composer panel's top line, above the
+   panel's top padding and its 1px top border. */
+.composer__inner > .nono {
+  inset-block-start: calc(0px - var(--composer-pad-top, 14px) - 1px);
+}
+
 /* Where the person keeps the face: the bottom edge above the composer (the
    default), the top edge under the toolbar, or the window's corner on the
    screens that are not the chat. The bubble opens towards the room it has, so a

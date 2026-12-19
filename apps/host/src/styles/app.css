@@ -491,6 +491,7 @@ html[data-motion='reduced'] ::view-transition-new(root) {
 /* Tightened rather than restyled: the same field and the same Send, with the
    padding the full composer carries for its hint line and icon row removed. */
 .app[data-focus='true'] .composer {
+  --composer-pad-top: 8px;
   padding: 8px 0 12px;
 }
 .app[data-focus='true'] .ns-composer {
@@ -2579,8 +2580,9 @@ textarea.ns-input {
   min-width: 0;
   min-height: 0;
 }
-/* The composer and the eyes above it: the wrapper is what Nono is positioned
-   against, so it stays over the composer's own top edge however tall it gets. */
+/* The composer and the bottom face above it. The face sits inside
+   .composer__inner, so it follows the composer's own column and its top edge
+   however tall it gets. */
 .chatfoot {
   position: relative;
   flex: none;
@@ -2882,7 +2884,8 @@ html[data-motion='reduced'] .loop-dots__run {
   flex: none;
 }
 .composer {
-  padding: 14px 28px 18px;
+  --composer-pad-top: 14px;
+  padding: var(--composer-pad-top) 28px 18px;
   border-top: 1px solid var(--ns-line);
   background: var(--ns-material-tint);
   -webkit-backdrop-filter: var(--ns-material-regular);
@@ -5746,6 +5749,7 @@ textarea {
 }
 
 .composer {
+   --composer-pad-top:10px;
    padding-top:10px;
    padding-bottom:10px;
 
