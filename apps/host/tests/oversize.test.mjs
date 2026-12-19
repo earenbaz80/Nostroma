@@ -60,6 +60,6 @@ test('the host serves it at /api/chat/oversize, from the chat\'s own folder and 
   const route = index.slice(at, at + 900);
   assert.match(route, /prepareOversized\(/);
   assert.match(route, /chatRoot\(String\(body\.sessionId/);
-  assert.match(route, /native\.resolveInstance\(body\.nativeModelId/);
+  assert.match(route, /pickLocalInstance\(body\.nativeModelId/);
   assert.ok(!existsSync('/nonexistent'), 'sanity');
 });

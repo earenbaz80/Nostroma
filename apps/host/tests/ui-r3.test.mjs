@@ -90,7 +90,7 @@ test('14: the Board and Schedule help lines sit in the Tasks header after the ti
   assert.match(tasks, /<span className="tasks-note"><Icon name="clock" size=\{14\}\/>[\s\S]*Runs while Nostroma\u2019s host is open\. Runs saved instructions using the loaded model\./);
   assert.ok(!/board-note|task-runtime/.test(tasks + board + read('src/styles/board.css') + read('src/styles/app.css')), 'not repeated in the body');
   assert.match(css, /\.main__title-detail:has\(\.tasks-note\) \{ white-space: normal; overflow: visible;/, 'wraps instead of being cut at narrow widths');
-  assert.match(css, /\.main__head:has\(\.tasks-note\) \{ height: auto; \}/, 'the header grows to hold it');
+  assert.match(css, /\.main__head:has\(\.tasks-note\) \{ height: auto;/, 'the header grows to hold it');
 });
 
 test('13: Load model has no pop-up: the size and the warnings are in the page, a disk that is too small stops it there', () => {

@@ -50,7 +50,7 @@ const stubs = new Map([
     // One object for the whole bundle: every file that imports the store gets its own copy of this stub module.
     export const __state = (globalThis.__sidebarTestState ??= { rail: false, navOpen: true, sessions: [], library: null,
       monitor: null, workspaces: [], activeWorkspace: 'root', activeSession: null, liveChats: 0, settingsSection: 'General',
-      folders: {}, setup: null });
+      folders: {}, setup: null, toastHistory: [] });
     export const __set = (patch) => Object.assign(__state, patch);
     export const useStore = (selector) => selector(__state);
     // A chat answers while its id is in this list, and has news while it is in that one: the last test writes them.
@@ -82,6 +82,7 @@ const stubs = new Map([
     export const togglePin = () => {};
     export const toggleRail = () => {};
     export const dismissToast = () => {};
+    export const clearToastHistory = () => {};
     export const pushToast = () => {};
     export const go = () => {};
     export const themeScheme = () => 'dark';

@@ -12,7 +12,8 @@ test('the engine card offers the offline bundle while no engine is installed', (
     const card = src('components/EngineFirstRun.tsx');
     assert.match(card, /data-onboard="offline-bundle"/);
     assert.match(card, /\{offline\}/, 'the block is rendered');
-    assert.match(card, /!finished && !running && info\.status !== 'installed'/, 'it is not shown with an engine in place or during a download');
+    assert.match(card, /const ready = finished \|\| info\?\.status === 'installed';/);
+    assert.match(card, /const offline = info && !ready && !running \?/, 'it is not shown with an engine in place or during a download');
     for (const text of ['verify_bundle.py', 'engine/<package>', '%LOCALAPPDATA%', 'Nostroma\\\\components\\\\engine', '~/.local/share/nostroma/components/engine', 'model/<name>', 'Use a local GGUF…', 'docs/OFFLINE.md'])
         assert.ok(card.includes(text), `the card names ${text}`);
     // A computer with no Python cannot run the folder check, and the card says the engine is still checked at each start.
