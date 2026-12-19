@@ -8,6 +8,17 @@
   flex-direction: column;
   gap: 18px;
   margin-bottom: 26px;
+  /* One source for the Workbench-open and narrow layouts: the rules below
+     change these tokens, and the card order, card columns and compact button
+     read them. */
+  --start-machine-order: 0;
+  --start-verbs-order: 0;
+  --start-verbs-columns: repeat(3, minmax(0, 1fr));
+  --start-cta-button-height: calc(42px * var(--ns-ui-scale));
+  --start-cta-button-min-height: auto;
+  --start-cta-button-padding-block: 0;
+  --start-cta-button-padding-inline: 18px;
+  --start-cta-button-font-size: var(--ns-fs-md);
 }
 
 /* The model summary: one wide card, shaped like a module fitted into the
@@ -17,6 +28,7 @@
 .start__machine {
   position: relative;
   display: grid;
+  order: var(--start-machine-order);
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: stretch;
   border: 1px solid var(--ns-line);
@@ -44,7 +56,7 @@
   z-index: 1;
   inset-block-start: -96px;
   inset-inline-start: -40px;
-  width: 300px;
+  width: min(300px, calc(100% + 40px));
   height: 220px;
   border-radius: 50%;
   background: color-mix(in srgb, var(--ns-accent) 26%, transparent);
@@ -270,7 +282,14 @@
   background: color-mix(in srgb, var(--ns-surface-2) 55%, transparent);
 }
 
-.start__machine-cta .ns-btn { flex: none; }
+.start__machine-cta .ns-btn {
+  flex: none;
+  height: var(--start-cta-button-height);
+  min-height: var(--start-cta-button-min-height);
+  padding-block: var(--start-cta-button-padding-block);
+  padding-inline: var(--start-cta-button-padding-inline);
+  font-size: var(--start-cta-button-font-size);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .start__machine-state[data-state='working'] i { animation: none; }
@@ -279,7 +298,8 @@ html[data-motion='reduced'] .start__machine-state[data-state='working'] i { anim
 
 .start__verbs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  order: var(--start-verbs-order);
+  grid-template-columns: var(--start-verbs-columns);
   gap: 10px;
 }
 
@@ -380,8 +400,11 @@ html[data-motion='reduced'] .start__machine-state[data-state='working'] i { anim
 
 .start__recent-time[data-working] { color: var(--ns-accent-text); font-weight: 600; }
 
-@media (max-width: 900px) {
-  .start__verbs { grid-template-columns: 1fr; }
+/* Three columns down to the phone width: at 900px the sidebar leaves about 650px
+   of column, where three cards of about 200px read well and take a third of the
+   height of three stacked cards. */
+@media (max-width: 767px) {
+  .start { --start-verbs-columns: 1fr; }
 }
 
 @media (max-width: 560px) {
@@ -413,4 +436,149 @@ html[data-motion='reduced'] .start__machine-state[data-state='working'] i { anim
 
   .start__machine-cta { padding: 12px 16px; }
   .start__machine-cta .ns-btn { width: 100%; justify-content: center; }
+}
+
+/* A short window, such as the smallest desktop one (900×600): the model card
+   and the three ways in fit above the composer without a hidden third card. */
+@media (max-height: 660px) {
+  .main__body.chat:has(.start) { padding-block: 10px; }
+  .chat:has(.start) .chat__inner { padding-block: 14px 12px; }
+  .usage-home { padding: 12px 0 8px; }
+  .start { gap: 8px; margin-bottom: 18px; }
+  .start__machine-model { padding-block: 12px; }
+  .start__machine-context { padding-block: 12px; }
+  .start__machine-cta { padding-block: 5px; }
+  .start__verbs { gap: 6px; }
+  .start__verb { gap: 5px; padding: 7px 12px 8px; }
+}
+
+/* Interface size is a zoom on <html>: media queries still see the window width,
+   so the compact start follows the page's own width (#root, container app).
+   Below 860px of page width (125% on a 900px window, 200% on a 1440px one) the
+   model card and the three ways in use less padding, so all three stay above the
+   composer. */
+@container app (max-width: 860px) {
+  .main__body.chat:has(.start) { padding-block: 6px; }
+  .chat:has(.start) .chat__inner { padding-block: 8px 6px; gap: 12px; }
+  .usage-home { padding: 6px 0 4px; }
+  .start {
+    gap: 5px;
+    margin-bottom: 12px;
+    --start-cta-button-min-height: 28px;
+    --start-cta-button-padding-block: 2px;
+  }
+  .start__machine-model { gap: 8px; padding: 6px 10px; }
+  .start__machine-icon { width: 32px; height: 32px; border-radius: 10px; }
+  .start__machine-context { min-width: 76px; gap: 3px; padding: 6px 12px; }
+  .start__machine-context strong { font-size: 18px; }
+  .start__machine-cta { padding: 3px 10px; }
+  .start__verbs { gap: 6px; }
+  .start__verb { gap: 3px; padding: 6px 9px 7px; }
+  .start__verb-title { font-size: 13.5px; }
+  .start__verb-note { font-size: 10px; line-height: 1.35; }
+  .start__continue { gap: 2px; }
+  .start__recent { padding: 4px 4px; }
+}
+
+/* At the narrowest page (150% on a 900px window: 600px; 200% on a 900px
+   window: 450px), the ways in keep only their titles and come first; the model
+   card becomes one slim row below them. All three cards then stay above the
+   composer instead of hiding the third one. */
+@container app (max-width: 640px) {
+  .start {
+    --start-machine-order: 2;
+    --start-verbs-order: 1;
+    --start-cta-button-min-height: 28px;
+    --start-cta-button-padding-inline: 10px;
+  }
+  .start__machine-icon, .start__machine-kicker, .start__machine-context { display: none; }
+  .start__machine-meta { gap: 4px; }
+  .start__machine-model { padding: 6px 10px; }
+  .start__machine-cta { grid-column: auto; border-block-start: 0; border-inline-start: 1px solid var(--ns-line-soft); padding: 4px 10px; }
+  .start__verb { padding: 6px 8px 7px; }
+  .start__verb-title { font-size: 13px; }
+  .start__verb-note { display: none; }
+  .start__continue { display: none; }
+}
+
+/* At the smallest page (200% on a 900px window: 450px) the model summary
+   stays in the start: compact it and the verbs so both fit above the
+   composer instead of hiding the card or leaving it cut under the composer. */
+@container app (max-width: 520px) {
+  .main__body.chat { padding-block: 8px; }
+  .main__body.chat:has(.start) { padding-block: 4px; }
+  .chat:has(.start) .chat__inner { padding-block: 4px; }
+  .start {
+    gap: 4px;
+    margin-bottom: 10px;
+    --start-cta-button-height: 26px;
+    --start-cta-button-min-height: 26px;
+    --start-cta-button-padding-block: 0;
+    --start-cta-button-padding-inline: 10px;
+    --start-cta-button-font-size: 12px;
+  }
+  .start__verb-head { display: none; }
+  .start__verb { padding: 4px 6px 5px; }
+  .start__machine-model { padding: 3px 6px; }
+  .start__machine-meta { gap: 3px; flex-wrap: nowrap; }
+  .start__machine-state, .start__machine-chip { min-height: 18px; padding: 0 6px; font-size: 10px; gap: 4px; }
+  .start__machine-cta { padding: 2px 6px; }
+}
+
+/* With the Workbench column open the chat is narrower than the page: keep the
+   start short enough that its cards and the machine row stay reachable
+   instead of hiding behind the composer, and let the machine stack when its
+   row cannot hold both the readings and the button. */
+@container app (max-width: 1023px) {
+  .app:has(> .workbench) .start {
+    --start-machine-order: 2;
+    --start-verbs-order: 1;
+  }
+  .app:has(> .workbench) .start__machine-icon,
+  .app:has(> .workbench) .start__machine-kicker,
+  .app:has(> .workbench) .start__machine-context { display: none; }
+  .app:has(> .workbench) .start__machine-cta {
+    grid-column: auto;
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--ns-line-soft);
+    padding: 4px 10px;
+  }
+  .app:has(> .workbench) .start__machine-meta { min-width: 0; flex-wrap: wrap; }
+  .app:has(> .workbench) .start__machine-state,
+  .app:has(> .workbench) .start__machine-chip { max-width: 100%; }
+  .app:has(> .workbench) .start__verb-note,
+  .app:has(> .workbench) .start__continue { display: none; }
+  .app:has(> .workbench) .start__verb { padding: 6px 5px 7px; min-width: 0; }
+  .app:has(> .workbench) .start__verb-title { font-size: 13px; overflow-wrap: anywhere; }
+}
+
+@container app (max-width: 860px) {
+  .app:has(> .workbench) .start__machine { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+  .app:has(> .workbench) .start__verb-title { font-size: 12px; }
+}
+
+@container app (max-width: 640px) {
+  .app:has(> .workbench) .start {
+    --start-verbs-columns: 1fr;
+    --start-cta-button-height: 26px;
+    --start-cta-button-min-height: 26px;
+    --start-cta-button-padding-block: 0;
+    --start-cta-button-padding-inline: 10px;
+    --start-cta-button-font-size: 12px;
+  }
+  .app:has(> .workbench) .start__verb-head { display: none; }
+  .app:has(> .workbench) .start__machine-model { padding: 3px 6px; }
+  .app:has(> .workbench) .start__machine-cta { padding: 2px 6px; }
+}
+
+/* At the smallest page (200% on a 900px window) with the Workbench open, the
+   chat leaves a 34px start window: fit the whole summary card inside it with
+   its two readings on separate lines instead of clipping one of them. */
+@container app (max-width: 520px) {
+  .app:has(> .workbench) .start__machine { grid-template-columns: minmax(0, 1fr); }
+  .app:has(> .workbench) .start__machine-model { padding: 1px 4px; }
+  .app:has(> .workbench) .start__machine-meta { gap: 1px; }
+  .app:has(> .workbench) .start__machine-state,
+  .app:has(> .workbench) .start__machine-chip { min-height: 14px; padding: 0 4px; gap: 2px; }
+  .app:has(> .workbench) .start__machine-chip svg { display: none; }
 }

@@ -785,6 +785,13 @@
   color: var(--ns-ink-muted);
   font-size: var(--ns-fs-xs);
   line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+:root .version-table__id code {
+  font-family: var(--ns-font-mono);
+  font-size: inherit;
+  color: var(--ns-ink-soft);
 }
 
 :root .version-table .version-tag {
@@ -4108,3 +4115,784 @@
   padding: 12px;
   border: 1px solid var(--ns-line);
 }
+
+/* ==========================================================================
+   Interface size and the width of the column
+   --------------------------------------------------------------------------
+   "Interface size" scales the page with CSS `zoom` on the root. Media queries
+   still see the window's unzoomed width (900 on a 900 px window), while the
+   page itself only has the room left in zoomed pixels: at 150% and 200% the
+   Monitor and Models layouts kept their desktop columns and spilled out of the
+   window. These screens follow the zoomed page width instead: `#root` is the
+   container (it fills the window, so fixed children keep the viewport as their
+   frame), so the rules apply at 125%, 150% and 200% with any window width.
+   The widths are the CSS width of the zoomed page: 720 at 125% on 900 and at
+   200% on 1440, 600 at 150% on 900 and 450 at 200% on 900. The default 900 px
+   window at 100% (0.9 zoom) has 1000 and keeps the desktop layout. */
+#root {
+  container-type: inline-size;
+  container-name: app;
+}
+
+@container app (max-width: 767px) {
+  :root .main .main__body:has(> .wrap > .monitor-dashboard),
+  :root .main .main__body:has(> .wrap > .native-model-layout--fit) {
+    padding: 0;
+  }
+
+  :root .main .main__head:has(+ .main__body .monitor-dashboard),
+  :root .main .main__head:has(+ .main__body .native-model-layout--fit) {
+    height: auto;
+    min-height: 0;
+    padding: 10px 12px;
+    gap: 8px 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  :root .main .main__head:has(+ .main__body .monitor-dashboard) .main__title-line,
+  :root .main .main__head:has(+ .main__body .native-model-layout--fit) .main__title-line {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    min-width: 0;
+  }
+
+  :root .main .main__head:has(+ .main__body .monitor-dashboard) .main__title-detail,
+  :root .main .main__head:has(+ .main__body .native-model-layout--fit) .main__title-detail {
+    max-width: 100%;
+    min-width: 0;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.4;
+  }
+
+  :root .main .main__head .main__title-detail .family-trigger {
+    max-width: 100%;
+    height: auto;
+    min-height: 40px;
+    padding-block: 6px;
+    white-space: normal;
+    text-align: left;
+  }
+
+  :root .main .main__head .family-trigger strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  :root .main .main__head:has(+ .main__body .monitor-dashboard) .main__actions,
+  :root .main .main__head:has(+ .main__body .native-model-layout--fit) .main__actions {
+    flex-wrap: wrap;
+    max-width: 100%;
+    margin-left: auto;
+  }
+
+  :root .main .main__head:has(+ .main__body .monitor-dashboard) .main__actions .ns-btn,
+  :root .main .main__head:has(+ .main__body .native-model-layout--fit) .main__actions .ns-btn {
+    max-width: 100%;
+    height: auto;
+    min-height: 36px;
+    white-space: normal;
+  }
+
+  /* Monitor */
+  :root .main .wrap:has(> .monitor-dashboard) {
+    padding: 12px 10px 64px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .monitor-dashboard {
+    gap: 12px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now {
+    padding: 8px 0 14px 34px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-spine {
+    inset: 12px auto 12px 0;
+    width: 22px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now__head {
+    gap: 6px 8px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now__selectors {
+    margin: 0;
+    width: 100%;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now__selectors .select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now__body {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now__model {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now__name,
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now__sub {
+    overflow-wrap: anywhere;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now__stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 0;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now__stat {
+    flex: 1 1 120px;
+    min-width: 0;
+    padding: 0 10px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now__stat > div {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now__stat em {
+    overflow-wrap: anywhere;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now__progress-label {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "speed" "health" "experts" "activity";
+    gap: 12px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-panel {
+    padding: 12px 10px 14px 34px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-panel__head {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-panel__head > div {
+    min-width: 0;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-panel__head h2 {
+    font-size: 16px;
+    overflow-wrap: anywhere;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-source {
+    white-space: normal;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-hero {
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    margin-top: 12px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-hero__number {
+    font-size: 32px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-chart {
+    min-height: 150px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-speed__foot {
+    gap: 6px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-speed__foot > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-health {
+    border-top: 1px solid var(--ns-line-soft);
+    border-left: 0;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-health__who > span:last-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-health__row {
+    grid-template-columns: 64px minmax(0, 1fr) 74px;
+    gap: 6px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-health__row > span,
+  :root .main .wrap:has(> .monitor-dashboard) .mon-health__row > strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-traces {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-health__foot {
+    flex-wrap: wrap;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-activity__actions {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-req__head {
+    grid-template-columns: auto minmax(0, 1fr) 18px;
+    gap: 8px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-req__time,
+  :root .main .wrap:has(> .monitor-dashboard) .mon-req__dur,
+  :root .main .wrap:has(> .monitor-dashboard) .mon-req__summary small {
+    display: none;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-req__summary {
+    min-width: 0;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-req__detail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-left: 0;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-host {
+    gap: 6px 12px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-host__item {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-experts__body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-exp-stream {
+    grid-template-columns: 92px minmax(0, 1fr) 40px;
+    gap: 8px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-exp-stream__label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-cache-bars {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-details__list > div {
+    flex-wrap: wrap;
+    gap: 2px 10px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-details__list dd {
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  /* Models */
+  :root .main .wrap:has(> .native-model-layout--fit) {
+    padding: 12px 10px 64px;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-model-layout--fit {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-model-layout > aside {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-model-layout .ns-card {
+    min-width: 0;
+    padding: 14px;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-model-layout h2,
+  :root .main .wrap:has(> .native-model-layout--fit) .native-model-layout h3,
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__label {
+    overflow-wrap: anywhere;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__head {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__tools {
+    margin-left: 0;
+    flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__tools > * {
+    max-width: 100%;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__row {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__row > .native-choice__col,
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__row > .native-choice__col:first-child,
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__row > .native-choice__col:last-child {
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__col > * {
+    max-width: 100%;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__col .select,
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__col .ns-input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__col .native-resource-choice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 4px;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    padding: 3px;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__col .native-resource-choice button {
+    flex: 1 1 140px;
+    height: auto;
+    min-height: 36px;
+    padding: 6px 10px;
+    white-space: normal;
+    line-height: 1.3;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__col .native-resource-choice button strong {
+    overflow-wrap: anywhere;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .memory-budget .row {
+    flex-wrap: wrap;
+    gap: 2px 10px;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-version {
+    max-width: 100%;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .version-table {
+    max-width: 100%;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .version-table thead th,
+  :root .main .wrap:has(> .native-model-layout--fit) .version-table tbody th,
+  :root .main .wrap:has(> .native-model-layout--fit) .version-table tbody td {
+    padding: 6px 4px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .version-footer,
+  :root .main .wrap:has(> .native-model-layout--fit) .version-table__foot,
+  :root .main .wrap:has(> .native-model-layout--fit) .version-foot__btn,
+  :root .main .wrap:has(> .native-model-layout--fit) .version-more {
+    white-space: normal;
+    height: auto;
+    min-height: 32px;
+    max-width: 100%;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-field-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-setting-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-setting-row > *,
+  :root .main .wrap:has(> .native-model-layout--fit) .native-field-grid > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-setting-row .select,
+  :root .main .wrap:has(> .native-model-layout--fit) .native-setting-row .ns-input,
+  :root .main .wrap:has(> .native-model-layout--fit) .native-field-grid .ns-input,
+  :root .main .wrap:has(> .native-model-layout--fit) .native-field-grid .select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-model-layout .ns-input,
+  :root .main .wrap:has(> .native-model-layout--fit) .native-model-layout .select {
+    max-width: 100%;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-model-actions,
+  :root .main .wrap:has(> .native-model-layout--fit) .model-files__actions,
+  :root .main .wrap:has(> .native-model-layout--fit) .native-host-metrics,
+  :root .main .wrap:has(> .native-model-layout--fit) .native-image-reading,
+  :root .main .wrap:has(> .native-model-layout--fit) .native-running > div {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-running > div > span {
+    flex-basis: 100%;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .editor-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .editor-tabs button {
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    min-height: 32px;
+    padding: 6px 10px;
+    white-space: normal;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-json {
+    font-size: 11px;
+    max-width: 100%;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-manage-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-model-layout .ns-btn,
+  :root .main .wrap:has(> .native-model-layout--fit) .native-manage .ns-btn {
+    max-width: 100%;
+    height: auto;
+    min-height: 36px;
+    white-space: normal;
+  }
+}
+
+@container app (max-width: 640px) {
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now__stat {
+    flex-basis: 100%;
+    padding: 8px 0 0;
+    border-top: 1px solid var(--ns-line-soft);
+    border-left: 0;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now__stat:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-hero {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-hero__metric + .mon-hero__metric {
+    padding-top: 10px;
+    padding-left: 0;
+    border-top: 1px solid var(--ns-line);
+    border-left: 0;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-hero__number {
+    font-size: 30px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-speed__foot {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-health__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-health__row > span {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-health__row > strong {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-health__bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-traces {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-exp-stream {
+    grid-template-columns: 82px minmax(0, 1fr) 36px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-req__detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__tools {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__tools > * {
+    width: 100%;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__col .native-resource-choice button {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+}
+
+@container app (max-width: 500px) {
+  :root .main .main__head:has(+ .main__body .monitor-dashboard),
+  :root .main .main__head:has(+ .main__body .native-model-layout--fit) {
+    padding: 8px 10px;
+  }
+
+  :root .main .main__head:has(+ .main__body .monitor-dashboard) .main__titles,
+  :root .main .main__head:has(+ .main__body .native-model-layout--fit) .main__titles {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  :root .main .main__head:has(+ .main__body .monitor-dashboard) .main__actions,
+  :root .main .main__head:has(+ .main__body .native-model-layout--fit) .main__actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-panel__head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now__selectors .select {
+    min-height: 32px;
+    height: auto;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now__head .mon-now__sep {
+    display: none;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-panel {
+    padding: 10px 8px 12px 30px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-now {
+    padding-left: 30px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-spine {
+    width: 20px;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-exp-stream {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-exp-stream__track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-activity__actions {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-activity__actions > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  :root .main .wrap:has(> .monitor-dashboard) .mon-activity__actions .ns-tab {
+    min-width: 0;
+    padding-inline: 8px;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-model-layout .ns-card {
+    padding: 10px;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__row {
+    gap: 10px;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .native-choice__col .native-resource-choice {
+    flex-direction: column;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .version-table thead {
+    display: none;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .version-table table,
+  :root .main .wrap:has(> .native-model-layout--fit) .version-table tbody,
+  :root .main .wrap:has(> .native-model-layout--fit) .version-table tbody tr,
+  :root .main .wrap:has(> .native-model-layout--fit) .version-table tbody th,
+  :root .main .wrap:has(> .native-model-layout--fit) .version-table tbody td {
+    display: block;
+    width: auto;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .version-table tbody tr {
+    padding: 8px 6px;
+    border-bottom: 1px solid var(--ns-line-soft);
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .version-table tbody th,
+  :root .main .wrap:has(> .native-model-layout--fit) .version-table tbody td {
+    padding: 2px 0;
+    border: 0;
+    text-align: left;
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .version-table tbody td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--ns-ink-muted);
+    font-size: var(--ns-fs-xs);
+  }
+
+  :root .main .wrap:has(> .native-model-layout--fit) .version-table tbody tr.version-table__row.is-on {
+    box-shadow: inset 2px 0 0 var(--ns-accent);
+  }
+}
+
+/* ==========================================================================
+   The composer and the start at the smallest page width
+   --------------------------------------------------------------------------
+   At 200% on a 900px window the page has 450px, and the chat column about 390px.
+   The full composer there wrapped into several rows taller than the window
+   itself. The box keeps the field, the controls and Send; the readings under it
+   wait for a wider page. */
+@container app (max-width: 520px) {
+  .composer {
+    --composer-pad-top: 6px;
+    padding: 6px 10px 8px;
+  }
+
+  .composer .ns-composer {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .composer .ns-composer textarea {
+    min-height: 36px;
+    max-height: 84px;
+    padding: 2px 4px;
+  }
+
+  .composer__foot {
+    display: none;
+  }
+
+  .ns-composer__bar {
+    gap: 4px;
+  }
+
+  /* With the Workbench column open at 450px the chat keeps about 200px: the
+     composer choices drop their words and the top bar narrows so both stay
+     inside the column instead of running under the dock. */
+  .app:has(> .workbench) .chat-toolbar__conversation {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+
+  .app:has(> .workbench) .chat-toolbar__conversation > .ns-btn--icon,
+  .app:has(> .workbench) .chat-toolbar__conversation > .chat-workbench-toggle {
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    padding: 0;
+  }
+
+  .app:has(> .workbench) .composer-choice__label {
+    display: none;
+  }
+
+  .app:has(> .workbench) .main__body.chat {
+    overflow-x: hidden;
+  }
+}
+
+/* With the Workbench column open at 600px of page (150% on 900px) the composer
+   keeps its icons alone so it does not leave the chat scroller too short. */
+@container app (max-width: 640px) {
+  .app:has(> .workbench) .composer-choice__label {
+    display: none;
+  }
+}
+
+/* The memory figure under the Models card: when the card is narrow, the free and
+   total figures may wrap onto their own line instead of running past the card. */
+.pc-card, .pc-meter { min-width: 0; }
+.pc-meter__top > span:first-child { min-width: 0; white-space: normal; }
