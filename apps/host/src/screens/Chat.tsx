@@ -333,6 +333,9 @@ export function ChatScreen() {
     const pinned = useRef(true);
     /** When the reader last used the wheel, a finger, a key or the scrollbar on the transcript. */
     const readerInput = useRef(0);
+    /** Which scroll-to-latest aim is current: a chat switch or a new press cancels the old one. */
+    const aimSeq = useRef(0);
+    useEffect(() => { aimSeq.current++; }, [session?.id]);
     const seenMessages = useRef(0);
     /**
      * Scrolls to the newest message and stays there.
@@ -348,8 +351,43 @@ export function ChatScreen() {
         if (!el)
             return;
         pinned.current = true;
-        el.scrollTo({ top: el.scrollHeight, behavior: smooth ? scrollBehavior() : 'auto' });
         setAwayFromBottom(false);
+        const behavior = smooth ? scrollBehavior() : 'auto';
+        const run = ++aimSeq.current;
+        /* A wheel, finger, key or pointer on the transcript cancels the aim; the scroll events it causes must not. */
+        const readerAtStart = readerInput.current;
+        /* content-visibility: auto estimates the height of turns that have not been near the viewport yet. As the
+           scroll brings them close they lay out at their real height, the transcript grows, and a single
+           scrollTo(scrollHeight) stops short of the newest message (at 150% and 200% on a 900×600 window it left
+           the last turns below the fold and kept the way back on screen). Re-aim when the scroll settles short or
+           the transcript grew, and after a moment jump straight to the settled end; bounded, so a transcript that
+           never settles cannot spin. */
+        const startedAt = performance.now();
+        let tries = 0, lastTop = -1, lastHeight = -1;
+        const aim = () => {
+            if (scroller.current !== el || aimSeq.current !== run || readerInput.current !== readerAtStart)
+                return;
+            const distance = el.scrollHeight - el.clientHeight - el.scrollTop;
+            if (distance <= 1) {
+                setAwayFromBottom(false);
+                return;
+            }
+            const late = performance.now() - startedAt > 1200;
+            const nowTop = el.scrollTop;
+            const settled = lastTop >= 0 && Math.abs(nowTop - lastTop) < 0.5;
+            if (lastTop < 0 || settled || el.scrollHeight !== lastHeight || late) {
+                lastTop = nowTop;
+                lastHeight = el.scrollHeight;
+                el.scrollTo({ top: el.scrollHeight, behavior: late ? 'auto' : behavior });
+                tries++;
+            }
+            else {
+                lastTop = nowTop;
+            }
+            if (tries < 24)
+                window.setTimeout(aim, 120);
+        };
+        aim();
     }, []);
     /**
      * The step that failed or was refused, in the reply on screen: Nono's cue
@@ -518,6 +556,9 @@ export function ChatScreen() {
         const count = session?.messages.length ?? 0;
         const sent = count > seenMessages.current && session?.messages.at(-1)?.role === 'user';
         seenMessages.current = count;
+        // An empty conversation is the start screen, not a transcript: scrolling it to the latest would hide the model card and the verbs.
+        if (count === 0)
+            return;
         // Sending a message always brings the reader to it, as it did before; only the answer's growth waits for the reader.
         if (pinned.current && !sent && readerHasSelection(el)) {
             pinned.current = false;
@@ -533,8 +574,9 @@ export function ChatScreen() {
         if (!el || !session)
             return;
         const saved = scrollPositions.current.get(session.id);
-        el.scrollTop = saved ?? (session.showcase ? 0 : el.scrollHeight);
-        pinned.current = !session.showcase || saved !== undefined;
+        const empty = session.messages.length === 0;
+        el.scrollTop = saved ?? (empty || session.showcase ? 0 : el.scrollHeight);
+        pinned.current = empty ? true : (!session.showcase || saved !== undefined);
         // Deliberately keyed on the conversation only: re-running on every message
         // would fight the follow-the-stream effect above.
         // eslint-disable-next-line react-hooks/exhaustive-deps

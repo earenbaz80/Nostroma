@@ -6361,7 +6361,10 @@ textarea {
 
 /* the way back to the newest message: a small round arrow, shown only while scrolled up */
 .jumplatest-row { position: relative; height: 0; flex: none; z-index: 3; }
-.jumplatest { position: absolute; bottom: 12px; left: 50%; margin: 0 0 0 -19px; width: 38px; height: 38px; padding: 0; justify-content: center; gap: 0; border-radius: 50%; }
+/* The way back sits in the right margin of the transcript, clear of its text:
+   beside the column when it already reaches the column's edge, and in the
+   window's wider margin when the column is centred on a wide screen. */
+.jumplatest { position: absolute; bottom: 20px; right: max(12px, calc((100% - 920px) / 2 - 12px)); left: auto; margin: 0; width: 38px; height: 38px; padding: 0; justify-content: center; gap: 0; border-radius: 50%; }
 .jumplatest svg { flex: none; }
 
 /* ---- chat statistics: figures that move keep their width ---- */
