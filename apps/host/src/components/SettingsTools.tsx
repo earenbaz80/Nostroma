@@ -12,6 +12,7 @@ import { Btn, Dialog, ErrorNotice, Field, Icon, Select } from './ui';
 import { Help } from './Help';
 import { fileSize } from '../lib/format';
 import { DISCOVER_SERVERS } from '../lib/discover-catalog';
+import { openExternal } from '../lib/open-external';
 import type { DiscoverServer } from '../lib/discover-catalog';
 
 export interface ToolGroup {
@@ -225,9 +226,9 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
     }
   }
 
-  async function load() {
-    try { setState(await api.get<ToolsState>('/api/agent/tools')); setError(''); }
-    catch (e) { setError(e instanceof Error ? e.message : 'The tool list could not be loaded.'); }
+  async function load(clearError = true) {
+    try { setState(await api.get<ToolsState>('/api/agent/tools')); if (clearError) setError(''); }
+    catch (e) { if (clearError) setError(e instanceof Error ? e.message : 'The tool list could not be loaded.'); }
   }
   /* A workspace removed while this panel is open has already cleared its tools in the host;
      read them again instead of keeping rows that point at the old id. */
@@ -251,7 +252,7 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
     if (preview) return;
     setBusy(true);
     try { setState(await api.put<ToolsState>('/api/agent/tools', change)); setError(''); }
-    catch (e) { setError(e instanceof Error ? e.message : 'The change could not be saved.'); void load(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'The change could not be saved.'); void load(false); }
     finally { setBusy(false); }
   }
   const toggle = (id: string, on: boolean) => {
@@ -499,7 +500,7 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
         </div>
       </div>
       <div style={{ marginTop: 16 }}>
-        <h3 className="h4" style={{ marginBottom: 6 }}><a href="https://mcpservers.org/" target="_blank" rel="noreferrer noopener">mcpservers.org</a></h3>
+        <h3 className="h4" style={{ marginBottom: 6 }}><a href="https://mcpservers.org/" target="_blank" rel="noreferrer noopener" onClick={event => { event.preventDefault(); void openExternal('https://mcpservers.org/'); }}>mcpservers.org</a></h3>
         <p className="small muted" style={{ marginBottom: 10 }}>{tr("Add this server first, then turn it on and enable Tools in a chat. It stays off until you do.")}</p>
         <div className="row" style={{ gap: 8 }}>
           <input className="ns-input" type="url" aria-label={tr("Server URL")} placeholder="https://mcpservers.org/servers/playwright-mcp-server" value={directoryUrl} spellCheck={false} onChange={e => setDirectoryUrl(e.target.value)}/>

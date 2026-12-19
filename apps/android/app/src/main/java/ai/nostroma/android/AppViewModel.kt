@@ -97,6 +97,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var modelLoading by mutableStateOf(false)
         private set
+    var loadingLocalModelId by mutableStateOf<String?>(null)
+        private set
     var localLoaded by mutableStateOf(false)
         private set
     var localBackend by mutableStateOf("CPU")
@@ -716,6 +718,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteLocalModel(id: String) {
         val model = localModelById(id) ?: return
         val file = localModelFile(model)
+        if (modelLoading && loadingLocalModelId == id) return
         if (generating && loadedLocalPath == file.absolutePath) {
             error = getApplication<Application>().getString(R.string.delete_loaded_generating)
             return
@@ -846,6 +849,56 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         localReloadPending = false
         localBackend = "CPU"
         info = "Model unloaded."
+    }
+
+    fun loadLocalModel(id: String) {
+        if (generating || modelLoading) return
+        val model = localModelById(id) ?: return
+        val file = localModelFile(model)
+        if (!file.exists() || file.length() <= 0L) {
+            error = "Download the model first."
+            return
+        }
+        selectLocalModel(id)
+        if (isLocalModelLoaded(id) && !localReloadPending) return
+        error = null
+        info = getApplication<Application>().getString(R.string.loading_model)
+        modelLoading = true
+        loadingLocalModelId = id
+        localLoaded = false
+        loadedLocalPath = null
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    engine.close()
+                    val threads = if (localThreads > 0) localThreads else Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+                    engine.load(file.absolutePath, localContext, threads)
+                    loadedLocalPath = file.absolutePath
+                    localReloadPending = false
+                    val backend = engine.backendInfo()
+                    mainHandler.post {
+                        localBackend = backend
+                        localLoaded = true
+                    }
+                }
+                mainHandler.post { info = null }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                try {
+                    engine.close()
+                } catch (_: Exception) {
+                }
+                loadedLocalPath = null
+                localReloadPending = false
+                localLoaded = false
+                localBackend = "CPU"
+                error = messageFor(e)
+            } finally {
+                loadingLocalModelId = null
+                modelLoading = false
+            }
+        }
     }
 
     // ---- Chats ----
@@ -1254,7 +1307,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun send(rawText: String) {
         val text = rawText.trim()
-        if (text.isEmpty() || generating) return
+        if (text.isEmpty() || generating || modelLoading) return
         val chat = activeChat ?: return
         val remoteMode = mode == AppMode.REMOTE
         val modelId = if (remoteMode) selectedRemoteModel else selectedLocalModel

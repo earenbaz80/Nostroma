@@ -1,4 +1,4 @@
-import {localeTag} from './i18n';
+import {localeTag, tr} from './i18n';
 /** Small formatting helpers used across screens. */
 export const gb = (n: number, digits = 1) => `${n.toLocaleString(localeTag(), { minimumFractionDigits: digits, maximumFractionDigits: digits })} GB`;
 /** Human file size from a KB value. */
@@ -23,16 +23,16 @@ export function relTime(iso: string | number | Date): string {
     const then = new Date(iso).getTime();
     const diff = Date.now() - then;
     if (diff < 45000)
-        return 'just now';
+        return tr('just now');
     const mins = Math.round(diff / 60000);
     if (mins < 60)
-        return `${mins}m ago`;
+        return tr('{0}m ago', [mins]);
     const hours = Math.round(mins / 60);
     if (hours < 24)
-        return `${hours}h ago`;
+        return tr('{0}h ago', [hours]);
     const days = Math.round(hours / 24);
     if (days < 7)
-        return `${days}d ago`;
+        return tr('{0}d ago', [days]);
     return new Date(iso).toLocaleDateString(localeTag(), { month: 'short', day: 'numeric' });
 }
 /**
@@ -46,7 +46,7 @@ export function relTimeShort(iso: string | number | Date): string {
     const then = new Date(iso).getTime();
     const diff = Date.now() - then;
     if (diff < 45000)
-        return 'now';
+        return tr('now');
     const mins = Math.round(diff / 60000);
     if (mins < 60)
         return `${mins}m`;

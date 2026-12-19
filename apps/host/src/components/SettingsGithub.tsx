@@ -60,6 +60,7 @@ export function SettingsGithub() {
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
+  const [checked, setChecked] = useState(false);
   const [notice, setNotice] = useState('');
   const [repos, setRepos] = useState<GithubRepo[]>([]);
   const [reposReady, setReposReady] = useState(false);
@@ -79,8 +80,13 @@ export function SettingsGithub() {
         setState(github);
         setOauth(next);
         setClientId(next.clientId);
+        setChecked(true);
       })
-      .catch(() => {});
+      .catch(err => {
+        if (!live) return;
+        setProblem(err instanceof Error ? err.message : String(err));
+        setChecked(true);
+      });
     return () => { live = false; };
   }, []);
 
@@ -120,6 +126,8 @@ export function SettingsGithub() {
 
   async function refreshRepos() {
     setReposReady(false);
+    setRepos([]);
+    setLinkRepo('');
     try {
       const answer = await api.get<{ repos: GithubRepo[] }>('/api/github/repos');
       setRepos(answer.repos);
@@ -208,6 +216,8 @@ export function SettingsGithub() {
     try {
       const ws = await addGithubWorkspace(fullName);
       if (ws) setNotice(`${tr('Repository')}: ${ws.repo ?? ws.name}`);
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy('');
     }
@@ -254,7 +264,7 @@ export function SettingsGithub() {
     <div className="ns-card ns-card--flush">
       <div className="stack" style={{ padding: 14 }}>
         <p className="small muted" style={{ margin: 0 }}>{tr('Each profile connects its own GitHub account.')}</p>
-        {state.connected ? <>
+        {!checked ? <p className="small muted" role="status" data-github-status>{tr('Loading…')}</p> : state.connected ? <>
           <p className="small" role="status" data-github-status>{tr('Connected as {0}.', [state.login || 'GitHub'])}</p>
           <div className="row">
             <Btn variant="primary" disabled={!!busy || !oauth.configured || !!signIn} aria-label={tr('Reconnect')} onClick={() => void connect()}>{busy === 'connect' ? tr('Waiting for GitHub…') : tr('Reconnect')}</Btn>
@@ -270,7 +280,7 @@ export function SettingsGithub() {
             : <p className="small muted" style={{ margin: 0 }}>{tr('Nostroma needs its own GitHub OAuth App before it can connect. Create one with Device Flow enabled, then paste its client ID here.')}</p>}
         </>}
         {notice ? <p className="small" role="status">{notice}</p> : null}
-        {problem ? <p className="small inline-error" role="alert">{problem}</p> : null}
+        {problem ? <p className="small inline-error" role="alert">{tr(problem)}</p> : null}
       </div>
     </div>
 

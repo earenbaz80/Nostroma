@@ -118,7 +118,7 @@ export async function readBody(req, limit = 4 * 1024 * 1024) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > limit) throw new Error('Request body too large');
+    if (size > limit) throw Object.assign(new Error('Request body too large'), { status: 413, code: 'too-large' });
     chunks.push(chunk);
   }
   if (!chunks.length) return {};
@@ -126,7 +126,7 @@ export async function readBody(req, limit = 4 * 1024 * 1024) {
   try {
     return JSON.parse(raw);
   } catch {
-    throw new Error('Body must be JSON');
+    throw Object.assign(new Error('Body must be JSON'), { status: 400, code: 'bad-json' });
   }
 }
 
@@ -189,7 +189,7 @@ export async function readRaw(req, limit = 16 * 1024 * 1024) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > limit) throw new Error('That upload is too big.');
+    if (size > limit) throw Object.assign(new Error('That upload is too big.'), { status: 413, code: 'too-large' });
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);

@@ -56,5 +56,22 @@
  "gh55": "Abrir o GitHub",
  "gh56": "O código de login do GitHub expirou. Conecte novamente.",
  "gh57": "O GitHub cancelou o login.",
- "gh58": "O login do GitHub foi interrompido. Conecte novamente."
+ "gh58": "O login do GitHub foi interrompido. Conecte novamente.",
+ "gh59": "O GitHub não aceitou esse token.",
+ "gh60": "O GitHub não aceitou esse ID de cliente do aplicativo OAuth. Verifique-o e tente novamente.",
+ "gh61": "Esse não é um ID de cliente de um aplicativo OAuth do GitHub. Verifique-o e tente novamente.",
+ "gh62": "Adicione primeiro o ID de cliente do seu aplicativo OAuth do GitHub nos ajustes.",
+ "gh63": "O Device Flow não está ativado neste aplicativo OAuth. Ative-o nas configurações do aplicativo OAuth e tente novamente.",
+ "gh64": "O Nostroma não conseguiu alcançar github.com. Verifique sua conexão e tente novamente.",
+ "gh65": "O GitHub não respondeu a tempo. Tente novamente.",
+ "gh66": "O Nostroma não conseguiu concluir o login do GitHub. Tente novamente.",
+ "gh67": "O GitHub não enviou um endereço de login. Tente novamente.",
+ "gh68": "O GitHub não respondeu à solicitação de login. Tente novamente.",
+ "gh69": "O GitHub não enviou um código de login. Tente novamente.",
+ "gh70": "O login do GitHub não foi iniciado. Conecte novamente.",
+ "gh71": "O GitHub não concluiu o login. Tente novamente.",
+ "gh72": "O GitHub não retornou um token. Tente novamente.",
+ "gh73": "Cole primeiro um token do GitHub.",
+ "gh74": "Conecte o GitHub primeiro.",
+ "gh75": "O GitHub respondeu {0}."
 }

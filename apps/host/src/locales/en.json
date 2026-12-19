@@ -3951,7 +3951,7 @@
   "s9610": "A password locks a profile before the app opens, and deleting a profile removes its folder.",
   "s9612": "Tune model gives you a fast set of settings for this computer; Native engine settings let you change the parameters yourself.",
   "s9901": "Search chats, screens, actions…",
-  "s9930": "Pair this computer with the Android app. The phone can use your loaded model and read and write your chats here. Keep pairing on while you use the phone.",
+  "s9930": "Pair this computer with the Android app. The phone can use your loaded model, read and write your chats here, and see the engine, models, skills, tasks, workspaces and monitor from this computer. Keep pairing on while you use the phone.",
   "s9931": "Pairing is on",
   "s9932": "Pairing is off",
   "s9933": "Start pairing",

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { auditLine, auditValue } from './audit-details.mjs';
 import { hostVersionFrom } from './app-version.mjs';
@@ -149,11 +149,29 @@ export async function handleAudit({
       if (files.length >= diffFileLimit || left <= 0) { truncated = true; break; }
       let text = '';
       let binary = false;
+      let fileCut = false;
       if (entry.code === '??') {
         /* A file git does not know yet has no diff; its own text is what the person would see. */
         try {
-          const bytes = readFileSync(join(folder, entry.path));
-          if (bytes.includes(0)) binary = true; else text = bytes.toString('utf8');
+          const full = join(folder, entry.path);
+          const info = lstatSync(full);
+          if (info.isSymbolicLink()) binary = true;
+          else if (info.isFile()) {
+            const take = Math.min(info.size, Math.max(0, left));
+            const buffer = Buffer.alloc(take);
+            const fd = openSync(full, 'r');
+            try {
+              let got = 0;
+              while (got < take) {
+                const n = readSync(fd, buffer, got, take - got, got);
+                if (n <= 0) break;
+                got += n;
+              }
+              const bytes = buffer.subarray(0, got);
+              if (bytes.includes(0)) binary = true; else text = bytes.toString('utf8');
+            } finally { closeSync(fd); }
+            if (info.size > take) fileCut = true;
+          }
         } catch { /* it went away between the listing and the read */ }
       } else {
         /* `HEAD` so a change that was staged counts the same as one that was not. A rename gets both of its paths:
@@ -164,7 +182,7 @@ export async function handleAudit({
         binary = /^Binary files .* differ$/m.test(text) || /^GIT binary patch$/m.test(text);
         if (binary) text = '';
       }
-      const cut = text.length > left;
+      const cut = text.length > left || fileCut;
       if (cut) { text = text.slice(0, left); truncated = true; }
       left -= text.length;
       files.push({ path: entry.path, status: entry.code, ...(entry.from ? { from: entry.from } : {}), binary, text, truncated: cut });

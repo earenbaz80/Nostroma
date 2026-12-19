@@ -55,6 +55,7 @@
     <string name="cancel_download">Cancel</string>
     <string name="delete_model">Delete</string>
     <string name="use_model">Use</string>
+    <string name="load_model">Load</string>
     <string name="selected_model">In use</string>
     <string name="selected_not_loaded">Selected</string>
     <string name="models_note">Model files stay in this app’s private folder and come from Hugging Face.</string>

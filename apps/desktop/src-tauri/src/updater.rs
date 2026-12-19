@@ -264,7 +264,10 @@ pub fn start(app: &AppHandle, token: String) -> Option<Bridge> {
     let secret = token.clone();
     std::thread::spawn(move || {
         for stream in listener.incoming().flatten() {
-            handle(stream, &app, &secret, &progress);
+            let app = app.clone();
+            let secret = secret.clone();
+            let progress = progress.clone();
+            std::thread::spawn(move || handle(stream, &app, &secret, &progress));
         }
     });
     Some(Bridge { url: format!("http://127.0.0.1:{port}"), token })

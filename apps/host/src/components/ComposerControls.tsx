@@ -208,19 +208,6 @@ export function ComposerControls({ session, onPreview, onAttach, onError, onSlas
         window.addEventListener('nostroma:open-preview', preview);
         return () => { window.removeEventListener('nostroma:drop-files', dropped); window.removeEventListener('keydown', key); window.removeEventListener('nostroma:open-website', website); window.removeEventListener('nostroma:open-preview', preview); };
     }, [streaming, reading]);
-    useEffect(() => {
-        if (preferences !== 'mode')
-            return;
-        const key = (e: KeyboardEvent) => {
-            const i = Number(e.key) - 1;
-            if (i >= 0 && i < modes.length && !e.metaKey && !e.ctrlKey && !e.altKey) {
-                e.preventDefault();
-                chooseMode(modes[i].value);
-            }
-        };
-        window.addEventListener('keydown', key);
-        return () => window.removeEventListener('keydown', key);
-    }, [preferences, session?.id]);
     return <>
     {tr(!remoteModel && nativeModel?.metrics?.mcp?.servers?.length ? <button className="composer-choice" title={tr("Use connected MCP tools")} aria-label={tr("Use connected MCP tools")} aria-pressed={session?.preferences?.useTools === true} onClick={() => session?.preferences?.useTools ? setChatPreferences(session.id, { useTools: false }) : setToolsOpen(true)}><Icon name="tool" size={16}/><span className="composer-choice__label">{tr("Tools")}{tr(session?.preferences?.useTools ? ' on' : '')}</span></button> : null)}
     <Dialog open={toolsOpen} compact title={tr("Enable connected tools?")} onClose={() => setToolsOpen(false)} actions={<><Btn onClick={() => setToolsOpen(false)}>{tr("Keep tools off")}</Btn><Btn variant="primary" onClick={() => { setChatPreferences(session?.id, { useTools: true, mode: 'bypass' }); setToolsOpen(false); }}>{tr("Enable tools")}</Btn></>}><p>{tr("Connected servers can act on the resources you configured. Calls run automatically when the model chooses them, and their results appear in chat.")}</p><p className="small muted">{tr("This switches this conversation to Bypass permissions. Servers: ")}{tr((nativeModel?.metrics?.mcp?.servers ?? []).map((s: any) => s.name).join(', '))}.</p></Dialog>

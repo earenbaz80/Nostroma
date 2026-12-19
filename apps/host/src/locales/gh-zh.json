@@ -56,5 +56,22 @@
  "gh55": "打开 GitHub",
  "gh56": "GitHub 登录代码已过期。请重新连接。",
  "gh57": "GitHub 已取消登录。",
- "gh58": "GitHub 登录已停止。请重新连接。"
+ "gh58": "GitHub 登录已停止。请重新连接。",
+ "gh59": "GitHub 未接受该令牌。",
+ "gh60": "GitHub 未接受该 OAuth 应用的客户端 ID。请检查后重试。",
+ "gh61": "这不是 GitHub OAuth 应用的客户端 ID。请检查后重试。",
+ "gh62": "请先在设置中添加 GitHub OAuth 应用的客户端 ID。",
+ "gh63": "此 OAuth 应用未启用 Device Flow。请在 OAuth 应用设置中启用后重试。",
+ "gh64": "Nostroma 无法连接 github.com。请检查网络连接后重试。",
+ "gh65": "GitHub 未及时响应。请重试。",
+ "gh66": "Nostroma 未能完成 GitHub 登录。请重试。",
+ "gh67": "GitHub 未发送登录地址。请重试。",
+ "gh68": "GitHub 未响应登录请求。请重试。",
+ "gh69": "GitHub 未发送登录代码。请重试。",
+ "gh70": "GitHub 登录未启动。请重新连接。",
+ "gh71": "GitHub 未完成登录。请重试。",
+ "gh72": "GitHub 未返回令牌。请重试。",
+ "gh73": "请先粘贴 GitHub 令牌。",
+ "gh74": "请先连接 GitHub。",
+ "gh75": "GitHub 返回了 {0}。"
 }

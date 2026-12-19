@@ -465,7 +465,31 @@ fn show_error(text: &str) {
     }
 }
 
-#[cfg(not(windows))]
+/// The AppleScript for the macOS error dialog, as one `osascript -e` argument.
+#[cfg(any(test, target_os = "macos"))]
+fn macos_alert_script(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len() + 16);
+    for c in text.chars() {
+        match c {
+            '\\' => escaped.push_str("\\\\"),
+            '"' => escaped.push_str("\\\""),
+            '\n' => escaped.push_str("\\n"),
+            '\r' => escaped.push_str("\\r"),
+            '\t' => escaped.push_str("\\t"),
+            _ => escaped.push(c),
+        }
+    }
+    format!("display alert \"Nostroma\" message \"{escaped}\" as critical")
+}
+
+#[cfg(target_os = "macos")]
+fn show_error(text: &str) {
+    let script = macos_alert_script(text);
+    let _ = std::process::Command::new("osascript").args(["-e", script.as_str()]).status();
+    eprintln!("[nostroma] {text}");
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn show_error(text: &str) {
     eprintln!("[nostroma] {text}");
 }
@@ -538,6 +562,15 @@ mod tests {
         let tail = ring.tail(3);
         assert_eq!(tail, vec![format!("line {}", RING_LINES + 47), format!("line {}", RING_LINES + 48), format!("line {}", RING_LINES + 49)]);
         assert_eq!(ring.tail(10_000).len(), RING_LINES);
+    }
+
+    #[cfg(any(test, target_os = "macos"))]
+    #[test]
+    fn the_macos_error_dialog_script_quotes_the_message() {
+        assert_eq!(macos_alert_script("plain"), "display alert \"Nostroma\" message \"plain\" as critical");
+        let script = macos_alert_script("Nostroma could not start.\n\n\"quoted\" \\ path\t");
+        assert_eq!(script, "display alert \"Nostroma\" message \"Nostroma could not start.\\n\\n\\\"quoted\\\" \\\\ path\\t\" as critical");
+        assert!(!script.contains('\n'));
     }
 
     #[test]

@@ -1,6 +1,7 @@
 import { tr } from '../lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { removeModelConnection, saveModelConnection, useStore } from '../lib/store';
+import { openExternal } from '../lib/open-external';
 import type { ApiModel, ModelConnection, ModelConnectionDraft, ModelProtocol } from '../lib/types';
 import { Btn, Dialog, ErrorNotice, Icon, Select } from './ui';
 /** The name a person reads for a page: its host, since its whole address is the link and too long to show. */
@@ -134,7 +135,7 @@ export function SettingsModels() {
             const p = providers!.catalog.find(p => p.id === value)!;
             setProviderFilter('');
             update({ provider: p.id, name: p.name, baseUrl: p.baseUrl, protocol: p.protocol, apiKey: '', clearKey: true, models: [] });
-        }}/></div>{tr(preset?.doc ? <a className="provider-doc small" href={preset.doc} target="_blank" rel="noreferrer noopener" title={preset.doc}><Icon name="link" size={13}/>{pageName(preset.doc)}</a> : null)}</div> : null)}
+        }}/></div>{tr(preset?.doc ? <a className="provider-doc small" href={preset.doc} target="_blank" rel="noreferrer noopener" onClick={event => { event.preventDefault(); if (preset?.doc) void openExternal(preset.doc); }} title={preset.doc}><Icon name="link" size={13}/>{pageName(preset.doc)}</a> : null)}</div> : null)}
         {tr(draft.kind === 'custom' ? connectionFields : null)}
         <label className="input-field"><span>{tr("API key ")}{tr(draft.kind === 'custom' ? <span className="muted">{tr("(optional)")}</span> : null)}</span><input className="ns-input" type="password" value={draft.apiKey} autoComplete="new-password" placeholder={tr(saved?.apiKeySet && !draft.clearKey ? 'Leave blank to keep the saved key' : 'Enter API key')} spellCheck={false} onChange={e => update({ apiKey: e.target.value, clearKey: false })}/><small className="muted">{tr("Saved on the Nostroma host, never in browser storage.")}</small></label>
         {tr(draft.kind === 'provider' ? <details className="provider-options" key={draft.provider} open={!preset?.baseUrl}><summary>{tr("Connection settings")}</summary>{tr(connectionFields)}</details> : null)}

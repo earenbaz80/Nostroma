@@ -28,7 +28,7 @@ export function MemoryPanel() {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
 
-    const load = () => api.get<MemoryState>('/api/memory').then(setData, e => setError(e instanceof Error ? e.message : String(e)));
+    const load = () => api.get<MemoryState>('/api/memory').then(data => { setData(data); setError(''); }, e => setError(e instanceof Error ? e.message : String(e)));
 
     useEffect(() => { void load(); }, []);
 

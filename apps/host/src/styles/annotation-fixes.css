@@ -195,13 +195,15 @@ html[data-motion='reduced'] .voice-wave span, html[data-motion='reduced'] .agent
 .main__title-detail:has(.tasks-note) { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
 .tasks-note { display: inline-flex; align-items: flex-start; gap: 6px; max-width: 68ch; }
 .tasks-note > svg { flex: none; margin-top: 1px; }
-.main__head:has(.tasks-note) { height: auto; }
-/* A narrow window gives the board's help line the width of the header, and the controls a row of their own,
-   instead of squeezing the line into a column of a few words. */
+/* The title keeps a readable base width. When the pane is narrower (a narrow window, or the Workbench
+   taking part of it), the controls wrap to a row of their own instead of squeezing the help line
+   into a column of a few words. */
+.main__head:has(.tasks-note) { height: auto; flex-wrap: wrap; align-items: flex-start; row-gap: 10px; }
+.main__head:has(.tasks-note) .main__titles { flex: 1 1 320px; min-width: 0; }
+.main__head:has(.tasks-note) .main__actions { flex: 0 1 auto; max-width: 100%; min-width: 0; justify-content: flex-start; }
 @media (max-width: 1100px) {
-  .main__head:has(.tasks-note) { flex-wrap: wrap; align-items: flex-start; row-gap: 10px; }
   .main__head:has(.tasks-note) .main__titles { flex: 1 1 100%; }
-  .main__head:has(.tasks-note) .main__actions { width: 100%; justify-content: flex-start; }
+  .main__head:has(.tasks-note) .main__actions { width: 100%; }
 }
 .skills-header-search.ns-input { width: 200px; min-width: 0; }
 .dialog-head__actions { display: flex; align-items: center; gap: 12px; flex: none; }

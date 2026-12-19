@@ -56,5 +56,22 @@
  "gh55": "Open GitHub",
  "gh56": "The GitHub sign-in code expired. Connect again.",
  "gh57": "GitHub cancelled the sign-in.",
- "gh58": "The GitHub sign-in stopped. Connect again."
+ "gh58": "The GitHub sign-in stopped. Connect again.",
+ "gh59": "GitHub did not accept that token.",
+ "gh60": "GitHub did not accept that OAuth App client ID. Check it and try again.",
+ "gh61": "That is not a GitHub OAuth App client ID. Check it and try again.",
+ "gh62": "Add the client ID of your GitHub OAuth App in Settings first.",
+ "gh63": "Device Flow is not enabled for this OAuth App. Enable it in the OAuth App settings and try again.",
+ "gh64": "Nostroma could not reach github.com. Check your connection and try again.",
+ "gh65": "GitHub did not answer in time. Try again.",
+ "gh66": "Nostroma could not finish the GitHub sign-in. Try again.",
+ "gh67": "GitHub did not send a sign-in address. Try again.",
+ "gh68": "GitHub did not answer the sign-in request. Try again.",
+ "gh69": "GitHub did not send a sign-in code. Try again.",
+ "gh70": "The GitHub sign-in was not started. Connect again.",
+ "gh71": "GitHub did not finish the sign-in. Try again.",
+ "gh72": "GitHub did not return a token. Try again.",
+ "gh73": "Paste a GitHub token first.",
+ "gh74": "Connect GitHub first.",
+ "gh75": "GitHub answered {0}."
 }

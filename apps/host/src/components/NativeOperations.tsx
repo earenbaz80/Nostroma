@@ -90,7 +90,8 @@ export function NativeOperations() {
  <Dialog open={showLogs} wide compact title={tr("Engine logs")} onClose={() => setShowLogs(false)} actions={<><Btn icon="download" disabled={saving} onClick={() => void saveLogs()}>{tr(saving ? 'Working…' : 'Save logs')}</Btn><Btn variant="primary" onClick={() => setShowLogs(false)}>{tr("Close")}</Btn></>}>
   <pre className="native-log" aria-label={tr("Engine log")}>{logs.length ? logs.map(l => `${l.at} · ${knownTranslation(l.line) ?? l.line}`).join(String.fromCharCode(10)) : tr('No engine messages yet.')}</pre>
   {tr(saved ? <p className="small" role="status">{tr("Saved to {0}", [saved])}</p> : null)}
+  {tr(error ? <ErrorNotice message={error}/> : null)}
  </Dialog>
- {tr(active ? <NativeProgress job={active}/> : null)}{tr(error ? <ErrorNotice message={error}/> : null)}
+ {tr(active ? <NativeProgress job={active}/> : null)}{tr(!showLogs && error ? <ErrorNotice message={error}/> : null)}
  </div>;
 }

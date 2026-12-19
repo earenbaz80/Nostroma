@@ -116,6 +116,7 @@ export function EngineFirstRun({ onDone }: { onDone: () => void }) {
     }
 
     const running = job?.state === 'running';
+    const ready = finished || info?.status === 'installed';
     const failed = !!job && (job.state === 'error' || job.state === 'cancelled');
     const percent = Number(job?.result?.install?.download?.percent ?? 0);
     const bytes = info?.offer?.bytes ?? 0;
@@ -131,7 +132,7 @@ export function EngineFirstRun({ onDone }: { onDone: () => void }) {
 
     /* A computer that is never online: the folder is made where the files are and copied over. Words only, no button -
        this card still downloads nothing and leaves the two ways above it as they are. */
-    const offline = info && !finished && !running && info.status !== 'installed' ? <div className="firstrun__notice" data-onboard="offline-bundle">
+    const offline = info && !ready && !running ? <div className="firstrun__notice" data-onboard="offline-bundle">
         <details className="firstrun__offline">
             <summary>{tr('No internet on this computer?')}</summary>
             <p>{tr('A prepared offline bundle can bring this engine and a model’s files here. It is made on a computer that has them, with packaging/offline_bundle.py in Nostroma’s source, and copied over as one folder. Nothing is downloaded here.')}</p>
@@ -160,7 +161,7 @@ export function EngineFirstRun({ onDone }: { onDone: () => void }) {
     let lede = tr('Your own AI, with chats, files and tools, right here on this computer.');
     let notice: ReactNode = null;
     let actions: ReactNode = null;
-    if (finished) {
+    if (ready) {
         lede = tr('Engine ready. Now choose your model.');
         actions = <><Btn variant="primary" onClick={onDone}>{tr('Continue')}<Icon name="chevron" size={16}/></Btn></>;
     }
@@ -201,9 +202,9 @@ export function EngineFirstRun({ onDone }: { onDone: () => void }) {
         <div className="firstrun__body">
             <div className="firstrun__intro">
                 <span className="firstrun__eyebrow"><span className="firstrun__dot" data-state={info?.status ?? 'looking'}/>{tr('This machine')}</span>
-                <h1 tabIndex={-1} data-initial-focus>{tr(finished ? 'The engine is ready.' : running ? 'Downloading the engine' : 'Welcome to Nostroma earthling')}</h1>
+                <h1 tabIndex={-1} data-initial-focus>{tr(ready ? 'The engine is ready.' : running ? 'Downloading the engine' : 'Welcome to Nostroma earthling')}</h1>
                 <p className="firstrun__lede" role={!info ? 'status' : undefined}>{lede}</p>
-                {!finished && !running ? <p className="firstrun__hint">{tr('You can add the engine later, in Settings > Engine.')}</p> : null}
+                {!ready && !running ? <p className="firstrun__hint">{tr('You can add the engine later, in Settings > Engine.')}</p> : null}
             </div>
             <dl className="firstrun__sheet">
                 {sheet.map(row => <div key={row.label} className="firstrun__row"><dt>{row.label}</dt><dd>{row.value}</dd></div>)}

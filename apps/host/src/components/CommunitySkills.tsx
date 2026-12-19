@@ -75,6 +75,7 @@ export function CommunitySkills({ open, onClose }: {
     async function search() {
         setSearching(true);
         setError('');
+        setRepos(null);
         try {
             const data = await api.get<{
                 repos: Repo[];
@@ -83,6 +84,7 @@ export function CommunitySkills({ open, onClose }: {
         }
         catch (e) {
             setError(e instanceof Error ? e.message : String(e));
+            setRepos(null);
         }
         finally {
             setSearching(false);
@@ -121,7 +123,7 @@ export function CommunitySkills({ open, onClose }: {
         {skills.filter(matches).map(entry => row(entry, false))}
         {skills.filter(matches).length ? null : <p className="small muted">{tr('No skill matched.')}</p>}
       </section>
-      {meta ? <p className="xs muted">{tr('Checked list from')} <a href={meta.source} target="_blank" rel="noreferrer">{meta.source.replace('https://github.com/', '')}</a> · {meta.license}</p> : null}
+      {meta ? <p className="xs muted">{tr('Checked list from')} <a href={meta.source} target="_blank" rel="noreferrer" onClick={e => { e.preventDefault(); void openExternal(meta.source); }}>{meta.source.replace('https://github.com/', '')}</a> · {meta.license}</p> : null}
     </div>
   </Dialog>;
 }

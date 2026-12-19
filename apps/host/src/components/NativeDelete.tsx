@@ -23,15 +23,18 @@ export function NativeDeleteDialog({ id, onClose }: { id: string | null; onClose
         setError('');
         try {
             const job = await nativeAction<NativeJob>('operations', { kind: 'remove', args: { model: id } });
+            let completed = false;
             for (let i = 0; i < 600; i++) {
                 await new Promise(r => setTimeout(r, 500));
                 await refreshNative(true).catch(() => undefined);
                 const current = nativeState()?.jobs.find(j => j.id === job.id);
                 if (current && current.state !== 'running') {
-                    if (current.state === 'error') throw new Error(current.error ?? 'Could not delete this version.');
+                    if (current.state !== 'done') throw new Error(current.error ?? tr('The model files were not removed.'));
+                    completed = true;
                     break;
                 }
             }
+            if (!completed) throw new Error(tr('The operation could not finish. Check the engine connection and try again.'));
             onClose();
         }
         catch (e) { setError(e instanceof Error ? e.message : String(e)); }

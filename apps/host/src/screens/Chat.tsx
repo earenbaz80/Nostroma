@@ -135,6 +135,8 @@ export function ChatScreen() {
             void sendMessage(next);
     }, [streaming, parked?.length, session?.id, activeId]);
     const [draft, setDraft] = useState('');
+    const draftRef = useRef(draft);
+    draftRef.current = draft;
     const draftKey = `nostroma.chat-draft.${session?.id ?? 'new'}`;
     useEffect(() => {
         setDraft(sessionStorage.getItem(draftKey) ?? '');
@@ -145,7 +147,7 @@ export function ChatScreen() {
     /* The chat options menu asks for a skill learned from this conversation. The slash command stays in the box so the
        person can add a focus, or press Send as it is. */
     useEffect(() => {
-        const learn = () => { updateDraft('/learn '); requestAnimationFrame(() => textarea.current?.focus()); };
+        const learn = () => { if (draftRef.current.trim()) { pushToast('info', tr('Your message is still in the box'), tr('Clear the box first: it already has a message.')); return; } updateDraft('/learn '); requestAnimationFrame(() => textarea.current?.focus()); };
         window.addEventListener('nostroma:learn', learn);
         return () => window.removeEventListener('nostroma:learn', learn);
     }, [draftKey]);
@@ -246,6 +248,9 @@ export function ChatScreen() {
     /* A run that finishes with a file the sidebar can show opens its main result there by itself (one file, never several). Only a run seen
        finishing here does it: opening an old chat shows nothing new. A file that cannot be read just stays a card with Open. */
     const replyWasStreaming = useRef<Map<string, boolean>>(new Map());
+    const sessionIdRef = useRef(session?.id);
+    sessionIdRef.current = session?.id;
+    useEffect(() => { replyWasStreaming.current.clear(); }, [session?.id]);
     const lastReply = [...(session?.messages ?? [])].reverse().find(m => m.role === 'assistant');
     /* The thinking ring's fill: how much of the answer is already here, measured
        against this chat's own finished answers (lib/reply-progress.ts). */
@@ -257,9 +262,9 @@ export function ChatScreen() {
         if (before !== true || lastReply.streaming || lastReply.error) return;
         const main = mainResult(lastReply.deliverables, lastReply.content);
         // No file to open: one whole HTML page in the answer goes to the sidebar too (a snippet keeps its preview button).
-        if (!main) { const page = lastReply.blocks?.some(b => b.kind === 'group') ? null : mainCodePreview(lastReply.id, lastReply.content); if (page) openPreview(page); return; }
+        if (!main) { const page = lastReply.blocks?.some(b => b.kind === 'group') ? null : mainCodePreview(lastReply.id, lastReply.content); if (page && sessionIdRef.current === session.id) openPreview(page); return; }
         const sessionId = session.id;
-        void previewOf(sessionId, main).then(item => { if (session.id === sessionId) openPreview(item); }, () => { });
+        void previewOf(sessionId, main).then(item => { if (sessionIdRef.current === sessionId) openPreview(item); }, () => { });
     }, [lastReply?.id, lastReply?.streaming]);
     useEffect(() => { setSelectedPreviewId(setupVisible ? null : selectedPreview); return () => setSelectedPreviewId(null); }, [selectedPreview, setupVisible]);
     function closeTab(id: string) {
@@ -314,6 +319,7 @@ export function ChatScreen() {
     const [justFinished, setJustFinished] = useState(false);
     const wasStreaming = useRef(false);
     useEffect(() => {
+        if (streaming) setJustFinished(false);
         if (wasStreaming.current && !streaming) {
             setJustFinished(true);
             const t = setTimeout(() => setJustFinished(false), 700);
@@ -449,8 +455,10 @@ export function ChatScreen() {
             // The files the answer left behind: the first one in the sidebar, the block itself in view.
             document.querySelector('.deliverables')?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
             const file = last.deliverables?.[0];
-            if (file && session)
-                void previewOf(session.id, file).then(item => openPreview(item), () => { });
+            if (file && session) {
+                const sessionId = session.id;
+                void previewOf(sessionId, file).then(item => { if (sessionIdRef.current === sessionId) openPreview(item); }, () => { });
+            }
         }
     }, [session?.messages, session?.id, scrollToLatest, goToFailedStep, streaming, draft]);
     /**
@@ -651,6 +659,10 @@ export function ChatScreen() {
             const plan = busyPlan(whileBusy);
             const out = quotedMessage(quotes, text);
             // Interrupt: the answer stops where it is (what is written stays) and the message goes as soon as it has stopped (the effect below sends it).
+            if (plan === 'refuse') {
+                pushToast('info', tr('The assistant is still answering'), tr('Send your message when it has finished.'));
+                return;
+            }
             if (plan === 'interrupt') {
                 updateDraft('');
                 clearQuotes(session.id);
@@ -876,7 +888,7 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
           {tr(fileError ? <ErrorNotice message={fileError} action={tr("Dismiss")} onRetry={() => setFileError('')}/> : null)}
           <GoalBar chatId={session?.id}/>
           {tr(quoteList.length ? <div className="quotes">{tr(quoteList.map(q => <div className="quote" key={q.id}><button type="button" className="quote__body" title={tr("Go to the quoted message")} onClick={() => document.querySelector(`[data-message-id="${CSS.escape(q.messageId)}"]`)?.scrollIntoView({ block: 'center', behavior: scrollBehavior() })}><span className="xs muted">{tr(q.role === 'user' ? "Quoting you" : "Quoting the assistant")}</span><span className="quote__text">{q.text}</span></button><IconBtn name="x" size={14} title={tr("Remove this quote")} onClick={() => removeQuote(session!.id, q.id)}/></div>))}</div> : null)}
-          {tr(parkedList.length ? <div className="parked" role="status">{tr(parkedList.map((text, i) => <div className="parked__item" key={`${i}-${text}`}><span className="xs muted">{tr("Waiting to send")}</span><span className="parked__text" title={text}>{text}</span><IconBtn name="x" size={14} title={tr("Take back")} onClick={() => { const back = takeParked(session!.id, i); if (back !== undefined && !draft.trim()) setDraft(back); }}/></div>))}</div> : null)}
+          {tr(parkedList.length ? <div className="parked" role="status">{tr(parkedList.map((text, i) => <div className="parked__item" key={`${i}-${text}`}><span className="xs muted">{tr("Waiting to send")}</span><span className="parked__text" title={text}>{text}</span><IconBtn name="x" size={14} title={tr("Take back")} onClick={() => { if (draft.trim()) { pushToast('info', tr('Your message is still in the box'), tr('Clear the box first: it already has a message.')); return; } const back = takeParked(session!.id, i); if (back !== undefined) setDraft(back); }}/></div>))}</div> : null)}
           <div className="ns-composer" style={{ boxShadow: 'var(--ns-sh-bar)' }}>
           {tr(photos.length ? <ChatPhotos photos={photos} onRemove={id => removeChatPhoto(id, session?.id)}/> : null)}
           <textarea ref={textareaRef} rows={1} value={draft} aria-label={tr("Message Nostroma")} placeholder={tr(canChat ? 'Message Nostroma…' : 'Try /time-skip, or load a model to chat…')} onFocus={() => setSlashDismissed(false)} onBlur={() => ime.current.reset()} onCompositionStart={() => ime.current.compositionStart()} onCompositionEnd={(e) => ime.current.compositionEnd(e.timeStamp)} onPaste={(e) => {

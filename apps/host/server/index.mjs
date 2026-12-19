@@ -47,7 +47,7 @@ import { COMMUNITY_SKILLS, COMMUNITY_PLUGINS, COMMUNITY_SOURCE, COMMUNITY_LICENS
  */
 import http from 'node:http';
 import { homedir, hostname as machineName } from 'node:os';
-import { statfsSync, cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { statfsSync, cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { spawn } from 'node:child_process';
 import { execFile } from 'node:child_process';
@@ -191,7 +191,7 @@ const shellNotifier = createShellNotifier();
 /** What the page needs for the desktop settings: whether this is the desktop app, the port in use, the saved choices and a busy-port notice. */
 function shellState() {
   const saved = readShellPrefs();
-  const desktop = !!shellNotifier;
+  const desktop = !!shellNotifier || appUi.state().mode !== null;
   return {
     desktop,
     tray: desktop && process.platform !== 'linux',
@@ -248,6 +248,39 @@ async function pictureRefusal(connection, model) {
   const fix = `open Settings → Models provider, edit "${connection.name}" and turn on "Read pictures with this model"`;
   return `"${model.name}" is set not to read pictures (or its server says it cannot: a llama-server started without --mmproj, or a text-only model). If that is wrong, ${fix}. Otherwise choose a model that reads pictures.`;
 }
+// Ready local models, plus the external engine named by NOSTROMA_SERVER_URL when no internal model is loaded.
+// Without this the development engine on :8080 appeared in the model picker but chat and tasks could not reach it.
+const withLocalKey = instance => instance.key ? instance : { ...instance, key: 'nostroma-local' };
+const localReady = () => {
+  const ready = native.readyInstances();
+  if (ready.length) return ready;
+  const external = monitor.currentExternalEngineInstance();
+  return external ? [withLocalKey(external)] : [];
+};
+const pickLocalInstance = id => {
+  try { return native.resolveInstance(id); }
+  catch (error) {
+    const external = monitor.currentExternalEngineInstance();
+    if (external && (!id || id === external.id || id === external.apiModelId || id === external.model)) return withLocalKey(external);
+    throw error;
+  }
+};
+const localShape = i => ({
+  id: i.id, label: i.label, baseUrl: `http://127.0.0.1:${i.port}/v1`, modelId: i.apiModelId,
+  context: i.metrics?.engine?.max_context ?? i.context ?? undefined, key: i.key, vision: i.vision,
+  supportsMedium: visionProbe.knownMedium({ id: 'native:' + i.id }, i.apiModelId),
+  // The engine's request slots: helper agents never outnumber them.
+  slots: i.metrics?.live?.slots?.length || i.parallel || 1,
+  // The tool servers set up for this model (Settings, Tools): the agent connects to the same ones.
+  mcpServers: i.mcpServers,
+});
+// Ask the external engine which thinking levels its template takes before the agent profile is built; otherwise the route sends `medium` to a template that only lists high/low/off.
+async function probeExternalEngine() {
+  const external = monitor.externalEngineInstance(await monitor.readExternalEngine());
+  if (!external) return;
+  await visionProbe.check({ id: `native:${external.id}`, baseUrl: `http://127.0.0.1:${external.port}/v1`, apiKey: 'nostroma-local' }, external.apiModelId).catch(() => {});
+}
+void probeExternalEngine();
 const agent = createAgentBridge({
   tools: () => agentTools.profileView(),
   // The agent's own MCP server reads these on its next call: issues, a branch push
@@ -260,7 +293,7 @@ const agent = createAgentBridge({
   proxyBase: `http://127.0.0.1:${PORT}/api/internal/agent-llm`,
   expertSampling: () => samplingFromExpert(store.get().expert),
   // How far a local engine has got (the 2 s /metrics poll), for the agent's stall watchdog: it moves while a long prompt is read.
-  engineProgress: instanceId => engineProgressMark(native.readyInstances().find(i => i.id === instanceId)),
+  engineProgress: instanceId => engineProgressMark(localReady().find(i => i.id === instanceId)),
   onPlan: (chatId, event, plan) => hub.send('plan', { chatId, event, plan }),
   onQueue: (chatId, queue) => hub.send('queue', { chatId, queue }),
   // Which chats are answering, when each was born, and when one stops, for every other window's rail, board and start screen.
@@ -269,16 +302,8 @@ const agent = createAgentBridge({
   componentsDir: componentsDirectory(),
   // The installer ships the Harness next to the host (<install>/host/server -> <install>/harness).
   bundledDir: resolve(HERE, '..', '..', 'harness'),
-  defaultLocalId: () => native.defaultInstanceId(),
-  localInstances: () => native.readyInstances().map(i => ({
-    id: i.id, label: i.label, baseUrl: `http://127.0.0.1:${i.port}/v1`, modelId: i.apiModelId,
-    context: i.metrics?.engine?.max_context ?? i.context ?? undefined, key: i.key, vision: i.vision,
-    supportsMedium: visionProbe.knownMedium({ id: 'native:' + i.id }, i.apiModelId),
-    // The engine's request slots: helper agents never outnumber them.
-    slots: i.metrics?.live?.slots?.length || i.parallel || 1,
-    // The tool servers set up for this model (Settings, Tools): the agent connects to the same ones.
-    mcpServers: i.mcpServers,
-  })),
+  defaultLocalId: () => native.defaultInstanceId() ?? localReady()[0]?.id ?? null,
+  localInstances: () => localReady().map(localShape),
   connections: () => modelProviders.withSecrets().map(c => ({ ...c, models: c.models.map(m => ({ ...m, vision: readsPicturesByDefault(m, visionProbe.known(c, m.id)), reasoning: m.reasoning ?? visionProbe.knownThinks(c, m.id) ?? null, supportsMedium: visionProbe.knownMedium(c, m.id) })) })),
   log: line => console.log(line),
 });
@@ -512,7 +537,7 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
     if (own && own.protocol === 'openai-chat') await visionProbe.check(own, choice.modelId);
   }
   else {
-    try { instance = native.resolveInstance(body.nativeModelId ?? native.state().defaultId); }
+    try { instance = pickLocalInstance(body.nativeModelId ?? native.state().defaultId); }
     catch (e) { write({ type: 'error', message: plainNoModel(e.message) }); return; }
     await visionProbe.check({ id: `native:${instance.id}`, baseUrl: `http://127.0.0.1:${instance.port}/v1`, apiKey: instance.key }, instance.apiModelId);
     choice = { instanceId: instance.id };
@@ -550,8 +575,8 @@ async function runAgentTurn({ res, controller, chatId, body, message, workspaceI
 
 async function runTurn({ message, history = [], onFrame, signal, client, workspaceId = null, sessionId = null, remoteModel = null, runtimeModelId = undefined, nativeModelId, images=[], useTools=false, thinking='medium', thinkingBudget=0 }) {
   if (remoteModel) return runRemoteTurn({ selection: remoteModel, message, history, images, thinking, onFrame, signal, workspaceId });
-  if(native.hasLive()||nativeModelId){
-    let instance;try{instance=native.resolveInstance(nativeModelId??native.state().defaultId);}catch(e){const message=plainNoModel(e.message);onFrame({type:'error',message});return {error:message};}const started=Date.now(),cancel=new AbortController();
+  if(native.hasLive()||monitor.currentExternalEngineInstance()||nativeModelId){
+    let instance;try{instance=pickLocalInstance(nativeModelId??native.state().defaultId);}catch(e){const message=plainNoModel(e.message);onFrame({type:'error',message});return {error:message};}const started=Date.now(),cancel=new AbortController();
     const entry=serving.open({client:client??'Nostroma chat',endpoint:'/chat/completions',model:instance.apiModelId,instanceId:instance.id,gpuIds:instance.gpus.map(String),cancel:()=>cancel.abort()});
     try{serving.mark(entry.id,{state:'generating'});const applied=selectSkills(skillState,message,workspaceId);const nativeBase=`http://127.0.0.1:${instance.port}/v1`,probeConn={id:`native:${instance.id}`,baseUrl:nativeBase,apiKey:instance.key};await visionProbe.check(probeConn,instance.apiModelId);const noMedium=visionProbe.knownMedium(probeConn,instance.apiModelId)===false;const result=await proxyCompletion({baseUrl:nativeBase,modelId:instance.apiModelId,authorization:instance.key,message,history,images,extra:{nostroma_mcp:useTools===true,...(thinkingBudget>0&&String(thinking).toLowerCase()!=='off'?{reasoning_budget_tokens:thinkingBudget}:{}),reasoning_effort:nostromaEffort(thinking,noMedium)},systemPrompt:[SYSTEM_PROMPT,skillInstructions(applied)].filter(Boolean).join('\n\n'),signal:signal?AbortSignal.any([signal,cancel.signal]):cancel.signal,onFrame:frame=>onFrame({...frame,requestId:entry.id,model:instance.label,contextMax:instance.metrics?.engine?.max_context??instance.context,skills:applied.map(s=>s.name)})});serving.mark(entry.id,{...result,usageSource:result.usageSource});serving.finish(entry.id,{tokensOut:result.tokensOut,durationMs:Date.now()-started});return result;}catch(e){serving.finish(entry.id,{durationMs:Date.now()-started,error:e.message});onFrame({type:'error',message:e.message,requestId:entry.id});return {error:e.message};}
   }
@@ -817,7 +842,7 @@ const runAgentTask = createAgentTaskRunner({
   agent, workspace: WORKSPACE,
   // The loaded local model. (NOSTROMA_TASK_REMOTE_MODEL="<connection id>:<model id>" lets a developer or an API-only setup name a saved API model instead.)
   choice: () => {
-    try { return { instanceId: native.resolveInstance(native.state().defaultId).id }; } catch { /* no local model is ready */ }
+    try { return { instanceId: pickLocalInstance(native.state().defaultId).id }; } catch { /* no local model is ready */ }
     const [connectionId, ...rest] = String(envVar('TASK_REMOTE_MODEL') ?? '').split(':');
     return connectionId && rest.length ? { connectionId, modelId: rest.join(':') } : null;
   },
@@ -1193,7 +1218,8 @@ const server = http.createServer(async (req, res) => {
   } catch (err) {
     console.error('[nostroma]', err);
     if (res.headersSent) { res.end(); return; }   // a stream already began: it ends here (a second writeHead would throw out of this handler and end the process)
-    error(res, 500, err.message ?? 'Internal error');
+    const status = Number.isInteger(err?.status) && err.status >= 400 && err.status <= 599 ? err.status : 500;
+    error(res, status, err.message ?? 'Internal error');
   }
 });
 
@@ -1225,6 +1251,7 @@ async function api(req, res, path, method, url) {
   if(path==='/api/native'&&method==='GET'){
     const state=await native.refresh(url.searchParams.get('refresh')==='1');
     if(!state.instances?.length){
+      await probeExternalEngine();
       const external=monitor.externalEngineInstance(await monitor.readExternalEngine());
       if(external)return json(res,200,{...state,defaultId:external.id,instances:[external],external:true});
     }
@@ -1317,8 +1344,10 @@ async function api(req, res, path, method, url) {
   }
 
   if(path === '/api/artifacts/open' && method === 'POST') {
-    const body=await readBody(req, 30*1024*1024);
-    return json(res,200,await openArtifact(body,{examplesDir:join(ROOT,'public','examples'),previewsDir:join(store.HOME,'previews')}));
+    try {
+      const body=await readBody(req, 30*1024*1024);
+      return json(res,200,await openArtifact(body,{examplesDir:join(ROOT,'public','examples'),previewsDir:join(store.HOME,'previews')}));
+    } catch (err) { return error(res, err.status ?? 400, err.message); }
   }
 
   // Host-owned recurring prompts. Creating a draft never enables a schedule.
@@ -1389,7 +1418,7 @@ async function api(req, res, path, method, url) {
       let choice, slots = 1;
       if (body.remoteModel?.connectionId && body.remoteModel?.modelId) { choice = { connectionId: String(body.remoteModel.connectionId), modelId: String(body.remoteModel.modelId) };
         { const own = modelProviders.withSecrets().find(c => c.id === choice.connectionId); if (own && own.protocol === 'openai-chat') await visionProbe.check(own, choice.modelId); } slots = Number(body.slots) >= 1 ? Math.floor(Number(body.slots)) : 1; }
-      else { try { const inst = native.resolveInstance(native.state().defaultId); choice = { instanceId: inst.id }; slots = inst.metrics?.live?.slots?.length || inst.parallel || 1; } catch { return error(res, 503, 'Load a model first, then try Time-skip again.'); } }
+      else { try { const inst = pickLocalInstance(native.state().defaultId); choice = { instanceId: inst.id }; slots = inst.metrics?.live?.slots?.length || inst.parallel || 1; } catch { return error(res, 503, 'Load a model first, then try Time-skip again.'); } }
       const chatId = typeof body.sessionId === 'string' && body.sessionId ? body.sessionId : null;
       if (chatId && forkTs.byChat(chatId)) return error(res, 409, 'A Time-skip is already running in this chat.');
       const run = forkTs.start({ prompt, workspace: cwd, chatId, choice, thinking: typeof body.thinking === 'string' ? body.thinking : 'Low', slots });
@@ -1446,7 +1475,7 @@ async function api(req, res, path, method, url) {
     const root = resolve(timeskip.stateDir());
     if (!cwd || !resolve(cwd).startsWith(root + sep)) return error(res, 400, 'That folder is not part of a Time-skip run.');
     const runId = resolve(cwd).slice(root.length + 1).split(sep)[0];
-    const chosen = timeskipChoices.get(runId) ?? (() => { try { return { instanceId: native.resolveInstance(native.state().defaultId).id }; } catch { return null; } })();
+    const chosen = timeskipChoices.get(runId) ?? (() => { try { return { instanceId: pickLocalInstance(native.state().defaultId).id }; } catch { return null; } })();
     if (!chosen) return error(res, 503, 'Load a model first, then try Time-skip again.');
     const chatId = `timeskip:${randomBytes(6).toString('hex')}`;
     // The answer is a stream that starts at once and carries a beat every 15 s: a turn on a slow computer can run for many minutes with
@@ -1781,17 +1810,21 @@ async function api(req, res, path, method, url) {
   }
   if (path === '/api/image-models' && method === 'GET') return json(res, 200, imageModels.library());
   if (path === '/api/image-models' && method === 'PATCH') {
-    const body = await readBody(req);
-    return json(res, 200, imageModels.select(body.selected));
+    try { const body = await readBody(req); return json(res, 200, imageModels.select(body.selected)); }
+    catch (err) { return error(res, err.status ?? 400, err.message); }
   }
-  if (path === '/api/image-models/apply' && method === 'POST') return json(res, 200, imageModels.apply());
+  if (path === '/api/image-models/apply' && method === 'POST') {
+    try { return json(res, 200, imageModels.apply()); }
+    catch (err) { return error(res, err.status ?? 400, err.message); }
+  }
   const imageMatch = /^\/api\/image-models\/(q4|q5|q6|q8)\/(install|cancel)$/.exec(path);
   if (imageMatch && method === 'POST') {
     const [, id, action] = imageMatch;
-    return json(res, 200, action === 'install' ? imageModels.install(id) : await imageModels.cancel(id));
+    try { return json(res, 200, action === 'install' ? imageModels.install(id) : await imageModels.cancel(id)); }
+    catch (err) { return error(res, err.status ?? 400, err.message); }
   }
   if(path==='/api/runtime' && method==='GET')return json(res,200,runtimeState());
-  if(path==='/api/runtime/plan' && method==='POST')return json(res,200,runtimeModels.plan(await readBody(req)));
+  if(path==='/api/runtime/plan' && method==='POST'){try{return json(res,200,runtimeModels.plan(await readBody(req)));}catch(err){return error(res,err.status??400,err.message);}}
   if(path==='/api/runtime/load' && method==='POST'){
     const body=await readBody(req);const checked=await engine.validate({...body.config,variantId:body.variantId});
     if(storageChanging)return error(res,409,'Wait for the model folder check to finish.');
@@ -1927,8 +1960,8 @@ async function api(req, res, path, method, url) {
   }
   if (path === '/api/serving' && method === 'GET') return json(res, 200, serving.state());
   if (path === '/api/serving' && method === 'PATCH') {
-    const body = await readBody(req);
-    return json(res, 200, serving.patch(body));
+    try { const body = await readBody(req); return json(res, 200, serving.patch(body)); }
+    catch (err) { return error(res, err.status ?? 400, err.message); }
   }
   const cancelMatch = /^\/api\/serving\/requests\/([^/]+)\/cancel$/.exec(path);
   if (cancelMatch && method === 'POST') return json(res, 200, serving.cancel(cancelMatch[1]));
@@ -1982,7 +2015,9 @@ async function api(req, res, path, method, url) {
   }
   const skillDelete = /^\/api\/skills\/([^/]+)$/.exec(path);
   if (skillDelete && method === 'DELETE') {
-    const skill = skillState.find(s => s.id === decodeURIComponent(skillDelete[1]));
+    let skillName;
+    try { skillName = decodeURIComponent(skillDelete[1]); } catch { return error(res, 400, 'That skill name is not readable.'); }
+    const skill = skillState.find(s => s.id === skillName);
     if (!skill) return error(res, 404, 'Skill not found.');
     if (skill.source !== 'created') return error(res, 400, 'Only a skill you wrote here can be removed from this page.');
     rmSync(join(CREATED_SKILLS, skill.id.replace(/^my-/, '')), { recursive: true, force: true });
@@ -1994,7 +2029,8 @@ async function api(req, res, path, method, url) {
   const skillMatch = /^\/api\/skills\/([^/]+)$/.exec(path);
   if (skillMatch && method === 'PATCH') {
     const body = await readBody(req);
-    const skillId = decodeURIComponent(skillMatch[1]);
+    let skillId;
+    try { skillId = decodeURIComponent(skillMatch[1]); } catch { return error(res, 400, 'That skill name is not readable.'); }
     if (!skillState.some(s => s.id === skillId)) return json(res, 404, { error: 'Skill not found.' });
     let edit;
     try { edit = skillEdit(body); } catch (error) { return json(res, 400, { error: error.message }); }
@@ -2190,8 +2226,15 @@ async function api(req, res, path, method, url) {
       return error(res, 400, 'That file is outside the workspace.');
     }
     let st;
+    let realTarget;
     try {
-      st = statSync(target);
+      const realBase = realpathSync(base);
+      realTarget = realpathSync(target);
+      const realInside = relative(realBase, realTarget);
+      if (realInside === '..' || realInside.startsWith(`..${sep}`) || isAbsolute(realInside)) {
+        return error(res, 403, 'That file is outside the workspace.');
+      }
+      st = statSync(realTarget);
     } catch (e) {
       if (e.code !== 'ENOENT') console.warn('[workspace] cannot inspect', target, e.message);
       return error(res, 404, "That file doesn't exist any more.");
@@ -2203,7 +2246,7 @@ async function api(req, res, path, method, url) {
     }
     let text = '';
     try {
-      text = readFileSync(target, 'utf8');
+      text = readFileSync(realTarget, 'utf8');
     } catch (e) {
       console.warn('[workspace] cannot read', target, e.message);
       return json(res, 200, { path: rel, binary: true, sizeKb: st.size / 1024, text: '' });
@@ -2238,7 +2281,7 @@ async function api(req, res, path, method, url) {
     const sid = url.searchParams.get('sessionId') ?? '';
     if (!sid) return error(res, 400, 'sessionId is required');
     try { const body = await readRaw(req); return json(res, 200, { files: uploads.accept(sid, { body, contentType: req.headers['content-type'], name: url.searchParams.get('name') }) }); }
-    catch (e) { return error(res, e.code === 'too-big' ? 413 : 400, e.message); }
+    catch (e) { return error(res, e.status === 413 || e.code === 'too-big' || e.code === 'too-large' ? 413 : 400, e.message); }
   }
   const uploadGet = /^\/api\/chat\/upload\/([0-9a-f-]{36})$/.exec(path);
   if (uploadGet && method === 'GET') {
@@ -2261,7 +2304,7 @@ async function api(req, res, path, method, url) {
     const text = String(body.text ?? '');
     if (!text.trim()) return error(res, 400, 'text is required');
     let instance = null;
-    try { instance = native.resolveInstance(body.nativeModelId ?? native.state().defaultId); } catch { /* no local model: the length alone decides */ }
+    try { instance = pickLocalInstance(body.nativeModelId ?? native.state().defaultId); } catch { /* no local model: the length alone decides */ }
     try { return json(res, 200, await prepareOversized({ mode: body.mode === 'file' ? 'file' : 'preview', text, root: chatRoot(String(body.sessionId ?? '')), instance })); }
     catch (e) { return error(res, 400, 'The message could not be prepared. Try a shorter message.'); }
   }
@@ -2282,8 +2325,9 @@ async function api(req, res, path, method, url) {
 
   if (path === '/api/workspaces' && method === 'POST') {
     const body = await readBody(req);
-    const target = resolve(String(body.path ?? '').trim().replace(/^~/, store.HOME));
-    if (!target) return error(res, 400, 'Choose a folder first.');
+    const rawPath = String(body.path ?? '').trim().replace(/^~/, store.HOME);
+    if (!rawPath) return error(res, 400, 'Choose a folder first.');
+    const target = resolve(rawPath);
     let st;
     try {
       st = statSync(target);
@@ -2684,7 +2728,7 @@ async function api(req, res, path, method, url) {
     if (path === '/api/plan/start-goal') { body.message = '/plan start'; if (typeof body.planId !== 'string') return error(res, 400, 'planId is required'); }
     let images;try{const named=Array.isArray(body.imageIds)&&body.imageIds.length?uploads.dataUrls(typeof body.sessionId==='string'?body.sessionId:'',body.imageIds):[];images=validateChatImages([...(Array.isArray(body.images)?body.images:[]),...named]);}catch(e){return error(res,400,e.message);}
     if(images.length&&body.remoteModel){const own=modelProviders.withSecrets().find(c=>c.id===body.remoteModel.connectionId);const row=own?.models.find(m=>m.id===body.remoteModel.modelId);const refused=await pictureRefusal(own,row);if(refused)return error(res,409,refused);}
-    else if(images.length){let selected;try{selected=native.resolveInstance(body.nativeModelId??native.state().defaultId);}catch(e){return error(res,409,e.message);}if(!selected.vision)return error(res,409,'This model was started without picture reading. Open Models, turn on Read pictures and load it again, or choose a model that reads pictures.');}
+    else if(images.length){let selected;try{selected=pickLocalInstance(body.nativeModelId??native.state().defaultId);}catch(e){return error(res,409,e.message);}if(!selected.vision)return error(res,409,'This model was started without picture reading. Open Models, turn on Read pictures and load it again, or choose a model that reads pictures.');}
     // The goal bar's Resume has no words of its own: it is the same turn as "/goal resume".
     const message = body.goalAction === 'resume' ? '/goal resume' : String(body.message ?? '').trim();
     if (!message) return error(res, 400, 'message is required');
@@ -2707,7 +2751,7 @@ async function api(req, res, path, method, url) {
     const agentSkip = envVar('AGENT') === 'off' ? 'The agent is turned off (NOSTROMA_AGENT=off).'
       : body.agent === false || body.tools === false ? 'This chat runs without the agent.'
       : !chatId ? 'This request did not name a chat.'
-      : !(body.remoteModel || native.hasLive()) ? 'The agent needs a loaded Nostroma model or an API model.'
+      : !(body.remoteModel || native.hasLive() || monitor.currentExternalEngineInstance()) ? 'The agent needs a loaded Nostroma model or an API model.'
       : null;
     if (chatId && !agentSkip) {
       const capability = agent.status();

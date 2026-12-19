@@ -150,6 +150,12 @@ export function externalEngineInstance(read) {
     metrics: read.metrics,
   };
 }
+/** Last external engine read, in the same instance shape, synchronously (for chat, tasks and the agent profile). */
+export function currentExternalEngineInstance() {
+  const origin = externalEngineOrigin();
+  if (!origin || externalCache?.origin !== origin) return null;
+  return externalEngineInstance(externalCache.value);
+}
 let systemReading=null;
 /* CPU and SSD temperatures (null where this PC cannot give one) and the GPU energy used since the host started (#3628). */
 let temperatures={cpuTempC:null,ssdTempC:null};

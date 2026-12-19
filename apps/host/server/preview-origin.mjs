@@ -20,6 +20,7 @@
 
 import http from 'node:http';
 import { previewResponse } from './preview-route.mjs';
+import { hostAllowed } from './util.mjs';
 
 const STATUS = { outside: 403, missing: 404, large: 413 };
 
@@ -35,6 +36,7 @@ function plain(res, status, message) {
 /** The handler for one project: its files, at this origin's root, and nothing else. */
 export function previewOriginHandler(root) {
   return (req, res) => {
+    if (!hostAllowed(req.headers.host, [])) return plain(res, 403, 'This preview answers only to this computer.');
     const method = req.method ?? 'GET';
     if (method !== 'GET' && method !== 'HEAD') return plain(res, 405, 'Only GET is served here.');
     const path = (req.url ?? '/').split('?')[0];

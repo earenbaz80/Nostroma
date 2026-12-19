@@ -56,5 +56,22 @@
  "gh55": "GitHub öffnen",
  "gh56": "Der GitHub-Anmeldecode ist abgelaufen. Verbinde erneut.",
  "gh57": "GitHub hat die Anmeldung abgebrochen.",
- "gh58": "Die GitHub-Anmeldung wurde beendet. Verbinde erneut."
+ "gh58": "Die GitHub-Anmeldung wurde beendet. Verbinde erneut.",
+ "gh59": "GitHub hat dieses Token nicht akzeptiert.",
+ "gh60": "GitHub hat diese OAuth-App-Client-ID nicht akzeptiert. Prüfe sie und versuche es erneut.",
+ "gh61": "Das ist keine Client-ID einer GitHub-OAuth-App. Prüfe sie und versuche es erneut.",
+ "gh62": "Füge zuerst die Client-ID deiner GitHub-OAuth-App in den Einstellungen hinzu.",
+ "gh63": "Device Flow ist für diese OAuth-App nicht aktiviert. Aktiviere es in den Einstellungen der OAuth-App und versuche es erneut.",
+ "gh64": "Nostroma konnte github.com nicht erreichen. Prüfe deine Verbindung und versuche es erneut.",
+ "gh65": "GitHub hat nicht rechtzeitig geantwortet. Versuche es erneut.",
+ "gh66": "Nostroma konnte die GitHub-Anmeldung nicht abschließen. Versuche es erneut.",
+ "gh67": "GitHub hat keine Anmeldeadresse gesendet. Versuche es erneut.",
+ "gh68": "GitHub hat die Anmeldeanfrage nicht beantwortet. Versuche es erneut.",
+ "gh69": "GitHub hat keinen Anmeldecode gesendet. Versuche es erneut.",
+ "gh70": "Die GitHub-Anmeldung wurde nicht gestartet. Verbinde erneut.",
+ "gh71": "GitHub hat die Anmeldung nicht abgeschlossen. Versuche es erneut.",
+ "gh72": "GitHub hat kein Token zurückgegeben. Versuche es erneut.",
+ "gh73": "Füge zuerst ein GitHub-Token ein.",
+ "gh74": "Verbinde zuerst GitHub.",
+ "gh75": "GitHub hat {0} geantwortet."
 }

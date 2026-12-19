@@ -55,6 +55,7 @@
     <string name="cancel_download">Cancelar</string>
     <string name="delete_model">Borrar</string>
     <string name="use_model">Usar</string>
+    <string name="load_model">Cargar</string>
     <string name="selected_model">En uso</string>
     <string name="selected_not_loaded">Seleccionado</string>
     <string name="models_note">Los archivos de modelo se guardan en la carpeta privada de la app y vienen de Hugging Face.</string>

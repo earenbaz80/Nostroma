@@ -39,6 +39,7 @@ export function ChatToolbar({ session, items, selected, onSelect, onClose, onClo
     const menuRef = useRef<HTMLButtonElement>(null), listRef = useRef<HTMLButtonElement>(null), stripRef = useRef<HTMLElement>(null);
     /* What the strip is hiding, so the fades, the arrows and the list chip only appear when there is something to reach. */
     const [strip, setStrip] = useState({ over: false, start: false, end: false });
+    const hasStrip = tabs.length > 1;
     const theme = useStore(s => s.theme), systemDark = useMedia('(prefers-color-scheme: dark)'), dark = themeScheme(theme, systemDark) === 'dark';
     const previews = !!selected && inline;
     const title = session ? sessionTitle(session) : tr('New chat');
@@ -71,7 +72,7 @@ export function ChatToolbar({ session, items, selected, onSelect, onClose, onClo
         el.addEventListener('scroll', measure, { passive: true });
         window.addEventListener('resize', measure);
         return () => { observer.disconnect(); el.removeEventListener('scroll', measure); window.removeEventListener('resize', measure); };
-    }, [measureSoon]);
+    }, [hasStrip, measure]);
     /* A wheel over the strip goes along it: the bar is wide enough to hold the tabs, the gesture should not have to be found. */
     useEffect(() => {
         const el = stripRef.current;
@@ -86,7 +87,7 @@ export function ChatToolbar({ session, items, selected, onSelect, onClose, onClo
         };
         el.addEventListener('wheel', wheel, { passive: false });
         return () => el.removeEventListener('wheel', wheel);
-    }, [measure]);
+    }, [hasStrip, measure]);
     /* The chat in front is never left half off the strip, whichever way the tabs moved. */
     useEffect(() => {
         const el = stripRef.current;

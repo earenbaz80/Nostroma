@@ -116,6 +116,11 @@ pub fn write_session(s: &Session) {
     }
     match options.open(&path) {
         Ok(mut f) => {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+            }
             let _ = f.write_all(text.as_bytes());
         }
         Err(e) => eprintln!("[nostroma] could not write {}: {e}", path.display()),
@@ -524,7 +529,7 @@ pub fn run(opts: &Options) -> i32 {
         }
     };
     let token = crate::random_token();
-    let mode = if opts.browser { "browser" } else { "window" };
+    let mut mode = if opts.browser { "browser" } else { "window" };
     let mut cmd = match crate::host_command(&res, port, &token) {
         Ok(c) => c,
         Err(e) => {
@@ -570,6 +575,7 @@ pub fn run(opts: &Options) -> i32 {
             Ok(c) => window = Some(c),
             Err(e) => {
                 window_failed(&format!("it could not be started: {e}"), 0, &window_ring, &host_ring, &log, port, &token);
+                mode = "browser";
                 write_session(&Session { pid: me, port, token: token.clone(), mode: "browser".into() });
             }
         }
@@ -613,6 +619,7 @@ pub fn run(opts: &Options) -> i32 {
         }
         // The window stopped without being closed: keep Nostroma running and move to the browser.
         window_failed(&describe_exit(&status), window_pid, &window_ring, &host_ring, &log, port, &token);
+        mode = "browser";
         write_session(&Session { pid: me, port, token: token.clone(), mode: "browser".into() });
     };
     remove_session(me);

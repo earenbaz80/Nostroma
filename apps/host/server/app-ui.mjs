@@ -121,6 +121,7 @@ export function createAppUi({ env = process.env, shutdown = () => {}, open = ope
      * whether the window is maximized afterwards, which the bar draws as "restore" instead of "maximize".
      */
     async windowAction(action) {
+      if (!WINDOW_ACTIONS.has(action)) return { ok: false, status: 400, error: 'That is not a window action.' };
       const verdict = windowTarget(action, frame, env);
       if (verdict.error) return verdict;
       return askShell(verdict, `/shell/window?action=${encodeURIComponent(action)}`, { method: 'POST' });

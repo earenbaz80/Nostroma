@@ -456,11 +456,11 @@ fn ureq_get_ok(url: &str) -> Result<bool, String> {
 /// The App Host's command, ready to start: the bundled Node runs the host on `port`, serving the built UI, on 127.0.0.1 only.
 /// `shutdown_token` is the secret that lets the shell (and nothing else) ask the host for a clean stop.
 fn host_command(res: &Path, port: u16, shutdown_token: &str) -> Result<Command, String> {
-    let host_dir = if res.join("host").join("server").join("index.mjs").exists() {
-        res.join("host")
-    } else {
-        res.join("..").join("host")
-    };
+    let host_dir = ["host", "../host", "../../host", "resources/host"]
+        .iter()
+        .map(|rel| res.join(rel))
+        .find(|dir| dir.join("server").join("index.mjs").exists())
+        .unwrap_or_else(|| res.join("host"));
     let entry = host_dir.join("server").join("index.mjs");
     if !entry.exists() {
         return Err(format!("the App Host entry is missing at {}", entry.display()));
@@ -478,6 +478,7 @@ fn host_command(res: &Path, port: u16, shutdown_token: &str) -> Result<Command, 
     cmd.arg(&entry)
         .current_dir(&host_dir)
         .env("NOSTROMA_PORT", port.to_string())
+        .env("NOSTROMA_UI_MODE", "window")
         .env("NOSTROMA_DIST", &dist)
         .env("NODE_ENV", "production")
         // U12: a packaged build must have no success path that uses demo responses or demo
@@ -716,11 +717,11 @@ fn run_self_test(report_path: &str) -> i32 {
         }
     };
 
-    let host_dir = if res.join("host").join("server").join("index.mjs").exists() {
-        res.join("host")
-    } else {
-        res.join("..").join("host")
-    };
+    let host_dir = ["host", "../host", "../../host", "resources/host"]
+        .iter()
+        .map(|rel| res.join(rel))
+        .find(|dir| dir.join("server").join("index.mjs").exists())
+        .unwrap_or_else(|| res.join("host"));
     let entry = host_dir.join("server").join("index.mjs");
     let dist = host_dir.join("dist");
     record("host-entry-present", entry.exists(), entry.display().to_string());

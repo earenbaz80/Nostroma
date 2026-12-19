@@ -63,9 +63,9 @@ Downloads are resumable through HTTP Range requests on a `.part` file. They run 
 
 **Import GGUF:** press **Import GGUF…** in Models and pick a `.gguf` file with the system file picker. The app checks the GGUF header, copies the file into the models folder and lists it with the catalog models; imported models can be selected, used and deleted like the downloaded ones.
 
-**Eject:** in Models, the card of the model loaded in memory shows an **Eject** button and an **In use** badge. Eject frees the memory without deleting the file; the badge then reads **Selected** and the model loads again on the next message.
+**Load and Eject:** in Models, the card of an installed model that is not in memory shows a **Load** button. Load selects the model and loads it into memory without sending a message; while it loads the card shows a progress bar and **Loading model…**, and when it finishes the badge reads **In use** and the button changes to **Eject**. Eject frees the memory without deleting the file; the badge then reads **Selected** and the model loads again with **Load** or on the next message.
 
-**Sidebar model chip:** it reads **No model loaded** when no local model is selected, **Selected** when a model is chosen but not in memory yet, and **Loaded** with the backend and model name while it is loaded. The model loads on the first message.
+**Sidebar model chip:** it reads **No model loaded** when no local model is selected, **Selected** when a model is chosen but not in memory yet, **Loading model** while a model loads, and **Loaded** with the backend and model name while it is loaded. The model loads with **Load** in its card or on the first message.
 
 **Engine settings:** under **Settings → Engine → Engine settings** you can change the context size (2048, 4096 or 8192 tokens), CPU threads (Auto, 2, 4, 6 or 8), the maximum output tokens and the system prompt. The values are saved on the phone. Context and thread changes apply the next time the model loads; if a model is loaded, the app unloads it so the next message reloads it with the new settings. Temperature and top-p stay under **Response settings** in the chat. Qwen4-35B-A3B does not fit on a phone; use the desktop for large models.
 

@@ -29,7 +29,7 @@ impl Default for Prefs {
     }
 }
 
-pub const LANGUAGES: [&str; 8] = ["en", "zh", "ja", "de", "es", "ru", "pt", "ko"];
+pub const LANGUAGES: [&str; 9] = ["en", "zh", "ja", "de", "es", "fr", "ru", "pt", "ko"];
 
 pub fn prefs_path() -> PathBuf {
     crate::desktoplog::data_dir().join("shell-prefs.json")
@@ -158,6 +158,7 @@ pub fn tray_labels(language: &str) -> (&'static str, &'static str, &'static str)
         "ja" => ("Nostroma を開く", "Nostroma を終了", "Nostroma"),
         "de" => ("Nostroma öffnen", "Nostroma beenden", "Nostroma"),
         "es" => ("Abrir Nostroma", "Salir de Nostroma", "Nostroma"),
+        "fr" => ("Ouvrir Nostroma", "Quitter Nostroma", "Nostroma"),
         "ru" => ("Открыть Nostroma", "Выйти из Nostroma", "Nostroma"),
         "pt" => ("Abrir o Nostroma", "Sair do Nostroma", "Nostroma"),
         "ko" => ("Nostroma 열기", "Nostroma 종료", "Nostroma"),
@@ -212,6 +213,19 @@ mod native {
             })();
             if built.is_err() {
                 // No tray could be made (a desktop without one): do not hide a window nobody could bring back.
+                return;
+            }
+        } else if let Some(tray) = app.tray_by_id(TRAY_ID) {
+            let (open, quit, tip) = super::tray_labels(language);
+            let updated = (|| -> tauri::Result<()> {
+                let open_item = MenuItem::with_id(app, "open", open, true, None::<&str>)?;
+                let quit_item = MenuItem::with_id(app, "quit", quit, true, None::<&str>)?;
+                let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
+                tray.set_menu(Some(menu))?;
+                tray.set_tooltip(Some(tip))?;
+                Ok(())
+            })();
+            if updated.is_err() {
                 return;
             }
         }

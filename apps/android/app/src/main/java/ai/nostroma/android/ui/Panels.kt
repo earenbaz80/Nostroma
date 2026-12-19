@@ -555,11 +555,15 @@ fun ModelsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                     installed = installed,
                     selected = selected,
                     loaded = loaded,
+                    loading = vm.modelLoading && vm.loadingLocalModelId == model.id,
+                    loadEnabled = installed && !loaded && !vm.modelLoading && !vm.generating,
                     ejectEnabled = loaded && !vm.generating && !vm.modelLoading,
+                    actionsEnabled = !vm.generating && !vm.modelLoading,
                     state = state,
                     onDownload = { requestDownload(model.id) },
                     onCancel = { vm.cancelDownload(model.id) },
                     onUse = { vm.selectLocalModel(model.id) },
+                    onLoad = { vm.loadLocalModel(model.id) },
                     onEject = { vm.unloadLocalModel() },
                     onDelete = { vm.deleteLocalModel(model.id) }
                 )
@@ -591,11 +595,15 @@ private fun LocalModelCard(
     installed: Boolean,
     selected: Boolean,
     loaded: Boolean,
+    loading: Boolean,
+    loadEnabled: Boolean,
     ejectEnabled: Boolean,
+    actionsEnabled: Boolean,
     state: ai.nostroma.android.data.DownloadState?,
     onDownload: () -> Unit,
     onCancel: () -> Unit,
     onUse: () -> Unit,
+    onLoad: () -> Unit,
     onEject: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -617,6 +625,16 @@ private fun LocalModelCard(
                         else -> NostromaBadge(stringResource(R.string.selected_not_loaded), NostromaColors.InkMuted)
                     }
                 }
+            }
+            if (loading) {
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = NostromaColors.Amber,
+                    trackColor = NostromaColors.PaperDark
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.loading_model), color = NostromaColors.InkMuted, fontSize = 11.sp)
             }
             if (state != null && state.active) {
                 Spacer(Modifier.height(10.dp))
@@ -654,15 +672,27 @@ private fun LocalModelCard(
                         NostromaBadge(stringResource(R.string.installed), NostromaColors.Green)
                         Spacer(Modifier.weight(1f))
                         if (!selected) {
-                            Button(
+                            OutlinedButton(
                                 onClick = onUse,
+                                enabled = actionsEnabled,
+                                shape = RectangleShape,
+                                border = BorderStroke(1.dp, NostromaColors.Line),
+                                contentPadding = PaddingValues(horizontal = 12.dp)
+                            ) {
+                                Text(stringResource(R.string.use_model), fontSize = 12.sp, color = NostromaColors.Ink)
+                            }
+                        }
+                        if (!loaded) {
+                            Button(
+                                onClick = onLoad,
+                                enabled = loadEnabled,
                                 shape = RectangleShape,
                                 contentPadding = PaddingValues(horizontal = 12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = NostromaColors.Amber,
                                     contentColor = NostromaColors.OnAmber
                                 )
-                            ) { Text(stringResource(R.string.use_model), fontSize = 12.sp) }
+                            ) { Text(stringResource(R.string.load_model), fontSize = 12.sp) }
                         }
                         if (loaded) {
                             OutlinedButton(
@@ -677,6 +707,7 @@ private fun LocalModelCard(
                         }
                         OutlinedButton(
                             onClick = onDelete,
+                            enabled = actionsEnabled,
                             shape = RectangleShape,
                             border = BorderStroke(1.dp, NostromaColors.Line),
                             contentPadding = PaddingValues(horizontal = 12.dp)

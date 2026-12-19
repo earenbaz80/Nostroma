@@ -259,8 +259,9 @@ export function createPhoneBridge({
         return json(res, 200, (await getMonitor()) ?? {});
       }
 
-      if (/^\/v1\/(models|chat\/completions|messages)$/.test(path)) {
-        if (!((path === '/v1/models' || path === '/v1/chat/completions' || path === '/v1/messages') && ['GET', 'POST'].includes(method))) return error(res, 405, 'Method not allowed.');
+      if (/^\/v1\/(models|chat\/completions|messages|responses)$/.test(path)) {
+        const allowed = path === '/v1/responses' ? method === 'POST' : ['GET', 'POST'].includes(method);
+        if (!allowed) return error(res, 405, 'Method not allowed.');
         const key = getApiKey();
         const previous = req.headers.authorization;
         if (key) req.headers.authorization = `Bearer ${key}`;

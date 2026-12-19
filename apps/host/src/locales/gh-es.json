@@ -56,5 +56,22 @@
  "gh55": "Abrir GitHub",
  "gh56": "El código de inicio de sesión de GitHub caducó. Conecta de nuevo.",
  "gh57": "GitHub canceló el inicio de sesión.",
- "gh58": "El inicio de sesión con GitHub se detuvo. Conecta de nuevo."
+ "gh58": "El inicio de sesión con GitHub se detuvo. Conecta de nuevo.",
+ "gh59": "GitHub no aceptó ese token.",
+ "gh60": "GitHub no aceptó ese ID de cliente de la OAuth App. Revísalo e inténtalo de nuevo.",
+ "gh61": "Ese no es un ID de cliente de una OAuth App de GitHub. Revísalo e inténtalo de nuevo.",
+ "gh62": "Añade primero el ID de cliente de tu OAuth App de GitHub en Ajustes.",
+ "gh63": "Device Flow no está activado en esta OAuth App. Actívalo en los ajustes de la OAuth App e inténtalo de nuevo.",
+ "gh64": "Nostroma no pudo conectarse a github.com. Comprueba tu conexión e inténtalo de nuevo.",
+ "gh65": "GitHub no respondió a tiempo. Inténtalo de nuevo.",
+ "gh66": "Nostroma no pudo completar el inicio de sesión con GitHub. Inténtalo de nuevo.",
+ "gh67": "GitHub no envió una dirección de inicio de sesión. Inténtalo de nuevo.",
+ "gh68": "GitHub no respondió a la solicitud de inicio de sesión. Inténtalo de nuevo.",
+ "gh69": "GitHub no envió un código de inicio de sesión. Inténtalo de nuevo.",
+ "gh70": "El inicio de sesión con GitHub no se inició. Conecta de nuevo.",
+ "gh71": "GitHub no completó el inicio de sesión. Inténtalo de nuevo.",
+ "gh72": "GitHub no devolvió un token. Inténtalo de nuevo.",
+ "gh73": "Pega primero un token de GitHub.",
+ "gh74": "Conecta GitHub primero.",
+ "gh75": "GitHub respondió {0}."
 }

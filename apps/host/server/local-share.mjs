@@ -31,7 +31,7 @@ export function createLocalShare({ handle, hasKey, changed = () => {}, host = '0
         res.setHeader('access-control-max-age', '600');
         if (method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
       }
-      if (!['/v1/models','/v1/chat/completions','/v1/messages'].includes(path)) { res.writeHead(404); res.end('Not found'); return; }
+      if (!['/v1/models','/v1/chat/completions','/v1/messages','/v1/responses'].includes(path)) { res.writeHead(404); res.end('Not found'); return; }
       try { await handle(req, res, path, method); }
       catch { if (!res.headersSent) res.writeHead(500); res.end('Request failed'); }
     });

@@ -44,7 +44,7 @@ export async function handleChats({ req, res, method, rawId, chatStore, hub }) {
       return json(res, 200, removed);
     }
   } catch (e) {
-    const failure = e instanceof SyntaxError ? { status: 400, message: 'The request must be JSON.', code: 'bad-json' } : storeFailure(e);
+    const failure = e instanceof SyntaxError ? { status: 400, message: 'The request must be JSON.', code: 'bad-json' } : Number.isInteger(e?.status) ? { status: e.status, message: e.message, code: e.code ?? 'request' } : storeFailure(e);
     return error(res, failure.status, failure.message, { code: failure.code });
   }
   return error(res, 405, 'Method not allowed.');

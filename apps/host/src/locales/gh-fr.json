@@ -56,5 +56,22 @@
  "gh55": "Ouvrir GitHub",
  "gh56": "Le code de connexion GitHub a expiré. Reconnectez-vous.",
  "gh57": "GitHub a annulé la connexion.",
- "gh58": "La connexion GitHub s’est arrêtée. Reconnectez-vous."
+ "gh58": "La connexion GitHub s’est arrêtée. Reconnectez-vous.",
+ "gh59": "GitHub n’a pas accepté ce jeton.",
+ "gh60": "GitHub n’a pas accepté cet ID client de l’application OAuth. Vérifiez-le et réessayez.",
+ "gh61": "Ce n’est pas un ID client d’application OAuth GitHub. Vérifiez-le et réessayez.",
+ "gh62": "Ajoutez d’abord l’ID client de votre application OAuth GitHub dans les paramètres.",
+ "gh63": "Le flux d’appareil n’est pas activé pour cette application OAuth. Activez-le dans les paramètres de l’application OAuth et réessayez.",
+ "gh64": "Nostroma n’a pas pu joindre github.com. Vérifiez votre connexion et réessayez.",
+ "gh65": "GitHub n’a pas répondu à temps. Réessayez.",
+ "gh66": "Nostroma n’a pas pu terminer la connexion GitHub. Réessayez.",
+ "gh67": "GitHub n’a pas envoyé d’adresse de connexion. Réessayez.",
+ "gh68": "GitHub n’a pas répondu à la demande de connexion. Réessayez.",
+ "gh69": "GitHub n’a pas envoyé de code de connexion. Réessayez.",
+ "gh70": "La connexion GitHub n’a pas démarré. Reconnectez-vous.",
+ "gh71": "GitHub n’a pas terminé la connexion. Réessayez.",
+ "gh72": "GitHub n’a pas renvoyé de jeton. Réessayez.",
+ "gh73": "Collez d’abord un jeton GitHub.",
+ "gh74": "Connectez GitHub d’abord.",
+ "gh75": "GitHub a répondu {0}."
 }

@@ -3,6 +3,7 @@ import { checkWholeNumber, numberProblem } from '../lib/number-field';
 import { api, getBytes, postStream } from '../lib/client';
 import { addGithubWorkspace, addWorkspace, pickWorkspace, replaceWorkspace, saveEngine, setActiveWorkspace, useStore } from '../lib/store';
 import { openExternal } from '../lib/open-external';
+import { plainFailureText } from '../lib/plain-errors';
 import { useNative } from '../lib/native';
 import { Brand } from './Brand';
 import { Btn, Dialog, Icon, IconBtn, Select, type IconName } from './ui';
@@ -128,7 +129,14 @@ function repoSlug(name: string): string {
 function addressOf(value: string): string {
   const text = value.trim();
   if (!text) return '';
-  return /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`;
+  const hostPort = /^[^/\s]+:\d+(?:[/?#]|$)/.test(text);
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(text);
+  if (!hostPort && scheme && !/^https?$/i.test(scheme[1])) return '';
+  const withScheme = hostPort || !scheme ? `https://${text}` : text;
+  try {
+    const url = new URL(withScheme);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : '';
+  } catch { return ''; }
 }
 
 function sizeText(kb?: number): string {
@@ -671,7 +679,9 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   const [origin, setOrigin] = useState<string | null>(null);
   const [pageText, setPageText] = useState('');
   const [pageError, setPageError] = useState('');
+  const [originError, setOriginError] = useState('');
   const timer = useRef<number | null>(null);
+  const firstCode = useRef(true);
   const frame = useRef<HTMLIFrameElement>(null);
   const splitBox = useRef<HTMLDivElement>(null);
   const splitDrag = useRef<{ id: number; y: number; height: number; start: number } | null>(null);
@@ -724,6 +734,7 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
 
   useEffect(() => {
     try { localStorage.setItem(SANDBOX_KEY, code); } catch { /* storage is optional */ }
+    if (firstCode.current) { firstCode.current = false; return undefined; }
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
       setRunning(code);
@@ -815,11 +826,11 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
 
   /* The origin the host gives this project, asked once per project and follow. */
   useEffect(() => {
-    if (!follow || !root) { setOrigin(null); return; }
+    if (!follow || !root) { setOrigin(null); setOriginError(''); return; }
     let stopped = false;
     api.get<{ origin?: string }>(`/api/preview/origin?root=${encodeURIComponent(root)}`)
-      .then((answer) => { if (!stopped) setOrigin(typeof answer.origin === 'string' ? answer.origin : null); })
-      .catch(() => { if (!stopped) setOrigin(null); });
+      .then((answer) => { if (!stopped) { const ok = typeof answer.origin === 'string' && answer.origin; setOrigin(ok || null); setOriginError(ok ? '' : tr('This media could not load.')); } })
+      .catch((cause) => { if (!stopped) { setOrigin(null); setOriginError(cause instanceof Error ? cause.message : String(cause)); } });
     return () => { stopped = true; };
   }, [follow, root]);
 
@@ -1055,7 +1066,8 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
         </header>
         {codeFolded ? null : <div className="live__body">
           {following
-            ? <pre className="live__source" aria-label={tr('Page source')}>{pageText || pageError || tr('No page to show yet.')}</pre>
+            ? pageError ? <pre className="live__source" role="alert">{pageError}</pre>
+            : <pre className="live__source" aria-label={tr('Page source')}>{pageText || tr('No page to show yet.')}</pre>
             : <textarea
                 className="sandbox__code"
                 aria-label={tr('Sandbox HTML')}
@@ -1138,8 +1150,8 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
             <SandboxConsole entries={entries} onClear={clear} label={tr('Sandbox console')} />
           </div> : following ? <div className="workbench__empty workbench__empty--compact">
             <Icon name="play" size={24} />
-            <strong>{tr('Nothing to run yet')}</strong>
-            <p>{tr(pageError || 'Ask for a page, or add an index.html to this project, and it appears here while it is being written.')}</p>
+            <strong>{tr(pageError || originError ? 'This media could not load.' : 'Nothing to run yet')}</strong>
+            <p>{pageError || originError || tr('Ask for a page, or add an index.html to this project, and it appears here while it is being written.')}</p>
           </div> : <div className="sandbox__output">
             <iframe
               key={revision}
@@ -1239,7 +1251,7 @@ function TerminalPane({ active, pending, onRan }: {
     buffered.current.text += text.replace(/\r\n/g, '\n');
     const parts = buffered.current.text.split('\n');
     buffered.current.text = parts.pop() ?? '';
-    const ready = parts.filter(part => part.length > 0);
+    const ready = parts;
     if (ready.length) setLines(old => [...old, ...ready.map(line => ({ id: nextLine.current++, kind, text: line }))].slice(-2000));
   }
 
@@ -1412,14 +1424,14 @@ function BrowserPane({ active }: { active: boolean }) {
         spellCheck={false}
         onChange={event => setAddress(event.target.value)}
       />
-      <button type="submit" className="workbench__send" aria-label={tr('Go')} title={tr('Go')} disabled={!address.trim()}><Icon name="chevron" size={15} /></button>
+      <button type="submit" className="workbench__send" aria-label={tr('Go')} title={tr('Go')} disabled={!addressOf(address)}><Icon name="chevron" size={15} /></button>
     </form>
     <div className="browser__body">
       {url ? <iframe
         key={`${url}-${revision}`}
         title={tr('Browser')}
         src={url}
-        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+        sandbox="allow-scripts allow-forms allow-popups"
         referrerPolicy="no-referrer"
       /> : <div className="workbench__empty">
         <Brand variant="mark" height={54} decorative />
@@ -1474,6 +1486,7 @@ function FilesPane({ active, pending, onOpened }: {
   const request = useRef(0);
 
   useEffect(() => {
+    request.current++;
     const next = wanted;
     setWanted(null);
     if (next) {
@@ -1490,6 +1503,7 @@ function FilesPane({ active, pending, onOpened }: {
      a file that is not there. */
   useEffect(() => {
     if (!pending || !root) return;
+    request.current++;
     const found = locateInWorkspaces(pending.path, pending.cwd ?? root.path, workspaces);
     onOpened();
     if (!found) {
@@ -1540,15 +1554,19 @@ function FilesPane({ active, pending, onOpened }: {
   }
 
   function enter(path: string) {
+    request.current++;
     setPrefix(path);
     setSelected(null);
   }
 
   async function addFolder() {
     setAdding(true);
+    setError('');
     try {
       const path = await pickWorkspace();
       if (path) await addWorkspace(path);
+    } catch (cause) {
+      setError(plainFailureText(cause instanceof Error ? cause.message : String(cause)).message);
     } finally {
       setAdding(false);
     }
@@ -1558,9 +1576,12 @@ function FilesPane({ active, pending, onOpened }: {
     const wanted = repo.trim();
     if (!wanted) return;
     setCloning(true);
+    setError('');
     try {
       const ws = await addGithubWorkspace(wanted);
       if (ws) { setActiveWorkspace(ws.id); setGithubOpen(false); setRepo(''); }
+    } catch (cause) {
+      setError(plainFailureText(cause instanceof Error ? cause.message : String(cause)).message);
     } finally {
       setCloning(false);
     }
@@ -1577,22 +1598,22 @@ function FilesPane({ active, pending, onOpened }: {
     </div>
 
     <div className="files__crumbs" aria-label={tr('Folder path')}>
-      <button type="button" onClick={() => setPrefix('')}>{root?.name ?? tr('Workspace')}</button>
+      <button type="button" onClick={() => enter('')}>{root?.name ?? tr('Workspace')}</button>
       {crumbs.map((crumb, index) => {
         const path = crumbs.slice(0, index + 1).join('/');
-        return <span key={path}><span className="files__slash">/</span><button type="button" onClick={() => setPrefix(path)}>{crumb}</button></span>;
+        return <span key={path}><span className="files__slash">/</span><button type="button" onClick={() => enter(path)}>{crumb}</button></span>;
       })}
     </div>
 
     <div className="files__split">
       <div className="files__list" aria-busy={loading}>
-        {error ? <p className="workbench__error" role="alert">{error}</p> : null}
+        {error ? <p className="workbench__error" role="alert">{tr(error)}</p> : null}
         {!error && !loading && visible.length === 0 ? <div className="workbench__empty workbench__empty--compact">
           <Icon name="folder" size={24} />
-          <strong>{tr('This workspace is empty.')}</strong>
-          <p>{tr('Add a folder from the sidebar to explore it here.')}</p>
-          <button type="button" className="workbench__run" disabled={adding} onClick={() => void addFolder()}><Icon name="folder-plus" size={14} />{tr(adding ? 'Adding…' : 'Add folder')}</button>
-          <button type="button" className="workbench__run" data-github-open onClick={() => setGithubOpen(true)}><Icon name="branch" size={14} />{tr('Add from GitHub')}</button>
+          <strong>{tr(prefix ? 'Nothing here right now.' : 'This workspace is empty.')}</strong>
+          {prefix ? null : <p>{tr('Add a folder from the sidebar to explore it here.')}</p>}
+          {prefix ? null : <button type="button" className="workbench__run" disabled={adding} onClick={() => void addFolder()}><Icon name="folder-plus" size={14} />{tr(adding ? 'Adding…' : 'Add folder')}</button>}
+          {prefix ? null : <button type="button" className="workbench__run" data-github-open onClick={() => setGithubOpen(true)}><Icon name="branch" size={14} />{tr('Add from GitHub')}</button>}
         </div> : null}
         {visible.map(entry => entry.kind === 'dir'
           ? <button key={entry.path} type="button" className="files__row files__row--dir" onClick={() => enter(entry.path)}>
@@ -1608,7 +1629,7 @@ function FilesPane({ active, pending, onOpened }: {
           <strong>{tr('No file selected')}</strong>
           <p>{tr('Choose a file to read it here.')}</p>
         </div> : selected.loading ? <p className="workbench__muted">{tr('Loading…')}</p>
-          : selected.error ? <p className="workbench__error" role="alert">{selected.error}</p>
+          : selected.error ? <p className="workbench__error" role="alert">{tr(selected.error)}</p>
           : selected.tooLarge ? <p className="workbench__muted">{tr('This file is too large to preview.')}</p>
           : selected.binary ? <p className="workbench__muted">{tr('This file is binary, so it has no text preview.')}</p>
           : <>
@@ -1621,6 +1642,7 @@ function FilesPane({ active, pending, onOpened }: {
       <div className="stack">
         <label className="input-field"><span>{tr('Repository')}</span><input className="ns-input" data-github-repo autoFocus value={repo} placeholder={tr('owner/name or a github.com address')} onChange={e => setRepo(e.target.value)}/></label>
         <p className="small muted">{tr('Nostroma clones it into Documents/Nostroma/Projects and adds it as a workspace. A private repository needs a token in Settings.')}</p>
+        {error ? <p className="workbench__error" role="alert">{tr(error)}</p> : null}
       </div>
     </Dialog>
   </Pane>;
