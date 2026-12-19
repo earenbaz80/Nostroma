@@ -226,7 +226,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Version table': {
         name: 'Tabela de versões',
-        text: 'As versões da família de modelo escolhida ficam em uma única tabela com quatro colunas: Versão, Tamanho, Memória e Ajuste. Tamanho é o download; Memória é a RAM e a memória gráfica de que precisa; Ajuste diz Cabe ou pode rodar mais devagar, com quanto é lido do SSD. As versões recomendadas e baixadas vêm primeiro, Mais versões abre o resto e a linha selecionada fica marcada. Usar seu próprio GGUF… abaixo da tabela escolhe um arquivo local em vez disso.',
+        text: 'As versões da família de modelo escolhida ficam em uma única tabela com quatro colunas: Versão, Tamanho, Memória e Ajuste. Tamanho é o download; Memória é a RAM e a memória gráfica de que precisa; Ajuste diz Cabe ou pode rodar mais devagar, com quanto é lido do SSD. As versões recomendadas e baixadas vêm primeiro, Mais versões abre o resto e a linha selecionada fica marcada. Sob o nome da versão, cada linha mostra o modelo base e o ID exato do modelo. Usar seu próprio GGUF… abaixo da tabela escolhe um arquivo local em vez disso.',
       },
       Load: {
         name: 'Carregar',
@@ -522,7 +522,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       Storage: {
         name: 'Armazenamento',
-        text: 'Onde ficam modelos, chats e arquivos baixados, quanto espaço ocupam, e como movê-los para outra pasta ou disco. Mover copia primeiro e troca quando a cópia termina.',
+        text: 'Onde ficam modelos, chats e arquivos baixados, quanto espaço ocupam, e como movê-los para outra pasta ou disco. Alterar diretório abre o campo Caminho do diretório e Escolher pasta abre a janela de pastas do sistema para escolhê-la. Mover copia primeiro e troca quando a cópia termina. Sob cada nome na lista Modelos baixados está o ID exato do modelo, como em Modelos.',
       },
       Engine: {
         name: 'Mecanismo',

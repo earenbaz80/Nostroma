@@ -758,7 +758,7 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 .native-manage-row[data-selected] { border-color:var(--ns-accent); background:var(--ns-accent-surface); }
 .native-manage-name { display:grid; gap:2px; min-width:0; }
 .native-manage-name strong { font-size:var(--ns-fs-md); overflow-wrap:anywhere; }
-.native-manage-name small { color:var(--ns-ink-muted); font-size:var(--ns-fs-sm); }
+.native-manage-name small { color:var(--ns-ink-muted); font-size:var(--ns-fs-sm); overflow-wrap:anywhere; }
 .native-manage-actions { display:flex; gap:8px; }
 .native-manage-empty { padding:24px 8px; text-align:center; }
 .native-manage-foot { padding-top:12px; border-top:1px solid var(--ns-line-soft); }

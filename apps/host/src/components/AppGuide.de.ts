@@ -221,7 +221,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Version table': {
         name: 'Versionstabelle',
-        text: 'Die Versionen der gewählten Modellfamilie stehen in einer Tabelle mit vier Spalten: Version, Größe, Speicher und Passend. Größe ist der Download; Speicher ist der RAM und Grafikspeicher, den die Version braucht; Passend sagt Passt oder kann langsamer laufen, mit der Angabe, wie viel von der SSD gelesen wird. Empfohlene und heruntergeladene Versionen stehen oben, Weitere Versionen öffnet den Rest, und die gewählte Zeile ist markiert. Eigene GGUF-Datei verwenden… unter der Tabelle wählt stattdessen eine lokale Datei.',
+        text: 'Die Versionen der gewählten Modellfamilie stehen in einer Tabelle mit vier Spalten: Version, Größe, Speicher und Passend. Größe ist der Download; Speicher ist der RAM und Grafikspeicher, den die Version braucht; Passend sagt Passt oder kann langsamer laufen, mit der Angabe, wie viel von der SSD gelesen wird. Empfohlene und heruntergeladene Versionen stehen oben, Weitere Versionen öffnet den Rest, und die gewählte Zeile ist markiert. Unter dem Versionsnamen zeigt jede Zeile das Basismodell und seine genaue Modell-ID. Eigene GGUF-Datei verwenden… unter der Tabelle wählt stattdessen eine lokale Datei.',
       },
       Load: {
         name: 'Laden',
@@ -517,7 +517,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       Storage: {
         name: 'Speicher',
-        text: 'Wo Modelle, Chats und heruntergeladene Dateien liegen, wie viel Platz sie brauchen und wie du sie in einen anderen Ordner oder auf ein anderes Laufwerk verschiebst. Verschieben kopiert zuerst und schaltet um, wenn die Kopie vollständig ist.',
+        text: 'Wo Modelle, Chats und heruntergeladene Dateien liegen, wie viel Platz sie brauchen und wie du sie in einen anderen Ordner oder auf ein anderes Laufwerk verschiebst. Verzeichnis ändern öffnet das Feld Verzeichnispfad, und Ordner auswählen öffnet den Ordnerdialog des Systems, um ihn zu wählen. Verschieben kopiert zuerst und schaltet um, wenn die Kopie vollständig ist. Unter jedem Namen in der Liste Heruntergeladene Modelle steht die genaue Modell-ID, wie auf der Seite Modelle.',
       },
       Engine: {
         name: 'Engine',

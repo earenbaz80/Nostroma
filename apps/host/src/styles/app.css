@@ -6287,8 +6287,11 @@ textarea {
 .storage-models { list-style: none; margin: 0; padding: 0; border: 1px solid var(--ns-line); border-radius: var(--ns-r-md); overflow: hidden; }
 .storage-model { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; padding: 8px 12px 8px 14px; }
 .storage-model + .storage-model { border-top: 1px solid var(--ns-line-soft); }
-.storage-model__name { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.storage-model__name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.storage-model__title { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .storage-model__name strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.storage-model__id { font-family: var(--ns-font-mono); font-size: var(--ns-fs-xs); line-height: 1.35; color: var(--ns-ink-soft); overflow-wrap: anywhere; }
+.storage-model--shared .storage-model__name { flex-direction: row; align-items: baseline; gap: 10px; }
 .storage-model__size { font-variant-numeric: tabular-nums; font-size: var(--ns-fs-sm); }
 
 /* ---- About > Privacy: three short, readable blocks ---- */

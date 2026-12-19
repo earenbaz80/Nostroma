@@ -226,7 +226,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       'Version table': {
         name: 'Tabla de versiones',
-        text: 'Las versiones de la familia de modelo elegida están en una sola tabla con cuatro columnas: Versión, Tamaño, Memoria y Ajuste. Tamaño es la descarga; Memoria es la RAM y la memoria gráfica que necesita; Ajuste dice Cabe o puede ir más lento, con cuánto se lee del SSD. Las versiones recomendadas y descargadas van primero, Más versiones abre el resto y la fila seleccionada está marcada. Usar tu propio GGUF… debajo de la tabla elige un archivo local en su lugar.',
+        text: 'Las versiones de la familia de modelo elegida están en una sola tabla con cuatro columnas: Versión, Tamaño, Memoria y Ajuste. Tamaño es la descarga; Memoria es la RAM y la memoria gráfica que necesita; Ajuste dice Cabe o puede ir más lento, con cuánto se lee del SSD. Las versiones recomendadas y descargadas van primero, Más versiones abre el resto y la fila seleccionada está marcada. Bajo el nombre de la versión, cada fila muestra el modelo base y su ID exacto del modelo. Usar tu propio GGUF… debajo de la tabla elige un archivo local en su lugar.',
       },
       Load: {
         name: 'Cargar',

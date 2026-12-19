@@ -221,7 +221,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Version table': {
         name: "Tableau des versions",
-        text: "Les versions de la famille de modèle choisie sont dans un seul tableau à quatre colonnes : Version, Taille, Mémoire et Adéquation. La Taille est le téléchargement ; la Mémoire est la RAM et la mémoire graphique nécessaires ; l’Adéquation dit Tient ou peut être plus lent, avec la part lue depuis le SSD. Les versions recommandées et téléchargées viennent en premier, Plus de versions ouvre le reste et la ligne sélectionnée est marquée. Utiliser votre propre GGUF… sous le tableau choisit plutôt un fichier local.",
+        text: "Les versions de la famille de modèle choisie sont dans un seul tableau à quatre colonnes : Version, Taille, Mémoire et Adéquation. La Taille est le téléchargement ; la Mémoire est la RAM et la mémoire graphique nécessaires ; l’Adéquation dit Tient ou peut être plus lent, avec la part lue depuis le SSD. Les versions recommandées et téléchargées viennent en premier, Plus de versions ouvre le reste et la ligne sélectionnée est marquée. Sous le nom de la version, chaque ligne indique le modèle de base et son ID exact de modèle. Utiliser votre propre GGUF… sous le tableau choisit plutôt un fichier local.",
       },
       'Load': {
         name: "Charger",
@@ -517,7 +517,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Storage': {
         name: "Stockage",
-        text: "Où vivent les modèles, les conversations et les fichiers téléchargés, la place qu’ils prennent et comment les déplacer vers un autre dossier ou disque. Le déplacement copie d’abord et bascule quand la copie est terminée.",
+        text: "Où vivent les modèles, les conversations et les fichiers téléchargés, la place qu’ils prennent et comment les déplacer vers un autre dossier ou disque. Changer de dossier ouvre le champ Chemin du dossier et Choisir un dossier ouvre la fenêtre de dossiers du système pour le choisir. Le déplacement copie d’abord et bascule quand la copie est terminée. Sous chaque nom de la liste Modèles téléchargés figure son ID exact de modèle, comme dans la page Modèles.",
       },
       'Engine': {
         name: "Moteur",

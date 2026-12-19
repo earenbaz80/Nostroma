@@ -14,9 +14,11 @@ const gb = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)} GB`;
  * The recommended versions and the downloaded ones sit on top; the rest open
  * under "More versions". The selected row is marked and every row chooses it.
  */
-export function VersionTable({ versions, selectedId, hardware, onSelect, onOwnGguf, downloaded, pick, cache }: {
+export function VersionTable({ versions, selectedId, hardware, onSelect, onOwnGguf, downloaded, pick, cache, familyTitle }: {
     /** The versions of the chosen base model. */
     versions: CatalogVersion[];
+    /** The plain name of the chosen base model, shown beside each version's exact ID. */
+    familyTitle?: string;
     selectedId: string;
     hardware: FitHardware | null | undefined;
     onSelect: (id: string) => void;
@@ -43,11 +45,12 @@ export function VersionTable({ versions, selectedId, hardware, onSelect, onOwnGg
         const { state, spillGb } = versionPlacement(v, hardware, cache);
         const spill = Math.round(spillGb * 10) / 10;
         const note = versionNote(v.model);
+        const fullName = [tr(familyTitle ?? ''), tr(v.id)].filter(Boolean).join(' · ');
         return <tr key={v.id} className={cx('version-table__row', on && 'is-on')} data-version={v.id} data-selected={on || undefined} onClick={() => onSelect(v.id)}>
             <th scope="row">
-                <button type="button" className="version-table__pick" aria-pressed={on} onClick={e => { e.stopPropagation(); onSelect(v.id); }}>
+                <button type="button" className="version-table__pick" aria-pressed={on} title={fullName || undefined} onClick={e => { e.stopPropagation(); onSelect(v.id); }}>
                     <span className="version-table__mark" aria-hidden="true">{tr(on ? <Icon name="check" size={12}/> : null)}</span>
-                    <span className="version-table__name"><strong>{versionName(v)}</strong>{tr(have ? <span className="version-tag version-tag--have">{tr("Downloaded")}</span> : null)}{tr(note ? <small>{note}</small> : null)}</span>
+                    <span className="version-table__name"><strong>{versionName(v)}</strong>{tr(have ? <span className="version-tag version-tag--have">{tr("Downloaded")}</span> : null)}<small className="version-table__id">{tr(familyTitle ?? '')}{familyTitle ? ' · ' : ''}<code>{v.id}</code></small>{tr(note ? <small>{note}</small> : null)}</span>
                 </button>
             </th>
             <td className="version-table__num" data-label={tr("Size")}>{gb(v.download_gb)}</td>
