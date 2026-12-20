@@ -778,6 +778,28 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
               <li>Command shortcuts can be changed</li>
             </ul>
           </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">13</span>
+            <h3>Nono, beside the chat</h3>
+            <p>Nono is the assistant's small companion beside the message box: two narrow bars with eyes that follow what the work is doing. It twists while an answer arrives, nods in green when the answer ends, sleeps when nothing happens, and hands over one tip at a time with its halo and bulb. Click it for the next tip, drag it to another place, or right-click to hide it.</p>
+            <ul class="fact-list">
+              <li>Hide a tip with Undo, or silence Nono for an hour</li>
+              <li>Quiet Nono, quiet hours and its corner</li>
+              <li>Every expression and moment in its own settings</li>
+            </ul>
+          </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">14</span>
+            <h3>On your phone</h3>
+            <p>The Nostroma Android app keeps the same amber shell in your hand. In Remote mode it pairs with this computer by QR code or a 6-digit code and uses the loaded model and your chats. In This phone mode it runs small GGUF models on the phone with Vulkan and a CPU fallback. Granite Code 8B and Seed-Coder 8B are in its model list. The app is built from source; the release assets do not include an APK yet.</p>
+            <ul class="fact-list">
+              <li>Remote: pair on the local network; the chat list comes from the desktop</li>
+              <li>This phone: Qwen2.5, Qwen2.5-Coder, Qwen3, Granite Code and Seed-Coder</li>
+              <li>Background downloads, Load and Eject, Workbench and Remote screens</li>
+            </ul>
+          </article>
         </div>
 
         <p class="features-next" data-reveal=""><strong>Also in the 0.2.17 source:</strong> GitHub issues and pull requests, skills learned from a chat, community skills, restore points, and profiles with an optional lock. 0.2.17 is not published yet.</p>
@@ -798,8 +820,8 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
         </header>
 
         <div class="interface-head" data-reveal="">
-          <h2 id="interfaces-title">Three ways in.<br><span class="ink-mark">One machine.</span></h2>
-          <p class="lede">Use the window, stay in the terminal, or point a coding tool at the local server. The model is the same.</p>
+          <h2 id="interfaces-title">Four ways in.<br><span class="ink-mark">One machine.</span></h2>
+          <p class="lede">Use the window, pair your phone, stay in the terminal, or point a coding tool at the local server. The model is the same.</p>
         </div>
 
         <div class="interface-rows">
@@ -831,6 +853,16 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             </div>
             <span class="interface-row__tag">OpenAI · Anthropic</span>
             <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/DETAILS.md#using-it" target="_blank" rel="noreferrer" aria-label="Read the API details">Docs <span aria-hidden="true">↗</span></a>
+          </article>
+
+          <article class="interface-row" data-reveal="">
+            <span class="interface-row__num">04</span>
+            <div class="interface-row__copy">
+              <h3>Android app</h3>
+              <p>Pair your phone with this computer in Remote mode, or run small models on the phone itself. Built from the source tree; no APK in the release assets yet.</p>
+            </div>
+            <span class="interface-row__tag">Remote · This phone</span>
+            <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer" aria-label="Read the Android app guide">Docs <span aria-hidden="true">↗</span></a>
           </article>
         </div>
 
@@ -1113,7 +1145,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <p class="eyebrow">Version status</p>
             <h2 id="releases-title">What ships.<br><span class="ink-mark">What waits.</span></h2>
           </div>
-          <p class="lede">The public download is 0.2.16. 0.2.17 is the next release: some packages are built and signed, 12 are still to build, and none are published yet.</p>
+          <p class="lede">The public download is 0.2.16. 0.2.17 is the next release: some packages are built and signed, 2 are still to build, and none are published yet.</p>
         </div>
 
         <div class="release-status" role="list" aria-label="Version status">
@@ -1131,7 +1163,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
               <span class="release-tag release-tag--wait">Not published</span>
             </div>
             <p class="release-number">0.2.17</p>
-            <p class="release-card__copy">Built and signed for Windows x64 and Linux x64. 12 packages are still to build.</p>
+            <p class="release-card__copy">Built and signed for Windows x64, Linux x64, Windows x64 AMD, Linux x64 AMD, Linux x64 NVIDIA and Linux x64 Intel Arc. 2 packages are still to build.</p>
           </article>
           <article class="release-card" role="listitem" data-reveal="">
             <div class="release-card__top">
@@ -1155,7 +1187,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
           </div>
           <article class="release-system" role="row" data-reveal="">
             <span class="release-system__name" role="cell">Windows x64</span>
-            <span class="release-system__packages" role="cell">App, CUDA 13 installer, Control, CUDA 12 and CUDA 13 engines</span>
+            <span class="release-system__packages" role="cell">App, CUDA 13 installer, Control, CUDA 12 and CUDA 13 engines, and Qwen4 Lite (CUDA 13)</span>
             <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Built, not published</span></span>
           </article>
           <article class="release-system" role="row" data-reveal="">
@@ -1166,22 +1198,22 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
           <article class="release-system" role="row" data-reveal="">
             <span class="release-system__name" role="cell">Windows x64 AMD</span>
             <span class="release-system__packages" role="cell">HIP engines: RDNA 2, RDNA 3 and RX 9070</span>
-            <span class="release-system__state" role="cell"><span class="release-tag release-tag--wait">Still to build</span></span>
+            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Built, not published</span></span>
           </article>
           <article class="release-system" role="row" data-reveal="">
             <span class="release-system__name" role="cell">Linux x64 AMD</span>
             <span class="release-system__packages" role="cell">HIP engines: Halo, RX 6000, RX 7900 and RX 9070</span>
-            <span class="release-system__state" role="cell"><span class="release-tag release-tag--wait">Still to build</span></span>
+            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Built, not published</span></span>
           </article>
           <article class="release-system" role="row" data-reveal="">
             <span class="release-system__name" role="cell">Linux x64 NVIDIA</span>
-            <span class="release-system__packages" role="cell">CUDA 12 and CUDA 13 engines</span>
-            <span class="release-system__state" role="cell"><span class="release-tag release-tag--wait">Still to build</span></span>
+            <span class="release-system__packages" role="cell">CUDA 12 and CUDA 13 engines, and Qwen4 Lite (CUDA 13)</span>
+            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Built, not published</span></span>
           </article>
           <article class="release-system" role="row" data-reveal="">
             <span class="release-system__name" role="cell">Linux x64 Intel Arc</span>
             <span class="release-system__packages" role="cell">SYCL engine</span>
-            <span class="release-system__state" role="cell"><span class="release-tag release-tag--wait">Still to build</span></span>
+            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Built, not published</span></span>
           </article>
           <article class="release-system" role="row" data-reveal="">
             <span class="release-system__name" role="cell">Linux ARM64</span>
@@ -1240,7 +1272,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <h3 id="release-limits-title">Before you download.</h3>
             <ul class="release-limits__list">
               <li>0.2.17 is not published yet. No 0.2.17 file can be downloaded.</li>
-              <li>12 packages are still to build. The table above lists every pending platform and package.</li>
+              <li>2 packages are still to build. The table above lists every pending platform and package.</li>
               <li>macOS is not part of 0.2.17.</li>
               <li>No speed or quality measurement is published for 0.2.17.</li>
               <li>The general Windows installer and Linux AppImage carry no engine. On first start, the app downloads the engine for the graphics card it finds.</li>
@@ -1266,6 +1298,9 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <a class="text-link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Full install guide <span aria-hidden="true">↗</span></a>
             <div class="faq-guides">
               <p class="mono-label">Resources</p>
+              <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/APP.md" target="_blank" rel="noreferrer">Desktop app guide <span aria-hidden="true">↗</span></a>
+              <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer">Android app guide <span aria-hidden="true">↗</span></a>
+              <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/NONO.md" target="_blank" rel="noreferrer">Nono guide <span aria-hidden="true">↗</span></a>
               <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">Model guide <span aria-hidden="true">↗</span></a>
               <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer">Terminal <span aria-hidden="true">↗</span></a>
               <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/SAFETY.md" target="_blank" rel="noreferrer">Privacy and safety <span aria-hidden="true">↗</span></a>
@@ -1304,6 +1339,14 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
               <p>Nostroma's code is MIT licensed. There is no account and no per-token bill for local inference. Model weights and other components have their own licenses and terms. Electricity is yours.</p>
             </details>
             <details>
+              <summary><span>Is there an Android app?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Yes, in the source tree. It pairs with this computer in Remote mode, or runs small local models on the phone in This phone mode. The release assets do not include an APK yet; build it from the apps/android folder with Gradle. The Android app guide in the docs has the steps and limits.</p>
+            </details>
+            <details>
+              <summary><span>What is Nono?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Nono is the assistant's small companion in the desktop app. Its eyes follow what the chat is doing: it twists while an answer arrives, nods in green when the answer ends and sleeps when nothing happens. Click it for a tip, drag it to another corner, or hide it, quiet it and set quiet hours in its own settings. On Android the Nono face twists beside Thinking… while a reply arrives.</p>
+            </details>
+            <details>
               <summary><span>Why is the Linux build not here yet?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>The current public build, 0.2.16, is a Windows x64 pre-release with NVIDIA CUDA only. Linux, AMD, Intel Arc and ARM64 packages are planned for 0.2.17. Until then, the releases page is the source of truth.</p>
             </details>
@@ -1338,6 +1381,9 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
           <div>
             <span class="footer-label">Resources</span>
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Install guide</a>
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/APP.md" target="_blank" rel="noreferrer">Desktop app guide</a>
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer">Android app guide</a>
+            <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/NONO.md" target="_blank" rel="noreferrer">Nono guide</a>
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MODELS.md" target="_blank" rel="noreferrer">Model guide</a>
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer">Terminal</a>
             <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/SAFETY.md" target="_blank" rel="noreferrer">Privacy and safety</a>
