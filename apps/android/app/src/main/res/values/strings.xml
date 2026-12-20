@@ -69,6 +69,11 @@
     <string name="settings_pair_another">Pair or change desktop</string>
     <string name="settings_about">About</string>
     <string name="settings_about_body">Nostroma for Android · uses the same chats and models as the desktop app.</string>
+    <string name="settings_update_checking">Checking for the latest version…</string>
+    <string name="settings_update_available">A new version is available (%1$s)</string>
+    <string name="settings_update_latest">You have the latest version.</string>
+    <string name="settings_update_no_release">No version is published on GitHub yet.</string>
+    <string name="settings_update_failed">Could not check the latest version.</string>
     <string name="scan_invalid">That QR code is not a Nostroma pairing code.</string>
     <string name="scan_incomplete">That pairing code is incomplete. Make a new code on the desktop.</string>
     <string name="address_error">Enter the desktop address, starting with http://</string>

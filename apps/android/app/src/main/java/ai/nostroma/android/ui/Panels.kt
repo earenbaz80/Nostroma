@@ -1,7 +1,9 @@
 package ai.nostroma.android.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -76,9 +78,13 @@ import ai.nostroma.android.R
 import ai.nostroma.android.data.ChatSummary
 import ai.nostroma.android.data.DeviceInfo
 import ai.nostroma.android.data.LocalModel
+import ai.nostroma.android.data.UpdateCheck
+import ai.nostroma.android.data.UpdateChecker
 import ai.nostroma.android.data.formatBytes
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 @Composable
@@ -1106,6 +1112,7 @@ fun SettingsScreen(
                         fontSize = 11.sp,
                         lineHeight = 17.sp
                     )
+                    AboutUpdateCheck()
                 }
             }
             }
@@ -1132,6 +1139,79 @@ fun SettingsScreen(
 
     if (showLocalSettings) {
         LocalEngineSettingsDialog(vm = vm, onDismiss = { showLocalSettings = false })
+    }
+}
+
+@Composable
+private fun AboutUpdateCheck() {
+    val context = LocalContext.current
+    var attempt by remember { mutableStateOf(0) }
+    var checking by remember { mutableStateOf(true) }
+    var result by remember { mutableStateOf<UpdateCheck?>(null) }
+    LaunchedEffect(attempt) {
+        checking = true
+        result = null
+        val checked = withContext(Dispatchers.IO) { UpdateChecker.check(BuildConfig.VERSION_NAME) }
+        result = checked
+        checking = false
+    }
+    Spacer(Modifier.height(10.dp))
+    if (checking) {
+        Text(
+            stringResource(R.string.settings_update_checking),
+            color = NostromaColors.InkMuted,
+            fontSize = 11.sp
+        )
+    } else {
+        when (val checked = result) {
+            is UpdateCheck.Available -> {
+                Text(
+                    stringResource(R.string.settings_update_available, checked.version),
+                    color = NostromaColors.AmberDark,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(checked.url)))
+                            }
+                        },
+                        shape = RectangleShape,
+                        border = BorderStroke(1.dp, NostromaColors.AmberDark),
+                        contentPadding = PaddingValues(horizontal = 12.dp)
+                    ) {
+                        Text(stringResource(R.string.download), fontSize = 11.sp, color = NostromaColors.Ink)
+                    }
+                    TextButton(onClick = { attempt++ }) {
+                        Text(stringResource(R.string.refresh), fontSize = 11.sp, color = NostromaColors.InkMuted)
+                    }
+                }
+            }
+            UpdateCheck.UpToDate -> Text(
+                stringResource(R.string.settings_update_latest),
+                color = NostromaColors.InkMuted,
+                fontSize = 11.sp
+            )
+            UpdateCheck.NoRelease -> Text(
+                stringResource(R.string.settings_update_no_release),
+                color = NostromaColors.InkMuted,
+                fontSize = 11.sp
+            )
+            else -> {
+                Text(
+                    stringResource(R.string.settings_update_failed),
+                    color = NostromaColors.InkMuted,
+                    fontSize = 11.sp
+                )
+                Spacer(Modifier.height(4.dp))
+                TextButton(onClick = { attempt++ }) {
+                    Text(stringResource(R.string.refresh), fontSize = 11.sp, color = NostromaColors.AmberDark)
+                }
+            }
+        }
     }
 }
 

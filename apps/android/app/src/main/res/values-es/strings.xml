@@ -69,6 +69,11 @@
     <string name="settings_pair_another">Vincular o cambiar computadora</string>
     <string name="settings_about">Acerca de</string>
     <string name="settings_about_body">Nostroma para Android · usa los mismos chats y modelos que la app de escritorio.</string>
+    <string name="settings_update_checking">Buscando la última versión…</string>
+    <string name="settings_update_available">Hay una versión nueva (%1$s)</string>
+    <string name="settings_update_latest">Ya tenés la última versión.</string>
+    <string name="settings_update_no_release">Todavía no hay una versión publicada en GitHub.</string>
+    <string name="settings_update_failed">No se pudo comprobar la última versión.</string>
     <string name="scan_invalid">Ese código QR no es de emparejamiento de Nostroma.</string>
     <string name="scan_incomplete">Ese código está incompleto. Generá uno nuevo en la computadora.</string>
     <string name="address_error">Entrá la dirección de la computadora, empezando con http://</string>
