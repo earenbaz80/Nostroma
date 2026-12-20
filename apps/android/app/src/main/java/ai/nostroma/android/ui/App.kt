@@ -8,7 +8,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -85,11 +84,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -539,14 +536,7 @@ private fun DesktopSidebar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (!rail) {
-                    Image(
-                        painter = painterResource(
-                            if (NostromaColors.dark) R.drawable.nostroma_lockup_dark else R.drawable.nostroma_lockup_light
-                        ),
-                        contentDescription = "Nostroma",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.height(28.dp)
-                    )
+                    NostromaBrand(markSize = 20.dp)
                     Spacer(Modifier.weight(1f))
                 } else {
                     Spacer(Modifier.weight(1f))

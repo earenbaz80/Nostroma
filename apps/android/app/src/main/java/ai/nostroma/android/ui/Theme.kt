@@ -1,7 +1,9 @@
 package ai.nostroma.android.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,15 +27,24 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
 import ai.nostroma.android.R
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 /** Desktop CRT base palette: amber paper in light, amber phosphor in dark. */
 object NostromaColors {
@@ -235,32 +248,85 @@ fun NostromaBadge(text: String, color: Color = NostromaColors.AmberDark) {
     }
 }
 
-/** Desktop brand lockup: square N tile plus the VT323 wordmark. */
+private const val BrandWord = "ostroma"
+
+/** Cipher pool for the scramble: A-Z without the N (the mark is the N) plus digits and signs. */
+private const val CipherGlyphs = "ABCDEFGHIJKLMOPQRSTUVWXYZ0123456789#$%&@!?<>/\\|=+*"
+
+/**
+ * Looping cipher-letters effect for the wordmark: each cycle starts scrambled, settles left to
+ * right, holds, then starts again. Returns how many leading letters are settled and the glyphs.
+ */
+@Composable
+private fun rememberCipherWord(
+    word: String,
+    stepMs: Long = 55L,
+    scrambleMs: Long = 1500L,
+    holdMs: Long = 2600L
+): Pair<Int, String> {
+    var frame by remember(word) { mutableStateOf(word.length to word) }
+    LaunchedEffect(word) {
+        val cycleMs = scrambleMs + holdMs
+        val start = SystemClock.uptimeMillis()
+        while (isActive) {
+            val t = (SystemClock.uptimeMillis() - start) % cycleMs
+            val settled = if (t >= scrambleMs) {
+                word.length
+            } else {
+                var count = 0
+                while (count < word.length && t >= scrambleMs * (count + 1) / word.length) count++
+                count
+            }
+            val tick = t / stepMs
+            val glyphs = buildString(word.length) {
+                for (i in word.indices) {
+                    if (i < settled) {
+                        append(word[i])
+                    } else {
+                        var hash = (tick + 1) * 0x9E3779B1L + (i + 1) * 0x85EBCA77L
+                        hash = (hash xor (hash ushr 15)) * 0x2545F491L
+                        val index = (((hash ushr 16) and 0x7FFFFFFFL).toInt()) % CipherGlyphs.length
+                        append(CipherGlyphs[index])
+                    }
+                }
+            }
+            frame = settled to glyphs
+            delay(stepMs)
+        }
+    }
+    return frame
+}
+
+/** Brand lockup: the N mark artwork plus the wordmark "ostroma", which loops a cipher scramble. */
 @Composable
 fun NostromaBrand(modifier: Modifier = Modifier, markSize: Dp = 30.dp) {
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(markSize)
-                .background(NostromaColors.Amber),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                "N",
-                color = NostromaColors.OnAmber,
-                fontFamily = NostromaDisplay,
-                fontSize = (markSize.value * 1.05f).sp,
-                lineHeight = (markSize.value * 1.05f).sp
-            )
-        }
-        Spacer(Modifier.width(8.dp))
+    val (settled, glyphs) = rememberCipherWord(BrandWord)
+    Row(
+        modifier = modifier.clearAndSetSemantics { contentDescription = "Nostroma" },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Image(
+            painter = painterResource(
+                if (NostromaColors.dark) R.drawable.nostroma_mark_dark else R.drawable.nostroma_mark_light
+            ),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.height(markSize)
+        )
+        Spacer(Modifier.width(markSize * 0.56f))
+        val fontSize = (markSize.value * 1.3f).sp
         Text(
-            "OSTROMA",
-            color = NostromaColors.Ink,
+            text = buildAnnotatedString {
+                for (i in glyphs.indices) {
+                    withStyle(SpanStyle(color = if (i < settled) NostromaColors.Ink else NostromaColors.Amber)) {
+                        append(glyphs[i])
+                    }
+                }
+            },
             fontFamily = NostromaDisplay,
-            fontSize = (markSize.value * 1.08f).sp,
-            lineHeight = (markSize.value * 1.08f).sp,
-            letterSpacing = 2.sp
+            fontSize = fontSize,
+            lineHeight = fontSize,
+            letterSpacing = (markSize.value * 0.04f).sp
         )
     }
 }

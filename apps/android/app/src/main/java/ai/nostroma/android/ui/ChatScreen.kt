@@ -191,14 +191,7 @@ private fun EmptyChatScreen(
                 Modifier.align(Alignment.Center).padding(28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Image(
-                    painter = painterResource(
-                        if (NostromaColors.dark) R.drawable.nostroma_lockup_dark else R.drawable.nostroma_lockup_light
-                    ),
-                    contentDescription = "Nostroma",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.height(40.dp)
-                )
+                NostromaBrand(markSize = 27.dp)
                 Spacer(Modifier.height(14.dp))
                 Text(
                     stringResource(R.string.choose_chat),
@@ -730,14 +723,7 @@ private fun ChatScreen(
                                 Modifier.fillMaxWidth().padding(top = 72.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Image(
-                                    painter = painterResource(
-                                        if (NostromaColors.dark) R.drawable.nostroma_lockup_dark else R.drawable.nostroma_lockup_light
-                                    ),
-                                    contentDescription = "Nostroma",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.height(34.dp)
-                                )
+                                NostromaBrand(markSize = 23.dp)
                                 Spacer(Modifier.height(14.dp))
                                 Text(
                                     stringResource(R.string.message_hint),
