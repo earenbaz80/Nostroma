@@ -40,7 +40,7 @@ export const GUIDE_JA: GuideTranslation = {
       },
       'Command palette': {
         name: 'コマンドパレット',
-        text: 'Ctrl+K（Mac では Cmd+K）で、チャット、画面、操作をまたぐ 1 つの入力欄が開きます。行頭に > を付けるとコマンドだけ、@ を付けるとワークスペース内のファイルだけを検索します。Enter で選択中の行を実行します。',
+        text: 'Ctrl+K（Mac では Cmd+K）で、チャット、画面、操作をまたぐ 1 つの入力欄が開きます。行頭に > を付けるとコマンドだけ、# で会話、@ でワークスペースを検索します。Enter で選択中の行を実行します。',
       },
       History: {
         name: '履歴',

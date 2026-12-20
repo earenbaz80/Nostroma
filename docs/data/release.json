@@ -1,7 +1,7 @@
 {
  "_about": "The release the current docs describe. tools/release_manifest.py --write puts these values into the version lines and installer file names of the current pages; --check fails when a page or a version source disagrees. Historical pages (release notes, measurements, history/) keep their own versions.",
  "tag": "v0.2.17",
- "published": null,
+ "published": "https://github.com/earenbaz80/Nostroma/releases/tag/v0.2.17",
  "product_version": "0.2.17",
  "terminal_version": "0.2.17",
  "control_version": "0.1.62",

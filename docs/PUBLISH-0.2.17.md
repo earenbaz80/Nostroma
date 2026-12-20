@@ -1,25 +1,28 @@
 # Publishing 0.2.17: feed and drafter packs
 
-This is the step for the two tuned DFlash2 packs and the signed feeds. The engines, Control packages, installers and
-the rest of the release follow [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md); nothing here uploads anything.
+This is the record of the two tuned DFlash2 packs and the signed feeds for 0.2.17. The engines, Control packages,
+installers and the rest of the release follow [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md). Nothing here uploads
+anything.
 
-## What the last published release says (checked 2026-12-10)
+## Release state (2026-12-20)
 
 | Fact | Value | Why it matters |
 | --- | --- | --- |
-| Last published feed | `v0.2.16`, **pre-release**, sequence **1** | 0.2.17 must use a sequence above 1 |
-| `latest/download` | 404: no release is marked latest yet | 0.2.17 is the one that makes the plain address work |
-| `dsv41` member in `v0.2.16` | **absent** (0 packages) | nothing to carry over |
-| `drafters` member in `v0.2.16` | **absent** | 0.2.17 lists the two files for the first time |
-| `nostroma-feed-linux-aarch64.json` in `v0.2.16` | **absent** | the aarch64 feed has no earlier sequence |
+| Published release | `v0.2.17`, **latest**, 31 assets (30 release files + Android APK) | https://github.com/earenbaz80/Nostroma/releases/tag/v0.2.17 |
+| Published feed | `nostroma-feed.json`, sequence **2**, key `b8b0027a10da6fb6` | above sequence 1 of `v0.2.16` |
+| `latest/download` | serves `v0.2.17`; `nostroma-feed.json` is sequence 2 | the plain address works |
+| `dsv41` member | **absent** (0 packages) | nothing to carry over; built with `--no-dsv41-carry` |
+| `drafters` member | the `selq4` and `bf16sel` packs | 0.2.17 lists the two files for the first time |
+| `nostroma-feed-linux-aarch64.json` | sequence **2**, two drafters; Linux ARM64 Control and engine still to build | the aarch64 feed has no earlier sequence |
 
-The published feed verifies with the key in `nostroma_control/update_keys.json` (`b8b0027a10da6fb6`), so the same key
-signs 0.2.17.
+The published feed verifies with the key in `nostroma_control/update_keys.json` (`b8b0027a10da6fb6`), the same key that
+signed 0.2.17.
 
 ## The two answers
 
-**Sequence: 2, in both feeds.** 1 is the last published value; the update's downgrade guard refuses a feed whose
-sequence is not higher. The aarch64 feed was never published, so 2 cannot go down either. Keep 2 for both.
+**Sequence: 2, in both feeds.** 1 was the last published value before 0.2.17; the update's downgrade guard refuses a
+feed whose sequence is not higher. The aarch64 feed was never published before, so 2 could not go down either.
+0.2.17 uses 2 for both.
 
 **`--carry-dsv41`: no. Use `--no-dsv41-carry`.** The member is frozen for Nostroma 0.2.13 and earlier, and the last
 published feed does not carry it: there is nothing to copy. (The command for a future release that does need it is
@@ -46,18 +49,18 @@ The 0.2.17 packs are `0c0d563b…` and `4a187d5b…`. A client with that Control
 Before the feed is built:
 
 - Rebuild the three Control packages (Windows x86_64, Linux x86_64, Linux aarch64) from a commit that has the new pins
-  and the feed work (`10ce359c` and `9dd725c4`). The fixed build commit in `HANDOFF-LINUX-0.2.17.md` is `9dd725c4`:
-  `addfe9de` is earlier and has the old pins. The tag `v0.2.17` names `fd6f6c10`, not `9dd725c4`; the moved tag is
-  recorded in `docs/data/release-exceptions.json` with `built_commit` `9dd725c44760`.
+  and the feed work (`10ce359c` and `9dd725c4`). The engines and the missing ARM64 builds in `HANDOFF-LINUX-0.2.17.md`
+  use `9dd725c4`: `addfe9de` is earlier and has the old pins. The tag `v0.2.17` names `fd6f6c10`, not `9dd725c4`; the
+  moved tag is recorded in `docs/data/release-exceptions.json` with `built_commit` `9dd725c44760`.
   Windows and Linux x86_64 are done, both rebuilt from the current tree (`640a54a8`): the Windows package is
   `RELEASE/control/nostroma-control-0.1.62-windows-x86_64.zip`, 72,579,943 bytes, `d3e88c51…`, matching the Control
   embedded in the installer; the Linux x86_64 package is
   `RELEASE/control/nostroma-control-0.1.62-linux-x86_64.tar.gz`, 97,639,466 bytes, `b5a6f76c…`. Linux aarch64 still
   needs an arm64 box.
-- The general Windows installer here is already rebuilt from the current tree (`640a54a8`) and signed again
-  (113,113,913 bytes, `d5fab683…`). If your copy still has the 112,380,939-byte installer, rebuild it and sign it with
-  `npx tauri signer sign -f <tauri-updater.key> --app-version 0.2.17 <installer>`. The CUDA 13 variant is not an asset
-  of this release; it still carries the old Control, so rebuild it only if it is published.
+- The general Windows installer was rebuilt from `main` (`c3c5766d`, clean UI) and signed: 113,113,303 bytes,
+  SHA-256 `4b2836cf…`, signature SHA-256 `0e8d41a6…`. The Linux AppImage was rebuilt from the same tree and signed:
+  242,125,304 bytes, SHA-256 `01fb50e0…`, signature SHA-256 `68c15ca0…`. Both are published in v0.2.17. The CUDA 13
+  variant is not an asset of this release; it still carries the old Control, so rebuild it only if it is published.
 - If `RELEASE/control` still holds the 72,499,229-byte or 72,507,254-byte Windows package, replace it with the
   72,579,943-byte build (`d3e88c51…`).
 
@@ -76,10 +79,11 @@ Both must print PASS for `TUNED_SHA256 = 0c0d563b…` and `TUNED_BF16_SHA256 = 4
 
 Do not start this until the Control check in section 1 passes.
 
-Both feeds are built in `RELEASE`: `nostroma-feed.json` (sequence 2, two engines, one `q4_lite` shape engine, one
+Both feeds were built in `RELEASE`: `nostroma-feed.json` (sequence 2, 12 engines, two `q4_lite` shape engines, one
 model `qwen4-35b-a3b`, two Control packages, app, two drafters) and `nostroma-feed-linux-aarch64.json` (sequence 2,
 two drafters; its engine and Control are not built yet).
-Both passed `check_published_drafters.py` against a local HTTP server. The commands below rebuild them.
+Both are published and passed `check_published_drafters.py` over HTTPS, on the pre-release URL and on
+`latest/download`. The commands below rebuild them.
 
 The key is outside the repo (on the release PC: `G:/Proyectos AI/nostroma-keys/feed-key.json`).
 
@@ -116,11 +120,11 @@ python tools/release_manifest.py --check
 `verify-feed` on the aarch64 file directly: `python packaging/feed_tool.py verify-feed
 RELEASE/nostroma-feed-linux-aarch64.json --pub <feed-key.pub.json>`.
 
-## 3. Upload
+## 3. Upload (done for v0.2.17)
 
-Publish the release as a **pre-release** first (a release that is neither a draft nor latest). Its assets answer on
-`https://github.com/earenbaz80/Nostroma/releases/download/v0.2.17/<name>`, which is what the verification needs, and
-`latest/download` still does not point at it until the last step.
+`v0.2.17` is published. The 30 release files were uploaded in the order below, first as a **pre-release** so they answered on
+`https://github.com/earenbaz80/Nostroma/releases/download/v0.2.17/<name>`, and `latest/download` still pointed at the
+older release until the last step. The Linux ARM64 Control and engine are still to build and are not in the upload. The signed Android APK (`Nostroma-0.2.17-android-arm64.apk`) was uploaded after publication as a separate release asset.
 
 ```sh
 gh release create v0.2.17 --prerelease --notes-file docs/release-notes-0.2.17.md
@@ -153,7 +157,8 @@ python packaging/check_published_drafters.py \
     --feed nostroma-feed-linux-aarch64.json
 ```
 
-It reads the feed and its signature over HTTPS, checks the two entries against the pins in `nostroma_control/drafting.py`,
+On 2026-12-20 both feeds and both drafter packs passed these checks over HTTPS. It reads the feed and its signature
+over HTTPS, checks the two entries against the pins in `nostroma_control/drafting.py`,
 asks each pack URL for its size, and reports which file a CUDA/HIP/Metal client and a SYCL client resolve. With
 `--download` it fetches the packs and checks their SHA-256. Exit 1 means do not publish.
 
@@ -168,10 +173,10 @@ A 200 with `application/octet-stream` (and a `content-length` of 339694592) is r
 
 ## 5. Publish as latest, then verify again
 
-Only after step 4 passes, clear the pre-release flag and then mark the release as latest: GitHub refuses latest
-while the release is a pre-release (`gh release edit v0.2.17 --prerelease=false`, then `gh release edit v0.2.17
---latest`; on the page, untick "Set as a pre-release" and then "Set as the latest release"). Then repeat the check
-against the plain address, which is what every client uses:
+Done on 2026-12-20: after step 4 passed, the pre-release flag was cleared and `v0.2.17` was marked latest. GitHub
+refuses latest while the release is a pre-release (`gh release edit v0.2.17 --prerelease=false`, then `gh release
+edit v0.2.17 --latest`; on the page, untick "Set as a pre-release" and then "Set as the latest release"). Repeat the
+check against the plain address, which is what every client uses:
 
 ```sh
 python packaging/check_published_drafters.py \
@@ -179,7 +184,7 @@ python packaging/check_published_drafters.py \
     --feed nostroma-feed.json
 ```
 
-`/releases/latest` must now answer `v0.2.17`, and `latest/download/nostroma-feed.json` must return the sequence 2 feed.
+`/releases/latest` answers `v0.2.17`, and `latest/download/nostroma-feed.json` returns the sequence 2 feed.
 
 ## If something fails
 
@@ -190,8 +195,10 @@ python packaging/check_published_drafters.py \
 
 ## Limits
 
-- The script checks the feed, the bytes and what a client resolves. It does not start a model, and this procedure has
-  not been run against a real v0.2.17 release yet (it does not exist); it was exercised against a local HTTP feed.
-- The engines for Linux x86_64, Linux aarch64, Arc and the other targets must be built and signed first (checklist
-  steps 1-3). The Metal and Arc confidences inside the packs are still the ones measured with the earlier bytes; that is
-  a separate measurement (`DFLASH2-CONF-METAL-ARC.md`) and does not block the upload.
+- The script checks the feed, the bytes and what a client resolves. It does not start a model. This procedure was run
+  against the real v0.2.17 release on 2026-12-20: both feeds and both drafter packs passed over HTTPS, first on the
+  pre-release URL and then on `latest/download`.
+- The Linux ARM64 Control package and the Linux ARM64 engine are still to build on an arm64 box (checklist steps 1-3);
+  they are not in the 30 release files published on v0.2.17 (which also carries the signed Android APK). All other engines are built, signed and published. The Metal and Arc
+  confidences inside the packs are still the ones measured with the earlier bytes; that is a separate measurement
+  (`DFLASH2-CONF-METAL-ARC.md`) and does not block the upload.

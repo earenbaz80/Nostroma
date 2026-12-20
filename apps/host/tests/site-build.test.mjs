@@ -60,16 +60,18 @@ test('a release bump fails --check until the site is rebuilt, then passes', asyn
     const before = run('--check');
     assert.equal(before.status, 0, before.stdout + before.stderr);
 
-    // This is the 0.2.16 -> 0.2.17 case; deriving it keeps the test on the next bump.
-    const bumpedVersion = release.version === release.nextVersion ? nextPatch(release.nextVersion) : release.nextVersion;
-    const bumpedNext = nextPatch(bumpedVersion);
+    const bumpedVersion = nextPatch(release.nextVersion);
+    await writeFile(
+      join(scratch, 'apps', 'host', 'package.json'),
+      JSON.stringify({ version: bumpedVersion }) + '\n',
+    );
     await writeFile(
       releasePath,
       JSON.stringify({
         ...release,
         version: bumpedVersion,
-        nextVersion: bumpedNext,
-        nextPublished: false,
+        nextVersion: bumpedVersion,
+        nextPublished: true,
       }, null, 2) + '\n',
     );
 
@@ -150,7 +152,7 @@ test('download bar, download cards and pending counts follow release.json', asyn
     assert.ok(strings.includes('{{windowsSizeMb}} MB · ↓'));
     assert.ok(strings.includes('Install for your user. No administrator rights required. The current build is Windows x64.'));
     assert.ok(strings.includes('1 package is still to build. The table above lists every pending platform and package.'));
-    assert.ok(strings.some((value) => value.startsWith('The public download is 0.2.16. 0.2.17 is the next release: some packages are built and signed, 1 is still to build')));
+    assert.ok(strings.some((value) => value.startsWith('The public download is 0.2.16. 0.2.17 is published and listed below.')));
     assert.ok(!strings.some((value) => /\b1 packages\b|\b1 are still\b/.test(value)));
 
     // The singular pending strings have no translations yet, but the pages are written first.
@@ -165,39 +167,39 @@ test('download bar, download cards and pending counts follow release.json', asyn
     assert.ok(!html.includes('112 MB'));
     assert.ok(
       html.includes(
-        '<meta name="description" content="Run Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B locally: 23 documented packs, your own GGUF files for those models, and API models when you want them. Chat, code, read pictures, run tasks and use tools. Windows 0.2.16 is public.">',
+        `<meta name="description" content="Run Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B locally: 23 documented packs, your own GGUF files for those models, and API models when you want them. Chat, code, read pictures, run tasks and use tools. Windows and Linux ${release.version} are public.">`,
       ),
     );
-    assert.ok(html.includes('Local inference <span class="slash">/</span> Public 0.2.16'));
-    assert.ok(html.includes('<span class="hero-file__note">Linux is planned for 0.2.17.</span>'));
-    assert.ok(html.includes('<dd>0.2.16 <span class="badge-inline">Public</span></dd>'));
+    assert.ok(html.includes(`Local inference <span class="slash">/</span> Public ${release.version}`));
+    assert.ok(html.includes('<span class="hero-file__note">Linux AppImage also available.</span>'));
+    assert.ok(html.includes(`<dd>${release.version} <span class="badge-inline">Public</span></dd>`));
     assert.ok(
       html.includes(
-        '<p class="mobile-menu__meta">Nostroma 0.2.16 · engine 0.1.62 · Windows x64<br>Linux AppImage planned for 0.2.17</p>',
+        `<p class="mobile-menu__meta">Nostroma ${release.version} · engine 0.1.62 · Windows x64 and Linux x86_64</p>`,
       ),
     );
-    assert.ok(html.includes('<span>Nostroma 0.2.16 · engine 0.1.62 · Public</span>'));
+    assert.ok(html.includes(`<span>Nostroma ${release.version} · engine 0.1.62 · Public</span>`));
     assert.ok(
       html.includes(
-        '<p>The current public build, 0.2.16, is a Windows x64 release with NVIDIA CUDA only. Linux, AMD, Intel Arc and ARM64 packages are planned for 0.2.17. Until then, the releases page is the source of truth.</p>',
-      ),
-    );
-    assert.ok(
-      html.includes(
-        '<p class="install-intro">The installer carries no engine. On first start, Nostroma downloads the engine for the graphics card it finds, with progress and resume. Then choose a model and chat. 0.2.16 is Windows x64; the Linux and AMD/Intel packages are planned for 0.2.17.</p>',
+        `<p>The current public build, ${release.version}, ships Windows x64 and Linux x86_64 installers, with NVIDIA CUDA, AMD HIP and Intel Arc engines. The Linux ARM64 Control package and engine are still to build.</p>`,
       ),
     );
     assert.ok(
       html.includes(
-        '<p>Windows PowerShell, for release 0.2.16. It needs no administrator rights. The feed is set to the tag for this release. Then check the plan before anything downloads.</p>',
+        `<p class="install-intro">The installer carries no engine. On first start, Nostroma downloads the engine for the graphics card it finds, with progress and resume. Then choose a model and chat. ${release.version} ships Windows x64 and Linux x86_64 installers.</p>`,
+      ),
+    );
+    assert.ok(
+      html.includes(
+        `<p>Windows PowerShell, for release ${release.version}. It needs no administrator rights. The feed is set to the tag for this release. Then check the plan before anything downloads.</p>`,
       ),
     );
     const esHtml = await readFile(join(scratch, 'site', 'es', 'index.html'), 'utf8');
     assert.ok(esHtml.includes('<span class="download-bar__meta">Windows x64 · 99 MB</span>'));
     assert.ok(esHtml.includes('<span class="status-tag">Público</span>'));
-    assert.ok(esHtml.includes('Público 0.2.16'));
-    assert.ok(esHtml.includes('Nostroma 0.2.16 · motor 0.1.62 · Público'));
-    assert.ok(esHtml.includes('0.2.16 es para Windows x64;'));
+    assert.ok(esHtml.includes(`Público ${release.version}`));
+    assert.ok(esHtml.includes(`Nostroma ${release.version} · motor 0.1.62 · Público`));
+    assert.ok(esHtml.includes(`${release.version} incluye instaladores para Windows x64 y Linux x86_64.`));
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }

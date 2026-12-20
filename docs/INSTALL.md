@@ -3,7 +3,7 @@
 This page is for anyone installing or updating Nostroma (version 0.2.17). Use the **desktop app** for a graphical
 interface, or the **Terminal** for `nostroma launch` and coding tools. Both use released engine packages. A normal
 install does not need a source checkout or a startup `.bat` file. The **Android app** is in the source tree and built
-with Gradle; no APK is in the release assets yet ([Android app guide](ANDROID.md)).
+with Gradle; the signed `arm64-v8a` APK is published in the release assets ([Android app guide](ANDROID.md)).
 
 ## Quick start
 
@@ -11,7 +11,7 @@ with Gradle; no APK is in the release assets yet ([Android app guide](ANDROID.md
 | --- | --- |
 | A window with chat | Download the installer from the [latest release](https://github.com/earenbaz80/Nostroma/releases/latest) ([steps](#the-app)) |
 | The terminal, or my coding tool | Run the one-line install, then `nostroma launch` ([steps](#the-terminal)) |
-| The phone app | Build it from the source tree ([steps and limits](ANDROID.md)) |
+| The phone app | Download the Android APK from the [latest release](https://github.com/earenbaz80/Nostroma/releases/latest) ([steps and limits](ANDROID.md)) |
 
 [Requirements](#what-you-need) · [Desktop app](#the-app) · [Terminal](#the-terminal) ·
 [Update](#updating) · [Files and folders](#where-things-are-stored) · [Build from source](SOURCE_INSTALL.md)
@@ -73,8 +73,8 @@ curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/earenbaz80/Nos
 irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex
 ```
 
-0.2.17 is not published yet, so `releases/latest` does not serve it. Once the release exists, replace `latest` with
-`download/v0.2.17` in both commands until 0.2.17 is published as the latest release.
+Nostroma 0.2.17 is published on GitHub as the latest release, so `releases/latest` serves it. To pin that release,
+replace `latest` with `download/v0.2.17` in both commands.
 
 To install a named release later (an older one that worked), keep `install.ps1` and run `.\install.ps1 -Version 0.2.17`;
 with the pipe, which cannot pass a parameter, set `$env:NOSTROMA_VERSION = '0.2.17'` before the line. The Terminal and
@@ -113,8 +113,12 @@ restart it. A restart interrupts current answers. See [all launch options](TERMI
 
 ## Updating
 
-**Desktop app:** open Settings and find the update controls, check for updates, and use the offered app or engine update.
-Unload running models before replacing the engine. Your model files and settings are kept.
+**Desktop app:** open **Settings → About** and press **Check for updates**. The check asks GitHub for the latest
+published release and offers a **Download** link for this system's installer when a newer version exists. Engine
+updates are separate, in **Settings → Engine**, which checks only when you press its button. Opening either panel
+shows the last check kept on this computer. Unload running models before replacing the engine; if a model is loaded
+when you start an engine update, the app asks before stopping it and offers to start it again afterwards. Your
+model files and settings are kept.
 
 **Terminal:**
 
@@ -145,8 +149,10 @@ Source checkouts have a [separate update workflow](SOURCE_INSTALL.md#updating).
 | Terminal files | The `terminal` folder beside `components`; the installer prints the exact path |
 | Models | The folder chosen in the app or launch screens; an existing model library is reused |
 
-The desktop app normally proposes `Documents/Nostroma/Models` for a new library. The Terminal discovers saved
-folders from earlier installs. Use the path shown by the app or `nostroma models list`, not an assumed folder name.
+The desktop app normally proposes `Documents/Nostroma/Models` for a new library. In **Settings → Storage** you can
+move the library with **Change directory** or pick a folder with **Choose folder**; moving copies first and switches
+over when the copy is complete. The Terminal discovers saved folders from earlier installs. Use the path shown by
+the app or `nostroma models list`, not an assumed folder name.
 `--data-dir` changes where new downloads go; it does not move existing models unless you add `--move-data`.
 See [model discovery](TERMINAL_LAUNCH.md#models-you-already-have).
 

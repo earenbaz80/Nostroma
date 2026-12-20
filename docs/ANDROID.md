@@ -3,7 +3,13 @@
 The Android app is in `apps/android` (Kotlin and Jetpack Compose). It uses the same amber CRT shell as the desktop app
 and works in two modes: **Remote** and **This phone**. This page describes what it does and its limits.
 
-There is no APK in the release assets yet. Build it from `apps/android` with Gradle; the developer steps are in
+## Download
+
+The signed release APK is published in the GitHub release assets:
+[Nostroma-0.2.17-android-arm64.apk](https://github.com/earenbaz80/Nostroma/releases/download/v0.2.17/Nostroma-0.2.17-android-arm64.apk)
+(44 MB, `arm64-v8a`, Android 8.0 or newer). Open the link on the phone and allow installs from the browser or file
+manager, or install it with `adb install`. A debug build signed with another key cannot be installed over it;
+uninstall the debug build first. To build the APK from `apps/android` with Gradle, see
 [apps/android/README.md](../apps/android/README.md).
 
 ## Remote mode
@@ -15,15 +21,19 @@ desktop and reads and writes the desktop chats.
 2. Keep the phone and the computer on the same local network.
 3. On the phone, press **Scan QR** and scan the code. If the camera cannot scan, type the desktop address and the
    6-digit code.
-4. The chat list shows the conversations saved on the desktop. Open one or start a new chat. Replies come from the
-   desktop model and are saved back to the desktop chat; a conflict reloads the chat instead of overwriting it.
-5. The **Remote** screens show the desktop engine, models, skills, tasks, workspaces and live monitor.
+4. The chat list shows the conversations saved on the desktop and refreshes while the app is visible. An open chat
+   reloads when the desktop saves a newer revision; a chat deleted on the desktop closes on the phone. Open one or
+   start a new chat. Replies come from the desktop model and are saved back to the desktop chat; a conflict reloads
+   the chat instead of overwriting it.
+5. The **Remote** screens show the desktop engine, models, skills, tasks, workspaces and live monitor. Tasks and the
+   monitor refresh every few seconds while visible, and running tasks also appear under **Tasks** in the sidebar.
 
 The session uses HTTP on the local network and a random pairing token, stored only in the phone's private app storage.
 **Unpair** removes it from the phone; the desktop can also revoke a paired device from the Phone panel.
 
 The Remote screens can unload the desktop model, switch a skill on or off, run or stop a task and pause a task
-schedule. Loading models, creating tasks and editing workspaces stay on the desktop.
+schedule. From the sidebar you can also add a desktop folder as a workspace by typing its path on the computer, and
+rename, archive or remove workspaces. Loading models and creating or editing tasks stay on the desktop.
 
 ## This phone mode
 
@@ -83,15 +93,32 @@ turned off under **Settings → Appearance → CRT effect**. It scales to the de
 - 1024dp and wider: the desktop three-column layout with Workbench docked on the right; drag its left edge to resize.
 - Foldables and dual-screen phones: the sidebar and chat sit on separate sides of the hinge.
 
-The sidebar keeps New chat, Tasks, Workspaces, the chat list, the engine chip, Monitor, Models, Workbench, Settings and
-the profile, and can collapse to a 56dp icon rail. **Settings** has its own sections: Appearance, Models, Storage, Engine,
-Phone and About.
+The sidebar keeps New chat, Tasks, Workspaces and the chat list at the top. Its bottom area stays compact: the engine
+chip and a **Tools** menu hold Monitor, Models, the Remote screens in Remote mode, Workbench, Settings and the profile,
+so chats and projects have room on short screens. The sidebar can collapse to a 56dp icon rail. **Settings** has its own
+sections: Appearance, Guide, Models, Storage, Engine, Phone and About. **Guide** (App guide) is the Android app's own
+manual: it explains each screen, button and option of the phone app, with search, a section index and collapsible sections.
+
+Workspaces are real projects that group their chats. The folder button beside **Workspaces** adds one: in This phone
+mode it opens the Android folder picker and keeps read access to that folder; in Remote mode it asks for a folder path
+on the paired computer. Tap a workspace to make it active and fold or unfold its chats; **New chat** then starts in
+that project. The **⋯** beside a workspace starts a chat there, renames it, archives it or removes it from the sidebar
+(files stay on disk). Chats without a matching workspace appear under **No project**. Every chat row has a **⋯** menu
+with Rename, Pin or Unpin, Archive or Unarchive and Delete in both modes, and the archived workspaces and chats can be
+shown with the toggles under the list.
 
 ### Chat
 
 - While a reply loads or streams, the Nono thinking face twists beside **Thinking…** until the reply ends.
-- The **+** menu adds files or a project folder from the document picker. Up to 64 text files (256 KB in total) are
-  added to the draft as `Attached <name>` context before sending, in both modes.
+- The **+** menu has two different actions. **Add files** picks files and adds up to 64 text files (256 KB in total) to
+  the draft as `Attached <name>` context before sending. **Add project or folder** adds a project instead of pasting
+  code: in This phone mode it opens the folder picker, adds the folder to **Workspaces** and moves the open chat to
+  that workspace; in Remote mode it opens the list of desktop projects so the chat can be moved to one (or to **No
+  project**). A small project label above the draft shows the current project and opens the same chooser. Local
+  projects group chats and keep the folder permission; the local model does not run tools or read the folder on its
+  own.
+- The composer shows the current app mode in a chip: **Remote** or **Local**. Tap it to switch between the paired
+  desktop and this phone without leaving the chat; the choice is saved and switching stops a reply in progress.
 - The mode chip offers Build, Plan, Mission and Bypass permissions and saves the choice in the session's preferences.
   The phone chat calls the desktop `/v1/chat/completions` endpoint in Remote mode, so desktop agent tools and the
   desktop project folder stay on the computer.
@@ -114,11 +141,12 @@ on foldables, from the sidebar, the chat header or the Workbench item. It has fi
 
 ## Limits
 
-- Only `arm64-v8a` is built, from source. No APK is in the release assets.
+- Only `arm64-v8a` is built; the signed APK is published in the GitHub release assets.
 - Qwen4-35B-A3B and the large desktop families do not run on the phone.
 - Photos, PDF uploads and LaTeX rendering are not covered yet.
-- Remote screens are read-mostly: loading models, creating or editing tasks and changing workspaces stay on the
-  desktop.
-- Skills and the desktop project folder stay on the paired computer.
+- Remote screens are read-mostly: loading models and creating or editing tasks stay on the desktop. Workspaces can be
+  added, renamed, archived and removed from the phone sidebar.
+- Skills and the desktop project folder stay on the paired computer. In This phone mode a project folder is stored as
+  a workspace for organization; the local model does not read its files.
 
 The developer notes, build steps and backend details are in [apps/android/README.md](../apps/android/README.md).

@@ -39,7 +39,7 @@ export const GUIDE_ZH: GuideTranslation = {
       },
       "Command palette": {
         name: "命令面板",
-        text: "Ctrl+K（Mac 上为 Cmd+K）会在聊天、屏幕和操作之上打开一个输入框。以 > 开头只搜索命令，以 @ 开头搜索工作区中的文件。按 Enter 运行高亮行。",
+        text: "Ctrl+K（Mac 上为 Cmd+K）会在聊天、屏幕和操作之上打开一个输入框。以 > 开头只搜索命令，以 # 开头搜索对话，以 @ 开头搜索工作区。按 Enter 运行高亮行。",
       },
       History: {
         name: "历史",

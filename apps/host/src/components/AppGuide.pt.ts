@@ -44,7 +44,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Command palette': {
         name: 'Paleta de comandos',
-        text: 'Ctrl+K (Cmd+K no Mac) abre um campo sobre seus chats, telas e ações. Comece uma linha com > para buscar apenas comandos, ou com @ para buscar arquivos no espaço de trabalho. Enter executa a linha destacada.',
+        text: 'Ctrl+K (Cmd+K no Mac) abre um campo sobre seus chats, telas e ações. Comece uma linha com > para buscar apenas comandos, # para conversas ou @ para espaços de trabalho. Enter executa a linha destacada.',
       },
       History: {
         name: 'Histórico',

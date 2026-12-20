@@ -122,8 +122,8 @@ curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/earenbaz80/Nos
 irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex
 ```
 
-0.2.17 is not published yet, so `releases/latest` does not serve it. Once the release exists, replace `latest` with
-`download/v0.2.17` in both commands until 0.2.17 is published as the latest release.
+Nostroma 0.2.17 is published on GitHub as the latest release, so `releases/latest` serves it. To pin that release,
+replace `latest` with `download/v0.2.17` in both commands.
 
 ```sh
 nostroma launch

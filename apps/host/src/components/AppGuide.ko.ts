@@ -39,7 +39,7 @@ export const GUIDE_KO: GuideTranslation = {
       },
       'Command palette': {
         name: '명령 팔레트',
-        text: 'Ctrl+K(Mac에서는 Cmd+K)를 누르면 채팅, 화면, 작업 위에 하나의 입력란이 열립니다. 줄을 >로 시작하면 명령만, @로 시작하면 작업 공간의 파일만 검색합니다. Enter는 강조된 행을 실행합니다.',
+        text: 'Ctrl+K(Mac에서는 Cmd+K)를 누르면 채팅, 화면, 작업 위에 하나의 입력란이 열립니다. 줄을 >로 시작하면 명령만, #로 시작하면 대화만, @로 시작하면 작업 공간만 검색합니다. Enter는 강조된 행을 실행합니다.',
       },
       History: {
         name: '기록',

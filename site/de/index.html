@@ -3,7 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>Nostroma — 23 lokale Modellpakete, auf deinem eigenen Computer</title>
-  <meta name="description" content="Führe Qwen3.8-Flash-Next, Qwen3.6-35B-A3B und Qwen4-35B-A3B lokal aus: 23 dokumentierte Pakete, deine eigenen GGUF-Dateien für diese Modelle und API-Modelle, wenn du sie möchtest. Chatte, programmiere, lies Bilder, führe Aufgaben aus und nutze Werkzeuge. Windows-Vorabversion 0.2.16.">
+  <meta name="description" content="Führe Qwen3.8-Flash-Next, Qwen3.6-35B-A3B und Qwen4-35B-A3B lokal aus: 23 dokumentierte Pakete, deine eigenen GGUF-Dateien für diese Modelle und API-Modelle, wenn du sie möchtest. Chatte, programmiere, lies Bilder, führe Aufgaben aus und nutze Werkzeuge. Windows und Linux 0.2.17 sind öffentlich.">
   <meta property="og:title" content="Nostroma — 23 lokale Pakete, auf deiner eigenen Maschine">
   <meta property="og:description" content="Drei Qwen-Familien, 23 dokumentierte Pakete, API-Modelle, wenn du sie brauchst. Kein Konto und keine Gebühr pro Token für lokale Inferenz.">
   <meta property="og:type" content="website">
@@ -88,7 +88,7 @@
         <a class="button button--amber" href="#install">Für Windows herunterladen <span aria-hidden="true">↓</span></a>
         <a class="text-link" href="https://github.com/earenbaz80/Nostroma" target="_blank" rel="noreferrer">Auf GitHub ansehen <span aria-hidden="true">↗</span></a>
       </div>
-      <p class="mobile-menu__meta">Nostroma 0.2.16 · Engine 0.1.62 · Windows-x64-Vorabversion<br>Linux-AppImage für 0.2.17 geplant</p>
+      <p class="mobile-menu__meta">Nostroma 0.2.17 · Engine 0.1.62 · Windows x64 und Linux x86_64</p>
     </div>
   </header>
 
@@ -106,7 +106,7 @@
         <div class="hero-copy">
           <p class="eyebrow eyebrow--status" data-reveal="">
             <span class="status-dot" aria-hidden="true"></span>
-            Lokale Inferenz <span class="slash">/</span> Vorabversion 0.2.16
+            Lokale Inferenz <span class="slash">/</span> Öffentlich 0.2.17
           </p>
 
           <h1 id="hero-title" data-reveal="">
@@ -119,7 +119,7 @@
           </p>
 
           <div class="hero-actions" data-reveal="">
-            <a class="button button--primary" href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16/Nostroma-0.2.16-windows-x64-setup.exe" target="_blank" rel="noreferrer">
+            <a class="button button--primary" href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.17/Nostroma-0.2.17-windows-x64-setup.exe" target="_blank" rel="noreferrer">
               Für Windows herunterladen <span class="button__arrow" aria-hidden="true">↓</span>
             </a>
             <a class="button button--ghost" href="#models">
@@ -128,8 +128,8 @@
           </div>
 
           <p class="hero-file" data-reveal="">
-            <span>v0.2.16 · 112 MB · Windows x64</span>
-            <span class="hero-file__note">Vorabversion. Linux ist für 0.2.17 geplant.</span>
+            <span>v0.2.17 · 113 MB · Windows x64</span>
+            <span class="hero-file__note">Das Linux-AppImage ist ebenfalls verfügbar.</span>
           </p>
 
           <p class="hero-caveat" data-reveal="">
@@ -166,7 +166,7 @@
         </div>
         <div>
           <dt>Systeme</dt>
-          <dd>Windows <span>·</span> Linux 0.2.17 <span>·</span> macOS aus Quellcode</dd>
+          <dd>Windows <span>·</span> Linux <span>·</span> macOS aus Quellcode</dd>
         </div>
         <div>
           <dt>Lizenz</dt>
@@ -174,7 +174,7 @@
         </div>
         <div>
           <dt>Aktueller Build</dt>
-          <dd>0.2.16 <span class="badge-inline">Vorabversion</span></dd>
+          <dd>0.2.17 <span class="badge-inline">Öffentlich</span></dd>
         </div>
       </dl>
     </section>
@@ -358,11 +358,12 @@
             <span data-advisor-text="download-not-stated">Nicht angegeben</span>
             <span data-advisor-text="note-lowram">Die Experten, die nicht auf die Karte passen, werden aus RAM und SSD gelesen, deshalb dauern Antworten viel länger.</span>
             <span data-advisor-text="note-qwen36">Qwen3.6 passt in den 32-GB-Plan auf NVIDIA und AMD. Es behält alle Experten, die auf die Karte passen, und berechnet den Rest auf der CPU.</span>
+            <span data-advisor-text="note-qwen4">Qwen4-35B-A3B ist eine weitere Option für diesen Speicher und eine 16 GB NVIDIA-Karte: Gemessen wurde es auf einer RTX 5060 Ti 16 GB mit 64 GB RAM, nur Text, bis zu 128K Kontext. Das 36.2 GB große UD-Q4_K_XL-Paket steht im Katalog.</span>
             <span data-advisor-text="note-low-memory">Der kleinste dokumentierte Plan beginnt bei 32 GB RAM. Gyro-S braucht 27.6 GB aus RAM und VRAM.</span>
             <span data-advisor-text="note-intel">Intel Arc führt Qwen3.8-Flash-Next unter Linux über das Terminal aus. Qwen3.6 läuft nicht auf Intel Arc. Prüfe die Intel Arc-Anleitung für die Grenzen je Karte.</span>
             <span data-advisor-text="note-apple">Apple Silicon verwendet einen Build aus dem Quellcode, nicht den App-Installer. Gyro-S ist der Speicher-sparende Rückgriff und langsamer.</span>
             <span data-advisor-text="note-apple-build">Apple Silicon verwendet einen Build aus dem Quellcode, nicht den App-Installer.</span>
-            <span data-advisor-text="note-amd">AMD Radeon RX läuft heute im Terminal; das App-Paket ist für 0.2.17 geplant. Die Validierung der RX 6000 unterscheidet sich von neueren Karten.</span>
+            <span data-advisor-text="note-amd">AMD Radeon RX läuft im Terminal und in der App. Die Validierung der RX 6000 unterscheidet sich von neueren Karten.</span>
             <span data-advisor-text="note-none">Nostroma braucht eine unterstützte GPU von NVIDIA oder AMD, Intel Arc unter Linux oder Apple Silicon für einen Build aus dem Quellcode.</span>
           </div>
           <p class="fit-note">
@@ -381,6 +382,7 @@
             <button type="button" class="catalog-chip" data-catalog-filter="all" aria-pressed="true">Alle</button>
             <button type="button" class="catalog-chip" data-catalog-filter="qwen38" aria-pressed="false">Qwen3.8</button>
             <button type="button" class="catalog-chip" data-catalog-filter="qwen36" aria-pressed="false">Qwen3.6</button>
+            <button type="button" class="catalog-chip" data-catalog-filter="qwen4" aria-pressed="false">Qwen4</button>
           </div>
           <button type="button" class="toggle-all catalog-toggle" data-expand-all="catalog">
             <span data-expand-label="">Alle ausklappen</span><span data-collapse-label="" hidden="">Alle einklappen</span>
@@ -509,6 +511,28 @@
               <p class="pack-foot">Geschwindigkeiten wurden mit Engine 0.1.45 gemessen, nur Dekodierung. Der Bildleser braucht 0.9 GB zusätzlich. Die Engine hält jeden Experten, den sie kann, auf der Karte und berechnet den Rest auf der CPU.</p>
             </details>
           </details>
+
+          <details class="family" id="qwen4" data-family="qwen4" data-reveal="" open="">
+            <summary class="family-head">
+              <span class="overline">Dritte Familie</span>
+              <h3 class="family-name">Qwen4-35B-A3B</h3>
+              <span class="family-copy">
+                35 Milliarden Parameter, 3 Milliarden aktiv pro Token, 40 Schichten, 256 Experten, Apache 2.0. Nostroma führt Unsloths UD-Q4_K_XL-Dateien auf seiner eigenen q4_lite-Engine aus. Nur Text, keine Draft-Schicht, bis zu 128K Kontext. Gemessen unter Windows mit einer NVIDIA RTX 5060 Ti 16 GB und 64 GB RAM; andere Hardware ist nicht getestet.
+              </span>
+            </summary>
+
+            <details class="pack-group" open="">
+              <summary class="pack-group__head">
+                <h4>Unsloth <span class="pack-tag">Einziger Anbieter</span></h4>
+                <span class="pack-group__meta"><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QWEN4.md" target="_blank" rel="noreferrer">Qwen4-Anleitung <span aria-hidden="true">↗</span></a></span>
+              </summary>
+              <ul class="pack-list" role="table" aria-label="Unsloth-Pakete für Qwen4-35B-A3B">
+                <li role="row" class="pack-row pack-row--head"><span role="columnheader">Paket</span><span role="columnheader">Gemessene Konfiguration</span><span role="columnheader">Herunterladen</span><span role="columnheader">Einfach gesagt</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">64 GB RAM + 16 GB VRAM</span><span role="cell">36.2 GB</span><span role="cell">Nur Text, keine Draft-Schicht. Antwortete mit 56–69 Tokens/s und las 31K–130K Prompts mit 1,668–2,424 Tokens/s.</span></li>
+              </ul>
+              <p class="pack-foot">Gemessen mit Engine 0.1.62, CUDA, --kv int8 und bis zu 128K Kontext. Die q4_lite-Engine kommt aus dem Update-Feed für Windows und Linux CUDA 13; andere Backends haben noch kein Paket.</p>
+            </details>
+          </details>
         </div>
 
         <div class="model-facts">
@@ -541,11 +565,6 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <a class="text-link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/IMAGES.md" target="_blank" rel="noreferrer">Bildanleitung <span aria-hidden="true">↗</span></a>
           </article>
         </div>
-
-        <p class="catalog-note" data-reveal="">
-          Qwen4-35B-A3B ist die dritte Familie. Gemessen unter Windows mit einer NVIDIA RTX 5060 Ti 16 GB und 64 GB RAM, bis 128K Kontext. Nur Text, keine Draft-Schicht; andere Hardware ist ungetestet.
-          <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/QWEN4.md" target="_blank" rel="noreferrer">Modellanleitung <span aria-hidden="true">↗</span></a>
-        </p>
 
         <p class="catalog-note" data-reveal="">
           Die Anbieterreihenfolge ist eine Empfehlung, keine Geschwindigkeits- oder Qualitätsrangliste: ISTA-DASLab, Unsloth, Gyro, dann andere Anbieter. Gyro spart Speicher und ist langsamer. Die Einrichtung kann bei wenig Speicher eine andere Größe vorauswählen; lies deshalb den Plan vor einem Download. Eine Version kann eine andere Liste anbieten: die Seite Modelle der App und <code>nostroma launch --plan</code> sind maßgeblich. Einige Paketdateien und Modellgewichte haben eigene Lizenzen.
@@ -693,7 +712,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">07</span>
             <h3>Die Workbench</h3>
-            <p>Das rechte Dock enthält eine Live-Vorschau, ein Terminal im Projektordner, einen Browser im Fenster und den Dateibaum. Eine dauerhaft sichtbare Leiste listet Seitenfehler auf, damit man eine kaputte Vorschau sieht, ohne ständig hinzuschauen.</p>
+            <p>Das rechte Dock bleibt neben dem Chat und enthält eine Live-Vorschau, Sampling-Einstellungen, ein Terminal im Projektordner, einen Browser im Fenster und den Dateibaum. Eine dauerhaft sichtbare Leiste listet Seitenfehler auf, damit man eine kaputte Vorschau sieht, ohne ständig hinzuschauen.</p>
             <ul class="fact-list">
               <li>Die Vorschau folgt der bearbeiteten Datei</li>
               <li>Einen Ordner oder ein Projekt von GitHub hinzufügen</li>
@@ -739,11 +758,12 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">11</span>
             <h3>Modelle, verwaltet</h3>
-            <p>Die Seite Modelle markiert das Paket, das am besten zu dieser Maschine passt, lädt mit Pause und Fortsetzen herunter, prüft jede Datei nach dem Download und lädt Modelle oder entlädt sie, ohne etwas zu löschen. Entlade das Modell über die Auswahl im Eingabefeld oder den Modell-Chip in der Seitenleiste. Lokale und API-Modelle erscheinen in derselben Auswahl.</p>
+            <p>Die Seite Modelle markiert das Paket, das am besten zu dieser Maschine passt, und zeigt jede Version mit Größe, Speicher, Passung und exakter Modell-ID. Durchsuche alle Familien nach Name, Familie, Größe oder ID; filtere nach Größe, Familie oder Status; und sortiere nach Katalogreihenfolge, Download-Größe oder Name. Fahre über eine Version, um zu sehen, wofür sie gut ist und welche Kompromisse sie hat. Downloads lassen sich pausieren und fortsetzen, prüfen jede Datei nach dem Download und laden oder entladen Modelle, ohne etwas zu löschen. Qwen4-35B-A3B kommt aus dem Update-Feed mit seiner eigenen Engine. Entlade das Modell über die Auswahl im Eingabefeld oder den Modell-Chip in der Seitenleiste. Lokale und API-Modelle erscheinen in derselben Auswahl.</p>
             <ul class="fact-list">
-              <li>Eine Zeile pro installiertem Modell, mit seiner Größe</li>
+              <li>Suche, Filter und Sortierung über alle Modelle und Versionen</li>
+              <li>Exakte Modell-ID in Modelle und Speicher sichtbar</li>
               <li>Ein zu großes Modell wird angezeigt, nicht versteckt; die Warnung nennt die Kosten</li>
-              <li>Der Modellordner kann auf ein anderes Laufwerk verschoben werden</li>
+              <li>Der Modellordner wechselt unter Einstellungen → Speicher mit Ordner auswählen oder Verzeichnis ändern</li>
               <li>Modell über das Eingabefeld oder den Modell-Chip in der Seitenleiste entladen</li>
             </ul>
           </article>
@@ -773,16 +793,28 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal="">
             <span class="feature-card__num">14</span>
             <h3>Auf deinem Telefon</h3>
-            <p>Die Nostroma Android-App behält dieselbe bernsteinfarbene Hülle in deiner Hand. Im Remote-Modus koppelt sie sich per QR-Code oder 6-stelligem Code mit diesem Computer und nutzt das geladene Modell und deine Chats. Im Modus Dieses Telefon laufen kleine GGUF-Modelle auf dem Telefon mit Vulkan und einem CPU-Fallback. Granite Code 8B und Seed-Coder 8B stehen in ihrer Modellliste. Die App wird aus dem Quellcode gebaut; die Release-Dateien enthalten noch keine APK.</p>
+            <p>Die Nostroma Android-App behält dieselbe bernsteinfarbene Hülle in deiner Hand. Im Remote-Modus koppelt sie sich per QR-Code oder 6-stelligem Code mit diesem Computer und nutzt das geladene Modell und deine Chats. Im Modus Dieses Telefon laufen kleine GGUF-Modelle auf dem Telefon mit Vulkan und einem CPU-Fallback. Granite Code 8B und Seed-Coder 8B stehen in ihrer Modellliste. Lade die signierte arm64-v8a-APK aus den GitHub-Release-Dateien herunter.</p>
             <ul class="fact-list">
               <li>Remote: im lokalen Netzwerk koppeln; die Chatliste kommt vom Desktop</li>
               <li>Dieses Telefon: Qwen2.5, Qwen2.5-Coder, Qwen3, Granite Code und Seed-Coder</li>
               <li>Hintergrund-Downloads, Laden und Auswerfen, Workbench und Remote-Ansichten</li>
             </ul>
           </article>
+
+          <article class="feature-card" data-reveal="">
+            <span class="feature-card__num">15</span>
+            <h3>Verlauf und Updates</h3>
+            <p>Hinweise erscheinen einzeln über der Unterhaltung, damit sie nie die Unterhaltung oder das Eingabefeld verdecken. Wenn ein Hinweis verschwindet, hält die Zeile Verlauf am Fuß der Seitenleiste ihn fest, mit einer Zahl daneben und Verlauf löschen. In den Einstellungen zeigt Über Nostroma das Logo, den Ersteller, das Erstellungsdatum und die App-Version; Nach Updates suchen fragt GitHub nach der neuesten veröffentlichten Version und bietet einen Link Herunterladen für dieses System an. Die Engine hat ihre eigene Update-Suche und fragt erst, bevor sie ein geladenes Modell zum Aktualisieren stoppt.</p>
+            <ul class="fact-list">
+              <li>Hinweise bleiben über dem Chat; Verlauf behält die, die schon weg sind</li>
+              <li>Verlaufszähler in der Seitenleiste und Verlauf löschen</li>
+              <li>Über Nostroma: Nach Updates suchen anhand der neuesten GitHub-Version</li>
+              <li>Engine: eigene Update-Suche und sichere Aktualisierung mit geladenem Modell</li>
+            </ul>
+          </article>
         </div>
 
-        <p class="features-next" data-reveal=""><strong>Auch im Quellcode von 0.2.17:</strong> GitHub-Issues und Pull Requests, aus einem Chat gelernte Skills, Community-Skills, Wiederherstellungspunkte und Profile mit optionaler Sperre. 0.2.17 ist noch nicht veröffentlicht.</p>
+        <p class="features-next" data-reveal=""><strong>Auch in 0.2.17:</strong> GitHub-Issues und Pull Requests, aus einem Chat gelernte Skills, Community-Skills, Wiederherstellungspunkte, Profile mit optionaler Sperre sowie Projektprüfungen, die nach einer Bearbeitung unter Einstellungen → Tools laufen können. 0.2.17 ist veröffentlicht.</p>
 
         <p class="features-note" data-reveal="">
           Lokale Inferenz heißt nicht, dass jede Funktion offline ist. Downloads, Updates, API-Modelle, Tunnel und Netzwerkwerkzeuge sind getrennte Entscheidungen.
@@ -809,9 +841,9 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <span class="interface-row__num">01</span>
             <div class="interface-row__copy">
               <h3>Desktop-App</h3>
-              <p>Chatte, öffne ein Projekt, sieh dir Dateien an und behalte eine Live-Vorschau neben der Unterhaltung. Windows heute; das Linux-AppImage ist für 0.2.17 geplant.</p>
+              <p>Chatte, öffne ein Projekt, sieh dir Dateien an und behalte eine Live-Vorschau neben der Unterhaltung. Windows und Linux.</p>
             </div>
-            <span class="interface-row__tag">Jetzt für Windows</span>
+            <span class="interface-row__tag">Windows und Linux</span>
             <a class="interface-row__link" href="#install" aria-label="Zum Downloadbereich">Installieren <span aria-hidden="true">↓</span></a>
           </article>
 
@@ -821,7 +853,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
               <h3>Terminal</h3>
               <p><code>nostroma launch</code> installiert Engine und Modell, fragt, was passt, und startet den Server. Skripte und Agenten nutzen denselben Befehl. <code>--plan</code> ändert nichts.</p>
             </div>
-            <span class="interface-row__tag">Jetzt für Windows · Linux 0.2.17</span>
+            <span class="interface-row__tag">Windows und Linux</span>
             <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer" aria-label="Terminal-Anleitung lesen">Doku <span aria-hidden="true">↗</span></a>
           </article>
 
@@ -839,7 +871,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <span class="interface-row__num">04</span>
             <div class="interface-row__copy">
               <h3>Android-App</h3>
-              <p>Verbinde dein Telefon im Remote-Modus mit diesem Computer oder lass kleine Modelle direkt auf dem Telefon laufen. Wird aus dem Quellcode gebaut; in den Release-Dateien gibt es noch keine APK.</p>
+              <p>Verbinde dein Telefon im Remote-Modus mit diesem Computer oder lass kleine Modelle direkt auf dem Telefon laufen. Lade die signierte APK aus den GitHub-Release-Dateien herunter.</p>
             </div>
             <span class="interface-row__tag">Remote · Dieses Telefon</span>
             <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer" aria-label="Lies die Anleitung für die Android-App">Doku <span aria-hidden="true">↗</span></a>
@@ -906,7 +938,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <h2 id="hardware-title">Gebaut für die Grafikkarte,<br><span class="ink-mark">die du schon hast.</span></h2>
           </div>
           <p class="lede">
-            Ein Installer pro unterstütztem Desktop-System; die Engine wird für deine GPU gewählt. Beim ersten Start lädt die App die Engine herunter, die zur gefundenen Karte passt. Die veröffentlichte 0.2.16 ist Windows x64 mit ausschließlich NVIDIA CUDA; die anderen Pakete sind für 0.2.17 geplant. Intel Arc und DGX Spark nutzen das Terminal.
+            Ein Installer pro unterstütztem Desktop-System; die Engine wird für deine GPU gewählt. Beim ersten Start lädt die App die Engine herunter, die zur gefundenen Karte passt. Die veröffentlichte 0.2.17 hat Installer für Windows x64 und Linux x86_64. Intel Arc und DGX Spark nutzen das Terminal. Das Linux-ARM64-Control-Paket und die Engine müssen noch gebaut werden.
           </p>
         </div>
 
@@ -918,7 +950,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <div class="hardware-silicon">
               <span class="hardware-brand">NVIDIA</span>
               <strong>GeForce RTX 20 / 30 / 40 / 50</strong>
-              <small>Jetzt für Windows · Linux in 0.2.17</small>
+              <small>Windows und Linux</small>
             </div>
             <div class="hardware-system"><span>Windows</span><span>Linux</span></div>
             <div class="hardware-engine"><code>CUDA 12 / 13</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md#what-you-need" target="_blank" rel="noreferrer" aria-label="NVIDIA-Installationsanleitung">Anleitung <span aria-hidden="true">↗</span></a></div>
@@ -927,7 +959,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <div class="hardware-silicon">
               <span class="hardware-brand">AMD</span>
               <strong>Radeon RX 6000 / 7000 / 9000</strong>
-              <small>RX-6000-Validierung weicht ab · R9700 · 0.2.17</small>
+              <small>RX-6000-Validierung weicht ab · R9700</small>
             </div>
             <div class="hardware-system"><span>Windows</span><span>Linux</span></div>
             <div class="hardware-engine"><code>HIP</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/AMD_HIP.md" target="_blank" rel="noreferrer" aria-label="AMD-HIP-Anleitung">Anleitung <span aria-hidden="true">↗</span></a></div>
@@ -936,7 +968,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <div class="hardware-silicon">
               <span class="hardware-brand">AMD</span>
               <strong>Ryzen AI Max</strong>
-              <small>Experimentell · Strix Halo · 0.2.17</small>
+              <small>Experimentell · Strix Halo</small>
             </div>
             <div class="hardware-system"><span>Windows</span><span>Linux</span></div>
             <div class="hardware-engine"><code>HIP</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/STRIX_HALO.md" target="_blank" rel="noreferrer" aria-label="Strix-Halo-Anleitung">Anleitung <span aria-hidden="true">↗</span></a></div>
@@ -945,7 +977,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <div class="hardware-silicon">
               <span class="hardware-brand">Intel</span>
               <strong>Arc A / B-Serie</strong>
-              <small>Nur Linux · kein Desktop-Installer · 0.2.17</small>
+              <small>Nur Linux · kein Desktop-Installer</small>
             </div>
             <div class="hardware-system"><span>Linux</span></div>
             <div class="hardware-engine"><code>SYCL</code><a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INTEL_ARC.md" target="_blank" rel="noreferrer" aria-label="Intel-Arc-Anleitung">Anleitung <span aria-hidden="true">↗</span></a></div>
@@ -981,26 +1013,26 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <p class="eyebrow eyebrow--amber">Ein Installer pro unterstütztem System</p>
             <h2 id="install-title">Nimm es<br><span class="amber-text">mit nach Hause.</span></h2>
           </div>
-          <p class="install-intro">Der Installer enthält keine Engine. Beim ersten Start lädt Nostroma die Engine für die gefundene Grafikkarte herunter, mit Fortschritt und Fortsetzen. Wähle dann ein Modell und chatte. 0.2.16 ist eine Windows-x64-Vorabversion; die Linux- und AMD/Intel-Pakete sind für 0.2.17 geplant.</p>
+          <p class="install-intro">Der Installer enthält keine Engine. Beim ersten Start lädt Nostroma die Engine für die gefundene Grafikkarte herunter, mit Fortschritt und Fortsetzen. Wähle dann ein Modell und chatte. 0.2.17 enthält Installer für Windows x64 und Linux x86_64.</p>
         </div>
 
         <div class="download-grid">
           <article class="download-panel download-panel--primary" data-reveal="">
             <div class="download-top">
               <span class="mono-label">Windows / x64</span>
-              <span class="status-tag">Vorabversion</span>
+              <span class="status-tag">Öffentlich</span>
             </div>
             <h3 class="download-platform">Windows 10 / 11</h3>
-            <p class="download-copy">Installiere für deinen Benutzer. Keine Administratorrechte nötig. Der aktuelle Build ist eine Windows-x64-Vorabversion.</p>
-            <a class="button button--amber button--wide" href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16/Nostroma-0.2.16-windows-x64-setup.exe" target="_blank" rel="noreferrer">
-              0.2.16 herunterladen <span class="button__meta">112 MB · ↓</span>
+            <p class="download-copy">Installiere für deinen Benutzer. Keine Administratorrechte nötig. Der aktuelle Build ist für Windows x64.</p>
+            <a class="button button--amber button--wide" href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.17/Nostroma-0.2.17-windows-x64-setup.exe" target="_blank" rel="noreferrer">
+              0.2.17 herunterladen <span class="button__meta">113 MB · ↓</span>
             </a>
-            <p class="download-file"><span>Datei</span> <code>Nostroma-0.2.16-windows-x64-setup.exe</code></p>
-            <p class="download-file"><span>SHA-256</span> <code>b58b908859a4cc7b612cdf79bd865ac989a0cc97a9baab2292de168b8e0db644</code></p>
+            <p class="download-file"><span>Datei</span> <code>Nostroma-0.2.17-windows-x64-setup.exe</code></p>
+            <p class="download-file"><span>SHA-256</span> <code>4b2836cf893ae27958abd039dccc28c2d1907fe72a63fc6a8738a4e079483907</code></p>
             <div class="download-links">
-              <a href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16/SHA256SUMS.txt" target="_blank" rel="noreferrer">SHA-256-Prüfsummen <span aria-hidden="true">↗</span></a>
+              <a href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.17/SHA256SUMS.txt" target="_blank" rel="noreferrer">SHA-256-Prüfsummen <span aria-hidden="true">↗</span></a>
               <a href="#verify">SHA-256 prüfen <span aria-hidden="true">↓</span></a>
-              <a href="https://github.com/earenbaz80/Nostroma/releases/tag/v0.2.16" target="_blank" rel="noreferrer">Versionshinweise <span aria-hidden="true">↗</span></a>
+              <a href="https://github.com/earenbaz80/Nostroma/releases/tag/v0.2.17" target="_blank" rel="noreferrer">Versionshinweise <span aria-hidden="true">↗</span></a>
             </div>
             <p class="download-note">
               Der Installer ist nicht digital signiert. Windows kann deshalb eine SmartScreen-Warnung oder einen Hinweis auf einen unbekannten Herausgeber zeigen. Prüfe die Datei mit den veröffentlichten Prüfsummen.
@@ -1010,22 +1042,24 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="download-panel" data-reveal="">
             <div class="download-top">
               <span class="mono-label">Linux / x86_64</span>
-              <span class="status-tag status-tag--muted">0.2.17</span>
+              <span class="status-tag">Öffentlich</span>
             </div>
             <h3 class="download-platform">Linux</h3>
             <p class="download-copy">
-              Das x86_64-AppImage ist für 0.2.17 geplant. Es ist noch nicht veröffentlicht. Öffne die Releases-Seite, um zu sehen, was jetzt verfügbar ist.
+              Lade das x86_64-AppImage für Linux herunter. Es benötigt keine Administratorrechte.
             </p>
-            <a class="button button--outline button--wide" href="https://github.com/earenbaz80/Nostroma/releases" target="_blank" rel="noreferrer">
-              Releases öffnen <span class="button__meta">↗</span>
+            <a class="button button--outline button--wide" href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.17/Nostroma-0.2.17-linux-x86_64.AppImage" target="_blank" rel="noreferrer">
+              0.2.17 herunterladen <span class="button__meta">242 MB · ↓</span>
             </a>
-            <p class="download-file"><span>Geplante Datei</span> <code>Nostroma-0.2.17-linux-x86_64.AppImage</code></p>
+            <p class="download-file"><span>Datei</span> <code>Nostroma-0.2.17-linux-x86_64.AppImage</code></p>
+            <p class="download-file"><span>SHA-256</span> <code>01fb50e062c2b333ede84e0ab653c0d059bee0568177a4f40db477306f9d9e10</code></p>
             <div class="download-links">
+              <a href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.17/SHA256SUMS.txt" target="_blank" rel="noreferrer">SHA-256-Prüfsummen <span aria-hidden="true">↗</span></a>
               <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Installationsanleitung <span aria-hidden="true">↗</span></a>
               <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noreferrer">Linux-Hilfe <span aria-hidden="true">↗</span></a>
             </div>
             <p class="download-note">
-              AMD, Intel Arc, ARM64 und das Linux-AppImage sind für 0.2.17 geplant. Die Releases-Seite listet die Datei, sobald sie existiert.
+              Das Linux-ARM64-Control-Paket und die Engine müssen noch gebaut werden. Intel Arc nutzt das Terminal.
             </p>
           </article>
         </div>
@@ -1072,9 +1106,9 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <div>
             <p class="mono-label">Lieber das Terminal?</p>
             <h3>Installiere es ohne die App.</h3>
-            <p>Windows PowerShell, für Version 0.2.16. Es braucht keine Administratorrechte. Der Feed ist auf das Tag gesetzt, weil 0.2.16 eine Vorabversion ist. Prüfe dann den Plan, bevor etwas heruntergeladen wird.</p>
+            <p>Windows PowerShell, für Version 0.2.17. Es braucht keine Administratorrechte. Der Feed ist auf das Tag für diese Version gesetzt. Prüfe dann den Plan, bevor etwas heruntergeladen wird.</p>
           </div>
-          <pre><code>$env:NOSTROMA_FEED = 'https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16'
+          <pre><code>$env:NOSTROMA_FEED = 'https://github.com/earenbaz80/Nostroma/releases/download/v0.2.17'
 irm -TimeoutSec 120 "$env:NOSTROMA_FEED/install.ps1" | iex
 nostroma launch --plan --family qwen --model q2_0</code></pre>
         </div>
@@ -1088,7 +1122,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
           <li data-reveal="">
             <span>02</span>
             <h3>Engine holen</h3>
-            <p>Beim ersten Start lädt Nostroma sie für eine unterstützte NVIDIA-Karte unter Windows herunter. Andere Systeme kommen in 0.2.17.</p>
+            <p>Beim ersten Start wird die Engine für die gefundene Grafikkarte heruntergeladen. Installer für Windows x64 und Linux x86_64 sind verfügbar.</p>
           </li>
           <li data-reveal="">
             <span>03</span>
@@ -1119,7 +1153,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <p class="eyebrow">Versionsstatus</p>
             <h2 id="releases-title">Was erscheint.<br><span class="ink-mark">Was wartet.</span></h2>
           </div>
-          <p class="lede">Der öffentliche Download ist 0.2.16. 0.2.17 ist die nächste Version: Einige Pakete sind gebaut und signiert, 2 müssen noch gebaut werden, und keines ist bisher veröffentlicht.</p>
+          <p class="lede">Der öffentliche Download ist 0.2.17. 0.2.17 ist veröffentlicht und unten aufgeführt.</p>
         </div>
 
         <div class="release-status" role="list" aria-label="Versionsstatus">
@@ -1128,13 +1162,13 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
               <span class="mono-label">Jetzt veröffentlicht</span>
               <span class="release-tag release-tag--public">Öffentlich</span>
             </div>
-            <p class="release-number">0.2.16</p>
-            <p class="release-card__copy">Windows-x64-Vorabversion nur mit NVIDIA CUDA.</p>
+            <p class="release-number">0.2.17</p>
+            <p class="release-card__copy">Installer für Windows x64 und Linux x86_64, mit Engines für NVIDIA CUDA, AMD HIP und Intel Arc.</p>
           </article>
           <article class="release-card" role="listitem" data-reveal="">
             <div class="release-card__top">
               <span class="mono-label">Nächste Version</span>
-              <span class="release-tag release-tag--wait">Nicht veröffentlicht</span>
+              <span class="release-tag release-tag--public">Öffentlich</span>
             </div>
             <p class="release-number">0.2.17</p>
             <p class="release-card__copy">Für Windows x64, Linux x64, Windows x64 AMD, Linux x64 AMD, Linux x64 NVIDIA und Linux x64 Intel Arc gebaut und signiert. 2 Pakete müssen noch gebaut werden.</p>
@@ -1150,7 +1184,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
 
         <div class="release-systems-head" data-reveal="">
           <h3 id="release-systems-title">Systeme in 0.2.17</h3>
-          <p>Gebaute Dateien sind noch nicht öffentlich. Der aktuelle Download bleibt bei 0.2.16.</p>
+          <p>Die gebauten Dateien sind Teil von 0.2.17. Der aktuelle Download ist 0.2.17.</p>
         </div>
 
         <div class="release-systems" role="table" aria-labelledby="release-systems-title">
@@ -1161,33 +1195,33 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
           </div>
           <article class="release-system" role="row" data-reveal>
             <span class="release-system__name" role="cell">Windows x64</span>
-            <span class="release-system__packages" role="cell">App, CUDA 13-Installer, Control, CUDA 12- und CUDA 13-Engines und Qwen4 Lite (CUDA 13)</span>
-            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Gebaut, nicht veröffentlicht</span></span>
+            <span class="release-system__packages" role="cell">App, Control, CUDA 12- und CUDA 13-Engines und Qwen4 Lite (CUDA 13)</span>
+            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Öffentlich</span></span>
           </article>
           <article class="release-system" role="row" data-reveal>
             <span class="release-system__name" role="cell">Linux x64</span>
             <span class="release-system__packages" role="cell">AppImage und Control</span>
-            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Gebaut, nicht veröffentlicht</span></span>
+            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Öffentlich</span></span>
           </article>
           <article class="release-system" role="row" data-reveal>
             <span class="release-system__name" role="cell">Windows x64 AMD</span>
             <span class="release-system__packages" role="cell">HIP-Engines: RDNA 2, RDNA 3 und RX 9070</span>
-            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Gebaut, nicht veröffentlicht</span></span>
+            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Öffentlich</span></span>
           </article>
           <article class="release-system" role="row" data-reveal>
             <span class="release-system__name" role="cell">Linux x64 AMD</span>
             <span class="release-system__packages" role="cell">HIP-Engines: Halo, RX 6000, RX 7900 und RX 9070</span>
-            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Gebaut, nicht veröffentlicht</span></span>
+            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Öffentlich</span></span>
           </article>
           <article class="release-system" role="row" data-reveal>
             <span class="release-system__name" role="cell">Linux x64 NVIDIA</span>
             <span class="release-system__packages" role="cell">CUDA 12- und CUDA 13-Engines und Qwen4 Lite (CUDA 13)</span>
-            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Gebaut, nicht veröffentlicht</span></span>
+            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Öffentlich</span></span>
           </article>
           <article class="release-system" role="row" data-reveal>
             <span class="release-system__name" role="cell">Linux x64 Intel Arc</span>
             <span class="release-system__packages" role="cell">SYCL-Engine</span>
-            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Gebaut, nicht veröffentlicht</span></span>
+            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">Öffentlich</span></span>
           </article>
           <article class="release-system" role="row" data-reveal>
             <span class="release-system__name" role="cell">Linux ARM64</span>
@@ -1245,7 +1279,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <p class="mono-label">Bekannte Grenzen</p>
             <h3 id="release-limits-title">Bevor du herunterlädst.</h3>
             <ul class="release-limits__list">
-              <li>0.2.17 ist noch nicht veröffentlicht. Keine Datei von 0.2.17 kann heruntergeladen werden.</li>
+              <li>0.2.17 ist veröffentlicht. Öffne die Releases-Seite, um sie herunterzuladen.</li>
               <li>2 Pakete müssen noch gebaut werden. Die Tabelle oben listet jede ausstehende Plattform und jedes ausstehende Paket auf.</li>
               <li>macOS ist nicht Teil von 0.2.17.</li>
               <li>Für 0.2.17 ist keine Geschwindigkeits- oder Qualitätsmessung veröffentlicht.</li>
@@ -1314,19 +1348,19 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             </details>
             <details>
               <summary><span>Gibt es eine Android-App?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>Ja, im Quellcode. Sie koppelt sich im Remote-Modus mit diesem Computer oder führt kleine lokale Modelle im Modus Dieses Telefon auf dem Telefon aus. Die Release-Dateien enthalten noch keine APK; baue sie mit Gradle aus dem Ordner apps/android. Die Anleitung für die Android-App in der Dokumentation hat die Schritte und Grenzen.</p>
+              <p>Ja. Sie koppelt sich im Remote-Modus mit diesem Computer oder führt im Modus Dieses Telefon kleine lokale Modelle auf dem Telefon aus. Die signierte arm64-v8a-APK liegt in den GitHub-Release-Dateien; du kannst sie auch mit Gradle aus dem Ordner apps/android bauen. Die Anleitung für die Android-App in der Dokumentation hat die Schritte und Grenzen.</p>
             </details>
             <details>
               <summary><span>Was ist Nono?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>Nono ist der kleine Begleiter des Assistenten in der Desktop-App. Seine Augen folgen dem, was der Chat gerade tut: Er dreht sich, während eine Antwort eintrifft, nickt grün, wenn die Antwort endet, und schläft, wenn nichts passiert. Klicke ihn für einen Tipp an, ziehe ihn in eine andere Ecke oder verstecke ihn, stelle ihn ruhig und lege stille Stunden in seinen eigenen Einstellungen fest. Unter Android dreht sich Nonos Gesicht neben Denkt…, während eine Antwort eintrifft.</p>
             </details>
             <details>
-              <summary><span>Warum ist der Linux-Build noch nicht da?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>Der aktuelle öffentliche Build 0.2.16 ist eine Windows-x64-Vorabversion mit ausschließlich NVIDIA CUDA. Linux-, AMD-, Intel-Arc- und ARM64-Pakete sind für 0.2.17 geplant. Bis dahin ist die Releases-Seite die maßgebliche Quelle.</p>
+              <summary><span>Welche Systeme haben einen Installer?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <p>Der aktuelle öffentliche Build 0.2.17 enthält Installer für Windows x64 und Linux x86_64, mit NVIDIA-CUDA-, AMD-HIP- und Intel-Arc-Engines. Das Linux-ARM64-Control-Paket und die Engine müssen noch gebaut werden.</p>
             </details>
             <details>
               <summary><span>Wie groß ist der Modelldownload?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>Von 22.9 GB für Qwen3.6 UD-Q4_K_XL bis 188 GB für Qwen3.8 Q8_0. Die drei kleineren originalen ISTA-DASLab-Größen laden 66–76 GB herunter; Gyro-S lädt 58.5 GB. Downloadgröße, Festplattenbelegung und Speicherbedarf sind unterschiedliche Zahlen. Lass Platz für den Kontext und temporäre Dateien.</p>
+              <p>Von 22.9 GB für Qwen3.6 UD-Q4_K_XL bis 188 GB für Qwen3.8 Q8_0. Qwen4-35B-A3B lädt 36.2 GB herunter. Die drei kleineren originalen ISTA-DASLab-Größen laden 66–76 GB herunter; Gyro-S lädt 58.5 GB. Downloadgröße, Festplattenbelegung und Speicherbedarf sind unterschiedliche Zahlen. Lass Platz für den Kontext und temporäre Dateien.</p>
             </details>
             </div>
           </div>
@@ -1379,7 +1413,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
       </nav>
 
       <div class="footer-bottom">
-        <span>Nostroma 0.2.16 · Engine 0.1.62 · Vorabversion</span>
+        <span>Nostroma 0.2.17 · Engine 0.1.62 · Öffentlich</span>
         <span><a href="https://github.com/earenbaz80/Nostroma/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT-Lizenz</a> · Modellgewichte haben eigene Lizenzen</span>
         <span class="footer-status"><i aria-hidden="true"></i> Von Grund auf lokal</span>
       </div>
@@ -1389,11 +1423,11 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
   <aside class="download-bar" data-download-bar="" aria-label="Herunterladen">
     <div class="download-bar__inner shell">
       <div class="download-bar__info">
-        <span class="download-bar__label"><span>Nostroma</span> <span data-no-translate="">0.2.16</span></span>
-        <span class="download-bar__meta">Windows x64 Vorabversion · 112 MB</span>
+        <span class="download-bar__label"><span>Nostroma</span> <span data-no-translate="">0.2.17</span></span>
+        <span class="download-bar__meta">Windows x64 · 113 MB</span>
       </div>
       <div class="download-bar__actions">
-        <a class="button button--amber button--small download-bar__cta" href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.16/Nostroma-0.2.16-windows-x64-setup.exe" target="_blank" rel="noreferrer">
+        <a class="button button--amber button--small download-bar__cta" href="https://github.com/earenbaz80/Nostroma/releases/download/v0.2.17/Nostroma-0.2.17-windows-x64-setup.exe" target="_blank" rel="noreferrer">
           Für Windows herunterladen <span aria-hidden="true">↓</span>
         </a>
         <a class="download-bar__verify" href="#verify">SHA-256 prüfen</a>

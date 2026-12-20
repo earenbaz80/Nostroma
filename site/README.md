@@ -7,8 +7,8 @@ the generated pages by hand.
 The one source for the public version, the next version, the engine version,
 the download URLs and the SHA-256 values is `release.json`. The template uses
 `{{version}}`, `{{nextVersion}}`, `{{engine}}`, `{{repositoryUrl}}`,
-`{{windowsSha256}}`, `{{windowsSizeMb}}` and `{{linuxUrl}}`; the build fills
-them in. The fixed download bar and the download cards in the Install section
+`{{windowsSha256}}`, `{{windowsSizeMb}}`, `{{linuxSha256}}`, `{{linuxSizeMb}}`
+and `{{linuxUrl}}`; the build fills them in. The fixed download bar and the download cards in the Install section
 take the Windows installer size from `windows.bytes` (rounded to MB) and the
 state from `prerelease` (`true` is Pre-release, `false` is Public).
 

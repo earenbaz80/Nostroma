@@ -454,9 +454,17 @@
 
       const vendorNote = vendor === "amd" ? advisorText("note-amd") : vendor === "intel" ? advisorText("note-intel") : "";
       const withNote = (...parts) => parts.filter(Boolean).join(" ");
+      const qwen4Note = vendor === "nvidia" && vram === 16 ? advisorText("note-qwen4") : "";
 
       if (ram >= 64) {
-        return qwen38Pack("ISTA-DASLab", "IQ3_S", "memory-fits", "speed-normal", "download-not-stated", vendorNote);
+        return qwen38Pack(
+          "ISTA-DASLab",
+          "IQ3_S",
+          "memory-fits",
+          "speed-normal",
+          "download-not-stated",
+          withNote(vendorNote, qwen4Note),
+        );
       }
 
       if (ram >= 48) {

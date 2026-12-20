@@ -1,6 +1,6 @@
 # Nostroma guides
 
-**New here? Start with [Install Nostroma](INSTALL.md).** Download the one installer for your system (Windows, Linux or Mac), or install the Terminal with one line. Both use released engine packages. This documentation is for version 0.2.17.
+**New here? Start with [Install Nostroma](INSTALL.md).** Download the installer for Windows or Linux (macOS builds from source), or install the Terminal with one line. Both use released engine packages. This documentation is for version 0.2.17.
 
 ## Use Nostroma
 

@@ -24,8 +24,8 @@ holds the technical context behind the short [README](../README.md). Use [AI_SET
   chat does, shows one tip at a time and has its own settings (show, quiet, silence, quiet hours, corner, expressions
   and moments). It is an interface feature, not a model, and it sends nothing to a server. On Android the Nono face
   twists beside **Thinking…** while a reply loads or streams. See [NONO.md](NONO.md).
-- The **Android app** is in `apps/android` (Kotlin and Jetpack Compose, built from source; there is no APK in the
-  release assets yet). It works in Remote mode (pairs with a Nostroma desktop on the local network and uses its model
+- The **Android app** is in `apps/android` (Kotlin and Jetpack Compose). A signed `arm64-v8a` APK is published in
+  the release assets (`Nostroma-0.2.17-android-arm64.apk`), and it can also be built from source. It works in Remote mode (pairs with a Nostroma desktop on the local network and uses its model
   and chats) and This phone mode (runs small Q4_K_M GGUF models on the phone with Vulkan and a CPU fallback, including
   Qwen2.5, Qwen3, Granite Code 8B and Seed-Coder 8B). Qwen4-35B-A3B does not run on the phone. See
   [ANDROID.md](ANDROID.md).

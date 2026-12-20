@@ -218,6 +218,10 @@ function windowsSizeMb(release) {
   return String(Math.round(release.windows.bytes / 1e6));
 }
 
+function linuxSizeMb(release) {
+  return String(Math.round(release.linux.bytes / 1e6));
+}
+
 function releaseTokens(release) {
   return {
     version: release.version,
@@ -226,6 +230,8 @@ function releaseTokens(release) {
     repositoryUrl: release.base,
     windowsSha256: release.windows.sha256,
     windowsSizeMb: windowsSizeMb(release),
+    linuxSha256: release.linux.sha256,
+    linuxSizeMb: linuxSizeMb(release),
     linuxUrl: release.linuxUrl,
   };
 }
@@ -321,13 +327,13 @@ function heroStateText(release) {
 function heroFileNoteText(release) {
   return release.prerelease
     ? "Pre-release. Linux is planned for {{nextVersion}}."
-    : "Linux is planned for {{nextVersion}}.";
+    : "Linux AppImage also available.";
 }
 
 function mobileMenuMetaText(release) {
   return release.prerelease
     ? "Nostroma {{version}} · engine {{engine}} · Windows x64 pre-release"
-    : "Nostroma {{version}} · engine {{engine}} · Windows x64";
+    : "Nostroma {{version}} · engine {{engine}} · Windows x64 and Linux x86_64";
 }
 
 function footerMetaText(release) {
@@ -337,13 +343,13 @@ function footerMetaText(release) {
 function faqBuildText(release) {
   return release.prerelease
     ? "The current public build, {{version}}, is a Windows x64 pre-release with NVIDIA CUDA only. Linux, AMD, Intel Arc and ARM64 packages are planned for {{nextVersion}}. Until then, the releases page is the source of truth."
-    : "The current public build, {{version}}, is a Windows x64 release with NVIDIA CUDA only. Linux, AMD, Intel Arc and ARM64 packages are planned for {{nextVersion}}. Until then, the releases page is the source of truth.";
+    : "The current public build, {{version}}, ships Windows x64 and Linux x86_64 installers, with NVIDIA CUDA, AMD HIP and Intel Arc engines. The Linux ARM64 Control package and engine are still to build.";
 }
 
 function installIntroText(release) {
   return release.prerelease
     ? "The installer carries no engine. On first start, Nostroma downloads the engine for the graphics card it finds, with progress and resume. Then choose a model and chat. {{version}} is a Windows x64 pre-release; the Linux and AMD/Intel packages are planned for {{nextVersion}}."
-    : "The installer carries no engine. On first start, Nostroma downloads the engine for the graphics card it finds, with progress and resume. Then choose a model and chat. {{version}} is Windows x64; the Linux and AMD/Intel packages are planned for {{nextVersion}}.";
+    : "The installer carries no engine. On first start, Nostroma downloads the engine for the graphics card it finds, with progress and resume. Then choose a model and chat. {{version}} ships Windows x64 and Linux x86_64 installers.";
 }
 
 function installTerminalNoteText(release) {
@@ -353,7 +359,7 @@ function installTerminalNoteText(release) {
 }
 
 function metaDescriptionText(release) {
-  const platform = release.prerelease ? "Windows pre-release {{version}}" : "Windows {{version}} is public";
+  const platform = release.prerelease ? "Windows pre-release {{version}}" : "Windows and Linux {{version}} are public";
   return `Run Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B locally: 23 documented packs, your own GGUF files for those models, and API models when you want them. Chat, code, read pictures, run tasks and use tools. ${platform}.`;
 }
 

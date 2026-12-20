@@ -45,7 +45,7 @@ Like any download, each connection below shows the other side your IP address an
 | Model files, the picture reader, the speed-up layer (MTP) | huggingface.co, or the mirror in `HF_ENDPOINT` if you set one | When you install a model |
 | The same files from ModelScope, for PCs that cannot reach Hugging Face | modelscope.cn | Only if you ask for it (`--source modelscope`). Nostroma never switches to it by itself |
 | Engine, Terminal and Control updates | The signed feed on GitHub Releases of earenbaz80/Nostroma | When you install an engine, press **Update engine** or **Check for updates**, or run `nostroma update`. Opening **Settings, Engine** does not connect: it shows the result of your last check |
-| App updates | `latest.json` on the same GitHub Releases, through Tauri's updater | When you press **Check for updates** or **Update Nostroma** |
+| App updates | `api.github.com/repos/earenbaz80/Nostroma/releases/latest`, and `latest.json` on the same GitHub Releases through Tauri's updater | When you press **Check for updates** in **Settings → About**. Opening About does not connect: it shows the result of your last check |
 | llama.cpp source code (a fixed commit) | github.com/ggml-org/llama.cpp | During a model install, if it is not on your PC yet. Nostroma uses only its model-preparation scripts |
 | Web search and web pages | DuckDuckGo, with Bing as the second source; or Exa, Perplexity or DeepSeek if you save a key for them. Any page the agent is asked to open goes to that page's site | When the agent uses its search or "open web pages" tool. In Manual mode it asks you first, once per chat |
 | Outside model services | The service you add (OpenAI, Anthropic, OpenRouter, a server on your network and others) | Only for chats with that model, and only after you add its key |
@@ -59,7 +59,7 @@ Like any download, each connection below shows the other side your IP address an
 That is the full list found in the code. Some details:
 
 - **An engine is never updated by itself.** The app does not check when it starts, and not when you open Settings,
-  Engine either: that screen shows the result of your last check, or nothing if you have not checked. The checks in the table
+  Engine or About either: those screens show the result of your last check, or nothing if you have not checked. The checks in the table
   run when you press a button or run a command. With no connection, the check says so and nothing else happens. The Terminal fetches an engine by itself only when none is
   installed (and `nostroma launch` asks first when the one installed is older than the model needs). `nostroma launch`, setup and a
   model download never fetch, replace or remove an engine that is installed. An update is `nostroma update`

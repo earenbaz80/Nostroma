@@ -39,7 +39,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Command palette': {
         name: "Palette de commandes",
-        text: "Ctrl+K (Cmd+K sur Mac) ouvre un champ au-dessus de vos conversations, écrans et actions. Commencez une ligne par > pour ne chercher que des commandes, ou par @ pour chercher des fichiers dans l’espace de travail. Entrée exécute la ligne sélectionnée.",
+        text: "Ctrl+K (Cmd+K sur Mac) ouvre un champ au-dessus de vos conversations, écrans et actions. Commencez une ligne par > pour ne chercher que des commandes, # pour les conversations ou @ pour les espaces de travail. Entrée exécute la ligne sélectionnée.",
       },
       History: {
         name: "Historique",

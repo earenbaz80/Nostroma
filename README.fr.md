@@ -117,8 +117,8 @@ curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/earenbaz80/Nos
 irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex
 ```
 
-0.2.17 n'est pas encore publié, donc `releases/latest` ne le sert pas. Une fois la version publiée, remplacez `latest` par
-`download/v0.2.17` dans les deux commandes jusqu'à ce que 0.2.17 soit publié comme dernière version.
+Nostroma 0.2.17 est publié sur GitHub comme dernière version ; `releases/latest` le sert donc. Pour épingler cette
+version, remplacez `latest` par `download/v0.2.17` dans les deux commandes.
 
 ```sh
 nostroma launch

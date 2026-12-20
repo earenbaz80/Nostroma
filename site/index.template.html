@@ -90,7 +90,7 @@
         <a class="button button--amber" href="#install">Download for Windows <span aria-hidden="true">↓</span></a>
         <a class="text-link" href="{{repositoryUrl}}" target="_blank" rel="noreferrer">View on GitHub <span aria-hidden="true">↗</span></a>
       </div>
-      <p class="mobile-menu__meta"><!-- release:mobile-meta --><br>Linux AppImage planned for {{nextVersion}}</p>
+      <p class="mobile-menu__meta"><!-- release:mobile-meta --></p>
     </div>
   </header>
 
@@ -173,7 +173,7 @@
         </div>
         <div>
           <dt>Systems</dt>
-          <dd>Windows <span>·</span> Linux {{nextVersion}} <span>·</span> macOS source</dd>
+          <dd>Windows <span>·</span> Linux <span>·</span> macOS source</dd>
         </div>
         <div>
           <dt>License</dt>
@@ -371,11 +371,12 @@
             <span data-advisor-text="download-not-stated">Not stated</span>
             <span data-advisor-text="note-lowram">The experts that do not fit on the card are read from RAM and the SSD, so answers are much slower.</span>
             <span data-advisor-text="note-qwen36">Qwen3.6 fits the 32 GB plan on NVIDIA and AMD. It keeps every expert it can on the card and computes the rest on the CPU.</span>
+            <span data-advisor-text="note-qwen4">Qwen4-35B-A3B is another option for this memory and a 16 GB NVIDIA card: it was measured on an RTX 5060 Ti 16 GB with 64 GB of RAM, text only, up to 128K context. Its 36.2 GB UD-Q4_K_XL pack is in the catalog.</span>
             <span data-advisor-text="note-low-memory">The smallest documented plan starts at 32 GB of RAM. Gyro-S needs 27.6 GB across RAM and VRAM.</span>
             <span data-advisor-text="note-intel">Intel Arc runs Qwen3.8-Flash-Next on Linux through the Terminal. Qwen3.6 does not run on Intel Arc. Check the Intel Arc guide for per-card limits.</span>
             <span data-advisor-text="note-apple">Apple Silicon uses a source build, not the app installer. Gyro-S is the memory-saving fallback and is slower.</span>
             <span data-advisor-text="note-apple-build">Apple Silicon uses a source build, not the app installer.</span>
-            <span data-advisor-text="note-amd">AMD Radeon RX runs in the Terminal today; the app package is planned for {{nextVersion}}. RX 6000 validation differs from newer cards.</span>
+            <span data-advisor-text="note-amd">AMD Radeon RX runs in the Terminal and the app. RX 6000 validation differs from newer cards.</span>
             <span data-advisor-text="note-none">Nostroma needs a supported NVIDIA or AMD GPU, Intel Arc on Linux, or Apple Silicon for a source build.</span>
           </div>
           <p class="fit-note">
@@ -395,6 +396,7 @@
             <button type="button" class="catalog-chip" data-catalog-filter="all" aria-pressed="true">All</button>
             <button type="button" class="catalog-chip" data-catalog-filter="qwen38" aria-pressed="false">Qwen3.8</button>
             <button type="button" class="catalog-chip" data-catalog-filter="qwen36" aria-pressed="false">Qwen3.6</button>
+            <button type="button" class="catalog-chip" data-catalog-filter="qwen4" aria-pressed="false">Qwen4</button>
           </div>
           <button type="button" class="toggle-all catalog-toggle" data-expand-all="catalog">
             <span data-expand-label>Expand all</span><span data-collapse-label hidden>Collapse all</span>
@@ -527,6 +529,31 @@
               <p class="pack-foot">Speeds were measured with engine 0.1.45, decode only. The picture reader adds 0.9 GB. The engine keeps every expert it can on the card and computes the rest on the CPU.</p>
             </details>
           </details>
+
+          <details class="family" id="qwen4" data-family="qwen4" data-reveal open>
+            <summary class="family-head">
+              <span class="overline">Third family</span>
+              <h3 class="family-name">Qwen4-35B-A3B</h3>
+              <span class="family-copy">
+                35 billion parameters, 3 billion active per token, 40 layers, 256 experts, Apache 2.0.
+                Nostroma runs Unsloth's UD-Q4_K_XL files on its own q4_lite engine. Text only, no draft layer,
+                up to 128K context. Measured on Windows with an NVIDIA RTX 5060 Ti 16 GB and 64 GB of RAM;
+                other hardware is untested.
+              </span>
+            </summary>
+
+            <details class="pack-group" open>
+              <summary class="pack-group__head">
+                <h4>Unsloth <span class="pack-tag">Only provider</span></h4>
+                <span class="pack-group__meta"><a href="{{repositoryUrl}}/blob/main/docs/QWEN4.md" target="_blank" rel="noreferrer">Qwen4 guide <span aria-hidden="true">↗</span></a></span>
+              </summary>
+              <ul class="pack-list" role="table" aria-label="Unsloth Qwen4-35B-A3B packs">
+                <li role="row" class="pack-row pack-row--head"><span role="columnheader">Pack</span><span role="columnheader">Measured setup</span><span role="columnheader">Download</span><span role="columnheader">In plain words</span></li>
+                <li role="row" class="pack-row"><span role="cell" class="pack-name">UD-Q4_K_XL</span><span role="cell">64 GB RAM + 16 GB VRAM</span><span role="cell">36.2 GB</span><span role="cell">Text only, no draft layer. Answered at 56–69 tokens/s and read 31K–130K prompts at 1,668–2,424 tokens/s.</span></li>
+              </ul>
+              <p class="pack-foot">Measured with engine {{engine}}, CUDA, --kv int8 and up to 128K context. The q4_lite engine comes from the update feed for Windows and Linux CUDA 13; other backends have no package yet.</p>
+            </details>
+          </details>
         </div>
 
         <div class="model-facts">
@@ -559,11 +586,6 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <a class="text-link" href="{{repositoryUrl}}/blob/main/docs/IMAGES.md" target="_blank" rel="noreferrer">Image guide <span aria-hidden="true">↗</span></a>
           </article>
         </div>
-
-        <p class="catalog-note" data-reveal>
-          Qwen4-35B-A3B is the third family. Measured on Windows with an NVIDIA RTX 5060 Ti 16 GB and 64 GB of RAM, up to 128K context. Text only, no draft layer; other hardware is untested.
-          <a href="{{repositoryUrl}}/blob/main/docs/QWEN4.md" target="_blank" rel="noreferrer">Model guide <span aria-hidden="true">↗</span></a>
-        </p>
 
         <p class="catalog-note" data-reveal>
           Provider order is a recommendation, not a speed or quality ranking: ISTA-DASLab, Unsloth, Gyro, then others.
@@ -715,7 +737,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal>
             <span class="feature-card__num">07</span>
             <h3>The Workbench</h3>
-            <p>The right-hand dock holds a live preview, a terminal in the project folder, a browser inside the window and the file tree. A persistent strip lists page errors, so a broken preview is visible without watching it.</p>
+            <p>The right-hand dock stays beside the chat and holds a live preview, sampling settings, a terminal in the project folder, a browser inside the window and the file tree. A persistent strip lists page errors, so a broken preview is visible without watching it.</p>
             <ul class="fact-list">
               <li>Preview follows the file being edited</li>
               <li>Add a folder or a project from GitHub</li>
@@ -761,11 +783,12 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal>
             <span class="feature-card__num">11</span>
             <h3>Models, managed</h3>
-            <p>The Models page marks the pack that best fits this machine, downloads with pause and resume, checks each file when it finishes, and loads or unloads without deleting anything. Unload from the composer picker or the sidebar model chip. Local and API models appear in the same picker.</p>
+            <p>The Models page marks the pack that best fits this machine and shows every version with its size, memory, fit and exact model ID. Search all families by name, family, size or ID; filter by size, family or status; and sort by catalog order, download size or name. Hover a version to see what it is good for and its trade-offs. Downloads pause and resume, check each file when finished, and load or unload without deleting anything. Qwen4-35B-A3B arrives from the update feed with its own engine. Unload from the composer picker or the sidebar model chip. Local and API models appear in the same picker.</p>
             <ul class="fact-list">
-              <li>One row per installed model, with its size</li>
+              <li>Search, filters and sorting across every model and version</li>
+              <li>Exact model ID shown in Models and Storage</li>
               <li>A model that is too large is shown, not hidden; the warning names the cost</li>
-              <li>The model folder can move to another drive</li>
+              <li>Model folder moves from Settings → Storage with Choose folder or Change directory</li>
               <li>Unload from the composer or the sidebar chip</li>
             </ul>
           </article>
@@ -795,16 +818,28 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="feature-card" data-reveal>
             <span class="feature-card__num">14</span>
             <h3>On your phone</h3>
-            <p>The Nostroma Android app keeps the same amber shell in your hand. In Remote mode it pairs with this computer by QR code or a 6-digit code and uses the loaded model and your chats. In This phone mode it runs small GGUF models on the phone with Vulkan and a CPU fallback. Granite Code 8B and Seed-Coder 8B are in its model list. The app is built from source; the release assets do not include an APK yet.</p>
+            <p>The Nostroma Android app keeps the same amber shell in your hand. In Remote mode it pairs with this computer by QR code or a 6-digit code and uses the loaded model and your chats. In This phone mode it runs small GGUF models on the phone with Vulkan and a CPU fallback. Granite Code 8B and Seed-Coder 8B are in its model list. Download the signed arm64-v8a APK from the GitHub release assets.</p>
             <ul class="fact-list">
               <li>Remote: pair on the local network; the chat list comes from the desktop</li>
               <li>This phone: Qwen2.5, Qwen2.5-Coder, Qwen3, Granite Code and Seed-Coder</li>
               <li>Background downloads, Load and Eject, Workbench and Remote screens</li>
             </ul>
           </article>
+
+          <article class="feature-card" data-reveal>
+            <span class="feature-card__num">15</span>
+            <h3>History and updates</h3>
+            <p>Notices appear one at a time above the conversation, so they never cover it or the message box. When a notice leaves, the History row at the foot of the sidebar keeps it, with a count beside it and Clear history. In Settings, About shows the creator, creation date and app version; Check for updates asks GitHub for the latest published release and offers a Download link for this system. Engine has its own update check and asks before it stops a loaded model to update.</p>
+            <ul class="fact-list">
+              <li>Notices stay above the chat; History keeps ones that have left</li>
+              <li>Sidebar History count and Clear history</li>
+              <li>About: Check for updates against the latest GitHub release</li>
+              <li>Engine: own update check and safe update with a model loaded</li>
+            </ul>
+          </article>
         </div>
 
-        <p class="features-next" data-reveal><strong>Also in the {{nextVersion}} source:</strong> GitHub issues and pull requests, skills learned from a chat, community skills, restore points, and profiles with an optional lock. {{nextVersion}} is not published yet.</p>
+        <p class="features-next" data-reveal><strong>Also in {{nextVersion}}:</strong> GitHub issues and pull requests, skills learned from a chat, community skills, restore points, profiles with an optional lock, and project checks that can run after an edit in Settings → Tools. {{nextVersion}} is published.</p>
 
         <p class="features-note" data-reveal>
           Local inference does not mean every feature is offline. Downloads, updates, API models, tunnels and network tools are separate.
@@ -831,9 +866,9 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <span class="interface-row__num">01</span>
             <div class="interface-row__copy">
               <h3>Desktop app</h3>
-              <p>Chat, open a project, inspect files and keep a live preview beside the conversation. Windows today; the Linux AppImage is planned for {{nextVersion}}.</p>
+              <p>Chat, open a project, inspect files and keep a live preview beside the conversation. Windows and Linux.</p>
             </div>
-            <span class="interface-row__tag">Windows now</span>
+            <span class="interface-row__tag">Windows and Linux</span>
             <a class="interface-row__link" href="#install" aria-label="Go to the download section">Install <span aria-hidden="true">↓</span></a>
           </article>
 
@@ -843,7 +878,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
               <h3>Terminal</h3>
               <p><code>nostroma launch</code> installs the engine and model, asks what fits and starts the server. Scripts and agents use the same command. <code>--plan</code> changes nothing.</p>
             </div>
-            <span class="interface-row__tag">Windows now · Linux {{nextVersion}}</span>
+            <span class="interface-row__tag">Windows and Linux</span>
             <a class="interface-row__link" href="{{repositoryUrl}}/blob/main/docs/TERMINAL_LAUNCH.md" target="_blank" rel="noreferrer" aria-label="Read the Terminal guide">Docs <span aria-hidden="true">↗</span></a>
           </article>
 
@@ -861,7 +896,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <span class="interface-row__num">04</span>
             <div class="interface-row__copy">
               <h3>Android app</h3>
-              <p>Pair your phone with this computer in Remote mode, or run small models on the phone itself. Built from the source tree; no APK in the release assets yet.</p>
+              <p>Pair your phone with this computer in Remote mode, or run small models on the phone itself. Download the signed APK from the GitHub release assets.</p>
             </div>
             <span class="interface-row__tag">Remote · This phone</span>
             <a class="interface-row__link" href="{{repositoryUrl}}/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer" aria-label="Read the Android app guide">Docs <span aria-hidden="true">↗</span></a>
@@ -931,8 +966,8 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           </div>
           <p class="lede">
             One installer per supported desktop system; the engine is chosen for your GPU. On first start the app
-            downloads the engine that matches the card it finds. The published {{version}} is Windows x64 with NVIDIA CUDA only;
-            the other packages are planned for {{nextVersion}}. Intel Arc and DGX Spark use the Terminal.
+            downloads the engine that matches the card it finds. The published {{version}} has Windows x64 and Linux x86_64 installers.
+            Intel Arc and DGX Spark use the Terminal. The Linux ARM64 Control package and engine are still to build.
           </p>
         </div>
 
@@ -944,7 +979,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <div class="hardware-silicon">
               <span class="hardware-brand">NVIDIA</span>
               <strong>GeForce RTX 20 / 30 / 40 / 50</strong>
-              <small>Windows now · Linux in {{nextVersion}}</small>
+              <small>Windows and Linux</small>
             </div>
             <div class="hardware-system"><span>Windows</span><span>Linux</span></div>
             <div class="hardware-engine"><code>CUDA 12 / 13</code><a href="{{repositoryUrl}}/blob/main/docs/INSTALL.md#what-you-need" target="_blank" rel="noreferrer" aria-label="NVIDIA install guide">Guide <span aria-hidden="true">↗</span></a></div>
@@ -953,7 +988,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <div class="hardware-silicon">
               <span class="hardware-brand">AMD</span>
               <strong>Radeon RX 6000 / 7000 / 9000</strong>
-              <small>RX 6000 validation differs · R9700 · {{nextVersion}}</small>
+              <small>RX 6000 validation differs · R9700</small>
             </div>
             <div class="hardware-system"><span>Windows</span><span>Linux</span></div>
             <div class="hardware-engine"><code>HIP</code><a href="{{repositoryUrl}}/blob/main/docs/AMD_HIP.md" target="_blank" rel="noreferrer" aria-label="AMD HIP guide">Guide <span aria-hidden="true">↗</span></a></div>
@@ -962,7 +997,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <div class="hardware-silicon">
               <span class="hardware-brand">AMD</span>
               <strong>Ryzen AI Max</strong>
-              <small>Experimental · Strix Halo · {{nextVersion}}</small>
+              <small>Experimental · Strix Halo</small>
             </div>
             <div class="hardware-system"><span>Windows</span><span>Linux</span></div>
             <div class="hardware-engine"><code>HIP</code><a href="{{repositoryUrl}}/blob/main/docs/STRIX_HALO.md" target="_blank" rel="noreferrer" aria-label="Strix Halo guide">Guide <span aria-hidden="true">↗</span></a></div>
@@ -971,7 +1006,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <div class="hardware-silicon">
               <span class="hardware-brand">Intel</span>
               <strong>Arc A / B series</strong>
-              <small>Linux only · no desktop installer · {{nextVersion}}</small>
+              <small>Linux only · no desktop installer</small>
             </div>
             <div class="hardware-system"><span>Linux</span></div>
             <div class="hardware-engine"><code>SYCL</code><a href="{{repositoryUrl}}/blob/main/docs/INTEL_ARC.md" target="_blank" rel="noreferrer" aria-label="Intel Arc guide">Guide <span aria-hidden="true">↗</span></a></div>
@@ -1037,23 +1072,24 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
           <article class="download-panel" data-reveal>
             <div class="download-top">
               <span class="mono-label">Linux / x86_64</span>
-              <span class="status-tag status-tag--muted">{{nextVersion}}</span>
+              <span class="status-tag"><!-- release:state-label --></span>
             </div>
             <h3 class="download-platform">Linux</h3>
             <p class="download-copy">
-              The x86_64 AppImage is planned for {{nextVersion}}. It is not published yet.
-              Open the releases page to see what is available now.
+              Download the x86_64 AppImage for Linux. It needs no administrator rights.
             </p>
             <a class="button button--outline button--wide" href="{{linuxUrl}}" target="_blank" rel="noreferrer">
-              Open releases <span class="button__meta">↗</span>
+              Download {{version}} <span class="button__meta">{{linuxSizeMb}} MB · ↓</span>
             </a>
-            <p class="download-file"><span>Planned file</span> <code>Nostroma-{{nextVersion}}-linux-x86_64.AppImage</code></p>
+            <p class="download-file"><span>File</span> <code>Nostroma-{{version}}-linux-x86_64.AppImage</code></p>
+            <p class="download-file"><span>SHA-256</span> <code>{{linuxSha256}}</code></p>
             <div class="download-links">
+              <a href="{{repositoryUrl}}/releases/download/v{{version}}/SHA256SUMS.txt" target="_blank" rel="noreferrer">SHA-256 checksums <span aria-hidden="true">↗</span></a>
               <a href="{{repositoryUrl}}/blob/main/docs/INSTALL.md" target="_blank" rel="noreferrer">Install guide <span aria-hidden="true">↗</span></a>
               <a href="{{repositoryUrl}}/blob/main/docs/TROUBLESHOOTING.md" target="_blank" rel="noreferrer">Linux help <span aria-hidden="true">↗</span></a>
             </div>
             <p class="download-note">
-              AMD, Intel Arc, ARM64 and the Linux AppImage are planned for {{nextVersion}}. The releases page lists the file when it exists.
+              The Linux ARM64 Control package and engine are still to build. Intel Arc uses the Terminal.
             </p>
           </article>
         </div>
@@ -1116,7 +1152,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
           <li data-reveal>
             <span>02</span>
             <h3>Get the engine</h3>
-            <p>First start downloads it for a supported NVIDIA card on Windows. Other systems come in {{nextVersion}}.</p>
+            <p>First start downloads the engine for the graphics card it finds. Windows x64 and Linux x86_64 installers are available.</p>
           </li>
           <li data-reveal>
             <span>03</span>
@@ -1303,19 +1339,19 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             </details>
             <details>
               <summary><span>Is there an Android app?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>Yes, in the source tree. It pairs with this computer in Remote mode, or runs small local models on the phone in This phone mode. The release assets do not include an APK yet; build it from the apps/android folder with Gradle. The Android app guide in the docs has the steps and limits.</p>
+              <p>Yes. It pairs with this computer in Remote mode, or runs small local models on the phone in This phone mode. The signed arm64-v8a APK is in the GitHub release assets; you can also build it from the apps/android folder with Gradle. The Android app guide in the docs has the steps and limits.</p>
             </details>
             <details>
               <summary><span>What is Nono?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>Nono is the assistant's small companion in the desktop app. Its eyes follow what the chat is doing: it twists while an answer arrives, nods in green when the answer ends and sleeps when nothing happens. Click it for a tip, drag it to another corner, or hide it, quiet it and set quiet hours in its own settings. On Android the Nono face twists beside Thinking… while a reply arrives.</p>
             </details>
             <details>
-              <summary><span>Why is the Linux build not here yet?</span><span class="faq-plus" aria-hidden="true"></span></summary>
+              <summary><span>Which systems have an installer?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p><!-- release:faq-build --></p>
             </details>
             <details>
               <summary><span>How big is the model download?</span><span class="faq-plus" aria-hidden="true"></span></summary>
-              <p>From 22.9 GB for Qwen3.6 UD-Q4_K_XL to 188 GB for Qwen3.8 Q8_0. The three smaller original ISTA-DASLab sizes download 66–76 GB; Gyro-S downloads 58.5 GB. Download size, disk use and memory use are different numbers. Leave room for the context and temporary files.</p>
+              <p>From 22.9 GB for Qwen3.6 UD-Q4_K_XL to 188 GB for Qwen3.8 Q8_0. Qwen4-35B-A3B downloads 36.2 GB. The three smaller original ISTA-DASLab sizes download 66–76 GB; Gyro-S downloads 58.5 GB. Download size, disk use and memory use are different numbers. Leave room for the context and temporary files.</p>
             </details>
             </div>
           </div>

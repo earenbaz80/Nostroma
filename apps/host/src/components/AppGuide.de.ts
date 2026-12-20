@@ -39,7 +39,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Command palette': {
         name: 'Befehlspalette',
-        text: 'Strg+K (Cmd+K auf einem Mac) öffnet ein Feld über deinen Chats, Bildschirmen und Aktionen. Beginne eine Zeile mit >, um nur Befehle zu suchen, oder mit @, um Dateien im Arbeitsbereich zu suchen. Enter führt die markierte Zeile aus.',
+        text: 'Strg+K (Cmd+K auf einem Mac) öffnet ein Feld über deinen Chats, Bildschirmen und Aktionen. Beginne eine Zeile mit >, um nur Befehle zu suchen, # für Unterhaltungen oder @ für Arbeitsbereiche. Enter führt die markierte Zeile aus.',
       },
       History: {
         name: 'Verlauf',

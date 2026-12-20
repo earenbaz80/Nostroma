@@ -125,23 +125,37 @@ test('catalog: filters and search show only matching packs', { skip, timeout: 60
   try {
     const qwen38 = page.locator('#qwen38');
     const qwen36 = page.locator('#qwen36');
+    const qwen4 = page.locator('#qwen4');
     const search = page.locator('[data-catalog-search]');
     const empty = page.locator('[data-catalog-empty]');
 
-    assert.equal(await page.locator('.family').count(), 2);
+    assert.equal(await page.locator('.family').count(), 3);
     assert.equal(await page.locator('[data-catalog-filter="all"]').getAttribute('aria-pressed'), 'true');
+
+    await page.locator('[data-catalog-filter="qwen4"]').click();
+    assert.equal(await page.locator('[data-catalog-filter="qwen4"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('[data-catalog-filter="all"]').getAttribute('aria-pressed'), 'false');
+    assert.equal(await qwen4.isVisible(), true);
+    assert.equal(await qwen38.isVisible(), false);
+    assert.equal(await qwen36.isVisible(), false);
+    assert.equal(await qwen4.locator('.pack-group:not([hidden])').count(), 1);
+    assert.match(await qwen4.locator('.pack-name').first().textContent(), /UD-Q4_K_XL/);
+    assert.match(await qwen4.textContent(), /36\.2 GB/);
+    assert.equal(await qwen4.locator('.pack-group').first().evaluate((el) => el.open), true);
 
     await page.locator('[data-catalog-filter="qwen36"]').click();
     assert.equal(await page.locator('[data-catalog-filter="qwen36"]').getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('[data-catalog-filter="all"]').getAttribute('aria-pressed'), 'false');
     assert.equal(await qwen36.isVisible(), true);
     assert.equal(await qwen38.isVisible(), false);
+    assert.equal(await qwen4.isVisible(), false);
     assert.equal(await qwen36.locator('.pack-group:not([hidden])').count(), 1);
     assert.equal(await qwen36.locator('.pack-group').first().evaluate((el) => el.open), true);
 
     await page.locator('[data-catalog-filter="all"]').click();
     assert.equal(await qwen38.isVisible(), true);
     assert.equal(await qwen36.isVisible(), true);
+    assert.equal(await qwen4.isVisible(), true);
     assert.deepEqual(
       await qwen38.locator('.pack-group').evaluateAll((groups) => groups.map((group) => group.open)),
       [true, false, false, false, false, false, false],
@@ -149,6 +163,7 @@ test('catalog: filters and search show only matching packs', { skip, timeout: 60
 
     await search.fill('r9700');
     assert.equal(await qwen38.isVisible(), false);
+    assert.equal(await qwen4.isVisible(), false);
     assert.equal(await qwen36.isVisible(), true);
     assert.equal(await page.locator('.pack-group:not([hidden])').count(), 1);
     assert.match(await page.locator('.pack-group:not([hidden]) .pack-name').first().textContent(), /UD-Q4_K_XL/);
@@ -158,6 +173,7 @@ test('catalog: filters and search show only matching packs', { skip, timeout: 60
     await search.fill('gyro');
     assert.equal(await qwen38.isVisible(), true);
     assert.equal(await qwen36.isVisible(), false);
+    assert.equal(await qwen4.isVisible(), false);
     assert.equal(await page.locator('.pack-group:not([hidden])').count(), 1);
     const gyroGroup = qwen38.locator('.pack-group').filter({ has: page.locator('h4', { hasText: /^Gyro/ }) });
     assert.equal(await gyroGroup.evaluate((el) => el.open), true);
@@ -166,6 +182,7 @@ test('catalog: filters and search show only matching packs', { skip, timeout: 60
     await search.fill('no-such-pack-xyz');
     assert.equal(await qwen38.isVisible(), false);
     assert.equal(await qwen36.isVisible(), false);
+    assert.equal(await qwen4.isVisible(), false);
     assert.equal(await page.locator('.pack-group:not([hidden])').count(), 0);
     assert.equal(await empty.isVisible(), true);
 
@@ -175,16 +192,19 @@ test('catalog: filters and search show only matching packs', { skip, timeout: 60
     assert.equal(await empty.isVisible(), false);
     assert.equal(await qwen38.isVisible(), true);
     assert.equal(await qwen36.isVisible(), false);
+    assert.equal(await qwen4.isVisible(), false);
     assert.equal(await qwen38.locator('.pack-group:not([hidden])').count(), 7);
 
     await page.locator('[data-catalog-filter="all"]').click();
     assert.equal(await qwen38.isVisible(), true);
     assert.equal(await qwen36.isVisible(), true);
+    assert.equal(await qwen4.isVisible(), true);
     assert.deepEqual(
       await qwen38.locator('.pack-group').evaluateAll((groups) => groups.map((group) => group.open)),
       [true, false, false, false, false, false, false],
     );
     assert.equal(await qwen36.locator('.pack-group').first().evaluate((el) => el.open), true);
+    assert.equal(await qwen4.locator('.pack-group').first().evaluate((el) => el.open), true);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
@@ -199,11 +219,11 @@ test('catalog: expand and collapse controls and pack groups', { skip, timeout: 6
     const collapseLabel = toggle.locator('[data-collapse-label]');
     const details = page.locator('.catalog details');
 
-    assert.equal(await details.count(), 10);
+    assert.equal(await details.count(), 12);
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
     assert.equal(await expandLabel.isVisible(), true);
     assert.equal(await collapseLabel.isVisible(), false);
-    assert.equal((await details.evaluateAll((items) => items.filter((item) => item.open))).length, 4);
+    assert.equal((await details.evaluateAll((items) => items.filter((item) => item.open))).length, 6);
 
     const coder = page.locator('#qwen38 .pack-group').filter({
       has: page.locator('h4', { hasText: /^Coder/ }),
@@ -403,6 +423,14 @@ test('advisor: recommends a pack for Apple Silicon and Intel Arc from the docume
     const link = page.locator('[data-advisor-link]');
 
     await ram.selectOption('64');
+    await gpu.selectOption('nvidia:16');
+    await page.waitForFunction(() => document.querySelector('[data-advisor-pack]')?.textContent === 'IQ3_S');
+    assert.match(await page.locator('[data-advisor-note]').textContent(), /Qwen4-35B-A3B/);
+
+    await gpu.selectOption('nvidia:24');
+    await page.waitForFunction(() => document.querySelector('[data-advisor-pack]')?.textContent === 'IQ3_S');
+    assert.doesNotMatch(await page.locator('[data-advisor-note]').textContent(), /Qwen4-35B-A3B/);
+
     await gpu.selectOption('apple');
     await page.waitForFunction(() => document.querySelector('[data-advisor-pack]')?.textContent === 'Q2_0');
     assert.equal((await memory.textContent()).trim(), 'Fits in memory');

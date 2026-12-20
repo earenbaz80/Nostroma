@@ -36,9 +36,8 @@ short version is:
    irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex                         # Windows PowerShell
    ```
 
-   0.2.17 is not published yet, so `releases/latest` does not serve it. Once the release exists, use
-   `releases/download/v0.2.17/install.sh` and `releases/download/v0.2.17/install.ps1` until it is published as the
-   latest release.
+   Nostroma 0.2.17 is published on GitHub as the latest release, so `releases/latest` serves it. Use
+   `releases/download/v0.2.17/install.sh` and `releases/download/v0.2.17/install.ps1` to pin that release.
 
    On Windows, open a new terminal afterwards so that `nostroma` is on the PATH.
 2. Check what would happen. Nothing is changed:

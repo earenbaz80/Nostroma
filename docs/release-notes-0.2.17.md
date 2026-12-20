@@ -1,9 +1,10 @@
 # Nostroma 0.2.17
 
-The general Windows installer and the Linux AppImage are rebuilt with the new drafter pins and signed. All 12 engine
-packages (Windows and Linux x86_64 CUDA, HIP and SYCL) and both CUDA 13 `q4_lite` shape packages (Windows and Linux)
-are built and signed locally. Only the two Linux ARM64 packages (Control and engine) are still missing. No 0.2.17
-asset is published.
+The general Windows installer and the Linux AppImage are rebuilt from the current `main` tree (`c3c5766d`) with the
+clean UI and signed again. All 12 engine packages (Windows and Linux x86_64 CUDA, HIP and SYCL) and both CUDA 13
+`q4_lite` shape packages (Windows and Linux) are built and signed locally. The release is published on GitHub as
+v0.2.17 (latest) with the signed feed (sequence 2), the 30 release files and the signed Android APK (31 published assets). The two Linux ARM64 packages (Control
+and engine) are still missing; they need an arm64 box.
 
 The app and Terminal are 0.2.17. Control and the engines are 0.1.62. The release covers Windows x86_64, Linux x86_64,
 Linux ARM64 for Control and the engine, the AMD and Intel Arc engines, and the two DFlash2 drafter packs. macOS is not
@@ -13,13 +14,18 @@ part of it.
 
 | Installer | Bytes | SHA-256 | Signature SHA-256 |
 | --- | --- | --- | --- |
-| `Nostroma-0.2.17-windows-x64-setup.exe` | 113,113,913 | `d5fab683387c37e5faea28e17d3b48c0efecb287d5101e269c77c89a19677edf` | `1afa2883fd3ecee1b946c59784f6e579d2b728c5d259bd4a1663846da5d2accb` |
+| `Nostroma-0.2.17-windows-x64-setup.exe` | 113,113,303 | `4b2836cf893ae27958abd039dccc28c2d1907fe72a63fc6a8738a4e079483907` | `0e8d41a6ea932e1e41ef6da2037d7e141ae8e6e99880b5ad06b8807794d75d80` |
 | `Nostroma-0.2.17-windows-x64-cuda13-setup.exe` | 656,928,826 | `475455704e1f54db715e3a6816fa565e2777965c5576184e67ff67ff85e3f0e0` | `073bfcc3b135f3a98f1c3e4838069d48d9f139e7a1f9218e320f24bbb1c30be5` |
-| `Nostroma-0.2.17-linux-x86_64.AppImage` | 241,183,224 | `c5220f5ddd2e10ea8b62fec44b6d55634dac2bf7ba5dfbddf4c293227f925292` | `678514e4645844afd22ac10eac98f93d225883564c95846bd90c189863f437a3` |
+| `Nostroma-0.2.17-linux-x86_64.AppImage` | 242,125,304 | `01fb50e062c2b333ede84e0ab653c0d059bee0568177a4f40db477306f9d9e10` | `68c15ca09b0974ab91a9946f9a5c499585919233e4944a8124f1690f1ea9a59c` |
 
 The general installer and the AppImage carry the app and Control, without an engine. The CUDA 13 variant carries
 engine 0.1.62 with its own `nostroma-vision.exe`. All three signatures were verified with `feed_tool.py
 set-app-platform`. No speed or quality measurement is published for 0.2.17.
+
+The Android app is published as `Nostroma-0.2.17-android-arm64.apk` (44,204,019 bytes, SHA-256
+`0832f27839b4437799378bb11b1a0c9ea89f225ecd66cea221e849edb5af3e12`): package `ai.nostroma.android`, version 0.2.17
+(`versionCode 1`), `arm64-v8a`, Android 8.0 or newer, signed with APK Signature Scheme v2 and v3. It sits outside
+`RELEASE/upload/` and is not in `SHA256SUMS.txt`; see [ANDROID.md](ANDROID.md).
 
 The CUDA 13 installer was installed end to end on the Windows PC with the RTX 5060 Ti. 7-Zip shows all six files in
 its `engine-bundle` match the signed package byte for byte, including `nostroma-vision.exe`
@@ -80,7 +86,7 @@ These 2 files are not built for the release and are not in `RELEASE/upload/` (no
 | `nostroma-engine-0.1.62-linux-aarch64-cuda-cuda13.tar.gz` | not built: needs an arm64 box |
 
 `RELEASE/upload-0.2.17-test/` is an earlier test folder with a test feed (`sequence 999999`); `RELEASE/upload/` is the
-real one. Nothing in either folder is published.
+real one, with the 30 files published on v0.2.17 (the two ARM64 assets above are not included; the Android APK is a separate release asset).
 
 0.2.17 does not carry the five frozen `dsv41` packages: the last published feed (`v0.2.16`) has no `dsv41` member, so
 there is nothing to copy. They were for Nostroma 0.2.13 and earlier.
@@ -92,18 +98,19 @@ engine packages, the two `q4_lite` shape packages, the two drafters, the two fee
 `install.ps1`, `install-manifest.txt` and `SHA256SUMS.txt`. Only the Linux ARM64 Control and engine are missing. The
 CUDA 13 variant installer is separate and is not an upload asset. `nostroma-feed.json` is sequence 2 and passes
 `verify-feed` (12 engine packages, 2 Control, 2 drafters, 2 shape engines); `check_assets.py` reports the 2 ARM64
-assets missing and no extra file.
+assets missing and no extra file. The release also carries the signed Android APK
+(`Nostroma-0.2.17-android-arm64.apk`), outside `RELEASE/upload/` and `SHA256SUMS.txt`.
 
 <!-- release:files -->
 | Asset | Bytes | SHA-256 |
 | --- | --- | --- |
-| `Nostroma-0.2.17-linux-x86_64.AppImage` | 241,183,224 | `c5220f5ddd2e10ea8b62fec44b6d55634dac2bf7ba5dfbddf4c293227f925292` |
-| `Nostroma-0.2.17-linux-x86_64.AppImage.sig` | 452 | `678514e4645844afd22ac10eac98f93d225883564c95846bd90c189863f437a3` |
-| `Nostroma-0.2.17-windows-x64-setup.exe` | 113,113,913 | `d5fab683387c37e5faea28e17d3b48c0efecb287d5101e269c77c89a19677edf` |
-| `Nostroma-0.2.17-windows-x64-setup.exe.sig` | 452 | `1afa2883fd3ecee1b946c59784f6e579d2b728c5d259bd4a1663846da5d2accb` |
-| `SHA256SUMS.txt` | 3,191 | `667742a110a79f65aaec1dc42a263c5a7f8c6eb8de755eb7f67ebe78292d9cce` |
+| `Nostroma-0.2.17-linux-x86_64.AppImage` | 242,125,304 | `01fb50e062c2b333ede84e0ab653c0d059bee0568177a4f40db477306f9d9e10` |
+| `Nostroma-0.2.17-linux-x86_64.AppImage.sig` | 452 | `68c15ca09b0974ab91a9946f9a5c499585919233e4944a8124f1690f1ea9a59c` |
+| `Nostroma-0.2.17-windows-x64-setup.exe` | 113,113,303 | `4b2836cf893ae27958abd039dccc28c2d1907fe72a63fc6a8738a4e079483907` |
+| `Nostroma-0.2.17-windows-x64-setup.exe.sig` | 452 | `0e8d41a6ea932e1e41ef6da2037d7e141ae8e6e99880b5ad06b8807794d75d80` |
+| `SHA256SUMS.txt` | 3,191 | `6ce5f136e8cda78e5eb6328eb88d082d265c5a38f822e065b42cd1c4362ad856` |
 | `install-manifest.txt` | 277 | `2ea9622ad4da152b53c24e9098eb2e1b5532d4dcb614fbd55c0d483f7d349ccd` |
-| `install.ps1` | 16,217 | `e7b4aa7344440b70ca05a0fa405f39c272ff73d37f102cca77ea8a4d9aa91ed4` |
+| `install.ps1` | 16,442 | `091a8dff48fd691f62bc57f2a876d2e03ab2cbed4fa194e9c00404737157c0e5` |
 | `install.sh` | 11,937 | `9cbf5d70beff3f4179ac30748e0affb0c626a6e4a6d566a166ba3bf92fa0cbc5` |
 | `nostroma-control-0.1.62-linux-x86_64.tar.gz` | 97,639,466 | `b5a6f76c4751dcc071858e89259adc9c02b48bfc1279d38c1bc40c0b30f892d9` |
 | `nostroma-control-0.1.62-windows-x86_64.zip` | 72,579,943 | `d3e88c514d62d8a83576f64e100eb8788bab415e54a7ff996cc95855374da92d` |
@@ -121,8 +128,8 @@ assets missing and no extra file.
 | `nostroma-engine-0.1.62-windows-x86_64-hip-rx9070.tar.gz` | 572,101,851 | `7a5a8ddc8013647115dfd35f084578b9d457b43b9c335b5c43a93a99d19530cd` |
 | `nostroma-feed-linux-aarch64.json` | 1,160 | `19a8a540ffb0fc4c920216aef2fb52ff404603f33adb193f588db2672592dcdd` |
 | `nostroma-feed-linux-aarch64.json.sig` | 151 | `dcbc0d3b24e9ae0c627b4bcb0a1350d34482d84d4310c39ab13d5e84fa93951e` |
-| `nostroma-feed.json` | 14,343 | `7667bf44d0f73fd408272c2fadab3d37ac2a7d63702761c00b30ad69f98c03cd` |
-| `nostroma-feed.json.sig` | 151 | `007230d26c4740c9f0fbe895e604af370ef93fd484ec8945738b813d3328b807` |
+| `nostroma-feed.json` | 14,341 | `bc9fd64399e70910f895b9b6b44832b476552b060d1d45821278138368ffa8a5` |
+| `nostroma-feed.json.sig` | 151 | `b1d1466bb43303735a4af9de2c7398aa9d6a7c72d23847e4b8a213b6fb9c1d86` |
 | `nostroma-q4-lite-0.1.62-linux-x86_64-cuda-cuda13.tar.gz` | 510,019,644 | `c656f6e8a0be4d9d3c3cfa95cba1b36c83ec9001f6f2cb86e9a53e482e0f917a` |
 | `nostroma-q4-lite-0.1.62-windows-x86_64-cuda-cuda13.tar.gz` | 485,504,939 | `4f3fdd75d22b8a5d46b670e51f72a18f0dcf4e893c1efe62105ddeb5f66ca582` |
 | `qwen3.8-flash-next-dflash2.nostroma1.q4_0-bf16sel.pack` | 522,458,112 | `4a187d5b37a2d606b4ccbe74c1938389704a5ac7805918ae8f5859dffb4afb56` |
@@ -131,7 +138,10 @@ assets missing and no extra file.
 
 ## Publishing
 
-No 0.2.17 file is published. The two private keys are outside this repository, in `nostroma-keys/`; do not add them to
-git. The tag `v0.2.17` names `fd6f6c10`, not `9dd725c4`; the moved tag is recorded in
-`docs/data/release-exceptions.json` with `built_commit` `9dd725c44760`. `RELEASE/upload/` holds 30 files with
-`SHA256SUMS.txt`. Publishing also needs the 2 missing ARM64 assets. See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+Nostroma 0.2.17 is published on GitHub as the latest release:
+https://github.com/earenbaz80/Nostroma/releases/tag/v0.2.17. The two private keys are outside this repository, in
+`nostroma-keys/`; do not add them to git. The tag `v0.2.17` names `fd6f6c10`, not `9dd725c4`; the moved tag is
+recorded in `docs/data/release-exceptions.json` with `built_commit` `9dd725c44760`. `RELEASE/upload/` holds 30 files
+with `SHA256SUMS.txt`; the 2 missing ARM64 assets still need an arm64 box. The signed Android APK is a separate asset of
+the same release, so v0.2.17 has 31 published assets. See
+[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).

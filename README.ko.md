@@ -121,8 +121,8 @@ curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/earenbaz80/Nos
 irm -TimeoutSec 120 https://github.com/earenbaz80/Nostroma/releases/latest/download/install.ps1 | iex
 ```
 
-0.2.17은 아직 공개되지 않았으므로 `releases/latest`로는 받을 수 없습니다. 릴리스가 나오면 0.2.17이 최신 릴리스로
-공개될 때까지 두 명령의 `latest`를 `download/v0.2.17`로 바꾸세요.
+Nostroma 0.2.17은 GitHub에 최신 릴리스로 공개되어 `releases/latest`로 받을 수 있습니다. 해당 릴리스로 고정하려면
+두 명령의 `latest`를 `download/v0.2.17`로 바꾸세요.
 
 ```sh
 nostroma launch
