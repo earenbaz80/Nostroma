@@ -474,8 +474,8 @@ html[data-motion='reduced'] .start__machine-state[data-state='working'] i { anim
   .start__machine-cta { padding: 3px 10px; }
   .start__verbs { gap: 6px; }
   .start__verb { gap: 3px; padding: 6px 9px 7px; }
-  .start__verb-title { font-size: 13.5px; }
-  .start__verb-note { font-size: 10px; line-height: 1.35; }
+  .start__verb-title { font-size: 14px; }
+  .start__verb-note { font-size: 11px; line-height: 1.35; }
   .start__continue { gap: 2px; }
   .start__recent { padding: 4px 4px; }
 }
@@ -521,7 +521,7 @@ html[data-motion='reduced'] .start__machine-state[data-state='working'] i { anim
   .start__verb { padding: 4px 6px 5px; }
   .start__machine-model { padding: 3px 6px; }
   .start__machine-meta { gap: 3px; flex-wrap: nowrap; }
-  .start__machine-state, .start__machine-chip { min-height: 18px; padding: 0 6px; font-size: 10px; gap: 4px; }
+  .start__machine-state, .start__machine-chip { min-height: 18px; padding: 0 6px; font-size: 11px; gap: 4px; }
   .start__machine-cta { padding: 2px 6px; }
 }
 

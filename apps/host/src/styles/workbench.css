@@ -924,14 +924,19 @@ button.terminal__path:focus-visible { outline: 1px solid var(--ns-focus); outlin
   .live__head { flex-wrap: wrap; row-gap: 3px; padding-block: 3px; }
   .live__head .live__devices { margin-left: 0; flex-wrap: wrap; }
 }
+@container workbench (max-width: 440px) {
+  .workbench__tabs button { padding: 0 2px; letter-spacing: 0; }
+}
+@container workbench (max-width: 400px) {
+  .workbench__tabs button { padding: 0; letter-spacing: -0.03em; }
+}
 @container workbench (max-width: 320px) {
-  .workbench__tabs button { padding: 0 1px; font-size: 9px; letter-spacing: 0; }
+  .workbench__tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .workbench__tabs button { height: auto; min-height: 34px; padding: 3px 2px; font-size: 11px; letter-spacing: 0; gap: 2px; }
 }
 @container workbench (max-width: 230px) {
   .workbench__head { gap: 4px; min-height: 32px; padding: 0 6px; }
   .workbench__head > .brand { display: none; }
   .workbench__title { font-size: 13px; letter-spacing: .06em; }
-  .workbench__sub { font-size: 8px; letter-spacing: .06em; }
-  .workbench__tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .workbench__tabs button { height: 34px; padding: 0 2px; font-size: 9px; gap: 2px; }
+  .workbench__sub { font-size: 11px; letter-spacing: .06em; }
 }
