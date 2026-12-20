@@ -1,24 +1,24 @@
 {
-  "version": "0.2.16",
+  "version": "0.2.17",
   "nextVersion": "0.2.17",
-  "nextPublished": false,
-  "prerelease": true,
+  "nextPublished": true,
+  "prerelease": false,
   "engine": "0.1.62",
   "repository": "earenbaz80/Nostroma",
   "windows": {
-    "bytes": 112064846,
-    "sha256": "b58b908859a4cc7b612cdf79bd865ac989a0cc97a9baab2292de168b8e0db644"
+    "bytes": 113113303,
+    "sha256": "4b2836cf893ae27958abd039dccc28c2d1907fe72a63fc6a8738a4e079483907"
   },
   "linux": {
-    "bytes": 241183224,
-    "sha256": "c5220f5ddd2e10ea8b62fec44b6d55634dac2bf7ba5dfbddf4c293227f925292"
+    "bytes": 242125304,
+    "sha256": "01fb50e062c2b333ede84e0ab653c0d059bee0568177a4f40db477306f9d9e10"
   },
   "platforms": {
-    "published": "Windows x64 pre-release with NVIDIA CUDA only.",
+    "published": "Windows x64 and Linux x86_64 installers, with engines for NVIDIA CUDA, AMD HIP and Intel Arc.",
     "next": [
       {
         "system": "Windows x64",
-        "packages": "App, CUDA 13 installer, Control, CUDA 12 and CUDA 13 engines, and Qwen4 Lite (CUDA 13)",
+        "packages": "App, Control, CUDA 12 and CUDA 13 engines, and Qwen4 Lite (CUDA 13)",
         "status": "built"
       },
       {
