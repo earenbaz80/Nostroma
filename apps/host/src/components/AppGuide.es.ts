@@ -546,7 +546,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       About: {
         name: 'Acerca de',
-        text: 'Muestra el logotipo de Nostroma, quién la creó y cuándo, la versión de la app y la comprobación de actualizaciones de la app. La privacidad va aparte y tiene tres bloques cortos: qué queda en este equipo, qué sale solo si eliges un modelo de API o un túnel, y qué guardan los registros y las herramientas. Una línea en el bloque Privacidad indica que las actualizaciones del motor están en Ajustes > Motor.',
+        text: 'Muestra el logotipo de Nostroma, quién la creó y cuándo, la versión de la app y la comprobación de actualizaciones de la app. Buscar actualizaciones consulta en GitHub la última versión publicada, y cuando hay una versión nueva aparece un aviso con un enlace Descargar. La privacidad va aparte y tiene tres bloques cortos: qué queda en este equipo, qué sale solo si eliges un modelo de API o un túnel, y qué guardan los registros y las herramientas. Una línea en el bloque Privacidad indica que las actualizaciones del motor están en Ajustes > Motor.',
       },
     },
   },

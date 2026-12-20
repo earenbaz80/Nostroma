@@ -10,7 +10,7 @@ import { EngineUpdateDialog } from './EngineUpdateDialog';
 import { currentUpdateFailure, jobErrorText, updateFinishedAfter } from '../lib/native-job-diagnostics';
 import { appVersionLabel } from '../lib/app-version';
 import { openExternal } from '../lib/open-external';
-import { fetchUpdateCheck, publishUpdateCheck, useInstalledVersions, useLastUpdateCheck } from '../lib/update-check';
+import { fetchAppReleaseCheck, fetchUpdateCheck, publishUpdateCheck, useInstalledVersions, useLastUpdateCheck } from '../lib/update-check';
 import { shownEngineVersion } from '../lib/engine-version';
 /** A check from an earlier day shows its date too, because the result is kept between visits. */
 function checkedLabel(at: string) {
@@ -65,7 +65,7 @@ function UpdateCheck({ target }: { target: 'nostroma' | 'engine' }) {
         setError('');
         setFresh(null);
         try {
-            const data = await fetchUpdateCheck(controller.signal);
+            const data = await (target === 'nostroma' ? fetchAppReleaseCheck(controller.signal) : fetchUpdateCheck(controller.signal));
             if (!controller.signal.aborted) {
                 setFresh(data);
                 publishUpdateCheck(data, versions);
@@ -85,7 +85,7 @@ function UpdateCheck({ target }: { target: 'nostroma' | 'engine' }) {
         return <div className="settings-version" data-update={update?.status}>
       <Icon name={name === 'Nostroma' ? 'layers' : 'engine'} size={20}/>
       <span><strong>{tr(name === 'Nostroma' ? 'Version' : name)}</strong><small>{tr(version ?? 'Version unavailable')}</small>{tr(!checking && update ? <small className="settings-version__message">{tr(update.message)}</small> : null)}{tr(!checking && name === 'Nostroma' && update?.details ? <details className="native-settings-diagnostic"><summary className="small">{tr("Details")}</summary><p className="small muted">{update.details}</p></details> : null)}</span>
-      {tr(!checking && update?.status === 'available' ? (native?.available ? <Btn size="sm" variant="primary" disabled={!!active || (name === 'Engine' && !native.installed?.models.length && !native.capabilities.componentUpdates)} onClick={() => setConfirm(name === 'Nostroma' ? 'update-nostroma' : 'update-engine')}>{tr("Update available")}</Btn> : update.releaseUrl ? <a className="ns-btn ns-btn--secondary ns-btn--sm" href={update.releaseUrl} target="_blank" rel="noreferrer" onClick={event => { event.preventDefault(); if (update.releaseUrl) void openExternal(update.releaseUrl); }} title={tr("Open the release page to update this installation")}>{tr("Update available")}<Icon name="download" size={15}/></a> : <span className="settings-version__label">{tr(labels[update.status])}</span>) : <span className="settings-version__label">{tr(checking ? 'Checking…' : update ? labels[update.status] : version === 'Not installed' ? 'Not installed' : 'Installed')}</span>)}
+      {tr(!checking && update?.status === 'available' ? (update.releaseUrl ? <a className="ns-btn ns-btn--secondary ns-btn--sm" href={update.releaseUrl} target="_blank" rel="noreferrer" onClick={event => { event.preventDefault(); if (update.releaseUrl) void openExternal(update.releaseUrl); }} title={tr("Download the new version")}>{tr(name === 'Nostroma' ? 'Download' : 'Update available')}<Icon name="download" size={15}/></a> : native?.available ? <Btn size="sm" variant="primary" disabled={!!active || (name === 'Engine' && !native.installed?.models.length && !native.capabilities.componentUpdates)} onClick={() => setConfirm(name === 'Nostroma' ? 'update-nostroma' : 'update-engine')}>{tr("Update available")}</Btn> : <span className="settings-version__label">{tr(labels[update.status])}</span>) : <span className="settings-version__label">{tr(checking ? 'Checking…' : update ? labels[update.status] : version === 'Not installed' ? 'Not installed' : 'Installed')}</span>)}
     </div>;
     }
     const failedCheck = target === 'nostroma' ? result?.nostroma.status === 'error' : result?.engine.status === 'error';

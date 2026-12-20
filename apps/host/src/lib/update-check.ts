@@ -23,6 +23,15 @@ export async function fetchUpdateCheck(signal?: AbortSignal): Promise<UpdateChec
   return data;
 }
 
+/** About asks the host for the latest GitHub release, like the Android app. Called only from a button press. */
+export async function fetchAppReleaseCheck(signal?: AbortSignal): Promise<UpdateCheckResult> {
+  const response = await fetch('/api/app-release/check', { signal });
+  if (!response.ok) throw new Error('Could not check for updates. Try again.');
+  const data = await response.json() as UpdateCheckResult;
+  if (!data.nostroma?.status || !data.engine?.status || !data.checkedAt) throw new Error('The update service returned an incomplete result.');
+  return data;
+}
+
 const EVENT = 'nostroma:update-check';
 
 /** Remember a finished check and tell every Settings panel that shows it. */

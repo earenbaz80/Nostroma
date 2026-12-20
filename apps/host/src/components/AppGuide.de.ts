@@ -541,7 +541,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       About: {
         name: 'Über Nostroma',
-        text: 'Zeigt das Nostroma-Logo, wer die App erstellt hat und wann, die App-Version und die App-Update-Prüfung. Der Datenschutz steht getrennt daneben und hat drei kurze Blöcke: was auf diesem Computer bleibt, was ihn nur bei der Wahl eines API-Modells oder eines Tunnels verlässt, und was Protokolle und Werkzeuge speichern. Eine Zeile im Block Datenschutz weist darauf hin, dass Engine-Updates unter Einstellungen > Engine zu finden sind.',
+        text: 'Zeigt das Nostroma-Logo, wer die App erstellt hat und wann, die App-Version und die App-Update-Prüfung. Nach Updates suchen fragt GitHub nach der neuesten veröffentlichten Version, und wenn eine neue Version verfügbar ist, erscheint ein Hinweis mit einem Download-Link. Der Datenschutz steht getrennt daneben und hat drei kurze Blöcke: was auf diesem Computer bleibt, was ihn nur bei der Wahl eines API-Modells oder eines Tunnels verlässt, und was Protokolle und Werkzeuge speichern. Eine Zeile im Block Datenschutz weist darauf hin, dass Engine-Updates unter Einstellungen > Engine zu finden sind.',
       },
     },
   },

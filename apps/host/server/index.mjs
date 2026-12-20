@@ -88,6 +88,7 @@ import { prepareOversized } from './oversize.mjs';
 import { openFile, resolveChatFile, previewFile, rawFile, createAttachments, withAttachments } from './chat-files.mjs';
 import { createLlmProxy, samplingFromExpert } from './agent/llm-shape.mjs';
 import { checkUpdates, checkComponentUpdates, engineFirstRun } from './updates.mjs';
+import { checkLatestRelease } from './release-check.mjs';
 import { plainNoModel } from './no-model-text.mjs';
 import { createAppUi } from './app-ui.mjs';
 import { appVersionFrom, appVersionToShow } from './app-version.mjs';
@@ -1727,6 +1728,14 @@ async function api(req, res, path, method, url) {
   }
   if (path === '/api/updates/check' && method === 'GET' && control?.updateCheck) return json(res, 200, await checkComponentUpdates({ control, appVersion: envVar('APP_VERSION') || null }));
   if (path === '/api/updates/check' && method === 'GET') return json(res, 200, await checkUpdates({ appVersion:appVersionToShow(setupState().app.version,native.state().version), engineVersion:native.state().available?(native.state().installed?.engine?.version??null):(await engine.config()).engine.version }));
+  if (path === '/api/app-release/check' && method === 'GET') {
+    const appVersion = appVersionToShow(setupState().app.version, native.state().version);
+    const checked = control?.updateCheck
+      ? await checkComponentUpdates({ control, appVersion: envVar('APP_VERSION') || null })
+      : await checkUpdates({ appVersion, engineVersion: native.state().available ? (native.state().installed?.engine?.version ?? null) : (await engine.config()).engine.version });
+    const release = await checkLatestRelease({ currentVersion: appVersion ?? checked.nostroma?.installedVersion ?? null, platform: process.platform });
+    return json(res, 200, { ...checked, checkedAt: release.checkedAt, nostroma: release.update });
+  }
 
   if (path === '/api/setup/step' && method === 'POST') {
     const body = await readBody(req);

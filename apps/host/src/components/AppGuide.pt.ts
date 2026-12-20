@@ -546,7 +546,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       About: {
         name: 'Sobre',
-        text: 'Mostra o logotipo da Nostroma, quem a criou e quando, a versão do aplicativo e a verificação de atualização do aplicativo. A privacidade fica separada e tem três blocos curtos: o que fica neste computador, o que só sai se você escolher um modelo de API ou um túnel, e o que os registros e as ferramentas guardam. Uma linha no bloco Privacidade informa que as atualizações do mecanismo ficam em Configurações > Mecanismo.',
+        text: 'Mostra o logotipo da Nostroma, quem a criou e quando, a versão do aplicativo e a verificação de atualização do aplicativo. Verificar atualizações pergunta ao GitHub qual é a última versão publicada, e um aviso com um link Baixar aparece quando há uma versão nova. A privacidade fica separada e tem três blocos curtos: o que fica neste computador, o que só sai se você escolher um modelo de API ou um túnel, e o que os registros e as ferramentas guardam. Uma linha no bloco Privacidade informa que as atualizações do mecanismo ficam em Configurações > Mecanismo.',
       },
     },
   },

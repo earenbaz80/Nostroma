@@ -541,7 +541,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'About': {
         name: "À propos",
-        text: "Affiche le logo Nostroma, qui l’a créée et quand, la version de l’application et la vérification des mises à jour de l’application. La confidentialité est présentée à part avec trois blocs courts : ce qui reste sur cet ordinateur, ce qui n’en sort que si vous choisissez un modèle API ou un tunnel, et ce que gardent les journaux et les outils. Une ligne dans le bloc Confidentialité indique que les mises à jour du moteur se font dans Paramètres > Moteur.",
+        text: "Affiche le logo Nostroma, qui l’a créée et quand, la version de l’application et la vérification des mises à jour de l’application. Rechercher des mises à jour demande à GitHub la dernière version publiée, et une notification avec un lien Télécharger apparaît lorsqu’une nouvelle version est disponible. La confidentialité est présentée à part avec trois blocs courts : ce qui reste sur cet ordinateur, ce qui n’en sort que si vous choisissez un modèle API ou un tunnel, et ce que gardent les journaux et les outils. Une ligne dans le bloc Confidentialité indique que les mises à jour du moteur se font dans Paramètres > Moteur.",
       },
     },
   },

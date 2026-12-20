@@ -1199,7 +1199,7 @@
   "s1237": "Open result",
   "s1238": "Open six different output types so I can iterate on the preview design.",
   "s1239": "Open the local Nostroma app to use host controls.",
-  "s1240": "Open the release page to update this installation",
+  "s1240": "Download the new version",
   "s1241": "Open the subagent count above to inspect this example run. Each row shows status, token usage and elapsed time.",
   "s1242": "Open {0}",
   "s1243": "Open {0} in sidebar",
@@ -3973,5 +3973,9 @@
   "s9949": "Revoke {0}",
   "s9950": "Both devices must be on the same Wi-Fi network.",
   "s9951": "Clear history",
-  "s9952": "The last answer just ended, and the eyes nod in green."
+  "s9952": "The last answer just ended, and the eyes nod in green.",
+  "s9953": "A new version is available ({0}).",
+  "s9954": "You have the latest version.",
+  "s9955": "No version is published on GitHub yet.",
+  "s9956": "Could not check the latest version."
 }

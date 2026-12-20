@@ -1199,7 +1199,7 @@
   "s1237": "Abrir resultado",
   "s1238": "Abra seis tipos de saída diferentes para que eu possa aprimorar o design da prévia.",
   "s1239": "Abra o aplicativo local do Nostroma para usar os controles do host.",
-  "s1240": "Abra a página da versão para atualizar esta instalação",
+  "s1240": "Baixe a nova versão",
   "s1241": "Abra a contagem de subagentes acima para inspecionar esta execução de exemplo. Cada linha mostra estado, uso de tokens e tempo decorrido.",
   "s1242": "Abrir {0}",
   "s1243": "Abrir {0} na barra lateral",
@@ -3973,5 +3973,9 @@
   "s9949": "Revogar {0}",
   "s9950": "Os dois dispositivos precisam estar na mesma rede Wi-Fi.",
   "s9951": "Limpar histórico",
-  "s9952": "A última resposta acabou de terminar, e os olhos assentem em verde."
+  "s9952": "A última resposta acabou de terminar, e os olhos assentem em verde.",
+  "s9953": "Há uma nova versão disponível ({0}).",
+  "s9954": "Você tem a versão mais recente.",
+  "s9955": "Ainda não há uma versão publicada no GitHub.",
+  "s9956": "Não foi possível verificar a versão mais recente."
 }
