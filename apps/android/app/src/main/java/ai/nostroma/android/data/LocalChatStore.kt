@@ -23,7 +23,8 @@ class LocalChatStore(context: Context) {
                     updatedAt = session.optString("updatedAt", ""),
                     createdAt = session.optString("createdAt", ""),
                     pinned = session.optBoolean("pinned", false),
-                    archived = session.optBoolean("archived", false)
+                    archived = session.optBoolean("archived", false),
+                    workspace = session.optString("workspace", "")
                 )
             )
         }
@@ -72,6 +73,59 @@ class LocalChatStore(context: Context) {
             if (session.optString("id", "") != id) array.put(session)
         }
         prefs.edit().putString("chats", array.toString()).apply()
+    }
+
+    @Synchronized
+    fun workspaces(): List<WorkspaceInfo> {
+        val out = ArrayList<WorkspaceInfo>()
+        val raw = prefs.getString("workspaces", "[]") ?: "[]"
+        val array = try {
+            JSONArray(raw)
+        } catch (_: Exception) {
+            JSONArray()
+        }
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val id = item.optString("id", "")
+            val path = item.optString("path", "")
+            if (id.isEmpty()) continue
+            val aliases = ArrayList<String>()
+            item.optJSONArray("aliases")?.let { list ->
+                for (j in 0 until list.length()) {
+                    val alias = list.optString(j, "")
+                    if (alias.isNotEmpty()) aliases.add(alias)
+                }
+            }
+            out.add(
+                WorkspaceInfo(
+                    id = id,
+                    name = item.optString("name", "").ifBlank { "Project" },
+                    path = path,
+                    color = item.optString("color", "").ifEmpty { null },
+                    archived = item.optBoolean("archived", false),
+                    aliases = aliases,
+                    local = true
+                )
+            )
+        }
+        return out
+    }
+
+    @Synchronized
+    fun saveWorkspaces(workspaces: List<WorkspaceInfo>) {
+        val array = JSONArray()
+        for (ws in workspaces) {
+            if (!ws.local) continue
+            val item = JSONObject()
+                .put("id", ws.id)
+                .put("name", ws.name)
+                .put("path", ws.path)
+                .put("archived", ws.archived)
+            if (!ws.color.isNullOrBlank()) item.put("color", ws.color)
+            if (ws.aliases.isNotEmpty()) item.put("aliases", JSONArray(ws.aliases))
+            array.put(item)
+        }
+        prefs.edit().putString("workspaces", array.toString()).apply()
     }
 
     private fun sessions(): List<JSONObject> {

@@ -552,7 +552,13 @@ fun RemoteSkillsScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
 
 @Composable
 fun RemoteTasksScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
-    LaunchedEffect(Unit) { vm.refreshRemoteTasks() }
+    LaunchedEffect(Unit) {
+        vm.refreshRemoteTasks()
+        while (isActive) {
+            delay(3000)
+            vm.refreshRemoteTasks(silent = true)
+        }
+    }
     RemoteFrame(
         title = stringResource(R.string.tab_tasks),
         vm = vm,

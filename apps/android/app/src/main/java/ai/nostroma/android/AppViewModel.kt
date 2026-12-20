@@ -1,6 +1,7 @@
 package ai.nostroma.android
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -28,6 +29,7 @@ import ai.nostroma.android.data.RemoteTask
 import ai.nostroma.android.data.RemoteWorkspace
 import ai.nostroma.android.data.Store
 import ai.nostroma.android.data.UiMessage
+import ai.nostroma.android.data.WorkspaceInfo
 import ai.nostroma.android.local.LocalEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +45,9 @@ import java.time.Instant
 import java.util.UUID
 
 enum class AppMode { REMOTE, LOCAL }
+
+private const val LOCAL_ROOT_WORKSPACE = "local_root"
+private const val REMOTE_ROOT_WORKSPACE = "root"
 
 data class ActiveChat(
     val id: String,
@@ -82,6 +87,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var mode by mutableStateOf(initialMode())
         private set
     var chats by mutableStateOf<List<ChatSummary>>(emptyList())
+        private set
+    var localWorkspaces by mutableStateOf<List<WorkspaceInfo>>(emptyList())
+        private set
+    var activeLocalWorkspaceId by mutableStateOf(LOCAL_ROOT_WORKSPACE)
+        private set
+    var activeRemoteWorkspaceId by mutableStateOf("")
         private set
     var loadingChats by mutableStateOf(false)
         private set
@@ -141,6 +152,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         private set
     private var remoteActive = 0
     private var monitorActive = false
+    private var monitorError = false
+    private var chatsSyncing = false
+    private var tasksSyncing = false
+    private var pendingRemoteSave = false
 
     // Local models
     var selectedLocalModel by mutableStateOf(store.selectedLocalModel)
@@ -187,6 +202,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             store.selectedLocalModel = selectedLocalModel
         }
         if (mode == AppMode.LOCAL) clampMaxTokensToLocalContext()
+        val storedWorkspaces = localStore.workspaces()
+        localWorkspaces = if (storedWorkspaces.isEmpty()) {
+            val seed = listOf(WorkspaceInfo(LOCAL_ROOT_WORKSPACE, "Nostroma", "", local = true))
+            localStore.saveWorkspaces(seed)
+            seed
+        } else {
+            storedWorkspaces
+        }
+        if (localWorkspaces.none { it.id == activeLocalWorkspaceId }) {
+            activeLocalWorkspaceId = localWorkspaces.first().id
+        }
         viewModelScope.launch {
             DownloadService.states.collect { map ->
                 val previous = downloads
@@ -270,10 +296,270 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (!chat.isNew) persistActiveChat(updated)
     }
 
+    // ---- Workspaces / projects ----
+
+    val workspaces: List<WorkspaceInfo>
+        get() = if (mode == AppMode.REMOTE) {
+            remoteWorkspaces.map {
+                WorkspaceInfo(it.id, it.name, it.path, it.color, it.archived, it.aliases, local = false)
+            }
+        } else {
+            localWorkspaces
+        }
+
+    val activeWorkspaceId: String
+        get() = if (mode == AppMode.REMOTE) activeRemoteWorkspaceId else activeLocalWorkspaceId
+
+    private fun applyRemoteWorkspaces(next: List<RemoteWorkspace>) {
+        remoteWorkspaces = next
+        if (next.none { it.id == activeRemoteWorkspaceId }) {
+            activeRemoteWorkspaceId = next.firstOrNull()?.id ?: ""
+        }
+    }
+
+    fun selectWorkspace(id: String) {
+        if (mode == AppMode.REMOTE) {
+            if (remoteWorkspaces.any { it.id == id }) activeRemoteWorkspaceId = id
+        } else if (localWorkspaces.any { it.id == id }) {
+            activeLocalWorkspaceId = id
+        }
+    }
+
+    fun workspaceForPath(folder: String): WorkspaceInfo? =
+        workspaces.firstOrNull { it.matches(folder) }
+
+    /** Adds a folder chosen with the phone picker as a local project; files stay on the phone and are not read. */
+    fun addLocalWorkspace(uri: Uri, displayName: String): WorkspaceInfo? {
+        error = null
+        val path = uri.toString()
+        val existing = localWorkspaces.firstOrNull { it.path == path }
+        if (existing != null) {
+            activeLocalWorkspaceId = existing.id
+            info = getApplication<Application>().getString(R.string.workspace_added, existing.name)
+            return existing
+        }
+        try {
+            getApplication<Application>().contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: Exception) {
+        }
+        val name = displayName.trim().ifBlank {
+            getApplication<Application>().getString(R.string.project)
+        }.take(80)
+        val ws = WorkspaceInfo(
+            id = "locws_" + System.currentTimeMillis() + "_" + UUID.randomUUID().toString().replace("-", "").take(8),
+            name = name,
+            path = path,
+            local = true
+        )
+        localWorkspaces = localWorkspaces + ws
+        localStore.saveWorkspaces(localWorkspaces)
+        activeLocalWorkspaceId = ws.id
+        info = getApplication<Application>().getString(R.string.workspace_added, ws.name)
+        return ws
+    }
+
+    fun renameWorkspace(ws: WorkspaceInfo, rawName: String, onDone: (String?) -> Unit = {}) {
+        val name = rawName.trim().take(80)
+        if (name.isEmpty()) return
+        error = null
+        if (mode == AppMode.LOCAL) {
+            localWorkspaces = localWorkspaces.map { if (it.id == ws.id) it.copy(name = name) else it }
+            localStore.saveWorkspaces(localWorkspaces)
+            info = getApplication<Application>().getString(R.string.workspace_renamed, name)
+            onDone(null)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val updated = withContext(Dispatchers.IO) { remote.updateWorkspace(ws.id, name = name) }
+                val next = withContext(Dispatchers.IO) { remote.fetchWorkspaces() }
+                applyRemoteWorkspaces(next)
+                info = getApplication<Application>().getString(R.string.workspace_renamed, updated.name)
+                onDone(null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = messageFor(e)
+                error = message
+                onDone(message)
+            }
+        }
+    }
+
+    fun toggleWorkspaceArchive(ws: WorkspaceInfo, onDone: (String?) -> Unit = {}) {
+        error = null
+        val archived = !ws.archived
+        if (mode == AppMode.LOCAL) {
+            localWorkspaces = localWorkspaces.map { if (it.id == ws.id) it.copy(archived = archived) else it }
+            localStore.saveWorkspaces(localWorkspaces)
+            if (archived && activeLocalWorkspaceId == ws.id) {
+                activeLocalWorkspaceId = localWorkspaces.firstOrNull { !it.archived }?.id ?: localWorkspaces.first().id
+            }
+            onDone(null)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { remote.updateWorkspace(ws.id, archived = archived) }
+                applyRemoteWorkspaces(withContext(Dispatchers.IO) { remote.fetchWorkspaces() })
+                if (archived && activeRemoteWorkspaceId == ws.id) {
+                    activeRemoteWorkspaceId = remoteWorkspaces.firstOrNull { !it.archived }?.id
+                        ?: remoteWorkspaces.firstOrNull()?.id ?: ""
+                }
+                onDone(null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = messageFor(e)
+                error = message
+                onDone(message)
+            }
+        }
+    }
+
+    fun removeWorkspace(ws: WorkspaceInfo, onDone: (String?) -> Unit = {}) {
+        error = null
+        if (mode == AppMode.LOCAL) {
+            if (ws.id == LOCAL_ROOT_WORKSPACE) return
+            localWorkspaces = localWorkspaces.filterNot { it.id == ws.id }
+            localStore.saveWorkspaces(localWorkspaces)
+            if (activeLocalWorkspaceId == ws.id) {
+                activeLocalWorkspaceId = localWorkspaces.firstOrNull()?.id ?: LOCAL_ROOT_WORKSPACE
+            }
+            try {
+                if (ws.path.isNotEmpty()) {
+                    getApplication<Application>().contentResolver.releasePersistableUriPermission(
+                        Uri.parse(ws.path),
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+            } catch (_: Exception) {
+            }
+            info = getApplication<Application>().getString(R.string.workspace_removed, ws.name)
+            onDone(null)
+            return
+        }
+        if (ws.id == REMOTE_ROOT_WORKSPACE) return
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { remote.deleteWorkspace(ws.id) }
+                applyRemoteWorkspaces(withContext(Dispatchers.IO) { remote.fetchWorkspaces() })
+                info = getApplication<Application>().getString(R.string.workspace_removed, ws.name)
+                refreshChats()
+                onDone(null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = messageFor(e)
+                error = message
+                onDone(message)
+            }
+        }
+    }
+
+    fun addRemoteWorkspace(rawPath: String, onDone: (String?) -> Unit = {}) {
+        if (mode != AppMode.REMOTE) return
+        val path = rawPath.trim()
+        if (path.isEmpty()) return
+        error = null
+        viewModelScope.launch {
+            try {
+                val created = withContext(Dispatchers.IO) { remote.addWorkspace(path) }
+                applyRemoteWorkspaces(withContext(Dispatchers.IO) { remote.fetchWorkspaces() })
+                remoteWorkspaces.firstOrNull { it.id == created.id }?.let { activeRemoteWorkspaceId = it.id }
+                info = getApplication<Application>().getString(R.string.workspace_added, created.name)
+                onDone(null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = messageFor(e)
+                error = message
+                onDone(message)
+            }
+        }
+    }
+
+    /** Sets which project the open chat belongs to, without touching its messages. */
+    fun setActiveChatWorkspace(workspacePath: String, onDone: (String?) -> Unit = {}) {
+        val chat = activeChat ?: return
+        val currentPath = chat.session.optString("workspace", "")
+        if (currentPath == workspacePath) {
+            onDone(null)
+            return
+        }
+        error = null
+        val projectName = workspaceForPath(workspacePath)?.name
+        if (chat.isNew && chat.baseRev == 0L) {
+            chat.session.put("workspace", workspacePath)
+            val copy = JSONObject(chat.session.toString())
+            activeChat = chat.copy(session = copy)
+            info = projectName?.let { getApplication<Application>().getString(R.string.chat_moved_project, it) }
+            onDone(null)
+            return
+        }
+        if (mode == AppMode.REMOTE) {
+            viewModelScope.launch {
+                try {
+                    val newRev = withContext(Dispatchers.IO) {
+                        val (rev, session) = remote.fetchChat(chat.id)
+                        session.put("workspace", workspacePath)
+                        session.put("updatedAt", Instant.now().toString())
+                        val saved = remote.saveChat(chat.id, session, rev)
+                        session to saved
+                    }
+                    val session = newRev.first
+                    val rev = newRev.second
+                    val current = activeChat
+                    if (current != null && current.id == chat.id) {
+                        val title = session.optString("title", "").ifBlank { current.title }
+                        activeChat = current.copy(
+                            title = title,
+                            baseRev = rev,
+                            messages = rebuildMessages(session),
+                            session = session,
+                            chatMode = chatModeFrom(session)
+                        )
+                    }
+                    info = projectName?.let { getApplication<Application>().getString(R.string.chat_moved_project, it) }
+                    refreshChats()
+                    onDone(null)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val message = messageFor(e)
+                    error = message
+                    onDone(message)
+                }
+            }
+            return
+        }
+        chat.session.put("workspace", workspacePath)
+        chat.session.put("updatedAt", Instant.now().toString())
+        val copy = JSONObject(chat.session.toString())
+        activeChat = chat.copy(session = copy)
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { localStore.save(copy) }
+                info = projectName?.let { getApplication<Application>().getString(R.string.chat_moved_project, it) }
+                localRevision++
+                refreshLocalChats()
+                onDone(null)
+            } catch (e: Exception) {
+                val message = messageFor(e)
+                error = message
+                onDone(message)
+            }
+        }
+    }
+
     // ---- Remote desktop screens ----
 
     fun clearRemoteError() {
         remoteError = null
+        monitorError = false
     }
 
     private fun remoteWork(id: String? = null, work: suspend () -> Unit) {
@@ -333,8 +619,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun refreshRemoteTasks() {
+    fun refreshRemoteTasks(silent: Boolean = false) {
         if (mode != AppMode.REMOTE) return
+        if (silent) {
+            if (tasksSyncing) return
+            tasksSyncing = true
+            viewModelScope.launch {
+                try {
+                    remoteTasks = withContext(Dispatchers.IO) { remote.fetchTasks() }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Background refresh stays quiet; the Refresh button shows errors.
+                } finally {
+                    tasksSyncing = false
+                }
+            }
+            return
+        }
         remoteWork {
             remoteTasks = withContext(Dispatchers.IO) { remote.fetchTasks() }
         }
@@ -354,7 +656,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshRemoteWorkspaces() {
         if (mode != AppMode.REMOTE) return
         remoteWork {
-            remoteWorkspaces = withContext(Dispatchers.IO) { remote.fetchWorkspaces() }
+            applyRemoteWorkspaces(withContext(Dispatchers.IO) { remote.fetchWorkspaces() })
         }
     }
 
@@ -365,10 +667,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 remoteMonitor = withContext(Dispatchers.IO) { remote.fetchMonitor() }
+                if (monitorError) {
+                    remoteError = null
+                    monitorError = false
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 remoteError = messageFor(e)
+                monitorError = true
             } finally {
                 monitorActive = false
             }
@@ -398,12 +705,73 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     withContext(Dispatchers.IO) { localStore.summaries() }
                 }
                 chats = next
+                if (mode == AppMode.REMOTE && paired) {
+                    try {
+                        applyRemoteWorkspaces(withContext(Dispatchers.IO) { remote.fetchWorkspaces() })
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Chats still load when the workspace list is unavailable.
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 error = messageFor(e)
             } finally {
                 loadingChats = false
+            }
+        }
+    }
+
+    /**
+     * Quiet background refresh while the phone is in Remote mode and visible.
+     * Pulls chats saved on the desktop and reloads the open chat when its revision moved.
+     */
+    fun syncRemote() {
+        if (mode != AppMode.REMOTE || !paired || chatsSyncing) return
+        chatsSyncing = true
+        viewModelScope.launch {
+            try {
+                val next = withContext(Dispatchers.IO) { remote.fetchChats() }
+                if (mode != AppMode.REMOTE || !paired) return@launch
+                chats = next
+                try {
+                    remoteTasks = withContext(Dispatchers.IO) { remote.fetchTasks() }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The chat list still refreshes when tasks are unavailable.
+                }
+                try {
+                    val ws = withContext(Dispatchers.IO) { remote.fetchWorkspaces() }
+                    if (mode == AppMode.REMOTE && paired) applyRemoteWorkspaces(ws)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Workspaces refresh with the next explicit call.
+                }
+                val active = activeChat ?: return@launch
+                if (active.isNew || generating || loadingChat || pendingRemoteSave) return@launch
+                val summary = next.firstOrNull { it.id == active.id }
+                if (summary == null) {
+                    activeChat = null
+                    info = getApplication<Application>().getString(R.string.chat_removed_remote)
+                    return@launch
+                }
+                if (summary.rev <= active.baseRev) return@launch
+                val (rev, session) = withContext(Dispatchers.IO) { remote.fetchChat(active.id) }
+                val current = activeChat
+                if (current != null && current.id == active.id && !generating && !pendingRemoteSave) {
+                    val title = session.optString("title", "").ifBlank { summary.title }
+                    activeChat = ActiveChat(active.id, title, rev, false, rebuildMessages(session), session, chatModeFrom(session))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Background sync stays quiet; explicit actions show their own error.
+            } finally {
+                chatsSyncing = false
             }
         }
     }
@@ -478,6 +846,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         desktopVersion = ""
         remoteModels = emptyList()
         selectedRemoteModel = ""
+        remoteWorkspaces = emptyList()
+        activeRemoteWorkspaceId = ""
         activeChat = null
         error = null
         info = null
@@ -903,7 +1273,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- Chats ----
 
-    fun newChat() {
+    fun newChat(workspacePath: String? = null) {
         if (generating) stopGeneration()
         error = null
         info = null
@@ -912,7 +1282,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             "and_" + System.currentTimeMillis() + "_" + UUID.randomUUID().toString().replace("-", "").take(8)
         }
-        val session = createSession(id)
+        val folder = workspacePath
+            ?: workspaces.firstOrNull { it.id == activeWorkspaceId }?.path
+            ?: ""
+        val session = createSession(id, folder)
         activeChat = ActiveChat(id, "New chat", 0L, true, emptyList(), session, chatModeFrom(session))
     }
 
@@ -940,6 +1313,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     val title = loaded.optString("title", "").ifBlank { summary.title }
                     activeChat = ActiveChat(summary.id, title, 0L, false, rebuildMessages(loaded), loaded, chatModeFrom(loaded))
                 }
+                val folder = activeChat?.session?.optString("workspace", "") ?: ""
+                workspaces.firstOrNull { it.matches(folder) }?.let { selectWorkspace(it.id) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1047,7 +1422,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     val current = activeChat
                     if (current != null && current.id == summary.id) {
-                        activeChat = current.copy(title = title)
+                        val copy = JSONObject(current.session.toString())
+                        copy.put("title", title)
+                        copy.put("defaultTitle", false)
+                        activeChat = current.copy(title = title, session = copy)
                     }
                     localRevision++
                     refreshLocalChats()
@@ -1057,17 +1435,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
         } else {
             viewModelScope.launch {
+                val active = activeChat
+                if (generating && active != null && active.id == summary.id) {
+                    active.session.put("title", title)
+                    active.session.put("defaultTitle", false)
+                    activeChat = active.copy(title = title)
+                    return@launch
+                }
                 try {
-                    val newRev = withContext(Dispatchers.IO) {
+                    val saved = withContext(Dispatchers.IO) {
                         val (rev, session) = remote.fetchChat(summary.id)
                         session.put("title", title)
                         session.put("defaultTitle", false)
                         session.put("updatedAt", Instant.now().toString())
-                        remote.saveChat(summary.id, session, rev)
+                        remote.saveChat(summary.id, session, rev) to session
                     }
+                    val newRev = saved.first
+                    val session = saved.second
                     val current = activeChat
                     if (current != null && current.id == summary.id) {
-                        activeChat = current.copy(title = title, baseRev = newRev)
+                        activeChat = current.copy(title = title, baseRev = newRev, session = session)
                     }
                     refreshChats()
                 } catch (e: CancellationException) {
@@ -1079,34 +1466,63 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun togglePin(summary: ChatSummary) {
-        if (mode != AppMode.LOCAL) return
+    private fun updateChatFields(
+        summary: ChatSummary,
+        clearActiveWhenArchived: Boolean = false,
+        change: (JSONObject) -> Unit
+    ) {
+        error = null
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) {
-                    localStore.update(summary.id) { it.put("pinned", !summary.pinned) }
+                if (mode == AppMode.REMOTE) {
+                    val active = activeChat
+                    if (generating && active != null && active.id == summary.id) {
+                        change(active.session)
+                        return@launch
+                    }
+                    val saved = withContext(Dispatchers.IO) {
+                        val (rev, session) = remote.fetchChat(summary.id)
+                        change(session)
+                        val newRev = remote.saveChat(summary.id, session, rev)
+                        newRev to session
+                    }
+                    val current = activeChat
+                    if (current != null && current.id == summary.id) {
+                        if (clearActiveWhenArchived) activeChat = null
+                        else activeChat = current.copy(baseRev = saved.first, session = saved.second)
+                    }
+                    refreshChats()
+                } else {
+                    withContext(Dispatchers.IO) {
+                        localStore.update(summary.id) { change(it) }
+                    }
+                    val current = activeChat
+                    if (current != null && current.id == summary.id) {
+                        if (clearActiveWhenArchived) activeChat = null
+                        else {
+                            val copy = JSONObject(current.session.toString())
+                            change(copy)
+                            activeChat = current.copy(session = copy)
+                        }
+                    }
+                    localRevision++
+                    refreshLocalChats()
                 }
-                localRevision++
-                refreshLocalChats()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 error = messageFor(e)
             }
         }
     }
 
+    fun togglePin(summary: ChatSummary) {
+        updateChatFields(summary) { it.put("pinned", !summary.pinned) }
+    }
+
     fun toggleArchive(summary: ChatSummary) {
-        if (mode != AppMode.LOCAL) return
-        viewModelScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    localStore.update(summary.id) { it.put("archived", !summary.archived) }
-                }
-                if (!summary.archived && activeChat?.id == summary.id) activeChat = null
-                localRevision++
-                refreshLocalChats()
-            } catch (e: Exception) {
-                error = messageFor(e)
-            }
+        updateChatFields(summary, clearActiveWhenArchived = !summary.archived) {
+            it.put("archived", !summary.archived)
         }
     }
 
@@ -1187,7 +1603,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             "and_" + System.currentTimeMillis() + "_" + UUID.randomUUID().toString().replace("-", "").take(8)
         }
-        val session = createSession(id)
+        val session = createSession(id, chat.session.optString("workspace", ""))
         val baseTitle = chat.title.ifBlank { "Chat" }
         val title = (baseTitle.take(50) + " (branch)")
         session.put("title", title)
@@ -1254,7 +1670,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun createSession(id: String): JSONObject {
+    private fun createSession(id: String, workspace: String = ""): JSONObject {
         val now = Instant.now().toString()
         return JSONObject()
             .put("id", id)
@@ -1263,7 +1679,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             .put("updatedAt", now)
             .put("createdAt", now)
             .put("messages", JSONArray())
-            .put("workspace", "")
+            .put("workspace", workspace)
             .put("tokensIn", 0)
             .put("tokensOut", 0)
     }
@@ -1665,6 +2081,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val chat = activeChat ?: fallback
         viewModelScope.launch {
             if (mode == AppMode.REMOTE) {
+                pendingRemoteSave = true
                 try {
                     val newRev = withContext(Dispatchers.IO) {
                         remote.saveChat(chat.id, chat.session, chat.baseRev)
@@ -1681,6 +2098,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     if (e is ApiException && e.status == 409) {
                         reloadChat()
                     }
+                } finally {
+                    pendingRemoteSave = false
                 }
             } else {
                 try {

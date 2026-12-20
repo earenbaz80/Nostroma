@@ -37,7 +37,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -185,6 +187,16 @@ private fun EmptyChatScreen(
             onOpenSidebar = onOpenSidebar,
             onToggleWorkbench = onToggleWorkbench
         )
+        vm.info?.let { message ->
+            Surface(color = NostromaColors.AmberTint) {
+                Text(
+                    message,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
+                    color = NostromaColors.Ink,
+                    fontSize = 12.sp
+                )
+            }
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             WorldBackground()
             Column(
@@ -450,6 +462,8 @@ private fun ChatScreen(
         }
     }
     var addMenuOpen by remember { mutableStateOf(false) }
+    var projectDialogOpen by remember { mutableStateOf(false) }
+    var appModeMenuOpen by remember { mutableStateOf(false) }
     var modeMenuOpen by remember { mutableStateOf(false) }
     var skillsMenuOpen by remember { mutableStateOf(false) }
     var readingFiles by remember { mutableStateOf(false) }
@@ -608,17 +622,13 @@ private fun ChatScreen(
     }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
-            try {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: Exception) {
-            }
-            readingFiles = true
-            scope.launch {
-                try {
-                    val result = withContext(Dispatchers.IO) { readProjectFolder(context, uri) }
-                    applyAttachment(result)
-                } finally {
-                    readingFiles = false
+            val ws = vm.addLocalWorkspace(uri, folderName(context, uri))
+            if (ws == null) {
+                Toast.makeText(context, context.getString(R.string.add_project_failed), Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(context, context.getString(R.string.workspace_added, ws.name), Toast.LENGTH_SHORT).show()
+                vm.setActiveChatWorkspace(ws.path) { err ->
+                    if (err != null) Toast.makeText(context, err, Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -639,6 +649,13 @@ private fun ChatScreen(
     val selectedModelLabel = options.firstOrNull { it.id == selectedModelId }?.name
         ?: stringResource(R.string.no_model)
     val messages = chat.messages
+    val chatWorkspacePath = chat.session.optString("workspace", "")
+    val chatWorkspace = vm.workspaceForPath(chatWorkspacePath)
+    val projectLabel = when {
+        chatWorkspacePath.isBlank() -> null
+        chatWorkspace != null -> chatWorkspace.name
+        else -> chatWorkspacePath.substringAfterLast('/').substringAfterLast('\\').ifBlank { chatWorkspacePath }
+    }
     val lastLength = messages.lastOrNull()?.content?.length ?: 0
     LaunchedEffect(messages.size, lastLength) {
         if (messages.isNotEmpty()) {
@@ -801,6 +818,31 @@ private fun ChatScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(Modifier.fillMaxWidth().padding(if (narrow) 12.dp else 16.dp)) {
+                        if (projectLabel != null) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !vm.generating) { projectDialogOpen = true }
+                                    .padding(bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.List,
+                                    null,
+                                    tint = NostromaColors.AmberDark,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    projectLabel,
+                                    color = NostromaColors.AmberDark,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                         BasicTextField(
                             value = input,
                             onValueChange = { next ->
@@ -844,7 +886,7 @@ private fun ChatScreen(
                         Spacer(Modifier.height(8.dp))
                         BoxWithConstraints(Modifier.fillMaxWidth()) {
                             val wide = maxWidth >= 560.dp
-                            val tight = maxWidth < 300.dp
+                            val tight = maxWidth < 420.dp
                             val control = if (tight) 30.dp else 34.dp
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Box {
@@ -892,12 +934,123 @@ private fun ChatScreen(
                                         enabled = !vm.generating && !readingFiles,
                                         onClick = {
                                             addMenuOpen = false
-                                            folderPicker.launch(null)
+                                            if (vm.mode == AppMode.REMOTE) projectDialogOpen = true else folderPicker.launch(null)
                                         }
                                     )
                                 }
                             }
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(if (tight) 4.dp else 8.dp))
+                            val remoteMode = vm.mode == AppMode.REMOTE
+                            Box {
+                                Row(
+                                    Modifier
+                                        .height(control)
+                                        .background(NostromaColors.PaperDark, RectangleShape)
+                                        .border(
+                                            1.dp,
+                                            if (remoteMode) NostromaColors.Line else NostromaColors.Amber.copy(alpha = 0.45f),
+                                            RectangleShape
+                                        )
+                                        .clickable(enabled = !vm.generating && !vm.modelLoading) { appModeMenuOpen = true }
+                                        .padding(horizontal = if (tight) 5.dp else 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(6.dp)
+                                            .background(if (remoteMode) NostromaColors.Green else NostromaColors.Amber)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        stringResource(if (remoteMode) R.string.mode_remote else R.string.mode_local_short),
+                                        color = NostromaColors.Ink,
+                                        fontSize = if (tight) 10.sp else 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                    if (!tight) {
+                                        Spacer(Modifier.width(2.dp))
+                                        Icon(
+                                            Icons.Default.KeyboardArrowDown,
+                                            stringResource(R.string.settings_mode),
+                                            tint = NostromaColors.InkMuted,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = appModeMenuOpen,
+                                    onDismissRequest = { appModeMenuOpen = false },
+                                    modifier = Modifier.widthIn(min = 250.dp, max = 320.dp)
+                                ) {
+                                    Text(
+                                        stringResource(R.string.settings_mode),
+                                        color = NostromaColors.InkMuted,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    stringResource(R.string.mode_remote),
+                                                    color = NostromaColors.Ink,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (remoteMode) FontWeight.SemiBold else FontWeight.Normal
+                                                )
+                                                Text(
+                                                    stringResource(R.string.mode_remote_hint),
+                                                    color = NostromaColors.InkMuted,
+                                                    fontSize = 10.sp,
+                                                    lineHeight = 14.sp
+                                                )
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Box(Modifier.size(8.dp).background(NostromaColors.Green))
+                                        },
+                                        trailingIcon = if (remoteMode) {
+                                            { Text("✓", color = NostromaColors.Amber, fontSize = 13.sp) }
+                                        } else null,
+                                        enabled = !vm.generating && !vm.modelLoading,
+                                        onClick = {
+                                            appModeMenuOpen = false
+                                            vm.switchMode(AppMode.REMOTE)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    stringResource(R.string.mode_local),
+                                                    color = NostromaColors.Ink,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (!remoteMode) FontWeight.SemiBold else FontWeight.Normal
+                                                )
+                                                Text(
+                                                    stringResource(R.string.mode_local_hint),
+                                                    color = NostromaColors.InkMuted,
+                                                    fontSize = 10.sp,
+                                                    lineHeight = 14.sp
+                                                )
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Box(Modifier.size(8.dp).background(NostromaColors.Amber))
+                                        },
+                                        trailingIcon = if (!remoteMode) {
+                                            { Text("✓", color = NostromaColors.Amber, fontSize = 13.sp) }
+                                        } else null,
+                                        enabled = !vm.generating && !vm.modelLoading,
+                                        onClick = {
+                                            appModeMenuOpen = false
+                                            vm.switchMode(AppMode.LOCAL)
+                                        }
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(2.dp))
                             Box {
                                 Row(
                                     Modifier
@@ -1169,6 +1322,60 @@ private fun ChatScreen(
         }
     }
 
+    if (projectDialogOpen) {
+        val currentWorkspace = chat.session.optString("workspace", "")
+        val noProjectSelected = currentWorkspace.isEmpty() && vm.workspaceForPath("") == null
+        AlertDialog(
+            shape = RectangleShape,
+            onDismissRequest = { projectDialogOpen = false },
+            title = { Text(stringResource(R.string.choose_project)) },
+            text = {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    ProjectChoiceRow(
+                        label = stringResource(R.string.no_project),
+                        selected = noProjectSelected,
+                        onClick = {
+                            projectDialogOpen = false
+                            vm.setActiveChatWorkspace("") { err ->
+                                if (err != null) Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    )
+                    for (ws in vm.workspaces.filter { !it.archived }) {
+                        ProjectChoiceRow(
+                            label = ws.name,
+                            subtitle = ws.path,
+                            selected = ws.matches(currentWorkspace),
+                            onClick = {
+                                projectDialogOpen = false
+                                vm.selectWorkspace(ws.id)
+                                vm.setActiveChatWorkspace(ws.path) { err ->
+                                    if (err != null) Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        )
+                    }
+                    if (vm.mode == AppMode.LOCAL) {
+                        Spacer(Modifier.height(6.dp))
+                        HorizontalDivider(color = NostromaColors.LineSoft)
+                        TextButton(onClick = {
+                            projectDialogOpen = false
+                            folderPicker.launch(null)
+                        }) { Text(stringResource(R.string.add_project)) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { projectDialogOpen = false }) { Text(stringResource(R.string.close)) }
+            }
+        )
+    }
+
     if (confirmDelete) {
         AlertDialog(
             shape = RectangleShape,
@@ -1199,6 +1406,50 @@ private fun ChatScreen(
                 showSettings = false
             }
         )
+    }
+}
+
+@Composable
+private fun ProjectChoiceRow(
+    label: String,
+    subtitle: String? = null,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                label,
+                color = if (selected) NostromaColors.Ink else NostromaColors.InkSoft,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    subtitle,
+                    color = NostromaColors.InkMuted,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (selected) {
+            Icon(
+                Icons.Default.Check,
+                null,
+                tint = NostromaColors.Amber,
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }
 

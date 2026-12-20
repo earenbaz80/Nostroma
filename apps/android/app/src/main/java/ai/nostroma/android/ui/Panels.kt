@@ -282,7 +282,7 @@ fun ChatListPane(
                         ChatRow(
                             chat = chat,
                             selected = chat.id == selectedId,
-                            showLocalActions = vm.mode == AppMode.LOCAL,
+                            showLocalActions = true,
                             onClick = { onOpenChat(chat) },
                             onRename = { renameTarget = chat },
                             onTogglePin = { vm.togglePin(chat) },
@@ -776,6 +776,9 @@ fun SettingsScreen(
             else vm.localBackend + " · " + stringResource(R.string.mode_local)
         )
         SettingsSectionTabs(selected = section, onSelect = { section = it })
+        if (section == "guide") {
+            GuideContent(modifier = Modifier.weight(1f).fillMaxWidth())
+        } else {
         Column(
             Modifier
                 .weight(1f)
@@ -1117,6 +1120,7 @@ fun SettingsScreen(
             }
             }
         }
+        }
     }
 
     if (confirmUnpair) {
@@ -1219,6 +1223,7 @@ private fun AboutUpdateCheck() {
 private fun SettingsSectionTabs(selected: String, onSelect: (String) -> Unit) {
     val tabs = listOf(
         "appearance" to R.string.appearance,
+        "guide" to R.string.guide_title,
         "models" to R.string.tab_models,
         "storage" to R.string.settings_storage,
         "engine" to R.string.tab_engine,

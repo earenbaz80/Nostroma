@@ -4,8 +4,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -67,6 +69,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -96,6 +99,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import androidx.window.layout.WindowLayoutInfo
@@ -103,8 +109,11 @@ import ai.nostroma.android.AppMode
 import ai.nostroma.android.AppViewModel
 import ai.nostroma.android.R
 import ai.nostroma.android.data.ChatSummary
+import ai.nostroma.android.data.WorkspaceInfo
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -155,6 +164,17 @@ fun NostromaApp(vm: AppViewModel) {
 
                 LaunchedEffect(vm.mode) {
                     if (!isRemote && (tab in 2..5 || tab == 8)) tab = 0
+                }
+                val lifecycleOwner = LocalLifecycleOwner.current
+                LaunchedEffect(isRemote, vm.paired, lifecycleOwner) {
+                    if (isRemote && vm.paired) {
+                        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                            while (isActive) {
+                                vm.syncRemote()
+                                delay(3000)
+                            }
+                        }
+                    }
                 }
                 LaunchedEffect(tab, vm.activeChat?.id) {
                     navOpen = false
@@ -511,19 +531,61 @@ private fun DesktopSidebar(
         return
     }
     var tasksOpen by rememberSaveable { mutableStateOf(true) }
-    var folderOpen by rememberSaveable { mutableStateOf(true) }
+    var bottomMenuOpen by remember { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var showArchivedWorkspaces by rememberSaveable { mutableStateOf(false) }
+    var showArchivedChats by rememberSaveable { mutableStateOf(false) }
+    var collapsedWorkspaces by remember { mutableStateOf<Set<String>>(emptySet()) }
     var renameTarget by remember { mutableStateOf<ChatSummary?>(null) }
     var deleteTarget by remember { mutableStateOf<ChatSummary?>(null) }
-    val chats = vm.chats
-        .filter { it.archived != true && (query.isBlank() || it.title.contains(query.trim(), ignoreCase = true)) }
+    var renameWorkspaceTarget by remember { mutableStateOf<WorkspaceInfo?>(null) }
+    var removeWorkspaceTarget by remember { mutableStateOf<WorkspaceInfo?>(null) }
+    var addRemoteWorkspaceOpen by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val workspacePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            val ws = vm.addLocalWorkspace(uri, folderName(context, uri))
+            if (ws != null) {
+                Toast.makeText(context, context.getString(R.string.workspace_added, ws.name), Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, context.getString(R.string.add_project_failed), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    val workspaces = vm.workspaces
+    val sortedChats = vm.chats
+        .filter { chat ->
+            (chat.archived != true || showArchivedChats || query.isNotBlank()) &&
+                (query.isBlank() || chat.title.contains(query.trim(), ignoreCase = true))
+        }
         .sortedWith(
             compareByDescending<ChatSummary> { it.pinned }
                 .thenByDescending { if (it.updatedAt.isBlank()) it.createdAt else it.updatedAt }
         )
+    fun chatsFor(ws: WorkspaceInfo): List<ChatSummary> =
+        sortedChats.filter { ws.matches(it.workspace) || (ws.path.isEmpty() && it.workspace.isEmpty()) }
+    val unmatchedChats = sortedChats.filter { chat ->
+        val folder = chat.workspace
+        workspaces.none { it.matches(folder) || (it.path.isEmpty() && folder.isEmpty()) }
+    }
+    val visibleWorkspaces = workspaces.filter { showArchivedWorkspaces || !it.archived }
+    val archivedWorkspaces = workspaces.count { it.archived }
+    val archivedChats = vm.chats.count { it.archived == true }
     val ready = vm.localLoaded || (isRemote && vm.paired) || vm.messagesForEngine()
     val activeChatId = vm.activeChat?.id
+    val sidebarTasks = if (isRemote) {
+        vm.remoteTasks.filter { !it.archived }
+            .sortedWith(
+                compareByDescending<ai.nostroma.android.data.RemoteTask> { it.status == "running" }
+                    .thenByDescending { it.lastRunAt ?: "" }
+                    .thenBy { it.title.lowercase() }
+            )
+            .take(6)
+    } else {
+        emptyList()
+    }
+    val runningTasks = if (isRemote) vm.remoteTasks.count { !it.archived && it.status == "running" } else 0
 
     Surface(
         shape = RectangleShape,
@@ -590,6 +652,17 @@ private fun DesktopSidebar(
                             fontSize = 13.sp,
                             modifier = Modifier.weight(1f)
                         )
+                        if (runningTasks > 0) {
+                            Box(Modifier.size(6.dp).background(NostromaColors.Green))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                "$runningTasks " + stringResource(R.string.status_running),
+                                color = NostromaColors.Green,
+                                fontSize = 10.sp,
+                                maxLines = 1
+                            )
+                            Spacer(Modifier.width(4.dp))
+                        }
                         Icon(
                             Icons.Default.KeyboardArrowDown,
                             null,
@@ -598,12 +671,46 @@ private fun DesktopSidebar(
                         )
                     }
                     if (tasksOpen) {
-                        Text(
-                            stringResource(R.string.sidebar_tasks_empty),
-                            color = NostromaColors.InkMuted,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(start = 22.dp, top = 2.dp, bottom = 2.dp)
-                        )
+                        if (sidebarTasks.isNotEmpty()) {
+                            Column(Modifier.fillMaxWidth().padding(start = 14.dp, top = 2.dp)) {
+                                for (task in sidebarTasks) {
+                                    val dot = when {
+                                        task.status == "running" -> NostromaColors.Green
+                                        task.status == "error" -> NostromaColors.Error
+                                        !task.attention.isNullOrBlank() -> NostromaColors.AmberDark
+                                        !task.enabled -> NostromaColors.InkMuted
+                                        else -> NostromaColors.Amber
+                                    }
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .height(28.dp)
+                                            .clickable { onSelect(4) }
+                                            .padding(start = 8.dp, end = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(Modifier.size(6.dp).background(dot))
+                                        Spacer(Modifier.width(7.dp))
+                                        Text(
+                                            task.title,
+                                            color = if (task.status == "running") NostromaColors.Ink else NostromaColors.InkMuted,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (task.status == "running") FontWeight.SemiBold else FontWeight.Normal,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            Text(
+                                stringResource(R.string.sidebar_tasks_empty),
+                                color = NostromaColors.InkMuted,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(start = 22.dp, top = 2.dp, bottom = 2.dp)
+                            )
+                        }
                     }
                 }
 
@@ -664,135 +771,322 @@ private fun DesktopSidebar(
                             IconButton(onClick = { searchOpen = true }, modifier = Modifier.size(28.dp)) {
                                 Icon(Icons.Default.Search, stringResource(R.string.search_chats), tint = NostromaColors.InkMuted, modifier = Modifier.size(16.dp))
                             }
-                            IconButton(onClick = {}, modifier = Modifier.size(28.dp)) {
-                                FolderIcon(17.dp, NostromaColors.InkMuted)
+                            IconButton(
+                                onClick = {
+                                    if (isRemote) addRemoteWorkspaceOpen = true else workspacePicker.launch(null)
+                                },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    FolderIcon(17.dp, NostromaColors.InkMuted)
+                                    Box(
+                                        Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .size(8.dp)
+                                            .background(NostromaColors.Surface)
+                                    ) {
+                                        Icon(Icons.Default.Add, stringResource(R.string.add_workspace_folder), tint = NostromaColors.InkMuted, modifier = Modifier.size(9.dp))
+                                    }
+                                }
                             }
                         }
                     }
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(34.dp)
-                            .clickable { folderOpen = !folderOpen }
-                            .padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.KeyboardArrowDown,
-                            null,
-                            tint = NostromaColors.InkMuted,
-                            modifier = Modifier.size(16.dp).rotate(if (folderOpen) 0f else -90f)
-                        )
-                        Spacer(Modifier.width(2.dp))
-                        FolderIcon(17.dp, if (folderOpen) NostromaColors.AmberDark else NostromaColors.InkSoft)
-                        Spacer(Modifier.width(7.dp))
+                    if (visibleWorkspaces.isEmpty() && unmatchedChats.isEmpty()) {
                         Text(
-                            "Nostroma",
-                            color = NostromaColors.Ink,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            stringResource(if (query.isNotBlank()) R.string.no_results else R.string.no_workspaces),
+                            color = NostromaColors.InkMuted,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(start = 10.dp, top = 6.dp, bottom = 6.dp)
                         )
                     }
-                    if (folderOpen) {
-                        if (chats.isEmpty()) {
-                            Text(
-                                if (query.isNotBlank()) stringResource(R.string.no_results) else stringResource(R.string.sidebar_workspaces_empty),
-                                color = NostromaColors.InkMuted,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(start = 22.dp, top = 4.dp, bottom = 8.dp)
+                    for (ws in visibleWorkspaces) {
+                        key(ws.id) {
+                            val expanded = !collapsedWorkspaces.contains(ws.id) || query.isNotBlank()
+                            SidebarWorkspaceRow(
+                                ws = ws,
+                                active = vm.activeWorkspaceId == ws.id,
+                                expanded = expanded,
+                                onToggle = {
+                                    vm.selectWorkspace(ws.id)
+                                    collapsedWorkspaces = if (expanded) collapsedWorkspaces + ws.id else collapsedWorkspaces - ws.id
+                                },
+                                onNewChatHere = {
+                                    vm.selectWorkspace(ws.id)
+                                    onNewChat()
+                                },
+                                onRename = { renameWorkspaceTarget = ws },
+                                onToggleArchive = { vm.toggleWorkspaceArchive(ws) },
+                                onRemove = if (ws.id != "root" && ws.id != "local_root") {
+                                    { removeWorkspaceTarget = ws }
+                                } else null
                             )
-                        } else {
-                            Column(
-                                Modifier.fillMaxWidth().padding(start = 22.dp, top = 2.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                for (chat in chats) {
-                                    SidebarChatRow(
-                                        chat = chat,
-                                        selected = chat.id == activeChatId && tab == 0,
-                                        showLocalActions = vm.mode == AppMode.LOCAL,
-                                        onClick = { onOpenChat(chat) },
-                                        onRename = { renameTarget = chat },
-                                        onTogglePin = { vm.togglePin(chat) },
-                                        onToggleArchive = { vm.toggleArchive(chat) },
-                                        onDelete = { deleteTarget = chat }
+                            if (expanded) {
+                                val rows = chatsFor(ws)
+                                if (rows.isEmpty()) {
+                                    Text(
+                                        if (query.isNotBlank()) stringResource(R.string.no_results) else stringResource(R.string.sidebar_workspaces_empty),
+                                        color = NostromaColors.InkMuted,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(start = 22.dp, top = 2.dp, bottom = 8.dp)
                                     )
+                                } else {
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(start = 22.dp, top = 2.dp, bottom = 2.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        for (chat in rows) {
+                                            key(chat.id) {
+                                                SidebarChatRow(
+                                                    chat = chat,
+                                                    selected = chat.id == activeChatId && tab == 0,
+                                                    onClick = { onOpenChat(chat) },
+                                                    onRename = { renameTarget = chat },
+                                                    onTogglePin = { vm.togglePin(chat) },
+                                                    onToggleArchive = { vm.toggleArchive(chat) },
+                                                    onDelete = { deleteTarget = chat }
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
+                        }
+                    }
+                    if (unmatchedChats.isNotEmpty()) {
+                        val expanded = !collapsedWorkspaces.contains("__none__") || query.isNotBlank()
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(34.dp)
+                                .clickable {
+                                    collapsedWorkspaces = if (expanded) collapsedWorkspaces + "__none__" else collapsedWorkspaces - "__none__"
+                                }
+                                .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.KeyboardArrowDown,
+                                null,
+                                tint = NostromaColors.InkMuted,
+                                modifier = Modifier.size(16.dp).rotate(if (expanded) 0f else -90f)
+                            )
+                            Spacer(Modifier.width(2.dp))
+                            FolderIcon(17.dp, NostromaColors.InkSoft)
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                stringResource(R.string.no_project),
+                                color = NostromaColors.InkSoft,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (expanded) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(start = 22.dp, top = 2.dp, bottom = 2.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                for (chat in unmatchedChats) {
+                                    key(chat.id) {
+                                        SidebarChatRow(
+                                            chat = chat,
+                                            selected = chat.id == activeChatId && tab == 0,
+                                            onClick = { onOpenChat(chat) },
+                                            onRename = { renameTarget = chat },
+                                            onTogglePin = { vm.togglePin(chat) },
+                                            onToggleArchive = { vm.toggleArchive(chat) },
+                                            onDelete = { deleteTarget = chat }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (archivedWorkspaces > 0) {
+                        TextButton(
+                            onClick = { showArchivedWorkspaces = !showArchivedWorkspaces },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                if (showArchivedWorkspaces) stringResource(R.string.hide_archived_workspaces)
+                                else stringResource(R.string.show_archived_workspaces, archivedWorkspaces),
+                                color = NostromaColors.InkMuted,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                    if (archivedChats > 0) {
+                        TextButton(
+                            onClick = { showArchivedChats = !showArchivedChats },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                if (showArchivedChats) stringResource(R.string.hide_archived_chats)
+                                else stringResource(R.string.show_archived_chats_count, archivedChats),
+                                color = NostromaColors.InkMuted,
+                                fontSize = 11.sp
+                            )
                         }
                     }
                 }
             }
 
+            val menuActiveLabel = when {
+                workbenchOpen -> stringResource(R.string.workbench)
+                tab == 6 -> stringResource(R.string.tab_monitor)
+                tab == 1 -> stringResource(R.string.tab_models)
+                isRemote && tab == 2 -> stringResource(R.string.tab_engine)
+                isRemote && tab == 3 -> stringResource(R.string.tab_skills)
+                isRemote && tab == 4 -> stringResource(R.string.tab_tasks)
+                isRemote && tab == 5 -> stringResource(R.string.tab_workspaces)
+                tab == 7 -> stringResource(R.string.tab_settings)
+                else -> null
+            }
             Column(
                 Modifier
                     .fillMaxWidth()
                     .background(NostromaColors.Surface)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 HorizontalDivider(color = NostromaColors.LineSoft)
                 EngineChip(vm = vm, isRemote = isRemote, ready = ready, onClick = { onSelect(1) })
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    SidebarNavItem(
-                        icon = Icons.Default.Info,
-                        label = stringResource(R.string.tab_monitor),
-                        selected = tab == 6,
-                        onClick = { onSelect(6) }
-                    )
-                    SidebarNavItem(
-                        icon = Icons.Default.Face,
-                        label = stringResource(R.string.tab_models),
-                        selected = tab == 1,
-                        onClick = { onSelect(1) }
-                    )
-                    if (isRemote) {
-                        SidebarNavItem(
-                            icon = Icons.Default.Build,
-                            label = stringResource(R.string.tab_engine),
-                            selected = tab == 2,
-                            onClick = { onSelect(2) }
+                Box(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(34.dp)
+                            .clickable { bottomMenuOpen = true }
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.MoreVert,
+                            null,
+                            tint = NostromaColors.InkMuted,
+                            modifier = Modifier.size(17.dp)
                         )
-                        SidebarNavItem(
-                            icon = Icons.Default.Star,
-                            label = stringResource(R.string.tab_skills),
-                            selected = tab == 3,
-                            onClick = { onSelect(3) }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            stringResource(R.string.sidebar_tools),
+                            color = NostromaColors.InkSoft,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f)
                         )
-                        SidebarNavItem(
-                            icon = Icons.Default.DateRange,
-                            label = stringResource(R.string.tab_tasks),
-                            selected = tab == 4,
-                            onClick = { onSelect(4) }
-                        )
-                        SidebarNavItem(
-                            icon = Icons.Default.List,
-                            label = stringResource(R.string.tab_workspaces),
-                            selected = tab == 5,
-                            onClick = { onSelect(5) }
+                        if (menuActiveLabel != null) {
+                            Box(Modifier.size(5.dp).background(NostromaColors.Amber))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                menuActiveLabel,
+                                color = NostromaColors.AmberDark,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 96.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            Icons.Default.KeyboardArrowDown,
+                            stringResource(R.string.sidebar_tools),
+                            tint = NostromaColors.InkMuted,
+                            modifier = Modifier.size(16.dp).rotate(180f)
                         )
                     }
-                    SidebarNavItem(
-                        icon = null,
-                        customIcon = { tint -> LayersIcon(19.dp, tint) },
-                        label = stringResource(R.string.workbench),
-                        selected = workbenchOpen,
-                        onClick = onToggleWorkbench
-                    )
-                    SidebarNavItem(
-                        icon = Icons.Default.Settings,
-                        label = stringResource(R.string.tab_settings),
-                        selected = tab == 7,
-                        onClick = { onSelect(7) }
-                    )
-                    SidebarNavItem(
-                        icon = Icons.Default.Face,
-                        label = if (isRemote) vm.desktopName else stringResource(R.string.this_phone),
-                        selected = false,
-                        onClick = { onSelect(7) }
-                    )
+                    DropdownMenu(
+                        expanded = bottomMenuOpen,
+                        onDismissRequest = { bottomMenuOpen = false },
+                        modifier = Modifier.widthIn(min = 236.dp, max = 300.dp)
+                    ) {
+                        SidebarMenuItem(
+                            icon = Icons.Default.Info,
+                            label = stringResource(R.string.tab_monitor),
+                            selected = tab == 6,
+                            onClick = {
+                                bottomMenuOpen = false
+                                onSelect(6)
+                            }
+                        )
+                        SidebarMenuItem(
+                            icon = Icons.Default.Face,
+                            label = stringResource(R.string.tab_models),
+                            selected = tab == 1,
+                            onClick = {
+                                bottomMenuOpen = false
+                                onSelect(1)
+                            }
+                        )
+                        if (isRemote) {
+                            HorizontalDivider(color = NostromaColors.LineSoft)
+                            SidebarMenuItem(
+                                icon = Icons.Default.Build,
+                                label = stringResource(R.string.tab_engine),
+                                selected = tab == 2,
+                                onClick = {
+                                    bottomMenuOpen = false
+                                    onSelect(2)
+                                }
+                            )
+                            SidebarMenuItem(
+                                icon = Icons.Default.Star,
+                                label = stringResource(R.string.tab_skills),
+                                selected = tab == 3,
+                                onClick = {
+                                    bottomMenuOpen = false
+                                    onSelect(3)
+                                }
+                            )
+                            SidebarMenuItem(
+                                icon = Icons.Default.DateRange,
+                                label = stringResource(R.string.tab_tasks),
+                                selected = tab == 4,
+                                onClick = {
+                                    bottomMenuOpen = false
+                                    onSelect(4)
+                                }
+                            )
+                            SidebarMenuItem(
+                                icon = Icons.Default.List,
+                                label = stringResource(R.string.tab_workspaces),
+                                selected = tab == 5,
+                                onClick = {
+                                    bottomMenuOpen = false
+                                    onSelect(5)
+                                }
+                            )
+                        }
+                        HorizontalDivider(color = NostromaColors.LineSoft)
+                        SidebarMenuItem(
+                            customIcon = { tint -> LayersIcon(19.dp, tint) },
+                            label = stringResource(R.string.workbench),
+                            selected = workbenchOpen,
+                            onClick = {
+                                bottomMenuOpen = false
+                                onToggleWorkbench()
+                            }
+                        )
+                        SidebarMenuItem(
+                            icon = Icons.Default.Settings,
+                            label = stringResource(R.string.tab_settings),
+                            selected = tab == 7,
+                            onClick = {
+                                bottomMenuOpen = false
+                                onSelect(7)
+                            }
+                        )
+                        SidebarMenuItem(
+                            icon = Icons.Default.Face,
+                            label = if (isRemote) vm.desktopName else stringResource(R.string.this_phone),
+                            selected = false,
+                            onClick = {
+                                bottomMenuOpen = false
+                                onSelect(7)
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -843,13 +1137,227 @@ private fun DesktopSidebar(
             }
         )
     }
+    renameWorkspaceTarget?.let { target ->
+        var text by remember(target.id) { mutableStateOf(target.name) }
+        var dialogError by remember(target.id) { mutableStateOf<String?>(null) }
+        AlertDialog(
+            shape = RectangleShape,
+            onDismissRequest = { renameWorkspaceTarget = null },
+            title = { Text(stringResource(R.string.rename_workspace)) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        label = { Text(stringResource(R.string.workspace_name)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    dialogError?.let { message ->
+                        Spacer(Modifier.height(8.dp))
+                        Text(message, color = NostromaColors.Error, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.renameWorkspace(target, text) { err ->
+                            if (err == null) renameWorkspaceTarget = null else dialogError = err
+                        }
+                    },
+                    enabled = text.isNotBlank()
+                ) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameWorkspaceTarget = null }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+    removeWorkspaceTarget?.let { target ->
+        AlertDialog(
+            shape = RectangleShape,
+            onDismissRequest = { removeWorkspaceTarget = null },
+            title = { Text(stringResource(R.string.remove_workspace_title)) },
+            text = { Text(stringResource(R.string.remove_workspace_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.removeWorkspace(target)
+                    removeWorkspaceTarget = null
+                }) { Text(stringResource(R.string.remove_workspace), color = NostromaColors.Error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { removeWorkspaceTarget = null }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+    if (addRemoteWorkspaceOpen) {
+        var path by remember { mutableStateOf("") }
+        var dialogError by remember { mutableStateOf<String?>(null) }
+        var working by remember { mutableStateOf(false) }
+        AlertDialog(
+            shape = RectangleShape,
+            onDismissRequest = { if (!working) addRemoteWorkspaceOpen = false },
+            title = { Text(stringResource(R.string.add_workspace_title)) },
+            text = {
+                Column {
+                    Text(
+                        stringResource(R.string.add_workspace_hint),
+                        color = NostromaColors.InkMuted,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = path,
+                        onValueChange = { path = it },
+                        label = { Text(stringResource(R.string.add_workspace_path)) },
+                        singleLine = true,
+                        enabled = !working,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    dialogError?.let { message ->
+                        Spacer(Modifier.height(8.dp))
+                        Text(message, color = NostromaColors.Error, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        working = true
+                        dialogError = null
+                        vm.addRemoteWorkspace(path) { err ->
+                            working = false
+                            if (err == null) addRemoteWorkspaceOpen = false else dialogError = err
+                        }
+                    },
+                    enabled = path.isNotBlank() && !working
+                ) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { if (!working) addRemoteWorkspaceOpen = false }, enabled = !working) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SidebarWorkspaceRow(
+    ws: WorkspaceInfo,
+    active: Boolean,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onNewChatHere: () -> Unit,
+    onRename: () -> Unit,
+    onToggleArchive: () -> Unit,
+    onRemove: (() -> Unit)?
+) {
+    var menu by remember { mutableStateOf(false) }
+    val wsColor = remember(ws.color) {
+        try {
+            if (!ws.color.isNullOrBlank()) Color(android.graphics.Color.parseColor(ws.color)) else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(34.dp)
+            .background(
+                if (active) NostromaColors.Amber.copy(alpha = 0.08f) else Color.Transparent,
+                RectangleShape
+            )
+            .clickable(onClick = onToggle)
+            .padding(start = 4.dp, end = 0.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            Icons.Default.KeyboardArrowDown,
+            null,
+            tint = NostromaColors.InkMuted,
+            modifier = Modifier.size(16.dp).rotate(if (expanded) 0f else -90f)
+        )
+        Spacer(Modifier.width(2.dp))
+        if (wsColor != null) {
+            Box(Modifier.size(10.dp).background(wsColor, RectangleShape))
+            Spacer(Modifier.width(6.dp))
+        } else {
+            FolderIcon(17.dp, if (active || expanded) NostromaColors.AmberDark else NostromaColors.InkSoft)
+            Spacer(Modifier.width(7.dp))
+        }
+        Text(
+            ws.name,
+            color = NostromaColors.Ink,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        if (ws.archived) {
+            Text(
+                stringResource(R.string.status_archived),
+                color = NostromaColors.InkMuted,
+                fontSize = 9.sp,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 4.dp)
+            )
+        }
+        Box {
+            IconButton(onClick = { menu = true }, modifier = Modifier.size(26.dp)) {
+                Icon(
+                    Icons.Default.MoreVert,
+                    stringResource(R.string.more),
+                    tint = NostromaColors.InkMuted,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(stringResource(R.string.new_chat_here), color = NostromaColors.Ink, fontSize = 13.sp)
+                            Text(stringResource(R.string.new_chat_here_hint), color = NostromaColors.InkMuted, fontSize = 10.sp)
+                        }
+                    },
+                    onClick = {
+                        menu = false
+                        onNewChatHere()
+                    }
+                )
+                DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, onClick = {
+                    menu = false
+                    onRename()
+                })
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (ws.archived) R.string.unarchive else R.string.archive)) },
+                    onClick = {
+                        menu = false
+                        onToggleArchive()
+                    }
+                )
+                if (onRemove != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.remove_workspace), color = NostromaColors.Error) },
+                        onClick = {
+                            menu = false
+                            onRemove()
+                        }
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
 private fun SidebarChatRow(
     chat: ChatSummary,
     selected: Boolean,
-    showLocalActions: Boolean,
     onClick: () -> Unit,
     onRename: () -> Unit,
     onTogglePin: () -> Unit,
@@ -916,29 +1424,27 @@ private fun SidebarChatRow(
                     menu = false
                     onRename()
                 })
-                if (showLocalActions) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (chat.pinned) R.string.unpin else R.string.pin)) },
-                        onClick = {
-                            menu = false
-                            onTogglePin()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (chat.archived) R.string.unarchive else R.string.archive)) },
-                        onClick = {
-                            menu = false
-                            onToggleArchive()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.delete), color = NostromaColors.Error) },
-                        onClick = {
-                            menu = false
-                            onDelete()
-                        }
-                    )
-                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (chat.pinned) R.string.unpin else R.string.pin)) },
+                    onClick = {
+                        menu = false
+                        onTogglePin()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (chat.archived) R.string.unarchive else R.string.archive)) },
+                    onClick = {
+                        menu = false
+                        onToggleArchive()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.delete), color = NostromaColors.Error) },
+                    onClick = {
+                        menu = false
+                        onDelete()
+                    }
+                )
             }
         }
     }
@@ -1080,46 +1586,37 @@ private fun RailEngineDot(vm: AppViewModel, isRemote: Boolean, ready: Boolean, o
 }
 
 @Composable
-private fun SidebarNavItem(
-    icon: ImageVector?,
+private fun SidebarMenuItem(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    icon: ImageVector? = null,
     customIcon: (@Composable (Color) -> Unit)? = null
 ) {
-    val tint = if (selected) NostromaColors.Ink else NostromaColors.InkSoft
-    val iconTint = if (selected) NostromaColors.AmberDark else NostromaColors.Icon
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(36.dp)
-            .background(
-                if (selected) NostromaColors.Amber.copy(alpha = if (NostromaColors.dark) 0.24f else 0.2f) else Color.Transparent,
-                RectangleShape
+    DropdownMenuItem(
+        text = {
+            Text(
+                label,
+                color = if (selected) NostromaColors.Ink else NostromaColors.InkSoft,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            .then(
-                if (selected) Modifier.border(1.dp, NostromaColors.Amber.copy(alpha = 0.3f), RectangleShape) else Modifier
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (customIcon != null) {
-            customIcon(iconTint)
-        } else if (icon != null) {
-            Icon(icon, null, tint = iconTint, modifier = Modifier.size(19.dp))
-        }
-        Spacer(Modifier.width(10.dp))
-        Text(
-            label,
-            color = tint,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-    }
+        },
+        leadingIcon = {
+            val tint = if (selected) NostromaColors.AmberDark else NostromaColors.Icon
+            if (customIcon != null) {
+                customIcon(tint)
+            } else if (icon != null) {
+                Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+            }
+        },
+        trailingIcon = if (selected) {
+            { Text("✓", color = NostromaColors.Amber, fontSize = 12.sp) }
+        } else null,
+        onClick = onClick
+    )
 }
 
 @Composable

@@ -7,8 +7,21 @@ data class ChatSummary(
     val updatedAt: String,
     val createdAt: String,
     val pinned: Boolean = false,
-    val archived: Boolean = false
+    val archived: Boolean = false,
+    val workspace: String = ""
 )
+
+data class WorkspaceInfo(
+    val id: String,
+    val name: String,
+    val path: String,
+    val color: String? = null,
+    val archived: Boolean = false,
+    val aliases: List<String> = emptyList(),
+    val local: Boolean = false
+) {
+    fun matches(folder: String): Boolean = path == folder || aliases.contains(folder)
+}
 
 data class ModelOption(
     val id: String,
@@ -145,7 +158,8 @@ data class RemoteWorkspace(
     val name: String,
     val path: String,
     val color: String?,
-    val archived: Boolean
+    val archived: Boolean,
+    val aliases: List<String> = emptyList()
 )
 
 data class RemoteRequest(

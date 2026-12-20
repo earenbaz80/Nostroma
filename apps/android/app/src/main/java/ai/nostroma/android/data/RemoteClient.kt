@@ -74,7 +74,8 @@ class RemoteClient(private val store: Store) {
                     updatedAt = item.optString("updatedAt", ""),
                     createdAt = item.optString("createdAt", ""),
                     pinned = item.optBoolean("pinned", false),
-                    archived = item.optBoolean("archived", false)
+                    archived = item.optBoolean("archived", false),
+                    workspace = item.optString("workspace", "")
                 )
             )
         }
@@ -331,20 +332,55 @@ class RemoteClient(private val store: Store) {
         val array = getJson("/remote/workspaces").optJSONArray("workspaces") ?: return emptyList()
         val out = ArrayList<RemoteWorkspace>()
         for (i in 0 until array.length()) {
-            val item = array.optJSONObject(i) ?: continue
-            val id = item.optString("id", "")
-            if (id.isEmpty()) continue
-            out.add(
-                RemoteWorkspace(
-                    id = id,
-                    name = item.optString("name", id),
-                    path = item.optString("path", ""),
-                    color = item.optStringOrNull("color"),
-                    archived = item.optBoolean("archived", false)
-                )
-            )
+            val workspace = parseWorkspace(array.optJSONObject(i) ?: continue) ?: continue
+            out.add(workspace)
         }
         return out
+    }
+
+    fun addWorkspace(path: String): RemoteWorkspace {
+        val body = JSONObject().put("path", path).toString()
+        val result = request("POST", "/remote/workspaces", body, emptyMap(), auth = true)
+        if (!result.isSuccess) throw ApiException(result.code, errorMessage(result))
+        val root = JSONObject(result.body)
+        return parseWorkspace(root.optJSONObject("workspace") ?: JSONObject())
+            ?: throw IllegalStateException("The desktop did not return the workspace.")
+    }
+
+    fun updateWorkspace(id: String, name: String? = null, archived: Boolean? = null): RemoteWorkspace {
+        val patch = JSONObject()
+        if (name != null) patch.put("name", name)
+        if (archived != null) patch.put("archived", archived)
+        val result = request("PATCH", "/remote/workspaces/" + Uri.encode(id), patch.toString(), emptyMap(), auth = true)
+        if (!result.isSuccess) throw ApiException(result.code, errorMessage(result))
+        val root = JSONObject(result.body)
+        return parseWorkspace(root.optJSONObject("workspace") ?: JSONObject())
+            ?: throw IllegalStateException("The desktop did not return the workspace.")
+    }
+
+    fun deleteWorkspace(id: String) {
+        val result = request("DELETE", "/remote/workspaces/" + Uri.encode(id), null, emptyMap(), auth = true)
+        if (!result.isSuccess) throw ApiException(result.code, errorMessage(result))
+    }
+
+    private fun parseWorkspace(item: JSONObject): RemoteWorkspace? {
+        val id = item.optString("id", "")
+        if (id.isEmpty()) return null
+        val aliases = ArrayList<String>()
+        item.optJSONArray("aliases")?.let { list ->
+            for (i in 0 until list.length()) {
+                val alias = list.optString(i, "")
+                if (alias.isNotEmpty()) aliases.add(alias)
+            }
+        }
+        return RemoteWorkspace(
+            id = id,
+            name = item.optString("name", id),
+            path = item.optString("path", ""),
+            color = item.optStringOrNull("color"),
+            archived = item.optBoolean("archived", false),
+            aliases = aliases
+        )
     }
 
     fun fetchMonitor(): RemoteMonitorInfo {

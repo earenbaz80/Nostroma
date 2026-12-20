@@ -19,9 +19,11 @@ object UpdateChecker {
     private const val LATEST_RELEASE = "https://api.github.com/repos/earenbaz80/Nostroma/releases/latest"
     private const val RELEASES_PAGE = "https://github.com/earenbaz80/Nostroma/releases/latest"
 
-    fun check(currentVersion: String): UpdateCheck {
+    fun check(currentVersion: String): UpdateCheck = check(currentVersion, LATEST_RELEASE)
+
+    internal fun check(currentVersion: String, latestReleaseUrl: String): UpdateCheck {
         val response = try {
-            fetch(LATEST_RELEASE)
+            fetch(latestReleaseUrl)
         } catch (_: Exception) {
             return UpdateCheck.Failed
         }
