@@ -48,7 +48,7 @@ fails while their build id names another commit. They are built, signed and pack
 Both are signed, with build id `9dd725c44760+cuda12.9` and `9dd725c44760+cuda13.0`.
 
 The other ten engine packages were built later and are in `RELEASE/engine` too, each with `commit: 9dd725c44760` in
-its `BUILD.json`, `--verify` and `binary_deps.py` passing, and its `.entry.json` beside it: the Windows HIP
+its `BUILD.json`, `--verify` and `packaging/binary_deps.py` passing, and its `.entry.json` beside it: the Windows HIP
 `rdna2`, `rdna3` and `rx9070`; and the Linux x86_64 `cuda13`, `cuda12`, `hip-rx9070`, `hip-rx7900`, `hip-rx6000`,
 `hip-halo` and `sycl` packages. Their bytes and SHA-256 are in the upload table of `docs/release-notes-0.2.17.md`.
 Linux `cuda13`/`cuda12`/`q4_lite` bundles `nostroma-vision` built for the engine's architectures. `hip-rx6000` is
