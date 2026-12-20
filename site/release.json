@@ -18,7 +18,7 @@
     "next": [
       {
         "system": "Windows x64",
-        "packages": "App, CUDA 13 installer, Control, CUDA 12 and CUDA 13 engines",
+        "packages": "App, CUDA 13 installer, Control, CUDA 12 and CUDA 13 engines, and Qwen4 Lite (CUDA 13)",
         "status": "built"
       },
       {
@@ -29,26 +29,22 @@
       {
         "system": "Windows x64 AMD",
         "packages": "HIP engines: RDNA 2, RDNA 3 and RX 9070",
-        "status": "pending",
-        "packagesToBuild": 3
+        "status": "built"
       },
       {
         "system": "Linux x64 AMD",
         "packages": "HIP engines: Halo, RX 6000, RX 7900 and RX 9070",
-        "status": "pending",
-        "packagesToBuild": 4
+        "status": "built"
       },
       {
         "system": "Linux x64 NVIDIA",
-        "packages": "CUDA 12 and CUDA 13 engines",
-        "status": "pending",
-        "packagesToBuild": 2
+        "packages": "CUDA 12 and CUDA 13 engines, and Qwen4 Lite (CUDA 13)",
+        "status": "built"
       },
       {
         "system": "Linux x64 Intel Arc",
         "packages": "SYCL engine",
-        "status": "pending",
-        "packagesToBuild": 1
+        "status": "built"
       },
       {
         "system": "Linux ARM64",

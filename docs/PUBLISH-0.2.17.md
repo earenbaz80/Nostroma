@@ -47,15 +47,19 @@ Before the feed is built:
 
 - Rebuild the three Control packages (Windows x86_64, Linux x86_64, Linux aarch64) from a commit that has the new pins
   and the feed work (`10ce359c` and `9dd725c4`). The fixed build commit in `HANDOFF-LINUX-0.2.17.md` is `9dd725c4`:
-  `addfe9de` is earlier and has the old pins. The tag `v0.2.17` must name the commit the Control is built from.
-  Windows and Linux x86_64 are done: the Linux x86_64 package is
-  `RELEASE/control/nostroma-control-0.1.62-linux-x86_64.tar.gz`, 97,570,987 bytes, `9558367f…`. Linux aarch64 still
+  `addfe9de` is earlier and has the old pins. The tag `v0.2.17` names `fd6f6c10`, not `9dd725c4`; the moved tag is
+  recorded in `docs/data/release-exceptions.json` with `built_commit` `9dd725c44760`.
+  Windows and Linux x86_64 are done, both rebuilt from the current tree (`640a54a8`): the Windows package is
+  `RELEASE/control/nostroma-control-0.1.62-windows-x86_64.zip`, 72,579,943 bytes, `d3e88c51…`, matching the Control
+  embedded in the installer; the Linux x86_64 package is
+  `RELEASE/control/nostroma-control-0.1.62-linux-x86_64.tar.gz`, 97,639,466 bytes, `b5a6f76c…`. Linux aarch64 still
   needs an arm64 box.
-- The general Windows installer here is already rebuilt from `9dd725c4` and signed again (112,373,128 bytes,
-  `61dcb2e7…`). If your copy still has the 112,380,939-byte installer, rebuild it and sign it with
+- The general Windows installer here is already rebuilt from the current tree (`640a54a8`) and signed again
+  (113,113,913 bytes, `d5fab683…`). If your copy still has the 112,380,939-byte installer, rebuild it and sign it with
   `npx tauri signer sign -f <tauri-updater.key> --app-version 0.2.17 <installer>`. The CUDA 13 variant is not an asset
   of this release; it still carries the old Control, so rebuild it only if it is published.
-- If `RELEASE/control` still holds the 72,499,229-byte Windows package, replace it with the new build.
+- If `RELEASE/control` still holds the 72,499,229-byte or 72,507,254-byte Windows package, replace it with the
+  72,579,943-byte build (`d3e88c51…`).
 
 Check the pins inside each package before building the feed:
 
@@ -72,8 +76,9 @@ Both must print PASS for `TUNED_SHA256 = 0c0d563b…` and `TUNED_BF16_SHA256 = 4
 
 Do not start this until the Control check in section 1 passes.
 
-Both feeds are built in `RELEASE`: `nostroma-feed.json` (sequence 2, two engines, two Control packages, app, two
-drafters) and `nostroma-feed-linux-aarch64.json` (sequence 2, two drafters; its engine and Control are not built yet).
+Both feeds are built in `RELEASE`: `nostroma-feed.json` (sequence 2, two engines, one `q4_lite` shape engine, one
+model `qwen4-35b-a3b`, two Control packages, app, two drafters) and `nostroma-feed-linux-aarch64.json` (sequence 2,
+two drafters; its engine and Control are not built yet).
 Both passed `check_published_drafters.py` against a local HTTP server. The commands below rebuild them.
 
 The key is outside the repo (on the release PC: `G:/Proyectos AI/nostroma-keys/feed-key.json`).
@@ -82,6 +87,7 @@ The key is outside the repo (on the release PC: `G:/Proyectos AI/nostroma-keys/f
 # shared feed: every platform except aarch64
 python packaging/feed_tool.py build-feed --out RELEASE --sequence 2 --key <feed-key.json> \
     --engine RELEASE/engine --control RELEASE/control --app-json RELEASE/tauri-latest.json \
+    --shapes RELEASE/shapes --models packaging \
     --drafters RELEASE/drafters --no-dsv41-carry --expires-days 365
 
 # aarch64 feed: a separate staging folder, then its own file names
@@ -102,8 +108,8 @@ Check locally before uploading:
 
 ```sh
 python packaging/feed_tool.py verify-feed RELEASE --pub <feed-key.pub.json>          # says "drafters 2"
-python packaging/check_assets.py
-python packaging/sha256sums.py
+python packaging/check_assets.py RELEASE/upload
+python packaging/sha256sums.py RELEASE/upload
 python tools/release_manifest.py --check
 ```
 

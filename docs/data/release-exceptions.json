@@ -6,6 +6,12 @@
    "built_commit": "8153ce5ef476",
    "reason": "The tag was moved onto 305245b after the assets were uploaded, so the tag no longer names the commit the release was built from; the signed feed (RELEASE/nostroma-feed.json) and the SHA256SUMS of the uploaded folder name the packages built from 8153ce5ef476.",
    "recorded": "2026-12-04"
+  },
+  {
+   "tag": "v0.2.17",
+   "built_commit": "9dd725c44760",
+   "reason": "The tag v0.2.17 names fd6f6c1081ba (the Qwen4 shape workflow and feed changes); the release packages of 0.2.17 were built from 9dd725c44760, and the signed feed and SHA256SUMS name the packages built from 9dd725c44760.",
+   "recorded": "2026-12-19"
   }
  ]
 }

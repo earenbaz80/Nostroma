@@ -17,7 +17,7 @@ sys.path[:0] = [str(ROOT / "packaging"), str(ROOT / "tools")]
 import feed_tool  # noqa: E402
 import package_engine  # noqa: E402
 import release_manifest  # noqa: E402
-from nostroma_control import drafting, feed as feedmod  # noqa: E402
+from nostroma_control import drafting, feed as feedmod, shape_engine  # noqa: E402
 from tests.terminal.test_release_matrix import RELEASE  # noqa: E402
 
 MANIFEST = ROOT / "docs" / "data" / "release.json"
@@ -46,6 +46,12 @@ def expected_assets(release: dict) -> set[str]:
         feed_tool.control_archive_name(release["control_version"], platform, fmt)
         for platform, fmt in CONTROL_PACKAGES
     }
+    shapes = {
+        feed_tool.engine_archive_name(
+            package_engine.package_folder_name(release["engine_version"], platform, "cuda", "cuda13"),
+            prefix=shape_engine.component_id("q4_lite"))
+        for platform in ("windows-x86_64", "linux-x86_64")
+    }
     installers = {name.format(v=release["product_version"]) for name in release_manifest.INSTALLER_NAMES}
     app = set(installers) | {
         name + ".sig" for name in installers if name.endswith(SIGNED_INSTALLERS)
@@ -56,7 +62,7 @@ def expected_assets(release: dict) -> set[str]:
         *feeds, *(name + ".sig" for name in feeds),
         drafting.TUNED_NAME, drafting.TUNED_BF16_NAME,
     }
-    return engines | controls | app | helpers
+    return engines | shapes | controls | app | helpers
 
 
 class ReleaseAssets(unittest.TestCase):

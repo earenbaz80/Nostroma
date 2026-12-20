@@ -1119,7 +1119,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <p class="eyebrow">版本状态</p>
             <h2 id="releases-title">已发布。<br><span class="ink-mark">等待中。</span></h2>
           </div>
-          <p class="lede">当前公开下载为 0.2.16。0.2.17 是下一个版本：部分包已构建并签名，仍有 12 个需要构建，且均未发布。</p>
+          <p class="lede">当前公开下载为 0.2.16。0.2.17 是下一个版本：部分包已构建并签名，仍有 2 个需要构建，且均未发布。</p>
         </div>
 
         <div class="release-status" role="list" aria-label="版本状态">
@@ -1137,7 +1137,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
               <span class="release-tag release-tag--wait">未发布</span>
             </div>
             <p class="release-number">0.2.17</p>
-            <p class="release-card__copy">已为 Windows x64 和 Linux x64 构建并签名。还有 12 个包需要构建。</p>
+            <p class="release-card__copy">已为 Windows x64、Linux x64、Windows x64 AMD、Linux x64 AMD、Linux x64 NVIDIA 和 Linux x64 Intel Arc 构建并签名。还有 2 个包需要构建。</p>
           </article>
           <article class="release-card" role="listitem" data-reveal="">
             <div class="release-card__top">
@@ -1161,7 +1161,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
           </div>
           <article class="release-system" role="row" data-reveal>
             <span class="release-system__name" role="cell">Windows x64</span>
-            <span class="release-system__packages" role="cell">App、CUDA 13 安装程序、Control、CUDA 12 和 CUDA 13 引擎</span>
+            <span class="release-system__packages" role="cell">App、CUDA 13 安装程序、Control、CUDA 12 和 CUDA 13 引擎，以及 Qwen4 Lite（CUDA 13）</span>
             <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">已构建，未发布</span></span>
           </article>
           <article class="release-system" role="row" data-reveal>
@@ -1172,22 +1172,22 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
           <article class="release-system" role="row" data-reveal>
             <span class="release-system__name" role="cell">Windows x64 AMD</span>
             <span class="release-system__packages" role="cell">HIP 引擎：RDNA 2、RDNA 3 和 RX 9070</span>
-            <span class="release-system__state" role="cell"><span class="release-tag release-tag--wait">仍需构建</span></span>
+            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">已构建，未发布</span></span>
           </article>
           <article class="release-system" role="row" data-reveal>
             <span class="release-system__name" role="cell">Linux x64 AMD</span>
             <span class="release-system__packages" role="cell">HIP 引擎：Halo、RX 6000、RX 7900 和 RX 9070</span>
-            <span class="release-system__state" role="cell"><span class="release-tag release-tag--wait">仍需构建</span></span>
+            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">已构建，未发布</span></span>
           </article>
           <article class="release-system" role="row" data-reveal>
             <span class="release-system__name" role="cell">Linux x64 NVIDIA</span>
-            <span class="release-system__packages" role="cell">CUDA 12 和 CUDA 13 引擎</span>
-            <span class="release-system__state" role="cell"><span class="release-tag release-tag--wait">仍需构建</span></span>
+            <span class="release-system__packages" role="cell">CUDA 12 和 CUDA 13 引擎，以及 Qwen4 Lite（CUDA 13）</span>
+            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">已构建，未发布</span></span>
           </article>
           <article class="release-system" role="row" data-reveal>
             <span class="release-system__name" role="cell">Linux x64 Intel Arc</span>
             <span class="release-system__packages" role="cell">SYCL 引擎</span>
-            <span class="release-system__state" role="cell"><span class="release-tag release-tag--wait">仍需构建</span></span>
+            <span class="release-system__state" role="cell"><span class="release-tag release-tag--built">已构建，未发布</span></span>
           </article>
           <article class="release-system" role="row" data-reveal>
             <span class="release-system__name" role="cell">Linux ARM64</span>
@@ -1246,7 +1246,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <h3 id="release-limits-title">下载前须知。</h3>
             <ul class="release-limits__list">
               <li>0.2.17 尚未发布。目前无法下载任何 0.2.17 文件。</li>
-              <li>还有 12 个包需要构建。上表列出了所有待构建的平台和包。</li>
+              <li>还有 2 个包需要构建。上表列出了所有待构建的平台和包。</li>
               <li>macOS 不属于 0.2.17。</li>
               <li>0.2.17 没有发布速度或质量测量数据。</li>
               <li>通用 Windows 安装程序和 Linux AppImage 不包含引擎。首次启动时，应用会为检测到的显卡下载引擎。</li>

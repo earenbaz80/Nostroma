@@ -1,11 +1,13 @@
 # Hand-off: the rest of 0.2.17 on Linux boxes
 
-This page is for the person who builds the 0.2.17 files that are still missing. They are the 11 engine packages and the
-Linux ARM64 Control package. The Linux x86_64 Control and the AppImage are built. Nothing here is published. Signing
-and uploading stay on the release PC (`RELEASE_CHECKLIST.md`).
+This page is for the person who builds the 0.2.17 files that are still missing: only the Linux ARM64 Control package
+and the Linux ARM64 engine are left (they need an arm64 box). The 12 engine packages (eight built on Linux x86_64,
+three on Windows, the arm64 one pending), both `q4_lite` packages, the x86_64 Control packages, the AppImage and the
+Windows installer are built, signed and in `RELEASE/`. Nothing here is published. Signing and uploading stay on the
+release PC (`RELEASE_CHECKLIST.md`).
 
-The 11 engines do not all build on one Linux box. Eight build on Linux and three build on a Windows box. The table below
-says which box builds each one.
+The engines do not all build on one Linux box. Eight build on Linux x86_64, three build on a Windows box, and the
+arm64 engine builds on an arm64 box. The table below says which box builds each one.
 
 ## The fixed commit
 
@@ -19,18 +21,19 @@ It includes `10ce359c` (the rebuilt tuned packs and their new pins) and `9dd725c
 build from `addfe9de7ae7405490ece2dac971b70aa8e8c31e`: it is earlier, and its Control carries the old pins
 (`4df2e5ab…`/`34ca17fe…`), so it refuses the 0.2.17 packs and setup falls back to the stock drafter without a word.
 
-The tag `v0.2.17` must name that commit. The branch `nostroma-journal-order` has documentation and tool commits after
-it; they are not part of the release. On the build box:
+The tag `v0.2.17` names `fd6f6c1081baa35a5cbc94fd931de1c4c38da640` (it adds the Qwen4 shape feed work), not
+`9dd725c4`. The engines and the AppImage are built from `9dd725c4`; the Control packages and the Windows installer are
+rebuilt from the current tree (`640a54a8`). The moved tag is recorded in
+`docs/data/release-exceptions.json` with `built_commit` `9dd725c44760`. Do not move the tag again. On the build box:
 
 ```sh
-git fetch origin
+git fetch origin --tags
 git checkout 9dd725c44760ef8a7549a818c083f904e8ce6cd6
-git tag -s v0.2.17 -m "Nostroma 0.2.17"        # or a signed tag made on the release PC
 python tools/check_release_hygiene.py --tag v0.2.17 --built-commit 9dd725c44760ef8a7549a818c083f904e8ce6cd6
 ```
 
-`check_release_hygiene.py` fails with one problem while the tag does not exist ("tag v0.2.17 does not exist, or does not
-name a commit"). It must print no problem before any file of this release is signed.
+`check_release_hygiene.py` must print the `KNOWN` line for the recorded moved tag and pass before any file of this
+release is signed.
 
 ## What is already built
 
@@ -44,13 +47,27 @@ fails while their build id names another commit. They are built, signed and pack
 
 Both are signed, with build id `9dd725c44760+cuda12.9` and `9dd725c44760+cuda13.0`.
 
-The Windows Control and the general Windows installer are rebuilt here from `9dd725c4`. The Control is
-`RELEASE/control/nostroma-control-0.1.62-windows-x86_64.zip`: 72,507,254 bytes, SHA-256
-`0474481568417fc816727ef0d906f10071b0241b66a36bbb366646fcb47e3250`, with `TUNED_SHA256 = 0c0d563b…` inside;
-`RELEASE/0.2.17/control` holds the same file. The general installer is
-`RELEASE/0.2.17/Nostroma-0.2.17-windows-x64-setup.exe`: 112,373,128 bytes, SHA-256
-`61dcb2e7a18cc356b0a4658222905e590968aa42ed1e7f97b86cb1fccf7e5880`, signed again with `--app-version 0.2.17`. If your
-copy still has the 72,499,229-byte Control or the 112,380,939-byte installer, rebuild it from `9dd725c4`. The CUDA 13
+The other ten engine packages were built later and are in `RELEASE/engine` too, each with `commit: 9dd725c44760` in
+its `BUILD.json`, `--verify` and `binary_deps.py` passing, and its `.entry.json` beside it: the Windows HIP
+`rdna2`, `rdna3` and `rx9070`; and the Linux x86_64 `cuda13`, `cuda12`, `hip-rx9070`, `hip-rx7900`, `hip-rx6000`,
+`hip-halo` and `sycl` packages. Their bytes and SHA-256 are in the upload table of `docs/release-notes-0.2.17.md`.
+Linux `cuda13`/`cuda12`/`q4_lite` bundles `nostroma-vision` built for the engine's architectures. `hip-rx6000` is
+built and not tested on a real card. The Linux engines were built and verified only, not started on real GPUs.
+
+The Windows CUDA 13 `q4_lite` shape package is built from `9dd725c4` too, signed and packed in `RELEASE/shapes` and
+`RELEASE/upload`: `nostroma-q4-lite-0.1.62-windows-x86_64-cuda-cuda13.tar.gz`, 485,504,939 bytes, SHA-256
+`4f3fdd75d22b8a5d46b670e51f72a18f0dcf4e893c1efe62105ddeb5f66ca582`. It is text-only (`BUILD_VISION=0`); Qwen4 does
+not use pictures. The Linux CUDA 13 `q4_lite` package, `nostroma-q4-lite-0.1.62-linux-x86_64-cuda-cuda13.tar.gz`, is
+built from `9dd725c4` (`BUILD_VISION=0`), signed and in `RELEASE/shapes` and `RELEASE/upload`.
+
+The Windows Control is rebuilt from the current tree (`640a54a8`). The Control is
+`RELEASE/control/nostroma-control-0.1.62-windows-x86_64.zip`: 72,579,943 bytes, SHA-256
+`d3e88c514d62d8a83576f64e100eb8788bab415e54a7ff996cc95855374da92d`, with `TUNED_SHA256 = 0c0d563b…` inside;
+`RELEASE/0.2.17/control` holds the same file. The general installer is rebuilt from the current tree (`640a54a8`):
+`RELEASE/0.2.17/Nostroma-0.2.17-windows-x64-setup.exe`, 113,113,913 bytes, SHA-256
+`d5fab683387c37e5faea28e17d3b48c0efecb287d5101e269c77c89a19677edf`, signed again with `--app-version 0.2.17`. The
+Control embedded in the installer matches the packaged Control file for file. If your copy still has the
+72,499,229-byte or 72,507,254-byte Control or the 112,380,939-byte installer, rebuild it. The CUDA 13
 variant still embeds the old Control; it is not an asset of this release, and it needs the same rebuild only if it is
 published.
 
@@ -69,7 +86,7 @@ published.
 Each engine build needs a Python 3 venv with `requirements.txt` and `requirements-build.txt`. `ggml` comes from
 `third_party/nostroma-ggml`; nothing is downloaded.
 
-## The 11 engine packages
+## The engine packages
 
 | # | Package name | Recipe | GPU code | Driver floor in the package |
 | --- | --- | --- | --- | --- |
@@ -86,8 +103,10 @@ Each engine build needs a Python 3 venv with `requirements.txt` and `requirement
 | 11 | `nostroma-engine-0.1.62-windows-x86_64-hip-rx9070.tar.gz` | same script, `gfx1200;gfx1201`, `--variant rx9070` | `gfx1200`, `gfx1201` | same |
 
 The HIP packages carry the ROCm runtime and the tuning tables. On Linux only the kernel `amdgpu` driver is needed; no
-ROCm install. The SYCL package bundles the oneAPI runtime but not the Intel driver or the level-zero loader: that PC
-installs `libze1` and `intel-opencl-icd`.
+ROCm install. The SYCL package bundles the oneAPI runtime (and `libz.so.1`, which `libur_loader.so.0` needs:
+`packaging/build_sycl_linux.sh` passes `--bundle-system 'libz.so.1'` to `collect_libs.py`, with its notice in
+`packaging/notices/libz.txt`) but not the Intel driver or the level-zero loader: that PC installs `libze1` and
+`intel-opencl-icd`.
 
 `rx6000` is built and not tested on a real card. Say that in its notes, as `docs/AMD_HIP.md` does.
 
@@ -117,7 +136,9 @@ for d in out-engine-cuda13/0.1.62-* out-engine-cuda12/0.1.62-* out-hip-*/compone
 done
 ```
 
-`--url-prefix=` must be written with the `=`: PowerShell 5.1 drops an empty argument.
+`--url-prefix=` must be written with the `=`: PowerShell 5.1 drops an empty argument. The Linux `build_cuda_linux.sh`
+in the release commit wrote no `commit` into `BUILD.json`; the packages built on the chroot here were repackaged from
+their output folder with `commit: "9dd725c44760"` added to `BUILD.json` before `--verify`, signing and `pack-engine`.
 
 The arm64 box runs one command:
 
@@ -135,10 +156,11 @@ folder, check it, sign it and pack it with the same two `feed_tool.py` commands.
 Control is 0.1.62, not 0.2.17. Build each package on its own OS: `stage-control.py` packs the terminal bundle for the host
 platform.
 
-The Linux x86_64 package is built from `9dd725c4`: `RELEASE/control/nostroma-control-0.1.62-linux-x86_64.tar.gz`,
-97,570,987 bytes, SHA-256 `9558367f7d3bafcfbb0bcbce87192baba7b6745ea2f2015f40a54e3255978af9`. `stage-control.py --check`
+The Linux x86_64 package is rebuilt from the current tree (`640a54a8`, built in WSL Ubuntu x86_64):
+`RELEASE/control/nostroma-control-0.1.62-linux-x86_64.tar.gz`, 97,639,466 bytes, SHA-256
+`b5a6f76c4751dcc071858e89259adc9c02b48bfc1279d38c1bc40c0b30f892d9`. `stage-control.py --check`
 ran (`nostroma 0.2.17`, `installer ok: 22 models, 6 families`), the archive holds `bin/nostroma`, and
-`check_control_pins.py` reports both pins PASS. The arm64 package is still to build on an arm64 box: qemu-user on
+`check_control_pins.py` reports both pins PASS. `RELEASE/0.2.17/control` holds the same file. The arm64 package is still to build on an arm64 box: qemu-user on
 x86_64 does not get past `package_terminal.py`'s own check ("linux-aarch64 must be built on linux-aarch64").
 
 ```sh
@@ -206,15 +228,15 @@ CUDA 12.8 and older crashed on `sm_120` (#220, #224). An RTX 50 card needs a `cu
 ```sh
 python packaging/feed_tool.py build-feed --out RELEASE --sequence 2 --key <feed-key.json> \
     --engine RELEASE/engine --control RELEASE/control --app-json RELEASE/tauri-latest.json \
-    --drafters RELEASE/drafters
+    --drafters RELEASE/drafters --shapes RELEASE/shapes --models packaging --no-dsv41-carry
 python packaging/feed_tool.py verify-feed RELEASE --pub <feed-key.pub.json>
-python packaging/check_assets.py
-python packaging/sha256sums.py
+python packaging/check_assets.py RELEASE/upload
+python packaging/sha256sums.py RELEASE/upload
 python tools/check_release_hygiene.py --tag v0.2.17 --built-commit 9dd725c44760ef8a7549a818c083f904e8ce6cd6
 ```
 
-The last feed in `RELEASE` is `sequence` 1, so 2 is the first usable number here; it must also be above the last
-*published* feed. The aarch64 feed is a second `build-feed` with only the `linux-aarch64` entries and its own sequence,
+The last published feed is `sequence` 1, so 2 is the first usable number here; it must also be above the last
+*published* feed and above any feed already in `RELEASE`. The aarch64 feed is a second `build-feed` with only the `linux-aarch64` entries and its own sequence,
 which must never go down. Both feeds take `--drafters RELEASE/drafters` when the release PC has put the two packs there:
 the aarch64 box is the DGX Spark (`sm_121`), one of the sets that run the tuned drafter, and a second feed that leaves
 the member out makes it fall back to the stock pack without a word.
@@ -222,9 +244,12 @@ the member out makes it fall back to the stock pack without a word.
 ## Not in this hand-off
 
 - The two DFlash2 drafter packs (`tools/dflash2_pack.py`, then `feed_tool.py pack-drafter`).
-- `RELEASE/upload/` exists with 18 assets, including `install.sh`, `install.ps1`, `install-manifest.txt` and
-  `SHA256SUMS.txt`. These 12 are still missing: the 11 engines in the table above and the Linux ARM64 Control
-  (`nostroma-control-0.1.62-linux-aarch64.tar.gz`). 0.2.17 does not carry the five `dsv41` packages: the last published
-  feed has no `dsv41` member, so there is nothing to copy.
+- `RELEASE/upload/` holds 30 assets, including `install.sh`, `install.ps1`, `install-manifest.txt`,
+  `SHA256SUMS.txt`, both `q4_lite` packages, the 12 engines and the signed sequence 2 feed. These 2 are still missing:
+  the Linux ARM64 Control (`nostroma-control-0.1.62-linux-aarch64.tar.gz`) and the Linux ARM64 engine
+  (`nostroma-engine-0.1.62-linux-aarch64-cuda-cuda13.tar.gz`); `check_assets.py` reports exactly those 2 missing and
+  0 extra. 0.2.17 does not carry the five `dsv41` packages: the last published feed has no `dsv41` member, so there is
+  nothing to copy.
 - The `v0.2.17` publication. The release PC does it.
-- The three Windows HIP packages need a Windows box. A Linux box can make the other eight.
+- The Windows HIP packages need a Windows box and the arm64 engine needs an arm64 box; both are built (the arm64 one is
+  still pending).
