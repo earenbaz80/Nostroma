@@ -70,6 +70,10 @@ try {
     }, null, { timeout: 15000 });
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}' });
     await installColour(page);
+    /* The CRT overlay (scanlines and vignette) sits over the lockup and darkens
+       the captured pixels, so the mark's own colours are read with the texture
+       off, the same attribute Settings > CRT effect writes. */
+    await page.evaluate(() => { document.documentElement.dataset.crt = 'off'; });
     await waitForPaint(page);
 
     const info = await page.evaluate(() => {
