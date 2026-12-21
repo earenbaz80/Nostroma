@@ -662,24 +662,44 @@ test('a streaming reply narrows the eyes', () => {
   assert.match(page({ streaming: true }), /data-mood="thinking"/);
 });
 
-test('a streaming reply twists a grid of dots in the amber inside the ring', () => {
+test('a streaming reply twists the 3 × 3 × 3 lattice of dots in the amber inside the ring', () => {
   const css = readFileSync(resolve(import.meta.dirname, '..', 'src', 'styles', 'nono.css'), 'utf8');
-  /* A streaming reply is a 5 × 5 grid of amber dots twisting around itself
-     inside the reply's ring. The twist lives on one element, so the ring
-     keeps its place and only one loop runs while the answer arrives; the two
-     eyes keep their box and amber shape for the ring and the audits, and turn
-     transparent. scripts/motion.mjs measures the twist in the browser, and
+  /* A streaming reply draws the original 3 × 3 × 3 lattice: three layers of
+     nine amber points, each a screen-facing circle, in one shared cube. The
+     layers turn a quarter turn one after the other and then the whole cube
+     turns, as in the reference GIF (2.73 s). The lattice lives on `.nono__twist`
+     and its children, so the ring keeps its place; the two eyes keep their box
+     and amber shape for the ring and the audits, and turn transparent.
+     scripts/motion.mjs measures the twist in the browser, and
      scripts/nono-gallery.mjs the catalogue's tile. */
-  assert.match(page({ streaming: true }), /class="nono__twist" aria-hidden="true"/, 'the working face carries the dot grid');
+  const html = page({ streaming: true });
+  assert.match(html, /class="nono__twist" aria-hidden="true"/, 'the working face carries the dot lattice');
+  assert.match(html, /class="nono__lattice"/, 'the lattice is the oriented cube');
+  assert.equal((html.match(/class="nono__layer nono__layer--/g) ?? []).length, 3, 'three stacked layers');
+  assert.equal((html.match(/class="nono__dot"/g) ?? []).length, 27, 'nine dots on every layer');
   assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__eye \{[\s\S]*?background: var\(--ns-warn\);[\s\S]*?opacity: 0;/, 'the eyes keep their amber box for the ring and are transparent');
-  assert.match(css, /\.nono__twist \{[\s\S]*?display: none;[\s\S]*?background: var\(--ns-warn\);[\s\S]*?mask-image: radial-gradient\(circle, #000 1\.6px, transparent 1\.8px\);[\s\S]*?mask-size: 6px 6px;/, 'the grid is amber through a dot stencil, hidden outside thinking');
-  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__twist \{\s*display: block;\s*animation: nono-twist 1\.9s linear infinite;/, 'thinking shows the grid and loops its twist without easing');
-  assert.match(css, /@keyframes nono-twist \{[\s\S]*?rotateZ\(45deg\)[\s\S]*?rotateZ\(90deg\)/, 'the loop turns the lattice a quarter turn through its diagonal');
-  assert.match(css, /:root:not\(\[data-motion='full'\]\) \.nono\[data-mood\] \.nono__twist \{ animation: none; \}/, 'less motion keeps a still lattice');
-  assert.match(css, /\[data-motion='reduced'\] \.nono\[data-mood\] \.nono__twist \{ animation: none; \}/, 'the app switch stops it too');
-  assert.match(css, /\.nono\[data-quiet\] \.nono__twist \{ animation: none; \}/, 'and Nono\u2019s Quiet stops it');
-  assert.match(css, /:root\[data-motion='full'\] \.nono\[data-mood='thinking'\]:not\(\[data-quiet\]\) \.nono__twist \{\s*animation-iteration-count: infinite !important;/, 'Full gives the twist back over the system');
+  assert.match(css, /\.nono__twist \{[\s\S]*?display: none;[\s\S]*?width: 32px;[\s\S]*?height: 32px;[\s\S]*?--nono-step: 9\.5px;[\s\S]*?--nono-dot: 2px;/, 'the lattice box is 32 px, hidden outside thinking, with its own pitch and dot size');
+  assert.match(css, /\.nono__lattice \{[\s\S]*?transform-style: preserve-3d;[\s\S]*?matrix3d\(0, -0\.81649658, -0\.57735027, 0,/, 'the cube sits on its body diagonal');
+  assert.match(css, /\.nono__layer \{[\s\S]*?grid-template-columns: repeat\(3, var\(--nono-step\)\);[\s\S]*?grid-template-rows: repeat\(3, var\(--nono-step\)\);/, 'each layer is a 3 × 3 grid');
+  assert.match(css, /\.nono__layer--back \{ translate: 0 0 calc\(var\(--nono-step\) \* -1\); \}/, 'the back layer sits one step behind');
+  assert.match(css, /\.nono__layer--front \{ translate: 0 0 var\(--nono-step\); \}/, 'the front layer sits one step ahead');
+  assert.match(css, /\.nono__dot \{[\s\S]*?place-self: center;[\s\S]*?clip-path: circle\(50%\);[\s\S]*?background: var\(--ns-warn\);[\s\S]*?transform: matrix3d\(0, -0\.70710678, 0\.70710678, 0,/, 'each dot is an amber circle facing the screen through the inverse orientation');
+  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__twist \{ display: block; \}/, 'thinking shows the lattice');
+  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__layer--back \{ animation: nono-twist-back 2\.73s linear infinite; \}/, 'the back layer turns');
+  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__layer--mid \{ animation: nono-twist-mid 2\.73s linear infinite; \}/, 'the mid layer turns');
+  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__layer--front \{ animation: nono-twist-front 2\.73s linear infinite; \}/, 'the front layer turns');
+  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__layer--back \.nono__dot \{ animation: nono-twist-face-back 2\.73s linear infinite; \}/, 'the back dots cancel that turn');
+  assert.match(css, /\.nono\[data-mood='thinking'\] \.nono__layer--front \.nono__dot \{ animation: nono-twist-face-front 2\.73s linear infinite; \}/, 'the front dots cancel that turn');
+  assert.match(css, /@keyframes nono-twist-back \{[\s\S]*?25\.275% \{ rotate: z 90deg; \}[\s\S]*?51\.648% \{ rotate: z 90deg; \}[\s\S]*?93\.407% \{ rotate: z 180deg; \}[\s\S]*?100% \{ rotate: z 180deg; \}\s*\}/, 'the back layer turns a quarter turn, rests, then turns with the cube');
+  assert.match(css, /@keyframes nono-twist-front \{[\s\S]*?24\.176% \{ rotate: z 0deg; \}[\s\S]*?49\.451% \{ rotate: z 90deg; \}[\s\S]*?100% \{ rotate: z 180deg; \}\s*\}/, 'the front layer waits its turn before its own quarter turn');
+  assert.match(css, /@keyframes nono-twist-face-front \{[\s\S]*?49\.451% \{ rotate: z -90deg; \}[\s\S]*?100% \{ rotate: z -180deg; \}\s*\}/, 'the dots counter-rotate by the same angle');
+  assert.match(css, /:root:not\(\[data-motion='full'\]\) \.nono\[data-mood\] :is\(\.nono__layer, \.nono__dot\) \{ animation: none; \}/, 'less motion keeps a still lattice');
+  assert.match(css, /\[data-motion='reduced'\] \.nono\[data-mood\] :is\(\.nono__layer, \.nono__dot\) \{ animation: none; \}/, 'the app switch stops it too');
+  assert.match(css, /\.nono\[data-quiet\] :is\(\.nono__layer, \.nono__dot\) \{ animation: none; \}/, 'and Nono\u2019s Quiet stops it');
+  assert.match(css, /:root\[data-motion='full'\] \.nono\[data-mood='thinking'\]:not\(\[data-quiet\]\) :is\(\.nono__layer, \.nono__dot\) \{\s*animation-iteration-count: infinite !important;/, 'Full gives the twist back over the system');
   assert.match(css, /clip-path var\(--ns-t-control\) var\(--ns-ease\),\s*background var\(--ns-t-control\) var\(--ns-ease\);/, 'the eye keeps its own transitions for the pose change');
+  assert.match(css, /\.nono-settings__expression:not\(:hover\) \.nono\[data-mood\] \*/, 'the catalogue freezes the lattice with the rest of the face');
+  assert.doesNotMatch(css, /mask-image: radial-gradient\(circle, #000 1\.6px/, 'the flat stencil is gone');
   assert.doesNotMatch(css, /cubic-bezier\(\.4, 0, \.6, 1\)/, 'no curve is left from the breath');
 });
 
@@ -963,7 +983,7 @@ test('a touch screen asks for one breath with a tap, and never keeps it', () => 
   assert.match(page, /if \(!window\.matchMedia\('\(hover: none\)'\)\.matches\)/, 'only a finger asks for it');
   assert.match(page, /figure\.dataset\.look = '';/, 'the tap starts one breath');
   assert.match(page, /delete figure\.dataset\.look;/, 'and takes it back after the loop');
-  assert.match(page, /const LOOK_MS = 2060;/, 'one whole turn of the slowest mood');
+  assert.match(page, /const LOOK_MS = 2900;/, 'one whole loop of the slowest mood');
 });
 
 test('every loop on Nono is registered, and its crosses are inside the checks', () => {
@@ -975,7 +995,7 @@ test('every loop on Nono is registered, and its crosses are inside the checks', 
      its duration on the audit's token list: a loop the stylesheet adds without
      that is one nobody registered. */
   const loops = new Set([...css.matchAll(/animation:\s*(nono-[a-z-]+)[^;]*infinite/g)].map((m) => m[1]));
-  assert.deepEqual([...loops].sort(), ['nono-oops-breathe', 'nono-twist', 'nono-zzz'], 'the three loops the stylesheet declares');
+  assert.deepEqual([...loops].sort(), ['nono-oops-breathe', 'nono-twist-back', 'nono-twist-face-back', 'nono-twist-face-front', 'nono-twist-face-mid', 'nono-twist-front', 'nono-twist-mid', 'nono-zzz'], 'the loops the stylesheet declares');
   const allow = audit.slice(audit.indexOf('const INFINITE_OK'), audit.indexOf('const LAYOUT_PROPS'));
   for (const name of loops) assert.ok(allow.includes(`'${name}'`), `${name} is on the audit's allowlist`);
   /* The crosses breathe on the eye's pseudos, which a selector of elements

@@ -278,9 +278,9 @@ try {
   async function nonoMotion() {
     const readNono = (page) =>
       page.evaluate(() => {
-        /* The twist lives in the dot grid, not the pair: the pair carries the
+        /* The twist lives in the dot lattice, not the pair: the pair carries the
            ring that fills with the reply, and a turn there would carry it round. */
-        const turning = getComputedStyle(document.querySelector('[data-nono-state="thinking"] .nono__twist')).animationName;
+        const turning = getComputedStyle(document.querySelector('[data-nono-state="thinking"] .nono__layer')).animationName;
         const eye = document.querySelector('[data-nono-state="oops"] .nono__eye');
         const crosses = eye ? getComputedStyle(eye, '::before').animationName : null;
         return `${turning} / ${crosses}`;
@@ -335,12 +335,12 @@ try {
         };
       });
       const spin = await page.evaluate(() => {
-        const twist = document.querySelector('[data-nono-state="thinking"] .nono__twist');
-        const style = getComputedStyle(twist);
+        const layer = document.querySelector('[data-nono-state="thinking"] .nono__layer');
+        const style = getComputedStyle(layer);
         return {
           name: style.animationName,
           count: style.animationIterationCount,
-          played: twist.getAnimations().find((one) => one.animationName === 'nono-twist')?.playState ?? null,
+          played: layer.getAnimations().find((one) => one.animationName === style.animationName)?.playState ?? null,
         };
       });
       console.log(`  Nono · Full, system reduced: turn "${turn.name}" ${turn.length} (${turn.travelled} positions), spin "${spin.name}" ×${spin.count} (${spin.played})`);
@@ -348,7 +348,7 @@ try {
       if (turn.length !== '0.46s') failures.push(`nono · Full: the turn is ${turn.length}, not 0.46 s`);
       if (turn.played !== 'running') failures.push('nono · Full: the turn is declared but not running');
       if (turn.travelled < 2) failures.push('nono · Full: the pair does not travel while the file is read');
-      if (spin.name !== 'nono-twist') failures.push('nono · Full: the twist does not run with the system reduced');
+      if (!spin.name.startsWith('nono-twist')) failures.push('nono · Full: the twist does not run with the system reduced');
       if (spin.count !== 'infinite') failures.push(`nono · Full: the turn repeats ${spin.count}, not forever`);
       if (spin.played !== 'running') failures.push('nono · Full: the turn is declared but not running');
     } finally {

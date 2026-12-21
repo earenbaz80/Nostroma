@@ -62,10 +62,11 @@
 }
 .apptour__nono[data-mood='happy']::before { background: color-mix(in srgb, var(--ns-accent) 22%, transparent); }
 .apptour__nono[data-mood='thinking']::before { background: color-mix(in srgb, var(--ns-warn) 34%, transparent); }
-/* The working state, the live face's own: a 5 × 5 grid of amber dots that twists
-   in place, never the crossed eyes that turned like a wheel. The dots are a mask
-   over one flat amber block, like `.nono__twist` in nono.css, and reuse its
-   keyframes so both faces move the same way. */
+/* The working state, the live face's own: the 3 × 3 × 3 amber dot lattice that
+   twists and turns in place, never the crossed eyes that turned like a wheel.
+   The inner lattice, layers and dots are NonoTwist's own and take their shape
+   from nono.css; this outer box only sets their size and keeps them hidden
+   outside thinking. */
 .apptour__twist {
   position: absolute;
   inset: 0;
@@ -74,16 +75,18 @@
   display: none;
   width: 60px;
   height: 60px;
-  background: var(--ns-warn);
-  mask-image: radial-gradient(circle, #000 2.8px, transparent 3.1px);
-  mask-size: 12px 12px;
+  --nono-step: 18px;
+  --nono-dot: 3.8px;
   pointer-events: none;
   transform-origin: 50% 50%;
 }
-.apptour__nono[data-mood='thinking'] .apptour__twist {
-  display: block;
-  animation: nono-twist 1.9s linear infinite;
-}
+.apptour__nono[data-mood='thinking'] .apptour__twist { display: block; }
+.apptour__nono[data-mood='thinking'] .nono__layer--back { animation: nono-twist-back 2.73s linear infinite; }
+.apptour__nono[data-mood='thinking'] .nono__layer--mid { animation: nono-twist-mid 2.73s linear infinite; }
+.apptour__nono[data-mood='thinking'] .nono__layer--front { animation: nono-twist-front 2.73s linear infinite; }
+.apptour__nono[data-mood='thinking'] .nono__layer--back .nono__dot { animation: nono-twist-face-back 2.73s linear infinite; }
+.apptour__nono[data-mood='thinking'] .nono__layer--mid .nono__dot { animation: nono-twist-face-mid 2.73s linear infinite; }
+.apptour__nono[data-mood='thinking'] .nono__layer--front .nono__dot { animation: nono-twist-face-front 2.73s linear infinite; }
 .apptour__nono[data-mood='done']::before { background: color-mix(in srgb, var(--ns-accent) 28%, transparent); }
 .apptour__eyes {
   position: relative;
@@ -444,8 +447,8 @@
   .apptour__twist {
     width: 35px;
     height: 35px;
-    mask-image: radial-gradient(circle, #000 1.65px, transparent 1.9px);
-    mask-size: 7px 7px;
+    --nono-step: 10.6px;
+    --nono-dot: 2.2px;
   }
   .apptour__speech { gap: 5px; padding: 10px 12px; }
   .apptour__speech::before { display: none; }
@@ -467,6 +470,8 @@
   .apptour__nono::before,
   .apptour__eyes i,
   .apptour__twist,
+  .apptour__twist .nono__layer,
+  .apptour__twist .nono__dot,
   .apptour__caret,
   .apptour__point,
   .apptour__area-card { animation: none !important; }
@@ -475,6 +480,8 @@
 :root[data-motion='reduced'] .apptour__nono::before,
 :root[data-motion='reduced'] .apptour__eyes i,
 :root[data-motion='reduced'] .apptour__twist,
+:root[data-motion='reduced'] .apptour__twist .nono__layer,
+:root[data-motion='reduced'] .apptour__twist .nono__dot,
 :root[data-motion='reduced'] .apptour__caret,
 :root[data-motion='reduced'] .apptour__point,
 :root[data-motion='reduced'] .apptour__area-card { animation: none !important; }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { tr } from '../lib/i18n';
 import { go, setSettingsSection } from '../lib/store';
 import { Btn, Dialog, Icon, type IconName } from './ui';
+import { NonoTwist } from './NonoTwist';
 
 /**
  * The first-run tour: Nono walks through the app one area at a time. Each stop
@@ -251,9 +252,10 @@ export function AppTour({ onClose }: { onClose: () => void }) {
       <aside className="apptour__guide">
         <div className="apptour__nono" data-mood={mood} aria-hidden="true">
           <span className="apptour__eyes"><i/><i/></span>
-          {/* While a line is written: the same amber dot grid that twists inside
-              the live face, so the tour does not keep the old crossed turn. */}
-          <span className="apptour__twist"/>
+          {/* While a line is written: the same amber 3 × 3 × 3 dot lattice that
+              twists inside the live face, so the tour does not keep the old
+              crossed turn. */}
+          <NonoTwist className="apptour__twist" />
         </div>
         <div className="apptour__speech">
           <span className="apptour__who">{tr('Nono, your guide')}</span>

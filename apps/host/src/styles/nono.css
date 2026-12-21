@@ -302,14 +302,20 @@ html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none;
   100% { opacity: 0; transform: translate(-11px, -19px) scale(1.05); }
 }
 
-/* A reply is streaming: a 5 × 5 grid of dots in the palette's amber twists
-   around itself inside the reply's ring, like a small turning lattice. The
-   twist lives on one element (`.nono__twist`), not on the pair: the ring that
-   fills with the reply keeps its place and never turns, and only one loop runs
-   in this part of the screen. The dots turn 90° through a shallow perspective
-   fold; a square grid looks the same at 90° as at 0°, so the loop closes
-   without a jump. The two eyes keep their box (the ring and the audits read
-   it) and their amber shape, but are transparent in this mood. The amber is the
+/* A reply is streaming: the working face draws the 3 × 3 × 3 lattice of dots
+   from Nono's original animation inside the reply's ring: 27 amber points on
+   three stacked 3 × 3 layers, seen from a body diagonal so the cube starts and
+   ends as a hexagon of 19 marks. A loop runs two motions and a short rest,
+   taken from the 91 frames of 30 ms of the reference (2.73 s): the layers turn
+   a quarter turn around the cube axis one after another (the twist, 0-1.35 s),
+   then the whole cube turns a quarter turn (the tumble, 1.35-2.55 s), then it
+   rests. Both quarter turns map the lattice onto itself, so the loop closes
+   without a jump. The projection is orthographic; each dot cancels the lattice
+   orientation and its layer's turn, so it stays a round point at every angle
+   as the reference does. The lattice lives on `.nono__twist` and its children,
+   not on the pair: the ring that fills with the reply keeps its place and
+   never turns. The two eyes keep their box (the ring and the audits read it)
+   and their amber shape, but are transparent in this mood. The amber is the
    palette's own (`--ns-warn`): the rim the base rule paints keeps the eye's
    edge (3.37:1 over the light page, measured there), so the fill says
    "working" without carrying the boundary. */
@@ -319,36 +325,266 @@ html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none;
   clip-path: inset(0 round 4px);
   opacity: 0;
 }
-/* The dots are a mask over one flat amber block: the app's surfaces stay flat
-   (no gradient in a background), so the radial stencil lives in the mask, the
-   same way the reply and check rings are cut. */
 .nono__twist {
   display: none;
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 30px;
-  height: 30px;
-  background: var(--ns-warn);
-  mask-image: radial-gradient(circle, #000 1.6px, transparent 1.8px);
-  mask-size: 6px 6px;
+  width: 32px;
+  height: 32px;
+  /* Canonical spacing of one lattice step and the dot's diameter: the dots
+     are 6.4% of the reference lattice's widest span. */
+  --nono-step: 9.5px;
+  --nono-dot: 2px;
   pointer-events: none;
-  transform-origin: 50% 50%;
-  /* The pair leans and rises with the gaze; the grid follows it so it stays
+  /* The pair leans and rises with the gaze; the lattice follows it so it stays
      centred in the ring the pair carries. */
   rotate: var(--nono-tilt, 0deg);
   translate: 0 var(--nono-rise, 0px);
 }
-.nono[data-mood='thinking'] .nono__twist {
-  display: block;
-  animation: nono-twist 1.9s linear infinite;
+.nono[data-mood='thinking'] .nono__twist { display: block; }
+/* The cube orientation: body-diagonal view, with the twist axis (Z) projected
+   at 30° below the horizontal, as in frame 0 of the reference. Its inverse is
+   repeated on `.nono__dot`, where it turns each point sprite back to the
+   screen. */
+.nono__lattice {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: matrix3d(0, -0.81649658, -0.57735027, 0, -0.70710678, 0.40824829, -0.57735027, 0, 0.70710678, 0.40824829, -0.57735027, 0, 0, 0, 0, 1);
+  pointer-events: none;
 }
-@keyframes nono-twist {
-  0% { transform: perspective(70px) rotateZ(0deg) rotateX(0deg) scale(.92); }
-  25% { transform: perspective(70px) rotateZ(18deg) rotateX(30deg) scale(.8); }
-  50% { transform: perspective(70px) rotateZ(45deg) rotateX(0deg) scale(.68); }
-  75% { transform: perspective(70px) rotateZ(72deg) rotateX(-30deg) scale(.8); }
-  100% { transform: perspective(70px) rotateZ(90deg) rotateX(0deg) scale(.92); }
+.nono__layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, var(--nono-step));
+  grid-template-rows: repeat(3, var(--nono-step));
+  place-content: center;
+  transform-style: preserve-3d;
+  transform-origin: 50% 50%;
+  animation: none;
+}
+.nono__layer--back { translate: 0 0 calc(var(--nono-step) * -1); }
+.nono__layer--mid { translate: 0 0 0px; }
+.nono__layer--front { translate: 0 0 var(--nono-step); }
+.nono__dot {
+  display: block;
+  width: var(--nono-dot);
+  height: var(--nono-dot);
+  place-self: center;
+  clip-path: circle(50%);
+  background: var(--ns-warn);
+  /* The inverse of the lattice orientation; the animated `rotate` below is the
+     negative of its layer's turn, so the circle faces the screen. */
+  transform: matrix3d(0, -0.70710678, 0.70710678, 0, -0.81649658, 0.40824829, 0.40824829, 0, -0.57735027, -0.57735027, -0.57735027, 0, 0, 0, 0, 1);
+  transform-origin: 50% 50%;
+  transform-style: preserve-3d;
+  animation: none;
+}
+.nono[data-mood='thinking'] .nono__layer--back { animation: nono-twist-back 2.73s linear infinite; }
+.nono[data-mood='thinking'] .nono__layer--mid { animation: nono-twist-mid 2.73s linear infinite; }
+.nono[data-mood='thinking'] .nono__layer--front { animation: nono-twist-front 2.73s linear infinite; }
+.nono[data-mood='thinking'] .nono__layer--back .nono__dot { animation: nono-twist-face-back 2.73s linear infinite; }
+.nono[data-mood='thinking'] .nono__layer--mid .nono__dot { animation: nono-twist-face-mid 2.73s linear infinite; }
+.nono[data-mood='thinking'] .nono__layer--front .nono__dot { animation: nono-twist-face-front 2.73s linear infinite; }
+/* The reference's curves: 0-25.3% twist (back, mid, then front layers),
+   25.3-49.5% hold, 49.5-93.4% all layers together, 93.4-100% rest. Each
+   layer advances 180° over the loop (its own quarter turn plus the cube's),
+   so the loop ends on the same 27 positions it started from. */
+@keyframes nono-twist-back {
+  0% { rotate: z 0deg; }
+  2.198% { rotate: z 1.1deg; }
+  4.396% { rotate: z 4.2deg; }
+  6.593% { rotate: z 8.8deg; }
+  8.791% { rotate: z 15deg; }
+  10.989% { rotate: z 22.7deg; }
+  13.187% { rotate: z 31.7deg; }
+  15.385% { rotate: z 41.4deg; }
+  17.582% { rotate: z 52deg; }
+  19.78% { rotate: z 63.1deg; }
+  21.978% { rotate: z 75deg; }
+  24.176% { rotate: z 87deg; }
+  25.275% { rotate: z 90deg; }
+  51.648% { rotate: z 90deg; }
+  52.747% { rotate: z 91.2deg; }
+  56.044% { rotate: z 94.2deg; }
+  59.341% { rotate: z 99.7deg; }
+  62.637% { rotate: z 106.3deg; }
+  65.934% { rotate: z 114.2deg; }
+  69.231% { rotate: z 123deg; }
+  72.527% { rotate: z 132.1deg; }
+  75.824% { rotate: z 141.2deg; }
+  79.121% { rotate: z 150.6deg; }
+  82.418% { rotate: z 159.4deg; }
+  85.714% { rotate: z 166.9deg; }
+  89.011% { rotate: z 173.8deg; }
+  92.308% { rotate: z 178.9deg; }
+  93.407% { rotate: z 180deg; }
+  98.901% { rotate: z 180deg; }
+  100% { rotate: z 180deg; }
+}
+@keyframes nono-twist-face-back {
+  0% { rotate: z 0deg; }
+  2.198% { rotate: z -1.1deg; }
+  4.396% { rotate: z -4.2deg; }
+  6.593% { rotate: z -8.8deg; }
+  8.791% { rotate: z -15deg; }
+  10.989% { rotate: z -22.7deg; }
+  13.187% { rotate: z -31.7deg; }
+  15.385% { rotate: z -41.4deg; }
+  17.582% { rotate: z -52deg; }
+  19.78% { rotate: z -63.1deg; }
+  21.978% { rotate: z -75deg; }
+  24.176% { rotate: z -87deg; }
+  25.275% { rotate: z -90deg; }
+  51.648% { rotate: z -90deg; }
+  52.747% { rotate: z -91.2deg; }
+  56.044% { rotate: z -94.2deg; }
+  59.341% { rotate: z -99.7deg; }
+  62.637% { rotate: z -106.3deg; }
+  65.934% { rotate: z -114.2deg; }
+  69.231% { rotate: z -123deg; }
+  72.527% { rotate: z -132.1deg; }
+  75.824% { rotate: z -141.2deg; }
+  79.121% { rotate: z -150.6deg; }
+  82.418% { rotate: z -159.4deg; }
+  85.714% { rotate: z -166.9deg; }
+  89.011% { rotate: z -173.8deg; }
+  92.308% { rotate: z -178.9deg; }
+  93.407% { rotate: z -180deg; }
+  98.901% { rotate: z -180deg; }
+  100% { rotate: z -180deg; }
+}
+@keyframes nono-twist-mid {
+  0% { rotate: z 0deg; }
+  15.385% { rotate: z 0deg; }
+  16.484% { rotate: z 1.3deg; }
+  18.681% { rotate: z 12.3deg; }
+  20.879% { rotate: z 24.4deg; }
+  23.077% { rotate: z 36.1deg; }
+  25.275% { rotate: z 47.9deg; }
+  27.473% { rotate: z 59.9deg; }
+  29.67% { rotate: z 71.7deg; }
+  31.868% { rotate: z 82.7deg; }
+  32.967% { rotate: z 88.5deg; }
+  34.066% { rotate: z 90deg; }
+  51.648% { rotate: z 90deg; }
+  52.747% { rotate: z 91.2deg; }
+  56.044% { rotate: z 94.2deg; }
+  59.341% { rotate: z 99.7deg; }
+  62.637% { rotate: z 106.3deg; }
+  65.934% { rotate: z 114.2deg; }
+  69.231% { rotate: z 123deg; }
+  72.527% { rotate: z 132.1deg; }
+  75.824% { rotate: z 141.2deg; }
+  79.121% { rotate: z 150.6deg; }
+  82.418% { rotate: z 159.4deg; }
+  85.714% { rotate: z 166.9deg; }
+  89.011% { rotate: z 173.8deg; }
+  92.308% { rotate: z 178.9deg; }
+  93.407% { rotate: z 180deg; }
+  98.901% { rotate: z 180deg; }
+  100% { rotate: z 180deg; }
+}
+@keyframes nono-twist-face-mid {
+  0% { rotate: z 0deg; }
+  15.385% { rotate: z 0deg; }
+  16.484% { rotate: z -1.3deg; }
+  18.681% { rotate: z -12.3deg; }
+  20.879% { rotate: z -24.4deg; }
+  23.077% { rotate: z -36.1deg; }
+  25.275% { rotate: z -47.9deg; }
+  27.473% { rotate: z -59.9deg; }
+  29.67% { rotate: z -71.7deg; }
+  31.868% { rotate: z -82.7deg; }
+  32.967% { rotate: z -88.5deg; }
+  34.066% { rotate: z -90deg; }
+  51.648% { rotate: z -90deg; }
+  52.747% { rotate: z -91.2deg; }
+  56.044% { rotate: z -94.2deg; }
+  59.341% { rotate: z -99.7deg; }
+  62.637% { rotate: z -106.3deg; }
+  65.934% { rotate: z -114.2deg; }
+  69.231% { rotate: z -123deg; }
+  72.527% { rotate: z -132.1deg; }
+  75.824% { rotate: z -141.2deg; }
+  79.121% { rotate: z -150.6deg; }
+  82.418% { rotate: z -159.4deg; }
+  85.714% { rotate: z -166.9deg; }
+  89.011% { rotate: z -173.8deg; }
+  92.308% { rotate: z -178.9deg; }
+  93.407% { rotate: z -180deg; }
+  98.901% { rotate: z -180deg; }
+  100% { rotate: z -180deg; }
+}
+@keyframes nono-twist-front {
+  0% { rotate: z 0deg; }
+  24.176% { rotate: z 0deg; }
+  25.275% { rotate: z 3.2deg; }
+  27.473% { rotate: z 14.7deg; }
+  29.67% { rotate: z 26.8deg; }
+  31.868% { rotate: z 38deg; }
+  34.066% { rotate: z 48.4deg; }
+  36.264% { rotate: z 58.3deg; }
+  38.462% { rotate: z 67deg; }
+  40.659% { rotate: z 75.2deg; }
+  42.857% { rotate: z 81.1deg; }
+  45.055% { rotate: z 86.3deg; }
+  47.253% { rotate: z 88.7deg; }
+  48.352% { rotate: z 89.7deg; }
+  49.451% { rotate: z 90deg; }
+  51.648% { rotate: z 90deg; }
+  52.747% { rotate: z 91.2deg; }
+  56.044% { rotate: z 94.2deg; }
+  59.341% { rotate: z 99.7deg; }
+  62.637% { rotate: z 106.3deg; }
+  65.934% { rotate: z 114.2deg; }
+  69.231% { rotate: z 123deg; }
+  72.527% { rotate: z 132.1deg; }
+  75.824% { rotate: z 141.2deg; }
+  79.121% { rotate: z 150.6deg; }
+  82.418% { rotate: z 159.4deg; }
+  85.714% { rotate: z 166.9deg; }
+  89.011% { rotate: z 173.8deg; }
+  92.308% { rotate: z 178.9deg; }
+  93.407% { rotate: z 180deg; }
+  98.901% { rotate: z 180deg; }
+  100% { rotate: z 180deg; }
+}
+@keyframes nono-twist-face-front {
+  0% { rotate: z 0deg; }
+  24.176% { rotate: z 0deg; }
+  25.275% { rotate: z -3.2deg; }
+  27.473% { rotate: z -14.7deg; }
+  29.67% { rotate: z -26.8deg; }
+  31.868% { rotate: z -38deg; }
+  34.066% { rotate: z -48.4deg; }
+  36.264% { rotate: z -58.3deg; }
+  38.462% { rotate: z -67deg; }
+  40.659% { rotate: z -75.2deg; }
+  42.857% { rotate: z -81.1deg; }
+  45.055% { rotate: z -86.3deg; }
+  47.253% { rotate: z -88.7deg; }
+  48.352% { rotate: z -89.7deg; }
+  49.451% { rotate: z -90deg; }
+  51.648% { rotate: z -90deg; }
+  52.747% { rotate: z -91.2deg; }
+  56.044% { rotate: z -94.2deg; }
+  59.341% { rotate: z -99.7deg; }
+  62.637% { rotate: z -106.3deg; }
+  65.934% { rotate: z -114.2deg; }
+  69.231% { rotate: z -123deg; }
+  72.527% { rotate: z -132.1deg; }
+  75.824% { rotate: z -141.2deg; }
+  79.121% { rotate: z -150.6deg; }
+  82.418% { rotate: z -159.4deg; }
+  85.714% { rotate: z -166.9deg; }
+  89.011% { rotate: z -173.8deg; }
+  92.308% { rotate: z -178.9deg; }
+  93.407% { rotate: z -180deg; }
+  98.901% { rotate: z -180deg; }
+  100% { rotate: z -180deg; }
 }
 
 /* The rim is a gauge, never a clock: the ring fills with how far the answer
@@ -443,10 +679,10 @@ html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none;
 /* The twist dots stop with the rest of the working state. With motion reduced
    the grid stays visible as a still lattice, so the state still reads. */
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion='full']) .nono[data-mood] .nono__twist { animation: none; }
+  :root:not([data-motion='full']) .nono[data-mood] :is(.nono__layer, .nono__dot) { animation: none; }
 }
-[data-motion='reduced'] .nono[data-mood] .nono__twist { animation: none; }
-.nono[data-quiet] .nono__twist { animation: none; }
+[data-motion='reduced'] .nono[data-mood] :is(.nono__layer, .nono__dot) { animation: none; }
+.nono[data-quiet] :is(.nono__layer, .nono__dot) { animation: none; }
 
 /* Less motion substitutes opacity for movement rather than silencing the turn:
    the pair dips while the file is being read and comes back when the turn ends,
@@ -1401,7 +1637,7 @@ html[data-workbench-open] .nono:not([data-surface='workbench']) { display: none;
      aside, and only the count is left to name. The base rule keeps the
      animation name, so the catalogue's tile stays still at rest and turns
      only on its hover or tap, as every other mood does. */
-  :root[data-motion='full'] .nono[data-mood='thinking']:not([data-quiet]) .nono__twist {
+  :root[data-motion='full'] .nono[data-mood='thinking']:not([data-quiet]) :is(.nono__layer, .nono__dot) {
     animation-iteration-count: infinite !important;
   }
 }

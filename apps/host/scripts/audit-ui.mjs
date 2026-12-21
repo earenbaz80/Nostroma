@@ -72,7 +72,7 @@ const KIT_SCALES = {
 const LOOP_DURATION_OK = new Set([
   '1s', '720ms', '1.1s', '1.15s', '1.4s', '1.6s', '1.8s',
   '420ms', '560ms', '260ms', // spring pops and the step marker
-  '1.9s', '620ms', // Nono: the breath while a reply streams, and the pulse when one fails
+  '1.9s', '2.73s', '620ms', // Nono: the breathing crosses (1.9 s), the lattice loop while a reply streams (2.73 s), and the pulse when one fails
   '3.2s', // the working loop's dots (LoopDots), while a turn runs
   '3.6s', // Nono asleep: one z drifts up and out before the next
 ]);
@@ -88,7 +88,12 @@ const INFINITE_OK = new Set([
   'ns-ripple', // "ready" ring, first run only
   'ns-loop-dots', // the working signal (LoopDots), shown only while a turn runs
   'ns-breathe', // a chat that is still working: the halo and the row's edge
-  'nono-twist', // Nono: the dot grid twisting while a reply streams
+  'nono-twist-back', // Nono: the lattice's back layer turning while a reply streams
+  'nono-twist-face-back', // Nono: the back layer's dots facing the screen
+  'nono-twist-face-front', // Nono: the front layer's dots facing the screen
+  'nono-twist-face-mid', // Nono: the mid layer's dots facing the screen
+  'nono-twist-front', // Nono: the lattice's front layer turning
+  'nono-twist-mid', // Nono: the lattice's mid layer turning
   'nono-oops-breathe', // Nono: the two crosses breathing after a failed reply
   'nono-zzz', // Nono asleep: one z drifts up and out before the next
   'ns-nav-led', // the sidebar icon under the pointer: an LED, only while it is hovered or focused

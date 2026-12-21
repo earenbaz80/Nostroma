@@ -8,6 +8,7 @@ import { isNonoSilent, isTipMuted, nextSilenceChange, setNonoCue, setNonoPrefs, 
 import { useQueue } from '../lib/plan';
 import { runningAgents } from '../lib/agents';
 import { Icon } from './ui';
+import { NonoTwist } from './NonoTwist';
 import { playRetroSound, type RetroSound } from '../lib/retro-sound';
 
 /**
@@ -2553,10 +2554,11 @@ export function Nono({ streaming = false, problem = false, failure = '', away = 
         <span className="nono__eye" />
         <span className="nono__eye" />
       </span>
-      {/* The working state: a small grid of dots that twists and turns inside
-          the reply's ring while an answer arrives. It sits beside the pair so
-          the two eyes keep their own box and their first/last-child rules. */}
-      <span className="nono__twist" aria-hidden="true" />
+      {/* The working state: the 3 × 3 × 3 lattice of dots that twists and
+          turns inside the reply's ring while an answer arrives. It sits beside
+          the pair so the two eyes keep their own box and their first/last-child
+          rules. */}
+      <NonoTwist />
     </button>
     {!screen && otherCount > 0 ? <span className="nono__count" ref={badge} aria-hidden="true">{otherCount > 9 ? '9+' : otherCount}</span> : null}
     {/* Drawn by the stylesheet, never by the type: the mark is beside the

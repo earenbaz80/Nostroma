@@ -3,6 +3,7 @@ import { tr } from '../lib/i18n';
 import { inQuietHours, setNonoPrefs, useNonoPrefs } from '../lib/nono-prefs';
 import { Btn, Dialog } from './ui';
 import { allTips, markFor, resetNono, resetNonoPlace, type Mood } from './Nono';
+import { NonoTwist } from './NonoTwist';
 
 /** Every expression Nono has, with the words the dialog uses for it. A record of
  *  the component's own Mood makes a new expression fail to typecheck until it is
@@ -105,7 +106,7 @@ function NonoPreview({ mood, offer = false, mark, moment, asked = 0 }: { mood: M
     {moment === 'asleep' ? <span className="nono__zzz" aria-hidden="true"><span>z</span><span>z</span><span>z</span></span> : null}
     <span className="nono__face">
       <span className="nono__eyes"><span className="nono__eye"/><span className="nono__eye"/></span>
-      <span className="nono__twist"/>
+      <NonoTwist />
     </span>
     {/* Drawn by the stylesheet, never by the type: the mark is beside the
         face, so the tile keeps one shape that reads as Nono. */}
@@ -113,9 +114,10 @@ function NonoPreview({ mood, offer = false, mark, moment, asked = 0 }: { mood: M
   </div>;
 }
 
-/** One breath of the slowest mood: the dot grid twists for one turn (`nono-twist`,
- *  1.9 s), so a tap's look shows the whole twist and the tile waits again after it. */
-const LOOK_MS = 2060;
+/** One breath of the slowest mood: the lattice twists and turns for one loop
+ *  (`nono-twist-*`, 2.73 s), so a tap's look shows the whole loop and the tile
+ *  waits again after it. */
+const LOOK_MS = 2900;
 
 /** A minute of the day as the time field shows it, or nothing when it is off. */
 const clockOf = (minute: number) => minute < 0 ? '' : `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
