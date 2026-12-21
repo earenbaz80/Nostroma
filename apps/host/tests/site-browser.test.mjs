@@ -557,6 +557,9 @@ test('mobile menu: focus management, Escape, link navigation and desktop resize'
     await menu.locator('a[href="#models"]').click();
     await page.waitForFunction(() => document.querySelector('#site-menu').hidden === true);
     await page.waitForFunction(() => location.hash === '#models');
+    await page.waitForFunction(
+      () => document.querySelector('.mobile-menu nav a[aria-current="location"]')?.getAttribute('href') === '#models',
+    );
     assert.equal(await page.evaluate(() => document.body.classList.contains('menu-open')), false);
     const modelsTop = await page.locator('#models').evaluate((el) => Math.round(el.getBoundingClientRect().top));
     assert.ok(modelsTop >= 0 && modelsTop < 220, `#models top was ${modelsTop}`);
