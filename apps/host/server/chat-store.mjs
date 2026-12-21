@@ -59,7 +59,13 @@ export function createChatStore({ dir, io = realIo, privateDir = () => {}, now =
 
   const fileOf = id => join(root, `${id}.json`);
   const bytesOf = text => Buffer.byteLength(text, 'utf8');
-  const entryOf = (id, rev, session, bytes) => ({ id, rev, createdAt: session?.createdAt ?? null, updatedAt: session?.updatedAt ?? null, bytes, title: typeof session?.title === 'string' ? session.title.slice(0, 200) : '' });
+  const entryOf = (id, rev, session, bytes) => ({
+    id, rev, createdAt: session?.createdAt ?? null, updatedAt: session?.updatedAt ?? null, bytes,
+    title: typeof session?.title === 'string' ? session.title.slice(0, 200) : '',
+    pinned: session?.pinned === true,
+    archived: session?.archived === true,
+    workspace: typeof session?.workspace === 'string' ? session.workspace : '',
+  });
 
   // A chain, so saves of one host never overlap: the file, the index and the conflicts folder change one save at a time.
   let chain = Promise.resolve();
@@ -74,7 +80,20 @@ export function createChatStore({ dir, io = realIo, privateDir = () => {}, now =
     let saved = null;
     try { const parsed = JSON.parse(readFileSync(join(root, 'index.json'), 'utf8')); if (parsed?.v === CHAT_FORMAT && Array.isArray(parsed.chats)) saved = parsed.chats; } catch { /* rebuilt below */ }
     const map = new Map();
-    if (saved) for (const e of saved) if (e && validChatId(e.id) && files.includes(e.id)) map.set(e.id, e);
+    if (saved) for (const e of saved) {
+      if (!e || !validChatId(e.id) || !files.includes(e.id)) continue;
+      // An index written before pinned/archived/workspace were kept gets them from the chat file once.
+      if (!('pinned' in e) || !('archived' in e) || typeof e.workspace !== 'string') {
+        try {
+          const parsed = JSON.parse(readFileSync(fileOf(e.id), 'utf8'));
+          if (parsed?.v === CHAT_FORMAT && parsed.session && parsed.session.id === e.id) {
+            map.set(e.id, entryOf(e.id, Number(e.rev) || Number(parsed.rev) || 1, parsed.session, e.bytes ?? statSync(fileOf(e.id)).size));
+            continue;
+          }
+        } catch { /* keep the entry as it is */ }
+      }
+      map.set(e.id, e);
+    }
     // Files the index does not know (a crash before the index was written, an index lost): read from the files.
     for (const id of files) {
       if (map.has(id)) continue;

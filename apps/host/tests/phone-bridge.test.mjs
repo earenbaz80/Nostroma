@@ -139,6 +139,8 @@ test('mirror: list, read, write with base revision, 409 without overwriting, del
     assert.deepEqual(readJson.session, body);
     const list = await (await fetch(`${base}/mirror/chats`, { headers: auth })).json();
     assert.equal(list.chats[0].title, 'Phone chat');
+    assert.equal(list.chats[0].workspace, body.workspace, 'the list carries the workspace for grouping');
+    assert.equal(list.chats[0].pinned, false);
 
     // An older base (or none) cannot overwrite the desktop's newer copy.
     await chatStore.save('and_1', JSON.stringify(session('and_1', 'Desktop edit')), { baseRev: 1 });
@@ -271,8 +273,75 @@ test('remote screens: actions report unavailable when the host did not provide t
     const auth = { authorization: `Bearer ${claimed.token}`, 'content-type': 'application/json' };
     assert.equal((await fetch(`${started.url}/remote/models/unload`, { method: 'POST', headers: auth, body: '{}' })).status, 501);
     assert.equal((await fetch(`${started.url}/remote/tasks/t1/run`, { method: 'POST', headers: auth, body: '{}' })).status, 501);
+    assert.equal((await fetch(`${started.url}/remote/workspaces`, { method: 'POST', headers: auth, body: JSON.stringify({ path: '/tmp' }) })).status, 501);
+    assert.equal((await fetch(`${started.url}/remote/workspaces/root`, { method: 'PATCH', headers: auth, body: JSON.stringify({ name: 'Nope' }) })).status, 501);
+    assert.equal((await fetch(`${started.url}/remote/workspaces/root`, { method: 'DELETE', headers: auth })).status, 501);
     assert.deepEqual(await (await fetch(`${started.url}/remote/skills`, { headers: auth })).json(), { skills: [] });
     assert.deepEqual(await (await fetch(`${started.url}/remote/tasks`, { headers: auth })).json(), { tasks: [] });
+  } finally { await bridge.stop(); await rm(dataDir, { recursive: true, force: true }); }
+});
+
+test('remote workspaces: add, rename, archive and remove through the bridge callbacks', async () => {
+  let workspaces = [{ id: 'root', name: 'Nostroma', path: '/work', aliases: [] }];
+  const calls = [];
+  const { bridge, dataDir } = await makeBridge({
+    getWorkspaces: () => workspaces,
+    addWorkspace: (path) => {
+      calls.push(['add', path]);
+      if (!path.trim()) { const error = new Error('Choose a folder first.'); error.status = 400; throw error; }
+      const ws = { id: 'ws_demo', name: 'Demo', path, aliases: [] };
+      workspaces.push(ws);
+      return ws;
+    },
+    updateWorkspace: (id, patch) => {
+      calls.push(['update', id, patch]);
+      const at = workspaces.findIndex(w => w.id === id);
+      if (at < 0) { const error = new Error('That workspace is not in your list.'); error.status = 404; throw error; }
+      const next = { ...workspaces[at] };
+      if ('name' in patch) next.name = patch.name;
+      if ('archived' in patch) next.archived = patch.archived === true;
+      workspaces[at] = next;
+      return next;
+    },
+    removeWorkspace: (id) => {
+      calls.push(['remove', id]);
+      workspaces = workspaces.filter(w => w.id !== id);
+      return { ok: true };
+    },
+  });
+  try {
+    const started = await bridge.start();
+    const claimed = await (await fetch(`${started.url}/pair/claim`, { method: 'POST', body: JSON.stringify({ code: started.code }) })).json();
+    const auth = { authorization: `Bearer ${claimed.token}`, 'content-type': 'application/json' };
+    const base = started.url;
+
+    const added = await fetch(`${base}/remote/workspaces`, { method: 'POST', headers: auth, body: JSON.stringify({ path: '/work/demo' }) });
+    assert.equal(added.status, 200);
+    const addedJson = await added.json();
+    assert.equal(addedJson.workspace.id, 'ws_demo');
+    assert.equal(addedJson.workspaces.length, 2);
+
+    const bad = await fetch(`${base}/remote/workspaces`, { method: 'POST', headers: auth, body: JSON.stringify({}) });
+    assert.equal(bad.status, 400);
+
+    const changed = await fetch(`${base}/remote/workspaces/ws_demo`, { method: 'PATCH', headers: auth, body: JSON.stringify({ name: 'Renamed', archived: true }) });
+    assert.equal(changed.status, 200);
+    const changedJson = await changed.json();
+    assert.equal(changedJson.workspace.name, 'Renamed');
+    assert.equal(changedJson.workspace.archived, true);
+
+    const missing = await fetch(`${base}/remote/workspaces/nope`, { method: 'PATCH', headers: auth, body: JSON.stringify({ name: 'X' }) });
+    assert.equal(missing.status, 404);
+
+    const removed = await fetch(`${base}/remote/workspaces/ws_demo`, { method: 'DELETE', headers: auth });
+    assert.equal(removed.status, 200);
+    assert.equal((await removed.json()).workspaces.length, 1);
+    assert.deepEqual(calls, [
+      ['add', '/work/demo'],
+      ['update', 'ws_demo', { name: 'Renamed', archived: true }],
+      ['update', 'nope', { name: 'X' }],
+      ['remove', 'ws_demo'],
+    ]);
   } finally { await bridge.stop(); await rm(dataDir, { recursive: true, force: true }); }
 });
 

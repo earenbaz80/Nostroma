@@ -411,6 +411,57 @@ function syncAgentSkills() {
 }
 syncAgentSkills();
 
+/** Add a workspace folder by path for the paired phone; the desktop route below accepts the same paths. */
+function addWorkspaceByPath(rawPath) {
+  const wanted = String(rawPath ?? '').trim().replace(/^~/, store.HOME);
+  if (!wanted) throw Object.assign(new Error('Choose a folder first.'), { status: 400 });
+  const target = resolve(wanted);
+  let st;
+  try { st = statSync(target); } catch { throw Object.assign(new Error("That folder doesn't exist."), { status: 400 }); }
+  if (!st.isDirectory()) throw Object.assign(new Error("That's a file, not a folder."), { status: 400 });
+  if (workspaces.some((w) => w.path === target)) throw Object.assign(new Error('That folder is already in your workspaces.'), { status: 400 });
+  const ws = { id: `ws_${Math.random().toString(36).slice(2, 8)}`, name: basename(target) || target, path: target };
+  workspaces.push(ws);
+  saveWorkspaces();
+  return ws;
+}
+
+/** Change only what the sidebar shows for a workspace (name, colour, archived), for the paired phone. */
+function updateWorkspaceById(id, body) {
+  const at = workspaces.findIndex(w => w.id === id);
+  if (at < 0) throw Object.assign(new Error('That workspace is not in your list.'), { status: 404 });
+  const next = { ...workspaces[at] };
+  if ('name' in body) {
+    const name = String(body.name ?? '').trim().slice(0, 80);
+    if (!name) throw Object.assign(new Error('Type a name for this workspace.'), { status: 400 });
+    next.name = name;
+  }
+  if ('color' in body) {
+    const color = body.color == null ? '' : String(body.color).trim();
+    if (!color) delete next.color;
+    else if (!/^#[0-9a-f]{6}$/i.test(color)) throw Object.assign(new Error('Choose one of the colours from the list.'), { status: 400 });
+    else next.color = color.toLowerCase();
+  }
+  if ('archived' in body) {
+    if (body.archived === true) next.archived = true;
+    else delete next.archived;
+  }
+  workspaces[at] = next;
+  saveWorkspaces();
+  return next;
+}
+
+/** Remove a workspace from the sidebar without touching its folder or files, for the paired phone. */
+function removeWorkspaceById(id) {
+  if (id === workspaces[0]?.id) throw Object.assign(new Error('The first workspace cannot be removed.'), { status: 400 });
+  const at = workspaces.findIndex(w => w.id === id);
+  if (at >= 0) workspaces.splice(at, 1);
+  saveWorkspaces();
+  agentTools.forgetWorkspace(id);
+  forgetWorkspaceSkills(id);
+  return { ok: true };
+}
+
 /** A removed workspace no longer narrows a skill: it goes back to All workspaces. */
 function forgetWorkspaceSkills(workspaceId) {
   const preferences = { ...(store.get().skillPreferences ?? {}) };
@@ -1140,7 +1191,11 @@ const phoneBridge = createPhoneBridge({
     path: w.path,
     color: w.color ?? null,
     archived: !!w.archived,
+    aliases: Array.isArray(w.aliases) ? w.aliases : [],
   })),
+  addWorkspace: path => addWorkspaceByPath(path),
+  updateWorkspace: (id, patch) => updateWorkspaceById(id, patch),
+  removeWorkspace: id => removeWorkspaceById(id),
   getMonitor: remoteMonitor,
   privateFile: makePrivate,
   changed: state => { rawSend('phone', state); },

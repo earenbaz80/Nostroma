@@ -19,7 +19,7 @@ async function start(t, { user, home, dir }) {
   const port = await freePort();
   /* The scratch folders may sit inside the checkout; git is told not to look above
      them, so "this folder is not a repository yet" is what the test means by it. */
-  const env = { ...process.env, NOSTROMA_HOME: home, NOSTROMA_PORT: String(port), USERPROFILE: user, HOME: user, NOSTROMA_REAL_ENGINE: '0', NOSTROMA_COMPONENTS_DIR: join(home, 'components'), GIT_CEILING_DIRECTORIES: join(home, '..') };
+  const env = { ...process.env, NOSTROMA_HOME: home, NOSTROMA_PORT: String(port), NOSTROMA_PHONE_BIND: '127.0.0.1', USERPROFILE: user, HOME: user, NOSTROMA_REAL_ENGINE: '0', NOSTROMA_COMPONENTS_DIR: join(home, 'components'), GIT_CEILING_DIRECTORIES: join(home, '..') }
   delete env.NOSTROMA_WORKSPACE;
   const child = spawn(process.execPath, [join(HOST_DIR, 'server', 'index.mjs')], { cwd: HOST_DIR, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   let log = ''; child.stdout.on('data', d => { log += d; }); child.stderr.on('data', d => { log += d; });
@@ -216,6 +216,79 @@ test('item 6: the live view follows the page being worked on in the project', as
   rmSync(join(folder, 'index.html'));
   const fallback = await host.call('GET', '/api/workspace/source?root=root');
   assert.equal(fallback.body.path, 'app.html', 'without it the newest page is followed instead');
+});
+
+test('item 6: the phone bridge uses the real workspace helpers to add, rename, archive and remove', async t => {
+  const s = scratch();
+  const host = await start(t, s);
+  const folder = join(s.dir, 'phone-project');
+  const notFolder = join(s.dir, 'not-a-folder.txt');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(notFolder, 'x');
+
+  const started = await host.call('POST', '/api/phone/start', {});
+  assert.equal(started.status, 200);
+  assert.match(started.body.code, /^\d{6}$/);
+  const bridgeUrl = started.body.url;
+  const claim = await fetch(`${bridgeUrl}/pair/claim`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ code: started.body.code, deviceName: 'Test phone', deviceId: 'test-phone' }),
+  });
+  assert.equal(claim.status, 200);
+  const { token } = await claim.json();
+  const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+  const remote = async (method, path, body) => {
+    const r = await fetch(bridgeUrl + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: r.status, body: await r.json().catch(() => null) };
+  };
+
+  const initial = await remote('GET', '/remote/workspaces');
+  assert.equal(initial.status, 200);
+  assert.ok(Array.isArray(initial.body.workspaces[0].aliases), 'the bridge lists workspace aliases');
+
+  assert.equal((await remote('POST', '/remote/workspaces', {})).status, 400);
+  assert.equal((await remote('POST', '/remote/workspaces', { path: '   ' })).status, 400);
+  assert.equal((await remote('POST', '/remote/workspaces', { path: join(s.dir, 'missing') })).status, 400);
+  assert.equal((await remote('POST', '/remote/workspaces', { path: notFolder })).status, 400);
+
+  const added = await remote('POST', '/remote/workspaces', { path: folder });
+  assert.equal(added.status, 200);
+  const id = added.body.workspace.id;
+  assert.match(id, /^ws_/);
+  assert.equal(added.body.workspace.path, resolve(folder));
+  assert.equal(added.body.workspace.name, 'phone-project');
+  assert.equal(added.body.workspaces.length, 2);
+  assert.equal((await remote('POST', '/remote/workspaces', { path: folder })).status, 400, 'the same folder is not added twice');
+  assert.ok((await host.call('GET', '/api/workspaces')).body.workspaces.some((w) => w.id === id), 'the desktop sees the added workspace');
+  assert.deepEqual((await remote('GET', '/remote/workspaces')).body.workspaces.find((w) => w.id === id).aliases, []);
+
+  assert.equal((await remote('PATCH', `/remote/workspaces/${id}`, { name: '   ' })).status, 400);
+  assert.equal((await remote('PATCH', `/remote/workspaces/${id}`, { color: 'red' })).status, 400);
+  assert.equal((await remote('PATCH', '/remote/workspaces/nope', { name: 'Nope' })).status, 404);
+  const changed = await remote('PATCH', `/remote/workspaces/${id}`, { name: '  Phone project  ', color: '#AABBCC', archived: true });
+  assert.equal(changed.status, 200);
+  assert.equal(changed.body.workspace.name, 'Phone project');
+  assert.equal(changed.body.workspace.color, '#aabbcc');
+  assert.equal(changed.body.workspace.archived, true);
+  assert.equal(changed.body.workspace.path, resolve(folder), 'a rename keeps the folder');
+  const desktopChanged = (await host.call('GET', '/api/workspaces')).body.workspaces.find((w) => w.id === id);
+  assert.equal(desktopChanged.name, 'Phone project', 'the desktop sees the new name');
+  assert.equal(desktopChanged.color, '#aabbcc');
+  assert.equal(desktopChanged.archived, true);
+  const saved = JSON.parse(readFileSync(join(s.home, 'data', 'workspaces.json'), 'utf8')).find((w) => w.id === id);
+  assert.equal(saved.name, 'Phone project', 'the change is saved to disk');
+  const cleared = await remote('PATCH', `/remote/workspaces/${id}`, { color: null, archived: false });
+  assert.equal(cleared.status, 200);
+  assert.equal('color' in cleared.body.workspace, false);
+  assert.equal('archived' in cleared.body.workspace, false);
+
+  assert.equal((await remote('DELETE', '/remote/workspaces/root')).status, 400, 'the first workspace cannot be removed');
+  const removed = await remote('DELETE', `/remote/workspaces/${id}`);
+  assert.equal(removed.status, 200);
+  assert.equal(removed.body.ok, true);
+  assert.equal(removed.body.workspaces.some((w) => w.id === id), false);
+  assert.ok(existsSync(folder), 'removing a workspace leaves its folder');
+  assert.equal((await host.call('GET', '/api/workspaces')).body.workspaces.some((w) => w.id === id), false, 'the desktop sees the removal');
 });
 
 test('item 6: the general audit answers with the checks it ran, and does not change anything', async t => {

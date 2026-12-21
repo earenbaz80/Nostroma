@@ -162,6 +162,30 @@ test('the index is rebuilt from the files when it is lost, damaged or behind; an
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('an old index gets pinned, archived and workspace from each chat file at start', async () => {
+  const dir = scratch();
+  try {
+    const store = createChatStore({ dir });
+    await store.save('s_pinned', text(chat('s_pinned', 2, 10, { title: 'Pinned chat', pinned: true, archived: true, workspace: 'C:/work/app' })));
+    await store.save('s_plain', text(chat('s_plain', 1, 10, { workspace: undefined })));
+    const indexPath = join(dir, 'chats', 'index.json');
+    const old = JSON.parse(readFileSync(indexPath, 'utf8'));
+    for (const entry of old.chats) { delete entry.pinned; delete entry.archived; delete entry.workspace; }
+    writeFileSync(indexPath, JSON.stringify(old));
+
+    const migrated = createChatStore({ dir });
+    const byId = Object.fromEntries(migrated.list().chats.map((c) => [c.id, c]));
+    assert.equal(byId.s_pinned.title, 'Pinned chat');
+    assert.equal(byId.s_pinned.rev, 1);
+    assert.equal(byId.s_pinned.pinned, true);
+    assert.equal(byId.s_pinned.archived, true);
+    assert.equal(byId.s_pinned.workspace, 'C:/work/app');
+    assert.equal(byId.s_plain.pinned, false);
+    assert.equal(byId.s_plain.archived, false);
+    assert.equal(byId.s_plain.workspace, '');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('a chat is refused when it does not match its id or is not JSON; delete removes the file and tolerates a chat that is gone', async () => {
   const dir = scratch();
   try {

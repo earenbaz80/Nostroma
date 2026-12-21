@@ -55,6 +55,9 @@ export function createPhoneBridge({
   getTasks = () => [],
   taskAction = null,
   getWorkspaces = () => [],
+  addWorkspace = null,
+  updateWorkspace = null,
+  removeWorkspace = null,
   getMonitor = () => null,
 }) {
   const devicesFile = join(dataDir, 'phone-devices.json');
@@ -251,8 +254,45 @@ export function createPhoneBridge({
         catch (err) { return error(res, err?.status ?? 400, err?.message ?? 'The task could not be changed.'); }
       }
       if (path === '/remote/workspaces') {
-        if (method !== 'GET') return error(res, 405, 'Method not allowed.');
-        return json(res, 200, { workspaces: (await getWorkspaces()) ?? [] });
+        if (method === 'GET') return json(res, 200, { workspaces: (await getWorkspaces()) ?? [] });
+        if (method === 'POST') {
+          if (!addWorkspace) return error(res, 501, 'Adding a workspace is not available on this desktop.');
+          let body;
+          try { body = await readBody(req, 16 * 1024); }
+          catch { return error(res, 400, 'Send the folder path.'); }
+          if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.path !== 'string') {
+            return error(res, 400, 'Send the folder path.');
+          }
+          try {
+            const workspace = await addWorkspace(body.path);
+            return json(res, 200, { workspace, workspaces: (await getWorkspaces()) ?? [] });
+          } catch (err) { return error(res, err?.status ?? 400, err?.message ?? 'The workspace could not be added.'); }
+        }
+        return error(res, 405, 'Method not allowed.');
+      }
+      const remoteWorkspace = /^\/remote\/workspaces\/([^/]+)$/.exec(path);
+      if (remoteWorkspace) {
+        let id;
+        try { id = decodeURIComponent(remoteWorkspace[1]); } catch { return error(res, 400, 'That is not a workspace id.'); }
+        if (method === 'PATCH') {
+          if (!updateWorkspace) return error(res, 501, 'Changing a workspace is not available on this desktop.');
+          let body;
+          try { body = await readBody(req, 16 * 1024); }
+          catch { return error(res, 400, 'Send the workspace changes.'); }
+          if (!body || typeof body !== 'object' || Array.isArray(body)) return error(res, 400, 'Send the workspace changes.');
+          try {
+            const workspace = await updateWorkspace(id, body);
+            return json(res, 200, { workspace, workspaces: (await getWorkspaces()) ?? [] });
+          } catch (err) { return error(res, err?.status ?? 400, err?.message ?? 'The workspace could not be changed.'); }
+        }
+        if (method === 'DELETE') {
+          if (!removeWorkspace) return error(res, 501, 'Removing a workspace is not available on this desktop.');
+          try {
+            await removeWorkspace(id);
+            return json(res, 200, { ok: true, workspaces: (await getWorkspaces()) ?? [] });
+          } catch (err) { return error(res, err?.status ?? 400, err?.message ?? 'The workspace could not be removed.'); }
+        }
+        return error(res, 405, 'Method not allowed.');
       }
       if (path === '/remote/monitor') {
         if (method !== 'GET') return error(res, 405, 'Method not allowed.');
