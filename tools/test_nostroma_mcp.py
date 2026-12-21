@@ -8,6 +8,7 @@ background processes, status against a fake HTTP server, and that the built-in m
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -1193,6 +1194,30 @@ class DiskUsageTest(unittest.TestCase):
         self.blob(self.own / "Model-00003-of-00003.gguf", 10)
         desc = s.describe_config(s.configs()[0])
         self.assertEqual([m for m in desc["missing_files"] if m.endswith(".gguf")], [])
+
+    def test_an_engine_reference_that_resolves_is_not_a_missing_file(self):
+        """A Qwen4 config names component:nostroma-q4-lite; that reference is not a path, so the installed shape engine must be asked for it."""
+        from nostroma_control import engine_component as ec
+        comp = self.root.parent / "components"
+        folder = comp / "shapes" / "q4_lite" / "engine" / "0.1.62-test"
+        folder.mkdir(parents=True)
+        exe = folder / ("nostroma.exe" if M.WIN else "nostroma")
+        exe.write_bytes(b"engine")
+        manifest = {"schema_version": 2, "id": "nostroma-q4-lite", "name": "nostroma-q4-lite", "version": "0.1.62",
+                    "platform": ec.host_platform(), "backend": "cpu", "shape": "q4_lite", "build_id": "test",
+                    "entrypoint": exe.name, "files": [{"path": exe.name, "sha256": hashlib.sha256(b"engine").hexdigest(), "bytes": 6}],
+                    "signature": None}
+        (folder / ec.MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
+        gguf = self.blob(self.own / "qwen4-00001-of-00001.gguf", 10)
+        (self.root / "nostroma-qwen4.json").write_text(json.dumps(
+            {"exe": "component:nostroma-q4-lite", "backend": "cpu", "args": ["--native", gguf]}), encoding="utf-8")
+        env = mock.patch.dict(os.environ, {"NOSTROMA_COMPONENTS_DIR": str(comp)})
+        env.start()
+        self.addCleanup(env.stop)
+        s = M.Nostroma(self.root)
+        desc = s.describe_config(s.root / "nostroma-qwen4.json")
+        self.assertTrue(desc["ready"], desc)
+        self.assertEqual(desc["missing_files"], [], desc["missing_files"])
 
 
 class DraftLayerAndCancel(unittest.TestCase):

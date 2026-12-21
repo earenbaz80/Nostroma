@@ -699,7 +699,17 @@ class Nostroma:
         def val(k):
             return a[a.index(k) + 1] if k in a and a.index(k) + 1 < len(a) else None
         tag = path.stem[len("nostroma-"):]
-        missing = [p for p in [cfg.get("exe"), *[x for x in a if isinstance(x, str) and x.endswith(".gguf")]]
+        exe = cfg.get("exe")
+        if exe:
+            try:                                    # a run config names its engine as component:<id>: resolve the one installed for this PC
+                if str(self.src) not in sys.path:
+                    sys.path.insert(0, str(self.src))
+                from nostroma_control import engine_component
+                if engine_component.is_reference(exe):
+                    exe = engine_component.expand(exe, cfg, full=False)
+            except Exception:                       # no engine for this PC: the reference itself is what is missing
+                pass
+        missing = [p for p in [exe, *[x for x in a if isinstance(x, str) and x.endswith(".gguf")]]
                    if not p or not Path(p).exists()]
         gaps = shard_gaps([x for x in a if isinstance(x, str) and x.endswith(".gguf")])   # a model in parts is whole only with every part
         missing += gaps
