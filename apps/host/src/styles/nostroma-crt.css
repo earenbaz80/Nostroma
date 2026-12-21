@@ -313,6 +313,38 @@ body::after {
   letter-spacing: .06em;
   text-transform: uppercase;
 }
+/* Cipher-letters loop on the wordmark (the N mark stays still). Each letter keeps its box
+   and its real letter in the DOM; while it scrambles, the letter turns transparent and
+   ::after paints the changing glyph in the accent colour over it. */
+.brand__word > span {
+  position: relative;
+  display: inline-block;
+}
+.brand__word > span[data-glyph] {
+  color: transparent;
+}
+.brand__word > span[data-glyph]::after {
+  content: attr(data-glyph);
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: var(--ns-accent-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand__word > span[data-glyph] {
+    color: inherit;
+  }
+  .brand__word > span[data-glyph]::after {
+    content: none;
+  }
+}
+[data-motion='reduced'] .brand__word > span[data-glyph] {
+  color: inherit;
+}
+[data-motion='reduced'] .brand__word > span[data-glyph]::after {
+  content: none;
+}
+
 /* Reduced motion keeps the pulse, because light alone is not movement: the same
    breathe, slower and with nothing but the halo changing, so the LED still reads
    as alive without anything travelling across the screen.

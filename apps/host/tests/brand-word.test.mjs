@@ -11,7 +11,7 @@ const read = (p) => readFileSync(resolve(root, p), 'utf8');
    the header still said "Nostroma". This keeps the script and the component on one word. */
 test('the wordmark in Brand.tsx is the word the lockup script draws', () => {
   const drawn = read('scripts/prepare-brand-lockups.py').match(/^WORD = "([^"]+)"$/m)?.[1];
-  const shown = read('src/components/Brand.tsx').match(/className="brand__word"[^>]*>([^<]+)</)?.[1];
+  const shown = read('src/components/Brand.tsx').match(/export const BRAND_WORD = '([^']+)'/)?.[1];
   assert.ok(drawn, 'the lockup script has no WORD constant');
   assert.equal(shown, drawn);
   assert.equal(shown, 'ostroma');
