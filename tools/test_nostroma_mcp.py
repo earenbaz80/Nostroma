@@ -27,6 +27,18 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import nostroma_mcp as M  # noqa: E402
 
+# These tests check setup.py's built-in tables; a signed-feed cache on this PC must not add models to them.
+_FEED_OFF = mock.patch.dict(os.environ, {"NOSTROMA_FEED_MODELS": "0"})
+
+
+def setUpModule():
+    _FEED_OFF.start()
+
+
+def tearDownModule():
+    _FEED_OFF.stop()
+
+
 FAKE_SETUP = r'''
 import json, sys, time
 from pathlib import Path
@@ -877,8 +889,8 @@ class MacCatalog(unittest.TestCase):
     def test_the_model_list_is_the_macs_sizes_with_unified_memory_verdicts(self):
         s, hw = self.hw(32)
         fams = s.model_table(hw)
-        self.assertEqual([f["family"] for f in fams], ["qwen", "unsloth", "gyro", "qwen4-35b-a3b"],
-                         "Unsloth's sets since round 0214 (the app repacks them), no Swift or NVFP4 on a Mac; Gyro after the regular sizes; Qwen4's feed model after them")
+        self.assertEqual([f["family"] for f in fams], ["qwen", "unsloth", "gyro"],
+                         "Unsloth's sets since round 0214 (the app repacks them), no Swift or NVFP4 on a Mac; Gyro after the regular sizes")
         by = {x["model"]: x for x in fams[0]["sizes"]}
         self.assertEqual(list(by), ["Q2_0", "IQ3_XXS", "IQ3_S"])
         un = {x["model"]: x for x in fams[1]["sizes"]}
@@ -890,11 +902,6 @@ class MacCatalog(unittest.TestCase):
         self.assertEqual(list(gy), ["Gyro-S", "Gyro-M"])
         self.assertEqual(gy["Gyro-S"]["download_gb"], 58.5)
         self.assertEqual({v["on_this_pc"] for v in gy.values()}, {"may run slower"}, "32 GB: both stream (said, not refused)")
-        q4 = {x["model"]: x for x in fams[3]["sizes"]}
-        self.assertEqual(list(q4), ["UD-Q4_K_XL-qwen4-35b-a3b"])
-        self.assertEqual(q4["UD-Q4_K_XL-qwen4-35b-a3b"]["download_gb"], 36.2)
-        self.assertEqual(q4["UD-Q4_K_XL-qwen4-35b-a3b"]["on_this_pc"], "may run slower", "32 GB: streams")
-        self.assertFalse(q4["UD-Q4_K_XL-qwen4-35b-a3b"]["images"], "Qwen4 is text only")
         self.assertEqual(by["Q2_0"]["on_this_pc"], "may run slower")
         self.assertEqual(by["IQ3_S"]["on_this_pc"], "may run slower")
         self.assertTrue(all(x["images"] for x in by.values()), "the Mac engine carries the Metal picture reader: pictures are on")
@@ -1078,10 +1085,6 @@ class MixedGraphics(unittest.TestCase):
         self.assertEqual(setup_config.UMA_WIN_RESERVE_MIB, 700)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class RemoveMissingFilesTest(unittest.TestCase):
     """Deleting a model whose plan lists files that are already gone (or inside a folder removed earlier) is a success, not 'Some files could not be removed'."""
 
@@ -1202,12 +1205,16 @@ class DiskUsageTest(unittest.TestCase):
 
     def test_an_engine_reference_that_resolves_is_not_a_missing_file(self):
         """A Qwen4 config names component:nostroma-q4-lite; that reference is not a path, so the installed shape engine must be asked for it."""
+        if str(HERE.parent) not in sys.path:
+            sys.path.insert(0, str(HERE.parent))
         from nostroma_control import engine_component as ec
         comp = self.root.parent / "components"
         folder = comp / "shapes" / "q4_lite" / "engine" / "0.1.62-test"
         folder.mkdir(parents=True)
         exe = folder / ("nostroma.exe" if M.WIN else "nostroma")
         exe.write_bytes(b"engine")
+        if os.name != "nt":
+            exe.chmod(0o755)
         manifest = {"schema_version": 2, "id": "nostroma-q4-lite", "name": "nostroma-q4-lite", "version": "0.1.62",
                     "platform": ec.host_platform(), "backend": "cpu", "shape": "q4_lite", "build_id": "test",
                     "entrypoint": exe.name, "files": [{"path": exe.name, "sha256": hashlib.sha256(b"engine").hexdigest(), "bytes": 6}],
@@ -1278,3 +1285,7 @@ class DraftLayerAndCancel(unittest.TestCase):
             for pid in (grand, top.pid):
                 subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
             top.wait(10)
+
+
+if __name__ == "__main__":
+    unittest.main()

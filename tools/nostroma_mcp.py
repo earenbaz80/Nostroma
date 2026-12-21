@@ -111,9 +111,6 @@ FALLBACK_MODELS = {
     "NVFP4-QAD": {"about": "NVIDIA's FP4, trained for FP4 - slightly faster on short prompts; a 102 GB download "
                            "that this PC turns into a Nostroma pack once; it reads pictures",
                   "download_gb": 102.2, "ram_gb": 80, "arena_gb": 68.0, "families": ("nvfp4",), "vision": True},
-    "UD-Q4_K_XL-qwen4-35b-a3b": {"about": "4-bit; 36.2 GB download. RAM is the intake estimate, not a measurement.",
-                                   "download_gb": 36.2, "ram_gb": 51.0, "arena_gb": 20.0, "families": ("qwen4-35b-a3b",),
-                                   "vision": False, "budget": True},
 }
 FALLBACK_FAMILIES = {
     "qwen": {"title": "Qwen3.8-Flash-Next", "about": "the original model", "tag": ""},
@@ -133,9 +130,6 @@ FALLBACK_FAMILIES = {
     "nvfp4": {"title": "Qwen3.8-Flash-Next (NVFP4)", "about": "4-bit NVFP4 experts, NVIDIA cards; a 128 GB download, "
                                                               "~80 GB of RAM to keep every expert in RAM",
               "tag": "nvfp4-"},
-    "qwen4-35b-a3b": {"title": "Qwen4 35B A3B", "about": "A 35B model with 3B active parameters. It runs on its own "
-                                                               "q4_lite engine, text only, with no draft layer and up to 128K context.",
-                       "tag": "qwen4-35b-a3b-"},
 }
 OWN_PATH_ENGINE = (0, 1, 45)   # the first engine that runs Qwen3.6-35B-A3B with pictures and parallel requests (setup.py MIN_ENGINE note)
 MEMORY_TIERS = ((62.0, "qwen", "IQ3_S"), (46.0, "qwen", "IQ3_XXS"), (38.0, "swift", "IQ2_XS"))   # as setup.py's: RAM + VRAM floors of the owner's 64 / 48 / 40 GB tiers
