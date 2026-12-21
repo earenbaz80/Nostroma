@@ -877,8 +877,8 @@ class MacCatalog(unittest.TestCase):
     def test_the_model_list_is_the_macs_sizes_with_unified_memory_verdicts(self):
         s, hw = self.hw(32)
         fams = s.model_table(hw)
-        self.assertEqual([f["family"] for f in fams], ["qwen", "unsloth", "gyro"],
-                         "Unsloth's sets since round 0214 (the app repacks them), no Swift or NVFP4 on a Mac; Gyro after the regular sizes")
+        self.assertEqual([f["family"] for f in fams], ["qwen", "unsloth", "gyro", "qwen4-35b-a3b"],
+                         "Unsloth's sets since round 0214 (the app repacks them), no Swift or NVFP4 on a Mac; Gyro after the regular sizes; Qwen4's feed model after them")
         by = {x["model"]: x for x in fams[0]["sizes"]}
         self.assertEqual(list(by), ["Q2_0", "IQ3_XXS", "IQ3_S"])
         un = {x["model"]: x for x in fams[1]["sizes"]}
@@ -890,6 +890,11 @@ class MacCatalog(unittest.TestCase):
         self.assertEqual(list(gy), ["Gyro-S", "Gyro-M"])
         self.assertEqual(gy["Gyro-S"]["download_gb"], 58.5)
         self.assertEqual({v["on_this_pc"] for v in gy.values()}, {"may run slower"}, "32 GB: both stream (said, not refused)")
+        q4 = {x["model"]: x for x in fams[3]["sizes"]}
+        self.assertEqual(list(q4), ["UD-Q4_K_XL-qwen4-35b-a3b"])
+        self.assertEqual(q4["UD-Q4_K_XL-qwen4-35b-a3b"]["download_gb"], 36.2)
+        self.assertEqual(q4["UD-Q4_K_XL-qwen4-35b-a3b"]["on_this_pc"], "may run slower", "32 GB: streams")
+        self.assertFalse(q4["UD-Q4_K_XL-qwen4-35b-a3b"]["images"], "Qwen4 is text only")
         self.assertEqual(by["Q2_0"]["on_this_pc"], "may run slower")
         self.assertEqual(by["IQ3_S"]["on_this_pc"], "may run slower")
         self.assertTrue(all(x["images"] for x in by.values()), "the Mac engine carries the Metal picture reader: pictures are on")
