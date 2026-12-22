@@ -2,8 +2,8 @@
  * The read-only git subcommands the Manual gate may run without a card.
  *
  * One table, kept apart from the gate so it is not part of the approval code.
- * The gate builds its specs from it; the parser and its fail-closed rules stay
- * in the gate, and every option the table does not name still asks.
+ * The shared gate policy builds its specs from it; the parser and its fail-closed
+ * rules stay in gate-policy.mjs, and every option the table does not name still asks.
  */
 
 /** git subcommands that only read, with the options they may take. */

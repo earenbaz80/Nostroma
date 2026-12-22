@@ -2,7 +2,7 @@
 
 **Status:** living plan. Last reviewed 22 December 2026 against Nostroma 0.2.17 (engine 0.1.62).
 **Area:** app host agent (`apps/host/server/agent`).
-**Current step:** P0.4 — move the gate's pure decisions and look-only shell table into a shared module without changing the Harness plugin.
+**Current step:** P1.1 — add the own runtime skeleton and facade selection: a text-only turn with streaming deltas, Stop and one session record.
 **Default today:** DeepSeek Harness. **Target:** Nostroma's own loop, with the Harness optional.
 
 This is the single plan for moving the app's coding agent from the pinned DeepSeek Harness to a loop that
@@ -17,16 +17,16 @@ is implemented.
 
 | Phase | Outcome | Done | State |
 | --- | --- | --- | --- |
-| 0. Contracts and guardrails | Agreed contracts, unchanged default path, shared gate rules | 3/4 | doing |
+| 0. Contracts and guardrails | Agreed contracts, unchanged default path, shared gate rules | 4/4 | done |
 | 1. Minimal own loop | Text turn, file/search/shell tools, approvals, budgets | 0/7 | todo |
 | 2. Daily-driver quality | Project rules, recovery, resume, reasoning, pictures | 0/6 | todo |
 | 3. Context | Fit check, measured pressure, compaction | 0/4 | todo |
 | 4. Feature parity | Web, skills, custom tools, helpers, goals, tasks, jobs | 0/8 | todo |
 | 5. Switch the default | Parity matrix, coding evals, rollback, docs | 0/4 | todo |
 | 6. Beyond parity | Repo understanding, verification loops, local-model tuning | 0/4 | todo |
-| **Total** | | **3/37** | **doing** |
+| **Total** | | **4/37** | **doing** |
 
-**Next task:** P0.4. **Blocked tasks:** none. **Open decisions for P0.1:** resolved in
+**Next task:** P1.1. **Blocked tasks:** none. **Open decisions for P0.1:** resolved in
 [OWN_AGENT_DESIGN.md](OWN_AGENT_DESIGN.md) (flag name, tool names and arguments, iteration cap, spill
 directory and cleanup, shared gate interface, Phase 1 model routes and rollback).
 
@@ -134,7 +134,7 @@ their expected behaviour.
 | P0.1 | Write the short design note: facade methods, session record, frame map, tool contract, gate interface, opt-in flag, rollback and canonical tool names. | `docs/OWN_AGENT_DESIGN.md` (new) | The note answers all open decisions listed above and gives P1.1–P1.7 a file map and test plan. | done |
 | P0.2 | Characterise the existing NDJSON frame contract with pure tests so the own runtime cannot drift. | `server/agent/events.mjs`; existing frame tests; new own-frame test if needed | Tests cover `start`, `delta`, `reasoning`, `agent-tool` upserts, `notice`, `done`, `error` and the existing frame tests pass unchanged. | done |
 | P0.3 | Add an opt-in runtime switch that defaults to the Harness and reports the selected runtime in agent status. | `server/index.mjs`, `server/agent/agent-bridge.mjs`, status tests | With the switch unset the behaviour is identical; with the own value selected and a stub runtime, status reports it and the Harness path is untouched. | done |
-| P0.4 | Move the gate's pure decisions and look-only shell table into a shared module without changing the Harness plugin. | `server/agent/plugins/nostroma-gate.mjs`; new `server/agent/gate-policy.mjs`; gate tests | The Harness plugin imports the shared module; existing Manual/Plan tests pass; direct tests exercise the shared decisions. | todo |
+| P0.4 | Move the gate's pure decisions and look-only shell table into a shared module without changing the Harness plugin. | `server/agent/plugins/nostroma-gate.mjs`; new `server/agent/gate-policy.mjs`; gate tests | The Harness plugin imports the shared module; existing Manual/Plan tests pass; direct tests exercise the shared decisions. | done |
 
 ## Phase 1 — Minimal own loop
 
@@ -286,6 +286,7 @@ requirements. File sizes below are line counts measured from that checkout, not 
 | 2026-12-22 | Own chats use `<dataDir>/agent/own/sessions.json`, separate from Harness `sessions.json`; runtime is fixed per chat. | No Harness session is shared, adopted or migrated by accident; flipping the flag affects only new chats. |
 | 2026-12-22 | Own-runtime frame builders `startFrame` and `noticeFrame` live in `server/agent/events.mjs`; the pure frame contract test pins all UI frames. | Keeps start and notice shapes testable without a Harness; delta, reasoning, tool cards, done and error come from `TurnProjector`. |
 | 2026-12-22 | Selected runtime is reported as `status().selectedRuntime` (`harness` or `own`); existing `runtime` keeps the Harness process info. `NOSTROMA_AGENT=off` stays a recognised Harness-path value without a warning. | Avoids breaking existing status consumers and keeps the existing agent-off route; the own runtime is injected as `ownRuntime` for P0.3 tests. |
+| 2026-12-22 | Shared gate policy lives in `server/agent/gate-policy.mjs`; `plugins/nostroma-gate.mjs` imports and re-exports it, and the policy adds `isLookOnly` and `adjudicate` for the own loop. | The Harness plugin keeps its `apply` behaviour and export surface; direct tests cover every mode and the workspace scope without a Harness. |
 
 ## Evidence log
 
@@ -298,6 +299,7 @@ roadmap itself is a plan, not evidence of a working own loop. Add rows here as t
 | 2026-12-22 | P0.1 | Link, LF and trailing-whitespace check with Node on both docs; `git diff --check -- docs/AGENT_ROADMAP.md` | Design note written; links resolve; both docs are LF with no trailing whitespace; diff check exit 0; 37 tasks, 1 done. Docs only; no app tests run. |
 | 2026-12-22 | P0.2 | From `apps/host`: `node --test tests/agent-frame-contract.test.mjs tests/agent-events.test.mjs tests/turn-frames.test.mjs tests/live-frame.test.mjs tests/turn-stream.test.mjs tests/stream-framing.test.mjs`; roadmap LF and trailing-whitespace check; `git diff --check` | New pure test covers `start`, `delta`, `reasoning`, `agent-tool` upserts (running, proposed, approved, denied, Plan-refused, error, done), `notice`, `done` and `error`; existing frame tests passed unchanged. Combined run: 39 tests, 38 passed, 1 skipped (Harness-backed, `NOSTROMA_HARNESS_DIR` unset), 0 failed. Roadmap LF, no trailing whitespace; `events.mjs` CRLF preserved; diff check exit 0. |
 | 2026-12-22 | P0.3 | From `apps/host`: `node --test tests/agent-runtime-switch.test.mjs tests/agent-status.test.mjs && npm run typecheck`; docs LF/links/trailing-whitespace check; `git diff --check` | Pure tests cover the exact `own` opt-in, unset/empty/`harness`/`off`, invalid values logging once, Harness status preserved with `selectedRuntime: 'harness'`, own stub status reported as `own` with the Harness path untouched, and own turn delegation/fail-closed. 22 tests: 21 passed, 1 skipped (Harness-backed, `NOSTROMA_HARNESS_DIR` unset), 0 failed; typecheck exit 0. `agent-bridge.mjs` CRLF preserved; docs LF with valid links and no trailing whitespace; diff check exit 0. |
+| 2026-12-22 | P0.4 | From `apps/host`: `node --test tests/gate-policy.test.mjs tests/gate-readonly.test.mjs tests/gate-fail-closed.test.mjs tests/gate-diff-preview.test.mjs tests/agent-tools-settings.test.mjs tests/agent-tools.test.mjs tests/checkpoint-shell.test.mjs tests/web-ask.test.mjs tests/project-checks-prompt.test.mjs tests/turn-review.test.mjs && npm run typecheck`; `git diff --check` | `gate-policy.mjs` holds the pure decisions, look-only shell table, `isLookOnly` and `adjudicate`; the Harness plugin imports and re-exports them and its `apply` section is unchanged. New direct tests cover look-only commands, Manual asks, Plan refusals, Bypass, scoped workspace denial and fail-closed mode handling. 93 tests: 78 passed, 15 skipped (Harness-backed, `NOSTROMA_HARNESS_DIR` unset), 0 failed; typecheck exit 0; plugin CRLF preserved. |
 
 ## Useful checks
 
@@ -307,7 +309,7 @@ Harness-backed tests need `NOSTROMA_HARNESS_DIR=<checkout>` and report skipped t
 - Type check: `npm run typecheck`
 - Pure frame and event tests: `npm test -- --test-name-pattern "agent-frame-contract|agent-events|turn-frames|turn-stream|stream-framing"`
 - Runtime switch and status tests: `npm test -- --test-name-pattern "agent-runtime-switch|agent-status"`
-- Gate and mode tests: `npm test -- --test-name-pattern "agent-modes|agent-tools"`
+- Gate and mode tests: `npm test -- --test-name-pattern "agent-modes|agent-tools|gate-policy|gate-readonly|gate-fail-closed|gate-diff-preview"`
 - Context, guard and cut tests: `npm test -- --test-name-pattern "agent-context|agent-turn-guard|reply-cut|oversize"`
 - Host agent tests (Harness built): `NOSTROMA_HARNESS_DIR=<checkout> npm test -- --test-name-pattern "agent-bridge|agent-host|agent-plan|agent-tasks"`
 - Full host suite: `npm test` (slow; use the focused checks while a task is in progress)

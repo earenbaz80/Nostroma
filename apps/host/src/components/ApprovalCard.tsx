@@ -22,7 +22,7 @@ export const SCOPE: Record<ToolCall['scope'], {
 
 /** The lines a change request carries under its first line: the gate names the
  *  file, then what it takes out and puts in (changePreview in
- *  server/agent/plugins/nostroma-gate.mjs). Empty for every ask that carries no
+ *  server/agent/gate-policy.mjs). Empty for every ask that carries no
  *  change, so the card draws no block for a command. */
 export function changeLines(effect: string | undefined): string[] {
     return (effect ?? '').split('\n').slice(1).filter(Boolean);

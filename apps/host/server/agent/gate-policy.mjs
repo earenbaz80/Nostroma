@@ -1,0 +1,464 @@
+/**
+ * The pure approval policy shared by the Harness gate plugin and Nostroma's own agent loop.
+ *
+ * Nothing here reads or writes files or talks to a process: the same functions decide whether a
+ * tool call is look-only, asks for approval in Manual, is refused in Plan, stays inside its
+ * workspace or fails closed. The Harness plugin imports these names and keeps its approvals,
+ * snapshots, helpers and web handling; the own loop calls the same decisions directly.
+ */
+
+import { createGitSpecs } from './git-commands.mjs';
+
+/** The app's own look-only tool server (the person's instruction tools): it only hands back text. */
+const LOOK_ONLY_SERVER = 'mcp__nostroma-instructions__';
+/** The tools a person wrote as commands (Settings -> Tools): the card says which one runs and with what text. */
+const COMMANDS_SERVER = 'mcp__nostroma-commands__';
+/** The browser tool server's name in the agent (Settings -> Tools). Looking at the page does not ask; acting on it does. */
+const BROWSER_SERVER = 'mcp__browser__';
+const BROWSER_LOOKING = new Set(['browser_snapshot', 'browser_take_screenshot', 'browser_console_messages', 'browser_network_requests', 'browser_wait_for']);
+
+/** Tools that cannot change anything on this computer. Everything else asks. */
+export const READ_ONLY_TOOLS = new Set([
+  'read', 'glob', 'grep', 'read_image', 'working_directory', 'todo_write', 'skill', 'present', 'lsp',
+  'get_goal', 'create_goal', 'update_goal', 'list_agents', 'list_subagent_models', 'job_list', 'job_output',
+  'ask_user_question', 'exit_plan_mode',
+  // The app's own agent tools: chat recall and the end-of-turn suggestions only read. Remembering and learning a
+  // skill ask below; a suggestion saves nothing until the person presses Save in its card.
+  'mcp__nostroma-agent__search_chats',
+  'mcp__nostroma-agent__propose_memory', 'mcp__nostroma-agent__propose_skill',
+  // (web_search and web_fetch are not here: the first use in a chat asks, see webDecision.)
+  // Delegation: the child it starts is governed by this same gate.
+  'subagent', 'subagent_fork', 'send_message', 'interrupt_agent', 'workflow',
+]);
+
+export const SHELL_TOOLS = new Set(['pwsh', 'bash']);
+
+/** Which tool group a tool belongs to: the same groups Settings -> Tools calls sensitive. */
+const TOOL_GROUP = new Map([
+  ['pwsh', 'shell'], ['bash', 'shell'],
+  ['read', 'files'], ['write', 'files'], ['edit', 'files'],
+  ['glob', 'find'], ['grep', 'find'], ['read_image', 'find'],
+  ['web_fetch', 'fetch'], ['web_search', 'search'],
+]);
+
+export const pathKey = value => {
+  const text = String(value ?? '').replace(/\\/g, '/').replace(/\/+$/, '');
+  return /^[a-z]:\//i.test(text) ? text.toLowerCase() : text;
+};
+
+/**
+ * A narrowed tool (Settings -> Tools, "Available in") works only in its workspace. Every other mode also
+ * refuses it instead of quietly using it in another project.
+ * @param {{name:string}} exec
+ * @param {{scope?:{groups?:object, tools?:object}, workspace?:string|null}} [options]
+ * @returns {{kind:'deny', reason:string}|null}
+ */
+export function scopedDecision(exec, options = {}) {
+  const scope = options.scope;
+  if (!scope) return null;
+  const tool = String(exec.name ?? '');
+  const group = tool.startsWith(BROWSER_SERVER) ? 'browser' : TOOL_GROUP.get(tool) ?? (tool.startsWith('job_') ? 'jobs' : null);
+  /** @type {{name?:string, path?:string}|null} */
+  let at = group ? scope.groups?.[group] ?? null : null;
+  if (!at) {
+    at = scope.tools?.[tool] ?? null;
+    if (!at) for (const [prefix, found] of Object.entries(scope.tools ?? {})) {
+      if (prefix.startsWith('mcp__custom-') && tool.startsWith(`${prefix}__`)) { at = found; break; }
+    }
+  }
+  if (!at) return null;
+  if (!options.workspace) return { kind: 'deny', reason: `This tool is only available in the workspace “${at.name ?? 'you chose'}”. Open that folder to use it, or choose All workspaces in Settings, Tools.` };
+  if (pathKey(options.workspace) === pathKey(at.path)) return null;
+  return { kind: 'deny', reason: `This tool is only available in the workspace “${at.name ?? 'you chose'}”. Open that folder to use it, or choose All workspaces in Settings, Tools.` };
+}
+
+/**
+ * Which shell commands run without a card in Manual mode, and with which options. Safe by construction (#3975): a command is on the list WITH the
+ * options that are known to only look. Every other option, long or short, abbreviated or attached, makes the command ask. So a write mode
+ * (`sort -o`, `tree -o`, `uniq in out`), a program-execution mode (`sort --compress-program`, `rg --pre`, `git grep -O`), a setting mode
+ * (`date -s`) or one that never ends (`tail -f`) cannot slip in, and a word added to the list later starts with no options at all.
+ *
+ * A spec says what one command accepts:
+ *   f   short options without a value (letters, so `-la` is `-l -a`)       v   short options that need a value (`-k2`, `-k 2`)
+ *   vn  the same, and the value must be a number                          o   short options with an optional value that must be attached (`-Iseconds`)
+ *   n   a bare `-5` is allowed                                            l   long options (`--name`, `--name=value`), spelled in full
+ *   lv  long options that need a value (`--name=value`, `--name value`)   ps  PowerShell parameter names, lower case, spelled in full
+ *   max how many operands (files, patterns) are allowed                   op  a check for each operand
+ *   post a last check from the options seen and the operand count
+ */
+const words = (text) => (text ? text.trim().split(/\s+/) : []);
+const spec = ({ f = '', v = '', vn = '', o = '', n = false, l = '', lv = '', ps = '', max = Infinity, op = null, post = null }) =>
+  ({ f, v, vn, o, n, l: new Set(words(l)), lv: new Set(words(lv)), ps: ps ? new Set([...words(ps), ...PS_COMMON]) : null, max, op, post });
+/** Parameters every cmdlet has that only change how errors and warnings show. (-Debug asks a question and -OutVariable sets one: not listed.) */
+const PS_COMMON = ['erroraction', 'ea', 'warningaction', 'wa', 'informationaction', 'ia', 'verbose', 'vb'];
+const NUMBER = /^[+-]?\d+[A-Za-z]{0,3}$/;
+
+/** What `ls`, `dir`, `gci` and `Get-ChildItem` take. */
+const LS = { f: 'aAbBcdDFgGhHiklLmnNopqQrRsStuUvxX1CZ', v: 'ITw', ps: 'path literalpath filter include exclude recurse depth name force file directory hidden readonly system attributes',
+  l: 'all almost-all human-readable recursive directory classify reverse size inode dereference color group-directories-first sort time time-style block-size indicator-style si numeric-uid-gid no-group literal hide ignore quote-name escape author file-type full-time width tabsize' };
+/** What `cat`, `type`, `gc` and `Get-Content` take. (-Wait never ends, so it is not here.) */
+const CAT = { f: 'AbeEnstTuv', ps: 'path literalpath totalcount tail head raw encoding readcount force filter include exclude delimiter stream asbytestream',
+  l: 'show-all number-nonblank show-ends number squeeze-blank show-tabs show-nonprinting' };
+const MEASURE = { ps: 'property sum average maximum minimum line word character ignorewhitespace inputobject standarddeviation allstats' };
+const SELECT = { ps: 'first last skip skiplast property expandproperty unique index excludeproperty inputobject' };
+const WHERE = { ps: 'property value inputobject eq ne gt lt ge le like notlike match notmatch contains notcontains in notin is isnot ceq cne cgt clt cge cle clike cnotlike cmatch cnotmatch ccontains cnotcontains cin cnotin' };
+const GROUP = { ps: 'property noelement ashashtable asstring casesensitive inputobject culture' };
+const FT = { ps: 'property autosize wrap hidetableheaders groupby view force expand repeatheader displayerror showerror inputobject' };
+const FL = { ps: 'property view groupby expand force displayerror showerror inputobject' };
+const SLS = { ps: 'pattern path literalpath simplematch casesensitive context list notmatch quiet allmatches include exclude encoding raw inputobject culture noemphasis' };
+const GETITEM = { ps: 'path literalpath name filter include exclude force stream' };
+const GETLOC = { ps: 'psprovider psdrive stack stackname' };
+const ECHO = { f: 'neE', ps: 'inputobject noenumerate' };
+/** The GNU/BSD grep family. */
+const GREP = { f: 'aiIlLcnvwHhEFGPqrRsTUyzZbxo', v: 'efdD', vn: 'ABCm', n: true,
+  l: 'extended-regexp fixed-strings basic-regexp perl-regexp ignore-case no-ignore-case word-regexp line-regexp invert-match count color colour files-with-matches files-without-match max-count only-matching quiet silent no-messages byte-offset with-filename no-filename label line-buffered initial-tab null after-context before-context context text recursive dereference-recursive include exclude exclude-dir binary-files line-number null-data no-group-separator group-separator regexp file directories devices binary' };
+
+/** Commands that only look, each with the options that are known to be harmless. Matched against the first word of every pipeline segment. */
+const SPECS = new Map();
+const add = (names, s) => { for (const name of words(names)) SPECS.set(name, spec(s)); };
+// PowerShell
+add('get-childitem gci', { ps: LS.ps });
+add('ls dir', LS);
+add('get-content gc', { ps: CAT.ps });
+add('cat type', CAT);
+add('get-item gi get-itemproperty', GETITEM);
+add('get-location gl', GETLOC);
+add('pwd', { ...GETLOC, f: 'LP' });
+add('select-string sls', SLS);
+add('measure-object measure', MEASURE);
+add('select-object select', SELECT);
+add('where-object where', WHERE);
+add('sort-object', { ps: 'property descending unique top bottom casesensitive culture stable inputobject' });
+add('format-table ft', FT);
+add('format-list fl', FL);
+add('out-string', { ps: 'stream width inputobject' });
+add('test-path', { ps: 'path literalpath pathtype isvalid filter include exclude olderthan newerthan' });
+add('resolve-path', { ps: 'path literalpath relative relativebasepath force' });
+add('get-filehash', { ps: 'path literalpath algorithm' });
+add('get-date', { ps: 'format uformat date asutc displayhint year month day hour minute second millisecond' });
+add('get-command', { ps: 'name commandtype module all syntax listimported totalcount noun verb fullyqualifiedmodule parametername parametertype' });
+add('get-process', { ps: 'name id includeusername module fileversioninfo inputobject' });
+add('write-output', { ps: ECHO.ps });
+add('echo', ECHO);
+add('get-host', { ps: '' });
+add('get-psdrive', { ps: 'name psprovider scope literalname' });
+add('get-help', { ps: 'name full detailed examples parameter category component functionality role' });
+add('group-object group', GROUP);
+add('convertto-json', { ps: 'depth compress enumsasstrings inputobject asarray escapehandling' });
+add('convertfrom-json', { ps: 'ashashtable depth inputobject noenumerate' });
+add('select-xml', { ps: 'xml path literalpath xpath content namespace' });
+add('compare-object', { ps: 'referenceobject differenceobject property includeequal excludedifferent passthru syncwindow casesensitive culture' });
+add('get-unique', { ps: 'inputobject asstring caseinsensitive onetype' });
+// POSIX. `sort` and `date` take no PowerShell names here: `sort -o FILE` writes, `date -s` sets the clock, and a PowerShell-looking `-Second` or `-Top`
+// must not be read by a real sort or date as one of those. (Sort-Object and Get-Date above are the PowerShell forms.)
+add('head', { f: 'qvz', vn: 'nc', n: true, l: 'quiet silent verbose zero-terminated lines bytes' });
+add('tail', { f: 'qvz', vn: 'nc', n: true, l: 'quiet silent verbose zero-terminated lines bytes' }); // no -f, -F, --follow, --retry, --pid, -s: those never end
+add('wc', { f: 'lwcmL', l: 'lines words bytes chars max-line-length' });
+add('grep egrep fgrep', GREP);
+add('rg', { // no --pre, --pre-glob, --hostname-bin (they run a program) and no -z/--search-zip (it runs decompressors)
+  f: 'iIsSnNHlcwFxvUoLaquhVpbP', v: 'efgtTr', vn: 'ABCjdMm',
+  l: 'ignore-case no-ignore-case smart-case case-sensitive fixed-strings word-regexp line-regexp invert-match count count-matches files-with-matches files-without-match files type-list hidden no-ignore no-ignore-vcs no-ignore-parent no-ignore-dot no-ignore-global no-ignore-messages follow line-number no-line-number with-filename no-filename column heading no-heading null only-matching quiet text multiline multiline-dotall pcre2 no-messages json stats trim unrestricted binary no-config vimgrep pretty byte-offset passthru crlf one-file-system no-unicode regexp file glob iglob type type-not max-count max-depth maxdepth context after-context before-context color replace threads sort sortr max-filesize max-columns path-separator encoding engine ignore-file glob-case-insensitive no-glob-case-insensitive' });
+add('stat', { f: 'LtxlnqrsFf', v: 'c', l: 'dereference file-system terse format printf' });
+add('file', { f: 'bhikLnNrvI', l: 'brief dereference no-dereference mime mime-type mime-encoding keep-going no-pad no-buffer raw' }); // no -C, -m, -f, -P (they write or read other files), no -z/-s/-p (they run decompressors, read devices, reset times)
+add('du', { f: 'abchHklmsxLPSD0', v: 'tB', vn: 'd', l: 'all apparent-size bytes total dereference-args human-readable si summarize one-file-system dereference no-dereference separate-dirs count-links inodes null max-depth threshold block-size time time-style exclude' });
+add('df', { f: 'ahHiklmPTv', v: 'txB', l: 'all human-readable si inodes local portability print-type total sync no-sync output block-size type exclude-type' });
+add('uname', { f: 'asnrvmpio', max: 0, l: 'all kernel-name nodename kernel-release kernel-version machine processor hardware-platform operating-system' });
+add('which', { f: 'as', l: 'all' });
+add('basename', { f: 'az', v: 's', l: 'multiple zero suffix' });
+add('dirname', { f: 'z', l: 'zero' });
+add('realpath', { f: 'emsqzLP', l: 'canonicalize-existing canonicalize-missing no-symlinks quiet zero strip logical physical relative-to relative-base' });
+add('readlink', { f: 'femnqsvz', l: 'canonicalize canonicalize-existing canonicalize-missing no-newline quiet silent verbose zero' });
+add('sort', { f: 'bdfghiMnRrsuVzmcC', v: 'kt', l: 'ignore-leading-blanks dictionary-order ignore-case general-numeric-sort human-numeric-sort ignore-nonprinting month-sort numeric-sort random-sort reverse stable unique version-sort zero-terminated check merge sort field-separator key' });
+// uniq's second operand is its OUTPUT file, so it takes at most one.
+add('uniq', { f: 'cdDuiz', vn: 'fsw', max: 1, l: 'count repeated all-repeated unique ignore-case skip-fields skip-chars check-chars zero-terminated group' });
+add('cut', { f: 'snz', v: 'bcfd', l: 'complement only-delimited zero-terminated bytes characters fields delimiter output-delimiter' });
+add('tr', { f: 'cCdst', max: 2 });
+add('date', { f: 'uR', o: 'I', v: 'dr', lv: 'date reference', l: 'utc universal rfc-email rfc-2822 iso-8601 rfc-3339',
+  op: (word) => word.startsWith('+') }); // a bare operand like 1026120026 SETS the clock; only +FORMAT is a format
+add('id', { f: 'ugGnrazZ', l: 'user group groups name real context zero' });
+add('hostname', { f: 'sfiIdaAyv', max: 0 }); // `hostname NAME` renames the machine
+add('whoami', { l: 'help version', op: (word) => /^\/(all|user|groups|priv|upn|fqdn|logonid|nh)$/i.test(word) });
+add('tree', { f: 'adfilpsugDFqNQrtvxCnASUchJX', v: 'LPIHT', vn: '', l: 'help version filelimit charset sort timefmt noreport dirsfirst filesfirst prune du si gitignore matchdirs ignore-case inodes device nolinks' }); // no -o, no -R
+// `less` and `more` are not here: they wait for keys, and `less` can run commands.
+
+/** The names that run without a card (for the tests). */
+export const readOnlyCommandNames = () => [...SPECS.keys()];
+
+const GIT = createGitSpecs(spec);
+
+/**
+ * One command's words against its spec: every option has to be one the spec knows (anything else is not understood, so it asks).
+ * @param {ReturnType<typeof spec>} sp
+ * @param {{t:string,q:boolean}[]} args the words after the command; q marks a quoted text, which is data and never an option
+ */
+function argumentsAreSafe(sp, args) {
+  const seen = new Set();
+  let operands = 0, ended = false;
+  const operand = (arg) => { operands++; return operands <= sp.max && (!sp.op || sp.op(arg.t, arg.q)); };
+  const valueOf = (i, numeric) => { // the next word as an option's value; it can be a quoted text, a number, or a word that is not an option
+    const arg = args[i + 1];
+    if (!arg) return false;
+    return numeric ? NUMBER.test(arg.t) : arg.q || !arg.t.startsWith('-') || NUMBER.test(arg.t);
+  };
+  for (let i = 0; i < args.length; i++) {
+    const { t, q } = args[i];
+    if (q || ended || t === '-' || t[0] !== '-') { if (!operand(args[i])) return false; continue; }
+    if (t === '--') { ended = true; continue; }
+    if (t.startsWith('--')) {
+      const eq = t.indexOf('=');
+      const name = eq < 0 ? t.slice(2) : t.slice(2, eq);
+      if (sp.l.has(name)) { seen.add(name); continue; }
+      if (sp.lv.has(name)) { seen.add(name); if (eq < 0) { if (!valueOf(i, false)) return false; i++; } continue; }
+      return false;
+    }
+    if (sp.ps) {
+      const named = /^-([A-Za-z][A-Za-z0-9]*)(?::|$)/.exec(t);
+      if (named && sp.ps.has(named[1].toLowerCase())) { seen.add(named[1].toLowerCase()); continue; }
+    }
+    if (sp.n && /^-\d+$/.test(t)) continue;
+    for (let j = 1; j < t.length; j++) {
+      const c = t[j];
+      if (sp.f.includes(c)) { seen.add(c); continue; }
+      if (sp.o.includes(c)) { seen.add(c); break; }
+      const numeric = sp.vn.includes(c);
+      if (!numeric && !sp.v.includes(c)) return false;
+      seen.add(c);
+      const rest = t.slice(j + 1);
+      if (rest) { if (numeric && !NUMBER.test(rest)) return false; } else { if (!valueOf(i, numeric)) return false; i++; }
+      break;
+    }
+  }
+  return sp.post ? sp.post(seen, operands) : true;
+}
+
+/**
+ * Whether these words are a git command the read-only table allows.
+ *
+ * The audit uses this before it runs a git command for a person, so it reads
+ * through the same table and the same parser as the Manual gate. `add` and
+ * `commit` are not in the table, so they are never read as look-only.
+ * @param {string[]} args the words after `git`
+ * @returns {boolean}
+ */
+export function isReadOnlyGit(args) {
+  if (!Array.isArray(args) || !args.every(word => typeof word === 'string')) return false;
+  const [command, ...rest] = args;
+  const sp = GIT.get(command);
+  return !!sp && argumentsAreSafe(sp, rest.map(t => ({ t, q: false })));
+}
+
+const SAFE_VERSION = /^(node|python|python3|py|npm|pnpm|git|dotnet|cargo|rustc|go|java|pip|pip3)\s+(--version|-v|-version|version)$/i;
+
+/** Anything that can chain, redirect, expand or start something else is not read-only. (`sh` as a word, not inside an option like `du -sh`.) */
+const UNSAFE_SYNTAX = /[;&<>`${}()]|\r|\n|--%|\bout-file\b|\bset-content\b|\badd-content\b|\binvoke-|\biex\b|\bstart-|\bnew-|\bremove-|\bcopy-|\bmove-|\brename-|\bclear-|\bset-|\bpush-|\bexpand-|\bsave-|\binstall-|\bcurl\b|\bwget\b|\bsudo\b|(?<![-\w])sh(?![-\w])|\bbash\b|\bpwsh\b|\bpowershell\b|\bcmd\b|-exec\b|-delete\b|-execdir\b/i;
+
+/**
+ * The command with every quoted text replaced by a plain stand-in, or null when it cannot be read safely. What is inside quotes is data
+ * (a path like "C:\Users\x\Q&A", a pattern like 'a|b'), so an & ; | ( ) < > or { in it must not decide anything. Two things still can:
+ * inside double quotes a $ or a backtick expands (a variable, a sub-command), and an unterminated quote means the text was not understood.
+ * Either one gives null, and the command asks as before.
+ * @param {string} text
+ * @param {string[]} [quoted] when given, receives the text inside each quote, in order (the checks on operands read it)
+ * @returns {string|null}
+ */
+export function maskQuotes(text, quoted) {
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c !== '"' && c !== "'") { out += c; continue; }
+    let end = text.indexOf(c, i + 1);
+    // PowerShell writes a quote inside a quoted text by doubling it ('it''s'): the text goes on past the pair.
+    while (end >= 0 && text[end + 1] === c) end = text.indexOf(c, end + 2);
+    if (end < 0) return null;
+    if (c === '"' && /[$`]/.test(text.slice(i + 1, end))) return null;
+    // A quoted text is a whole word. One glued to other characters (--out"put"=f, "a"b) or one that starts with a dash could hide an option from the
+    // word checks below (git diff "--output=f" writes a file), so those are not understood either.
+    const before = text[i - 1], after = text[end + 1];
+    if ((before !== undefined && !/[\s|]/.test(before)) || (after !== undefined && !/[\s|]/.test(after)) || text[i + 1] === '-') return null;
+    out += '"_"';
+    quoted?.push(text.slice(i + 1, end));
+    i = end;
+  }
+  return out;
+}
+
+/**
+ * Whether a shell command only reads. Conservative by design: one unrecognised word or option and the answer is no.
+ * Quoted text is data and is looked at after it has been set aside (maskQuotes): Get-ChildItem "C:\Users\x\Q&A" only lists.
+ * @param {string} command
+ * @returns {boolean}
+ */
+export function isReadOnlyShell(command) {
+  const text = String(command ?? '').trim();
+  if (!text || text.length > 600) return false;
+  if (SAFE_VERSION.test(text)) return true;
+  const quoted = [];
+  const masked = maskQuotes(text, quoted);
+  if (masked === null || UNSAFE_SYNTAX.test(masked)) return false;
+  let next = 0;
+  const tokens = masked.split('|').map(segment => segment.trim()).map(segment => words(segment).map(w => (w === '"_"' ? { t: quoted[next++] ?? '', q: true } : { t: w, q: false })));
+  return tokens.every((segment) => {
+    if (!segment.length || segment[0].q) return false;
+    const first = segment[0].t.toLowerCase().replace(/^\.\\/, '');
+    if (first === 'git') {
+      const sub = segment[1];
+      const sp = sub && !sub.q ? GIT.get(sub.t) : null;
+      return !!sp && argumentsAreSafe(sp, segment.slice(2));
+    }
+    const sp = SPECS.get(first);
+    return !!sp && argumentsAreSafe(sp, segment.slice(1));
+  });
+}
+
+const clip = (value, max) => {
+  const text = String(value ?? '').replace(/\s+/g, ' ').trim();
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+};
+
+/** The tools that reach the internet. In Manual the first one in a chat asks once; the answer holds for the rest of that chat. */
+export const WEB_TOOLS = new Set(['web_search', 'web_fetch']);
+/** What the model reads when the person says no. Plain words, and it tells the model what to do next. */
+export const WEB_REFUSAL = 'The person did not allow web access, so nothing was searched or opened. Go on without it and say so.';
+
+/**
+ * The question for a web call, in plain words: what is about to leave this computer and where it goes.
+ * @param {{name:string, arguments:any}} exec
+ * @param {{provider?: string}} [options] provider is the search service's name as the person knows it
+ */
+export function webDecision(exec, options = {}) {
+  const tool = String(exec.name ?? '');
+  const args = exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
+  if (tool === 'web_search') {
+    const queries = Array.isArray(args.queries) ? args.queries : [args.query ?? args.q];
+    const words = clip(queries.filter(q => typeof q === 'string' && q.trim()).join('; '), 160);
+    return { kind: 'ask', web: true, reason: `The assistant wants to search the web for: ${words}. Search words go to ${options.provider || 'the search service'}.` };
+  }
+  return { kind: 'ask', web: true, reason: `The assistant wants to open the web page ${clip(args.url, 200)}. The page's site sees the request.` };
+}
+
+/**
+ * The lines that change, for the card to show before an approval: an `edit` names
+ * the line it takes out and the one it puts in, and a `write` the first lines it
+ * puts in the file. It is clipped — the card holds a glance, not a diff — so the
+ * whole file never rides in the request.
+ * @param {'write'|'edit'} tool
+ * @param {any} [args]
+ * @returns {string} empty when the call carries no text to show
+ */
+export function changePreview(tool, args = {}, limit = 300) {
+  const lines = [];
+  const take = (prefix, text) => {
+    for (const line of String(text ?? '').split(/\r?\n/)) {
+      if (lines.length >= 12) return;
+      if (!line.trim()) continue;
+      lines.push(`${prefix} ${clip(line, 54)}`);
+    }
+  };
+  if (tool === 'edit') take('-', args.old_string);
+  take('+', tool === 'edit' ? args.new_string : args.content);
+  const text = lines.join('\n');
+  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+}
+
+/**
+ * The decision for one call in Manual mode, or null when it needs no question.
+ * @param {{name:string, arguments:any}} exec
+ * @param {{provider?: string}} [options]
+ * @returns {{kind:'ask', reason:string, web?:true}|null}
+ */
+export function manualDecision(exec, options = {}) {
+  const tool = String(exec.name ?? '');
+  const args = exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
+  if (WEB_TOOLS.has(tool)) return webDecision(exec, options);
+  if (READ_ONLY_TOOLS.has(tool)) return null;
+  if (SHELL_TOOLS.has(tool)) {
+    if (isReadOnlyShell(args.command)) return null;
+    const what = args.description ? clip(args.description, 160) : clip(args.command, 160);
+    return { kind: 'ask', reason: `Run a command that may change things: ${what}` };
+  }
+  if (tool === 'write' || tool === 'edit') {
+    const name = clip(args.file_path ?? args.path, 120);
+    const change = changePreview(tool, args);
+    const verb = tool === 'write' ? 'Create or replace the file' : 'Change the file';
+    return { kind: 'ask', reason: change ? `${verb} ${name}\n${change}` : `${verb} ${name}` };
+  }
+  if (tool === 'job_kill') return { kind: 'ask', reason: 'Stop a background task' };
+  if (tool === 'mcp__nostroma-agent__remember') return { kind: 'ask', reason: `Remember this note: ${clip(args.text, 240)}` };
+  if (tool === 'mcp__nostroma-agent__forget') return { kind: 'ask', reason: `Forget the note ${clip(args.id ?? args.text, 180)}` };
+  if (tool === 'mcp__nostroma-agent__save_skill') {
+    const change = changePreview('write', { content: args.instructions });
+    const name = clip(args.name, 80), description = clip(args.description, 180);
+    return { kind: 'ask', reason: `Save the skill “${name}”${description ? `: ${description}` : ''}${change ? `\n${change}` : ''}` };
+  }
+  if (tool.startsWith(LOOK_ONLY_SERVER)) return null;
+  if (tool.startsWith(BROWSER_SERVER)) return browserDecision(tool.slice(BROWSER_SERVER.length), args);
+  if (tool.startsWith(COMMANDS_SERVER)) return { kind: 'ask', reason: `Run your tool “${tool.slice(COMMANDS_SERVER.length).replace(/_/g, ' ')}”${args.input ? ` with: ${clip(args.input, 120)}` : ''}` };
+  if (tool.startsWith('mcp__')) return { kind: 'ask', reason: `Use the connected tool ${tool.split('__').slice(1).join(' / ')}` };
+  return { kind: 'ask', reason: `Use the tool ${tool}` };
+}
+
+/** The browser in plain words: opening a page, clicking or typing asks; looking at what is already open does not. */
+function browserDecision(name, args) {
+  if (BROWSER_LOOKING.has(name) || (name === 'browser_tabs' && args.action === 'list')) return null;
+  const url = clip(args.url, 200);
+  if (name === 'browser_navigate') return { kind: 'ask', reason: `Open the web page ${url}` };
+  if (name === 'browser_click' || name === 'browser_hover' || name === 'browser_drag') return { kind: 'ask', reason: `Click on the page${args.element ? `: ${clip(args.element, 120)}` : ''}` };
+  if (name === 'browser_type' || name === 'browser_fill_form' || name === 'browser_press_key' || name === 'browser_select_option') return { kind: 'ask', reason: `Type into the page${args.element ? `: ${clip(args.element, 120)}` : ''}` };
+  if (name === 'browser_file_upload') return { kind: 'ask', reason: 'Send a file from this computer to the page' };
+  if (name === 'browser_evaluate' || name === 'browser_run_code') return { kind: 'ask', reason: 'Run a small program inside the web page' };
+  return { kind: 'ask', reason: `Use the browser (${name.replace(/^browser_/, '').replace(/_/g, ' ')})` };
+}
+
+/** The Plan sentence: Plan looks and changes nothing, and never offers an approval card. */
+export const PLAN_REFUSAL = 'Plan mode only looks and changes nothing, so it cannot use this tool. Switch to Manual or Bypass to use it.';
+
+/**
+ * Plan mode changes nothing. A connected tool (a person's tool server, a command they wrote, the browser) is not under the sandbox, so
+ * Plan refuses it instead of letting it run. The look-only instruction tools are fine.
+ * @returns {{kind:'deny', reason:string}|null}
+ */
+export function planDecision(exec) {
+  const tool = String(exec.name ?? '');
+  if (!tool.startsWith('mcp__') || tool.startsWith(LOOK_ONLY_SERVER)) return null;
+  // Reading the saved chats changes nothing; Plan may use it like any other look-only tool.
+  if (tool === 'mcp__nostroma-agent__search_chats') return null;
+  return { kind: 'deny', reason: PLAN_REFUSAL };
+}
+
+/**
+ * Whether a tool call only looks: a read-only tool, or a shell tool whose command the table proves read-only.
+ * @param {{name:string, arguments?:any}} exec
+ * @returns {boolean}
+ */
+export function isLookOnly(exec) {
+  const tool = String(exec?.name ?? '');
+  if (READ_ONLY_TOOLS.has(tool)) return true;
+  if (!SHELL_TOOLS.has(tool)) return false;
+  const args = exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
+  return isReadOnlyShell(args.command);
+}
+
+/** An unknown or missing mode is treated as Manual, so a bad value can never run unasked. */
+const normaliseMode = (value) => {
+  const mode = String(value ?? '').trim().toLowerCase();
+  return mode === 'plan' || mode === 'bypass' ? mode : 'manual';
+};
+
+/**
+ * One decision for one tool call in any mode. This is the single entry point for the own loop:
+ * the workspace check applies in every mode, Plan allows only look-only calls, Bypass allows,
+ * and Manual asks unless the call needs no question. Without someone to answer, an ask is a deny.
+ * @param {{mode?:string, exec?:{name:string, arguments?:any}, scope?:object, workspace?:string|null, provider?:string, canAsk?:boolean}} [options]
+ * @returns {{action:'allow'|'ask'|'deny', reason?:string}}
+ */
+export function adjudicate({ mode, exec, scope, workspace, provider, canAsk } = {}) {
+  const current = normaliseMode(mode);
+  const outside = scopedDecision(exec, { scope, workspace });
+  if (outside) return { action: 'deny', reason: outside.reason };
+  if (current === 'plan') return isLookOnly(exec) ? { action: 'allow' } : { action: 'deny', reason: PLAN_REFUSAL };
+  if (current === 'bypass') return { action: 'allow' };
+  const gate = manualDecision(exec, { provider });
+  if (!gate) return { action: 'allow' };
+  if (canAsk === false) return { action: 'deny', reason: 'No one could answer this request, so nothing ran.' };
+  return { action: 'ask', reason: gate.reason };
+}
