@@ -5,7 +5,7 @@
  * exchanges the code for a token, then uses the token for the desktop's model
  * API (`/v1/*`), the chat mirror (`/mirror/chats`) and a small read-mostly
  * set of remote screens (`/remote/*`: engine, models, skills, tasks,
- * workspaces and monitor). It never serves the app UI or the host controls.
+ * workspaces, monitor and the coding assistant's turns). It never serves the app UI or the host controls.
  */
 import http from 'node:http';
 import os from 'node:os';
@@ -59,6 +59,10 @@ export function createPhoneBridge({
   updateWorkspace = null,
   removeWorkspace = null,
   getMonitor = () => null,
+  agentTurn = null,
+  agentApprove = null,
+  agentStop = null,
+  agentStatus = () => ({ state: 'unavailable' }),
 }) {
   const devicesFile = join(dataDir, 'phone-devices.json');
   let devices = [];
@@ -209,6 +213,81 @@ export function createPhoneBridge({
       if (!device) return error(res, 401, 'Pair with the desktop first.');
       if (path === '/pair/me' && method === 'GET') return json(res, 200, pairInfo(device));
 
+      if (path === '/remote/agent/turn' && method === 'POST') {
+        if (!agentTurn) return error(res, 501, 'The coding assistant is not available on this desktop.');
+        let body;
+        try { body = await readBody(req, 1024 * 1024); }
+        catch { return error(res, 400, 'The turn request must be JSON.'); }
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return error(res, 400, 'The turn request must be JSON.');
+        const chatId = typeof body.chatId === 'string' ? body.chatId.trim() : '';
+        const message = typeof body.message === 'string' ? body.message.trim() : '';
+        if (!chatId || chatId.length > 200) return error(res, 400, 'Name the chat for this message.');
+        if (!message) return error(res, 400, 'Type a message.');
+        const capability = agentStatus() ?? {};
+        res.writeHead(200, {
+          'content-type': 'application/x-ndjson; charset=utf-8',
+          'cache-control': 'no-cache, no-transform',
+          connection: 'keep-alive',
+        });
+        const write = frame => { if (!res.writableEnded && !res.destroyed) res.write(`${JSON.stringify(frame)}\n`); };
+        if (capability.state === 'unavailable') {
+          write({ type: 'error', message: capability.reason || 'The coding assistant is not available on this desktop.', code: 'agent-unavailable' });
+          res.end();
+          return undefined;
+        }
+        const controller = new AbortController();
+        res.on('close', () => { if (!res.writableEnded) controller.abort(); });
+        const list = (await getWorkspaces()) ?? [];
+        const requestedPath = typeof body.workspacePath === 'string' && body.workspacePath ? body.workspacePath : null;
+        const workspace = requestedPath ? list.find(w => w.path === requestedPath)
+          : typeof body.workspaceId === 'string' && body.workspaceId ? list.find(w => w.id === body.workspaceId) : null;
+        const requestedMode = body.mode === 'mission' ? 'bypass' : body.mode;
+        const mode = ['manual', 'plan', 'bypass'].includes(requestedMode) ? requestedMode : 'manual';
+        const history = Array.isArray(body.history)
+          ? body.history.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+            .slice(-12).map(m => ({ role: m.role, content: m.content.slice(0, 8000) }))
+          : [];
+        const turnBody = {
+          mode,
+          thinking: typeof body.thinking === 'string' ? body.thinking : null,
+          history,
+          ...(typeof body.model === 'string' && body.model ? { nativeModelId: body.model } : {}),
+        };
+        try {
+          await agentTurn({
+            res, controller, chatId, body: turnBody, message, images: [],
+            workspaceId: workspace?.id ?? null, workspacePath: workspace?.path ?? null,
+          });
+        } catch (err) {
+          write({ type: 'error', message: err?.message ?? 'The bridge could not answer.' });
+        }
+        if (!res.writableEnded) res.end();
+        return undefined;
+      }
+      if (path === '/remote/agent/approve' && method === 'POST') {
+        if (!agentApprove) return error(res, 501, 'The coding assistant is not available on this desktop.');
+        let body;
+        try { body = await readBody(req, 16 * 1024); }
+        catch { return error(res, 400, 'Send the answer as JSON.'); }
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return error(res, 400, 'Send the answer as JSON.');
+        const chatId = typeof body.chatId === 'string' ? body.chatId : '';
+        const callId = typeof body.callId === 'string' ? body.callId : '';
+        const decision = body.decision === 'approve' || body.decision === 'deny' ? body.decision : '';
+        if (!chatId || !callId || !decision) return error(res, 400, 'Send the chat, the tool and approve or deny.');
+        try { return json(res, 200, (await agentApprove({ chatId, callId, decision })) ?? { ok: true }); }
+        catch (err) { return error(res, err?.code === 'approval-gone' ? 409 : 400, err?.message ?? 'The answer could not be delivered.'); }
+      }
+      if (path === '/remote/agent/stop' && method === 'POST') {
+        if (!agentStop) return error(res, 501, 'The coding assistant is not available on this desktop.');
+        let body;
+        try { body = await readBody(req, 16 * 1024); }
+        catch { return error(res, 400, 'Send the chat as JSON.'); }
+        if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.chatId !== 'string' || !body.chatId) {
+          return error(res, 400, 'Name the chat to stop.');
+        }
+        try { return json(res, 200, (await agentStop(body.chatId)) ?? {}); }
+        catch (err) { return error(res, 502, err?.message ?? 'The turn could not be stopped.'); }
+      }
       if (path === '/remote/engine') {
         if (method !== 'GET') return error(res, 405, 'Method not allowed.');
         return json(res, 200, (await getEngine()) ?? {});

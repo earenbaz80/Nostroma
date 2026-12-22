@@ -70,6 +70,7 @@ data: {"chatId":"<chat id>","state":"running"}
 - `POST /api/chat/approval {sessionId, toolId, decision: approve|deny}`
 - `POST /api/chat/stop {sessionId}`: cancels that chat's Harness session and answers once the turn has ended
 - `GET /api/agent/pending?chatId=`
+- Paired phone bridge (`/remote/agent/*`, token-protected): `POST /remote/agent/turn` streams the same frames for a phone chat through the agent, `POST /remote/agent/approve {chatId, callId, decision}` answers an approval, and `POST /remote/agent/stop {chatId}` stops the chat's turn.
 
 ## Behaviour worth knowing
 

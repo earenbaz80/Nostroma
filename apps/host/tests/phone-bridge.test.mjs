@@ -345,6 +345,64 @@ test('remote workspaces: add, rename, archive and remove through the bridge call
   } finally { await bridge.stop(); await rm(dataDir, { recursive: true, force: true }); }
 });
 
+test('agent bridge: a paired phone runs a turn, approves or denies, stops, and only uses known workspaces', async () => {
+  const turnCalls = [];
+  const approveCalls = [];
+  const stopCalls = [];
+  const { bridge, dataDir } = await makeBridge({
+    getWorkspaces: () => [{ id: 'root', name: 'Nostroma', path: '/work/demo' }],
+    agentStatus: () => ({ state: 'idle', skippedServers: [] }),
+    agentTurn: async ({ res, chatId, body, message, workspaceId, workspacePath }) => {
+      turnCalls.push({ chatId, body, message, workspaceId, workspacePath });
+      res.write(`${JSON.stringify({ type: 'start', agent: true, mode: body.mode })}\n`);
+      res.write(`${JSON.stringify({ type: 'agent-tool', tool: { id: 'call-1', name: 'edit', state: 'proposed', verb: 'Changing a file', target: 'a.txt', effect: 'Changes a.txt', preview: 'a.txt' } })}\n`);
+      res.write(`${JSON.stringify({ type: 'delta', text: 'Done.' })}\n`);
+      res.write(`${JSON.stringify({ type: 'done', finishReason: 'stop', tokensIn: 3, tokensOut: 1 })}\n`);
+    },
+    agentApprove: async args => { approveCalls.push(args); return { ok: true }; },
+    agentStop: async chatId => { stopCalls.push(chatId); return { stopped: true }; },
+  });
+  try {
+    const started = await bridge.start();
+    assert.equal((await fetch(`${started.url}/remote/agent/turn`, { method: 'POST', body: '{}' })).status, 401);
+    const claimed = await (await fetch(`${started.url}/pair/claim`, { method: 'POST', body: JSON.stringify({ code: started.code }) })).json();
+    const auth = { authorization: `Bearer ${claimed.token}`, 'content-type': 'application/json' };
+    const base = started.url;
+
+    assert.equal((await fetch(`${base}/remote/agent/turn`, { method: 'POST', headers: auth, body: JSON.stringify({ chatId: 'and_1' }) })).status, 400);
+    const turn = await fetch(`${base}/remote/agent/turn`, { method: 'POST', headers: auth, body: JSON.stringify({
+      chatId: 'and_1', message: 'Fix the file', model: 'nostroma-test', mode: 'mission', workspacePath: '/work/demo',
+      history: [{ role: 'user', content: 'Hi' }, { role: 'tool', content: 'skip' }],
+    }) });
+    assert.equal(turn.status, 200);
+    assert.match(turn.headers.get('content-type'), /ndjson/);
+    const frames = (await turn.text()).trim().split('\n').map(line => JSON.parse(line));
+    assert.deepEqual(frames.map(f => f.type), ['start', 'agent-tool', 'delta', 'done']);
+    assert.equal(frames[0].mode, 'bypass', 'mission maps to bypass');
+    assert.equal(frames[1].tool.state, 'proposed');
+    assert.deepEqual(turnCalls[0], {
+      chatId: 'and_1',
+      body: { mode: 'bypass', thinking: null, history: [{ role: 'user', content: 'Hi' }], nativeModelId: 'nostroma-test' },
+      message: 'Fix the file', workspaceId: 'root', workspacePath: '/work/demo',
+    });
+
+    const unknownWorkspace = await fetch(`${base}/remote/agent/turn`, { method: 'POST', headers: auth, body: JSON.stringify({ chatId: 'and_1', message: 'Hi', workspacePath: '/etc' }) });
+    assert.equal(unknownWorkspace.status, 200);
+    assert.equal(turnCalls[1].workspacePath, null, 'only known workspaces are passed');
+    await unknownWorkspace.text();
+
+    const approved = await fetch(`${base}/remote/agent/approve`, { method: 'POST', headers: auth, body: JSON.stringify({ chatId: 'and_1', callId: 'call-1', decision: 'approve' }) });
+    assert.equal(approved.status, 200);
+    assert.deepEqual(await approved.json(), { ok: true });
+    assert.deepEqual(approveCalls, [{ chatId: 'and_1', callId: 'call-1', decision: 'approve' }]);
+    assert.equal((await fetch(`${base}/remote/agent/approve`, { method: 'POST', headers: auth, body: JSON.stringify({ chatId: 'and_1', callId: 'call-1', decision: 'maybe' }) })).status, 400);
+
+    const stopped = await fetch(`${base}/remote/agent/stop`, { method: 'POST', headers: auth, body: JSON.stringify({ chatId: 'and_1' }) });
+    assert.equal(stopped.status, 200);
+    assert.deepEqual(stopCalls, ['and_1']);
+  } finally { await bridge.stop(); await rm(dataDir, { recursive: true, force: true }); }
+});
+
 test('QR: versions 1-9 produce valid square matrices and SVG for the longest payload', () => {
   const lengths = [1, 17, 32, 53, 78, 99, 122, 152, 180];
   const versions = lengths.map(len => {

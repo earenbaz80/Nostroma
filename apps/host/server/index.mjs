@@ -578,9 +578,9 @@ async function runRemoteTurn({ selection, message, history, images = [], thinkin
 }
 
 /** One agent turn for a chat, streamed to the caller as the NDJSON frames the chat already renders. */
-async function runAgentTurn({ res, controller, chatId, body, message, workspaceId, images = [] }) {
+async function runAgentTurn({ res, controller, chatId, body, message, workspaceId, images = [], workspacePath = null }) {
   const write = frame => { if (!res.writableEnded && !res.destroyed) res.write(`${JSON.stringify(frame)}\n`); };
-  const cwd = chatFolders.get(chatId) ?? (workspaceId ? workspaces.find(w => w.id === workspaceId)?.path : null) ?? WORKSPACE;
+  const cwd = workspacePath ?? chatFolders.get(chatId) ?? (workspaceId ? workspaces.find(w => w.id === workspaceId)?.path : null) ?? WORKSPACE;
   let choice, instance = null;
   if (body.remoteModel) {
     choice = { connectionId: String(body.remoteModel.connectionId), modelId: String(body.remoteModel.modelId) };
@@ -1070,6 +1070,20 @@ const remoteMonitor = () => {
 const phoneBridge = createPhoneBridge({
   chatStore, openai, hub, dataDir: store.DATA_DIR, port: phonePort, host: envVar('PHONE_BIND') ?? '0.0.0.0', version: appVersion(),
   desktopName: `Nostroma on ${machineName()}`,
+  // The paired phone's chat runs through the same coding assistant as the desktop chat: tools, project folder and approvals.
+  agentStatus: () => agent.status(),
+  agentApprove: ({ chatId, callId, decision }) => agent.approve({ chatId, callId, decision }),
+  agentStop: chatId => agent.stop(chatId),
+  agentTurn: async ({ res, controller, chatId, body, message, workspaceId, workspacePath, images }) => {
+    const write = frame => { if (!res.writableEnded && !res.destroyed) res.write(`${JSON.stringify(frame)}\n`); };
+    const capability = agent.status();
+    if (capability.state === 'unavailable') {
+      write({ type: 'error', message: capability.reason || 'The coding assistant is not available on this desktop.', code: 'agent-unavailable' });
+      return;
+    }
+    for (const notice of mcpSkippedNotices(capability.skippedServers)) write({ type: 'notice', ...notice });
+    await runAgentTurn({ res, controller, chatId, body, message, workspaceId, images, workspacePath });
+  },
   getApiKey: () => store.get().serving?.apiKey ?? null,
   apiKeySet: () => !!store.get().serving?.apiKey,
   getModels: () => {
