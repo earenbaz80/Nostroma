@@ -31,6 +31,23 @@ export function toolScope(name) {
 /** Shown on a card the mode refused (Plan, Bypass): the model's own error text would say "the user rejected". */
 export const NOT_IN_MODE = 'Not allowed in this mode. Nothing ran.';
 
+/**
+ * The first frame of an own-agent turn. Mirrors the Harness bridge's start frame so the chat needs
+ * no branch for the runtime; optional flags appear only when they apply.
+ */
+export function startFrame({ model = '', contextMax = 0, mode = 'manual', sessionId = null, requestId = null, remoteModel = false, resumed = false, planning = false } = {}) {
+  return {
+    type: 'start', model, contextMax, demo: false, remoteModel: !!remoteModel, agent: true, mode,
+    ...(sessionId ? { sessionId } : {}), ...(requestId ? { requestId } : {}), skills: [],
+    ...(resumed ? { resumed: true } : {}), ...(planning ? { planning: true } : {}),
+  };
+}
+
+/** A notice above the chat (a skipped tool server, a missing agent, ...). */
+export function noticeFrame({ code, message, details = null } = {}) {
+  return { type: 'notice', code, message, ...(details ? { details } : {}) };
+}
+
 const clip = (value, max) => {
   const text = String(value ?? '');
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
