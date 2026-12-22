@@ -1,0 +1,313 @@
+# Roadmap: Nostroma's own coding agent
+
+**Status:** living plan. Last reviewed 22 December 2026 against Nostroma 0.2.17 (engine 0.1.62).
+**Area:** app host agent (`apps/host/server/agent`).
+**Current step:** P0.4 — move the gate's pure decisions and look-only shell table into a shared module without changing the Harness plugin.
+**Default today:** DeepSeek Harness. **Target:** Nostroma's own loop, with the Harness optional.
+
+This is the single plan for moving the app's coding agent from the pinned DeepSeek Harness to a loop that
+Nostroma owns. The Harness stays the default until the own loop passes the parity gate in Phase 5. The own
+loop is added beside it, behind an opt-in switch, so no working chat breaks while the work is in progress.
+
+The plan is intentionally larger than one pull request. Each task names its files, its acceptance check and
+its status. No date is promised. This page describes the current tree; it does not claim that a future task
+is implemented.
+
+## Progress
+
+| Phase | Outcome | Done | State |
+| --- | --- | --- | --- |
+| 0. Contracts and guardrails | Agreed contracts, unchanged default path, shared gate rules | 3/4 | doing |
+| 1. Minimal own loop | Text turn, file/search/shell tools, approvals, budgets | 0/7 | todo |
+| 2. Daily-driver quality | Project rules, recovery, resume, reasoning, pictures | 0/6 | todo |
+| 3. Context | Fit check, measured pressure, compaction | 0/4 | todo |
+| 4. Feature parity | Web, skills, custom tools, helpers, goals, tasks, jobs | 0/8 | todo |
+| 5. Switch the default | Parity matrix, coding evals, rollback, docs | 0/4 | todo |
+| 6. Beyond parity | Repo understanding, verification loops, local-model tuning | 0/4 | todo |
+| **Total** | | **3/37** | **doing** |
+
+**Next task:** P0.4. **Blocked tasks:** none. **Open decisions for P0.1:** resolved in
+[OWN_AGENT_DESIGN.md](OWN_AGENT_DESIGN.md) (flag name, tool names and arguments, iteration cap, spill
+directory and cleanup, shared gate interface, Phase 1 model routes and rollback).
+
+## How this page stays current
+
+This page is the single source of truth for the own-agent work. Every change that completes, starts,
+blocks or drops a task updates this page in the same change as the code or document it describes.
+
+- **Status values:** `todo`, `doing`, `done`, `blocked`, `dropped`. Only one task is `doing` at a time
+  unless parallel work is explicitly recorded in the Decision log.
+- **Starting a task:** change its row to `doing`, set **Current step** at the top, and note what could
+  block it. A new agent session starts by reading the Progress table, **Current step** and the phase gate.
+- **Finishing a task:** run the acceptance check, change the row to `done`, update the Phase counter and
+  **Total**, add the exact command and observed result to the Evidence log, and move **Current step** to
+  the next `todo` task. Never mark a task `done` from reading code alone. If a check was not run, say so.
+- **Blocking a task:** change the row to `blocked`, name the blocking task or external condition, and add
+  what would unblock it. Continue with the next independent task only if the phase gate allows it.
+- **Changing the plan:** add a new task or mark one `dropped`; do not rewrite the outcome of a finished
+  task. Record a design decision in the Decision log with its date and reason.
+- **Phase gate:** do not start a phase's tasks until the previous phase's gate is `done` in the Evidence
+  log, except for read-only investigation explicitly listed as the next task.
+- **Default-path rule:** no task changes the default agent path before P5.3. Every intermediate change is
+  opt-in and leaves a host without the flag on the Harness path, unchanged (see `AGENTS.md`).
+
+## What exists today (baseline)
+
+- The app relies on a pinned DeepSeek Harness component (`DSH 0.2.1-alpha.3`, commit `57190202`, MIT).
+  `harness-runtime.mjs` finds and starts it; `agent-bridge.mjs` owns sessions, turns, approvals, Stop and
+  status.
+- `POST /api/chat/stream` calls the agent bridge when the Harness is available. Without it, the host
+  emits an `agent-unavailable` notice and the chat falls back to the direct model path.
+- The chat UI consumes NDJSON frames from the host: `start`, `delta`, `reasoning`, `agent-tool` (upserts
+  a card by call id with `running | proposed | done | denied | error`), `done`, `error` and `notice`.
+  Tool cards, approval cards, helper rows, the plan card, queue and draft previews already exist.
+- Modes are real behaviour: **Manual** asks before changes through `plugins/nostroma-gate.mjs`, **Plan**
+  blocks changes without asking, and **Bypass** runs without prompts. The gate's read-only shell table
+  and decisions are currently inside the Harness plugin.
+- Settings → Tools has groups for shell, files, find, jobs, fetch, search, helpers, goals, questions,
+  to-do, skills and present (`tools-catalog.mjs`). `preset.mjs` lists the Harness plugins behind them.
+- Context handling lives in the host around the Harness: `context-budget.mjs` measures pressure,
+  `context-fit.mjs` checks a message before sending, and `plugins/nostroma-context.mjs` shapes summaries.
+  `turn-guard.mjs` stops repeated failures. `reply-cut.mjs` announces a cut reply and asks for a smaller
+  continuation; large file writes stream as `agent-tool-draft` frames.
+- The other entry points share the bridge: scheduled tasks (`task-run.mjs`), the paired phone bridge
+  (`/remote/agent/*`), `/goal`, turn events, pending approvals and Stop.
+- Tests: pure agent tests include `agent-events.test.mjs`, `agent-tools.test.mjs` and
+  `agent-turn-guard.test.mjs`; Harness-backed tests need `NOSTROMA_HARNESS_DIR=<checkout>` and otherwise
+  skip. The settings tests and the pure chat frame tests do not need the Harness.
+
+## Target shape (proposed)
+
+Keep one public surface and put the runtime behind it:
+
+- `agent-bridge.mjs` becomes a facade with the methods the host already uses (`runTurn`, `stop`,
+  `approve`, `pendingFor`, `status`, and the task/phone/goal helpers). It selects the Harness runtime or
+  the own runtime; it must emit the same frames and keep one runtime per chat for the life of that chat.
+- New host modules, fixed in [OWN_AGENT_DESIGN.md](OWN_AGENT_DESIGN.md): `own-loop.mjs`,
+  `own-model.mjs`, `own-sessions.mjs`, `own-tools.mjs`, `own-tools-fs.mjs`, `own-tools-shell.mjs`,
+  `own-budget.mjs`, `safe-env.mjs`, and `gate-policy.mjs` shared with the Harness gate plugin.
+- The UI, routes and SSE event names stay as they are. A control whose capability is not ported yet
+  either stays out of the own-mode tool list or says plainly that it is not available in this mode.
+- The own loop starts stricter than the Harness gate: reads and proven look-only commands run; every
+  other change asks in Manual, is refused in Plan, and fails closed when nobody can answer.
+
+The design note fixes the Phase 0–1 module names, public contracts and test plan. Later phases may add
+modules without changing the facade, frames or gate policy.
+
+## Parity matrix
+
+Every row must pass before P5.3 changes the default. **Harness today** records what the app offers now.
+**Own target** names the phase that must reproduce it.
+
+| Capability | Harness today | Own target |
+| --- | --- | --- |
+| Chat streaming, tool cards, Stop, approvals, resume | Yes (bridge + Harness session) | 0–1, 2 (resume) |
+| Manual / Plan / Bypass modes | Yes (`nostroma-gate.mjs` + presets) | 1 |
+| Read, write, edit and find files | Yes (`tool-fs`, `tool-fs-search`) | 1 |
+| Foreground shell | Yes (`tool-pwsh` / `tool-bash`) | 1 |
+| Result limits, spill and repeated-call guard | Harness compaction/pruner; host `turn-guard` | 1–2 |
+| Project instructions (`AGENTS.md`, `CLAUDE.md`) | Yes, opt-in plugin | 2 |
+| Large-write draft frames and cut recovery | Yes (host + Harness patch) | 2 |
+| Reasoning menu and picture input | Yes (host route + Harness) | 2 |
+| Turn guard and plain-language failures | Yes (host) | 2 |
+| Scheduled tasks, phone bridge, closed-tab resume | Yes (shared bridge) | 2 |
+| Context fit, pressure meter and `/compact` | Yes (host + Harness) | 3 |
+| Web search and web fetch | Yes (`tool-web`, host search code) | 4 |
+| To-do, questions, present, skills | Yes (preset plugins) | 4 |
+| Person's own tools and MCP servers | Yes (Harness MCP + host servers) | 4 |
+| Browser tools | Yes (Playwright MCP + gate decisions) | 4 |
+| Helper agents and helper model choice | Yes (`delegation`, `nostroma-models`) | 4 |
+| `/goal` and scheduled task runs | Yes (Harness + `task-run.mjs`) | 4 |
+| Background jobs and process checks | Yes (`tool-jobs`) | 4 |
+| Turn review, memory and skill proposals | Yes (review turn + MCP tools) | 4 |
+| Own loop as default | No | 5 |
+| Harness optional or removed | No | 5–6 |
+
+## Phase 0 — Contracts and guardrails
+
+**Goal:** agree the shape, lock the frame contract and share the gate rules before writing the loop.
+**Gate:** P0.1–P0.4 are `done`; the Harness path is still the default and all existing agent tests keep
+their expected behaviour.
+
+| ID | Task | Likely files | Done when | Status |
+| --- | --- | --- | --- | --- |
+| P0.1 | Write the short design note: facade methods, session record, frame map, tool contract, gate interface, opt-in flag, rollback and canonical tool names. | `docs/OWN_AGENT_DESIGN.md` (new) | The note answers all open decisions listed above and gives P1.1–P1.7 a file map and test plan. | done |
+| P0.2 | Characterise the existing NDJSON frame contract with pure tests so the own runtime cannot drift. | `server/agent/events.mjs`; existing frame tests; new own-frame test if needed | Tests cover `start`, `delta`, `reasoning`, `agent-tool` upserts, `notice`, `done`, `error` and the existing frame tests pass unchanged. | done |
+| P0.3 | Add an opt-in runtime switch that defaults to the Harness and reports the selected runtime in agent status. | `server/index.mjs`, `server/agent/agent-bridge.mjs`, status tests | With the switch unset the behaviour is identical; with the own value selected and a stub runtime, status reports it and the Harness path is untouched. | done |
+| P0.4 | Move the gate's pure decisions and look-only shell table into a shared module without changing the Harness plugin. | `server/agent/plugins/nostroma-gate.mjs`; new `server/agent/gate-policy.mjs`; gate tests | The Harness plugin imports the shared module; existing Manual/Plan tests pass; direct tests exercise the shared decisions. | todo |
+
+## Phase 1 — Minimal own loop
+
+**Goal:** an opt-in own loop can read a repository, change a file, run a command, ask for approval and
+stream the existing frames. This is the first usable slice.
+**Gate:** on a sample repository, the own loop reads, edits and runs a test; denials happen before side
+effects; Stop ends the turn; every frame the UI needs is emitted; the Harness default is unchanged.
+Canonical tools: `read`, `write`, `edit`, `glob`, `grep`, and the platform shell (`pwsh` on Windows,
+`bash` elsewhere). These names and their arguments match the existing card vocabulary in `events.mjs`
+and `status.mjs`, as fixed in `OWN_AGENT_DESIGN.md`.
+
+| ID | Task | Likely files | Done when | Status |
+| --- | --- | --- | --- | --- |
+| P1.1 | Add the own runtime skeleton and facade selection: a text-only turn with streaming deltas, Stop and one session record. | `server/agent/agent-bridge.mjs`; new `own-loop.mjs`, `own-sessions.mjs`; `server/index.mjs` | With the opt-in flag, a scripted model streams a text answer with the same start/delta/done frames; without it the Harness path is unchanged. | todo |
+| P1.2 | Build the tool registry: schema, availability, argument validation/coercion, JSON-string result and caught-error wrapping. | new tool registry module; tests | Unknown tools and bad arguments return a readable JSON tool error; unavailable tools never enter the model schema; no new dependency is needed. | todo |
+| P1.3 | Add file tools: paginated read, write with read-before-overwrite and atomic replace, unique edit, and dependency-free Node search, all confined to the chat workspace. | new `own-tools-fs.mjs`; reuse `server/workspaces.mjs` | Tests cover line/character pagination, overwrite refusal without a prior read/version match, unique edit, content/name search with caps, and traversal/symlink/device-name escape refusal. | todo |
+| P1.4 | Add the foreground shell tool: platform shell, working folder, timeout, environment scrubbing, output cap and child-tree kill on Stop. | new shell module; reuse or extract env cleaning from `harness-runtime.mjs` | Tests on Windows PowerShell and a POSIX shell prove working folder, timeout, output cap, no credential env and child cleanup; background jobs are Phase 4. | todo |
+| P1.5 | Run the tool rounds: call model, validate and deduplicate calls, run tools, append results, repeat; enforce an iteration cap with one grace call, run independent look-only calls in parallel, keep result order, and cancel between phases. | `own-loop.mjs`; tests | Scripted turns prove tool-to-model continuation, ordered parallel results, iteration stop, malformed-call error result and Stop between phases. | todo |
+| P1.6 | Wire approvals and the three modes to the shared gate: approve/deny cards and pending routes, fail closed without an answerer, Plan refuses without a card, Bypass runs when chosen. | `gate-policy.mjs`, `own-loop.mjs`, `server/index.mjs`; tests; Settings → Tools if unsupported groups must say so | Manual asks before changes and runs look-only reads; Plan makes no change; Bypass runs; pending/approve/deny and Stop work through the existing routes; unsupported tool groups are not silently shown as working; App guide updated if a visible control changes. | todo |
+| P1.7 | Add result budgets, spill files and loop guardrails: cap one result and one turn, save the full output with a preview and path, redact display arguments, and steer repeated or cyclic calls. | new result-budget module; `own-loop.mjs`; tests | Oversized output is saved and replaced by preview plus path; repeated identical calls and simple call cycles get a steer and a bounded stop; a tool result is persisted before its completion frame; `npm run typecheck` and the agent tests pass. | todo |
+
+## Phase 2 — Daily-driver coding quality
+
+**Goal:** the own loop is safe and predictable for a full working session, not only a demo.
+**Gate:** a long chat on a real project folder keeps its rules, resumes, shows cuts and guard stops in
+plain words, and matches the Harness behaviour listed in the parity matrix.
+
+| ID | Task | Likely files | Done when | Status |
+| --- | --- | --- | --- | --- |
+| P2.1 | Add opt-in project instructions and a stable prompt: read `AGENTS.md` / `CLAUDE.md` from the chat folder only, add the OS/shell sentence, and keep the prompt byte-stable across turns. | reuse `project-instructions.mjs`; new prompt module; own loop | With the switch off nothing is read; with it on, the folder's instruction file reaches the prompt up to the existing 64 KB cap; a chat outside a project gets nothing; the system prompt does not change mid-chat. | todo |
+| P2.2 | Stream large file writes as draft frames and recover from a cut reply the way the app does now: announce, ask for a smaller continuation at most twice, never lose a file silently. | `reply-cut.mjs`, `events.mjs`, `own-loop.mjs`; tests | A cut write is detected, announced, retried at most twice and streamed as draft frames; the stored file matches the final write. | todo |
+| P2.3 | Match the turn guard, retry and plain-failure behaviour: repeated failed searches, plan-list loops, no answer at 85%+ context, context at 93%, retry/backoff for transient model errors. | `turn-guard.mjs`, new own error mapper; `own-loop.mjs`; tests | Scripted worker cases produce the same stop reasons and plain sentences as today; retryable failures retry and permanent failures keep details under the plain message. | todo |
+| P2.4 | Carry reasoning and pictures through the own route: send the chosen effort in the format the local server reads, drop unsupported levels, and respect `pictures.ts` for image input. | own request builder; reuse `pictures.ts` and route data | Tests prove `chat_template_kwargs` reaches a local route, API routes keep their default, unsupported levels drop silently, and a model with pictures off receives no image. | todo |
+| P2.5 | Make sessions durable and cover every entry point: reopen resumes without replay, a closed tab does not stop the turn, pending approvals survive a reconnect, and tasks, phone and turn events use the facade. | `own-sessions.mjs`, `agent-bridge.mjs`, `task-run.mjs`, `phone-bridge.mjs`; tests | Reopen/turn-event/Stop/task/phone tests pass on the own runtime; a chat never changes runtime halfway. | todo |
+| P2.6 | Confirm edits on disk and expose changed files: return the verified hash for write/edit results, refuse stale writes, and give the UI or tests a changed-file summary. | own file tools; reuse `deliverables.mjs` / workspace helpers | Tests prove an on-disk hash match, a stale-version refusal leaves the file untouched, and the changed-file list matches the edited files. | todo |
+
+## Phase 3 — Context
+
+**Goal:** local models keep working in long chats without losing files or looping on 400 errors.
+**Gate:** a long session with large tool results and a small local window (32K and 64K) finishes with a
+fitting summary and no repeated context-refusal loop; figures come from the engine's tokenizer.
+
+| ID | Task | Likely files | Done when | Status |
+| --- | --- | --- | --- | --- |
+| P3.1 | Check a message before it is sent with the engine's token count: send, summarise first, or refuse as too large, with the existing attach-as-file / shortened-preview options. | reuse `context-fit.mjs`; own request path | The three decisions match the host today; an engine that cannot count lets the message through; tests cover each branch. | todo |
+| P3.2 | Measure context pressure after each model call and show the existing context frame; stop before the context is exhausted using measured usage, not only estimates. | reuse `context-budget.mjs`; `own-loop.mjs` | The context frame follows every model request; pressure never drops below the measured prompt size; a pressure-guard test uses the real usage fields. | todo |
+| P3.3 | Add compaction: prune old tool results first without a model call, then summarise older turns with an auxiliary call when it fits, keep the newest messages and tool-call/result pairs together, add a deterministic fallback and `/compact`. | new own context/compaction module; tests | Old outputs are pruned before summarising; pairs are never split; a stalled summary falls back; `/compact` reports measured before/after figures or "nothing older"; the summary request language rule is kept. | todo |
+| P3.4 | Prove long-context behaviour with the scripted worker and a real local engine on supported hardware. | new integration test or script; existing test helpers | A long chat at 32K and 64K completes without a 400 loop; record model, quantization, hardware and version with any measurement, and do not write a speed claim. | todo |
+
+## Phase 4 — Feature parity
+
+**Goal:** every capability the app offers through the Harness today has an own-loop path, or an explicit,
+plain statement that it is unavailable in own mode.
+**Gate:** every parity-matrix row from web through turn review passes on the own runtime; Settings →
+Tools switches still control the matching capability.
+
+| ID | Task | Likely files | Done when | Status |
+| --- | --- | --- | --- | --- |
+| P4.1 | Add web search and web fetch with the existing search sources and keys, per-chat Manual approval, Plan refusal, and no retry after a limited-search refusal. | `web-search-*.mjs`, gate policy, own tools; tests | Existing search-provider and pacing tests pass through the own path; a limited result tells the model to stop and the guard stops repeats; a key never reaches a profile or the screen. | todo |
+| P4.2 | Add to-do, questions, present and skills, with their existing cards, answer flow, skills folder and Settings switches. | own tools; reuse existing skill and question modules; `tools-catalog.mjs` | Each tool's pure and UI-facing tests pass in both modes; switched-off groups are not offered. | todo |
+| P4.3 | Add the person's own tools and MCP servers (`instructions`, `command`, `server`) with the same Manual/Plan rules and no new dependency beyond what the host already uses. | `custom-tools-mcp.mjs`, `tools-settings.mjs`, new MCP client adapter; tests | The three tool kinds work, the custom command cannot inject text into its command line, Manual asks and Plan refuses, and disabling a switch takes effect without a restart. | todo |
+| P4.4 | Add browser tools through Playwright's MCP server: look-only calls run, actions ask in Manual, Plan refuses, and a missing browser/server gives the plain message. | `browser-probe.mjs`, gate policy, MCP adapter; browser tests (with a browser present) | Tests that need a browser pass where one is installed; without one the message names what is missing; tool cards match today's shape. | todo |
+| P4.5 | Add helper agents and helper model choice: same child rows, same approval card, Stop fan-out, concurrency cap based on request slots, and exact model selection with "Did you mean …?". | `children.mjs`, `model-routes.mjs`, new own helper runtime; tests | Child rows, shared approval, Stop and model-selection tests pass for the own runtime; an ambiguous model starts nothing. | todo |
+| P4.6 | Add `/goal` and scheduled task runs on the own runtime, including the one-active-goal rule, pause/resume/clear/edit, plan-default tasks and no-approver refusal. | goal modules, `task-run.mjs`; tests | `/goal` verbs and endings match today; a scheduled task cannot wait on a human; task result events and the reported "nothing changed" path work. | todo |
+| P4.7 | Add long-running background jobs and process checks with the same cards/tools and Stop/cleanup rules. | own job module; tests | A command can run in the background, be checked, be stopped, and leaves no child running after Stop or session end. | todo |
+| P4.8 | Port the turn-review flow and its memory/skill proposals so review works after a coding turn in both runtimes. | `turn-review.mjs`, own tool wiring; tests | A scripted review turn proposes a memory or skill through the existing proposal flow; nothing is written without the person's approval. | todo |
+
+## Phase 5 — Switch the default
+
+**Goal:** the own loop becomes the default because it passed the matrix and coding evaluations, while the
+Harness remains available as an optional runtime with a tested rollback.
+**Gate:** every parity row is green; the default-on change is a single opt-out switch; rollback is
+documented and tested; release notes state what was and was not measured.
+
+| ID | Task | Likely files | Done when | Status |
+| --- | --- | --- | --- | --- |
+| P5.1 | Run the full parity matrix against the own runtime and, where the Harness is available, the Harness runtime as the reference. | host tests, new parity test; scripted worker; real Harness where installed | Every matrix row has a passing test or a recorded, justified exception; skipped environment-dependent rows are named as skipped. | todo |
+| P5.2 | Build a small coding evaluation suite: fixed sample repositories and tasks that require reading, editing, running checks and fixing a failure; report pass rate, turns, tool errors and context use per model. | new eval script and sample fixtures; record results under a dated document or results folder | Results name model, quantization, hardware, version and command; no speed or quality claim goes beyond the measured set. | todo |
+| P5.3 | Switch the default to the own loop and keep the Harness as an explicit option; migrate or hand off existing Harness chats without silently switching a live chat. | runtime selection, status, session handoff; docs and tests | A fresh install uses the own loop; selecting Harness still works; rollback is one documented switch; an old chat resumes or clearly starts with its chosen runtime. | todo |
+| P5.4 | Update packaging, App guide and release notes: keep the Harness component optional in this release and describe only what the build actually changed. | `apps/desktop/scripts/stage-harness.mjs`, packaging manifest and docs; release notes | The installer path that keeps Harness optional builds; package size change is measured before it is written; docs explain which runtime is active and how to switch. | todo |
+
+## Phase 6 — Beyond parity
+
+**Goal:** make the own agent better than the current baseline for coding, especially with Nostroma's
+local models, with evidence rather than slogans.
+**Gate:** each item has a before/after measurement on the same task set and hardware; anything not
+measured stays marked unconfirmed.
+
+| ID | Task | Likely files | Done when | Status |
+| --- | --- | --- | --- | --- |
+| P6.1 | Improve repository understanding: ignore-aware search, clear file/line reads, project hints for nested instruction files, and bounded tool output that points to the next read. | own search/file tools, prompt module | The evaluation set measures fewer wrong or repeated reads and equal or better task pass rate; added prompt/context cost is measured. | todo |
+| P6.2 | Add opt-in verification after edits: run the project's defined checks, keep the failure lines, and summarise the diff; never claim a check passed without its exit code. | own loop/tools, workspace/git helpers; tests | A test turn with a failing project check reports the failure and the next attempt; a passing check is reported only after a real exit code 0. | todo |
+| P6.3 | Tune local-model tool use on the supported families and hardware: argument repair, reasoning format, output-cut recovery and context-window clamping, tested with scripted cases and a real engine where hardware exists. | own loop/request builder; scripted worker; tests | Scripted cases cover malformed arguments and cut replies; real runs are recorded with model, quantization, hardware and version; unsupported hardware stays explicitly untested. | todo |
+| P6.4 | Decide the Harness's long-term place from measured use, install size and maintenance cost: keep it optional or remove its host code, tests and docs. | agent modules, tests, packaging, docs | Maintainer decision is recorded in the Decision log; if removal is chosen, no host route or test still requires the Harness and the app's default path is unchanged; if optional, its tests remain and are labelled. | todo |
+
+## Reference notes from Hermes Agent
+
+On 22 December 2026 the Hermes Agent source tree (MIT, Copyright Nous Research) was read as a design
+reference. Its packaged Windows desktop folder held only the Electron UI; the agent loop is in the
+Python source tree. No Hermes code has been copied into Nostroma, and these are starting points, not
+requirements. File sizes below are line counts measured from that checkout, not Nostroma measurements.
+
+- **Loop shape:** one model call per round; validate, deduplicate and persist tool calls before any side
+  effect; execute; append JSON tool results; repeat. An iteration budget and a one-call grace period
+  bound the loop; multiple calls run concurrently only when safe, with results appended in call order.
+  Hermes splits this across `agent/conversation_loop.py` (~2,000 lines) and `agent/tool_executor.py`
+  (~2,000 lines), which is more machinery than Nostroma's first slice needs.
+- **Tool contract:** self-registering tools with a JSON schema, availability check, handler, JSON-string
+  result, argument coercion/validation, pre/post hooks and caught-error wrapping. Start with the small
+  registry in P1.2; do not port the plugin and connector machinery.
+- **Approvals:** Hermes has non-bypassable floors (catastrophic commands, user deny rules, runtime
+  self-deletion), session and permanent allowlists, once/session/always/deny answers, fail-closed
+  behaviour when no human is present, timeout-caused denial, and a denial breaker. Its
+  `approval/gate.py` is ~1,600 lines plus a detection package. The lesson for Nostroma is to combine
+  its existing Manual/Plan/Bypass policy with a strict floor and fail-closed pending states, not to
+  trust a small regular-expression list.
+- **Files:** paginated reads with a character budget, read-before-overwrite checks, atomic writes with
+  hash verification, unique-match edits with fuzzy fallback, and search backed by ripgrep. Protect
+  instruction files (`AGENTS.md`, `CLAUDE.md`, `SOUL.md`, `.cursorrules`), security configuration, SSH
+  configuration and shell startup files. Resolve real paths before matching and treat Windows device
+  names specially. Phase 1 uses the simpler part: read, write, unique edit, search and path confinement.
+- **Output budget:** Hermes starts at 100,000 characters per result and 200,000 per turn, spills larger
+  output to a file and returns a short preview plus the path, truncates with a 40% head / 60% tail rule,
+  and redacts displayed arguments. Use these as configurable starting values in P1.7, not as universal
+  constants; measure against Nostroma's local windows.
+- **Context:** Hermes prunes old tool results before summarising, keeps recent turns and tool-call/result
+  pairs together, uses an auxiliary model for the summary, keeps the system prompt stable for cache
+  safety, and has a deterministic fallback when a summary stalls. Phase 3 mirrors these ideas, not
+  Hermes's ~5,000-line compressor.
+- **Not for the first slice:** Hermes's provider adapters, subagents, MCP client, memory, cron, browser,
+  voice, channel gateways and the Python packaging. Nostroma reimplements the concepts it needs in the
+  Node host and keeps the existing UI contract.
+
+## Decision log
+
+| Date | Decision | Why |
+| --- | --- | --- |
+| 2026-12-22 | Keep the DeepSeek Harness as the default while the own loop is built behind an opt-in switch. | No working chat breaks; the Harness remains the reference until Phase 5. |
+| 2026-12-22 | Put the own runtime behind the existing agent bridge facade and keep the NDJSON frames, routes and UI. | The UI already renders cards, approvals, helpers and plans; replacing only the runtime limits risk. |
+| 2026-12-22 | Share the gate's pure decisions with the Harness plugin and start the own loop stricter. | One policy for both runtimes; no weak shell regex as a security boundary. |
+| 2026-12-22 | Use Hermes Agent (MIT) as a design reference only; write the runtime in Node. | The loop is Python and tied to Hermes's plugin stack; no code is copied and no license notice is needed for ideas. |
+| 2026-12-22 | Start with file tools and a foreground shell. | This is the smallest slice that can read code, edit it and run its checks. |
+| 2026-12-22 | Opt-in switch is `NOSTROMA_AGENT=own`; unset, empty or `harness` uses the Harness, and any invalid value falls back to the Harness with one log line. | One exact opt-in value keeps the default path unchanged and makes a typo safe. |
+| 2026-12-22 | Canonical tool names are `read`, `write`, `edit`, `glob`, `grep`, and platform shell `pwsh`/`bash`, with existing card argument names (`file_path`, `old_string`, `new_string`, `content`). | The UI vocabulary and gate previews already use these names; no UI frame change is needed. |
+| 2026-12-22 | Cap a turn at 64 tool rounds plus one final no-tools call; result limits are 100k characters per result and 200k per turn. | Bounds loops and local context use; the final call gives the model a way to answer with what it has. |
+| 2026-12-22 | Spill full tool output under `<dataDir>/agent/own/spill/<sessionId>/<callId>.txt`, removed after 7 days at bridge start and when a chat session is forgotten. | Keeps large output out of context and away from the Harness session store; local private files have a clear owner and cleanup. |
+| 2026-12-22 | Phase 1 search is a dependency-free Node walker and matcher; no ripgrep requirement. | Avoids a new runtime dependency while covering name and content search within the workspace. |
+| 2026-12-22 | Phase 1 own model routes are local ready instances and saved `openai-chat` API connections; other protocols return a plain error until an adapter exists. | Covers the local-first path and most saved connections without silently falling back or changing chats mid-turn. |
+| 2026-12-22 | Own chats use `<dataDir>/agent/own/sessions.json`, separate from Harness `sessions.json`; runtime is fixed per chat. | No Harness session is shared, adopted or migrated by accident; flipping the flag affects only new chats. |
+| 2026-12-22 | Own-runtime frame builders `startFrame` and `noticeFrame` live in `server/agent/events.mjs`; the pure frame contract test pins all UI frames. | Keeps start and notice shapes testable without a Harness; delta, reasoning, tool cards, done and error come from `TurnProjector`. |
+| 2026-12-22 | Selected runtime is reported as `status().selectedRuntime` (`harness` or `own`); existing `runtime` keeps the Harness process info. `NOSTROMA_AGENT=off` stays a recognised Harness-path value without a warning. | Avoids breaking existing status consumers and keeps the existing agent-off route; the own runtime is injected as `ownRuntime` for P0.3 tests. |
+
+## Evidence log
+
+Documentation and contract-test tasks are marked done; no own-loop implementation task is done yet. The
+roadmap itself is a plan, not evidence of a working own loop. Add rows here as tasks finish:
+
+| Date | Task | Command or check | Observed result |
+| --- | --- | --- | --- |
+| 2026-12-22 | Roadmap written | — | Plan only; no own-loop code exists yet. |
+| 2026-12-22 | P0.1 | Link, LF and trailing-whitespace check with Node on both docs; `git diff --check -- docs/AGENT_ROADMAP.md` | Design note written; links resolve; both docs are LF with no trailing whitespace; diff check exit 0; 37 tasks, 1 done. Docs only; no app tests run. |
+| 2026-12-22 | P0.2 | From `apps/host`: `node --test tests/agent-frame-contract.test.mjs tests/agent-events.test.mjs tests/turn-frames.test.mjs tests/live-frame.test.mjs tests/turn-stream.test.mjs tests/stream-framing.test.mjs`; roadmap LF and trailing-whitespace check; `git diff --check` | New pure test covers `start`, `delta`, `reasoning`, `agent-tool` upserts (running, proposed, approved, denied, Plan-refused, error, done), `notice`, `done` and `error`; existing frame tests passed unchanged. Combined run: 39 tests, 38 passed, 1 skipped (Harness-backed, `NOSTROMA_HARNESS_DIR` unset), 0 failed. Roadmap LF, no trailing whitespace; `events.mjs` CRLF preserved; diff check exit 0. |
+| 2026-12-22 | P0.3 | From `apps/host`: `node --test tests/agent-runtime-switch.test.mjs tests/agent-status.test.mjs && npm run typecheck`; docs LF/links/trailing-whitespace check; `git diff --check` | Pure tests cover the exact `own` opt-in, unset/empty/`harness`/`off`, invalid values logging once, Harness status preserved with `selectedRuntime: 'harness'`, own stub status reported as `own` with the Harness path untouched, and own turn delegation/fail-closed. 22 tests: 21 passed, 1 skipped (Harness-backed, `NOSTROMA_HARNESS_DIR` unset), 0 failed; typecheck exit 0. `agent-bridge.mjs` CRLF preserved; docs LF with valid links and no trailing whitespace; diff check exit 0. |
+
+## Useful checks
+
+Run these from `apps/host` unless a task says otherwise. Focused names are forwarded to `node --test`;
+Harness-backed tests need `NOSTROMA_HARNESS_DIR=<checkout>` and report skipped tests when it is absent.
+
+- Type check: `npm run typecheck`
+- Pure frame and event tests: `npm test -- --test-name-pattern "agent-frame-contract|agent-events|turn-frames|turn-stream|stream-framing"`
+- Runtime switch and status tests: `npm test -- --test-name-pattern "agent-runtime-switch|agent-status"`
+- Gate and mode tests: `npm test -- --test-name-pattern "agent-modes|agent-tools"`
+- Context, guard and cut tests: `npm test -- --test-name-pattern "agent-context|agent-turn-guard|reply-cut|oversize"`
+- Host agent tests (Harness built): `NOSTROMA_HARNESS_DIR=<checkout> npm test -- --test-name-pattern "agent-bridge|agent-host|agent-plan|agent-tasks"`
+- Full host suite: `npm test` (slow; use the focused checks while a task is in progress)

@@ -1,7 +1,8 @@
 # Agent bridge (Nostroma chats as DeepSeek Harness sessions)
 
 This page is for developers who work on the app host's agent code. It lists the files, the frames and routes, and the rules the
-bridge enforces. Tests are listed at the end.
+bridge enforces. Tests are listed at the end. The living plan to replace the Harness with Nostroma's own loop is in
+[docs/AGENT_ROADMAP.md](../../../../docs/AGENT_ROADMAP.md).
 
 The Harness is a separate, pinned component (`DSH 0.2.1-alpha.3`, commit `57190202`, MIT). The host finds it through
 `NOSTROMA_HARNESS_DIR` (or `<NOSTROMA_COMPONENTS_DIR>/harness`), starts one `dsh --profile web` process on a loopback port,
