@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { GatewayClient } from './gateway-client.mjs';
 import { HarnessProcess, resolveHarness, redact, stopStaleAgent } from './harness-runtime.mjs';
+import { envVar } from '../env-compat.mjs';
 import { StatusReporter } from './status.mjs';
 import { buildProfile, routeFor, MODE_PRESETS, modeOf, effortOf, localOutputBudget, compactionHeadroom } from './profile.mjs';
 import { TurnProjector, parseArguments as parseArgs } from './events.mjs';
@@ -145,6 +146,19 @@ const HOST_DIR = fileURLToPath(new URL('../..', import.meta.url));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 
 /**
+ * Select the agent runtime from NOSTROMA_AGENT. Only the exact value `own` opts in. Unset, empty,
+ * `harness` and the existing `off` value stay on the Harness path; any other value logs one warning
+ * and uses the Harness. The bridge reads this once when it is built, so a change needs a restart.
+ */
+export function selectAgentRuntime(value, log = () => {}) {
+  const raw = value === undefined || value === null ? '' : String(value);
+  if (raw === 'own') return 'own';
+  if (raw === '' || raw === 'harness' || raw === 'off') return 'harness';
+  log(`agent · NOSTROMA_AGENT=${JSON.stringify(raw)} is not recognised; using the Harness.`);
+  return 'harness';
+}
+
+/**
  * @param {object} options
  * @param {string} options.dataDir                      the host's data directory (agent state lives in `<dataDir>/agent`)
  * @param {string|null} [options.componentsDir]         where installed components live
@@ -152,10 +166,14 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
  * @param {() => Array} options.connections             saved API connections WITH their keys (host-internal)
  * @param {() => (string|null)} [options.defaultLocalId]  the local instance the chat runs on: its tool servers are the agent's (T5)
  * @param {NodeJS.ProcessEnv} [options.env]
+ * @param {object|null} [options.ownRuntime]            the own runtime when NOSTROMA_AGENT=own (a stub in P0.3)
  * @param {string} [options.nodePath]                   the Node runtime that runs the Harness
  * @param {(line:string)=>void} [options.log]
  */
-export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = null, gate = true, localInstances, connections, tools = () => undefined, github = () => null, workspaces = () => [], defaultLocalId = () => null, skillsDir = () => null, onGoal = () => {}, onPlan = () => {}, onQueue = () => {}, onTurn = () => {}, proxyBase = null, searchMock = null, expertSampling = () => null, engineProgress = () => null, engineGraceMs = 30 * 60_000, stallMs = 4 * 60_000, stallToolMs = 20 * 60_000, env = process.env, nodePath = process.execPath, log = () => {}, startTimeoutMs = 120_000, sessionReadyMs = 60_000, sessionRetryMs = 1_500 }) {
+export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = null, gate = true, localInstances, connections, tools = () => undefined, github = () => null, workspaces = () => [], defaultLocalId = () => null, skillsDir = () => null, onGoal = () => {}, onPlan = () => {}, onQueue = () => {}, onTurn = () => {}, proxyBase = null, searchMock = null, expertSampling = () => null, engineProgress = () => null, engineGraceMs = 30 * 60_000, stallMs = 4 * 60_000, stallToolMs = 20 * 60_000, env = process.env, ownRuntime = null, nodePath = process.execPath, log = () => {}, startTimeoutMs = 120_000, sessionReadyMs = 60_000, sessionRetryMs = 1_500 }) {
+  const configuredRuntime = env === process.env ? envVar('AGENT') : env.NOSTROMA_AGENT;
+  const selectedRuntime = selectAgentRuntime(configuredRuntime, log);
+  const own = selectedRuntime === 'own' ? ownRuntime : null;
   const root = join(dataDir, 'agent');
   const home = join(root, 'home');
   const sessionsFile = join(root, 'sessions.json');
@@ -261,8 +279,24 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
 
   /** The capability state the app shows. Never carries a token or a key. */
   function status() {
+    if (selectedRuntime === 'own') {
+      const base = own?.status?.() ?? { state: 'unavailable', reason: 'The own coding agent is not ready yet.', detail: null, code: 'own-unsupported' };
+      return {
+        ...base,
+        state: base.state ?? 'unavailable',
+        reason: base.reason ?? null,
+        detail: base.detail ?? null,
+        harness: base.harness ?? null,
+        runtime: base.runtime ?? null,
+        selectedRuntime: 'own',
+        routes: base.routes ?? [],
+        skippedServers: base.skippedServers ?? [],
+        activeTurns: activeTurns(),
+        pendingApprovals: pending.size,
+      };
+    }
     const h = harnessInfo();
-    if (!h.ok) return { state: 'unavailable', reason: 'The coding assistant isn’t installed on this computer yet. Chat works without it.', detail: h.reason, code: 'component-missing' };
+    if (!h.ok) return { state: 'unavailable', reason: 'The coding assistant isn’t installed on this computer yet. Chat works without it.', detail: h.reason, code: 'component-missing', selectedRuntime: 'harness' };
     const profile = buildProfileNow();
     return {
       state: rt?.hp.running ? 'ready' : starting ? 'starting' : lastError ? 'error' : 'idle',
@@ -270,6 +304,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
       detail: lastError ?? null,
       harness: { version: h.version },
       runtime: rt?.hp.running ? { pid: rt.hp.pid, generation: rt.generation } : null,
+      selectedRuntime: 'harness',
       routes: profile.routes.map(({ route, kind, modelId, name, contextWindow, connectionId, instanceId }) => ({ route, kind, modelId, name, contextWindow, connectionId, instanceId })),
       // tool servers that could not be wired (a name the rule does not allow, no program or address): the chat says so
       skippedServers: profile.mcpSkipped ?? [],
@@ -325,6 +360,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
 
   /** Make sure a runtime exists that knows the route this turn needs. `announce` tells the page a start has begun. */
   async function ensureRuntime(choice, signal, announce = () => {}) {
+    if (selectedRuntime === 'own') throw new AgentUnavailable('This action is not available with the own coding agent yet.', 'own-unsupported');
     for (;;) {
       if (starting) { await starting.catch(() => {}); continue; }
       const profile = buildProfileNow();
@@ -430,6 +466,10 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
    * `signal` means the client went away: the turn keeps running (that is not Stop).
    */
   async function runTurn(options) {
+    if (selectedRuntime === 'own') {
+      if (typeof own?.runTurn === 'function') return own.runTurn(options);
+      throw new AgentUnavailable('The own coding agent is not ready yet.', 'own-unsupported');
+    }
     const c = chat(options.chatId);
     if (c.turn || c.starting) throw new AgentUnavailable('This chat is still working. Stop it or wait for it to finish.', 'turn-active');
     // From here until the Harness has the prompt, Stop has no session to cancel; it cancels the start.
