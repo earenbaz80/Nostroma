@@ -33,6 +33,7 @@ const CHECK_TIMEOUT_MS = 120_000;
 const EVAL_TOOL_GROUPS = ['files', 'find', 'shell'];
 const EVAL_DISABLED_GROUPS = ['jobs', 'fetch', 'search', 'helpers', 'goals', 'questions', 'todo', 'skills', 'present'];
 const DEFAULT_MAX_OUTPUT_TOKENS = 1024;
+const DEFAULT_CHECKS_AFTER_EDIT = false;
 
 const HELP = `P5.2 coding evaluation suite
 
@@ -50,6 +51,7 @@ Options:
   --context N             Logical context window to use (default: engine-reported loaded context)
   --max-turns N           User turns allowed per task (default: 3, range 1 to 10)
   --max-output-tokens N   Output-token cap per model request (default: 1024, range 64 to 8192)
+  --checks-after-edit     Turn on automatic project checks after edits (off by default)
   --task ID               Evaluate only this task; repeat for several tasks
   --report PATH           JSON report path (default: docs/coding-eval-<UTC>.json)
   --help                  Show this help
@@ -76,6 +78,7 @@ function parseArgs(argv) {
     context: null,
     maxTurns: 3,
     maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS,
+    checksAfterEdit: DEFAULT_CHECKS_AFTER_EDIT,
     tasks: [],
     report: null,
   };
@@ -140,6 +143,9 @@ function parseArgs(argv) {
         i++;
         break;
       }
+      case '--checks-after-edit':
+        options.checksAfterEdit = true;
+        break;
       case '--task':
         options.tasks.push(need(i, arg));
         i++;
@@ -306,6 +312,9 @@ function failedTaskResult(task, reason, maxTurns) {
     wrongReads: 0,
     ignoredReads: 0,
     repeatedReads: 0,
+    projectChecks: 0,
+    projectChecksPassed: 0,
+    projectChecksFailed: 0,
     toolsUsed: [],
     contextUse: { contextMaxTokens: null, peakContextTokens: null, initialContextTokens: null, finalContextTokens: null, averageContextTokens: null },
     errorFrames: [],
@@ -313,7 +322,7 @@ function failedTaskResult(task, reason, maxTurns) {
   };
 }
 
-async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns, maxOutputTokens }) {
+async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns, maxOutputTokens, checksAfterEdit = false }) {
   const safeModel = String(modelId).replace(/[^A-Za-z0-9._-]/g, '-');
   const scratch = join(tmpdir(), 'nostroma-coding-eval', `${safeModel}-${task.id}`);
   try { rmSync(scratch, { recursive: true, force: true, maxRetries: 3 }); } catch { /* fresh scratch */ }
@@ -339,7 +348,7 @@ async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns,
       dataDir,
       localInstances: () => [localInstance],
       connections: () => [],
-      tools: () => ({ off: new Set(EVAL_DISABLED_GROUPS), reviewTurn: false, projectInstructions: true }),
+      tools: () => ({ off: new Set(EVAL_DISABLED_GROUPS), reviewTurn: false, projectInstructions: true, checksAfterEdit: checksAfterEdit === true }),
       stream: options => {
         if (systemPromptChars == null) {
           const system = (options.messages ?? []).find(message => message?.role === 'system');
@@ -447,14 +456,15 @@ async function main() {
         context: modelMeta.loadedContextTokens,
         maxTurns: options.maxTurns,
         maxOutputTokens: options.maxOutputTokens,
+        checksAfterEdit: options.checksAfterEdit === true,
       });
       taskResults.push(result);
       const peak = result.contextUse.peakContextTokens != null ? result.contextUse.peakContextTokens : 'n/a';
-      console.log(`  ${task.id}: ${result.pass ? 'PASS' : 'FAIL'} turns=${result.turns} modelRequests=${result.modelRequests} toolCalls=${result.toolCalls} toolErrors=${result.toolErrors} reads=${result.readCalls} wrongReads=${result.wrongReads} ignoredReads=${result.ignoredReads} repeatedReads=${result.repeatedReads} promptChars=${result.systemPromptChars ?? 'n/a'} peakContext=${peak}${result.pass ? '' : ` (${result.reason})`}`);
+      console.log(`  ${task.id}: ${result.pass ? 'PASS' : 'FAIL'} turns=${result.turns} modelRequests=${result.modelRequests} toolCalls=${result.toolCalls} toolErrors=${result.toolErrors} reads=${result.readCalls} wrongReads=${result.wrongReads} ignoredReads=${result.ignoredReads} repeatedReads=${result.repeatedReads} projectChecks=${result.projectChecks} (passed=${result.projectChecksPassed}, failed=${result.projectChecksFailed}) promptChars=${result.systemPromptChars ?? 'n/a'} peakContext=${peak}${result.pass ? '' : ` (${result.reason})`}`);
     }
     const summary = summarizeModelResults(modelMeta, taskResults);
     modelResults.push(summary);
-    console.log(`summary ${modelId}: pass ${summary.passRate.passed}/${summary.passRate.total} (${summary.passRate.percent}%), turns total ${summary.turns.total} avg ${summary.turns.average}, toolErrors ${summary.toolErrors}, reads ${summary.readCalls} (wrong ${summary.wrongReads}, ignored ${summary.ignoredReads}, repeated ${summary.repeatedReads}), context peak ${summary.contextUse.peakContextTokens ?? 'n/a'}/${summary.contextUse.contextMaxTokens ?? 'n/a'}`);
+    console.log(`summary ${modelId}: pass ${summary.passRate.passed}/${summary.passRate.total} (${summary.passRate.percent}%), turns total ${summary.turns.total} avg ${summary.turns.average}, toolErrors ${summary.toolErrors}, reads ${summary.readCalls} (wrong ${summary.wrongReads}, ignored ${summary.ignoredReads}, repeated ${summary.repeatedReads}), projectChecks ${summary.projectChecks} (passed ${summary.projectChecksPassed}, failed ${summary.projectChecksFailed}), context peak ${summary.contextUse.peakContextTokens ?? 'n/a'}/${summary.contextUse.contextMaxTokens ?? 'n/a'}`);
   }
 
   const failures = modelResults.flatMap(model => model.tasks
@@ -481,8 +491,9 @@ async function main() {
       tasks: tasks.map(task => task.id),
       maxTurns: options.maxTurns,
       maxOutputTokens: options.maxOutputTokens,
+      checksAfterEdit: options.checksAfterEdit === true,
       mode: 'bypass',
-      tools: { enabled: EVAL_TOOL_GROUPS, disabled: EVAL_DISABLED_GROUPS, projectInstructions: true },
+      tools: { enabled: EVAL_TOOL_GROUPS, disabled: EVAL_DISABLED_GROUPS, projectInstructions: true, checksAfterEdit: options.checksAfterEdit === true },
       temperature: 0,
       thinking: 'Off',
       checkTimeoutMs: CHECK_TIMEOUT_MS,

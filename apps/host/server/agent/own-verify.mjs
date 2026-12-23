@@ -1,0 +1,348 @@
+/**
+ * Opt-in project verification after edits for Nostroma's own agent loop.
+ *
+ * When Settings -> Tools -> Project checks (`checksAfterEdit`) is on, the loop calls this module
+ * after a round that changed a file with `write` or `edit`. It reads the project's own scripts
+ * from `package.json` (`check`, then `test`), runs them in the chat workspace with the cleaned
+ * shell environment, keeps a bounded list of failure lines, and summarises the files changed in
+ * the turn. `passed` is true only when a real child process exited with code 0; a timeout,
+ * missing command, cancellation or any other exit code is never reported as a pass.
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import { readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { shellEnvironment } from './safe-env.mjs';
+
+/** Script names read from package.json, in priority order. */
+export const PROJECT_CHECK_SCRIPTS = Object.freeze(['check', 'test']);
+export const PROJECT_CHECK_TIMEOUT_MS = 120_000;
+export const FAILURE_LINE_LIMIT = 20;
+export const FAILURE_CHARS_LIMIT = 2_000;
+const OUTPUT_LIMIT = 64_000;
+const DIFF_CHARS_LIMIT = 2_000;
+const GIT_TIMEOUT_MS = 10_000;
+const DIFF_FILE_LIMIT = 50;
+const TRUNCATION_MARKER = '\n[output truncated]';
+const FAILURE_PATTERN = /(?:error|fail|assert|expected|actual|not ok|cannot|missing|wrong|invalid|exception|traceback|unable|denied|✖|×)/i;
+const ANSI = /\u001b\[[0-9;]*[A-Za-z]/g;
+
+const clip = (value, max) => {
+  const text = String(value ?? '');
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+};
+
+/** Read the project's check and test scripts from package.json. Invalid or missing files mean no checks. */
+export function discoverProjectCheck(workspace) {
+  const rawWorkspace = String(workspace ?? '').trim();
+  if (!rawWorkspace) {
+    return { found: false, checks: [], reason: 'This chat has no folder to check.' };
+  }
+  let info;
+  try { info = statSync(rawWorkspace); } catch { return { found: false, checks: [], reason: 'The chat folder does not exist.' }; }
+  if (!info.isDirectory()) return { found: false, checks: [], reason: 'The chat folder is not a folder.' };
+  let raw;
+  try { raw = readFileSync(join(rawWorkspace, 'package.json'), 'utf8'); }
+  catch { return { found: false, checks: [], reason: 'No package.json is in the chat folder.' }; }
+  let pkg;
+  try { pkg = JSON.parse(raw); } catch { return { found: false, checks: [], reason: 'package.json is not valid JSON.' }; }
+  const scripts = pkg && typeof pkg === 'object' && pkg.scripts && typeof pkg.scripts === 'object' && !Array.isArray(pkg.scripts)
+    ? pkg.scripts : null;
+  if (!scripts) return { found: false, checks: [], reason: 'package.json defines no check or test script.' };
+  const checks = [];
+  const seenScripts = new Set();
+  for (const name of PROJECT_CHECK_SCRIPTS) {
+    const script = scripts[name];
+    if (typeof script !== 'string' || !script.trim()) continue;
+    const trimmed = script.trim();
+    if (seenScripts.has(trimmed)) continue;
+    seenScripts.add(trimmed);
+    checks.push({ name, script: trimmed, command: `npm run --silent ${name}` });
+  }
+  return checks.length
+    ? { found: true, checks, reason: null }
+    : { found: false, checks: [], reason: 'package.json defines no check or test script.' };
+}
+
+/** Remove terminal colours and split output into clean lines. */
+function cleanLines(output) {
+  return String(output ?? '')
+    .replace(ANSI, '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map(line => line.replace(/[ \t]+$/g, ''))
+    .filter(line => line.trim());
+}
+
+/**
+ * Keep the useful failure lines from a failed check: lines with error words and a little context
+ * around them, capped by line count and characters. Falls back to the first non-empty lines.
+ */
+export function extractFailureLines(output, { maxLines = FAILURE_LINE_LIMIT, maxChars = FAILURE_CHARS_LIMIT } = {}) {
+  const lines = cleanLines(output);
+  if (!lines.length) return [];
+  const indexes = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (FAILURE_PATTERN.test(lines[i])) {
+      for (let j = Math.max(0, i - 1); j <= Math.min(lines.length - 1, i + 2); j++) indexes.push(j);
+    }
+  }
+  const picked = [];
+  const seen = new Set();
+  for (const index of (indexes.length ? indexes : lines.map((_, i) => i))) {
+    if (seen.has(index)) continue;
+    seen.add(index);
+    picked.push(lines[index]);
+    if (picked.length >= maxLines) break;
+  }
+  const kept = [];
+  let used = 0;
+  for (const line of picked) {
+    const separator = kept.length ? 1 : 0;
+    if (used + separator + line.length > maxChars) {
+      if (!kept.length) kept.push(clip(line, maxChars));
+      break;
+    }
+    kept.push(line);
+    used += separator + line.length;
+  }
+  return kept;
+}
+
+function shellFor(platform, name) {
+  const command = platform === 'win32'
+    ? `npm.cmd run --silent ${name}`
+    : `npm run --silent ${name}`;
+  if (platform === 'win32') {
+    return { file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-Command', command], display: `npm run --silent ${name}` };
+  }
+  return { file: 'bash', args: ['-lc', command], display: `npm run --silent ${name}` };
+}
+
+/** Kill the shell and its children, like the own shell tool. */
+function killTree(child, platform) {
+  if (!child?.pid) return;
+  if (platform === 'win32') {
+    try { spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 5_000 }); } catch { /* fall through */ }
+    try { child.kill(); } catch { /* already gone */ }
+  } else {
+    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* no group or already gone */ }
+    try { child.kill('SIGKILL'); } catch { /* already gone */ }
+  }
+}
+
+/** Run one project script through the platform shell and return its real exit code and bounded output. */
+function runScript(workspace, check, { platform = process.platform, timeoutMs = PROJECT_CHECK_TIMEOUT_MS, signal = null } = {}) {
+  const shell = shellFor(platform, check.name);
+  const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.trunc(timeoutMs) : PROJECT_CHECK_TIMEOUT_MS;
+  return new Promise(resolve => {
+    const started = Date.now();
+    if (signal?.aborted) {
+      resolve({
+        name: check.name, command: check.command, exitCode: null, passed: false,
+        signal: null, error: 'cancelled', timedOut: false, cancelled: true,
+        durationMs: 0, failureLines: [], output: '',
+      });
+      return;
+    }
+    let child = null;
+    let settled = false;
+    let timedOut = false;
+    let cancelled = false;
+    let spawnFailed = false;
+    let output = '';
+    let truncated = false;
+    let timer = null;
+    const finish = (code, closeSignal = null) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener?.('abort', onAbort);
+      const exitCode = Number.isInteger(code) ? code : null;
+      const passed = !spawnFailed && !timedOut && !cancelled && exitCode === 0;
+      let text = output;
+      if (truncated) text = `${text.slice(0, Math.max(0, OUTPUT_LIMIT - TRUNCATION_MARKER.length))}${TRUNCATION_MARKER}`;
+      resolve({
+        name: check.name,
+        command: check.command,
+        exitCode,
+        passed,
+        signal: closeSignal ?? null,
+        ...(spawnFailed ? { error: 'spawn_failed' } : cancelled ? { error: 'cancelled' } : timedOut ? { error: 'timeout' } : {}),
+        timedOut,
+        cancelled,
+        durationMs: Date.now() - started,
+        failureLines: passed ? [] : extractFailureLines(text),
+        output: passed ? '' : clip(text, OUTPUT_LIMIT),
+      });
+    };
+    const onAbort = () => {
+      if (settled || cancelled) return;
+      cancelled = true;
+      killTree(child, platform);
+      finish(null);
+    };
+    const collect = chunk => {
+      if (truncated) return;
+      const text = String(chunk);
+      const room = OUTPUT_LIMIT - output.length;
+      if (text.length > room) {
+        output += text.slice(0, Math.max(0, room));
+        truncated = true;
+      } else output += text;
+    };
+    try {
+      child = spawn(shell.file, shell.args, {
+        cwd: workspace,
+        env: shellEnvironment(process.env),
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+        detached: platform !== 'win32',
+      });
+    } catch {
+      spawnFailed = true;
+      finish(null);
+      return;
+    }
+    child.stdout?.setEncoding('utf8');
+    child.stderr?.setEncoding('utf8');
+    child.stdout?.on('data', collect);
+    child.stderr?.on('data', collect);
+    child.on('error', () => { spawnFailed = true; finish(null); });
+    child.on('close', (code, closeSignal) => finish(code, closeSignal));
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    timer = setTimeout(() => {
+      if (settled) return;
+      timedOut = true;
+      killTree(child, platform);
+      finish(null);
+    }, limit);
+    timer.unref?.();
+  });
+}
+
+/** Summarise the turn's changed files; add `git diff --stat` when the folder is a git work tree. */
+export function summarizeDiff(workspace, changedFiles = [], { platform = process.platform } = {}) {
+  const byPath = new Map();
+  for (const entry of Array.isArray(changedFiles) ? changedFiles : []) {
+    const path = typeof entry === 'string' ? entry : (entry?.path ?? entry?.file ?? '');
+    if (typeof path !== 'string' || !path.trim()) continue;
+    byPath.set(path.replace(/\\/g, '/'), {
+      path: path.replace(/\\/g, '/'),
+      status: typeof entry === 'object' && entry ? (entry.status ?? 'changed') : 'changed',
+      added: typeof entry === 'object' && entry && Number.isFinite(entry.added) ? entry.added : null,
+      removed: typeof entry === 'object' && entry && Number.isFinite(entry.removed) ? entry.removed : null,
+    });
+  }
+  const files = [...byPath.values()];
+  const totals = files.reduce((sum, file) => ({
+    added: sum.added + (file.added ?? 0),
+    removed: sum.removed + (file.removed ?? 0),
+  }), { added: 0, removed: 0 });
+  const parts = files.map(file => {
+    const delta = file.added == null && file.removed == null ? '' : `, +${file.added ?? 0} -${file.removed ?? 0}`;
+    return `${file.path} (${file.status}${delta})`;
+  });
+  const summary = files.length
+    ? `${files.length} file${files.length === 1 ? '' : 's'} changed: ${parts.join('; ')}`
+    : 'No changed files were recorded for this turn.';
+  let gitStat = '';
+  const rawWorkspace = String(workspace ?? '').trim();
+  if (rawWorkspace && files.length) {
+    const prepared = spawnSync('git', ['diff', '--no-color', '--stat', '--', ...files.slice(0, DIFF_FILE_LIMIT).map(file => file.path)], {
+      cwd: rawWorkspace,
+      encoding: 'utf8',
+      timeout: GIT_TIMEOUT_MS,
+      windowsHide: true,
+      env: { ...shellEnvironment(process.env), GIT_TERMINAL_PROMPT: '0' },
+    });
+    if (!prepared.error && prepared.status === 0) gitStat = clip(String(prepared.stdout ?? '').trim(), DIFF_CHARS_LIMIT);
+  }
+  return {
+    fileCount: files.length,
+    added: totals.added,
+    removed: totals.removed,
+    files,
+    summary: clip(summary, DIFF_CHARS_LIMIT),
+    ...(gitStat ? { gitStat } : {}),
+  };
+}
+
+/**
+ * Run the project's defined checks after an edit. Never throws: a missing script, spawn error or
+ * timeout is reported in the result, and only a real exit code 0 sets `passed: true`.
+ */
+export async function runProjectVerification({
+  workspace,
+  changedFiles = [],
+  signal = null,
+  timeoutMs = PROJECT_CHECK_TIMEOUT_MS,
+  platform = process.platform,
+} = {}) {
+  const discovered = discoverProjectCheck(workspace);
+  const diff = summarizeDiff(workspace, changedFiles, { platform });
+  if (!discovered.found) {
+    return {
+      ok: true,
+      ran: false,
+      passed: null,
+      exitCode: null,
+      command: null,
+      checks: [],
+      failureLines: [],
+      diff,
+      reason: discovered.reason,
+      output: `Project checks are on, but no check ran: ${discovered.reason}`,
+    };
+  }
+  const command = discovered.checks.map(check => check.command).join(' && ');
+  const checks = [];
+  let cancelled = false;
+  for (const check of discovered.checks) {
+    if (cancelled) break;
+    if (signal?.aborted) { cancelled = true; break; }
+    const result = await runScript(workspace, check, { platform, timeoutMs, signal });
+    if (result.cancelled) { cancelled = true; checks.push(result); break; }
+    checks.push(result);
+    if (!result.passed) break;
+  }
+  const failed = checks.find(check => !check.passed) ?? null;
+  const passed = !cancelled && checks.length > 0 && checks.every(check => check.passed === true && check.exitCode === 0);
+  const exitCode = passed ? 0 : failed?.exitCode ?? null;
+  const failureLines = failed?.failureLines ?? [];
+  const diffLines = [`Diff summary: ${diff.summary}`, ...(diff.gitStat ? ['Git diff --stat:', diff.gitStat] : [])];
+  let head;
+  if (cancelled) {
+    head = `Project check cancelled (no exit code): ${command}`;
+  } else if (passed) {
+    head = `Project check passed (exit code 0): ${command}`;
+  } else if (failed?.timedOut) {
+    head = `Project check timed out after ${timeoutMs} ms (no exit code): ${command}`;
+  } else if (failed?.error) {
+    head = `Project check could not run (${failed.error}; no exit code): ${command}`;
+  } else {
+    head = `Project check failed (exit code ${exitCode ?? 'none'}): ${command}`;
+  }
+  const output = clip([
+    head,
+    ...(failureLines.length ? ['Failure lines:', ...failureLines] : []),
+    ...diffLines,
+  ].join('\n'), 8_000);
+  return {
+    ok: true,
+    ran: !cancelled && checks.some(check => check.error !== 'spawn_failed' && check.error !== 'cancelled'),
+    passed: passed && !cancelled,
+    exitCode,
+    command,
+    checks: checks.map(check => ({
+      name: check.name, command: check.command, exitCode: check.exitCode, passed: check.passed,
+      timedOut: check.timedOut, cancelled: check.cancelled, durationMs: check.durationMs,
+      ...(check.signal ? { signal: check.signal } : {}),
+      ...(check.error ? { error: check.error } : {}),
+      failureLines: check.failureLines,
+    })),
+    failureLines,
+    diff,
+    ...(cancelled ? { cancelled: true } : {}),
+    output,
+  };
+}

@@ -1,5 +1,8 @@
 {
   "name": "coding-eval-repo-hints",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "test": "node test/verify.mjs"
+  }
 }

@@ -5,8 +5,9 @@
  * `AGENTS.md` and `CLAUDE.md` in the chat folder only, never from parent folders or other chats.
  * Each instruction file is capped at the existing 64 KB limit. When the switch is on, nested
  * instruction files are listed by path only (never their contents) so the model can read the
- * nearest one with the read tool. The own loop freezes the built prompt for the life of a chat
- * so it stays byte-stable across turns.
+ * nearest one with the read tool. When Project checks is on, one line says that checks run
+ * automatically after an edit and that a pass needs exit code 0. The own loop freezes the built
+ * prompt for the life of a chat so it stays byte-stable across turns.
  */
 import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,6 +19,7 @@ const OS = process.platform === 'win32' ? 'Windows' : process.platform === 'darw
 const SHELL = process.platform === 'win32' ? 'PowerShell' : 'bash';
 
 export const PROJECT_INSTRUCTIONS_HEADING = 'Project instructions from the chat folder (AGENTS.md and CLAUDE.md):';
+export const CHECKS_AFTER_EDIT_PROMPT = 'Project checks run automatically after you change a file with write or edit. Their result shows the exit code, failure lines and a diff summary. Fix a failing check before you finish. Never say a check passed unless the result shows exit code 0.';
 
 /** The base prompt without project instructions; byte-stable for a folder and platform. */
 export function baseSystemPrompt(cwd) {
@@ -62,11 +64,12 @@ export function readProjectInstructions(folder, { maxBytes = INSTRUCTIONS_MAX_BY
 }
 
 /** Complete prompt for one chat: base text plus optional remembered notes, review instructions and project instructions. */
-export function systemPrompt(cwd, { projectInstructions = false, maxBytes = INSTRUCTIONS_MAX_BYTES, reviewTurn = false, memory = '' } = {}) {
+export function systemPrompt(cwd, { projectInstructions = false, maxBytes = INSTRUCTIONS_MAX_BYTES, reviewTurn = false, checksAfterEdit = false, memory = '' } = {}) {
   const base = baseSystemPrompt(cwd);
   const parts = [base];
   if (typeof memory === 'string' && memory.trim()) parts.push(memory.trim());
   if (reviewTurn === true) parts.push(TURN_REVIEW_PROMPT);
+  if (checksAfterEdit === true) parts.push(CHECKS_AFTER_EDIT_PROMPT);
   const withSettings = parts.join('\n\n');
   if (!projectInstructions) return withSettings;
   const files = readProjectInstructions(cwd, { maxBytes });

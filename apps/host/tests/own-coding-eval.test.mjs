@@ -68,6 +68,13 @@ export function cartTotal(items, discountRate = 0) {
 export const PACKAGE_MARKER = 'p61-nested-hint';
 `,
   },
+  'project-check': {
+    sourceFile: 'src/format.js',
+    content: `export function formatPrice(cents) {
+  return \`$\${(Number(cents) / 100).toFixed(2)}\`;
+}
+`,
+  },
 };
 
 const tempDir = (t, prefix = 'nostroma-coding-eval-test-') => {
@@ -127,7 +134,12 @@ test('coding eval: every fixed sample repository fails its check before the fix 
     assert.equal(baseline.check.passed, false, `${task.id} baseline check must fail`);
     assert.equal(baseline.pass, false);
     assert.equal(baseline.protectedFiles.intact, true);
-    assert.ok(task.prompt.includes(task.checkCommand), `${task.id} prompt names the fixed check command`);
+    if (task.id === 'project-check') {
+      assert.match(task.prompt, /Read package\.json/, `${task.id} prompt points at the project's defined check`);
+      assert.equal(task.prompt.includes(task.checkCommand), false, `${task.id} prompt leaves the check command to package.json`);
+    } else {
+      assert.ok(task.prompt.includes(task.checkCommand), `${task.id} prompt names the fixed check command`);
+    }
     assert.match(task.prompt, /Do not change the test files?/);
     assert.ok(protectedFilesIntact(task, dir).intact);
   }
@@ -179,6 +191,20 @@ test('coding eval: frame summaries count reads of ignored paths as wrong reads',
   assert.equal(metrics.repeatedReads, 0);
 });
 
+test('coding eval: frame summaries count automatic project checks and only exit code 0 passes', () => {
+  const metrics = summarizeFrames([
+    { type: 'agent-tool', tool: { id: 'v1', name: 'bash', state: 'running', projectCheck: true } },
+    { type: 'agent-tool', tool: { id: 'v1', name: 'bash', state: 'done', projectCheck: true, projectCheckRan: true, projectCheckPassed: false, projectCheckExitCode: 1 } },
+    { type: 'agent-tool', tool: { id: 'v2', name: 'bash', state: 'done', projectCheck: true, projectCheckRan: true, projectCheckPassed: false, projectCheckExitCode: 0 } },
+    { type: 'agent-tool', tool: { id: 'v3', name: 'bash', state: 'done', projectCheck: true, projectCheckRan: true, projectCheckPassed: true, projectCheckExitCode: 0 } },
+    { type: 'agent-tool', tool: { id: 'v4', name: 'bash', state: 'denied', projectCheck: true, projectCheckRan: false, projectCheckPassed: null, projectCheckExitCode: null } },
+    { type: 'done', finishReason: 'stop' },
+  ]);
+  assert.equal(metrics.projectChecks, 3);
+  assert.equal(metrics.projectChecksPassed, 1, 'exit code 0 and passed true is the only pass');
+  assert.equal(metrics.projectChecksFailed, 2, 'the exit 1 run and the inconsistent exit 0 run are failures');
+});
+
 test('coding eval: a scripted own turn fixes each sample repository and reports the task counters', async t => {
   const results = [];
   for (const task of CODING_EVAL_TASKS) {
@@ -212,6 +238,9 @@ test('coding eval: a scripted own turn fixes each sample repository and reports 
     assert.equal(result.wrongReads, 0);
     assert.equal(result.ignoredReads, 0);
     assert.equal(result.repeatedReads, 0);
+    assert.equal(result.projectChecks, 0, 'the scripted run has Project checks off');
+    assert.equal(result.projectChecksPassed, 0);
+    assert.equal(result.projectChecksFailed, 0);
     assert.ok(result.toolsUsed.includes('read') && result.toolsUsed.includes('write'));
     assert.equal(result.contextUse.contextMaxTokens, 32768);
     assert.equal(result.contextUse.peakContextTokens, 1410);
@@ -220,15 +249,18 @@ test('coding eval: a scripted own turn fixes each sample repository and reports 
     assert.equal(result.turnResults.length, 1);
   }
   const summary = summarizeModelResults({ id: 'scripted-model', loadedContextTokens: 32768 }, results);
-  assert.deepEqual(summary.passRate, { passed: 4, total: 4, percent: 100 });
-  assert.deepEqual(summary.turns, { total: 4, average: 1 });
-  assert.deepEqual(summary.modelRequests, { total: 20, average: 5 });
-  assert.equal(summary.toolCalls, 16);
+  assert.deepEqual(summary.passRate, { passed: 5, total: 5, percent: 100 });
+  assert.deepEqual(summary.turns, { total: 5, average: 1 });
+  assert.deepEqual(summary.modelRequests, { total: 25, average: 5 });
+  assert.equal(summary.toolCalls, 20);
   assert.equal(summary.toolErrors, 0);
-  assert.equal(summary.readCalls, 8);
+  assert.equal(summary.readCalls, 10);
   assert.equal(summary.wrongReads, 0);
   assert.equal(summary.ignoredReads, 0);
   assert.equal(summary.repeatedReads, 0);
+  assert.equal(summary.projectChecks, 0);
+  assert.equal(summary.projectChecksPassed, 0);
+  assert.equal(summary.projectChecksFailed, 0);
   assert.equal(summary.contextUse.contextMaxTokens, 32768);
   assert.equal(summary.contextUse.peakContextTokens, 1410);
   assert.equal(summary.contextUse.averageInitialContextTokens, 1010);
@@ -308,6 +340,7 @@ test('coding eval CLI: runs against a model endpoint and writes the dated report
     '--engine-version', '0.1.62-test',
     '--max-turns', '1',
     '--max-output-tokens', '512',
+    '--checks-after-edit',
     '--task', 'average-bug',
     '--report', reportPath,
   ]);
@@ -331,6 +364,8 @@ test('coding eval CLI: runs against a model endpoint and writes the dated report
   assert.deepEqual(report.configuration.tasks, ['average-bug']);
   assert.deepEqual(report.configuration.tools.enabled, ['files', 'find', 'shell']);
   assert.equal(report.configuration.tools.projectInstructions, true);
+  assert.equal(report.configuration.tools.checksAfterEdit, true);
+  assert.equal(report.configuration.checksAfterEdit, true);
   assert.equal(report.configuration.temperature, 0);
   assert.equal(report.configuration.maxOutputTokens, 512);
   assert.equal(report.models.length, 1);
@@ -343,6 +378,9 @@ test('coding eval CLI: runs against a model endpoint and writes the dated report
   assert.deepEqual(model.turns, { total: 1, average: 1 });
   assert.equal(model.toolCalls, 0);
   assert.equal(model.toolErrors, 0);
+  assert.equal(model.projectChecks, 0);
+  assert.equal(model.projectChecksPassed, 0);
+  assert.equal(model.projectChecksFailed, 0);
   assert.ok(model.modelRequests.total > 0);
   assert.equal(model.contextUse.contextMaxTokens, 32768);
   assert.ok(model.contextUse.peakContextTokens > 0, 'the scripted server reported usage and the context frame was measured');

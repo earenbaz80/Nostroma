@@ -20,6 +20,7 @@ bridge and emits the same NDJSON frames to the same routes. The DeepSeek Harness
 | Shared gate | Pure decisions and the look-only shell table move to `apps/host/server/agent/gate-policy.mjs`. The Harness plugin imports them and keeps its approvals, snapshots, helpers and web handling. The own loop calls the same decisions directly. |
 | Phase 1 model routes | Local ready instances and saved `openai-chat` API connections. Other protocols return a plain error until an adapter exists; there is no silent fallback to the Harness or to the direct chat path. |
 | Search implementation | Dependency-free Node file walker (`own-repo.mjs`) and matcher for `glob` and `grep`; since P6.1 the walk follows root and nested `.gitignore` rules and skips `.git`, `.hg`, `.svn` and `node_modules`. No `ripgrep` requirement. |
+| Project checks after edits | Off by default through Settings -> Tools -> Project checks (`checksAfterEdit`). When on, `own-verify.mjs` reads `package.json` scripts `check` and `test` (deduped, in that order), runs them after a successful `write`/`edit` round through the same gate and card as a shell call (Manual asks; Bypass runs; Plan cannot reach it because edits are refused), keeps up to 20 failure lines and 2,000 characters, adds the turn's changed-file summary plus `git diff --stat` in a work tree, and appends the result as a user message for the next model round. `passed` is true only after a real exit code 0; a missing script, denial, cancellation, timeout or spawn failure is never a pass. The prompt gets one checks line only when the switch is on. |
 | Rollback | Set `NOSTROMA_AGENT=harness` and restart. New chats use the Harness. Existing own chats keep the own runtime so no live chat changes halfway. Remove `NOSTROMA_AGENT` (or set it to `own`) and restart to return new chats to the own loop; existing Harness chats keep the Harness. |
 
 ## Scope of the first slice
@@ -171,6 +172,11 @@ shell tool only appears for the current platform.
 | `grep` | `pattern`, optional `path`, `glob`, `ignore_case`, `max_results` | Node regular-expression search over text files, `.gitignore`-aware for folders; returns `path:line: text`, capped at 200 matches or 60,000 characters with a narrowing `hint` when capped. Invalid patterns are tool errors. |
 | `pwsh` / `bash` | `command`, optional `description`, `timeout_ms` | Runs in the chat workspace; default 120 s, maximum 600 s. On Windows: `powershell.exe -NoProfile -NonInteractive`; elsewhere `bash -lc` when present, else `/bin/sh -c`. The tool name follows the platform and the UI vocabulary. |
 
+Project checks are not a model tool. When Settings -> Tools -> Project checks is on, `own-verify.mjs`
+runs the `check`/`test` script from `package.json` after a successful `write` or `edit` round, through
+the shell card and shared gate, and sends the exit code, up to 20 failure lines and the changed-file/diff
+summary back to the model as a user message. `passed` is true only for a real exit code 0.
+
 All file tools resolve real paths and refuse traversal, symlink escapes, paths outside the chat
 workspace, and Windows device names. `glob` and `grep` do not follow symlinks and skip `.git`, `.hg`,
 `.svn`, `node_modules`, and paths matched by root or nested `.gitignore` files (comments, blank lines,
@@ -200,7 +206,10 @@ One turn in `own-loop.mjs` runs this sequence:
    read-only.
 5. For each call, check Stop and the shared gate before any side effect. Emit the tool card
    (`running`), request approval when needed, execute, persist any spill file and result, then emit the
-   completed card. Append the JSON result to the conversation.
+   completed card. Append the JSON result to the conversation. When Project checks is on and the round
+   changed a file with `write` or `edit`, run the project's defined checks from `package.json` through
+   the same gate and card as a shell call, keep the failure lines and diff summary, and append the
+   result as a user message; a pass is claimed only after a real exit code 0.
 6. Repeat from step 2. After round 64, make one final call with no tools and a short instruction to
    answer with what is known. Emit `done` after that answer. Stop between any two phases ends the turn
    with the cancelled `done` frame; running children are killed and waiting approvals are cancelled.

@@ -29,6 +29,7 @@ import { modeOf } from './profile.mjs';
 import { redact } from './harness-runtime.mjs';
 import { shapeToolResult, pruneTurnResults, pruneSpills, removeSpill } from './own-budget.mjs';
 import { systemPrompt } from './own-prompt.mjs';
+import { discoverProjectCheck, runProjectVerification } from './own-verify.mjs';
 import { ToolDraft, cutCalls, cutNotice, cutNudge } from './reply-cut.mjs';
 import { TurnGuard, guardNote } from './turn-guard.mjs';
 import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
@@ -565,11 +566,13 @@ export function createOwnRuntime({
       };
       let prompt = prompts.get(chatId);
       const projectInstructionsOn = currentToolsView()?.projectInstructions === true;
+      const checksAfterEditOn = currentToolsView()?.checksAfterEdit === true;
       if (prompt === undefined) {
         const view = currentToolsView();
         prompt = systemPrompt(workspace, {
           projectInstructions: view?.projectInstructions === true,
           reviewTurn: view?.reviewTurn === true,
+          checksAfterEdit: view?.checksAfterEdit === true,
           memory: memoryPrompt(memoryPath),
         });
         prompts.set(chatId, prompt);
@@ -616,7 +619,7 @@ export function createOwnRuntime({
       ];
       const idleJobNotices = jobs.takeNotices(chatId).map(item => item.text).filter(Boolean);
       if (idleJobNotices.length) messages.push({ role: 'user', content: idleJobNotices.join('\n\n') });
-      const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn };
+      const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn, checksAfterEdit: checksAfterEditOn };
       const catalogMessage = skillCatalogMessage(listModelSkills(resolveSkillsDir(skillsDir)));
       if (catalogMessage && registry.isAvailable('skill', toolContext)) messages.splice(1, 0, { role: 'user', content: catalogMessage });
       const canAskNow = call => {
@@ -757,6 +760,89 @@ export function createOwnRuntime({
         call.result = shaped.content;
         call.budget = { chars: shaped.chars, spillPath: shaped.spillPath };
         return call.result;
+      };
+
+      /**
+       * Run the project's checks after a successful write/edit when Settings -> Tools -> Project checks is on.
+       * The check runs through the same gate and approval card as a shell call, so Manual still asks.
+       * The result goes back to the model as a user message; a pass is claimed only after exit code 0.
+       */
+      const verifyAfterEdits = async () => {
+        if (stopNow()) return { cancelled: true };
+        const discovered = discoverProjectCheck(toolContext.workspace);
+        if (!discovered.found) {
+          return {
+            ran: false, passed: null, exitCode: null, command: null,
+            message: `Project checks are on, but no check ran: ${discovered.reason} No exit code is available; do not claim a check passed.`,
+          };
+        }
+        const command = discovered.checks.map(item => item.command).join(' && ');
+        const args = { command, description: 'Run the project checks after an edit' };
+        const verifyCall = {
+          id: `verify-${turnNumber}-${toolRounds}-${randomUUID().slice(0, 8)}`,
+          name: platform === 'win32' ? 'pwsh' : 'bash',
+          argsText: JSON.stringify(args),
+          prepared: { ok: true, args },
+          lookOnly: false,
+          card: null, cardStartedAt: 0, result: null,
+        };
+        showRunning(verifyCall);
+        verifyCall.card = { ...verifyCall.card, projectCheck: true };
+        const decision = gateFor(verifyCall);
+        if (decision.action === 'deny') {
+          const safeReason = redact(decision.reason, secrets);
+          showDenied(verifyCall, safeReason);
+          return {
+            ran: false, passed: null, exitCode: null, command,
+            message: `Project verification after your edit: the project check was not run (${safeReason}) No exit code is available; do not claim a check passed.`,
+          };
+        }
+        if (decision.action === 'ask') {
+          const safeReason = redact(decision.reason, secrets);
+          const approval = askApproval({ chatId, callId: verifyCall.id, tool: verifyCall.name, reason: safeReason, turn });
+          showProposed(verifyCall, safeReason);
+          const outcome = await approval;
+          if (outcome === 'cancelled') { showDenied(verifyCall, CANCELLED_TEXT); return { cancelled: true }; }
+          if (outcome === 'rejected') {
+            showDenied(verifyCall, DENIED_TEXT);
+            return {
+              ran: false, passed: null, exitCode: null, command,
+              message: 'Project verification after your edit: the project check was denied, so nothing ran. No exit code is available; do not claim a check passed.',
+            };
+          }
+          if (outcome === 'plan-refused') {
+            showDenied(verifyCall, PLAN_REFUSAL);
+            return {
+              ran: false, passed: null, exitCode: null, command,
+              message: `Project verification after your edit: the project check was not run (${PLAN_REFUSAL}) No exit code is available; do not claim a check passed.`,
+            };
+          }
+          if (stopNow()) { showDenied(verifyCall, CANCELLED_TEXT); return { cancelled: true }; }
+          showApproved(verifyCall);
+        }
+        const verification = await runProjectVerification({
+          workspace: toolContext.workspace,
+          changedFiles: [...changed.values()],
+          signal: turn.controller.signal,
+          platform,
+        });
+        if (verification.cancelled || stopNow()) {
+          showDenied(verifyCall, CANCELLED_TEXT);
+          return { cancelled: true };
+        }
+        verifyCall.card = {
+          ...verifyCall.card,
+          projectCheck: true,
+          projectCheckRan: verification.ran === true,
+          projectCheckPassed: verification.passed === true && verification.exitCode === 0,
+          projectCheckExitCode: verification.exitCode ?? null,
+        };
+        finalizeResult(verifyCall, JSON.stringify(verification));
+        showFinished(verifyCall);
+        const message = verification.ran
+          ? `Project verification after your edit:\n${verification.output}\n\nIf the check failed, fix it before you finish. Never say a check passed unless the result shows exit code 0.`
+          : `Project verification after your edit: no check ran (${verification.reason ?? 'no usable check'}). No exit code is available; do not claim a check passed.`;
+        return { ...verification, message };
       };
 
       const guardHistory = [];
@@ -1169,6 +1255,12 @@ export function createOwnRuntime({
         if (guardStopped) break modelLoop;
         appendRound();
         toolRounds += 1;
+        const changedByTool = calls.some(call => (call.name === 'write' || call.name === 'edit') && parseObject(call.result)?.ok === true);
+        if (checksAfterEditOn && changedByTool) {
+          const verification = await verifyAfterEdits();
+          if (verification?.cancelled) return finishCancelled();
+          if (verification?.message) messages.push({ role: 'user', content: verification.message });
+        }
       }
 
       if (turn.helpers) await turn.helpers.stopAll();

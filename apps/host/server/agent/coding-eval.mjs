@@ -54,6 +54,15 @@ export const CODING_EVAL_TASKS = Object.freeze([
     checkArgs: Object.freeze(['test/verify.mjs']),
     protectedFiles: Object.freeze(['test/greet.test.mjs', 'test/verify.mjs']),
   }),
+  Object.freeze({
+    id: 'project-check',
+    title: 'Fix the project check using package.json',
+    fixture: 'project-check',
+    prompt: 'The project check fails. Read package.json, find and fix the bug in src/format.js with the edit tool so the project check passes. Do not change the test files.',
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: Object.freeze(['test/verify.mjs']),
+  }),
 ]);
 
 export const CODING_EVAL_FOLLOW_UP = 'The project check still fails. Read the check output, fix the project, and run the check again. Do not change the test file.';
@@ -166,9 +175,20 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
   let wrongReads = 0;
   let ignoredReads = 0;
   let repeatedReads = 0;
+  let projectChecks = 0;
+  let projectChecksPassed = 0;
+  let projectChecksFailed = 0;
   const readKeys = new Set();
   const pathOf = card => String(card.args?.file_path ?? card.args?.path ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
   for (const card of cardList) {
+    if (card.projectCheck === true) {
+      if (card.projectCheckRan === true && card.state === 'done') {
+        projectChecks += 1;
+        if (card.projectCheckExitCode === 0 && card.projectCheckPassed === true) projectChecksPassed += 1;
+        else projectChecksFailed += 1;
+      }
+      continue;
+    }
     const path = pathOf(card);
     if (card.name === 'read') {
       readCalls += 1;
@@ -199,6 +219,9 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
     wrongReads,
     ignoredReads,
     repeatedReads,
+    projectChecks,
+    projectChecksPassed,
+    projectChecksFailed,
     toolsUsed: [...new Set(cardList.map(card => card.name).filter(name => typeof name === 'string' && name))].sort(),
     errorFrames,
     done: done ? {
@@ -223,6 +246,9 @@ function emptyModelSummary(model) {
     wrongReads: 0,
     ignoredReads: 0,
     repeatedReads: 0,
+    projectChecks: 0,
+    projectChecksPassed: 0,
+    projectChecksFailed: 0,
     contextUse: {
       contextMaxTokens: Number(model?.loadedContextTokens) > 0 ? Number(model.loadedContextTokens) : null,
       peakContextTokens: null,
@@ -269,6 +295,9 @@ export async function runCodingTask({
       wrongReads: 0,
       ignoredReads: 0,
       repeatedReads: 0,
+      projectChecks: 0,
+      projectChecksPassed: 0,
+      projectChecksFailed: 0,
       toolsUsed: [],
       contextUse: { contextMaxTokens: null, peakContextTokens: null, initialContextTokens: null, finalContextTokens: null, averageContextTokens: null },
       errorFrames: [],
@@ -289,6 +318,9 @@ export async function runCodingTask({
   let wrongReads = 0;
   let ignoredReads = 0;
   let repeatedReads = 0;
+  let projectChecks = 0;
+  let projectChecksPassed = 0;
+  let projectChecksFailed = 0;
   let contextMaxTokens = null;
   let lastEvaluation = baseline;
   let failureReason = null;
@@ -322,6 +354,9 @@ export async function runCodingTask({
     wrongReads += metrics.wrongReads;
     ignoredReads += metrics.ignoredReads;
     repeatedReads += metrics.repeatedReads;
+    projectChecks += metrics.projectChecks;
+    projectChecksPassed += metrics.projectChecksPassed;
+    projectChecksFailed += metrics.projectChecksFailed;
     for (const name of metrics.toolsUsed) toolsUsed.add(name);
     for (const tokens of metrics.contextTokens) contextTokens.push(tokens);
     if (metrics.contextMaxTokens != null) contextMaxTokens = metrics.contextMaxTokens;
@@ -376,6 +411,9 @@ export async function runCodingTask({
     wrongReads,
     ignoredReads,
     repeatedReads,
+    projectChecks,
+    projectChecksPassed,
+    projectChecksFailed,
     toolsUsed: [...toolsUsed].sort(),
     contextUse: {
       contextMaxTokens,
@@ -414,6 +452,9 @@ export function summarizeModelResults(model, taskResults = []) {
     wrongReads: sum('wrongReads'),
     ignoredReads: sum('ignoredReads'),
     repeatedReads: sum('repeatedReads'),
+    projectChecks: sum('projectChecks'),
+    projectChecksPassed: sum('projectChecksPassed'),
+    projectChecksFailed: sum('projectChecksFailed'),
     contextUse: {
       contextMaxTokens: window,
       peakContextTokens: peaks.length ? Math.max(...peaks) : null,
