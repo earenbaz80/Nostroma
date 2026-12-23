@@ -21,6 +21,7 @@ import { shapeToolResult, pruneTurnResults, pruneSpills, removeSpill } from './o
 import { systemPrompt } from './own-prompt.mjs';
 import { ToolDraft, cutCalls, cutNotice, cutNudge } from './reply-cut.mjs';
 import { TurnGuard, guardNote } from './turn-guard.mjs';
+import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
 import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
 import { cleanOwnHistory, userContent } from './own-request.mjs';
 
@@ -156,6 +157,8 @@ export function createOwnRuntime({
   connections = () => [],
   defaultLocalId = () => null,
   tools = () => undefined,
+  folderClaims = new FolderClaims(),
+  trackerFolders = () => ({ exclude: [], forbid: [] }),
   toolDefinitions = null,
   platform = process.platform,
   canAsk = true,
@@ -336,6 +339,12 @@ export function createOwnRuntime({
 
     let target = null;
     let turnSecrets = [];
+    let claimsWorkspace = null;
+    const endTracker = () => {
+      if (!claimsWorkspace) return;
+      try { folderClaims.end(claimsWorkspace, chatId); } catch { /* already released */ }
+      claimsWorkspace = null;
+    };
     try {
       try {
         target = resolveOwnRoute(choice, routeOptions());
@@ -379,6 +388,18 @@ export function createOwnRuntime({
       ].filter(value => typeof value === 'string' && value.length >= 6))];
       const secrets = turnSecrets;
       const workspace = workspacePath ?? record.cwd ?? null;
+      const folders = typeof trackerFolders === 'function' ? (trackerFolders() ?? {}) : (trackerFolders ?? {});
+      const tracker = new DeliverableTracker(workspace, { ...folders, claims: folderClaims, owner: chatId });
+      try { tracker.snapshot(); } catch { /* a folder that cannot be read has no deliverables */ }
+      if (workspace) {
+        try { folderClaims.begin(workspace, chatId); claimsWorkspace = workspace; } catch { claimsWorkspace = null; }
+      }
+      const changed = new Map();
+      let toolsRan = false;
+      const noteDeliverable = deliverable => {
+        if (deliverable) changed.set(deliverable.path, deliverable);
+        return deliverable;
+      };
       let prompt = prompts.get(chatId);
       if (prompt === undefined) {
         const wantsProjectInstructions = currentToolsView()?.projectInstructions === true;
@@ -460,7 +481,13 @@ export function createOwnRuntime({
           durationMs: Math.max(0, now() - call.cardStartedAt),
         };
         call.card = card;
+        let made = null;
+        if (state === 'done' && (call.name === 'write' || call.name === 'edit')) {
+          try { made = tracker.check(call.card.args?.file_path ?? call.card.args?.path, { explicit: true }); } catch { made = null; }
+        }
         emit({ type: 'agent-tool', tool: card });
+        if (made) { noteDeliverable(made); emit(made); }
+        if (['done', 'error'].includes(state) && !['read', 'glob', 'grep'].includes(call.name)) toolsRan = true;
         guardCard(card);
       };
       const finalizeResult = (call, raw) => {
@@ -774,6 +801,14 @@ export function createOwnRuntime({
         toolRounds += 1;
       }
 
+      if (toolsRan) {
+        try {
+          for (const deliverable of tracker.sweep()) {
+            noteDeliverable(deliverable);
+            emit(deliverable);
+          }
+        } catch { /* never blocks the end of a turn */ }
+      }
       if (!guardStopped && finalReason !== 'length') {
         tripGuard(guard.silent({
           ended: { kind: 'completed' }, wrote: answerTextSeen, acted: anyCard, contextTokens: turn.contextTokens,
@@ -785,7 +820,11 @@ export function createOwnRuntime({
       }
       const frame = doneFrame(turn, target, { finishReason: finalReason, durationMs: now() - startedAt, cut: finalCut });
       emit(frame);
-      return { tokensOut: frame.tokensOut, durationMs: frame.durationMs, ...(finalReason === 'length' ? { finishReason: finalReason } : {}) };
+      return {
+        tokensOut: frame.tokensOut, durationMs: frame.durationMs,
+        ...(finalReason === 'length' ? { finishReason: finalReason } : {}),
+        changedFiles: [...changed.values()],
+      };
     } catch (e) {
       if (turn.stopping || turn.controller.signal.aborted || e?.name === 'AbortError') {
         emit(doneFrame(turn, target, { cancelled: true, durationMs: now() - startedAt }));
@@ -800,6 +839,7 @@ export function createOwnRuntime({
       });
       return { error: failure.message };
     } finally {
+      endTracker();
       cancelPendingForTurn(turn);
       turn.finished = true;
       if (turns.get(chatId) === turn) turns.delete(chatId);

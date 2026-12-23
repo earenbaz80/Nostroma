@@ -184,7 +184,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   function ownRuntimeNow() {
     if (!ownBuilt) {
       ownBuilt = true;
-      own = createOwnRuntime({ dataDir, localInstances, connections, defaultLocalId, log, onTurn, tools, sessions: ownSessions });
+      own = createOwnRuntime({ dataDir, localInstances, connections, defaultLocalId, log, onTurn, tools, sessions: ownSessions, folderClaims, trackerFolders });
     }
     return own;
   }
