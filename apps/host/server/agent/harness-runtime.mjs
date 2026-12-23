@@ -14,29 +14,12 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { externalEnvironment } from '../external-env.mjs';
+import { agentEnvironment } from './safe-env.mjs';
 import { utf8Script } from '../powershell-utf8.mjs';
 
+export { agentEnvironment };
+
 const URL_PATTERN = /http:\/\/127\.0\.0\.1:(\d+)\/\?token=([A-Za-z0-9_-]+)/;
-
-/** Environment names that carry ambient credentials and must not reach the agent unless named. */
-const SECRET_NAME = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH)/i;
-/** Names the agent and its shell tools need to behave like a normal user process. */
-const KEEP = /^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|TEMP|TMP|TMPDIR|HOME|USERPROFILE|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|PROGRAMDATA|PROGRAMFILES(\(X86\))?|PROGRAMW6432|COMMONPROGRAMFILES(\(X86\))?|USERNAME|USERDOMAIN|COMPUTERNAME|OS|PROCESSOR_ARCHITECTURE|NUMBER_OF_PROCESSORS|LANG|LC_ALL|TERM|SHELL|USER|LOGNAME|XDG_.*|SYSTEMDRIVE|PSMODULEPATH)$/i;
-
-/** The environment the agent gets: a filtered copy of the host's, plus exactly the names passed in `extra`. */
-export function agentEnvironment(base = process.env, extra = {}) {
-  const out = {};
-  // The shell and tools the assistant runs for the person are the person's own programs: they get the environment the AppImage was
-  // started from, never Nostroma's bundled libraries and GTK/GIO settings (external-env.mjs). Outside an AppImage this is `base`.
-  for (const [k, v] of Object.entries(externalEnvironment(base))) {
-    if (v === undefined || !KEEP.test(k) || SECRET_NAME.test(k)) continue;
-    out[k] = v;
-  }
-  // DSH_PERMISSION_MODE is the composition default for a session no chat mode has touched (a child agent, a
-  // seeded session): the strictest sandbox, which matches the Manual preset, never the Harness's wider default.
-  return { ...out, DSH_TELEMETRY_DISABLED: '1', DSH_PERMISSION_MODE: 'read-only', NODE_USE_SYSTEM_CA: '1', ...extra };
-}
 
 /**
  * The staged component a source checkout keeps for the desktop build: `apps/desktop/src-tauri/resources/harness`,

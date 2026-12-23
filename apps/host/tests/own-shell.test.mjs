@@ -1,0 +1,195 @@
+/**
+ * P1.4: the foreground shell tool and the shared safe environment. Tests run the PowerShell and
+ * POSIX branches when that shell is present; a branch without its shell skips with a loud reason.
+ * They prove the working folder, exit code, environment scrubbing, output cap, and child-tree
+ * cleanup on timeout and on Stop (the turn's abort signal).
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createOwnTools } from '../server/agent/own-tools.mjs';
+import { createShellTools, SHELL_OUTPUT_LIMIT } from '../server/agent/own-tools-shell.mjs';
+import { agentEnvironment, shellEnvironment } from '../server/agent/safe-env.mjs';
+import { agentEnvironment as harnessAgentEnvironment } from '../server/agent/harness-runtime.mjs';
+
+const tempWorkspace = t => {
+  const dir = mkdtempSync(join(tmpdir(), 'nostroma-shell-'));
+  t.after(() => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* best effort */ } });
+  return dir;
+};
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const SPAWN_CHILD = [
+  "const { spawn } = require('node:child_process');",
+  "const fs = require('node:fs');",
+  "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
+  "fs.writeFileSync('child.pid', String(child.pid));",
+  'setInterval(() => {}, 1000);',
+].join('\n');
+const pidAlive = pid => {
+  try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; }
+};
+
+const bashWorks = () => {
+  const probe = spawnSync('bash', ['-lc', 'exit 0'], { stdio: 'ignore', windowsHide: true });
+  return !probe.error && probe.status === 0;
+};
+const powershellWorks = () => {
+  const probe = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'exit 0'], { stdio: 'ignore', windowsHide: true });
+  return !probe.error && probe.status === 0;
+};
+
+const variants = [
+  {
+    label: 'PowerShell', platform: 'win32', tool: 'pwsh',
+    available: powershellWorks,
+    cwdCommand: 'node -p "process.cwd()"',
+    envDumpCommand: 'Get-ChildItem Env: | ForEach-Object { $_.Name + "=" + $_.Value }',
+    exitCommand: 'exit 7',
+    floodCommand: 'node -e "process.stdout.write(\'x\'.repeat(80000))"',
+  },
+  {
+    label: 'POSIX shell', platform: process.platform === 'win32' ? 'linux' : process.platform, tool: 'bash',
+    available: () => bashWorks() || (process.platform !== 'win32' && existsSync('/bin/sh')),
+    cwdCommand: "node -p 'process.cwd()'",
+    envDumpCommand: 'env',
+    exitCommand: 'exit 7',
+    floodCommand: "node -e 'process.stdout.write(\"x\".repeat(80000))'",
+  },
+];
+
+test('safe-env: shell keeps only the clean allow-list and the Harness helper stays shared', () => {
+  const base = {
+    PATH: '/bin', HOME: '/h', SystemRoot: 'C:\\Windows', OPENAI_API_KEY: 'x', GITHUB_TOKEN: 'y',
+    AWS_SECRET_ACCESS_KEY: 'z', NOSTROMA_SEARCH_KEY: 'k', NOSTROMA_CUSTOM: 'c',
+  };
+  const env = shellEnvironment(base, { EXTRA_OK: '1' });
+  assert.equal(env.PATH, '/bin');
+  assert.equal(env.HOME, '/h');
+  assert.equal(env.SystemRoot, 'C:\\Windows');
+  assert.equal(env.EXTRA_OK, '1');
+  for (const name of ['OPENAI_API_KEY', 'GITHUB_TOKEN', 'AWS_SECRET_ACCESS_KEY', 'NOSTROMA_SEARCH_KEY', 'NOSTROMA_CUSTOM', 'DSH_TELEMETRY_DISABLED', 'DSH_PERMISSION_MODE', 'NODE_USE_SYSTEM_CA']) {
+    assert.equal(name in env, false, name);
+  }
+  const agent = agentEnvironment(base, { DSH_HOME: '/h' });
+  assert.equal(agent.DSH_TELEMETRY_DISABLED, '1');
+  assert.equal(agent.DSH_PERMISSION_MODE, 'read-only');
+  assert.equal(agent.NODE_USE_SYSTEM_CA, '1');
+  assert.equal(agent.DSH_HOME, '/h');
+  assert.equal('OPENAI_API_KEY' in agent, false);
+  assert.equal(harnessAgentEnvironment, agentEnvironment, 'harness-runtime re-exports the shared helper');
+});
+
+test('shell tool: the name follows the platform and Settings can switch the shell group off', () => {
+  const win = createShellTools({ platform: 'win32' })[0];
+  const posix = createShellTools({ platform: 'linux' })[0];
+  assert.equal(win.name, 'pwsh');
+  assert.equal(win.group, 'shell');
+  assert.equal(posix.name, 'bash');
+  assert.equal(posix.group, 'shell');
+  const registry = createOwnTools({ definitions: [win], tools: () => ({ off: new Set(['shell']) }) });
+  assert.deepEqual(registry.openAiSchemas({}), []);
+  registry.setTools(() => ({ off: new Set() }));
+  assert.deepEqual(registry.openAiSchemas({}).map(schema => schema.function.name), ['pwsh']);
+});
+
+for (const variant of variants) {
+  test(`shell tool (${variant.label}): working folder, clean environment, exit code and output cap`, async t => {
+    if (!variant.available()) {
+      t.skip(`${variant.label} is not available on this machine`);
+      return;
+    }
+    const workspace = tempWorkspace(t);
+    const secretEnv = { ...process.env, NOSTROMA_TEST_SECRET: 'do-not-leak-secret', OPENAI_API_KEY: 'sk-do-not-leak' };
+    const registry = createOwnTools({ definitions: createShellTools({ platform: variant.platform, env: () => secretEnv }), tools: () => ({ off: new Set() }) });
+    const call = async (args, extra = {}) => JSON.parse(await registry.runTool(variant.tool, args, { workspace, sessionId: 's', ...extra }));
+
+    const cwd = await call({ command: variant.cwdCommand });
+    assert.equal(cwd.ok, true, JSON.stringify(cwd));
+    assert.equal(cwd.exitCode, 0);
+    assert.equal(realpathSync(resolve(cwd.output.trim())), realpathSync(workspace));
+
+    const envDump = await call({ command: variant.envDumpCommand });
+    assert.equal(envDump.ok, true);
+    assert.equal(envDump.output.includes('do-not-leak-secret'), false);
+    assert.equal(envDump.output.includes('NOSTROMA_TEST_SECRET'), false);
+    assert.equal(envDump.output.includes('OPENAI_API_KEY'), false);
+    assert.match(envDump.output, /(^|\n)PATH=/i);
+
+    const failed = await call({ command: variant.exitCommand });
+    assert.equal(failed.ok, false);
+    assert.equal(failed.exitCode, 7);
+    assert.equal(failed.timedOut, false);
+
+    const flooded = await call({ command: variant.floodCommand });
+    assert.equal(flooded.ok, true);
+    assert.equal(flooded.truncated, true);
+    assert.ok(flooded.output.length <= SHELL_OUTPUT_LIMIT);
+    assert.ok(flooded.output.endsWith('[output truncated]'));
+    assert.ok(flooded.output.startsWith('xxxx'));
+
+    const noFolder = await call({ command: variant.cwdCommand }, { workspace: '' });
+    assert.equal(noFolder.ok, false);
+    assert.equal(noFolder.error.code, 'no_workspace');
+    const empty = await call({ command: '   ' });
+    assert.equal(empty.ok, false);
+    assert.equal(empty.error.code, 'invalid_arguments');
+  });
+
+  test(`shell tool (${variant.label}): timeout and abort kill the child tree`, async t => {
+    if (!variant.available()) {
+      t.skip(`${variant.label} is not available on this machine`);
+      return;
+    }
+    const workspace = tempWorkspace(t);
+    writeFileSync(join(workspace, 'spawn-child.cjs'), SPAWN_CHILD);
+    const registry = createOwnTools({ definitions: createShellTools({ platform: variant.platform }), tools: () => ({ off: new Set() }) });
+    const call = async (args, extra = {}) => JSON.parse(await registry.runTool(variant.tool, args, { workspace, sessionId: 's', ...extra }));
+    const pidPath = join(workspace, 'child.pid');
+    const childCommand = 'node spawn-child.cjs';
+    const readPid = () => {
+      try {
+        const pid = Number(readFileSync(pidPath, 'utf8').trim());
+        return Number.isInteger(pid) && pid > 0 ? pid : null;
+      } catch { return null; }
+    };
+    const waitPid = async (ms = 8000) => {
+      const until = Date.now() + ms;
+      while (Date.now() < until) {
+        const pid = readPid();
+        if (pid && pidAlive(pid)) return pid;
+        await sleep(25);
+      }
+      return null;
+    };
+    const waitDead = async (pid, ms = 6000) => {
+      const until = Date.now() + ms;
+      while (Date.now() < until) {
+        if (!pidAlive(pid)) return true;
+        await sleep(50);
+      }
+      return false;
+    };
+
+    const timed = await call({ command: childCommand, timeout_ms: 3500 });
+    assert.equal(timed.timedOut, true, JSON.stringify(timed));
+    assert.equal(timed.ok, false);
+    assert.equal(timed.error.code, 'timeout');
+    const timedPid = readPid();
+    assert.ok(timedPid, 'the command started its child before the timeout');
+    assert.equal(await waitDead(timedPid), true, 'the timeout kills the whole child tree');
+
+    const controller = new AbortController();
+    const running = call({ command: childCommand, timeout_ms: 60000 }, { signal: controller.signal });
+    const childPid = await waitPid();
+    assert.ok(childPid, 'the command started its child');
+    controller.abort();
+    const stopped = await running;
+    assert.equal(stopped.cancelled, true, JSON.stringify(stopped));
+    assert.equal(stopped.ok, false);
+    assert.equal(stopped.error.code, 'cancelled');
+    assert.equal(await waitDead(childPid), true, 'Stop kills the whole child tree');
+  });
+}

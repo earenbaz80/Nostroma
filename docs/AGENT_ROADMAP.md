@@ -2,7 +2,7 @@
 
 **Status:** living plan. Last reviewed 22 December 2026 against Nostroma 0.2.17 (engine 0.1.62).
 **Area:** app host agent (`apps/host/server/agent`).
-**Current step:** P1.4 — add the foreground shell tool: platform shell, working folder, timeout, environment scrubbing, output cap and child-tree kill on Stop.
+**Current step:** P1.5 — run the tool rounds: call model, validate and deduplicate calls, run tools, append results, repeat; enforce an iteration cap with one grace call, run independent look-only calls in parallel, keep result order, and cancel between phases.
 **Default today:** DeepSeek Harness. **Target:** Nostroma's own loop, with the Harness optional.
 
 This is the single plan for moving the app's coding agent from the pinned DeepSeek Harness to a loop that
@@ -18,15 +18,15 @@ is implemented.
 | Phase | Outcome | Done | State |
 | --- | --- | --- | --- |
 | 0. Contracts and guardrails | Agreed contracts, unchanged default path, shared gate rules | 4/4 | done |
-| 1. Minimal own loop | Text turn, file/search/shell tools, approvals, budgets | 3/7 | doing |
+| 1. Minimal own loop | Text turn, file/search/shell tools, approvals, budgets | 4/7 | doing |
 | 2. Daily-driver quality | Project rules, recovery, resume, reasoning, pictures | 0/6 | todo |
 | 3. Context | Fit check, measured pressure, compaction | 0/4 | todo |
 | 4. Feature parity | Web, skills, custom tools, helpers, goals, tasks, jobs | 0/8 | todo |
 | 5. Switch the default | Parity matrix, coding evals, rollback, docs | 0/4 | todo |
 | 6. Beyond parity | Repo understanding, verification loops, local-model tuning | 0/4 | todo |
-| **Total** | | **7/37** | **doing** |
+| **Total** | | **8/37** | **doing** |
 
-**Next task:** P1.4. **Blocked tasks:** none. **Open decisions for P0.1:** resolved in
+**Next task:** P1.5. **Blocked tasks:** none. **Open decisions for P0.1:** resolved in
 [OWN_AGENT_DESIGN.md](OWN_AGENT_DESIGN.md) (flag name, tool names and arguments, iteration cap, spill
 directory and cleanup, shared gate interface, Phase 1 model routes and rollback).
 
@@ -151,7 +151,7 @@ and `status.mjs`, as fixed in `OWN_AGENT_DESIGN.md`.
 | P1.1 | Add the own runtime skeleton and facade selection: a text-only turn with streaming deltas, Stop and one session record. | `server/agent/agent-bridge.mjs`; new `own-loop.mjs`, `own-sessions.mjs`; `server/index.mjs` | With the opt-in flag, a scripted model streams a text answer with the same start/delta/done frames; without it the Harness path is unchanged. | done |
 | P1.2 | Build the tool registry: schema, availability, argument validation/coercion, JSON-string result and caught-error wrapping. | new tool registry module; tests | Unknown tools and bad arguments return a readable JSON tool error; unavailable tools never enter the model schema; no new dependency is needed. | done |
 | P1.3 | Add file tools: paginated read, write with read-before-overwrite and atomic replace, unique edit, and dependency-free Node search, all confined to the chat workspace. | new `own-tools-fs.mjs`; reuse `server/workspaces.mjs` | Tests cover line/character pagination, overwrite refusal without a prior read/version match, unique edit, content/name search with caps, and traversal/symlink/device-name escape refusal. | done |
-| P1.4 | Add the foreground shell tool: platform shell, working folder, timeout, environment scrubbing, output cap and child-tree kill on Stop. | new shell module; reuse or extract env cleaning from `harness-runtime.mjs` | Tests on Windows PowerShell and a POSIX shell prove working folder, timeout, output cap, no credential env and child cleanup; background jobs are Phase 4. | todo |
+| P1.4 | Add the foreground shell tool: platform shell, working folder, timeout, environment scrubbing, output cap and child-tree kill on Stop. | new shell module; reuse or extract env cleaning from `harness-runtime.mjs` | Tests on Windows PowerShell and a POSIX shell prove working folder, timeout, output cap, no credential env and child cleanup; background jobs are Phase 4. | done |
 | P1.5 | Run the tool rounds: call model, validate and deduplicate calls, run tools, append results, repeat; enforce an iteration cap with one grace call, run independent look-only calls in parallel, keep result order, and cancel between phases. | `own-loop.mjs`; tests | Scripted turns prove tool-to-model continuation, ordered parallel results, iteration stop, malformed-call error result and Stop between phases. | todo |
 | P1.6 | Wire approvals and the three modes to the shared gate: approve/deny cards and pending routes, fail closed without an answerer, Plan refuses without a card, Bypass runs when chosen. | `gate-policy.mjs`, `own-loop.mjs`, `server/index.mjs`; tests; Settings → Tools if unsupported groups must say so | Manual asks before changes and runs look-only reads; Plan makes no change; Bypass runs; pending/approve/deny and Stop work through the existing routes; unsupported tool groups are not silently shown as working; App guide updated if a visible control changes. | todo |
 | P1.7 | Add result budgets, spill files and loop guardrails: cap one result and one turn, save the full output with a preview and path, redact display arguments, and steer repeated or cyclic calls. | new result-budget module; `own-loop.mjs`; tests | Oversized output is saved and replaced by preview plus path; repeated identical calls and simple call cycles get a steer and a bounded stop; a tool result is persisted before its completion frame; `npm run typecheck` and the agent tests pass. | todo |
@@ -290,6 +290,7 @@ requirements. File sizes below are line counts measured from that checkout, not 
 | 2026-12-22 | P1.1 builds the real own runtime lazily (flag `own` or an existing own chat record) and selects the runtime per chat: an own record wins, a Harness record wins over it with one conflict log, and the flag only decides new chats. | The Harness path stays untouched without the flag; flipping the flag affects only new chats; both stores share one own session store so records written by a turn are visible to the facade. |
 | 2026-12-22 | `own-tools.mjs` is a registry factory (`createOwnTools`) with definition-based tools, Settings group filtering, context/platform availability checks, canonical schema output and JSON-string results; handler exceptions become `{ ok: false, error: { code: 'tool_error', message } }`. | Keeps Phase 1 tool modules independent and testable without a Harness; unavailable or switched-off tools can never reach the model schema or execute. |
 | 2026-12-22 | `own-tools-fs.mjs` exports `createFileTools()` with the `read`, `write`, `edit`, `glob` and `grep` definitions. Read state is kept per session and canonical path; writes and edits renew it after a verified atomic replace. Direct paths resolve through `realpath`; search walks skip symlinks, `.git` and `node_modules`. | Keeps file safety checks and read-before-overwrite close to the tools; no dependency is needed for search and every handler returns plain coded errors instead of throwing. |
+| 2026-12-22 | `safe-env.mjs` holds the allow-list and credential filtering shared by `harness-runtime.mjs` (which re-exports `agentEnvironment`) and `own-tools-shell.mjs`. The shell tool is `pwsh` on Windows and `bash` (or `/bin/sh`) elsewhere, caps output at 64,000 characters, and kills the whole child tree on timeout or abort (`taskkill /T /F` on Windows, process-group `SIGKILL` on POSIX). | Keeps the Harness environment byte-identical while giving the own shell the same clean allow-list without Harness defaults; one code path for child cleanup on timeout and Stop. |
 
 ## Evidence log
 
@@ -306,6 +307,7 @@ a working own loop; add rows here as tasks finish:
 | 2026-12-22 | P1.1 | From `apps/host`: `node --test tests/own-loop.test.mjs tests/agent-runtime-switch.test.mjs tests/agent-frame-contract.test.mjs && npm run typecheck`; `git diff --check` | New `own-sessions.mjs`, `own-model.mjs` and `own-loop.mjs`; the bridge selects the runtime per chat and builds the real own runtime lazily. Scripted-worker tests cover SSE text/reasoning/usage and HTTP errors, `queued`/`start`/`delta`/`done` frames, session record shape and stable system prompt, Stop -> one cancelled `done`, own-record selection with the flag unset, and Harness winning a two-store conflict with one log line. 22 tests: 22 passed, 0 failed, 0 skipped; typecheck exit 0; diff check exit 0; `agent-bridge.mjs` CRLF preserved. |
 | 2026-12-22 | P1.2 | From `apps/host`: `node --test tests/own-tools.test.mjs && npm run typecheck`; `git diff --check` | New `own-tools.mjs` registry with canonical OpenAI schemas, Settings group and platform/context availability filtering, `path` -> `file_path` alias and numeric-string coercion, readable validation errors (`unknown_tool`, `tool_unavailable`, `invalid_arguments`), JSON-string handler results and caught `tool_error` failures. Registry tests cover every case. 6 tests: 6 passed, 0 failed, 0 skipped; typecheck exit 0; diff check exit 0. |
 | 2026-12-22 | P1.3 | From `apps/host`: `node --test tests/own-file-tools.test.mjs && npm run typecheck`; `git diff --check` | New `own-tools-fs.mjs` with `read`, `write`, `edit`, `glob` and `grep`; tests cover line and character pagination with `nextOffset`, nested atomic writes with verified hashes, read-before-overwrite and stale-hash refusal, unique and `replace_all` edits, glob/grep sorting, filters and 1,000/200/60,000 caps, binary and skipped-folder handling, traversal/outside/symlink/device-name refusal, and missing-workspace errors. 12 tests: 12 passed, 0 failed, 0 skipped; typecheck exit 0; diff check exit 0. |
+| 2026-12-22 | P1.4 | From `apps/host`: `node --test tests/own-shell.test.mjs tests/agent-events.test.mjs tests/external-env.test.mjs tests/system-ca.test.mjs && npm run typecheck`; `git diff --check` | New `safe-env.mjs` shared with `harness-runtime.mjs` and `own-tools-shell.mjs` with platform shell naming, clean environment allow-list, exit codes, 64,000-character cap with truncation marker, timeout and abort child-tree cleanup. PowerShell and POSIX branches both ran on this Windows machine; environment tests stayed green. 34 tests: 34 passed, 0 failed, 0 skipped; typecheck exit 0; `harness-runtime.mjs` CRLF preserved; diff check exit 0. |
 
 ## Useful checks
 
