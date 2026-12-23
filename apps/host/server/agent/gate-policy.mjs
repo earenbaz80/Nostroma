@@ -433,6 +433,7 @@ export function planDecision(exec) {
 export function isLookOnly(exec) {
   const tool = String(exec?.name ?? '');
   if (READ_ONLY_TOOLS.has(tool)) return true;
+  if (tool.startsWith(LOOK_ONLY_SERVER)) return true;
   if (!SHELL_TOOLS.has(tool)) return false;
   const args = exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
   return isReadOnlyShell(args.command);

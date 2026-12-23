@@ -10,7 +10,7 @@
  */
 
 const NUMERIC_TEXT = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
-const TOOL_NAME = /^[a-z][a-z0-9_]*$/;
+const TOOL_NAME = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
 const errorJson = (code, message) => JSON.stringify({ ok: false, error: { code, message } });
 
@@ -246,8 +246,11 @@ export function createOwnTools({ definitions = [], tools = () => undefined, plat
 
   for (const definition of definitions) register(definition);
 
+  function unregister(name) { return registry.delete(name); }
+
   return {
     register,
+    unregister,
     get: name => registry.get(name) ?? null,
     names,
     isAvailable,

@@ -15,6 +15,7 @@ import { createFileTools } from './own-tools-fs.mjs';
 import { createShellTools } from './own-tools-shell.mjs';
 import { createWebTools } from './own-tools-web.mjs';
 import { createMoreTools, listModelSkills, resolveSkillsDir, skillCatalogMessage } from './own-tools-more.mjs';
+import { createMcpPool, customToolServers, resolveMcpServers, mcpToolName, normalizeMcpToolSchema } from './own-mcp.mjs';
 import { SkillsUsed, skillInfoFrom } from './skills-used.mjs';
 import { buildAnswer } from './user-questions.mjs';
 import { adjudicate, isLookOnly, SHELL_TOOLS, PLAN_REFUSAL, WEB_TOOLS, WEB_REFUSAL } from './gate-policy.mjs';
@@ -128,7 +129,6 @@ function unportedGroupNames(view) {
   const off = view.off instanceof Set ? view.off : new Set(Array.isArray(view.off) ? view.off : []);
   const names = TOOL_GROUPS.filter(group => !SUPPORTED_GROUPS.has(group.id) && !off.has(group.id)).map(group => group.name);
   if (view.browserEnabled) names.push('Browser');
-  if (view.hasInstructionTools || view.hasCommandTools || Object.keys(view.servers ?? {}).length) names.push('Your own tools');
   return names;
 }
 
@@ -211,6 +211,8 @@ export function createOwnRuntime({
       ...createMoreTools({ skillsDir: () => resolveSkillsDir(skillsDir), tools: () => currentToolsView() }),
     ];
   const registry = createOwnTools({ definitions, tools });
+  const mcpPool = createMcpPool({ log });
+  let dynamicToolNames = new Set();
 
   const routeOptions = () => ({
     localInstances: localInstances() ?? [],
@@ -225,14 +227,69 @@ export function createOwnRuntime({
     } catch { return null; }
   }
 
+  function localDefaultId() {
+    try { return (typeof defaultLocalId === 'function' ? defaultLocalId() : defaultLocalId) ?? null; } catch { return null; }
+  }
+
+  function localInstanceList() {
+    try { return localInstances() ?? []; } catch { return []; }
+  }
+
+  /** Current tool servers: the person's own instruction/command servers plus model and Settings MCP servers. */
+  function currentMcp(view = currentToolsView()) {
+    const resolved = resolveMcpServers({
+      localInstances: localInstanceList(), defaultLocalId: localDefaultId(),
+      settingsServers: view?.servers ?? {},
+    });
+    return { ...resolved, allServers: [...customToolServers(view), ...resolved.servers] };
+  }
+
+  /** Reconcile the dynamic MCP tools with the live servers and Settings before each model round. */
+  async function refreshDynamicTools(toolContext) {
+    const mcp = currentMcp();
+    const active = await mcpPool.sync(mcp.allServers, { signal: toolContext?.signal ?? null });
+    const wanted = [];
+    for (const { server, tools: listed } of active) {
+      const seen = new Set();
+      for (const raw of Array.isArray(listed) ? listed : []) {
+        const remoteName = typeof raw?.name === 'string' ? raw.name.trim() : '';
+        if (!remoteName) continue;
+        const name = mcpToolName(server.name, remoteName);
+        if (seen.has(name)) continue;
+        seen.add(name);
+        const description = typeof raw.description === 'string' && raw.description.trim()
+          ? raw.description.trim()
+          : `Use the connected tool ${server.name} / ${remoteName}`;
+        wanted.push({
+          name, description, parameters: normalizeMcpToolSchema(raw.inputSchema),
+          execute: async (args, context) => await mcpPool.callTool(server.name, remoteName, args, { signal: context?.signal ?? null }),
+        });
+      }
+    }
+    for (const name of dynamicToolNames) registry.unregister(name);
+    dynamicToolNames = new Set();
+    for (const definition of wanted) {
+      if (registry.get(definition.name)) continue;
+      try {
+        registry.register(definition);
+        dynamicToolNames.add(definition.name);
+      } catch (error) {
+        log(`own · dynamic tool ${definition.name} was not registered: ${redact(String(error?.message ?? error), [])}`);
+      }
+    }
+    return active;
+  }
+
   function status() {
     const routes = listOwnRoutes(routeOptions());
+    let skippedServers = [];
+    try { skippedServers = currentMcp().skipped; } catch { skippedServers = []; }
     return {
       state: routes.length ? 'ready' : 'idle',
       reason: null,
       detail: null,
       routes,
-      skippedServers: [],
+      skippedServers,
       activeTurns: turns.size,
       pendingApprovals: pending.size,
     };
@@ -419,6 +476,7 @@ export function createOwnRuntime({
         ...((connections() ?? []).map(connection => connection?.apiKey)),
         ...((localInstances() ?? []).map(instance => instance?.key)),
         currentToolsView()?.search?.key,
+        ...(currentMcp().secrets ?? []),
       ].filter(value => typeof value === 'string' && value.length >= 6))];
       const secrets = turnSecrets;
       const workspace = workspacePath ?? record.cwd ?? null;
@@ -616,6 +674,8 @@ export function createOwnRuntime({
         }
         const allowTools = toolRounds < MAX_TOOL_ROUNDS;
         if (!allowTools) messages.push({ role: 'user', content: TOOL_LIMIT_NOTE });
+        if (allowTools) await refreshDynamicTools(toolContext);
+        if (stopNow()) return finishCancelled();
         const schemas = allowTools ? registry.openAiSchemas(toolContext) : [];
         let callUsage = null;
         let roundTextSeen = false;
@@ -1274,6 +1334,7 @@ export function createOwnRuntime({
       cancelPendingForTurn(turn);
     }
     await Promise.allSettled(live.map(turn => turn.ended.promise));
+    await mcpPool.close();
   }
 
   return {
