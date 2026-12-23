@@ -22,6 +22,7 @@ import { systemPrompt } from './own-prompt.mjs';
 import { ToolDraft, cutCalls, cutNotice, cutNudge } from './reply-cut.mjs';
 import { TurnGuard, guardNote } from './turn-guard.mjs';
 import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
+import { cleanOwnHistory, userContent } from './own-request.mjs';
 
 export { systemPrompt, classifyModelError, retryDelayMs, MAX_MODEL_RETRIES };
 
@@ -236,7 +237,7 @@ export function createOwnRuntime({
     const {
       chatId, message, workspacePath = null, choice = null, mode = null, history = [],
       onFrame, requestId = `req-${randomUUID()}`, signal, canAsk: askSetting = undefined,
-      planTask = null, planning = false, plan = false,
+      planTask = null, planning = false, plan = false, thinking = null, images = [],
     } = options ?? {};
     if (!chatId) throw new OwnAgentError('The chat is missing.', 'bad-request');
     if (turns.has(chatId)) throw new OwnAgentError('This chat is still working. Stop it or wait for it to finish.', 'turn-active');
@@ -317,8 +318,8 @@ export function createOwnRuntime({
       }
       const messages = [
         { role: 'system', content: prompt },
-        ...cleanHistory(history),
-        { role: 'user', content: String(message ?? '') },
+        ...cleanOwnHistory(history, target),
+        { role: 'user', content: userContent(String(message ?? ''), images, target) },
       ];
       const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode };
       const canAskNow = call => {
@@ -434,6 +435,7 @@ export function createOwnRuntime({
               messages,
               ...(schemas.length ? { tools: schemas } : {}),
               signal: turn.controller.signal,
+              thinking,
               onDelta: text => {
                 if (!text) return;
                 roundTextSeen = true;

@@ -6,6 +6,9 @@
  * go to disk or logs.
  */
 
+import { localEfforts } from './profile.mjs';
+import { buildOwnRequest } from './own-request.mjs';
+
 export class OwnModelError extends Error {
   constructor(message, code = 'own-model', details = null) {
     super(message);
@@ -26,6 +29,8 @@ export function listOwnRoutes({ localInstances = [], connections = [] } = {}) {
       route: index === 0 ? 'own-local' : `own-local-${slug(inst.id) || index}`,
       kind: 'local', instanceId: inst.id, modelId: inst.modelId,
       name: inst.label || inst.modelId, contextWindow: inst.context ?? 32768,
+      input: inst.vision === true ? ['text', 'image'] : ['text'],
+      reasoning: true, reasoningEfforts: localEfforts(inst.supportsMedium),
     });
   });
   connections.forEach(conn => {
@@ -36,6 +41,7 @@ export function listOwnRoutes({ localInstances = [], connections = [] } = {}) {
         kind: 'api', connectionId: conn.id, connectionName: conn.name,
         modelId: model.id, name: model.name || model.id,
         contextWindow: model.contextMax ?? ASSUMED_API_CONTEXT,
+        input: model.vision !== false && model.reads !== false ? ['text', 'image'] : ['text'],
       });
     }
   });
@@ -52,6 +58,7 @@ export function resolveOwnRoute(choice, { localInstances = [], connections = [],
     return {
       route: `own-api-${slug(conn.id).slice(0, 12)}`, kind: 'api', name: model.name || model.id, modelId: model.id,
       baseUrl: conn.baseUrl, apiKey: conn.apiKey || '', contextMax: model.contextMax ?? ASSUMED_API_CONTEXT, connectionId: conn.id,
+      vision: model.vision !== false && model.reads !== false, reads: model.reads,
     };
   }
   const instances = localInstances ?? [];
@@ -64,6 +71,7 @@ export function resolveOwnRoute(choice, { localInstances = [], connections = [],
   return {
     route: 'own-local', kind: 'local', name: inst.label || inst.modelId, modelId: inst.modelId,
     baseUrl: inst.baseUrl, apiKey: inst.key || '', contextMax: inst.context ?? 32768, instanceId: inst.id,
+    vision: inst.vision === true, supportsMedium: inst.supportsMedium, reasoningEfforts: localEfforts(inst.supportsMedium),
   };
 }
 
@@ -79,7 +87,7 @@ function retryAfterMsOf(value) {
  * Stream one chat completion. Calls onDelta/onReasoning/onUsage as data arrives and returns the
  * collected text, reasoning, usage, finish reason and any complete tool calls.
  */
-export async function streamChat({ target, messages, tools = null, signal, onDelta, onReasoning, onUsage, onToolCallDelta, maxTokens = null } = {}) {
+export async function streamChat({ target, messages, tools = null, signal, onDelta, onReasoning, onUsage, onToolCallDelta, maxTokens = null, thinking = null } = {}) {
   const base = String(target.baseUrl ?? '').replace(/\/+$/, '');
   const url = `${base}/chat/completions`;
   const headers = { 'content-type': 'application/json', accept: 'text/event-stream' };
@@ -88,14 +96,7 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
   try {
     res = await fetch(url, {
       method: 'POST', headers, signal,
-      body: JSON.stringify({
-        model: target.modelId,
-        stream: true,
-        stream_options: { include_usage: true },
-        messages,
-        ...(Array.isArray(tools) && tools.length ? { tools } : {}),
-        ...(Number.isFinite(maxTokens) && maxTokens > 0 ? { max_tokens: maxTokens } : {}),
-      }),
+      body: JSON.stringify(buildOwnRequest({ target, messages, tools, maxTokens, thinking })),
     });
   } catch (e) {
     if (e?.name === 'AbortError' || signal?.aborted) throw e;
