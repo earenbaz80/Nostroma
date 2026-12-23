@@ -15,7 +15,7 @@ import { createFileTools } from './own-tools-fs.mjs';
 import { createShellTools } from './own-tools-shell.mjs';
 import { createWebTools } from './own-tools-web.mjs';
 import { createMoreTools, listModelSkills, resolveSkillsDir, skillCatalogMessage } from './own-tools-more.mjs';
-import { createMcpPool, customToolServers, resolveMcpServers, mcpToolName, normalizeMcpToolSchema } from './own-mcp.mjs';
+import { createMcpPool, customToolServers, browserState, resolveMcpServers, mcpToolName, normalizeMcpToolSchema } from './own-mcp.mjs';
 import { SkillsUsed, skillInfoFrom } from './skills-used.mjs';
 import { buildAnswer } from './user-questions.mjs';
 import { adjudicate, isLookOnly, SHELL_TOOLS, PLAN_REFUSAL, WEB_TOOLS, WEB_REFUSAL } from './gate-policy.mjs';
@@ -123,13 +123,11 @@ function redactCard(card, secrets) {
 const gateErrorJson = (message, code) => JSON.stringify({ ok: false, error: { code, message } });
 const gateErrorCode = reason => (reason === PLAN_REFUSAL ? 'plan-refused' : reason === NO_ANSWER_TEXT ? 'no-answerer' : reason === WEB_REFUSAL ? 'web-refused' : 'tool-denied');
 
-/** Names of enabled Settings -> Tools groups the own loop does not run in Phase 1. */
+/** Names of enabled Settings -> Tools groups the own loop does not run yet. */
 function unportedGroupNames(view) {
   if (!view || typeof view !== 'object') return [];
   const off = view.off instanceof Set ? view.off : new Set(Array.isArray(view.off) ? view.off : []);
-  const names = TOOL_GROUPS.filter(group => !SUPPORTED_GROUPS.has(group.id) && !off.has(group.id)).map(group => group.name);
-  if (view.browserEnabled) names.push('Browser');
-  return names;
+  return TOOL_GROUPS.filter(group => !SUPPORTED_GROUPS.has(group.id) && !off.has(group.id)).map(group => group.name);
 }
 
 /** Add one measured usage report to the turn and return it (null when there is no usable figure). */
@@ -196,6 +194,7 @@ export function createOwnRuntime({
   const questions = new Map(); // `${chatId}\0${callId}` -> ask_user_question entry waiting for the person
   const turnNumbers = new Map(); // chatId -> last turn number, for present results
   const noticedChats = new Set();
+  const noticedBrowserChats = new Set();
   const webAllowed = new Set(); // chatId -> Manual web access was allowed for the rest of this chat
   const prompts = new Map(); // chatId -> system prompt frozen for the life of the chat
   const contextByChat = new Map(); // chatId -> last measured context tokens (for pre-send fit)
@@ -235,13 +234,17 @@ export function createOwnRuntime({
     try { return localInstances() ?? []; } catch { return []; }
   }
 
-  /** Current tool servers: the person's own instruction/command servers plus model and Settings MCP servers. */
+  /** Current tool servers: the person's own tools, the browser and model/Settings MCP servers. */
   function currentMcp(view = currentToolsView()) {
     const resolved = resolveMcpServers({
       localInstances: localInstanceList(), defaultLocalId: localDefaultId(),
       settingsServers: view?.servers ?? {},
     });
-    return { ...resolved, allServers: [...customToolServers(view), ...resolved.servers] };
+    const browser = browserState(view);
+    return {
+      ...resolved, browser,
+      allServers: [...customToolServers(view), ...(browser.server ? [browser.server] : []), ...resolved.servers],
+    };
   }
 
   /** Reconcile the dynamic MCP tools with the live servers and Settings before each model round. */
@@ -469,6 +472,11 @@ export function createOwnRuntime({
           type: 'notice', code: NOTICE_CODE,
           message: `This chat uses the own coding agent, which cannot use these enabled tool groups yet: ${missingGroups.join(', ')}. They are left out of this chat. Switch back to the Harness to use them.`,
         });
+      }
+      const browser = browserState(currentToolsView());
+      if (browser.wanted && browser.missing && !noticedBrowserChats.has(chatId)) {
+        noticedBrowserChats.add(chatId);
+        emit({ type: 'notice', code: 'own-browser-unavailable', message: browser.message });
       }
 
       turnSecrets = [...new Set([
@@ -1071,6 +1079,7 @@ export function createOwnRuntime({
     if (turns.has(chatId)) throw new OwnAgentError('This chat is still working.', 'turn-active');
     const sessionId = store.get(chatId)?.sessionId ?? null;
     noticedChats.delete(chatId);
+    noticedBrowserChats.delete(chatId);
     webAllowed.delete(chatId);
     prompts.delete(chatId);
     contextByChat.delete(chatId);
@@ -1261,6 +1270,7 @@ export function createOwnRuntime({
     if (turns.has(chatId)) return false;
     const sessionId = store.get(chatId)?.sessionId ?? null;
     noticedChats.delete(chatId);
+    noticedBrowserChats.delete(chatId);
     webAllowed.delete(chatId);
     prompts.delete(chatId);
     contextByChat.delete(chatId);

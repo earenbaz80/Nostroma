@@ -169,6 +169,7 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
     /** For the profile builder: plain values, secrets included. Never sent to the screen. */
     profileView() {
       const s = state();
+      const probe = browser();
       const custom = s.custom.filter(t => t.enabled);
       const servers = {};
       const scope = { groups: {}, tools: {} };
@@ -195,9 +196,11 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
         projectInstructions: s.projectInstructions === true,
         checksAfterEdit: s.checksAfterEdit === true,
         reviewTurn: s.reviewTurn === true,
-        browserEnabled: s.browser.enabled && !!(browser().found && browser().cli),
-        browserPath: browser().path ?? null,
-        browserCli: browser().cli ?? null,
+        browserEnabled: s.browser.enabled && !!(probe.found && probe.cli),
+        browserWanted: s.browser.enabled,
+        browserMissing: !s.browser.enabled ? null : !probe.found ? 'browser' : !probe.cli ? 'component' : null,
+        browserPath: probe.path ?? null,
+        browserCli: probe.cli ?? null,
         servers,
         scope,
         sessionsFile: join(dataDir, 'agent', 'sessions.json'),

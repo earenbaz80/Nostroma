@@ -11,13 +11,21 @@
  */
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { childEnv } from '../env-compat.mjs';
+import { childEnv, envVar } from '../env-compat.mjs';
 import { validMcpName } from '../mcp-names.mjs';
 import { endTree, ownGroup } from '../process-tree.mjs';
 
 export const CUSTOM_TOOLS_SCRIPT = fileURLToPath(new URL('./custom-tools-mcp.mjs', import.meta.url));
 export const MCP_TIMEOUT_MS = 15_000;
+/** A real browser can take longer to start and open its first page than the other tool servers. */
+const BROWSER_TIMEOUT_MS = 60_000;
 export const MCP_PROTOCOL_VERSION = '2024-11-05';
+export const BROWSER_SERVER_NAME = 'browser';
+/** The plain sentences Settings -> Tools already shows when the browser switch cannot be used. */
+export const BROWSER_MISSING_TEXT = Object.freeze({
+  browser: 'Chrome or Edge was not found on this computer. Install one, then come back and turn this on.',
+  component: 'The browser tool is not part of this installation.',
+});
 
 const slug = value => String(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'x';
 const clean = value => String(value ?? '').trim();
@@ -40,6 +48,36 @@ export function customToolServers(view, { nodePath = process.execPath, scriptPat
     });
   }
   return servers;
+}
+
+/**
+ * The browser tool server: Playwright's MCP server on the person's own Chrome, Edge or Chromium,
+ * in a separate empty profile. The arguments match `profile.mjs` for the Harness. Returns null
+ * when the switch is off or either the browser or the tool server is missing.
+ */
+export function browserToolServer(view, { nodePath = process.execPath, headless = envVar('BROWSER_HEADLESS') === '1' } = {}) {
+  const browserPath = typeof view?.browserPath === 'string' ? view.browserPath.trim() : '';
+  const browserCli = typeof view?.browserCli === 'string' ? view.browserCli.trim() : '';
+  if (view?.browserEnabled !== true || !browserPath || !browserCli) return null;
+  return {
+    name: BROWSER_SERVER_NAME,
+    transport: 'stdio',
+    command: nodePath,
+    args: [browserCli, '--browser', 'chromium', '--isolated', ...(headless ? ['--headless'] : []), '--executable-path', browserPath],
+  };
+}
+
+/** The browser's state for one Settings view: whether it is wanted, ready, or which part is missing. */
+export function browserState(view, options = {}) {
+  const wanted = !!view && typeof view === 'object' && (view.browserEnabled === true || view.browserWanted === true);
+  if (!wanted) return { wanted: false, ready: false, missing: null, message: null, server: null };
+  const browserPath = typeof view.browserPath === 'string' ? view.browserPath.trim() : '';
+  const browserCli = typeof view.browserCli === 'string' ? view.browserCli.trim() : '';
+  const explicit = view.browserMissing === 'browser' || view.browserMissing === 'component' ? view.browserMissing : null;
+  const missing = explicit ?? (!browserPath ? 'browser' : !browserCli ? 'component' : null);
+  if (missing) return { wanted: true, ready: false, missing, message: BROWSER_MISSING_TEXT[missing], server: null };
+  const server = browserToolServer({ ...view, browserEnabled: true }, options);
+  return { wanted: true, ready: !!server, missing: null, message: null, server };
 }
 
 /**
@@ -438,7 +476,7 @@ export function createMcpPool({ timeoutMs = MCP_TIMEOUT_MS, log = () => {} } = {
             entry = null;
           }
           if (!entry) {
-            const client = createMcpClient(server, { timeoutMs });
+            const client = createMcpClient(server, { timeoutMs: server.name === BROWSER_SERVER_NAME ? Math.max(timeoutMs, BROWSER_TIMEOUT_MS) : timeoutMs });
             await client.connect(signal);
             const tools = await client.listTools(signal);
             entry = { key, client, tools, reread: server.reread === true };
