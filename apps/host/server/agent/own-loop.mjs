@@ -24,6 +24,8 @@ import { TurnGuard, guardNote } from './turn-guard.mjs';
 import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
 import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
 import { cleanOwnHistory, userContent } from './own-request.mjs';
+import { checkOwnFit, summarizeOwnHistory } from './own-fit.mjs';
+import { FIT_TEXT, fill, grouped } from './context-fit.mjs';
 
 export { systemPrompt, classifyModelError, retryDelayMs, MAX_MODEL_RETRIES };
 
@@ -179,6 +181,7 @@ export function createOwnRuntime({
   const pending = new Map(); // `${chatId}\0${callId}` -> approval entry
   const noticedChats = new Set();
   const prompts = new Map(); // chatId -> system prompt frozen for the life of the chat
+  const contextByChat = new Map(); // chatId -> last measured context tokens (for pre-send fit)
   let closed = false;
 
   const definitions = typeof toolDefinitions === 'function'
@@ -406,10 +409,34 @@ export function createOwnRuntime({
         prompt = systemPrompt(workspace, { projectInstructions: wantsProjectInstructions });
         prompts.set(chatId, prompt);
       }
+      const currentText = String(message ?? '');
+      const cleanedHistory = cleanOwnHistory(history, target);
+      const historyText = cleanedHistory
+        .map(item => (typeof item.content === 'string' ? item.content : Array.isArray(item.content) ? item.content.map(part => part?.text ?? '').join(' ') : ''))
+        .filter(Boolean).join('\n');
+      const carriedText = cleanedHistory.length
+        ? `Earlier in this conversation:\n${historyText}\n\nCurrent message:\n${currentText}`
+        : currentText;
+      const pressure = contextByChat.get(chatId) ?? 0;
+      const fit = await checkOwnFit({ target, message: currentText, carried: carriedText, pressure, fresh: pressure === 0 }).catch(() => null);
+      if (fit?.action === 'too-large') {
+        const values = [grouped(fit.tokens), grouped(fit.window)];
+        const text = fill(FIT_TEXT.tooLarge, values);
+        emit({ type: 'error', message: text, key: FIT_TEXT.tooLarge, values, code: 'CONTEXT_MESSAGE_TOO_LARGE', tokens: fit.tokens, window: fit.window });
+        return { error: text };
+      }
+      let historyMessages = cleanedHistory;
+      if (fit?.action === 'summarize') {
+        const summary = await summarizeOwnHistory({ target, history: cleanedHistory, stream, signal: turn.controller.signal }).catch(() => null);
+        if (summary) {
+          historyMessages = [{ role: 'assistant', content: `Summary of the earlier conversation:\n${summary}` }];
+          emit({ type: 'delta', own: true, text: `\n\n${FIT_TEXT.summarizedShort}`, key: FIT_TEXT.summarizedShort, values: [], noteReason: 'compacted' });
+        }
+      }
       const messages = [
         { role: 'system', content: prompt },
-        ...cleanOwnHistory(history, target),
-        { role: 'user', content: userContent(String(message ?? ''), images, target) },
+        ...historyMessages,
+        { role: 'user', content: userContent(currentText, images, target) },
       ];
       const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode };
       const canAskNow = call => {
@@ -843,6 +870,7 @@ export function createOwnRuntime({
       cancelPendingForTurn(turn);
       turn.finished = true;
       if (turns.get(chatId) === turn) turns.delete(chatId);
+      if (turn.usageSeen && turn.contextTokens != null) contextByChat.set(chatId, turn.contextTokens);
       lasts.delete(chatId);
       lasts.set(chatId, {
         requestId, sessionId: turn.sessionId, mode: turn.mode, model: turn.model,
@@ -892,6 +920,7 @@ export function createOwnRuntime({
     const sessionId = store.get(chatId)?.sessionId ?? null;
     noticedChats.delete(chatId);
     prompts.delete(chatId);
+    contextByChat.delete(chatId);
     lasts.delete(chatId);
     const removed = store.forget(chatId);
     if (sessionId) {
@@ -1012,6 +1041,7 @@ export function createOwnRuntime({
     const sessionId = store.get(chatId)?.sessionId ?? null;
     noticedChats.delete(chatId);
     prompts.delete(chatId);
+    contextByChat.delete(chatId);
     lasts.delete(chatId);
     const removed = store.forget(chatId);
     if (sessionId) {
