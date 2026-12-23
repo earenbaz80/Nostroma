@@ -12,11 +12,18 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { createOwnRuntime } from '../server/agent/own-loop.mjs';
+import {
+  createOwnRuntime, MAX_VERIFIED_ANSWER_RETRIES, VERIFIED_ANSWER_CUT_TEXT, VERIFIED_ANSWER_FALLBACK_TEXT,
+  VERIFIED_ANSWER_PROMPT, VERIFIED_ANSWER_RETRY_TEXT,
+} from '../server/agent/own-loop.mjs';
 import { baseSystemPrompt, CHECKS_AFTER_EDIT_PROMPT, systemPrompt } from '../server/agent/own-prompt.mjs';
 import {
   discoverProjectCheck, extractFailureLines, runProjectVerification, summarizeDiff,
 } from '../server/agent/own-verify.mjs';
+import {
+  buildVerifyStopNudge, classifyVerificationCommand, createVerificationState, hasFreshPass, isCodePath,
+  noteCodeEditPaths, noteDirectVerification, noteVerificationCommand,
+} from '../server/agent/own-verification-evidence.mjs';
 
 const LOCAL = [{ id: 'local-1', label: 'Scripted', modelId: 'scripted-model', baseUrl: 'http://127.0.0.1:9/v1', key: '', context: 32768 }];
 const tempDir = (t, prefix = 'nostroma-own-verify-') => {
@@ -71,6 +78,13 @@ test('own verify: package.json check and test scripts are discovered in order, w
   assert.deepEqual(discoverProjectCheck(dir).checks.map(check => check.name), ['test']);
 
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { lint: 'echo lint' } }));
+  const fallback = discoverProjectCheck(dir);
+  assert.equal(fallback.found, true, 'a lint script is a safe fallback when check/test are absent');
+  assert.deepEqual(fallback.checks.map(check => [check.name, check.command, check.script]), [
+    ['lint', 'npm run --silent lint', 'echo lint'],
+  ]);
+
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { build: 'echo build' } }));
   const none = discoverProjectCheck(dir);
   assert.equal(none.found, false);
   assert.match(none.reason, /no check or test script/);
@@ -203,10 +217,12 @@ test('own verify: the diff summary lists changed files and uses git diff --stat 
 function makeRig(t, { workspace, toolsView = { off: new Set(), checksAfterEdit: true } } = {}) {
   const dataDir = tempDir(t, 'nostroma-own-verify-data-');
   const requests = [];
+  const toolLists = [];
   const frames = [];
   const queue = [];
   const stream = async payload => {
     requests.push(structuredClone(payload.messages ?? []));
+    toolLists.push((payload.tools ?? []).map(tool => tool.function.name));
     const step = queue.shift();
     if (!step) {
       const content = 'Done.';
@@ -221,7 +237,14 @@ function makeRig(t, { workspace, toolsView = { off: new Set(), checksAfterEdit: 
     }
     const content = step.content ?? 'Done.';
     if (typeof payload.onDelta === 'function' && content) payload.onDelta(content);
-    return { content, finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+    return {
+      content,
+      finishReason: step.finishReason ?? 'stop',
+      incompleteToolCalls: step.incompleteToolCalls ?? 0,
+      toolCalls: step.toolCalls ?? [],
+      ...(step.markupMarkers ? { markupMarkers: step.markupMarkers } : {}),
+      ...(step.runaway ? { runaway: step.runaway } : {}),
+    };
   };
   const runtime = createOwnRuntime({
     dataDir, localInstances: () => LOCAL, connections: () => [], stream, tools: () => toolsView,
@@ -235,7 +258,7 @@ function makeRig(t, { workspace, toolsView = { off: new Set(), checksAfterEdit: 
     });
     return { result, frames: out };
   };
-  return { runtime, workspace, requests, frames, queue, run };
+  return { runtime, workspace, requests, toolLists, frames, queue, run };
 }
 
 const lastUser = messages => [...messages].reverse().find(message => message.role === 'user')?.content ?? '';
@@ -274,6 +297,8 @@ test('own verify: a failing project check reaches the model after an edit and th
   const passedMessage = lastUser(rig.requests[3]);
   assert.match(passedMessage, /Project check passed \(exit code 0\): npm run --silent test/);
   assert.match(passedMessage, /Diff summary:/);
+  assert.ok(passedMessage.includes(VERIFIED_ANSWER_PROMPT), 'the passing check asks for the final answer only');
+  assert.deepEqual(rig.toolLists[3], [], 'after a passing check the next round offers no tools');
 
   const cards = checkCards(frames);
   assert.equal(cards.length, 2, 'one automatic check per successful edit round');
@@ -289,6 +314,107 @@ test('own verify: a failing project check reaches the model after an edit and th
   assert.match(cards[1].result, /Project check passed \(exit code 0\)/);
   assert.ok(frames.some(frame => frame.type === 'done'));
   assert.equal(frames.filter(frame => frame.type === 'done').length, 1);
+});
+
+test('own verify: after a passing check the model cannot edit again or repeat calls and the turn closes', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-close-');
+  checkProject(workspace);
+  const rig = makeRig(t, { workspace });
+  const attempts = 1 + MAX_VERIFIED_ANSWER_RETRIES;
+  rig.queue.push(
+    { tool: 'read', args: { file_path: 'src/value.js' } },
+    { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 2' } },
+  );
+  // The model tries to edit again after the check passed: every tool-free answer round must ignore it.
+  for (let i = 0; i < attempts; i += 1) {
+    rig.queue.push({ tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 2', new_string: 'value = 3' } });
+  }
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-close' });
+  assert.equal(result.error, undefined);
+  assert.equal(rig.requests.length, 2 + attempts, 'read, edit, then the tool-free answer attempts');
+  assert.equal(rig.toolLists.slice(2).length, attempts);
+  assert.equal(rig.toolLists.slice(2).every(tools => tools.length === 0), true, 'every answer attempt offers no tools');
+  assert.equal(lastUser(rig.requests[2]).includes(VERIFIED_ANSWER_PROMPT), true, 'the first answer round asks for the result');
+  assert.equal(rig.requests.slice(3).every(messages => lastUser(messages) === VERIFIED_ANSWER_RETRY_TEXT), true, 'retries ask for plain text only');
+  assert.equal(readFileSync(join(workspace, 'src', 'value.js'), 'utf8'), 'export const value = 2;\n', 'no retried edit ran');
+  const edits = frames.filter(frame => frame.type === 'agent-tool' && frame.tool.name === 'edit' && frame.tool.state === 'done');
+  assert.equal(edits.length, 1, 'only the first edit ran');
+  const notes = frames.filter(frame => frame.type === 'delta' && frame.own).map(frame => frame.text).join('');
+  assert.ok(notes.includes(VERIFIED_ANSWER_FALLBACK_TEXT), 'a clear notice closes an answer that never came');
+  assert.equal(frames.filter(frame => frame.type === 'done').length, 1, 'the turn closes once');
+});
+
+test('own verify: a cut-off verified answer is retried without tools and then closes with the text', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-cut-');
+  checkProject(workspace);
+  const rig = makeRig(t, { workspace });
+  rig.queue.push(
+    { tool: 'read', args: { file_path: 'src/value.js' } },
+    { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 2' } },
+    { content: 'Partial summary', finishReason: 'length' },
+    { content: 'Fixed value to 2 and the check passed.' },
+  );
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-cut' });
+  assert.equal(result.error, undefined);
+  assert.equal(rig.requests.length, 4);
+  assert.deepEqual(rig.toolLists.slice(2), [[], []], 'the retry stays tool-free');
+  assert.equal(lastUser(rig.requests[3]), VERIFIED_ANSWER_CUT_TEXT);
+  assert.equal(rig.requests[3].some(message => message.role === 'assistant' && message.content === 'Partial summary'), true);
+  assert.equal(frames.filter(frame => frame.type === 'delta' && frame.noteReason === 'cut').length, 1);
+  assert.match(frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join(''), /Fixed value to 2 and the check passed\./);
+  assert.equal(readFileSync(join(workspace, 'src', 'value.js'), 'utf8'), 'export const value = 2;\n');
+  assert.equal(frames.filter(frame => frame.type === 'done').length, 1);
+});
+
+test('own verify: an empty or markup-only verified answer is retried without tools', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-empty-');
+  checkProject(workspace);
+  const rig = makeRig(t, { workspace });
+  rig.queue.push(
+    { tool: 'read', args: { file_path: 'src/value.js' } },
+    { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 2' } },
+    { content: '' },
+    { content: 'Draft with raw tool tags', markupMarkers: 2 },
+    { content: 'Fixed value to 2 and the check passed.' },
+  );
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-empty' });
+  assert.equal(result.error, undefined);
+  assert.equal(rig.requests.length, 5);
+  assert.deepEqual(rig.toolLists.slice(2), [[], [], []], 'every answer attempt stays tool-free');
+  assert.equal(lastUser(rig.requests[3]), VERIFIED_ANSWER_RETRY_TEXT);
+  assert.equal(lastUser(rig.requests[4]), VERIFIED_ANSWER_RETRY_TEXT);
+  assert.match(frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join(''), /Fixed value to 2 and the check passed\./);
+  assert.equal(readFileSync(join(workspace, 'src', 'value.js'), 'utf8'), 'export const value = 2;\n');
+  const edits = frames.filter(frame => frame.type === 'agent-tool' && frame.tool.name === 'edit' && frame.tool.state === 'done');
+  assert.equal(edits.length, 1);
+  assert.equal(frames.filter(frame => frame.type === 'done').length, 1);
+});
+
+test('own verify: verified length cuts stop after the retry cap with a clear notice', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-cut-cap-');
+  checkProject(workspace);
+  const rig = makeRig(t, { workspace });
+  const attempts = 1 + MAX_VERIFIED_ANSWER_RETRIES;
+  rig.queue.push(
+    { tool: 'read', args: { file_path: 'src/value.js' } },
+    { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 2' } },
+  );
+  for (let i = 0; i < attempts; i += 1) rig.queue.push({ content: 'Partial summary', finishReason: 'length' });
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-cut-cap' });
+  assert.equal(result.error, undefined);
+  assert.equal(result.finishReason, 'length');
+  assert.equal(rig.requests.length, 2 + attempts);
+  assert.equal(rig.toolLists.slice(2).every(tools => tools.length === 0), true);
+  assert.equal(rig.requests.slice(3).every(messages => lastUser(messages) === VERIFIED_ANSWER_CUT_TEXT), true);
+  const cutNotes = frames.filter(frame => frame.type === 'delta' && frame.noteReason === 'cut');
+  assert.equal(cutNotes.length, attempts);
+  assert.match(cutNotes.at(-1).text, /Say “continue” to go on/);
+  assert.equal(readFileSync(join(workspace, 'src', 'value.js'), 'utf8'), 'export const value = 2;\n');
+  const edits = frames.filter(frame => frame.type === 'agent-tool' && frame.tool.name === 'edit' && frame.tool.state === 'done');
+  assert.equal(edits.length, 1);
+  const done = frames.filter(frame => frame.type === 'done');
+  assert.equal(done.length, 1);
+  assert.equal(done[0].finishReason, 'length');
 });
 
 test('own verify: switch off runs no check after an edit and adds no prompt line', async t => {
@@ -369,6 +495,143 @@ test('own verify: Project checks on with no defined script reports that no check
   assert.equal(rig.requests.length, 2);
   assert.match(lastUser(rig.requests[1]), /Project checks are on, but no check ran: package\.json defines no check or test script/);
   assert.match(lastUser(rig.requests[1]), /do not claim a check passed/i);
+});
+
+test('own verify: lockfiles pick pnpm, yarn or bun and typecheck is a fallback', t => {
+  const make = files => {
+    const dir = tempDir(t);
+    writeFiles(dir, {
+      'package.json': JSON.stringify({ scripts: { typecheck: 'tsc --noEmit', test: 'node test.mjs' } }),
+      ...files,
+    });
+    return dir;
+  };
+  assert.deepEqual(discoverProjectCheck(make({ 'pnpm-lock.yaml': 'lockfileVersion: 9\n' })).checks.map(c => c.command), ['pnpm run --silent test']);
+  assert.deepEqual(discoverProjectCheck(make({ 'yarn.lock': '# yarn\n' })).checks.map(c => c.command), ['yarn run --silent test']);
+  assert.deepEqual(discoverProjectCheck(make({ 'bun.lock': '{}\n' })).checks.map(c => c.command), ['bun run test']);
+  const fallbackDir = tempDir(t);
+  writeFiles(fallbackDir, { 'package.json': JSON.stringify({ scripts: { typecheck: 'tsc --noEmit' } }) });
+  assert.deepEqual(discoverProjectCheck(fallbackDir).checks.map(check => [check.name, check.command]), [
+    ['typecheck', 'npm run --silent typecheck'],
+  ]);
+});
+
+test('own verify: Go, Rust, Python pytest and Make recipes are discovered', t => {
+  const go = tempDir(t);
+  writeFiles(go, { 'go.mod': 'module example.com/demo\n', 'main.go': 'package main\n' });
+  assert.deepEqual(discoverProjectCheck(go).checks.map(check => check.command), ['go test ./...']);
+
+  const rust = tempDir(t);
+  writeFiles(rust, { 'Cargo.toml': '[package]\nname = "demo"\n' });
+  assert.deepEqual(discoverProjectCheck(rust).checks.map(check => check.command), ['cargo test']);
+
+  const python = tempDir(t);
+  writeFiles(python, { 'pyproject.toml': '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n', 'tests/test_ok.py': 'def test_ok():\n    assert True\n' });
+  const py = discoverProjectCheck(python);
+  assert.equal(py.found, true);
+  assert.match(py.checks[0].command, /-m pytest$/);
+
+  const uv = tempDir(t);
+  writeFiles(uv, { 'pyproject.toml': '[tool.pytest.ini_options]\n', 'uv.lock': 'version = 1\n', 'tests/test_ok.py': 'def test_ok():\n    assert True\n' });
+  assert.deepEqual(discoverProjectCheck(uv).checks.map(check => check.command), ['uv run pytest']);
+
+  const make = tempDir(t);
+  writeFiles(make, { Makefile: 'check:\n\techo ok\ntest:\n\techo ok\n' });
+  assert.deepEqual(discoverProjectCheck(make).checks.map(check => check.command), ['make test']);
+  writeFiles(make, { Makefile: 'check:\n\techo ok\n' });
+  assert.deepEqual(discoverProjectCheck(make).checks.map(check => check.command), ['make check']);
+});
+
+test('own verify: evidence accepts canonical passing runs only and goes stale after a code edit', t => {
+  assert.deepEqual(classifyVerificationCommand('npm run --silent test'), { canonical: 'npm test', kind: 'test' });
+  assert.deepEqual(classifyVerificationCommand('pnpm run check'), { canonical: 'pnpm run check', kind: 'check' });
+  assert.deepEqual(classifyVerificationCommand('bun test'), { canonical: 'bun test', kind: 'test' });
+  assert.deepEqual(classifyVerificationCommand('yarn lint'), { canonical: 'yarn run lint', kind: 'lint' });
+  assert.deepEqual(classifyVerificationCommand('pytest -q'), { canonical: 'pytest', kind: 'test' });
+  assert.deepEqual(classifyVerificationCommand('python -m pytest'), { canonical: 'pytest', kind: 'test' });
+  assert.deepEqual(classifyVerificationCommand('go test ./...'), { canonical: 'go test', kind: 'test' });
+  assert.deepEqual(classifyVerificationCommand('cargo test'), { canonical: 'cargo test', kind: 'test' });
+  assert.deepEqual(classifyVerificationCommand('make check'), { canonical: 'make check', kind: 'check' });
+  assert.deepEqual(classifyVerificationCommand('tsc --noEmit'), { canonical: 'tsc --noEmit', kind: 'typecheck' });
+  for (const masked of [
+    'npm test | tail -n 1', 'npm test || true', 'npm test && echo ok', 'npm test; echo done',
+    'npm test > out.txt', 'npm test 2>&1', 'bash -lc "npm test"', 'echo npm test', 'npm test; exit 0',
+    'npm test -- --help', 'npm test -- --passWithNoTests', 'npm run test -- --watch',
+    'npx jest --passWithNoTests', 'eslint . --help', 'node --test --test-name-pattern none',
+    'pytest -k nothing', 'npm test --version',
+  ]) assert.equal(classifyVerificationCommand(masked), null, masked);
+  assert.deepEqual(classifyVerificationCommand('npx jest --runInBand'), { canonical: 'jest', kind: 'test' });
+
+  const state = createVerificationState();
+  assert.equal(hasFreshPass(state), false);
+  assert.equal(noteCodeEditPaths(state, ['src/a.js']), true);
+  assert.equal(state.revision, 1);
+  noteVerificationCommand(state, 'npm test', 0);
+  assert.equal(hasFreshPass(state), true);
+  assert.equal(noteCodeEditPaths(state, ['README.md', 'docs/guide.md']), false);
+  assert.equal(state.revision, 1);
+  assert.equal(hasFreshPass(state), true, 'documentation edits do not invalidate a check');
+  assert.equal(noteCodeEditPaths(state, ['src/a.js']), true);
+  assert.equal(hasFreshPass(state), false, 'an edit after the pass makes the evidence stale');
+  assert.equal(noteVerificationCommand(state, 'npm test | tail -n 1', 0), null);
+  assert.equal(hasFreshPass(state), false);
+  noteDirectVerification(state, 'npm run --silent test', true);
+  assert.equal(hasFreshPass(state), true);
+  noteVerificationCommand(state, 'npm test', 1);
+  assert.equal(hasFreshPass(state), false, 'a failing run invalidates the fresh pass');
+  assert.equal(isCodePath('src/a.js'), true);
+  assert.equal(isCodePath('README.md'), false);
+  assert.equal(isCodePath('assets/logo.png'), false);
+  const nudge = buildVerifyStopNudge({ changedPaths: ['src/a.js', 'README.md'], commands: ['npm run --silent test'] });
+  assert.match(nudge, /src\/a\.js/);
+  assert.equal(nudge.includes('README.md'), false);
+  assert.match(nudge, /npm run --silent test/);
+  assert.match(nudge, /Never claim a check passed/);
+});
+
+test('own verify: the stop gate nudges at most twice when final text has no fresh check', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-stop-');
+  checkProject(workspace);
+  const rig = makeRig(t, { workspace });
+  rig.queue.push(
+    { tool: 'read', args: { file_path: 'src/value.js' } },
+    { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 3' } },
+    { content: 'Done.' },
+    { content: 'Still done.' },
+    { content: 'Really done.' },
+  );
+  const { result } = await rig.run({ chatId: 'chat-verify-stop' });
+  assert.equal(result.error, undefined);
+  const nudgeRequests = rig.requests.filter(messages => lastUser(messages).includes('no fresh passing verification result'));
+  assert.equal(nudgeRequests.length, 2, 'the stop gate nudges at most twice in one turn');
+  assert.match(lastUser(nudgeRequests[0]), /npm run --silent test/);
+  assert.match(lastUser(nudgeRequests[0]), /src\/value\.js/);
+  assert.match(lastUser(nudgeRequests[0]), /Never claim a check passed/);
+  assert.equal(rig.requests.length, 5, 'two nudges and then the final text closes the turn');
+});
+
+test('own verify: the stop gate does not stack rejected final answers on the page', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-stop-visible-');
+  checkProject(workspace);
+  const rig = makeRig(t, { workspace });
+  rig.queue.push(
+    { tool: 'read', args: { file_path: 'src/value.js' } },
+    { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 3' } },
+    { content: 'DRAFT-ONE' },
+    { content: 'DRAFT-TWO' },
+    { content: 'FINAL-ANSWER' },
+  );
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-stop-visible' });
+  assert.equal(result.error, undefined);
+  const visible = frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join('');
+  assert.equal(visible, 'FINAL-ANSWER', 'only the accepted final answer reaches the page');
+  assert.equal(visible.includes('DRAFT-ONE'), false, 'the first rejected draft is not shown');
+  assert.equal(visible.includes('DRAFT-TWO'), false, 'the second rejected draft is not shown');
+  assert.equal(frames.filter(frame => frame.type === 'done').length, 1, 'the turn closes once');
+  const nudges = rig.requests.filter(messages => lastUser(messages).includes('no fresh passing verification result'));
+  assert.equal(nudges.length, 2);
+  assert.equal(nudges[0].some(message => message.role === 'assistant' && message.content === 'DRAFT-ONE'), true, 'the model still sees its rejected draft');
+  assert.equal(nudges[1].some(message => message.role === 'assistant' && message.content === 'DRAFT-TWO'), true, 'and the second rejected draft');
 });
 
 test('own prompt: the project checks line is opt-in, separate from base and included in systemPrompt', t => {
