@@ -1,7 +1,8 @@
 /**
- * Search through a service the person has their own key for: Exa or Perplexity (the Harness ships both as separate packages the app's
- * bundle leaves out, so these are the same two small calls written here; DeepSeek's provider is in the bundle and is used as it is).
- * Shapes follow the Harness's providers (packages/web/web-search-exa and web-search-perplexity at the pinned commit).
+ * Search through a service the person has their own key for: Exa, Perplexity or DeepSeek (the Harness ships Exa and Perplexity as
+ * separate packages the app's bundle leaves out, so these are small calls written here; DeepSeek's Search API uses its key and
+ * `/v1/tools/search` endpoint). Shapes follow the Harness's providers (packages/web/web-search-exa, web-search-perplexity and
+ * web-deepseek-api at the pinned commit).
  */
 import { SearchUnavailable } from './web-search-ddg.mjs';
 
@@ -61,6 +62,38 @@ export function createPerplexitySearch({ key }) {
         ? body.search_results.map(r => ({ url: r.url, ...(r.title ? { title: r.title } : {}), ...(r.snippet ? { snippet: r.snippet } : {}), ...(r.date ? { publishedAt: r.date } : {}) }))
         : (body.citations ?? []).map(url => ({ url }));
       return { ...(content ? { content } : {}), sources, truncated: false };
+    },
+  };
+}
+
+export function createDeepSeekSearch({ key }) {
+  return {
+    id: 'deepseek',
+    available: () => typeof key === 'function' ? !!key() : !!key,
+    async search(request, signal) {
+      const apiKey = typeof key === 'function' ? key() : key;
+      const requested = Number.isFinite(request.maxResults) && request.maxResults > 0 ? Math.trunc(request.maxResults) : 10;
+      const count = Math.max(1, Math.min(50, requested));
+      const body = await call('DeepSeek', 'https://api.deepseek.com/v1/tools/search', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ query: String(request.query ?? '').trim().slice(0, 128), count, need_content: false }),
+      }, signal);
+      const seen = new Set();
+      const sources = [];
+      for (const row of Array.isArray(body.results) ? body.results : []) {
+        if (!row || typeof row.url !== 'string' || !row.url || seen.has(row.url)) continue;
+        seen.add(row.url);
+        const snippet = [row.snippet, row.summary].find(value => typeof value === 'string' && value.trim());
+        sources.push({
+          url: row.url,
+          ...(row.title ? { title: row.title } : {}),
+          ...(snippet ? { snippet } : {}),
+          ...(row.published_at ? { publishedAt: row.published_at } : {}),
+        });
+      }
+      const truncated = sources.length > count;
+      return { sources: sources.slice(0, count), truncated };
     },
   };
 }

@@ -362,12 +362,13 @@ test('own approvals: the first own turn names enabled tool groups it cannot use 
   const notices = frames.filter(frame => frame.type === 'notice');
   assert.equal(notices.length, 1);
   assert.equal(notices[0].code, 'own-unported-tools');
-  assert.match(notices[0].message, /Search the web/);
+  assert.doesNotMatch(notices[0].message, /Search the web/);
+  assert.doesNotMatch(notices[0].message, /Open web pages/);
   assert.match(notices[0].message, /Long-running jobs/);
   assert.doesNotMatch(notices[0].message, /Run commands/);
   assert.doesNotMatch(notices[0].message, /Read and change files/);
   assert.doesNotMatch(notices[0].message, /Find files and text/);
-  assert.deepEqual(requests[0].map(tool => tool.function.name).sort(), ['edit', 'glob', 'grep', 'read', 'write']);
+  assert.deepEqual(requests[0].map(tool => tool.function.name).sort(), ['edit', 'glob', 'grep', 'read', 'web_fetch', 'web_search', 'write']);
 
   const secondFrames = [];
   await runtime.runTurn({ chatId: 'chat-notice', message: 'two', workspacePath: dataDir, onFrame: frame => secondFrames.push(frame) });

@@ -13,7 +13,8 @@ import { startFrame, presentTool, toolVerb, toolScope, parseArguments } from './
 import { createOwnTools } from './own-tools.mjs';
 import { createFileTools } from './own-tools-fs.mjs';
 import { createShellTools } from './own-tools-shell.mjs';
-import { adjudicate, isLookOnly, SHELL_TOOLS, PLAN_REFUSAL } from './gate-policy.mjs';
+import { createWebTools } from './own-tools-web.mjs';
+import { adjudicate, isLookOnly, SHELL_TOOLS, PLAN_REFUSAL, WEB_TOOLS, WEB_REFUSAL } from './gate-policy.mjs';
 import { TOOL_GROUPS } from './tools-catalog.mjs';
 import { modeOf } from './profile.mjs';
 import { redact } from './harness-runtime.mjs';
@@ -52,7 +53,11 @@ const DENIED_TEXT = 'Denied. Nothing ran.';
 const CANCELLED_TEXT = 'Cancelled. Nothing ran.';
 const NO_ANSWER_TEXT = 'No one could answer this request, so nothing ran.';
 const NOTICE_CODE = 'own-unported-tools';
-const SUPPORTED_GROUPS = new Set(['files', 'find', 'shell']);
+const SUPPORTED_GROUPS = new Set(['files', 'find', 'shell', 'fetch', 'search']);
+/** The search service as the person knows it, for the Manual web question (same names as profile.mjs). */
+const SEARCH_SERVICE_NAMES = Object.freeze({
+  builtin: 'DuckDuckGo, or Bing when DuckDuckGo is busy', exa: 'Exa', perplexity: 'Perplexity', deepseek: 'DeepSeek',
+});
 
 /** A failure the person can read, with a stable code for the caller. */
 export class OwnAgentError extends Error {
@@ -112,7 +117,7 @@ function redactCard(card, secrets) {
 }
 
 const gateErrorJson = (message, code) => JSON.stringify({ ok: false, error: { code, message } });
-const gateErrorCode = reason => (reason === PLAN_REFUSAL ? 'plan-refused' : reason === NO_ANSWER_TEXT ? 'no-answerer' : 'tool-denied');
+const gateErrorCode = reason => (reason === PLAN_REFUSAL ? 'plan-refused' : reason === NO_ANSWER_TEXT ? 'no-answerer' : reason === WEB_REFUSAL ? 'web-refused' : 'tool-denied');
 
 /** Names of enabled Settings -> Tools groups the own loop does not run in Phase 1. */
 function unportedGroupNames(view) {
@@ -165,6 +170,8 @@ export function createOwnRuntime({
   trackerFolders = () => ({ exclude: [], forbid: [] }),
   toolDefinitions = null,
   platform = process.platform,
+  searchMock = null,
+  web = {},
   canAsk = true,
   log = () => {},
   onTurn = () => {},
@@ -183,6 +190,7 @@ export function createOwnRuntime({
   const lasts = new Map(); // chatId -> snapshot of the last ended turn (for attach)
   const pending = new Map(); // `${chatId}\0${callId}` -> approval entry
   const noticedChats = new Set();
+  const webAllowed = new Set(); // chatId -> Manual web access was allowed for the rest of this chat
   const prompts = new Map(); // chatId -> system prompt frozen for the life of the chat
   const contextByChat = new Map(); // chatId -> last measured context tokens (for pre-send fit)
   const compactions = new Map(); // chatId -> { summary, marker, count } saved by /compact for later turns
@@ -190,7 +198,11 @@ export function createOwnRuntime({
 
   const definitions = typeof toolDefinitions === 'function'
     ? toolDefinitions()
-    : toolDefinitions ?? [...createFileTools({ platform }), ...createShellTools({ platform })];
+    : toolDefinitions ?? [
+      ...createFileTools({ platform }),
+      ...createShellTools({ platform }),
+      ...createWebTools({ ...(web && typeof web === 'object' ? web : {}), tools: () => currentToolsView(), searchMock }),
+    ];
   const registry = createOwnTools({ definitions, tools });
 
   const routeOptions = () => ({
@@ -392,6 +404,7 @@ export function createOwnRuntime({
         target?.apiKey,
         ...((connections() ?? []).map(connection => connection?.apiKey)),
         ...((localInstances() ?? []).map(instance => instance?.key)),
+        currentToolsView()?.search?.key,
       ].filter(value => typeof value === 'string' && value.length >= 6))];
       const secrets = turnSecrets;
       const workspace = workspacePath ?? record.cwd ?? null;
@@ -463,13 +476,17 @@ export function createOwnRuntime({
       };
       const gateFor = call => {
         const view = currentToolsView();
+        const keyed = ['exa', 'perplexity', 'deepseek'].includes(view?.search?.provider) && view?.search?.key
+          ? view.search.provider : 'builtin';
         return adjudicate({
           mode: turn.mode,
           exec: { name: call.name, arguments: call.prepared.args },
           scope: view?.scope,
           workspace: toolContext.workspace,
-          provider: view?.search?.provider ?? null,
+          provider: SEARCH_SERVICE_NAMES[keyed],
           canAsk: canAskNow(call),
+          skipAsk: view?.webWithoutAsking === true,
+          webAllowed: webAllowed.has(chatId),
         });
       };
 
@@ -822,6 +839,7 @@ export function createOwnRuntime({
               continue;
             }
             if (decision.action === 'ask') {
+              const webCall = decision.web === true || WEB_TOOLS.has(call.name);
               const safeReason = redact(decision.reason, secrets);
               // Register the waiting approval before the card reaches the page, so an immediate answer
               // (the task runner's automatic deny, or a fast click) finds it.
@@ -833,7 +851,9 @@ export function createOwnRuntime({
                 return finishCancelled();
               }
               if (outcome === 'rejected') {
-                const result = gateErrorJson('The user denied this tool call. Nothing ran.', 'approval-denied');
+                const result = webCall
+                  ? gateErrorJson(WEB_REFUSAL, 'web-refused')
+                  : gateErrorJson('The user denied this tool call. Nothing ran.', 'approval-denied');
                 finalizeResult(call, result);
                 if (call.key) executions.set(call.key, { result: call.result, budget: call.budget, deniedText: DENIED_TEXT });
                 showDenied(call, DENIED_TEXT);
@@ -850,6 +870,7 @@ export function createOwnRuntime({
                 showDenied(call, CANCELLED_TEXT);
                 return finishCancelled();
               }
+              if (webCall) webAllowed.add(chatId);
               showApproved(call);
             }
             const raw = await registry.runTool(call.name, call.argsText, toolContext);
@@ -955,6 +976,7 @@ export function createOwnRuntime({
     if (turns.has(chatId)) throw new OwnAgentError('This chat is still working.', 'turn-active');
     const sessionId = store.get(chatId)?.sessionId ?? null;
     noticedChats.delete(chatId);
+    webAllowed.delete(chatId);
     prompts.delete(chatId);
     contextByChat.delete(chatId);
     compactions.delete(chatId);
@@ -1077,6 +1099,7 @@ export function createOwnRuntime({
     if (turns.has(chatId)) return false;
     const sessionId = store.get(chatId)?.sessionId ?? null;
     noticedChats.delete(chatId);
+    webAllowed.delete(chatId);
     prompts.delete(chatId);
     contextByChat.delete(chatId);
     compactions.delete(chatId);

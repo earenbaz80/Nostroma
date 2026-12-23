@@ -448,10 +448,10 @@ const normaliseMode = (value) => {
  * One decision for one tool call in any mode. This is the single entry point for the own loop:
  * the workspace check applies in every mode, Plan allows only look-only calls, Bypass allows,
  * and Manual asks unless the call needs no question. Without someone to answer, an ask is a deny.
- * @param {{mode?:string, exec?:{name:string, arguments?:any}, scope?:object, workspace?:string|null, provider?:string, canAsk?:boolean}} [options]
- * @returns {{action:'allow'|'ask'|'deny', reason?:string}}
+ * @param {{mode?:string, exec?:{name:string, arguments?:any}, scope?:object, workspace?:string|null, provider?:string, canAsk?:boolean, skipAsk?:boolean, webAllowed?:boolean}} [options]
+ * @returns {{action:'allow'|'ask'|'deny', reason?:string, web?:true}}
  */
-export function adjudicate({ mode, exec, scope, workspace, provider, canAsk } = {}) {
+export function adjudicate({ mode, exec, scope, workspace, provider, canAsk, skipAsk, webAllowed } = {}) {
   const current = normaliseMode(mode);
   const outside = scopedDecision(exec, { scope, workspace });
   if (outside) return { action: 'deny', reason: outside.reason };
@@ -459,6 +459,14 @@ export function adjudicate({ mode, exec, scope, workspace, provider, canAsk } = 
   if (current === 'bypass') return { action: 'allow' };
   const gate = manualDecision(exec, { provider });
   if (!gate) return { action: 'allow' };
-  if (canAsk === false) return { action: 'deny', reason: 'No one could answer this request, so nothing ran.' };
-  return { action: 'ask', reason: gate.reason };
+  // The person's Settings switch, or a yes already given in this chat, lets web calls run unasked in Manual.
+  if (gate.web && (skipAsk === true || webAllowed === true)) return { action: 'allow' };
+  if (canAsk === false) {
+    return {
+      action: 'deny',
+      reason: gate.web ? WEB_REFUSAL : 'No one could answer this request, so nothing ran.',
+      ...(gate.web ? { web: true } : {}),
+    };
+  }
+  return { action: 'ask', reason: gate.reason, ...(gate.web ? { web: true } : {}) };
 }
