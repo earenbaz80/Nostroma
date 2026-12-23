@@ -35,6 +35,7 @@ import { TurnGuard, guardNote } from './turn-guard.mjs';
 import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
 import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
 import { cleanOwnHistory, userContent } from './own-request.mjs';
+import { repairToolArguments } from './own-local.mjs';
 import { checkOwnFit, fitThreshold, measureOwnUsage, summarizeOwnHistory } from './own-fit.mjs';
 import { FIT_TEXT, countTokens, fill, grouped } from './context-fit.mjs';
 import {
@@ -913,6 +914,7 @@ export function createOwnRuntime({
               ...(schemas.length ? { tools: schemas } : {}),
               signal: turn.controller.signal,
               thinking,
+              ...(target.kind === 'local' && turn.usageSeen && turn.contextTokens != null ? { promptTokens: turn.contextTokens } : {}),
               onDelta: text => {
                 if (!text) return;
                 roundTextSeen = true;
@@ -1089,10 +1091,13 @@ export function createOwnRuntime({
         finishDrafts();
 
         const calls = rawCalls.map((raw, index) => {
-          const name = typeof raw?.name === 'string' ? raw.name : '';
-          const argsText = typeof raw?.arguments === 'string'
+          const rawName = typeof raw?.name === 'string' ? raw.name : '';
+          const name = target.kind === 'local' ? rawName.trim().replace(/^functions\./, '') : rawName;
+          const rawArgsText = typeof raw?.arguments === 'string'
             ? raw.arguments
             : JSON.stringify(raw?.arguments && typeof raw.arguments === 'object' ? raw.arguments : {});
+          const repaired = name ? repairToolArguments(rawArgsText, { local: target.kind === 'local' }) : { ok: false };
+          const argsText = repaired.ok ? repaired.text : rawArgsText;
           const id = typeof raw?.id === 'string' && raw.id ? raw.id : `call_${toolRounds}_${index}_${randomUUID().slice(0, 8)}`;
           const prepared = name ? registry.prepare(name, argsText, toolContext) : { ok: false };
           return {

@@ -134,6 +134,19 @@ client accumulates `delta.content`, `delta.reasoning_content`/`delta.reasoning`,
 parseable tool arguments leave the client; a call cut by the length limit is never executed. P2.2
 adds cut recovery; Phase 1 ends the turn with a plain error when a tool call cannot be completed.
 
+P6.3 adds local-model tuning in `own-local.mjs`, applied only to local targets. Local argument
+text in a code fence, with surrounding prose, comments, a double-encoded JSON string, raw
+newlines/tabs in strings or trailing commas is repaired to a strict object; Qwen XML tool markup
+left at the end of a string argument is stripped. A missing brace or quote is never invented, and
+a reply cut by the length limit is still never executed. A local reply that ends normally with
+empty arguments uses `{}` for a no-argument tool; one whose arguments still cannot be parsed goes
+back to the model as an `invalid_arguments` tool error so the next round can retry. Inline think
+tags in streamed content are split into `reasoning` frames and answer text, `reasoning_details` is
+accepted, and local `max_tokens` is clamped in `streamChat` to the room the reported context window
+has left after the prompt estimate (or the previous measured pressure) and a small reserve. P6.3
+additionally widens the argument alias table in `own-tools.mjs` (`filePath`, `old_str`, `text`,
+`cmd` and similar names only when the schema defines the canonical argument).
+
 Messages are assembled per turn:
 
 1. A stable system prompt: the assistant is Nostroma working in the given folder on the given OS and
@@ -158,7 +171,9 @@ shell tool only appears for the current platform.
 
 - Unknown tools and undeclared properties return a readable JSON error.
 - Common aliases are normalised before validation (`path` for `file_path` when `file_path` is absent;
-  numeric strings for line and limit fields). The model sees only the canonical schema.
+  `filePath`, `old_str`, `new_str`, `text` for `content`, `cmd` and similar local spellings when the
+  canonical argument is in the schema; numeric strings for line and limit fields). The model sees
+  only the canonical schema.
 - Handlers return a JSON value; the registry serialises it to one JSON string. A thrown error or a
   validation failure becomes `{ "ok": false, "error": { "code", "message" } }`; tool exceptions never
   escape into the loop.

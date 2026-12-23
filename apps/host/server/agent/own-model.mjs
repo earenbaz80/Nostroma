@@ -8,6 +8,7 @@
 
 import { localEfforts } from './profile.mjs';
 import { buildOwnRequest } from './own-request.mjs';
+import { ThinkTagFilter, clampOutputTokens, estimateRequestTokens, repairToolArguments } from './own-local.mjs';
 
 export class OwnModelError extends Error {
   constructor(message, code = 'own-model', details = null) {
@@ -87,7 +88,13 @@ function retryAfterMsOf(value) {
  * Stream one chat completion. Calls onDelta/onReasoning/onUsage as data arrives and returns the
  * collected text, reasoning, usage, finish reason and any complete tool calls.
  */
-export async function streamChat({ target, messages, tools = null, signal, onDelta, onReasoning, onUsage, onToolCallDelta, maxTokens = null, thinking = null, temperature = null, stop = null } = {}) {
+export async function streamChat({ target, messages, tools = null, signal, onDelta, onReasoning, onUsage, onToolCallDelta, maxTokens = null, thinking = null, temperature = null, stop = null, promptTokens = null } = {}) {
+  const local = target?.kind === 'local';
+  let effectiveMaxTokens = maxTokens;
+  if (local && Number(target.contextMax) > 0) {
+    const prompt = Math.max(Number(promptTokens) || 0, estimateRequestTokens(messages, tools));
+    effectiveMaxTokens = clampOutputTokens({ window: target.contextMax, promptTokens: prompt, requested: maxTokens });
+  }
   const base = String(target.baseUrl ?? '').replace(/\/+$/, '');
   const url = `${base}/chat/completions`;
   const headers = { 'content-type': 'application/json', accept: 'text/event-stream' };
@@ -96,7 +103,7 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
   try {
     res = await fetch(url, {
       method: 'POST', headers, signal,
-      body: JSON.stringify(buildOwnRequest({ target, messages, tools, maxTokens, thinking, temperature, stop })),
+      body: JSON.stringify(buildOwnRequest({ target, messages, tools, maxTokens: effectiveMaxTokens, thinking, temperature, stop })),
     });
   } catch (e) {
     if (e?.name === 'AbortError' || signal?.aborted) throw e;
@@ -124,6 +131,15 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
   let usage = null;
   const calls = new Map();
   let callSeq = 0;
+  const inlineThink = local ? new ThinkTagFilter() : null;
+  const pushContent = text => { if (!text) return; content.push(text); onDelta?.(text); };
+  const pushReasoning = text => { if (!text) return; reasoning += text; onReasoning?.(text); };
+  const pushPieces = pieces => {
+    for (const piece of pieces) {
+      if (piece.type === 'reasoning') pushReasoning(piece.text);
+      else pushContent(piece.text);
+    }
+  };
 
   const processLine = line => {
     const trimmed = line.trim();
@@ -136,9 +152,16 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
     const choice = chunk?.choices?.[0];
     if (!choice) return;
     const delta = choice.delta ?? {};
-    if (typeof delta.content === 'string' && delta.content) { content.push(delta.content); onDelta?.(delta.content); }
-    const thought = typeof delta.reasoning_content === 'string' ? delta.reasoning_content : typeof delta.reasoning === 'string' ? delta.reasoning : '';
-    if (thought) { reasoning += thought; onReasoning?.(thought); }
+    if (typeof delta.content === 'string' && delta.content) {
+      if (inlineThink) pushPieces(inlineThink.push(delta.content));
+      else pushContent(delta.content);
+    }
+    const detailThought = Array.isArray(delta.reasoning_details)
+      ? delta.reasoning_details.map(item => (typeof item === 'string' ? item : (typeof item?.text === 'string' ? item.text : ''))).join('')
+      : '';
+    const thought = typeof delta.reasoning_content === 'string' ? delta.reasoning_content
+      : typeof delta.reasoning === 'string' ? delta.reasoning : detailThought;
+    pushReasoning(thought);
     if (Array.isArray(delta.tool_calls)) {
       for (const part of delta.tool_calls) {
         const index = Number.isInteger(part.index) ? part.index : calls.size;
@@ -176,19 +199,38 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
     throw new OwnModelError('The model response stopped unexpectedly. Try again.', 'own-model-stream', e?.message ?? String(e));
   }
 
+  if (inlineThink) pushPieces(inlineThink.flush());
   const reason = finishReason ?? 'stop';
-  const assembled = [...calls.entries()].sort((a, b) => a[0] - b[0]).map(([index, call]) => ({
-    id: call.id || `call_${index}_${++callSeq}`, name: call.name, arguments: call.arguments,
-  }));
+  const assembled = [...calls.entries()].sort((a, b) => a[0] - b[0]).map(([index, call]) => {
+    let name = String(call.name ?? '').trim();
+    if (local) name = name.replace(/^functions\./, '');
+    return {
+      id: call.id || `call_${index}_${++callSeq}`, name, arguments: call.arguments,
+    };
+  });
   const cut = reason === 'length' && assembled.length > 0;
   let incompleteToolCalls = 0;
+  let repairedToolCalls = 0;
+  let invalidToolCalls = 0;
   const complete = [];
   for (const call of assembled) {
-    if (cut || !call.name || !String(call.arguments ?? '').trim()) { incompleteToolCalls += 1; continue; }
-    let parsed;
-    try { parsed = JSON.parse(call.arguments); } catch { incompleteToolCalls += 1; continue; }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { incompleteToolCalls += 1; continue; }
-    complete.push(call);
+    if (cut || !call.name) { incompleteToolCalls += 1; continue; }
+    const rawArgs = String(call.arguments ?? '');
+    if (!rawArgs.trim()) {
+      if (local) { complete.push({ ...call, arguments: '{}' }); repairedToolCalls += 1; continue; }
+      incompleteToolCalls += 1;
+      continue;
+    }
+    const repaired = repairToolArguments(rawArgs, { local });
+    if (repaired.ok) {
+      complete.push({ ...call, arguments: repaired.repaired ? repaired.text : rawArgs });
+      if (repaired.repaired) repairedToolCalls += 1;
+      continue;
+    }
+    // A local reply that ended normally but carried broken arguments goes back to the model as an
+    // invalid_arguments tool error on the next round instead of ending the turn.
+    if (local) { complete.push({ ...call, arguments: rawArgs }); invalidToolCalls += 1; continue; }
+    incompleteToolCalls += 1;
   }
 
   return {
@@ -198,5 +240,7 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
     usage,
     toolCalls: complete,
     incompleteToolCalls,
+    repairedToolCalls,
+    invalidToolCalls,
   };
 }

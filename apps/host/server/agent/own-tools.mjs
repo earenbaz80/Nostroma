@@ -31,13 +31,33 @@ function settingsOff(context) {
   return new Set();
 }
 
+const ARG_ALIASES = Object.freeze({
+  file_path: ['filePath', 'filepath', 'filename', 'file', 'path'],
+  content: ['contents', 'text', 'body', 'file_text'],
+  old_string: ['oldString', 'old_str', 'oldText', 'old_text'],
+  new_string: ['newString', 'new_str', 'newText', 'new_text'],
+  replace_all: ['replaceAll'],
+  command: ['cmd', 'shell_command'],
+  timeout_ms: ['timeoutMs'],
+  run_in_background: ['runInBackground'],
+  max_results: ['maxResults'],
+  ignore_case: ['ignoreCase'],
+});
+
+/** Map common model spellings to a canonical argument only when the schema defines that argument. */
 function normaliseAliases(raw, schema) {
   const props = schema?.properties ?? {};
-  if (!Object.hasOwn(props, 'file_path') || Object.hasOwn(props, 'path')) return raw;
-  if (!Object.hasOwn(raw, 'path') || Object.hasOwn(raw, 'file_path')) return raw;
-  const out = { ...raw };
-  out.file_path = out.path;
-  delete out.path;
+  let out = raw;
+  for (const [canonical, aliases] of Object.entries(ARG_ALIASES)) {
+    if (!Object.hasOwn(props, canonical) || Object.hasOwn(raw, canonical)) continue;
+    for (const alias of aliases) {
+      if (alias === canonical || Object.hasOwn(props, alias) || !Object.hasOwn(raw, alias)) continue;
+      if (out === raw) out = { ...raw };
+      out[canonical] = out[alias];
+      delete out[alias];
+      break;
+    }
+  }
   return out;
 }
 
