@@ -9,7 +9,10 @@
  * the search key is never included in a result or a message.
  */
 import { lookup as dnsLookup } from 'node:dns/promises';
+import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
+import { Readable } from 'node:stream';
 import { createDuckDuckGoSearch } from '../web-search-ddg.mjs';
 import { createExaSearch, createPerplexitySearch, createDeepSeekSearch } from '../web-search-keyed.mjs';
 import { plainToolError } from './events.mjs';
@@ -112,8 +115,12 @@ export function isPublicAddress(ip) {
 
 const defaultLookup = (hostname, options) => dnsLookup(hostname, options);
 
-/** Parse a URL and refuse anything but a public http/https address. */
-export async function validatePublicUrl(raw, { lookup = defaultLookup, signal } = {}) {
+/**
+ * Parse a URL, refuse anything but a public http/https address, and return the validated
+ * address to connect to. The connection layer must use this address instead of resolving
+ * the host name again, so a second DNS answer cannot point at a private address.
+ */
+export async function resolvePublicUrl(raw, { lookup = defaultLookup, signal } = {}) {
   let url;
   try {
     url = new URL(String(raw ?? '').trim());
@@ -130,9 +137,10 @@ export async function validatePublicUrl(raw, { lookup = defaultLookup, signal } 
   if (/^localhost$/i.test(host) || /\.localhost$/i.test(host)) {
     throw new WebFetchError(`URL hostname "${host}" resolves to a non-public IP address.`);
   }
-  if (isIP(host)) {
+  const literalFamily = isIP(host);
+  if (literalFamily) {
     if (!isPublicAddress(host)) throw new WebFetchError(`URL hostname "${host}" resolves to a non-public IP address.`);
-    return url;
+    return { url, address: host, family: literalFamily };
   }
   let found;
   try {
@@ -142,12 +150,74 @@ export async function validatePublicUrl(raw, { lookup = defaultLookup, signal } 
   }
   if (signal?.aborted) throw new WebFetchError('The web page request was cancelled.', 'WEB_ABORTED');
   const rows = Array.isArray(found) ? found : [found];
-  const addresses = rows.map(row => (typeof row === 'string' ? row : row?.address)).filter(Boolean);
+  const addresses = rows.map(row => {
+    const address = typeof row === 'string' ? row : row?.address;
+    const family = typeof row === 'object' && row?.family ? Number(row.family) : (isIP(address) === 6 ? 6 : 4);
+    return address ? { address, family } : null;
+  }).filter(Boolean);
   if (!addresses.length) throw new WebFetchError(`getaddrinfo ENOTFOUND ${host}`);
-  if (addresses.some(address => !isPublicAddress(address))) {
+  if (addresses.some(entry => !isPublicAddress(entry.address))) {
     throw new WebFetchError(`URL hostname "${host}" resolves to a non-public IP address.`);
   }
-  return url;
+  return { url, address: addresses[0].address, family: addresses[0].family };
+}
+
+/** Parse a URL and refuse anything but a public http/https address. */
+export async function validatePublicUrl(raw, options = {}) {
+  return (await resolvePublicUrl(raw, options)).url;
+}
+
+/** DNS callback for the connection layer: it always returns the address already validated for this hop. */
+export function pinnedDnsLookup(address, family) {
+  const pin = { address, family: Number(family) === 6 ? 6 : 4 };
+  return (hostname, options, callback) => {
+    if (typeof options === 'function') { callback = options; options = {}; }
+    if (options?.all) callback(null, [{ address: pin.address, family: pin.family }]);
+    else callback(null, pin.address, pin.family);
+  };
+}
+
+/**
+ * One HTTP/HTTPS GET whose connection is pinned to an address that was already validated.
+ * The host name stays in the URL, so the Host header and TLS SNI/certificate checks keep
+ * using it, but no DNS lookup happens at connect time.
+ */
+export function requestPinnedPage(urlInput, { address, family, headers = PAGE_HEADERS, signal } = {}) {
+  const url = urlInput instanceof URL ? urlInput : new URL(String(urlInput));
+  return new Promise((resolve, reject) => {
+    if (!address || !isPublicAddress(address)) {
+      reject(new WebFetchError(`URL hostname "${url.hostname}" resolves to a non-public IP address.`));
+      return;
+    }
+    let host = url.hostname;
+    if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1);
+    const literal = isIP(host) !== 0;
+    const lookup = literal ? undefined : pinnedDnsLookup(address, family);
+    const ask = url.protocol === 'https:' ? httpsRequest : httpRequest;
+    let req;
+    try {
+      req = ask(url, {
+        method: 'GET', headers, agent: false, signal,
+        ...(lookup ? { lookup } : {}),
+      }, response => {
+        const status = Number(response.statusCode) || 0;
+        const outHeaders = new Headers();
+        for (const [name, value] of Object.entries(response.headers)) {
+          if (value === undefined) continue;
+          if (Array.isArray(value)) for (const item of value) outHeaders.append(name, String(item));
+          else outHeaders.set(name, String(value));
+        }
+        const body = status >= 200 && status < 300 ? Readable.toWeb(response) : null;
+        if (!body) response.resume?.();
+        resolve(new Response(body, { status, headers: outHeaders }));
+      });
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    req.on('error', reject);
+    req.end();
+  });
 }
 
 async function readBody(response, maxBytes) {
@@ -226,29 +296,44 @@ export function htmlToText(html) {
     .trim();
 }
 
-/** Fetch one public page with redirect checks and a body cap. Throws WebFetchError. */
+/** Fetch one public page pinned to the validated address, revalidating every redirect and capping the body. Throws WebFetchError. */
 export async function fetchPublicPage(input, {
-  fetch: fetchImpl = globalThis.fetch,
+  fetch: fetchImpl = null,
+  request: requestImpl = null,
   lookup = defaultLookup,
   timeoutMs = WEB_FETCH_TIMEOUT_MS,
   maxBytes = WEB_FETCH_MAX_BYTES,
   maxRedirects = WEB_FETCH_MAX_REDIRECTS,
   signal = null,
 } = {}) {
-  if (typeof fetchImpl !== 'function') throw new WebFetchError('web fetch failed: network access is not available');
-  let url = await validatePublicUrl(input, { lookup, signal });
+  if (requestImpl === null && fetchImpl === null && typeof httpRequest !== 'function') {
+    throw new WebFetchError('web fetch failed: network access is not available');
+  }
+  let target = await resolvePublicUrl(input, { lookup, signal });
   const timeout = Number.isFinite(timeoutMs) && timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : null;
   const combined = signal && timeout ? AbortSignal.any([signal, timeout]) : timeout ?? signal ?? undefined;
+  const failure = error => {
+    if (signal?.aborted) return new WebFetchError('The web page request was cancelled.', 'WEB_ABORTED');
+    if (timeout?.aborted) return new WebFetchError('web fetch failed: timed out');
+    return new WebFetchError(`web fetch failed: ${error?.message || 'network error'}`);
+  };
+  const open = async current => {
+    if (typeof requestImpl === 'function') {
+      return requestImpl(current.url, { address: current.address, family: current.family, headers: PAGE_HEADERS, signal: combined });
+    }
+    if (typeof fetchImpl === 'function') {
+      return fetchImpl(current.url.href, { method: 'GET', redirect: 'manual', headers: PAGE_HEADERS, signal: combined });
+    }
+    return requestPinnedPage(current.url, { address: current.address, family: current.family, headers: PAGE_HEADERS, signal: combined });
+  };
   let redirects = 0;
   for (;;) {
     if (signal?.aborted) throw new WebFetchError('The web page request was cancelled.', 'WEB_ABORTED');
     let response;
     try {
-      response = await fetchImpl(url.href, { method: 'GET', redirect: 'manual', headers: PAGE_HEADERS, signal: combined });
+      response = await open(target);
     } catch (error) {
-      if (signal?.aborted) throw new WebFetchError('The web page request was cancelled.', 'WEB_ABORTED');
-      const reason = error?.name === 'TimeoutError' ? 'timed out' : (error?.message || 'network error');
-      throw new WebFetchError(`web fetch failed: ${reason}`);
+      throw failure(error);
     }
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers?.get?.('location');
@@ -257,8 +342,8 @@ export async function fetchPublicPage(input, {
       redirects += 1;
       if (redirects > maxRedirects) throw new WebFetchError('web fetch failed: too many redirects');
       let next;
-      try { next = new URL(location, url).href; } catch { throw new WebFetchError('web fetch failed: invalid redirect address'); }
-      url = await validatePublicUrl(next, { lookup, signal });
+      try { next = new URL(location, target.url).href; } catch { throw new WebFetchError('web fetch failed: invalid redirect address'); }
+      target = await resolvePublicUrl(next, { lookup, signal });
       continue;
     }
     if (response.status < 200 || response.status >= 300) {
@@ -268,11 +353,17 @@ export async function fetchPublicPage(input, {
     if (!isTextContentType(contentType)) {
       throw new WebFetchError(`web fetch failed: ${contentType} is not a text page`);
     }
-    const { text, truncated } = await readBody(response, maxBytes);
+    let body;
+    try {
+      body = await readBody(response, maxBytes);
+    } catch (error) {
+      throw failure(error);
+    }
+    const { text, truncated } = body;
     const html = contentType === 'text/html' || contentType === 'application/xhtml+xml' || /<html\b|<body\b|<title\b/i.test(text);
     const title = html ? titleOf(text) : '';
     const content = html ? htmlToText(text) : text.trim();
-    return { url: url.href, ...(title ? { title } : {}), ...(contentType ? { contentType } : {}), content, truncated };
+    return { url: target.url.href, ...(title ? { title } : {}), ...(contentType ? { contentType } : {}), content, truncated };
   }
 }
 
@@ -321,6 +412,7 @@ export function createWebTools({
   searchMock = null,
   searchProvider = null,
   fetch: fetchOption = null,
+  request: requestOption = null,
   lookup = null,
   now = Date.now,
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
@@ -359,7 +451,8 @@ export function createWebTools({
     if (provider === 'deepseek' && key) return createDeepSeekSearch({ key });
     return builtinProvider();
   };
-  const fetchImpl = typeof fetchOption === 'function' ? fetchOption : globalThis.fetch;
+  const fetchImpl = typeof fetchOption === 'function' ? fetchOption : null;
+  const requestImpl = typeof requestOption === 'function' ? requestOption : null;
   const lookupImpl = typeof lookup === 'function' ? lookup : defaultLookup;
 
   return [
@@ -435,7 +528,8 @@ export function createWebTools({
       execute: async (args, context) => {
         try {
           const page = await fetchPublicPage(args.url, {
-            fetch: fetchImpl,
+            ...(fetchImpl ? { fetch: fetchImpl } : {}),
+            ...(requestImpl ? { request: requestImpl } : {}),
             lookup: lookupImpl,
             timeoutMs,
             maxBytes,

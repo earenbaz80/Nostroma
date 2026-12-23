@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createWebTools, fetchPublicPage } from '../server/agent/own-tools-web.mjs';
+import { createWebTools, fetchPublicPage, pinnedDnsLookup } from '../server/agent/own-tools-web.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
@@ -204,6 +204,88 @@ test('own web: web_fetch refuses local and private addresses, follows a checked 
   });
   assert.equal(truncated.truncated, true);
   assert.ok(truncated.content.length <= 60);
+});
+
+test('own web: web_fetch connects to the validated IP and revalidates every redirect (no DNS rebinding)', async () => {
+  const view = toolView();
+  const requests = [];
+  const lookups = [];
+  const answers = {
+    'rebind.test': [
+      [{ address: '93.184.216.34', family: 4 }],
+      [{ address: '127.0.0.1', family: 4 }],
+    ],
+    'redirect.test': [{ address: '93.184.216.35', family: 4 }],
+  };
+  const lookup = async host => {
+    lookups.push(host);
+    const list = answers[host] ?? [];
+    return list.length > 1 ? list.shift() : (list[0] ?? []);
+  };
+  const request = async (url, options) => {
+    requests.push({ url: String(url), address: options.address, family: options.family });
+    if (String(url) === 'https://rebind.test/start') {
+      return new Response(null, { status: 302, headers: { location: 'https://redirect.test/next' } });
+    }
+    return new Response('<html><head><title>Pinned</title></head><body>Safe page</body></html>', {
+      status: 200, headers: { 'content-type': 'text/html' },
+    });
+  };
+  const registry = createOwnTools({
+    definitions: createWebTools({ tools: () => view, lookup, request }),
+    tools: () => view,
+  });
+  const result = await runJson(registry, 'web_fetch', { url: 'https://rebind.test/start' });
+  assert.equal(result.ok, true);
+  assert.equal(result.url, 'https://redirect.test/next');
+  assert.equal(result.title, 'Pinned');
+  assert.deepEqual(requests, [
+    { url: 'https://rebind.test/start', address: '93.184.216.34', family: 4 },
+    { url: 'https://redirect.test/next', address: '93.184.216.35', family: 4 },
+  ], 'each request used the IP validated for that hop');
+  assert.deepEqual(lookups, ['rebind.test', 'redirect.test'], 'the host was resolved once per target; no second DNS answer was used');
+
+  await new Promise((resolve, reject) => {
+    pinnedDnsLookup('93.184.216.34', 4)('rebind.test', {}, (error, address, family) => {
+      try {
+        assert.equal(error, null);
+        assert.equal(address, '93.184.216.34');
+        assert.equal(family, 4);
+        resolve();
+      } catch (failure) { reject(failure); }
+    });
+  });
+  await new Promise(resolve => {
+    pinnedDnsLookup('93.184.216.34', 4)('rebind.test', { all: true }, (error, rows) => {
+      assert.equal(error, null);
+      assert.deepEqual(rows, [{ address: '93.184.216.34', family: 4 }]);
+      resolve();
+    });
+  });
+
+  const before = requests.length;
+  const privateLookups = [];
+  const blockedRegistry = createOwnTools({
+    definitions: createWebTools({
+      tools: () => view,
+      lookup: async host => {
+        privateLookups.push(host);
+        return host === 'first.test'
+          ? [{ address: '93.184.216.34', family: 4 }]
+          : [{ address: '10.0.0.5', family: 4 }];
+      },
+      request: async url => {
+        requests.push({ url: String(url) });
+        return new Response(null, { status: 302, headers: { location: 'https://inner.test/secret' } });
+      },
+    }),
+    tools: () => view,
+  });
+  const blocked = await runJson(blockedRegistry, 'web_fetch', { url: 'https://first.test/' });
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.error.message, /non-public IP address/);
+  assert.equal(requests.length, before + 1, 'the private redirect target was never requested');
+  assert.deepEqual(privateLookups, ['first.test', 'inner.test'], 'the redirect target was validated again');
 });
 
 test('own web: Manual asks once per chat, a yes covers search and fetch, deny gives WEB_REFUSAL, Plan refuses', async t => {
