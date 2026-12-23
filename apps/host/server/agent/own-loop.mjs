@@ -24,8 +24,12 @@ import { TurnGuard, guardNote } from './turn-guard.mjs';
 import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
 import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
 import { cleanOwnHistory, userContent } from './own-request.mjs';
-import { checkOwnFit, measureOwnUsage, summarizeOwnHistory } from './own-fit.mjs';
-import { FIT_TEXT, fill, grouped } from './context-fit.mjs';
+import { checkOwnFit, fitThreshold, measureOwnUsage, summarizeOwnHistory } from './own-fit.mjs';
+import { FIT_TEXT, countTokens, fill, grouped } from './context-fit.mjs';
+import {
+  applyCompactionState, compactOwnMessages, estimateOwnTokens, measureOwnTranscript,
+  summaryMessage, SUMMARY_PREFIX,
+} from './own-compaction.mjs';
 
 export { systemPrompt, classifyModelError, retryDelayMs, MAX_MODEL_RETRIES };
 
@@ -169,6 +173,7 @@ export function createOwnRuntime({
   now = Date.now,
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
   retryBaseMs = RETRY_BASE_MS,
+  summaryTimeoutMs = 30_000,
 } = {}) {
   const baseRetryMs = Number.isFinite(retryBaseMs) && retryBaseMs >= 0 ? retryBaseMs : RETRY_BASE_MS;
   const ownDir = join(dataDir, 'agent', 'own');
@@ -180,6 +185,7 @@ export function createOwnRuntime({
   const noticedChats = new Set();
   const prompts = new Map(); // chatId -> system prompt frozen for the life of the chat
   const contextByChat = new Map(); // chatId -> last measured context tokens (for pre-send fit)
+  const compactions = new Map(); // chatId -> { summary, marker, count } saved by /compact for later turns
   let closed = false;
 
   const definitions = typeof toolDefinitions === 'function'
@@ -408,7 +414,16 @@ export function createOwnRuntime({
         prompts.set(chatId, prompt);
       }
       const currentText = String(message ?? '');
-      const cleanedHistory = cleanOwnHistory(history, target);
+      const savedCompaction = compactions.get(chatId) ?? null;
+      const resolvedHistory = savedCompaction ? applyCompactionState(history, savedCompaction) : history;
+      const cleanedHistory = cleanOwnHistory(resolvedHistory, target);
+      if (savedCompaction && !cleanedHistory.some(item => item.role === 'assistant' && typeof item.content === 'string' && item.content.startsWith(SUMMARY_PREFIX))) {
+        const keptSummary = summaryMessage(savedCompaction.summary);
+        if (Array.isArray(resolvedHistory) && resolvedHistory.some(item => item && item.role === 'assistant' && item.content === keptSummary.content)) {
+          cleanedHistory.unshift(keptSummary);
+          if (cleanedHistory.length > 13) cleanedHistory.splice(1, cleanedHistory.length - 13);
+        }
+      }
       const historyText = cleanedHistory
         .map(item => (typeof item.content === 'string' ? item.content : Array.isArray(item.content) ? item.content.map(part => part?.text ?? '').join(' ') : ''))
         .filter(Boolean).join('\n');
@@ -431,7 +446,7 @@ export function createOwnRuntime({
           emit({ type: 'delta', own: true, text: `\n\n${FIT_TEXT.summarizedShort}`, key: FIT_TEXT.summarizedShort, values: [], noteReason: 'compacted' });
         }
       }
-      const messages = [
+      let messages = [
         { role: 'system', content: prompt },
         ...historyMessages,
         { role: 'user', content: userContent(currentText, images, target) },
@@ -531,6 +546,20 @@ export function createOwnRuntime({
       let finalCut = null;
       modelLoop: for (;;) {
         if (stopNow()) return finishCancelled();
+        if (target.kind === 'local' && Number(target.contextMax) > 0 && messages.length > 2
+          && turn.usageSeen && turn.contextTokens != null
+          && Math.max(turn.contextTokens, estimateOwnTokens(messages)) >= fitThreshold(target.contextMax)) {
+          const compacted = await compactOwnMessages({
+            messages, target, window: target.contextMax, stream, signal: turn.controller.signal,
+            summaryTimeoutMs,
+            count: ({ text }) => countTokens({ baseUrl: target.baseUrl, key: target.apiKey ?? '', model: target.modelId ?? '', text }),
+          }).catch(() => null);
+          if (stopNow()) return finishCancelled();
+          if (compacted?.changed) {
+            messages = compacted.messages;
+            emit({ type: 'delta', own: true, text: `\n\n${FIT_TEXT.summarizedShort}`, key: FIT_TEXT.summarizedShort, values: [], noteReason: 'compacted' });
+          }
+        }
         const allowTools = toolRounds < MAX_TOOL_ROUNDS;
         if (!allowTools) messages.push({ role: 'user', content: TOOL_LIMIT_NOTE });
         const schemas = allowTools ? registry.openAiSchemas(toolContext) : [];
@@ -926,6 +955,7 @@ export function createOwnRuntime({
     noticedChats.delete(chatId);
     prompts.delete(chatId);
     contextByChat.delete(chatId);
+    compactions.delete(chatId);
     lasts.delete(chatId);
     const removed = store.forget(chatId);
     if (sessionId) {
@@ -1047,6 +1077,7 @@ export function createOwnRuntime({
     noticedChats.delete(chatId);
     prompts.delete(chatId);
     contextByChat.delete(chatId);
+    compactions.delete(chatId);
     lasts.delete(chatId);
     const removed = store.forget(chatId);
     if (sessionId) {
@@ -1057,6 +1088,53 @@ export function createOwnRuntime({
       }
     }
     return removed;
+  }
+
+  /** "/compact": compact the older messages now, report measured figures, and keep the summary for later turns. */
+  async function compactCommand(options = {}) {
+    const { chatId, choice = null, mode = null, history = [], onFrame, signal } = options;
+    let sent = false;
+    const say = (template, values = []) => {
+      if (sent) return { compact: true };
+      sent = true;
+      try { onFrame?.({ type: 'queued', requestId: `compact-${randomUUID()}` }); } catch { /* page gone */ }
+      try {
+        onFrame?.({
+          type: 'start', model: '', contextMax: 0, demo: false, remoteModel: false, agent: true,
+          mode: modeOf(mode), skills: [],
+        });
+      } catch { /* page gone */ }
+      try { onFrame?.({ type: 'delta', text: fill(template, values), key: template, values }); } catch { /* page gone */ }
+      try { onFrame?.({ type: 'done', finishReason: 'stop', tokensIn: null, tokensOut: null, usageSource: 'unavailable', durationMs: 0 }); } catch { /* page gone */ }
+      return { compact: true };
+    };
+    if (!chatId) return say(FIT_TEXT.compactFailed);
+    if (turns.has(chatId)) return say(FIT_TEXT.compactBusy);
+    const record = store.get(chatId);
+    if (!record) return say(FIT_TEXT.noChatYet);
+    let target;
+    try { target = resolveOwnRoute(choice, routeOptions()); } catch { return say(FIT_TEXT.compactFailed); }
+    const window = Number(target?.contextMax) > 0 ? Number(target.contextMax) : 0;
+    const saved = compactions.get(chatId) ?? null;
+    const current = saved ? applyCompactionState(history, saved) : (Array.isArray(history) ? history : []);
+    const before = await measureOwnTranscript({ target, messages: current }).catch(() => 0) || estimateOwnTokens(current);
+    const beforePct = window > 0 ? Math.max(0, Math.min(100, Math.round(100 * before / window))) : 0;
+    const compacted = await compactOwnMessages({
+      messages: current, target, window, stream, signal, summaryTimeoutMs,
+      count: target.kind === 'local' ? ({ text }) => countTokens({ baseUrl: target.baseUrl, key: target.apiKey ?? '', model: target.modelId ?? '', text }) : null,
+    }).catch(() => null);
+    if (!compacted?.changed) {
+      const key = beforePct >= 60 ? FIT_TEXT.nothingFull : FIT_TEXT.nothingToSummarize;
+      return say(key, beforePct >= 60 ? [beforePct] : []);
+    }
+    const after = await measureOwnTranscript({ target, messages: compacted.messages }).catch(() => 0) || compacted.after || 0;
+    const afterPct = window > 0 ? Math.max(0, Math.min(100, Math.round(100 * after / window))) : 0;
+    if (compacted.summarized && compacted.summary) {
+      compactions.set(chatId, { summary: compacted.summary, marker: compacted.marker, count: compacted.covered });
+      contextByChat.set(chatId, Math.max(1, Math.round(after)));
+    }
+    if (window > 0 && before > 0 && after > 0 && before > after) return say(FIT_TEXT.summarized, [beforePct, afterPct]);
+    return say(FIT_TEXT.summarizedShort, []);
   }
 
   async function close() {
@@ -1082,6 +1160,7 @@ export function createOwnRuntime({
     setMode,
     attach,
     resetSession,
+    compactCommand,
     isRunning: chatId => turns.has(chatId),
     sessionOf: chatId => store.get(chatId)?.sessionId ?? null,
     workingFolder: chatId => store.get(chatId)?.cwd ?? null,

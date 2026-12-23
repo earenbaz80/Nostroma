@@ -8,6 +8,7 @@
  * message, or an engine that cannot count never blocks the message.
  */
 import { COUNT_ABOVE_CHARS, countTokens, decideFit } from './context-fit.mjs';
+import { withSummaryLanguage } from './context-budget.mjs';
 import { compactionHeadroom, localOutputBudget } from './profile.mjs';
 
 /**
@@ -86,13 +87,13 @@ export async function summarizeOwnHistory({ target, history = [], stream, signal
     const content = message.content.length > 8000 ? `${message.content.slice(0, 7999)}…` : message.content;
     return `${message.role === 'user' ? 'Person' : 'Assistant'}: ${content}`;
   }).join('\n\n');
-  const messages = [
+  const messages = withSummaryLanguage([
     {
       role: 'system',
       content: 'You summarize earlier conversation messages for the assistant. Reply with only a concise summary that keeps decisions, file paths, commands and open tasks. Write it in the language the person used.',
     },
     { role: 'user', content: `Summarize this earlier conversation:\n\n${transcript}` },
-  ];
+  ]);
   const streamed = await stream({ target, messages, signal, thinking: 'Off' });
   const summary = typeof streamed?.content === 'string' ? streamed.content.trim() : '';
   if (!summary) return null;

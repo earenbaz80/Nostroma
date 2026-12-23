@@ -1566,6 +1566,11 @@ ${note.text}
   /** "/compact": summarise the older messages of this chat now, and say in plain words what happened. */
   async function compactCommand(options) {
     const { chatId, choice, signal } = options;
+    if (runtimeFor(chatId) === 'own') {
+      const ownRt = ownRuntimeNow();
+      if (typeof ownRt?.compactCommand === 'function') return ownRt.compactCommand(options);
+      return sayKey(options, FIT_TEXT.compactFailed);
+    }
     const c = chat(chatId);
     const say = (template, values = []) => sayKey(options, template, values);
     if (c.turn || c.starting) return say(FIT_TEXT.compactBusy);
