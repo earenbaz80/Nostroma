@@ -87,7 +87,7 @@ function retryAfterMsOf(value) {
  * Stream one chat completion. Calls onDelta/onReasoning/onUsage as data arrives and returns the
  * collected text, reasoning, usage, finish reason and any complete tool calls.
  */
-export async function streamChat({ target, messages, tools = null, signal, onDelta, onReasoning, onUsage, onToolCallDelta, maxTokens = null, thinking = null } = {}) {
+export async function streamChat({ target, messages, tools = null, signal, onDelta, onReasoning, onUsage, onToolCallDelta, maxTokens = null, thinking = null, temperature = null, stop = null } = {}) {
   const base = String(target.baseUrl ?? '').replace(/\/+$/, '');
   const url = `${base}/chat/completions`;
   const headers = { 'content-type': 'application/json', accept: 'text/event-stream' };
@@ -96,7 +96,7 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
   try {
     res = await fetch(url, {
       method: 'POST', headers, signal,
-      body: JSON.stringify(buildOwnRequest({ target, messages, tools, maxTokens, thinking })),
+      body: JSON.stringify(buildOwnRequest({ target, messages, tools, maxTokens, thinking, temperature, stop })),
     });
   } catch (e) {
     if (e?.name === 'AbortError' || signal?.aborted) throw e;

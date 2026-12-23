@@ -97,7 +97,7 @@ export function cleanOwnHistory(history, target = null) {
 }
 
 /** The JSON body sent to `<baseUrl>/chat/completions`. */
-export function buildOwnRequest({ target, messages, tools = null, maxTokens = null, thinking = null } = {}) {
+export function buildOwnRequest({ target, messages, tools = null, maxTokens = null, thinking = null, temperature = null, stop = null } = {}) {
   const kwargs = thinkingKwargs(target, thinking);
   return {
     model: target.modelId,
@@ -106,6 +106,8 @@ export function buildOwnRequest({ target, messages, tools = null, maxTokens = nu
     messages,
     ...(Array.isArray(tools) && tools.length ? { tools } : {}),
     ...(Number.isFinite(maxTokens) && maxTokens > 0 ? { max_tokens: maxTokens } : {}),
+    ...(Number.isFinite(temperature) && temperature >= 0 ? { temperature } : {}),
+    ...(Array.isArray(stop) ? { stop } : {}),
     ...(kwargs ? { chat_template_kwargs: kwargs } : {}),
   };
 }

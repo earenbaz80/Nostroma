@@ -1,0 +1,261 @@
+{
+  "schema": 1,
+  "task": "P3.4",
+  "result": "pass",
+  "note": "No speed claim. This report records model, quantization, hardware and version metadata, turn completion, token figures and compaction activity only.",
+  "date": "2026-12-23T07:27:08.588Z",
+  "endpoint": "http://127.0.0.1:8080",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "model": {
+    "id": "qwen4-ud-q4_k_xl",
+    "path": "G:\\Nostroma Models\\models\\Qwen4-35B-A3B\\UD-Q4_K_XL\\Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+    "loadedContextTokens": 65536,
+    "quantization": "UD-Q4_K_XL",
+    "quantizationSource": "props.model_path"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "windows": [
+      32768,
+      65536
+    ],
+    "roundsPerWindow": 9,
+    "promptWindowShare": 0.28,
+    "normalMaxTokens": 512,
+    "summaryMaxTokens": 1024,
+    "temperature": 0,
+    "normalStop": [
+      "\n",
+      "Context-window check"
+    ],
+    "toolsDisabled": true
+  },
+  "windows": [
+    {
+      "window": 32768,
+      "logicalWindowTokens": 32768,
+      "loadedContextTokens": 65536,
+      "rounds": 9,
+      "completedRounds": 9,
+      "promptTargetTokens": 9175,
+      "promptMeasuredTokens": 9182,
+      "normalModelRequests": 9,
+      "summaryRequests": 1,
+      "summaryReplies": 1,
+      "compactionNotes": 1,
+      "contextFrames": 9,
+      "peakContextTokens": 15706,
+      "finalContextTokens": 15173,
+      "errors": [],
+      "pass": true,
+      "roundResults": [
+        {
+          "round": 1,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 9283,
+          "answerChars": 25,
+          "agentNotes": 0,
+          "error": null
+        },
+        {
+          "round": 2,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 10888,
+          "answerChars": 58,
+          "agentNotes": 0,
+          "error": null
+        },
+        {
+          "round": 3,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 12494,
+          "answerChars": 58,
+          "agentNotes": 0,
+          "error": null
+        },
+        {
+          "round": 4,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 14100,
+          "answerChars": 58,
+          "agentNotes": 0,
+          "error": null
+        },
+        {
+          "round": 5,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 15706,
+          "answerChars": 58,
+          "agentNotes": 0,
+          "error": null
+        },
+        {
+          "round": 6,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 10333,
+          "answerChars": 72,
+          "agentNotes": 1,
+          "error": null
+        },
+        {
+          "round": 7,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 11959,
+          "answerChars": 152,
+          "agentNotes": 0,
+          "error": null
+        },
+        {
+          "round": 8,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 13566,
+          "answerChars": 72,
+          "agentNotes": 0,
+          "error": null
+        },
+        {
+          "round": 9,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 15173,
+          "answerChars": 72,
+          "agentNotes": 0,
+          "error": null
+        }
+      ],
+      "failures": []
+    },
+    {
+      "window": 65536,
+      "logicalWindowTokens": 65536,
+      "loadedContextTokens": 65536,
+      "rounds": 9,
+      "completedRounds": 9,
+      "promptTargetTokens": 18350,
+      "promptMeasuredTokens": 18356,
+      "normalModelRequests": 9,
+      "summaryRequests": 2,
+      "summaryReplies": 2,
+      "compactionNotes": 2,
+      "contextFrames": 9,
+      "peakContextTokens": 23341,
+      "finalContextTokens": 21106,
+      "errors": [],
+      "pass": true,
+      "roundResults": [
+        {
+          "round": 1,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 18471,
+          "answerChars": 85,
+          "agentNotes": 0,
+          "error": null
+        },
+        {
+          "round": 2,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 20102,
+          "answerChars": 179,
+          "agentNotes": 0,
+          "error": null
+        },
+        {
+          "round": 3,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 21711,
+          "answerChars": 85,
+          "agentNotes": 0,
+          "error": null
+        },
+        {
+          "round": 4,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 23341,
+          "answerChars": 178,
+          "agentNotes": 0,
+          "error": null
+        },
+        {
+          "round": 5,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 19500,
+          "answerChars": 39,
+          "agentNotes": 1,
+          "error": null
+        },
+        {
+          "round": 6,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 21099,
+          "answerChars": 39,
+          "agentNotes": 0,
+          "error": null
+        },
+        {
+          "round": 7,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 22711,
+          "answerChars": 86,
+          "agentNotes": 0,
+          "error": null
+        },
+        {
+          "round": 8,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 19507,
+          "answerChars": 70,
+          "agentNotes": 1,
+          "error": null
+        },
+        {
+          "round": 9,
+          "ok": true,
+          "finishReason": "stop",
+          "contextTokens": 21106,
+          "answerChars": 40,
+          "agentNotes": 0,
+          "error": null
+        }
+      ],
+      "failures": []
+    }
+  ],
+  "failures": []
+}

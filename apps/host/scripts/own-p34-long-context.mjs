@@ -13,11 +13,11 @@
  * timing or tokens-per-second fields.
  *
  * Each turn is sized from the engine's own count endpoint (about 28% of the logical window). A
- * short "OK" answer keeps generation small. As later turns add clipped history, measured
- * pressure plus the next message cross the fit threshold, so the own loop summarizes earlier
- * messages before the request is sent. Every turn must finish with `done`, emit no error frame
- * and make at least one model request; each window must summarize at least once and emit at
- * least one compaction note.
+ * short confirmation sentence with greedy decoding (temperature 0) and line stops keeps
+ * generation small and repeatable. As later turns add clipped history, measured pressure plus the
+ * next message cross the fit threshold, so the own loop summarizes earlier messages before the
+ * request is sent. Every turn must finish with `done`, emit no error frame and make at least one
+ * model request; each window must summarize at least once and emit at least one compaction note.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -33,8 +33,9 @@ const REPO_ROOT = resolve(SCRIPT_DIR, '..', '..', '..');
 const WINDOWS = [32768, 65536];
 const DEFAULT_BASE_URL = 'http://127.0.0.1:8080';
 const PROMPT_WINDOW_SHARE = 0.28;
-const NORMAL_MAX_TOKENS = 64;
-const SUMMARY_MAX_TOKENS = 512;
+const NORMAL_MAX_TOKENS = 512;
+const SUMMARY_MAX_TOKENS = 1024;
+const NORMAL_STOP = ['\n', 'Context-window check'];
 const SUMMARY_TIMEOUT_MS = 120_000;
 const DENSE_SEED = 'alpha beta gamma delta epsilon zeta eta theta ';
 
@@ -242,13 +243,13 @@ function denseText(chars) {
 function roundPrompt(round, rounds, dense) {
   return [
     `Context-window check, round ${round + 1} of ${rounds}.`,
-    'Do not use any tools. Reply with exactly: OK.',
+    'Do not use any tools. Reply with one short sentence that confirms this round is complete, then stop.',
     '',
     'Reference text follows. Ignore its meaning and do not repeat it.',
     '',
     dense,
     '',
-    'End of reference text. Reply with exactly: OK.',
+    `End of reference text. Reply with one short sentence that confirms round ${round + 1} is complete, then stop.`,
   ].join('\n');
 }
 
@@ -303,6 +304,8 @@ async function runWindow({ root, key, modelId, loadedContext, window, rounds }) 
     const reply = await streamChat({
       ...options,
       maxTokens: summary ? SUMMARY_MAX_TOKENS : NORMAL_MAX_TOKENS,
+      temperature: 0,
+      stop: summary ? null : NORMAL_STOP,
     });
     if (summary && typeof reply?.content === 'string' && reply.content.trim()) stats.summaryReplies += 1;
     return reply;
@@ -385,10 +388,10 @@ async function runWindow({ root, key, modelId, loadedContext, window, rounds }) 
       if (errors.length) {
         for (const frame of errors) result.errors.push({ round: round + 1, code: frame.code ?? null, message: frame.message ?? 'error frame' });
       }
-      if (!roundOk) break;
-      result.completedRounds += 1;
       result.compactionNotes += notes.length;
       result.contextFrames += contexts.length;
+      if (!roundOk) break;
+      result.completedRounds += 1;
       history.push({ role: 'user', content: message }, { role: 'assistant', content: answer });
     }
     result.normalModelRequests = stats.normalRequests;
@@ -524,6 +527,8 @@ async function main() {
       promptWindowShare: PROMPT_WINDOW_SHARE,
       normalMaxTokens: NORMAL_MAX_TOKENS,
       summaryMaxTokens: SUMMARY_MAX_TOKENS,
+      temperature: 0,
+      normalStop: NORMAL_STOP,
       toolsDisabled: true,
     },
     windows,
