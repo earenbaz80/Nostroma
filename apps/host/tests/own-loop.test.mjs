@@ -154,7 +154,10 @@ test('own runtime: a text turn streams queued/start/delta/done through the bridg
     onFrame: frame => frames.push(frame),
   });
   assert.equal(result.error, undefined);
-  assert.deepEqual(frames.map(f => f.type), ['queued', 'start', 'delta', 'done']);
+  assert.deepEqual(frames.map(f => f.type), ['queued', 'start', 'delta', 'context', 'done']);
+  const context = frames.find(f => f.type === 'context');
+  assert.equal(context.contextTokens, 105);
+  assert.equal(context.contextMax, 32768);
 
   const start = frames.find(f => f.type === 'start');
   assert.equal(start.agent, true);

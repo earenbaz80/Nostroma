@@ -10,6 +10,32 @@
 import { COUNT_ABOVE_CHARS, countTokens, decideFit } from './context-fit.mjs';
 import { compactionHeadroom, localOutputBudget } from './profile.mjs';
 
+/**
+ * Turn one model usage report into the measured pressure of the request it just finished.
+ * OpenAI chat-completions reports `prompt_tokens` / `completion_tokens` / `total_tokens` (the
+ * engine also includes cached tokens inside `prompt_tokens`); Anthropic-style input/cache fields
+ * are accepted too. `context` is the prompt plus the reply and never falls below the measured
+ * prompt or a reported total. Returns null when the report has no usable figure.
+ */
+export function measureOwnUsage(usage) {
+  if (!usage || typeof usage !== 'object') return null;
+  const num = value => (Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null);
+  let prompt = num(usage.prompt_tokens);
+  if (prompt == null) {
+    const input = num(usage.input_tokens) ?? num(usage.inputTokens);
+    const read = num(usage.cacheReadTokens) ?? num(usage.cache_read_input_tokens);
+    const write = num(usage.cacheWriteTokens) ?? num(usage.cache_creation_input_tokens);
+    if (input != null || read != null || write != null) prompt = (input ?? 0) + (read ?? 0) + (write ?? 0);
+  }
+  const completion = num(usage.completion_tokens) ?? num(usage.output_tokens) ?? num(usage.outputTokens);
+  const total = num(usage.total_tokens);
+  if (prompt == null && completion == null && total == null) return null;
+  const asked = Math.max(0, prompt ?? 0);
+  const replied = Math.max(0, completion ?? 0);
+  const context = Math.max(asked + replied, asked, total ?? 0);
+  return { prompt: prompt == null ? null : asked, completion: completion == null ? null : replied, total, context };
+}
+
 /** Where the Harness starts summarising by itself on this local window (profile.mjs). */
 export function fitThreshold(window) {
   if (!(Number(window) > 0)) return 0;

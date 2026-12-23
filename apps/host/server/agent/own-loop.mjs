@@ -24,7 +24,7 @@ import { TurnGuard, guardNote } from './turn-guard.mjs';
 import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
 import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
 import { cleanOwnHistory, userContent } from './own-request.mjs';
-import { checkOwnFit, summarizeOwnHistory } from './own-fit.mjs';
+import { checkOwnFit, measureOwnUsage, summarizeOwnHistory } from './own-fit.mjs';
 import { FIT_TEXT, fill, grouped } from './context-fit.mjs';
 
 export { systemPrompt, classifyModelError, retryDelayMs, MAX_MODEL_RETRIES };
@@ -120,17 +120,15 @@ function unportedGroupNames(view) {
   return names;
 }
 
+/** Add one measured usage report to the turn and return it (null when there is no usable figure). */
 function addUsage(turn, usage) {
-  if (!usage || typeof usage !== 'object') return;
-  const prompt = Number.isFinite(usage.prompt_tokens) ? usage.prompt_tokens : null;
-  const completion = Number.isFinite(usage.completion_tokens) ? usage.completion_tokens : null;
-  const total = Number.isFinite(usage.total_tokens) ? usage.total_tokens : (prompt != null && completion != null ? prompt + completion : null);
-  if (prompt == null && completion == null && total == null) return;
+  const measured = measureOwnUsage(usage);
+  if (!measured) return null;
   turn.usageSeen = true;
-  if (prompt != null) turn.tokensIn = (turn.tokensIn ?? 0) + prompt;
-  if (completion != null) turn.tokensOut = (turn.tokensOut ?? 0) + completion;
-  if (total != null) turn.contextTokens = total;
-  else if (prompt != null || completion != null) turn.contextTokens = (prompt ?? 0) + (completion ?? 0);
+  if (measured.prompt != null) turn.tokensIn = (turn.tokensIn ?? 0) + measured.prompt;
+  if (measured.completion != null) turn.tokensOut = (turn.tokensOut ?? 0) + measured.completion;
+  turn.contextTokens = measured.context;
+  return measured;
 }
 
 async function runPool(items, limit, worker) {
@@ -602,7 +600,14 @@ export function createOwnRuntime({
             if (stopNow()) return finishCancelled();
           }
         }
-        addUsage(turn, streamed?.usage ?? callUsage);
+        const measured = addUsage(turn, streamed?.usage ?? callUsage);
+        if (measured) {
+          contextByChat.set(chatId, turn.contextTokens);
+          emit({
+            type: 'context', contextTokens: turn.contextTokens,
+            contextMax: Number(target.contextMax) > 0 ? target.contextMax : undefined,
+          });
+        }
         if (!roundTextSeen && typeof streamed?.content === 'string' && streamed.content) {
           answerTextSeen = true;
           tripGuard(guard.text(streamed.content));
