@@ -105,7 +105,7 @@ test('tool rounds: real read and write tools continue the conversation through t
 
   const written = [];
   await bridge.runTurn({
-    chatId: 'chat-tools', message: 'SCRIPT:call write {"file_path":"made.txt","content":"made by tool"}', workspacePath: project,
+    chatId: 'chat-tools', message: 'SCRIPT:call write {"file_path":"made.txt","content":"made by tool"}', workspacePath: project, mode: 'bypass',
     onFrame: frame => written.push(frame),
   });
   assert.equal(readFileSync(join(project, 'made.txt'), 'utf8'), 'made by tool');
@@ -223,7 +223,7 @@ test('tool rounds: a changing call makes every call sequential in model order', 
     return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
   };
   const { runtime, frames, dataDir } = ownRuntime(t, { stream, definitions });
-  await runtime.runTurn({ chatId: 'chat-sequence', message: 'go', workspacePath: dataDir, onFrame: frame => frames.push(frame) });
+  await runtime.runTurn({ chatId: 'chat-sequence', message: 'go', workspacePath: dataDir, mode: 'bypass', onFrame: frame => frames.push(frame) });
   assert.equal(maxActive, 1, 'no changing call overlaps another call');
   assert.deepEqual(order, ['read', 'write', 'read']);
   const toolMessages = requests[1].filter(message => message.role === 'tool');

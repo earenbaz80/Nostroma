@@ -1436,6 +1436,10 @@ ${note.text}
    */
   async function setMode(chatId, mode) {
     const want = modeOf(mode);
+    if (runtimeFor(chatId) === 'own') {
+      if (ownBuilt && own && typeof own.setMode === 'function') return own.setMode(chatId, want);
+      return { applied: false, mode: want, reason: 'no session yet' };
+    }
     const c = chats.get(chatId);
     const sessionId = sessionMap[chatId]?.sessionId;
     if (!rt || !sessionId) return { applied: false, mode: want, reason: 'no session yet' };

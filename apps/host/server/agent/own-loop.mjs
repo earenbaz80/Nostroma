@@ -3,7 +3,7 @@
  *
  * It owns the own session records, the model client, the turn state and the frames the chat
  * already renders. It knows nothing about HTTP routes, NDJSON sockets or chat storage. Tool
- * rounds run the canonical file and shell tools; approvals and modes arrive in P1.6.
+ * rounds run the canonical file and shell tools through the shared gate and approval policy.
  */
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
@@ -13,7 +13,8 @@ import { startFrame, presentTool, toolVerb, parseArguments } from './events.mjs'
 import { createOwnTools } from './own-tools.mjs';
 import { createFileTools } from './own-tools-fs.mjs';
 import { createShellTools } from './own-tools-shell.mjs';
-import { isLookOnly, SHELL_TOOLS } from './gate-policy.mjs';
+import { adjudicate, isLookOnly, SHELL_TOOLS, PLAN_REFUSAL } from './gate-policy.mjs';
+import { TOOL_GROUPS } from './tools-catalog.mjs';
 import { modeOf } from './profile.mjs';
 
 /** Tool rounds in one turn, followed by one final no-tools call. */
@@ -22,6 +23,12 @@ export const MAX_TOOL_ROUNDS = 64;
 export const TOOL_PARALLEL_LIMIT = 4;
 /** Added before the final no-tools call when the tool-round limit is reached. */
 export const TOOL_LIMIT_NOTE = 'You have reached the tool limit for this turn. Do not call any more tools. Answer with what you know now, and say plainly what is still unfinished.';
+
+const DENIED_TEXT = 'Denied. Nothing ran.';
+const CANCELLED_TEXT = 'Cancelled. Nothing ran.';
+const NO_ANSWER_TEXT = 'No one could answer this request, so nothing ran.';
+const NOTICE_CODE = 'own-unported-tools';
+const SUPPORTED_GROUPS = new Set(['files', 'find', 'shell']);
 
 /** A failure the person can read, with a stable code for the caller. */
 export class OwnAgentError extends Error {
@@ -58,6 +65,19 @@ function toolCardText(raw) {
     ? (typeof parsed?.error?.message === 'string' && parsed.error.message ? parsed.error.message : raw)
     : (typeof parsed?.output === 'string' && parsed.output.length ? parsed.output : raw);
   return { failed, text: clipText(text, CARD_RESULT_LIMIT) };
+}
+
+const gateErrorJson = (message, code) => JSON.stringify({ ok: false, error: { code, message } });
+const gateErrorCode = reason => (reason === PLAN_REFUSAL ? 'plan-refused' : reason === NO_ANSWER_TEXT ? 'no-answerer' : 'tool-denied');
+
+/** Names of enabled Settings -> Tools groups the own loop does not run in Phase 1. */
+function unportedGroupNames(view) {
+  if (!view || typeof view !== 'object') return [];
+  const off = view.off instanceof Set ? view.off : new Set(Array.isArray(view.off) ? view.off : []);
+  const names = TOOL_GROUPS.filter(group => !SUPPORTED_GROUPS.has(group.id) && !off.has(group.id)).map(group => group.name);
+  if (view.browserEnabled) names.push('Browser');
+  if (view.hasInstructionTools || view.hasCommandTools || Object.keys(view.servers ?? {}).length) names.push('Your own tools');
+  return names;
 }
 
 function addUsage(turn, usage) {
@@ -110,6 +130,7 @@ export function createOwnRuntime({
   tools = () => undefined,
   toolDefinitions = null,
   platform = process.platform,
+  canAsk = true,
   log = () => {},
   onTurn = () => {},
   stream = streamChat,
@@ -119,6 +140,8 @@ export function createOwnRuntime({
   const ownDir = join(dataDir, 'agent', 'own');
   const store = sessions ?? createOwnSessions(ownDir);
   const turns = new Map(); // chatId -> live turn
+  const pending = new Map(); // `${chatId}\0${callId}` -> approval entry
+  const noticedChats = new Set();
   let closed = false;
 
   const definitions = typeof toolDefinitions === 'function'
@@ -132,6 +155,13 @@ export function createOwnRuntime({
     defaultLocalId: defaultLocalId() ?? null,
   });
 
+  function currentToolsView() {
+    try {
+      const view = typeof tools === 'function' ? tools() : tools;
+      return view && typeof view === 'object' ? view : null;
+    } catch { return null; }
+  }
+
   function status() {
     const routes = listOwnRoutes(routeOptions());
     return {
@@ -141,7 +171,7 @@ export function createOwnRuntime({
       routes,
       skippedServers: [],
       activeTurns: turns.size,
-      pendingApprovals: 0,
+      pendingApprovals: pending.size,
     };
   }
 
@@ -172,7 +202,7 @@ export function createOwnRuntime({
     if (closed) throw new OwnAgentError('The host is shutting down.', 'closed');
     const {
       chatId, message, workspacePath = null, choice = null, mode = null, history = [],
-      onFrame, requestId = `req-${randomUUID()}`, signal,
+      onFrame, requestId = `req-${randomUUID()}`, signal, canAsk: askSetting = undefined,
     } = options ?? {};
     if (!chatId) throw new OwnAgentError('The chat is missing.', 'bad-request');
     if (turns.has(chatId)) throw new OwnAgentError('This chat is still working. Stop it or wait for it to finish.', 'turn-active');
@@ -228,6 +258,15 @@ export function createOwnRuntime({
         sessionId: turn.sessionId, requestId, remoteModel: target.kind === 'api',
       }));
 
+      const missingGroups = unportedGroupNames(currentToolsView());
+      if (missingGroups.length && !noticedChats.has(chatId)) {
+        noticedChats.add(chatId);
+        emit({
+          type: 'notice', code: NOTICE_CODE,
+          message: `This chat uses the own coding agent, which cannot use these enabled tool groups yet: ${missingGroups.join(', ')}. They are left out of this chat. Switch back to the Harness to use them.`,
+        });
+      }
+
       const workspace = workspacePath ?? record.cwd ?? null;
       const messages = [
         { role: 'system', content: systemPrompt(workspace) },
@@ -235,12 +274,48 @@ export function createOwnRuntime({
         { role: 'user', content: String(message ?? '') },
       ];
       const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode };
+      const canAskNow = call => {
+        const setting = askSetting !== undefined ? askSetting : canAsk;
+        const value = typeof setting === 'function'
+          ? setting({ chatId, turn, call: { id: call.id, name: call.name, arguments: call.prepared?.ok ? call.prepared.args : {} } })
+          : setting;
+        return value !== false;
+      };
+      const gateFor = call => {
+        const view = currentToolsView();
+        return adjudicate({
+          mode: turn.mode,
+          exec: { name: call.name, arguments: call.prepared.args },
+          scope: view?.scope,
+          workspace: toolContext.workspace,
+          provider: view?.search?.provider ?? null,
+          canAsk: canAskNow(call),
+        });
+      };
 
       const showRunning = call => {
         const previewArgs = parseArguments(call.argsText);
         call.card = { ...presentTool({ callId: call.id, name: call.name, args: previewArgs }), state: 'running' };
         call.cardStartedAt = now();
         emit({ type: 'agent-tool', tool: call.card });
+      };
+      const showProposed = (call, reason) => {
+        const card = { ...call.card, state: 'proposed', effect: reason, verb: toolVerb(call.name, 'proposed') };
+        call.card = card;
+        emit({ type: 'agent-tool', tool: card });
+      };
+      const showApproved = call => {
+        const card = { ...call.card, state: 'running', approved: true, verb: toolVerb(call.name, 'running') };
+        call.card = card;
+        emit({ type: 'agent-tool', tool: card });
+      };
+      const showDenied = (call, text) => {
+        const card = {
+          ...call.card, state: 'denied', result: text, verb: toolVerb(call.name, 'denied'),
+          durationMs: Math.max(0, now() - call.cardStartedAt),
+        };
+        call.card = card;
+        emit({ type: 'agent-tool', tool: card });
       };
       const showFinished = call => {
         const { failed, text } = toolCardText(call.result);
@@ -249,6 +324,7 @@ export function createOwnRuntime({
           ...call.card, state, verb: toolVerb(call.name, state), result: text,
           durationMs: Math.max(0, now() - call.cardStartedAt),
         };
+        call.card = card;
         emit({ type: 'agent-tool', tool: card });
       };
 
@@ -303,7 +379,7 @@ export function createOwnRuntime({
           const id = typeof raw?.id === 'string' && raw.id ? raw.id : `call_${toolRounds}_${index}_${randomUUID().slice(0, 8)}`;
           const prepared = name ? registry.prepare(name, argsText, toolContext) : { ok: false };
           return {
-            id, name, argsText,
+            id, name, argsText, prepared,
             key: prepared.ok ? prepared.key : null,
             lookOnly: prepared.ok && !SHELL_TOOLS.has(name) && isLookOnly({ name, arguments: prepared.args }),
             card: null, cardStartedAt: 0, result: null,
@@ -311,7 +387,8 @@ export function createOwnRuntime({
         });
 
         const executions = new Map();
-        const parallel = calls.every(call => call.lookOnly);
+        const parallelDecisions = calls.every(call => call.lookOnly) ? calls.map(call => gateFor(call)) : null;
+        const parallel = !!parallelDecisions && parallelDecisions.every(decision => decision.action === 'allow');
         if (parallel) {
           for (const call of calls) showRunning(call);
           if (stopNow()) return finishCancelled();
@@ -321,22 +398,66 @@ export function createOwnRuntime({
             if (!seen.has(call.key)) { seen.add(call.key); unique.push(call); }
           }
           await runPool(unique, TOOL_PARALLEL_LIMIT, async call => {
-            executions.set(call.key, await registry.runTool(call.name, call.argsText, toolContext));
+            executions.set(call.key, { result: await registry.runTool(call.name, call.argsText, toolContext) });
           });
           for (const call of calls) {
-            call.result = executions.get(call.key);
+            call.result = executions.get(call.key).result;
             showFinished(call);
           }
         } else {
           for (const call of calls) {
             if (stopNow()) return finishCancelled();
             showRunning(call);
-            if (call.key && executions.has(call.key)) call.result = executions.get(call.key);
-            else {
-              const result = await registry.runTool(call.name, call.argsText, toolContext);
-              if (call.key) executions.set(call.key, result);
-              call.result = result;
+            if (!call.prepared.ok) {
+              call.result = await registry.runTool(call.name, call.argsText, toolContext);
+              if (call.key) executions.set(call.key, { result: call.result });
+              showFinished(call);
+              continue;
             }
+            if (call.key && executions.has(call.key)) {
+              const prior = executions.get(call.key);
+              call.result = prior.result;
+              if (prior.deniedText) showDenied(call, prior.deniedText);
+              else showFinished(call);
+              continue;
+            }
+            const decision = gateFor(call);
+            if (decision.action === 'deny') {
+              const result = gateErrorJson(decision.reason, gateErrorCode(decision.reason));
+              call.result = result;
+              if (call.key) executions.set(call.key, { result, deniedText: decision.reason });
+              showDenied(call, decision.reason);
+              continue;
+            }
+            if (decision.action === 'ask') {
+              showProposed(call, decision.reason);
+              const outcome = await askApproval({ chatId, callId: call.id, tool: call.name, reason: decision.reason, turn });
+              if (outcome === 'cancelled') {
+                showDenied(call, CANCELLED_TEXT);
+                return finishCancelled();
+              }
+              if (outcome === 'rejected') {
+                const result = gateErrorJson('The user denied this tool call. Nothing ran.', 'approval-denied');
+                call.result = result;
+                if (call.key) executions.set(call.key, { result, deniedText: DENIED_TEXT });
+                showDenied(call, DENIED_TEXT);
+                continue;
+              }
+              if (outcome === 'plan-refused') {
+                const result = gateErrorJson(PLAN_REFUSAL, 'plan-refused');
+                call.result = result;
+                if (call.key) executions.set(call.key, { result, deniedText: PLAN_REFUSAL });
+                showDenied(call, PLAN_REFUSAL);
+                continue;
+              }
+              if (stopNow()) {
+                showDenied(call, CANCELLED_TEXT);
+                return finishCancelled();
+              }
+              showApproved(call);
+            }
+            call.result = await registry.runTool(call.name, call.argsText, toolContext);
+            if (call.key) executions.set(call.key, { result: call.result });
             showFinished(call);
           }
         }
@@ -362,8 +483,7 @@ export function createOwnRuntime({
       return { tokensOut: frame.tokensOut, durationMs: frame.durationMs, ...(finalReason === 'length' ? { finishReason: finalReason } : {}) };
     } catch (e) {
       if (turn.stopping || turn.controller.signal.aborted || e?.name === 'AbortError') {
-        const frame = doneFrame(turn, target, { cancelled: true, durationMs: now() - startedAt });
-        emit(frame);
+        emit(doneFrame(turn, target, { cancelled: true, durationMs: now() - startedAt }));
         return { cancelled: true };
       }
       const text = e instanceof OwnModelError ? e.message : 'The coding assistant could not finish this message. Try again.';
@@ -373,11 +493,60 @@ export function createOwnRuntime({
       });
       return { error: text };
     } finally {
+      cancelPendingForTurn(turn);
       turn.finished = true;
       if (turns.get(chatId) === turn) turns.delete(chatId);
       onTurn(chatId, 'ended');
       turn.ended.resolve({ reason: { kind: turn.stopping ? 'aborted' : 'completed' } });
     }
+  }
+
+  function pendingFor(chatId) {
+    return [...pending.values()]
+      .filter(entry => entry.chatId === chatId)
+      .map(entry => ({ callId: entry.callId, tool: entry.tool, reason: entry.reason, at: entry.at }));
+  }
+
+  function pendingAll() {
+    const byChat = new Map();
+    for (const entry of pending.values()) {
+      if (!byChat.has(entry.chatId)) byChat.set(entry.chatId, []);
+      byChat.get(entry.chatId).push({ callId: entry.callId, tool: entry.tool, reason: entry.reason, at: entry.at });
+    }
+    return [...byChat.entries()].map(([chatId, items]) => ({
+      chatId, folder: store.get(chatId)?.cwd ?? null, pending: items,
+    }));
+  }
+
+  function settlePending(entry, outcome) {
+    if (!entry || entry.decided) return;
+    entry.decided = true;
+    pending.delete(entry.key);
+    try { entry.cleanup?.(); } catch { /* listener already gone */ }
+    entry.resolve(outcome);
+  }
+
+  function cancelPendingForTurn(turn) {
+    for (const entry of [...pending.values()]) {
+      if (entry.turn === turn) settlePending(entry, 'cancelled');
+    }
+  }
+
+  function askApproval({ chatId, callId, tool, reason, turn }) {
+    return new Promise(resolve => {
+      const key = `${chatId}\0${callId}`;
+      const entry = {
+        key, chatId, callId, tool, reason, at: now(), turn, decided: false, resolve, cleanup: null,
+      };
+      const onAbort = () => settlePending(entry, 'cancelled');
+      entry.cleanup = () => turn.controller.signal.removeEventListener('abort', onAbort);
+      pending.set(key, entry);
+      if (turn.controller.signal.aborted) {
+        settlePending(entry, 'cancelled');
+        return;
+      }
+      turn.controller.signal.addEventListener('abort', onAbort, { once: true });
+    });
   }
 
   async function stop(chatId, { waitMs = 20_000 } = {}) {
@@ -386,6 +555,7 @@ export function createOwnRuntime({
     const t0 = now();
     turn.stopping = true;
     turn.controller.abort();
+    cancelPendingForTurn(turn);
     let timer;
     const outcome = await Promise.race([
       turn.ended.promise,
@@ -401,24 +571,53 @@ export function createOwnRuntime({
     if (!turn || turn.finished) return null;
     return {
       chatId, sessionId: turn.sessionId, requestId: turn.requestId,
-      startedAt: turn.startedAt ?? null, mode: turn.mode, stopping: !!turn.stopping, pending: [],
+      startedAt: turn.startedAt ?? null, mode: turn.mode, stopping: !!turn.stopping, pending: pendingFor(chatId),
     };
   }
 
+  function setMode(chatId, mode) {
+    const want = modeOf(mode);
+    const turn = turns.get(chatId);
+    if (!turn || turn.finished) return { applied: false, mode: want, reason: 'no session yet' };
+    turn.mode = want;
+    let settled = 0;
+    if (want !== 'manual') {
+      const outcome = want === 'bypass' ? 'allowed-once' : 'plan-refused';
+      for (const entry of [...pending.values()]) {
+        if (entry.turn !== turn) continue;
+        settlePending(entry, outcome);
+        settled += 1;
+      }
+    }
+    return { applied: true, mode: want, settled };
+  }
+
+  /** Answer one pending approval. `decision` is `approve` or `deny`. */
+  async function approve({ chatId, callId, decision } = {}) {
+    const entry = pending.get(`${chatId}\0${callId}`);
+    if (!entry || entry.decided) throw new OwnAgentError('That question is no longer waiting for an answer.', 'approval-gone');
+    const outcome = decision === 'approve' ? 'allowed-once' : decision === 'deny' ? 'rejected' : null;
+    if (!outcome) throw new OwnAgentError('Your answer could not be delivered. Try again.', 'bad-request');
+    settlePending(entry, outcome);
+    return { ok: true };
+  }
+
   const runningTurns = () => [...turns.keys()].map(turnOf).filter(Boolean);
-  const pendingFor = () => [];
-  const pendingAll = () => [];
-  async function approve() { throw new OwnAgentError('That question is no longer waiting for an answer.', 'approval-gone'); }
 
   function forget(chatId) {
     if (turns.has(chatId)) return false;
+    noticedChats.delete(chatId);
     return store.forget(chatId);
   }
 
   async function close() {
     closed = true;
     const live = [...turns.values()];
-    for (const turn of live) { turn.stopping = true; turn.controller.abort(); }
+    for (const turn of live) {
+      turn.stopping = true;
+      turn.controller.abort();
+      cancelPendingForTurn(turn);
+    }
     await Promise.allSettled(live.map(turn => turn.ended.promise));
   }
 
@@ -431,6 +630,7 @@ export function createOwnRuntime({
     pendingAll,
     turnOf,
     runningTurns,
+    setMode,
     isRunning: chatId => turns.has(chatId),
     sessionOf: chatId => store.get(chatId)?.sessionId ?? null,
     workingFolder: chatId => store.get(chatId)?.cwd ?? null,
