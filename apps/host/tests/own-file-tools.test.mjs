@@ -43,23 +43,31 @@ test('file tools: read returns numbered lines with line pagination and accepts t
   });
   const all = await call('read', { file_path: 'notes.txt' });
   assert.deepEqual(all, {
-    ok: true, path: 'notes.txt', offset: 1, totalLines: 5, returnedLines: 5,
+    ok: true, path: 'notes.txt', offset: 1, startLine: 1, endLine: 5, totalLines: 5, returnedLines: 5,
     content: '1\tone\n2\ttwo\n3\tthree\n4\tfour\n5\tfive',
   });
   assert.equal(Object.hasOwn(all, 'nextOffset'), false);
+  assert.equal(Object.hasOwn(all, 'truncated'), false);
 
   const middle = await call('read', { file_path: 'notes.txt', offset: 2, limit: 2 });
-  assert.equal(middle.content, '2\ttwo\n3\tthree');
+  assert.equal(middle.content, '2\ttwo\n3\tthree\n[Showing lines 2-3 of 5. 2 more lines. Call read with offset=4.]');
+  assert.equal(middle.startLine, 2);
+  assert.equal(middle.endLine, 3);
   assert.equal(middle.returnedLines, 2);
   assert.equal(middle.totalLines, 5);
   assert.equal(middle.nextOffset, 4);
+  assert.equal(middle.truncated, true);
+  assert.equal(Object.hasOwn(middle, 'projectHint'), false, 'project hints are off unless the instruction switch is on');
 
   const end = await call('read', { file_path: 'notes.txt', offset: 4, limit: 2 });
   assert.equal(end.content, '4\tfour\n5\tfive');
+  assert.equal(end.startLine, 4);
+  assert.equal(end.endLine, 5);
   assert.equal(Object.hasOwn(end, 'nextOffset'), false);
 
   const alias = await call('read', { path: 'notes.txt', offset: '2', limit: '1' });
-  assert.equal(alias.content, '2\ttwo');
+  assert.equal(alias.content, '2\ttwo\n[Showing lines 2-2 of 5. 3 more lines. Call read with offset=3.]');
+  assert.equal(alias.nextOffset, 3);
 
   const crlf = await call('read', { file_path: 'crlf.txt' });
   assert.equal(crlf.content, '1\ta\n2\tb');
@@ -67,6 +75,8 @@ test('file tools: read returns numbered lines with line pagination and accepts t
 
   const empty = await call('read', { file_path: 'empty.txt' });
   assert.equal(empty.content, '');
+  assert.equal(empty.startLine, null);
+  assert.equal(empty.endLine, null);
   assert.equal(empty.totalLines, 0);
   assert.equal(empty.returnedLines, 0);
 
@@ -85,6 +95,7 @@ test('file tools: read caps one call by lines and by characters and continues wi
   assert.equal(first.totalLines, 220);
   assert.equal(first.truncated, true);
   assert.equal(first.nextOffset, first.returnedLines + 1);
+  assert.match(first.content, new RegExp(`Call read with offset=${first.nextOffset}`));
 
   let offset = 1;
   let seen = 0;
@@ -264,6 +275,7 @@ test('file tools: glob caps its answer at 1,000 sorted entries', async t => {
   assert.equal(result.truncated, true);
   assert.equal(result.files[0], 'many/f0000.txt');
   assert.equal(result.files[999], 'many/f0999.txt');
+  assert.match(result.hint, /Narrow the pattern or path/);
 });
 
 test('file tools: grep returns path:line text with case, glob, path and result caps', async t => {
@@ -305,11 +317,13 @@ test('file tools: grep returns path:line text with case, glob, path and result c
   const limited = await call('grep', { pattern: 'hello', ignore_case: true, max_results: 1 });
   assert.equal(limited.count, 1);
   assert.equal(limited.truncated, true);
+  assert.match(limited.hint, /Narrow the search/);
   assert.equal(limited.matches, 'a.txt:1: Hello world');
 
   const many = await call('grep', { pattern: 'needle' });
   assert.equal(many.count, 200);
   assert.equal(many.truncated, true);
+  assert.match(many.hint, /Narrow the search/);
   assert.equal(many.matches.split('\n').length, 200);
 
   const wide = await call('grep', { pattern: '^hit ' });
@@ -317,6 +331,57 @@ test('file tools: grep returns path:line text with case, glob, path and result c
   assert.equal(wide.count, 5);
   assert.equal(wide.truncated, true);
   assert.ok(wide.matches.split('\n').every(line => line.startsWith('wide.txt:')));
+});
+
+test('file tools: glob and grep follow .gitignore and expose next-step hints', async t => {
+  const { call } = project(t, {
+    files: {
+      '.gitignore': 'dist/\n*.log\n!keep.log\n',
+      'src/app.js': 'needle app\n',
+      'src/keep.log': 'needle keep\n',
+      'src/debug.log': 'needle debug\n',
+      'dist/app.js': 'needle decoy\n',
+      'packages/a/.gitignore': '*.secret\n',
+      'packages/a/hidden.secret': 'needle hidden\n',
+      'packages/a/shown.txt': 'needle shown\n',
+    },
+  });
+  assert.deepEqual((await call('glob', { pattern: '**/*.js' })).files, ['src/app.js']);
+  assert.deepEqual((await call('glob', { pattern: '**/*.log' })).files, ['src/keep.log']);
+  const hits = await call('grep', { pattern: 'needle' });
+  assert.equal(hits.ok, true);
+  assert.deepEqual(hits.matches.split('\n'), [
+    'packages/a/shown.txt:1: needle shown',
+    'src/app.js:1: needle app',
+    'src/keep.log:1: needle keep',
+  ]);
+});
+
+test('file tools: read points to a nested instruction file only when project instructions are on', async t => {
+  const { call } = project(t, {
+    files: {
+      '.gitignore': 'ignored/\n',
+      'AGENTS.md': 'root rules\n',
+      'packages/app/AGENTS.md': 'app rules\n',
+      'packages/app/src/x.js': 'x\n',
+      'ignored/AGENTS.md': 'ignored rules\n',
+      'ignored/file.js': 'ignored\n',
+    },
+  });
+  const off = await call('read', { file_path: 'packages/app/src/x.js' });
+  assert.equal(Object.hasOwn(off, 'projectHint'), false);
+
+  const on = await call('read', { file_path: 'packages/app/src/x.js' }, { projectInstructions: true });
+  assert.equal(on.ok, true);
+  assert.equal(on.instructionFile, 'packages/app/AGENTS.md');
+  assert.match(on.projectHint, /Read that file before changing files here/);
+
+  const rootFile = await call('read', { file_path: 'AGENTS.md' }, { projectInstructions: true });
+  assert.equal(Object.hasOwn(rootFile, 'projectHint'), false);
+  const nestedFile = await call('read', { file_path: 'packages/app/AGENTS.md' }, { projectInstructions: true });
+  assert.equal(Object.hasOwn(nestedFile, 'projectHint'), false);
+  const ignoredFile = await call('read', { file_path: 'ignored/file.js' }, { projectInstructions: true });
+  assert.equal(Object.hasOwn(ignoredFile, 'projectHint'), false);
 });
 
 test('file tools: a missing workspace is a readable tool error', async t => {

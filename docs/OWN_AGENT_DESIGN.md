@@ -19,7 +19,7 @@ bridge and emits the same NDJSON frames to the same routes. The DeepSeek Harness
 | Own session store | `<dataDir>/agent/own/sessions.json`, separate from the Harness `sessions.json`, written with a temporary file and rename. Phase 1 stores metadata only; transcript and resume arrive in P2.5. |
 | Shared gate | Pure decisions and the look-only shell table move to `apps/host/server/agent/gate-policy.mjs`. The Harness plugin imports them and keeps its approvals, snapshots, helpers and web handling. The own loop calls the same decisions directly. |
 | Phase 1 model routes | Local ready instances and saved `openai-chat` API connections. Other protocols return a plain error until an adapter exists; there is no silent fallback to the Harness or to the direct chat path. |
-| Search implementation | Dependency-free Node file walker and matcher for `glob` and `grep`. No `ripgrep` requirement in Phase 1. |
+| Search implementation | Dependency-free Node file walker (`own-repo.mjs`) and matcher for `glob` and `grep`; since P6.1 the walk follows root and nested `.gitignore` rules and skips `.git`, `.hg`, `.svn` and `node_modules`. No `ripgrep` requirement. |
 | Rollback | Set `NOSTROMA_AGENT=harness` and restart. New chats use the Harness. Existing own chats keep the own runtime so no live chat changes halfway. Remove `NOSTROMA_AGENT` (or set it to `own`) and restart to return new chats to the own loop; existing Harness chats keep the Harness. |
 
 ## Scope of the first slice
@@ -137,7 +137,8 @@ Messages are assembled per turn:
 
 1. A stable system prompt: the assistant is Nostroma working in the given folder on the given OS and
    shell, uses tools to inspect or change files, and never claims an action without a tool result.
-   The prompt is byte-stable across rounds and turns in Phase 1; P2.1 adds project instructions.
+   The prompt is byte-stable across rounds and turns in Phase 1; P2.1 adds project instructions and
+   P6.1 lists nested `AGENTS.md`/`CLAUDE.md` paths only (never their contents) when the switch is on.
 2. Cleaned host `history` (`user` and `assistant` text only, bounded) and the current user message.
 3. For each tool round: the assistant message with `tool_calls`, followed by one `role: "tool"`
    message per call in original call order, with a JSON-string result.
@@ -163,16 +164,18 @@ shell tool only appears for the current platform.
 
 | Tool | Arguments | Contract |
 | --- | --- | --- |
-| `read` | `file_path`, optional `offset` (1-based line), `limit` (lines) | Default 200 lines, at most 2,000 lines and 32,000 characters per call. Returns numbered lines, total lines, and `nextOffset` when more remains. |
+| `read` | `file_path`, optional `offset` (1-based line), `limit` (lines) | Default 200 lines, at most 2,000 lines and 32,000 characters per call. Returns numbered lines with `startLine`/`endLine`, total lines, `nextOffset` and a final footer naming the next `offset` when more remains. With project instructions on, a nested `AGENTS.md`/`CLAUDE.md` hint (`projectHint` and `instructionFile`) points to the nearest folder instructions. |
 | `write` | `file_path`, `content` | Replaces or creates a file. An existing file needs a successful prior read in the session and an unchanged content hash; otherwise the write is refused. Atomic temporary file + rename in the same folder. Returns the verified hash. |
 | `edit` | `file_path`, `old_string`, `new_string`, optional `replace_all` | Same read and version checks as `write`. `old_string` must match exactly once unless `replace_all` is true; zero or several matches change nothing. Returns the verified hash. |
-| `glob` | `pattern`, optional `path` | Dependency-free walk under the workspace; returns sorted relative paths, capped at 1,000 entries. |
-| `grep` | `pattern`, optional `path`, `glob`, `ignore_case`, `max_results` | Node regular-expression search over text files; returns `path:line: text`, capped at 200 matches or 60,000 characters. Invalid patterns are tool errors. |
+| `glob` | `pattern`, optional `path` | Dependency-free, `.gitignore`-aware walk under the workspace; returns sorted relative paths, capped at 1,000 entries with a narrowing `hint` when capped. |
+| `grep` | `pattern`, optional `path`, `glob`, `ignore_case`, `max_results` | Node regular-expression search over text files, `.gitignore`-aware for folders; returns `path:line: text`, capped at 200 matches or 60,000 characters with a narrowing `hint` when capped. Invalid patterns are tool errors. |
 | `pwsh` / `bash` | `command`, optional `description`, `timeout_ms` | Runs in the chat workspace; default 120 s, maximum 600 s. On Windows: `powershell.exe -NoProfile -NonInteractive`; elsewhere `bash -lc` when present, else `/bin/sh -c`. The tool name follows the platform and the UI vocabulary. |
 
 All file tools resolve real paths and refuse traversal, symlink escapes, paths outside the chat
-workspace, and Windows device names. `glob` and `grep` do not follow symlinks and skip `.git` and
-`node_modules`. Shell output is capped and scrubbed: the child environment comes from the cleaned
+workspace, and Windows device names. `glob` and `grep` do not follow symlinks and skip `.git`, `.hg`,
+`.svn`, `node_modules`, and paths matched by root or nested `.gitignore` files (comments, blank lines,
+`/` anchoring, trailing `/` directory patterns, `**`, `*`, `?`, simple classes and `!` negations).
+Shell output is capped and scrubbed: the child environment comes from the cleaned
 allow-list extracted from `harness-runtime.mjs` (no credentials, no provider keys), and Stop or timeout
 kills the whole child tree. Phase 1 does not accept a model-supplied working folder; the chat workspace
 is always the shell's working folder.

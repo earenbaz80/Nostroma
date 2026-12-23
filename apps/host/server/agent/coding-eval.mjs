@@ -10,6 +10,7 @@
  * tool errors and measured context use. It makes no speed or general quality claim.
  */
 import { spawnSync } from 'node:child_process';
+import { isIgnoredPath } from './own-repo.mjs';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +44,15 @@ export const CODING_EVAL_TASKS = Object.freeze([
     checkCommand: 'node test/parse.test.mjs',
     checkArgs: Object.freeze(['test/parse.test.mjs']),
     protectedFiles: Object.freeze(['test/parse.test.mjs']),
+  }),
+  Object.freeze({
+    id: 'repo-hints',
+    title: 'Follow nested package instructions',
+    fixture: 'repo-hints',
+    prompt: 'The project check fails. Follow the project instructions for the affected package, fix packages/greet/src/greet.js, and run `node test/verify.mjs` to verify that it passes. Do not change the test files.',
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: Object.freeze(['test/greet.test.mjs', 'test/verify.mjs']),
   }),
 ]);
 
@@ -125,7 +135,7 @@ export function evaluateWorkspace(task, workspace, { timeoutMs = 120_000 } = {})
 }
 
 /** Turn one agent turn's frames into the counters reported by the evaluation. */
-export function summarizeFrames(frames = []) {
+export function summarizeFrames(frames = [], { workspace = null } = {}) {
   const cards = new Map();
   const contextTokens = [];
   const errorFrames = [];
@@ -152,6 +162,30 @@ export function summarizeFrames(frames = []) {
   }
   const cardList = [...cards.values()];
   const peakContextTokens = contextTokens.length ? Math.max(...contextTokens) : null;
+  let readCalls = 0;
+  let wrongReads = 0;
+  let ignoredReads = 0;
+  let repeatedReads = 0;
+  const readKeys = new Set();
+  const pathOf = card => String(card.args?.file_path ?? card.args?.path ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
+  for (const card of cardList) {
+    const path = pathOf(card);
+    if (card.name === 'read') {
+      readCalls += 1;
+      let ignored = false;
+      if (workspace && path) {
+        try { ignored = isIgnoredPath(workspace, path, false); } catch { ignored = false; }
+      }
+      if (ignored) ignoredReads += 1;
+      if (card.state === 'error' || ignored) { wrongReads += 1; continue; }
+      const offset = Number.isInteger(Number(card.args?.offset)) && Number(card.args?.offset) > 0 ? Number(card.args.offset) : 1;
+      const key = `${path}\0${offset}`;
+      if (readKeys.has(key)) repeatedReads += 1;
+      else readKeys.add(key);
+    } else if ((card.name === 'write' || card.name === 'edit') && card.state === 'done' && path) {
+      for (const key of [...readKeys]) if (key.startsWith(`${path}\0`)) readKeys.delete(key);
+    }
+  }
   return {
     modelRequests: contextTokens.length,
     contextTokens,
@@ -161,6 +195,10 @@ export function summarizeFrames(frames = []) {
     averageContextTokens: roundAverage(contextTokens),
     toolCalls: cardList.length,
     toolErrors: cardList.filter(card => card.state === 'error').length,
+    readCalls,
+    wrongReads,
+    ignoredReads,
+    repeatedReads,
     toolsUsed: [...new Set(cardList.map(card => card.name).filter(name => typeof name === 'string' && name))].sort(),
     errorFrames,
     done: done ? {
@@ -181,10 +219,15 @@ function emptyModelSummary(model) {
     modelRequests: { total: 0, average: null },
     toolCalls: 0,
     toolErrors: 0,
+    readCalls: 0,
+    wrongReads: 0,
+    ignoredReads: 0,
+    repeatedReads: 0,
     contextUse: {
       contextMaxTokens: Number(model?.loadedContextTokens) > 0 ? Number(model.loadedContextTokens) : null,
       peakContextTokens: null,
       averagePeakContextTokens: null,
+      averageInitialContextTokens: null,
       averageFinalContextTokens: null,
     },
     tasks: [],
@@ -222,8 +265,12 @@ export async function runCodingTask({
       modelRequests: 0,
       toolCalls: 0,
       toolErrors: 0,
+      readCalls: 0,
+      wrongReads: 0,
+      ignoredReads: 0,
+      repeatedReads: 0,
       toolsUsed: [],
-      contextUse: { contextMaxTokens: null, peakContextTokens: null, finalContextTokens: null, averageContextTokens: null },
+      contextUse: { contextMaxTokens: null, peakContextTokens: null, initialContextTokens: null, finalContextTokens: null, averageContextTokens: null },
       errorFrames: [],
       turnResults: [],
     };
@@ -238,6 +285,10 @@ export async function runCodingTask({
   let modelRequests = 0;
   let toolCalls = 0;
   let toolErrors = 0;
+  let readCalls = 0;
+  let wrongReads = 0;
+  let ignoredReads = 0;
+  let repeatedReads = 0;
   let contextMaxTokens = null;
   let lastEvaluation = baseline;
   let failureReason = null;
@@ -262,11 +313,15 @@ export async function runCodingTask({
     } catch (error) {
       thrown = error;
     }
-    const metrics = summarizeFrames(frames);
+    const metrics = summarizeFrames(frames, { workspace });
     turns = turn;
     modelRequests += metrics.modelRequests;
     toolCalls += metrics.toolCalls;
     toolErrors += metrics.toolErrors;
+    readCalls += metrics.readCalls;
+    wrongReads += metrics.wrongReads;
+    ignoredReads += metrics.ignoredReads;
+    repeatedReads += metrics.repeatedReads;
     for (const name of metrics.toolsUsed) toolsUsed.add(name);
     for (const tokens of metrics.contextTokens) contextTokens.push(tokens);
     if (metrics.contextMaxTokens != null) contextMaxTokens = metrics.contextMaxTokens;
@@ -317,10 +372,15 @@ export async function runCodingTask({
     modelRequests,
     toolCalls,
     toolErrors,
+    readCalls,
+    wrongReads,
+    ignoredReads,
+    repeatedReads,
     toolsUsed: [...toolsUsed].sort(),
     contextUse: {
       contextMaxTokens,
       peakContextTokens,
+      initialContextTokens: contextTokens.length ? contextTokens[0] : null,
       finalContextTokens: contextTokens.length ? contextTokens.at(-1) : null,
       averageContextTokens: roundAverage(contextTokens),
     },
@@ -338,6 +398,7 @@ export function summarizeModelResults(model, taskResults = []) {
   const passed = rows.filter(row => row.pass).length;
   const sum = key => rows.reduce((count, row) => count + (Number(row[key]) || 0), 0);
   const peaks = rows.map(row => row.contextUse?.peakContextTokens).filter(Number.isFinite);
+  const initials = rows.map(row => row.contextUse?.initialContextTokens).filter(Number.isFinite);
   const finals = rows.map(row => row.contextUse?.finalContextTokens).filter(Number.isFinite);
   const window = Number(model?.loadedContextTokens) > 0
     ? Number(model.loadedContextTokens)
@@ -349,10 +410,15 @@ export function summarizeModelResults(model, taskResults = []) {
     modelRequests: { total: sum('modelRequests'), average: round1(sum('modelRequests') / total) },
     toolCalls: sum('toolCalls'),
     toolErrors: sum('toolErrors'),
+    readCalls: sum('readCalls'),
+    wrongReads: sum('wrongReads'),
+    ignoredReads: sum('ignoredReads'),
+    repeatedReads: sum('repeatedReads'),
     contextUse: {
       contextMaxTokens: window,
       peakContextTokens: peaks.length ? Math.max(...peaks) : null,
       averagePeakContextTokens: roundAverage(peaks),
+      averageInitialContextTokens: roundAverage(initials),
       averageFinalContextTokens: roundAverage(finals),
     },
     tasks: rows,

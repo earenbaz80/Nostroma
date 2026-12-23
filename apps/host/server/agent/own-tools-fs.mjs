@@ -9,17 +9,18 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import {
-  lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
+  lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { nearestNestedInstruction, walkRepoFiles } from './own-repo.mjs';
 
 const MAX_READ_LINES = 2000;
 const DEFAULT_READ_LINES = 200;
 const MAX_READ_CHARS = 32_000;
+const READ_FOOTER_RESERVE = 160;
 const GLOB_LIMIT = 1000;
 const GREP_LIMIT = 200;
 const GREP_CHARS = 60_000;
-const SKIP_DIRS = new Set(['.git', 'node_modules']);
 const DEVICE_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 
 class FsError extends Error {
@@ -138,26 +139,6 @@ function compileGlob(pattern) {
   return new RegExp(`${re}$`);
 }
 
-/** Files under a folder, sorted per folder, skipping symlinks, .git and node_modules. */
-function walkFiles(startDir, relBase = '') {
-  const out = [];
-  const visit = (dir, prefix) => {
-    let entries;
-    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
-    entries.sort((a, b) => a.name.localeCompare(b.name));
-    for (const entry of entries) {
-      if (entry.isSymbolicLink()) continue;
-      if (entry.isDirectory() && SKIP_DIRS.has(entry.name)) continue;
-      const abs = join(dir, entry.name);
-      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
-      if (entry.isDirectory()) visit(abs, rel);
-      else if (entry.isFile()) out.push({ abs, rel });
-    }
-  };
-  visit(startDir, relBase);
-  return out;
-}
-
 export function createFileTools({ platform = process.platform } = {}) {
   const windows = platform === 'win32';
   const reads = new Map(); // session + canonical path -> last read/write hash
@@ -219,28 +200,43 @@ export function createFileTools({ platform = process.platform } = {}) {
     const limit = Math.min(MAX_READ_LINES, Math.max(1, Math.trunc(args.limit ?? DEFAULT_READ_LINES)));
     const out = [];
     let used = 0;
-    let truncated = false;
+    let clippedLine = false;
+    const budget = MAX_READ_CHARS - READ_FOOTER_RESERVE;
     for (let i = offset - 1; i < lines.length && out.length < limit; i++) {
       const formatted = `${i + 1}\t${lines[i]}`;
       const separator = out.length ? 1 : 0;
-      const room = MAX_READ_CHARS - used - separator;
+      const room = budget - used - separator;
       if (formatted.length <= room) {
         out.push(formatted);
         used += separator + formatted.length;
         continue;
       }
-      if (!out.length) { out.push(formatted.slice(0, MAX_READ_CHARS)); used = out[0].length; }
-      truncated = true;
+      if (!out.length) { out.push(formatted.slice(0, budget)); used = out[0].length; clippedLine = true; }
       break;
     }
     const returnedLines = out.length;
     const consumed = offset - 1 + returnedLines;
     const more = consumed < totalLines;
+    const startLine = returnedLines ? offset : null;
+    const endLine = returnedLines ? offset + returnedLines - 1 : null;
+    let content = out.join('\n');
+    if (more) {
+      const remaining = totalLines - consumed;
+      content += `\n[Showing lines ${startLine}-${endLine} of ${totalLines}. ${remaining} more line${remaining === 1 ? '' : 's'}. Call read with offset=${consumed + 1}.]`;
+      if (content.length > MAX_READ_CHARS) content = content.slice(0, MAX_READ_CHARS);
+    }
+    const nested = context?.projectInstructions === true || context?.tools?.projectInstructions === true
+      ? nearestNestedInstruction(ws.realRoot, info.rel)
+      : null;
+    const projectHint = nested
+      ? `This file is in a folder with its own instructions: ${nested}. Read that file before changing files here.`
+      : undefined;
     return {
-      ok: true, path: info.rel, offset, totalLines, returnedLines,
-      content: out.join('\n'),
+      ok: true, path: info.rel, offset, startLine, endLine, totalLines, returnedLines,
+      content,
       ...(more ? { nextOffset: consumed + 1 } : {}),
-      ...(truncated ? { truncated: true } : {}),
+      ...(clippedLine || more ? { truncated: true } : {}),
+      ...(projectHint ? { projectHint, instructionFile: nested } : {}),
     };
   });
 
@@ -301,10 +297,14 @@ export function createFileTools({ platform = process.platform } = {}) {
     if (!info.existed) throw new FsError('path_not_found', `"${info.rel}" does not exist.`);
     if (!statSync(info.path).isDirectory()) throw new FsError('not_a_directory', `"${info.rel}" is not a folder.`);
     const baseRel = info.rel === '.' ? '' : info.rel;
-    const matched = walkFiles(info.path, baseRel).map(file => file.rel).filter(rel => regex.test(rel));
+    const matched = walkRepoFiles(ws.realRoot, info.path, { relBase: baseRel }).files.map(file => file.rel).filter(rel => regex.test(rel));
     matched.sort((a, b) => a.localeCompare(b));
     const files = matched.slice(0, GLOB_LIMIT);
-    return { ok: true, pattern: args.pattern, path: baseRel || '.', files, count: files.length, truncated: matched.length > GLOB_LIMIT };
+    const truncated = matched.length > GLOB_LIMIT;
+    return {
+      ok: true, pattern: args.pattern, path: baseRel || '.', files, count: files.length, truncated,
+      ...(truncated ? { hint: 'More files match than are shown. Narrow the pattern or path (one folder at a time) before reading.' } : {}),
+    };
   });
 
   const grep = guard(async (args, context) => {
@@ -321,7 +321,7 @@ export function createFileTools({ platform = process.platform } = {}) {
     let files;
     if (st.isDirectory()) {
       const baseRel = info.rel === '.' ? '' : info.rel;
-      files = walkFiles(info.path, baseRel).filter(file => !globRegex || globRegex.test(file.rel));
+      files = walkRepoFiles(ws.realRoot, info.path, { relBase: baseRel }).files.filter(file => !globRegex || globRegex.test(file.rel));
       files.sort((a, b) => a.rel.localeCompare(b.rel));
     } else if (st.isFile()) {
       if (globRegex && !globRegex.test(info.rel)) return { ok: true, matches: '', count: 0, truncated: false };
@@ -357,12 +357,15 @@ export function createFileTools({ platform = process.platform } = {}) {
         count += 1;
       }
     }
-    return { ok: true, matches: lines.join('\n'), count, truncated };
+    return {
+      ok: true, matches: lines.join('\n'), count, truncated,
+      ...(truncated ? { hint: 'More matches exist than are shown. Narrow the search with path or glob, or read the matching file with offset.' } : {}),
+    };
   });
 
   return [
     {
-      name: 'read', group: 'files', description: 'Read a text file inside the chat folder and return numbered lines.',
+      name: 'read', group: 'files', description: 'Read a text file inside the chat folder. Returns numbered lines with their line range and the next offset when more lines remain.',
       parameters: {
         type: 'object',
         properties: {
@@ -401,7 +404,7 @@ export function createFileTools({ platform = process.platform } = {}) {
       execute: edit,
     },
     {
-      name: 'glob', group: 'find', description: 'Find files inside the chat folder by a glob pattern such as **/*.js or src/*.ts.',
+      name: 'glob', group: 'find', description: 'Find files inside the chat folder by a glob pattern such as **/*.js or src/*.ts. Skips .gitignore paths and dependency folders.',
       parameters: {
         type: 'object',
         properties: {
@@ -413,7 +416,7 @@ export function createFileTools({ platform = process.platform } = {}) {
       execute: glob,
     },
     {
-      name: 'grep', group: 'find', description: 'Search text files inside the chat folder with a regular expression. Returns path:line: text.',
+      name: 'grep', group: 'find', description: 'Search text files inside the chat folder with a regular expression. Returns path:line: text and skips .gitignore paths.',
       parameters: {
         type: 'object',
         properties: {

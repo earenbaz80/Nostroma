@@ -564,6 +564,7 @@ export function createOwnRuntime({
         return deliverable;
       };
       let prompt = prompts.get(chatId);
+      const projectInstructionsOn = currentToolsView()?.projectInstructions === true;
       if (prompt === undefined) {
         const view = currentToolsView();
         prompt = systemPrompt(workspace, {
@@ -615,7 +616,7 @@ export function createOwnRuntime({
       ];
       const idleJobNotices = jobs.takeNotices(chatId).map(item => item.text).filter(Boolean);
       if (idleJobNotices.length) messages.push({ role: 'user', content: idleJobNotices.join('\n\n') });
-      const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber };
+      const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn };
       const catalogMessage = skillCatalogMessage(listModelSkills(resolveSkillsDir(skillsDir)));
       if (catalogMessage && registry.isAvailable('skill', toolContext)) messages.splice(1, 0, { role: 'user', content: catalogMessage });
       const canAskNow = call => {

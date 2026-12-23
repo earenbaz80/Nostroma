@@ -143,6 +143,69 @@ test('own prompt: the system prompt stays byte-stable for the chat even if the f
   assert.ok(requests[4][0].content.includes('FOURTH-WORD'), 'forget clears the frozen prompt for a fresh session');
 });
 
+test('own prompt: nested instruction paths are hinted when on, contents stay out and the added cost is bounded', t => {
+  const project = tempDir(t);
+  mkdirSync(join(project, 'packages', 'app'), { recursive: true });
+  mkdirSync(join(project, 'ignored'), { recursive: true });
+  writeFileSync(join(project, '.gitignore'), 'ignored/\n');
+  writeFileSync(join(project, 'AGENTS.md'), 'ROOT-RULE\n');
+  writeFileSync(join(project, 'packages', 'app', 'AGENTS.md'), 'NESTED-SECRET-RULE\n');
+  writeFileSync(join(project, 'ignored', 'AGENTS.md'), 'IGNORED-RULE\n');
+
+  const off = systemPrompt(project, { projectInstructions: false });
+  const on = systemPrompt(project, { projectInstructions: true });
+  assert.equal(off, baseSystemPrompt(project));
+  assert.ok(on.includes('ROOT-RULE'));
+  assert.ok(on.includes('packages/app/AGENTS.md'));
+  assert.equal(on.includes('NESTED-SECRET-RULE'), false, 'nested contents are read by the read tool, not injected into the prompt');
+  assert.equal(on.includes('IGNORED-RULE'), false);
+  assert.equal(on.includes('ignored/AGENTS.md'), false, 'ignored instruction files are not hinted');
+  const addedChars = on.length - off.length;
+  assert.ok(addedChars > 0);
+  assert.ok(addedChars < 2_000, `nested hints stay compact (added ${addedChars} characters)`);
+
+  const nestedOnly = tempDir(t);
+  mkdirSync(join(nestedOnly, 'packages', 'app'), { recursive: true });
+  writeFileSync(join(nestedOnly, 'packages', 'app', 'CLAUDE.md'), 'NESTED-ONLY-RULE\n');
+  const nestedPrompt = systemPrompt(nestedOnly, { projectInstructions: true });
+  assert.ok(nestedPrompt.includes('packages/app/CLAUDE.md'));
+  assert.equal(nestedPrompt.includes('NESTED-ONLY-RULE'), false);
+  assert.equal(systemPrompt(nestedOnly, { projectInstructions: false }), baseSystemPrompt(nestedOnly));
+});
+
+test('own prompt: read tool results carry the nested instruction hint only when the switch is on', async t => {
+  const project = tempDir(t);
+  mkdirSync(join(project, 'packages', 'app', 'src'), { recursive: true });
+  writeFileSync(join(project, 'packages', 'app', 'AGENTS.md'), 'APP-RULES\n');
+  writeFileSync(join(project, 'packages', 'app', 'src', 'x.js'), 'export const x = 1;\n');
+  const makeStream = requests => async ({ messages, tools }) => {
+    requests.push(structuredClone(messages));
+    if (messages.some(message => message.role === 'tool')) {
+      return { content: 'Read it.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+    }
+    assert.ok(Array.isArray(tools) && tools.some(tool => tool.function?.name === 'read'));
+    return {
+      content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+      toolCalls: [{ id: 'read-1', name: 'read', arguments: JSON.stringify({ file_path: 'packages/app/src/x.js' }) }],
+    };
+  };
+  const offRequests = [];
+  const off = ownRuntime(t, { stream: makeStream(offRequests), tools: () => ({ projectInstructions: false }) });
+  await off.runtime.runTurn({ chatId: 'hint-off', message: 'look', workspacePath: project, onFrame: () => {} });
+  const offResult = offRequests[1]?.find(message => message.role === 'tool');
+  assert.ok(offResult, 'the read result was sent back to the model');
+  assert.equal(offResult.content.includes('projectHint'), false);
+
+  const onRequests = [];
+  const on = ownRuntime(t, { stream: makeStream(onRequests), tools: () => ({ projectInstructions: true }) });
+  await on.runtime.runTurn({ chatId: 'hint-on', message: 'look', workspacePath: project, onFrame: () => {} });
+  const onResult = onRequests[1]?.find(message => message.role === 'tool');
+  assert.ok(onResult, 'the read result was sent back to the model');
+  const parsed = JSON.parse(onResult.content);
+  assert.equal(parsed.instructionFile, 'packages/app/AGENTS.md');
+  assert.match(parsed.projectHint, /packages\/app\/AGENTS\.md/);
+});
+
 test('own prompt: no folder and a folder without instruction files send the base prompt even with the switch on', async t => {
   const outside = tempDir(t);
   const requests = [];

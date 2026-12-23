@@ -17,7 +17,7 @@
  * speed fields and makes no claim beyond the measured set.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os, { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
@@ -32,6 +32,7 @@ const DEFAULT_BASE_URL = 'http://127.0.0.1:8080';
 const CHECK_TIMEOUT_MS = 120_000;
 const EVAL_TOOL_GROUPS = ['files', 'find', 'shell'];
 const EVAL_DISABLED_GROUPS = ['jobs', 'fetch', 'search', 'helpers', 'goals', 'questions', 'todo', 'skills', 'present'];
+const DEFAULT_MAX_OUTPUT_TOKENS = 1024;
 
 const HELP = `P5.2 coding evaluation suite
 
@@ -48,6 +49,7 @@ Options:
   --hardware-label TEXT   Extra hardware label when the local probes do not name the card
   --context N             Logical context window to use (default: engine-reported loaded context)
   --max-turns N           User turns allowed per task (default: 3, range 1 to 10)
+  --max-output-tokens N   Output-token cap per model request (default: 1024, range 64 to 8192)
   --task ID               Evaluate only this task; repeat for several tasks
   --report PATH           JSON report path (default: docs/coding-eval-<UTC>.json)
   --help                  Show this help
@@ -73,6 +75,7 @@ function parseArgs(argv) {
     hardwareLabel: null,
     context: null,
     maxTurns: 3,
+    maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS,
     tasks: [],
     report: null,
   };
@@ -127,6 +130,13 @@ function parseArgs(argv) {
         const value = Number(need(i, arg));
         if (!Number.isInteger(value) || value < 1 || value > 10) fail('--max-turns must be a whole number from 1 to 10.');
         options.maxTurns = value;
+        i++;
+        break;
+      }
+      case '--max-output-tokens': {
+        const value = Number(need(i, arg));
+        if (!Number.isInteger(value) || value < 64 || value > 8192) fail('--max-output-tokens must be a whole number from 64 to 8192.');
+        options.maxOutputTokens = value;
         i++;
         break;
       }
@@ -292,15 +302,21 @@ function failedTaskResult(task, reason, maxTurns) {
     modelRequests: 0,
     toolCalls: 0,
     toolErrors: 0,
+    readCalls: 0,
+    wrongReads: 0,
+    ignoredReads: 0,
+    repeatedReads: 0,
     toolsUsed: [],
-    contextUse: { contextMaxTokens: null, peakContextTokens: null, finalContextTokens: null, averageContextTokens: null },
+    contextUse: { contextMaxTokens: null, peakContextTokens: null, initialContextTokens: null, finalContextTokens: null, averageContextTokens: null },
     errorFrames: [],
     turnResults: [],
   };
 }
 
-async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns }) {
-  const scratch = mkdtempSync(join(tmpdir(), `nostroma-coding-eval-${task.id}-`));
+async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns, maxOutputTokens }) {
+  const safeModel = String(modelId).replace(/[^A-Za-z0-9._-]/g, '-');
+  const scratch = join(tmpdir(), 'nostroma-coding-eval', `${safeModel}-${task.id}`);
+  try { rmSync(scratch, { recursive: true, force: true, maxRetries: 3 }); } catch { /* fresh scratch */ }
   const workspace = join(scratch, 'workspace');
   const dataDir = join(scratch, 'data');
   mkdirSync(dataDir, { recursive: true });
@@ -318,15 +334,22 @@ async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns 
       vision: false,
       supportsMedium: false,
     };
+    let systemPromptChars = null;
     runtime = createOwnRuntime({
       dataDir,
       localInstances: () => [localInstance],
       connections: () => [],
-      tools: () => ({ off: new Set(EVAL_DISABLED_GROUPS), reviewTurn: false, projectInstructions: false }),
-      stream: options => streamChat({ ...options, temperature: 0 }),
+      tools: () => ({ off: new Set(EVAL_DISABLED_GROUPS), reviewTurn: false, projectInstructions: true }),
+      stream: options => {
+        if (systemPromptChars == null) {
+          const system = (options.messages ?? []).find(message => message?.role === 'system');
+          systemPromptChars = typeof system?.content === 'string' ? system.content.length : 0;
+        }
+        return streamChat({ ...options, temperature: 0, maxTokens: maxOutputTokens });
+      },
       canAsk: false,
     });
-    return await runCodingTask({
+    const result = await runCodingTask({
       runtime,
       task,
       workspace,
@@ -334,6 +357,7 @@ async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns 
       maxTurns,
       checkTimeoutMs: CHECK_TIMEOUT_MS,
     });
+    return { ...result, systemPromptChars };
   } catch (error) {
     return failedTaskResult(task, `script error: ${error?.message ?? String(error)}`, maxTurns);
   } finally {
@@ -394,7 +418,7 @@ async function main() {
   console.log(`engine version: ${engineVersion.version ?? 'unknown'}${engineVersion.version ? ` (${engineVersion.source})` : ''}`);
   console.log(`app version: ${app ?? 'unknown'}`);
   console.log(`hardware: ${formatHardware(hardware)}`);
-  console.log(`tasks: ${tasks.map(task => task.id).join(', ')}; max turns: ${options.maxTurns}`);
+  console.log(`tasks: ${tasks.map(task => task.id).join(', ')}; max turns: ${options.maxTurns}; max output tokens: ${options.maxOutputTokens}`);
   console.log(`command: ${command}`);
 
   const modelResults = [];
@@ -422,14 +446,15 @@ async function main() {
         key,
         context: modelMeta.loadedContextTokens,
         maxTurns: options.maxTurns,
+        maxOutputTokens: options.maxOutputTokens,
       });
       taskResults.push(result);
       const peak = result.contextUse.peakContextTokens != null ? result.contextUse.peakContextTokens : 'n/a';
-      console.log(`  ${task.id}: ${result.pass ? 'PASS' : 'FAIL'} turns=${result.turns} modelRequests=${result.modelRequests} toolCalls=${result.toolCalls} toolErrors=${result.toolErrors} peakContext=${peak}${result.pass ? '' : ` (${result.reason})`}`);
+      console.log(`  ${task.id}: ${result.pass ? 'PASS' : 'FAIL'} turns=${result.turns} modelRequests=${result.modelRequests} toolCalls=${result.toolCalls} toolErrors=${result.toolErrors} reads=${result.readCalls} wrongReads=${result.wrongReads} ignoredReads=${result.ignoredReads} repeatedReads=${result.repeatedReads} promptChars=${result.systemPromptChars ?? 'n/a'} peakContext=${peak}${result.pass ? '' : ` (${result.reason})`}`);
     }
     const summary = summarizeModelResults(modelMeta, taskResults);
     modelResults.push(summary);
-    console.log(`summary ${modelId}: pass ${summary.passRate.passed}/${summary.passRate.total} (${summary.passRate.percent}%), turns total ${summary.turns.total} avg ${summary.turns.average}, toolErrors ${summary.toolErrors}, context peak ${summary.contextUse.peakContextTokens ?? 'n/a'}/${summary.contextUse.contextMaxTokens ?? 'n/a'}`);
+    console.log(`summary ${modelId}: pass ${summary.passRate.passed}/${summary.passRate.total} (${summary.passRate.percent}%), turns total ${summary.turns.total} avg ${summary.turns.average}, toolErrors ${summary.toolErrors}, reads ${summary.readCalls} (wrong ${summary.wrongReads}, ignored ${summary.ignoredReads}, repeated ${summary.repeatedReads}), context peak ${summary.contextUse.peakContextTokens ?? 'n/a'}/${summary.contextUse.contextMaxTokens ?? 'n/a'}`);
   }
 
   const failures = modelResults.flatMap(model => model.tasks
@@ -455,8 +480,9 @@ async function main() {
     configuration: {
       tasks: tasks.map(task => task.id),
       maxTurns: options.maxTurns,
+      maxOutputTokens: options.maxOutputTokens,
       mode: 'bypass',
-      tools: { enabled: EVAL_TOOL_GROUPS, disabled: EVAL_DISABLED_GROUPS },
+      tools: { enabled: EVAL_TOOL_GROUPS, disabled: EVAL_DISABLED_GROUPS, projectInstructions: true },
       temperature: 0,
       thinking: 'Off',
       checkTimeoutMs: CHECK_TIMEOUT_MS,

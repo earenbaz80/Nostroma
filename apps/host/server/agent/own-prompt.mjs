@@ -3,12 +3,15 @@
  *
  * The base prompt names the chat folder, OS and shell. Opt-in project instructions are read from
  * `AGENTS.md` and `CLAUDE.md` in the chat folder only, never from parent folders or other chats.
- * Each instruction file is capped at the existing 64 KB limit. The own loop freezes the built
- * prompt for the life of a chat so it stays byte-stable across turns.
+ * Each instruction file is capped at the existing 64 KB limit. When the switch is on, nested
+ * instruction files are listed by path only (never their contents) so the model can read the
+ * nearest one with the read tool. The own loop freezes the built prompt for the life of a chat
+ * so it stays byte-stable across turns.
  */
 import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { INSTRUCTION_FILES, INSTRUCTIONS_MAX_BYTES } from './project-instructions.mjs';
+import { findNestedInstructionFiles } from './own-repo.mjs';
 import { TURN_REVIEW_PROMPT } from './turn-review.mjs';
 
 const OS = process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'macOS' : 'Linux';
@@ -67,10 +70,23 @@ export function systemPrompt(cwd, { projectInstructions = false, maxBytes = INST
   const withSettings = parts.join('\n\n');
   if (!projectInstructions) return withSettings;
   const files = readProjectInstructions(cwd, { maxBytes });
-  if (!files.length) return withSettings;
+  const nested = cwd ? findNestedInstructionFiles(cwd) : { files: [], total: 0, truncated: false };
+  if (!files.length && !nested.files.length) return withSettings;
   const sections = files.map(file => {
     const note = file.clipped ? `\n[Only the first 64 KB of ${file.name} is included.]` : '';
     return `--- ${file.name} ---\n${file.text}${note}`;
   });
-  return `${withSettings}\n\n${PROJECT_INSTRUCTIONS_HEADING}\nThese instructions come from the chat folder and apply to this chat. Follow them unless they conflict with the app's rules.\n\n${sections.join('\n\n')}`;
+  const chunks = [];
+  if (files.length) {
+    chunks.push(`${PROJECT_INSTRUCTIONS_HEADING}\nThese instructions come from the chat folder and apply to this chat. Follow them unless they conflict with the app's rules.\n\n${sections.join('\n\n')}`);
+  }
+  if (nested.files.length) {
+    const lines = [
+      'Nested instruction files (paths only; their contents are not included). Before changing files in a folder, read its nearest AGENTS.md or CLAUDE.md:',
+      ...nested.files.map(file => `- ${file}`),
+      ...(nested.truncated ? ['(More nested instruction files exist. Use glob with **/AGENTS.md or **/CLAUDE.md to list them.)'] : []),
+    ];
+    chunks.push(lines.join('\n'));
+  }
+  return `${withSettings}\n\n${chunks.join('\n\n')}`;
 }

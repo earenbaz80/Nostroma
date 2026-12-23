@@ -59,6 +59,15 @@ export function cartTotal(items, discountRate = 0) {
 }
 `,
   },
+  'repo-hints': {
+    sourceFile: 'packages/greet/src/greet.js',
+    content: `export function greet(name) {
+  return \`Hello, \${name}!\`;
+}
+
+export const PACKAGE_MARKER = 'p61-nested-hint';
+`,
+  },
 };
 
 const tempDir = (t, prefix = 'nostroma-coding-eval-test-') => {
@@ -119,7 +128,7 @@ test('coding eval: every fixed sample repository fails its check before the fix 
     assert.equal(baseline.pass, false);
     assert.equal(baseline.protectedFiles.intact, true);
     assert.ok(task.prompt.includes(task.checkCommand), `${task.id} prompt names the fixed check command`);
-    assert.match(task.prompt, /Do not change the test file/);
+    assert.match(task.prompt, /Do not change the test files?/);
     assert.ok(protectedFilesIntact(task, dir).intact);
   }
 });
@@ -127,9 +136,13 @@ test('coding eval: every fixed sample repository fails its check before the fix 
 test('coding eval: frame summaries count model requests, tool errors and measured context use', () => {
   const metrics = summarizeFrames([
     { type: 'context', contextTokens: 300, contextMax: 32768 },
-    { type: 'agent-tool', tool: { id: 'c1', name: 'read', state: 'running' } },
-    { type: 'agent-tool', tool: { id: 'c1', name: 'read', state: 'done' } },
-    { type: 'agent-tool', tool: { id: 'c2', name: 'write', state: 'error' } },
+    { type: 'agent-tool', tool: { id: 'c1', name: 'read', args: { file_path: 'src/a.js' }, state: 'running' } },
+    { type: 'agent-tool', tool: { id: 'c1', name: 'read', args: { file_path: 'src/a.js' }, state: 'done' } },
+    { type: 'agent-tool', tool: { id: 'c2', name: 'read', args: { file_path: 'src/a.js' }, state: 'done' } },
+    { type: 'agent-tool', tool: { id: 'c3', name: 'read', args: { file_path: 'src/missing.js' }, state: 'error' } },
+    { type: 'agent-tool', tool: { id: 'c4', name: 'write', args: { file_path: 'src/a.js' }, state: 'done' } },
+    { type: 'agent-tool', tool: { id: 'c5', name: 'read', args: { file_path: 'src/a.js' }, state: 'done' } },
+    { type: 'agent-tool', tool: { id: 'c6', name: 'write', args: { file_path: 'src/b.js' }, state: 'error' } },
     { type: 'delta', own: true, text: 'note', noteReason: 'compacted' },
     { type: 'delta', text: 'Fixed ' },
     { type: 'delta', text: 'the file.' },
@@ -141,12 +154,29 @@ test('coding eval: frame summaries count model requests, tool errors and measure
   assert.equal(metrics.peakContextTokens, 500);
   assert.equal(metrics.finalContextTokens, 500);
   assert.equal(metrics.averageContextTokens, 400);
-  assert.equal(metrics.toolCalls, 2);
-  assert.equal(metrics.toolErrors, 1);
+  assert.equal(metrics.toolCalls, 6);
+  assert.equal(metrics.toolErrors, 2);
+  assert.equal(metrics.readCalls, 4);
+  assert.equal(metrics.wrongReads, 1);
+  assert.equal(metrics.ignoredReads, 0);
+  assert.equal(metrics.repeatedReads, 1);
   assert.deepEqual(metrics.toolsUsed, ['read', 'write']);
   assert.equal(metrics.answer, 'Fixed the file.');
   assert.deepEqual(metrics.done, { finishReason: 'stop', contextTokens: 500, tokensOut: 40, cancelled: false });
   assert.deepEqual(metrics.errorFrames, []);
+});
+
+test('coding eval: frame summaries count reads of ignored paths as wrong reads', t => {
+  const workspace = tempDir(t, 'nostroma-coding-eval-ignore-');
+  writeFileSync(join(workspace, '.gitignore'), 'dist/\n');
+  const metrics = summarizeFrames([
+    { type: 'agent-tool', tool: { id: 'c1', name: 'read', args: { file_path: 'dist/AGENTS.md' }, state: 'done' } },
+    { type: 'agent-tool', tool: { id: 'c2', name: 'read', args: { file_path: 'packages/app/AGENTS.md' }, state: 'done' } },
+  ], { workspace });
+  assert.equal(metrics.readCalls, 2);
+  assert.equal(metrics.wrongReads, 1);
+  assert.equal(metrics.ignoredReads, 1);
+  assert.equal(metrics.repeatedReads, 0);
 });
 
 test('coding eval: a scripted own turn fixes each sample repository and reports the task counters', async t => {
@@ -178,20 +208,30 @@ test('coding eval: a scripted own turn fixes each sample repository and reports 
     assert.equal(result.toolErrors, 0);
     assert.equal(result.toolCalls, 4);
     assert.equal(result.modelRequests, 5);
+    assert.equal(result.readCalls, 2);
+    assert.equal(result.wrongReads, 0);
+    assert.equal(result.ignoredReads, 0);
+    assert.equal(result.repeatedReads, 0);
     assert.ok(result.toolsUsed.includes('read') && result.toolsUsed.includes('write'));
     assert.equal(result.contextUse.contextMaxTokens, 32768);
     assert.equal(result.contextUse.peakContextTokens, 1410);
+    assert.equal(result.contextUse.initialContextTokens, 1010);
     assert.equal(result.contextUse.finalContextTokens, 1410);
     assert.equal(result.turnResults.length, 1);
   }
   const summary = summarizeModelResults({ id: 'scripted-model', loadedContextTokens: 32768 }, results);
-  assert.deepEqual(summary.passRate, { passed: 3, total: 3, percent: 100 });
-  assert.deepEqual(summary.turns, { total: 3, average: 1 });
-  assert.deepEqual(summary.modelRequests, { total: 15, average: 5 });
-  assert.equal(summary.toolCalls, 12);
+  assert.deepEqual(summary.passRate, { passed: 4, total: 4, percent: 100 });
+  assert.deepEqual(summary.turns, { total: 4, average: 1 });
+  assert.deepEqual(summary.modelRequests, { total: 20, average: 5 });
+  assert.equal(summary.toolCalls, 16);
   assert.equal(summary.toolErrors, 0);
+  assert.equal(summary.readCalls, 8);
+  assert.equal(summary.wrongReads, 0);
+  assert.equal(summary.ignoredReads, 0);
+  assert.equal(summary.repeatedReads, 0);
   assert.equal(summary.contextUse.contextMaxTokens, 32768);
   assert.equal(summary.contextUse.peakContextTokens, 1410);
+  assert.equal(summary.contextUse.averageInitialContextTokens, 1010);
   assert.equal(summary.contextUse.averagePeakContextTokens, 1410);
   assert.equal(summary.contextUse.averageFinalContextTokens, 1410);
 });
@@ -267,6 +307,7 @@ test('coding eval CLI: runs against a model endpoint and writes the dated report
     '--quantization', 'UD-Q4_K_XL',
     '--engine-version', '0.1.62-test',
     '--max-turns', '1',
+    '--max-output-tokens', '512',
     '--task', 'average-bug',
     '--report', reportPath,
   ]);
@@ -289,7 +330,9 @@ test('coding eval CLI: runs against a model endpoint and writes the dated report
   assert.match(report.command, /--key "?\[redacted\]"?/);
   assert.deepEqual(report.configuration.tasks, ['average-bug']);
   assert.deepEqual(report.configuration.tools.enabled, ['files', 'find', 'shell']);
+  assert.equal(report.configuration.tools.projectInstructions, true);
   assert.equal(report.configuration.temperature, 0);
+  assert.equal(report.configuration.maxOutputTokens, 512);
   assert.equal(report.models.length, 1);
   const model = report.models[0];
   assert.equal(model.id, 'scripted-model');
