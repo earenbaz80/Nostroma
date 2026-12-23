@@ -280,7 +280,7 @@ test('tool rounds: the 64-round cap ends with one no-tools call and a short inst
     if (requests.length <= MAX_TOOL_ROUNDS) {
       return {
         content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
-        toolCalls: [{ id: `cap${requests.length}`, name: 'read', arguments: '{"file_path":"a.txt"}' }],
+        toolCalls: [{ id: `cap${requests.length}`, name: 'read', arguments: JSON.stringify({ file_path: `file-${requests.length}.txt` }) }],
       };
     }
     return { content: 'Answer at limit.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };

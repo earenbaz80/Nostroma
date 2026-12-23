@@ -16,6 +16,8 @@ import { createShellTools } from './own-tools-shell.mjs';
 import { adjudicate, isLookOnly, SHELL_TOOLS, PLAN_REFUSAL } from './gate-policy.mjs';
 import { TOOL_GROUPS } from './tools-catalog.mjs';
 import { modeOf } from './profile.mjs';
+import { redact } from './harness-runtime.mjs';
+import { shapeToolResult, pruneTurnResults, pruneSpills, removeSpill } from './own-budget.mjs';
 
 /** Tool rounds in one turn, followed by one final no-tools call. */
 export const MAX_TOOL_ROUNDS = 64;
@@ -23,6 +25,11 @@ export const MAX_TOOL_ROUNDS = 64;
 export const TOOL_PARALLEL_LIMIT = 4;
 /** Added before the final no-tools call when the tool-round limit is reached. */
 export const TOOL_LIMIT_NOTE = 'You have reached the tool limit for this turn. Do not call any more tools. Answer with what you know now, and say plainly what is still unfinished.';
+/** Steers for repeated and cyclic tool-call patterns before the turn is stopped. */
+export const MAX_GUARD_STEERS = 2;
+export const REPEAT_STEER_TEXT = 'You already ran this exact tool call in the previous round. Do not run it again; use the result you have, try a different call, or answer with what you know.';
+export const CYCLE_STEER_TEXT = 'You are repeating a cycle of tool calls. Do not run them again; use the results you have, try a different call, or answer with what you know.';
+export const REPEAT_STOP_TEXT = 'I stopped because the assistant kept repeating the same tool calls without making progress. Tell it what to do next, or send your message again.';
 
 const DENIED_TEXT = 'Denied. Nothing ran.';
 const CANCELLED_TEXT = 'Cancelled. Nothing ran.';
@@ -63,8 +70,31 @@ function toolCardText(raw) {
   const failed = parsed?.ok === false;
   const text = failed
     ? (typeof parsed?.error?.message === 'string' && parsed.error.message ? parsed.error.message : raw)
-    : (typeof parsed?.output === 'string' && parsed.output.length ? parsed.output : raw);
+    : parsed?.steered && typeof parsed.message === 'string' && parsed.message
+      ? parsed.message
+      : typeof parsed?.output === 'string' && parsed.output.length ? parsed.output : raw;
   return { failed, text: clipText(text, CARD_RESULT_LIMIT) };
+}
+
+/** Redact every string in a display value; execution arguments stay untouched. */
+function redactValue(value, secrets) {
+  if (typeof value === 'string') return redact(value, secrets);
+  if (Array.isArray(value)) return value.map(item => redactValue(item, secrets));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, redactValue(item, secrets)]));
+  }
+  return value;
+}
+
+/** A card only shows redacted arguments and redacted words; secrets never reach the page. */
+function redactCard(card, secrets) {
+  const out = { ...card };
+  if (out.args && typeof out.args === 'object') out.args = redactValue(out.args, secrets);
+  for (const key of ['preview', 'effect', 'target', 'ask', 'result']) {
+    if (typeof out[key] === 'string') out[key] = redact(out[key], secrets);
+  }
+  if (out.proposal && typeof out.proposal === 'object') out.proposal = redactValue(out.proposal, secrets);
+  return out;
 }
 
 const gateErrorJson = (message, code) => JSON.stringify({ ok: false, error: { code, message } });
@@ -139,6 +169,7 @@ export function createOwnRuntime({
 } = {}) {
   const ownDir = join(dataDir, 'agent', 'own');
   const store = sessions ?? createOwnSessions(ownDir);
+  try { pruneSpills(dataDir, { now: now() }); } catch (e) { log(`own · spill cleanup failed: ${redact(String(e?.message ?? e), [])}`); }
   const turns = new Map(); // chatId -> live turn
   const pending = new Map(); // `${chatId}\0${callId}` -> approval entry
   const noticedChats = new Set();
@@ -267,6 +298,11 @@ export function createOwnRuntime({
         });
       }
 
+      const secrets = [...new Set([
+        target?.apiKey,
+        ...((connections() ?? []).map(connection => connection?.apiKey)),
+        ...((localInstances() ?? []).map(instance => instance?.key)),
+      ].filter(value => typeof value === 'string' && value.length >= 6))];
       const workspace = workspacePath ?? record.cwd ?? null;
       const messages = [
         { role: 'system', content: systemPrompt(workspace) },
@@ -295,12 +331,13 @@ export function createOwnRuntime({
 
       const showRunning = call => {
         const previewArgs = parseArguments(call.argsText);
-        call.card = { ...presentTool({ callId: call.id, name: call.name, args: previewArgs }), state: 'running' };
+        call.card = redactCard({ ...presentTool({ callId: call.id, name: call.name, args: previewArgs }), state: 'running' }, secrets);
         call.cardStartedAt = now();
         emit({ type: 'agent-tool', tool: call.card });
       };
       const showProposed = (call, reason) => {
-        const card = { ...call.card, state: 'proposed', effect: reason, verb: toolVerb(call.name, 'proposed') };
+        const safeReason = redact(reason, secrets);
+        const card = { ...call.card, state: 'proposed', effect: safeReason, verb: toolVerb(call.name, 'proposed') };
         call.card = card;
         emit({ type: 'agent-tool', tool: card });
       };
@@ -311,7 +348,7 @@ export function createOwnRuntime({
       };
       const showDenied = (call, text) => {
         const card = {
-          ...call.card, state: 'denied', result: text, verb: toolVerb(call.name, 'denied'),
+          ...call.card, state: 'denied', result: redact(text, secrets), verb: toolVerb(call.name, 'denied'),
           durationMs: Math.max(0, now() - call.cardStartedAt),
         };
         call.card = card;
@@ -321,13 +358,22 @@ export function createOwnRuntime({
         const { failed, text } = toolCardText(call.result);
         const state = failed ? 'error' : 'done';
         const card = {
-          ...call.card, state, verb: toolVerb(call.name, state), result: text,
+          ...call.card, state, verb: toolVerb(call.name, state), result: redact(text, secrets),
           durationMs: Math.max(0, now() - call.cardStartedAt),
         };
         call.card = card;
         emit({ type: 'agent-tool', tool: card });
       };
+      const finalizeResult = (call, raw) => {
+        const shaped = shapeToolResult(raw, { dataDir, sessionId: record.sessionId, callId: call.id });
+        call.result = shaped.content;
+        call.budget = { chars: shaped.chars, spillPath: shaped.spillPath };
+        return call.result;
+      };
 
+      const guardHistory = [];
+      const turnResults = [];
+      let guardSteers = 0;
       let toolRounds = 0;
       let finalReason = 'stop';
       for (;;) {
@@ -386,6 +432,62 @@ export function createOwnRuntime({
           };
         });
 
+        const appendRound = () => {
+          const toolMessages = calls.map(call => {
+            const message = { role: 'tool', tool_call_id: call.id, content: call.result };
+            turnResults.push({
+              message,
+              chars: call.budget?.chars ?? call.result.length,
+              spillPath: call.budget?.spillPath ?? null,
+              pruned: false,
+            });
+            return message;
+          });
+          messages.push(
+            {
+              role: 'assistant',
+              content: typeof streamed?.content === 'string' ? streamed.content : '',
+              tool_calls: calls.map(call => ({
+                id: call.id,
+                type: 'function',
+                function: { name: call.name, arguments: call.argsText },
+              })),
+            },
+            ...toolMessages,
+          );
+          pruneTurnResults(turnResults);
+        };
+
+        const signature = calls.map(call => call.key ?? `${call.name}\0${call.argsText}`).join('||');
+        const previous = guardHistory.at(-1);
+        const repeat = previous !== undefined && previous === signature;
+        const lastSeen = guardHistory.lastIndexOf(signature);
+        const cycle = !repeat && lastSeen >= 0 && guardHistory.slice(lastSeen + 1).some(sig => sig !== signature);
+        if (repeat || cycle) {
+          guardSteers += 1;
+          if (guardSteers > MAX_GUARD_STEERS) {
+            emit({ type: 'delta', text: `\n\n${REPEAT_STOP_TEXT}`, key: REPEAT_STOP_TEXT, noteReason: 'repeat-calls' });
+            finalReason = 'stop';
+            break;
+          }
+          const steerJson = JSON.stringify({
+            ok: true, steered: true,
+            message: repeat ? REPEAT_STEER_TEXT : CYCLE_STEER_TEXT,
+          });
+          for (const call of calls) {
+            showRunning(call);
+            finalizeResult(call, steerJson);
+            showFinished(call);
+          }
+          if (stopNow()) return finishCancelled();
+          appendRound();
+          guardHistory.push(signature);
+          toolRounds += 1;
+          continue;
+        }
+        guardHistory.push(signature);
+        guardSteers = 0;
+
         const executions = new Map();
         const parallelDecisions = calls.every(call => call.lookOnly) ? calls.map(call => gateFor(call)) : null;
         const parallel = !!parallelDecisions && parallelDecisions.every(decision => decision.action === 'allow');
@@ -398,10 +500,14 @@ export function createOwnRuntime({
             if (!seen.has(call.key)) { seen.add(call.key); unique.push(call); }
           }
           await runPool(unique, TOOL_PARALLEL_LIMIT, async call => {
-            executions.set(call.key, { result: await registry.runTool(call.name, call.argsText, toolContext) });
+            const raw = await registry.runTool(call.name, call.argsText, toolContext);
+            finalizeResult(call, raw);
+            executions.set(call.key, { result: call.result, budget: call.budget });
           });
           for (const call of calls) {
-            call.result = executions.get(call.key).result;
+            const prior = executions.get(call.key);
+            call.result = prior.result;
+            call.budget = prior.budget;
             showFinished(call);
           }
         } else {
@@ -409,44 +515,48 @@ export function createOwnRuntime({
             if (stopNow()) return finishCancelled();
             showRunning(call);
             if (!call.prepared.ok) {
-              call.result = await registry.runTool(call.name, call.argsText, toolContext);
-              if (call.key) executions.set(call.key, { result: call.result });
+              const raw = await registry.runTool(call.name, call.argsText, toolContext);
+              finalizeResult(call, raw);
+              if (call.key) executions.set(call.key, { result: call.result, budget: call.budget });
               showFinished(call);
               continue;
             }
             if (call.key && executions.has(call.key)) {
               const prior = executions.get(call.key);
               call.result = prior.result;
+              call.budget = prior.budget;
               if (prior.deniedText) showDenied(call, prior.deniedText);
               else showFinished(call);
               continue;
             }
             const decision = gateFor(call);
             if (decision.action === 'deny') {
-              const result = gateErrorJson(decision.reason, gateErrorCode(decision.reason));
-              call.result = result;
-              if (call.key) executions.set(call.key, { result, deniedText: decision.reason });
-              showDenied(call, decision.reason);
+              const safeReason = redact(decision.reason, secrets);
+              const result = gateErrorJson(safeReason, gateErrorCode(decision.reason));
+              finalizeResult(call, result);
+              if (call.key) executions.set(call.key, { result: call.result, budget: call.budget, deniedText: safeReason });
+              showDenied(call, safeReason);
               continue;
             }
             if (decision.action === 'ask') {
-              showProposed(call, decision.reason);
-              const outcome = await askApproval({ chatId, callId: call.id, tool: call.name, reason: decision.reason, turn });
+              const safeReason = redact(decision.reason, secrets);
+              showProposed(call, safeReason);
+              const outcome = await askApproval({ chatId, callId: call.id, tool: call.name, reason: safeReason, turn });
               if (outcome === 'cancelled') {
                 showDenied(call, CANCELLED_TEXT);
                 return finishCancelled();
               }
               if (outcome === 'rejected') {
                 const result = gateErrorJson('The user denied this tool call. Nothing ran.', 'approval-denied');
-                call.result = result;
-                if (call.key) executions.set(call.key, { result, deniedText: DENIED_TEXT });
+                finalizeResult(call, result);
+                if (call.key) executions.set(call.key, { result: call.result, budget: call.budget, deniedText: DENIED_TEXT });
                 showDenied(call, DENIED_TEXT);
                 continue;
               }
               if (outcome === 'plan-refused') {
                 const result = gateErrorJson(PLAN_REFUSAL, 'plan-refused');
-                call.result = result;
-                if (call.key) executions.set(call.key, { result, deniedText: PLAN_REFUSAL });
+                finalizeResult(call, result);
+                if (call.key) executions.set(call.key, { result: call.result, budget: call.budget, deniedText: PLAN_REFUSAL });
                 showDenied(call, PLAN_REFUSAL);
                 continue;
               }
@@ -456,25 +566,14 @@ export function createOwnRuntime({
               }
               showApproved(call);
             }
-            call.result = await registry.runTool(call.name, call.argsText, toolContext);
-            if (call.key) executions.set(call.key, { result: call.result });
+            const raw = await registry.runTool(call.name, call.argsText, toolContext);
+            finalizeResult(call, raw);
+            if (call.key) executions.set(call.key, { result: call.result, budget: call.budget });
             showFinished(call);
           }
         }
         if (stopNow()) return finishCancelled();
-
-        messages.push(
-          {
-            role: 'assistant',
-            content: typeof streamed?.content === 'string' ? streamed.content : '',
-            tool_calls: calls.map(call => ({
-              id: call.id,
-              type: 'function',
-              function: { name: call.name, arguments: call.argsText },
-            })),
-          },
-          ...calls.map(call => ({ role: 'tool', tool_call_id: call.id, content: call.result })),
-        );
+        appendRound();
         toolRounds += 1;
       }
 
@@ -606,8 +705,17 @@ export function createOwnRuntime({
 
   function forget(chatId) {
     if (turns.has(chatId)) return false;
+    const sessionId = store.get(chatId)?.sessionId ?? null;
     noticedChats.delete(chatId);
-    return store.forget(chatId);
+    const removed = store.forget(chatId);
+    if (sessionId) {
+      try {
+        if (!removeSpill(dataDir, sessionId)) log(`own · could not remove the spill folder for chat ${chatId}.`);
+      } catch (e) {
+        log(`own · spill cleanup failed: ${redact(String(e?.message ?? e), [])}`);
+      }
+    }
+    return removed;
   }
 
   async function close() {
