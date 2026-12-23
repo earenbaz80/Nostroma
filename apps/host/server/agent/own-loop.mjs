@@ -18,6 +18,9 @@ import { TOOL_GROUPS } from './tools-catalog.mjs';
 import { modeOf } from './profile.mjs';
 import { redact } from './harness-runtime.mjs';
 import { shapeToolResult, pruneTurnResults, pruneSpills, removeSpill } from './own-budget.mjs';
+import { systemPrompt } from './own-prompt.mjs';
+
+export { systemPrompt };
 
 /** Tool rounds in one turn, followed by one final no-tools call. */
 export const MAX_TOOL_ROUNDS = 64;
@@ -48,9 +51,6 @@ export class OwnAgentError extends Error {
 }
 
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
-
-const OS = process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'macOS' : 'Linux';
-const SHELL = process.platform === 'win32' ? 'PowerShell' : 'bash';
 
 const CARD_RESULT_LIMIT = 4000;
 const clipText = (value, max) => {
@@ -135,15 +135,6 @@ async function runPool(items, limit, worker) {
   await Promise.all(runners);
 }
 
-/** The stable Phase 1 system prompt; project instructions arrive in P2.1. */
-export function systemPrompt(cwd) {
-  return [
-    `You are Nostroma, a coding assistant inside the Nostroma app. You are working in the folder ${cwd || '(no folder selected)'} on ${OS} with ${SHELL}.`,
-    'Use the available tools to inspect or change files. Never claim to have read, changed or run anything unless a tool result says so.',
-    "Reply in the user's language, clearly and briefly.",
-  ].join(' ');
-}
-
 /** Clean host history: user and assistant text only, bounded. */
 export function cleanHistory(history) {
   return (Array.isArray(history) ? history : [])
@@ -173,6 +164,7 @@ export function createOwnRuntime({
   const turns = new Map(); // chatId -> live turn
   const pending = new Map(); // `${chatId}\0${callId}` -> approval entry
   const noticedChats = new Set();
+  const prompts = new Map(); // chatId -> system prompt frozen for the life of the chat
   let closed = false;
 
   const definitions = typeof toolDefinitions === 'function'
@@ -304,8 +296,14 @@ export function createOwnRuntime({
         ...((localInstances() ?? []).map(instance => instance?.key)),
       ].filter(value => typeof value === 'string' && value.length >= 6))];
       const workspace = workspacePath ?? record.cwd ?? null;
+      let prompt = prompts.get(chatId);
+      if (prompt === undefined) {
+        const wantsProjectInstructions = currentToolsView()?.projectInstructions === true;
+        prompt = systemPrompt(workspace, { projectInstructions: wantsProjectInstructions });
+        prompts.set(chatId, prompt);
+      }
       const messages = [
-        { role: 'system', content: systemPrompt(workspace) },
+        { role: 'system', content: prompt },
         ...cleanHistory(history),
         { role: 'user', content: String(message ?? '') },
       ];
@@ -707,6 +705,7 @@ export function createOwnRuntime({
     if (turns.has(chatId)) return false;
     const sessionId = store.get(chatId)?.sessionId ?? null;
     noticedChats.delete(chatId);
+    prompts.delete(chatId);
     const removed = store.forget(chatId);
     if (sessionId) {
       try {

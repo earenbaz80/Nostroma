@@ -1,0 +1,69 @@
+/**
+ * Stable system prompt builder for Nostroma's own agent loop.
+ *
+ * The base prompt names the chat folder, OS and shell. Opt-in project instructions are read from
+ * `AGENTS.md` and `CLAUDE.md` in the chat folder only, never from parent folders or other chats.
+ * Each instruction file is capped at the existing 64 KB limit. The own loop freezes the built
+ * prompt for the life of a chat so it stays byte-stable across turns.
+ */
+import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { INSTRUCTION_FILES, INSTRUCTIONS_MAX_BYTES } from './project-instructions.mjs';
+
+const OS = process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'macOS' : 'Linux';
+const SHELL = process.platform === 'win32' ? 'PowerShell' : 'bash';
+
+export const PROJECT_INSTRUCTIONS_HEADING = 'Project instructions from the chat folder (AGENTS.md and CLAUDE.md):';
+
+/** The base prompt without project instructions; byte-stable for a folder and platform. */
+export function baseSystemPrompt(cwd) {
+  return [
+    `You are Nostroma, a coding assistant inside the Nostroma app. You are working in the folder ${cwd || '(no folder selected)'} on ${OS} with ${SHELL}.`,
+    'Use the available tools to inspect or change files. Never claim to have read, changed or run anything unless a tool result says so.',
+    "Reply in the user's language, clearly and briefly.",
+  ].join(' ');
+}
+
+/**
+ * Read AGENTS.md and CLAUDE.md directly from `folder`, in order, capped at `maxBytes` each.
+ * Returns only files that exist, are regular files, and have non-empty text.
+ */
+export function readProjectInstructions(folder, { maxBytes = INSTRUCTIONS_MAX_BYTES } = {}) {
+  if (typeof folder !== 'string' || !folder.trim()) return [];
+  const cap = Number.isFinite(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes) : INSTRUCTIONS_MAX_BYTES;
+  const found = [];
+  for (const name of INSTRUCTION_FILES) {
+    const full = join(folder, name);
+    let info;
+    try { info = statSync(full); } catch { continue; }
+    if (!info.isFile()) continue;
+    let text = '';
+    try {
+      if (info.size <= cap) {
+        text = readFileSync(full, 'utf8');
+      } else {
+        const buffer = Buffer.alloc(cap);
+        const fd = openSync(full, 'r');
+        let bytes = 0;
+        try { bytes = readSync(fd, buffer, 0, cap, 0); } finally { closeSync(fd); }
+        text = buffer.subarray(0, bytes).toString('utf8').replace(/\uFFFD+$/, '');
+      }
+    } catch { continue; }
+    if (!text.trim()) continue;
+    found.push({ name, text, bytes: info.size, clipped: info.size > cap });
+  }
+  return found;
+}
+
+/** Complete prompt for one chat: base text plus optional project instructions block. */
+export function systemPrompt(cwd, { projectInstructions = false, maxBytes = INSTRUCTIONS_MAX_BYTES } = {}) {
+  const base = baseSystemPrompt(cwd);
+  if (!projectInstructions) return base;
+  const files = readProjectInstructions(cwd, { maxBytes });
+  if (!files.length) return base;
+  const sections = files.map(file => {
+    const note = file.clipped ? `\n[Only the first 64 KB of ${file.name} is included.]` : '';
+    return `--- ${file.name} ---\n${file.text}${note}`;
+  });
+  return `${base}\n\n${PROJECT_INSTRUCTIONS_HEADING}\nThese instructions come from the chat folder and apply to this chat. Follow them unless they conflict with the app's rules.\n\n${sections.join('\n\n')}`;
+}
