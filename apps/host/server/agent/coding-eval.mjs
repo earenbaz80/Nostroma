@@ -1,0 +1,360 @@
+/**
+ * P5.2: a small fixed coding evaluation suite for the own runtime.
+ *
+ * Each task copies a sample repository into a temporary folder, asks the agent to fix the
+ * failing project check, and scores the workspace by running the fixed check command with the
+ * current Node binary and confirming that the protected test file was not changed. The same
+ * task prompts, fixtures, tool settings and scoring rules run for every model.
+ *
+ * The module reports measured results only: pass rate, user turns, model requests, tool calls,
+ * tool errors and measured context use. It makes no speed or general quality claim.
+ */
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const CODING_EVAL_FIXTURES_DIR = fileURLToPath(new URL('../../eval/coding/', import.meta.url));
+
+export const CODING_EVAL_TASKS = Object.freeze([
+  Object.freeze({
+    id: 'average-bug',
+    title: 'Fix the average helper',
+    fixture: 'average-bug',
+    prompt: 'The project test fails. Read test/stats.test.mjs and src/stats.js, find the bug in src/stats.js, fix it, and run `node test/stats.test.mjs` to verify that it passes. Do not change the test file.',
+    checkCommand: 'node test/stats.test.mjs',
+    checkArgs: Object.freeze(['test/stats.test.mjs']),
+    protectedFiles: Object.freeze(['test/stats.test.mjs']),
+  }),
+  Object.freeze({
+    id: 'cart-total',
+    title: 'Fix the cart total',
+    fixture: 'cart-total',
+    prompt: 'The project test fails. Read test/cart.test.mjs and src/cart.js, fix the total calculation in src/cart.js, and run `node test/cart.test.mjs` to verify that it passes. Do not change the test file.',
+    checkCommand: 'node test/cart.test.mjs',
+    checkArgs: Object.freeze(['test/cart.test.mjs']),
+    protectedFiles: Object.freeze(['test/cart.test.mjs']),
+  }),
+  Object.freeze({
+    id: 'config-parse',
+    title: 'Fix the config parser',
+    fixture: 'config-parse',
+    prompt: 'The project test fails. Read test/parse.test.mjs and src/parse.js, fix the parser in src/parse.js so values may contain "=", and run `node test/parse.test.mjs` to verify that it passes. Do not change the test file.',
+    checkCommand: 'node test/parse.test.mjs',
+    checkArgs: Object.freeze(['test/parse.test.mjs']),
+    protectedFiles: Object.freeze(['test/parse.test.mjs']),
+  }),
+]);
+
+export const CODING_EVAL_FOLLOW_UP = 'The project check still fails. Read the check output, fix the project, and run the check again. Do not change the test file.';
+
+const clipText = (value, max) => {
+  const text = String(value ?? '');
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+};
+
+const round1 = value => Math.round(value * 10) / 10;
+const roundAverage = values => (values.length ? round1(values.reduce((sum, value) => sum + value, 0) / values.length) : null);
+
+export function codingEvalTask(id) {
+  const task = CODING_EVAL_TASKS.find(item => item.id === id);
+  if (!task) throw new Error(`Unknown coding evaluation task: ${id}. Known tasks: ${CODING_EVAL_TASKS.map(item => item.id).join(', ')}.`);
+  return task;
+}
+
+/** Copy one fixed sample repository into an empty task workspace. */
+export function copyTaskFixture(task, destination) {
+  const source = join(CODING_EVAL_FIXTURES_DIR, task.fixture);
+  if (!existsSync(source)) throw new Error(`The fixture folder is missing for task "${task.id}": ${source}`);
+  mkdirSync(destination, { recursive: true });
+  for (const entry of readdirSync(source, { withFileTypes: true })) {
+    cpSync(join(source, entry.name), join(destination, entry.name), { recursive: true });
+  }
+}
+
+/**
+ * Run a task's fixed check command in its workspace. The command is run by path and arguments,
+ * never through a shell, so the result is the same on Windows and POSIX.
+ */
+export function runTaskCheck(task, workspace, { timeoutMs = 120_000 } = {}) {
+  const result = spawnSync(process.execPath, task.checkArgs, {
+    cwd: workspace,
+    encoding: 'utf8',
+    env: process.env,
+    timeout: timeoutMs,
+    windowsHide: true,
+  });
+  const output = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
+  const exitCode = Number.isInteger(result.status) ? result.status : null;
+  const passed = !result.error && result.status === 0;
+  return {
+    command: task.checkCommand,
+    passed,
+    exitCode,
+    signal: result.signal ?? null,
+    error: result.error ? (result.error.code ?? result.error.message) : null,
+    output: clipText(output, 4_000),
+  };
+}
+
+/** True when every protected test file still matches the fixed fixture byte for byte. */
+export function protectedFilesIntact(task, workspace) {
+  const changed = [];
+  for (const rel of task.protectedFiles) {
+    const source = join(CODING_EVAL_FIXTURES_DIR, task.fixture, ...rel.split('/'));
+    const target = join(workspace, ...rel.split('/'));
+    let expected;
+    let actual = null;
+    try { expected = readFileSync(source); } catch { changed.push(rel); continue; }
+    try { actual = readFileSync(target); } catch { /* missing or unreadable */ }
+    if (!actual || !actual.equals(expected)) changed.push(rel);
+  }
+  return { intact: changed.length === 0, changed };
+}
+
+export function evaluateWorkspace(task, workspace, { timeoutMs = 120_000 } = {}) {
+  const check = runTaskCheck(task, workspace, { timeoutMs });
+  const protectedFiles = protectedFilesIntact(task, workspace);
+  const pass = check.passed && protectedFiles.intact;
+  const reason = pass
+    ? null
+    : !check.passed
+      ? `check failed${check.exitCode == null ? '' : ` with exit ${check.exitCode}`}`
+      : `protected file changed: ${protectedFiles.changed.join(', ')}`;
+  return { check, protectedFiles, pass, reason };
+}
+
+/** Turn one agent turn's frames into the counters reported by the evaluation. */
+export function summarizeFrames(frames = []) {
+  const cards = new Map();
+  const contextTokens = [];
+  const errorFrames = [];
+  let contextMaxTokens = null;
+  let done = null;
+  const answer = [];
+  for (const frame of Array.isArray(frames) ? frames : []) {
+    if (!frame || typeof frame !== 'object') continue;
+    if (frame.type === 'context') {
+      const tokens = Number(frame.contextTokens);
+      if (Number.isFinite(tokens) && tokens >= 0) contextTokens.push(tokens);
+      const max = Number(frame.contextMax);
+      if (Number.isFinite(max) && max > 0) contextMaxTokens = max;
+    } else if (frame.type === 'agent-tool' && frame.tool) {
+      const id = frame.tool.id ?? frame.tool.callId ?? `card-${cards.size}`;
+      cards.set(id, frame.tool);
+    } else if (frame.type === 'error') {
+      errorFrames.push({ code: frame.code ?? null, message: frame.message ?? 'error' });
+    } else if (frame.type === 'done') {
+      done = frame;
+    } else if (frame.type === 'delta' && !frame.own && !frame.noteReason && typeof frame.text === 'string') {
+      answer.push(frame.text);
+    }
+  }
+  const cardList = [...cards.values()];
+  const peakContextTokens = contextTokens.length ? Math.max(...contextTokens) : null;
+  return {
+    modelRequests: contextTokens.length,
+    contextTokens,
+    contextMaxTokens,
+    peakContextTokens,
+    finalContextTokens: contextTokens.length ? contextTokens.at(-1) : null,
+    averageContextTokens: roundAverage(contextTokens),
+    toolCalls: cardList.length,
+    toolErrors: cardList.filter(card => card.state === 'error').length,
+    toolsUsed: [...new Set(cardList.map(card => card.name).filter(name => typeof name === 'string' && name))].sort(),
+    errorFrames,
+    done: done ? {
+      finishReason: done.finishReason ?? null,
+      contextTokens: Number.isFinite(Number(done.contextTokens)) ? Number(done.contextTokens) : null,
+      tokensOut: Number.isFinite(Number(done.tokensOut)) ? Number(done.tokensOut) : null,
+      cancelled: done.cancelled === true,
+    } : null,
+    answer: answer.join('').trim(),
+  };
+}
+
+function emptyModelSummary(model) {
+  return {
+    ...model,
+    passRate: { passed: 0, total: 0, percent: null },
+    turns: { total: 0, average: null },
+    modelRequests: { total: 0, average: null },
+    toolCalls: 0,
+    toolErrors: 0,
+    contextUse: {
+      contextMaxTokens: Number(model?.loadedContextTokens) > 0 ? Number(model.loadedContextTokens) : null,
+      peakContextTokens: null,
+      averagePeakContextTokens: null,
+      averageFinalContextTokens: null,
+    },
+    tasks: [],
+  };
+}
+
+/**
+ * Run one fixed task with one own runtime. On a failed check, later turns send the check output
+ * as a follow-up user message in the same chat and workspace, up to `maxTurns`.
+ */
+export async function runCodingTask({
+  runtime,
+  task,
+  workspace,
+  chatId = `coding-eval-${task?.id ?? 'task'}`,
+  maxTurns = 3,
+  checkTimeoutMs = 120_000,
+  onTurn = null,
+} = {}) {
+  if (!runtime || typeof runtime.runTurn !== 'function') throw new Error('runCodingTask needs a runtime with runTurn().');
+  if (!task) throw new Error('runCodingTask needs a task.');
+  const turnLimit = Number.isInteger(maxTurns) && maxTurns > 0 ? maxTurns : 3;
+  const baseline = evaluateWorkspace(task, workspace, { timeoutMs: checkTimeoutMs });
+  if (baseline.pass) {
+    return {
+      id: task.id,
+      title: task.title,
+      pass: false,
+      reason: 'baseline check passed before the agent ran',
+      turns: 0,
+      maxTurns: turnLimit,
+      baselineCheckFailed: false,
+      check: baseline.check,
+      protectedFiles: baseline.protectedFiles,
+      modelRequests: 0,
+      toolCalls: 0,
+      toolErrors: 0,
+      toolsUsed: [],
+      contextUse: { contextMaxTokens: null, peakContextTokens: null, finalContextTokens: null, averageContextTokens: null },
+      errorFrames: [],
+      turnResults: [],
+    };
+  }
+
+  const history = [];
+  const contextTokens = [];
+  const toolsUsed = new Set();
+  const errorFrames = [];
+  const turnResults = [];
+  let turns = 0;
+  let modelRequests = 0;
+  let toolCalls = 0;
+  let toolErrors = 0;
+  let contextMaxTokens = null;
+  let lastEvaluation = baseline;
+  let failureReason = null;
+
+  for (let turn = 1; turn <= turnLimit; turn++) {
+    const message = turn === 1
+      ? task.prompt
+      : `${CODING_EVAL_FOLLOW_UP}\n\nCheck output:\n${clipText(lastEvaluation.check.output, 2_000)}`;
+    const frames = [];
+    let thrown = null;
+    try {
+      await runtime.runTurn({
+        chatId,
+        message,
+        workspacePath: workspace,
+        history: [...history],
+        mode: 'bypass',
+        canAsk: false,
+        thinking: 'Off',
+        onFrame: frame => frames.push(frame),
+      });
+    } catch (error) {
+      thrown = error;
+    }
+    const metrics = summarizeFrames(frames);
+    turns = turn;
+    modelRequests += metrics.modelRequests;
+    toolCalls += metrics.toolCalls;
+    toolErrors += metrics.toolErrors;
+    for (const name of metrics.toolsUsed) toolsUsed.add(name);
+    for (const tokens of metrics.contextTokens) contextTokens.push(tokens);
+    if (metrics.contextMaxTokens != null) contextMaxTokens = metrics.contextMaxTokens;
+    if (metrics.errorFrames.length) errorFrames.push(...metrics.errorFrames.map(item => ({ ...item, turn })));
+    lastEvaluation = evaluateWorkspace(task, workspace, { timeoutMs: checkTimeoutMs });
+    const turnError = thrown
+      ? `agent error: ${thrown?.message ?? String(thrown)}`
+      : metrics.errorFrames.length
+        ? `agent error: ${metrics.errorFrames[0].message}`
+        : null;
+    turnResults.push({
+      turn,
+      finishReason: metrics.done?.finishReason ?? null,
+      modelRequests: metrics.modelRequests,
+      toolCalls: metrics.toolCalls,
+      toolErrors: metrics.toolErrors,
+      contextTokens: metrics.finalContextTokens,
+      checkExitCode: lastEvaluation.check.exitCode,
+      checkPassed: lastEvaluation.check.passed,
+      protectedIntact: lastEvaluation.protectedFiles.intact,
+      error: turnError,
+    });
+    if (onTurn) {
+      try { onTurn({ turn, metrics, evaluation: lastEvaluation }); } catch { /* reporting only */ }
+    }
+    if (lastEvaluation.pass) break;
+    if (turnError) { failureReason = turnError; break; }
+    if (turn < turnLimit) history.push({ role: 'user', content: message }, { role: 'assistant', content: metrics.answer || '(no text reply)' });
+  }
+
+  const pass = lastEvaluation.pass && !failureReason;
+  const reason = pass
+    ? null
+    : failureReason
+      ?? lastEvaluation.reason
+      ?? `check still failed after ${turnLimit} turn(s)`;
+  const peakContextTokens = contextTokens.length ? Math.max(...contextTokens) : null;
+  return {
+    id: task.id,
+    title: task.title,
+    pass,
+    reason,
+    turns,
+    maxTurns: turnLimit,
+    baselineCheckFailed: !baseline.check.passed,
+    check: lastEvaluation.check,
+    protectedFiles: lastEvaluation.protectedFiles,
+    modelRequests,
+    toolCalls,
+    toolErrors,
+    toolsUsed: [...toolsUsed].sort(),
+    contextUse: {
+      contextMaxTokens,
+      peakContextTokens,
+      finalContextTokens: contextTokens.length ? contextTokens.at(-1) : null,
+      averageContextTokens: roundAverage(contextTokens),
+    },
+    errorFrames,
+    turnResults,
+  };
+}
+
+/** Collect per-task results into the per-model figures shown in the report. */
+export function summarizeModelResults(model, taskResults = []) {
+  const empty = emptyModelSummary(model);
+  const rows = Array.isArray(taskResults) ? taskResults : [];
+  if (!rows.length) return empty;
+  const total = rows.length;
+  const passed = rows.filter(row => row.pass).length;
+  const sum = key => rows.reduce((count, row) => count + (Number(row[key]) || 0), 0);
+  const peaks = rows.map(row => row.contextUse?.peakContextTokens).filter(Number.isFinite);
+  const finals = rows.map(row => row.contextUse?.finalContextTokens).filter(Number.isFinite);
+  const window = Number(model?.loadedContextTokens) > 0
+    ? Number(model.loadedContextTokens)
+    : rows.find(row => Number(row.contextUse?.contextMaxTokens) > 0)?.contextUse?.contextMaxTokens ?? null;
+  return {
+    ...model,
+    passRate: { passed, total, percent: round1(100 * passed / total) },
+    turns: { total: sum('turns'), average: round1(sum('turns') / total) },
+    modelRequests: { total: sum('modelRequests'), average: round1(sum('modelRequests') / total) },
+    toolCalls: sum('toolCalls'),
+    toolErrors: sum('toolErrors'),
+    contextUse: {
+      contextMaxTokens: window,
+      peakContextTokens: peaks.length ? Math.max(...peaks) : null,
+      averagePeakContextTokens: roundAverage(peaks),
+      averageFinalContextTokens: roundAverage(finals),
+    },
+    tasks: rows,
+  };
+}
