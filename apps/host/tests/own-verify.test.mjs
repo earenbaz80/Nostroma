@@ -230,13 +230,19 @@ function makeRig(t, { workspace, toolsView = { off: new Set(), checksAfterEdit: 
       return { content, finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
     }
     if (step.tool) {
+      const id = step.id ?? `call-${requests.length}`;
+      const content = step.content ?? '';
+      if (typeof payload.onDelta === 'function' && content && step.emitDelta !== false) payload.onDelta(content);
+      if (step.emitToolDelta && typeof payload.onToolCallDelta === 'function') {
+        payload.onToolCallDelta({ index: 0, id, name: step.tool, argsDelta: JSON.stringify(step.args ?? {}) });
+      }
       return {
-        content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
-        toolCalls: [{ id: step.id ?? `call-${requests.length}`, name: step.tool, arguments: JSON.stringify(step.args ?? {}) }],
+        content, finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [{ id, name: step.tool, arguments: JSON.stringify(step.args ?? {}) }],
       };
     }
     const content = step.content ?? 'Done.';
-    if (typeof payload.onDelta === 'function' && content) payload.onDelta(content);
+    if (typeof payload.onDelta === 'function' && content && step.emitDelta !== false) payload.onDelta(content);
     return {
       content,
       finishReason: step.finishReason ?? 'stop',
@@ -632,6 +638,48 @@ test('own verify: the stop gate does not stack rejected final answers on the pag
   assert.equal(nudges.length, 2);
   assert.equal(nudges[0].some(message => message.role === 'assistant' && message.content === 'DRAFT-ONE'), true, 'the model still sees its rejected draft');
   assert.equal(nudges[1].some(message => message.role === 'assistant' && message.content === 'DRAFT-TWO'), true, 'and the second rejected draft');
+});
+
+test('own verify: the stop gate holds and shows non-streamed final text once', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-stop-no-delta-');
+  checkProject(workspace);
+  const rig = makeRig(t, { workspace });
+  rig.queue.push(
+    { tool: 'read', args: { file_path: 'src/value.js' } },
+    { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 3' } },
+    { content: 'DRAFT-NO-DELTA-ONE', emitDelta: false },
+    { content: 'DRAFT-NO-DELTA-TWO', emitDelta: false },
+    { content: 'FINAL-NO-DELTA', emitDelta: false },
+  );
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-stop-no-delta' });
+  assert.equal(result.error, undefined);
+  const visible = frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join('');
+  assert.equal(visible, 'FINAL-NO-DELTA', 'only the accepted non-streamed answer is shown once');
+  assert.equal(visible.includes('DRAFT-NO-DELTA'), false);
+  assert.equal(frames.filter(frame => frame.type === 'done').length, 1);
+});
+
+test('own verify: a held preamble appears before the tool card it introduces', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-stop-preamble-');
+  checkProject(workspace);
+  const rig = makeRig(t, { workspace });
+  rig.queue.push(
+    { tool: 'read', args: { file_path: 'src/value.js' } },
+    { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 3' } },
+    {
+      id: 'edit-fix', tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 3', new_string: 'value = 2' },
+      content: 'Now fixing the value.', emitToolDelta: true,
+    },
+    { content: 'Fixed value to 2 and the check passed.' },
+  );
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-stop-preamble' });
+  assert.equal(result.error, undefined);
+  const visible = frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join('');
+  assert.equal(visible, 'Now fixing the value.Fixed value to 2 and the check passed.');
+  const deltaAt = frames.findIndex(frame => frame.type === 'delta' && frame.text === 'Now fixing the value.');
+  const draftAt = frames.findIndex(frame => frame.tool?.id === 'edit-fix');
+  assert.ok(deltaAt >= 0, 'the preamble is visible');
+  assert.ok(draftAt > deltaAt, 'the held preamble is emitted before the tool card it introduces');
 });
 
 test('own prompt: the project checks line is opt-in, separate from base and included in systemPrompt', t => {
