@@ -67,6 +67,14 @@ export function resolveOwnRoute(choice, { localInstances = [], connections = [],
   };
 }
 
+function retryAfterMsOf(value) {
+  if (typeof value !== 'string' || !value.trim()) return 0;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds > 0) return Math.round(seconds * 1000);
+  const at = Date.parse(value);
+  return Number.isFinite(at) && at > Date.now() ? at - Date.now() : 0;
+}
+
 /**
  * Stream one chat completion. Calls onDelta/onReasoning/onUsage as data arrives and returns the
  * collected text, reasoning, usage, finish reason and any complete tool calls.
@@ -102,7 +110,11 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
     const message = res.status === 401 || res.status === 403
       ? 'The model server rejected the API key. Check the connection in Settings, then try again.'
       : `The model request failed (HTTP ${res.status}).${detail ? ` ${String(detail).slice(0, 300)}` : ''}`;
-    throw new OwnModelError(message, 'own-model-http', detail || null);
+    const error = new OwnModelError(message, 'own-model-http', detail || null);
+    error.status = res.status;
+    const after = retryAfterMsOf(res.headers?.get?.('retry-after'));
+    if (after) error.retryAfterMs = after;
+    throw error;
   }
 
   const content = [];

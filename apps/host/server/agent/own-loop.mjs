@@ -20,8 +20,10 @@ import { redact } from './harness-runtime.mjs';
 import { shapeToolResult, pruneTurnResults, pruneSpills, removeSpill } from './own-budget.mjs';
 import { systemPrompt } from './own-prompt.mjs';
 import { ToolDraft, cutCalls, cutNotice, cutNudge } from './reply-cut.mjs';
+import { TurnGuard, guardNote } from './turn-guard.mjs';
+import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
 
-export { systemPrompt };
+export { systemPrompt, classifyModelError, retryDelayMs, MAX_MODEL_RETRIES };
 
 /** Tool rounds in one turn, followed by one final no-tools call. */
 export const MAX_TOOL_ROUNDS = 64;
@@ -161,7 +163,10 @@ export function createOwnRuntime({
   stream = streamChat,
   sessions = null,
   now = Date.now,
+  sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
+  retryBaseMs = RETRY_BASE_MS,
 } = {}) {
+  const baseRetryMs = Number.isFinite(retryBaseMs) && retryBaseMs >= 0 ? retryBaseMs : RETRY_BASE_MS;
   const ownDir = join(dataDir, 'agent', 'own');
   const store = sessions ?? createOwnSessions(ownDir);
   try { pruneSpills(dataDir, { now: now() }); } catch (e) { log(`own · spill cleanup failed: ${redact(String(e?.message ?? e), [])}`); }
@@ -231,6 +236,7 @@ export function createOwnRuntime({
     const {
       chatId, message, workspacePath = null, choice = null, mode = null, history = [],
       onFrame, requestId = `req-${randomUUID()}`, signal, canAsk: askSetting = undefined,
+      planTask = null, planning = false, plan = false,
     } = options ?? {};
     if (!chatId) throw new OwnAgentError('The chat is missing.', 'bad-request');
     if (turns.has(chatId)) throw new OwnAgentError('This chat is still working. Stop it or wait for it to finish.', 'turn-active');
@@ -264,6 +270,7 @@ export function createOwnRuntime({
     emit({ type: 'queued', requestId });
 
     let target = null;
+    let turnSecrets = [];
     try {
       try {
         target = resolveOwnRoute(choice, routeOptions());
@@ -295,11 +302,12 @@ export function createOwnRuntime({
         });
       }
 
-      const secrets = [...new Set([
+      turnSecrets = [...new Set([
         target?.apiKey,
         ...((connections() ?? []).map(connection => connection?.apiKey)),
         ...((localInstances() ?? []).map(instance => instance?.key)),
       ].filter(value => typeof value === 'string' && value.length >= 6))];
+      const secrets = turnSecrets;
       const workspace = workspacePath ?? record.cwd ?? null;
       let prompt = prompts.get(chatId);
       if (prompt === undefined) {
@@ -332,10 +340,26 @@ export function createOwnRuntime({
         });
       };
 
+      const guard = new TurnGuard({
+        plan: plan === true || !!planTask || planning === true,
+        contextMax: target?.kind === 'local' ? target.contextMax : 0,
+      });
+      let guardStopped = null;
+      let answerTextSeen = false;
+      let anyCard = false;
+      const tripGuard = reason => {
+        if (!reason || guardStopped) return;
+        guardStopped = reason;
+        log(`agent · turn guard: ${reason} (searches ${guard.searches}, failed in a row ${guard.failedInARow}, plan rewrites ${guard.rewrites})`);
+      };
+      const guardCard = card => {
+        if (card && ['done', 'error', 'denied'].includes(card.state)) tripGuard(guard.card(card));
+      };
       const showRunning = call => {
         const previewArgs = parseArguments(call.argsText);
         call.card = redactCard({ ...presentTool({ callId: call.id, name: call.name, args: previewArgs }), state: 'running' }, secrets);
         call.cardStartedAt = now();
+        anyCard = true;
         emit({ type: 'agent-tool', tool: call.card });
       };
       const showProposed = (call, reason) => {
@@ -356,6 +380,7 @@ export function createOwnRuntime({
         };
         call.card = card;
         emit({ type: 'agent-tool', tool: card });
+        guardCard(card);
       };
       const showFinished = call => {
         const { failed, text } = toolCardText(call.result);
@@ -366,6 +391,7 @@ export function createOwnRuntime({
         };
         call.card = card;
         emit({ type: 'agent-tool', tool: card });
+        guardCard(card);
       };
       const finalizeResult = (call, raw) => {
         const shaped = shapeToolResult(raw, { dataDir, sessionId: record.sessionId, callId: call.id });
@@ -381,12 +407,15 @@ export function createOwnRuntime({
       let toolRounds = 0;
       let finalReason = 'stop';
       let finalCut = null;
-      for (;;) {
+      modelLoop: for (;;) {
         if (stopNow()) return finishCancelled();
         const allowTools = toolRounds < MAX_TOOL_ROUNDS;
         if (!allowTools) messages.push({ role: 'user', content: TOOL_LIMIT_NOTE });
         const schemas = allowTools ? registry.openAiSchemas(toolContext) : [];
         let callUsage = null;
+        let roundTextSeen = false;
+        let streamed = null;
+        let retries = 0;
         const drafts = new Map(); // streamed tool-call index -> ToolDraft
         const finishDrafts = ({ lost = false } = {}) => {
           for (const draft of drafts.values()) {
@@ -396,40 +425,67 @@ export function createOwnRuntime({
           }
           drafts.clear();
         };
-        const streamed = await stream({
-          target,
-          messages,
-          ...(schemas.length ? { tools: schemas } : {}),
-          signal: turn.controller.signal,
-          onDelta: text => {
-            if (!text) return;
-            if (!turn.ttftMs) turn.ttftMs = now() - startedAt;
-            emit({ type: 'delta', text });
-          },
-          onReasoning: text => { if (text) emit({ type: 'reasoning', text }); },
-          onUsage: usage => { callUsage = usage; },
-          onToolCallDelta: piece => {
-            const key = Number.isInteger(piece?.index) ? piece.index : drafts.size;
-            let draft = drafts.get(key);
-            if (!draft) {
-              draft = new ToolDraft(piece?.id || `call_${toolRounds}_${key}`, piece?.name || '');
-              drafts.set(key, draft);
-            }
-            if (piece?.id) draft.id = piece.id;
-            if (piece?.name) draft.name = piece.name;
-            draft.add(piece?.argsDelta ?? piece?.argumentsDelta ?? '');
-            if (DRAFT_TOOLS.has(draft.name)) {
-              const at = now();
-              if (!draft.at || at - draft.at >= 200) {
-                draft.at = at;
-                emit(draft.frame({ scope: toolScope(draft.name), verb: toolVerb(draft.name, 'running') }));
-              }
-            }
-          },
-        });
+        for (;;) {
+          callUsage = null;
+          roundTextSeen = false;
+          try {
+            streamed = await stream({
+              target,
+              messages,
+              ...(schemas.length ? { tools: schemas } : {}),
+              signal: turn.controller.signal,
+              onDelta: text => {
+                if (!text) return;
+                roundTextSeen = true;
+                answerTextSeen = true;
+                if (!turn.ttftMs) turn.ttftMs = now() - startedAt;
+                if (guardStopped) return;
+                emit({ type: 'delta', text });
+                tripGuard(guard.text(text));
+              },
+              onReasoning: text => { if (text) emit({ type: 'reasoning', text }); },
+              onUsage: usage => { callUsage = usage; },
+              onToolCallDelta: piece => {
+                const key = Number.isInteger(piece?.index) ? piece.index : drafts.size;
+                let draft = drafts.get(key);
+                if (!draft) {
+                  draft = new ToolDraft(piece?.id || `call_${toolRounds}_${key}`, piece?.name || '');
+                  drafts.set(key, draft);
+                }
+                if (piece?.id) draft.id = piece.id;
+                if (piece?.name) draft.name = piece.name;
+                draft.add(piece?.argsDelta ?? piece?.argumentsDelta ?? '');
+                if (DRAFT_TOOLS.has(draft.name)) {
+                  const at = now();
+                  if (!draft.at || at - draft.at >= 200) {
+                    draft.at = at;
+                    emit(draft.frame({ scope: toolScope(draft.name), verb: toolVerb(draft.name, 'running') }));
+                  }
+                }
+              },
+            });
+            break;
+          } catch (e) {
+            if (stopNow() || e?.name === 'AbortError' || turn.controller.signal.aborted) throw e;
+            const failure = classifyModelError(e);
+            if (!failure.retryable || roundTextSeen || retries >= MAX_MODEL_RETRIES) throw e;
+            retries += 1;
+            finishDrafts({ lost: true });
+            const delay = retryDelayMs(retries, failure, baseRetryMs);
+            log(`own · model request failed; retry ${retries}/${MAX_MODEL_RETRIES} in ${delay} ms (${redact(failure.details || failure.message, turnSecrets)})`);
+            await sleep(delay);
+            if (stopNow()) return finishCancelled();
+          }
+        }
         addUsage(turn, streamed?.usage ?? callUsage);
+        if (!roundTextSeen && typeof streamed?.content === 'string' && streamed.content) {
+          answerTextSeen = true;
+          tripGuard(guard.text(streamed.content));
+        }
+        if (turn.usageSeen && turn.contextTokens != null) tripGuard(guard.context(turn.contextTokens));
 
         if (stopNow()) { finishDrafts({ lost: true }); return finishCancelled(); }
+        if (guardStopped) { finishDrafts({ lost: true }); break modelLoop; }
 
         const rawCalls = Array.isArray(streamed?.toolCalls) ? streamed.toolCalls : [];
         const incomplete = Number(streamed?.incompleteToolCalls) || 0;
@@ -639,10 +695,20 @@ export function createOwnRuntime({
           }
         }
         if (stopNow()) return finishCancelled();
+        if (guardStopped) break modelLoop;
         appendRound();
         toolRounds += 1;
       }
 
+      if (!guardStopped && finalReason !== 'length') {
+        tripGuard(guard.silent({
+          ended: { kind: 'completed' }, wrote: answerTextSeen, acted: anyCard, contextTokens: turn.contextTokens,
+        }));
+      }
+      if (guardStopped) {
+        const note = guardNote(guardStopped);
+        if (note) emit(note);
+      }
       const frame = doneFrame(turn, target, { finishReason: finalReason, durationMs: now() - startedAt, cut: finalCut });
       emit(frame);
       return { tokensOut: frame.tokensOut, durationMs: frame.durationMs, ...(finalReason === 'length' ? { finishReason: finalReason } : {}) };
@@ -651,12 +717,14 @@ export function createOwnRuntime({
         emit(doneFrame(turn, target, { cancelled: true, durationMs: now() - startedAt }));
         return { cancelled: true };
       }
-      const text = e instanceof OwnModelError ? e.message : 'The coding assistant could not finish this message. Try again.';
+      const failure = classifyModelError(e);
+      const details = failure.details ? redact(failure.details, turnSecrets) : '';
+      log(`own · model request failed: ${redact(failure.details || failure.message, turnSecrets)}`);
       emit({
-        type: 'error', message: text, code: e?.code ?? 'own-error',
-        ...(typeof e?.details === 'string' && e.details ? { details: e.details } : {}),
+        type: 'error', message: failure.message, code: failure.code,
+        ...(details ? { details } : {}),
       });
-      return { error: text };
+      return { error: failure.message };
     } finally {
       cancelPendingForTurn(turn);
       turn.finished = true;
