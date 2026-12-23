@@ -11,6 +11,7 @@ import { createOwnSessions } from './own-sessions.mjs';
 import { listOwnRoutes, resolveOwnRoute, streamChat, OwnModelError } from './own-model.mjs';
 import { startFrame, presentTool, toolVerb, toolScope, parseArguments, NO_CARD } from './events.mjs';
 import { createHelperTools, createOwnHelpers, helperRoutes } from './own-helpers.mjs';
+import { createOwnGoals, createGoalTools, describeGoal, goalEnding, plainGoalError, goalRoundPrompt, GOAL_DEFAULT_ROUNDS } from './own-goals.mjs';
 import { createOwnTools } from './own-tools.mjs';
 import { createFileTools } from './own-tools-fs.mjs';
 import { createShellTools } from './own-tools-shell.mjs';
@@ -58,7 +59,7 @@ const DENIED_TEXT = 'Denied. Nothing ran.';
 const CANCELLED_TEXT = 'Cancelled. Nothing ran.';
 const NO_ANSWER_TEXT = 'No one could answer this request, so nothing ran.';
 const NOTICE_CODE = 'own-unported-tools';
-const SUPPORTED_GROUPS = new Set(['files', 'find', 'shell', 'fetch', 'search', 'todo', 'questions', 'present', 'skills', 'helpers']);
+const SUPPORTED_GROUPS = new Set(['files', 'find', 'shell', 'fetch', 'search', 'todo', 'questions', 'present', 'skills', 'helpers', 'goals']);
 /** The search service as the person knows it, for the Manual web question (same names as profile.mjs). */
 const SEARCH_SERVICE_NAMES = Object.freeze({
   builtin: 'DuckDuckGo, or Bing when DuckDuckGo is busy', exa: 'Exa', perplexity: 'Perplexity', deepseek: 'DeepSeek',
@@ -178,6 +179,7 @@ export function createOwnRuntime({
   canAsk = true,
   log = () => {},
   onTurn = () => {},
+  onGoal = () => {},
   stream = streamChat,
   sessions = null,
   now = Date.now,
@@ -188,6 +190,13 @@ export function createOwnRuntime({
   const baseRetryMs = Number.isFinite(retryBaseMs) && retryBaseMs >= 0 ? retryBaseMs : RETRY_BASE_MS;
   const ownDir = join(dataDir, 'agent', 'own');
   const store = sessions ?? createOwnSessions(ownDir);
+  const goals = createOwnGoals(ownDir);
+  function announceGoal(chatId) {
+    if (!chatId) return null;
+    const view = goals.view(chatId);
+    try { onGoal(chatId, view); } catch { /* page gone */ }
+    return view;
+  }
   try { pruneSpills(dataDir, { now: now() }); } catch (e) { log(`own · spill cleanup failed: ${redact(String(e?.message ?? e), [])}`); }
   const turns = new Map(); // chatId -> live turn
   const lasts = new Map(); // chatId -> snapshot of the last ended turn (for attach)
@@ -230,6 +239,7 @@ export function createOwnRuntime({
         return await turn.helpers.spawn(args);
       },
     })) registry.register(definition);
+    for (const definition of createGoalTools({ goals, announce: chatId => announceGoal(chatId) })) registry.register(definition);
   }
 
   function currentToolsView() {
@@ -367,7 +377,7 @@ export function createOwnRuntime({
     const {
       chatId, message, workspacePath = null, choice = null, mode = null, history = [],
       onFrame, requestId = `req-${randomUUID()}`, signal, canAsk: askSetting = undefined,
-      planTask = null, planning = false, plan = false, thinking = null, images = [],
+      goal = null, planTask = null, planning = false, plan = false, thinking = null, images = [],
     } = options ?? {};
     if (!chatId) throw new OwnAgentError('The chat is missing.', 'bad-request');
     if (turns.has(chatId)) throw new OwnAgentError('This chat is still working. Stop it or wait for it to finish.', 'turn-active');
@@ -413,8 +423,14 @@ export function createOwnRuntime({
       stopping: false, finished: false, controller: new AbortController(),
       ended: deferred(), ttftMs: 0, usageSeen: false, tokensIn: null, tokensOut: null, contextTokens: null,
       model: '', contextMax: 0, remoteModel: false, planning: false, questions: new Map(), helpers: null,
+      goalRun: false, statusSeq: 0, goalStatusShown: false,
     };
     turn.announceQuestion = frame => emit(frame);
+    const clearGoalStatus = () => {
+      if (!turn.goalStatusShown) return;
+      turn.goalStatusShown = false;
+      emit({ type: 'status', seq: ++turn.statusSeq, phase: 'idle', code: 'idle', text: '', elapsedMs: 0 });
+    };
     const turnNumber = (turnNumbers.get(chatId) ?? 0) + 1;
     turnNumbers.set(chatId, turnNumber);
     const sendTo = (token, frame) => {
@@ -463,6 +479,7 @@ export function createOwnRuntime({
       const stopNow = () => turn.stopping || turn.controller.signal.aborted;
       const finishCancelled = async () => {
         if (turn.helpers) await turn.helpers.stopAll();
+        clearGoalStatus();
         emit(doneFrame(turn, target, { cancelled: true, durationMs: now() - startedAt }));
         return { cancelled: true };
       };
@@ -470,6 +487,18 @@ export function createOwnRuntime({
       if (stopNow()) return finishCancelled();
 
       const planningTurn = plan === true || !!planTask || planning === true;
+      if (goal && typeof goal === 'object' && goal.action) {
+        try {
+          if (goal.action === 'create') goals.create(chatId, { objective: goal.objective, maxGoalRounds: goal.maxGoalRounds ?? goal.maxRounds });
+          else if (goal.action === 'resume') goals.resume(chatId);
+          else throw new OwnAgentError('That goal action is not known.', 'goal-action');
+        } catch (e) {
+          const text = plainGoalError(e);
+          emit({ type: 'error', message: text, code: e?.code ?? 'goal-failed' });
+          return { error: text };
+        }
+        turn.goalRun = true;
+      }
       turn.model = target.name;
       turn.contextMax = target.contextMax;
       turn.remoteModel = target.kind === 'api';
@@ -559,7 +588,7 @@ export function createOwnRuntime({
       let messages = [
         { role: 'system', content: prompt },
         ...historyMessages,
-        { role: 'user', content: userContent(currentText, images, target) },
+        ...(turn.goalRun ? [] : [{ role: 'user', content: userContent(currentText, images, target) }]),
       ];
       const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber };
       const catalogMessage = skillCatalogMessage(listModelSkills(resolveSkillsDir(skillsDir)));
@@ -711,6 +740,23 @@ export function createOwnRuntime({
       let toolRounds = 0;
       let finalReason = 'stop';
       let finalCut = null;
+      let createdGoalThisTurn = false;
+      const startNextGoalRound = () => {
+        const current = goals.startRound(chatId);
+        if (!current) return false;
+        const view = goals.view(chatId);
+        emit({ type: 'goal', goal: view });
+        try { onGoal(chatId, view); } catch { /* page gone */ }
+        const max = Number.isInteger(current.maxGoalRounds) && current.maxGoalRounds > 0 ? current.maxGoalRounds : null;
+        emit({
+          type: 'status', seq: ++turn.statusSeq, phase: 'goal', code: 'goal-step', text: 'Working on the goal…',
+          args: { round: current.roundsStarted, ...(max ? { max } : {}) }, elapsedMs: 0,
+        });
+        turn.goalStatusShown = true;
+        messages.push({ role: 'user', content: goalRoundPrompt(current.objective, current.roundsStarted, max) });
+        return true;
+      };
+      if (turn.goalRun) startNextGoalRound();
       modelLoop: for (;;) {
         if (stopNow()) return finishCancelled();
         if (target.kind === 'local' && Number(target.contextMax) > 0 && messages.length > 2
@@ -876,6 +922,47 @@ export function createOwnRuntime({
             if (answered) messages.push({ role: 'assistant', content: answered });
             messages.push({ role: 'user', content: reportText });
             continue modelLoop;
+          }
+          if (turn.goalRun || createdGoalThisTurn) {
+            const current = goals.get(chatId);
+            if (current && current.phase === 'active' && current.activation === 'armed') {
+              if (!turn.goalRun) turn.goalRun = true;
+              const limit = Number.isInteger(current.maxGoalRounds) && current.maxGoalRounds > 0 ? current.maxGoalRounds : GOAL_DEFAULT_ROUNDS;
+              if ((current.roundsStarted ?? 0) >= limit) {
+                goals.block(chatId, { code: 'round-limit' });
+                const view = goals.view(chatId);
+                emit({ type: 'goal', goal: view });
+                try { onGoal(chatId, view); } catch { /* page gone */ }
+                const ending = goalEnding(view);
+                if (ending) emit({ type: 'delta', text: ending });
+                clearGoalStatus();
+                finalReason = 'stop';
+                break modelLoop;
+              }
+              const answered = typeof streamed?.content === 'string' ? streamed.content : '';
+              if (answered) messages.push({ role: 'assistant', content: answered });
+              if (!startNextGoalRound()) {
+                clearGoalStatus();
+                finalReason = 'stop';
+                break modelLoop;
+              }
+              continue modelLoop;
+            }
+            if (current && ['complete', 'blocked', 'paused'].includes(current.phase)) {
+              const view = goals.view(chatId);
+              emit({ type: 'goal', goal: view });
+              try { onGoal(chatId, view); } catch { /* page gone */ }
+              const ending = goalEnding(view);
+              if (ending) emit({ type: 'delta', text: ending });
+              clearGoalStatus();
+              finalReason = 'stop';
+              break modelLoop;
+            }
+            if (turn.goalRun) {
+              clearGoalStatus();
+              finalReason = 'stop';
+              break modelLoop;
+            }
           }
           finalReason = 'stop';
           break;
@@ -1044,6 +1131,7 @@ export function createOwnRuntime({
             showFinished(call);
           }
         }
+        for (const call of calls) if (call.name === 'create_goal' && parseObject(call.result)?.ok === true) createdGoalThisTurn = true;
         if (stopNow()) return finishCancelled();
         if (guardStopped) break modelLoop;
         appendRound();
@@ -1059,15 +1147,20 @@ export function createOwnRuntime({
           }
         } catch { /* never blocks the end of a turn */ }
       }
-      if (!guardStopped && finalReason !== 'length') {
+      if (!guardStopped && finalReason !== 'length' && !turn.goalRun) {
         tripGuard(guard.silent({
           ended: { kind: 'completed' }, wrote: answerTextSeen, acted: anyCard, contextTokens: turn.contextTokens,
         }));
       }
       if (guardStopped) {
+        if (turn.goalRun) {
+          const current = goals.get(chatId);
+          if (current && current.phase === 'active') { goals.pause(chatId); announceGoal(chatId); }
+        }
         const note = guardNote(guardStopped);
         if (note) emit(note);
       }
+      clearGoalStatus();
       const frame = doneFrame(turn, target, { finishReason: finalReason, durationMs: now() - startedAt, cut: finalCut });
       emit(frame);
       return {
@@ -1078,8 +1171,13 @@ export function createOwnRuntime({
     } catch (e) {
       if (turn.helpers) await turn.helpers.stopAll();
       if (turn.stopping || turn.controller.signal.aborted || e?.name === 'AbortError') {
+        clearGoalStatus();
         emit(doneFrame(turn, target, { cancelled: true, durationMs: now() - startedAt }));
         return { cancelled: true };
+      }
+      if (turn.goalRun) {
+        const current = goals.get(chatId);
+        if (current && current.phase === 'active') { goals.pause(chatId); announceGoal(chatId); }
       }
       const failure = classifyModelError(e);
       const details = failure.details ? redact(failure.details, turnSecrets) : '';
@@ -1151,6 +1249,7 @@ export function createOwnRuntime({
     compactions.delete(chatId);
     turnNumbers.delete(chatId);
     lasts.delete(chatId);
+    if (goals.forget(chatId)) announceGoal(chatId);
     const removed = store.forget(chatId);
     if (sessionId) {
       try {
@@ -1279,6 +1378,9 @@ export function createOwnRuntime({
   async function stop(chatId, { waitMs = 20_000 } = {}) {
     const turn = turns.get(chatId);
     if (!turn) return { stopped: false, reason: 'no active turn' };
+    if (goals.isActive(chatId)) {
+      try { goals.pause(chatId); announceGoal(chatId); } catch { /* nothing to pause */ }
+    }
     const t0 = now();
     turn.stopping = true;
     turn.controller.abort();
@@ -1342,6 +1444,7 @@ export function createOwnRuntime({
     compactions.delete(chatId);
     turnNumbers.delete(chatId);
     lasts.delete(chatId);
+    if (goals.forget(chatId)) announceGoal(chatId);
     const removed = store.forget(chatId);
     if (sessionId) {
       try {
@@ -1351,6 +1454,86 @@ export function createOwnRuntime({
       }
     }
     return removed;
+  }
+
+  /** "/goal": show, pause, resume, edit, clear or start the chat's goal. */
+  async function goalCommand(options = {}) {
+    const { chatId, line, onFrame } = options;
+    const text = String(line ?? '').trim();
+    const verb = text.split(/\s+/)[0]?.toLowerCase() ?? '';
+    const rest = text.slice(verb.length).trim();
+    let sent = false;
+    const say = reply => {
+      if (sent) return { goal: true };
+      sent = true;
+      try { onFrame?.({ type: 'queued', requestId: `goal-${randomUUID()}` }); } catch { /* page gone */ }
+      try {
+        onFrame?.({
+          type: 'start', model: '', contextMax: 0, demo: false, remoteModel: false, agent: true,
+          mode: modeOf(options.mode), skills: [],
+        });
+      } catch { /* page gone */ }
+      try { onFrame?.({ type: 'delta', text: reply }); } catch { /* page gone */ }
+      try { onFrame?.({ type: 'done', finishReason: 'stop', tokensIn: null, tokensOut: null, usageSource: 'unavailable', durationMs: 0 }); } catch { /* page gone */ }
+      return { goal: true };
+    };
+    if (currentToolsView()?.off?.has('goals')) return say('Goals are turned off. You can turn them back on in Settings, Tools.');
+    const quick = ['', 'clear', 'pause', 'edit', 'complete'].includes(verb) || verb === 'status';
+    if (quick) {
+      const current = chatId ? goals.get(chatId) : null;
+      if (verb === '' || verb === 'status') return say(describeGoal(current ? goals.view(chatId) : null));
+      if (!current) return say('There is no goal in this chat yet.');
+      try {
+        if (verb === 'clear') {
+          goals.clear(chatId);
+          announceGoal(chatId);
+          return say('The goal is cleared.');
+        }
+        if (verb === 'pause') {
+          if (current.phase === 'active') goals.pause(chatId);
+          announceGoal(chatId);
+          return say(describeGoal(goals.view(chatId)));
+        }
+        if (verb === 'complete') {
+          goals.complete(chatId);
+          announceGoal(chatId);
+          return say('The goal is marked complete.');
+        }
+        if (verb === 'edit') {
+          if (!rest) return say('Type /goal edit followed by the new wording of the goal.');
+          goals.edit(chatId, rest);
+          announceGoal(chatId);
+          return say(`The goal now reads: "${goals.get(chatId).objective}".`);
+        }
+      } catch (e) { return say(plainGoalError(e)); }
+    }
+    if (verb === 'resume') return runTurn({ ...options, goal: { action: 'resume' } });
+    return runTurn({ ...options, goal: { action: 'create', objective: text } });
+  }
+
+  /** The goal of a chat now, or null. */
+  function goalState(chatId) {
+    return goals.view(chatId);
+  }
+
+  /** Pause, edit or remove the goal from the goal bar. */
+  async function goalControl({ chatId, action, text } = {}) {
+    const current = goals.get(chatId);
+    if (!current) throw new OwnAgentError('There is no goal in this chat yet.', 'goal-none');
+    try {
+      if (action === 'pause') goals.pause(chatId);
+      else if (action === 'clear') goals.clear(chatId);
+      else if (action === 'edit') {
+        const objective = String(text ?? '').trim().slice(0, 4000);
+        if (!objective) throw new OwnAgentError('A goal needs a few words about what you want done.', 'goal-text');
+        goals.edit(chatId, objective);
+      } else throw new OwnAgentError('That goal action is not known.', 'goal-action');
+    } catch (e) {
+      throw e instanceof OwnAgentError ? e : new OwnAgentError(plainGoalError(e), 'goal-failed', e?.message);
+    }
+    const goal = action === 'clear' ? null : announceGoal(chatId);
+    if (action === 'clear') announceGoal(chatId);
+    return { goal };
   }
 
   /** "/compact": compact the older messages now, report measured figures, and keep the summary for later turns. */
@@ -1426,6 +1609,9 @@ export function createOwnRuntime({
     attach,
     resetSession,
     compactCommand,
+    goalCommand,
+    goalState,
+    goalControl,
     isRunning: chatId => turns.has(chatId),
     sessionOf: chatId => store.get(chatId)?.sessionId ?? null,
     workingFolder: chatId => store.get(chatId)?.cwd ?? null,

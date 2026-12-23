@@ -184,7 +184,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   function ownRuntimeNow() {
     if (!ownBuilt) {
       ownBuilt = true;
-      own = createOwnRuntime({ dataDir, localInstances, connections, defaultLocalId, log, onTurn, tools, searchMock, skillsDir: () => skillsDir(), sessions: ownSessions, folderClaims, trackerFolders });
+      own = createOwnRuntime({ dataDir, localInstances, connections, defaultLocalId, log, onTurn, onGoal, tools, searchMock, skillsDir: () => skillsDir(), sessions: ownSessions, folderClaims, trackerFolders });
     }
     return own;
   }
@@ -1127,6 +1127,10 @@ ${note.text}
 
   /** The goal of a chat now, from the Harness (null: none, or the agent is not running). */
   async function goalState(chatId) {
+    if (runtimeFor(chatId) === 'own') {
+      const ownRt = ownBuilt ? own : ownRuntimeNow();
+      return typeof ownRt?.goalState === 'function' ? await ownRt.goalState(chatId) : null;
+    }
     const known = sessionMap[chatId]?.sessionId;
     if (!known || !rt?.hp.running) return null;
     return goalObject(await rt.gw.rpc('goals/get', { agentId: known }).catch(() => undefined), chatId);
@@ -1134,6 +1138,10 @@ ${note.text}
 
   /** Pause, edit or remove the goal from the goal bar. Instant; resume runs rounds and goes through the chat stream. */
   async function goalControl({ chatId, action, text }) {
+    if (runtimeFor(chatId) === 'own') {
+      const ownRt = ownBuilt ? own : ownRuntimeNow();
+      if (typeof ownRt?.goalControl === 'function') return await ownRt.goalControl({ chatId, action, text });
+    }
     const known = sessionMap[chatId]?.sessionId;
     if (!known || !rt?.hp.running) throw new AgentUnavailable('There is no goal in this chat yet.', 'goal-none');
     const current = await rt.gw.rpc('goals/get', { agentId: known }).catch(() => undefined);
@@ -1170,6 +1178,10 @@ ${note.text}
    * streams them like a chat turn (Stop pauses the goal); every other verb answers at once.
    */
   async function goalCommand(options) {
+    if (runtimeFor(options.chatId) === 'own') {
+      const ownRt = ownRuntimeNow();
+      if (typeof ownRt?.goalCommand === 'function') return await ownRt.goalCommand(options);
+    }
     const { chatId, line, onFrame } = options;
     const text = String(line ?? '').trim();
     const verb = text.split(/\s+/)[0]?.toLowerCase() ?? '';
