@@ -15,7 +15,7 @@ import { createTaskService, validateTask, nextRun, TASK_MODES } from '../server/
 import { taskReport, cardLine } from '../server/task-report.mjs';
 
 const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
-const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
+const skip = !HARNESS || !resolveHarness({ env: { ...process.env, NOSTROMA_AGENT: 'harness' } }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
 const cleanup = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } };
 const fwd = p => p.replaceAll('\\', '/');
 const base = { title: 'Open downloads', prompt: 'open my downloads folder', frequency: 'daily', at: '09:00', timeZone: 'UTC' };
@@ -70,7 +70,7 @@ async function rig(t, { slots = 2 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'nostroma-task-'));
   const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
   const local = [{ id: 'inst-1', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots }];
-  const agent = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], env: process.env, startTimeoutMs: 90_000 });
+  const agent = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000 });
   t.after(async () => { await agent.close(); await worker.close(); cleanup(dir); });
   const runner = createAgentTaskRunner({ agent, workspace: ws, choice: () => ({ instanceId: 'inst-1' }) });
   return { worker, agent, ws, runner, dir };

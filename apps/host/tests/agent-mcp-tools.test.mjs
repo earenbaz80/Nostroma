@@ -13,7 +13,7 @@ import { listCheckpoints, restoreCheckpoint } from '../server/checkpoints.mjs';
 
 const script = fileURLToPath(new URL('../server/agent/nostroma-agent-mcp.mjs', import.meta.url));
 const clean = dir => rmSync(dir, { recursive: true, force: true });
-const harness = process.env.NOSTROMA_HARNESS_DIR && resolveHarness({ env: process.env }).ok ? false : 'NOSTROMA_HARNESS_DIR is not set to a built Harness';
+const harness = process.env.NOSTROMA_HARNESS_DIR && resolveHarness({ env: { ...process.env, NOSTROMA_AGENT: 'harness' } }).ok ? false : 'NOSTROMA_HARNESS_DIR is not set to a built Harness';
 
 function start(configFile) {
   const child = spawn(process.execPath, [script, configFile], { stdio: ['pipe', 'pipe', 'pipe'] });
@@ -152,7 +152,7 @@ test('the real Harness calls the app tools and the gate leaves a restore point',
   const bridge = createAgentBridge({
     dataDir: dir,
     localInstances: () => [{ id: 'inst-1', label: 'Scripted', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots: 2 }],
-    connections: () => [], skillsDir: () => join(dir, 'agent', 'skills-live'), env: process.env, startTimeoutMs: 90_000,
+    connections: () => [], skillsDir: () => join(dir, 'agent', 'skills-live'), env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000,
   });
   t.after(async () => { await bridge.close(); await worker.close(); clean(dir); });
   const run = async (chatId, message) => {
@@ -196,7 +196,7 @@ test('a shell deletion leaves a restore point that puts the files back', { skip:
   const bridge = createAgentBridge({
     dataDir: dir,
     localInstances: () => [{ id: 'inst-1', label: 'Scripted', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots: 2 }],
-    connections: () => [], skillsDir: () => join(dir, 'agent', 'skills-live'), env: process.env, startTimeoutMs: 90_000,
+    connections: () => [], skillsDir: () => join(dir, 'agent', 'skills-live'), env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000,
   });
   t.after(async () => { await bridge.close(); await worker.close(); clean(dir); });
   const shell = process.platform === 'win32' ? 'pwsh' : 'bash';
@@ -219,7 +219,7 @@ test('the learn command saves a skill through the real Harness (scripted model)'
   const bridge = createAgentBridge({
     dataDir: dir,
     localInstances: () => [{ id: 'inst-1', label: 'Scripted', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots: 2 }],
-    connections: () => [], skillsDir: () => join(dir, 'agent', 'skills-live'), env: process.env, startTimeoutMs: 90_000,
+    connections: () => [], skillsDir: () => join(dir, 'agent', 'skills-live'), env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000,
   });
   t.after(async () => { await bridge.close(); await worker.close(); clean(dir); });
   const frames = [];

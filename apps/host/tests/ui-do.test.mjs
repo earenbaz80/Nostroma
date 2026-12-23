@@ -325,7 +325,7 @@ import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 test('#4749 a message for a helper is checked before anything is sent, and an agent that is not running says so', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'nostroma-helper-msg-'));
   try {
-    const bridge = createAgentBridge({ dataDir: dir, localInstances: () => [], connections: () => [], env: process.env });
+    const bridge = createAgentBridge({ dataDir: dir, localInstances: () => [], connections: () => [], env: { ...process.env, NOSTROMA_AGENT: 'harness' } });
     const code = async args => { try { await bridge.messageHelper(args); return 'sent'; } catch (e) { return e.code; } };
     assert.equal(await code({ chatId: 'c', helperId: 'child-1', text: '   ' }), 'helper-empty');
     assert.equal(await code({ chatId: 'c', helperId: '', text: 'hi' }), 'helper-unknown');

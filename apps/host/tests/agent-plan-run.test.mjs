@@ -9,7 +9,7 @@ import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import { resolveHarness } from '../server/agent/harness-runtime.mjs';
 
 const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
-const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
+const skip = !HARNESS || !resolveHarness({ env: { ...process.env, NOSTROMA_AGENT: 'harness' } }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const words = frames => frames.filter(f => f.type === 'delta').map(f => f.text).join('');
 
@@ -19,7 +19,7 @@ async function rig(t) {
   const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
   const events = { plan: [], queue: [], goal: [] };
   const local = [{ id: 'inst-1', label: 'Scripted', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots: 2 }];
-  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], env: process.env, startTimeoutMs: 90_000,
+  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000,
     onPlan: (chatId, event, plan) => events.plan.push({ chatId, event, plan }), onQueue: (chatId, queue) => events.queue.push({ chatId, queue }), onGoal: (chatId, goal) => events.goal.push({ chatId, goal }) });
   t.after(async () => { await bridge.close(); await worker.close(); try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } });
   const base = (chatId, onFrame = () => {}) => ({ chatId, workspacePath: ws, mode: 'bypass', onFrame });

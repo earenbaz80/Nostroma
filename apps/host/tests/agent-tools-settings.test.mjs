@@ -24,7 +24,7 @@ import { createDuckDuckGoSearch, looksBlocked, parseHtmlResults, parseLiteResult
 import { createExaSearch, createPerplexitySearch } from '../server/web-search-keyed.mjs';
 
 const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
-const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
+const skip = !HARNESS || !resolveHarness({ env: { ...process.env, NOSTROMA_AGENT: 'harness' } }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
 const tmp = () => mkdtempSync(join(tmpdir(), 'nostroma-tools-set-'));
 const cleanup = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } };
 const make = (dir, state = {}) => { let saved = state; return { tools: createAgentTools({ read: () => saved, write: v => { saved = v; }, dataDir: dir }), saved: () => saved }; };
@@ -349,7 +349,7 @@ async function rig(t, setup) {
   const { tools } = make(dir);
   setup?.(tools, dir);
   const local = [{ id: 'inst-1', label: 'Scripted', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots: 2 }];
-  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], tools: () => tools.profileView(), env: process.env, startTimeoutMs: 90_000 });
+  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], tools: () => tools.profileView(), env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000 });
   t.after(async () => { await bridge.close(); await worker.close(); cleanup(dir); });
   const run = async (chatId, tool, args, { mode = 'bypass', answer } = {}) => {
     const frames = [];
@@ -396,7 +396,7 @@ test('real Harness: project instructions are off by default; turned on, a projec
   assert.equal(tools.view().projectInstructions, false, 'off by default');
   tools.update({ projectInstructions: true });
   const local = [{ id: 'inst-1', label: 'Scripted', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots: 2 }];
-  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], tools: () => tools.profileView(), env: process.env, startTimeoutMs: 90_000 });
+  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], tools: () => tools.profileView(), env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000 });
   t.after(async () => { await bridge.close(); await worker.close(); cleanup(dir); });
   const said = async (chatId, workspacePath, word) => {
     const before = worker.requests.length;
@@ -478,7 +478,7 @@ test('real browser: the assistant opens a local page in the person\'s Chrome or 
   const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
   const real = createAgentTools({ read: () => ({ browser: { enabled: true } }), write: () => {}, dataDir: dir, browser: () => ({ ...browserNow, cli: playwrightCli }) });
   const local = [{ id: 'inst-b', label: 'Scripted', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots: 2 }];
-  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], tools: () => real.profileView(), env: process.env, startTimeoutMs: 120_000 });
+  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], tools: () => real.profileView(), env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 120_000 });
   t.after(async () => { await bridge.close(); await worker.close(); cleanup(dir); });
   const go = async (chatId, tool, args, mode, answer) => {
     const frames = [];

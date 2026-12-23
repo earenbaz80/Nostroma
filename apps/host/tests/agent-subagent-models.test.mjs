@@ -14,7 +14,7 @@ import { resolveModel, modelProblem, routeList } from '../server/agent/model-rou
 import { AGENT_PROMPT } from '../server/agent/preset.mjs';
 
 const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
-const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
+const skip = !HARNESS || !resolveHarness({ env: { ...process.env, NOSTROMA_AGENT: 'harness' } }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
 
 const routes = [
   { provider: 'nostroma-local', model: 'gyro-gyro-s', name: 'qwen3.8-flash-next-gyro-gyro-s', connection: 'this computer', local: true },
@@ -63,7 +63,7 @@ async function rig(t) {
   const dir = mkdtempSync(join(tmpdir(), 'nostroma-sub-'));
   const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
   const bridge = createAgentBridge({
-    dataDir: dir, env: process.env, startTimeoutMs: 90_000,
+    dataDir: dir, env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000,
     localInstances: () => [{ id: 'inst-1', label: 'Local Scripted', baseUrl: local.url, modelId: 'scripted-model', context: 32768, slots: 2 }],
     connections: () => [{ id: 'conn-1', name: 'OpenRouter', baseUrl: remote.url, protocol: 'openai-chat', apiKey: 'k', models: [{ id: 'deepseek/deepseek-v3.2', name: 'DeepSeek V3.2', contextMax: 32768 }] }],
   });
@@ -116,7 +116,7 @@ test('the real Harness: a helper that finishes while the chat model is still ans
   const slow = await startScriptedWorker({ chunkDelayMs: 900 });
   const fast = await startScriptedWorker({ model: 'deepseek/deepseek-v3.2', chunkDelayMs: 5 });
   const dir = mkdtempSync(join(tmpdir(), 'nostroma-race-')); const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
-  const bridge = createAgentBridge({ dataDir: dir, env: process.env, startTimeoutMs: 90_000,
+  const bridge = createAgentBridge({ dataDir: dir, env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000,
     localInstances: () => [{ id: 'inst-1', label: 'Slow chat model', baseUrl: slow.url, modelId: 'scripted-model', context: 32768, slots: 2 }],
     connections: () => [{ id: 'conn-1', name: 'OpenRouter', baseUrl: fast.url, protocol: 'openai-chat', apiKey: 'k', models: [{ id: 'deepseek/deepseek-v3.2', name: 'DeepSeek V3.2', contextMax: 32768 }] }] });
   t.after(async () => { await bridge.close(); await slow.close(); await fast.close(); try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } });

@@ -15,7 +15,7 @@ import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import { resolveHarness } from '../server/agent/harness-runtime.mjs';
 
 const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
-const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
+const skip = !HARNESS || !resolveHarness({ env: { ...process.env, NOSTROMA_AGENT: 'harness' } }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
 const cleanup = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } };
 const ev = (type, data, seq = 1, time = 1000) => ({ type: 'event', event: { type, seq, time, data } });
 const chunk = (c, attemptId = 'a:1') => ({ type: 'assistant-stream', frame: { type: 'chunk', attemptId, chunk: c } });
@@ -125,7 +125,7 @@ test('items 3, 7, 10: what the agent sends the model is small, plain, and carrie
   const dir = mkdtempSync(join(tmpdir(), 'nostroma-fx-'));
   const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
   const local = [{ id: 'i', baseUrl: worker.url, modelId: 'scripted-model', context: 65536 }];
-  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], env: process.env, startTimeoutMs: 90_000 });
+  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000 });
   t.after(async () => { await bridge.close(); await worker.close(); cleanup(dir); });
   worker.requests.length = 0;
   await bridge.runTurn({ chatId: 'fx-1', message: 'SCRIPT:echo hi', workspacePath: ws, mode: 'plan', thinking: 'Off', onFrame: () => {} });
@@ -142,7 +142,7 @@ for (const [level, thinking, effort] of [['Off', 'Off', undefined], ['Low', 'Low
     const dir = mkdtempSync(join(tmpdir(), 'nostroma-eff-'));
     const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
     const local = [{ id: 'i', baseUrl: worker.url, modelId: 'scripted-model', context: 65536 }];
-    const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], env: process.env, startTimeoutMs: 90_000 });
+    const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000 });
     t.after(async () => { await bridge.close(); await worker.close(); cleanup(dir); });
     worker.requests.length = 0;
     await bridge.runTurn({ chatId: `eff-${level}`, message: 'SCRIPT:echo hi', workspacePath: ws, mode: 'plan', ...(thinking ? { thinking } : {}), onFrame: () => {} });

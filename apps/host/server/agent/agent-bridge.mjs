@@ -148,16 +148,17 @@ const HOST_DIR = fileURLToPath(new URL('../..', import.meta.url));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 
 /**
- * Select the agent runtime from NOSTROMA_AGENT. Only the exact value `own` opts in. Unset, empty,
- * `harness` and the existing `off` value stay on the Harness path; any other value logs one warning
- * and uses the Harness. The bridge reads this once when it is built, so a change needs a restart.
+ * Select the agent runtime from NOSTROMA_AGENT. Unset, empty and `own` use the own loop.
+ * The exact value `harness` selects the Harness; the existing `off` value stays recognised
+ * (the route keeps the agent-off behaviour). Any other value logs one warning and uses the
+ * own loop. The bridge reads this once when it is built, so a change needs a restart.
  */
 export function selectAgentRuntime(value, log = () => {}) {
   const raw = value === undefined || value === null ? '' : String(value);
-  if (raw === 'own') return 'own';
-  if (raw === '' || raw === 'harness' || raw === 'off') return 'harness';
-  log(`agent · NOSTROMA_AGENT=${JSON.stringify(raw)} is not recognised; using the Harness.`);
-  return 'harness';
+  if (raw === 'harness') return 'harness';
+  if (raw === '' || raw === 'own' || raw === 'off') return 'own';
+  log(`agent · NOSTROMA_AGENT=${JSON.stringify(raw)} is not recognised; using the own loop.`);
+  return 'own';
 }
 
 /**
@@ -168,7 +169,7 @@ export function selectAgentRuntime(value, log = () => {}) {
  * @param {() => Array} options.connections             saved API connections WITH their keys (host-internal)
  * @param {() => (string|null)} [options.defaultLocalId]  the local instance the chat runs on: its tool servers are the agent's (T5)
  * @param {NodeJS.ProcessEnv} [options.env]
- * @param {object|null} [options.ownRuntime]            the own runtime when NOSTROMA_AGENT=own (a stub in P0.3)
+ * @param {object|null} [options.ownRuntime]            the own runtime when a chat selects the own loop (a stub in P0.3)
  * @param {string} [options.nodePath]                   the Node runtime that runs the Harness
  * @param {(line:string)=>void} [options.log]
  */
@@ -180,7 +181,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   let own = ownRuntime;
   let ownBuilt = !!ownRuntime;
   const ownConflicts = new Set();
-  /** The own runtime is built only when the flag selects it or a chat already has an own record. */
+  /** The own runtime is built only when a chat selects the own loop (default or its own record). */
   function ownRuntimeNow() {
     if (!ownBuilt) {
       ownBuilt = true;
@@ -188,7 +189,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     }
     return own;
   }
-  /** Which runtime a chat uses: an own record first, a Harness record second, the flag only for a new chat. */
+  /** Which runtime a chat uses: an own record first, a Harness record second, the selected default only for a new chat. */
   function runtimeFor(chatId) {
     const hasOwn = ownSessions.has(chatId);
     const hasHarness = Object.prototype.hasOwnProperty.call(sessionMap, chatId);
@@ -327,7 +328,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     const h = harnessInfo();
     if (!h.ok) return { state: 'unavailable', reason: 'The coding assistant isn’t installed on this computer yet. Chat works without it.', detail: h.reason, code: 'component-missing', selectedRuntime: 'harness' };
     const profile = buildProfileNow();
-    // A chat that already has an own session record keeps using the own runtime even when the default flag is Harness.
+    // A chat that already has an own session record keeps using the own runtime even when the Harness is selected for new chats.
     const ownLive = ownBuilt ? own?.status?.() : null;
     return {
       state: rt?.hp.running ? 'ready' : starting ? 'starting' : lastError ? 'error' : 'idle',

@@ -20,7 +20,7 @@ import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import { resolveHarness } from '../server/agent/harness-runtime.mjs';
 
 const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
-const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
+const skip = !HARNESS || !resolveHarness({ env: { ...process.env, NOSTROMA_AGENT: 'harness' } }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
 // One Harness boots in about two seconds alone and took over ten when three test files ran at once, so the waits below
 // use the bridge's own start budget rather than a time that only holds on an idle machine: 800 × 50 ms = 40 s.
 const BOOT_WAIT = 800;
@@ -38,7 +38,7 @@ async function rig(t, { connections = [], dataDir, onTurn } = {}) {
   const dir = dataDir ?? mkdtempSync(join(tmpdir(), 'nostroma-agent-'));
   const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
   const local = [{ id: 'inst-1', label: 'Scripted', baseUrl: worker.url, modelId: 'scripted-model', context: 32768 }];
-  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => connections, env: process.env, startTimeoutMs: 90_000, ...(onTurn ? { onTurn } : {}) });
+  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => connections, env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000, ...(onTurn ? { onTurn } : {}) });
   t.after(async () => { await bridge.close(); await worker.close(); if (!dataDir) cleanup(dir); });
   const run = (chatId, message, opts = {}) => {
     const frames = [];
@@ -349,7 +349,7 @@ test('a leftover agent from a host that died is stopped at the next start, and a
   const profile = buildProfile({ local: [{ id: 'x', baseUrl: 'http://127.0.0.1:9/v1', modelId: 'm', context: 8192 }] });
   const patchFile = join(dir, 'p.patch.yml'); writeFileSync(patchFile, profile.patch);
   const pidFile = join(dir, 'harness.pid');
-  const hp = new HarnessProcess({ harness: resolveHarness({ env: process.env }), home: join(dir, 'home'), patchFile, cwd: join(dir, 'run'), env: profile.env, pidFile });
+  const hp = new HarnessProcess({ harness: resolveHarness({ env: { ...process.env, NOSTROMA_AGENT: 'harness' } }), home: join(dir, 'home'), patchFile, cwd: join(dir, 'run'), env: profile.env, pidFile });
   await hp.start({ timeoutMs: 90_000 });
   const pid = hp.pid;
   assert.ok(existsSync(pidFile), 'the agent records its PID');

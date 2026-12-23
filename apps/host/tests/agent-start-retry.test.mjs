@@ -103,7 +103,7 @@ test('a real fake Harness that prints no address is started again, and the secon
   const logged = [], frames = [];
   // 2 s per start is enough for a "short budget" test: 1.2 s for the first attempt, and the retry answers at once.
   const bridge = createAgentBridge({
-    dataDir, bundledDir: harnessDir, env: {}, startTimeoutMs: 2_000, sessionReadyMs: 400, sessionRetryMs: 50,
+    dataDir, bundledDir: harnessDir, env: { NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 2_000, sessionReadyMs: 400, sessionRetryMs: 50,
     localInstances: () => [{ id: 'fake-local', label: 'Fake', baseUrl: 'http://127.0.0.1:1', modelId: 'fake-model', context: 32768 }],
     connections: () => [], log: line => logged.push(line),
   });

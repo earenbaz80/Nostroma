@@ -1,17 +1,17 @@
 # Design: Nostroma's own agent loop
 
-**Status:** agreed for P0.1 on 22 December 2026. This note fixes the contracts for the own loop; it
-does not claim that the loop exists yet.
+**Status:** agreed for P0.1 on 22 December 2026; the own loop became the default in P5.3 on 23 December 2026. This note fixes the contracts for the own loop.
 **Plan:** [AGENT_ROADMAP.md](AGENT_ROADMAP.md).
-**Compatibility rule:** the DeepSeek Harness is the default until P5.3. The own loop is opt-in, sits
-behind the existing agent bridge, and emits the same NDJSON frames to the same routes.
+**Compatibility rule:** the own loop is the default since P5.3. It sits behind the existing agent
+bridge and emits the same NDJSON frames to the same routes. The DeepSeek Harness is an explicit option
+(`NOSTROMA_AGENT=harness`).
 
 ## Decision summary
 
-| Decision | Choice for P0.1 |
+| Decision | Choice |
 | --- | --- |
-| Opt-in flag | `NOSTROMA_AGENT`. Exact value `own` selects the own loop for new chats. Unset, empty, `harness` or the existing `off` value selects the Harness (the route keeps the agent-off behaviour for `off`). Any other value logs one warning and uses the Harness. Read once through `envVar('AGENT')` when the bridge is built; a change needs a host restart. The selected runtime is reported in `status().selectedRuntime` (`harness` or `own`). |
-| Runtime per chat | One runtime for the life of a chat. A new chat takes the runtime from the flag. An existing Harness chat stays on the Harness. An existing own chat stays on the own loop. A turn never switches runtime halfway. |
+| Runtime switch | `NOSTROMA_AGENT`. Unset, empty and `own` select the own loop for new chats (the default). Exact value `harness` selects the Harness; the existing `off` value stays recognised (the route keeps the agent-off behaviour for `off`). Any other value logs one warning and uses the own loop. Read once through `envVar('AGENT')` when the bridge is built; a change needs a host restart. The selected runtime is reported in `status().selectedRuntime` (`harness` or `own`). |
+| Runtime per chat | One runtime for the life of a chat. A new chat takes the runtime from the switch. An existing Harness chat stays on the Harness and resumes there, or fails with the plain component-missing message when the Harness is unavailable; it never switches silently to the own loop. An existing own chat stays on the own loop. A turn never switches runtime halfway. |
 | Canonical tool names | `read`, `write`, `edit`, `glob`, `grep`, and the platform shell: `pwsh` on Windows, `bash` elsewhere. Arguments use `file_path`, `old_string`, `new_string` and `content`, matching the existing cards and gate previews. |
 | Tool rounds | At most 64 model rounds per user turn, followed by one final model call with no tools. The final call must produce a text answer; any tool call in it is discarded. |
 | Result budgets | 100,000 characters per tool result and 200,000 per turn. Larger results spill to disk and return a 4,000-character preview (40% head, 60% tail) plus the spill path. |
@@ -20,11 +20,11 @@ behind the existing agent bridge, and emits the same NDJSON frames to the same r
 | Shared gate | Pure decisions and the look-only shell table move to `apps/host/server/agent/gate-policy.mjs`. The Harness plugin imports them and keeps its approvals, snapshots, helpers and web handling. The own loop calls the same decisions directly. |
 | Phase 1 model routes | Local ready instances and saved `openai-chat` API connections. Other protocols return a plain error until an adapter exists; there is no silent fallback to the Harness or to the direct chat path. |
 | Search implementation | Dependency-free Node file walker and matcher for `glob` and `grep`. No `ripgrep` requirement in Phase 1. |
-| Rollback | Set `NOSTROMA_AGENT=harness` (or remove it) and restart. New chats use the Harness. Existing own chats keep the own runtime so no live chat changes halfway; starting a new chat is the way back. |
+| Rollback | Set `NOSTROMA_AGENT=harness` and restart. New chats use the Harness. Existing own chats keep the own runtime so no live chat changes halfway. Remove `NOSTROMA_AGENT` (or set it to `own`) and restart to return new chats to the own loop; existing Harness chats keep the Harness. |
 
 ## Scope of the first slice
 
-Phase 1 delivers a usable opt-in coding turn: text streaming, six tool names covering five coding
+Phase 1 delivered a usable opt-in coding turn: text streaming, six tool names covering five coding
 capabilities, Manual/Plan/Bypass approvals, Stop, result budgets and spill, and the existing frames.
 
 Deferred on purpose: project instructions and prompt files (P2.1), large-write draft frames and cut
@@ -60,14 +60,18 @@ Facade methods used by routes keep their signatures:
 P0.3 exposes an optional `ownRuntime` argument to `createAgentBridge`; tests pass a status stub there,
 and P1.1 replaces that stub with the real own runtime. `NOSTROMA_AGENT` is read when
 `createAgentBridge` builds its runtime selection. The selection checks the own session store first: a chat with an own record uses the own loop, a chat with a Harness record
-uses the Harness. Only a chat with neither record consults the flag. If corrupt state leaves records in
+uses the Harness. Only a chat with neither record consults the switch. If corrupt state leaves records in
 both stores, the Harness record wins and the conflict is logged; the own runtime never adopts a
 Harness chat.
 
-The Harness path stays byte-identical with the flag unset: no own runtime is constructed, no own
-session or spill folder is created, and the existing Harness readiness and direct-chat fallback rules
-do not change. An own turn that fails emits an `error` frame and leaves the chat on the own runtime;
-it does not fall back to the Harness or to the tool-less direct chat path mid-chat.
+With `NOSTROMA_AGENT=harness`, the Harness path stays byte-identical: no own runtime is constructed,
+no own session or spill folder is created, and the existing Harness readiness and direct-chat fallback
+rules do not change. When the own loop is selected (the default), no Harness process is started for new
+chats and no Harness profile is built for them. An own turn that fails emits an `error` frame and leaves
+the chat on the own runtime; it does not fall back to the Harness or to the tool-less direct chat path
+mid-chat. An existing Harness chat under the default own loop, or an existing own chat under explicit
+Harness, keeps its chosen runtime; if the Harness component is missing, the old Harness chat ends with
+the existing plain component-missing message.
 
 ## Session record and storage
 
@@ -295,9 +299,9 @@ task, and run the existing Harness gate/frame tests when a shared module changes
 
 - **P0.2:** pure frame tests consume the same inputs the own loop will emit and assert the existing
   shapes for `start`, `delta`, `reasoning`, `agent-tool` upserts, `notice`, `done` and `error`.
-- **P0.3:** with the flag unset, status and turn behaviour match the current Harness path; with `own`
-  and a stub `ownRuntime`, `status().selectedRuntime` is `own` and no Harness path runs; invalid values
-  select the Harness and log once.
+- **P0.3 (updated in P5.3):** with the flag unset, status is `own` and a new chat uses the own runtime;
+  with `harness` and a stub, `status().selectedRuntime` is `harness` and no own runtime runs; invalid
+  values select the own loop and log once; existing chat records keep their runtime across a rollback.
 - **P0.4:** direct tests of `gate-policy.mjs` cover look-only shell commands, Manual asks, Plan
   refusals, Bypass, scoped workspace denial and fail-closed mode handling; existing gate tests pass
   unchanged through the plugin's re-exports.
@@ -318,6 +322,6 @@ task, and run the existing Harness gate/frame tests when a shared module changes
   display arguments, repeated-call steer and cycle stop; a spill file's content matches the full
   output.
 
-The Phase 1 gate is proved on the sample repository with the own runtime selected: read, edit and run
-a test, stop a turn, see the frames, and confirm that with the flag unset the Harness path and its
-tests are unchanged.
+The Phase 1 gate was proved on the sample repository with the own runtime selected: read, edit and run
+a test, stop a turn, see the frames, and confirm that with `NOSTROMA_AGENT=harness` the Harness path and
+its tests are unchanged.

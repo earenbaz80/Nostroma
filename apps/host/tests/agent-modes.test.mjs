@@ -20,7 +20,7 @@ import { MODE_PRESETS, modeOf, buildProfile } from '../server/agent/profile.mjs'
 import { NOT_IN_MODE, TurnProjector } from '../server/agent/events.mjs';
 
 const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
-const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
+const skip = !HARNESS || !resolveHarness({ env: { ...process.env, NOSTROMA_AGENT: 'harness' } }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
 const cleanup = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* the Harness sandbox leaves access entries; best effort */ } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 /** Wait for a live turn: a loaded computer delays the first frames, so the budget is 60 s. The assertion after it is unchanged. */
@@ -35,7 +35,7 @@ async function rig(t) {
   const dir = mkdtempSync(join(tmpdir(), 'nostroma-modes-'));
   const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
   const local = [{ id: 'inst-1', label: 'Scripted', baseUrl: worker.url, modelId: 'scripted-model', context: 32768 }];
-  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], env: process.env, startTimeoutMs: 90_000 });
+  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000 });
   t.after(async () => { await bridge.close(); await worker.close(); cleanup(dir); });
   /** One turn in `mode`; `answer` decides what the person says to an approval card (approve | deny | undefined = nobody answers). */
   const run = async (chatId, message, { mode, answer, onFrame } = {}) => {
@@ -232,7 +232,7 @@ test('MODE the mode survives a restart of the agent process: the chat resumes in
   await r.bridge.close();
   // A new bridge over the same data directory: the persisted session is resumed, then put in the requested mode.
   const worker2 = r.worker;
-  const bridge2 = createAgentBridge({ dataDir: r.dir, localInstances: () => [{ id: 'inst-1', label: 'Scripted', baseUrl: worker2.url, modelId: 'scripted-model', context: 32768 }], connections: () => [], env: process.env, startTimeoutMs: 90_000 });
+  const bridge2 = createAgentBridge({ dataDir: r.dir, localInstances: () => [{ id: 'inst-1', label: 'Scripted', baseUrl: worker2.url, modelId: 'scripted-model', context: 32768 }], connections: () => [], env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000 });
   t.after(() => bridge2.close());
   const frames = [];
   await bridge2.runTurn({ chatId: 'm-restart', message: 'SCRIPT:retrywrite resumed.txt hi', workspacePath: r.ws, mode: 'bypass', onFrame: f => frames.push(f) });

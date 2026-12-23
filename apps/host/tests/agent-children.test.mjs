@@ -15,7 +15,7 @@ import { resolveHarness } from '../server/agent/harness-runtime.mjs';
 import { ChildProjector, activityOf } from '../server/agent/children.mjs';
 
 const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
-const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
+const skip = !HARNESS || !resolveHarness({ env: { ...process.env, NOSTROMA_AGENT: 'harness' } }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
 const cleanup = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } };
 const fwd = p => p.replaceAll('\\', '/');
 /** Wait for a Harness event: a loaded computer delays it, so the budget is 60 s. The assertion after it is unchanged. */
@@ -82,7 +82,7 @@ async function rig(t, { slots = 4, serial = false, onGoal } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'nostroma-kids-'));
   const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
   const local = [{ id: 'inst-1', label: 'Scripted', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots }];
-  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], env: process.env, startTimeoutMs: 90_000, ...(onGoal ? { onGoal } : {}) });
+  const bridge = createAgentBridge({ dataDir: dir, localInstances: () => local, connections: () => [], env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000, ...(onGoal ? { onGoal } : {}) });
   t.after(async () => { await bridge.close(); await worker.close(); cleanup(dir); });
   const run = async (chatId, message, { mode = 'bypass', answer, onFrame, goal } = {}) => {
     const frames = [];

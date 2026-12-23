@@ -40,7 +40,7 @@ test('a turn is announced on /api/events as running, then as ended, while the ch
   const port = await freePort();
   const env = {
     ...process.env, NOSTROMA_HOME: home, NOSTROMA_PORT: String(port), NOSTROMA_WORKSPACE: ws,
-    NOSTROMA_REAL_ENGINE: '0', NOSTROMA_COMPONENTS_DIR: join(home, 'components'), NOSTROMA_HARNESS_DIR: HARNESS,
+    NOSTROMA_REAL_ENGINE: '0', NOSTROMA_COMPONENTS_DIR: join(home, 'components'), NOSTROMA_HARNESS_DIR: HARNESS, NOSTROMA_AGENT: 'harness',
   };
   const child = spawn(process.execPath, [HOST], { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   let log = '';

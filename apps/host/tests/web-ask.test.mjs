@@ -20,7 +20,7 @@ import { createAgentTaskRunner } from '../server/agent/task-run.mjs';
 import { resolveHarness } from '../server/agent/harness-runtime.mjs';
 
 const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
-const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
+const skip = !HARNESS || !resolveHarness({ env: { ...process.env, NOSTROMA_AGENT: 'harness' } }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
 
 const SEARCH = { name: 'web_search', arguments: { queries: ['heat pump prices'] } };
 const FETCH = { name: 'web_fetch', arguments: { url: 'https://example.com/a' } };
@@ -189,7 +189,7 @@ async function bridgeRig(t) {
   const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
   const local = [{ id: 'i', label: 'S', baseUrl: worker.url, modelId: 'scripted-model', context: 32768, slots: 2 }];
   let n = 0;   // one data folder per bridge: two bridges on one folder share a pid file and end each other's Harness
-  const make = (tools = () => undefined) => createAgentBridge({ dataDir: join(dir, 'bridge-' + (++n)), localInstances: () => local, connections: () => [], tools, env: process.env, startTimeoutMs: 90_000, searchMock: 'limited' });
+  const make = (tools = () => undefined) => createAgentBridge({ dataDir: join(dir, 'bridge-' + (++n)), localInstances: () => local, connections: () => [], tools, env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000, searchMock: 'limited' });
   const bridges = [];
   t.after(async () => { for (const b of bridges) await b.close(); await worker.close(); try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } });
   const open = tools => { const b = make(tools); bridges.push(b); return b; };

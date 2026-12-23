@@ -58,6 +58,7 @@ test('real Harness: the first-run prompt writes through the chat approval', { sk
     gate: true,
     localInstances: () => [{ id: 'first-run-local', label: 'Scripted local', baseUrl: worker.url, modelId: 'scripted-model', context: 64000, key: 'first-run-test' }],
     connections: () => [],
+    env: { ...process.env, NOSTROMA_AGENT: 'harness' },
     defaultLocalId: () => 'first-run-local',
     log: () => {},
   });
@@ -98,6 +99,7 @@ test('real Harness: denying the first-run edit leaves hello.txt intact', { skip:
     gate: true,
     localInstances: () => [{ id: 'first-run-local', label: 'Scripted local', baseUrl: worker.url, modelId: 'scripted-model', context: 64000, key: 'first-run-test' }],
     connections: () => [],
+    env: { ...process.env, NOSTROMA_AGENT: 'harness' },
     defaultLocalId: () => 'first-run-local',
     log: () => {},
   });

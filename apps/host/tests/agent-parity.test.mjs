@@ -2,7 +2,7 @@
  * P5.1: the parity matrix on the own runtime and, where available, the Harness reference.
  *
  * The first test checks that every capability row in the roadmap has an own proof or a
- * justified exception (the two Phase 5/6 default and packaging rows wait for P5.3/P5.4).
+ * justified exception (the Phase 5/6 packaging row waits for P5.4).
  * The runtime tests run the same scripted coding, mode and review scenarios through the
  * bridge: always on the own runtime, and on the real Harness when it is installed.
  */
@@ -121,7 +121,8 @@ const MATRIX = [
   },
   {
     capability: 'Own loop as default', target: '5',
-    exception: 'The default switch is P5.3; P5.1 proves the opt-in own runtime matches the Harness-backed rows.',
+    own: ['agent-runtime-switch.test.mjs', 'own-loop.test.mjs'],
+    harness: ['agent-runtime-switch.test.mjs', 'agent-parity.test.mjs'],
   },
   {
     capability: 'Harness optional or removed', target: '5–6',
@@ -183,7 +184,7 @@ const EXPECTED = {
 
 const envFor = runtime => {
   const { NOSTROMA_AGENT: _ignored, ...env } = process.env;
-  return runtime === 'own' ? { ...env, NOSTROMA_AGENT: 'own' } : env;
+  return { ...env, NOSTROMA_AGENT: runtime };
 };
 
 async function parityScenario(t, runtime) {

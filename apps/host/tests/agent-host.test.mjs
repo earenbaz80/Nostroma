@@ -33,7 +33,7 @@ const until = async (check, what, ms = 30_000) => { const end = Date.now() + ms;
 
 async function startHost(t, { home, ws, harness = HARNESS } = {}) {
   const port = await freePort();
-  const env = { ...process.env, NOSTROMA_HOME: home, NOSTROMA_PORT: String(port), NOSTROMA_WORKSPACE: ws, NOSTROMA_REAL_ENGINE: '0', NOSTROMA_COMPONENTS_DIR: join(home, 'components') };
+  const env = { ...process.env, NOSTROMA_HOME: home, NOSTROMA_PORT: String(port), NOSTROMA_WORKSPACE: ws, NOSTROMA_REAL_ENGINE: '0', NOSTROMA_COMPONENTS_DIR: join(home, 'components'), NOSTROMA_AGENT: 'harness' };
   if (harness) env.NOSTROMA_HARNESS_DIR = harness; else delete env.NOSTROMA_HARNESS_DIR;
   const child = spawn(process.execPath, [HOST], { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   let log = '';

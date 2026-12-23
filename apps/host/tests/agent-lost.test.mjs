@@ -13,7 +13,7 @@ import { resolveHarness } from '../server/agent/harness-runtime.mjs';
 import { localOutputBudget } from '../server/agent/profile.mjs';
 
 const HARNESS = process.env.NOSTROMA_HARNESS_DIR;
-const skip = !HARNESS || !resolveHarness({ env: process.env }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
+const skip = !HARNESS || !resolveHarness({ env: { ...process.env, NOSTROMA_AGENT: 'harness' } }).ok ? 'NOSTROMA_HARNESS_DIR is not set to a built Harness' : false;
 
 test('the reply ceiling is half the window up to 64K tokens and never below what compaction reserves', () => {
   assert.equal(replyCap(65536, localOutputBudget(65536)), 32768);
@@ -123,7 +123,7 @@ async function rig(t, { window = 65536 } = {}) {
   const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
   const logs = [];
   const bridge = createAgentBridge({ dataDir: dir, localInstances: () => [{ id: 'i', label: 'S', baseUrl: worker.url, modelId: 'scripted-model', context: window, slots: 2 }], connections: () => [],
-    env: process.env, startTimeoutMs: 90_000, log: l => logs.push(l) });
+    env: { ...process.env, NOSTROMA_AGENT: 'harness' }, startTimeoutMs: 90_000, log: l => logs.push(l) });
   t.after(async () => { await bridge.close(); await worker.close(); try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* best effort */ } });
   return { worker, bridge, ws, logs, base: (chatId, onFrame) => ({ chatId, workspacePath: ws, mode: 'bypass', thinking: 'Off', onFrame }) };
 }

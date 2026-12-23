@@ -1,10 +1,16 @@
-# Agent bridge (Nostroma chats as DeepSeek Harness sessions)
+# Agent bridge (Nostroma chats and the coding agent runtime)
 
 This page is for developers who work on the app host's agent code. It lists the files, the frames and routes, and the rules the
 bridge enforces. Tests are listed at the end. The living plan to replace the Harness with Nostroma's own loop is in
 [docs/AGENT_ROADMAP.md](../../../../docs/AGENT_ROADMAP.md).
 
-The Harness is a separate, pinned component (`DSH 0.2.1-alpha.3`, commit `57190202`, MIT). The host finds it through
+Since P5.3 the bridge uses Nostroma's own loop by default for new chats. Set `NOSTROMA_AGENT=harness` and restart to select
+the Harness explicitly for new chats; existing own chats stay on the own loop. Existing Harness chats keep the Harness from
+their session record, so no live chat switches runtime halfway. Remove `NOSTROMA_AGENT` (or set it to `own`) and restart to
+return new chats to the own loop. `NOSTROMA_AGENT=off` still turns the agent off at the route layer. A change of runtime
+needs a host restart.
+
+The Harness is an optional, separate, pinned component (`DSH 0.2.1-alpha.3`, commit `57190202`, MIT). The host finds it through
 `NOSTROMA_HARNESS_DIR` (or `<NOSTROMA_COMPONENTS_DIR>/harness`), starts one `dsh --profile web` process on a loopback port,
 and talks to its Gateway. Nothing here downloads or builds anything.
 
@@ -85,8 +91,8 @@ data: {"chatId":"<chat id>","state":"running"}
   `apiKeyEnv`; the agent's shell does not inherit them, and logs are redacted.
 - **No answerer, no hang.** The agent's own questions (`ask_user_question`) are declared unanswerable until the app has a
   surface for them.
-- **Fallback.** Without the component the host says so (`/api/agent/status`, a `notice` frame) and the chat runs on the
-  direct path with the model the user picked.
+- **Fallback.** When the Harness is selected and the component is missing, the host says so (`/api/agent/status`, a `notice` frame) and the chat runs on the
+  direct path with the model the user picked. Under the default own loop no Harness process is started.
 
 ## Modes (the Mode menu)
 
