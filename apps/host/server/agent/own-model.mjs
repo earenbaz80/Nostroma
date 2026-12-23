@@ -161,13 +161,27 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
     throw new OwnModelError('The model response stopped unexpectedly. Try again.', 'own-model-stream', e?.message ?? String(e));
   }
 
+  const reason = finishReason ?? 'stop';
+  const assembled = [...calls.entries()].sort((a, b) => a[0] - b[0]).map(([index, call]) => ({
+    id: call.id || `call_${index}_${++callSeq}`, name: call.name, arguments: call.arguments,
+  }));
+  const cut = reason === 'length' && assembled.length > 0;
+  let incompleteToolCalls = 0;
+  const complete = [];
+  for (const call of assembled) {
+    if (cut || !call.name || !String(call.arguments ?? '').trim()) { incompleteToolCalls += 1; continue; }
+    let parsed;
+    try { parsed = JSON.parse(call.arguments); } catch { incompleteToolCalls += 1; continue; }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { incompleteToolCalls += 1; continue; }
+    complete.push(call);
+  }
+
   return {
     content: content.join(''),
     reasoning,
-    finishReason: finishReason ?? 'stop',
+    finishReason: reason,
     usage,
-    toolCalls: [...calls.entries()].sort((a, b) => a[0] - b[0]).map(([index, call]) => ({
-      id: call.id || `call_${index}_${++callSeq}`, name: call.name, arguments: call.arguments,
-    })),
+    toolCalls: complete,
+    incompleteToolCalls,
   };
 }

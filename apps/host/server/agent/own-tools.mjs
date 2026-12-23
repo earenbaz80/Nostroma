@@ -14,6 +14,15 @@ const TOOL_NAME = /^[a-z][a-z0-9_]*$/;
 
 const errorJson = (code, message) => JSON.stringify({ ok: false, error: { code, message } });
 
+/** JSON with sorted keys, so duplicates with the same arguments in another order share one key. */
+function stableStringify(value) {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
 function settingsOff(context) {
   const view = context?.tools;
   const off = view?.off;
@@ -179,11 +188,11 @@ export function createOwnTools({ definitions = [], tools = () => undefined, plat
     return [...registry.values()].filter(definition => isAvailable(definition.name, context)).map(definition => definition.name);
   }
 
-  async function runTool(name, rawArgs, context) {
+  function prepareFor(name, rawArgs, context) {
     const definition = registry.get(name);
-    if (!definition) return errorJson('unknown_tool', `The tool "${String(name ?? '')}" is not registered.`);
+    if (!definition) return { ok: false, code: 'unknown_tool', message: `The tool "${String(name ?? '')}" is not registered.` };
     const ctx = availableContext(context);
-    if (!isAvailable(name, ctx)) return errorJson('tool_unavailable', `The tool "${name}" is not available now.`);
+    if (!isAvailable(name, ctx)) return { ok: false, code: 'tool_unavailable', message: `The tool "${name}" is not available now.` };
 
     let args = rawArgs;
     if (typeof args === 'string') {
@@ -191,23 +200,37 @@ export function createOwnTools({ definitions = [], tools = () => undefined, plat
       if (!text) args = {};
       else {
         try { args = JSON.parse(text); } catch {
-          return errorJson('invalid_arguments', `The arguments for "${name}" were not valid JSON.`);
+          return { ok: false, code: 'invalid_arguments', message: `The arguments for "${name}" were not valid JSON.` };
         }
       }
     } else if (args === undefined || args === null) {
       args = {};
     }
     if (!args || typeof args !== 'object' || Array.isArray(args)) {
-      return errorJson('invalid_arguments', `The arguments for "${name}" must be a JSON object.`);
+      return { ok: false, code: 'invalid_arguments', message: `The arguments for "${name}" must be a JSON object.` };
     }
 
     args = normaliseAliases(args, definition.parameters);
     const checked = validateObject(name, args, definition.parameters);
-    if (checked.error) return errorJson('invalid_arguments', checked.error);
+    if (checked.error) return { ok: false, code: 'invalid_arguments', message: checked.error };
+    return { ok: true, definition, args: checked.value, ctx };
+  }
+
+  /** Validate a call without running it; returns canonical arguments and a stable duplicate key. */
+  function prepare(name, rawArgs, context) {
+    const prepared = prepareFor(name, rawArgs, context);
+    if (!prepared.ok) return { ok: false, code: prepared.code, message: prepared.message };
+    return { ok: true, args: prepared.args, key: `${prepared.definition.name}\0${stableStringify(prepared.args)}` };
+  }
+
+  async function runTool(name, rawArgs, context) {
+    const prepared = prepareFor(name, rawArgs, context);
+    if (!prepared.ok) return errorJson(prepared.code, prepared.message);
+    const { definition, args, ctx } = prepared;
 
     let value;
     try {
-      value = await definition.execute(checked.value, ctx);
+      value = await definition.execute(args, ctx);
     } catch (e) {
       const message = e && typeof e.message === 'string' && e.message.trim() ? e.message : `The tool "${name}" failed.`;
       return errorJson('tool_error', message);
@@ -229,6 +252,7 @@ export function createOwnTools({ definitions = [], tools = () => undefined, plat
     names,
     isAvailable,
     openAiSchemas,
+    prepare,
     runTool,
     setTools(provider) { settingsProvider = typeof provider === 'function' ? provider : () => provider; },
   };
