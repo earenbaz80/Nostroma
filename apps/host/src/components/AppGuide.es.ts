@@ -174,7 +174,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       'General audit': {
         name: 'Auditoría general',
-        text: 'Comprueba el estado de la propia app (modelos, almacenamiento, chats, motor) y enumera lo que necesita atención con un enlace al lugar donde se corrige. Es una comprobación de solo lectura: ejecutarla no cambia nada.',
+        text: 'Pide al asistente que audite el proyecto en curso, encuentre y corrija sus errores y ejecute sus comprobaciones. Trabaja en la carpeta del proyecto como cualquier petición e informa de lo que cambió.',
       },
       Vitals: {
         name: 'Vitales',

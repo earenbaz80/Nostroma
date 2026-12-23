@@ -115,6 +115,7 @@
   "chat121": "“{0}” could not be put back: {1}",
   "chat122": "Nothing in that restore point could be put back.",
   "chat123": "The files in this undo copy go back to how they were before the restore.",
+  "chat145": "Audit the whole project in the current workspace and fix the errors you find. Explore the project structure and configuration, then run its tests, type checks, linter and build. Fix every error you can without breaking existing behavior or unrelated work. Run the checks again when you are done, and report what you found, what you changed, which checks you ran and their results, and what still needs attention.",
   "chat124": "Files changed before the failure",
   "chat125": "Not copied for undo",
   "chat126": "An undo copy can use up to 64 MB. A single file over 8 MB is listed in the undo copy, but it is not copied, so that file cannot be undone."

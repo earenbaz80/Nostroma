@@ -169,7 +169,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'General audit': {
         name: 'Allgemeine Prüfung',
-        text: 'Prüft den Zustand der App selbst — Modelle, Speicher, Chats, die Engine — und listet auf, was Aufmerksamkeit braucht, mit einem Link zu der Stelle, die es behebt. Es ist eine reine Leseprüfung: Durch das Ausführen wird nichts geändert.',
+        text: 'Fordert den Assistenten auf, das aktuelle Projekt zu prüfen, seine Fehler zu finden und zu beheben und seine Prüfungen auszuführen. Er arbeitet wie bei jeder Anfrage im Projektordner und berichtet, was er geändert hat.',
       },
       Vitals: {
         name: 'Systemwerte',

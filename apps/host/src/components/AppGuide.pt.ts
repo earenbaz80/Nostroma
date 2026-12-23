@@ -174,7 +174,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'General audit': {
         name: 'Auditoria geral',
-        text: 'Verifica o estado do próprio aplicativo — modelos, armazenamento, chats, o motor — e lista o que precisa de atenção com um link para o lugar que corrige. É uma verificação somente de leitura: nada muda ao executá-la.',
+        text: 'Pede ao assistente que audite o projeto atual, encontre e corrija os erros e execute as verificações. Trabalha na pasta do projeto como qualquer pedido e informa o que mudou.',
       },
       Vitals: {
         name: 'Sinais vitais',

@@ -76,7 +76,7 @@ export const GUIDE: GuideSection[] = [
       { name: 'Jump to latest', text: 'When you scroll up through a long answer a small button appears at the bottom; it returns to the newest message. It also signals when a reply finished while you were reading further up.' },
       { name: 'Readings under the box', text: 'One chip, opened for its detail: how full the context window is, what this chat has used in and out, and where the time went — thinking, writing and tools. Once the window is mostly full it offers Compact conversation. It appears after the first reply, when there is something to measure.' },
       { name: 'Subagents', text: 'The button beside the readings lists the helpers this conversation started and what state each is in. Opening it shows one row per helper; a failed one opens the details the host recorded.' },
-      { name: 'General audit', text: 'Checks the app’s own state — models, storage, chats, the engine — and lists what needs attention with a link to the place that fixes it. It is a read-only check: nothing is changed by running it.' },
+      { name: 'General audit', text: 'Asks the assistant to audit the current project, find and fix its errors and run its checks. It works in the project folder like any request, and reports what it changed.' },
       { name: 'Vitals', text: 'Three percentages for this computer — processor load, graphics card use and system RAM. While a model runs they come from the engine; when none is loaded, the processor and memory figures come from the host’s own sample, and the card figure comes from the driver when it answers. A reading the driver does not give shows a dash, not a zero. The caret folds the row to one word.' },
     ],
   },

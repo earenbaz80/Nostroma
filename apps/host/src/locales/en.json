@@ -3734,7 +3734,7 @@
   "s9384": "Changed files: {0}.",
   "s9385": "Select part of an answer to quote it in your next message.",
   "s9386": "Branch from a message to try another direction and keep this one.",
-  "s9387": "Run the general audit before you commit, to see what changed.",
+  "s9387": "Run the general audit to check the whole project and fix its errors.",
   "s9389": "The context is almost full. /compact summarises the older messages.",
   "s9390": "Writing",
   "s9391": "A step writes a file: the pair narrows and one eye ticks twice.",

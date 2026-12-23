@@ -1320,7 +1320,7 @@ test('each of the thirteen tips carries the action it talks about', () => {
   assert.equal(new Set(list.map(one => one.key)).size, 13, 'every tip has its own key');
   assert.equal(list.find(one => one.text.includes('/plan')).action, 'plan', 'the /plan tip writes the command');
   assert.equal(list.find(one => one.text.includes('/goal')).action, 'goal', 'the /goal tip writes the command');
-  assert.equal(list.find(one => one.text.includes('general audit')).action, 'audit', 'the audit tip opens the audit');
+  assert.equal(list.find(one => one.text.includes('general audit')).action, 'audit', 'the audit tip starts the project audit');
   assert.equal(list.find(one => one.text.startsWith('Drop a file')).action, 'ask', 'the attachment tip brings the caret to the box');
   assert.equal(list.find(one => one.text.includes('/research')).action, 'research', 'the research tip writes the command');
 });

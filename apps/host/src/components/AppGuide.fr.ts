@@ -169,7 +169,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'General audit': {
         name: "Audit général",
-        text: "Vérifie l’état de l’application elle-même — modèles, stockage, conversations, moteur — et liste ce qui demande attention avec un lien vers l’endroit qui le corrige. C’est une vérification en lecture seule : rien n’est modifié en la lançant.",
+        text: "Demande à l’assistant d’auditer le projet en cours, de trouver et corriger ses erreurs et d’exécuter ses vérifications. Il travaille dans le dossier du projet comme pour toute demande et indique ce qu’il a modifié.",
       },
       'Vitals': {
         name: "Mesures système",

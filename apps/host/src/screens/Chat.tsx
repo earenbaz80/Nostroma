@@ -10,7 +10,6 @@ import { ChatToolbar } from '../components/ChatToolbar';
 import { Nono, type CueAction, checkSteps, writesFiles } from '../components/Nono';
 import { useNonoPrefs } from '../lib/nono-prefs';
 import { finishedReplies, replyProgress } from '../lib/reply-progress';
-import { GeneralAudit } from '../components/GeneralAudit';
 import { Vitals } from '../components/Vitals';
 import { ChatModelPicker } from '../components/ChatModelPicker';
 import { ChatTelemetry } from '../components/TelemetryPopover';
@@ -83,17 +82,6 @@ export function ChatScreen() {
         const wanted = location.param ?? activeId;
         return sessions.find((s) => s.id === wanted) ?? sessions[0] ?? null;
     }, [sessions, activeId, location.param]);
-    /* The project the audit is for: the folder this chat was given, or the
-       workspace in front of the person when the chat has none of its own. A
-       chat saved without a workspace carries '' rather than nothing, and an
-       empty string is not a folder: the chain used to stop there and the audit
-       ran with no project at all. The folder the file tree is showing is the
-       last resort, so a project is always there while a workspace is open. */
-    const chatFolder = useChatFolder(session?.id);
-    const activeFolder = useStore(s => s.workspaces.find(w => w.id === s.activeWorkspace)?.path ?? null);
-    const treeFolder = useStore(s => s.workspacePath);
-    const auditProject = [chatFolder?.path, activeFolder, session?.workspace, treeFolder]
-        .find((path): path is string => typeof path === 'string' && path.trim() !== '') ?? null;
     /* A conversation you are watching is read by definition — including while a
        reply streams into it. Without this, switching away from a session that
        answered you would mark it unread. */
@@ -189,7 +177,6 @@ export function ChatScreen() {
         return () => ro.disconnect();
     }, [session?.id]);
     const [expanded, setExpanded] = useState(false);
-    const [auditOpen, setAuditOpen] = useState(false);
     useEffect(() => { setExpanded(false); }, [session?.id]);
     useEffect(() => {
         if (!expanded)
@@ -462,7 +449,7 @@ export function ChatScreen() {
         else if (action === 'workbench')
             window.dispatchEvent(new Event('nostroma:toggle-workbench'));
         else if (action === 'audit')
-            setAuditOpen(true);
+            window.dispatchEvent(new Event('nostroma:general-audit'));
         else if (action === 'explainfail' && detail) {
             // A failed reply is a question the person can ask about without retyping the error: it goes into the box, and nothing is sent.
             if (draft.trim()) {
@@ -732,6 +719,19 @@ export function ChatScreen() {
         playRetroSound('send');
         void sendMessage(outgoingMessage(text, outgoing, session?.preferences?.mission === true));
     }
+    /* The composer's audit button and Nono's audit tip start one ordinary turn in
+       the current chat. The assistant reads the project, runs its checks, fixes
+       what is broken and reports the result; the app's own state is not part of it. */
+    function startGeneralAudit() {
+        if (streaming) {
+            pushToast('info', tr('The assistant is still answering'), tr('Send your message when it has finished.'));
+            return;
+        }
+        const why = noModelNotice(chatNative ?? null, { libraryLoaded: !!loaded });
+        if (why) { pushToast('info', tr(why.title), tr(why.message)); return; }
+        playRetroSound('send');
+        void sendMessage(tr('Audit the whole project in the current workspace and fix the errors you find. Explore the project structure and configuration, then run its tests, type checks, linter and build. Fix every error you can without breaking existing behavior or unrelated work. Run the checks again when you are done, and report what you found, what you changed, which checks you ran and their results, and what still needs attention.'));
+    }
     function onComposerKey(_e: React.KeyboardEvent) { }
     /* The start screen's first and third verbs: one brings the caret to the
        composer, the other also writes the command that starts a mission. */
@@ -740,8 +740,13 @@ export function ChatScreen() {
        the click always reads the message that is in the box now. */
     useEffect(() => {
         const send = () => submit();
+        const audit = () => startGeneralAudit();
         window.addEventListener('nostroma:nono-send', send);
-        return () => window.removeEventListener('nostroma:nono-send', send);
+        window.addEventListener('nostroma:general-audit', audit);
+        return () => {
+            window.removeEventListener('nostroma:nono-send', send);
+            window.removeEventListener('nostroma:general-audit', audit);
+        };
     });
     const focusComposer = () => textarea.current?.focus();
     const startMission = () => { updateDraft('/goal '); focusComposer(); };
@@ -764,7 +769,7 @@ export function ChatScreen() {
           </div>
           {nonoCorner === 'top' ? face : null}
           <div className="chatfoot">
-            <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}>
+            <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={startGeneralAudit}>
               {nonoCorner === 'bottom' ? face : null}
             </Composer>
           </div>
@@ -772,7 +777,6 @@ export function ChatScreen() {
         <ArtifactPanel items={previews} onCloseTab={closeTab} selected={setupVisible ? null : selectedPreview} onSelect={selectPreview} onClose={() => setSelectedPreview(null)} inline={inlinePreview}/>
          {tr(resizeHandle)}
         </div>
-        <GeneralAudit open={auditOpen} onClose={() => setAuditOpen(false)} project={null}/>
       </>);
     }
     return (<>
@@ -815,7 +819,7 @@ export function ChatScreen() {
           <div className="jumplatest-row">{tr(awayFromBottom ? (<button type="button" className="jumplatest" data-finished={justFinished || undefined} aria-label={tr("Scroll to the latest message")} title={tr("Scroll to the latest message")} onClick={() => scrollToLatest()}>
                 <Icon name="chevron" size={18}/></button>) : null)}</div>
           <div className="chatfoot">
-            <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={() => setAuditOpen(true)}>
+            <Composer draft={draft} setDraft={updateDraft} loaded={!!loaded} streaming={streaming} onSubmit={submit} onKey={onComposerKey} session={session} onPreview={openPreview} textareaRef={textarea} onAudit={startGeneralAudit}>
               {nonoCorner === 'bottom' ? face : null}
             </Composer>
           </div>
@@ -825,7 +829,6 @@ export function ChatScreen() {
         <ArtifactPanel items={previews} onCloseTab={closeTab} selected={setupVisible || planShown ? null : selectedPreview} onSelect={selectPreview} onClose={() => setSelectedPreview(null)} inline={inlinePreview}/>
         {tr(resizeHandle)}
       </div>
-      <GeneralAudit open={auditOpen} onClose={() => setAuditOpen(false)} project={auditProject}/>
     </>);
 }
 interface SlashCommand {

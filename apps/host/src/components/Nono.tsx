@@ -67,7 +67,7 @@ export const tips = (): Tip[] => [
      answer — quote it, branch it, review it. */
   tipFor('Select part of an answer to quote it in your next message.', 'ask'),
   tipFor('Branch from a message to try another direction and keep this one.', 'jump'),
-  tipFor('Run the general audit before you commit, to see what changed.', 'audit'),
+  tipFor('Run the general audit to check the whole project and fix its errors.', 'audit'),
   tipFor('Drop a file on the message box to attach it.', 'ask'),
   tipFor('Type /research to search the web before the answer.', 'research'),
   tipFor('Type /time-skip to try another way and keep this one.', 'ask'),
