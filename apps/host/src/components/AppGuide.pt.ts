@@ -84,6 +84,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Modo',
         text: 'Criar executa as ferramentas de que o assistente precisa. Planejar pede primeiro um plano escrito, que você aprova antes de qualquer execução. Missão dá acesso total sem perguntar, e a mensagem inicia um objetivo que continua trabalhando até ser concluído. Ignorar permissões executa ferramentas conectadas sem perguntar a cada passo — use quando confiar na tarefa e quiser que ela termine sem supervisão.',
       },
+      'Coding agent runtime': {
+        name: 'Motor do agente de código',
+        text: 'Os chats novos usam o loop de código próprio da Nostroma. O Harness da DeepSeek é opcional: selecione-o com NOSTROMA_AGENT=harness e reinicie a Nostroma; sem essa variável (ou com NOSTROMA_AGENT=own) e após reiniciar, os chats novos voltam ao loop próprio. Chats existentes mantêm o motor registrado neles.',
+      },
       Skills: {
         name: 'Habilidades',
         text: 'Quais habilidades estão ativadas para uso automático. O número ao lado do nome é quantas estão ativas; ao abrir, lista cada uma com seu próprio interruptor, para desligar uma habilidade por um período sem sair do chat.',

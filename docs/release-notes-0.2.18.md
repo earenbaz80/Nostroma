@@ -1,0 +1,26 @@
+# Nostroma 0.2.18 (draft)
+
+Draft notes for the next build, 23 December 2026. 0.2.18 is not published; the tree still reports 0.2.17. This
+page describes only the coding-agent packaging change measured in this task. The published 0.2.17 record is
+[release-notes-0.2.17.md](release-notes-0.2.17.md).
+
+## Coding agent runtime
+
+- New chats use Nostroma's own coding loop. The DeepSeek Harness stays available as an optional runtime.
+- To use the Harness for new chats, set `NOSTROMA_AGENT=harness` and restart the host. Remove the variable (or set
+  `NOSTROMA_AGENT=own`) and restart to return new chats to the own loop. Existing chats keep the runtime recorded
+  for them, and `NOSTROMA_AGENT=off` keeps the route agent-off behaviour.
+- **Settings → App guide** has a `Coding agent runtime` row in all nine languages with the same switch.
+
+## Packaging
+
+- The normal installer still carries the Harness, so the explicit switch works on a fresh install. Stacking
+  `apps/desktop/src-tauri/tauri.no-harness.conf.json` after `tauri.update.conf.json` builds an installer without it;
+  that installer uses the own loop, and a Harness chat needs the component installed separately.
+- **Measured on:** Windows x86_64, local NSIS build, 23 December 2026, from the current tree with
+  `src-tauri/tauri.update.conf.json` for both builds (`./node_modules/.bin/tauri build --bundles nsis ...`).
+  Installer with Harness: 113,242,781 bytes; without Harness: 75,889,005 bytes; difference: 37,353,776 bytes
+  (33.0% smaller). The staged `resources/harness` folder is 240,254,670 bytes in 23,415 files (229.12 MiB). 7-Zip
+  lists 23,415 `harness/` files in the first installer and none in the second; both list 5,676 `control/` files.
+- **Not measured:** Linux AppImage/DEB sizes, signed or published installers, runtime speed, model quality, and
+  live-model or real-Harness runs in this task.

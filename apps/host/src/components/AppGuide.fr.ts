@@ -79,6 +79,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Mode",
         text: "Construction exécute les outils dont l’assistant a besoin. Plan demande d’abord un plan écrit, que vous approuvez avant toute exécution. Mission donne un accès complet sans demander, et le message lance un objectif qui continue jusqu’à ce qu’il soit atteint. Ignorer les autorisations exécute les outils connectés sans demander à chaque étape — utilisez-le quand vous faites confiance à la tâche et voulez qu’elle se termine sans surveillance.",
       },
+      'Coding agent runtime': {
+        name: 'Moteur de l’agent de code',
+        text: 'Les nouvelles conversations utilisent la boucle de code propre à Nostroma. Le Harness de DeepSeek est facultatif : choisissez-le avec NOSTROMA_AGENT=harness puis redémarrez Nostroma ; sans cette variable (ou avec NOSTROMA_AGENT=own) et après redémarrage, les nouvelles conversations reviennent à la boucle propre. Les conversations existantes gardent le moteur enregistré pour elles.',
+      },
       'Skills': {
         name: "Compétences",
         text: "Les compétences activées pour un usage automatique. Le nombre à côté du nom indique combien sont actives ; l’ouvrir liste chacune avec son propre interrupteur, pour désactiver une compétence le temps d’un travail sans quitter la conversation.",

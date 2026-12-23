@@ -79,6 +79,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Modus',
         text: 'Bauen führt die Werkzeuge aus, die der Assistent braucht. Planen verlangt zuerst einen schriftlichen Plan, den du genehmigst, bevor etwas läuft. Mission gibt vollen Zugriff ohne Nachfrage, und die Nachricht startet ein Ziel, das weiterarbeitet, bis es erreicht ist. Berechtigungen umgehen führt verbundene Werkzeuge aus, ohne bei jedem Schritt zu fragen — nutze es, wenn du der Aufgabe vertraust und sie unbeaufsichtigt zu Ende laufen soll.',
       },
+      'Coding agent runtime': {
+        name: 'Laufzeit des Coding-Agenten',
+        text: 'Neue Chats nutzen Nostromas eigenen Coding-Loop. Die optionale DeepSeek-Harness wird mit NOSTROMA_AGENT=harness und einem Neustart von Nostroma gewählt; ohne diese Variable (oder mit NOSTROMA_AGENT=own) und nach einem Neustart nutzen neue Chats wieder den eigenen Loop. Bestehende Chats behalten die für sie gespeicherte Laufzeit.',
+      },
       Skills: {
         name: 'Skills',
         text: 'Welche Skills für die automatische Nutzung eingeschaltet sind. Die Zahl neben dem Namen zeigt, wie viele an sind; beim Öffnen erscheint jeder Skill mit eigenem Schalter, sodass du einen Skill für einen Arbeitsabschnitt ausschalten kannst, ohne den Chat zu verlassen.',

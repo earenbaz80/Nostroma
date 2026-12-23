@@ -79,6 +79,10 @@ export const GUIDE_ZH: GuideTranslation = {
         name: "模式",
         text: "构建会运行助手需要的工具。计划会先要求一份书面计划，你批准后才运行任何内容。使命无需询问即可完全访问，消息会启动一个持续工作直到完成的目标。绕过权限检查会在每一步都不询问的情况下运行已连接的工具——当你信任任务并希望它无人值守地完成时使用。",
       },
+      'Coding agent runtime': {
+        name: '编码代理运行时',
+        text: '新聊天使用 Nostroma 自有的编码循环。DeepSeek Harness 是可选项：设置 NOSTROMA_AGENT=harness 并重启 Nostroma 即可选择它；删除该变量（或设为 NOSTROMA_AGENT=own）并重启后，新聊天会回到自有循环。现有聊天保留各自记录的运行时。',
+      },
       Skills: {
         name: "技能",
         text: "哪些技能已开启以供自动使用。名称旁的数字表示开启了多少项；打开后会列出每项技能及其开关，因此可以在某段工作中关闭一项技能而无需离开聊天。",
