@@ -1,0 +1,173 @@
+/**
+ * The small streaming OpenAI Chat Completions client for Nostroma's own agent loop.
+ *
+ * Phase 1 routes are ready local instances and saved `openai-chat` API connections. Other API
+ * protocols return a plain `own-route-unsupported` error until their adapter exists. Keys never
+ * go to disk or logs.
+ */
+
+export class OwnModelError extends Error {
+  constructor(message, code = 'own-model', details = null) {
+    super(message);
+    this.name = 'OwnModelError';
+    this.code = code;
+    this.details = details;
+  }
+}
+
+const ASSUMED_API_CONTEXT = 128_000;
+const slug = value => String(value ?? '').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase();
+
+/** The routes the own runtime can offer now, in the same shape as the bridge's status routes. */
+export function listOwnRoutes({ localInstances = [], connections = [] } = {}) {
+  const routes = [];
+  localInstances.forEach((inst, index) => {
+    routes.push({
+      route: index === 0 ? 'own-local' : `own-local-${slug(inst.id) || index}`,
+      kind: 'local', instanceId: inst.id, modelId: inst.modelId,
+      name: inst.label || inst.modelId, contextWindow: inst.context ?? 32768,
+    });
+  });
+  connections.forEach(conn => {
+    if (conn?.protocol !== 'openai-chat') return;
+    for (const model of conn.models ?? []) {
+      routes.push({
+        route: `own-api-${slug(conn.id).slice(0, 12)}`,
+        kind: 'api', connectionId: conn.id, connectionName: conn.name,
+        modelId: model.id, name: model.name || model.id,
+        contextWindow: model.contextMax ?? ASSUMED_API_CONTEXT,
+      });
+    }
+  });
+  return routes;
+}
+
+/** Resolve a chat's model choice to one concrete target for the own client. */
+export function resolveOwnRoute(choice, { localInstances = [], connections = [], defaultLocalId = null } = {}) {
+  if (choice?.connectionId) {
+    const conn = connections.find(c => c.id === choice.connectionId);
+    const model = conn?.models?.find(m => m.id === choice.modelId);
+    if (!conn || !model) throw new OwnModelError('This API model is no longer available. Choose another model in the chat picker.', 'model-unavailable');
+    if (conn.protocol !== 'openai-chat') throw new OwnModelError('This model connection is not OpenAI-compatible, so the own coding agent cannot use it yet. Pick an OpenAI-compatible model, or switch back to the Harness.', 'own-route-unsupported');
+    return {
+      route: `own-api-${slug(conn.id).slice(0, 12)}`, kind: 'api', name: model.name || model.id, modelId: model.id,
+      baseUrl: conn.baseUrl, apiKey: conn.apiKey || '', contextMax: model.contextMax ?? ASSUMED_API_CONTEXT, connectionId: conn.id,
+    };
+  }
+  const instances = localInstances ?? [];
+  const inst = choice?.instanceId ? instances.find(i => i.id === choice.instanceId) : (instances.find(i => i.id === defaultLocalId) ?? instances[0]);
+  if (!inst) {
+    throw new OwnModelError(choice?.instanceId
+      ? 'This local model is no longer ready. Load it again, or choose another model.'
+      : 'No local model is ready for the agent. Load a model in Models, or choose an API model.', 'model-unavailable');
+  }
+  return {
+    route: 'own-local', kind: 'local', name: inst.label || inst.modelId, modelId: inst.modelId,
+    baseUrl: inst.baseUrl, apiKey: inst.key || '', contextMax: inst.context ?? 32768, instanceId: inst.id,
+  };
+}
+
+/**
+ * Stream one chat completion. Calls onDelta/onReasoning/onUsage as data arrives and returns the
+ * collected text, reasoning, usage, finish reason and any complete tool calls.
+ */
+export async function streamChat({ target, messages, tools = null, signal, onDelta, onReasoning, onUsage, maxTokens = null } = {}) {
+  const base = String(target.baseUrl ?? '').replace(/\/+$/, '');
+  const url = `${base}/chat/completions`;
+  const headers = { 'content-type': 'application/json', accept: 'text/event-stream' };
+  if (target.apiKey) headers.authorization = `Bearer ${target.apiKey}`;
+  let res;
+  try {
+    res = await fetch(url, {
+      method: 'POST', headers, signal,
+      body: JSON.stringify({
+        model: target.modelId,
+        stream: true,
+        stream_options: { include_usage: true },
+        messages,
+        ...(Array.isArray(tools) && tools.length ? { tools } : {}),
+        ...(Number.isFinite(maxTokens) && maxTokens > 0 ? { max_tokens: maxTokens } : {}),
+      }),
+    });
+  } catch (e) {
+    if (e?.name === 'AbortError' || signal?.aborted) throw e;
+    throw new OwnModelError('The model server could not be reached. Check that the model is loaded and try again.', 'own-model-unreachable', e?.message ?? String(e));
+  }
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const text = await res.text();
+      try { const parsed = JSON.parse(text); detail = parsed?.error?.message ?? parsed?.message ?? text; } catch { detail = text; }
+    } catch { /* body may be empty */ }
+    const message = res.status === 401 || res.status === 403
+      ? 'The model server rejected the API key. Check the connection in Settings, then try again.'
+      : `The model request failed (HTTP ${res.status}).${detail ? ` ${String(detail).slice(0, 300)}` : ''}`;
+    throw new OwnModelError(message, 'own-model-http', detail || null);
+  }
+
+  const content = [];
+  let reasoning = '';
+  let finishReason = null;
+  let usage = null;
+  const calls = new Map();
+  let callSeq = 0;
+
+  const processLine = line => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('data:')) return;
+    const data = trimmed.slice(5).trim();
+    if (!data || data === '[DONE]') return;
+    let chunk;
+    try { chunk = JSON.parse(data); } catch { return; }
+    if (chunk?.usage) { usage = chunk.usage; onUsage?.(usage); }
+    const choice = chunk?.choices?.[0];
+    if (!choice) return;
+    const delta = choice.delta ?? {};
+    if (typeof delta.content === 'string' && delta.content) { content.push(delta.content); onDelta?.(delta.content); }
+    const thought = typeof delta.reasoning_content === 'string' ? delta.reasoning_content : typeof delta.reasoning === 'string' ? delta.reasoning : '';
+    if (thought) { reasoning += thought; onReasoning?.(thought); }
+    if (Array.isArray(delta.tool_calls)) {
+      for (const part of delta.tool_calls) {
+        const index = Number.isInteger(part.index) ? part.index : calls.size;
+        const entry = calls.get(index) ?? { id: '', name: '', arguments: '' };
+        if (part.id) entry.id = part.id;
+        if (part.function?.name) entry.name += part.function.name;
+        if (typeof part.function?.arguments === 'string') entry.arguments += part.function.arguments;
+        calls.set(index, entry);
+      }
+    }
+    if (choice.finish_reason) finishReason = choice.finish_reason;
+  };
+
+  try {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let nl;
+      while ((nl = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, nl).replace(/\r$/, '');
+        buffer = buffer.slice(nl + 1);
+        processLine(line);
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) processLine(buffer);
+  } catch (e) {
+    if (e?.name === 'AbortError' || signal?.aborted) throw e;
+    throw new OwnModelError('The model response stopped unexpectedly. Try again.', 'own-model-stream', e?.message ?? String(e));
+  }
+
+  return {
+    content: content.join(''),
+    reasoning,
+    finishReason: finishReason ?? 'stop',
+    usage,
+    toolCalls: [...calls.entries()].sort((a, b) => a[0] - b[0]).map(([index, call]) => ({
+      id: call.id || `call_${index}_${++callSeq}`, name: call.name, arguments: call.arguments,
+    })),
+  };
+}

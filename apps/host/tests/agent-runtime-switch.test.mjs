@@ -122,19 +122,20 @@ test('runtime switch: an own chat delegates to its stub runtime instead of falli
   assert.equal(bridge._debug().rt, null);
 });
 
-test('runtime switch: an own chat without a runtime fails closed without starting the Harness', async t => {
-  const { bridge, calls } = bridgeFor(t, { flag: 'own' });
+test('runtime switch: an own chat without an injected runtime builds the real own runtime and never starts the Harness', async t => {
+  const { bridge } = bridgeFor(t, { flag: 'own' });
   const status = bridge.status();
   assert.equal(status.selectedRuntime, 'own');
-  assert.equal(status.state, 'unavailable');
-  assert.equal(status.code, 'own-unsupported');
-  assert.match(status.reason, /own coding agent/i);
-  await assert.rejects(
-    () => bridge.runTurn({ chatId: 'own-missing', message: 'hello', onFrame: () => {} }),
-    error => error.code === 'own-unsupported' && error instanceof Error,
-  );
-  assert.equal(calls.local, 0);
-  assert.equal(bridge._debug().rt, null);
+  assert.equal(status.state, 'idle', 'no local model or API route is ready');
+  assert.equal(status.reason, null);
+  assert.deepEqual(status.routes, []);
+  assert.equal(bridge._debug().rt, null, 'no Harness process is started');
+  const frames = [];
+  const result = await bridge.runTurn({ chatId: 'own-missing', message: 'hello', workspacePath: null, onFrame: frame => frames.push(frame) });
+  assert.match(result.error, /No local model is ready/);
+  assert.deepEqual(frames.map(frame => frame.type), ['queued', 'error']);
+  assert.equal(frames[1].code, 'model-unavailable');
+  assert.equal(bridge._debug().rt, null, 'a failed own turn does not fall back to the Harness');
 });
 
 test('runtime switch: an unknown value uses the Harness, logs once at build time, and ignores later env changes', async t => {

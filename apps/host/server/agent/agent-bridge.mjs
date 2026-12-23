@@ -30,6 +30,8 @@ import { nearestBudget } from './llm-shape.mjs';
 import { DeliverableTracker, ActivityGroups, FolderClaims } from './deliverables.mjs';
 import { SkillsUsed, skillInfoFrom } from './skills-used.mjs';
 import { memoryPrompt } from '../memory.mjs';
+import { createOwnRuntime } from './own-loop.mjs';
+import { createOwnSessions } from './own-sessions.mjs';
 import { turnEngineSpeed } from './engine-speed.mjs';
 import { TurnGuard, guardNote, GUARD_NOTES } from './turn-guard.mjs';
 import { cutNotice, cutNudge } from './reply-cut.mjs';
@@ -173,8 +175,34 @@ export function selectAgentRuntime(value, log = () => {}) {
 export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = null, gate = true, localInstances, connections, tools = () => undefined, github = () => null, workspaces = () => [], defaultLocalId = () => null, skillsDir = () => null, onGoal = () => {}, onPlan = () => {}, onQueue = () => {}, onTurn = () => {}, proxyBase = null, searchMock = null, expertSampling = () => null, engineProgress = () => null, engineGraceMs = 30 * 60_000, stallMs = 4 * 60_000, stallToolMs = 20 * 60_000, env = process.env, ownRuntime = null, nodePath = process.execPath, log = () => {}, startTimeoutMs = 120_000, sessionReadyMs = 60_000, sessionRetryMs = 1_500 }) {
   const configuredRuntime = env === process.env ? envVar('AGENT') : env.NOSTROMA_AGENT;
   const selectedRuntime = selectAgentRuntime(configuredRuntime, log);
-  const own = selectedRuntime === 'own' ? ownRuntime : null;
   const root = join(dataDir, 'agent');
+  const ownSessions = createOwnSessions(join(root, 'own'));
+  let own = ownRuntime;
+  let ownBuilt = !!ownRuntime;
+  const ownConflicts = new Set();
+  /** The own runtime is built only when the flag selects it or a chat already has an own record. */
+  function ownRuntimeNow() {
+    if (!ownBuilt) {
+      ownBuilt = true;
+      own = createOwnRuntime({ dataDir, localInstances, connections, defaultLocalId, log, onTurn, sessions: ownSessions });
+    }
+    return own;
+  }
+  /** Which runtime a chat uses: an own record first, a Harness record second, the flag only for a new chat. */
+  function runtimeFor(chatId) {
+    const hasOwn = ownSessions.has(chatId);
+    const hasHarness = Object.prototype.hasOwnProperty.call(sessionMap, chatId);
+    if (hasOwn && hasHarness) {
+      if (!ownConflicts.has(chatId)) {
+        ownConflicts.add(chatId);
+        log(`agent · chat ${chatId} has both an own and a Harness session record; the Harness record wins.`);
+      }
+      return 'harness';
+    }
+    if (hasOwn) return 'own';
+    if (hasHarness) return 'harness';
+    return selectedRuntime;
+  }
   const home = join(root, 'home');
   const sessionsFile = join(root, 'sessions.json');
   mkdirSync(root, { recursive: true });
@@ -280,7 +308,8 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   /** The capability state the app shows. Never carries a token or a key. */
   function status() {
     if (selectedRuntime === 'own') {
-      const base = own?.status?.() ?? { state: 'unavailable', reason: 'The own coding agent is not ready yet.', detail: null, code: 'own-unsupported' };
+      const ownRt = ownRuntimeNow();
+      const base = ownRt?.status?.() ?? { state: 'unavailable', reason: 'The own coding agent is not ready yet.', detail: null, code: 'own-unsupported' };
       return {
         ...base,
         state: base.state ?? 'unavailable',
@@ -291,8 +320,8 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
         selectedRuntime: 'own',
         routes: base.routes ?? [],
         skippedServers: base.skippedServers ?? [],
-        activeTurns: activeTurns(),
-        pendingApprovals: pending.size,
+        activeTurns: (base.activeTurns ?? 0) + activeTurns(),
+        pendingApprovals: (base.pendingApprovals ?? 0) + pending.size,
       };
     }
     const h = harnessInfo();
@@ -359,8 +388,9 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   }
 
   /** Make sure a runtime exists that knows the route this turn needs. `announce` tells the page a start has begun. */
-  async function ensureRuntime(choice, signal, announce = () => {}) {
-    if (selectedRuntime === 'own') throw new AgentUnavailable('This action is not available with the own coding agent yet.', 'own-unsupported');
+  async function ensureRuntime(choice, signal, announce = () => {}, chatId = null) {
+    // The flag alone does not decide a chat that already has a Harness record (a conflict keeps the Harness).
+    if (selectedRuntime === 'own' && (chatId === null || runtimeFor(chatId) === 'own')) throw new AgentUnavailable('This action is not available with the own coding agent yet.', 'own-unsupported');
     for (;;) {
       if (starting) { await starting.catch(() => {}); continue; }
       const profile = buildProfileNow();
@@ -466,8 +496,9 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
    * `signal` means the client went away: the turn keeps running (that is not Stop).
    */
   async function runTurn(options) {
-    if (selectedRuntime === 'own') {
-      if (typeof own?.runTurn === 'function') return own.runTurn(options);
+    if (runtimeFor(options.chatId) === 'own') {
+      const ownRt = ownRuntimeNow();
+      if (typeof ownRt?.runTurn === 'function') return ownRt.runTurn(options);
       throw new AgentUnavailable('The own coding agent is not ready yet.', 'own-unsupported');
     }
     const c = chat(options.chatId);
@@ -534,7 +565,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     const announcing = attempt => reporter.set(attempt > 1
       ? { phase: 'starting', code: 'assistant-booting-again', text: 'Starting the coding assistant again… This can take a minute.' }
       : { phase: 'starting', code: 'assistant-booting', text: 'Starting the coding assistant… The first start can take a minute.' });
-    const { rt: runtime, route } = await ensureRuntime(choice, signal, announcing);
+    const { rt: runtime, route } = await ensureRuntime(choice, signal, announcing, chatId);
     const made = await sessionFor(c, workspacePath, runtime, { onWait: () => reporter.set({ phase: 'starting', code: 'assistant-starting', text: 'Starting the assistant…' }) });
     const { sessionId, fresh } = made ?? {};
     const cancelled = () => { reporter.clear(); emit({ type: 'done', finishReason: 'aborted', cancelled: true, tokensIn: null, tokensOut: null, usageSource: 'unavailable', durationMs: 0, model: route.name, contextMax: route.contextWindow }); return { cancelled: true }; };
@@ -1428,6 +1459,7 @@ ${note.text}
 
   /** Answer one pending approval. `decision` is `approve` or `deny`. */
   async function approve({ chatId, callId, decision }) {
+    if (runtimeFor(chatId) === 'own' && ownBuilt && typeof own?.approve === 'function') return own.approve({ chatId, callId, decision });
     const sessionId = sessionMap[chatId]?.sessionId;
     // A helper agent's question carries the helper's session id in front of its call id. Only a helper that belongs to
     // THIS chat's run can be answered from this chat.
@@ -1552,6 +1584,10 @@ ${note.text}
   }
 
   async function stop(chatId, { waitMs = 20_000 } = {}) {
+    if (runtimeFor(chatId) === 'own') {
+      if (ownBuilt && typeof own?.stop === 'function') return own.stop(chatId, { waitMs });
+      return { stopped: false, reason: 'no active turn' };
+    }
     const c = chats.get(chatId);
     const turn = c?.turn;
     if (!turn && c?.starting) { c.cancelStart = true; return { stopped: true, ended: 'cancelled-before-start', ms: 0 }; }
@@ -1577,13 +1613,20 @@ ${note.text}
   }
 
   /** The turn running for a chat now, for a page that has just loaded; null when none. */
-  function turnOf(chatId) {
+  function harnessTurnOf(chatId) {
     const t = chats.get(chatId)?.turn;
     if (!t || t.finished) return null;
     return { chatId, sessionId: t.sessionId, requestId: t.requestId, startedAt: t.startedAt ?? null, mode: t.mode, stopping: !!t.stopping, pending: pendingFor(chatId) };
   }
+  function turnOf(chatId) {
+    if (runtimeFor(chatId) === 'own') return (ownBuilt && typeof own?.turnOf === 'function') ? own.turnOf(chatId) : null;
+    return harnessTurnOf(chatId);
+  }
   /** Every chat with a turn running. */
-  function runningTurns() { return [...chats.keys()].map(turnOf).filter(Boolean); }
+  function runningTurns() {
+    const ownTurns = (ownBuilt && typeof own?.runningTurns === 'function') ? own.runningTurns() : [];
+    return [...ownTurns, ...[...chats.keys()].filter(id => runtimeFor(id) !== 'own').map(harnessTurnOf).filter(Boolean)];
+  }
   /**
    * Take a turn over from a new page. A running turn: the catch-up, then the live frames until it ends or the page leaves again. A turn that
    * ended while no page was there (`requestId` names it): its text, tool cards and closing frame once. null when there is nothing to take over.
@@ -1605,16 +1648,19 @@ ${note.text}
     return { ended: Promise.resolve(), live: false };
   }
   function pendingFor(chatId) {
+    const fromOwn = (runtimeFor(chatId) === 'own' && ownBuilt && typeof own?.pendingFor === 'function') ? (own.pendingFor(chatId) ?? []) : [];
     const sessionId = sessionMap[chatId]?.sessionId;
     const helpers = chats.get(chatId)?.turn?.children;
-    return [...pending.values()].filter(p => p.sessionId === sessionId || helpers?.has(p.sessionId))
+    const fromHarness = [...pending.values()].filter(p => p.sessionId === sessionId || helpers?.has(p.sessionId))
       .map(p => (p.sessionId === sessionId ? p : { ...p, callId: `${p.sessionId}:${p.callId}` })).map(({ callId, tool, reason, at }) => ({ callId, tool, reason, at }));
+    return [...fromOwn, ...fromHarness];
   }
 
   /** Every chat that has an approval waiting, for the task board: the chat, its working folder and what is waiting (same items as pendingFor). */
   function pendingAll() {
-    if (!pending.size) return [];
-    return Object.keys(sessionMap).map(chatId => ({ chatId, folder: sessionMap[chatId]?.cwd ?? null, pending: pendingFor(chatId) })).filter(c => c.pending.length);
+    const ownList = (ownBuilt && typeof own?.pendingAll === 'function') ? (own.pendingAll() ?? []) : [];
+    if (!pending.size) return ownList;
+    return [...ownList, ...Object.keys(sessionMap).filter(chatId => runtimeFor(chatId) !== 'own').map(chatId => ({ chatId, folder: sessionMap[chatId]?.cwd ?? null, pending: pendingFor(chatId) })).filter(c => c.pending.length)];
   }
 
   async function close() {
@@ -1624,13 +1670,37 @@ ${note.text}
     if (starting) await starting.catch(() => {});
     const r = rt; rt = null;
     if (r) { r.events?.close(); r.gw.close(); await r.hp.stop(); }
+    if (ownBuilt && own && typeof own.close === 'function') { try { await own.close(); } catch { /* already gone */ } }
     lastError = null;           // the start this close cut is not a failure the next page should see
   }
 
-  /** Let go of a chat's Harness session mapping (a task starts every run in a session of its own). */
-  function forget(chatId) { if (chats.get(chatId)?.turn) return; delete sessionMap[chatId]; chats.delete(chatId); persist(); }
+  /** Let go of a chat's session mapping in whichever store owns it (a task starts every run in a session of its own). */
+  function forget(chatId) {
+    if (chats.get(chatId)?.turn) return;
+    if (ownSessions.has(chatId)) {
+      if (ownBuilt && typeof own?.isRunning === 'function' && own.isRunning(chatId)) return;
+      if (ownBuilt && typeof own?.forget === 'function') own.forget(chatId);
+      else ownSessions.forget(chatId);
+    }
+    if (Object.prototype.hasOwnProperty.call(sessionMap, chatId)) { delete sessionMap[chatId]; persist(); }
+    chats.delete(chatId);
+  }
 
-  return { compactCommand, messageHelper, answerQuestion, goalState, goalControl, harnessDir, status, turnOf, runningTurns, attach, runTurn, goalCommand, planCommand, researchCommand, learnCommand, llmTarget, setPlanBriefing, resetSession, reopenPlan, skipStep, planGoal, planControl, planState, queueMessage, cancelQueued, takeQueue, forget, approve, setMode, stop, pendingFor, pendingAll, syncTools: syncAgentTools, close, sessionOf: chatId => sessionMap[chatId]?.sessionId ?? null, workingFolder: chatId => sessionMap[chatId]?.cwd ?? null, isRunning: chatId => !!chats.get(chatId)?.turn, _debug: () => ({ rt, sessionMap }) };
+  return { compactCommand, messageHelper, answerQuestion, goalState, goalControl, harnessDir, status, turnOf, runningTurns, attach, runTurn, goalCommand, planCommand, researchCommand, learnCommand, llmTarget, setPlanBriefing, resetSession, reopenPlan, skipStep, planGoal, planControl, planState, queueMessage, cancelQueued, takeQueue, forget, approve, setMode, stop, pendingFor, pendingAll, syncTools: syncAgentTools, close,
+    sessionOf: chatId => {
+      const ownRec = ownSessions.get(chatId);
+      const harnessRec = sessionMap[chatId];
+      if (ownRec && !harnessRec) return ownRec.sessionId ?? null;
+      return harnessRec?.sessionId ?? ownRec?.sessionId ?? null;
+    },
+    workingFolder: chatId => {
+      const ownRec = ownSessions.get(chatId);
+      const harnessRec = sessionMap[chatId];
+      if (ownRec && !harnessRec) return ownRec.cwd ?? null;
+      return harnessRec?.cwd ?? ownRec?.cwd ?? null;
+    },
+    isRunning: chatId => !!((ownBuilt && typeof own?.isRunning === 'function' && own.isRunning(chatId)) || chats.get(chatId)?.turn),
+    _debug: () => ({ rt, sessionMap, own: ownBuilt ? own : null, ownSessions }) };
 }
 
 /** A goal that stopped by itself, in words. */

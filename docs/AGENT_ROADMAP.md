@@ -2,7 +2,7 @@
 
 **Status:** living plan. Last reviewed 22 December 2026 against Nostroma 0.2.17 (engine 0.1.62).
 **Area:** app host agent (`apps/host/server/agent`).
-**Current step:** P1.1 — add the own runtime skeleton and facade selection: a text-only turn with streaming deltas, Stop and one session record.
+**Current step:** P1.2 — build the tool registry: schema, availability, argument validation/coercion, JSON-string result and caught-error wrapping.
 **Default today:** DeepSeek Harness. **Target:** Nostroma's own loop, with the Harness optional.
 
 This is the single plan for moving the app's coding agent from the pinned DeepSeek Harness to a loop that
@@ -18,15 +18,15 @@ is implemented.
 | Phase | Outcome | Done | State |
 | --- | --- | --- | --- |
 | 0. Contracts and guardrails | Agreed contracts, unchanged default path, shared gate rules | 4/4 | done |
-| 1. Minimal own loop | Text turn, file/search/shell tools, approvals, budgets | 0/7 | todo |
+| 1. Minimal own loop | Text turn, file/search/shell tools, approvals, budgets | 1/7 | doing |
 | 2. Daily-driver quality | Project rules, recovery, resume, reasoning, pictures | 0/6 | todo |
 | 3. Context | Fit check, measured pressure, compaction | 0/4 | todo |
 | 4. Feature parity | Web, skills, custom tools, helpers, goals, tasks, jobs | 0/8 | todo |
 | 5. Switch the default | Parity matrix, coding evals, rollback, docs | 0/4 | todo |
 | 6. Beyond parity | Repo understanding, verification loops, local-model tuning | 0/4 | todo |
-| **Total** | | **4/37** | **doing** |
+| **Total** | | **5/37** | **doing** |
 
-**Next task:** P1.1. **Blocked tasks:** none. **Open decisions for P0.1:** resolved in
+**Next task:** P1.2. **Blocked tasks:** none. **Open decisions for P0.1:** resolved in
 [OWN_AGENT_DESIGN.md](OWN_AGENT_DESIGN.md) (flag name, tool names and arguments, iteration cap, spill
 directory and cleanup, shared gate interface, Phase 1 model routes and rollback).
 
@@ -148,7 +148,7 @@ and `status.mjs`, as fixed in `OWN_AGENT_DESIGN.md`.
 
 | ID | Task | Likely files | Done when | Status |
 | --- | --- | --- | --- | --- |
-| P1.1 | Add the own runtime skeleton and facade selection: a text-only turn with streaming deltas, Stop and one session record. | `server/agent/agent-bridge.mjs`; new `own-loop.mjs`, `own-sessions.mjs`; `server/index.mjs` | With the opt-in flag, a scripted model streams a text answer with the same start/delta/done frames; without it the Harness path is unchanged. | todo |
+| P1.1 | Add the own runtime skeleton and facade selection: a text-only turn with streaming deltas, Stop and one session record. | `server/agent/agent-bridge.mjs`; new `own-loop.mjs`, `own-sessions.mjs`; `server/index.mjs` | With the opt-in flag, a scripted model streams a text answer with the same start/delta/done frames; without it the Harness path is unchanged. | done |
 | P1.2 | Build the tool registry: schema, availability, argument validation/coercion, JSON-string result and caught-error wrapping. | new tool registry module; tests | Unknown tools and bad arguments return a readable JSON tool error; unavailable tools never enter the model schema; no new dependency is needed. | todo |
 | P1.3 | Add file tools: paginated read, write with read-before-overwrite and atomic replace, unique edit, and dependency-free Node search, all confined to the chat workspace. | new `own-tools-fs.mjs`; reuse `server/workspaces.mjs` | Tests cover line/character pagination, overwrite refusal without a prior read/version match, unique edit, content/name search with caps, and traversal/symlink/device-name escape refusal. | todo |
 | P1.4 | Add the foreground shell tool: platform shell, working folder, timeout, environment scrubbing, output cap and child-tree kill on Stop. | new shell module; reuse or extract env cleaning from `harness-runtime.mjs` | Tests on Windows PowerShell and a POSIX shell prove working folder, timeout, output cap, no credential env and child cleanup; background jobs are Phase 4. | todo |
@@ -287,11 +287,12 @@ requirements. File sizes below are line counts measured from that checkout, not 
 | 2026-12-22 | Own-runtime frame builders `startFrame` and `noticeFrame` live in `server/agent/events.mjs`; the pure frame contract test pins all UI frames. | Keeps start and notice shapes testable without a Harness; delta, reasoning, tool cards, done and error come from `TurnProjector`. |
 | 2026-12-22 | Selected runtime is reported as `status().selectedRuntime` (`harness` or `own`); existing `runtime` keeps the Harness process info. `NOSTROMA_AGENT=off` stays a recognised Harness-path value without a warning. | Avoids breaking existing status consumers and keeps the existing agent-off route; the own runtime is injected as `ownRuntime` for P0.3 tests. |
 | 2026-12-22 | Shared gate policy lives in `server/agent/gate-policy.mjs`; `plugins/nostroma-gate.mjs` imports and re-exports it, and the policy adds `isLookOnly` and `adjudicate` for the own loop. | The Harness plugin keeps its `apply` behaviour and export surface; direct tests cover every mode and the workspace scope without a Harness. |
+| 2026-12-22 | P1.1 builds the real own runtime lazily (flag `own` or an existing own chat record) and selects the runtime per chat: an own record wins, a Harness record wins over it with one conflict log, and the flag only decides new chats. | The Harness path stays untouched without the flag; flipping the flag affects only new chats; both stores share one own session store so records written by a turn are visible to the facade. |
 
 ## Evidence log
 
-Documentation and contract-test tasks are marked done; no own-loop implementation task is done yet. The
-roadmap itself is a plan, not evidence of a working own loop. Add rows here as tasks finish:
+P1.1 is the first own-loop implementation task marked done. The roadmap itself is a plan, not evidence of
+a working own loop; add rows here as tasks finish:
 
 | Date | Task | Command or check | Observed result |
 | --- | --- | --- | --- |
@@ -300,6 +301,7 @@ roadmap itself is a plan, not evidence of a working own loop. Add rows here as t
 | 2026-12-22 | P0.2 | From `apps/host`: `node --test tests/agent-frame-contract.test.mjs tests/agent-events.test.mjs tests/turn-frames.test.mjs tests/live-frame.test.mjs tests/turn-stream.test.mjs tests/stream-framing.test.mjs`; roadmap LF and trailing-whitespace check; `git diff --check` | New pure test covers `start`, `delta`, `reasoning`, `agent-tool` upserts (running, proposed, approved, denied, Plan-refused, error, done), `notice`, `done` and `error`; existing frame tests passed unchanged. Combined run: 39 tests, 38 passed, 1 skipped (Harness-backed, `NOSTROMA_HARNESS_DIR` unset), 0 failed. Roadmap LF, no trailing whitespace; `events.mjs` CRLF preserved; diff check exit 0. |
 | 2026-12-22 | P0.3 | From `apps/host`: `node --test tests/agent-runtime-switch.test.mjs tests/agent-status.test.mjs && npm run typecheck`; docs LF/links/trailing-whitespace check; `git diff --check` | Pure tests cover the exact `own` opt-in, unset/empty/`harness`/`off`, invalid values logging once, Harness status preserved with `selectedRuntime: 'harness'`, own stub status reported as `own` with the Harness path untouched, and own turn delegation/fail-closed. 22 tests: 21 passed, 1 skipped (Harness-backed, `NOSTROMA_HARNESS_DIR` unset), 0 failed; typecheck exit 0. `agent-bridge.mjs` CRLF preserved; docs LF with valid links and no trailing whitespace; diff check exit 0. |
 | 2026-12-22 | P0.4 | From `apps/host`: `node --test tests/gate-policy.test.mjs tests/gate-readonly.test.mjs tests/gate-fail-closed.test.mjs tests/gate-diff-preview.test.mjs tests/agent-tools-settings.test.mjs tests/agent-tools.test.mjs tests/checkpoint-shell.test.mjs tests/web-ask.test.mjs tests/project-checks-prompt.test.mjs tests/turn-review.test.mjs && npm run typecheck`; `git diff --check` | `gate-policy.mjs` holds the pure decisions, look-only shell table, `isLookOnly` and `adjudicate`; the Harness plugin imports and re-exports them and its `apply` section is unchanged. New direct tests cover look-only commands, Manual asks, Plan refusals, Bypass, scoped workspace denial and fail-closed mode handling. 93 tests: 78 passed, 15 skipped (Harness-backed, `NOSTROMA_HARNESS_DIR` unset), 0 failed; typecheck exit 0; plugin CRLF preserved. |
+| 2026-12-22 | P1.1 | From `apps/host`: `node --test tests/own-loop.test.mjs tests/agent-runtime-switch.test.mjs tests/agent-frame-contract.test.mjs && npm run typecheck`; `git diff --check` | New `own-sessions.mjs`, `own-model.mjs` and `own-loop.mjs`; the bridge selects the runtime per chat and builds the real own runtime lazily. Scripted-worker tests cover SSE text/reasoning/usage and HTTP errors, `queued`/`start`/`delta`/`done` frames, session record shape and stable system prompt, Stop -> one cancelled `done`, own-record selection with the flag unset, and Harness winning a two-store conflict with one log line. 22 tests: 22 passed, 0 failed, 0 skipped; typecheck exit 0; diff check exit 0; `agent-bridge.mjs` CRLF preserved. |
 
 ## Useful checks
 
