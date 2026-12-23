@@ -9,7 +9,8 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { createOwnSessions } from './own-sessions.mjs';
 import { listOwnRoutes, resolveOwnRoute, streamChat, OwnModelError } from './own-model.mjs';
-import { startFrame, presentTool, toolVerb, toolScope, parseArguments } from './events.mjs';
+import { startFrame, presentTool, toolVerb, toolScope, parseArguments, NO_CARD } from './events.mjs';
+import { createHelperTools, createOwnHelpers, helperRoutes } from './own-helpers.mjs';
 import { createOwnTools } from './own-tools.mjs';
 import { createFileTools } from './own-tools-fs.mjs';
 import { createShellTools } from './own-tools-shell.mjs';
@@ -57,7 +58,7 @@ const DENIED_TEXT = 'Denied. Nothing ran.';
 const CANCELLED_TEXT = 'Cancelled. Nothing ran.';
 const NO_ANSWER_TEXT = 'No one could answer this request, so nothing ran.';
 const NOTICE_CODE = 'own-unported-tools';
-const SUPPORTED_GROUPS = new Set(['files', 'find', 'shell', 'fetch', 'search', 'todo', 'questions', 'present', 'skills']);
+const SUPPORTED_GROUPS = new Set(['files', 'find', 'shell', 'fetch', 'search', 'todo', 'questions', 'present', 'skills', 'helpers']);
 /** The search service as the person knows it, for the Manual web question (same names as profile.mjs). */
 const SEARCH_SERVICE_NAMES = Object.freeze({
   builtin: 'DuckDuckGo, or Bing when DuckDuckGo is busy', exa: 'Exa', perplexity: 'Perplexity', deepseek: 'DeepSeek',
@@ -218,6 +219,18 @@ export function createOwnRuntime({
     connections: connections() ?? [],
     defaultLocalId: defaultLocalId() ?? null,
   });
+
+  if (toolDefinitions == null) {
+    for (const definition of createHelperTools({
+      routes: () => helperRoutes(routeOptions()),
+      spawn: async (args, context) => {
+        if (context?.helper) return 'A helper cannot start another helper. Nothing was started.';
+        const turn = turns.get(context?.chatId);
+        if (!turn?.helpers) return 'No active turn can start a helper. Nothing was started.';
+        return await turn.helpers.spawn(args);
+      },
+    })) registry.register(definition);
+  }
 
   function currentToolsView() {
     try {
@@ -399,7 +412,7 @@ export function createOwnRuntime({
       chatId, sessionId: record.sessionId, requestId, startedAt, mode: modeOf(mode),
       stopping: false, finished: false, controller: new AbortController(),
       ended: deferred(), ttftMs: 0, usageSeen: false, tokensIn: null, tokensOut: null, contextTokens: null,
-      model: '', contextMax: 0, remoteModel: false, planning: false, questions: new Map(),
+      model: '', contextMax: 0, remoteModel: false, planning: false, questions: new Map(), helpers: null,
     };
     turn.announceQuestion = frame => emit(frame);
     const turnNumber = (turnNumbers.get(chatId) ?? 0) + 1;
@@ -448,7 +461,8 @@ export function createOwnRuntime({
       }
 
       const stopNow = () => turn.stopping || turn.controller.signal.aborted;
-      const finishCancelled = () => {
+      const finishCancelled = async () => {
+        if (turn.helpers) await turn.helpers.stopAll();
         emit(doneFrame(turn, target, { cancelled: true, durationMs: now() - startedAt }));
         return { cancelled: true };
       };
@@ -577,6 +591,34 @@ export function createOwnRuntime({
         });
       };
 
+      turn.helpers = createOwnHelpers({
+        chatId, turn, parentTarget: target, routeOptions, registry, stream, emit,
+        askApproval, canAskNow,
+        gateFor: ({ name, arguments: args, callId }) => {
+          const view = currentToolsView();
+          const keyed = ['exa', 'perplexity', 'deepseek'].includes(view?.search?.provider) && view?.search?.key
+            ? view.search.provider : 'builtin';
+          return adjudicate({
+            mode: turn.mode,
+            exec: { name, arguments: args },
+            scope: view?.scope,
+            workspace: toolContext.workspace,
+            provider: SEARCH_SERVICE_NAMES[keyed],
+            canAsk: canAskNow({ id: callId, name, prepared: { ok: true, args } }),
+            skipAsk: view?.webWithoutAsking === true,
+            webAllowed: webAllowed.has(chatId),
+          });
+        },
+        allowWeb: () => webAllowed.add(chatId),
+        redactText: value => redact(String(value ?? ''), secrets),
+        redactCard: card => redactCard(card, secrets),
+        systemPrompt: prompt,
+        workspace,
+        toolContext,
+        thinking,
+        now,
+        log,
+      });
       const guard = new TurnGuard({
         plan: planningTurn,
         contextMax: target?.kind === 'local' ? target.contextMax : 0,
@@ -596,6 +638,7 @@ export function createOwnRuntime({
         const previewArgs = parseArguments(call.argsText);
         call.card = redactCard({ ...presentTool({ callId: call.id, name: call.name, args: previewArgs }), state: 'running' }, secrets);
         call.cardStartedAt = now();
+        if (NO_CARD.has(call.name)) return;
         anyCard = true;
         emit({ type: 'agent-tool', tool: call.card });
       };
@@ -603,12 +646,12 @@ export function createOwnRuntime({
         const safeReason = redact(reason, secrets);
         const card = { ...call.card, state: 'proposed', effect: safeReason, verb: toolVerb(call.name, 'proposed') };
         call.card = card;
-        emit({ type: 'agent-tool', tool: card });
+        if (!NO_CARD.has(call.name)) emit({ type: 'agent-tool', tool: card });
       };
       const showApproved = call => {
         const card = { ...call.card, state: 'running', approved: true, verb: toolVerb(call.name, 'running') };
         call.card = card;
-        emit({ type: 'agent-tool', tool: card });
+        if (!NO_CARD.has(call.name)) emit({ type: 'agent-tool', tool: card });
       };
       const showDenied = (call, text) => {
         const card = {
@@ -616,7 +659,7 @@ export function createOwnRuntime({
           durationMs: Math.max(0, now() - call.cardStartedAt),
         };
         call.card = card;
-        emit({ type: 'agent-tool', tool: card });
+        if (!NO_CARD.has(call.name)) emit({ type: 'agent-tool', tool: card });
         guardCard(card);
       };
       const showFinished = call => {
@@ -645,13 +688,17 @@ export function createOwnRuntime({
             } catch { /* no deliverable */ }
           }
         }
-        emit({ type: 'agent-tool', tool: card });
+        if (!NO_CARD.has(call.name)) emit({ type: 'agent-tool', tool: card });
         for (const one of made) { noteDeliverable(one); emit(one); }
         if (['done', 'error'].includes(state) && !['read', 'glob', 'grep'].includes(call.name)) toolsRan = true;
         guardCard(card);
       };
       const finalizeResult = (call, raw) => {
-        const shaped = shapeToolResult(raw, { dataDir, sessionId: record.sessionId, callId: call.id });
+        let content = raw;
+        if (call.name === 'subagent' || call.name === 'subagent_fork' || call.name === 'list_subagent_models') {
+          try { const parsed = JSON.parse(raw); if (typeof parsed === 'string') content = parsed; } catch { /* keep the raw text */ }
+        }
+        const shaped = shapeToolResult(content, { dataDir, sessionId: record.sessionId, callId: call.id });
         call.result = shaped.content;
         call.budget = { chars: shaped.chars, spillPath: shaped.spillPath };
         return call.result;
@@ -815,7 +862,22 @@ export function createOwnRuntime({
 
         if (!rawCalls.length) {
           finishDrafts();
-          finalReason = streamed?.finishReason === 'length' ? 'length' : 'stop';
+          if (streamed?.finishReason === 'length') { finalReason = 'length'; break; }
+          let reportText = turn.helpers?.takeReports() ?? '';
+          if (!reportText && turn.helpers?.busy()) {
+            while (!reportText && turn.helpers.busy() && !stopNow()) {
+              await turn.helpers.waitChange(turn.controller.signal);
+              reportText = turn.helpers.takeReports();
+            }
+            if (stopNow()) return finishCancelled();
+          }
+          if (reportText) {
+            const answered = typeof streamed?.content === 'string' ? streamed.content : '';
+            if (answered) messages.push({ role: 'assistant', content: answered });
+            messages.push({ role: 'user', content: reportText });
+            continue modelLoop;
+          }
+          finalReason = 'stop';
           break;
         }
         finishDrafts();
@@ -988,6 +1050,7 @@ export function createOwnRuntime({
         toolRounds += 1;
       }
 
+      if (turn.helpers) await turn.helpers.stopAll();
       if (toolsRan) {
         try {
           for (const deliverable of tracker.sweep()) {
@@ -1013,6 +1076,7 @@ export function createOwnRuntime({
         changedFiles: [...changed.values()],
       };
     } catch (e) {
+      if (turn.helpers) await turn.helpers.stopAll();
       if (turn.stopping || turn.controller.signal.aborted || e?.name === 'AbortError') {
         emit(doneFrame(turn, target, { cancelled: true, durationMs: now() - startedAt }));
         return { cancelled: true };
@@ -1028,6 +1092,7 @@ export function createOwnRuntime({
     } finally {
       endTracker();
       cancelPendingForTurn(turn);
+      try { turn.helpers?.dispose(); } catch { /* already gone */ }
       turn.finished = true;
       if (turns.get(chatId) === turn) turns.delete(chatId);
       if (turn.usageSeen && turn.contextTokens != null) contextByChat.set(chatId, turn.contextTokens);

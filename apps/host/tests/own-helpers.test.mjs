@@ -1,0 +1,276 @@
+/**
+ * P4.5: helper agents and helper model choice on the own runtime.
+ * Pure tests cover the route table, the slot-based cap, the tool descriptions and the
+ * model problem wording. Runtime tests use scripted workers and the real own loop:
+ * concurrent rows, the cap, shared Manual approval, chat isolation, Stop fan-out, exact
+ * model selection and ambiguous models that start nothing.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { startScriptedWorker } from './helpers/scripted-worker.mjs';
+import { createOwnRuntime } from '../server/agent/own-loop.mjs';
+import { createHelperTools, helperRoutes, helperLimit } from '../server/agent/own-helpers.mjs';
+import { modelProblem, resolveModel } from '../server/agent/model-routes.mjs';
+import { createOwnTools } from '../server/agent/own-tools.mjs';
+
+const cleanup = dir => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* best effort */ } };
+const fwd = p => p.replaceAll('\\', '/');
+const waitFor = async (check, ms = 15_000) => { const end = Date.now() + ms; while (Date.now() < end) { if (check()) return true; await new Promise(res => setTimeout(res, 20)); } return check(); };
+
+const localOptions = slots => ({
+  localInstances: [{ id: 'inst-1', label: 'Scripted', baseUrl: 'http://127.0.0.1:9/v1', modelId: 'scripted-model', context: 32768, slots }],
+  connections: [{
+    id: 'conn-1', name: 'OpenRouter', baseUrl: 'http://127.0.0.1:9/v1', protocol: 'openai-chat', apiKey: 'k',
+    models: [
+      { id: 'deepseek/deepseek-v3.2', name: 'DeepSeek V3.2', contextMax: 32768 },
+      { id: 'deepseek-chat', name: 'DeepSeek Chat', contextMax: 32768 },
+    ],
+  }],
+});
+
+test('own helpers: route table and slot cap follow model-routes and the local engine slots', () => {
+  const routes = helperRoutes(localOptions(3));
+  assert.equal(routes.length, 3);
+  assert.deepEqual(
+    routes.map(r => [r.provider, r.model, r.name, r.connection, r.local]),
+    [
+      ['own-local', 'scripted-model', 'Scripted', 'this computer', true],
+      ['own-api-conn-1', 'deepseek/deepseek-v3.2', 'DeepSeek V3.2', 'OpenRouter', false],
+      ['own-api-conn-1', 'deepseek-chat', 'DeepSeek Chat', 'OpenRouter', false],
+    ],
+  );
+  assert.deepEqual(routes[0].target, { instanceId: 'inst-1' });
+  assert.deepEqual(routes[1].target, { connectionId: 'conn-1', modelId: 'deepseek/deepseek-v3.2' });
+  assert.equal(helperLimit(localOptions(1)), 4);
+  assert.equal(helperLimit(localOptions(6)), 6);
+  assert.equal(helperLimit({ localInstances: [] }), 8);
+
+  const exact = resolveModel(routes, { model: 'DeepSeek V3.2' });
+  assert.equal(exact.status, 'exact'); assert.equal(exact.route.model, 'deepseek/deepseek-v3.2');
+  assert.equal(resolveModel(routes, { model: 'local' }).route.model, 'scripted-model');
+  assert.equal(resolveModel(routes, {}).status, 'inherit');
+  assert.match(modelProblem(routes, { model: 'deepseek v3' }), /Did you mean DeepSeek V3\.2/);
+  const several = modelProblem(routes, { model: 'deepseek' });
+  assert.match(several, /More than one model fits "deepseek"/);
+  assert.match(several, /Nothing was started/);
+  assert.match(modelProblem(routes, { model: 'llama banana' }), /No model is called "llama banana"/);
+});
+
+test('own helpers: tools carry the subagent guidance, the model list and the helpers Settings group', async () => {
+  const routes = helperRoutes(localOptions(2));
+  const tools = createHelperTools({ routes: () => routes, spawn: async () => 'ok' });
+  const registry = createOwnTools({ definitions: tools, tools: () => ({ off: new Set() }) });
+  const schemas = registry.openAiSchemas();
+  const sub = schemas.find(s => s.function.name === 'subagent')?.function;
+  assert.ok(sub, 'subagent is offered');
+  assert.match(sub.description, /ask a subagent/);
+  assert.match(sub.description, /do not look for the model yourself/);
+  assert.match(sub.parameters.properties.model.description, /"local"/);
+  assert.ok(schemas.some(s => s.function.name === 'list_subagent_models'));
+  const list = await registry.runTool('list_subagent_models', {}, {});
+  assert.match(list, /Models a helper can use/);
+  assert.match(list, /DeepSeek V3\.2/);
+  assert.match(list, /running on this computer/);
+  const off = createOwnTools({ definitions: tools, tools: () => ({ off: new Set(['helpers']) }) });
+  assert.deepEqual(off.openAiSchemas().map(s => s.function.name), [], 'switching helpers off removes both tools');
+});
+
+async function rig(t, { slots = 4, serial = false, remote = true } = {}) {
+  const local = await startScriptedWorker({ serial });
+  const remoteWorker = remote ? await startScriptedWorker({ model: 'deepseek/deepseek-v3.2' }) : null;
+  const dir = mkdtempSync(join(tmpdir(), 'nostroma-own-helpers-'));
+  const ws = join(dir, 'ws'); mkdirSync(ws, { recursive: true });
+  const localList = [{ id: 'inst-1', label: 'Local Scripted', baseUrl: local.url, modelId: 'scripted-model', context: 32768, slots }];
+  const connections = remoteWorker ? [{
+    id: 'conn-1', name: 'OpenRouter', baseUrl: remoteWorker.url, protocol: 'openai-chat', apiKey: 'k',
+    models: [
+      { id: 'deepseek/deepseek-v3.2', name: 'DeepSeek V3.2', contextMax: 32768 },
+      { id: 'deepseek-chat', name: 'DeepSeek Chat', contextMax: 32768 },
+    ],
+  }] : [];
+  const runtime = createOwnRuntime({
+    dataDir: dir,
+    localInstances: () => localList,
+    connections: () => connections,
+  });
+  t.after(async () => { await runtime.close(); await local.close(); if (remoteWorker) await remoteWorker.close(); cleanup(dir); });
+  const run = async (chatId, message, { mode = 'bypass', answer = null, onFrame = null } = {}) => {
+    const frames = [];
+    const result = await runtime.runTurn({
+      chatId, message, workspacePath: ws, mode,
+      onFrame: f => {
+        const stamped = { ...f, at: Date.now() };
+        frames.push(stamped);
+        onFrame?.(f);
+        if (answer && f.type === 'agent-tool' && f.tool.state === 'proposed') {
+          void runtime.approve({ chatId, callId: f.tool.id, decision: answer }).catch(e => frames.push({ type: 'test-error', message: e.message }));
+        }
+      },
+    });
+    return { frames, result };
+  };
+  return { runtime, local, remote: remoteWorker, dir, ws, run };
+}
+const rows = frames => { const m = new Map(); for (const f of frames.filter(x => x.type === 'agent')) m.set(f.agent.id, [...(m.get(f.agent.id) ?? []), f.agent]); return m; };
+const text = frames => frames.filter(f => f.type === 'delta').map(f => f.text).join('');
+
+test('own helpers: two helpers run as two rows, report back, and the delegation tool has no card', async t => {
+  const r = await rig(t);
+  const { frames, result } = await r.run('kids', 'SCRIPT:spawn 2 slow 30');
+  assert.equal(result.error, undefined);
+  const byId = rows(frames);
+  assert.equal(byId.size, 2);
+  assert.deepEqual([...byId.values()].map(h => h.at(-1).name).sort(), ['Helper 1', 'Helper 2']);
+  for (const history of byId.values()) {
+    assert.ok(history.some(a => a.status === 'working'), 'it worked');
+    assert.equal(history.at(-1).status, 'completed');
+    assert.ok(history.at(-1).tokens > 0 && history.at(-1).durationMs > 0);
+    assert.match(history[1]?.description ?? history[0].description, /SCRIPT:slow 30/, 'the row names its task');
+  }
+  const agentFrames = frames.filter(f => f.type === 'agent');
+  const firstDone = agentFrames.findIndex(f => f.agent.status === 'completed');
+  for (const id of byId.keys()) {
+    const working = agentFrames.findIndex(f => f.agent.id === id && f.agent.status === 'working');
+    assert.ok(working >= 0 && working < firstDone, `helper ${id} was working before the first helper finished`);
+  }
+  assert.equal(frames.filter(f => f.type === 'agent-tool').length, 0, 'no card for the delegation tool itself');
+  assert.ok(!frames.some(f => f.type === 'notice' && f.code === 'own-unported-tools' && /Helper assistants/.test(f.message)));
+  assert.match(text(frames), /Noted/, 'the parent answered after the helpers reported back');
+  assert.equal(frames.at(-1).type, 'done');
+  const completedAt = Math.max(...frames.filter(f => f.type === 'agent' && f.agent.status === 'completed').map(f => f.at));
+  assert.ok(frames.at(-1).at >= completedAt, 'done comes after the last helper');
+  assert.equal(r.runtime.isRunning('kids'), false);
+  assert.equal(r.local.requests.filter(q => q.directive === 'slow').length, 2);
+});
+
+test('own helpers: the fifth helper is refused at the slot-based cap and starts no row', async t => {
+  const r = await rig(t, { slots: 2 });
+  const { frames } = await r.run('few', 'SCRIPT:spawn 5 slow 20');
+  assert.equal(rows(frames).size, 4);
+});
+
+test('own helpers: Manual shows one approval card named by the helper and honours approve and deny', async t => {
+  const r = await rig(t);
+  const approved = join(r.ws, 'from-helper.txt');
+  const denied = join(r.ws, 'denied.txt');
+  const ok = await r.run('kid-ok', `SCRIPT:spawn 1 call write ${JSON.stringify({ file_path: fwd(approved), content: 'by helper' })}`, { mode: 'manual', answer: 'approve' });
+  const okCards = ok.frames.filter(f => f.type === 'agent-tool').map(f => f.tool);
+  assert.deepEqual([...new Set(okCards.map(c => c.state))], ['proposed', 'running', 'done']);
+  assert.equal(new Set(okCards.map(c => c.id)).size, 1);
+  assert.match(okCards[0].id, /^[0-9a-f-]{36}:/);
+  assert.match(okCards[0].effect, /^Helper 1 asks: Create or replace the file/);
+  assert.equal(readFileSync(approved, 'utf8').trim(), 'by helper');
+
+  const no = await r.run('kid-no', `SCRIPT:spawn 1 call write ${JSON.stringify({ file_path: fwd(denied), content: 'x' })}`, { mode: 'manual', answer: 'deny' });
+  assert.equal(existsSync(denied), false);
+  const lastNo = no.frames.filter(f => f.type === 'agent-tool').at(-1).tool;
+  assert.equal(lastNo.state, 'denied');
+  assert.equal(lastNo.result, 'Denied. Nothing ran.');
+  assert.equal(rows(no.frames).size, 1);
+});
+
+test("own helpers: another chat cannot answer a helper's approval", async t => {
+  const r = await rig(t);
+  let asked = null;
+  const file = join(r.ws, 'x.txt');
+  const running = r.run('owner', `SCRIPT:spawn 1 call write ${JSON.stringify({ file_path: fwd(file), content: 'x' })}`, {
+    mode: 'manual',
+    onFrame: f => { if (f.type === 'agent-tool' && f.tool.state === 'proposed') asked = f.tool; },
+  });
+  assert.ok(await waitFor(() => asked), 'the question reached the person');
+  await assert.rejects(r.runtime.approve({ chatId: 'someone-else', callId: asked.id, decision: 'approve' }), /no longer waiting/);
+  assert.equal(r.runtime.pendingFor('owner').length, 1);
+  await r.runtime.approve({ chatId: 'owner', callId: asked.id, decision: 'deny' });
+  await running;
+  assert.equal(existsSync(file), false);
+});
+
+test('own helpers: Stop on the chat cancels every helper and wakes no parent turn', async t => {
+  const r = await rig(t);
+  let stopped = null;
+  const { frames } = await r.run('stopper', 'SCRIPT:spawn 2 slow 2000', {
+    onFrame: f => {
+      if (f.type === 'agent' && f.agent.status === 'working' && !stopped) {
+        stopped = new Promise(res => setTimeout(res, 120)).then(() => r.runtime.stop('stopper'));
+      }
+    },
+  });
+  const result = await stopped;
+  assert.equal(result.stopped, true);
+  assert.deepEqual([...rows(frames).values()].map(h => h.at(-1).status), ['cancelled', 'cancelled']);
+  const done = frames.at(-1);
+  assert.equal(done.type, 'done'); assert.equal(done.cancelled, true);
+  assert.equal(r.runtime.isRunning('stopper'), false);
+  assert.ok(!/Noted/.test(text(frames)), 'the parent was not woken for stopped helpers');
+});
+
+test('own helpers: one request slot shows the second helper waiting, then both complete', async t => {
+  const r = await rig(t, { slots: 1, serial: true });
+  const { frames } = await r.run('queue', 'SCRIPT:spawn 2 slow 6');
+  const byId = rows(frames);
+  assert.equal(byId.size, 2);
+  let overlap = null;
+  const now = new Map();
+  for (const f of frames.filter(x => x.type === 'agent')) {
+    now.set(f.agent.id, f.agent);
+    const all = [...now.values()];
+    const waiting = all.find(a => a.status === 'queued' && a.description.startsWith('Waiting for its turn.'));
+    if (waiting && all.some(a => a.status === 'working')) overlap ??= waiting;
+  }
+  assert.ok(overlap, 'one helper visibly waited while the other worked');
+  for (const history of byId.values()) assert.equal(history.at(-1).status, 'completed');
+  assert.equal(frames.at(-1).type, 'done');
+});
+
+test('own helpers: exact names run on the chosen model, while ambiguous or unknown models start nothing', async t => {
+  const r = await rig(t);
+  const exact = await r.run('m-exact', `SCRIPT:call subagent ${JSON.stringify({ description: 'Weather', prompt: 'SCRIPT:echo grey', model: 'DeepSeek V3.2' })}`);
+  assert.equal(exact.result.error, undefined);
+  assert.ok(await waitFor(() => r.remote.requests.length >= 1), 'the helper reached the remote model');
+  assert.match(exact.frames.filter(f => f.type === 'agent').at(-1).agent.description, /grey/);
+
+  const guess = await r.run('m-guess', `SCRIPT:call subagent ${JSON.stringify({ description: 'Weather', prompt: 'SCRIPT:echo grey', model: 'deepseek v3' })}`);
+  assert.match(guess.frames.filter(f => f.type === 'delta').map(f => f.text).join(''), /Did you mean DeepSeek V3\.2/);
+  assert.equal(rows(guess.frames).size, 0);
+
+  const ambiguous = await r.run('m-ambiguous', `SCRIPT:call subagent ${JSON.stringify({ description: 'Weather', prompt: 'SCRIPT:echo grey', model: 'deepseek' })}`);
+  assert.match(ambiguous.frames.filter(f => f.type === 'delta').map(f => f.text).join(''), /More than one model fits "deepseek"/);
+  assert.equal(rows(ambiguous.frames).size, 0);
+
+  const beforeLocal = r.local.requests.length;
+  const unknown = await r.run('m-unknown', `SCRIPT:call subagent ${JSON.stringify({ description: 'Weather', prompt: 'SCRIPT:echo grey', model: 'llama banana' })}`);
+  assert.match(unknown.frames.filter(f => f.type === 'delta').map(f => f.text).join(''), /No model is called "llama banana"/);
+  assert.equal(rows(unknown.frames).size, 0);
+  const seen = [...r.local.requests].reverse().find(q => q.lastRole === 'tool')?.raw ?? '';
+  assert.match(seen, /DeepSeek V3\.2/, 'the tool result lists the models the assistant can use');
+  assert.ok(r.local.requests.length > beforeLocal);
+  assert.equal(r.remote.requests.length, 1, 'no ambiguous or unknown model started a helper');
+
+  const local = await r.run('m-local', `SCRIPT:call subagent ${JSON.stringify({ description: 'Local', prompt: 'SCRIPT:echo hi', model: 'the local model' })}`);
+  assert.equal(local.result.error, undefined);
+  assert.ok(await waitFor(() => r.local.requests.filter(q => q.directive === 'echo').length >= 1));
+  const plain = await r.run('m-plain', `SCRIPT:call subagent ${JSON.stringify({ description: 'Plain', prompt: 'SCRIPT:echo ho' })}`);
+  assert.equal(plain.result.error, undefined);
+  assert.ok(await waitFor(() => r.local.requests.filter(q => q.directive === 'echo').length >= 2));
+  assert.equal(r.remote.requests.length, 1);
+});
+
+test('own helpers: changing Manual to Bypass settles the helper approval and runs it', async t => {
+  const r = await rig(t);
+  const file = join(r.ws, 'before.txt');
+  let asked = null;
+  const running = r.run('mid', `SCRIPT:spawn 1 call write ${JSON.stringify({ file_path: fwd(file), content: 'one' })}`, {
+    mode: 'manual',
+    onFrame: f => { if (f.type === 'agent-tool' && f.tool.state === 'proposed') asked = f.tool; },
+  });
+  assert.ok(await waitFor(() => asked), 'Manual asked first');
+  const switched = r.runtime.setMode('mid', 'bypass');
+  assert.deepEqual({ applied: switched.applied, mode: switched.mode }, { applied: true, mode: 'bypass' });
+  assert.equal(switched.settled, 1);
+  await running;
+  assert.equal(readFileSync(file, 'utf8').trim(), 'one');
+  assert.equal(r.runtime.pendingFor('mid').length, 0);
+});
