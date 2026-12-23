@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { createOwnSessions } from './own-sessions.mjs';
 import { listOwnRoutes, resolveOwnRoute, streamChat, OwnModelError } from './own-model.mjs';
-import { startFrame, presentTool, toolVerb, parseArguments } from './events.mjs';
+import { startFrame, presentTool, toolVerb, toolScope, parseArguments } from './events.mjs';
 import { createOwnTools } from './own-tools.mjs';
 import { createFileTools } from './own-tools-fs.mjs';
 import { createShellTools } from './own-tools-shell.mjs';
@@ -19,6 +19,7 @@ import { modeOf } from './profile.mjs';
 import { redact } from './harness-runtime.mjs';
 import { shapeToolResult, pruneTurnResults, pruneSpills, removeSpill } from './own-budget.mjs';
 import { systemPrompt } from './own-prompt.mjs';
+import { ToolDraft, cutCalls, cutNotice, cutNudge } from './reply-cut.mjs';
 
 export { systemPrompt };
 
@@ -28,6 +29,9 @@ export const MAX_TOOL_ROUNDS = 64;
 export const TOOL_PARALLEL_LIMIT = 4;
 /** Added before the final no-tools call when the tool-round limit is reached. */
 export const TOOL_LIMIT_NOTE = 'You have reached the tool limit for this turn. Do not call any more tools. Answer with what you know now, and say plainly what is still unfinished.';
+/** How often one turn asks the model to carry on after a length cut. */
+export const MAX_CUT_RETRIES = 2;
+const DRAFT_TOOLS = new Set(['write', 'edit']);
 /** Steers for repeated and cyclic tool-call patterns before the turn is stopped. */
 export const MAX_GUARD_STEERS = 2;
 export const REPEAT_STEER_TEXT = 'You already ran this exact tool call in the previous round. Do not run it again; use the result you have, try a different call, or answer with what you know.';
@@ -198,7 +202,7 @@ export function createOwnRuntime({
     };
   }
 
-  function doneFrame(turn, target, { cancelled = false, finishReason = 'stop', durationMs = 0 } = {}) {
+  function doneFrame(turn, target, { cancelled = false, finishReason = 'stop', durationMs = 0, cut = null } = {}) {
     const promptTokens = turn.usageSeen ? turn.tokensIn : null;
     const completionTokens = turn.usageSeen ? turn.tokensOut : null;
     const total = turn.usageSeen ? turn.contextTokens : null;
@@ -209,6 +213,7 @@ export function createOwnRuntime({
       type: 'done',
       finishReason: cancelled ? 'aborted' : finishReason === 'length' ? 'length' : 'stop',
       ...(cancelled ? { cancelled: true } : {}),
+      ...(finishReason === 'length' && cut ? { cut } : {}),
       tokensIn: promptTokens,
       tokensOut: completionTokens,
       usageSource: turn.usageSeen ? 'reported' : 'unavailable',
@@ -372,14 +377,25 @@ export function createOwnRuntime({
       const guardHistory = [];
       const turnResults = [];
       let guardSteers = 0;
+      let cutRetries = 0;
       let toolRounds = 0;
       let finalReason = 'stop';
+      let finalCut = null;
       for (;;) {
         if (stopNow()) return finishCancelled();
         const allowTools = toolRounds < MAX_TOOL_ROUNDS;
         if (!allowTools) messages.push({ role: 'user', content: TOOL_LIMIT_NOTE });
         const schemas = allowTools ? registry.openAiSchemas(toolContext) : [];
         let callUsage = null;
+        const drafts = new Map(); // streamed tool-call index -> ToolDraft
+        const finishDrafts = ({ lost = false } = {}) => {
+          for (const draft of drafts.values()) {
+            if (draft.bytes > 0 && DRAFT_TOOLS.has(draft.name)) {
+              emit(draft.frame({ done: true, ...(lost ? { lost: true } : {}) }));
+            }
+          }
+          drafts.clear();
+        };
         const streamed = await stream({
           target,
           messages,
@@ -392,28 +408,80 @@ export function createOwnRuntime({
           },
           onReasoning: text => { if (text) emit({ type: 'reasoning', text }); },
           onUsage: usage => { callUsage = usage; },
+          onToolCallDelta: piece => {
+            const key = Number.isInteger(piece?.index) ? piece.index : drafts.size;
+            let draft = drafts.get(key);
+            if (!draft) {
+              draft = new ToolDraft(piece?.id || `call_${toolRounds}_${key}`, piece?.name || '');
+              drafts.set(key, draft);
+            }
+            if (piece?.id) draft.id = piece.id;
+            if (piece?.name) draft.name = piece.name;
+            draft.add(piece?.argsDelta ?? piece?.argumentsDelta ?? '');
+            if (DRAFT_TOOLS.has(draft.name)) {
+              const at = now();
+              if (!draft.at || at - draft.at >= 200) {
+                draft.at = at;
+                emit(draft.frame({ scope: toolScope(draft.name), verb: toolVerb(draft.name, 'running') }));
+              }
+            }
+          },
         });
         addUsage(turn, streamed?.usage ?? callUsage);
 
-        if (stopNow()) return finishCancelled();
+        if (stopNow()) { finishDrafts({ lost: true }); return finishCancelled(); }
 
         const rawCalls = Array.isArray(streamed?.toolCalls) ? streamed.toolCalls : [];
         const incomplete = Number(streamed?.incompleteToolCalls) || 0;
+        const cutTokens = Number(
+          streamed?.usage?.completion_tokens ?? streamed?.usage?.outputTokens
+          ?? callUsage?.completion_tokens ?? callUsage?.outputTokens,
+        ) || 0;
+        if (streamed?.finishReason === 'length') {
+          if (!drafts.size && rawCalls.length) {
+            rawCalls.forEach((raw, index) => {
+              const draft = new ToolDraft(raw?.id || `call_cut_${index}`, typeof raw?.name === 'string' ? raw.name : '');
+              const argsText = typeof raw?.arguments === 'string' ? raw.arguments : JSON.stringify(raw?.arguments ?? {});
+              draft.add(argsText);
+              drafts.set(index, draft);
+            });
+          }
+          const cut = { tokens: cutTokens, calls: cutCalls(drafts.values()) };
+          finishDrafts({ lost: true });
+          if (cutRetries < MAX_CUT_RETRIES) {
+            cutRetries += 1;
+            const note = cutNotice({ ...cut, retrying: true });
+            emit({ type: 'delta', own: true, text: `\n\n${note.text}\n\n`, key: note.key, values: note.values, noteReason: 'cut' });
+            if (typeof streamed?.content === 'string' && streamed.content) messages.push({ role: 'assistant', content: streamed.content });
+            messages.push({ role: 'user', content: cutNudge(cut) });
+            if (stopNow()) return finishCancelled();
+            continue;
+          }
+          const note = cutNotice({ ...cut, retrying: false });
+          emit({ type: 'delta', own: true, text: `\n\n${note.text}`, key: note.key, values: note.values, noteReason: 'cut' });
+          finalReason = 'length';
+          finalCut = cut;
+          break;
+        }
         if (!allowTools && (rawCalls.length || incomplete)) {
+          finishDrafts({ lost: true });
           const text = 'The assistant kept calling tools after the turn limit, so the turn was stopped.';
           emit({ type: 'error', message: text, code: 'tool-limit' });
           return { error: text };
         }
-        if (incomplete > 0 || (streamed?.finishReason === 'length' && rawCalls.length)) {
+        if (incomplete > 0) {
+          finishDrafts({ lost: true });
           const text = 'The assistant’s tool call was cut off before it finished. Send the message again or ask for a smaller change.';
           emit({ type: 'error', message: text, code: 'tool-call-incomplete' });
           return { error: text };
         }
 
         if (!rawCalls.length) {
+          finishDrafts();
           finalReason = streamed?.finishReason === 'length' ? 'length' : 'stop';
           break;
         }
+        finishDrafts();
 
         const calls = rawCalls.map((raw, index) => {
           const name = typeof raw?.name === 'string' ? raw.name : '';
@@ -575,7 +643,7 @@ export function createOwnRuntime({
         toolRounds += 1;
       }
 
-      const frame = doneFrame(turn, target, { finishReason: finalReason, durationMs: now() - startedAt });
+      const frame = doneFrame(turn, target, { finishReason: finalReason, durationMs: now() - startedAt, cut: finalCut });
       emit(frame);
       return { tokensOut: frame.tokensOut, durationMs: frame.durationMs, ...(finalReason === 'length' ? { finishReason: finalReason } : {}) };
     } catch (e) {

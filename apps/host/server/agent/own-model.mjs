@@ -71,7 +71,7 @@ export function resolveOwnRoute(choice, { localInstances = [], connections = [],
  * Stream one chat completion. Calls onDelta/onReasoning/onUsage as data arrives and returns the
  * collected text, reasoning, usage, finish reason and any complete tool calls.
  */
-export async function streamChat({ target, messages, tools = null, signal, onDelta, onReasoning, onUsage, maxTokens = null } = {}) {
+export async function streamChat({ target, messages, tools = null, signal, onDelta, onReasoning, onUsage, onToolCallDelta, maxTokens = null } = {}) {
   const base = String(target.baseUrl ?? '').replace(/\/+$/, '');
   const url = `${base}/chat/completions`;
   const headers = { 'content-type': 'application/json', accept: 'text/event-stream' };
@@ -130,10 +130,12 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
       for (const part of delta.tool_calls) {
         const index = Number.isInteger(part.index) ? part.index : calls.size;
         const entry = calls.get(index) ?? { id: '', name: '', arguments: '' };
+        const argsDelta = typeof part.function?.arguments === 'string' ? part.function.arguments : '';
         if (part.id) entry.id = part.id;
         if (part.function?.name) entry.name += part.function.name;
-        if (typeof part.function?.arguments === 'string') entry.arguments += part.function.arguments;
+        if (argsDelta) entry.arguments += argsDelta;
         calls.set(index, entry);
+        onToolCallDelta?.({ index, id: entry.id, name: entry.name, argsDelta, argumentsDelta: argsDelta });
       }
     }
     if (choice.finish_reason) finishReason = choice.finish_reason;

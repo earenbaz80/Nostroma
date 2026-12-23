@@ -10,7 +10,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
-import { createOwnRuntime, MAX_TOOL_ROUNDS, TOOL_LIMIT_NOTE } from '../server/agent/own-loop.mjs';
+import { createOwnRuntime, MAX_TOOL_ROUNDS, MAX_CUT_RETRIES, TOOL_LIMIT_NOTE } from '../server/agent/own-loop.mjs';
 import { streamChat } from '../server/agent/own-model.mjs';
 import { startScriptedWorker } from './helpers/scripted-worker.mjs';
 
@@ -301,12 +301,12 @@ test('tool rounds: the 64-round cap ends with one no-tools call and a short inst
   assert.equal(frames.filter(frame => frame.type === 'agent-tool' && frame.tool.state === 'done').length, MAX_TOOL_ROUNDS);
 });
 
-test('tool rounds: a cut tool call ends the turn with a plain error and never executes', async t => {
+test('tool rounds: a cut tool call is announced, retried twice with a nudge, never executes and ends on length', async t => {
   let executed = 0;
   const definitions = [readDefinition(async () => { executed += 1; return { ok: true }; })];
   const requests = [];
   const stream = async ({ messages }) => {
-    requests.push(messages);
+    requests.push(structuredClone(messages));
     return {
       content: 'Writing…', finishReason: 'length', incompleteToolCalls: 0,
       toolCalls: [{ id: 'cut1', name: 'read', arguments: '{"file_path":"a.txt"}' }],
@@ -315,13 +315,18 @@ test('tool rounds: a cut tool call ends the turn with a plain error and never ex
   const { runtime, frames, dataDir } = ownRuntime(t, { stream, definitions });
   const result = await runtime.runTurn({ chatId: 'chat-cut', message: 'go', workspacePath: dataDir, onFrame: frame => frames.push(frame) });
   assert.equal(executed, 0, 'the cut call never runs');
-  assert.equal(requests.length, 1);
-  assert.equal(result.error, 'The assistant’s tool call was cut off before it finished. Send the message again or ask for a smaller change.');
+  assert.equal(requests.length, MAX_CUT_RETRIES + 1, 'the cut reply and two nudged retries');
+  assert.match(requests[1].at(-1).content, /cut off by the output limit/);
+  assert.equal(result.finishReason, 'length');
   assert.equal(frames.filter(frame => frame.type === 'agent-tool').length, 0);
-  const errors = frames.filter(frame => frame.type === 'error');
-  assert.equal(errors.length, 1);
-  assert.equal(errors[0].code, 'tool-call-incomplete');
-  assert.equal(frames.filter(frame => frame.type === 'done').length, 0, 'no done frame follows an error');
+  assert.equal(frames.filter(frame => frame.type === 'error').length, 0);
+  const notes = frames.filter(frame => frame.type === 'delta' && frame.noteReason === 'cut');
+  assert.equal(notes.length, MAX_CUT_RETRIES + 1);
+  assert.match(notes.at(-1).text, /Say “continue”/);
+  const dones = frames.filter(frame => frame.type === 'done');
+  assert.equal(dones.length, 1);
+  assert.equal(dones[0].finishReason, 'length');
+  assert.equal(dones[0].cut.calls[0].target, 'a.txt');
 });
 
 test('own model: only complete, parseable tool calls leave the client; length cuts are incomplete', async t => {
