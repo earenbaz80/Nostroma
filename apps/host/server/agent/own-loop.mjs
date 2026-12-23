@@ -14,6 +14,9 @@ import { createOwnTools } from './own-tools.mjs';
 import { createFileTools } from './own-tools-fs.mjs';
 import { createShellTools } from './own-tools-shell.mjs';
 import { createWebTools } from './own-tools-web.mjs';
+import { createMoreTools, listModelSkills, resolveSkillsDir, skillCatalogMessage } from './own-tools-more.mjs';
+import { SkillsUsed, skillInfoFrom } from './skills-used.mjs';
+import { buildAnswer } from './user-questions.mjs';
 import { adjudicate, isLookOnly, SHELL_TOOLS, PLAN_REFUSAL, WEB_TOOLS, WEB_REFUSAL } from './gate-policy.mjs';
 import { TOOL_GROUPS } from './tools-catalog.mjs';
 import { modeOf } from './profile.mjs';
@@ -53,7 +56,7 @@ const DENIED_TEXT = 'Denied. Nothing ran.';
 const CANCELLED_TEXT = 'Cancelled. Nothing ran.';
 const NO_ANSWER_TEXT = 'No one could answer this request, so nothing ran.';
 const NOTICE_CODE = 'own-unported-tools';
-const SUPPORTED_GROUPS = new Set(['files', 'find', 'shell', 'fetch', 'search']);
+const SUPPORTED_GROUPS = new Set(['files', 'find', 'shell', 'fetch', 'search', 'todo', 'questions', 'present', 'skills']);
 /** The search service as the person knows it, for the Manual web question (same names as profile.mjs). */
 const SEARCH_SERVICE_NAMES = Object.freeze({
   builtin: 'DuckDuckGo, or Bing when DuckDuckGo is busy', exa: 'Exa', perplexity: 'Perplexity', deepseek: 'DeepSeek',
@@ -172,6 +175,7 @@ export function createOwnRuntime({
   platform = process.platform,
   searchMock = null,
   web = {},
+  skillsDir = () => null,
   canAsk = true,
   log = () => {},
   onTurn = () => {},
@@ -189,6 +193,8 @@ export function createOwnRuntime({
   const turns = new Map(); // chatId -> live turn
   const lasts = new Map(); // chatId -> snapshot of the last ended turn (for attach)
   const pending = new Map(); // `${chatId}\0${callId}` -> approval entry
+  const questions = new Map(); // `${chatId}\0${callId}` -> ask_user_question entry waiting for the person
+  const turnNumbers = new Map(); // chatId -> last turn number, for present results
   const noticedChats = new Set();
   const webAllowed = new Set(); // chatId -> Manual web access was allowed for the rest of this chat
   const prompts = new Map(); // chatId -> system prompt frozen for the life of the chat
@@ -202,6 +208,7 @@ export function createOwnRuntime({
       ...createFileTools({ platform }),
       ...createShellTools({ platform }),
       ...createWebTools({ ...(web && typeof web === 'object' ? web : {}), tools: () => currentToolsView(), searchMock }),
+      ...createMoreTools({ skillsDir: () => resolveSkillsDir(skillsDir), tools: () => currentToolsView() }),
     ];
   const registry = createOwnTools({ definitions, tools });
 
@@ -293,6 +300,7 @@ export function createOwnRuntime({
     if (turns.has(chatId)) throw new OwnAgentError('This chat is still working. Stop it or wait for it to finish.', 'turn-active');
 
     const capture = { content: '', reasoning: '', cards: new Map(), terminal: null };
+    let skillsUsed = null;
     let attachToken = { send: frame => { try { onFrame?.(frame); } catch { /* page gone */ } }, open: !signal?.aborted };
     const initialToken = attachToken;
     if (signal) {
@@ -310,8 +318,10 @@ export function createOwnRuntime({
         capture.terminal = frame;
       }
       const token = attachToken;
-      if (!token.open) return;
-      try { token.send(frame); } catch { if (attachToken === token) token.open = false; }
+      if (token.open) {
+        try { token.send(frame); } catch { if (attachToken === token) token.open = false; }
+      }
+      if (frame.type === 'agent-tool' && frame.tool && skillsUsed) skillsUsed.card(frame.tool);
     };
     const startedAt = now();
 
@@ -329,8 +339,11 @@ export function createOwnRuntime({
       chatId, sessionId: record.sessionId, requestId, startedAt, mode: modeOf(mode),
       stopping: false, finished: false, controller: new AbortController(),
       ended: deferred(), ttftMs: 0, usageSeen: false, tokensIn: null, tokensOut: null, contextTokens: null,
-      model: '', contextMax: 0, remoteModel: false, planning: false,
+      model: '', contextMax: 0, remoteModel: false, planning: false, questions: new Map(),
     };
+    turn.announceQuestion = frame => emit(frame);
+    const turnNumber = (turnNumbers.get(chatId) ?? 0) + 1;
+    turnNumbers.set(chatId, turnNumber);
     const sendTo = (token, frame) => {
       if (!token.open) return;
       try { token.send(frame); } catch { token.open = false; }
@@ -350,6 +363,7 @@ export function createOwnRuntime({
       }));
       raw({ type: 'resync', content: capture.content, reasoning: capture.reasoning });
       for (const card of capture.cards.values()) raw({ type: 'agent-tool', tool: card });
+      for (const [callId, items] of turn.questions) raw({ type: 'agent-question', callId, questions: items });
     };
     turns.set(chatId, turn);
     onTurn(chatId, 'running', startedAt);
@@ -411,6 +425,7 @@ export function createOwnRuntime({
       const folders = typeof trackerFolders === 'function' ? (trackerFolders() ?? {}) : (trackerFolders ?? {});
       const tracker = new DeliverableTracker(workspace, { ...folders, claims: folderClaims, owner: chatId });
       try { tracker.snapshot(); } catch { /* a folder that cannot be read has no deliverables */ }
+      skillsUsed = new SkillsUsed({ emit: frame => emit(frame), info: skillInfoFrom(resolveSkillsDir(skillsDir)) });
       if (workspace) {
         try { folderClaims.begin(workspace, chatId); claimsWorkspace = workspace; } catch { claimsWorkspace = null; }
       }
@@ -466,7 +481,9 @@ export function createOwnRuntime({
         ...historyMessages,
         { role: 'user', content: userContent(currentText, images, target) },
       ];
-      const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode };
+      const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber };
+      const catalogMessage = skillCatalogMessage(listModelSkills(resolveSkillsDir(skillsDir)));
+      if (catalogMessage && registry.isAvailable('skill', toolContext)) messages.splice(1, 0, { role: 'user', content: catalogMessage });
       const canAskNow = call => {
         const setting = askSetting !== undefined ? askSetting : canAsk;
         const value = typeof setting === 'function'
@@ -474,6 +491,10 @@ export function createOwnRuntime({
           : setting;
         return value !== false;
       };
+      toolContext.askQuestion = async ({ callId, questions: items }) => askUserQuestion({
+        chatId, callId, items, turn,
+        answerable: canAskNow({ id: callId, name: 'ask_user_question', prepared: { ok: true, args: { questions: items } } }),
+      });
       const gateFor = call => {
         const view = currentToolsView();
         const keyed = ['exa', 'perplexity', 'deepseek'].includes(view?.search?.provider) && view?.search?.key
@@ -540,12 +561,26 @@ export function createOwnRuntime({
           durationMs: Math.max(0, now() - call.cardStartedAt),
         };
         call.card = card;
-        let made = null;
+        const made = [];
         if (state === 'done' && (call.name === 'write' || call.name === 'edit')) {
-          try { made = tracker.check(call.card.args?.file_path ?? call.card.args?.path, { explicit: true }); } catch { made = null; }
+          try {
+            const one = tracker.check(call.card.args?.file_path ?? call.card.args?.path, { explicit: true });
+            if (one) made.push(one);
+          } catch { /* no deliverable */ }
+        } else if (state === 'done' && call.name === 'present') {
+          const result = parseObject(call.result);
+          const listed = Array.isArray(result?.files) ? result.files : (Array.isArray(call.card.args?.files) ? call.card.args.files : []);
+          for (const file of listed) {
+            const rawPath = typeof file === 'string' ? file : file?.path;
+            if (typeof rawPath !== 'string' || !rawPath) continue;
+            try {
+              const one = tracker.present(rawPath);
+              if (one) made.push(one);
+            } catch { /* no deliverable */ }
+          }
         }
         emit({ type: 'agent-tool', tool: card });
-        if (made) { noteDeliverable(made); emit(made); }
+        for (const one of made) { noteDeliverable(one); emit(one); }
         if (['done', 'error'].includes(state) && !['read', 'glob', 'grep'].includes(call.name)) toolsRan = true;
         guardCard(card);
       };
@@ -800,7 +835,7 @@ export function createOwnRuntime({
             if (!seen.has(call.key)) { seen.add(call.key); unique.push(call); }
           }
           await runPool(unique, TOOL_PARALLEL_LIMIT, async call => {
-            const raw = await registry.runTool(call.name, call.argsText, toolContext);
+            const raw = await registry.runTool(call.name, call.argsText, { ...toolContext, callId: call.id });
             finalizeResult(call, raw);
             executions.set(call.key, { result: call.result, budget: call.budget });
           });
@@ -815,7 +850,7 @@ export function createOwnRuntime({
             if (stopNow()) return finishCancelled();
             showRunning(call);
             if (!call.prepared.ok) {
-              const raw = await registry.runTool(call.name, call.argsText, toolContext);
+              const raw = await registry.runTool(call.name, call.argsText, { ...toolContext, callId: call.id });
               finalizeResult(call, raw);
               if (call.key) executions.set(call.key, { result: call.result, budget: call.budget });
               showFinished(call);
@@ -873,7 +908,7 @@ export function createOwnRuntime({
               if (webCall) webAllowed.add(chatId);
               showApproved(call);
             }
-            const raw = await registry.runTool(call.name, call.argsText, toolContext);
+            const raw = await registry.runTool(call.name, call.argsText, { ...toolContext, callId: call.id });
             finalizeResult(call, raw);
             if (call.key) executions.set(call.key, { result: call.result, budget: call.budget });
             showFinished(call);
@@ -980,6 +1015,7 @@ export function createOwnRuntime({
     prompts.delete(chatId);
     contextByChat.delete(chatId);
     compactions.delete(chatId);
+    turnNumbers.delete(chatId);
     lasts.delete(chatId);
     const removed = store.forget(chatId);
     if (sessionId) {
@@ -1021,6 +1057,72 @@ export function createOwnRuntime({
     for (const entry of [...pending.values()]) {
       if (entry.turn === turn) settlePending(entry, 'cancelled');
     }
+    for (const entry of [...questions.values()]) {
+      if (entry.turn === turn) settleQuestion(entry, abortedQuestionResult(), { announceEnd: true });
+    }
+  }
+
+  const abortedQuestionResult = () => ({ ok: false, error: { code: 'ASK_ABORTED', message: 'ask_user_question was aborted before the user answered' } });
+
+  function settleQuestion(entry, result, { announceEnd = false } = {}) {
+    if (!entry || entry.decided) return;
+    entry.decided = true;
+    questions.delete(entry.key);
+    try { entry.cleanup?.(); } catch { /* listener already gone */ }
+    try { entry.turn?.questions?.delete(entry.callId); } catch { /* turn already gone */ }
+    if (announceEnd) {
+      try { entry.turn?.announceQuestion?.({ type: 'agent-question-end', callId: entry.callId }); } catch { /* page gone */ }
+    }
+    entry.resolve(result);
+  }
+
+  /** Wait for the person's answer to an `ask_user_question` call; the tool resumes with the answer result. */
+  function askUserQuestion({ chatId, callId, items, turn, answerable = true }) {
+    return new Promise(resolve => {
+      if (!answerable) {
+        resolve({ ok: false, error: { code: 'NO_PROVIDER', message: 'no user-questions answerer accepted the request' } });
+        return;
+      }
+      if (!turn || turn.finished || turn.stopping || turn.controller.signal.aborted) {
+        resolve(abortedQuestionResult());
+        return;
+      }
+      const key = `${chatId}\0${callId}`;
+      if (!callId || questions.has(key)) {
+        resolve({ ok: false, error: { code: 'invalid_arguments', message: 'That question could not be asked.' } });
+        return;
+      }
+      const entry = { key, chatId, callId, items, at: now(), turn, decided: false, resolve, cleanup: null };
+      const onAbort = () => settleQuestion(entry, abortedQuestionResult(), { announceEnd: true });
+      entry.cleanup = () => turn.controller.signal.removeEventListener('abort', onAbort);
+      questions.set(key, entry);
+      turn.questions.set(callId, items);
+      if (turn.controller.signal.aborted) {
+        settleQuestion(entry, abortedQuestionResult(), { announceEnd: true });
+        return;
+      }
+      turn.controller.signal.addEventListener('abort', onAbort, { once: true });
+      try { turn.announceQuestion?.({ type: 'agent-question', callId, questions: items }); } catch { /* page gone */ }
+    });
+  }
+
+  /** Answer one pending question (or skip it). Invalid or repeated answers leave the question waiting. */
+  async function answerQuestion({ chatId, callId, answers, skip = false } = {}) {
+    const key = `${String(chatId ?? '')}\0${String(callId ?? '')}`;
+    const entry = questions.get(key);
+    if (!entry || entry.decided) throw new OwnAgentError('That question was already answered, or the assistant has gone on.', 'question-gone');
+    let result;
+    if (skip) {
+      result = { ok: true, answers: entry.items.map(question => ({ id: question.id, selected: [] })) };
+    } else {
+      try {
+        result = { ok: true, ...buildAnswer(entry.items, answers) };
+      } catch (error) {
+        throw new OwnAgentError(error?.message ?? 'Answer every question, or skip them.', error?.code ?? 'question-invalid');
+      }
+    }
+    settleQuestion(entry, result);
+    return { ok: true, skipped: !!skip };
   }
 
   function askApproval({ chatId, callId, tool, reason, turn }) {
@@ -1103,6 +1205,7 @@ export function createOwnRuntime({
     prompts.delete(chatId);
     contextByChat.delete(chatId);
     compactions.delete(chatId);
+    turnNumbers.delete(chatId);
     lasts.delete(chatId);
     const removed = store.forget(chatId);
     if (sessionId) {
@@ -1178,6 +1281,7 @@ export function createOwnRuntime({
     runTurn,
     stop,
     approve,
+    answerQuestion,
     pendingFor,
     pendingAll,
     turnOf,

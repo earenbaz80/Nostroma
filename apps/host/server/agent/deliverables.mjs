@@ -167,6 +167,24 @@ export class DeliverableTracker {
     return { type: 'deliverable', path: rel, abs: full, name: basename(rel), kind: type, status: old ? 'changed' : 'created', size: st.size, lines: lines ? lines.length : null, added, removed };
   }
 
+  /** The deliverable for a file the agent explicitly showed with `present`, even when it did not change this turn. */
+  present(rawPath) {
+    if (!this.root) return null;
+    const full = resolve(this.root, String(rawPath ?? ''));
+    const rel = relative(this.root, full).split(sep).join('/');
+    if (!rel || rel.startsWith('..') || isAbsolute(rel) || rel.split('/').some(seg => SKIP_DIR.test(seg)) || this.#excluded(dirname(full))) return null;
+    let st; try { st = statSync(full); } catch { return null; }
+    if (!st.isFile()) return null;
+    if (this.claims && this.owner) this.claims.claim(this.root, rel, this.owner);
+    const old = this.before.get(rel);
+    const type = fileType(rel);
+    this.bytes = this.bytes ?? 0;
+    const lines = this.#read(full, st.size, type);
+    let added = null, removed = null;
+    if (lines) { const d = lineDelta(old?.lines ?? [], lines); added = d.added; removed = d.removed; if (old && !old.lines) { added = null; removed = null; } }
+    return { type: 'deliverable', path: rel, abs: full, name: basename(rel), kind: type, status: old ? 'changed' : 'created', size: st.size, lines: lines ? lines.length : null, added, removed };
+  }
+
   /**
    * Files the tools did not announce (a script wrote them): what was made or changed since the snapshot and not yet reported. A file only
    * counts when its modified or creation time is after the turn started, so a folder the snapshot could not finish (it stops after

@@ -84,7 +84,7 @@ test('tool rounds: real read and write tools continue the conversation through t
   assert.equal(result.cancelled, undefined);
   assert.equal(result.error, undefined);
   assert.equal(worker.requests.length, 2, 'the model is called again after the tool result');
-  assert.deepEqual(worker.requests[0].toolNames, ['read', 'write', 'edit', 'glob', 'grep', 'web_search', 'web_fetch'], 'the shell group is switched off in Settings');
+  assert.deepEqual(worker.requests[0].toolNames, ['read', 'write', 'edit', 'glob', 'grep', 'web_search', 'web_fetch', 'todo_write', 'ask_user_question', 'present', 'skill'], 'the shell group is switched off in Settings');
   assert.equal(worker.requests[1].lastRole, 'tool');
   assert.ok(worker.requests[1].raw.includes('hello tool'), 'the result goes back to the model as a tool message');
 

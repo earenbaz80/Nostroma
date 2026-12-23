@@ -184,7 +184,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   function ownRuntimeNow() {
     if (!ownBuilt) {
       ownBuilt = true;
-      own = createOwnRuntime({ dataDir, localInstances, connections, defaultLocalId, log, onTurn, tools, searchMock, sessions: ownSessions, folderClaims, trackerFolders });
+      own = createOwnRuntime({ dataDir, localInstances, connections, defaultLocalId, log, onTurn, tools, searchMock, skillsDir: () => skillsDir(), sessions: ownSessions, folderClaims, trackerFolders });
     }
     return own;
   }
@@ -1366,6 +1366,10 @@ ${note.text}
    * carries on.
    */
   async function answerQuestion({ chatId, callId, answers, skip = false }) {
+    if (runtimeFor(chatId) === 'own') {
+      if (ownBuilt && typeof own?.answerQuestion === 'function') return own.answerQuestion({ chatId, callId, answers, skip });
+      throw new AgentUnavailable('That question was already answered, or the assistant has gone on.', 'question-gone');
+    }
     const sessionId = sessionMap[chatId]?.sessionId;
     const key = `${sessionId}:${callId}`;
     const entry = questions.get(key);

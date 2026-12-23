@@ -16,7 +16,7 @@ import { PROPOSE_MEMORY, PROPOSE_SKILL, proposalFor } from './turn-review.mjs';
 
 const SHELL = new Set(['pwsh', 'bash', 'job_kill', 'job_output', 'job_list']);
 const WRITE = new Set(['write', 'edit', 'mcp__nostroma-agent__remember', 'mcp__nostroma-agent__forget', 'mcp__nostroma-agent__save_skill']);
-const READ = new Set(['read', 'glob', 'grep', 'read_image', 'working_directory', 'todo_write', 'get_goal', 'list_agents', 'skill', 'present', 'mcp__nostroma-agent__search_chats', PROPOSE_MEMORY, PROPOSE_SKILL]);
+const READ = new Set(['read', 'glob', 'grep', 'read_image', 'working_directory', 'todo_write', 'get_goal', 'list_agents', 'skill', 'present', 'ask_user_question', 'mcp__nostroma-agent__search_chats', PROPOSE_MEMORY, PROPOSE_SKILL]);
 
 /** Delegation tools have no card: the helper agents show as rows, and the tool's raw reply ("started subagent <id>") is not for the person. */
 export const NO_CARD = new Set(['subagent', 'subagent_fork', 'send_message', 'interrupt_agent', 'list_agents']);
@@ -70,7 +70,8 @@ const WORDS = {
   working_directory: () => ['Checks which folder it is working in.', ''],
   todo_write: a => ['Updates its to-do list.', Array.isArray(a.todos) ? a.todos.map(t => t?.content ?? t?.title ?? '').filter(Boolean).join('; ') : ''],
   skill: a => ['Uses a saved skill.', a.name ?? a.skill],
-  present: a => ['Shows you a result.', a.file_path ?? a.path ?? a.title],
+  present: a => ['Shows you a result.', Array.isArray(a.files) ? a.files.map(file => file?.path ?? file?.file_path ?? '').filter(Boolean).join('; ') : (a.file_path ?? a.path ?? a.title)],
+  ask_user_question: a => ['Asks you a question.', Array.isArray(a.questions) ? a.questions.map(question => question?.question ?? '').filter(Boolean).join('; ') : a.question],
   create_goal: a => ['Sets a goal to work towards.', a.objective],
   update_goal: a => ['Updates the goal.', a.objective ?? a.status ?? ''],
   get_goal: () => ['Checks the current goal.', ''],
@@ -110,6 +111,7 @@ const VERBS = {
   skill: ['Loading your skill', 'Loaded your skill', "Couldn't load the skill"],
   todo_write: ['Updating its to-do list', 'Updated its to-do list', "Couldn't update its to-do list"],
   present: ['Showing you a result', 'Showed you a result', "Couldn't show the result"],
+  ask_user_question: ['Asking you a question', 'Asked you a question', "Couldn't ask the question"],
   working_directory: ['Checking the folder', 'Checked the folder', "Couldn't check the folder"],
   job_list: ['Checking background tasks', 'Checked background tasks', "Couldn't check background tasks"],
   job_output: ['Reading a background task', 'Read a background task', "Couldn't read the background task"],
