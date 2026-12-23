@@ -1,10 +1,14 @@
 /**
- * Foreground shell tool for Nostroma's own agent loop.
+ * Shell tool for Nostroma's own agent loop.
  *
  * The tool name follows the configured platform: `pwsh` on Windows (powershell.exe with
  * -NoProfile -NonInteractive) and `bash` elsewhere (bash -lc when present, else /bin/sh -c). The
  * command always runs in the chat workspace, with the cleaned allow-list environment from
- * safe-env.mjs. Output is capped; a timeout or an abort signal kills the whole child tree.
+ * safe-env.mjs. Foreground output is capped; a timeout or an abort signal kills the whole child
+ * tree, unless background jobs are available: then a timed-out foreground command moves to a
+ * background job instead of being killed. A background command returns a job id immediately,
+ * streams stdout and stderr into the job registry, has no time limit, and is killed with its
+ * whole child tree by job_kill, Stop or session end.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { realpathSync, statSync } from 'node:fs';
@@ -50,13 +54,67 @@ function killTree(child) {
   }
 }
 
-async function runShell(args, context, { platform, env }) {
+const toText = chunk => (typeof chunk === 'string' ? chunk : chunk.toString('utf8'));
+
+function spawnOptions(cwd, clean) {
+  return {
+    cwd,
+    env: clean,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+    detached: process.platform !== 'win32',
+  };
+}
+
+function startBackground({ shell, workspace, clean, command, context, jobs }) {
+  const job = jobs.admit(context?.chatId, { kind: shell.name, label: command });
+  const id = job.id;
+  let child;
+  try {
+    child = spawn(shell.file, shell.args, spawnOptions(workspace.cwd, clean));
+  } catch (error) {
+    jobs.fail(id, error);
+    return { ok: true, jobId: id, output: `started background job ${id}` };
+  }
+  jobs.bind(id, { cancel: () => killTree(child) });
+  let settled = false;
+  child.on('error', error => {
+    if (settled) return;
+    settled = true;
+    jobs.fail(id, error);
+  });
+  child.on('close', (code, signal) => {
+    if (settled) return;
+    settled = true;
+    jobs.finish(id, { code, signal });
+  });
+  if (!child?.pid) {
+    settled = true;
+    jobs.fail(id, new Error('The shell could not be started.'));
+    return { ok: true, jobId: id, output: `started background job ${id}` };
+  }
+  child.stdout?.setEncoding('utf8');
+  child.stderr?.setEncoding('utf8');
+  child.stdout?.on('data', chunk => jobs.append(id, toText(chunk), 'stdout'));
+  child.stderr?.on('data', chunk => jobs.append(id, toText(chunk), 'stderr'));
+  return { ok: true, jobId: id, output: `started background job ${id}` };
+}
+
+async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
   const workspace = workspaceOf(context);
   if (workspace.error) return { ok: false, error: workspace.error };
   const baseEnv = typeof env === 'function' ? env() : env;
   const clean = shellEnvironment(baseEnv && typeof baseEnv === 'object' ? baseEnv : process.env);
   const command = String(args.command ?? '');
   if (!command.trim()) return { ok: false, error: { code: 'invalid_arguments', message: 'The command is empty.' } };
+  const shell = shellFor(platform, command, clean);
+  const backgroundEnabled = () => !!(jobs && jobsEnabled());
+
+  if (args.run_in_background === true) {
+    if (!backgroundEnabled()) return { ok: false, error: { code: 'invalid_arguments', message: 'Background jobs are turned off.' } };
+    return startBackground({ shell, workspace, clean, command, context, jobs });
+  }
+
   const requested = Number.isFinite(args.timeout_ms) ? Math.trunc(args.timeout_ms) : SHELL_DEFAULT_TIMEOUT_MS;
   const timeoutMs = Math.min(SHELL_MAX_TIMEOUT_MS, Math.max(MIN_TIMEOUT_MS, requested));
   const signal = context?.signal;
@@ -64,7 +122,6 @@ async function runShell(args, context, { platform, env }) {
     return { ok: false, exitCode: null, output: '', truncated: false, durationMs: 0, timedOut: false, cancelled: true, error: { code: 'cancelled', message: 'The command was stopped.' } };
   }
 
-  const shell = shellFor(platform, command, clean);
   const started = Date.now();
 
   return await new Promise(resolve => {
@@ -77,6 +134,7 @@ async function runShell(args, context, { platform, env }) {
     let chars = 0;
     let truncated = false;
     let timer = null;
+    let promotedId = null;
 
     const cleanup = () => {
       if (timer) clearTimeout(timer);
@@ -108,9 +166,8 @@ async function runShell(args, context, { platform, env }) {
       finish(null);
     }
 
-    const collect = chunk => {
+    const collect = text => {
       if (truncated || chars >= SHELL_OUTPUT_LIMIT) return;
-      const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
       const room = SHELL_OUTPUT_LIMIT - chars;
       if (text.length > room) {
         output += text.slice(0, room);
@@ -123,25 +180,31 @@ async function runShell(args, context, { platform, env }) {
     };
 
     try {
-      child = spawn(shell.file, shell.args, {
-        cwd: workspace.cwd,
-        env: clean,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        windowsHide: true,
-        detached: process.platform !== 'win32',
-      });
+      child = spawn(shell.file, shell.args, spawnOptions(workspace.cwd, clean));
     } catch (e) {
       spawnFailed = e;
       finish(null);
       return;
     }
 
+    const onOutput = channel => chunk => {
+      const text = toText(chunk);
+      if (promotedId) jobs.append(promotedId, text, channel);
+      else collect(text);
+    };
     child.stdout?.setEncoding('utf8');
     child.stderr?.setEncoding('utf8');
-    child.stdout?.on('data', collect);
-    child.stderr?.on('data', collect);
-    child.on('error', e => { spawnFailed = e; finish(null); });
-    child.on('close', code => finish(code));
+    child.stdout?.on('data', onOutput('stdout'));
+    child.stderr?.on('data', onOutput('stderr'));
+    child.on('error', e => {
+      if (promotedId) { jobs.fail(promotedId, e); return; }
+      spawnFailed = e;
+      finish(null);
+    });
+    child.on('close', (code, closeSignal) => {
+      if (promotedId) { jobs.finish(promotedId, { code, signal: closeSignal }); return; }
+      finish(code);
+    });
 
     if (signal) {
       if (signal.aborted) onAbort();
@@ -149,6 +212,22 @@ async function runShell(args, context, { platform, env }) {
     }
     timer = setTimeout(() => {
       if (settled) return;
+      if (backgroundEnabled() && context?.chatId && child?.pid) {
+        const job = jobs.admit(context.chatId, { kind: shell.name, label: command });
+        promotedId = job.id;
+        jobs.bind(promotedId, { cancel: () => killTree(child) });
+        if (output) jobs.append(promotedId, output, 'stdout');
+        if (truncated) jobs.append(promotedId, TRUNCATION_MARKER, 'stdout');
+        settled = true;
+        cleanup();
+        const marker = `[still running after ${timeoutMs}ms; moved to background job ${promotedId}]`;
+        const text = `${output}${output && !output.endsWith('\n') ? '\n' : ''}${marker}`;
+        resolve({
+          ok: true, exitCode: null, output: text, truncated, durationMs: Date.now() - started,
+          timedOut: true, cancelled: false, backgrounded: true, jobId: promotedId,
+        });
+        return;
+      }
       timedOut = true;
       killTree(child);
       finish(null);
@@ -157,26 +236,42 @@ async function runShell(args, context, { platform, env }) {
   });
 }
 
-export function createShellTools({ platform = process.platform, env = () => process.env } = {}) {
+export function createShellTools({ platform = process.platform, env = () => process.env, jobs = null, jobsAvailable = null } = {}) {
   const name = platform === 'win32' ? 'pwsh' : 'bash';
   const shellLabel = platform === 'win32' ? 'PowerShell' : 'bash';
+  const enabled = context => {
+    if (!jobs) return false;
+    try {
+      return typeof jobsAvailable === 'function'
+        ? jobsAvailable(context) !== false
+        : jobsAvailable !== false;
+    } catch { return false; }
+  };
   return [
     {
       name,
       group: 'shell',
       description: `Run a ${shellLabel} command in the chat folder. Returns the exit code and output. Default time limit 120 s, maximum 600 s.`,
-      parameters: {
-        type: 'object',
-        properties: {
+      parameters: context => {
+        const properties = {
           command: { type: 'string', minLength: 1, description: `The ${shellLabel} command to run.` },
           description: { type: 'string', description: 'A short description of what the command does.' },
-          timeout_ms: { type: 'integer', minimum: MIN_TIMEOUT_MS, maximum: SHELL_MAX_TIMEOUT_MS, description: 'Time limit in milliseconds. Default 120000, maximum 600000.' },
-        },
-        required: ['command'],
+          timeout_ms: { type: 'integer', minimum: MIN_TIMEOUT_MS, maximum: SHELL_MAX_TIMEOUT_MS, description: 'Time limit in milliseconds. Default 120000, maximum 600000. A foreground command that passes the limit moves to a background job when jobs are available.' },
+        };
+        if (enabled(context)) {
+          properties.run_in_background = {
+            type: 'boolean',
+            description: 'Run the command in the background and return a job id immediately. There is no time limit; check it with job_output and stop it with job_kill.',
+          };
+        }
+        return { type: 'object', properties, required: ['command'] };
       },
       execute: async (args, context) => {
-        try { return await runShell(args, context, { platform, env }); }
-        catch (e) { return { ok: false, error: { code: 'tool_error', message: e?.message ? String(e.message) : 'The shell tool failed.' } }; }
+        try {
+          return await runShell(args, context, { platform, env, jobs, jobsEnabled: () => enabled(context) });
+        } catch (e) {
+          return { ok: false, error: { code: 'tool_error', message: e?.message ? String(e.message) : 'The shell tool failed.' } };
+        }
       },
     },
   ];

@@ -12,6 +12,7 @@ import { listOwnRoutes, resolveOwnRoute, streamChat, OwnModelError } from './own
 import { startFrame, presentTool, toolVerb, toolScope, parseArguments, NO_CARD } from './events.mjs';
 import { createHelperTools, createOwnHelpers, helperRoutes } from './own-helpers.mjs';
 import { createOwnGoals, createGoalTools, describeGoal, goalEnding, plainGoalError, goalRoundPrompt, GOAL_DEFAULT_ROUNDS } from './own-goals.mjs';
+import { createOwnJobs, createJobTools } from './own-jobs.mjs';
 import { createOwnTools } from './own-tools.mjs';
 import { createFileTools } from './own-tools-fs.mjs';
 import { createShellTools } from './own-tools-shell.mjs';
@@ -59,7 +60,7 @@ const DENIED_TEXT = 'Denied. Nothing ran.';
 const CANCELLED_TEXT = 'Cancelled. Nothing ran.';
 const NO_ANSWER_TEXT = 'No one could answer this request, so nothing ran.';
 const NOTICE_CODE = 'own-unported-tools';
-const SUPPORTED_GROUPS = new Set(['files', 'find', 'shell', 'fetch', 'search', 'todo', 'questions', 'present', 'skills', 'helpers', 'goals']);
+const SUPPORTED_GROUPS = new Set(['files', 'find', 'shell', 'fetch', 'search', 'todo', 'questions', 'present', 'skills', 'helpers', 'goals', 'jobs']);
 /** The search service as the person knows it, for the Manual web question (same names as profile.mjs). */
 const SEARCH_SERVICE_NAMES = Object.freeze({
   builtin: 'DuckDuckGo, or Bing when DuckDuckGo is busy', exa: 'Exa', perplexity: 'Perplexity', deepseek: 'DeepSeek',
@@ -191,11 +192,17 @@ export function createOwnRuntime({
   const ownDir = join(dataDir, 'agent', 'own');
   const store = sessions ?? createOwnSessions(ownDir);
   const goals = createOwnGoals(ownDir);
+  const jobs = createOwnJobs({ now, log });
   function announceGoal(chatId) {
     if (!chatId) return null;
     const view = goals.view(chatId);
     try { onGoal(chatId, view); } catch { /* page gone */ }
     return view;
+  }
+  function jobsAvailable(context) {
+    const view = context?.tools && typeof context.tools === 'object' ? context.tools : currentToolsView();
+    const off = view?.off;
+    return !(off instanceof Set ? off.has('jobs') : Array.isArray(off) && off.includes('jobs'));
   }
   try { pruneSpills(dataDir, { now: now() }); } catch (e) { log(`own · spill cleanup failed: ${redact(String(e?.message ?? e), [])}`); }
   const turns = new Map(); // chatId -> live turn
@@ -215,7 +222,7 @@ export function createOwnRuntime({
     ? toolDefinitions()
     : toolDefinitions ?? [
       ...createFileTools({ platform }),
-      ...createShellTools({ platform }),
+      ...createShellTools({ platform, jobs, jobsAvailable }),
       ...createWebTools({ ...(web && typeof web === 'object' ? web : {}), tools: () => currentToolsView(), searchMock }),
       ...createMoreTools({ skillsDir: () => resolveSkillsDir(skillsDir), tools: () => currentToolsView() }),
     ];
@@ -240,6 +247,7 @@ export function createOwnRuntime({
       },
     })) registry.register(definition);
     for (const definition of createGoalTools({ goals, announce: chatId => announceGoal(chatId) })) registry.register(definition);
+    for (const definition of createJobTools({ jobs })) registry.register(definition);
   }
 
   function currentToolsView() {
@@ -590,6 +598,8 @@ export function createOwnRuntime({
         ...historyMessages,
         ...(turn.goalRun ? [] : [{ role: 'user', content: userContent(currentText, images, target) }]),
       ];
+      const idleJobNotices = jobs.takeNotices(chatId).map(item => item.text).filter(Boolean);
+      if (idleJobNotices.length) messages.push({ role: 'user', content: idleJobNotices.join('\n\n') });
       const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber };
       const catalogMessage = skillCatalogMessage(listModelSkills(resolveSkillsDir(skillsDir)));
       if (catalogMessage && registry.isAvailable('skill', toolContext)) messages.splice(1, 0, { role: 'user', content: catalogMessage });
@@ -923,6 +933,13 @@ export function createOwnRuntime({
             messages.push({ role: 'user', content: reportText });
             continue modelLoop;
           }
+          const jobNotices = jobs.takeNotices(chatId).map(item => item.text).filter(Boolean).join('\n\n');
+          if (jobNotices) {
+            const answered = typeof streamed?.content === 'string' ? streamed.content : '';
+            if (answered) messages.push({ role: 'assistant', content: answered });
+            messages.push({ role: 'user', content: jobNotices });
+            continue modelLoop;
+          }
           if (turn.goalRun || createdGoalThisTurn) {
             const current = goals.get(chatId);
             if (current && current.phase === 'active' && current.activation === 'armed') {
@@ -979,7 +996,7 @@ export function createOwnRuntime({
           return {
             id, name, argsText, prepared,
             key: prepared.ok ? prepared.key : null,
-            lookOnly: prepared.ok && !SHELL_TOOLS.has(name) && isLookOnly({ name, arguments: prepared.args }),
+            lookOnly: prepared.ok && !SHELL_TOOLS.has(name) && name !== 'job_output' && isLookOnly({ name, arguments: prepared.args }),
             card: null, cardStartedAt: 0, result: null,
           };
         });
@@ -1249,6 +1266,7 @@ export function createOwnRuntime({
     compactions.delete(chatId);
     turnNumbers.delete(chatId);
     lasts.delete(chatId);
+    jobs.forgetOwner(chatId, { reason: 'Session reset' });
     if (goals.forget(chatId)) announceGoal(chatId);
     const removed = store.forget(chatId);
     if (sessionId) {
@@ -1377,9 +1395,13 @@ export function createOwnRuntime({
 
   async function stop(chatId, { waitMs = 20_000 } = {}) {
     const turn = turns.get(chatId);
-    if (!turn) return { stopped: false, reason: 'no active turn' };
-    if (goals.isActive(chatId)) {
+    if (turn && goals.isActive(chatId)) {
       try { goals.pause(chatId); announceGoal(chatId); } catch { /* nothing to pause */ }
+    }
+    const jobsDone = jobs.stopOwner(chatId, { reason: 'Stopped', teardown: true, waitMs: Math.min(waitMs, 3000) });
+    if (!turn) {
+      const jobsStopped = await jobsDone;
+      return { stopped: false, reason: 'no active turn', ...(jobsStopped ? { jobsStopped } : {}) };
     }
     const t0 = now();
     turn.stopping = true;
@@ -1391,8 +1413,9 @@ export function createOwnRuntime({
       new Promise(resolve => { timer = setTimeout(() => resolve(null), waitMs); timer.unref?.(); }),
     ]);
     clearTimeout(timer);
-    if (!outcome) return { stopped: false, pending: true, reason: 'the turn is still stopping' };
-    return { stopped: true, ended: 'aborted', ms: now() - t0 };
+    const jobsStopped = await jobsDone;
+    if (!outcome) return { stopped: false, pending: true, reason: 'the turn is still stopping', ...(jobsStopped ? { jobsStopped } : {}) };
+    return { stopped: true, ended: 'aborted', ms: now() - t0, ...(jobsStopped ? { jobsStopped } : {}) };
   }
 
   function turnOf(chatId) {
@@ -1444,6 +1467,7 @@ export function createOwnRuntime({
     compactions.delete(chatId);
     turnNumbers.delete(chatId);
     lasts.delete(chatId);
+    jobs.forgetOwner(chatId, { reason: 'Chat forgotten' });
     if (goals.forget(chatId)) announceGoal(chatId);
     const removed = store.forget(chatId);
     if (sessionId) {
@@ -1591,7 +1615,9 @@ export function createOwnRuntime({
       turn.controller.abort();
       cancelPendingForTurn(turn);
     }
+    const jobsClosing = jobs.close();
     await Promise.allSettled(live.map(turn => turn.ended.promise));
+    await jobsClosing;
     await mcpPool.close();
   }
 
@@ -1617,6 +1643,7 @@ export function createOwnRuntime({
     workingFolder: chatId => store.get(chatId)?.cwd ?? null,
     forget,
     close,
+    jobs,
     sessions: store,
   };
 }

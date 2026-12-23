@@ -22,6 +22,7 @@ export function baseSystemPrompt(cwd) {
     'Use the available tools to inspect or change files. Never claim to have read, changed or run anything unless a tool result says so.',
     "Reply in the user's language, clearly and briefly.",
     'When the person asks you to ask a subagent, a helper or another model, use the subagent tool and name the model in its model field. Never look for a model with shell commands, and never wait for a helper with sleep: end your turn; its answer arrives as a new message.',
+    'Track every background job id you start. You are notified in-session when a job finishes — do not busy-poll or sleep on one; keep working on independent steps and do not duplicate a running job\'s work. Before giving a final answer, collect every still-relevant job with job_output (set wait: true only when you are genuinely blocked on it), and job_kill jobs that stopped mattering.',
   ].join(' ');
 }
 

@@ -343,7 +343,7 @@ test('own approvals: a workspace-narrowed tool is refused even in Bypass', async
   assert.equal(toolResult.error.code, 'tool-denied');
 });
 
-test('own approvals: the first own turn names enabled tool groups it cannot use yet, once', async t => {
+test('own approvals: every enabled tool group is offered, with no unported-group notice', async t => {
   const requests = [];
   const stream = async ({ tools }) => {
     requests.push(tools ?? null);
@@ -360,19 +360,12 @@ test('own approvals: the first own turn names enabled tool groups it cannot use 
   });
   await runtime.runTurn({ chatId: 'chat-notice', message: 'one', workspacePath: dataDir, onFrame: frame => frames.push(frame) });
   const notices = frames.filter(frame => frame.type === 'notice');
-  assert.equal(notices.length, 1);
-  assert.equal(notices[0].code, 'own-unported-tools');
-  assert.doesNotMatch(notices[0].message, /Search the web/);
-  assert.doesNotMatch(notices[0].message, /Open web pages/);
-  assert.match(notices[0].message, /Long-running jobs/);
-  assert.doesNotMatch(notices[0].message, /Run commands/);
-  assert.doesNotMatch(notices[0].message, /Read and change files/);
-  assert.doesNotMatch(notices[0].message, /Find files and text/);
-  assert.deepEqual(requests[0].map(tool => tool.function.name).sort(), ['ask_user_question', 'create_goal', 'edit', 'get_goal', 'glob', 'grep', 'list_subagent_models', 'present', 'read', 'skill', 'subagent', 'todo_write', 'update_goal', 'web_fetch', 'web_search', 'write']);
+  assert.equal(notices.length, 0, 'all tool groups are supported by the own runtime');
+  assert.deepEqual(requests[0].map(tool => tool.function.name).sort(), ['ask_user_question', 'create_goal', 'edit', 'get_goal', 'glob', 'grep', 'job_kill', 'job_list', 'job_output', 'list_subagent_models', 'present', 'read', 'skill', 'subagent', 'todo_write', 'update_goal', 'web_fetch', 'web_search', 'write']);
 
   const secondFrames = [];
   await runtime.runTurn({ chatId: 'chat-notice', message: 'two', workspacePath: dataDir, onFrame: frame => secondFrames.push(frame) });
-  assert.equal(secondFrames.filter(frame => frame.type === 'notice').length, 0, 'the notice is only on the first own turn');
+  assert.equal(secondFrames.filter(frame => frame.type === 'notice').length, 0);
   assert.equal(requests.length, 2);
 });
 

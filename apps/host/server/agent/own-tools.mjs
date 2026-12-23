@@ -145,7 +145,7 @@ export function createOwnTools({ definitions = [], tools = () => undefined, plat
     if (typeof definition.description !== 'string' || !definition.description.trim()) throw new Error(`The tool "${name}" needs a description.`);
     if (definition.group !== undefined && (typeof definition.group !== 'string' || !definition.group.trim())) throw new Error(`The tool "${name}" has an invalid group.`);
     const parameters = definition.parameters;
-    if (!parameters || parameters.type !== 'object' || !parameters.properties || typeof parameters.properties !== 'object' || Array.isArray(parameters.properties)) {
+    if (typeof parameters !== 'function' && (!parameters || parameters.type !== 'object' || !parameters.properties || typeof parameters.properties !== 'object' || Array.isArray(parameters.properties))) {
       throw new Error(`The tool "${name}" needs an object JSON schema for its parameters.`);
     }
     if (typeof definition.execute !== 'function') throw new Error(`The tool "${name}" needs an execute handler.`);
@@ -155,6 +155,14 @@ export function createOwnTools({ definitions = [], tools = () => undefined, plat
   }
 
   const contextOf = context => ({ platform, ...(context && typeof context === 'object' ? context : {}) });
+
+  function schemaFor(definition, context) {
+    const raw = typeof definition.parameters === 'function' ? definition.parameters(context) : definition.parameters;
+    if (!raw || raw.type !== 'object' || !raw.properties || typeof raw.properties !== 'object' || Array.isArray(raw.properties)) {
+      throw new Error(`The tool "${definition.name}" needs an object JSON schema for its parameters.`);
+    }
+    return raw;
+  }
 
   function availableContext(context) {
     const ctx = contextOf(context);
@@ -180,7 +188,7 @@ export function createOwnTools({ definitions = [], tools = () => undefined, plat
       .filter(definition => isAvailable(definition.name, ctx))
       .map(definition => ({
         type: 'function',
-        function: { name: definition.name, description: definition.description, parameters: definition.parameters },
+        function: { name: definition.name, description: definition.description, parameters: schemaFor(definition, ctx) },
       }));
   }
 
@@ -210,8 +218,12 @@ export function createOwnTools({ definitions = [], tools = () => undefined, plat
       return { ok: false, code: 'invalid_arguments', message: `The arguments for "${name}" must be a JSON object.` };
     }
 
-    args = normaliseAliases(args, definition.parameters);
-    const checked = validateObject(name, args, definition.parameters);
+    let parameters;
+    try { parameters = schemaFor(definition, ctx); } catch (e) {
+      return { ok: false, code: 'tool_error', message: e?.message ? String(e.message) : `The tool "${name}" has no usable parameters.` };
+    }
+    args = normaliseAliases(args, parameters);
+    const checked = validateObject(name, args, parameters);
     if (checked.error) return { ok: false, code: 'invalid_arguments', message: checked.error };
     return { ok: true, definition, args: checked.value, ctx };
   }
