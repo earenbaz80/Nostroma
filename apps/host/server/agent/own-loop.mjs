@@ -13,6 +13,8 @@ import { startFrame, presentTool, toolVerb, toolScope, parseArguments, NO_CARD }
 import { createHelperTools, createOwnHelpers, helperRoutes } from './own-helpers.mjs';
 import { createOwnGoals, createGoalTools, describeGoal, goalEnding, plainGoalError, goalRoundPrompt, GOAL_DEFAULT_ROUNDS } from './own-goals.mjs';
 import { createOwnJobs, createJobTools } from './own-jobs.mjs';
+import { createReviewTools } from './own-review.mjs';
+import { memoryPrompt } from '../memory.mjs';
 import { createOwnTools } from './own-tools.mjs';
 import { createFileTools } from './own-tools-fs.mjs';
 import { createShellTools } from './own-tools-shell.mjs';
@@ -177,6 +179,8 @@ export function createOwnRuntime({
   searchMock = null,
   web = {},
   skillsDir = () => null,
+  memoryFile = null,
+  createdSkillsDir = null,
   canAsk = true,
   log = () => {},
   onTurn = () => {},
@@ -190,6 +194,8 @@ export function createOwnRuntime({
 } = {}) {
   const baseRetryMs = Number.isFinite(retryBaseMs) && retryBaseMs >= 0 ? retryBaseMs : RETRY_BASE_MS;
   const ownDir = join(dataDir, 'agent', 'own');
+  const memoryPath = typeof memoryFile === 'string' && memoryFile.trim() ? memoryFile : join(dataDir, 'memory.json');
+  const createdSkillsPath = typeof createdSkillsDir === 'string' && createdSkillsDir.trim() ? createdSkillsDir : join(dataDir, 'skills');
   const store = sessions ?? createOwnSessions(ownDir);
   const goals = createOwnGoals(ownDir);
   const jobs = createOwnJobs({ now, log });
@@ -248,6 +254,11 @@ export function createOwnRuntime({
     })) registry.register(definition);
     for (const definition of createGoalTools({ goals, announce: chatId => announceGoal(chatId) })) registry.register(definition);
     for (const definition of createJobTools({ jobs })) registry.register(definition);
+    for (const definition of createReviewTools({
+      memoryFile: memoryPath,
+      createdSkillsDir: createdSkillsPath,
+      tools: () => currentToolsView(),
+    })) registry.register(definition);
   }
 
   function currentToolsView() {
@@ -554,8 +565,12 @@ export function createOwnRuntime({
       };
       let prompt = prompts.get(chatId);
       if (prompt === undefined) {
-        const wantsProjectInstructions = currentToolsView()?.projectInstructions === true;
-        prompt = systemPrompt(workspace, { projectInstructions: wantsProjectInstructions });
+        const view = currentToolsView();
+        prompt = systemPrompt(workspace, {
+          projectInstructions: view?.projectInstructions === true,
+          reviewTurn: view?.reviewTurn === true,
+          memory: memoryPrompt(memoryPath),
+        });
         prompts.set(chatId, prompt);
       }
       const currentText = String(message ?? '');

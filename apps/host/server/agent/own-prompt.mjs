@@ -9,6 +9,7 @@
 import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { INSTRUCTION_FILES, INSTRUCTIONS_MAX_BYTES } from './project-instructions.mjs';
+import { TURN_REVIEW_PROMPT } from './turn-review.mjs';
 
 const OS = process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'macOS' : 'Linux';
 const SHELL = process.platform === 'win32' ? 'PowerShell' : 'bash';
@@ -57,15 +58,19 @@ export function readProjectInstructions(folder, { maxBytes = INSTRUCTIONS_MAX_BY
   return found;
 }
 
-/** Complete prompt for one chat: base text plus optional project instructions block. */
-export function systemPrompt(cwd, { projectInstructions = false, maxBytes = INSTRUCTIONS_MAX_BYTES } = {}) {
+/** Complete prompt for one chat: base text plus optional remembered notes, review instructions and project instructions. */
+export function systemPrompt(cwd, { projectInstructions = false, maxBytes = INSTRUCTIONS_MAX_BYTES, reviewTurn = false, memory = '' } = {}) {
   const base = baseSystemPrompt(cwd);
-  if (!projectInstructions) return base;
+  const parts = [base];
+  if (typeof memory === 'string' && memory.trim()) parts.push(memory.trim());
+  if (reviewTurn === true) parts.push(TURN_REVIEW_PROMPT);
+  const withSettings = parts.join('\n\n');
+  if (!projectInstructions) return withSettings;
   const files = readProjectInstructions(cwd, { maxBytes });
-  if (!files.length) return base;
+  if (!files.length) return withSettings;
   const sections = files.map(file => {
     const note = file.clipped ? `\n[Only the first 64 KB of ${file.name} is included.]` : '';
     return `--- ${file.name} ---\n${file.text}${note}`;
   });
-  return `${base}\n\n${PROJECT_INSTRUCTIONS_HEADING}\nThese instructions come from the chat folder and apply to this chat. Follow them unless they conflict with the app's rules.\n\n${sections.join('\n\n')}`;
+  return `${withSettings}\n\n${PROJECT_INSTRUCTIONS_HEADING}\nThese instructions come from the chat folder and apply to this chat. Follow them unless they conflict with the app's rules.\n\n${sections.join('\n\n')}`;
 }
