@@ -177,7 +177,8 @@ test('the real Harness calls the app tools and the gate leaves a restore point',
   assert.equal(readFileSync(join(ws, 'note.txt'), 'utf8'), 'new text');
   const points = listCheckpoints({ dir: join(dir, 'checkpoints'), sessionsFile: join(dir, 'agent', 'sessions.json'), chatId: 'c1' });
   assert.ok(points.length > 0, 'a restore point was written');
-  assert.equal(points[0].sessionId, sessionId);
+  const meta = JSON.parse(readFileSync(join(dir, 'checkpoints', sessionId, points[0].id, 'meta.json'), 'utf8'));
+  assert.equal(meta.sessionId, sessionId, 'the restore point is stored under the chat session');
   restoreCheckpoint({ dir: join(dir, 'checkpoints'), sessionsFile: join(dir, 'agent', 'sessions.json'), chatId: 'c1', checkpointId: points[0].id });
   assert.equal(readFileSync(join(ws, 'note.txt'), 'utf8'), 'old text\n');
 });

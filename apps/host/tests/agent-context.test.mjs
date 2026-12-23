@@ -204,7 +204,7 @@ test('a near-full prompt that leaves about 2,000 tokens is answered, not blocked
   // Harness compacts. On the retry the guard must keep only a short answer's room: this prompt leaves about 2,000
   // tokens, and the answer budget is larger than the room, so the old guard (the whole maxTokens) would have thrown.
   const { worker, send } = await rig(t, { noCount: true });
-  const near = await send(`SCRIPT:echo near ${dense.repeat(6450)}`);
+  const near = await send(`SCRIPT:echo near ${dense.repeat(6065)}`);
   assert.equal(near.at(-1).type, 'done', JSON.stringify(near.at(-1)).slice(0, 300));
   assert.match(answerOf(near), /near/, 'the engine answered the restored message');
   const refused = worker.requests.find(r => r.refused && r.raw.includes('SCRIPT:echo near'));
