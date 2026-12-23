@@ -172,6 +172,7 @@ export function createOwnRuntime({
   const store = sessions ?? createOwnSessions(ownDir);
   try { pruneSpills(dataDir, { now: now() }); } catch (e) { log(`own · spill cleanup failed: ${redact(String(e?.message ?? e), [])}`); }
   const turns = new Map(); // chatId -> live turn
+  const lasts = new Map(); // chatId -> snapshot of the last ended turn (for attach)
   const pending = new Map(); // `${chatId}\0${callId}` -> approval entry
   const noticedChats = new Set();
   const prompts = new Map(); // chatId -> system prompt frozen for the life of the chat
@@ -232,7 +233,34 @@ export function createOwnRuntime({
     };
   }
 
+  /**
+   * Start one turn. `signal` means the page left: the turn keeps running for a later attach.
+   * A page that left before the turn ends gets `{ detached: true, ended }` instead of waiting.
+   */
   async function runTurn(options) {
+    let startedTurn = null;
+    const execution = executeTurn(options, turn => { startedTurn = turn; });
+    const signal = options?.signal;
+    if (!startedTurn || !signal) return execution;
+    const ended = () => startedTurn.ended.promise.then(result => ({ ...result, tokensOut: result?.tokensOut ?? null }));
+    if (signal.aborted) {
+      execution.catch(() => {});
+      return { detached: true, ended: ended() };
+    }
+    let onAbort;
+    const gone = new Promise(resolve => {
+      onAbort = () => resolve('detached');
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+    const settled = execution.then(result => ({ result }), error => ({ error }));
+    const first = await Promise.race([settled, gone]);
+    signal.removeEventListener('abort', onAbort);
+    if (first === 'detached') return { detached: true, ended: ended() };
+    if ('error' in first) throw first.error;
+    return first.result;
+  }
+
+  async function executeTurn(options, onStarted = () => {}) {
     if (closed) throw new OwnAgentError('The host is shutting down.', 'closed');
     const {
       chatId, message, workspacePath = null, choice = null, mode = null, history = [],
@@ -242,13 +270,27 @@ export function createOwnRuntime({
     if (!chatId) throw new OwnAgentError('The chat is missing.', 'bad-request');
     if (turns.has(chatId)) throw new OwnAgentError('This chat is still working. Stop it or wait for it to finish.', 'turn-active');
 
-    const sendRef = {
-      detached: false,
-      send: frame => { try { onFrame?.(frame); } catch { sendRef.detached = true; } },
+    const capture = { content: '', reasoning: '', cards: new Map(), terminal: null };
+    let attachToken = { send: frame => { try { onFrame?.(frame); } catch { /* page gone */ } }, open: !signal?.aborted };
+    const initialToken = attachToken;
+    if (signal) {
+      if (signal.aborted) initialToken.open = false;
+      else signal.addEventListener('abort', () => { if (attachToken === initialToken) initialToken.open = false; }, { once: true });
+    }
+    const emit = frame => {
+      if (frame.type === 'delta' && !frame.own && frame.text) {
+        if (capture.content.length < 4_000_000) capture.content += frame.text;
+      } else if (frame.type === 'reasoning' && frame.text) {
+        if (capture.reasoning.length < 2_000_000) capture.reasoning += frame.text;
+      } else if (frame.type === 'agent-tool' && frame.tool) {
+        capture.cards.set(frame.tool.id, frame.tool);
+      } else if (frame.type === 'done' || frame.type === 'error') {
+        capture.terminal = frame;
+      }
+      const token = attachToken;
+      if (!token.open) return;
+      try { token.send(frame); } catch { if (attachToken === token) token.open = false; }
     };
-    if (signal?.aborted) sendRef.detached = true;
-    signal?.addEventListener('abort', () => { sendRef.detached = true; }, { once: true });
-    const emit = frame => { if (!sendRef.detached) sendRef.send(frame); };
     const startedAt = now();
 
     let record;
@@ -265,10 +307,32 @@ export function createOwnRuntime({
       chatId, sessionId: record.sessionId, requestId, startedAt, mode: modeOf(mode),
       stopping: false, finished: false, controller: new AbortController(),
       ended: deferred(), ttftMs: 0, usageSeen: false, tokensIn: null, tokensOut: null, contextTokens: null,
+      model: '', contextMax: 0, remoteModel: false, planning: false,
+    };
+    const sendTo = (token, frame) => {
+      if (!token.open) return;
+      try { token.send(frame); } catch { token.open = false; }
+    };
+    turn.reattach = ({ onFrame: nextFrame, signal: again } = {}) => {
+      const token = { send: nextFrame, open: typeof nextFrame === 'function' };
+      attachToken = token;
+      if (again) {
+        if (again.aborted) token.open = false;
+        else again.addEventListener('abort', () => { if (attachToken === token) token.open = false; }, { once: true });
+      }
+      const raw = frame => sendTo(token, frame);
+      raw(startFrame({
+        model: turn.model, contextMax: turn.contextMax, mode: turn.mode,
+        sessionId: turn.sessionId, requestId, remoteModel: turn.remoteModel,
+        resumed: true, planning: turn.planning,
+      }));
+      raw({ type: 'resync', content: capture.content, reasoning: capture.reasoning });
+      for (const card of capture.cards.values()) raw({ type: 'agent-tool', tool: card });
     };
     turns.set(chatId, turn);
     onTurn(chatId, 'running', startedAt);
     emit({ type: 'queued', requestId });
+    onStarted(turn);
 
     let target = null;
     let turnSecrets = [];
@@ -289,9 +353,14 @@ export function createOwnRuntime({
 
       if (stopNow()) return finishCancelled();
 
+      const planningTurn = plan === true || !!planTask || planning === true;
+      turn.model = target.name;
+      turn.contextMax = target.contextMax;
+      turn.remoteModel = target.kind === 'api';
+      turn.planning = planningTurn;
       emit(startFrame({
         model: target.name, contextMax: target.contextMax, mode: turn.mode,
-        sessionId: turn.sessionId, requestId, remoteModel: target.kind === 'api',
+        sessionId: turn.sessionId, requestId, remoteModel: turn.remoteModel, planning: planningTurn,
       }));
 
       const missingGroups = unportedGroupNames(currentToolsView());
@@ -342,7 +411,7 @@ export function createOwnRuntime({
       };
 
       const guard = new TurnGuard({
-        plan: plan === true || !!planTask || planning === true,
+        plan: planningTurn,
         contextMax: target?.kind === 'local' ? target.contextMax : 0,
       });
       let guardStopped = null;
@@ -664,8 +733,11 @@ export function createOwnRuntime({
             }
             if (decision.action === 'ask') {
               const safeReason = redact(decision.reason, secrets);
+              // Register the waiting approval before the card reaches the page, so an immediate answer
+              // (the task runner's automatic deny, or a fast click) finds it.
+              const approval = askApproval({ chatId, callId: call.id, tool: call.name, reason: safeReason, turn });
               showProposed(call, safeReason);
-              const outcome = await askApproval({ chatId, callId: call.id, tool: call.name, reason: safeReason, turn });
+              const outcome = await approval;
               if (outcome === 'cancelled') {
                 showDenied(call, CANCELLED_TEXT);
                 return finishCancelled();
@@ -731,9 +803,65 @@ export function createOwnRuntime({
       cancelPendingForTurn(turn);
       turn.finished = true;
       if (turns.get(chatId) === turn) turns.delete(chatId);
+      lasts.delete(chatId);
+      lasts.set(chatId, {
+        requestId, sessionId: turn.sessionId, mode: turn.mode, model: turn.model,
+        contextMax: turn.contextMax, remoteModel: turn.remoteModel, planning: turn.planning,
+        content: capture.content, reasoning: capture.reasoning,
+        cards: [...capture.cards.values()], terminal: capture.terminal,
+      });
+      while (lasts.size > 64) { const oldest = lasts.keys().next().value; if (oldest === undefined) break; lasts.delete(oldest); }
       onTurn(chatId, 'ended');
-      turn.ended.resolve({ reason: { kind: turn.stopping ? 'aborted' : 'completed' } });
+      turn.ended.resolve({
+        reason: { kind: turn.stopping ? 'aborted' : 'completed' },
+        tokensOut: turn.usageSeen ? turn.tokensOut : null,
+      });
     }
+  }
+
+  /**
+   * Take over a running turn for a page that reloaded or reopened. Sends the start, the text and
+   * thinking so far, every tool card as it is now (waiting approvals included), and then the live
+   * frames. A turn that ended while the page was away, named by `requestId`, is sent once whole.
+   */
+  function attach({ chatId, requestId = null, onFrame, signal } = {}) {
+    if (!chatId || typeof onFrame !== 'function') return null;
+    const turn = turns.get(chatId);
+    if (turn && !turn.finished && typeof turn.reattach === 'function') {
+      if (requestId && turn.requestId !== requestId) return null;
+      turn.reattach({ onFrame, signal });
+      return { ended: turn.ended.promise.then(() => undefined), live: true };
+    }
+    const last = lasts.get(chatId);
+    if (!last || !requestId || last.requestId !== requestId) return null;
+    const raw = frame => { try { onFrame(frame); } catch { /* page gone */ } };
+    raw(startFrame({
+      model: last.model, contextMax: last.contextMax, mode: last.mode,
+      sessionId: last.sessionId, requestId: last.requestId, remoteModel: last.remoteModel,
+      resumed: true, planning: last.planning,
+    }));
+    raw({ type: 'resync', content: last.content, reasoning: last.reasoning });
+    for (const card of last.cards) raw({ type: 'agent-tool', tool: card });
+    if (last.terminal) raw(last.terminal);
+    return { ended: Promise.resolve(), live: false };
+  }
+
+  /** Give up the chat's own session record (not its running turn): the next turn starts fresh. */
+  function resetSession(chatId) {
+    if (turns.has(chatId)) throw new OwnAgentError('This chat is still working.', 'turn-active');
+    const sessionId = store.get(chatId)?.sessionId ?? null;
+    noticedChats.delete(chatId);
+    prompts.delete(chatId);
+    lasts.delete(chatId);
+    const removed = store.forget(chatId);
+    if (sessionId) {
+      try {
+        if (!removeSpill(dataDir, sessionId)) log(`own · could not remove the spill folder for chat ${chatId}.`);
+      } catch (e) {
+        log(`own · spill cleanup failed: ${redact(String(e?.message ?? e), [])}`);
+      }
+    }
+    return removed;
   }
 
   function pendingFor(chatId) {
@@ -844,6 +972,7 @@ export function createOwnRuntime({
     const sessionId = store.get(chatId)?.sessionId ?? null;
     noticedChats.delete(chatId);
     prompts.delete(chatId);
+    lasts.delete(chatId);
     const removed = store.forget(chatId);
     if (sessionId) {
       try {
@@ -876,6 +1005,8 @@ export function createOwnRuntime({
     turnOf,
     runningTurns,
     setMode,
+    attach,
+    resetSession,
     isRunning: chatId => turns.has(chatId),
     sessionOf: chatId => store.get(chatId)?.sessionId ?? null,
     workingFolder: chatId => store.get(chatId)?.cwd ?? null,

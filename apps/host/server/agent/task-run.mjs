@@ -29,6 +29,11 @@ export function createAgentTaskRunner({ agent, choice, workspace }) {
           else if (frame.type === 'error') failure = frame.message;
           else if (frame.type === 'deliverable' && frame.abs && files.size < 30) files.set(frame.abs, { name: frame.name ?? frame.path, path: frame.abs });
           else if (frame.type === 'agent-tool') {
+            // A tool Plan mode refused was never a question for a person: it is not a "needed a yes" item.
+            if (frame.tool.state === 'denied' && /^(?:Plan mode only looks|Not allowed in this mode)/.test(String(frame.tool.result ?? ''))) {
+              cards.delete(frame.tool.id);
+              return;
+            }
             cards.set(frame.tool.id, { ...(cards.get(frame.tool.id) ?? {}), ...frame.tool });
             if (frame.tool.state === 'proposed') void agent.approve({ chatId, callId: frame.tool.id, decision: 'deny' }).catch(() => {});
           }

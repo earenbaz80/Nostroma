@@ -327,6 +327,8 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     const h = harnessInfo();
     if (!h.ok) return { state: 'unavailable', reason: 'The coding assistant isn’t installed on this computer yet. Chat works without it.', detail: h.reason, code: 'component-missing', selectedRuntime: 'harness' };
     const profile = buildProfileNow();
+    // A chat that already has an own session record keeps using the own runtime even when the default flag is Harness.
+    const ownLive = ownBuilt ? own?.status?.() : null;
     return {
       state: rt?.hp.running ? 'ready' : starting ? 'starting' : lastError ? 'error' : 'idle',
       reason: lastError ? plainAgentFailure(lastError) === lastError ? 'The coding assistant could not start. Try again.' : plainAgentFailure(lastError) : null,
@@ -337,8 +339,8 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
       routes: profile.routes.map(({ route, kind, modelId, name, contextWindow, connectionId, instanceId }) => ({ route, kind, modelId, name, contextWindow, connectionId, instanceId })),
       // tool servers that could not be wired (a name the rule does not allow, no program or address): the chat says so
       skippedServers: profile.mcpSkipped ?? [],
-      activeTurns: activeTurns(),
-      pendingApprovals: pending.size,
+      activeTurns: activeTurns() + (ownLive?.activeTurns ?? 0),
+      pendingApprovals: pending.size + (ownLive?.pendingApprovals ?? 0),
     };
   }
 
@@ -1346,6 +1348,12 @@ ${note.text}
 
   /** Forget the chat's agent session (not its plan): the next turn starts a fresh one in the same folder. */
   function resetSession(chatId) {
+    if (runtimeFor(chatId) === 'own') {
+      if (ownBuilt && typeof own?.isRunning === 'function' && own.isRunning(chatId)) throw new AgentUnavailable('This chat is still working.', 'turn-active');
+      if (ownBuilt && typeof own?.resetSession === 'function') own.resetSession(chatId);
+      else ownSessions.forget(chatId);
+      return;
+    }
     if (chats.get(chatId)?.turn || chats.get(chatId)?.starting) throw new AgentUnavailable('This chat is still working.', 'turn-active');
     delete sessionMap[chatId]; persist();
   }
@@ -1636,6 +1644,10 @@ ${note.text}
    * ended while no page was there (`requestId` names it): its text, tool cards and closing frame once. null when there is nothing to take over.
    */
   function attach({ chatId, requestId = null, onFrame, signal }) {
+    if (runtimeFor(chatId) === 'own') {
+      if (ownBuilt && typeof own?.attach === 'function') return own.attach({ chatId, requestId, onFrame, signal });
+      return null;
+    }
     const c = chats.get(chatId);
     const turn = c?.turn;
     if (turn && !turn.finished && typeof turn.reattach === 'function') {
