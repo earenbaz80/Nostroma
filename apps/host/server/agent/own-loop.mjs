@@ -27,7 +27,7 @@ import { cleanOwnHistory, userContent } from './own-request.mjs';
 import { checkOwnFit, fitThreshold, measureOwnUsage, summarizeOwnHistory } from './own-fit.mjs';
 import { FIT_TEXT, countTokens, fill, grouped } from './context-fit.mjs';
 import {
-  applyCompactionState, compactOwnMessages, estimateOwnTokens, measureOwnTranscript,
+  applyCompactionState, compactOwnMessages, estimateOwnTokens, markerOf, measureOwnTranscript,
   summaryMessage, SUMMARY_PREFIX,
 } from './own-compaction.mjs';
 
@@ -442,7 +442,9 @@ export function createOwnRuntime({
       if (fit?.action === 'summarize') {
         const summary = await summarizeOwnHistory({ target, history: cleanedHistory, stream, signal: turn.controller.signal }).catch(() => null);
         if (summary) {
-          historyMessages = [{ role: 'assistant', content: `Summary of the earlier conversation:\n${summary}` }];
+          historyMessages = [summaryMessage(summary)];
+          const lastOld = cleanedHistory[cleanedHistory.length - 1];
+          if (lastOld) compactions.set(chatId, { summary, marker: markerOf(lastOld), count: cleanedHistory.length });
           emit({ type: 'delta', own: true, text: `\n\n${FIT_TEXT.summarizedShort}`, key: FIT_TEXT.summarizedShort, values: [], noteReason: 'compacted' });
         }
       }
