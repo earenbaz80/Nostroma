@@ -19,11 +19,11 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Workspace name': {
         name: "Nom de l’espace de travail",
-        text: "Cliquez sur un espace de travail pour replier ou déplier ses conversations. Le ⋯ voisin permet de renommer l’espace, d’y démarrer une conversation, d’ouvrir les paramètres du projet, de partager ses conversations en Markdown, de connecter un dépôt Git distant, de l’archiver, de lui donner une couleur ou de le retirer de la barre latérale. Le retirer ne supprime jamais le dossier ni ses fichiers.",
+        text: "Cliquez sur un espace de travail pour replier ou déplier ses conversations. Le ⋯ voisin, ou un clic droit sur la ligne, ouvre son menu : renommer l’espace, y démarrer une conversation, ouvrir ses Réglages du projet…, partager ses conversations en Markdown, connecter un dépôt Git distant, l’archiver, lui donner une couleur, verrouiller le projet, Supprimer le projet…, Supprimer des chats… ou Retirer de la barre latérale. Verrouiller le projet protège le projet et ses conversations contre la suppression ; Supprimer le projet… demande d’abord confirmation et supprime toutes ses conversations, et supprime le dossier sur le disque seulement si vous cochez cette case. Retirer de la barre latérale ne supprime jamais le dossier ni ses fichiers. Un clic droit sur l’espace vide sous les projets propose Nouvelle conversation, Rechercher dans les conversations et Ajouter un dossier de travail.",
       },
       'Chat rows': {
         name: "Lignes de conversation",
-        text: "Cliquez sur une ligne pour ouvrir la conversation. Faites un clic droit ou utilisez le ⋯ pour renommer, épingler, archiver ou supprimer la conversation. Une ligne sélectionnée répond aussi à la touche Suppr avec la même confirmation. Les conversations archivées restent accessibles avec Afficher les conversations archivées et peuvent être désarchivées depuis le même menu.",
+        text: "Cliquez sur une ligne pour ouvrir la conversation. Faites un clic droit ou utilisez le ⋯ pour renommer, épingler, archiver ou supprimer la conversation. Une ligne sélectionnée répond aussi à la touche Suppr avec la même confirmation. Les conversations archivées restent accessibles avec Afficher les conversations archivées et peuvent être désarchivées depuis le même menu. Tant que le projet est verrouillé, Supprimer la conversation reste désactivé jusqu’à ce que vous le déverrouilliez. Une conversation avec une réponse en cours affiche les points qui se tordent de Nono devant son nom, et à la place de l’icône de conversation quand la barre latérale est repliée.",
       },
       'Task tree': {
         name: "Arborescence des tâches",
@@ -35,7 +35,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Model chip': {
         name: "Pastille du modèle",
-        text: "La dernière ligne indique l’état du moteur : le point et la ligne disent si le modèle est prêt, en chargement, occupé ou non chargé, quelle version et quelle carte graphique il utilise et quelle conversation travaille ailleurs. Le sélecteur dans la zone de message nomme le modèle actif ; cliquez ici pour ouvrir Modèles. Le bouton d’éjection à côté de la ligne, Décharger le modèle, libère le modèle chargé de la mémoire.",
+        text: "La dernière ligne indique l’état du moteur : le point et la ligne disent si le modèle est prêt, en chargement, occupé ou non chargé, quelle version et quelle carte graphique il utilise et quelle conversation travaille ailleurs. Le sélecteur dans la zone de message nomme le modèle actif ; cliquez ici pour ouvrir Modèles. Le bouton d’éjection à côté de la ligne, Décharger le modèle, libère le modèle chargé de la mémoire. Un clic droit sur la ligne ouvre Ouvrir Modèles et Décharger le modèle.",
       },
       'Command palette': {
         name: "Palette de commandes",
@@ -65,7 +65,7 @@ export const GUIDE_FR: GuideTranslation = {
     items: {
       'Message box': {
         name: "Zone de message",
-        text: "Tapez votre message ; Entrée l’envoie et Maj+Entrée commence une nouvelle ligne. Ce que fait Entrée pendant qu’une réponse s’écrit se choisit dans Paramètres, sous Pendant qu’une réponse s’écrit.",
+        text: "Tapez votre message ; Entrée l’envoie et Maj+Entrée commence une nouvelle ligne. Ce que fait Entrée pendant qu’une réponse s’écrit se choisit dans Paramètres, sous Pendant qu’une réponse s’écrit. Un clic droit dans la zone ouvre Couper, Copier, Coller et Tout sélectionner.",
       },
       '+ (Add or open)': {
         name: "Ajouter ou ouvrir",
@@ -77,11 +77,11 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Mode': {
         name: "Mode",
-        text: "Construction exécute les outils dont l’assistant a besoin. Plan demande d’abord un plan écrit, que vous approuvez avant toute exécution. Mission donne un accès complet sans demander, et le message lance un objectif qui continue jusqu’à ce qu’il soit atteint. Ignorer les autorisations exécute les outils connectés sans demander à chaque étape — utilisez-le quand vous faites confiance à la tâche et voulez qu’elle se termine sans surveillance.",
+        text: "Construction exécute les outils dont l’assistant a besoin. Plan demande d’abord un plan écrit, que vous approuvez avant toute exécution. Mission donne un accès complet sans demander, et le message lance un objectif qui continue jusqu’à ce qu’il soit atteint. Ignorer les autorisations exécute les outils connectés sans demander à chaque étape — utilisez-le quand vous faites confiance à la tâche et voulez qu’elle se termine sans surveillance. Dans tous les modes, les commandes qui pourraient effacer un disque, formater un lecteur ou éteindre l’ordinateur sont bloquées, et les modifications de AGENTS.md ou CLAUDE.md demandent votre approbation.",
       },
       'Coding agent runtime': {
-        name: 'Moteur de l’agent de code',
-        text: 'Les nouvelles conversations utilisent la boucle de code propre à Nostroma. Le Harness de DeepSeek est facultatif : choisissez-le avec NOSTROMA_AGENT=harness puis redémarrez Nostroma ; sans cette variable (ou avec NOSTROMA_AGENT=own) et après redémarrage, les nouvelles conversations reviennent à la boucle propre. Les conversations existantes gardent le moteur enregistré pour elles.',
+        name: "Moteur de l’agent de code",
+        text: "Les nouvelles conversations utilisent la boucle de code propre à Nostroma. Le Harness de DeepSeek est facultatif : choisissez-le avec NOSTROMA_AGENT=harness puis redémarrez Nostroma ; sans cette variable (ou avec NOSTROMA_AGENT=own) et après redémarrage, les nouvelles conversations reviennent à la boucle propre. Les conversations existantes gardent le moteur enregistré pour elles.",
       },
       'Skills': {
         name: "Compétences",
@@ -103,6 +103,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: 'Nono',
         text: 'L’assistant à côté de la zone de message : ses yeux suivent ce que fait le chat, il se tord pendant qu’une réponse arrive et hoche la tête en vert quand la réponse se termine. Cliquez dessus pour le conseil suivant ; faites-le glisser pour le déplacer ; cliquez avec le bouton droit pour le masquer. Le halo et l’ampoule indiquent qu’il a quelque chose à dire. Chaque conseil peut être masqué avec Annuler, et ses réglages sont sous Apparence → Lecture et concentration → Réglages de Nono.',
       },
+      "Nono's ideas": {
+        name: 'Idées de Nono',
+        text: 'Ouvre un petit panneau au-dessus de la zone de message avec trois idées pour votre brouillon. Sans modèle chargé, il utilise des idées locales et n’appelle pas le modèle ; avec un modèle chargé et du texte dans la zone, il demande au modèle trois suggestions courtes. Suggestions propose des façons d’améliorer ou de poursuivre le brouillon, et Mettez-moi à l’épreuve propose des façons de vous mettre à l’épreuve. Choisir une idée l’insère dans la zone de message et ne l’envoie jamais. Échap ou un clic à l’extérieur ferme le panneau.',
+      },
       'Send and Stop': {
         name: "Envoyer et Arrêter",
         text: "Envoyer n’affiche que son icône ; son nom est dans une infobulle. Il envoie le message et ses pièces jointes. Pendant qu’une réponse s’écrit, le même bouton devient Arrêter : il termine la réponse là où elle en est et garde ce qui est arrivé. Dans une fenêtre étroite, Arrêter n’affiche lui aussi que son icône.",
@@ -113,7 +117,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Message actions': {
         name: "Actions sur les messages",
-        text: "Survolez un message pour voir ses actions. Copier prend tout le texte. Redemander relance la dernière réponse en la remplaçant. Continuer demande un autre tour à partir de la réponse la plus récente. Citer reporte un message dans votre prochain prompt. Créer une branche à partir d’ici copie la conversation jusqu’à ce point dans une nouvelle conversation, sans toucher à l’originale. Sur votre propre message, Modifier et redemander remet le texte dans la zone et le renvoie.",
+        text: "Survolez un message pour voir ses actions. Copier prend tout le texte. Redemander relance la dernière réponse en la remplaçant. Continuer demande un autre tour à partir de la réponse la plus récente. Citer reporte un message dans votre prochain prompt. Créer une branche à partir d’ici copie la conversation jusqu’à ce point dans une nouvelle conversation, sans toucher à l’originale. Sur votre propre message, Modifier et redemander remet le texte dans la zone et le renvoie. Un clic droit sur un message ouvre les mêmes actions dans un menu.",
       },
       'Tool cards': {
         name: "Cartes d’outils",
@@ -183,7 +187,7 @@ export const GUIDE_FR: GuideTranslation = {
     items: {
       'Live': {
         name: "En direct",
-        text: "La page ou le site que la conversation construit, servi depuis le dossier du projet. Recharger la redessine, et Suivre le projet la garde sur le fichier que vous modifiez.",
+        text: "La page ou le site que la conversation construit, servi depuis le dossier du projet choisi pour la conversation ou, s’il n’y en a pas, depuis le dossier de son espace de travail. Recharger la redessine, et Suivre le projet la garde sur le fichier que vous modifiez.",
       },
       'Run': {
         name: "Exécution",
@@ -231,6 +235,10 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Tableau des versions",
         text: "Les versions de la famille de modèle choisie sont dans un seul tableau à quatre colonnes : Version, Taille, Mémoire et Adéquation. La Taille est le téléchargement ; la Mémoire est la RAM et la mémoire graphique nécessaires ; l’Adéquation dit Tient ou peut être plus lent, avec la part lue depuis le SSD. Les versions recommandées et téléchargées viennent en premier, Plus de versions ouvre le reste et la ligne sélectionnée est marquée. Sous le nom de la version, chaque ligne indique le modèle de base et son ID exact de modèle. Utiliser votre propre GGUF… sous le tableau choisit plutôt un fichier local. Survolez une version, ou placez le focus dessus au clavier, pour voir une infobulle qui indique à quoi elle est bonne et ses compromis.",
       },
+      'Download': {
+        name: "Télécharger",
+        text: "Télécharge les fichiers du modèle sur cet ordinateur sans charger le modèle en mémoire. Charger le modèle, ci-dessous, charge le modèle téléchargé quand tu veux.",
+      },
       'Load': {
         name: "Charger",
         text: "Lit le modèle dans la carte graphique et en fait celui qui répond. Le chargement remplace ce qui était chargé ; l’application demande d’abord confirmation quand le modèle est plus gros que la carte et déborderait dans la mémoire système.",
@@ -243,9 +251,13 @@ export const GUIDE_FR: GuideTranslation = {
         name: "Trop volumineux",
         text: "Un modèle qui ne peut pas tenir sur cette carte, même avec sa mémoire de réserve. La ligne propose quand même un chargement pour ne rien cacher, mais elle demande d’abord confirmation et indique le coût, car la réponse sera lente plutôt qu’impossible.",
       },
+      'Right-click a version': {
+        name: 'Clic droit sur une version',
+        text: 'Un clic droit sur une version du tableau, ou sur une ligne de Gérer les modèles, ouvre son propre menu : Télécharger, Charger le modèle, Décharger, Utiliser la version et Supprimer la version. Il fait la même chose que choisir la version et appuyer sur le bouton.',
+      },
       'Downloads': {
         name: "Téléchargements",
-        text: "Chaque téléchargement indique sa taille et environ combien de temps il prendra sur cette connexion. Un téléchargement peut être mis en pause et repris ; le fichier est vérifié à la fin, et un fichier partiel n’est pas proposé comme modèle.",
+        text: "Chaque téléchargement indique sa taille et environ combien de temps il prendra sur cette connexion. Un téléchargement peut être mis en pause et repris ; le fichier est vérifié à la fin, et un fichier partiel n’est pas proposé comme modèle. Un téléchargement arrêté dont les fichiers sont incomplets figure sous Téléchargements incomplets dans Gérer les modèles, où il peut être supprimé.",
       },
       'API models': {
         name: "Modèles API",
@@ -538,6 +550,10 @@ export const GUIDE_FR: GuideTranslation = {
       Phone: {
         name: 'Téléphone',
         text: 'Associe cet ordinateur à l’application Android Nostroma. Démarrez l’association pour afficher un code QR et un code à 6 chiffres ; le téléphone peut ensuite utiliser votre modèle chargé et lire et modifier vos chats ici. Les téléphones connectés apparaissent dans une liste et peuvent être révoqués depuis le même panneau. Gardez l’association active pendant que vous utilisez le téléphone.',
+      },
+      'Coding guide': {
+        name: 'Guide de codage',
+        text: 'Dans Paramètres → Outils → Guide de codage est désactivé par défaut. Activé, l’assistant reçoit de courtes règles de codage et un instantané pris au début du chat : branche Git, état de l’arbre de travail, commits récents et commandes du projet qu’il peut lancer. L’instantané reste fixe pour ce chat, les modifications ultérieures ne réécrivent pas le prompt système.',
       },
       'App guide': {
         name: 'Guide de l’application',

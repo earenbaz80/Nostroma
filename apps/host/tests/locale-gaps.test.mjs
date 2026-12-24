@@ -14,7 +14,7 @@ for (const l of ['zh', 'ja', 'de', 'es', 'ru', 'pt', 'ko', 'fr']) await loadCata
 test('every tr("...") literal and every command hint has a key in the English catalog, so no language is stuck in English (#3479)', async () => {
   const brand = (t) => String(t).replace(/\bNostroma\b/g, 'Nostroma');   // the catalogues keep upstream's wording; i18n.ts swaps it on the way out
   const known = new Set();
-  for (const name of ['en', 'tune-en', 'tools-en', 'fix-en', 'gh-en', 'ui-en', 'engine-en', 'pick-en', 'df2-en', 'upd-en', 'r3-en', 'pic-en', 'gui-en', 'sav-en', 'workbench-en', 'chat-en']) for (const v of Object.values(await read(name))) { known.add(String(v)); known.add(brand(v)); }
+  for (const name of ['en', 'tune-en', 'tools-en', 'fix-en', 'gh-en', 'ui-en', 'engine-en', 'pick-en', 'df2-en', 'upd-en', 'r3-en', 'pic-en', 'gui-en', 'sav-en', 'workbench-en', 'chat-en', 'plan-en']) for (const v of Object.values(await read(name))) { known.add(String(v)); known.add(brand(v)); }
   const missing = [];
   /* What tr() receives may be an expression and not a literal: a conditional,
      a fallback, a lookup in a constant table, or each value of a mapped
@@ -138,7 +138,7 @@ test('every word the general audit dialog shows resolves to a key all nine catal
   /* i18n.ts merges the catalogs in this order and settles each English text on the
      last id it was given, so a duplicate id in a later file hides the translated
      one: that is how the audit's "Engine" and "Model" came out in English. */
-  const sources = ['en', 'tune', 'tools', 'fix', 'gh', 'ui', 'engine', 'pick', 'df2', 'upd', 'r3', 'pic', 'gui', 'sav', 'net', 'workbench', 'chat'];
+  const sources = ['en', 'tune', 'tools', 'fix', 'gh', 'ui', 'engine', 'pick', 'df2', 'upd', 'r3', 'pic', 'gui', 'sav', 'net', 'workbench', 'chat', 'plan'];
   const fileOf = (name, language) => (name === 'en' ? language : `${name}-${language}`);
   const catalogOf = async language => {
     const parts = await Promise.all(sources.map(async name => {

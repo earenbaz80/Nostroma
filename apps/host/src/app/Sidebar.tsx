@@ -22,9 +22,10 @@ import { sinceWords } from '../lib/working-time';
 import { useLiveNow } from '../lib/live-clock';
 import { Btn, Dialog, Icon, IconBtn, Select, ToastHistory, type IconName } from '../components/ui';
 import { Brand } from '../components/Brand';
-import { addWorkspace, clearToastHistory, connectWorkspaceGit, deleteSession, deleteSessions, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, setSettingsSection, shareWorkspace, startChatInWorkspace, stopChat, toggleArchive, turnStartedAt, togglePin, toggleRail, unloadModel, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
+import { addWorkspace, clearToastHistory, connectWorkspaceGit, deleteSession, deleteSessions, deleteWorkspace, dismissToast, go, isUnread, liveChatIds, pickWorkspace, pushToast, renameSession, removeWorkspace, renameWorkspace, selectSession, setActiveWorkspace, setNavOpen, setSettingsSection, shareWorkspace, startChatInWorkspace, stopChat, toggleArchive, turnStartedAt, togglePin, toggleRail, unloadModel, updateWorkspace, useStore, workspaceGit, type WorkspaceGit } from '../lib/store';
 import { PROFILE_CHANGED, profileState } from '../lib/profiles';
 import { CopyBtn } from '../components/CopyBtn';
+import { NonoTwist } from '../components/NonoTwist';
 import { projectDefaults } from '../lib/workspace-defaults';
 
 /** The colours a workspace can take. Eight, all readable on light and dark, and no picked shade is a colour at all. */
@@ -43,8 +44,9 @@ const WS_COLORS = [
     { name: 'Pink', value: '#c956a0' },
     { name: 'Slate', value: '#7b828c' },
 ];
-export function Sidebar({ containerRef }: {
+export function Sidebar({ containerRef, railForced = false }: {
     containerRef: RefObject<HTMLElement | null>;
+    railForced?: boolean;
 }) {
     useBindings();
     const location = useLocation();
@@ -59,7 +61,10 @@ export function Sidebar({ containerRef }: {
     const toastHistory = useStore(s => s.toastHistory);
     const [historyOpen, setHistoryOpen] = useState(false);
     useEffect(() => { if (!toastHistory.length) setHistoryOpen(false); }, [toastHistory.length]);
-    const collapsed = drawer ? !navOpen : rail;
+    /* A narrow window or an open Workbench dock folds the sidebar too; the rail tiles have to draw there as well.
+       That fold is not a saved choice, so it offers no Show sidebar button that could not open it. */
+    const forcedRail = !drawer && railForced;
+    const collapsed = drawer ? !navOpen : rail || forcedRail;
     /* The sidebar is the grid's first column, so the width the person drags is
        published as the token the grid reads: the panel keeps no inline width, and
        the rail and the narrow-window drawer stay exactly as they were. */
@@ -139,6 +144,12 @@ export function Sidebar({ containerRef }: {
     const [recentOpen, setRecentOpen] = useState(false);
     const [includeArchived, setIncludeArchived] = useState(false);
     const [removeWorkspaceId, setRemoveWorkspaceId] = useState<string | null>(null);
+    const [deleteWs, setDeleteWs] = useState<Workspace | null>(null);
+    const [deleteFolder, setDeleteFolder] = useState(false);
+    const [wsMenuPoint, setWsMenuPoint] = useState<{ x: number; y: number } | null>(null);
+    const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
+    const [wsAreaMenu, setWsAreaMenu] = useState<{ x: number; y: number } | null>(null);
+    const [engineMenu, setEngineMenu] = useState<{ x: number; y: number } | null>(null);
     const [menuId, setMenuId] = useState<string | null>(null);
     const [renameId, setRenameId] = useState<string | null>(null);
     const [renameWsId, setRenameWsId] = useState<string | null>(null), [wsName, setWsName] = useState('');
@@ -184,6 +195,8 @@ export function Sidebar({ containerRef }: {
     const workingLine = awayChats.length === 1 && awayTitle ? tr("Working · {0}", [sessionTitle(awayTitle)]) : awayChats.length > 1 ? tr("{0} chats working", [awayChats.length]) : null;
     const menuSession = sessions.find(s => s.id === menuId);
     const wsMenu = workspaces.find(w => w.id === wsMenuId);
+    const menuSessionWs = menuSession ? workspaces.find(w => w.path === menuSession.workspace || !!w.aliases?.includes(menuSession.workspace)) : undefined;
+    const chatLocked = !!menuSessionWs?.locked;
     const archivedWs = workspaces.filter(w => w.archived).length;
     const archivedChats = sessions.filter(s => s.archived).length;
     const q = query.trim().toLowerCase();
@@ -191,6 +204,7 @@ export function Sidebar({ containerRef }: {
     /* Every chat that belongs to a project, the same rule the tree above uses (the folder, or a name it used to have). */
     const chatsOf = (w: Workspace) => sessions.filter(s => s.workspace === w.path || !!w.aliases?.includes(s.workspace));
     const bulkChats = bulkWs ? chatsOf(bulkWs).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt.localeCompare(a.updatedAt)) : [];
+    const deleteWsChats = deleteWs ? chatsOf(deleteWs) : [];
     const closeBulk = () => { setBulkWs(null); setBulkIds([]); };
     const canEject = !!(nativeCurrent || current);
     const ejectDisabled = ejecting || unloading || streaming || liveCount > 0 || (nativeCurrent ? nativeCurrent.status !== 'ready' : status === 'Loading');
@@ -211,16 +225,20 @@ export function Sidebar({ containerRef }: {
             setEjecting(false);
         }
     }
-    function openMenu(id: string, trigger: HTMLElement) { menuTrigger.current = trigger; setMenuId(id); }
-    function closeMenu() { setMenuId(null); menuTrigger.current?.focus(); }
+    function openMenu(id: string, trigger: HTMLElement) { menuTrigger.current = trigger; setMenuPoint(null); setMenuId(id); }
+    function openMenuAt(id: string, event: React.MouseEvent) { event.preventDefault(); event.stopPropagation(); menuTrigger.current = null; setMenuPoint({ x: event.clientX, y: event.clientY }); setMenuId(id); }
+    function closeMenu() { setMenuId(null); setMenuPoint(null); menuTrigger.current?.focus(); }
+    function openWsMenuAt(id: string, event: React.MouseEvent) { event.preventDefault(); event.stopPropagation(); wsMenuTrigger.current = null; setWsMenuPoint({ x: event.clientX, y: event.clientY }); setWsMenuId(id); }
+    function closeWsMenu() { setWsMenuId(null); setWsMenuPoint(null); }
+    function askDeleteWs(ws: Workspace) { setDeleteFolder(false); setNavOpen(false); setDeleteWs(ws); closeWsMenu(); }
     return <>
     <aside className="nav" ref={containerRef} aria-label={tr("Main navigation")} aria-modal={navOpen && drawer ? true : undefined} role={navOpen && drawer ? 'dialog' : undefined} tabIndex={-1}>
-      <div className="nav__top">{tr(!collapsed ? <a className="nav__brand" href={href('chat')} aria-label={tr("Nostroma — open chat")}><Brand variant="lockup" height={28} decorative className="nav__brand-lockup"/></a> : null)}<button type="button" className="nav__collapse" aria-label={tr(collapsed ? 'Show sidebar' : 'Hide sidebar')} title={tr(collapsed ? 'Show sidebar' : 'Hide sidebar')} onClick={() => drawer ? setNavOpen(!navOpen) : toggleRail()}><Icon name="panel" size={20}/></button></div>
+      {!forcedRail ? <div className="nav__top">{tr(!collapsed ? <a className="nav__brand" href={href('chat')} aria-label={tr("Nostroma — open chat")}><Brand variant="lockup" height={28} decorative className="nav__brand-lockup"/></a> : null)}<button type="button" className="nav__collapse" aria-label={tr(collapsed ? 'Show sidebar' : 'Hide sidebar')} title={tr(collapsed ? 'Show sidebar' : 'Hide sidebar')} onClick={() => drawer ? setNavOpen(!navOpen) : toggleRail()}><Icon name="panel" size={20}/></button></div> : null}
       <div className="nav__scroll">
         <button className="ns-btn ns-btn--primary nav-new" aria-label={tr("New chat")} title={tr("New chat")} onClick={() => runCommand('new')}><Icon name="new-chat" size={18}/><span className="nav__rail-hide">{tr("New chat")}</span></button>
         <TaskTree collapsed={collapsed}/>
         {tr(collapsed ? <div className="nav-recent" aria-label={tr("Recent chats")}>{tr(recentChats(sessions, activeSession).map((session, index) => <RecentChatLink key={session.id} session={session} slot={index + 1} active={activeSession === session.id && location.route === 'chat'} unread={isUnread(session, activeSession)} busy={working.has(session.id)} now={now}/>))}</div> : null)}
-        {!collapsed ? <div className="ws">
+        {!collapsed ? <div className="ws" onContextMenu={e => { e.preventDefault(); setWsAreaMenu({ x: e.clientX, y: e.clientY }); }}>
           <div className="ws__head">{tr(searchOpen ? <div className="nav-search"><Icon name="search" size={16}/><input ref={searchInput} className="ns-input ns-input--bare" type="search" placeholder={tr("Search chats…")} aria-label={tr("Search chats")} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => {
                     if (e.key === 'Escape') {
                         e.preventDefault();
@@ -232,10 +250,10 @@ export function Sidebar({ containerRef }: {
                 const rows = matching.filter(s => s.workspace === w.path || !!w.aliases?.includes(s.workspace));
                 const shown = q ? rows : rows.slice(0, 20);
                 return <div className="ws__group" key={w.id}>
-              <div className={cx('ws__row', activeWorkspace === w.id && 'is-active', !!w.color && 'has-color')} style={w.color ? { '--ws-color': w.color } as CSSProperties : undefined}><button className="ws__name" aria-expanded={expanded} onClick={() => { setActiveWorkspace(w.id); setFolders(f => ({ ...f, [w.id]: !expanded })); }}><Icon name="chevron" size={14} className={cx('ws__chev', expanded && 'is-open')}/><Icon name="folder" size={17}/><span>{w.name}</span>{tr(w.archived ? <span className="ws__archived xs">{tr('Archived')}</span> : null)}</button><button type="button" className="ns-btn ns-btn--icon ws__more" aria-haspopup="menu" aria-expanded={wsMenuId === w.id} aria-label={tr("Actions for {0}", [w.name])} title={tr("Actions for {0}", [w.name])} onClick={e => { wsMenuTrigger.current = e.currentTarget; setWsMenuId(w.id); }}><Icon name="ellipsis" size={16}/></button></div>
+              <div className={cx('ws__row', activeWorkspace === w.id && 'is-active', !!w.color && 'has-color')} style={w.color ? { '--ws-color': w.color } as CSSProperties : undefined} onContextMenu={e => openWsMenuAt(w.id, e)}><button className="ws__name" aria-expanded={expanded} onClick={() => { setActiveWorkspace(w.id); setFolders(f => ({ ...f, [w.id]: !expanded })); }}><Icon name="chevron" size={14} className={cx('ws__chev', expanded && 'is-open')}/><Icon name="folder" size={17}/><span>{w.name}</span>{tr(w.locked ? <span className="ws__locked" role="img" aria-label={tr('Locked')} title={tr('Locked')}><Icon name="lock" size={12}/></span> : null)}{tr(w.archived ? <span className="ws__archived xs">{tr('Archived')}</span> : null)}</button><button type="button" className="ns-btn ns-btn--icon ws__more" aria-haspopup="menu" aria-expanded={wsMenuId === w.id} aria-label={tr("Actions for {0}", [w.name])} title={tr("Actions for {0}", [w.name])} onClick={e => { wsMenuTrigger.current = e.currentTarget; setWsMenuPoint(null); setWsMenuId(w.id); }}><Icon name="ellipsis" size={16}/></button></div>
               {tr(expanded ? <div className="navsessions">
                 {tr(shown.map(s => <div key={s.id}>
-                  <div className="ws__session row"><a className="navsession" href={href('chat', s.id)} data-working={working.has(s.id) || undefined} aria-current={activeSession === s.id && location.route === 'chat' ? 'page' : undefined} onClick={() => selectSession(s.id)} onContextMenu={e => { e.preventDefault(); openMenu(s.id, e.currentTarget); }} title={sessionTitle(s)}>{tr(working.has(s.id) ? <span className="navsession__working" role="img" aria-label={tr("Working")} title={tr("Working")}><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle className="navsession__track" cx="8" cy="8" r="6"/><circle className="navsession__arc" cx="8" cy="8" r="6" pathLength="100"/></svg></span> : null)}<span className="navsession__title">{sessionTitle(s)}</span>{tr(s.pinned ? <span aria-label={tr("Pinned")}><Icon name="pin" size={12}/></span> : <span className="navsession__time">{relTimeShort(s.updatedAt)}</span>)}{tr(!working.has(s.id) && isUnread(s, activeSession) ? <span className="navsession__unread" aria-label={tr("Unread")}/> : null)}{tr(s.archived ? <span className="xs muted">{tr("Archived")}</span> : null)}</a><button className="ns-btn ns-btn--icon session-overflow" aria-haspopup="menu" aria-expanded={menuId === s.id} aria-label={tr("Actions for {0}", [sessionTitle(s)])} onClick={e => openMenu(s.id, e.currentTarget)}><Icon name="ellipsis" size={16}/></button></div>
+                  <div className="ws__session row"><a className="navsession" href={href('chat', s.id)} data-working={working.has(s.id) || undefined} aria-current={activeSession === s.id && location.route === 'chat' ? 'page' : undefined} onClick={() => selectSession(s.id)} onContextMenu={e => openMenuAt(s.id, e)} title={sessionTitle(s)}>{tr(working.has(s.id) ? <span className="navsession__working" role="img" aria-label={tr("Working")} title={tr("Working")}><NonoTwist className="navsession__twist" /></span> : null)}<span className="navsession__title">{sessionTitle(s)}</span>{tr(s.pinned ? <span aria-label={tr("Pinned")}><Icon name="pin" size={12}/></span> : <span className="navsession__time">{relTimeShort(s.updatedAt)}</span>)}{tr(!working.has(s.id) && isUnread(s, activeSession) ? <span className="navsession__unread" aria-label={tr("Unread")}/> : null)}{tr(s.archived ? <span className="xs muted">{tr("Archived")}</span> : null)}</a><button className="ns-btn ns-btn--icon session-overflow" aria-haspopup="menu" aria-expanded={menuId === s.id} aria-label={tr("Actions for {0}", [sessionTitle(s)])} onClick={e => openMenu(s.id, e.currentTarget)}><Icon name="ellipsis" size={16}/></button></div>
                 </div>))}
                 {tr(!shown.length ? <p className="small muted ws__empty">{tr(q ? 'No matching chats' : 'No chats yet')}</p> : null)}
                 {tr(!q && rows.length > shown.length ? <button className="ws-view small" onClick={() => { setNavOpen(false); setRecentOpen(true); }}>{tr("View all chats")}</button> : null)}
@@ -250,7 +268,7 @@ export function Sidebar({ containerRef }: {
           chats and projects above scroll, so these never move away. */}
       <div className="nav__foot">
         <div className="enginechip-row row">
-          <button className="enginechip" data-state={status === 'Ready' ? 'ready' : ['Reading prompt', 'Thinking', 'Generating', 'Loading'].includes(status) ? 'busy' : 'off'} onClick={() => go('models')} title={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])} aria-label={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])}><span className="enginechip__family"><Icon name={modelFamilyIcon(current?.family)} size={20}/><span className="enginechip__dot"/></span><span className="enginechip__text nav__rail-hide"><span className="enginechip__title">{tr(status)}</span><span className="enginechip__sub">{workingLine ?? modelQuant}</span></span></button>
+          <button className="enginechip" data-state={status === 'Ready' ? 'ready' : ['Reading prompt', 'Thinking', 'Generating', 'Loading'].includes(status) ? 'busy' : 'off'} onClick={() => go('models')} onContextMenu={e => { e.preventDefault(); setEngineMenu({ x: e.clientX, y: e.clientY }); }} title={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])} aria-label={tr("{0} \u00B7 {1} \u00B7 {2}", [modelName, workingLine ?? modelQuant, tr(status)])}><span className="enginechip__family"><Icon name={modelFamilyIcon(current?.family)} size={20}/><span className="enginechip__dot"/></span><span className="enginechip__text nav__rail-hide"><span className="enginechip__title">{tr(status)}</span><span className="enginechip__sub">{workingLine ?? modelQuant}</span></span></button>
           {canEject ? <IconBtn name="eject" title={tr("Unload model")} disabled={ejectDisabled} onClick={() => void ejectModel()} className="enginechip__eject"/> : null}
         </div>
         <div className="nav__extra">
@@ -307,23 +325,25 @@ export function Sidebar({ containerRef }: {
       ><span/></div> : null}
     </aside>
     <Dialog open={historyOpen} compact title={tr("History")} onClose={() => setHistoryOpen(false)} actions={<Btn onClick={() => clearToastHistory()}>{tr("Clear history")}</Btn>}><ToastHistory/></Dialog>
-    {tr(wsMenu ? <FloatingMenu anchor={wsMenuTrigger.current} width={292} title={tr("Actions for {0}", [wsMenu.name])} onClose={() => setWsMenuId(null)}>
+    {tr(wsMenu ? <FloatingMenu anchor={wsMenuTrigger.current} point={wsMenuPoint} width={292} title={tr("Actions for {0}", [wsMenu.name])} onClose={closeWsMenu}>
       <button role="menuitem" className="menu__item" onClick={() => { setWsName(wsMenu.name); setNavOpen(false); setRenameWsId(wsMenu.id); setWsMenuId(null); }}><Icon name="pencil"/>{tr("Rename")}</button>
       <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { setWsMenuId(null); setNavOpen(false); startChatInWorkspace(wsMenu.id); }}><Icon name="new-chat"/><span className="menu-hint"><strong>{tr("New chat here")}</strong><small>{tr("Starts in this folder")}</small></span></button>
       <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { setSettingsWs(wsMenu); setWsModel(wsMenu.defaults?.model ? `${wsMenu.defaults.model.connectionId}:${wsMenu.defaults.model.modelId}` : ''); setWsMode(wsMenu.defaults?.mode ?? 'manual'); setWsTools(wsMenu.defaults?.useTools === true); setWsMenuId(null); }}><Icon name="settings"/><span className="menu-hint"><strong>{tr("Project settings…")}</strong><small>{tr("Model, mode and tools its new chats start with")}</small></span></button>
       <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { setShareWs(wsMenu); setShareResult(null); setWsMenuId(null); }}><Icon name="copy"/><span className="menu-hint"><strong>{tr("Share…")}</strong><small>{tr("Writes this folder’s chats to a Markdown file")}</small></span></button>
       <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { setGitWs(wsMenu); setGitInfo(null); setGitRemote(wsMenu.repo ? `https://github.com/${wsMenu.repo}.git` : ''); setWsMenuId(null); void workspaceGit(wsMenu.id).then(info => setGitInfo(info)); }}><Icon name="branch"/><span className="menu-hint"><strong>{tr("Connect with Git…")}</strong><small>{tr("Links a repository to this folder")}</small></span></button>
       <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { void updateWorkspace(wsMenu.id, { archived: !wsMenu.archived }); setWsMenuId(null); }}><Icon name="folder"/><span className="menu-hint"><strong>{tr(wsMenu.archived ? 'Unarchive' : 'Archive')}</strong><small>{tr(wsMenu.archived ? 'Brings it back to the sidebar' : 'Hides it and its chats from the sidebar')}</small></span></button>
+      <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { void updateWorkspace(wsMenu.id, { locked: !wsMenu.locked }); closeWsMenu(); }}><Icon name={wsMenu.locked ? 'unlock' : 'lock'}/><span className="menu-hint"><strong>{tr(wsMenu.locked ? 'Unlock project' : 'Lock project')}</strong><small>{tr(wsMenu.locked ? 'Allows deleting the project and its chats again' : 'Blocks deleting the project and its chats')}</small></span></button>
       <p className="menu__label xs muted">{tr("Colour")}</p>
       <div className="menu__swatches" role="group" aria-label={tr("Colour")}>{WS_COLORS.map(colour => <button key={colour.value} type="button" className="menu__swatch" style={{ background: colour.value }} aria-pressed={wsMenu.color === colour.value} aria-label={tr(colour.name)} title={tr(colour.name)} onClick={() => void updateWorkspace(wsMenu.id, { color: wsMenu.color === colour.value ? null : colour.value })}/>)}<button type="button" className="menu__swatch menu__swatch--none" aria-pressed={!wsMenu.color} aria-label={tr("No colour")} title={tr("No colour")} onClick={() => void updateWorkspace(wsMenu.id, { color: null })}><Icon name="x" size={10}/></button></div>
-      {tr(chatsOf(wsMenu).length ? <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { setNavOpen(false); setBulkIds([]); setBulkWs(wsMenu); setWsMenuId(null); }}><Icon name="trash"/><span className="menu-hint"><strong>{tr("Delete chats…")}</strong><small>{tr("Choose the chats to delete")}</small></span></button> : null)}
-      {tr(wsMenu.id !== 'root' ? <button role="menuitem" className="menu__item menu__item--danger menu__item--hinted" onClick={() => { setNavOpen(false); setRemoveWorkspaceId(wsMenu.id); setWsMenuId(null); }}><Icon name="x"/><span className="menu-hint"><strong>{tr("Remove from sidebar")}</strong><small>{tr("The folder and its files stay on disk")}</small></span></button> : null)}
+      {tr(chatsOf(wsMenu).length ? <button role="menuitem" className="menu__item menu__item--hinted" disabled={!!wsMenu.locked} onClick={() => { if (wsMenu.locked) return; setNavOpen(false); setBulkIds([]); setBulkWs(wsMenu); setWsMenuId(null); }}><Icon name="trash"/><span className="menu-hint"><strong>{tr("Delete chats…")}</strong><small>{tr(wsMenu.locked ? 'Unlock the project to delete chats' : 'Choose the chats to delete')}</small></span></button> : null)}
+      {tr(<button role="menuitem" className="menu__item menu__item--danger menu__item--hinted" disabled={!!wsMenu.locked} onClick={() => { if (wsMenu.locked) return; askDeleteWs(wsMenu); }}><Icon name="trash"/><span className="menu-hint"><strong>{tr("Delete project…")}</strong><small>{tr(wsMenu.locked ? 'Unlock the project to delete it' : 'Removes the project, its chats and, if you choose, its folder')}</small></span></button>)}
+      {tr(<button role="menuitem" className="menu__item menu__item--danger menu__item--hinted" onClick={() => { setNavOpen(false); setRemoveWorkspaceId(wsMenu.id); setWsMenuId(null); }}><Icon name="x"/><span className="menu-hint"><strong>{tr("Remove from sidebar")}</strong><small>{tr("The folder and its files stay on disk")}</small></span></button>)}
     </FloatingMenu> : null)}
-    {tr(menuId && menuSession ? <FloatingMenu anchor={menuTrigger.current} width={292} title={tr("Actions for {0}", [sessionTitle(menuSession)])} onClose={closeMenu}>
+    {tr(menuId && menuSession ? <FloatingMenu anchor={menuTrigger.current} point={menuPoint} width={292} title={tr("Actions for {0}", [sessionTitle(menuSession)])} onClose={closeMenu}>
       <button role="menuitem" className="menu__item" onClick={() => { setName(sessionTitle(menuSession)); setNavOpen(false); setRenameId(menuId); setMenuId(null); }}><Icon name="pencil"/>{tr("Rename")}</button>
       <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { togglePin(menuId); closeMenu(); }}><Icon name="pin"/><span className="menu-hint"><strong>{tr(menuSession.pinned ? 'Unpin' : 'Pin')}</strong><small>{tr(menuSession.pinned ? 'Back to its place in the list' : 'Keeps it at the top of the list')}</small></span></button>
       <button role="menuitem" className="menu__item menu__item--hinted" onClick={() => { if (menuSession.archived) toggleArchive(menuId); else archiveChatWithUndo(menuSession); closeMenu(); }}><Icon name="folder"/><span className="menu-hint"><strong>{tr(menuSession.archived ? 'Unarchive' : 'Archive')}</strong><small>{tr(menuSession.archived ? 'Brings the chat back to the list' : 'Hides the chat; nothing is deleted')}</small></span></button>
-      <button role="menuitem" className="menu__item menu__item--danger menu__item--hinted" onClick={() => { setNavOpen(false); setDeleteId(menuId); setMenuId(null); }}><Icon name="trash"/><span className="menu-hint"><strong>{tr("Delete chat")}</strong><small>{tr("Removes the conversation for good")}</small></span></button>
+      <button role="menuitem" className="menu__item menu__item--danger menu__item--hinted" disabled={chatLocked} onClick={() => { if (chatLocked) return; setNavOpen(false); setDeleteId(menuId); setMenuId(null); }}><Icon name="trash"/><span className="menu-hint"><strong>{tr("Delete chat")}</strong><small>{tr(chatLocked ? 'Unlock the project to delete chats' : 'Removes the conversation for good')}</small></span></button>
     </FloatingMenu> : null)}
     <Dialog open={!!renameId} compact title={tr("Rename chat")} onClose={() => setRenameId(null)} actions={<><Btn onClick={() => setRenameId(null)}>{tr("Cancel")}</Btn><Btn variant="primary" disabled={!name.trim()} onClick={() => {
                 if (renameId)
@@ -357,6 +377,16 @@ export function Sidebar({ containerRef }: {
                 if (removeWorkspaceId)
                     void removeWorkspace(removeWorkspaceId).then(() => setRemoveWorkspaceId(null));
             }}>{tr("Remove from sidebar")}</Btn></>}><p>{tr("Files stay on your computer. Add this folder again to reopen its chats.")}</p></Dialog>
+    <Dialog open={!!deleteWs} compact title={tr("Delete this project?")} onClose={() => setDeleteWs(null)} actions={<><Btn onClick={() => setDeleteWs(null)}>{tr("Keep project")}</Btn><Btn variant="danger" disabled={!deleteWs || !!deleteWs.locked} onClick={() => {
+                const ws = deleteWs;
+                if (!ws)
+                    return;
+                setDeleteWs(null);
+                void deleteWorkspace(ws.id, deleteFolder).then(result => { if (result)
+                    setDeleteFolder(false); });
+            }}>{tr("Delete project")}</Btn></>}><p>{tr(deleteWsChats.length === 1 ? "{0} and its chat are removed for good. This cannot be undone." : "{0} and its {1} chats are removed for good. This cannot be undone.", [deleteWs?.name ?? '', String(deleteWsChats.length)])}</p>
+        <label className="row small"><input type="checkbox" checked={deleteFolder} onChange={e => setDeleteFolder(e.target.checked)}/>{tr("Also delete the folder and its files")}</label>
+        {deleteFolder ? <p className="small muted">{tr("All files in {0} are removed from this computer too.", [deleteWs?.path ?? ''])}</p> : <p className="small muted">{tr("The folder and its files stay on disk")}</p>}</Dialog>
     <Dialog open={!!shareWs} compact title={tr("Share this project")} onClose={() => { setShareWs(null); setShareResult(null); }} actions={<><Btn onClick={() => { setShareWs(null); setShareResult(null); }}>{tr("Close")}</Btn><Btn variant="primary" disabled={shareBusy} onClick={() => {
                 if (!shareWs)
                     return;
@@ -372,6 +402,15 @@ export function Sidebar({ containerRef }: {
                     setGitInfo(info); });
             }}>{tr(gitInfo?.repo ? 'Set remote' : 'Connect')}</Btn></>}>{gitInfo === null ? <p className="small muted">{tr("Checking what git says about this folder…")}</p> : gitInfo.repo ? <p>{tr("This folder is a Git repository. Branch {0}; {1} changed files. Origin: {2}.", [gitInfo.branch ?? '—', String(gitInfo.changed ?? 0), gitInfo.remote ?? tr('none')])}</p> : <p>{tr("This folder is not a Git repository yet. Nostroma starts one here and uses the address you type as origin; the files are not committed or pushed.")}</p>}<label className="input-field" htmlFor="git-remote"><span>{tr("Repository")}</span><input className="ns-input" id="git-remote" value={gitRemote} placeholder={tr('owner/name or https://…')} onChange={e => setGitRemote(e.target.value)}/></label></Dialog>
     <Dialog open={recentOpen} title={tr("All chats")} onClose={() => setRecentOpen(false)}><div className="stack"><label className="row small"><input type="checkbox" checked={includeArchived} onChange={e => setIncludeArchived(e.target.checked)}/>{tr("Include archived chats")}</label><input type="search" className="ns-input" placeholder={tr("Search chats…")} aria-label={tr("Search all chats")} value={query} onChange={e => setQuery(e.target.value)}/>{tr(matching.map(s => <div className="recent-chat" key={s.id}><button type="button" className="recent-chat__open" onClick={() => { selectSession(s.id); go('chat', s.id); setRecentOpen(false); }}><span className="recent-chat__title">{sessionTitle(s)}</span>{tr(s.archived ? <span className="xs muted">{tr('Archived')}</span> : null)}<span className="xs muted">{tr(relTime(s.updatedAt))}</span></button><button type="button" className="ns-btn ns-btn--icon recent-chat__archive" aria-label={tr(s.archived ? 'Unarchive {0}' : 'Archive {0}', [sessionTitle(s)])} title={tr(s.archived ? 'Unarchive {0}' : 'Archive {0}', [sessionTitle(s)])}                 onClick={() => { if (s.archived) toggleArchive(s.id); else archiveChatWithUndo(s); }}><Icon name="folder" size={16}/></button></div>))}{tr(!matching.length ? <p className="small muted">{tr("No matching chats. Try another search.")}</p> : null)}</div></Dialog>
+    {tr(wsAreaMenu ? <FloatingMenu point={wsAreaMenu} width={252} title={tr("Chats")} onClose={() => setWsAreaMenu(null)}>
+      <button role="menuitem" className="menu__item" onClick={() => { setWsAreaMenu(null); runCommand('new'); }}><Icon name="new-chat"/>{tr("New chat")}</button>
+      <button role="menuitem" className="menu__item" onClick={() => { setWsAreaMenu(null); setSearchOpen(true); }}><Icon name="search"/>{tr("Search chats")}</button>
+      <button role="menuitem" className="menu__item" onClick={() => { setWsAreaMenu(null); void pickWorkspace().then(path => path ? addWorkspace(path) : undefined); }}><Icon name="folder-plus"/>{tr("Add a workspace folder")}</button>
+    </FloatingMenu> : null)}
+    {tr(engineMenu ? <FloatingMenu point={engineMenu} width={232} title={tr("Model")} onClose={() => setEngineMenu(null)}>
+      <button role="menuitem" className="menu__item" onClick={() => { setEngineMenu(null); go('models'); }}><Icon name="models"/>{tr("Open {0}", [tr("Models")])}</button>
+      {tr(canEject ? <button role="menuitem" className="menu__item" disabled={ejectDisabled} onClick={() => { if (ejectDisabled) return; setEngineMenu(null); void ejectModel(); }}><Icon name="eject"/>{tr("Unload model")}</button> : null)}
+    </FloatingMenu> : null)}
   </>;
 }
 /**
@@ -427,7 +466,7 @@ function RecentChatLink({ session, active, slot, unread, busy, now }: {
                 event.stopPropagation();
                 setOpen(false);
             }
-        }}><Icon name="chat"/>{tr(busy ? <span className="navsession__working nav-chat-working" aria-hidden="true"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle className="navsession__track" cx="8" cy="8" r="6"/><circle className="navsession__arc" cx="8" cy="8" r="6" pathLength="100"/></svg></span> : marked ? <span className="nav-chat-unread" aria-hidden="true"/> : null)}</a>
+        }}>{tr(busy ? <span className="navsession__working nav-chat-working" aria-hidden="true"><NonoTwist className="navsession__twist" /></span> : <><Icon name="chat"/>{marked ? <span className="nav-chat-unread" aria-hidden="true"/> : null}</>)}</a>
     {tr(busy ? <button type="button" className="nav-chat-stop" aria-label={tr('Stop chat')} title={tr('Stop chat')} onClick={event => { event.preventDefault(); event.stopPropagation(); stopChat(session.id); setOpen(false); }}><Icon name="stop" size={10}/></button> : null)}
     </div>
     {open ? createPortal(<div ref={tooltip} id={id} role="tooltip" className="nav-chat-tooltip" style={position}><strong>{sessionTitle(session)}</strong><span>{session.messages.length ? recentChatDescription(session) : tr(recentChatDescription(session))}</span>{busy ? <span>{(() => { const since = turnStartedAt(session.id); return !since ? tr('Working') : <>{tr('Working')} · {sinceWords(now - since)}</>; })()}</span> : null}{tr(binding ? <kbd className="nav-chat-shortcut">{tr(keys.join(" "))}</kbd> : null)}</div>, document.body) : null}

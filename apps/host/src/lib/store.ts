@@ -739,7 +739,7 @@ export async function addWorkspaceAndActivate(path: string): Promise<Workspace |
  * unchanged. One call for the three because the host takes them on one route and
  * the list keeps a single copy of each workspace.
  */
-export async function updateWorkspace(id: string, patch: { name?: string; color?: string | null; archived?: boolean; defaults?: Workspace['defaults'] | null }): Promise<Workspace | null> {
+export async function updateWorkspace(id: string, patch: { name?: string; color?: string | null; archived?: boolean; locked?: boolean; defaults?: Workspace['defaults'] | null }): Promise<Workspace | null> {
   try {
     const ws = await api.patch<Workspace>(`/api/workspaces/${id}`, patch);
     set({ workspaces: state.workspaces.map(w => (w.id === id ? ws : w)) });
@@ -841,6 +841,26 @@ export async function removeWorkspace(id: string) {
     pushToast('error', "Couldn't remove that workspace", err instanceof Error ? err.message : String(err));
   }
   void ws;
+}
+
+/**
+ * Deletes a whole project: every chat in it and, when asked, its folder on disk. The host refuses while the project is
+ * locked; the chats leave this window at once through deleteSessions, so the writer stops tracking them.
+ */
+export async function deleteWorkspace(id: string, deleteFolder = false): Promise<{ chats: number; folderDeleted: boolean } | null> {
+  const ws = state.workspaces.find((w) => w.id === id);
+  try {
+    const result = await api.post<{ chats: number; folderDeleted: boolean }>(`/api/workspaces/${id}/delete`, { deleteFolder });
+    const gone = state.sessions.filter((s) => !!ws && (s.workspace === ws.path || !!ws.aliases?.includes(s.workspace))).map((s) => s.id);
+    if (gone.length) deleteSessions(gone);
+    const workspaces = state.workspaces.filter((w) => w.id !== id);
+    set({ workspaces, activeWorkspace: state.activeWorkspace === id ? (workspaces[0]?.id ?? null) : state.activeWorkspace });
+    pushToast('success', 'Project deleted', deleteFolder ? 'Its chats and its folder are gone.' : 'Its chats are gone; the folder stays on disk.');
+    return result;
+  } catch (err) {
+    pushToast('error', "Couldn't delete that project", err instanceof Error ? err.message : String(err));
+    return null;
+  }
 }
 
 /**

@@ -17,7 +17,7 @@ const gb = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)} GB`;
  * under "More versions". The selected row is marked and every row chooses it.
  * Hovering or focusing a row shows a tooltip with what that version is good for.
  */
-export function VersionTable({ versions, selectedId, hardware, onSelect, onOwnGguf, downloaded, pick, cache, familyTitle }: {
+export function VersionTable({ versions, selectedId, hardware, onSelect, onOwnGguf, onContextMenu, downloaded, pick, cache, familyTitle }: {
     /** The versions of the chosen base model. */
     versions: CatalogVersion[];
     /** The plain name of the chosen base model, shown beside each version's exact ID. */
@@ -26,6 +26,8 @@ export function VersionTable({ versions, selectedId, hardware, onSelect, onOwnGg
     hardware: FitHardware | null | undefined;
     onSelect: (id: string) => void;
     onOwnGguf: () => void;
+    /** A right-click on a row, at the pointer: load, upload, download or delete that version from its own menu. */
+    onContextMenu?: (v: CatalogVersion, point: { x: number; y: number }) => void;
     /** The versions already on this computer (ready to load): each gets a small "Downloaded" tag. */
     downloaded?: ReadonlySet<string>;
     /** The engine's own pick for this PC (catalog.recommendation). */
@@ -74,6 +76,7 @@ export function VersionTable({ versions, selectedId, hardware, onSelect, onOwnGg
         const spill = Math.round(spillGb * 10) / 10;
         const note = versionNote(v.model);
         return <tr key={v.id} className={cx('version-table__row', on && 'is-on')} data-version={v.id} data-selected={on || undefined} onClick={() => onSelect(v.id)}
+            onContextMenu={e => { if (!onContextMenu) return; e.preventDefault(); setTip(null); onContextMenu(v, { x: e.clientX, y: e.clientY }); }}
             onMouseEnter={e => setTip({ v, anchor: e.currentTarget })}
             onMouseLeave={e => setTip(cur => cur?.anchor === e.currentTarget ? null : cur)}
             onFocus={e => setTip({ v, anchor: e.currentTarget })}

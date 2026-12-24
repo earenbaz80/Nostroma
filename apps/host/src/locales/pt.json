@@ -1769,7 +1769,6 @@
   "s1838": "O mecanismo ainda informa que esta instância do modelo está carregada.",
   "s1839": "A necessidade estimada de memória excede a capacidade deste computador.",
   "s1840": "A primeira parte está ausente ou é inválida. Mantenha todas as partes do modelo na mesma pasta.",
-  "s1841": "O primeiro espaço de trabalho não pode ser removido.",
   "s1842": "O fluxo está pronto. As velocidades só serão medidas quando um adaptador local de teste de desempenho for conectado.",
   "s1843": "O host está sendo encerrado.",
   "s1844": "O arquivo do modelo de imagem é maior do que o esperado.",
@@ -3376,7 +3375,7 @@
   "s9033": "Não foi possível baixar o preditor do DFlash2, então o modelo inicia com o MTP. Carregando o modelo…",
   "s9034": "Carregando o modelo…",
   "s9035": "Estes arquivos do modelo estão faltando: {0}.",
-  "s9036": "Pressione Baixar e carregar de novo para buscá-los. Os arquivos que já estão aí são mantidos. Se os mesmos arquivos aparecerem de novo, abra os Detalhes e compartilhe-os ao pedir ajuda.",
+  "s9036": "Pressione Baixar de novo para buscá-los. Os arquivos que já estão aí são mantidos. Se os mesmos arquivos aparecerem de novo, abra os Detalhes e compartilhe-os ao pedir ajuda.",
   "s9037": "Esta atualização foi interrompida quando o aplicativo reiniciou. Uma atualização posterior terminou, então não há nada a fazer.",
   "s9038": "Este sistema não deixa o Nostroma usar a porta {0}. No Linux e no macOS, as portas abaixo de 1024 precisam de direitos de administrador. Inicie o Nostroma com outra porta (NOSTROMA_PORT), por exemplo 8801.",
   "s9039": "Escolha Principal, Auxiliar ou Desativado para cada placa de vídeo, com apenas uma Principal.",
@@ -3950,6 +3949,7 @@
   "s9609": "Escolha um perfil na barra lateral; a troca vale na próxima vez que o Nostroma iniciar.",
   "s9610": "Uma senha bloqueia um perfil antes de o aplicativo abrir, e excluir um perfil remove sua pasta.",
   "s9612": "Ajustar modelo oferece um conjunto rápido de configurações para este computador; as configurações do mecanismo nativo permitem alterar os parâmetros você mesmo.",
+  "s9613": "Carregue o modelo quando quiser.",
   "s9901": "Pesquisar chats, telas, ações…",
   "s9930": "Emparelhe este computador com o aplicativo Android. O telefone pode usar o modelo carregado, ler e escrever seus chats aqui e ver o mecanismo, os modelos, as habilidades, as tarefas, os espaços de trabalho e o monitor deste computador. Mantenha o emparelhamento ativo enquanto usar o telefone.",
   "s9931": "Emparelhamento ativo",
@@ -3977,5 +3977,7 @@
   "s9953": "Há uma nova versão disponível ({0}).",
   "s9954": "Você tem a versão mais recente.",
   "s9955": "Ainda não há uma versão publicada no GitHub.",
-  "s9956": "Não foi possível verificar a versão mais recente."
+  "s9956": "Não foi possível verificar a versão mais recente.",
+  "s9957": "Usar um guia de programação e um instantâneo do espaço de trabalho",
+  "s9958": "O assistente recebe regras curtas de programação e o ramo do git, o estado, os commits recentes e os comandos detectados do espaço de trabalho. Desligado a menos que você o ligue."
 }

@@ -3,7 +3,7 @@
 // the native bridge stubbed, and the menu is opened the way a person opens it: by pressing the project's ⋯.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -68,6 +68,7 @@ const stubs = new Map([
     export const renameSession = () => {};
     export const deleteSession = () => {};
     export const deleteSessions = () => 0;
+    export const deleteWorkspace = async () => null;
     // The rail's Stop of a chat that is answering: the test reads the id it was asked to stop.
     export const stopChat = (id) => { globalThis.__sidebarTestStopped = id; };
     // Eject from the model chip: count the legacy unloads.
@@ -116,7 +117,7 @@ const entry = [
   "import { createRoot } from 'react-dom/client';",
   "import { Sidebar } from './src/app/Sidebar.tsx';",
   "export { __state, __set } from './src/lib/store';",
-  "export const element = () => React.createElement(Sidebar, { containerRef: { current: null } });",
+  "export const element = (props = {}) => React.createElement(Sidebar, { containerRef: { current: null }, ...props });",
   "export const mount = el => createRoot(el);",
   "export const flush = act;",
 ].join('\n');
@@ -251,7 +252,7 @@ test('a chat that is answering draws no unread dot and says only its name, and g
   const answering = tile('Beta');
   assert.ok(answering, 'the collapsed sidebar lists Beta');
   assert.equal(answering.querySelector('.nav-chat-unread'), null, 'while it answers there is no dot');
-  assert.ok(answering.querySelector('.navsession__working'), 'while it answers the tile draws the same ring the expanded list does');
+  assert.ok(answering.querySelector('.navsession__working .navsession__twist'), 'while it answers the tile draws the same Nono twist the expanded list does');
   assert.equal(answering.getAttribute('aria-label'), 'Beta (working)', 'while it answers the label says so, instead of "(unread)"');
 
   // A turn this window did not start can be stopped from the rail, like the board's "Stop chat".
@@ -273,7 +274,7 @@ test('a chat that is answering draws no unread dot and says only its name, and g
   await flush(async () => { root_.render(element()); });
 
   const done = tile('Beta');
-  assert.equal(done.querySelector('.navsession__working'), null, 'the turn ended, so the ring is gone');
+  assert.equal(done.querySelector('.navsession__working'), null, 'the turn ended, so the working mark is gone');
   assert.equal(done.parentElement.querySelector('.nav-chat-stop'), null, 'and the Stop is gone with it');
   assert.ok(done.querySelector('.nav-chat-unread'), 'the turn ended, so the dot is back');
   assert.equal(done.getAttribute('aria-label'), 'Beta (unread)', 'the turn ended, so the label says unread');
@@ -282,6 +283,48 @@ test('a chat that is answering draws no unread dot and says only its name, and g
 });
 
 
+
+/* A narrow window or an open Workbench dock forces the rail even when the person has not folded the sidebar. The rail
+   must still list the recent chats, with NonoTwist in place of the chat icon while one answers. */
+test('a rail forced by a narrow window or an open Workbench lists the recent tiles and puts NonoTwist in place of the icon', async () => {
+  __set({
+    rail: false,
+    sessions: [chat('s_a', 'Alfa', 'G:/con-chats'), chat('s_b', 'Beta', 'G:/con-chats'), chat('s_old', 'Vieja', 'G:/con-chats')],
+    activeSession: 's_a',
+    liveChats: 1,
+  });
+  globalThis.__sidebarTestLive = ['s_b'];
+  globalThis.__sidebarTestUnread = [];
+  await flush(async () => { root_.render(element({ railForced: true })); });
+
+  assert.ok(document.querySelector('.nav-recent'), 'the forced rail shows the recent strip');
+  assert.equal(document.querySelector('.ws'), null, 'the expanded workspace list stays hidden');
+  const tiles = [...document.querySelectorAll('.nav-recent__chat')];
+  assert.equal(tiles.length, 3, 'the rail shows a tile for each recent chat');
+
+  const working = tile('Beta');
+  assert.ok(working, 'the working chat has a tile');
+  assert.ok(working.querySelector('.nav-chat-working .navsession__twist .nono__lattice'), 'while it works the tile shows NonoTwist');
+  assert.equal(working.querySelectorAll('.nav-chat-working .nono__dot').length, 27, 'NonoTwist is the 27-dot lattice');
+  assert.equal(working.querySelector('svg'), null, 'the tile swaps the chat icon for NonoTwist');
+  assert.equal(working.getAttribute('aria-label'), 'Beta (working)', 'the tile says the chat is working');
+
+  const idle = tile('Alfa');
+  assert.ok(idle, 'an idle recent chat has a tile too');
+  assert.equal(idle.querySelector('svg.ns-icon use')?.getAttribute('href'), '/icons/sprite.svg#i-chat', 'an idle tile keeps the chat icon');
+  assert.equal(idle.querySelector('.navsession__working'), null, 'an idle tile draws no NonoTwist');
+
+  assert.equal(document.querySelector('.nav__collapse'), null, 'the forced rail offers no Show sidebar button that cannot open it');
+
+  __set({ rail: true });
+  await flush(async () => { root_.render(element()); });
+  assert.ok(document.querySelector('.nav__collapse'), 'a manually folded rail keeps its Show sidebar button');
+
+  const app = readFileSync(new URL('../src/app/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /const forcedRail = tight \|\| \(dockOpen && narrowDock\);/, 'the app forces the rail for a narrow window or an open Workbench');
+  assert.match(app, /data-rail=\{mobile \? !navOpen : rail \|\| forcedRail\}/, 'the rail attribute uses the same forced condition');
+  assert.match(app, /<Sidebar containerRef=\{navRef\} railForced=\{forcedRail\}\/>/, 'the sidebar receives the same forced condition');
+});
 
 /* The model chip under the projects says what has the model busy: the chat's title when one chat is working, a count when
 

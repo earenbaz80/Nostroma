@@ -1,3 +1,5 @@
+import { currentLanguage } from './i18n';
+import { jobErrorSentence } from './native-job-text';
 import type { NativeJob } from './native';
 
 /** What the host says about a job a restart cut short. */
@@ -18,7 +20,7 @@ export function recoveredInterruptions(jobs: readonly NativeJob[]): Set<string> 
 export function jobErrorText(job: NativeJob, jobs: readonly NativeJob[]): string {
   return recoveredInterruptions(jobs).has(job.id)
     ? 'This update was cut short when the app restarted. A later update finished, so nothing needs doing.'
-    : job.error ?? job.summary;
+    : jobErrorSentence(job, currentLanguage());
 }
 
 /**

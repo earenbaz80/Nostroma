@@ -19,11 +19,11 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Workspace name': {
         name: 'Name des Arbeitsbereichs',
-        text: 'Klicke auf einen Arbeitsbereich, um seine Chats ein- oder auszuklappen. Das ⋯ daneben benennt den Arbeitsbereich um, startet dort einen Chat, öffnet seine Projekteinstellungen, teilt seine Chats als Markdown, verbindet ein Git-Remote, archiviert ihn, legt eine Farbe fest oder entfernt ihn aus der Seitenleiste. Entfernen löscht nie den Ordner oder seine Dateien.',
+        text: 'Klicke auf einen Arbeitsbereich, um seine Chats ein- oder auszuklappen. Das ⋯ daneben oder ein Rechtsklick auf die Zeile öffnet sein Menü: den Arbeitsbereich umbenennen, dort einen Chat starten, seine Projekteinstellungen… öffnen, seine Chats als Markdown teilen, ein Git-Remote verbinden, ihn archivieren, eine Farbe festlegen, das Projekt sperren, Projekt löschen…, Chats löschen… oder Aus Seitenleiste entfernen. Projekt sperren schützt das Projekt und seine Chats vor dem Löschen; Projekt löschen… fragt zuerst und entfernt alle Chats darin und löscht den Ordner auf der Festplatte nur, wenn du dieses Kästchen ankreuzt. Entfernen aus der Seitenleiste löscht nie den Ordner oder seine Dateien. Ein Rechtsklick auf die freie Fläche unter den Projekten bietet Neuer Chat, Chats durchsuchen und Arbeitsordner hinzufügen.',
       },
       'Chat rows': {
         name: 'Chat-Zeilen',
-        text: 'Klicke auf eine Zeile, um die Unterhaltung zu öffnen. Rechtsklick oder das ⋯ öffnet Umbenennen, Anheften, Archivieren oder Löschen. Eine fokussierte Zeile reagiert auch auf die Entf-Taste mit derselben Bestätigung. Archivierte Chats bleiben über Archivierte Chats anzeigen auffindbar und lassen sich im selben Menü wiederherstellen.',
+        text: 'Klicke auf eine Zeile, um die Unterhaltung zu öffnen. Rechtsklick oder das ⋯ öffnet Umbenennen, Anheften, Archivieren oder Löschen. Eine fokussierte Zeile reagiert auch auf die Entf-Taste mit derselben Bestätigung. Archivierte Chats bleiben über Archivierte Chats anzeigen auffindbar und lassen sich im selben Menü wiederherstellen. Solange das Projekt gesperrt ist, bleibt Chat löschen aus, bis du es entsperrst. Ein Chat mit laufender Antwort zeigt Nonos sich drehende Punkte vor seinem Namen und anstelle des Chat-Symbols, wenn die Seitenleiste eingeklappt ist.',
       },
       'Task tree': {
         name: 'Aufgabenbaum',
@@ -35,7 +35,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Model chip': {
         name: 'Modell-Chip',
-        text: 'Die letzte Zeile zeigt den Zustand der Engine: Punkt und Zeile sagen, ob das Modell bereit, lädt, beschäftigt oder nicht geladen ist, welche Version und Grafikkarte es nutzt und welcher Chat anderswo arbeitet. Die Modellauswahl im Nachrichtenfeld nennt das aktive Modell; klicke hier, um Modelle zu öffnen. Die Auswurftaste neben der Zeile, Modell entladen, entlädt das geladene Modell aus dem Speicher.',
+        text: 'Die letzte Zeile zeigt den Zustand der Engine: Punkt und Zeile sagen, ob das Modell bereit, lädt, beschäftigt oder nicht geladen ist, welche Version und Grafikkarte es nutzt und welcher Chat anderswo arbeitet. Die Modellauswahl im Nachrichtenfeld nennt das aktive Modell; klicke hier, um Modelle zu öffnen. Die Auswurftaste neben der Zeile, Modell entladen, entlädt das geladene Modell aus dem Speicher. Ein Rechtsklick auf die Zeile öffnet Modelle öffnen und Modell entladen.',
       },
       'Command palette': {
         name: 'Befehlspalette',
@@ -65,7 +65,7 @@ export const GUIDE_DE: GuideTranslation = {
     items: {
       'Message box': {
         name: 'Nachrichtenfeld',
-        text: 'Tippe deine Nachricht; Enter sendet sie, Umschalt+Enter beginnt eine neue Zeile. Was Enter tut, während noch eine Antwort geschrieben wird, wählst du in den Einstellungen unter Während eine Antwort geschrieben wird.',
+        text: 'Tippe deine Nachricht; Enter sendet sie, Umschalt+Enter beginnt eine neue Zeile. Was Enter tut, während noch eine Antwort geschrieben wird, wählst du in den Einstellungen unter Während eine Antwort geschrieben wird. Ein Rechtsklick in das Feld öffnet Ausschneiden, Kopieren, Einfügen und Alle auswählen.',
       },
       '+ (Add or open)': {
         name: '+ (Hinzufügen oder öffnen)',
@@ -77,7 +77,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       Mode: {
         name: 'Modus',
-        text: 'Bauen führt die Werkzeuge aus, die der Assistent braucht. Planen verlangt zuerst einen schriftlichen Plan, den du genehmigst, bevor etwas läuft. Mission gibt vollen Zugriff ohne Nachfrage, und die Nachricht startet ein Ziel, das weiterarbeitet, bis es erreicht ist. Berechtigungen umgehen führt verbundene Werkzeuge aus, ohne bei jedem Schritt zu fragen — nutze es, wenn du der Aufgabe vertraust und sie unbeaufsichtigt zu Ende laufen soll.',
+        text: 'Bauen führt die Werkzeuge aus, die der Assistent braucht. Planen verlangt zuerst einen schriftlichen Plan, den du genehmigst, bevor etwas läuft. Mission gibt vollen Zugriff ohne Nachfrage, und die Nachricht startet ein Ziel, das weiterarbeitet, bis es erreicht ist. Berechtigungen umgehen führt verbundene Werkzeuge aus, ohne bei jedem Schritt zu fragen — nutze es, wenn du der Aufgabe vertraust und sie unbeaufsichtigt zu Ende laufen soll. In jedem Modus werden Befehle blockiert, die eine Festplatte löschen, ein Laufwerk formatieren oder den Computer herunterfahren könnten, und Änderungen an AGENTS.md oder CLAUDE.md brauchen deine Genehmigung.',
       },
       'Coding agent runtime': {
         name: 'Laufzeit des Coding-Agenten',
@@ -103,6 +103,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Nono',
         text: 'Der Assistent neben dem Eingabefeld: Seine Augen folgen dem, was der Chat gerade tut, er dreht sich, während eine Antwort eintrifft, und nickt grün, wenn die Antwort endet. Klicke ihn für den nächsten Tipp an; ziehe ihn, um ihn zu verschieben; klicke mit der rechten Maustaste, um ihn zu verstecken. Halo und Glühbirne zeigen, dass er etwas zu sagen hat. Jeder Tipp lässt sich mit Rückgängig ausblenden, und seine Einstellungen sind unter Darstellung → Lesen & Fokus → Nono-Einstellungen.',
       },
+      "Nono's ideas": {
+        name: 'Nonos Ideen',
+        text: 'Öffnet ein kleines Feld über dem Nachrichtenfeld mit drei Ideen zu deinem Entwurf. Ohne geladenes Modell nutzt es lokale Ideen und ruft das Modell nicht auf; mit geladenem Modell und Text im Feld bittet es das Modell um drei kurze Vorschläge. Vorschläge bietet Wege, den Entwurf zu verbessern oder fortzusetzen, und Teste mich bietet Wege, dich auf die Probe zu stellen. Eine gewählte Idee wird ins Nachrichtenfeld eingefügt und nie von selbst gesendet. Escape oder ein Klick daneben schließt das Feld.',
+      },
       'Send and Stop': {
         name: 'Senden und Stoppen',
         text: 'Senden zeigt nur sein Symbol; sein Name steht in einem Tooltip. Es sendet die Nachricht und ihre Anhänge. Während eine Antwort geschrieben wird, ist dieselbe Schaltfläche Stopp: Sie beendet die Antwort an der aktuellen Stelle und behält, was angekommen ist. In einem schmalen Fenster zeigt Stopp ebenfalls nur sein Symbol.',
@@ -113,7 +117,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Message actions': {
         name: 'Nachrichtenaktionen',
-        text: 'Fahre über eine Nachricht, um ihre Aktionen zu sehen. Kopieren nimmt den ganzen Text. Erneut fragen führt die letzte Antwort erneut aus und ersetzt sie. Fortsetzen verlangt eine weitere Runde aus der neuesten Antwort. Zitieren trägt eine Nachricht in deinen nächsten Prompt. Von hier abzweigen kopiert die Unterhaltung bis zu diesem Punkt in einen neuen Chat und lässt das Original unberührt. Bei deiner eigenen Nachricht setzen Bearbeiten und erneut fragen den Text zurück ins Feld und senden ihn erneut.',
+        text: 'Fahre über eine Nachricht, um ihre Aktionen zu sehen. Kopieren nimmt den ganzen Text. Erneut fragen führt die letzte Antwort erneut aus und ersetzt sie. Fortsetzen verlangt eine weitere Runde aus der neuesten Antwort. Zitieren trägt eine Nachricht in deinen nächsten Prompt. Von hier abzweigen kopiert die Unterhaltung bis zu diesem Punkt in einen neuen Chat und lässt das Original unberührt. Bei deiner eigenen Nachricht setzen Bearbeiten und erneut fragen den Text zurück ins Feld und senden ihn erneut. Ein Rechtsklick auf eine Nachricht öffnet dieselben Aktionen in einem Menü.',
       },
       'Tool cards': {
         name: 'Tool-Karten',
@@ -183,7 +187,7 @@ export const GUIDE_DE: GuideTranslation = {
     items: {
       Live: {
         name: 'Live',
-        text: 'Die Seite oder Website, die die Unterhaltung baut, aus dem Projektordner ausgeliefert. Neu laden zeichnet sie neu, und Projekt folgen hält sie an der Datei, die du gerade bearbeitest.',
+        text: 'Die Seite oder Website, die die Unterhaltung baut, aus dem für den Chat gewählten Projektordner oder, wenn keiner festgelegt ist, aus dem Ordner seines Arbeitsbereichs ausgeliefert. Neu laden zeichnet sie neu, und Projekt folgen hält sie an der Datei, die du gerade bearbeitest.',
       },
       Run: {
         name: 'Ausführung',
@@ -231,6 +235,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Versionstabelle',
         text: 'Die Versionen der gewählten Modellfamilie stehen in einer Tabelle mit vier Spalten: Version, Größe, Speicher und Passend. Größe ist der Download; Speicher ist der RAM und Grafikspeicher, den die Version braucht; Passend sagt Passt oder kann langsamer laufen, mit der Angabe, wie viel von der SSD gelesen wird. Empfohlene und heruntergeladene Versionen stehen oben, Weitere Versionen öffnet den Rest, und die gewählte Zeile ist markiert. Unter dem Versionsnamen zeigt jede Zeile das Basismodell und seine genaue Modell-ID. Eigene GGUF-Datei verwenden… unter der Tabelle wählt stattdessen eine lokale Datei. Fahre mit dem Zeiger über eine Version oder fokussiere sie mit der Tastatur, um einen Tooltip zu sehen, der sagt, wofür sie gut ist und was ihre Vor- und Nachteile sind.',
       },
+      Download: {
+        name: 'Herunterladen',
+        text: 'Holt die Modelldateien auf diesen Computer, ohne das Modell in den Arbeitsspeicher zu laden. Modell laden, unten, lädt das heruntergeladene Modell, wenn du es willst.',
+      },
       Load: {
         name: 'Laden',
         text: 'Liest das Modell in die Grafikkarte und macht es zu dem, das antwortet. Laden ersetzt das bisher Geladene; die App fragt zuerst, wenn das Modell größer als die Karte ist und in den Arbeitsspeicher ausweichen würde.',
@@ -243,9 +251,13 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Zu groß',
         text: 'Ein Modell, das selbst mit seinem Reserve-Speicher nicht auf diese Karte passt. Die Zeile bietet trotzdem ein Laden an, damit nichts verborgen bleibt, fragt aber zuerst und nennt die Kosten, weil die Antwort langsam statt unmöglich wird.',
       },
+      'Right-click a version': {
+        name: 'Rechtsklick auf eine Version',
+        text: 'Ein Rechtsklick auf eine Version in der Tabelle oder auf eine Zeile in Modelle verwalten öffnet ihr eigenes Menü: Herunterladen, Modell laden, Entladen, Version verwenden und Version löschen. Es tut dasselbe wie die Version zu wählen und die Taste zu drücken.',
+      },
       Downloads: {
         name: 'Downloads',
-        text: 'Jeder Download nennt seine Größe und ungefähr, wie lange er mit dieser Verbindung dauert. Ein Download lässt sich pausieren und fortsetzen; die Datei wird am Ende geprüft, und eine unvollständige Datei wird nicht als Modell angeboten.',
+        text: 'Jeder Download nennt seine Größe und ungefähr, wie lange er mit dieser Verbindung dauert. Ein Download lässt sich pausieren und fortsetzen; die Datei wird am Ende geprüft, und eine unvollständige Datei wird nicht als Modell angeboten. Ein gestoppter Download, dessen Dateien unvollständig sind, steht unter Unvollständige Downloads in Modelle verwalten und kann dort gelöscht werden.',
       },
       'API models': {
         name: 'API-Modelle',
@@ -538,6 +550,10 @@ export const GUIDE_DE: GuideTranslation = {
       Phone: {
         name: 'Telefon',
         text: 'Koppelt diesen Computer mit der Nostroma-App für Android. Starte die Kopplung, um einen QR-Code und einen 6-stelligen Code anzuzeigen; das Telefon kann dann dein geladenes Modell nutzen und deine Chats hier lesen und schreiben. Verbundene Telefone erscheinen in einer Liste und lassen sich im selben Panel widerrufen. Lass die Kopplung an, während du das Telefon benutzt.',
+      },
+      'Coding guide': {
+        name: 'Programmierleitfaden',
+        text: 'Unter Einstellungen → Werkzeuge → Programmierleitfaden ist standardmäßig aus. Eingeschaltet erhält der Assistent kurze Programmierregeln und einen beim Chatstart aufgenommenen Stand: Git-Zweig, Arbeitsbaumstatus, letzte Commits und die Projektbefehle, die er ausführen kann. Der Stand bleibt für diesen Chat unverändert, spätere Änderungen schreiben den Systemprompt nicht neu.',
       },
       'App guide': {
         name: 'App-Anleitung',

@@ -33,9 +33,13 @@ test('sizing: the slots may take at most a fifth of the expert cache the card wo
   assert.equal(slots(24, 65536, { gpu: [0, 1] }, 2).slots, 4, 'two cards share the load');
   const small = slots(12, 32768);
   assert.equal(small.slots, 1); assert.match(small.note, /one request at a time/); assert.match(small.note, /Helper agents and a second chat take their turn/);
+  assert.deepEqual(small.noteInfo, { kind: 'one' }, 'the one-at-a-time note is structured');
   const some = slots(20, 32768);
   assert.match(some.note, /room for 2 requests at once/); assert.match(some.note, /smaller context size leaves room for more/);
+  assert.deepEqual(some.noteInfo, { kind: 'slots', slots: 2 }, 'the slots note carries its count');
+  assert.deepEqual(applyParallel(cfg(32768), some).noteInfo, some.noteInfo, 'applyParallel passes the structured note on');
   assert.equal(slots(32, 32768).note, null, 'no note when the default fits');
+  assert.equal(slots(32, 32768).noteInfo, null, 'and no structured note either');
   assert.doesNotMatch(small.note + some.note, /--|batch|VRAM|GiB|tok|cache/i, 'no engine words');
 });
 
@@ -184,6 +188,7 @@ test('DFlash2 chosen on purpose means one request at a time unless the person pi
   const auto = chooseParallel({ config: cfg(32768), hardware: big });
   assert.ok(auto.slots > 1, 'a card with room gets slots by default');
   const chosen = chooseParallel({ config: cfg(32768), values: { drafting: 'dflash2' }, hardware: big });
+  assert.deepEqual(chosen.noteInfo, { kind: 'dflash2' }, 'the note is structured so the app can word it');
   assert.equal(chosen.slots, 1);
   assert.equal(chosen.explicit, false);
   assert.match(chosen.note, /DFlash2 answers one request at a time/);

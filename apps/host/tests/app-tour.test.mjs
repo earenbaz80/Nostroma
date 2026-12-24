@@ -50,7 +50,7 @@ test('the tour visits ten areas with three plain points each', () => {
 test('every sentence the tour can say has an English catalog entry', () => {
   const require = createRequire(import.meta.url);
   const known = new Set(Object.values(english));
-  for (const name of ['tune', 'tools', 'fix', 'gh', 'ui', 'engine', 'pick', 'df2', 'upd', 'r3', 'pic', 'gui', 'sav', 'net', 'workbench', 'chat']) {
+  for (const name of ['tune', 'tools', 'fix', 'gh', 'ui', 'engine', 'pick', 'df2', 'upd', 'r3', 'pic', 'gui', 'sav', 'net', 'workbench', 'chat', 'plan']) {
     for (const text of Object.values(require(join(root, `src/locales/${name}-en.json`)))) known.add(text);
   }
   for (const stop of TOUR_STOPS) {

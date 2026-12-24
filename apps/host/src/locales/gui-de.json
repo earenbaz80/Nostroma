@@ -10,5 +10,7 @@
  "gf09": "Das Fenster wurde nicht geschlossen",
  "gf10": "Das Fenster wurde nicht minimiert",
  "gf11": "Die Fenstergröße hat sich nicht geändert",
- "gf12": "{0} Datei"
+ "gf12": "{0} Datei",
+ "gf13": "Unvollständige Downloads",
+ "gf14": "Unvollständigen Download löschen?"
 }

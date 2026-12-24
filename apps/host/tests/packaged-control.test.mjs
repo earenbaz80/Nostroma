@@ -90,7 +90,7 @@ test('runCli passes the arguments untouched (no shell) and reads JSON', async ()
 
 // ---------------------------------------------------------------------------------- native-control in packaged mode
 
-function packagedFixture({ engineUsable = true, updater = null, repair = false, ids = ['iq2_xs', 'iq3_s'], controlVersion = '0.1.45', extraSizes = [], cliStartWait = 'old', installPoll = null } = {}) {
+function packagedFixture({ engineUsable = true, updater = null, repair = false, ids = ['iq2_xs', 'iq3_s'], controlVersion = '0.1.45', extraSizes = [], cliStartWait = 'old', installPoll = null, downloads = null } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'nostroma-packaged-test-'));
   const install = join(root, 'install'), data = join(root, 'data');
   mkdirSync(install, { recursive: true });
@@ -154,7 +154,7 @@ function packagedFixture({ engineUsable = true, updater = null, repair = false, 
     { id: 'iq3_xxs', model: 'IQ3_XXS', download_gb: 75.8, ram_needed_gb: 60, about: 'balanced', on_this_pc: 'fits', installed: false, images: true, experimental: false }, ...extraSizes] }],
     contexts: [8192, 32768], recommendation: { family: 'qwen', model: 'IQ3_XXS', context: 32768 }, context_note: '' };
   const hardware = { ram_gb: 63, cpu: { name: 'cpu', cores: 12 }, gpus: [{ index: 0, name: 'NVIDIA GeForce RTX 5070', vram_gb: 11.9, usable: true }] };
-  let installJob = null;
+  let installJob = null, installedDownloads = downloads;
   const spawnProcess = (command, args, options) => {
     spawned.push({ command, args, options });
     if (!String(args[0]).endsWith('nostroma_mcp.py')) throw new Error('no process but the installer may be started by the host in packaged mode: ' + command + ' ' + args.join(' '));
@@ -168,7 +168,7 @@ function packagedFixture({ engineUsable = true, updater = null, repair = false, 
       else if (message.method === 'tools/list') result = { tools: ['nostroma_models', 'nostroma_status', 'nostroma_install', 'nostroma_remove'].map(name => ({ name })) };
       else if (message.params.name === 'nostroma_models') result = { structuredContent: catalog };
       else if (message.params.name === 'nostroma_remove') result = { structuredContent: { summary: 'Deleted', plan: { gb: 1.2 }, failed: [] } };
-      else if (message.params.name === 'nostroma_status') result = { structuredContent: { hardware, recommendation: catalog.recommendation, install: installJob, running: [], summary: 'x' } };
+      else if (message.params.name === 'nostroma_status') result = { structuredContent: { hardware, recommendation: catalog.recommendation, install: installJob, running: [], summary: 'x', ...(installedDownloads ? { installed: { downloads: installedDownloads } } : {}) } };
       else if (message.params.arguments?.confirm) { installJob = { running: false, exit_code: 0 }; result = { structuredContent: { summary: 'Install started', plan: { download_gb: 66.4 }, install: { running: true, step: 'downloading' } } }; }
       else if (message.params.arguments?.cancel === undefined && message.params.arguments?.confirm === undefined) result = { structuredContent: installPoll ?? { summary: 'Install finished', install: { running: false, exit_code: 0 } } };
       else result = { structuredContent: { summary: 'Plan', plan: { title: 'Qwen3.8-Flash-Next Q2_0', download_gb: 66.4, disk_short: null } } };
@@ -178,7 +178,7 @@ function packagedFixture({ engineUsable = true, updater = null, repair = false, 
   };
   const native = createNativeControl({ control, directory: data, spawnProcess, fetcher, requests: () => requests });
   const others = () => spawned.filter(s => !String(s.args[0]).endsWith('nostroma_mcp.py'));
-  return { native, calls, saved, spawned, others, rpc, setStatus: v => { statusAnswer = v; }, setMetricsDown: v => { metricsDown = v; }, setHealthDown: v => { healthDown = v; }, failStart: (v, times = Infinity) => { startFailure = v; startFailureLeft = times; }, catalog, hardware, install, root, cleanup: () => { if (earlierInstallEnv === undefined) delete process.env.NOSTROMA_INSTALL_DIR; else process.env.NOSTROMA_INSTALL_DIR = earlierInstallEnv; rmSync(root, { recursive: true, force: true }); } };
+  return { native, calls, saved, spawned, others, rpc, setStatus: v => { statusAnswer = v; }, setMetricsDown: v => { metricsDown = v; }, setHealthDown: v => { healthDown = v; }, setDownloads: v => { installedDownloads = v; }, failStart: (v, times = Infinity) => { startFailure = v; startFailureLeft = times; }, catalog, hardware, install, root, cleanup: () => { if (earlierInstallEnv === undefined) delete process.env.NOSTROMA_INSTALL_DIR; else process.env.NOSTROMA_INSTALL_DIR = earlierInstallEnv; rmSync(root, { recursive: true, force: true }); } };
 }
 const finish = async (native, id) => { for (let i = 0; i < 400; i++) { const job = native.state().jobs.find(j => j.id === id); if (job.state !== 'running') return job; await new Promise(r => setTimeout(r, 10)); } throw new Error('job did not finish'); };
 
@@ -507,6 +507,22 @@ test('packaged: deleting a downloaded model unloads it first, then the installer
     assert.equal(f.others().length, 0);
     const bad = await finish(f.native, f.native.operation('remove', { model: '../x' }).id);
     assert.equal(bad.state, 'error', 'an id that is not an installed model is refused');
+  } finally { await f.native.close(); f.cleanup(); }
+});
+
+test('packaged: incomplete downloads from the installer are listed and can be removed from the app', async () => {
+  const f = packagedFixture();
+  try {
+    const folder = join(f.root, 'models', 'qwen36-UD-Q4_K_XL');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'model.gguf.part'), 'partial');
+    f.setDownloads([{ folder, size_gb: 2.3, complete: false, downloading: true }]);
+    await f.native.refresh(true);
+    assert.deepEqual(f.native.state().installed.downloads, [{ folder, name: 'qwen36-UD-Q4_K_XL', sizeGb: 2.3, downloading: true }]);
+    const job = await finish(f.native, f.native.operation('remove-download', { folder }).id);
+    assert.equal(job.state, 'done', job.error);
+    assert.equal(existsSync(folder), false, 'the stopped download folder is removed');
+    assert.equal(f.others().length, 0, 'the host deletes the folder itself, without starting another program');
   } finally { await f.native.close(); f.cleanup(); }
 });
 

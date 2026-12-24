@@ -46,3 +46,42 @@ export function NativeDeleteDialog({ id, onClose }: { id: string | null; onClose
       {tr(error ? <ErrorNotice message={error}/> : null)}
     </Dialog>;
 }
+
+/** Delete the files of an incomplete download (a stopped download no installed model uses): the folder is removed and any
+ *  finished model stays as it is. Same dialog words as deleting a version, with the Stop leftovers named. */
+export function NativeDownloadDeleteDialog({ folder, onClose }: { folder: string | null; onClose: () => void }) {
+    const native = useNative();
+    const [pending, setPending] = useState(false), [error, setError] = useState('');
+    const entry = native?.installed?.downloads?.find(d => d.folder === folder);
+    const name = entry?.name ?? (folder ? folder.split(/[\\/]/).pop() : '');
+    const size = entry?.sizeGb ?? 0;
+    const busy = !!native?.jobs.some(j => j.state === 'running');
+    function close() { if (!pending) { onClose(); setError(''); } }
+    async function remove() {
+        setPending(true);
+        setError('');
+        try {
+            const job = await nativeAction<NativeJob>('operations', { kind: 'remove-download', args: { folder } });
+            let completed = false;
+            for (let i = 0; i < 600; i++) {
+                await new Promise(r => setTimeout(r, 500));
+                await refreshNative(true).catch(() => undefined);
+                const current = nativeState()?.jobs.find(j => j.id === job.id);
+                if (current && current.state !== 'running') {
+                    if (current.state !== 'done') throw new Error(current.error ?? tr('The model files were not removed.'));
+                    completed = true;
+                    break;
+                }
+            }
+            if (!completed) throw new Error(tr('The operation could not finish. Check the engine connection and try again.'));
+            onClose();
+        }
+        catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+        finally { setPending(false); }
+    }
+    return <Dialog open={!!folder} compact title={tr("Delete incomplete download?")} onClose={close} actions={<><Btn disabled={pending} onClick={close}>{tr("Cancel")}</Btn><Btn variant="danger" disabled={pending || busy || !entry} onClick={() => void remove()}>{tr(pending ? 'Working…' : 'Delete')}</Btn></>}>
+      <p>{name}{size ? ` · ${sizeGb(size)}` : ''}</p>
+      {tr(!entry ? <p className="small muted">{tr("This version is no longer downloaded.")}</p> : <p className="small muted storage-delete-note">{tr('Remove {0} GB of downloaded files. You can download this version again.', [size ? size.toFixed(1) : '0'])}</p>)}
+      {tr(error ? <ErrorNotice message={error}/> : null)}
+    </Dialog>;
+}

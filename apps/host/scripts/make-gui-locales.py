@@ -58,6 +58,12 @@ add("The window did not change size",
 # The restore dialog counts one file with a singular noun: "1 Datei", not "1 Dateien". The plural above stays for two or more.
 add("{0} file",
     "{0} 个文件", "{0} ファイル", "{0} Datei", "{0} archivo", "{0} файл", "{0} arquivo", "파일 {0}개", "{0} fichier")
+add("Incomplete downloads",
+    "未完成的下载", "未完了のダウンロード", "Unvollständige Downloads", "Descargas incompletas",
+    "Незавершённые загрузки", "Downloads incompletos", "완료되지 않은 다운로드", "Téléchargements incomplets")
+add("Delete incomplete download?",
+    "删除未完成的下载？", "未完了のダウンロードを削除しますか？", "Unvollständigen Download löschen?", "¿Eliminar la descarga incompleta?",
+    "Удалить незавершённую загрузку?", "Excluir download incompleto?", "완료되지 않은 다운로드를 삭제할까요?", "Supprimer le téléchargement incomplet ?")
 here = Path(__file__).resolve().parent.parent / "src" / "locales"
 NBSP = " "
 

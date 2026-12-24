@@ -404,26 +404,31 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
    shortcut badge owns the bottom-right corner, so the dot takes the top-right one, at the same size and accent as the
    dot in the expanded list. Both fit whether the tile is 40px (a pointer) or 50px (a finger). */
 .nav-chat-unread { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--ns-accent); }
-/* The same ring the expanded list puts before the name, in the corner where the dot goes: a chat that is answering says
-   so here. It is the row's rule that has to give way — `.navsession__working` is `position: relative`, and the rail
-   widget needs it out of the flow, so this selector is the more specific one and not merely the later one. 16px reached
-   the chat glyph in both sizes: a pointer's tile is 40px with a 20px glyph, so the free corner is exactly 10px, and a
-   finger's 50px tile takes 14 with air around it. */
-.nav-recent__chat .nav-chat-working { position: absolute; top: 0; right: 0; width: 10px; height: 10px; }
-@media (hover: none) {
-  .nav-recent__chat .nav-chat-working { width: 14px; height: 14px; }
+/* The rail has no room beside a name, so a chat that is answering swaps its chat icon for the same amber lattice the
+   expanded row puts before its name. It sits in the tile's centre at a readable size whether the tile is 40px (a pointer)
+   or 50px (a finger), and stays visible while the Stop button waits in the corner. */
+.nav-recent__chat .nav-chat-working {
+  width: 20px;
+  height: 20px;
+  --nono-step: 5.95px;
+  --nono-dot: 1.28px;
 }
-/* `.navitem svg` paints every glyph of the rail in the icon colour; the ring's arc is `currentColor`, so it has to take
-   the ring's own colour (the info tone) or it draws in the muted brown of the chat glyph. */
-.nav-recent__chat .nav-chat-working svg { color: inherit; }
+@media (hover: none) {
+  .nav-recent__chat .nav-chat-working {
+    width: 22px;
+    height: 22px;
+    --nono-step: 6.55px;
+    --nono-dot: 1.4px;
+  }
+}
 /* The tile is a link, so the Stop of a chat that is answering cannot live inside it: the tile sits in a slot and the button
-   is the slot's own child, in the corner the ring uses. It waits for the pointer (or the keyboard) so the rail stays quiet,
-   and it takes the ring's place while it is there: two marks in one 10px corner would read as neither. */
+   is the slot's own child at the top-right edge, outside the centred 20px NonoTwist (10px..30px in a 40px tile). It waits
+   for the pointer (or the keyboard) so the rail stays quiet. */
 .nav-recent__slot { position: relative; display: flex; }
 .nav-chat-stop {
   position: absolute;
   top: -2px;
-  right: -2px;
+  right: -9px;
   display: grid;
   place-items: center;
   width: 18px;
@@ -440,14 +445,12 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 }
 .nav-recent__slot:hover .nav-chat-stop,
 .nav-recent__slot:focus-within .nav-chat-stop { opacity: 1; pointer-events: auto; }
-.nav-recent__slot:hover .nav-chat-working,
-.nav-recent__slot:focus-within .nav-chat-working { opacity: 0; }
 .nav-chat-stop:hover { background: var(--ns-fill-hover); }
 .nav-chat-stop:focus-visible { outline: 2px solid var(--ns-accent); outline-offset: 1px; }
-/* A finger has no hover: the button is always there, and big enough to hit. */
+/* A finger has no hover: the button is always there, above the 22px NonoTwist (14px..36px in a 50px tile), and 20px stays
+   inside the rail's right edge while keeping room to hit. */
 @media (hover: none) {
-  .nav-chat-stop { opacity: 1; pointer-events: auto; width: 24px; height: 24px; top: -4px; right: -4px; }
-  .nav-recent__slot .nav-chat-working { opacity: 0; }
+  .nav-chat-stop { opacity: 1; pointer-events: auto; width: 20px; height: 20px; top: -7px; right: -4px; }
 }
 
 .key-stage__choices { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -761,6 +764,7 @@ html[data-motion='reduced'] .task-tree-row[data-leaving] { opacity: 0; }
 .native-manage-name small { color:var(--ns-ink-muted); font-size:var(--ns-fs-sm); overflow-wrap:anywhere; }
 .native-manage-actions { display:flex; flex-wrap:wrap; justify-self:end; gap:8px; }
 .native-manage-empty { padding:24px 8px; text-align:center; }
+.native-manage-subtitle { margin:4px 0 0; }
 .native-manage-foot { padding-top:12px; border-top:1px solid var(--ns-line-soft); }
 @media(max-width:600px){ .native-manage-row { grid-template-columns:minmax(0,1fr); } .native-manage-actions { justify-self:start; } }
 

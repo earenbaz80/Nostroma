@@ -1,4 +1,4 @@
-import {localeTag} from '../lib/i18n';
+import {currentLanguage, localeTag} from '../lib/i18n';
 import { tr } from '../lib/i18n';
 import { UsageDashboard } from '../components/UsageDashboard';
 import { LoopDots } from '../components/LoopDots';
@@ -48,6 +48,7 @@ import { artifactFromUrl, type PreviewArtifact } from '../lib/artifacts';
 import { openExternal } from '../lib/open-external';
 import { busyPlan, parkedReady } from '../lib/while-busy';
 import { composeQuoted, parseQuoted, type Quote } from '../lib/quotes';
+import { localIdeas, modelIdeas, type IdeaMode } from '../lib/nono-ideas';
 /** Chat — talk to the one loaded model. */
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Markdown } from '../components/Markdown';
@@ -62,6 +63,7 @@ import { getSlashCommands } from '../lib/commands';
 import { openTerminal, runInTerminal } from '../lib/workbench-bridge';
 import { useLocation } from '../lib/router';
 import { composerSends } from '../lib/shortcut-bindings';
+import { fieldSelection, runFieldEdit, type FieldEdit } from '../lib/field-edit';
 import { playRetroSound } from '../lib/retro-sound';
 import type { ChatMessage, Session, ToolCall } from '../lib/types';
 // The Time-skip panel and its progress card are only drawn in a chat that has a Time-skip run: their code loads then (and a few seconds after start, see main.tsx).
@@ -730,7 +732,7 @@ export function ChatScreen() {
         const why = noModelNotice(chatNative ?? null, { libraryLoaded: !!loaded });
         if (why) { pushToast('info', tr(why.title), tr(why.message)); return; }
         playRetroSound('send');
-        void sendMessage(tr('Audit the whole project in the current workspace and fix the errors you find. Explore the project structure and configuration, then run its tests, type checks, linter and build. Fix every error you can without breaking existing behavior or unrelated work. Run the checks again when you are done, and report what you found, what you changed, which checks you ran and their results, and what still needs attention.'));
+        void sendMessage(tr('Audit the whole project in the current workspace and fix the errors you find. Explore the project structure and configuration, then run its tests, type checks, linter and build. Fix every error you can without breaking existing behavior or unrelated work. Change only files needed to fix a real error, and do not create new files unless a failing test or the user\'s request requires them. Run the checks again when you are done, and report what you found, what you changed, which checks you ran and their results, and what still needs attention.'));
     }
     function onComposerKey(_e: React.KeyboardEvent) { }
     /* The start screen's first and third verbs: one brings the caret to the
@@ -909,8 +911,35 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
     const [fileError, setFileError] = useState('');
     const [slashOpen, setSlashOpen] = useState(false);
     const [slashDismissed, setSlashDismissed] = useState(false);
+    const [boxMenu, setBoxMenu] = useState<{ x: number; y: number; selected: boolean; hasText: boolean } | null>(null);
+    const [ideasOpen, setIdeasOpen] = useState(false);
+    const [ideasMode, setIdeasMode] = useState<IdeaMode>('suggest');
+    const [ideas, setIdeas] = useState<string[]>([]);
+    const [ideasSource, setIdeasSource] = useState<'local' | 'model'>('local');
+    const [ideasLoading, setIdeasLoading] = useState(false);
+    const [ideasFallback, setIdeasFallback] = useState(false);
+    const ideasButton = useRef<HTMLButtonElement>(null);
+    const ideasRequest = useRef(0);
+    const remoteModel = useStore(s => s.remoteModel);
+    const ideasUseModel = !remoteModel && (loaded || !!native?.instances.some(i => i.status === 'ready'));
     const slashHostRef = useRef<HTMLDivElement>(null);
     const ime = useRef(createImeGuard());
+    const openBoxMenu = (event: React.MouseEvent<HTMLTextAreaElement>) => {
+        event.preventDefault();
+        const el = event.currentTarget;
+        el.focus();
+        const { start, end } = fieldSelection(el);
+        setBoxMenu({ x: event.clientX, y: event.clientY, selected: start !== end, hasText: el.value.length > 0 });
+    };
+    async function editBox(action: FieldEdit) {
+        const el = textareaRef.current;
+        setBoxMenu(null);
+        if (!el)
+            return;
+        const ok = await runFieldEdit(el, action, value => setDraft(value));
+        if (!ok && action === 'paste')
+            pushToast('info', tr('Paste with Ctrl+V'));
+    }
     const slashQuery = slashDismissed ? null : slashOpen ? '' : draft.startsWith('/') && !/\s/.test(draft) ? draft.slice(1) : null;
     const matches = slashQuery === null ? [] : commands.filter((c) => c.label.slice(1).startsWith(slashQuery.toLowerCase()));
     useEffect(() => { setSlashDismissed(false); }, [draft, session?.id]);
@@ -929,6 +958,77 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
     useEffect(() => {
         setCursor(0);
     }, [slashQuery]);
+    useEffect(() => {
+        ideasRequest.current += 1;
+        setIdeasOpen(false);
+        setIdeasLoading(false);
+    }, [session?.id]);
+    async function requestIdeas(mode: IdeaMode, text: string) {
+        const ticket = ++ideasRequest.current;
+        setIdeasMode(mode);
+        setIdeasFallback(false);
+        const local = localIdeas(mode, text);
+        /* No draft or no local model: answer from the local list and do not call the model. */
+        if (!ideasUseModel || !text.trim()) {
+            setIdeas(local);
+            setIdeasSource('local');
+            setIdeasLoading(false);
+            return;
+        }
+        setIdeas([]);
+        setIdeasSource('model');
+        setIdeasLoading(true);
+        try {
+            const next = await modelIdeas(text, mode, currentLanguage());
+            if (ticket !== ideasRequest.current)
+                return;
+            setIdeas(next);
+            setIdeasSource('model');
+        }
+        catch {
+            if (ticket !== ideasRequest.current)
+                return;
+            setIdeas(local);
+            setIdeasSource('local');
+            setIdeasFallback(true);
+        }
+        finally {
+            if (ticket === ideasRequest.current)
+                setIdeasLoading(false);
+        }
+    }
+    function closeIdeas() {
+        ideasRequest.current += 1;
+        setIdeasOpen(false);
+        setIdeasLoading(false);
+    }
+    function toggleIdeas() {
+        if (ideasOpen) {
+            closeIdeas();
+            return;
+        }
+        setIdeasOpen(true);
+        void requestIdeas(ideasMode, draft);
+    }
+    function chooseIdea(idea: string) {
+        /* The idea goes into the box with the draft already there; it is never sent. */
+        const next = draft.trim() ? `${draft.trimEnd()}\n\n${idea}` : idea;
+        setDraft(next);
+        setIdeasOpen(false);
+        requestAnimationFrame(() => {
+            const el = textareaRef.current;
+            if (!el)
+                return;
+            el.focus();
+            el.style.height = 'auto';
+            el.style.height = `${Math.min(180, el.scrollHeight)}px`;
+            el.setSelectionRange(next.length, next.length);
+        });
+    }
+    const ideasNote = ideasLoading ? tr('Thinking of ideas…')
+        : ideasFallback ? tr('Could not use the model. These ideas are local.')
+        : ideasSource === 'model' ? tr(ideasMode === 'test' ? 'Three ways to put yourself to the test.' : 'Three short ideas about your draft.')
+        : tr('Local ideas, without using the model.');
     return (<div className="composerwrap">
       <div className="composer">
         <div className="composer__inner">
@@ -940,7 +1040,7 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
           {tr(parkedList.length ? <div className="parked" role="status">{tr(parkedList.map((text, i) => <div className="parked__item" key={`${i}-${text}`}><span className="xs muted">{tr("Waiting to send")}</span><span className="parked__text" title={text}>{text}</span><IconBtn name="x" size={14} title={tr("Take back")} onClick={() => { if (draft.trim()) { pushToast('info', tr('Your message is still in the box'), tr('Clear the box first: it already has a message.')); return; } const back = takeParked(session!.id, i); if (back !== undefined) setDraft(back); }}/></div>))}</div> : null)}
           <div className="ns-composer" style={{ boxShadow: 'var(--ns-sh-bar)' }}>
           {tr(photos.length ? <ChatPhotos photos={photos} onRemove={id => removeChatPhoto(id, session?.id)}/> : null)}
-          <textarea ref={textareaRef} rows={1} value={draft} aria-label={tr("Message Nostroma")} placeholder={tr(canChat ? 'Message Nostroma…' : 'Try /time-skip, or load a model to chat…')} onFocus={() => setSlashDismissed(false)} onBlur={() => ime.current.reset()} onCompositionStart={() => ime.current.compositionStart()} onCompositionEnd={(e) => ime.current.compositionEnd(e.timeStamp)} onPaste={(e) => {
+          <textarea ref={textareaRef} rows={1} value={draft} aria-label={tr("Message Nostroma")} onContextMenu={openBoxMenu} placeholder={tr(canChat ? 'Message Nostroma…' : 'Try /time-skip, or load a model to chat…')} onFocus={() => setSlashDismissed(false)} onBlur={() => ime.current.reset()} onCompositionStart={() => ime.current.compositionStart()} onCompositionEnd={(e) => ime.current.compositionEnd(e.timeStamp)} onPaste={(e) => {
             // A picture on the clipboard (a screenshot, a copied image) is attached like a dropped file; text pastes as usual.
             const files = pastedFiles(e.clipboardData);
             if (!files.length)
@@ -987,6 +1087,7 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
         }}/>
           <div className="ns-composer__bar">
             <ComposerControls draft={draft} onDraft={setDraft} session={session} onPreview={onPreview} streaming={streaming} onSlash={() => { setSlashDismissed(false); setSlashOpen(true); requestAnimationFrame(() => textareaRef.current?.focus()); }} onError={setFileError} onAttach={(name, text) => { setDraft(`${draft}${draft ? '\n\n' : ''}Attached ${name}\n\n${text}`); requestAnimationFrame(() => textareaRef.current?.focus()); }}/>
+            <button ref={ideasButton} type="button" className="composer-choice nono-ideas-trigger" title={tr("Nono's ideas")} aria-label={tr("Nono's ideas")} aria-haspopup="menu" aria-expanded={ideasOpen} onClick={toggleIdeas}><Icon name="nono" size={16}/><span className="composer-choice__label">{tr("Ideas")}</span></button>
             <ChatModelPicker/>
             {tr(streaming ? (<Btn variant="secondary" size="sm" icon="stop" title={tr("Stop")} aria-label={tr("Stop")} onClick={stopStreaming}><span className="ns-btn__label">{tr("Stop")}</span></Btn>) : (<Btn variant="primary" size="sm" icon="send" className="composer__send" title={tr("Send")} aria-label={tr("Send")} disabled={(!draft.trim() && !photos.length) || draft.trim() === '/' || (!canChat && timeSkipPrompt(draft) === null)} onClick={onSubmit}/>))}
           </div>
@@ -1007,6 +1108,22 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
                 material blurs an already-blurred backdrop, which Liquid Glass
                 prohibits and which doubles the compositor cost for a muddier result.
                 The host repeats the composer's padding so the menu keeps its column. */}
+      {tr(ideasOpen ? <FloatingMenu anchor={ideasButton.current} above={ideasButton.current?.closest('.ns-composer') as HTMLElement | null} title={tr("Nono's ideas")} width={352} menuClassName="nono-ideas" onClose={closeIdeas}>
+        <div className="nono-ideas__head">
+          <div className="nono-ideas__modes" role="group" aria-label={tr("Idea mode")}>
+            <button type="button" role="menuitemradio" aria-checked={ideasMode === 'suggest'} className="nono-ideas__mode" onClick={() => { if (ideasMode !== 'suggest' || !ideas.length) void requestIdeas('suggest', draft); }}>{tr("Suggestions")}</button>
+            <button type="button" role="menuitemradio" aria-checked={ideasMode === 'test'} className="nono-ideas__mode" onClick={() => { if (ideasMode !== 'test' || !ideas.length) void requestIdeas('test', draft); }}>{tr("Test me")}</button>
+          </div>
+          <span className="nono-ideas__source" data-source={ideasSource}>{tr(ideasSource === 'model' ? 'From the model' : 'Local')}</span>
+        </div>
+        <p className="nono-ideas__note" role="status">{ideasNote}</p>
+        {ideasLoading ? <p className="nono-ideas__loading">{tr("Thinking of ideas…")}</p> : ideas.map((idea, index) => (
+          <button type="button" role="menuitem" key={`${ideasMode}-${index}-${idea}`} className="menu__item nono-ideas__item" onClick={() => chooseIdea(idea)}>
+            <Icon name={ideasMode === 'test' ? 'thinking' : 'nono'} size={15}/>
+            <span>{idea}</span>
+          </button>
+        ))}
+      </FloatingMenu> : null)}
       {tr(slashQuery !== null ? (<div className="slashmenu-host" ref={slashHostRef}>
           <SlashMenu query={slashQuery} commands={commands} cursor={cursor} onHover={setCursor} onPick={(c) => {
                 setSlashOpen(false);
@@ -1014,6 +1131,12 @@ function Composer({ draft, setDraft, loaded, streaming, onSubmit, onKey, session
                 c.run();
             }}/>
         </div>) : null)}
+      {tr(boxMenu ? <FloatingMenu point={boxMenu} width={220} title={tr("Message box")} onClose={() => setBoxMenu(null)}>
+        <button role="menuitem" className="menu__item" disabled={!boxMenu.selected} onClick={() => void editBox('cut')}>{tr("Cut")}</button>
+        <button role="menuitem" className="menu__item" disabled={!boxMenu.selected} onClick={() => void editBox('copy')}>{tr("Copy")}</button>
+        <button role="menuitem" className="menu__item" onClick={() => void editBox('paste')}>{tr("Paste")}</button>
+        <button role="menuitem" className="menu__item" disabled={!boxMenu.hasText} onClick={() => void editBox('selectAll')}>{tr("Select all")}</button>
+      </FloatingMenu> : null)}
     </div>);
 }
 const Message = memo(MessageView);
@@ -1041,8 +1164,13 @@ function MessageView({ message: m, modelLabel, isLast, onEditPrompt, onPreview, 
     const grouped = !!m.blocks?.some(b => b.kind === 'group');
     const [sentTime, setSentTime] = useState(() => relTime(m.at));
     const sentQuote = m.role === 'user' ? parseQuoted(m.content) : null;
+    const [ctx, setCtx] = useState<{ x: number; y: number } | null>(null);
+    const openCtx = (event: React.MouseEvent) => { if ((event.target as Element).closest('a')) return; event.preventDefault(); setCtx({ x: event.clientX, y: event.clientY }); };
+    // One Quote action per kind of message, shared by the ⋯ menu and the right-click menu.
+    const quoteUser = () => { if (activeSession) addQuote(activeSession, m.content, m.id, 'user'); };
+    const quoteAssistant = () => { if (activeSession) addQuote(activeSession, m.content, m.id, 'assistant'); };
     if (m.role === 'user') {
-        return (<div className="ns-msg ns-msg--user" data-message-id={m.id} onMouseEnter={() => setSentTime(relTime(m.at))} onFocus={() => setSentTime(relTime(m.at))}>
+        return (<div className="ns-msg ns-msg--user" data-message-id={m.id} onMouseEnter={() => setSentTime(relTime(m.at))} onFocus={() => setSentTime(relTime(m.at))} onContextMenu={openCtx}>
         <div className="ns-bubble">{tr(m.photos?.length ? <ChatPhotos photos={m.photos}/> : null)}{sentQuote ? <><SentQuotes quotes={sentQuote.quotes}/><span className="ns-bubble__text">{sentQuote.reply}</span></> : m.markdown ? <Markdown text={m.content} onOpenLink={onOpenLink} imageSession={activeSession}/> : <span className="ns-bubble__text">{m.content}</span>}</div>
         <div className="ns-msg__meta">
           <time dateTime={m.at} title={tr(new Date(m.at).toLocaleString(localeTag()))}>{tr(sentTime)}</time>
@@ -1053,12 +1181,20 @@ function MessageView({ message: m, modelLabel, isLast, onEditPrompt, onPreview, 
                 if (prompt !== null)
                     onEditPrompt(prompt);
             }}/>
-            <MessageMenu label={tr("More message actions")}><button role="menuitem" className="menu__item" onClick={() => activeSession && addQuote(activeSession, m.content, m.id, 'user')}>{tr("Quote")}</button><button role="menuitem" className="menu__item" onClick={() => branchFrom(m.id)}><Icon name="branch"/>{tr("Branch from here")}</button></MessageMenu>
+            <MessageMenu label={tr("More message actions")}><button role="menuitem" className="menu__item" onClick={quoteUser}>{tr("Quote")}</button><button role="menuitem" className="menu__item" onClick={() => branchFrom(m.id)}><Icon name="branch"/>{tr("Branch from here")}</button></MessageMenu>
           </span>
         </div>
+        {tr(ctx ? <FloatingMenu point={ctx} width={252} title={tr("More message actions")} onClose={() => setCtx(null)}>
+          <MenuCloseContext.Provider value={() => setCtx(null)}>
+            <CopyMenuItem text={m.content} label="Message" onClose={() => setCtx(null)}>Copy message</CopyMenuItem>
+            <button role="menuitem" className="menu__item" onClick={() => { setCtx(null); quoteUser(); }}><Icon name="chat"/>{tr("Quote")}</button>
+            <button role="menuitem" className="menu__item" onClick={() => { setCtx(null); branchFrom(m.id); }}><Icon name="branch"/>{tr("Branch from here")}</button>
+            <button role="menuitem" className="menu__item" disabled={streaming} onClick={() => { setCtx(null); const prompt = rewindTo(m.id); if (prompt !== null) onEditPrompt(prompt); }}><Icon name="refresh"/>{tr("Rewind to here")}</button>
+          </MenuCloseContext.Provider>
+        </FloatingMenu> : null)}
       </div>);
     }
-    return (<div className="ns-msg ns-msg--assistant" data-message-id={m.id} data-error={m.error ? 'true' : undefined}>
+    return (<div className="ns-msg ns-msg--assistant" data-message-id={m.id} data-error={m.error ? 'true' : undefined} onContextMenu={openCtx}>
       {tr(!m.local ? <div className="ns-msg__model"><span className="ns-msg__model-name">{tr(m.model || modelLabel)}</span></div> : null)}
       {tr(m.reasoning ? <ReasoningBlock message={m}/> : null)}
 
@@ -1098,7 +1234,7 @@ function MessageView({ message: m, modelLabel, isLast, onEditPrompt, onPreview, 
             <MessageMenu label={tr("More response actions")}>
               {tr(!isLast ? <><CopyMenuItem text={m.content} label="Response">Copy response</CopyMenuItem><button role="menuitem" className="menu__item" onClick={() => void retryLast(m.id)}>{tr("Ask again")}</button></> : null)}
               {tr(isLast ? <button role="menuitem" className="menu__item" onClick={() => void continueLast()}>{tr("Continue")}</button> : null)}
-              <button role="menuitem" className="menu__item" onClick={() => activeSession && addQuote(activeSession, m.content, m.id, 'assistant')}>{tr("Quote")}</button>
+              <button role="menuitem" className="menu__item" onClick={quoteAssistant}>{tr("Quote")}</button>
               <button role="menuitem" className="menu__item" onClick={() => branchFrom(m.id)}>{tr("Branch from here")}</button>
             </MessageMenu>
           </span>
@@ -1107,6 +1243,15 @@ function MessageView({ message: m, modelLabel, isLast, onEditPrompt, onPreview, 
             {tr(m.tokens ? `${tokens(m.tokens)} tokens` : '')}{tr(m.tps ? ` · ${tps(m.tps)} tok/s` : '')}{tr(m.durationMs ? ` · ${duration(m.durationMs)}` : '')}{m.cachedTokens !== undefined ? <> · {tr("{0} cached", [tokens(m.cachedTokens)])}</> : null}{m.ttftMs !== undefined ? <> · {tr("{0} to first token", [duration(m.ttftMs)])}</> : null}{tr(m.demo ? ' · Example' : '')}
           </p> : null)}
         </div>) : null)}
+      {tr(ctx ? <FloatingMenu point={ctx} width={252} title={tr("More response actions")} onClose={() => setCtx(null)}>
+        <MenuCloseContext.Provider value={() => setCtx(null)}>
+          <CopyMenuItem text={m.content} label="Response" onClose={() => setCtx(null)}>Copy response</CopyMenuItem>
+          {!isLast ? <button role="menuitem" className="menu__item" disabled={streaming} onClick={() => { setCtx(null); void retryLast(m.id); }}><Icon name="refresh"/>{tr("Ask again")}</button> : null}
+          {isLast ? <button role="menuitem" className="menu__item" disabled={streaming} onClick={() => { setCtx(null); void continueLast(); }}><Icon name="refresh"/>{tr("Continue")}</button> : null}
+          <button role="menuitem" className="menu__item" onClick={() => { setCtx(null); quoteAssistant(); }}><Icon name="chat"/>{tr("Quote")}</button>
+          <button role="menuitem" className="menu__item" onClick={() => { setCtx(null); branchFrom(m.id); }}><Icon name="branch"/>{tr("Branch from here")}</button>
+        </MenuCloseContext.Provider>
+      </FloatingMenu> : null)}
     </div>);
 }
 /** The passages a sent message quoted, one or two lines each; a click shows the rest. */

@@ -27,13 +27,15 @@ import net_en from '../locales/net-en.json';
 import workbench_en from '../locales/workbench-en.json';
 /* The chat's own options: modes, skills, local or remote (chat-<lang>.json). */
 import chat_en from '../locales/chat-en.json';
+/* The download plan texts (plan-<lang>.json, scripts/make-plan-locales.py). */
+import plan_en from '../locales/plan-en.json';
 
 export const LANGUAGES=[{value:'en',label:'English'},{value:'zh',label:'中文（简体）'},{value:'ja',label:'日本語'},{value:'de',label:'Deutsch'},{value:'fr',label:'Français'},{value:'es',label:'Español'},{value:'ru',label:'Русский'},{value:'pt',label:'Português'},{value:'ko',label:'한국어'}] as const;
 export type Language=typeof LANGUAGES[number]['value'];
 /* The Tune model dialog's strings live in tune-<lang>.json (apps/host/scripts/make-tune-locales.py) so other interface work does not collide with them. */
 /* The tool-server, picture and agent-result strings of the tools and images fixes live in tools-<lang>.json for the same reason. */
 /* The strings that had no key in the files above (#3479, #3825) and the 0.2.4.3 fixes live in fix-<lang>.json (scripts/make-fix-locales.py). */
-const english:Record<string,string>={...baseEnglish,...tune_en,...tools_en,...fix_en,...gh_en,...ui_en,...engine_en,...pick_en,...df2_en,...upd_en,...r3_en,...pic_en,...gui_en,...sav_en,...net_en,...workbench_en,...chat_en};
+const english:Record<string,string>={...baseEnglish,...tune_en,...tools_en,...fix_en,...gh_en,...ui_en,...engine_en,...pick_en,...df2_en,...upd_en,...r3_en,...pic_en,...gui_en,...sav_en,...net_en,...workbench_en,...chat_en,...plan_en};
 /* English is the key of every string, so it stays in the main file. The other eight languages are one file each, fetched the first time a language is used
    (the saved language before the first screen is drawn, a language picked later when it is picked): most people read one of the nine. */
 type Catalog=Record<string,string>;
@@ -84,27 +86,31 @@ const patterns=sentenceSources.filter(([,value])=>/\{\d+\}/.test(value)).map(([i
  expression+=escape(value.slice(at));
  return{id,slots,pattern:new RegExp('^'+expression+'$'),specificity:value.replace(/\{\d+\}/g,'').length};
 }).sort((a,b)=>b.specificity-a.specificity);
-const localizedTemplateSlots:Record<string,number[]>={s1242:[0],s2473:[1,2],s0825:[0,1],s2455:[0],s2456:[0],s7400:[1],s9105:[2],s9106:[1],s9107:[1],s9109:[1],s9050:[1],s2716:[0]};
+const localizedTemplateSlots:Record<string,number[]>={s1242:[0],s2473:[1,2],s0825:[0,1],s2455:[0],s2456:[0],s7400:[1],s9105:[2],s9106:[1],s9107:[1],s9109:[1],s9050:[1],s2716:[0],s1924:[1]};
 /* A slot that holds a list of problems joined by "; " (setup.py's adopt.plan): each one is a sentence of its own, so each is translated on its own. The join is the catalogue's (s9195): French spaces the semicolon, Japanese and Chinese use the full-width one. */
 const listTemplateSlots:Record<string,number[]>={s9152:[0]};
-const listSeparator=()=>decode((catalogs[language]??english).s9195??english.s9195);
-const translatedSlot=(id:string,slot:number,captured:string)=>localizedTemplateSlots[id]?.includes(slot)?tr(captured):listTemplateSlots[id]?.includes(slot)?captured.split('; ').map(part=>tr(part)).join(listSeparator()):captured;
+const listSeparator=(lang:Language)=>decode((catalogs[lang]??english).s9195??english.s9195);
+const translatedSlot=(id:string,slot:number,captured:string,lang:Language)=>localizedTemplateSlots[id]?.includes(slot)?trIn(lang,captured):listTemplateSlots[id]?.includes(slot)?captured.split('; ').map(part=>trIn(lang,part)).join(listSeparator(lang)):captured;
 
 /** Translate interface copy only. Non-string React children pass through unchanged. */
-export function tr<T>(value:T,values?:readonly unknown[]):T{
+function translate<T>(lang:Language,value:T,values?:readonly unknown[]):T{
  if(typeof value!=='string')return value;
  const leading=value.match(/^\s*/)?.[0]??'',trailing=value.match(/\s*$/)?.[0]??'',key=decode(value.trim());
- const dictionary=catalogs[language]??english;
+ const dictionary=catalogs[lang]??english;
  let id=ids.get(key),slots=values;
- if(!id&&language!=='en')for(const candidate of patterns){const match=candidate.pattern.exec(key);if(match){id=candidate.id;const found:unknown[]=[];candidate.slots.forEach((slot,index)=>{const captured=match[index+1];found[slot]=translatedSlot(candidate.id,slot,captured);});slots=found;break;}}
+ if(!id&&lang!=='en')for(const candidate of patterns){const match=candidate.pattern.exec(key);if(match){id=candidate.id;const found:unknown[]=[];candidate.slots.forEach((slot,index)=>{const captured=match[index+1];found[slot]=translatedSlot(candidate.id,slot,captured,lang);});slots=found;break;}}
  /* A sentence whose catalogue value is the text itself (its {0} still in it) is found by exact match above and skips the pattern pass,
     so the slots of the templates listed there are translated here: 'Time-skip stopped. {0} …' hands over the host's own line, which has a key. */
- if(id&&slots&&(localizedTemplateSlots[id]||listTemplateSlots[id]))slots=slots.map((value,index)=>translatedSlot(id as string,index,String(value??'')));
+ if(id&&slots&&(localizedTemplateSlots[id]||listTemplateSlots[id]))slots=slots.map((value,index)=>translatedSlot(id as string,index,String(value??''),lang));
  let text=decode(id?(dictionary[id]??english[id as keyof typeof english]):key);
  if(slots)text=text.replace(/\{(\d+)\}/g,(_,index)=>String(slots![Number(index)]??''));
  if(!id&&!values)return brandName(decode(value)) as T;
  return (leading+brandName(text)+trailing) as T;
 }
+/** Translate interface copy only. Non-string React children pass through unchanged. */
+export function tr<T>(value:T,values?:readonly unknown[]):T{return translate(language,value,values);}
+/** The catalogue's words for one explicit language, for text composed before the page draws it. */
+export function trIn<T>(lang:string,value:T,values?:readonly unknown[]):T{return translate(validLanguage(lang)?lang:'en',value,values);}
 
 /** The catalogue's words for an id: the guide names a row by id so the screen and the catalogue cannot drift apart. */
 export function trId(id:string):string{

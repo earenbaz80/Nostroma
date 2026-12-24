@@ -56,7 +56,7 @@ test('a read that fails while Control starts is "checking", not "nothing install
     const first = await f.native.refresh(false);
     assert.equal(first.available, false);
     assert.equal(first.checking, true, 'not known yet');
-    assert.equal(installedListPending(first), true, 'the page shows Checking, no Connect engine, no Download & load');
+    assert.equal(installedListPending(first), true, 'the page shows Checking, no Connect engine, no Download');
     const again = await f.native.refresh(true);   // the next poll reads Control again (retry is soon, not after 45 s)
     assert.equal(again.available, true);
     assert.equal(again.checking, false);

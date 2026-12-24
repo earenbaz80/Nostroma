@@ -10,5 +10,7 @@
  "gf09": "La fenêtre n’a pas été fermée",
  "gf10": "La fenêtre n’a pas été réduite",
  "gf11": "La taille de la fenêtre n’a pas changé",
- "gf12": "{0} fichier"
+ "gf12": "{0} fichier",
+ "gf13": "Téléchargements incomplets",
+ "gf14": "Supprimer le téléchargement incomplet ?"
 }

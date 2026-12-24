@@ -2621,6 +2621,98 @@ textarea.ns-input {
   background: var(--ns-surface-2);
   color: var(--ns-ink);
 }
+/* Nono's ideas: a small panel above the message box, with two modes and three rows. */
+.nono-ideas-trigger[aria-expanded='true'] {
+  background: var(--ns-surface-2);
+  color: var(--ns-ink);
+}
+.nono-ideas {
+  padding: 10px;
+}
+.nono-ideas__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.nono-ideas__modes {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--ns-surface-2);
+}
+.nono-ideas__mode {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ns-ink-muted);
+  padding: 5px 8px;
+  font: 500 var(--ns-fs-xs) var(--ns-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.nono-ideas__mode:hover {
+  color: var(--ns-ink);
+}
+.nono-ideas__mode[aria-checked='true'] {
+  background: var(--ns-surface);
+  color: var(--ns-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.nono-ideas__source {
+  flex: none;
+  border: 1px solid var(--ns-line);
+  border-radius: 999px;
+  color: var(--ns-ink-muted);
+  padding: 2px 6px;
+  font: 500 10px var(--ns-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.nono-ideas__source[data-source='model'] {
+  border-color: color-mix(in srgb, var(--ns-accent) 35%, var(--ns-line));
+  color: var(--ns-accent-text);
+}
+.nono-ideas__note {
+  margin: 0 0 6px;
+  color: var(--ns-ink-muted);
+  font-size: var(--ns-fs-xs);
+  line-height: 1.45;
+}
+.nono-ideas__loading {
+  margin: 0;
+  padding: 10px 8px;
+  color: var(--ns-ink-muted);
+  font-size: var(--ns-fs-sm);
+}
+.nono-ideas .nono-ideas__item {
+  width: 100%;
+  height: auto;
+  min-height: 36px;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: var(--ns-r-sm);
+  background: transparent;
+  color: var(--ns-ink-soft);
+  font: 400 var(--ns-fs-sm) var(--ns-font);
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.nono-ideas .nono-ideas__item:hover {
+  background: var(--ns-surface-2);
+  color: var(--ns-ink);
+}
+.nono-ideas .nono-ideas__item > .ns-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ns-accent-text);
+}
 /* The list the button opens: one row per check, the icon carrying the answer. */
 .audit-list {
   display: grid;
@@ -3410,6 +3502,11 @@ html[data-motion='reduced'] .loop-dots__run {
   background: var(--ns-surface-2);
   color: var(--ns-ink);
 }
+.ws__locked {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ns-ink-muted);
+}
 .menu__label {
   padding: 8px 10px 2px;
 }
@@ -3572,6 +3669,11 @@ html[data-motion='reduced'] .loop-dots__run {
   color: var(--ns-ink-soft);
   font-size: var(--ns-fs-md);
   text-decoration: none;
+  white-space: nowrap;
+}
+.menu__item > .ns-icon,
+.menu__item > svg {
+  flex: none;
 }
 .menu__item:hover {
   background: var(--ns-surface-2);
@@ -3588,6 +3690,18 @@ html[data-motion='reduced'] .loop-dots__run {
 .menu__item--danger:hover {
   background: var(--ns-danger-tint);
   color: var(--ns-danger-text);
+}
+.menu__item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.menu__item:disabled:hover {
+  background: transparent;
+  color: inherit;
+}
+.menu__item--danger:disabled:hover {
+  background: transparent;
+  color: inherit;
 }
 .menu__item[aria-current='page'] {
   color: var(--ns-ink);

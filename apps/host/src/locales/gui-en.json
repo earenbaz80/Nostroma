@@ -10,5 +10,7 @@
  "gf09": "The window did not close",
  "gf10": "The window did not minimize",
  "gf11": "The window did not change size",
- "gf12": "{0} file"
+ "gf12": "{0} file",
+ "gf13": "Incomplete downloads",
+ "gf14": "Delete incomplete download?"
 }

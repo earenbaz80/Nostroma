@@ -10,6 +10,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { waitForHost } from './helpers/host-ready.mjs';
+import { createWorkspaces } from '../server/workspaces.mjs';
 
 const HOST_DIR = resolve(import.meta.dirname, '..');
 const freePort = () => new Promise(r => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -282,13 +283,22 @@ test('item 6: the phone bridge uses the real workspace helpers to add, rename, a
   assert.equal('color' in cleared.body.workspace, false);
   assert.equal('archived' in cleared.body.workspace, false);
 
-  assert.equal((await remote('DELETE', '/remote/workspaces/root')).status, 400, 'the first workspace cannot be removed');
+  const rootRemoved = await remote('DELETE', '/remote/workspaces/root');
+  assert.equal(rootRemoved.status, 200, 'the default workspace can be removed like any other');
+  assert.equal(rootRemoved.body.workspaces.some((w) => w.id === 'root'), false);
   const removed = await remote('DELETE', `/remote/workspaces/${id}`);
   assert.equal(removed.status, 200);
   assert.equal(removed.body.ok, true);
   assert.equal(removed.body.workspaces.some((w) => w.id === id), false);
   assert.ok(existsSync(folder), 'removing a workspace leaves its folder');
   assert.equal((await host.call('GET', '/api/workspaces')).body.workspaces.some((w) => w.id === id), false, 'the desktop sees the removal');
+  const savedDefault = process.env.NOSTROMA_WORKSPACE;
+  process.env.NOSTROMA_WORKSPACE = join(s.dir, 'default-folder');
+  try {
+    assert.equal(createWorkspaces({ root: HOST_DIR, dataDir: join(s.home, 'data') }).workspaces.length, 0, 'with every workspace removed, the default does not come back on the next start');
+  } finally {
+    if (savedDefault === undefined) delete process.env.NOSTROMA_WORKSPACE; else process.env.NOSTROMA_WORKSPACE = savedDefault;
+  }
 });
 
 test('item 6: the general audit answers with the checks it ran, and does not change anything', async t => {
@@ -402,4 +412,70 @@ test('item 6: deleting a workspace leaves skills limited to another workspace al
   const saved = JSON.parse(readFileSync(join(s.home, 'data', 'state.json'), 'utf8'));
   assert.equal(saved.skillPreferences[deletedSkill.id].onlyIn, null, 'the deleted scope is saved as cleared');
   assert.equal(saved.skillPreferences[keptSkill.id].onlyIn, kept.body.id, 'the other workspace\u2019s scope is saved unchanged');
+});
+
+test('item: a project can be locked; Delete project clears its chats and, only when asked, its folder', async t => {
+  const s = scratch();
+  const host = await start(t, s);
+  const folder = join(s.dir, 'project-delete');
+  const other = join(s.dir, 'project-keep');
+  mkdirSync(join(folder, 'nested'), { recursive: true });
+  mkdirSync(other, { recursive: true });
+  writeFileSync(join(folder, 'nested', 'notes.txt'), 'hola');
+  writeFileSync(join(other, 'keep.txt'), 'hola');
+  const ws = await host.call('POST', '/api/workspaces', { path: folder });
+  const kept = await host.call('POST', '/api/workspaces', { path: other });
+  assert.equal(ws.status, 200);
+  assert.equal(kept.status, 200);
+  const mkChat = (id, workspace) => ({ id, title: `Chat ${id}`, createdAt: '2026-11-04T10:00:00.000Z', updatedAt: '2026-11-04T10:00:01.000Z', workspace, messages: [{ id: `${id}-m`, role: 'user', content: 'hola', at: '2026-11-04T10:00:00.000Z' }], tokensIn: 0, tokensOut: 0 });
+  assert.equal((await host.call('PUT', '/api/chats/s_proj1', mkChat('s_proj1', folder))).status, 200);
+  assert.equal((await host.call('PUT', '/api/chats/s_proj2', mkChat('s_proj2', folder))).status, 200);
+  assert.equal((await host.call('PUT', '/api/chats/s_keep', mkChat('s_keep', other))).status, 200);
+
+  // The lock is saved and the project stays in the list, marked locked.
+  const locked = await host.call('PATCH', `/api/workspaces/${ws.body.id}`, { locked: true });
+  assert.equal(locked.status, 200);
+  assert.equal(locked.body.locked, true);
+  assert.ok((await host.call('GET', '/api/workspaces')).body.workspaces.some(w => w.id === ws.body.id && w.locked === true), 'the locked project stays in the list');
+
+  // While locked, the project refuses to be deleted and nothing is touched.
+  const refused = await host.call('POST', `/api/workspaces/${ws.body.id}/delete`, { deleteFolder: true });
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /locked/i);
+  assert.ok(existsSync(join(folder, 'nested', 'notes.txt')), 'a refused delete touches nothing');
+  assert.equal((await host.call('GET', '/api/chats/s_proj1')).status, 200, 'the chats are still there');
+
+  // Unlocked: the chats go, and the folder stays unless it is asked for.
+  const unlocked = await host.call('PATCH', `/api/workspaces/${ws.body.id}`, { locked: false });
+  assert.equal(unlocked.status, 200);
+  assert.equal('locked' in unlocked.body, false);
+  const removed = await host.call('POST', `/api/workspaces/${ws.body.id}/delete`, {});
+  assert.equal(removed.status, 200);
+  assert.deepEqual(removed.body, { ok: true, chats: 2, folderDeleted: false });
+  assert.equal((await host.call('GET', '/api/chats/s_proj1')).status, 404, 'the first chat file is gone');
+  assert.equal((await host.call('GET', '/api/chats/s_proj2')).status, 404, 'the second chat file is gone');
+  assert.equal((await host.call('GET', '/api/chats/s_keep')).status, 200, 'another project keeps its chats');
+  assert.equal(existsSync(join(folder, 'nested', 'notes.txt')), true, 'the folder stays when its checkbox is off');
+  assert.equal((await host.call('GET', '/api/workspaces')).body.workspaces.some(w => w.id === ws.body.id), false, 'the project leaves the list');
+
+  // With the checkbox on, the folder and its files go too.
+  const second = await host.call('POST', '/api/workspaces', { path: folder });
+  assert.equal(second.status, 200);
+  assert.equal((await host.call('PUT', '/api/chats/s_proj3', mkChat('s_proj3', folder))).status, 200);
+  const wiped = await host.call('POST', `/api/workspaces/${second.body.id}/delete`, { deleteFolder: true });
+  assert.equal(wiped.status, 200);
+  assert.deepEqual(wiped.body, { ok: true, chats: 1, folderDeleted: true });
+  assert.equal(existsSync(folder), false, 'the folder is deleted on disk');
+  assert.equal(existsSync(other), true, 'the other project folder is untouched');
+
+  // The computer's setup folders are never deleted on disk, even when asked.
+  for (const guarded of [s.home, s.dir]) {
+    const added = await host.call('POST', '/api/workspaces', { path: guarded });
+    if (added.status !== 200)
+      continue;
+    const attempt = await host.call('POST', `/api/workspaces/${added.body.id}/delete`, { deleteFolder: true });
+    assert.equal(attempt.status, 400, `refuses to delete ${guarded}`);
+    assert.equal(existsSync(guarded), true, `${guarded} is still there`);
+    await host.call('DELETE', `/api/workspaces/${added.body.id}`);
+  }
 });

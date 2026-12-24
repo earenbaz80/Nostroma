@@ -86,11 +86,12 @@ test('5: no separator under Read pictures', () => {
   assert.ok(line && !/border-top/.test(line), line);
 });
 
-test('6: the running-chat ring is before the name, an SVG circle, and turns with the existing keyframes', () => {
+test('6: the running-chat mark is before the name, Nono\'s dot lattice, and turns with its keyframes', () => {
   const bar = src('src/app/Sidebar.tsx'), css = src('src/styles/liquid.css');
   assert.ok(bar.indexOf('navsession__working') < bar.indexOf('navsession__title'));
-  assert.match(css, /\.navsession__arc \{[^}]*stroke-linecap: round;[^}]*stroke-dasharray/);
-  assert.match(css, /shape-rendering: geometricPrecision/);
+  assert.match(bar, /<NonoTwist className="navsession__twist" \/>/);
+  assert.equal(/navsession__arc|navsession__track/.test(bar + css), false, 'the old blue ring is gone');
+  assert.match(css, /\.navsession__working \.nono__layer--back \{ animation: nono-twist-back 2\.73s linear infinite; \}/);
   assert.doesNotMatch(css, /\.navsession__working \{[^}]*position: absolute/, 'in the row\'s flow, not in the right gutter');
 });
 
@@ -150,7 +151,7 @@ test('"Leave room for my work" everywhere the old name was, and the new words in
   assert.match(src('src/lib/plain-errors.ts'), /choose “Leave room for my work”/);
   const cat = Object.fromEntries(LANGS.map(l => [l, JSON.parse(src(`src/locales/gui-${l}.json`))]));
   const keys = Object.keys(cat.en);
-  assert.equal(keys.length, 12);
+  assert.equal(keys.length, 14);
   for (const l of LANGS) {
     assert.deepEqual(Object.keys(cat[l]), keys, l);
     for (const k of keys) {
@@ -162,5 +163,7 @@ test('"Leave room for my work" everywhere the old name was, and the new words in
   assert.equal(cat.en.gf01, 'Leave room for my work');
   assert.equal(cat.en.gf02, 'Keeps 5-8 GB of memory free for other programs.');
   assert.equal(cat.en.gf12, '{0} file');
+  assert.equal(cat.en.gf13, 'Incomplete downloads');
+  assert.equal(cat.en.gf14, 'Delete incomplete download?');
   assert.equal(cat.de.gf12, '{0} Datei');
 });

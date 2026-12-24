@@ -774,31 +774,35 @@ body {
   translate: 0 -50%;
   transition: opacity var(--ns-t-micro) var(--ns-ease-standard);
 }
-/* A chat that has a turn running: a small ring turns BEFORE the chat's name (GUI feedback 2, item 6). It is an SVG circle, not a bordered box: a border-radius
-   on a 12px box at 90% interface size lands on fractional pixels and the turning corners looked square; a stroked circle with round caps stays round at
-   any size and any angle. The unread dot keeps the gutter at the right. Reduced motion holds it still (a quarter arc). */
-/* The ring lives in two places now: before the name of an expanded row, and in the corner of a rail tile where the
-   unread dot goes. Its own rules carry no row prefix, so both draw the same circle. */
+/* A chat that has a turn running shows Nono's own working mark BEFORE its name: the
+   amber 3 × 3 × 3 dot lattice that twists inside the live face (nono.css owns the
+   lattice and the keyframes). It lives in two places: before the name of an expanded
+   row, and in place of the icon at the centre of a rail tile. Reduced motion
+   holds the lattice still, the way the live face does. */
 .navsession__working {
   flex: none;
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
-  color: var(--ns-info);
+  width: 18px;
+  height: 18px;
+  --nono-step: 5.35px;
+  --nono-dot: 1.15px;
+  color: var(--ns-warn);
 }
-/* A soft disc behind the ring, breathing once every two seconds: at 14 px the ring alone was hard to find in a long tree, and a glow that grows and fades
-   reads as "something is happening here" from further away than a 2 px stroke does. Flat, like every surface: the breathing is what makes it read as light. */
-.navsession__working::after {
-  content: '';
+.navsession__twist {
   position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--ns-info) 22%, transparent);
-  animation: ns-breathe 1.9s var(--ns-ease-standard) infinite;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
+.navsession__working .nono__layer--back { animation: nono-twist-back 2.73s linear infinite; }
+.navsession__working .nono__layer--mid { animation: nono-twist-mid 2.73s linear infinite; }
+.navsession__working .nono__layer--front { animation: nono-twist-front 2.73s linear infinite; }
+.navsession__working .nono__layer--back .nono__dot { animation: nono-twist-face-back 2.73s linear infinite; }
+.navsession__working .nono__layer--mid .nono__dot { animation: nono-twist-face-mid 2.73s linear infinite; }
+.navsession__working .nono__layer--front .nono__dot { animation: nono-twist-face-front 2.73s linear infinite; }
 @keyframes ns-breathe {
   0%, 100% {
     opacity: .3;
@@ -809,19 +813,8 @@ body {
     transform: scale(1.1);
   }
 }
-.navsession__working svg {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  shape-rendering: geometricPrecision;
-  filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--ns-info) 50%, transparent));
-  animation: ns-spin 1.1s linear infinite;
-  will-change: transform;
-}
-/* The row says it from its own edge: a two-pixel accent line that breathes with the halo, so the working chat is found by the row's shape and not only by
-   the icon before the name. Low on purpose: it marks the row without adding a surface or a second background. */
+/* The row says it from its own edge: a two-pixel accent line that breathes with the working mark, so the working chat is found by the row's shape and not only by
+   the mark before the name. Low on purpose: it marks the row without adding a surface or a second background. */
 .ws__session .navsession[data-working]::before {
   content: '';
   position: absolute;
@@ -830,46 +823,23 @@ body {
   bottom: 8px;
   width: 2px;
   border-radius: 2px;
-  background: var(--ns-info);
+  background: var(--ns-warn);
   animation: ns-breathe 1.9s var(--ns-ease-standard) infinite;
   pointer-events: none;
-}
-.navsession__track,
-.navsession__arc {
-  fill: none;
-  stroke-width: 2.4;
-}
-.navsession__track {
-  stroke: color-mix(in srgb, var(--ns-info) 22%, transparent);
-}
-.navsession__arc {
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-dasharray: 32 68;
 }
 .navsession[data-working] .navsession__title {
   color: var(--ns-ink);
 }
 @media (prefers-reduced-motion: reduce) {
-  .navsession__working svg {
+  :root:not([data-motion='full']) .navsession__working :is(.nono__layer, .nono__dot) {
     animation: none;
-  }
-  .navsession__working::after {
-    animation: none;
-    opacity: .5;
-    transform: none;
   }
   .ws__session .navsession[data-working]::before {
     animation: none;
   }
 }
-html[data-motion='reduced'] .navsession__working svg {
+html[data-motion='reduced'] .navsession__working :is(.nono__layer, .nono__dot) {
   animation: none;
-}
-html[data-motion='reduced'] .navsession__working::after {
-  animation: none;
-  opacity: .5;
-  transform: none;
 }
 html[data-motion='reduced'] .ws__session .navsession[data-working]::before {
   animation: none;

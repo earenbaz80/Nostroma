@@ -25,6 +25,18 @@ test('storage errors expose needed/free space without paths or command flags',()
  assert.equal(onboardingError('ENOSPC: write failed at /secret').message,'There isn’t enough free space to download this model.');
  assert.equal(onboardingError('Network unavailable').message,'Network unavailable');
 });
+test('Spanish storage errors keep the storage card and its figures, without exposing paths',()=>{
+ const message='No hay suficiente espacio libre en disco para IQ2_XS: se necesitan unos 76 GB en C:/models y hay 10 GB libres; libera espacio o elige otra carpeta de datos en una unidad más grande (por ejemplo, D:\\Nostroma-data)';
+ const result=onboardingError(message);
+ assert.equal(result.storage,true);
+ assert.equal(result.title,'You need more storage.');
+ assert.equal(result.message,'This model needs about 76 GB. You have 10 GB free.');
+ assert.equal(result.next,'Choose another folder or a smaller model.');
+ assert.equal(JSON.stringify(result).includes('C:/models'),false);
+ assert.equal(JSON.stringify(result).includes('Nostroma-data'),false);
+ assert.equal(onboardingError('No hay suficiente almacenamiento').storage,true);
+ assert.equal(onboardingError('No hay suficiente espacio libre para descargar este modelo.').storage,true);
+});
 test('default folder labels are readable across platform separators',()=>{
  assert.equal(modelFolderLabel('C:\\Users\\Me\\Documents\\Nostroma\\Models'),'Documents / Nostroma / Models');
  assert.equal(modelFolderLabel('/home/me/Documents/Nostroma/Models'),'Documents / Nostroma / Models');

@@ -22,7 +22,7 @@ const finish = async (native, id) => { for (let i = 0; i < 800; i++) { const job
  * engine log this test appends to. `phases` is what Control's status answers, one per call; `health` says whether
  * /health answers at once ('ready') or only after `release()`.
  */
-function fixture({ phases = [], log = true, health = 'gated', warmup = 'ok', hardware, failStart = false, installMode } = {}) {
+function fixture({ phases = [], log = true, health = 'gated', warmup = 'ok', hardware, failStart = false, failOnce = false, installMode } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'nostroma-watch-test-'));
   const install = join(root, 'install'), data = join(root, 'data');
   mkdirSync(install, { recursive: true }); mkdirSync(data, { recursive: true });
@@ -63,13 +63,13 @@ function fixture({ phases = [], log = true, health = 'gated', warmup = 'ok', har
     } };
     return child;
   };
-  let ready = health === 'ready', asked = 0, installCalls = 0;
+  let ready = health === 'ready', asked = 0, installCalls = 0, failedOnce = false;
   const control = {
     control: { dir: join(root, 'control'), python: join(root, 'control', 'python', 'python') }, version: '0.2.9',
     async installedModels() { return { install_dir: install, models: [{ id: 'iq3_s', name: 'Qwen iq3_s', source_config: configPath, context_tokens: 32768, backend: 'cuda', component_status: 'present', missing: [], issue_codes: [] }] }; },
     async engine() { return { usable: true, backend: 'cuda', components_dir: join(root, 'c'), engine: { version: '0.1.62', platform: 'win32-x86_64', backend: 'cuda', exe: join(root, 'engine', 'nostroma.exe'), root: join(root, 'engine') } }; },
     async saveProfile() { return {}; },
-    async start() { if (failStart) throw new Error('server_exited: out of memory'); return { ok: true, state: 'ready' }; },
+    async start() { if (failStart) throw new Error('server_exited: out of memory'); if (failOnce && !failedOnce) { failedOnce = true; throw new Error('server_exited: out of memory'); } return { ok: true, state: 'ready' }; },
     async stop() { return { ok: true }; },
     async status() { const phase = phases[Math.min(asked++, Math.max(0, phases.length - 1))]; return phase ? { state: 'starting', phase } : {}; },
   };
@@ -204,6 +204,26 @@ test('with nothing in the log, the states Control reports are the stages', async
   } finally { await f.native.close(); f.cleanup(); }
 });
 
+test('a finished load carries its structured result, and a second load says it is already ready, with the host summaries unchanged', async () => {
+  const f = fixture({ log: false, failOnce: true });
+  try {
+    await f.native.refresh(true);
+    f.release();
+    const id = f.native.operation('load', { model: 'iq3_s' }).id;
+    const done = await finish(f.native, id);
+    assert.equal(done.state, 'done', done.error);
+    assert.equal(done.loadInfo.kind, 'load');
+    assert.equal(done.loadInfo.status, 'ready');
+    assert.equal(done.loadInfo.label, 'Qwen3.8-Flash-Next IQ3_S');
+    assert.equal(done.loadInfo.retry.kind, 'parallel-fallback');
+    assert.equal(done.summary, `${done.loadInfo.label} is ready, after a second try: The model could not start with several requests at once on this PC, so Nostroma loaded it for one request at a time. Everything still works; helper agents and a second chat wait their turn.`);
+    const again = await finish(f.native, f.native.operation('load', { model: 'iq3_s' }).id);
+    assert.equal(again.state, 'done', again.error);
+    assert.deepEqual(again.loadInfo, { kind: 'load', status: 'already-ready', label: done.loadInfo.label });
+    assert.equal(again.summary, `${done.loadInfo.label} is already ready.`);
+  } finally { await f.native.close(); f.cleanup(); }
+});
+
 test('a load that fails keeps its error and the preflight figures, never the stage it stopped in', async () => {
   const f = fixture({ failStart: true });
   try {
@@ -243,7 +263,7 @@ test('a load the person stops clears the stage and the time left too', async () 
 
 test('the card says a failed load once: the step falls back to the kind, the error stays in its notice', async () => {
   const models = readFileSync(new URL('../src/components/NativeModels.tsx', import.meta.url), 'utf8');
-  assert.match(models, /: job\.error \? '' : job\.summary/, 'no stage and an error: not the error again as the step');
+  assert.match(models, /: job\.error \? '' : jobSummaryWith\(job, currentLanguage\(\), tr\)/, 'no stage and an error: not the error again as the step');
 });
 
 test('a preparation that fails keeps its error, never the download step it stopped in', async () => {

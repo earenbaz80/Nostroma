@@ -97,11 +97,16 @@ test('13: Load model has no pop-up: the size and the warnings are in the page, a
   assert.ok(!/<Dialog open=\{!!plan\}/.test(models), 'the download and prepare dialog is gone');
   assert.ok(!/Download and prepare|Apply settings and load|Apply & load/.test(models), 'none of its words are left');
   // The press is the yes: the plan is read (Control checks the free disk), a short disk is said inline and nothing starts, otherwise the install starts at once.
-  const load = models.slice(models.indexOf('async function load()'), models.indexOf('/* Unload / Use in chat'));
-  assert.match(load, /api\.post<Record<string, any>>\('\/api\/native\/plan', downloadValues\)/);
-  assert.match(load, /if \(planned\?\.plan\?\.disk_short\) \{\s*setPlan\(planned\);\s*return;\s*\}/, 'safety: not enough disk, nothing starts');
-  assert.match(load, /kind: 'install', args: downloadValues/, 'otherwise it starts at once');
-  assert.match(models, /\{tr\(plan\?\.plan\?\.disk_short \? <ErrorNotice message=\{plan\.plan\.disk_short\}\/> : null\)\}/, 'the disk message is in the page');
+  const flow = models.slice(models.indexOf('async function installFlow'), models.indexOf('async function load()'));
+  assert.match(flow, /const args = \{ \.\.\.downloadValues, loadAfter \}/);
+  assert.match(flow, /api\.post<Record<string, any>>\('\/api\/native\/plan', args\)/);
+  assert.match(flow, /if \(planned\?\.plan\?\.disk_short\) \{\s*setPlan\(planned\);\s*return;\s*\}/, 'safety: not enough disk, nothing starts');
+  assert.match(flow, /kind: 'install', args/, 'otherwise it starts at once');
+  const load = models.slice(models.indexOf('async function load()'), models.indexOf('async function download()'));
+  assert.match(load, /await installFlow\(true\)/, 'Load installs and loads when the settings need a prepare');
+  const download = models.slice(models.indexOf('async function download()'), models.indexOf('async function installPlanned'));
+  assert.match(download, /await perform\(\(\) => installFlow\(false\)\)/, 'Download installs only');
+  assert.match(models, /\{tr\(plan\?\.plan\?\.disk_short \? <ErrorNotice message=\{tr\(planDiskShortText\(plan\.plan, currentLanguage\(\)\)\)\}\/> : null\)\}/, 'the disk message is in the page');
   assert.match(models, /active && drafterGb \? <p className="small muted native-spill-note"><Icon name="info" size=\{16\}\/>\{tr\(nowDrafter === 'mtp' \? \(splitCards && drafting === 'auto' \? "Auto uses the all-cards split engine with the MTP draft layer: about \{0\} GB to download, once\." : "Choosing MTP downloads its drafter: about \{0\} GB, once\."\) : "Choosing DFlash2 downloads its drafter/, 'the extra download is said in the page while it runs');
   assert.match(models, /className="native-download-size small muted">\{tr\("\{0\} download", \[sizeGb\(selectedSize\.download_gb\)\]\)\}/, 'the download size sits beside the button');
   // The warnings for a version that does not fit stay inline (item 5): may run slower under the version list.
@@ -115,18 +120,64 @@ test('9: a chat that is working shows it on its sidebar row, and the model chip 
   assert.match(bar, /data-working=\{working\.has\(s\.id\) \|\| undefined\}/);
   assert.match(bar, /working\.has\(s\.id\) \? <span className="navsession__working" role="img" aria-label=\{tr\("Working"\)\}/, 'a labelled cue, not only colour');
   assert.match(bar, /!working\.has\(s\.id\) && isUnread\(s, activeSession\) \? <span className="navsession__unread"/, 'a working chat is not also shown as unread');
-  // GUI-FB2 item 6: the ring comes BEFORE the chat's name
-  assert.ok(bar.indexOf('navsession__working') < bar.indexOf('<span className="navsession__title">'), 'the ring is left of the name');
+  // GUI-FB2 item 6: the working mark comes BEFORE the chat's name
+  assert.ok(bar.indexOf('navsession__working') < bar.indexOf('<span className="navsession__title">'), 'the mark is left of the name');
   assert.match(bar, /\{workingLine \?\? modelQuant\}/, 'the model chip names the working chat');
   assert.match(bar, /!\(location\.route === 'chat' && id === activeSession\)/, 'no line for the chat that is in front of the person');
-  // a stroked SVG circle (round caps), not a bordered box: it stays round at fractional sizes and turning angles
-  assert.match(bar, /<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle className="navsession__track" cx="8" cy="8" r="6"\/>/);
-  // The ring's own rules carry no row prefix since the rail draws the same circle: one rule serves both places.
-  assert.match(css, /\.navsession__working svg \{[^}]*animation: ns-spin 1\.1s linear infinite;/, 'one turn, existing keyframes');
-  assert.match(css, /\.navsession__arc \{[^}]*stroke-linecap: round;/);
+  // Nono's own working mark: the 3 × 3 × 3 dot lattice, not the old blue ring.
+  assert.match(bar, /import \{ NonoTwist \} from '\.\.\/components\/NonoTwist'/);
+  assert.match(bar, /<NonoTwist className="navsession__twist" \/>/);
+  assert.equal(/navsession__arc|navsession__track/.test(bar), false, 'the blue ring SVG is gone');
+  // The mark's rules carry no row prefix since the rail draws the same lattice: one rule serves both places.
+  assert.match(css, /\.navsession__working \.nono__layer--back \{ animation: nono-twist-back 2\.73s linear infinite; \}/, 'Nono\'s own twist keyframes');
+  assert.match(css, /\.navsession__twist \{[^}]*position: absolute;/);
+  assert.equal(/navsession__arc|navsession__track/.test(css), false, 'no ring styles are left');
   assert.doesNotMatch(css, /\.navsession__working \{[^}]*border-radius/, 'no bordered box');
-  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.navsession__working svg \{\s*animation: none;/, 'reduced motion holds it still');
-  assert.match(css, /html\[data-motion='reduced'\] \.navsession__working svg \{\s*animation: none;/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*:root:not\(\[data-motion='full'\]\) \.navsession__working :is\(\.nono__layer, \.nono__dot\) \{\s*animation: none;/, 'reduced motion holds it still');
+  assert.match(css, /html\[data-motion='reduced'\] \.navsession__working :is\(\.nono__layer, \.nono__dot\) \{\s*animation: none;/);
+});
+
+test('9: the rail Stop stays clear of the centred NonoTwist for a pointer and a finger', () => {
+  const css = read('src/styles/annotation-fixes.css');
+  const rule = (source, selector) => {
+    const start = source.indexOf(`${selector} {`);
+    assert.ok(start >= 0, `missing ${selector}`);
+    return source.slice(start, source.indexOf('}', start) + 1);
+  };
+  const px = (block, property) => {
+    const match = block.match(new RegExp(`(?:^|[;{\\s])${property}:\\s*(-?\\d+(?:\\.\\d+)?)px`));
+    assert.ok(match, `${property} is a pixel value in ${block}`);
+    return Number(match[1]);
+  };
+  const beforeSlot = css.slice(0, css.indexOf('.nav-recent__slot {'));
+  const slotToTouch = css.slice(css.indexOf('.nav-recent__slot {'), css.indexOf('@media (hover: none)', css.indexOf('.nav-recent__slot {')));
+  const touch = css.slice(css.indexOf('@media (hover: none)', css.indexOf('.nav-recent__slot {')));
+  const working = rule(beforeSlot, '.nav-recent__chat .nav-chat-working');
+  const workingTouch = rule(beforeSlot.slice(beforeSlot.indexOf('@media (hover: none)')), '.nav-recent__chat .nav-chat-working');
+  const stop = rule(slotToTouch, '.nav-chat-stop');
+  const stopTouch = rule(touch, '.nav-chat-stop');
+
+  const check = (name, tile, workingRule, stopRule) => {
+    assert.doesNotMatch(workingRule, /(?:^|[;{\s])(?:left|right|top|bottom|margin|transform|translate)\s*:/, `${name}: the mark keeps its centred layout`);
+    const size = px(workingRule, 'width');
+    assert.equal(px(workingRule, 'height'), size, `${name}: NonoTwist is square`);
+    const start = (tile - size) / 2;
+    const end = start + size;
+    const width = px(stopRule, 'width');
+    const height = px(stopRule, 'height');
+    const rightCss = px(stopRule, 'right');
+    const topCss = px(stopRule, 'top');
+    const stopRight = tile - rightCss;
+    const stopLeft = stopRight - width;
+    const stopTop = topCss;
+    const stopBottom = topCss + height;
+    const overlapX = Math.min(stopRight, end) - Math.max(stopLeft, start);
+    const overlapY = Math.min(stopBottom, end) - Math.max(stopTop, start);
+    assert.ok(overlapX <= 0 || overlapY <= 0, `${name}: Stop does not cover NonoTwist (${overlapX}x${overlapY}px)`);
+  };
+
+  check('pointer', 40, working, stop);
+  check('touch', 50, workingTouch, stopTouch);
 });
 
 test('10 (visual): the reply stays still while it streams, one live cue per step, a slot for the host to feed live output, a slower preview panel', async () => {

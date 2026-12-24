@@ -504,6 +504,8 @@ export interface Workspace {
   color?: string;
   /** Kept out of the list unless the archived ones are asked for. The folder is untouched. */
   archived?: boolean;
+  /** Protects the project and its chats from deletion until the lock is taken off. */
+  locked?: boolean;
   /** The model, the mode and the tools a chat opened here starts with. */
   defaults?: WorkspaceDefaults;
 }

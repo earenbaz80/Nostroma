@@ -1769,7 +1769,6 @@
   "s1838": "Die Engine meldet diese Modellinstanz weiterhin als geladen.",
   "s1839": "Der geschätzte Speicherbedarf übersteigt die Kapazität dieses Computers.",
   "s1840": "Die erste Teildatei fehlt oder ist ungültig. Bewahre alle Modellteildateien im selben Ordner auf.",
-  "s1841": "Der erste Arbeitsbereich kann nicht entfernt werden.",
   "s1842": "Der Ablauf ist bereit. Geschwindigkeiten bleiben ungemessen, bis eine lokale Benchmark-Anbindung verbunden ist.",
   "s1843": "Der Host wird heruntergefahren.",
   "s1844": "Die Bildmodelldatei ist größer als erwartet.",
@@ -3376,7 +3375,7 @@
   "s9033": "Der DFlash2-Entwurfsbaustein konnte nicht heruntergeladen werden, deshalb startet das Modell mit MTP. Das Modell wird geladen …",
   "s9034": "Das Modell wird geladen …",
   "s9035": "Diese Modelldateien fehlen: {0}.",
-  "s9036": "Drücken Sie noch einmal auf „Herunterladen und laden“, um sie zu holen. Vorhandene Dateien bleiben erhalten. Werden dieselben Dateien wieder aufgelistet, öffnen Sie die Details und teilen Sie sie mit, wenn Sie um Hilfe bitten.",
+  "s9036": "Drücken Sie noch einmal auf „Herunterladen“, um sie zu holen. Vorhandene Dateien bleiben erhalten. Werden dieselben Dateien wieder aufgelistet, öffnen Sie die Details und teilen Sie sie mit, wenn Sie um Hilfe bitten.",
   "s9037": "Dieses Update wurde beim Neustart der App unterbrochen. Ein späteres Update ist abgeschlossen, Sie müssen nichts tun.",
   "s9038": "Dieses System erlaubt Nostroma nicht, Port {0} zu verwenden. Unter Linux und macOS brauchen Ports unter 1024 Administratorrechte. Starten Sie Nostroma mit einem anderen Port (NOSTROMA_PORT), zum Beispiel 8801.",
   "s9039": "Wähle für jede Grafikkarte Haupt, Helfer oder Aus, mit genau einer Hauptkarte.",
@@ -3950,6 +3949,7 @@
   "s9609": "Wähle ein Profil in der Seitenleiste; die Umstellung gilt beim nächsten Start von Nostroma.",
   "s9610": "Ein Passwort sperrt ein Profil, bevor die App öffnet, und das Löschen eines Profils entfernt seinen Ordner.",
   "s9612": "Modell abstimmen gibt dir einen schnellen Satz Einstellungen für diesen Computer; native Engine-Einstellungen lassen dich die Parameter selbst ändern.",
+  "s9613": "Lade das Modell, wenn du bereit bist.",
   "s9901": "Chats, Ansichten, Aktionen suchen…",
   "s9930": "Kopple diesen Computer mit der Android-App. Das Telefon kann dein geladenes Modell nutzen und deine Chats hier lesen und schreiben sowie auf diesem Computer Engine, Modelle, Skills, Aufgaben, Arbeitsbereiche und Monitor sehen. Lass die Kopplung an, während du das Telefon benutzt.",
   "s9931": "Kopplung ist aktiv",
@@ -3977,5 +3977,7 @@
   "s9953": "Eine neue Version ist verfügbar ({0}).",
   "s9954": "Du hast die neueste Version.",
   "s9955": "Auf GitHub ist noch keine Version veröffentlicht.",
-  "s9956": "Die neueste Version konnte nicht geprüft werden."
+  "s9956": "Die neueste Version konnte nicht geprüft werden.",
+  "s9957": "Programmierleitfaden und Arbeitsbereichs-Schnappschuss verwenden",
+  "s9958": "Der Assistent erhält kurze Programmierregeln sowie Git-Zweig, Status, letzte Commits und erkannte Projektbefehle des Arbeitsbereichs. Aus, solange du es nicht einschaltest."
 }

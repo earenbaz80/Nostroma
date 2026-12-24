@@ -1,4 +1,4 @@
-import { tr } from '../lib/i18n';
+import { currentLanguage, tr } from '../lib/i18n';
 import { useEffect, useState } from 'react';
 import { Screen } from './layout';
 import { Btn, ErrorNotice, Icon } from './ui';
@@ -8,6 +8,9 @@ import { nativeAction, useNative, type NativeJob } from '../lib/native';
 import { nativeCatalogModels, catalogVersionLabel } from '../lib/native-catalog';
 import { sizeGb } from '../lib/format';
 import { NativeProgress } from './NativeModels';
+import { jobErrorSentence, jobSummaryWith } from '../lib/native-job-text';
+import { DEFAULT_PROFILE } from '../../shared/app-defaults.mjs';
+import { openingVision } from '../lib/pictures-choice';
 
 interface Preview { path: string; preview: { model_dir?: string; plain_issues?: string[]; already_set_up?: { data_dir?: string | null; pack?: string | null } | null; file_count: number; total_bytes: number; file_set_status: string; issues: string[]; messages?: string[]; projectors?: { name: string; status: string; pinned: boolean; plain: string }[]; reads_pictures?: boolean; candidate_selection: { family: string; model: string } | null } }
 
@@ -61,7 +64,23 @@ export function NativeLocalModel({ onBack }: { onBack: () => void }) {
         setPending(true);
         setError('');
         try {
-            const result = await nativeAction<NativeJob>('operations', { kind: 'install', args: { family: selection.family, model: selection.model, gguf_dir: checked.preview.model_dir ?? checked.path, ...(ownDataFolder ? { data_dir: ownDataFolder } : {}), context: native?.catalog?.recommendation?.context ?? 32768, vision: checked.preview.projectors?.some(p => p.status === 'ok' && p.pinned) && native?.visionReader ? 'yes' : 'no', kv: 'int8', loadAfter: true } });
+            const result = await nativeAction<NativeJob>('operations', { kind: 'install', args: { family: selection.family, model: selection.model, gguf_dir: checked.preview.model_dir ?? checked.path, ...(ownDataFolder ? { data_dir: ownDataFolder } : {}), context: native?.catalog?.recommendation?.context ?? 32768, vision: checked.preview.projectors?.some(p => p.status === 'ok' && p.pinned) && native?.visionReader ? 'yes' : 'no', kv: 'int8', loadAfter: false } });
+            setJobId(result.id);
+        }
+        catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+        finally { setPending(false); }
+    }
+    /* The id the engine gives a prepared local model (the same rule native-control.mjs uses when an install loads by itself). */
+    const localId = selection ? (selection.family === 'qwen' ? selection.model.toLowerCase() : `${selection.family}-${selection.model.toLowerCase()}`) : '';
+    const installedEntry = localId ? native?.installed?.models.find(m => m.model === localId) : undefined;
+    const loadedLocal = !!localId && !!native?.instances.some(i => i.model === localId && i.status === 'ready');
+    async function loadLocal() {
+        if (!localId)
+            return;
+        setPending(true);
+        setError('');
+        try {
+            const result = await nativeAction<NativeJob>('operations', { kind: 'load', args: { model: localId, resourceProfile: installedEntry?.resourceProfile ?? DEFAULT_PROFILE, vision: installedEntry ? openingVision(installedEntry) : 'no', multiple: false } });
             setJobId(result.id);
         }
         catch (e) { setError(e instanceof Error ? e.message : String(e)); }
@@ -72,7 +91,7 @@ export function NativeLocalModel({ onBack }: { onBack: () => void }) {
   <div className="native-model-layout">
    <div className="stack stack--lg">
     <section className="ns-card native-choice"><h2 className="h3">{tr("Use a local GGUF…")}</h2>
-     <p className="small muted">{tr("Already have a supported model on this computer? Choose the folder that holds its files, or one of its .gguf files. Nostroma checks them, prepares the model and loads it. Nothing is copied or downloaded.")}</p>
+     <p className="small muted">{tr("Already have a supported model on this computer? Choose the folder that holds its files, or one of its .gguf files. Nostroma checks them and prepares the model; Load model loads it when you want. Nothing is copied or downloaded.")}</p>
      <label className="input-field"><span>{tr("Folder with the GGUF files, or one .gguf file")}</span><input className="ns-input" value={typed} placeholder={tr("Full path to the folder or the file")} spellCheck={false} onChange={e => setTyped(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && typed.trim()) void check(typed); }}/></label>
      <div className="native-settings-actions"><Btn icon="folder" disabled={pending || !!active} onClick={() => void check('')}>{tr("Choose folder")}</Btn><Btn disabled={pending || !typed.trim() || !!active} onClick={() => void check(typed)}>{tr(pending && !jobId ? 'Checking…' : 'Check files')}</Btn></div>
     </section>
@@ -81,7 +100,7 @@ export function NativeLocalModel({ onBack }: { onBack: () => void }) {
       <p><strong>{tr(version ? catalogVersionLabel(version) : selection?.model ?? '')}</strong> · {tr(selection?.model ?? '')}</p>
       <p className="small muted">{tr("{0} files · {1}", [checked.preview.file_count, sizeGb(checked.preview.total_bytes / 1024 ** 3)])}</p>
       {tr(checked.preview.messages?.map(m => <p className="small muted" key={m}>{tr(m)}</p>))}
-      <div className="native-model-actions"><Btn variant="primary" icon="models" disabled={pending || !!active} onClick={() => void prepare()}>{tr(pending ? 'Checking…' : 'Prepare and load')}</Btn></div>
+      <div className="native-model-actions">{tr(installedEntry?.ready && !loadedLocal ? <Btn variant="primary" icon="models" disabled={pending || !!active} onClick={() => void loadLocal()}>{tr("Load model")}</Btn> : <Btn variant="primary" icon="models" disabled={pending || !!active} onClick={() => void prepare()}>{tr(pending ? 'Checking…' : 'Prepare')}</Btn>)}</div>
      </> : <>
       <h2 className="h3">{tr(found!.message)}</h2>
       <p className="small muted">{tr(found!.next)}</p>
@@ -89,7 +108,7 @@ export function NativeLocalModel({ onBack }: { onBack: () => void }) {
       {tr(checked.preview.messages?.map(m => <p className="small muted" key={m}>{tr(m)}</p>))}
       {tr(checked.preview.issues.length ? <details><summary className="small">{tr("Details")}</summary><pre className="small muted error-detail-text">{checked.preview.issues.join(String.fromCharCode(10))}</pre></details> : null)}
      </>)}</section> : null)}
-    {tr(active ? <NativeProgress job={active}/> : job?.state === 'error' ? <ErrorNotice message={job.error ?? job.summary} detail={job.details}/> : job?.state === 'done' ? <p className="small" role="status"><Icon name="check" size={15}/> {tr(job.summary)}</p> : null)}
+    {tr(active ? <NativeProgress job={active}/> : job?.state === 'error' ? <ErrorNotice message={jobErrorSentence(job, currentLanguage())} detail={job.details}/> : job?.state === 'done' ? <p className="small" role="status"><Icon name="check" size={15}/> {jobSummaryWith(job, currentLanguage(), tr)}</p> : null)}
     {tr(error ? <ErrorNotice message={error}/> : null)}
    </div>
    <aside className="stack stack--lg"><section className="ns-card"><h2 className="h4">{tr("This computer")}</h2><p>{tr(native?.hardware?.ram_gb || '—')}{tr(" GB RAM")}</p>{tr(native?.hardware?.gpus.length ? native.hardware.gpus.map(g => <p className="small" key={g.index}>{tr(g.name)} · {tr(g.vram_gb)}{tr(" GB")}</p>) : null)}</section></aside>

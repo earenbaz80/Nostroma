@@ -24,11 +24,11 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Workspace name': {
         name: 'Nome do espaço de trabalho',
-        text: 'Clique em um espaço de trabalho para recolher ou expandir os chats. O ⋯ ao lado renomeia o espaço, inicia um chat ali, abre as configurações do projeto, compartilha os chats como Markdown, conecta um remoto Git, arquiva, define uma cor ou o remove da barra lateral. Remover nunca apaga a pasta nem os arquivos.',
+        text: 'Clique em um espaço de trabalho para recolher ou expandir os chats. O ⋯ ao lado, ou um clique com o botão direito na linha, abre o menu: renomear o espaço, iniciar um chat ali, abrir as Definições do projeto…, compartilhar os chats como Markdown, conectar um remoto Git, arquivar, definir uma cor, bloquear o projeto, Excluir projeto…, Excluir conversas… ou Remover da barra lateral. Bloquear projeto protege o projeto e seus chats contra exclusão; Excluir projeto… pede confirmação primeiro e remove todos os chats dele, e apaga a pasta do disco somente se você marcar essa caixa. Remover da barra lateral nunca apaga a pasta nem os arquivos. Um clique com o botão direito no espaço vazio abaixo dos projetos oferece Novo chat, Pesquisar chats e Adicionar uma pasta de trabalho.',
       },
       'Chat rows': {
         name: 'Linhas de chat',
-        text: 'Clique em uma linha para abrir a conversa. Clique com o botão direito nela, ou use o ⋯, para renomear, fixar, arquivar ou excluir o chat. Uma linha em foco também responde à tecla Delete com a mesma confirmação. Chats arquivados continuam localizáveis com Mostrar chats arquivados e podem ser desarquivados no mesmo menu.',
+        text: 'Clique em uma linha para abrir a conversa. Clique com o botão direito nela, ou use o ⋯, para renomear, fixar, arquivar ou excluir o chat. Uma linha em foco também responde à tecla Delete com a mesma confirmação. Chats arquivados continuam localizáveis com Mostrar chats arquivados e podem ser desarquivados no mesmo menu. Enquanto o projeto estiver bloqueado, Excluir chat fica desativado até você desbloqueá-lo. Um chat com uma resposta em andamento mostra os pontos que giram do Nono antes do nome, e no lugar do ícone do chat quando a barra lateral está recolhida.',
       },
       'Task tree': {
         name: 'Árvore de tarefas',
@@ -40,7 +40,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Model chip': {
         name: 'Indicador do modelo',
-        text: 'A última linha mostra o estado do motor: o ponto e a linha indicam se o modelo está pronto, carregando, ocupado ou não carregado, qual versão e placa de vídeo usa e qual chat trabalha em outra vista. O seletor na caixa de mensagem nomeia o modelo ativo; clique aqui para abrir Modelos. O botão de ejetar ao lado da linha, Descarregar modelo, libera o modelo carregado da memória.',
+        text: 'A última linha mostra o estado do motor: o ponto e a linha indicam se o modelo está pronto, carregando, ocupado ou não carregado, qual versão e placa de vídeo usa e qual chat trabalha em outra vista. O seletor na caixa de mensagem nomeia o modelo ativo; clique aqui para abrir Modelos. O botão de ejetar ao lado da linha, Descarregar modelo, libera o modelo carregado da memória. Um clique com o botão direito na linha abre Abrir Modelos e Descarregar modelo.',
       },
       'Command palette': {
         name: 'Paleta de comandos',
@@ -70,7 +70,7 @@ export const GUIDE_PT: GuideTranslation = {
     items: {
       'Message box': {
         name: 'Caixa de mensagem',
-        text: 'Digite sua mensagem; Enter a envia e Shift+Enter começa uma nova linha. O que Enter faz enquanto uma resposta ainda está sendo escrita é escolhido em Configurações, em Enquanto uma resposta é escrita.',
+        text: 'Digite sua mensagem; Enter a envia e Shift+Enter começa uma nova linha. O que Enter faz enquanto uma resposta ainda está sendo escrita é escolhido em Configurações, em Enquanto uma resposta é escrita. Um clique com o botão direito na caixa abre Recortar, Copiar, Colar e Selecionar tudo.',
       },
       '+ (Add or open)': {
         name: '+ (Adicionar ou abrir)',
@@ -82,7 +82,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       Mode: {
         name: 'Modo',
-        text: 'Criar executa as ferramentas de que o assistente precisa. Planejar pede primeiro um plano escrito, que você aprova antes de qualquer execução. Missão dá acesso total sem perguntar, e a mensagem inicia um objetivo que continua trabalhando até ser concluído. Ignorar permissões executa ferramentas conectadas sem perguntar a cada passo — use quando confiar na tarefa e quiser que ela termine sem supervisão.',
+        text: 'Criar executa as ferramentas de que o assistente precisa. Planejar pede primeiro um plano escrito, que você aprova antes de qualquer execução. Missão dá acesso total sem perguntar, e a mensagem inicia um objetivo que continua trabalhando até ser concluído. Ignorar permissões executa ferramentas conectadas sem perguntar a cada passo — use quando confiar na tarefa e quiser que ela termine sem supervisão. Em todos os modos, comandos que poderiam apagar um disco, formatar uma unidade ou desligar o computador são bloqueados, e mudanças em AGENTS.md ou CLAUDE.md precisam da sua aprovação.',
       },
       'Coding agent runtime': {
         name: 'Motor do agente de código',
@@ -108,6 +108,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Nono',
         text: 'O assistente ao lado da caixa de mensagem: os olhos seguem o que o chat está fazendo, ele gira enquanto uma resposta chega e acena em verde quando a resposta termina. Clique nele para ver a próxima dica; arraste para movê-lo; clique com o botão direito para escondê-lo. O halo e a lâmpada indicam que ele tem algo a dizer. Cada dica pode ser escondida com Desfazer, e as configurações ficam em Aparência → Leitura e foco → Configurações do Nono.',
       },
+      "Nono's ideas": {
+        name: 'Ideias do Nono',
+        text: 'Abre um pequeno painel acima da caixa de mensagem com três ideias para o seu rascunho. Sem um modelo carregado, usa ideias locais e não chama o modelo; com um modelo carregado e texto na caixa, pede ao modelo três sugestões curtas. Sugestões oferece formas de melhorar ou continuar o rascunho, e Ponha-me à prova oferece formas de se colocar à prova. Escolher uma ideia insere-a na caixa de mensagem e nunca a envia. Escape ou um clique fora fecha o painel.',
+      },
       'Send and Stop': {
         name: 'Enviar e Parar',
         text: 'Enviar mostra só o ícone; o nome fica em uma dica. Ele envia a mensagem e os anexos. Enquanto uma resposta é escrita, o mesmo botão é Parar: encerra a resposta onde está e mantém o que já chegou. Em uma janela estreita, Parar também mostra só o ícone.',
@@ -118,7 +122,7 @@ export const GUIDE_PT: GuideTranslation = {
       },
       'Message actions': {
         name: 'Ações da mensagem',
-        text: 'Passe o mouse sobre uma mensagem para ver as ações. Copiar leva o texto inteiro. Perguntar de novo reexecuta a última resposta, substituindo-a. Continuar pede outro turno a partir da resposta mais recente. Citar leva uma mensagem para o próximo prompt. Ramificar daqui copia a conversa até esse ponto para um novo chat, deixando o original intacto. Na sua própria mensagem, Editar e perguntar de novo devolve o texto à caixa e o reenvia.',
+        text: 'Passe o mouse sobre uma mensagem para ver as ações. Copiar leva o texto inteiro. Perguntar de novo reexecuta a última resposta, substituindo-a. Continuar pede outro turno a partir da resposta mais recente. Citar leva uma mensagem para o próximo prompt. Ramificar daqui copia a conversa até esse ponto para um novo chat, deixando o original intacto. Na sua própria mensagem, Editar e perguntar de novo devolve o texto à caixa e o reenvia. Um clique com o botão direito em uma mensagem abre as mesmas ações em um menu.',
       },
       'Tool cards': {
         name: 'Cartões de ferramenta',
@@ -188,7 +192,7 @@ export const GUIDE_PT: GuideTranslation = {
     items: {
       Live: {
         name: 'Ao vivo',
-        text: 'A página ou site que a conversa está construindo, servida da pasta do projeto. Recarregar a redesenha, e Seguir projeto a mantém no arquivo que você está editando.',
+        text: 'A página ou site que a conversa está construindo, servida da pasta do projeto escolhida para a conversa ou, se não houver uma definida, da pasta do seu espaço de trabalho. Recarregar a redesenha, e Seguir projeto a mantém no arquivo que você está editando.',
       },
       Run: {
         name: 'Executar',
@@ -236,6 +240,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Tabela de versões',
         text: 'As versões da família de modelo escolhida ficam em uma única tabela com quatro colunas: Versão, Tamanho, Memória e Ajuste. Tamanho é o download; Memória é a RAM e a memória gráfica de que precisa; Ajuste diz Cabe ou pode rodar mais devagar, com quanto é lido do SSD. As versões recomendadas e baixadas vêm primeiro, Mais versões abre o resto e a linha selecionada fica marcada. Sob o nome da versão, cada linha mostra o modelo base e o ID exato do modelo. Usar seu próprio GGUF… abaixo da tabela escolhe um arquivo local em vez disso. Passe o ponteiro sobre uma versão, ou foque-a pelo teclado, para ver uma dica que diz para que ela é boa e quais são os seus prós e contras.',
       },
+      Download: {
+        name: 'Baixar',
+        text: 'Baixa os arquivos do modelo para este computador sem carregar o modelo na memória. Carregar modelo, abaixo, carrega o modelo baixado quando você quiser.',
+      },
       Load: {
         name: 'Carregar',
         text: 'Lê o modelo na placa de vídeo e o torna o que responde. Carregar substitui o que estava carregado; o aplicativo pergunta antes quando o modelo é maior que a placa e vai transbordar para a memória do sistema.',
@@ -248,9 +256,13 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Grande demais',
         text: 'Um modelo que não cabe nesta placa nem com a memória livre. A linha ainda oferece carregar para nada ficar escondido, mas pergunta antes e informa o custo, porque a resposta será lenta, não impossível.',
       },
+      'Right-click a version': {
+        name: 'Clique com o botão direito em uma versão',
+        text: 'Clique com o botão direito em uma versão da tabela, ou em uma linha de Gerenciar modelos, para abrir o menu dela: Baixar, Carregar modelo, Descarregar, Usar versão e Excluir versão. Faz o mesmo que escolher a versão e pressionar o botão.',
+      },
       Downloads: {
         name: 'Downloads',
-        text: 'Cada download informa o tamanho e aproximadamente quanto tempo vai levar nesta conexão. Um download pode ser pausado e retomado; o arquivo é verificado ao terminar, e um arquivo parcial não é oferecido como modelo.',
+        text: 'Cada download informa o tamanho e aproximadamente quanto tempo vai levar nesta conexão. Um download pode ser pausado e retomado; o arquivo é verificado ao terminar, e um arquivo parcial não é oferecido como modelo. Um download interrompido cujos arquivos continuam incompletos aparece em Downloads incompletos em Gerenciar modelos, onde pode ser excluído.',
       },
       'API models': {
         name: 'Modelos de API',
@@ -543,6 +555,10 @@ export const GUIDE_PT: GuideTranslation = {
       Phone: {
         name: 'Telefone',
         text: 'Emparelha este computador com o aplicativo Android do Nostroma. Inicie o emparelhamento para mostrar um código QR e um código de 6 dígitos; o telefone pode então usar o modelo carregado e ler e escrever seus chats aqui. Os telefones conectados aparecem em uma lista e podem ser revogados no mesmo painel. Mantenha o emparelhamento ativo enquanto usar o telefone.',
+      },
+      'Coding guide': {
+        name: 'Guia de programação',
+        text: 'Em Configurações → Ferramentas → Guia de programação fica desligado por padrão. Ligado, o assistente recebe regras curtas de programação e um instantâneo feito ao iniciar o chat: ramo do Git, estado da árvore de trabalho, commits recentes e os comandos do projeto que pode executar. O instantâneo fica fixo para esse chat, então mudanças posteriores não reescrevem o prompt do sistema.',
       },
       'App guide': {
         name: 'Guia da aplicação',
