@@ -1,0 +1,42 @@
+# Desktop PR drafts
+
+Versioned copy of the desktop pull-request descriptions. Measurements belong to
+the evidence log in [AGENT_ROADMAP.md](AGENT_ROADMAP.md); these drafts only
+point there.
+
+## Sequence
+
+1. `pr/audit-remediation` -> `main`.
+2. `pr/verified-closeout` -> `pr/audit-remediation`; retarget to `main` after PR 1 merges.
+3. `pr/ui-models` -> `main`.
+4. `pr/setup-download-test` -> `main`.
+
+Push and PR creation need explicit approval. Android/Vulkan (`pr/android-vulkan`) is audited separately.
+
+## 1. `pr/audit-remediation` -> `main`
+
+Audit remediation A0-A8 for the own coding agent: safety floor and protected
+instruction files, verification-evidence checks, workspace-snapshot hardening,
+stop-gate/compaction/edit edge tests, closed roadmap and evidence rows.
+Focused checks and limits are recorded in the `AGENT_ROADMAP.md` evidence log.
+No push yet.
+
+## 2. `pr/verified-closeout` -> `pr/audit-remediation`
+
+Adds verified-closeout quiescence (helpers and background jobs stop before a
+verification check and before the final answer), the real-model scripts and
+their reports, and the follow-up test fixes. Passing and failed runs, including
+the kept failed reports, are listed in `AGENT_ROADMAP.md`. No push yet.
+
+## 4. `pr/ui-models` -> `main`
+
+Separates model download from load, adds the model/load plan and localized
+messages, workspace locking and delete-project controls, and the opt-in coding
+guide setting. Focused model and workspace evidence is in the
+`AGENT_ROADMAP.md` evidence log; it includes the locked-project conflict test.
+No push yet.
+
+## 5. `pr/setup-download-test` -> `main`
+
+Small maintenance change that makes the setup download-length test runnable
+from the repository root. Keep separate from the feature branches. No push yet.
