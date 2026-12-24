@@ -15,6 +15,9 @@ page describes only the coding-agent packaging change measured in this task. The
   and other `.ps1` shims work when script execution is disabled.
 - The own file tools refuse an edit or write of an existing JavaScript file that breaks its syntax (the file stays
   unchanged), and a missing `old_string` error shows the closest current text as a hint.
+- A prompt wording for the `edit` tool that asks for an exact `old_string` copy and closed delimiters was measured
+  and reverted: five runs gave 8 of 25 (32.0%, range 1-3 of 5), the same as before, with reports in
+  `docs/coding-eval-own-edit-prompt-*.json`. The default edit prompt is unchanged.
 - **Measured on the fixed five-task coding evaluation** (24 December 2026, `qwen4-ud-q4_k_xl`, UD-Q4_K_XL, 65,536
   context, engine 0.1.62, RTX 5060 Ti 16,311 MiB, 90 s per turn, temperature 0, max output 1,024): the own loop
   passed 19 of 60 task runs over twelve runs (31.7%, 0-3 of 5 per run; eight of 25 over five runs after the edit
