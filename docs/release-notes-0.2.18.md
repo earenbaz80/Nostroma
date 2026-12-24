@@ -40,7 +40,8 @@ page describes only the coding-agent packaging change measured in this task. The
   runs before; `project-check` and `cart-total` passed 5/5 each, and every task passed in turn 1 with 0 tool errors.
   Reports in `docs/coding-eval-own-iq3_xxs-*.json`. The model family and size differ as well as the quantization,
   so this shows the own loop is not the limit on `project-check`, but not which model property causes the difference.
-  IQ3_S is also installed and was not run.
+  The other installed quantization, IQ3_S, gave the same 25/25 in five runs (`docs/coding-eval-own-iq3_s-*.json`),
+  with `project-check` and `cart-total` 5/5 each.
 - **Measured on the fixed five-task coding evaluation** (24 December 2026, `qwen4-ud-q4_k_xl`, UD-Q4_K_XL, 65,536
   context, engine 0.1.62, RTX 5060 Ti 16,311 MiB, 90 s per turn, temperature 0, max output 1,024): with the syntax
   guard on, before the repeat-guard fix and error feedback, the own loop passed 20 of 50 task runs over ten runs
