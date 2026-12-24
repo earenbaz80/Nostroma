@@ -9,12 +9,13 @@
  * missing command, cancellation or any other exit code is never reported as a pass.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { shellEnvironment } from './safe-env.mjs';
 
 /** Script names read from package.json, in priority order. */
 export const PROJECT_CHECK_SCRIPTS = Object.freeze(['check', 'test']);
+export const PROJECT_CHECK_FALLBACKS = Object.freeze(['typecheck', 'type-check', 'lint']);
 export const PROJECT_CHECK_TIMEOUT_MS = 120_000;
 export const FAILURE_LINE_LIMIT = 20;
 export const FAILURE_CHARS_LIMIT = 2_000;
@@ -31,7 +32,53 @@ const clip = (value, max) => {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 };
 
-/** Read the project's check and test scripts from package.json. Invalid or missing files mean no checks. */
+function readProjectFile(root, name) {
+  try { return readFileSync(join(root, name), 'utf8'); } catch { return null; }
+}
+
+function packageManager(root) {
+  if (existsSync(join(root, 'pnpm-lock.yaml'))) return { name: 'pnpm', run: name => `pnpm run --silent ${name}` };
+  if (existsSync(join(root, 'yarn.lock'))) return { name: 'yarn', run: name => `yarn run --silent ${name}` };
+  if (existsSync(join(root, 'bun.lock')) || existsSync(join(root, 'bun.lockb'))) {
+    return { name: 'bun', run: name => `bun run ${name}` };
+  }
+  return { name: 'npm', run: name => `npm run --silent ${name}` };
+}
+
+function pythonPytestConfigured(root) {
+  const ini = readProjectFile(root, 'pytest.ini');
+  if (ini != null && ini.trim()) return true;
+  const pyproject = readProjectFile(root, 'pyproject.toml');
+  if (pyproject != null && /\[tool\.pytest(?:\.ini_options)?\]/.test(pyproject)) return true;
+  const setup = readProjectFile(root, 'setup.cfg');
+  if (setup != null && /\[tool:pytest\]/.test(setup)) return true;
+  return existsSync(join(root, 'tests'))
+    && [pyproject, setup, readProjectFile(root, 'setup.py')].some(value => value != null);
+}
+
+/** Safe non-Node recipes: Go, Rust, Python pytest and Make, each with a real exit code. */
+function discoverNonNodeChecks(root) {
+  if (existsSync(join(root, 'go.mod'))) {
+    return [{ name: 'test', script: 'go test ./...', command: 'go test ./...' }];
+  }
+  if (existsSync(join(root, 'Cargo.toml'))) {
+    return [{ name: 'test', script: 'cargo test', command: 'cargo test' }];
+  }
+  if (pythonPytestConfigured(root)) {
+    const command = existsSync(join(root, 'uv.lock')) ? 'uv run pytest'
+      : existsSync(join(root, 'poetry.lock')) ? 'poetry run pytest'
+        : process.platform === 'win32' ? 'python -m pytest' : 'python3 -m pytest';
+    return [{ name: 'test', script: 'pytest', command }];
+  }
+  const makefile = readProjectFile(root, 'Makefile');
+  if (makefile != null) {
+    const target = ['test', 'check'].find(name => new RegExp(`^${name}\\s*:(?!=)`, 'm').test(makefile));
+    if (target) return [{ name: target, script: `make ${target}`, command: `make ${target}` }];
+  }
+  return [];
+}
+
+/** Read the project's check and test scripts, with lockfile managers and safe fallbacks. */
 export function discoverProjectCheck(workspace) {
   const rawWorkspace = String(workspace ?? '').trim();
   if (!rawWorkspace) {
@@ -40,27 +87,37 @@ export function discoverProjectCheck(workspace) {
   let info;
   try { info = statSync(rawWorkspace); } catch { return { found: false, checks: [], reason: 'The chat folder does not exist.' }; }
   if (!info.isDirectory()) return { found: false, checks: [], reason: 'The chat folder is not a folder.' };
-  let raw;
-  try { raw = readFileSync(join(rawWorkspace, 'package.json'), 'utf8'); }
-  catch { return { found: false, checks: [], reason: 'No package.json is in the chat folder.' }; }
-  let pkg;
-  try { pkg = JSON.parse(raw); } catch { return { found: false, checks: [], reason: 'package.json is not valid JSON.' }; }
-  const scripts = pkg && typeof pkg === 'object' && pkg.scripts && typeof pkg.scripts === 'object' && !Array.isArray(pkg.scripts)
-    ? pkg.scripts : null;
-  if (!scripts) return { found: false, checks: [], reason: 'package.json defines no check or test script.' };
-  const checks = [];
-  const seenScripts = new Set();
-  for (const name of PROJECT_CHECK_SCRIPTS) {
-    const script = scripts[name];
-    if (typeof script !== 'string' || !script.trim()) continue;
-    const trimmed = script.trim();
-    if (seenScripts.has(trimmed)) continue;
-    seenScripts.add(trimmed);
-    checks.push({ name, script: trimmed, command: `npm run --silent ${name}` });
+  const raw = readProjectFile(rawWorkspace, 'package.json');
+  let packageReason = null;
+  if (raw != null) {
+    let pkg;
+    try { pkg = JSON.parse(raw); } catch { return { found: false, checks: [], reason: 'package.json is not valid JSON.' }; }
+    const scripts = pkg && typeof pkg === 'object' && pkg.scripts && typeof pkg.scripts === 'object' && !Array.isArray(pkg.scripts)
+      ? pkg.scripts : null;
+    if (scripts) {
+      const manager = packageManager(rawWorkspace);
+      const checks = [];
+      const seenScripts = new Set();
+      const addScripts = names => {
+        for (const name of names) {
+          const script = scripts[name];
+          if (typeof script !== 'string' || !script.trim()) continue;
+          const trimmed = script.trim();
+          if (seenScripts.has(trimmed)) continue;
+          seenScripts.add(trimmed);
+          checks.push({ name, script: trimmed, command: manager.run(name) });
+        }
+      };
+      addScripts(PROJECT_CHECK_SCRIPTS);
+      if (!checks.length) addScripts(PROJECT_CHECK_FALLBACKS);
+      if (checks.length) return { found: true, checks, reason: null };
+    }
+    packageReason = 'package.json defines no check or test script.';
   }
-  return checks.length
-    ? { found: true, checks, reason: null }
-    : { found: false, checks: [], reason: 'package.json defines no check or test script.' };
+  const recipeChecks = discoverNonNodeChecks(rawWorkspace);
+  if (recipeChecks.length) return { found: true, checks: recipeChecks, reason: null };
+  if (packageReason) return { found: false, checks: [], reason: packageReason };
+  return { found: false, checks: [], reason: 'No package.json is in the chat folder.' };
 }
 
 /** Remove terminal colours and split output into clean lines. */
@@ -108,14 +165,15 @@ export function extractFailureLines(output, { maxLines = FAILURE_LINE_LIMIT, max
   return kept;
 }
 
-function shellFor(platform, name) {
+function shellFor(platform, check) {
+  const display = String(check?.command ?? check ?? '');
   const command = platform === 'win32'
-    ? `npm.cmd run --silent ${name}`
-    : `npm run --silent ${name}`;
+    ? display.replace(/^(npm|pnpm|yarn)(?=\s)/, '$1.cmd')
+    : display;
   if (platform === 'win32') {
-    return { file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-Command', command], display: `npm run --silent ${name}` };
+    return { file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-Command', command], display };
   }
-  return { file: 'bash', args: ['-lc', command], display: `npm run --silent ${name}` };
+  return { file: 'bash', args: ['-lc', command], display };
 }
 
 /** Kill the shell and its children, like the own shell tool. */
@@ -132,7 +190,7 @@ function killTree(child, platform) {
 
 /** Run one project script through the platform shell and return its real exit code and bounded output. */
 function runScript(workspace, check, { platform = process.platform, timeoutMs = PROJECT_CHECK_TIMEOUT_MS, signal = null } = {}) {
-  const shell = shellFor(platform, check.name);
+  const shell = shellFor(platform, check);
   const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.trunc(timeoutMs) : PROJECT_CHECK_TIMEOUT_MS;
   return new Promise(resolve => {
     const started = Date.now();

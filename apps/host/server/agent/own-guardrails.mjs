@@ -1,0 +1,215 @@
+/**
+ * Result-aware loop guard for the own agent loop.
+ *
+ * Calls are compared by a canonical signature (name plus sorted JSON arguments) and by a hash of
+ * the raw result. Immediate repeats are steered before they run; a call that returns to an older
+ * signature (A, B, A) runs once, and only becomes stale when its result hash matches the earlier
+ * run. A successful mutation resets the guard, polls are exempt, and a stale repeated read-only
+ * result over the stub threshold becomes a short reference instead of a second large payload.
+ */
+import { createHash } from 'node:crypto';
+
+/** Steers for repeated and cyclic tool-call patterns before the turn is stopped. */
+export const MAX_GUARD_STEERS = 2;
+export const REPEAT_STEER_TEXT = 'You already ran this exact tool call in the previous round. Do not run it again and do not repeat the same batch of calls. Use the result you have. Only change a file when the task needs it, and never create or edit a file just to make progress; otherwise answer with what you know.';
+export const CYCLE_STEER_TEXT = 'You are repeating a cycle of tool calls. Do not run them again and do not repeat the same batch of calls. Use the results you have. Only change a file when the task needs it, and never create or edit a file just to make progress; otherwise answer with what you know.';
+export const REPEAT_STOP_TEXT = 'I stopped because the assistant kept repeating the same tool calls without making progress. Tell it what to do next, or send your message again.';
+/** Repeated read-only output of at least this many characters is replaced by a reference stub. */
+export const REFERENCE_STUB_MIN_CHARS = 2_000;
+
+const POLL_TOOLS = new Set(['job_output', 'job_list', 'get_goal']);
+const SHELL_NAMES = new Set(['pwsh', 'bash', 'sh', 'shell', 'powershell', 'terminal']);
+const MUTATING_TOOLS = new Set(['write', 'edit', 'create_goal', 'update_goal', 'job_kill', 'todo_write']);
+const READ_ONLY_TOOLS = new Set([
+  'read', 'glob', 'grep', 'web_search', 'web_fetch', 'get_goal', 'job_list', 'job_output', 'skill',
+]);
+const READ_ONLY_SHELL = /^\s*(?:ls|dir|cat|type|pwd|head|tail|git\s+(?:status|diff|log|show|branch|rev-parse)|(?:node|npm|pnpm|yarn|bun|go|rustc|cargo|python|python3|py)\s+--?version)\b/i;
+const SHELL_MUTATION = /(?:^|[;&|]\s*)(?:rm|rmdir|mv|cp|mkdir|touch|chmod|chown|ln|tee|truncate|sed\s+-i|perl\s+-i|git\s+(?:add|commit|reset|checkout|switch|merge|rebase|pull|push|apply|restore|rm)|npm\s+(?:install|i|ci|uninstall|update)|pnpm\s+(?:add|install|remove|update)|yarn\s+(?:add|install|remove|upgrade)|bun\s+(?:add|install|remove)|pip\s+install|python\s+-m\s+pip\s+install|go\s+(?:get|mod)|cargo\s+(?:add|remove)|dotnet\s+add)\b|(?:^|[^>])>{1,2}\s*[^\s&|]/;
+
+function canonicalValue(value, seen) {
+  if (value === null || typeof value !== 'object') return value;
+  if (seen.has(value)) return '[circular]';
+  seen.add(value);
+  let out;
+  if (Array.isArray(value)) out = value.map(item => canonicalValue(item, seen));
+  else {
+    out = {};
+    for (const key of Object.keys(value).sort()) {
+      if (value[key] === undefined) continue;
+      out[key] = canonicalValue(value[key], seen);
+    }
+  }
+  seen.delete(value);
+  return out;
+}
+
+/** Sorted JSON for tool arguments so object key order never hides a repeat. */
+export function canonicalArguments(args) {
+  try { return JSON.stringify(canonicalValue(args ?? {}, new Set())); }
+  catch { return String(args ?? '{}'); }
+}
+
+/** Canonical call signature: tool name plus canonical argument JSON. */
+export function callSignature(name, args) {
+  return `${String(name ?? '')}\0${canonicalArguments(args)}`;
+}
+
+/** SHA-256 hash of a raw tool result string. */
+export function hashResult(text) {
+  return createHash('sha256').update(String(text ?? '')).digest('hex');
+}
+
+export function isPollCall(name) {
+  return POLL_TOOLS.has(name);
+}
+
+export function isPotentialMutationCall(name, args) {
+  if (MUTATING_TOOLS.has(name)) return true;
+  return SHELL_NAMES.has(name) && typeof args?.command === 'string' && SHELL_MUTATION.test(args.command);
+}
+
+export function isReadOnlyCall(name, args) {
+  if (READ_ONLY_TOOLS.has(name)) return true;
+  return SHELL_NAMES.has(name) && typeof args?.command === 'string' && READ_ONLY_SHELL.test(args.command);
+}
+
+/** True only when a mutating call reported success, so failed or denied writes never reset a stall. */
+export function isMutatingCall(name, args, resultText, exitCode = null) {
+  if (!isPotentialMutationCall(name, args)) return false;
+  let parsed = null;
+  try { parsed = JSON.parse(String(resultText ?? '')); } catch { parsed = null; }
+  if (MUTATING_TOOLS.has(name)) return parsed?.ok === true;
+  if (SHELL_NAMES.has(name)) {
+    if (Number.isInteger(exitCode)) return exitCode === 0;
+    return parsed?.ok === true && parsed.exitCode === 0;
+  }
+  return parsed?.ok === true;
+}
+
+export function steerResult(text) {
+  return JSON.stringify({ ok: true, steered: true, message: text });
+}
+
+export function referenceStub({ tool = 'tool', chars = 0, callId = '' } = {}) {
+  const where = callId ? ` (call ${callId})` : '';
+  const message = `Repeated read-only output from ${tool}${where}: ${chars} characters, the same as an earlier result. Use the earlier result instead of reading it again.`;
+  return JSON.stringify({
+    ok: true, stub: true, repeated: true, tool, chars,
+    ...(callId ? { callId } : {}), message,
+  });
+}
+
+export class LoopGuard {
+  constructor({ maxSteers = MAX_GUARD_STEERS, stubMinChars = REFERENCE_STUB_MIN_CHARS } = {}) {
+    this.maxSteers = maxSteers;
+    this.stubMinChars = stubMinChars;
+    this.history = [];
+    this.lastSignatures = new Set();
+    this.steers = 0;
+    this.pending = [];
+    this.roundStale = false;
+    this.roundSignatures = new Set();
+    this.mutationReset = false;
+  }
+
+  reset() {
+    this.history = [];
+    this.lastSignatures = new Set();
+    this.steers = 0;
+    this.pending = [];
+    this.roundStale = false;
+    this.roundSignatures = new Set();
+    this.mutationReset = false;
+  }
+
+  prior(signature, hash = null) {
+    for (let i = this.history.length - 1; i >= 0; i--) {
+      const record = this.history[i];
+      if (record.signature !== signature || record.steered) continue;
+      if (hash != null && record.hash !== hash) continue;
+      return record;
+    }
+    return null;
+  }
+
+  /** Decide before a round runs: stop after too many steers, or steer an immediate repeat. */
+  beforeRound(calls) {
+    const list = Array.isArray(calls) ? calls : [];
+    const entries = [];
+    for (const call of list) {
+      const args = call.prepared?.ok ? call.prepared.args : {};
+      if (isPollCall(call.name) || isPotentialMutationCall(call.name, args)) continue;
+      const signature = callSignature(call.name, args);
+      entries.push({ call, args, signature, record: this.prior(signature) });
+    }
+    if (!entries.length) return { action: 'run' };
+    const immediate = entries.some(entry => this.lastSignatures.has(entry.signature));
+    const seen = entries.some(entry => entry.record != null);
+    if (this.steers >= this.maxSteers && (immediate || seen)) {
+      return { action: 'stop', kind: immediate ? 'repeat' : 'cycle' };
+    }
+    if (!immediate) return { action: 'run' };
+    const results = new Map();
+    for (const entry of entries) {
+      const prior = entry.record;
+      if (isReadOnlyCall(entry.call.name, entry.args) && prior && prior.readOnly && prior.chars >= this.stubMinChars) {
+        results.set(entry.call.id, referenceStub({ tool: entry.call.name, chars: prior.chars, callId: prior.callId }));
+      } else {
+        results.set(entry.call.id, steerResult(REPEAT_STEER_TEXT));
+      }
+      this.history.push({
+        signature: entry.signature, hash: null, readOnly: isReadOnlyCall(entry.call.name, entry.args),
+        chars: 0, callId: entry.call.id, steered: true,
+      });
+    }
+    this.lastSignatures = new Set(entries.map(entry => entry.signature));
+    this.steers += 1;
+    return { action: 'steer', kind: 'repeat', results };
+  }
+
+  /** Review one executed call before its card is shown; returns an override for stale results. */
+  afterCall(call) {
+    const args = call.prepared?.ok ? call.prepared.args : {};
+    if (isPollCall(call.name)) return { exempt: true };
+    if (isMutatingCall(call.name, args, call.result, call.rawExitCode)) {
+      this.reset();
+      this.mutationReset = true;
+      return { mutation: true };
+    }
+    const signature = callSignature(call.name, args);
+    const hash = call.guardHash ?? hashResult(call.result ?? '');
+    const readOnly = isReadOnlyCall(call.name, args);
+    const chars = Number.isInteger(call.guardChars) ? call.guardChars : String(call.result ?? '').length;
+    this.roundSignatures.add(signature);
+    const prior = this.prior(signature, hash);
+    if (prior) {
+      this.steers += 1;
+      this.roundStale = true;
+      this.pending.push({ signature, hash, readOnly, chars, callId: call.id, steered: true });
+      const stub = readOnly && chars >= this.stubMinChars;
+      const override = stub
+        ? referenceStub({ tool: call.name, chars, callId: prior.callId })
+        : steerResult(CYCLE_STEER_TEXT);
+      return { stale: true, kind: 'cycle', override, stub };
+    }
+    this.pending.push({ signature, hash, readOnly, chars, callId: call.id, steered: false });
+    return { stale: false };
+  }
+
+  /** Store the round's records and update the round-to-round signature set. */
+  commitRound() {
+    if (this.pending.length) {
+      this.history.push(...this.pending);
+      this.pending = [];
+    }
+    if (this.roundStale) this.roundStale = false;
+    else if (this.roundSignatures.size) this.steers = 0;
+    if (this.mutationReset) {
+      this.lastSignatures = new Set();
+      this.mutationReset = false;
+    } else if (this.roundSignatures.size) {
+      this.lastSignatures = new Set(this.roundSignatures);
+    }
+    this.roundSignatures = new Set();
+  }
+}
