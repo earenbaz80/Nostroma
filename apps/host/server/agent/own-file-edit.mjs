@@ -151,6 +151,51 @@ function matchError(code, message, extra = {}) {
   return error;
 }
 
+/** Dice similarity of two trimmed lines over neighbouring character pairs, 0 to 1. */
+function lineSimilarity(a, b) {
+  const left = a.trim().toLowerCase();
+  const right = b.trim().toLowerCase();
+  if (!left || !right) return 0;
+  if (left === right) return 1;
+  if (left.length < 2 || right.length < 2) return 0;
+  const pairs = text => {
+    const map = new Map();
+    for (let i = 0; i < text.length - 1; i += 1) {
+      const pair = text.slice(i, i + 2);
+      map.set(pair, (map.get(pair) ?? 0) + 1);
+    }
+    return map;
+  };
+  const one = pairs(left);
+  const two = pairs(right);
+  let overlap = 0;
+  let total = 0;
+  for (const [pair, count] of one) { overlap += Math.min(count, two.get(pair) ?? 0); total += count; }
+  for (const count of two.values()) total += count;
+  return total ? (2 * overlap) / total : 0;
+}
+
+/** A short exact snippet from the file nearest to the missing text, or empty when nothing is close. */
+function closestTextHint(body, needle) {
+  const lines = normalizeEol(body).split('\n');
+  const wanted = normalizeEol(stripReadGutter(needle)).split('\n').map(line => line.trim()).filter(line => line.length >= 4);
+  if (!lines.length || !wanted.length) return '';
+  const target = [...wanted].sort((a, b) => b.length - a.length)[0];
+  let best = -1;
+  let bestScore = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const score = lineSimilarity(lines[i], target);
+    if (score > bestScore) { bestScore = score; best = i; }
+  }
+  if (best < 0 || bestScore < 0.5) return '';
+  const snippet = lines.slice(Math.max(0, best - 1), Math.min(lines.length, best + 2)).join('\n');
+  return `Closest text in the file at line ${best + 1}:\n${clipText(snippet, 400)}`;
+}
+
+function clipText(text, max) {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
 /**
  * Apply the precise fallback strategies in order and return the new body (without BOM) and
  * strategy name. Throws edit_no_match or edit_multiple_matches when no single unique match exists.
@@ -212,8 +257,9 @@ export function applyPreciseEdit(rawBody, oldString, newString, { replaceAll = f
     if (spaced) return spaced;
   }
 
+  const hint = closestTextHint(body, old);
   throw matchError('edit_no_match',
-    'The text to replace was not found. Read the file again and copy the exact text. Line numbers from read and CRLF/LF line endings are handled automatically.');
+    `The text to replace was not found.${hint ? ` ${hint}\n` : ' '}Read the file again and copy the exact text. Line numbers from read and CRLF/LF line endings are handled automatically.`);
 }
 
 /**
