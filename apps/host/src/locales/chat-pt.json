@@ -115,7 +115,7 @@
   "chat121": "Não foi possível recuperar “{0}”: {1}",
   "chat122": "Nada nesse ponto de restauração pôde ser recuperado.",
   "chat123": "Os arquivos nesta cópia de desfazer voltam ao estado anterior à restauração.",
-  "chat145": "Faça uma auditoria geral de todo o projeto no espaço de trabalho atual e corrija os erros que encontrar. Explore a estrutura e a configuração do projeto e execute os testes, verificações de tipos, linter e build. Corrija todos os erros possíveis sem quebrar o comportamento existente nem o trabalho não relacionado. Execute as verificações novamente no final e informe o que encontrou, o que alterou, quais verificações executou com seus resultados e o que ainda precisa de atenção.",
+  "chat145": "Faça uma auditoria geral de todo o projeto no espaço de trabalho atual e corrija os erros que encontrar. Explore a estrutura e a configuração do projeto e execute os testes, verificações de tipos, linter e build. Corrija todos os erros possíveis sem quebrar o comportamento existente nem o trabalho não relacionado. Altere apenas os arquivos necessários para corrigir um erro real e não crie arquivos novos, a menos que um teste com falha ou o pedido do usuário exija. Execute as verificações novamente no final e informe o que encontrou, o que alterou, quais verificações executou com seus resultados e o que ainda precisa de atenção.",
   "chat124": "Arquivos alterados antes da falha",
   "chat125": "Sem cópia para desfazer",
   "chat126": "Uma cópia para desfazer pode usar até 64 MB. Um arquivo com mais de 8 MB aparece na cópia para desfazer, mas não é copiado; por isso, esse arquivo não pode ser desfeito."

@@ -115,7 +115,7 @@
   "chat121": "No se pudo recuperar «{0}»: {1}",
   "chat122": "No se pudo recuperar nada de ese punto de restauración.",
   "chat123": "Los archivos de esta copia de deshacer vuelven a como estaban antes de restaurar.",
-  "chat145": "Haz una auditoría general de todo el proyecto en el espacio de trabajo actual y corrige los errores que encuentres. Revisa la estructura y la configuración del proyecto y ejecuta sus pruebas, comprobaciones de tipos, linter y compilación. Corrige todos los errores que puedas sin romper el comportamiento existente ni el trabajo no relacionado. Vuelve a ejecutar las comprobaciones al terminar e informa de lo que encontraste, lo que cambiaste, qué comprobaciones ejecutaste con sus resultados y lo que aún necesita atención.",
+  "chat145": "Haz una auditoría general de todo el proyecto en el espacio de trabajo actual y corrige los errores que encuentres. Revisa la estructura y la configuración del proyecto y ejecuta sus pruebas, comprobaciones de tipos, linter y compilación. Corrige todos los errores que puedas sin romper el comportamiento existente ni el trabajo no relacionado. Cambia solo los archivos necesarios para corregir un error real y no crees archivos nuevos salvo que una prueba que falla o el pedido del usuario lo requiera. Vuelve a ejecutar las comprobaciones al terminar e informa de lo que encontraste, lo que cambiaste, qué comprobaciones ejecutaste con sus resultados y lo que aún necesita atención.",
   "chat124": "Archivos cambiados antes de la falla",
   "chat125": "Sin copia para deshacer",
   "chat126": "Una copia para deshacer puede usar hasta 64 MB. Un archivo de más de 8 MB aparece en la copia para deshacer, pero no se copia, así que ese archivo no se puede deshacer."

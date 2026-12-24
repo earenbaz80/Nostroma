@@ -115,7 +115,7 @@
   "chat121": "„{0}“ konnte nicht zurückgeholt werden: {1}",
   "chat122": "Aus diesem Wiederherstellungspunkt konnte nichts zurückgeholt werden.",
   "chat123": "Die Dateien in dieser Rückgängig-Kopie kehren in den Zustand vor der Wiederherstellung zurück.",
-  "chat145": "Prüfe das gesamte Projekt im aktuellen Arbeitsbereich und behebe die gefundenen Fehler. Untersuche die Projektstruktur und -konfiguration und führe dann Tests, Typprüfungen, Linter und Build aus. Behebe jeden Fehler, den du kannst, ohne bestehendes Verhalten oder unabhängige Arbeit zu beeinträchtigen. Führe die Prüfungen danach erneut aus und berichte, was du gefunden und geändert hast, welche Prüfungen du mit welchem Ergebnis ausgeführt hast und was noch Aufmerksamkeit braucht.",
+  "chat145": "Prüfe das gesamte Projekt im aktuellen Arbeitsbereich und behebe die gefundenen Fehler. Untersuche die Projektstruktur und -konfiguration und führe dann Tests, Typprüfungen, Linter und Build aus. Behebe jeden Fehler, den du kannst, ohne bestehendes Verhalten oder unabhängige Arbeit zu beeinträchtigen. Ändere nur Dateien, die zum Beheben eines echten Fehlers nötig sind, und lege keine neuen Dateien an, außer ein fehlschlagender Test oder die Anfrage des Benutzers verlangt es. Führe die Prüfungen danach erneut aus und berichte, was du gefunden und geändert hast, welche Prüfungen du mit welchem Ergebnis ausgeführt hast und was noch Aufmerksamkeit braucht.",
   "chat124": "Vor dem Fehler geänderte Dateien",
   "chat125": "Nicht für das Rückgängigmachen kopiert",
   "chat126": "Eine Kopie zum Rückgängigmachen kann bis zu 64 MB belegen. Eine Datei über 8 MB wird in der Kopie zum Rückgängigmachen aufgeführt, aber nicht kopiert; sie kann daher nicht rückgängig gemacht werden."
