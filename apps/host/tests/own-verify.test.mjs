@@ -21,8 +21,8 @@ import {
   discoverProjectCheck, extractFailureLines, runProjectVerification, summarizeDiff,
 } from '../server/agent/own-verify.mjs';
 import {
-  buildVerifyStopNudge, classifyVerificationCommand, createVerificationState, hasFreshPass, isCodePath,
-  noteCodeEditPaths, noteDirectVerification, noteVerificationCommand,
+  buildVerifyStopNudge, classifyVerificationCommand, createVerificationState, hasFreshPass,
+  invalidateVerification, isCodePath, noteCodeEditPaths, noteDirectVerification, noteVerificationCommand,
 } from '../server/agent/own-verification-evidence.mjs';
 
 const LOCAL = [{ id: 'local-1', label: 'Scripted', modelId: 'scripted-model', baseUrl: 'http://127.0.0.1:9/v1', key: '', context: 32768 }];
@@ -214,7 +214,7 @@ test('own verify: the diff summary lists changed files and uses git diff --stat 
   assert.match(withGit.gitStat, /src\/a\.js/);
 });
 
-function makeRig(t, { workspace, toolsView = { off: new Set(), checksAfterEdit: true } } = {}) {
+function makeRig(t, { workspace, toolsView = { off: new Set(), checksAfterEdit: true }, respond = null } = {}) {
   const dataDir = tempDir(t, 'nostroma-own-verify-data-');
   const requests = [];
   const toolLists = [];
@@ -223,7 +223,13 @@ function makeRig(t, { workspace, toolsView = { off: new Set(), checksAfterEdit: 
   const stream = async payload => {
     requests.push(structuredClone(payload.messages ?? []));
     toolLists.push((payload.tools ?? []).map(tool => tool.function.name));
-    const step = queue.shift();
+    const step = respond
+      ? await respond({
+          messages: payload.messages ?? [],
+          signal: payload.signal ?? null,
+          isHelper: String(payload.messages?.[0]?.content ?? '').includes('You are a helper agent'),
+        })
+      : queue.shift();
     if (!step) {
       const content = 'Done.';
       if (typeof payload.onDelta === 'function') payload.onDelta(content);
@@ -585,6 +591,12 @@ test('own verify: evidence accepts canonical passing runs only and goes stale af
   assert.equal(hasFreshPass(state), true);
   noteVerificationCommand(state, 'npm test', 1);
   assert.equal(hasFreshPass(state), false, 'a failing run invalidates the fresh pass');
+  noteVerificationCommand(state, 'npm test', 0);
+  assert.equal(hasFreshPass(state), true);
+  invalidateVerification(state);
+  assert.equal(hasFreshPass(state), false, 'a pass dropped for a running job must be run again');
+  noteVerificationCommand(state, 'npm test', 0);
+  assert.equal(hasFreshPass(state), true);
   assert.equal(isCodePath('src/a.js'), true);
   assert.equal(isCodePath('README.md'), false);
   assert.equal(isCodePath('assets/logo.png'), false);
@@ -680,6 +692,165 @@ test('own verify: a held preamble appears before the tool card it introduces', a
   const draftAt = frames.findIndex(frame => frame.tool?.id === 'edit-fix');
   assert.ok(deltaAt >= 0, 'the preamble is visible');
   assert.ok(draftAt > deltaAt, 'the held preamble is emitted before the tool card it introduces');
+});
+
+test('own verify: a background job stops before the project check and cannot edit files after it', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-job-');
+  writeFiles(workspace, {
+    'package.json': JSON.stringify({ name: 'verify-job', private: true, type: 'module', scripts: { test: 'node test/check.mjs' } }),
+    'src/value.js': 'export const value = 1;\n',
+    'test/check.mjs': [
+      "import assert from 'node:assert/strict';",
+      "import { existsSync } from 'node:fs';",
+      "import { value } from '../src/value.js';",
+      "assert.equal(value, 2, 'value must be 2');",
+      "assert.equal(existsSync('job-wrote.txt'), false, 'the background job did not write before the check');",
+      "console.log('check passed');",
+      '',
+    ].join('\n'),
+    'job-writer.mjs': [
+      "import { writeFileSync } from 'node:fs';",
+      "writeFileSync('job-started.txt', 'started');",
+      "setTimeout(() => { writeFileSync('src/value.js', 'export const value = 9;\\n'); writeFileSync('job-wrote.txt', 'late'); }, 600);",
+      '',
+    ].join('\n'),
+  });
+  const rig = makeRig(t, { workspace });
+  const shell = process.platform === 'win32' ? 'pwsh' : 'bash';
+  rig.queue.push(
+    { tool: shell, args: { command: 'node job-writer.mjs', run_in_background: true, description: 'Start the late writer' } },
+    { tool: 'read', args: { file_path: 'src/value.js' } },
+    { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 2' } },
+    { content: 'Fixed and checked.' },
+  );
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-job' });
+  assert.equal(result.error, undefined);
+  assert.equal(readFileSync(join(workspace, 'src', 'value.js'), 'utf8'), 'export const value = 2;\n');
+  const cards = checkCards(frames);
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].projectCheckPassed, true);
+  assert.equal(cards[0].projectCheckExitCode, 0);
+  const jobs = rig.runtime.jobs.list('chat-verify-job');
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].status, 'killed', 'the background job was stopped before the check');
+  await sleep(800);
+  assert.equal(readFileSync(join(workspace, 'src', 'value.js'), 'utf8'), 'export const value = 2;\n');
+  assert.equal(existsSync(join(workspace, 'job-wrote.txt')), false, 'nothing changed after the check');
+});
+
+test('own verify: a running helper stops before the project check and cannot edit after it', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-helper-stop-');
+  writeFiles(workspace, {
+    'package.json': JSON.stringify({ name: 'verify-helper-stop', private: true, type: 'module', scripts: { test: 'node test/check.mjs' } }),
+    'src/value.js': 'export const value = 1;\n',
+    'test/check.mjs': [
+      "import assert from 'node:assert/strict';",
+      "import { existsSync } from 'node:fs';",
+      "import { value } from '../src/value.js';",
+      "assert.equal(value, 2, 'value must be 2');",
+      "assert.equal(existsSync('helper-stopped.txt'), true, 'the helper stopped before the check');",
+      "console.log('check passed');",
+      '',
+    ].join('\n'),
+  });
+  const events = [];
+  let parentCalls = 0;
+  const waitForHelper = async () => {
+    const until = Date.now() + 4000;
+    while (!events.includes('helper-started')) {
+      if (Date.now() > until) throw new Error('the helper did not start');
+      await sleep(10);
+    }
+  };
+  const respond = async ({ isHelper, signal }) => {
+    if (isHelper) {
+      events.push('helper-started');
+      await new Promise((resolve, reject) => {
+        const abort = () => {
+          try { writeFileSync(join(workspace, 'helper-stopped.txt'), 'stopped'); } catch { /* best effort */ }
+          events.push('helper-aborted');
+          reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+        };
+        if (signal?.aborted) { abort(); return; }
+        signal?.addEventListener('abort', abort, { once: true });
+        setTimeout(() => reject(new Error('the helper was not stopped before the check')), 8000).unref?.();
+      });
+      return { content: 'never' };
+    }
+    parentCalls += 1;
+    if (parentCalls === 1) return { tool: 'subagent', args: { description: 'Slow helper', prompt: 'Wait for the stop' } };
+    if (parentCalls === 2) { await waitForHelper(); return { tool: 'read', args: { file_path: 'src/value.js' } }; }
+    if (parentCalls === 3) return { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 2' } };
+    return { content: 'Fixed value to 2 and the check passed.' };
+  };
+  const rig = makeRig(t, { workspace, respond });
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-helper-stop' });
+  assert.equal(result.error, undefined);
+  assert.deepEqual(events, ['helper-started', 'helper-aborted'], 'the helper was running and stopped before the check');
+  assert.equal(existsSync(join(workspace, 'helper-stopped.txt')), true);
+  const cards = checkCards(frames);
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].projectCheckPassed, true);
+  assert.equal(cards[0].projectCheckExitCode, 0);
+  const helper = frames.filter(frame => frame.type === 'agent').at(-1)?.agent;
+  assert.equal(helper?.status, 'cancelled');
+  assert.equal(readFileSync(join(workspace, 'src', 'value.js'), 'utf8'), 'export const value = 2;\n');
+});
+
+test('own verify: a helper edit requires a fresh check before the final answer is accepted', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-helper-edit-');
+  writeFiles(workspace, {
+    'package.json': JSON.stringify({ name: 'verify-helper-edit', private: true, type: 'module', scripts: { test: 'node test/check.mjs' } }),
+    'src/value.js': 'export const value = 2;\n',
+    'test/check.mjs': [
+      "import assert from 'node:assert/strict';",
+      "import { existsSync } from 'node:fs';",
+      "import { value } from '../src/value.js';",
+      "assert.equal(value, 2, 'value must be 2');",
+      "assert.equal(existsSync('src/helper.js'), true, 'the helper file exists');",
+      "console.log('check passed');",
+      '',
+    ].join('\n'),
+  });
+  const shell = process.platform === 'win32' ? 'pwsh' : 'bash';
+  const helperFile = join(workspace, 'src', 'helper.js').replaceAll('\\', '/');
+  let parentCalls = 0;
+  let helperCalls = 0;
+  const nudges = [];
+  const respond = async ({ isHelper, messages }) => {
+    if (isHelper) {
+      helperCalls += 1;
+      if (helperCalls === 1) {
+        return { tool: 'write', args: { file_path: helperFile, content: 'export const helper = 1;\n' } };
+      }
+      return { content: 'Helper wrote the file.' };
+    }
+    parentCalls += 1;
+    if (parentCalls === 1) return { tool: 'subagent', args: { description: 'Write helper', prompt: 'Create the helper file' } };
+    if (parentCalls === 2) return { content: 'Working on it.' };
+    if (parentCalls === 3) return { content: 'Finished without a check.' };
+    const lastMessage = messages[messages.length - 1] ?? {};
+    const last = [...messages].reverse().find(message => message.role === 'user')?.content ?? '';
+    if (lastMessage.role === 'user' && last.includes('no fresh passing verification result')) {
+      nudges.push(last);
+      return { tool: shell, args: { command: 'node --test test/check.mjs', description: 'Run the project check' } };
+    }
+    return { content: 'Helper file written and the check passed.' };
+  };
+  const rig = makeRig(t, { workspace, respond });
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-helper-edit' });
+  assert.equal(result.error, undefined);
+  assert.equal(existsSync(join(workspace, 'src', 'helper.js')), true);
+  assert.equal(readFileSync(join(workspace, 'src', 'helper.js'), 'utf8'), 'export const helper = 1;\n');
+  assert.equal(nudges.length, 1, 'the helper edit made the turn ask for a fresh check');
+  assert.match(nudges[0], /src\/helper\.js/);
+  assert.match(nudges[0], /node --test test\/check\.mjs|npm run --silent test/);
+  const visible = frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join('');
+  assert.match(visible, /Helper file written and the check passed\./);
+  assert.equal(visible.includes('Finished without a check.'), false, 'the unverified final draft stayed off the page');
+  const helper = frames.filter(frame => frame.type === 'agent').at(-1)?.agent;
+  assert.equal(helper?.status, 'completed');
+  assert.equal(frames.filter(frame => frame.type === 'done').length, 1);
 });
 
 test('own prompt: the project checks line is opt-in, separate from base and included in systemPrompt', t => {

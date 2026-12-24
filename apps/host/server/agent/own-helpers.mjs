@@ -108,6 +108,7 @@ export function createOwnHelpers({
   askApproval,
   gateFor,
   allowWeb = () => {},
+  onEdit = null,
   canAskNow = () => true,
   redactText = value => String(value ?? ''),
   redactCard = card => card,
@@ -367,6 +368,13 @@ export function createOwnHelpers({
           }
           if (signal.aborted) return finishHelper(child, { kind: 'aborted' });
           const failed = resultFailed(raw);
+          if (!failed && onEdit && (call.name === 'write' || call.name === 'edit')) {
+            try {
+              const parsed = JSON.parse(String(raw ?? ''));
+              const editedPath = String(prepared.args?.file_path ?? prepared.args?.path ?? '');
+              if (parsed?.ok === true && editedPath) onEdit({ name: call.name, path: editedPath });
+            } catch { /* keep the tool result */ }
+          }
           feedResult(child, call.id, raw, failed);
           messages.push({ role: 'tool', tool_call_id: call.id, content: raw });
         }

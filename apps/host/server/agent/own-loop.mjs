@@ -35,8 +35,9 @@ import {
 import { systemPrompt } from './own-prompt.mjs';
 import { discoverProjectCheck, runProjectVerification } from './own-verify.mjs';
 import {
-  MAX_VERIFY_STOP_NUDGES, buildVerifyStopNudge, createVerificationState, hasFreshPass, isCodePath,
-  noteCodeEditPaths, noteDirectVerification, noteVerificationCommand,
+  MAX_VERIFY_STOP_NUDGES, buildVerifyStopNudge, classifyVerificationCommand, createVerificationState,
+  hasFreshPass, invalidateVerification, isCodePath, noteCodeEditPaths, noteDirectVerification,
+  noteVerificationCommand,
 } from './own-verification-evidence.mjs';
 import { ToolDraft, cutCalls, cutNotice, cutNudge } from './reply-cut.mjs';
 import { TurnGuard, guardNote } from './turn-guard.mjs';
@@ -701,6 +702,11 @@ export function createOwnRuntime({
           });
         },
         allowWeb: () => webAllowed.add(chatId),
+        onEdit: ({ path: editedPath }) => {
+          if (!editedPath || !isCodePath(editedPath)) return;
+          verifyEditPaths.add(editedPath);
+          noteCodeEditPaths(verifyEvidence, [editedPath]);
+        },
         redactText: value => redact(String(value ?? ''), secrets),
         redactCard: card => redactCard(card, secrets),
         systemPrompt: prompt,
@@ -810,6 +816,19 @@ export function createOwnRuntime({
        * The check runs through the same gate and approval card as a shell call, so Manual still asks.
        * The result goes back to the model as a user message; a pass is claimed only after exit code 0.
        */
+      /**
+       * Stop and wait for helpers and background jobs of this chat before a project check
+       * runs or a verified answer is accepted. A helper edit bumps the verification revision
+       * on its own; a background job can change files with no edit callback, so any pass
+       * recorded while a job could run is not trusted.
+       */
+      const quiesceForVerification = async () => {
+        if (turn.helpers) await turn.helpers.stopAll();
+        const result = await jobs.quiesceOwner(chatId, { reason: 'Stopped before verification' });
+        if (result.remaining > 0) log(`own · ${result.remaining} background job(s) stayed alive before verification`);
+        return result;
+      };
+
       const verifyAfterEdits = async () => {
         if (stopNow()) return { cancelled: true };
         const discovered = discoverProjectCheck(toolContext.workspace);
@@ -945,9 +964,11 @@ export function createOwnRuntime({
         const recoverySchemas = fileSchemas.length ? fileSchemas : schemas;
         // Hold the final text while the verification gate is pending, so a rejected draft never
         // reaches the page and the model's retry cannot stack a second final answer on top of it.
+        const stablePass = hasFreshPass(verifyEvidence)
+          && jobs.liveCount(chatId) === 0 && (turn.helpers?.activeCount?.() ?? 0) === 0;
         const pendingStopGate = checksAfterEditOn && !verifiedAnswerOnly && allowTools && !narrowLocalTools
           && !verifyBlocked && verifyNudges < MAX_VERIFY_STOP_NUDGES
-          && verifyEvidence.revision > 0 && !hasFreshPass(verifyEvidence);
+          && verifyEvidence.revision > 0 && !stablePass;
         const stopGateChecks = pendingStopGate ? discoverProjectCheck(workspace) : null;
         const holdFinalText = Boolean(stopGateChecks?.found);
         const heldText = { value: '' };
@@ -1217,7 +1238,14 @@ export function createOwnRuntime({
               break modelLoop;
             }
           }
-          if (holdFinalText && stopGateChecks) {
+          if (checksAfterEditOn && verifyEvidence.revision > 0) {
+            const quiesced = await quiesceForVerification();
+            if (stopNow()) return finishCancelled();
+            if (quiesced.stopped > 0) invalidateVerification(verifyEvidence);
+          }
+          const passIsStable = hasFreshPass(verifyEvidence)
+            && jobs.liveCount(chatId) === 0 && (turn.helpers?.activeCount?.() ?? 0) === 0;
+          if (holdFinalText && stopGateChecks && !passIsStable) {
             // Drop the unverified draft from the page; it stays in the model history so the next
             // pass can correct it, and only the accepted final text is shown once.
             heldText.value = '';
@@ -1400,6 +1428,16 @@ export function createOwnRuntime({
               if (decision.protected === true) protectedApproved = true;
               showApproved(call);
             }
+            let verificationBlockedByJobs = false;
+            if (checksAfterEditOn && SHELL_TOOLS.has(call.name) && call.prepared?.ok
+              && classifyVerificationCommand(call.prepared.args?.command)) {
+              // Stop helpers and background jobs first: a check only counts on a stable tree.
+              const quiesced = await quiesceForVerification();
+              if (stopNow()) return finishCancelled();
+              if (quiesced.stopped > 0) invalidateVerification(verifyEvidence);
+              verificationBlockedByJobs = quiesced.remaining > 0;
+            }
+            call.verificationBlocked = verificationBlockedByJobs;
             const raw = await registry.runTool(call.name, call.argsText, {
               ...toolContext, callId: call.id,
               ...(protectedApproved ? { protectedWriteApproved: true } : {}),
@@ -1430,15 +1468,24 @@ export function createOwnRuntime({
           }
           if (SHELL_TOOLS.has(call.name)) {
             const exitCode = Number.isInteger(call.rawExitCode) ? call.rawExitCode : parseObject(call.result)?.exitCode;
-            if (Number.isInteger(exitCode)) noteVerificationCommand(verifyEvidence, call.prepared.args?.command, exitCode);
+            if (Number.isInteger(exitCode) && call.verificationBlocked !== true) {
+              noteVerificationCommand(verifyEvidence, call.prepared.args?.command, exitCode);
+            }
           }
         }
         if (editedCodePaths.length) noteCodeEditPaths(verifyEvidence, editedCodePaths);
         const changedByTool = calls.some(call => (call.name === 'write' || call.name === 'edit') && parseObject(call.result)?.ok === true);
         if (checksAfterEditOn && changedByTool) {
-          // A helper still writing could change the files after the check, so the check runs on a stable tree.
-          if (turn.helpers) await turn.helpers.stopAll();
-          const verification = await verifyAfterEdits();
+          // A helper or background job still running could change files after the check, so
+          // stop and wait for both and run the check only on a stable tree.
+          const quiesced = await quiesceForVerification();
+          if (stopNow()) return finishCancelled();
+          const verification = quiesced.remaining === 0
+            ? await verifyAfterEdits()
+            : {
+                ran: false, passed: null, exitCode: null, blocked: true,
+                message: `Project verification after your edit: the project check was not run because ${quiesced.remaining} background job(s) did not stop. No exit code is available; do not claim a check passed.`,
+              };
           if (verification?.cancelled) return finishCancelled();
           if (verification?.blocked === true) verifyBlocked = true;
           else if (verification?.ran === true) verifyBlocked = false;

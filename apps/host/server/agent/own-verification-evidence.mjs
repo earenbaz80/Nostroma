@@ -4,7 +4,9 @@
  * A passing check only counts when the tool result carries a real exit code 0, the command is a
  * canonical project check (no pipes, `||`, `;`, redirection or command substitution that could
  * hide the real exit code), and no code file changed after that run. Documentation-only edits do
- * not invalidate evidence.
+ * not invalidate evidence. Callers stop and wait for helper agents and background jobs before a
+ * verification check and before accepting a verified closeout; a helper edit bumps the revision,
+ * and a pass recorded while a background job could still write is dropped with invalidateVerification.
  */
 
 export const MAX_VERIFY_STOP_NUDGES = 2;
@@ -175,6 +177,11 @@ export function noteDirectVerification(state, command, passed) {
 export function hasFreshPass(state) {
   return Boolean(state && state.revision > 0 && state.last
     && state.last.status === 'passed' && state.last.revision === state.revision);
+}
+
+/** Drop the stored result (pass or failure); the next check must run again. */
+export function invalidateVerification(state) {
+  if (state) state.last = null;
 }
 
 /** Build the stop-gate nudge with the concrete command(s) discovered in the workspace. */
