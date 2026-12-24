@@ -45,7 +45,8 @@ export function createWorkspaces({ root, dataDir }) {
   function loadWorkspaces() {
     try {
       const parsed = JSON.parse(readFileSync(workspacesFile, 'utf8'));
-      if (Array.isArray(parsed) && parsed.length) {
+      /* An empty list is a choice too: the person removed every workspace, the default included. Only a missing file seeds the default. */
+      if (Array.isArray(parsed)) {
         // An earlier version saved the app's own folder as the first workspace. The first entry keeps its id (chats point at it) and moves to the default folder.
         if (parsed[0]?.id === 'root' && typeof parsed[0].path === 'string' && insideApp(parsed[0].path)) parsed[0] = { ...parsed[0], aliases: [...new Set([...(parsed[0].aliases ?? []), parsed[0].path])], path: workspace, name: workspaceName };
         return parsed;

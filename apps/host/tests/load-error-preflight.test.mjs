@@ -9,7 +9,7 @@ const control = read('server/native-control.mjs');
 test('a failed load shows the preflight figures beside its error, from the progress the host kept', () => {
   const branch = /job\?\.state === 'error' \? (<div className="stack" data-load-error>[\s\S]*?<\/div>) : null/.exec(models);
   assert.ok(branch, 'the error branch is one block');
-  assert.match(branch[1], /<ErrorNotice message=\{job\.error \?\? job\.summary\}/, 'the error is still said once');
+  assert.match(branch[1], /<ErrorNotice message=\{jobErrorSentence\(job, currentLanguage\(\)\)\}/, 'the error is still said once');
   assert.match(branch[1], /<PreflightFigures preflight=\{job\.progress\?\.preflight as PreflightProgress \| undefined\}\/>/, 'the figures come from the job progress, not from the plan');
 });
 

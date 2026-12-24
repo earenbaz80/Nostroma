@@ -17,4 +17,5 @@ import sav from '../locales/sav-ko.json';
 import net from '../locales/net-ko.json';
 import workbench from '../locales/workbench-ko.json';
 import chat from '../locales/chat-ko.json';
-export default {...base,...tune,...tools,...fix,...gh,...ui,...engine,...pick,...df2,...upd,...r3,...pic,...gui,...sav,...net,...workbench,...chat} as Record<string,string>;
+import plan from '../locales/plan-ko.json';
+export default {...base,...tune,...tools,...fix,...gh,...ui,...engine,...pick,...df2,...upd,...r3,...pic,...gui,...sav,...net,...workbench,...chat,...plan} as Record<string,string>;

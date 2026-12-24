@@ -1769,7 +1769,6 @@
   "s1838": "Le moteur indique toujours cette instance du modèle comme chargée.",
   "s1839": "La mémoire estimée nécessaire dépasse celle de cet ordinateur.",
   "s1840": "Le premier fragment est manquant ou non valide. Gardez tous les fragments du modèle dans le même dossier.",
-  "s1841": "Le premier espace de travail ne peut pas être retiré.",
   "s1842": "Le parcours est prêt. Les vitesses restent non mesurées tant qu’aucun adaptateur de test local n’est connecté.",
   "s1843": "L’hôte est en cours d’arrêt.",
   "s1844": "Le fichier du modèle d’image est plus gros que prévu.",
@@ -3376,7 +3375,7 @@
   "s9033": "Le module d’anticipation DFlash2 n’a pas pu être téléchargé, le modèle démarre donc avec MTP. Chargement du modèle…",
   "s9034": "Chargement du modèle…",
   "s9035": "Ces fichiers du modèle sont manquants : {0}.",
-  "s9036": "Appuyez à nouveau sur Télécharger et charger pour les récupérer. Les fichiers déjà présents sont conservés. Si les mêmes fichiers sont listés à nouveau, ouvrez Détails et partagez-les quand vous demandez de l’aide.",
+  "s9036": "Appuyez à nouveau sur Télécharger pour les récupérer. Les fichiers déjà présents sont conservés. Si les mêmes fichiers sont listés à nouveau, ouvrez Détails et partagez-les quand vous demandez de l’aide.",
   "s9037": "Cette mise à jour a été interrompue au redémarrage de l’application. Une mise à jour plus récente s’est terminée, il n’y a donc rien à faire.",
   "s9038": "Ce système ne laisse pas Nostroma utiliser le port {0}. Sous Linux et macOS, les ports inférieurs à 1024 nécessitent des droits d’administrateur. Lancez Nostroma avec un autre port (NOSTROMA_PORT), par exemple 8801.",
   "s9039": "Choisissez Principale, Auxiliaire ou Désactivé pour chaque carte graphique, avec une seule Principale.",
@@ -3950,6 +3949,7 @@
   "s9609": "Choisissez un profil dans la barre latérale ; le changement s’applique au prochain démarrage de Nostroma.",
   "s9610": "Un mot de passe verrouille un profil avant l’ouverture de l’application, et supprimer un profil supprime son dossier.",
   "s9612": "Optimiser le modèle vous donne un jeu rapide de réglages pour cet ordinateur \u00a0; les réglages du moteur natif vous permettent de modifier les paramètres vous-même.",
+  "s9613": "Charge le modèle quand tu es prêt.",
   "s9901": "Rechercher chats, écrans ou actions…",
   "s9930": "Associez cet ordinateur à l’application Android. Le téléphone peut utiliser votre modèle chargé, lire et modifier vos chats ici, et voir le moteur, les modèles, les compétences, les tâches, les espaces de travail et le moniteur de cet ordinateur. Gardez l’association active pendant que vous utilisez le téléphone.",
   "s9931": "Association active",
@@ -3977,5 +3977,7 @@
   "s9953": "Une nouvelle version est disponible ({0}).",
   "s9954": "Vous avez la dernière version.",
   "s9955": "Aucune version n’est encore publiée sur GitHub.",
-  "s9956": "Impossible de vérifier la dernière version."
+  "s9956": "Impossible de vérifier la dernière version.",
+  "s9957": "Utiliser un guide de codage et un instantané de l’espace de travail",
+  "s9958": "L’assistant reçoit de courtes règles de codage ainsi que la branche Git, l’état, les commits récents et les commandes détectées de l’espace de travail. Désactivé tant que vous ne l’activez pas."
 }

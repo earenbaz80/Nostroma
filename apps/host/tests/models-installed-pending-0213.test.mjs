@@ -1,6 +1,6 @@
 /**
  * QAGUI 0213 #2: in the first seconds after a start the engine is there but Control's installed list has not arrived, so a downloaded
- * model must not be offered as "Download & load". The per-model buttons wait (existing "Checking…" label, disabled) until the list is in.
+ * model must not be offered as "Download". The per-model buttons wait (existing "Checking…" label, disabled) until the list is in.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,7 +19,7 @@ test('the list is pending only while the engine answered and the installed list 
   assert.equal(installedListPending(null), false, 'nothing read yet: the buttons are already off (engine not available)');
   assert.equal(installedListPending({ available: false, installed: null, error: null }), false);
   assert.equal(installedListPending({ available: true, installed: null, error: null }), true, 'the flash: engine up, list not here');
-  assert.equal(installedListPending({ available: true, installed: { models: [] }, error: null }), false, 'an empty list is an answer: Download & load is right');
+  assert.equal(installedListPending({ available: true, installed: { models: [] }, error: null }), false, 'an empty list is an answer: Download is right');
   assert.equal(installedListPending({ available: true, installed: { models: [{ model: 'a', ready: true }] }, error: null }), false);
   assert.equal(installedListPending({ available: true, installed: null, error: 'boom' }), false, 'a failed read does not hold the buttons for ever');
 });
@@ -30,5 +30,5 @@ test('the Models page waits on it for the download size, Tune model and the prim
   assert.match(src, /!loadedSelected && !listPending && !installed\?\.ready && selectedSize\?\.download_gb/);
   assert.match(src, /<Btn icon="gauge" disabled=\{listPending \|\|/);
   assert.match(src, /<Btn variant="primary" icon="models" disabled=\{pending \|\| listPending \|\|/);
-  assert.match(src, /tr\(pending \|\| listPending \? 'Checking…' : installed\?\.ready \? 'Load model' : 'Download & load'\)/);
+  assert.match(src, /tr\(pending \|\| listPending \? 'Checking…' : installed\?\.ready \? 'Load model' : 'Download'\)/);
 });

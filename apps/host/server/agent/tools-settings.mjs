@@ -47,6 +47,8 @@ function normalize(raw) {
     checksAfterEdit: r.checksAfterEdit === true,
     // Review the turn at its end and suggest a memory or a skill. Off by default.
     reviewTurn: r.reviewTurn === true,
+    // Add short coding rules plus a frozen workspace snapshot to the prompt. Off by default.
+    codingGuide: r.codingGuide === true,
     custom: (Array.isArray(r.custom) ? r.custom : []).filter(t => t && NAME.test(t.name ?? '') && KINDS.includes(t.kind)).slice(0, MAX_CUSTOM).map(t => ({
       id: String(t.id), name: String(t.name), about: clean(t.about, 300), kind: t.kind, enabled: t.enabled !== false,
       onlyIn: typeof t.onlyIn === 'string' && t.onlyIn ? t.onlyIn : null,
@@ -147,6 +149,7 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
       projectInstructions: s.projectInstructions,
       checksAfterEdit: s.checksAfterEdit,
       reviewTurn: s.reviewTurn,
+      codingGuide: s.codingGuide,
       // `found` means the browser tool can run: a browser on this computer AND the tool server in the agent component.
       browser: { enabled: s.browser.enabled, found: !!(probe.found && probe.cli), name: probe.name ?? null, onlyIn: s.onlyIn.browser ?? null, ...(probe.found && !probe.cli ? { missing: 'component' } : {}) },
       custom: s.custom.map(t => ({
@@ -196,6 +199,7 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
         projectInstructions: s.projectInstructions === true,
         checksAfterEdit: s.checksAfterEdit === true,
         reviewTurn: s.reviewTurn === true,
+        codingGuide: s.codingGuide === true,
         browserEnabled: s.browser.enabled && !!(probe.found && probe.cli),
         browserWanted: s.browser.enabled,
         browserMissing: !s.browser.enabled ? null : !probe.found ? 'browser' : !probe.cli ? 'component' : null,
@@ -241,6 +245,7 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
       if (typeof change?.projectInstructions === 'boolean') s.projectInstructions = change.projectInstructions;
       if (typeof change?.checksAfterEdit === 'boolean') s.checksAfterEdit = change.checksAfterEdit;
       if (typeof change?.reviewTurn === 'boolean') s.reviewTurn = change.reviewTurn;
+      if (typeof change?.codingGuide === 'boolean') s.codingGuide = change.codingGuide;
       if (change?.browser && typeof change.browser.enabled === 'boolean') s.browser = { enabled: change.browser.enabled };
       if (change?.custom) {
         for (const [id, on] of Object.entries(change.custom)) {

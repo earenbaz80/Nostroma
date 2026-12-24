@@ -174,14 +174,17 @@ test('a start that died gets ONE safer second try: pin less when the locked memo
   const pinned = saferStart(config, pc64, iq3s, 'server_exited: mapped staging allocation failed [pinned-memory-exhausted] start again with NOSTROMA_ARENA_PIN_GIB=26 (pin less)');
   assert.equal(pinned.config.env.NOSTROMA_ARENA_PIN_GIB, '26');
   assert.match(pinned.words, /would not lock as much memory/);
+  assert.deepEqual(pinned.info, { kind: 'pinned-memory', gib: 26 }, 'the second try carries its structured change');
   assert.equal(flag(saferStart(pinned.config, pc64, iq3s, 'server_exited: mapped staging allocation failed [pinned-memory-exhausted]').config.args, '--resident-budget-gib'), String(Math.floor(63 * .5) - 4), 'already pinned less: the next safer setting is the RAM budget');
   const noHint = saferStart(config, pc64, iq3s, 'mapped staging allocation failed');
   assert.equal(noHint.config.env.NOSTROMA_ARENA_PIN_GIB, String(Math.floor(63 / 2) - 8));
   const low = saferStart(config, pc64, iq3s, 'server_exited: memory guard: 1.9 GiB free');
   assert.equal(flag(low.config.args, '--resident-budget-gib'), String(Math.floor(63 * .5) - 4));
   assert.match(low.words, /low-memory mode/);
+  assert.deepEqual(low.info, { kind: 'low-memory', ranOut: true, budget: Math.floor(63 * .5) - 4 });
   const already = saferStart({ ...config, args: [...config.args, '--resident-budget-gib', '40'] }, pc64, iq3s, 'server_exited');
   assert.equal(flag(already.config.args, '--resident-budget-gib'), '28', '70% of the budget it had');
+  assert.deepEqual(already.info, { kind: 'resident-budget', ranOut: false, next: 28 });
   assert.equal(saferStart({ ...config, args: [...config.args, '--resident-budget-gib', '10'] }, pc64, iq3s, 'server_exited'), null, 'below 8 GB there is nothing left to give');
   assert.equal(saferStart({ ...config, args: [...config.args, '--resident-experts'] }, pc64, iq3s, 'server_exited'), null, 'already the SSD mode');
   assert.equal(saferStart(config, pc64, { arenaGb: 20 }, 'server_exited'), null, 'a model that fits RAM gains nothing from the SSD mode');
@@ -198,6 +201,7 @@ test('an engine that stopped because the GPU expert cache got no room is started
   assert.equal(flag(safer.config.args, '--vram-reserve-mib'), '1065', '2048 - (727 + 256 margin)');
   assert.equal(flag(safer.config.args, '--max-context'), '131072', 'the reserve alone was enough: the context stays');
   assert.match(safer.words, /no room left/);
+  assert.deepEqual(safer.info, { kind: 'expert-cache', reserve: { next: 1065, was: 2048 } }, 'the reserve change is structured');
   const tight = saferStart({ ...cfg, args: ['--max-context', '131072', '--vram-reserve-mib', '1100'] }, tenGb, iq3s, log);
   assert.equal(flag(tight.config.args, '--vram-reserve-mib'), '1024', 'never below 1024 MiB (#2065)');
   assert.ok(Number(flag(tight.config.args, '--max-context')) < 131072, 'the rest comes from the context');

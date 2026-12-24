@@ -15,6 +15,7 @@ const ENTRY = join(SRC, 'app', 'App.tsx');
  *  deleting one or wiring it up fails this test until the line goes with it. */
 const KNOWN_UNREACHED = {
   'components/NativeMonitor.tsx': 'Nothing imports it in this build (found 30 November 2026, when this walk was widened to components/). Not part of the Model branch this test was written for.',
+  'components/GeneralAudit.tsx': 'The composer audit button starts an ordinary project audit turn; the old app-state audit dialog stays for its existing tests and API callers (P6.5 decision).',
 };
 
 const key = file => relative(SRC, file).split(sep).join('/');

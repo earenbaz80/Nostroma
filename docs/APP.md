@@ -101,11 +101,13 @@ Each row shows four columns and the exact model ID under the version name:
 Recommended and downloaded versions come first, **More versions** opens the rest, and the selected row is marked.
 **Use your own GGUF…** below the table picks a local file instead.
 
-**Load** reads a model into the graphics card and makes it the one that answers; loading replaces what was
-loaded, and the app asks first when the model is larger than the card and would spill into system memory.
+**Download** fetches the model files to this computer without loading the model into memory. When the download
+finishes, **Load model** reads the model into the graphics card and makes it the one that answers; loading
+replaces what was loaded, and the app asks first when the model is larger than the card and would spill into
+system memory. A downloaded model can be loaded later whenever you want.
 **Unload** frees the card without deleting the file. A model that is too large is still shown with its warning
 instead of hidden, and a load asks first and names the cost. Downloads can be paused and resumed, and each file is
-checked when it finishes; a partial file is not offered as a model.
+checked when it finishes; a partial file is not offered as a model. Stopping a download keeps the files it already has; files that are still incomplete are listed under **Incomplete downloads** in **Manage models**, where they can be deleted.
 
 API models you add under **Settings → Models provider** appear in the same picker and answer without loading
 anything into the card. **Settings → Storage** shows where models, chats and downloads live, and its downloaded

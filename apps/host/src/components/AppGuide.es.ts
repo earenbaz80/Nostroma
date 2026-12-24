@@ -24,11 +24,11 @@ export const GUIDE_ES: GuideTranslation = {
       },
       'Workspace name': {
         name: 'Nombre del espacio de trabajo',
-        text: 'Haz clic en un espacio para plegar o desplegar sus chats. El ⋯ de al lado cambia el nombre del espacio, inicia un chat allí, abre los ajustes del proyecto, comparte sus chats como Markdown, conecta un remoto de Git, lo archiva, le asigna un color o lo quita de la barra lateral. Quitarlo nunca borra la carpeta ni sus archivos.',
+        text: 'Haz clic en un espacio para plegar o desplegar sus chats. El ⋯ de al lado, o un clic derecho en la fila, abre su menú: cambiar el nombre del espacio, iniciar un chat allí, abrir sus Ajustes del proyecto…, compartir sus chats como Markdown, conectar un remoto de Git, archivarlo, asignarle un color, bloquear el proyecto, Eliminar proyecto…, Eliminar chats… o Quitar de la barra lateral. Bloquear proyecto protege el proyecto y sus chats contra el borrado; Eliminar proyecto… pide confirmación y elimina todos sus chats, y borra la carpeta del disco solo si marcas esa casilla. Quitarlo de la barra lateral nunca borra la carpeta ni sus archivos. Un clic derecho en el espacio vacío bajo los proyectos ofrece Nuevo chat, Buscar chats y Añadir una carpeta de trabajo.',
       },
       'Chat rows': {
         name: 'Filas de chats',
-        text: 'Haz clic en una fila para abrir esa conversación. Haz clic derecho en ella, o usa su ⋯, para cambiar el nombre, fijar, archivar o eliminar el chat. Una fila enfocada también responde a la tecla Supr con la misma confirmación. Los chats archivados se encuentran con Mostrar chats archivados y se pueden desarchivar desde el mismo menú.',
+        text: 'Haz clic en una fila para abrir esa conversación. Haz clic derecho en ella, o usa su ⋯, para cambiar el nombre, fijar, archivar o eliminar el chat. Una fila enfocada también responde a la tecla Supr con la misma confirmación. Los chats archivados se encuentran con Mostrar chats archivados y se pueden desarchivar desde el mismo menú. Mientras el proyecto está bloqueado, Eliminar chat permanece desactivado hasta que lo desbloquees. Un chat con una respuesta en curso muestra los puntos que se retuercen de Nono antes de su nombre, y en lugar del icono del chat cuando la barra lateral está plegada.',
       },
       'Task tree': {
         name: 'Árbol de tareas',
@@ -40,7 +40,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       'Model chip': {
         name: 'Indicador del modelo',
-        text: 'La última fila muestra el estado del motor: el punto y la línea indican si el modelo está listo, cargando, ocupado o sin cargar, qué versión y tarjeta gráfica usa y qué chat trabaja en otra vista. El selector del cuadro de mensaje nombra el modelo activo; haz clic aquí para abrir Modelos. El botón de expulsar junto a la fila, Descargar modelo de la memoria, libera el modelo cargado de la memoria.',
+        text: 'La última fila muestra el estado del motor: el punto y la línea indican si el modelo está listo, cargando, ocupado o sin cargar, qué versión y tarjeta gráfica usa y qué chat trabaja en otra vista. El selector del cuadro de mensaje nombra el modelo activo; haz clic aquí para abrir Modelos. El botón de expulsar junto a la fila, Descargar modelo de la memoria, libera el modelo cargado de la memoria. Un clic derecho en la fila abre Abrir Modelos y Descargar modelo de la memoria.',
       },
       'Command palette': {
         name: 'Paleta de comandos',
@@ -70,7 +70,7 @@ export const GUIDE_ES: GuideTranslation = {
     items: {
       'Message box': {
         name: 'Cuadro de mensaje',
-        text: 'Escribe tu mensaje; Enter lo envía y Mayús+Enter empieza una línea nueva. Lo que hace Enter mientras se escribe una respuesta se elige en Ajustes, en Mientras se escribe una respuesta.',
+        text: 'Escribe tu mensaje; Enter lo envía y Mayús+Enter empieza una línea nueva. Lo que hace Enter mientras se escribe una respuesta se elige en Ajustes, en Mientras se escribe una respuesta. Un clic derecho en el cuadro abre Cortar, Copiar, Pegar y Seleccionar todo.',
       },
       '+ (Add or open)': {
         name: '+ (Agregar o abrir)',
@@ -82,7 +82,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       Mode: {
         name: 'Modo',
-        text: 'Construir ejecuta las herramientas que necesita el asistente. Plan pide primero un plan escrito, que apruebas antes de que se ejecute nada. Misión da acceso total sin preguntar, y el mensaje inicia un objetivo que sigue trabajando hasta terminarlo. Omitir permisos ejecuta las herramientas conectadas sin preguntar en cada paso; úsalo cuando confíes en la tarea y quieras que termine sin supervisión.',
+        text: 'Construir ejecuta las herramientas que necesita el asistente. Plan pide primero un plan escrito, que apruebas antes de que se ejecute nada. Misión da acceso total sin preguntar, y el mensaje inicia un objetivo que sigue trabajando hasta terminarlo. Omitir permisos ejecuta las herramientas conectadas sin preguntar en cada paso; úsalo cuando confíes en la tarea y quieras que termine sin supervisión. En todos los modos se bloquean los comandos que podrían borrar un disco, formatear una unidad o apagar el equipo, y los cambios en AGENTS.md o CLAUDE.md necesitan tu aprobación.',
       },
       'Coding agent runtime': {
         name: 'Motor del agente de código',
@@ -108,6 +108,10 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Nono',
         text: 'El asistente junto al cuadro de mensaje: sus ojos siguen lo que hace el chat, se retuerce mientras llega una respuesta y asiente en verde cuando la respuesta termina. Haz clic en él para ver el siguiente consejo; arrástralo para moverlo; haz clic derecho para ocultarlo. El halo y la bombilla indican que tiene algo que decir. Cada consejo se puede ocultar con Deshacer, y sus ajustes están en Apariencia → Lectura y concentración → Ajustes de Nono.',
       },
+      "Nono's ideas": {
+        name: 'Ideas de Nono',
+        text: 'Abre un panel pequeño sobre el cuadro de mensaje con tres ideas para tu borrador. Sin un modelo cargado usa ideas locales y no llama al modelo; con un modelo cargado y texto en el cuadro, le pide tres sugerencias cortas. Sugerencias ofrece formas de mejorar o continuar el borrador, y Poneme a prueba ofrece formas de ponerte a prueba. Al elegir una idea se inserta en el cuadro de mensaje y nunca se envía sola. Escape o un clic fuera cierra el panel.',
+      },
       'Send and Stop': {
         name: 'Enviar y Detener',
         text: 'Enviar muestra solo su icono; su nombre está en una información emergente. Publica el mensaje y sus adjuntos. Mientras se escribe una respuesta, el mismo botón es Detener: termina la respuesta donde está y conserva lo que ya llegó. En una ventana estrecha, Detener también muestra solo su icono.',
@@ -118,7 +122,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       'Message actions': {
         name: 'Acciones del mensaje',
-        text: 'Pasa el cursor por un mensaje para ver sus acciones. Copiar toma todo el texto. Volver a preguntar ejecuta otra vez la última respuesta y la sustituye. Continuar pide otro turno desde la respuesta más reciente. Citar lleva un mensaje a tu siguiente prompt. Rama desde aquí copia la conversación hasta ese punto en un chat nuevo, sin tocar el original. En tu propio mensaje, Editar y volver a preguntar devuelve el texto al cuadro y lo envía de nuevo.',
+        text: 'Pasa el cursor por un mensaje para ver sus acciones. Copiar toma todo el texto. Volver a preguntar ejecuta otra vez la última respuesta y la sustituye. Continuar pide otro turno desde la respuesta más reciente. Citar lleva un mensaje a tu siguiente prompt. Rama desde aquí copia la conversación hasta ese punto en un chat nuevo, sin tocar el original. En tu propio mensaje, Editar y volver a preguntar devuelve el texto al cuadro y lo envía de nuevo. Un clic derecho sobre un mensaje abre esas mismas acciones en un menú.',
       },
       'Tool cards': {
         name: 'Tarjetas de herramientas',
@@ -188,7 +192,7 @@ export const GUIDE_ES: GuideTranslation = {
     items: {
       Live: {
         name: 'En vivo',
-        text: 'La página o sitio que construye la conversación, servida desde la carpeta del proyecto. Recargar la vuelve a dibujar, y Seguir proyecto la mantiene en el archivo que estás editando.',
+        text: 'La página o sitio que construye la conversación, servida desde la carpeta del proyecto elegida para el chat o, si no hay una, desde la carpeta de su espacio de trabajo. Recargar la vuelve a dibujar, y Seguir proyecto la mantiene en el archivo que estás editando.',
       },
       Run: {
         name: 'Ejecutar',
@@ -236,6 +240,10 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Tabla de versiones',
         text: 'Las versiones de la familia de modelo elegida están en una sola tabla con cuatro columnas: Versión, Tamaño, Memoria y Ajuste. Tamaño es la descarga; Memoria es la RAM y la memoria gráfica que necesita; Ajuste dice Cabe o puede ir más lento, con cuánto se lee del SSD. Las versiones recomendadas y descargadas van primero, Más versiones abre el resto y la fila seleccionada está marcada. Bajo el nombre de la versión, cada fila muestra el modelo base y su ID exacto del modelo. Usar tu propio GGUF… debajo de la tabla elige un archivo local en su lugar. Pasa el puntero sobre una versión, o enfócala con el teclado, para ver un tooltip que dice para qué es buena y cuáles son sus ventajas y desventajas.',
       },
+      Download: {
+        name: 'Descargar',
+        text: 'Trae los archivos del modelo a este equipo sin cargar el modelo en la memoria. Cargar modelo, abajo, carga el modelo descargado cuando quieras.',
+      },
       Load: {
         name: 'Cargar',
         text: 'Lee el modelo en la tarjeta gráfica y lo convierte en el que responde. Cargar sustituye lo que estaba cargado; la app pregunta primero cuando el modelo es más grande que la tarjeta y se desbordaría a la memoria del sistema.',
@@ -248,9 +256,13 @@ export const GUIDE_ES: GuideTranslation = {
         name: 'Demasiado grande',
         text: 'Un modelo que no cabe en esta tarjeta ni con su memoria libre. La fila sigue ofreciendo cargarlo para no ocultar nada, pero pregunta primero e indica el costo, porque la respuesta será lenta, no imposible.',
       },
+      'Right-click a version': {
+        name: 'Clic derecho en una versión',
+        text: 'Haz clic derecho en una versión de la tabla, o en una fila de Gestionar modelos, para abrir su propio menú: Descargar, Cargar modelo, Descargar de la memoria, Usar versión y Eliminar versión. Hace lo mismo que elegir la versión y pulsar el botón.',
+      },
       Downloads: {
         name: 'Descargas',
-        text: 'Cada descarga indica su tamaño y cuánto tardará aproximadamente con esta conexión. Se puede pausar y reanudar; el archivo se comprueba al terminar, y un archivo parcial no se ofrece como modelo.',
+        text: 'Cada descarga indica su tamaño y cuánto tardará aproximadamente con esta conexión. Se puede pausar y reanudar; el archivo se comprueba al terminar, y un archivo parcial no se ofrece como modelo. Una descarga detenida cuyos archivos siguen incompletos aparece en Descargas incompletas dentro de Gestionar modelos, donde se puede eliminar.',
       },
       'API models': {
         name: 'Modelos de API',
@@ -543,6 +555,10 @@ export const GUIDE_ES: GuideTranslation = {
       Phone: {
         name: 'Teléfono',
         text: 'Empareja este equipo con la app de Android de Nostroma. Inicia el emparejamiento para mostrar un código QR y un código de 6 dígitos; el teléfono podrá usar tu modelo cargado y leer y escribir tus chats aquí. Los teléfonos conectados aparecen en una lista y se pueden revocar desde el mismo panel. Mantén el emparejamiento activo mientras usas el teléfono.',
+      },
+      'Coding guide': {
+        name: 'Guía de programación',
+        text: 'En Ajustes → Herramientas → Guía de programación está apagada por defecto. Encendida, el asistente recibe reglas breves de programación y una instantánea tomada al iniciar el chat: rama de git, estado del árbol de trabajo, commits recientes y los comandos del proyecto que puede ejecutar. La instantánea queda fija para ese chat, así que los cambios posteriores no reescriben el prompt del sistema.',
       },
       'App guide': {
         name: 'Guía de la aplicación',

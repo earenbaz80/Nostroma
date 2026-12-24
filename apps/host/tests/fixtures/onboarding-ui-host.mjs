@@ -34,7 +34,7 @@ const automatic=process.env.NOSTROMA_ONBOARDING_PREVIEW==='1';
 function later(id,delay,action){const timer=setTimeout(()=>{if(job()?.id===id&&job().state==='running')action();},delay);timer.unref();}
 const job=()=>native.jobs.at(-1);
 function stage(name){
- if(!job())throw new Error('Begin Download & load in the UI first.');
+   if(!job())throw new Error('Begin the download in the UI first.');
  if(name==='download')Object.assign(job(),{state:'running',kind:'install',summary:'Downloading model files',result:{install:{running:true,step:'Downloading model files',download:{file:`Qwen3.8-Flash-Next-${selected?.model??'Q2_0'}-00001-of-00003.gguf`,percent:38,done_gb:8.4,total_gb:22.1}}}});
  else if(name==='prepare')Object.assign(job(),{state:'running',kind:'install',summary:'Preparing model files',result:{install:{running:true,step:'Packing model files for your computer'}}});
  else if(name==='loading')Object.assign(job(),{state:'running',kind:'install',summary:'Loading model',result:{install:{running:true,step:'Loading model into memory'}}});

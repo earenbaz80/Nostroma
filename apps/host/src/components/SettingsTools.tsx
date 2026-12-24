@@ -59,6 +59,8 @@ export interface ToolsState {
   projectInstructions: boolean;
   /** Run the project's own checks after the assistant changes a file. Off unless the person turned it on. */
   checksAfterEdit: boolean;
+  /** Add short coding rules and a frozen workspace snapshot to the prompt. Off unless the person turned it on. */
+  codingGuide: boolean;
   /** Review each turn at its end and suggest a memory or a skill. Off unless the person turned it on. */
   reviewTurn: boolean;
   browser: { enabled: boolean; found: boolean; name: string | null; onlyIn: string | null; missing?: 'component' };
@@ -431,6 +433,14 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
       <Collapse id="project-checks" title="Project checks" summary={tr(state.checksAfterEdit ? 'On' : 'Off')}>
         <Field label={tr('Run the project’s checks after an edit')} hint={tr('After the assistant changes a file, run the checks your project already defines. Off unless you turn it on.')}>
           <button className="ns-toggle" role="switch" aria-checked={state.checksAfterEdit} aria-label={tr('Run the project’s checks after an edit')} disabled={busy} onClick={() => void save({ checksAfterEdit: !state.checksAfterEdit })} />
+        </Field>
+      </Collapse>
+    </section>
+
+    <section className="settings-section">
+      <Collapse id="coding-guide" title="Coding guide" summary={tr(state.codingGuide ? 'On' : 'Off')}>
+        <Field label={tr('Use a coding guide and workspace snapshot')} hint={tr('The assistant gets short coding rules plus the workspace git branch, status, recent commits and detected project commands. Off unless you turn it on.')}>
+          <button className="ns-toggle" role="switch" aria-checked={state.codingGuide} aria-label={tr('Use a coding guide and workspace snapshot')} disabled={busy} onClick={() => void save({ codingGuide: !state.codingGuide })} />
         </Field>
       </Collapse>
     </section>

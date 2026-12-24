@@ -1769,7 +1769,6 @@
   "s1838": "El motor sigue indicando que esta instancia del modelo está cargada.",
   "s1839": "La memoria necesaria estimada supera la de este equipo.",
   "s1840": "El primer fragmento falta o no es válido. Mantén todos los fragmentos del modelo en la misma carpeta.",
-  "s1841": "No se puede quitar el primer espacio de trabajo.",
   "s1842": "El proceso está listo. Las velocidades seguirán sin medirse hasta conectar un adaptador local de pruebas de rendimiento.",
   "s1843": "El host se está apagando.",
   "s1844": "El archivo del modelo de imagen es más grande de lo esperado.",
@@ -3376,7 +3375,7 @@
   "s9033": "No se pudo descargar el predictor de DFlash2, así que el modelo arranca con MTP. Cargando el modelo…",
   "s9034": "Cargando el modelo…",
   "s9035": "Faltan estos archivos del modelo: {0}.",
-  "s9036": "Pulse de nuevo «Descargar y cargar» para obtenerlos. Los archivos que ya están se conservan. Si vuelven a aparecer los mismos archivos, abra los detalles y compártalos cuando pida ayuda.",
+  "s9036": "Pulse de nuevo «Descargar» para obtenerlos. Los archivos que ya están se conservan. Si vuelven a aparecer los mismos archivos, abra los detalles y compártalos cuando pida ayuda.",
   "s9037": "Esta actualización se interrumpió cuando la aplicación se reinició. Una actualización posterior terminó, así que no hay nada que hacer.",
   "s9038": "Este sistema no deja que Nostroma use el puerto {0}. En Linux y macOS, los puertos por debajo de 1024 necesitan derechos de administrador. Inicia Nostroma con otro puerto (NOSTROMA_PORT), por ejemplo 8801.",
   "s9039": "Elige Principal, Ayudante o Desactivado para cada tarjeta gráfica, con una sola Principal.",
@@ -3950,6 +3949,7 @@
   "s9609": "Elige un perfil en la barra lateral; el cambio se aplica la próxima vez que inicie Nostroma.",
   "s9610": "Una contraseña bloquea un perfil antes de que abra la app, y borrar un perfil elimina su carpeta.",
   "s9612": "Ajustar modelo te da un conjunto rápido de ajustes para este equipo; Ajustes del motor nativo te permiten cambiar los parámetros a mano.",
+  "s9613": "Carga el modelo cuando quieras.",
   "s9901": "Buscar chats, pantallas, acciones…",
   "s9930": "Empareja este equipo con la app de Android. El teléfono puede usar tu modelo cargado, leer y escribir tus chats aquí, y ver el motor, los modelos, las habilidades, las tareas, los espacios de trabajo y el monitor de este equipo. Mantén el emparejamiento activo mientras uses el teléfono.",
   "s9931": "Emparejamiento activo",
@@ -3977,5 +3977,7 @@
   "s9953": "Hay una versión nueva ({0}).",
   "s9954": "Ya tenés la última versión.",
   "s9955": "Todavía no hay una versión publicada en GitHub.",
-  "s9956": "No se pudo comprobar la última versión."
+  "s9956": "No se pudo comprobar la última versión.",
+  "s9957": "Usar una guía de programación y una instantánea del espacio de trabajo",
+  "s9958": "El asistente recibe reglas breves de programación y la rama de git, el estado, los commits recientes y los comandos detectados del espacio de trabajo. Apagado salvo que lo enciendas."
 }

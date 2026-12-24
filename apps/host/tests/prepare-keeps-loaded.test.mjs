@@ -36,17 +36,23 @@ test('a Prepare stops a loaded model only when the new one does not fit beside i
     await load(f, 'iq2_xs');
 
     const installing = f.control.operation('install', { model: 'iq3_s', family: 'qwen' });
-    let said = null;
+    let said = null, stopping = null;
     for (let n = 0; n < 200 && !said; n++) {
       const job = f.control.state().jobs.find(j => j.id === installing.id);
-      if (SENTENCE.test(job.summary) && f.control.state().instances.length === 1) said = job.summary;
+      if (SENTENCE.test(job.summary) && f.control.state().instances.length === 1) { said = job.summary; stopping = job; }
       else await new Promise(r => setTimeout(r, 5));
     }
     assert.ok(said, 'the job said what it would free while the model was still in memory');
+    assert.equal(stopping.eviction?.phase, 'stopping', 'the job carries the structured stop while it happens');
+    assert.equal(stopping.eviction?.costs?.[0]?.why, 'memory');
+    assert.ok(Number(stopping.eviction?.costs?.[0]?.gb) > 0, 'the structured stop carries the memory figure');
 
     const done = await waitJob(f.control, installing.id);
     assert.equal(done.state, 'done', done.error);
     assert.equal(f.control.state().instances.length, 0, 'the model was stopped for the room');
+    assert.equal(done.eviction?.phase, 'stopped', 'the finished job marks the stop as done');
+    assert.deepEqual(done.eviction?.costs, stopping.eviction.costs, 'the figures for the Spanish sentence are the same before and after');
+    assert.equal(done.summaryEvictionPart, 0, 'the first summary part is the stop sentence the app translates');
     const freed = /freeing ([\d.]+) GB/.exec(said)?.[1];
     assert.ok(freed, 'the note carried the memory it was freeing');
     assert.match(done.summary, new RegExp(`^Stopped .+ to make room and freed ${freed.replace('.', '\\.')} GB of memory\\.`),
@@ -67,6 +73,8 @@ test('a Prepare the plan refuses on disk space leaves the loaded model loaded', 
     const done = await waitJob(f.control, f.control.operation('install', { model: 'iq3_s', family: 'qwen' }).id);
     assert.equal(done.state, 'error');
     assert.match(done.error, /Not enough free disk space/);
+    assert.equal(done.errorInfo?.kind, 'disk-short', 'the job says which refusal it is for the Spanish page');
+    assert.equal(done.errorInfo?.plan?.disk_short, done.error, 'the structured plan keeps the disk fields for the Spanish sentence');
     assert.equal(f.control.state().instances.length, 1, 'nothing was stopped: the Prepare never started');
     assert.doesNotMatch(done.summary, /^Stopped /, 'no stop was announced, because none happened');
   } finally {
@@ -107,16 +115,19 @@ test('switching models that do not fit says the memory freed and the time before
     await load(f, 'iq2_xs');
 
     const loading = f.control.operation('load', { model: 'iq3_s', gpus: [0] });
-    let said = null;
+    let said = null, stopping = null;
     for (let n = 0; n < 200 && !said; n++) {
       const job = f.control.state().jobs.find(j => j.id === loading.id);
-      if (SENTENCE.test(job.summary) && f.control.state().instances.length === 1) said = job.summary;
+      if (SENTENCE.test(job.summary) && f.control.state().instances.length === 1) { said = job.summary; stopping = job; }
       else await new Promise(r => setTimeout(r, 5));
     }
     assert.ok(said, 'the job said what it was freeing while the model was still in memory');
+    assert.equal(stopping.eviction?.phase, 'stopping', 'the load job carries the structured stop while it happens');
 
     const done = await waitJob(f.control, loading.id);
     assert.equal(done.state, 'done', done.error);
+    assert.equal(done.eviction?.phase, 'stopped', 'the finished load marks the stop as done');
+    assert.equal(done.summaryEvictionPart, 0, 'the first summary part is the stop sentence the app translates for the load');
     assert.match(done.summary, /^Stopped .+ to make room and freed \d+\.\d GB of memory\. It takes about .+ to load it again\. /,
       'the finished job keeps the stop it made');
     assert.match(done.summary, /is ready\.$/, 'and still ends with the load it finished');
@@ -195,6 +206,7 @@ test('a stop that fails is never said as done', async () => {
     const done = await waitJob(f.control, f.control.operation('load', { model: 'iq3_s', gpus: [0] }).id);
     assert.equal(done.state, 'error');
     assert.match(done.error, /The engine did not stop\./);
+    assert.equal(done.eviction?.phase, 'stopping', 'a failed stop never marks the stop as done');
     assert.doesNotMatch(done.summary, /^Stopped /, 'the job never claims the model stopped');
     assert.match(done.summary, /The engine did not stop\./, 'it says what went wrong instead');
     assert.deepEqual(f.control.state().instances.map(i => i.model), ['iq2_xs'], 'the model is still loaded');
@@ -263,10 +275,12 @@ test('a Prepare never stops a model the person set to stay in memory, and refuse
     const label = f.control.state().instances[0].label;
     const planned = await f.control.plan({ model: 'iq3_s', family: 'qwen' });
     assert.match(planned.eviction.refusal, /is set to stay in memory, so preparing files did not stop it\./);
+    assert.deepEqual(planned.eviction.labels, [label], 'the plan names the kept model so the page can translate the refusal');
     const done = await waitJob(f.control, f.control.operation('install', { model: 'iq3_s', family: 'qwen' }).id);
     assert.equal(done.state, 'error');
     assert.ok(done.error.startsWith(`${label} is set to stay in memory, so preparing files did not stop it.`), done.error);
     assert.match(done.error, /Unload it in Models, or set “Unload after idle seconds” above zero, then try again\.$/);
+    assert.deepEqual(done.errorInfo, { kind: 'kept-refusal', labels: [label] }, 'the job says which refusal it is for the Spanish page');
     assert.equal(f.control.state().instances.length, 1, 'the model the person asked to keep is still loaded');
   } finally {
     await f.cleanup();
@@ -313,6 +327,7 @@ test('with Run multiple models on and no room, the Prepare refuses instead of st
     const done = await waitJob(f.control, f.control.operation('install', { model: 'iq3_s', family: 'qwen', multiple: true }).id);
     assert.equal(done.state, 'error');
     assert.match(done.error, /is set to stay in memory, so preparing files did not stop it\./);
+    assert.equal(done.errorInfo?.kind, 'kept-refusal', 'the refusal carries its structured kind with Run multiple models on too');
     assert.equal(f.control.state().instances.length, 1);
   } finally {
     await f.cleanup();
@@ -328,6 +343,7 @@ test('the model whose files are being prepared always stops, even when the room 
     const done = await waitJob(f.control, f.control.operation('install', { model: 'iq2_xs', family: 'qwen' }).id);
     assert.equal(done.state, 'done', done.error);
     assert.equal(f.control.state().instances.length, 0, 'its own files are being rewritten');
+    assert.equal(done.eviction?.costs?.[0]?.why, 'again', 'the structured stop carries its reason for the Spanish sentence');
     assert.match(done.summary, /^Stopped .+ to replace its engine and freed \d+\.\d GB of memory\. It takes about .+ to load it again\./,
       'the same model prepared again stops for its own engine, not "to make room"');
     assert.doesNotMatch(done.summary, /to make room/, 'its own files are rewritten: this is not a lack of memory');

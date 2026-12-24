@@ -17,4 +17,5 @@ import sav from '../locales/sav-de.json';
 import net from '../locales/net-de.json';
 import workbench from '../locales/workbench-de.json';
 import chat from '../locales/chat-de.json';
-export default {...base,...tune,...tools,...fix,...gh,...ui,...engine,...pick,...df2,...upd,...r3,...pic,...gui,...sav,...net,...workbench,...chat} as Record<string,string>;
+import plan from '../locales/plan-de.json';
+export default {...base,...tune,...tools,...fix,...gh,...ui,...engine,...pick,...df2,...upd,...r3,...pic,...gui,...sav,...net,...workbench,...chat,...plan} as Record<string,string>;

@@ -19,6 +19,7 @@ import { publishColumnWidth, storedColumnWidth, workbenchCeiling, WORKBENCH_COLU
 import { measureFrame } from '../lib/overlay-place';
 import { firstLook, followsProject, LIVE_KEY, rememberPage, savedPage, watchPage, type PageWatch } from '../lib/live-open';
 import { SandboxConsole, useLiveLogs } from './SandboxConsole';
+import { useChatFolder } from '../lib/chat-folder';
 
 /**
  * The Workbench: a right-side dock with the small local tools that are useful
@@ -194,6 +195,12 @@ export function Workbench() {
   const workspaces = useStore(s => s.workspaces);
   const activeWorkspace = useStore(s => s.activeWorkspace);
   const root = (workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0])?.id ?? '';
+  const sessionId = useStore(s => s.activeSession);
+  const chatFolder = useChatFolder(sessionId);
+  const previewParams = new URLSearchParams();
+  if (root) previewParams.set('root', root);
+  if (sessionId) previewParams.set('session', sessionId);
+  const previewQuery = previewParams.toString();
   /* Nothing of the dock belongs on screen during focus mode or setup, and a dock
      that opened itself there would be waiting when they end. */
   const hidden = focus || setupOpen || (!!setup && !setup.complete && !setup.dismissed);
@@ -325,7 +332,7 @@ export function Workbench() {
     let beat = 0;
     const look = async () => {
       try {
-        const source = await api.get<{ path: string | null }>(`/api/workspace/source?root=${encodeURIComponent(root)}`);
+        const source = await api.get<{ path: string | null }>(`/api/workspace/source?${previewQuery}`);
         if (stopped) return;
         const next = watchPage(watched.current, source.path ?? null);
         watched.current = next.watch;
@@ -340,7 +347,7 @@ export function Workbench() {
     };
     void look();
     return () => { stopped = true; if (beat) window.clearTimeout(beat); };
-  }, [open, hidden, root]);
+  }, [open, hidden, root, sessionId, chatFolder?.path, previewQuery]);
 
   /* Observed rather than measured once: the edge moves on the first paint, on a
      reset back to the stylesheet's clamp, and through the transition that
@@ -696,14 +703,36 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
   const workspaces = useStore(s => s.workspaces);
   const activeWorkspace = useStore(s => s.activeWorkspace);
   const root = (workspaces.find(w => w.id === activeWorkspace) ?? workspaces[0])?.id ?? '';
+  const sessionId = useStore(s => s.activeSession);
+  const chatFolder = useChatFolder(sessionId);
+  /* The project the pane follows is the chat's own project folder when it has
+     one, else the workspace folder; the host resolves the folder from the id. */
+  const projectKey = chatFolder?.path || root || sessionId || '';
+  const previewParams = new URLSearchParams();
+  if (root) previewParams.set('root', root);
+  if (sessionId) previewParams.set('session', sessionId);
+  const previewQuery = previewParams.toString();
   /* Which of the project's pages this pane runs: '' is the newest, the way it
      always was; a path is the page the person picked, remembered per project. */
-  const [pick, setPick] = useState(() => savedPage(root));
+  const [pick, setPick] = useState(() => savedPage(projectKey));
   /* The pages the folder has, listed by the host beside the source it chose, so
      the selector never offers a page that was renamed or deleted. */
   const [pages, setPages] = useState<{ path: string; mtimeMs: number }[]>([]);
   /* Another project is another choice: its own page comes back, or the newest. */
-  useEffect(() => { setPick(savedPage(root)); }, [root]);
+  useEffect(() => { setPick(savedPage(projectKey)); }, [projectKey]);
+  /* Another project is another document: nothing from the last one stays on
+     screen while its page and origin are read. */
+  useEffect(() => {
+    shown.current = null;
+    setPage(null);
+    setPageText('');
+    setPageError('');
+    setSrc(null);
+    setOrigin(null);
+    setOriginError('');
+    here.current = null;
+    restore.current = null;
+  }, [projectKey]);
   /* The strip keeps what each run of the page logged, under a separator for
      every reload; while it is in front of the person, its errors count as seen. */
   const { entries, clear } = useLiveLogs(frame, active && !previewFolded);
@@ -754,13 +783,13 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
     const load = async (force: boolean) => {
       try {
         const source = await api.get<{ path: string | null; mtimeMs?: number; pages?: { path: string; mtimeMs?: number }[] }>(
-          `/api/workspace/source?root=${encodeURIComponent(root)}${pick ? `&page=${encodeURIComponent(pick)}` : ''}`);
+          `/api/workspace/source?${previewQuery}${pick ? `&page=${encodeURIComponent(pick)}` : ''}`);
         if (stopped) return;
         if (Array.isArray(source.pages)) {
           setPages(source.pages.filter(item => !!item && typeof item.path === 'string').map(item => ({ path: item.path, mtimeMs: Number(item.mtimeMs) || 0 })));
           /* The page the person picked is no longer in the folder: the newest runs
              again, and the choice is forgotten so the selector says so. */
-          if (pick && !source.pages.some(item => item.path === pick)) { setPick(''); rememberPage(root, ''); }
+          if (pick && !source.pages.some(item => item.path === pick)) { setPick(''); rememberPage(projectKey, ''); }
         }
         if (!source.path) {
           shown.current = null;
@@ -775,7 +804,7 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
            is already here, which is what a pick in the selector asks for. */
         if (!force && samePage && current?.mtimeMs === source.mtimeMs) return;
         const rewritten = samePage && current?.mtimeMs !== source.mtimeMs;
-        const file = await api.get<{ text?: string; tooLarge?: boolean; binary?: boolean }>(`/api/workspace/file?root=${encodeURIComponent(root)}&path=${encodeURIComponent(source.path)}`);
+        const file = await api.get<{ text?: string; tooLarge?: boolean; binary?: boolean }>(`/api/workspace/file?${previewQuery}&path=${encodeURIComponent(source.path)}`);
         if (stopped) return;
         shown.current = { path: source.path, mtimeMs: source.mtimeMs ?? 0 };
         setPage(shown.current);
@@ -791,7 +820,6 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
            person had in it; a page that appeared is a new document, so it starts
            at its own address with nothing put back into it. */
         if (rewritten) void keepFrame();
-        else if (!current || current.path !== source.path) setSrc(previewAddress(root, source.path, source.mtimeMs ?? 0));
       } catch (cause) {
         if (!stopped) setPageError(cause instanceof Error ? cause.message : String(cause));
       }
@@ -806,7 +834,7 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
       window.clearTimeout(beat);
       reloadPage.current = () => { };
     };
-  }, [active, follow, root, pick]);
+  }, [active, follow, projectKey, previewQuery, pick]);
 
   /* The frame navigates on its own and the pane cannot read where it went, so the
      bridge says it; an answer to a capture is taken only from the frame that was
@@ -826,13 +854,13 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
 
   /* The origin the host gives this project, asked once per project and follow. */
   useEffect(() => {
-    if (!follow || !root) { setOrigin(null); setOriginError(''); return; }
+    if (!follow || !projectKey) { setOrigin(null); setOriginError(''); return; }
     let stopped = false;
-    api.get<{ origin?: string }>(`/api/preview/origin?root=${encodeURIComponent(root)}`)
+    api.get<{ origin?: string }>(`/api/preview/origin?${previewQuery}`)
       .then((answer) => { if (!stopped) { const ok = typeof answer.origin === 'string' && answer.origin; setOrigin(ok || null); setOriginError(ok ? '' : tr('This media could not load.')); } })
       .catch((cause) => { if (!stopped) { setOrigin(null); setOriginError(cause instanceof Error ? cause.message : String(cause)); } });
     return () => { stopped = true; };
-  }, [follow, root]);
+  }, [follow, projectKey, previewQuery]);
 
   /* A different page, or another project, is a new document: it starts where the
      project says, and nothing from the last one is carried into it. */
@@ -1006,7 +1034,7 @@ function LivePane({ active, pending, reveal, onOpened }: { active: boolean; pend
         value={pick}
         menuMinWidth={220}
         options={[{ value: '', label: tr('Newest page') }, ...pages.map(item => ({ value: item.path, label: item.path }))]}
-        onChange={value => { setPick(value); rememberPage(root, value); }}
+        onChange={value => { setPick(value); rememberPage(projectKey, value); }}
       /> : null}
       <button type="button" className="workbench__link live__follow" aria-pressed={follow} title={tr('Runs the page in this project, and again whenever it changes')} onClick={() => setFollow(value => !value)}><span className="workbench__link-text">{tr(follow ? 'Following project' : 'Follow project')}</span></button>
       <button type="button" className="workbench__run" onClick={run}><Icon name="play" size={14} /><span className="workbench__link-text">{tr('Run')}</span></button>

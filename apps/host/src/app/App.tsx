@@ -55,6 +55,21 @@ function AppShell() {
         window.addEventListener('keydown', handleAppShortcut);
         return () => window.removeEventListener('keydown', handleAppShortcut);
     }, []);
+    /* The app draws its own menus where it has something to offer (chats, projects, models, the message box). Elsewhere the
+       window's own menu (Back, Reload, Print, Save as) stays out of the way; text fields and links keep theirs, where
+       spelling and link actions live. */
+    useEffect(() => {
+        const keepOwnMenu = (event: MouseEvent) => {
+            if (event.defaultPrevented)
+                return;
+            const target = event.target instanceof Element ? event.target : null;
+            if (target?.closest('input, textarea, [contenteditable="true"], a'))
+                return;
+            event.preventDefault();
+        };
+        document.addEventListener('contextmenu', keepOwnMenu);
+        return () => document.removeEventListener('contextmenu', keepOwnMenu);
+    }, []);
     const retroSounds = useStore(s => s.retroSounds);
     useEffect(() => { setRetroSoundsEnabled(retroSounds); }, [retroSounds]);
     useEffect(() => installRetroSounds(), []);
@@ -129,10 +144,11 @@ function AppShell() {
         if (settingsSection) setSettingsSection(settingsSection as Parameters<typeof setSettingsSection>[0]);
     }, [settingsSection]);
     const routeShown = useDeferredValue(location.route);
+    const forcedRail = tight || (dockOpen && narrowDock);
     return (<>
       <WindowBar />
-      <div className="app" data-rail={mobile ? !navOpen : rail || tight || (dockOpen && narrowDock)} data-layout={mobile ? 'mobile' : undefined} data-nav-open={navOpen || undefined} data-focus={focus && location.route === 'chat' || undefined}>
-      <Sidebar containerRef={navRef}/>
+      <div className="app" data-rail={mobile ? !navOpen : rail || forcedRail} data-layout={mobile ? 'mobile' : undefined} data-nav-open={navOpen || undefined} data-focus={focus && location.route === 'chat' || undefined}>
+      <Sidebar containerRef={navRef} railForced={forcedRail}/>
       <BootScreen ready={ready}/>
       {tr(navOpen && mobile ? <button className="nav-scrim" tabIndex={-1} aria-hidden="true" aria-label={tr("Close navigation")} onClick={() => setNavOpen(false)}/> : null)}
       <main className="main">
