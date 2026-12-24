@@ -384,6 +384,17 @@ test('file tools: read points to a nested instruction file only when project ins
   assert.equal(Object.hasOwn(ignoredFile, 'projectHint'), false);
 });
 
+test('file tools: the edit schema asks for old_string copied from the latest read and closed delimiters', t => {
+  const { registry, workspace } = project(t);
+  const schema = registry.openAiSchemas({ workspace, sessionId: 'session-1' })
+    .find(tool => tool.function.name === 'edit');
+  assert.match(schema.function.description, /latest read result/);
+  assert.match(schema.function.description, /parenthesis, bracket, brace, quote and backtick/);
+  const fields = schema.function.parameters.properties;
+  assert.match(fields.old_string.description, /latest read result/);
+  assert.match(fields.new_string.description, /backtick/);
+});
+
 test('file tools: a missing workspace is a readable tool error', async t => {
   const { base, call } = project(t);
   const noFolder = await call('glob', { pattern: '**/*' }, { workspace: '' });
