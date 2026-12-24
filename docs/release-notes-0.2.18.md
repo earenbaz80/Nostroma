@@ -35,6 +35,12 @@ page describes only the coding-agent packaging change measured in this task. The
   standard deviation 0.71) against 12 of 25 (48.0%) before; `project-check` still failed in all five. Reports in
   `docs/coding-eval-own-reread-*.json`; no measurable pass-rate gain, and the guard fix stays as a tested recovery
   fix.
+- The same five-task evaluation and flags on another installed model, Qwen3.8-Flash-Next IQ3_XXS (65,536 context),
+  passed 5 of 5 in all five runs (25/25, 100%) against 10 of 25 (40.0%) for Qwen4-35B-A3B UD-Q4_K_XL in the five
+  runs before; `project-check` and `cart-total` passed 5/5 each, and every task passed in turn 1 with 0 tool errors.
+  Reports in `docs/coding-eval-own-iq3_xxs-*.json`. The model family and size differ as well as the quantization,
+  so this shows the own loop is not the limit on `project-check`, but not which model property causes the difference.
+  IQ3_S is also installed and was not run.
 - **Measured on the fixed five-task coding evaluation** (24 December 2026, `qwen4-ud-q4_k_xl`, UD-Q4_K_XL, 65,536
   context, engine 0.1.62, RTX 5060 Ti 16,311 MiB, 90 s per turn, temperature 0, max output 1,024): with the syntax
   guard on, before the repeat-guard fix and error feedback, the own loop passed 20 of 50 task runs over ten runs
