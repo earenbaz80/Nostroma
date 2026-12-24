@@ -271,6 +271,7 @@ export async function runCodingTask({
   chatId = `coding-eval-${task?.id ?? 'task'}`,
   maxTurns = 3,
   checkTimeoutMs = 120_000,
+  turnTimeoutMs = 0,
   onTurn = null,
 } = {}) {
   if (!runtime || typeof runtime.runTurn !== 'function') throw new Error('runCodingTask needs a runtime with runTurn().');
@@ -331,8 +332,10 @@ export async function runCodingTask({
       : `${CODING_EVAL_FOLLOW_UP}\n\nCheck output:\n${clipText(lastEvaluation.check.output, 2_000)}`;
     const frames = [];
     let thrown = null;
+    let timedOut = false;
+    let timer = null;
     try {
-      await runtime.runTurn({
+      const running = runtime.runTurn({
         chatId,
         message,
         workspacePath: workspace,
@@ -342,8 +345,17 @@ export async function runCodingTask({
         thinking: 'Off',
         onFrame: frame => frames.push(frame),
       });
+      if (turnTimeoutMs > 0) {
+        timer = setTimeout(() => {
+          timedOut = true;
+          Promise.resolve(typeof runtime.stop === 'function' ? runtime.stop(chatId) : null).catch(() => {});
+        }, turnTimeoutMs);
+      }
+      await running;
     } catch (error) {
       thrown = error;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
     const metrics = summarizeFrames(frames, { workspace });
     turns = turn;
@@ -366,7 +378,9 @@ export async function runCodingTask({
       ? `agent error: ${thrown?.message ?? String(thrown)}`
       : metrics.errorFrames.length
         ? `agent error: ${metrics.errorFrames[0].message}`
-        : null;
+        : timedOut
+          ? `turn timed out after ${Math.round(turnTimeoutMs / 1000)} s`
+          : null;
     turnResults.push({
       turn,
       finishReason: metrics.done?.finishReason ?? null,
@@ -377,6 +391,7 @@ export async function runCodingTask({
       checkExitCode: lastEvaluation.check.exitCode,
       checkPassed: lastEvaluation.check.passed,
       protectedIntact: lastEvaluation.protectedFiles.intact,
+      timedOut,
       error: turnError,
     });
     if (onTurn) {
