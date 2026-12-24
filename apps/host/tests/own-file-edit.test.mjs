@@ -128,6 +128,8 @@ test('file edits: an edit or write that breaks JavaScript syntax is refused and 
   assert.equal(brokenEdit.error.code, 'invalid_syntax');
   assert.match(brokenEdit.error.message, /SyntaxError/);
   assert.match(brokenEdit.error.message, /file was not changed/);
+  assert.match(brokenEdit.error.message, /New text:/);
+  assert.ok(brokenEdit.error.message.includes('return items.reduce((sum, item) => sum + item, 0;'), 'the error shows the edited text');
   assert.equal(readFileSync(file, 'utf8'), source);
 
   const goodEdit = await call('edit', {
@@ -141,6 +143,7 @@ test('file edits: an edit or write that breaks JavaScript syntax is refused and 
   const brokenWrite = await call('write', { file_path: 'src/cart.js', content: 'export function total( {\n' });
   assert.equal(brokenWrite.ok, false);
   assert.equal(brokenWrite.error.code, 'invalid_syntax');
+  assert.ok(brokenWrite.error.message.includes('export function total( {'), 'the write error shows the new content');
   assert.equal(readFileSync(file, 'utf8'), 'export function total(items) {\n  return items.reduce((sum, item) => sum + item, 10);\n}\n');
 
   await call('read', { file_path: 'notes.txt' });

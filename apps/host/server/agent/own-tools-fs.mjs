@@ -29,6 +29,14 @@ const GREP_CHARS = 60_000;
 const DEVICE_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 const JS_FILE = /\.(?:cjs|js|mjs)$/i;
 
+/** Bounded excerpt of the text that broke the syntax check, so the model can see what to fix. */
+function syntaxTextExcerpt(text, maxChars = 400) {
+  const value = String(text ?? '');
+  if (value.length <= maxChars) return value;
+  const half = Math.floor((maxChars - 7) / 2);
+  return `${value.slice(0, half)}\n...\n${value.slice(-half)}`;
+}
+
 /** Run Node's syntax check on text in the target's folder so package.json module rules apply. */
 function checkJsSyntax(filePath, text) {
   const suffix = JS_FILE.exec(filePath)?.[0] ?? '.js';
@@ -297,7 +305,9 @@ export function createFileTools({ platform = process.platform } = {}) {
     const jsonError = strictJsonError(info.rel, existingRaw, prepared.text);
     if (jsonError) throw new FsError('invalid_json', `Refusing to write "${info.rel}": ${jsonError}. The file was not changed.`);
     const writeSyntaxError = jsSyntaxError(info, existingRaw, prepared.text);
-    if (writeSyntaxError) throw new FsError('invalid_syntax', `Refusing to write "${info.rel}": the new content has a JavaScript syntax error (${writeSyntaxError}). The file was not changed.`);
+    if (writeSyntaxError) {
+      throw new FsError('invalid_syntax', `Refusing to write "${info.rel}": the new content has a JavaScript syntax error (${writeSyntaxError}). The file was not changed. Check that every parenthesis, bracket, brace, quote and backtick in the new text is closed. New text:\n${syntaxTextExcerpt(prepared.text)}`);
+    }
     const hash = writeAtomic(ws, info.path, prepared.text, info.rel);
     reads.set(stateKey(session, info.path), hash);
     return { ok: true, path: info.rel, bytes: Buffer.byteLength(prepared.text, 'utf8'), hash };
@@ -332,7 +342,9 @@ export function createFileTools({ platform = process.platform } = {}) {
     const jsonError = strictJsonError(info.rel, rawText, next);
     if (jsonError) throw new FsError('invalid_json', `Refusing to write "${info.rel}": ${jsonError}. The file was not changed.`);
     const editSyntaxError = jsSyntaxError(info, rawText, next);
-    if (editSyntaxError) throw new FsError('invalid_syntax', `Refusing to change "${info.rel}": the new content has a JavaScript syntax error (${editSyntaxError}). The file was not changed.`);
+    if (editSyntaxError) {
+      throw new FsError('invalid_syntax', `Refusing to change "${info.rel}": the new content has a JavaScript syntax error (${editSyntaxError}). The file was not changed. Check that every parenthesis, bracket, brace, quote and backtick in the new text is closed. New text:\n${syntaxTextExcerpt(newString)}`);
+    }
     const hash = writeAtomic(ws, info.path, next, info.rel);
     reads.set(stateKey(session, info.path), hash);
     return { ok: true, path: info.rel, replacements: edited.replacements, bytes: Buffer.byteLength(next, 'utf8'), hash };
