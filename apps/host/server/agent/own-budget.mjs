@@ -15,6 +15,27 @@ export const TURN_LIMIT = 200_000;
 export const PREVIEW_CHARS = 4_000;
 export const PREVIEW_HEAD_RATIO = 0.4;
 export const SPILL_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+export const RESULT_LIMIT_MIN = 8_000;
+export const TURN_LIMIT_MIN = 20_000;
+export const CHARS_PER_TOKEN = 4;
+export const RESULT_BUDGET_RATIO = 0.10;
+export const TURN_BUDGET_RATIO = 0.25;
+
+/**
+ * Scale result and turn limits to the model window in tokens, keeping the existing 100k/200k
+ * caps and floors for small windows. A missing or non-positive window uses the defaults.
+ */
+export function budgetLimits(windowTokens) {
+  const window = Number(windowTokens);
+  if (!Number.isFinite(window) || window <= 0) {
+    return { resultLimit: RESULT_LIMIT, turnLimit: TURN_LIMIT, previewChars: PREVIEW_CHARS };
+  }
+  const windowChars = window * CHARS_PER_TOKEN;
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, Math.floor(value)));
+  const resultLimit = clamp(windowChars * RESULT_BUDGET_RATIO, RESULT_LIMIT_MIN, RESULT_LIMIT);
+  const turnLimit = clamp(windowChars * TURN_BUDGET_RATIO, TURN_LIMIT_MIN, TURN_LIMIT);
+  return { resultLimit, turnLimit, previewChars: Math.min(PREVIEW_CHARS, resultLimit) };
+}
 
 /** Safe single path segment: no separators, no traversal, no device-name colon. */
 export function safeSegment(value, fallback = '_') {
@@ -51,14 +72,15 @@ export function writeSpill(dataDir, sessionId, callId, content) {
  * Bounded preview for an oversized result: at most PREVIEW_CHARS characters in total, with the
  * first 40% and last 60% of the remaining room around a shortened note and the spill path.
  */
-export function previewText(content, path = null) {
+export function previewText(content, path = null, previewChars = PREVIEW_CHARS) {
   const raw = String(content ?? '');
+  const limit = Number.isFinite(previewChars) && previewChars > 0 ? Math.floor(previewChars) : PREVIEW_CHARS;
   const note = path
     ? `\n\n[output was shortened; full output saved at ${path}]\n\n`
     : '\n\n[output was shortened; the full output could not be saved]\n\n';
-  if (raw.length <= PREVIEW_CHARS) return raw;
-  const room = Math.max(0, PREVIEW_CHARS - note.length);
-  if (room === 0) return note.slice(0, PREVIEW_CHARS);
+  if (raw.length <= limit) return raw;
+  const room = Math.max(0, limit - note.length);
+  if (room === 0) return note.slice(0, limit);
   const head = Math.floor(room * PREVIEW_HEAD_RATIO);
   const tail = room - head;
   return `${raw.slice(0, head)}${note}${raw.slice(-tail)}`;
@@ -68,9 +90,15 @@ export function previewText(content, path = null) {
  * Bound one tool result string. Returns the text for the model and card, the original character
  * count for turn accounting, and the spill path when the full output was saved.
  */
-export function shapeToolResult(content, { dataDir, sessionId, callId } = {}) {
+export function shapeToolResult(content, {
+  dataDir, sessionId, callId, resultLimit = RESULT_LIMIT, previewChars = PREVIEW_CHARS,
+} = {}) {
   const raw = String(content ?? '');
-  if (raw.length <= RESULT_LIMIT) {
+  const limit = Number.isFinite(resultLimit) && resultLimit > 0 ? Math.floor(resultLimit) : RESULT_LIMIT;
+  const preview = Number.isFinite(previewChars) && previewChars > 0
+    ? Math.min(Math.floor(previewChars), limit)
+    : Math.min(PREVIEW_CHARS, limit);
+  if (raw.length <= limit) {
     return { content: raw, chars: raw.length, spillPath: null, spilled: false };
   }
   let path = null;
@@ -79,7 +107,7 @@ export function shapeToolResult(content, { dataDir, sessionId, callId } = {}) {
   } catch {
     path = null;
   }
-  return { content: previewText(raw, path), chars: raw.length, spillPath: path, spilled: !!path };
+  return { content: previewText(raw, path, preview), chars: raw.length, spillPath: path, spilled: !!path };
 }
 
 /**

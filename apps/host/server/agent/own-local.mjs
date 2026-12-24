@@ -256,6 +256,165 @@ export class ThinkTagFilter {
   }
 }
 
+/** Raw tool-template tags, including drifted forms with `=` such as `<=tool_calls>`. */
+const LOCAL_MARKUP_NAMES = 'tool_calls?|function_calls?|function|invoke|parameter|readfile_path';
+const LOCAL_MARKUP_OPEN_RE = new RegExp(`^<(?:[=/]*)(?:${LOCAL_MARKUP_NAMES})(?=[=>\\s]|$)|^<(?:[=/]*[=/])tool(?=[>\\s]|$)`);
+const LOCAL_MARKUP_RE = new RegExp(`<(?:[=/]*)(?:${LOCAL_MARKUP_NAMES})(?=[=>\\s]|$)|<(?:[=/]*[=/])tool(?=[>\\s]|$)`, 'g');
+/** How many raw tool-template tags in one reply mean the local model is looping. */
+export const LOCAL_MARKUP_LIMIT = 4;
+const REPEAT_CHAR_LIMIT = 32;
+const REPEAT_BLOCK_REPEATS = 8;
+const REPEAT_NGRAM_WORDS = 3;
+const REPEAT_NGRAM_LIMIT = 6;
+/** A single local reply with this many tool calls, or this many identical calls, is looping. */
+const MAX_REPLY_TOOL_CALLS = 12;
+const MAX_IDENTICAL_TOOL_CALLS = 3;
+const REPEAT_MAX_UNIT = 128;
+const GUARD_TAIL_MAX = 1024;
+const REPEAT_NGRAM_WINDOW = 700;
+
+/** A repeated group of words in the recent tail, such as "let me ... let me ...", or null. */
+function repeatedNgram(text) {
+  const words = (text.slice(-REPEAT_NGRAM_WINDOW).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+  if (words.length < REPEAT_NGRAM_WORDS * REPEAT_NGRAM_LIMIT) return null;
+  const counts = new Map();
+  for (let i = 0; i <= words.length - REPEAT_NGRAM_WORDS; i += 1) {
+    const key = words.slice(i, i + REPEAT_NGRAM_WORDS).join(' ');
+    const count = (counts.get(key) ?? 0) + 1;
+    if (count >= REPEAT_NGRAM_LIMIT) return { kind: 'ngram', sample: key, count };
+    counts.set(key, count);
+  }
+  return null;
+}
+
+/** The repeating suffix of a streamed local reply, or null when the tail is normal text. */
+export function findRepeatedTail(text) {
+  const tail = String(text ?? '');
+  if (!tail) return null;
+  const chars = Array.from(tail);
+  let run = 1;
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    if (chars[i] !== chars[i - 1] || /\s/.test(chars[i])) break;
+    run += 1;
+    if (run >= REPEAT_CHAR_LIMIT) return { kind: 'char', sample: chars[i] };
+  }
+  const maxUnit = Math.min(REPEAT_MAX_UNIT, Math.floor(tail.length / REPEAT_BLOCK_REPEATS));
+  for (let unit = 2; unit <= maxUnit; unit += 1) {
+    const block = tail.slice(-unit);
+    if (!/\S/.test(block)) continue;
+    let repeated = true;
+    for (let i = 1; i < REPEAT_BLOCK_REPEATS; i += 1) {
+      if (tail.slice(-(i + 1) * unit, -i * unit) !== block) { repeated = false; break; }
+    }
+    if (repeated) return { kind: 'block', unit, sample: block.slice(0, 80) };
+  }
+  return repeatedNgram(tail);
+}
+
+/** Count raw local tool-template tags in a piece of text. */
+export function countLocalMarkup(text) {
+  const matches = String(text ?? '').match(LOCAL_MARKUP_RE);
+  return matches ? matches.length : 0;
+}
+
+/**
+ * Streaming filter for local visible content: removes raw tool-template tags and holds a partial
+ * tag split across chunks, so `</function>` never reaches the chat as answer text. Plain HTML
+ * such as `<div>` passes through untouched. `markers` says how many tags were removed.
+ */
+export class LocalMarkupFilter {
+  constructor() { this.pending = ''; }
+
+  push(chunk) { this.pending += String(chunk ?? ''); return this.drain(false); }
+
+  flush() { return this.drain(true); }
+
+  drain(final) {
+    let text = '';
+    let markers = 0;
+    for (;;) {
+      const at = this.pending.indexOf('<');
+      if (at < 0) { text += this.pending; this.pending = ''; break; }
+      if (at > 0) { text += this.pending.slice(0, at); this.pending = this.pending.slice(at); }
+      const open = LOCAL_MARKUP_OPEN_RE.exec(this.pending);
+      if (open) {
+        const close = this.pending.indexOf('>', open[0].length);
+        if (close < 0) {
+          if (!final && this.pending.length < 240) break;
+          markers += 1;
+          this.pending = this.pending.slice(open[0].length + 1);
+          continue;
+        }
+        markers += 1;
+        this.pending = this.pending.slice(close + 1);
+        continue;
+      }
+      if (this.pending.length < 32 && /^<[=/\w]*$/.test(this.pending)) {
+        if (!final) break;
+        text += this.pending; this.pending = ''; break;
+      }
+      text += '<'; this.pending = this.pending.slice(1);
+    }
+    return { text, markers };
+  }
+}
+
+/**
+ * Cuts a local reply that keeps writing raw tool-template tags. The stream client checks every
+ * content, reasoning and tool-argument piece and aborts the request as soon as the limit is hit.
+ */
+export class RunawayGuard {
+  constructor({ limit = LOCAL_MARKUP_LIMIT } = {}) {
+    const n = Number(limit);
+    this.limit = Number.isFinite(n) && n > 0 ? Math.floor(n) : LOCAL_MARKUP_LIMIT;
+    this.markers = 0;
+    this.chars = 0;
+    this.tail = '';
+    this.tripped = null;
+  }
+
+  /** Feed one piece (raw text, or text with a known marker count). Returns the trip or null. */
+  push(text, markers = null) {
+    if (this.tripped) return this.tripped;
+    const value = String(text ?? '');
+    this.chars += value.length;
+    this.markers += Number.isFinite(markers) ? Math.max(0, Math.trunc(markers)) : countLocalMarkup(value);
+    if (this.markers >= this.limit) {
+      this.tripped = { markers: this.markers, chars: this.chars, kind: 'markup' };
+      return this.tripped;
+    }
+    this.tail = (this.tail + value).slice(-GUARD_TAIL_MAX);
+    const repeat = findRepeatedTail(this.tail);
+    if (repeat) this.tripped = { markers: this.markers, chars: this.chars, kind: 'repeat', repeat };
+    return this.tripped;
+  }
+
+  /** Check the tool calls assembled so far in one reply for duplicate or excessive calls. */
+  observeToolCalls(entries) {
+    if (this.tripped) return this.tripped;
+    const named = [];
+    const signatures = new Map();
+    for (const entry of entries ?? []) {
+      const name = String(entry?.name ?? '').trim();
+      if (!name) continue;
+      named.push(entry);
+      const args = String(entry?.arguments ?? '').trim();
+      if (!args || !args.endsWith('}')) continue;
+      const key = `${name}\u0000${args}`;
+      const count = (signatures.get(key) ?? 0) + 1;
+      if (count >= MAX_IDENTICAL_TOOL_CALLS) {
+        this.tripped = { markers: this.markers, chars: this.chars, kind: 'calls', calls: named.length, sample: name, duplicate: count };
+        return this.tripped;
+      }
+      signatures.set(key, count);
+    }
+    if (named.length >= MAX_REPLY_TOOL_CALLS) {
+      this.tripped = { markers: this.markers, chars: this.chars, kind: 'calls', calls: named.length };
+    }
+    return this.tripped;
+  }
+}
+
 /** Rough request prompt size for clamping: messages and tool schemas at about four characters per token. */
 export function estimateRequestTokens(messages, tools = null) {
   let chars = 0;

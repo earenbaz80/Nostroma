@@ -8,7 +8,7 @@
 
 import { localEfforts } from './profile.mjs';
 import { buildOwnRequest } from './own-request.mjs';
-import { ThinkTagFilter, clampOutputTokens, estimateRequestTokens, repairToolArguments } from './own-local.mjs';
+import { LocalMarkupFilter, RunawayGuard, ThinkTagFilter, clampOutputTokens, estimateRequestTokens, repairToolArguments } from './own-local.mjs';
 
 export class OwnModelError extends Error {
   constructor(message, code = 'own-model', details = null) {
@@ -99,10 +99,12 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
   const url = `${base}/chat/completions`;
   const headers = { 'content-type': 'application/json', accept: 'text/event-stream' };
   if (target.apiKey) headers.authorization = `Bearer ${target.apiKey}`;
+  const abort = new AbortController();
+  const requestSignal = signal ? AbortSignal.any([signal, abort.signal]) : abort.signal;
   let res;
   try {
     res = await fetch(url, {
-      method: 'POST', headers, signal,
+      method: 'POST', headers, signal: requestSignal,
       body: JSON.stringify(buildOwnRequest({ target, messages, tools, maxTokens: effectiveMaxTokens, thinking, temperature, stop })),
     });
   } catch (e) {
@@ -130,14 +132,39 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
   let finishReason = null;
   let usage = null;
   const calls = new Map();
+  // The engine resets tool-call indices to 0 when a local reply emits a second
+  // block of calls in one stream. Map each local index to its current global
+  // call, and start a new call when a different id arrives for the same index.
+  const activeIndex = new Map();
+  let nextIndex = 0;
   let callSeq = 0;
   const inlineThink = local ? new ThinkTagFilter() : null;
-  const pushContent = text => { if (!text) return; content.push(text); onDelta?.(text); };
-  const pushReasoning = text => { if (!text) return; reasoning += text; onReasoning?.(text); };
+  const markupFilter = local ? new LocalMarkupFilter() : null;
+  const runawayGuard = local ? new RunawayGuard() : null;
+  let runaway = null;
+  const tripRunaway = hit => {
+    if (!runaway && hit) runaway = { ...hit };
+    return runaway;
+  };
+  const pushContent = text => { if (!text || runaway) return; content.push(text); onDelta?.(text); };
+  const pushReasoning = text => {
+    if (!text || runaway) return;
+    if (markupFilter) tripRunaway(runawayGuard.push(text));
+    if (runaway) return;
+    reasoning += text; onReasoning?.(text);
+  };
+  const emitContent = text => {
+    if (!text || runaway) return;
+    if (!markupFilter) { pushContent(text); return; }
+    const filtered = markupFilter.push(text);
+    tripRunaway(runawayGuard.push(filtered.text, filtered.markers));
+    if (!runaway) pushContent(filtered.text);
+  };
   const pushPieces = pieces => {
     for (const piece of pieces) {
+      if (runaway) return;
       if (piece.type === 'reasoning') pushReasoning(piece.text);
-      else pushContent(piece.text);
+      else emitContent(piece.text);
     }
   };
 
@@ -154,23 +181,48 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
     const delta = choice.delta ?? {};
     if (typeof delta.content === 'string' && delta.content) {
       if (inlineThink) pushPieces(inlineThink.push(delta.content));
-      else pushContent(delta.content);
+      else emitContent(delta.content);
     }
+    if (runaway) return;
     const detailThought = Array.isArray(delta.reasoning_details)
       ? delta.reasoning_details.map(item => (typeof item === 'string' ? item : (typeof item?.text === 'string' ? item.text : ''))).join('')
       : '';
     const thought = typeof delta.reasoning_content === 'string' ? delta.reasoning_content
       : typeof delta.reasoning === 'string' ? delta.reasoning : detailThought;
     pushReasoning(thought);
+    if (runaway) return;
     if (Array.isArray(delta.tool_calls)) {
       for (const part of delta.tool_calls) {
-        const index = Number.isInteger(part.index) ? part.index : calls.size;
-        const entry = calls.get(index) ?? { id: '', name: '', arguments: '' };
+        if (runaway) return;
+        const localIndex = Number.isInteger(part.index) ? part.index : 0;
+        let index = activeIndex.get(localIndex);
+        let entry = index !== undefined ? calls.get(index) : null;
+        if (part.id && entry?.id && entry.id !== part.id) {
+          index = nextIndex++;
+          activeIndex.set(localIndex, index);
+          entry = { id: part.id, name: '', arguments: '' };
+          calls.set(index, entry);
+        } else if (!entry) {
+          index = nextIndex++;
+          activeIndex.set(localIndex, index);
+          entry = { id: part.id ?? '', name: '', arguments: '' };
+          calls.set(index, entry);
+        }
         const argsDelta = typeof part.function?.arguments === 'string' ? part.function.arguments : '';
         if (part.id) entry.id = part.id;
         if (part.function?.name) entry.name += part.function.name;
+        // File content may legitimately repeat characters or contain XML tags: guard visible
+        // text and the other tools' arguments, never the write/edit payload itself.
+        if (argsDelta && runawayGuard && !/^(?:write|edit)$/.test(entry.name)) {
+          tripRunaway(runawayGuard.push(argsDelta));
+          if (runaway) return;
+        }
         if (argsDelta) entry.arguments += argsDelta;
         calls.set(index, entry);
+        if (runawayGuard) {
+          tripRunaway(runawayGuard.observeToolCalls(calls.values()));
+          if (runaway) return;
+        }
         onToolCallDelta?.({ index, id: entry.id, name: entry.name, argsDelta, argumentsDelta: argsDelta });
       }
     }
@@ -190,18 +242,28 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
         const line = buffer.slice(0, nl).replace(/\r$/, '');
         buffer = buffer.slice(nl + 1);
         processLine(line);
+        if (runaway) break;
       }
+      if (runaway) { abort.abort(); await reader.cancel().catch(() => {}); break; }
     }
-    buffer += decoder.decode();
-    if (buffer.trim()) processLine(buffer);
+    if (!runaway) {
+      buffer += decoder.decode();
+      if (buffer.trim()) processLine(buffer);
+    }
   } catch (e) {
-    if (e?.name === 'AbortError' || signal?.aborted) throw e;
-    throw new OwnModelError('The model response stopped unexpectedly. Try again.', 'own-model-stream', e?.message ?? String(e));
+    if (runaway) { /* stopped on purpose because the local reply was looping */ }
+    else if (e?.name === 'AbortError' || signal?.aborted) throw e;
+    else throw new OwnModelError('The model response stopped unexpectedly. Try again.', 'own-model-stream', e?.message ?? String(e));
   }
 
   if (inlineThink) pushPieces(inlineThink.flush());
-  const reason = finishReason ?? 'stop';
-  const assembled = [...calls.entries()].sort((a, b) => a[0] - b[0]).map(([index, call]) => {
+  if (markupFilter && !runaway) {
+    const tail = markupFilter.flush();
+    if (tail.markers) tripRunaway(runawayGuard.push(tail.text, tail.markers));
+    if (!runaway) pushContent(tail.text);
+  }
+  const reason = runaway ? 'stop' : (finishReason ?? 'stop');
+  const assembled = runaway ? [] : [...calls.entries()].sort((a, b) => a[0] - b[0]).map(([index, call]) => {
     let name = String(call.name ?? '').trim();
     if (local) name = name.replace(/^functions\./, '');
     return {
@@ -239,8 +301,10 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
     finishReason: reason,
     usage,
     toolCalls: complete,
-    incompleteToolCalls,
+    incompleteToolCalls: runaway ? 0 : incompleteToolCalls,
     repairedToolCalls,
     invalidToolCalls,
+    ...(local ? { markupMarkers: runawayGuard?.markers ?? 0 } : {}),
+    ...(runaway ? { runaway } : {}),
   };
 }

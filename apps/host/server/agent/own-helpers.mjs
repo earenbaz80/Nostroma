@@ -324,6 +324,7 @@ export function createOwnHelpers({
             continue;
           }
 
+          let protectedApproved = false;
           if (decision.action === 'ask') {
             const approvalId = `appr_${randomUUID()}`;
             const safeReason = redactText(decision.reason);
@@ -341,6 +342,7 @@ export function createOwnHelpers({
             }
             if (outcome === 'allowed-once') {
               feed(child, event('approval/decided', { id: approvalId, outcome }));
+              if (decision.protected === true) protectedApproved = true;
               if (decision.web === true || call.name === 'web_search' || call.name === 'web_fetch') {
                 try { allowWeb(); } catch { /* already allowed */ }
               }
@@ -356,7 +358,10 @@ export function createOwnHelpers({
 
           let raw;
           try {
-            raw = await registry.runTool(call.name, call.argsText, { ...helperContext, callId: `${child.id}:${call.id}` });
+            raw = await registry.runTool(call.name, call.argsText, {
+              ...helperContext, callId: `${child.id}:${call.id}`,
+              ...(protectedApproved ? { protectedWriteApproved: true } : {}),
+            });
           } catch (error) {
             raw = failResult(error?.message ?? 'The tool failed.', 'tool_error');
           }
