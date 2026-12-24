@@ -384,6 +384,65 @@ test('own guard: repeated identical calls get a steer, then the turn ends with a
   assert.equal(frames.filter(frame => frame.type === 'error').length, 0);
 });
 
+test('own guard: a repeated read in the same reply does not discard a write or edit', async t => {
+  const writes = [];
+  const definitions = [
+    readDefinition(async () => ({ ok: true, content: 'first' })),
+    writeDefinition(async args => { writes.push(args.content); return { ok: true, path: args.file_path }; }),
+  ];
+  const requests = [];
+  const stream = async ({ messages }) => {
+    requests.push(structuredClone(messages));
+    if (requests.length === 1) return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls: [{ id: 'r1', name: 'read', arguments: '{"file_path":"a.txt"}' }] };
+    if (requests.length === 2) {
+      return {
+        content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [
+          { id: 'r2', name: 'read', arguments: '{"file_path":"a.txt"}' },
+          { id: 'w1', name: 'write', arguments: '{"file_path":"a.txt","content":"second"}' },
+        ],
+      };
+    }
+    return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const { runtime, frames, dataDir } = ownRuntime(t, { stream, definitions });
+  await runtime.runTurn({ chatId: 'chat-steer-write', message: 'go', workspacePath: dataDir, mode: 'bypass', onFrame: frame => frames.push(frame) });
+  assert.deepEqual(writes, ['second'], 'the write in the same reply runs even when a read repeats');
+  const toolMessages = requests[2].filter(message => message.role === 'tool');
+  assert.equal(toolMessages.length, 3, 'the first read, the steered repeat and the write');
+  assert.equal(toolMessages[1].content.includes(REPEAT_STEER_TEXT), true, 'only the repeated read is steered');
+  assert.match(toolMessages[2].content, /"ok":true/);
+  const cards = frames.filter(frame => frame.type === 'agent-tool').map(frame => frame.tool);
+  assert.equal(cards.some(card => card.name === 'write' && card.state === 'done' && card.result.includes('"ok":true')), true);
+});
+
+test('own guard: a fresh call in a reply with a repeated call still runs', async t => {
+  const reads = [];
+  const definitions = [readDefinition(async args => { reads.push(args.file_path); return { ok: true, content: `data:${args.file_path}` }; })];
+  const requests = [];
+  const stream = async ({ messages }) => {
+    requests.push(structuredClone(messages));
+    if (requests.length === 1) return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls: [{ id: 'a1', name: 'read', arguments: '{"file_path":"a.txt"}' }] };
+    if (requests.length === 2) {
+      return {
+        content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [
+          { id: 'a2', name: 'read', arguments: '{"file_path":"a.txt"}' },
+          { id: 'b1', name: 'read', arguments: '{"file_path":"b.txt"}' },
+        ],
+      };
+    }
+    return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const { runtime, dataDir } = ownRuntime(t, { stream, definitions });
+  await runtime.runTurn({ chatId: 'chat-steer-fresh', message: 'go', workspacePath: dataDir, onFrame: () => {} });
+  assert.deepEqual(reads, ['a.txt', 'b.txt'], 'the repeated read is skipped; the fresh read runs');
+  const toolMessages = requests[2].filter(message => message.role === 'tool');
+  assert.equal(toolMessages.length, 3, 'the first read, the steered repeat and the fresh read');
+  assert.equal(toolMessages[1].content.includes(REPEAT_STEER_TEXT), true);
+  assert.match(toolMessages[2].content, /data:b\.txt/);
+});
+
 test('own guard: a successful mutation resets the guard so A, B(write), A runs again', async t => {
   let content = 'first';
   let reads = 0;

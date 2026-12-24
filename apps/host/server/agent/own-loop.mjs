@@ -30,7 +30,7 @@ import { redact } from './redact.mjs';
 import { budgetLimits, shapeToolResult, pruneTurnResults, pruneSpills, removeSpill } from './own-budget.mjs';
 import {
   LoopGuard, MAX_GUARD_STEERS, REPEAT_STEER_TEXT, CYCLE_STEER_TEXT, REPEAT_STOP_TEXT,
-  hashResult, steerResult,
+  hashResult,
 } from './own-guardrails.mjs';
 import { systemPrompt } from './own-prompt.mjs';
 import { workspaceSnapshot as defaultWorkspaceSnapshot } from './own-workspace-snapshot.mjs';
@@ -1335,27 +1335,33 @@ export function createOwnRuntime({
           finalReason = 'stop';
           break;
         }
-        if (before.action === 'steer') {
+        const steered = before.action === 'steer' ? (before.results ?? new Map()) : new Map();
+        if (steered.size) {
           for (const call of calls) {
+            if (!steered.has(call.id)) continue;
             showRunning(call);
-            finalizeResult(call, before.results?.get(call.id) ?? steerResult(REPEAT_STEER_TEXT));
+            finalizeResult(call, steered.get(call.id));
             showFinished(call);
           }
           if (stopNow()) return finishCancelled();
+        }
+        const runCalls = calls.filter(call => !steered.has(call.id));
+        if (!runCalls.length) {
+          loopGuard.commitRound();
           appendRound();
           toolRounds += 1;
           continue;
         }
 
         const executions = new Map();
-        const parallelDecisions = calls.every(call => call.lookOnly) ? calls.map(call => gateFor(call)) : null;
+        const parallelDecisions = runCalls.every(call => call.lookOnly) ? runCalls.map(call => gateFor(call)) : null;
         const parallel = !!parallelDecisions && parallelDecisions.every(decision => decision.action === 'allow');
         if (parallel) {
-          for (const call of calls) showRunning(call);
+          for (const call of runCalls) showRunning(call);
           if (stopNow()) return finishCancelled();
           const unique = [];
           const seen = new Set();
-          for (const call of calls) {
+          for (const call of runCalls) {
             if (!seen.has(call.key)) { seen.add(call.key); unique.push(call); }
           }
           await runPool(unique, TOOL_PARALLEL_LIMIT, async call => {
@@ -1364,14 +1370,14 @@ export function createOwnRuntime({
             applyLoopGuard(call);
             executions.set(call.key, { result: call.result, budget: call.budget });
           });
-          for (const call of calls) {
+          for (const call of runCalls) {
             const prior = executions.get(call.key);
             call.result = prior.result;
             call.budget = prior.budget;
             showFinished(call);
           }
         } else {
-          for (const call of calls) {
+          for (const call of runCalls) {
             if (stopNow()) return finishCancelled();
             showRunning(call);
             if (!call.prepared.ok) {
