@@ -11,6 +11,7 @@ import { chooseFolder, chooserUnavailable, typedFolder } from './folder-dialog.m
 import { previewRequest } from './preview-route.mjs';
 import { createLocalShare } from './local-share.mjs';
 import { createTaskService, validateTask } from './tasks.mjs';
+import { buildIdeasPrompt, ideaRequest, parseIdeas } from './nono-ideas.mjs';
 import { createAgentTaskRunner } from './agent/task-run.mjs';
 import { migrateSetup } from './setup.mjs';
 import { skillEdit } from './skill-edits.mjs';
@@ -446,6 +447,10 @@ function updateWorkspaceById(id, body) {
     if (body.archived === true) next.archived = true;
     else delete next.archived;
   }
+  if ('locked' in body) {
+    if (body.locked === true) next.locked = true;
+    else delete next.locked;
+  }
   workspaces[at] = next;
   saveWorkspaces();
   return next;
@@ -453,7 +458,6 @@ function updateWorkspaceById(id, body) {
 
 /** Remove a workspace from the sidebar without touching its folder or files, for the paired phone. */
 function removeWorkspaceById(id) {
-  if (id === workspaces[0]?.id) throw Object.assign(new Error('The first workspace cannot be removed.'), { status: 400 });
   const at = workspaces.findIndex(w => w.id === id);
   if (at >= 0) workspaces.splice(at, 1);
   saveWorkspaces();
@@ -514,13 +518,26 @@ Say when you do not know. Never claim to have done something you have not done.`
 /* ------------------------------------------------------------- workspaces ---
    The host used to expose exactly one root, taken from the environment. A
    sidebar that offers "add a workspace" over a single-root host would be a lie,
-   so the roots are now a small persisted registry. The original root is always
-   first and cannot be removed, which keeps existing sessions and file paths
-   valid. */
+   so the roots are now a small persisted registry. The original root starts
+   first, and a chat whose folder is gone still falls back to the default
+   folder. */
 /* The folder each chat works in ("Select a folder"): the agent's working folder and sandbox for that chat. */
 const chatAttachments = createAttachments();
 const nativeDrops = createNativeDrops();
 const chatRoot = chatId => chatRootWith(chatId, agent.workingFolder?.(chatId));
+/* The folder the Workbench preview follows: a chat's own project folder when it has one (or a folder the agent already
+   worked in), else the workspace the page names, else the primary folder. The page never sends a filesystem path. */
+function previewRoot(url) {
+  const id = url.searchParams.get('root');
+  const workspacePath = (id ? workspaces.find((w) => w.id === id)?.path : null) ?? WORKSPACE;
+  const session = url.searchParams.get('session') ?? '';
+  if (!session) return workspacePath;
+  const chosen = chatFolders.get(session);
+  if (chosen) return chosen;
+  const used = agent.workingFolder?.(session);
+  if (used) { try { if (statSync(used).isDirectory()) return resolve(used); } catch { /* fall through */ } }
+  return workspacePath;
+}
 const uploads = createUploads({ dir: join(store.DATA_DIR, 'uploads'), folderOf: chatId => chatRoot(chatId), attachments: chatAttachments });
 try { uploads.sweep(); } catch { /* best effort */ }
 const terminal = createTerminal({ defaultCwd: WORKSPACE });
@@ -1591,6 +1608,27 @@ async function api(req, res, path, method, url) {
     return json(res, 200, { apply: result.apply });
   }
   if (path === '/api/tasks' && method === 'GET') return json(res, 200, { tasks: tasks.list() });
+  if (path === '/api/ideas' && method === 'POST') {
+    const { draft, mode, language } = ideaRequest(await readBody(req));
+    if (!draft) return json(res, 200, { ideas: [], source: 'local' });
+    let text = '', failure = null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 45000);
+    try {
+      const result = await runTurn({
+        message: buildIdeasPrompt(draft, mode, language),
+        signal: controller.signal, client: 'Nono ideas', useTools: false, thinking: 'low',
+        onFrame: frame => { if (frame.type === 'delta') text += frame.text ?? ''; if (frame.type === 'error') failure = frame.message; },
+      });
+      if (result?.error && !failure) failure = result.error;
+    } catch (e) {
+      failure = controller.signal.aborted ? 'The model took too long to answer.' : String(e?.message ?? e);
+    } finally { clearTimeout(timer); }
+    if (failure) return error(res, 409, failure);
+    const ideas = parseIdeas(text);
+    if (ideas.length < 3) return error(res, 502, 'The model did not return three ideas.');
+    return json(res, 200, { ideas, source: 'model', mode });
+  }
   if (path === '/api/tasks/draft' && method === 'POST') {
     const body = await readBody(req);
     const description = String(body.description ?? '').trim().slice(0, 12000);
@@ -2262,9 +2300,8 @@ async function api(req, res, path, method, url) {
   // its name and its stamp are read: the page itself is fetched by the file
   // route, and only when the stamp says it changed.
   if (path === '/api/workspace/source') {
-    const found = workspaces.find((w) => w.id === url.searchParams.get('root'));
     const wanted = url.searchParams.get('page') ?? '';
-    return json(res, 200, previewSource(found?.path ?? WORKSPACE, wanted));
+    return json(res, 200, previewSource(previewRoot(url), wanted));
   }
 
   // The project's own files, for the preview frame. The frame gets a real
@@ -2274,8 +2311,7 @@ async function api(req, res, path, method, url) {
   // The origin the Live pane points its frame at: the project's own, so an absolute
   // /style.css is the project's file and localStorage has somewhere to live.
   if (path === '/api/preview/origin' && method === 'GET') {
-    const found = workspaces.find((w) => w.id === url.searchParams.get('root'));
-    const entry = await previewOriginFor(found?.path ?? WORKSPACE);
+    const entry = await previewOriginFor(previewRoot(url));
     return json(res, 200, { origin: entry.origin });
   }
 
@@ -2291,9 +2327,8 @@ async function api(req, res, path, method, url) {
   // Read one file for the preview pane. Bounded deliberately: only inside a
   // registered workspace, only text, only up to a size that can be shown.
   if (path === '/api/workspace/file') {
-    const rootId = url.searchParams.get('root');
     const rel = url.searchParams.get('path') ?? '';
-    const root = (rootId ? workspaces.find((w) => w.id === rootId)?.path : null) ?? WORKSPACE;
+    const root = previewRoot(url);
     const base = resolve(root);
     const target = resolve(base, rel);
     // A relative path may not escape its workspace. Compared through `relative`
@@ -2450,6 +2485,11 @@ async function api(req, res, path, method, url) {
       if (body.archived === true) next.archived = true;
       else delete next.archived;
     }
+    /* A locked project refuses to be deleted, whole or by chat, until it is unlocked again. */
+    if ('locked' in body) {
+      if (body.locked === true) next.locked = true;
+      else delete next.locked;
+    }
     /* What a chat opened in this project starts with (roadmap 16). The chat's own choice still wins, because these
        are only the seed of a new chat. A key outside the three is refused by name, so a typo is not saved silently. */
     if ('defaults' in body) {
@@ -2488,11 +2528,50 @@ async function api(req, res, path, method, url) {
     return json(res, 200, next);
   }
 
+  /* Delete a whole project at the person's request: every chat in it, and its folder on disk only when asked. A locked
+     project refuses until it is unlocked. The folder is checked first so a protected folder is never touched. */
+  if (/^\/api\/workspaces\/[^/]+\/delete$/.test(path) && method === 'POST') {
+    const id = path.split('/')[3];
+    const at = workspaces.findIndex(w => w.id === id);
+    if (at < 0) return error(res, 404, 'That workspace is not in your list.');
+    const ws = workspaces[at];
+    if (ws.locked) return error(res, 409, 'This project is locked. Unlock it before deleting.');
+    const body = await readBody(req).catch(() => ({}));
+    const deleteFolder = body?.deleteFolder === true;
+    let folderDeleted = false;
+    if (deleteFolder) {
+      const target = resolve(ws.path);
+      const inside = (base, value) => { const rel = relative(resolve(base), resolve(value)); return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel)); };
+      const protectedPaths = [store.DATA_DIR, store.MODELS_DIR, ROOT, store.HOME].filter(Boolean).map(p => resolve(p));
+      const driveRoot = target === resolve(dirname(target));
+      const homeAncestor = inside(target, store.HOME);
+      if (driveRoot || homeAncestor || protectedPaths.some(p => inside(target, p)))
+        return error(res, 400, 'That folder is part of Nostroma or of this computer’s setup, so it cannot be deleted here.');
+      let st = null;
+      try { st = statSync(target); } catch { /* already gone */ }
+      if (st) {
+        if (!st.isDirectory()) return error(res, 400, 'That path is not a folder.');
+        try { rmSync(target, { recursive: true, force: true, maxRetries: 6, retryDelay: 250 }); }
+        catch (e) { return error(res, 500, `The folder could not be deleted: ${e?.code === 'EBUSY' || e?.code === 'EPERM' ? 'a file in it is open in another program.' : e.message}`); }
+        folderDeleted = true;
+      }
+    }
+    const chats = chatsOfWorkspace({ root: chatStore.root, ws });
+    let deletedChats = 0;
+    for (const chat of chats) {
+      if (!chat?.id) continue;
+      try { await chatStore.remove(chat.id); deletedChats++; } catch (e) { console.warn('[workspaces] chat not removed:', e.message); }
+      hub.send('chats', { id: chat.id, deleted: true });
+    }
+    workspaces.splice(at, 1);
+    saveWorkspaces();
+    agentTools.forgetWorkspace(id);
+    forgetWorkspaceSkills(id);
+    return json(res, 200, { ok: true, chats: deletedChats, folderDeleted });
+  }
+
   if (path.startsWith('/api/workspaces/') && method === 'DELETE') {
     const id = path.split('/')[3];
-    if (id === workspaces[0]?.id) {
-      return error(res, 400, 'The first workspace cannot be removed.');
-    }
     const at = workspaces.findIndex((w) => w.id === id);
     if (at >= 0) workspaces.splice(at, 1);
     saveWorkspaces();

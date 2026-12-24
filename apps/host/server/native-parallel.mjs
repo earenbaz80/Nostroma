@@ -77,14 +77,14 @@ export function chooseParallel({ config = {}, values = {}, hardware = null, requ
     // (nostroma_control/drafting.py blocked_by `named`). Expert mode's batch-mtp wish is still added here as in 0.2.10: the server knows the backend and the engine, takes
     // --batch-mtp out when DFlash2 runs, and keeps it when the MTP runs instead (Metal, which has no per-request drafters).
     const wantMtp = (values.batchMtp ?? config.batchMtp) === true && !facts.batchMtp && facts.mtp && facts.gpus.length === 1 && (slots ?? 0) > 1;
-    return { slots: slots ?? 0, batchMtp: wantMtp, explicit: true, requested, note: null, slotGb: slot };
+    return { slots: slots ?? 0, batchMtp: wantMtp, explicit: true, requested, note: null, noteInfo: null, slotGb: slot };
   }
   // DFlash2 (named, or Auto where the engine has it) and nobody chose a number of requests: one at a time, the app does not fill in slots beside it. (A number the person chose is kept
   // above: DFlash2 named runs it with that many requests; Auto keeps the MTP for several.)
-  if ((drafter ?? ((values.drafting ?? config.drafting) === 'dflash2' ? 'dflash2' : null)) === 'dflash2') return { slots: 1, batchMtp: false, explicit: false, requested, note: DFLASH2_NOTE, slotGb: slot };
+  if ((drafter ?? ((values.drafting ?? config.drafting) === 'dflash2' ? 'dflash2' : null)) === 'dflash2') return { slots: 1, batchMtp: false, explicit: false, requested, note: DFLASH2_NOTE, noteInfo: { kind: 'dflash2' }, slotGb: slot };
   const cardObjects = (hardware?.gpus ?? []).filter(g => facts.gpus.includes(g.index)).map(g => ({ ...g, vram_gb: Number(g.vram_gb) })).filter(g => Number.isFinite(g.vram_gb) && g.vram_gb > 0);
   // Without a hardware read nothing can be sized: one at a time is the safe default (a number can still be chosen).
-  if (!cardObjects.length) return { slots: PARALLEL_POLICY === 'fixed' ? requested : 1, batchMtp: false, explicit: false, requested, note: null, slotGb: slot };
+  if (!cardObjects.length) return { slots: PARALLEL_POLICY === 'fixed' ? requested : 1, batchMtp: false, explicit: false, requested, note: null, noteInfo: null, slotGb: slot };
   const oneCard = facts.gpus.length === 1 && cardObjects.length === 1;
   const estimate = estimateSlots({ context: facts.context, kv: facts.kv, family: facts.family, cards: cardObjects, requested, mtp: facts.mtp });
   const soloCache = estimate.soloCacheGb;
@@ -96,7 +96,7 @@ export function chooseParallel({ config = {}, values = {}, hardware = null, requ
   const roomLeft = soloCache - slots * (slot + BATCH_MTP_DRAFTER_GB);
   const auto = BATCH_MTP_POLICY === 'auto' && oneCard && cardObjects[0].vram_gb >= BATCH_MTP_MIN_VRAM_GB && roomLeft >= BATCH_MTP_MARGIN_GB;
   const batchMtp = slots > 1 && facts.mtp && !facts.batchMtp && wish !== false && (wish === true ? oneCard : auto);
-  return { slots, batchMtp, explicit: false, requested, note, slotGb: slot };
+  return { slots, batchMtp, explicit: false, requested, note, noteInfo: note ? (slots > 1 ? { kind: 'slots', slots } : { kind: 'one' }) : null, slotGb: slot };
 }
 
 /**
@@ -106,12 +106,12 @@ export function chooseParallel({ config = {}, values = {}, hardware = null, requ
 export function applyParallel(cfg, choice) {
   // `batchMtp` is the app's own setting (Expert mode); the engine's config does not know it, the argument is what it reads.
   const { batchMtp: _wish, ...clean } = cfg;
-  if (choice.explicit && !choice.batchMtp) return { cfg: 'batchMtp' in cfg ? clean : cfg, note: null };
-  if (choice.explicit) return { cfg: { ...clean, args: [...(clean.args ?? []), '--batch-mtp'] }, note: null };
+  if (choice.explicit && !choice.batchMtp) return { cfg: 'batchMtp' in cfg ? clean : cfg, note: null, noteInfo: null };
+  if (choice.explicit) return { cfg: { ...clean, args: [...(clean.args ?? []), '--batch-mtp'] }, note: null, noteInfo: null };
   const next = { ...clean };
   if (choice.slots > 1) next.parallel = choice.slots; else delete next.parallel;
   if (choice.batchMtp) next.args = [...(next.args ?? []), '--batch-mtp'];
-  return { cfg: next, note: choice.note };
+  return { cfg: next, note: choice.note, noteInfo: choice.note ? choice.noteInfo ?? null : null };
 }
 
 /** The same configuration with one request at a time, for the second try after a load that failed with several. */

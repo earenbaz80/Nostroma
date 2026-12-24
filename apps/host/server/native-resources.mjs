@@ -96,8 +96,8 @@ export const engineVersionOfExe=exe=>{const m=/engine[\\/](\d+(?:\.\d+)+)-/.exec
 
 
 /* One automatic second try after a start that died. Returns null when there is nothing safer to try (the caller then reports the first
-   failure as it was) or {config, words, detail}: the same run config with ONE safer memory setting, a sentence for the user and the
-   technical line for Details. The caller tries once and never again, and does not save this config. */
+   failure as it was) or {config, words, detail, info}: the same run config with ONE safer memory setting, a sentence for the user,
+   the technical line for Details and the structured change for the app to word it in Spanish. The caller tries once and never again, and does not save this config. */
 export function saferStart(config,hardware,model,failure){
  const text=String(failure??'');
  // The engine refused an oversized prompt chunk at the start (an APU whose pool the expert cache fills; the person or the environment named the chunk): the same chunk would fail again, and a memory setting is not the cause.
@@ -112,16 +112,16 @@ export function saferStart(config,hardware,model,failure){
  if(/no VRAM (?:is|was) left for the expert cache|needs the profile-filled VRAM expert tier/i.test(text)){
   const args=[...(config.args??[])],at=args.indexOf('--vram-reserve-mib'),cur=at>=0?Number(args[at+1])||0:Number(config.vram_reserve_mib)||0;
   const short=Number((text.match(/about (\d+) MiB more than this card has free/)??[])[1])||700,need=short+256;
-  const notes=[];let left=need;
-  if(cur>1024){const next=Math.max(1024,cur-need);left=need-(cur-next);if(next<cur){if(at>=0)args[at+1]=String(next);else args.push('--vram-reserve-mib',String(next));notes.push(`${next} MiB of graphics memory kept free for other programs (was ${cur})`);}}
+  const notes=[];let left=need,reserveInfo=null,contextInfo=null;
+  if(cur>1024){const next=Math.max(1024,cur-need);left=need-(cur-next);if(next<cur){if(at>=0)args[at+1]=String(next);else args.push('--vram-reserve-mib',String(next));notes.push(`${next} MiB of graphics memory kept free for other programs (was ${cur})`);reserveInfo={next,was:cur};}}
   const cx=args.indexOf('--max-context'),ctx=cx>=0?Number(args[cx+1])||0:0,sess=text.match(/takes (\d+) MiB at (\d+) tokens/);
   if(left>0&&ctx>16384&&sess){
    const session=Number(sess[1]),tokens=Number(sess[2]);let next=ctx;
    while(next>16384&&session*(ctx-next)/tokens<left)next=Math.max(16384,Math.floor(next/2));
-   if(next<ctx){args[cx+1]=String(next);notes.push(`a shorter conversation context (${next} tokens, was ${ctx})`);}
+   if(next<ctx){args[cx+1]=String(next);notes.push(`a shorter conversation context (${next} tokens, was ${ctx})`);contextInfo={next,was:ctx};}
   }
   if(!notes.length)return null;
-  return {config:{...config,args},words:`This graphics card had no room left for the model's expert cache, so Nostroma started again with ${notes.join(' and ')}. Nothing is saved; change it in the model's settings if you want it permanently.`,detail:notes.join('; ')};
+  return {config:{...config,args},words:`This graphics card had no room left for the model's expert cache, so Nostroma started again with ${notes.join(' and ')}. Nothing is saved; change it in the model's settings if you want it permanently.`,detail:notes.join('; '),info:{kind:'expert-cache',...(reserveInfo?{reserve:reserveInfo}:{}),...(contextInfo?{context:contextInfo}:{})}};
  }
  const args=[...(config.args??[])],env={...(config.env??{})};
  const ram=Number(hardware?.ram_gb)||0,arena=Number(model?.arenaGb)||0;
@@ -131,17 +131,17 @@ export function saferStart(config,hardware,model,failure){
   const hint=Number((text.match(/NOSTROMA_ARENA_PIN_GIB=(\d+)/)??[])[1]);
   const gib=hint>0?hint:ram>0?Math.max(4,Math.floor(ram/2)-8):16;
   env.NOSTROMA_ARENA_PIN_GIB=String(gib);
-  return {config:{...config,env},words:`Windows would not lock as much memory as the model asked for, so Nostroma started again and locks ${gib} GB of the model instead of all of it. Replies may start a little slower.`,detail:`NOSTROMA_ARENA_PIN_GIB=${gib}`};
+  return {config:{...config,env},words:`Windows would not lock as much memory as the model asked for, so Nostroma started again and locks ${gib} GB of the model instead of all of it. Replies may start a little slower.`,detail:`NOSTROMA_ARENA_PIN_GIB=${gib}`,info:{kind:'pinned-memory',gib}};
  }
  if(['--resident-experts','--mmap-experts'].some(f=>args.includes(f)))return null;
  const at=args.indexOf('--resident-budget-gib');
  if(at>=0){
   const next=Math.floor((Number(args[at+1])||0)*.7);if(next<8)return null;
   args[at+1]=String(next);
-  return {config:{...config,args},words:`${first}, so Nostroma started again and keeps less of the model in RAM (${next} GB); more of it is read from the SSD, which is slower.`,detail:`--resident-budget-gib ${next}`};
+  return {config:{...config,args},words:`${first}, so Nostroma started again and keeps less of the model in RAM (${next} GB); more of it is read from the SSD, which is slower.`,detail:`--resident-budget-gib ${next}`,info:{kind:'resident-budget',ranOut,next}};
  }
  if(!(ram>0&&arena>0))return null;
  const budget=Math.max(8,Math.floor(ram*.5)-4);if(budget>=arena)return null;
  args.push('--resident-budget-gib',String(budget));
- return {config:{...config,args},words:`${first}, so Nostroma started again in low-memory mode: ${budget} GB of the model stays in RAM and the rest is read from the SSD. It is slower, but it should load.`,detail:`--resident-budget-gib ${budget}`};
+ return {config:{...config,args},words:`${first}, so Nostroma started again in low-memory mode: ${budget} GB of the model stays in RAM and the rest is read from the SSD. It is slower, but it should load.`,detail:`--resident-budget-gib ${budget}`,info:{kind:'low-memory',ranOut,budget}};
 }
