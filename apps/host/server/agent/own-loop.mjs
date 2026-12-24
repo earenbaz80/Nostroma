@@ -33,6 +33,7 @@ import {
   hashResult, steerResult,
 } from './own-guardrails.mjs';
 import { systemPrompt } from './own-prompt.mjs';
+import { workspaceSnapshot as defaultWorkspaceSnapshot } from './own-workspace-snapshot.mjs';
 import { discoverProjectCheck, runProjectVerification } from './own-verify.mjs';
 import {
   MAX_VERIFY_STOP_NUDGES, buildVerifyStopNudge, classifyVerificationCommand, createVerificationState,
@@ -210,6 +211,7 @@ export function createOwnRuntime({
   onTurn = () => {},
   onGoal = () => {},
   stream = streamChat,
+  workspaceSnapshot = defaultWorkspaceSnapshot,
   sessions = null,
   now = Date.now,
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
@@ -602,11 +604,17 @@ export function createOwnRuntime({
       const checksAfterEditOn = currentToolsView()?.checksAfterEdit === true;
       if (prompt === undefined) {
         const view = currentToolsView();
+        const codingGuideOn = view?.codingGuide === true;
+        let snapshot = '';
+        if (codingGuideOn && workspace) {
+          try { snapshot = await workspaceSnapshot(workspace) || ''; } catch { snapshot = ''; }
+        }
         prompt = systemPrompt(workspace, {
           projectInstructions: view?.projectInstructions === true,
           reviewTurn: view?.reviewTurn === true,
           checksAfterEdit: view?.checksAfterEdit === true,
-          codingGuide: view?.codingGuide === true,
+          codingGuide: codingGuideOn,
+          snapshot,
           memory: memoryPrompt(memoryPath),
         });
         prompts.set(chatId, prompt);

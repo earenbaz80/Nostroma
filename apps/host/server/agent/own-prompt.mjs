@@ -7,14 +7,15 @@
  * instruction files are listed by path only (never their contents) so the model can read the
  * nearest one with the read tool. When Project checks is on, one line says that checks run
  * automatically after an edit and that a pass needs exit code 0. The own loop freezes the built
- * prompt for the life of a chat so it stays byte-stable across turns.
+ * prompt for the life of a chat so it stays byte-stable across turns. The workspace snapshot is
+ * captured asynchronously by the loop once per chat and passed in as text, so this builder never
+ * runs git and never blocks.
  */
 import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { INSTRUCTION_FILES, INSTRUCTIONS_MAX_BYTES } from './project-instructions.mjs';
 import { findNestedInstructionFiles } from './own-repo.mjs';
 import { TURN_REVIEW_PROMPT } from './turn-review.mjs';
-import { workspaceSnapshot } from './own-workspace-snapshot.mjs';
 
 const OS = process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'macOS' : 'Linux';
 const SHELL = process.platform === 'win32' ? 'PowerShell' : 'bash';
@@ -73,7 +74,7 @@ export function readProjectInstructions(folder, { maxBytes = INSTRUCTIONS_MAX_BY
 }
 
 /** Complete prompt for one chat: base text plus optional remembered notes, review instructions and project instructions. */
-export function systemPrompt(cwd, { projectInstructions = false, maxBytes = INSTRUCTIONS_MAX_BYTES, reviewTurn = false, checksAfterEdit = false, codingGuide = false, memory = '' } = {}) {
+export function systemPrompt(cwd, { projectInstructions = false, maxBytes = INSTRUCTIONS_MAX_BYTES, reviewTurn = false, checksAfterEdit = false, codingGuide = false, snapshot = '', memory = '' } = {}) {
   const base = baseSystemPrompt(cwd);
   const parts = [base];
   if (typeof memory === 'string' && memory.trim()) parts.push(memory.trim());
@@ -81,8 +82,7 @@ export function systemPrompt(cwd, { projectInstructions = false, maxBytes = INST
   if (checksAfterEdit === true) parts.push(CHECKS_AFTER_EDIT_PROMPT);
   if (codingGuide === true) {
     parts.push(CODING_GUIDE_PROMPT);
-    const snapshot = workspaceSnapshot(cwd);
-    if (snapshot) parts.push(snapshot);
+    if (typeof snapshot === 'string' && snapshot.trim()) parts.push(snapshot.trim());
   }
   const withSettings = parts.join('\n\n');
   if (!projectInstructions) return withSettings;
