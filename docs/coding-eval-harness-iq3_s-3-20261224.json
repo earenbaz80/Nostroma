@@ -1,0 +1,429 @@
+{
+  "schema": 1,
+  "task": "P5.2",
+  "result": "pass",
+  "allTasksPassed": true,
+  "note": "Small fixed coding evaluation suite. Results cover only these tasks, this model and this hardware; no speed or general quality claim.",
+  "date": "2026-12-24T21:11:22.995Z",
+  "endpoint": "http://127.0.0.1:8080",
+  "command": "node scripts/own-coding-eval.mjs --runtime harness --max-output-tokens 1024 --turn-timeout 90 --checks-after-edit --report ../../docs/coding-eval-harness-iq3_s-3-20261224.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai\\apps\\host",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "tasks": [
+      "average-bug",
+      "cart-total",
+      "config-parse",
+      "repo-hints",
+      "project-check"
+    ],
+    "maxTurns": 3,
+    "maxOutputTokens": 1024,
+    "checksAfterEdit": true,
+    "runtime": "harness",
+    "turnTimeoutSec": 90,
+    "runtimeNote": "The Harness runtime uses its own system prompt, tool list and request settings (no temperature override; its local output budget, 19,660 tokens at a 64K window). --max-output-tokens applies to the own runtime only.",
+    "mode": "bypass",
+    "tools": {
+      "enabled": [
+        "files",
+        "find",
+        "shell"
+      ],
+      "disabled": [
+        "jobs",
+        "fetch",
+        "search",
+        "helpers",
+        "goals",
+        "questions",
+        "todo",
+        "skills",
+        "present"
+      ],
+      "projectInstructions": true,
+      "checksAfterEdit": true
+    },
+    "temperature": 0,
+    "thinking": "Off",
+    "checkTimeoutMs": 120000,
+    "scoring": "fixed check command exits 0 and protected test files match the fixture"
+  },
+  "models": [
+    {
+      "id": "qwen3.8-flash-next-iq3_s",
+      "path": "G:\\Nostroma Models\\models\\IQ3_S\\Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+      "loadedContextTokens": 65536,
+      "quantization": "IQ3_S",
+      "quantizationSource": "props.model_path",
+      "runtime": "harness",
+      "passRate": {
+        "passed": 5,
+        "total": 5,
+        "percent": 100
+      },
+      "turns": {
+        "total": 6,
+        "average": 1.2
+      },
+      "modelRequests": {
+        "total": 26,
+        "average": 5.2
+      },
+      "toolCalls": 23,
+      "toolErrors": 0,
+      "readCalls": 11,
+      "wrongReads": 0,
+      "ignoredReads": 0,
+      "repeatedReads": 0,
+      "projectChecks": 0,
+      "projectChecksPassed": 0,
+      "projectChecksFailed": 0,
+      "contextUse": {
+        "contextMaxTokens": 65536,
+        "peakContextTokens": 5014,
+        "averagePeakContextTokens": 4577,
+        "averageInitialContextTokens": 3678.4,
+        "averageFinalContextTokens": 4577
+      },
+      "tasks": [
+        {
+          "id": "average-bug",
+          "title": "Fix the average helper",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 3,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/stats.test.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "stats tests passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 4,
+          "toolCalls": 4,
+          "toolErrors": 0,
+          "readCalls": 2,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "edit",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 4304,
+            "initialContextTokens": 3694,
+            "finalContextTokens": 4304,
+            "averageContextTokens": 4063.5
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 4,
+              "toolCalls": 4,
+              "toolErrors": 0,
+              "contextTokens": 4304,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": null
+        },
+        {
+          "id": "cart-total",
+          "title": "Fix the cart total",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 3,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/cart.test.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "cart tests passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 5,
+          "toolCalls": 5,
+          "toolErrors": 0,
+          "readCalls": 2,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "edit",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 4567,
+            "initialContextTokens": 3691,
+            "finalContextTokens": 4567,
+            "averageContextTokens": 4231
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 5,
+              "toolErrors": 0,
+              "contextTokens": 4567,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": null
+        },
+        {
+          "id": "config-parse",
+          "title": "Fix the config parser",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 3,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/parse.test.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "parse tests passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 5,
+          "toolCalls": 4,
+          "toolErrors": 0,
+          "readCalls": 2,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "edit",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 4415,
+            "initialContextTokens": 3672,
+            "finalContextTokens": 4415,
+            "averageContextTokens": 4115.4
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 4,
+              "toolErrors": 0,
+              "contextTokens": 4415,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": null
+        },
+        {
+          "id": "repo-hints",
+          "title": "Follow nested package instructions",
+          "pass": true,
+          "reason": null,
+          "turns": 2,
+          "maxTurns": 3,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "greet tests passed\ngreet package check passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 6,
+          "toolCalls": 4,
+          "toolErrors": 0,
+          "readCalls": 2,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "edit",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 5014,
+            "initialContextTokens": 3687,
+            "finalContextTokens": 5014,
+            "averageContextTokens": 4437.3
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 1,
+              "toolCalls": 0,
+              "toolErrors": 0,
+              "contextTokens": 3687,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 2,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 4,
+              "toolErrors": 0,
+              "contextTokens": 5014,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": null
+        },
+        {
+          "id": "project-check",
+          "title": "Fix the project check using package.json",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 3,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "format tests passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 6,
+          "toolCalls": 6,
+          "toolErrors": 0,
+          "readCalls": 3,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "edit",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 4585,
+            "initialContextTokens": 3648,
+            "finalContextTokens": 4585,
+            "averageContextTokens": 4173.7
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 6,
+              "toolCalls": 6,
+              "toolErrors": 0,
+              "contextTokens": 4585,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": null
+        }
+      ]
+    }
+  ],
+  "failures": []
+}
