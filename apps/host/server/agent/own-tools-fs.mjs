@@ -7,6 +7,7 @@
  * Writes are atomic (temporary file in the same folder, then rename) and the hash is verified on
  * disk before it is reported.
  */
+import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
@@ -26,6 +27,32 @@ const GLOB_LIMIT = 1000;
 const GREP_LIMIT = 200;
 const GREP_CHARS = 60_000;
 const DEVICE_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+const JS_FILE = /\.(?:cjs|js|mjs)$/i;
+
+/** Run Node's syntax check on text in the target's folder so package.json module rules apply. */
+function checkJsSyntax(filePath, text) {
+  const suffix = JS_FILE.exec(filePath)?.[0] ?? '.js';
+  const temp = join(dirname(filePath), `.${basename(filePath)}.${randomUUID()}.check${suffix}`);
+  try {
+    writeFileSync(temp, text, 'utf8');
+    const result = spawnSync(process.execPath, ['--check', temp], { encoding: 'utf8', timeout: 15_000, windowsHide: true });
+    if (result.error || result.status === null) return null;
+    if (result.status === 0) return '';
+    const output = `${result.stderr ?? ''}${result.stdout ?? ''}`;
+    return (/SyntaxError:[^\r\n]*/.exec(output)?.[0] ?? 'syntax error').trim().slice(0, 200);
+  } catch { return null; }
+  finally { try { rmSync(temp, { force: true }); } catch { /* best effort */ } }
+}
+
+/**
+ * Refuse an edit that breaks JavaScript syntax, but only when the current file already passes the same check.
+ * Files Node cannot parse as they stand (JSX, TypeScript-like syntax) keep working unchanged.
+ */
+function jsSyntaxError(info, existingRaw, nextText) {
+  if (!JS_FILE.test(info.path) || existingRaw == null) return null;
+  if (checkJsSyntax(info.path, existingRaw) !== '') return null;
+  return checkJsSyntax(info.path, nextText) || null;
+}
 
 class FsError extends Error {
   constructor(code, message) { super(message); this.name = 'FsError'; this.code = code; }
@@ -269,6 +296,8 @@ export function createFileTools({ platform = process.platform } = {}) {
     const prepared = prepareWriteContent(content, existingRaw);
     const jsonError = strictJsonError(info.rel, existingRaw, prepared.text);
     if (jsonError) throw new FsError('invalid_json', `Refusing to write "${info.rel}": ${jsonError}. The file was not changed.`);
+    const writeSyntaxError = jsSyntaxError(info, existingRaw, prepared.text);
+    if (writeSyntaxError) throw new FsError('invalid_syntax', `Refusing to write "${info.rel}": the new content has a JavaScript syntax error (${writeSyntaxError}). The file was not changed.`);
     const hash = writeAtomic(ws, info.path, prepared.text, info.rel);
     reads.set(stateKey(session, info.path), hash);
     return { ok: true, path: info.rel, bytes: Buffer.byteLength(prepared.text, 'utf8'), hash };
@@ -302,6 +331,8 @@ export function createFileTools({ platform = process.platform } = {}) {
     const next = `${hasBom ? BOM : ''}${edited.text}`;
     const jsonError = strictJsonError(info.rel, rawText, next);
     if (jsonError) throw new FsError('invalid_json', `Refusing to write "${info.rel}": ${jsonError}. The file was not changed.`);
+    const editSyntaxError = jsSyntaxError(info, rawText, next);
+    if (editSyntaxError) throw new FsError('invalid_syntax', `Refusing to change "${info.rel}": the new content has a JavaScript syntax error (${editSyntaxError}). The file was not changed.`);
     const hash = writeAtomic(ws, info.path, next, info.rel);
     reads.set(stateKey(session, info.path), hash);
     return { ok: true, path: info.rel, replacements: edited.replacements, bytes: Buffer.byteLength(next, 'utf8'), hash };
