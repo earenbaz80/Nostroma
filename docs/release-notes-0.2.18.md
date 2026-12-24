@@ -23,13 +23,19 @@ page describes only the coding-agent packaging change measured in this task. The
   range 0-2 of 5), reports in `docs/coding-eval-own-guard-fix-*.json`: not a measurable pass-rate gain over the
   20 of 50 (40.0%) before the fix, while `cart-total` and `project-check` still end with check exit 1 (wrong
   formulas or number formatting).
+- The own file tools now show the edited text in a JavaScript syntax-error refusal, and a failed project check shows
+  the exact assertion source line from the failing test file. Five runs with this feedback gave 12 of 25 task
+  passes (48.0%, range 1-3 of 5, mean 2.4, standard deviation 0.89) against 7 of 25 (28.0%) in the five runs before;
+  `cart-total` passed once and `project-check` still failed in all five. Reports in
+  `docs/coding-eval-own-error-hint-*.json`; the sample is small and the gain is not settled.
 - **Measured on the fixed five-task coding evaluation** (24 December 2026, `qwen4-ud-q4_k_xl`, UD-Q4_K_XL, 65,536
-  context, engine 0.1.62, RTX 5060 Ti 16,311 MiB, 90 s per turn, temperature 0, max output 1,024): with the current
-  code (syntax guard on) the own loop passed 20 of 50 task runs over ten runs (40.0%, 0-3 of 5 per run, mean 2.0,
-  standard deviation 1.05; the last five runs gave 12 of 25); across all 17 same-flag own-loop runs, before and
-  after the guard, it passed 31 of 85 (36.5%); the Harness passed 0 of 20 over four runs (0%, 19 of 23 turns timed
-  out). Reports are in `docs/coding-eval-own-*.json` and `docs/coding-eval-harness-*.json`. Results cover only this
-  model, machine and fixed task set; no speed or general quality claim.
+  context, engine 0.1.62, RTX 5060 Ti 16,311 MiB, 90 s per turn, temperature 0, max output 1,024): with the syntax
+  guard on, before the repeat-guard fix and error feedback, the own loop passed 20 of 50 task runs over ten runs
+  (40.0%, 0-3 of 5 per run, mean 2.0, standard deviation 1.05); after the repeat-guard fix it passed 7 of 25, and
+  after the error feedback 12 of 25 (48.0%); across all 27 same-flag own-loop runs, before and after the guard, it
+  passed 50 of 135 (37.0%); the Harness passed 0 of 20 over four runs (0%, 19 of 23 turns timed out). Reports are in
+  `docs/coding-eval-own-*.json` and `docs/coding-eval-harness-*.json`. Results cover only this model, machine and
+  fixed task set; no speed or general quality claim.
 
 ## Packaging
 

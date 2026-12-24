@@ -10,7 +10,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { shellEnvironment } from './safe-env.mjs';
 
 /** Script names read from package.json, in priority order. */
@@ -326,6 +326,34 @@ export function summarizeDiff(workspace, changedFiles = []) {
 }
 
 /**
+ * Find the first test source line named by a stack frame inside the workspace and return it,
+ * so a failed check shows the exact assertion beside the error. Read-only and workspace-bounded.
+ */
+export function failingSourceLine(output, workspace, { maxChars = 300 } = {}) {
+  const root = String(workspace ?? '').trim();
+  if (!root) return null;
+  let realRoot;
+  try { realRoot = resolve(root); } catch { return null; }
+  for (const line of cleanLines(output)) {
+    const match = /(?:file:\/\/\/)?([A-Za-z]:[\\/][^:\n]+|\/[^:\n]+):(\d+):(\d+)/.exec(line);
+    if (!match) continue;
+    let filePath = match[1];
+    try { filePath = decodeURIComponent(filePath); } catch { /* keep raw path */ }
+    const absolute = resolve(filePath);
+    const rel = relative(realRoot, absolute);
+    if (!rel || rel.startsWith('..') || isAbsolute(rel) || rel.split(/[\\/]/).includes('node_modules')) continue;
+    const lineNumber = Number(match[2]);
+    try {
+      const text = readFileSync(absolute, 'utf8').replace(/\r\n?/g, '\n').split('\n')[lineNumber - 1];
+      const snippet = String(text ?? '').trim();
+      if (!snippet) continue;
+      return { path: rel.replace(/\\/g, '/'), line: lineNumber, text: clip(snippet, maxChars) };
+    } catch { /* keep scanning other frames */ }
+  }
+  return null;
+}
+
+/**
  * Run the project's defined checks after an edit. Never throws: a missing script, spawn error or
  * timeout is reported in the result, and only a real exit code 0 sets `passed: true`.
  */
@@ -367,6 +395,10 @@ export async function runProjectVerification({
   const passed = !cancelled && checks.length > 0 && checks.every(check => check.passed === true && check.exitCode === 0);
   const exitCode = passed ? 0 : failed?.exitCode ?? null;
   const failureLines = failed?.failureLines ?? [];
+  const failingLine = !passed && !cancelled ? failingSourceLine(failed?.output ?? '', workspace) : null;
+  const failingLineBlocks = failingLine
+    ? [`Failing line (${failingLine.path}:${failingLine.line}):`, failingLine.text]
+    : [];
   const diffLines = [`Diff summary: ${diff.summary}`, ...(diff.gitStat ? ['Git diff --stat:', diff.gitStat] : [])];
   let head;
   if (cancelled) {
@@ -383,6 +415,7 @@ export async function runProjectVerification({
   const output = clip([
     head,
     ...(failureLines.length ? ['Failure lines:', ...failureLines] : []),
+    ...failingLineBlocks,
     ...diffLines,
   ].join('\n'), 8_000);
   return {
