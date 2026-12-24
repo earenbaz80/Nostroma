@@ -51,3 +51,33 @@ test('the panel draws the switch from the host, off until asked', () => {
   const host = readFileSync(join(root, 'server', 'agent', 'tools-settings.mjs'), 'utf8');
   assert.match(host, /checksAfterEdit: r\.checksAfterEdit === true/, 'the host reads only a real yes as on');
 });
+
+test('the coding guide switch is off by default, and its answer survives', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nostroma-guide-'));
+  try {
+    const { tools, saved } = make(dir);
+    assert.equal(tools.view().codingGuide, false, 'a fresh install adds no guide or snapshot');
+    assert.equal(tools.profileView().codingGuide, false, 'and the agent is told the same');
+    tools.update({ codingGuide: true });
+    assert.equal(saved().codingGuide, true, 'the host saved the person\u2019s answer');
+    assert.equal(tools.view().codingGuide, true);
+    assert.equal(tools.profileView().codingGuide, true);
+    tools.update({ codingGuide: 'yes' });
+    assert.equal(saved().codingGuide, true, 'a non-boolean update leaves the saved answer alone');
+    tools.update({ codingGuide: false });
+    assert.equal(saved().codingGuide, false, 'turning it off is saved too');
+    for (const stored of [1, 'true', 'on', {}, null]) {
+      const { tools: offTools } = make(dir, { codingGuide: stored });
+      assert.equal(offTools.view().codingGuide, false, `a stored ${JSON.stringify(stored)} is off`);
+    }
+  } finally { removeScratch(dir); }
+});
+
+test('the panel draws the coding guide switch from the host, off until asked', () => {
+  const panel = readFileSync(join(root, 'src', 'components', 'SettingsTools.tsx'), 'utf8');
+  assert.match(panel, /codingGuide: boolean;/, 'the panel knows the switch');
+  assert.match(panel, /<Collapse id="coding-guide" title="Coding guide" summary=\{tr\(state\.codingGuide \? 'On' : 'Off'\)\}>/, 'its fold says On or Off from the host');
+  assert.match(panel, /role="switch" aria-checked=\{state\.codingGuide\}[\s\S]*?save\(\{ codingGuide: !state\.codingGuide \}\)/, 'and the switch saves the opposite');
+  const host = readFileSync(join(root, 'server', 'agent', 'tools-settings.mjs'), 'utf8');
+  assert.match(host, /codingGuide: r\.codingGuide === true/, 'the host reads only a real yes as on');
+});
