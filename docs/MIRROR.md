@@ -3,9 +3,10 @@
 This page describes a shape, not a feature. The wider mirror described here is not built: there is no
 hosted backend, no inbox queue and no live signal. A smaller LAN link is built: the Android app in
 `apps/android` pairs with a desktop from Settings > Phone (QR code, or desktop address and a 6-digit
-code), sends its token on each request, uses the desktop model through the bridge's `/v1/*` relay,
+code), sends its token on each request, uses the large desktop model through the bridge's `/v1/*` relay,
 and reads and writes chats through `/mirror/chats` with a base revision (a 409 conflict makes the phone
-reload instead of overwriting). Pairing is off until someone starts it, the desktop stores only a hash
+reload instead of overwriting). The phone does not run the large desktop models locally; it can use them only
+remotely from the paired computer. Pairing is off until someone starts it, the desktop stores only a hash
 of each device token, and Stop pairing closes the listener. It copies the pieces I observed in
 Freebuff's mirror and says what each one would be for Nostroma.
 
@@ -81,7 +82,7 @@ window.
 | --- | --- | --- |
 | `machineId`, a saved UUID | A name saved once in the data folder, kept when the app is reinstalled over the same folder. | Nothing. |
 | A hosted backend with tokens | An account, or a relay the user runs. Nostroma has no login and no cloud. | `--access lan` serves inference only; the app's API has no login on `127.0.0.1`. |
-| A phone app | A browser page on the same network, or a second app. | The Android app in `apps/android` pairs through Settings > Phone and reads/writes chats and uses the model over LAN; the host still serves the web UI only on the machine (`127.0.0.1:8791`). |
+| A phone app | A browser page on the same network, or a second app. | The Android app in `apps/android` pairs through Settings > Phone and reads/writes chats and uses the large desktop model over LAN; the phone runs only small models locally. The host still serves the web UI only on the machine (`127.0.0.1:8791`). |
 | The inbox jobs | A queue with claim, complete, retry and a stop time. | Nothing. |
 | Push after each change | A watcher that pushes one change without copying the whole folder. | Nothing. |
 

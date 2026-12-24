@@ -794,6 +794,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <span class="feature-card__num">14</span>
             <h3>在你的手机上</h3>
             <p>Nostroma 的 Android 应用在手边保留同样的琥珀色外壳。在 Remote 模式下，它通过二维码或 6 位验证码与这台电脑配对，使用已加载的模型和你的聊天。在“此手机”模式下，它在手机上通过 Vulkan 和 CPU 备用方案运行小型 GGUF 模型。Granite Code 8B 和 Seed-Coder 8B 在其模型列表中。已签名的 arm64-v8a APK 可从 GitHub 发布文件下载。</p>
+            <p>Android 应用无法在手机上本地运行大型桌面模型；只能在 Remote 模式下从已配对的电脑远程使用这些模型。</p>
             <ul class="fact-list">
               <li>Remote：在本地网络中配对；聊天列表来自桌面</li>
               <li>此手机：Qwen2.5、Qwen2.5-Coder、Qwen3、Granite Code 和 Seed-Coder</li>
@@ -872,6 +873,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <div class="interface-row__copy">
               <h3>Android 应用</h3>
               <p>在 Remote 模式下把手机与这台电脑配对，或者直接在手机上运行小模型。从 GitHub 发布文件下载已签名的 APK。</p>
+              <p>Android 应用无法在手机上本地运行大型桌面模型；只能在 Remote 模式下从已配对的电脑远程使用这些模型。</p>
             </div>
             <span class="interface-row__tag">Remote · 此手机</span>
             <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer" aria-label="阅读 Android 应用指南">文档 <span aria-hidden="true">↗</span></a>
@@ -995,6 +997,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
 
         <div class="hardware-note">
           <p><strong>哪个模型在哪里运行。</strong> Qwen3.8-Flash-Next 可在 NVIDIA（Windows 和 Linux）、AMD（Windows 和 Linux）、Intel Arc（Linux）和 DGX Spark 上运行。源码构建也能在 Apple Silicon 上运行它和 Gyro。应用安装程序不支持 Apple Silicon。Qwen3.6-35B-A3B 可在 NVIDIA 和 AMD 上运行；不能在 Intel Arc 或 Apple Silicon 上运行。Qwen3.6 的 DGX Spark 包已存在，但尚未测试。 Qwen4-35B-A3B 已在 Windows 上使用 NVIDIA（RTX 5060 Ti 16 GB、64 GB 内存）测得；其他硬件尚未测试。</p>
+          <p>Android 应用无法在手机上本地运行大型桌面模型；只能在 Remote 模式下从已配对的电脑远程使用这些模型。</p>
           <p>支持某款 GPU 并不代表每个模型、包或功能都能用。请查看你的显卡指南。 <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MAC.md" target="_blank" rel="noreferrer">Mac 源码说明 <span aria-hidden="true">↗</span></a></p>
         </div>
       </div>
@@ -1325,6 +1328,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
               <details open="">
               <summary><span>它能运行哪些模型？</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>本地支持 Qwen3.8-Flash-Next、Qwen3.6-35B-A3B 和 Qwen4-35B-A3B，共有 23 个有文档的模型包。你也可以让它使用这些模型系列已有的 GGUF 文件。另外，你可以添加支持 OpenAI Chat Completions、OpenAI Responses 或 Anthropic Messages 的 API 模型。</p>
+              <p>Android 应用无法在手机上本地运行大型桌面模型；只能在 Remote 模式下从已配对的电脑远程使用这些模型。</p>
             </details>
             <details>
               <summary><span>我需要 37.6 GB 的 VRAM 吗？</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -1349,6 +1353,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <details>
               <summary><span>有 Android 应用吗？</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>有。它在 Remote 模式下与这台电脑配对，或在“此手机”模式下在手机上运行小型本地模型。已签名的 arm64-v8a APK 位于 GitHub 发布文件中；也可以用 Gradle 从 apps/android 文件夹构建。文档中的 Android 应用指南有步骤和限制。</p>
+              <p>Android 应用无法在手机上本地运行大型桌面模型；只能在 Remote 模式下从已配对的电脑远程使用这些模型。</p>
             </details>
             <details>
               <summary><span>什么是 Nono？</span><span class="faq-plus" aria-hidden="true"></span></summary>

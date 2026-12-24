@@ -794,6 +794,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <span class="feature-card__num">14</span>
             <h3>휴대폰에서</h3>
             <p>Nostroma의 Android 앱은 손안에서도 같은 호박색 외관을 유지합니다. Remote 모드에서는 QR 코드나 6자리 코드로 이 컴퓨터와 페어링해 불러온 모델과 채팅을 사용합니다. 이 휴대폰 모드에서는 휴대폰에서 Vulkan과 CPU 대체 경로로 작은 GGUF 모델을 실행합니다. 모델 목록에 Granite Code 8B와 Seed-Coder 8B가 있습니다. 서명된 arm64-v8a APK는 GitHub 릴리스 파일에서 다운로드할 수 있습니다.</p>
+            <p>Android 앱은 큰 데스크톱 모델을 휴대폰에서 로컬로 실행할 수 없습니다. 페어링한 컴퓨터에서 Remote 모드로 원격으로만 사용할 수 있습니다.</p>
             <ul class="fact-list">
               <li>Remote: 로컬 네트워크에서 페어링, 채팅 목록은 데스크톱에서 옵니다</li>
               <li>이 휴대폰: Qwen2.5, Qwen2.5-Coder, Qwen3, Granite Code, Seed-Coder</li>
@@ -872,6 +873,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <div class="interface-row__copy">
               <h3>Android 앱</h3>
               <p>Remote 모드에서 휴대폰을 이 컴퓨터와 페어링하거나 휴대폰 자체에서 작은 모델을 실행하세요. 서명된 APK를 GitHub 릴리스 파일에서 다운로드하세요.</p>
+              <p>Android 앱은 큰 데스크톱 모델을 휴대폰에서 로컬로 실행할 수 없습니다. 페어링한 컴퓨터에서 Remote 모드로 원격으로만 사용할 수 있습니다.</p>
             </div>
             <span class="interface-row__tag">Remote · 이 휴대폰</span>
             <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer" aria-label="Android 앱 안내 읽기">문서 <span aria-hidden="true">↗</span></a>
@@ -995,6 +997,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
 
         <div class="hardware-note">
           <p><strong>어떤 모델이 어디서 실행되는지.</strong> Qwen3.8-Flash-Next는 NVIDIA(Windows 및 Linux), AMD(Windows 및 Linux), Intel Arc(Linux), DGX Spark에서 실행됩니다. 소스 빌드는 Apple Silicon에서도 이것과 Gyro를 실행합니다. 앱 설치 프로그램은 Apple Silicon을 지원하지 않습니다. Qwen3.6-35B-A3B는 NVIDIA와 AMD에서 실행되며 Intel Arc와 Apple Silicon에서는 실행되지 않습니다. Qwen3.6용 DGX Spark 패키지는 있지만 테스트하지 않았습니다. Qwen4-35B-A3B는 Windows와 NVIDIA(RTX 5060 Ti 16 GB, 64 GB RAM)에서 측정했습니다. 다른 하드웨어는 테스트하지 않았습니다.</p>
+          <p>Android 앱은 큰 데스크톱 모델을 휴대폰에서 로컬로 실행할 수 없습니다. 페어링한 컴퓨터에서 Remote 모드로 원격으로만 사용할 수 있습니다.</p>
           <p>지원 GPU라고 해서 모든 모델, 팩, 기능이 되는 것은 아닙니다. 사용 중인 카드의 가이드를 확인하세요. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MAC.md" target="_blank" rel="noreferrer">Mac 소스 노트 <span aria-hidden="true">↗</span></a></p>
         </div>
       </div>
@@ -1325,6 +1328,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
               <details open="">
               <summary><span>어떤 모델을 실행할 수 있나요?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>로컬에서는 Qwen3.8-Flash-Next, Qwen3.6-35B-A3B와 Qwen4-35B-A3B를 문서화된 23개 팩으로 실행합니다. 해당 계열의 기존 GGUF 파일을 지정할 수도 있습니다. 별도로 OpenAI Chat Completions, OpenAI Responses 또는 Anthropic Messages를 지원하는 API 모델을 추가할 수 있습니다.</p>
+              <p>Android 앱은 큰 데스크톱 모델을 휴대폰에서 로컬로 실행할 수 없습니다. 페어링한 컴퓨터에서 Remote 모드로 원격으로만 사용할 수 있습니다.</p>
             </details>
             <details>
               <summary><span>37.6 GB의 VRAM이 필요한가요?</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -1349,6 +1353,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <details>
               <summary><span>Android 앱이 있나요?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>네. Remote 모드에서 이 컴퓨터와 페어링하거나 이 휴대폰 모드에서 휴대폰의 작은 로컬 모델을 실행합니다. 서명된 arm64-v8a APK는 GitHub 릴리스 파일에 있으며, Gradle로 apps/android 폴더에서 빌드할 수도 있습니다. 문서의 Android 앱 안내에 단계와 한계가 있습니다.</p>
+              <p>Android 앱은 큰 데스크톱 모델을 휴대폰에서 로컬로 실행할 수 없습니다. 페어링한 컴퓨터에서 Remote 모드로 원격으로만 사용할 수 있습니다.</p>
             </details>
             <details>
               <summary><span>Nono란 무엇인가요?</span><span class="faq-plus" aria-hidden="true"></span></summary>

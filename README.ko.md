@@ -6,7 +6,7 @@
 </p>
 
 <h3 align="center">이미 가지고 있는 컴퓨터에서 실행하는 세 가지 Qwen 패밀리.</h3>
-<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B, Qwen4-35B-A3B를 데스크톱 앱, Android 앱, 터미널, 코딩 도구에 제공합니다.</p>
+<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B, Qwen4-35B-A3B를 데스크톱 앱, 터미널, 코딩 도구에 제공합니다. Android 앱은 페어링한 컴퓨터에서 원격으로만 사용하며 휴대폰에서는 작은 모델만 실행합니다.</p>
 
 <p align="center">
   <a href="#what-it-is">소개</a> · <a href="#models">모델</a> · <a href="#install"><b>설치</b></a> ·
@@ -33,7 +33,7 @@ Nostroma는 여러분의 컴퓨터에서 큰 Qwen 모델을 실행합니다. 모
 | **앱** | 채팅, 파일, 실시간 미리보기가 나란히 있는 창. 운영체제마다 설치 파일이 하나이며 터미널이 필요 없습니다. [데스크톱 앱 안내](docs/APP.md)에 모든 기능이 있습니다. |
 | **터미널** | `nostroma` 명령: 모델을 설치하고 실행하며 상태를 지켜봅니다. 스크립트와 에이전트가 이 부분을 사용합니다. |
 | **엔진** | 모델 엔진의 CUDA, HIP, SYCL, Metal 빌드, 그리고 OpenAI 및 Anthropic API를 지원하는 서버. |
-| **Android 앱** | 페어링한 컴퓨터의 모델과 채팅을 쓰거나 휴대폰 자체에서 작은 모델을 실행하는 두 가지 모드의 앱. [Android 앱 안내](docs/ANDROID.md)를 보세요. |
+| **Android 앱** | 페어링한 컴퓨터의 큰 모델과 채팅을 Remote 모드에서 쓰거나, 이 휴대폰 모드에서 휴대폰 자체의 작은 모델을 실행하는 두 가지 모드의 앱. 데스크톱 모델은 휴대폰에서 로컬로 실행되지 않습니다. [Android 앱 안내](docs/ANDROID.md)를 보세요. |
 
 데스크톱 앱에는 **Nono**가 있습니다. 메시지 상자 옆에서 채팅을 따라가며 한 번에 팁 하나를 건네는 작은 동반자입니다. [docs/NONO.md](docs/NONO.md)에 설명이 있습니다.
 

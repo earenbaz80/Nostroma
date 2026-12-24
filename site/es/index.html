@@ -794,6 +794,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <span class="feature-card__num">14</span>
             <h3>En tu teléfono</h3>
             <p>La app de Android de Nostroma mantiene el mismo aspecto ámbar en la mano. En modo Remoto se empareja con este equipo mediante un código QR o un código de 6 dígitos y usa el modelo cargado y tus chats. En modo Este teléfono ejecuta modelos GGUF pequeños en el teléfono con Vulkan y un respaldo en CPU. Granite Code 8B y Seed-Coder 8B están en su lista de modelos. Descarga el APK firmado arm64-v8a desde los archivos de la versión en GitHub.</p>
+            <p>La app de Android no puede ejecutar localmente los modelos grandes de escritorio; los usa solo de forma remota en modo Remoto desde un ordenador emparejado.</p>
             <ul class="fact-list">
               <li>Remoto: empareja en la red local; la lista de chats viene del escritorio</li>
               <li>Este teléfono: Qwen2.5, Qwen2.5-Coder, Qwen3, Granite Code y Seed-Coder</li>
@@ -872,6 +873,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <div class="interface-row__copy">
               <h3>App de Android</h3>
               <p>Empareja tu teléfono con este equipo en modo Remoto o ejecuta modelos pequeños en el propio teléfono. Descarga el APK firmado desde los archivos de la versión en GitHub.</p>
+              <p>La app de Android no puede ejecutar localmente los modelos grandes de escritorio; los usa solo de forma remota en modo Remoto desde un ordenador emparejado.</p>
             </div>
             <span class="interface-row__tag">Remoto · Este teléfono</span>
             <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer" aria-label="Lee la guía de la app de Android">Guías <span aria-hidden="true">↗</span></a>
@@ -995,6 +997,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
 
         <div class="hardware-note">
           <p><strong>Qué modelo funciona en cada equipo.</strong> Qwen3.8-Flash-Next se ejecuta en NVIDIA (Windows y Linux), AMD (Windows y Linux), Intel Arc (Linux) y DGX Spark. Una compilación desde el código fuente también ejecuta este modelo y Gyro en Apple Silicon. El instalador de la app no es compatible con Apple silicon. Qwen3.6-35B-A3B se ejecuta en NVIDIA y AMD; no se ejecuta en Intel Arc ni en Apple silicon. El paquete de Qwen3.6 para DGX Spark existe, pero no se ha probado. Qwen4-35B-A3B se midió en Windows con NVIDIA (RTX 5060 Ti 16 GB, 64 GB de RAM); otro hardware no está probado.</p>
+          <p>La app de Android no puede ejecutar localmente los modelos grandes de escritorio; los usa solo de forma remota en modo Remoto desde un ordenador emparejado.</p>
           <p>Que una GPU sea compatible no significa que funcionen todos los modelos, packs o funciones. Consulta la guía de tu tarjeta. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MAC.md" target="_blank" rel="noreferrer">Notas de compilación para Mac <span aria-hidden="true">↗</span></a></p>
         </div>
       </div>
@@ -1325,6 +1328,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
               <details open="">
               <summary><span>¿Qué modelos puede ejecutar?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>En local: Qwen3.8-Flash-Next, Qwen3.6-35B-A3B y Qwen4-35B-A3B, con 23 packs documentados. También puedes apuntarlo a archivos GGUF que ya tengas para esas familias. Aparte, puedes añadir modelos de API compatibles con OpenAI Chat Completions, OpenAI Responses o Anthropic Messages.</p>
+              <p>La app de Android no puede ejecutar localmente los modelos grandes de escritorio; los usa solo de forma remota en modo Remoto desde un ordenador emparejado.</p>
             </details>
             <details>
               <summary><span>¿Necesito 37.6 GB de VRAM?</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -1349,6 +1353,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <details>
               <summary><span>¿Hay una app de Android?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>Sí. Se empareja con este equipo en modo Remoto o ejecuta modelos locales pequeños en el teléfono en modo Este teléfono. El APK firmado arm64-v8a está en los archivos de la versión en GitHub; también puedes compilarlo desde la carpeta apps/android con Gradle. La guía de la app de Android en la documentación tiene los pasos y los límites.</p>
+              <p>La app de Android no puede ejecutar localmente los modelos grandes de escritorio; los usa solo de forma remota en modo Remoto desde un ordenador emparejado.</p>
             </details>
             <details>
               <summary><span>¿Qué es Nono?</span><span class="faq-plus" aria-hidden="true"></span></summary>

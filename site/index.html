@@ -817,6 +817,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <span class="feature-card__num">14</span>
             <h3>On your phone</h3>
             <p>The Nostroma Android app keeps the same amber shell in your hand. In Remote mode it pairs with this computer by QR code or a 6-digit code and uses the loaded model and your chats. In This phone mode it runs small GGUF models on the phone with Vulkan and a CPU fallback. Granite Code 8B and Seed-Coder 8B are in its model list. Download the signed arm64-v8a APK from the GitHub release assets.</p>
+            <p>The Android app cannot run the large desktop models locally; it uses them only remotely in Remote mode from a paired computer.</p>
             <ul class="fact-list">
               <li>Remote: pair on the local network; the chat list comes from the desktop</li>
               <li>This phone: Qwen2.5, Qwen2.5-Coder, Qwen3, Granite Code and Seed-Coder</li>
@@ -895,6 +896,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
             <div class="interface-row__copy">
               <h3>Android app</h3>
               <p>Pair your phone with this computer in Remote mode, or run small models on the phone itself. Download the signed APK from the GitHub release assets.</p>
+              <p>The Android app cannot run the large desktop models locally; it uses them only remotely in Remote mode from a paired computer.</p>
             </div>
             <span class="interface-row__tag">Remote · This phone</span>
             <a class="interface-row__link" href="https://github.com/earenbaz80/Nostroma/blob/main/docs/ANDROID.md" target="_blank" rel="noreferrer" aria-label="Read the Android app guide">Docs <span aria-hidden="true">↗</span></a>
@@ -1022,6 +1024,7 @@ nostroma models import /models/IQ3_XXS --plan</code></pre>
 
         <div class="hardware-note">
           <p><strong>Which model runs where.</strong> Qwen3.8-Flash-Next runs on NVIDIA (Windows and Linux), AMD (Windows and Linux), Intel Arc (Linux) and DGX Spark. A source build also runs it and Gyro on Apple Silicon. The app installer does not support Apple silicon. Qwen3.6-35B-A3B runs on NVIDIA and AMD; it does not run on Intel Arc or Apple silicon. The DGX Spark package for Qwen3.6 is present but not tested. Qwen4-35B-A3B is measured on Windows with NVIDIA (RTX 5060 Ti 16 GB, 64 GB RAM); other hardware is untested.</p>
+          <p>The Android app cannot run the large desktop models locally; it uses them only remotely in Remote mode from a paired computer.</p>
           <p>A supported GPU does not qualify every model, pack or feature. Check the guide for your card. <a href="https://github.com/earenbaz80/Nostroma/blob/main/docs/MAC.md" target="_blank" rel="noreferrer">Mac source notes <span aria-hidden="true">↗</span></a></p>
         </div>
       </div>
@@ -1353,6 +1356,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
               <details open="">
               <summary><span>Which models can it run?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>Locally: Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B, with 23 documented packs. You can also point it at GGUF files you already have for those families. Separately, you can add API models that speak OpenAI Chat Completions, OpenAI Responses or Anthropic Messages.</p>
+              <p>The Android app cannot run the large desktop models locally; it uses them only remotely in Remote mode from a paired computer.</p>
             </details>
             <details>
               <summary><span>Do I need 37.6 GB of VRAM?</span><span class="faq-plus" aria-hidden="true"></span></summary>
@@ -1377,6 +1381,7 @@ nostroma launch --plan --family qwen --model q2_0</code></pre>
             <details>
               <summary><span>Is there an Android app?</span><span class="faq-plus" aria-hidden="true"></span></summary>
               <p>Yes. It pairs with this computer in Remote mode, or runs small local models on the phone in This phone mode. The signed arm64-v8a APK is in the GitHub release assets; you can also build it from the apps/android folder with Gradle. The Android app guide in the docs has the steps and limits.</p>
+              <p>The Android app cannot run the large desktop models locally; it uses them only remotely in Remote mode from a paired computer.</p>
             </details>
             <details>
               <summary><span>What is Nono?</span><span class="faq-plus" aria-hidden="true"></span></summary>

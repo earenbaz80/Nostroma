@@ -531,6 +531,7 @@
   "Your own files": "Deine eigenen Dateien",
   "Your own GGUF files": "Deine eigenen GGUF-Dateien",
   "Android app": "Android-App",
+  "The Android app cannot run the large desktop models locally; it uses them only remotely in Remote mode from a paired computer.": "Die Android-App kann die großen Desktop-Modelle nicht lokal ausführen; sie nutzt sie nur remote im Remote-Modus von einem gekoppelten Computer.",
   "Android app guide": "Anleitung für die Android-App",
   "Background downloads, Load and Eject, Workbench and Remote screens": "Hintergrund-Downloads, Laden und Auswerfen, Workbench und Remote-Ansichten",
   "Desktop app guide": "Anleitung für die Desktop-App",

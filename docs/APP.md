@@ -136,7 +136,7 @@ Settings opens as a full page with an index on the left:
 | Storage | Where models, chats and downloaded files live, how much room they take, and how to move them: **Change directory**, **Choose folder**, and the exact model ID under each downloaded model. |
 | Engine | Installed engines, backends, engine updates, tuning and saved engine settings. Engine update checks ask the signed feed only when you press the button; opening the panel shows the last result. |
 | Server | The OpenAI- and Anthropic-compatible local address, API key and tunnel. |
-| Phone | Pairing with the Android app: QR code, 6-digit code and the list of connected phones. |
+| Phone | Pairing with the Android app: QR code, 6-digit code and the list of connected phones. In Remote mode the app uses the desktop's large model; the phone runs only small models locally. |
 | Profiles | Separate chats, workspaces, settings and models for each person or way of working; a profile can have a password. |
 | About | The Nostroma lockup, creator and creation date, app version, app update check and the privacy blocks. **Check for updates** asks GitHub for the latest published release and offers a **Download** link for this system's installer when a newer version exists. A line notes that engine updates are in **Settings → Engine**. |
 
@@ -163,5 +163,7 @@ Settings opens as a full page with an index on the left:
 - The installer carries no engine and no model. The app downloads the engine for the graphics card on first start.
 - Local inference does not mean every feature is offline: downloads, updates, API models, tunnels and network tools
   are separate. See [SAFETY.md](SAFETY.md).
-- The Android app is separate and has its own guide: [ANDROID.md](ANDROID.md).
+- The Android app is separate and has its own guide: [ANDROID.md](ANDROID.md). It runs only small models locally on
+  the phone; it cannot run the large desktop models locally and uses them only remotely in Remote mode from a paired
+  desktop.
 - The Terminal and the local API are described in [TERMINAL_LAUNCH.md](TERMINAL_LAUNCH.md) and [DETAILS.md](DETAILS.md).

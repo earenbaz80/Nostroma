@@ -6,7 +6,7 @@
 </p>
 
 <h3 align="center">Tres familias Qwen en el ordenador que ya tienes.</h3>
-<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B y Qwen4-35B-A3B, al servicio de la app de escritorio, la app de Android, la Terminal y tus herramientas de código.</p>
+<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B y Qwen4-35B-A3B, al servicio de la app de escritorio, la Terminal y tus herramientas de código. La app de Android los usa solo de forma remota desde un ordenador emparejado y ejecuta únicamente modelos pequeños en el teléfono.</p>
 
 <p align="center">
   <a href="#what-it-is">Qué es</a> · <a href="#models">Modelos</a> · <a href="#install"><b>Instalación</b></a> ·
@@ -33,7 +33,7 @@ Nostroma ejecuta un modelo Qwen grande en tu propio ordenador. Tres familias de 
 | **La app** | Una ventana con el chat, tus archivos y una vista previa en vivo, uno al lado del otro. Un instalador por sistema, sin terminal. La [guía de la app de escritorio](docs/APP.md) explica todas sus funciones. |
 | **La Terminal** | El comando `nostroma`: instala un modelo, lo sirve y lo vigila. Los scripts y los agentes usan esta parte. |
 | **El motor** | Compilaciones CUDA, HIP, SYCL y Metal del motor del modelo, y un servidor que habla las API de OpenAI y de Anthropic. |
-| **La app de Android** | Una app de teléfono con dos modos: usar el modelo y los chats de un ordenador emparejado, o ejecutar modelos pequeños en el propio teléfono. Véase la [guía de la app de Android](docs/ANDROID.md). |
+| **La app de Android** | Una app de teléfono con dos modos: usar el modelo grande y los chats de un ordenador emparejado en modo Remoto, o ejecutar modelos pequeños en el propio teléfono en modo Este teléfono. Los modelos de escritorio no se ejecutan localmente en el teléfono. Véase la [guía de la app de Android](docs/ANDROID.md). |
 
 La app de escritorio incluye **Nono**, un pequeño compañero junto al cuadro de mensaje que sigue el chat y ofrece un consejo a la vez. Se describe en [docs/NONO.md](docs/NONO.md).
 

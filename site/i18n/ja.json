@@ -531,6 +531,7 @@
   "Your own files": "自分のファイル",
   "Your own GGUF files": "自分の GGUF ファイル",
   "Android app": "Android アプリ",
+  "The Android app cannot run the large desktop models locally; it uses them only remotely in Remote mode from a paired computer.": "Android アプリは大きなデスクトップモデルをスマートフォン上でローカルに実行できません。ペアにしたコンピューターから Remote モードでリモートにのみ使用できます。",
   "Android app guide": "Android アプリガイド",
   "Background downloads, Load and Eject, Workbench and Remote screens": "バックグラウンドダウンロード、読み込みと取り出し、Workbench、Remote 画面",
   "Desktop app guide": "デスクトップアプリガイド",

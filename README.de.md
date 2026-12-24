@@ -6,7 +6,7 @@
 </p>
 
 <h3 align="center">Drei Qwen-Familien auf dem Computer, den du schon hast.</h3>
-<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B und Qwen4-35B-A3B — für die Desktop-App, die Android-App, das Terminal und deine Coding-Tools.</p>
+<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B und Qwen4-35B-A3B — für die Desktop-App, das Terminal und deine Coding-Tools. Die Android-App nutzt sie nur remote von einem gekoppelten Computer und führt auf dem Telefon nur kleine Modelle aus.</p>
 
 <p align="center">
   <a href="#what-it-is">Was es ist</a> · <a href="#models">Modelle</a> · <a href="#install"><b>Installation</b></a> ·
@@ -33,7 +33,7 @@ Nostroma betreibt ein großes Qwen-Modell auf deinem eigenen Computer. Drei Mode
 | **Die App** | Ein Fenster mit dem Chat, deinen Dateien und einer Live-Vorschau nebeneinander. Ein Installer pro System, kein Terminal. Die [Anleitung für die Desktop-App](docs/APP.md) erklärt alle Funktionen. |
 | **Das Terminal** | Der Befehl `nostroma`: er installiert ein Modell, stellt es bereit und überwacht es. Skripte und Agenten nutzen diesen Teil. |
 | **Die Engine** | CUDA-, HIP-, SYCL- und Metal-Builds der Modell-Engine und ein Server, der die OpenAI- und die Anthropic-API spricht. |
-| **Die Android-App** | Eine Telefon-App mit zwei Modi: das Modell und die Chats eines gekoppelten Computers nutzen oder kleine Modelle auf dem Telefon selbst ausführen. Siehe [Anleitung für die Android-App](docs/ANDROID.md). |
+| **Die Android-App** | Eine Telefon-App mit zwei Modi: das große Modell und die Chats eines gekoppelten Computers im Remote-Modus nutzen oder im Modus „Dieses Telefon“ kleine Modelle auf dem Telefon selbst ausführen. Die Desktop-Modelle laufen nicht lokal auf dem Telefon. Siehe [Anleitung für die Android-App](docs/ANDROID.md). |
 
 Die Desktop-App enthält **Nono**, einen kleinen Begleiter neben dem Eingabefeld, der den Chat verfolgt und immer einen Tipp weitergibt. Beschrieben in [docs/NONO.md](docs/NONO.md).
 

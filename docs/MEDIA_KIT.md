@@ -6,15 +6,18 @@ Use [AI_REFERENCE.md](AI_REFERENCE.md) for product facts and [README.md](../READ
 ## Short description
 
 Nostroma runs supported AI models on your own computer. Use its desktop app to chat and work with code and images,
-use its Android app on a phone, use its terminal app, or connect a coding tool. One installer for Windows and Linux; macOS builds from source. Nostroma's code is free and open source under the MIT license.
+use its Android app on a phone to reach a paired computer's large model remotely or run small models on the phone,
+use its terminal app, or connect a coding tool. One installer for Windows and Linux; macOS builds from source. Nostroma's code is free and open source under the MIT license.
 
 Suggested opening: **“Run powerful AI on your own computer. Chat, code and work with images, locally.”**
 
 ## A short video outline
 
 1. **Show the desktop app.** A chat and a visible result explain the product quickly.
-2. **Show the choice of interfaces.** The desktop app for a visual workspace; the Android app for Remote mode or small
-   local models on the phone ([ANDROID.md](ANDROID.md)); the terminal app for keyboard-driven use.
+2. **Show the choice of interfaces.** The desktop app for a visual workspace; the Android app for Remote mode to
+   use a paired computer's large model, or small local models on the phone ([ANDROID.md](ANDROID.md)); the terminal app
+   for keyboard-driven use. The Android app cannot run the large desktop models locally; it reaches them only in
+   Remote mode.
 3. **Show Nono.** The assistant companion beside the chat: it follows the work, thinks, nods in green when an answer
    ends, and hands over one tip at a time ([NONO.md](NONO.md)).
 4. **Show the three model families.** Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B.
@@ -106,6 +109,8 @@ The script needs fontTools and Brotli, because the face ships as WOFF2. Pillow i
 - Keep the provider preference distinct from measured performance. The maintainer's collaboration with ISTA-DASLab
   explains the recommendation order; it does not prove a benchmark result.
 - Do not promise “any PC,” “every model,” or identical results across GPUs. Follow the model and hardware guides.
+- Do not say the Android app runs the large desktop models on the phone. It runs only small models locally; the large
+  desktop models run on a paired computer and the Android app uses them only remotely in Remote mode.
 - For speed comparisons, use a source report with hardware, model, quantization, engine version and workload.
   Keep reasoning tokens, decode speed, prompt speed and time to first answer distinct.
 - Local inference, internet downloads and connected tools are separate. Refer to [SAFETY.md](SAFETY.md) for privacy claims.

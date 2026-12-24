@@ -6,7 +6,7 @@
 </p>
 
 <h3 align="center">Três famílias Qwen no computador que você já tem.</h3>
-<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B e Qwen4-35B-A3B, a serviço do app de desktop, do app Android, do Terminal e das suas ferramentas de código.</p>
+<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B e Qwen4-35B-A3B, a serviço do app de desktop, do Terminal e das suas ferramentas de código. O app Android usa esses modelos apenas remotamente de um computador emparelhado e roda somente modelos pequenos no celular.</p>
 
 <p align="center">
   <a href="#what-it-is">O que é</a> · <a href="#models">Modelos</a> · <a href="#install"><b>Instalação</b></a> ·
@@ -33,7 +33,7 @@ O Nostroma roda um modelo Qwen grande no seu próprio computador. Três família
 | **O app** | Uma janela com o chat, seus arquivos e uma prévia ao vivo lado a lado. Um instalador por sistema, sem terminal. O [guia do app de desktop](docs/APP.md) explica todos os recursos. |
 | **O Terminal** | O comando `nostroma`: instala um modelo, serve e acompanha. Scripts e agentes usam esta parte. |
 | **O motor** | Compilações CUDA, HIP, SYCL e Metal do motor do modelo, e um servidor que fala as APIs da OpenAI e da Anthropic. |
-| **O app Android** | Um app de celular com dois modos: usar o modelo e os chats de um computador emparelhado, ou rodar modelos pequenos no próprio celular. Veja o [guia do app Android](docs/ANDROID.md). |
+| **O app Android** | Um app de celular com dois modos: usar o modelo grande e os chats de um computador emparelhado no modo Remoto, ou rodar modelos pequenos no próprio celular no modo Este telefone. Os modelos de desktop não rodam localmente no celular. Veja o [guia do app Android](docs/ANDROID.md). |
 
 O app de desktop inclui o **Nono**, um pequeno companheiro ao lado da caixa de mensagem que acompanha o chat e entrega uma dica por vez. Ele é descrito em [docs/NONO.md](docs/NONO.md).
 

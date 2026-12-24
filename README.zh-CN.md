@@ -6,7 +6,7 @@
 </p>
 
 <h3 align="center">三个 Qwen 系列，运行在你已经拥有的电脑上。</h3>
-<p align="center">Qwen3.8-Flash-Next、Qwen3.6-35B-A3B 和 Qwen4-35B-A3B，为桌面应用、Android 应用、终端和你的编程工具服务。</p>
+<p align="center">Qwen3.8-Flash-Next、Qwen3.6-35B-A3B 和 Qwen4-35B-A3B，为桌面应用、终端和你的编程工具服务。Android 应用只能远程使用已配对电脑上的这些模型，手机上只运行小型模型。</p>
 
 <p align="center">
   <a href="#what-it-is">简介</a> · <a href="#models">模型</a> · <a href="#install"><b>安装</b></a> ·
@@ -33,7 +33,7 @@ Nostroma 在你自己的电脑上运行一个大 Qwen 模型。三个模型家�
 | **应用** | 一个窗口，聊天、你的文件和实时预览并排。每个系统一个安装包，不用终端。[桌面应用指南](docs/APP.md) 介绍了全部功能。 |
 | **终端** | `nostroma` 命令：安装模型、提供服务并监控它。脚本和智能体用这一部分。 |
 | **引擎** | 模型引擎的 CUDA、HIP、SYCL 和 Metal 版本，以及支持 OpenAI 与 Anthropic API 的服务器。 |
-| **Android 应用** | 手机应用，两种模式：使用已配对电脑的模型和聊天，或直接在手机上运行小型模型。参见 [Android 应用指南](docs/ANDROID.md)。 |
+| **Android 应用** | 手机应用，两种模式：在 Remote 模式下使用已配对电脑的大模型和聊天，或在“此手机”模式下直接在手机上运行小型模型。桌面模型不会在手机上本地运行。参见 [Android 应用指南](docs/ANDROID.md)。 |
 
 桌面应用包含 **Nono**：消息框旁边的小伙伴，跟随聊天并一次递出一条提示。详见 [docs/NONO.md](docs/NONO.md)。
 

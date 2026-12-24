@@ -7,7 +7,7 @@ holds the technical context behind the short [README](../README.md). Use [AI_SET
 
 ## Product facts and sources
 
-- Nostroma runs supported language models locally, with a desktop app, an Android app, a terminal app, and an inference engine.
+- Nostroma runs supported language models locally on a computer, with a desktop app, a terminal app, an Android app and an inference engine. The Android app uses the large desktop models only remotely from a paired computer, and runs only small models locally on the phone.
 - The engine uses the GPU, system RAM and, for applicable models and memory modes, SSD storage.
   See [how it works](HOW_IT_WORKS.md) and [engine details](DETAILS.md).
 - There is one app installer per system (`Nostroma-0.2.17-windows-x64-setup.exe`,
@@ -27,8 +27,9 @@ holds the technical context behind the short [README](../README.md). Use [AI_SET
 - The **Android app** is in `apps/android` (Kotlin and Jetpack Compose). A signed `arm64-v8a` APK is published in
   the release assets (`Nostroma-0.2.17-android-arm64.apk`), and it can also be built from source. It works in Remote mode (pairs with a Nostroma desktop on the local network and uses its model
   and chats) and This phone mode (runs small Q4_K_M GGUF models on the phone with Vulkan and a CPU fallback, including
-  Qwen2.5, Qwen3, Granite Code 8B and Seed-Coder 8B). Qwen4-35B-A3B does not run on the phone. See
-  [ANDROID.md](ANDROID.md).
+  Qwen2.5, Qwen3, Granite Code 8B and Seed-Coder 8B). The large desktop models (Qwen3.8-Flash-Next, Qwen3.6-35B-A3B
+  and Qwen4-35B-A3B) do not run locally on the phone; the Android app can use them only in Remote mode from a paired
+  desktop. See [ANDROID.md](ANDROID.md).
 - Verify the current app and engine versions in the [release notes](https://github.com/earenbaz80/Nostroma/releases).
   A screenshot, translated README or historical benchmark is not a version source.
 
@@ -42,6 +43,9 @@ not additional top-level families.
 | Qwen3.8-Flash-Next | Catalog entries in [setup.py](../setup.py), model guides and backend documentation | [MODELS.md](MODELS.md), [QUANTS.md](QUANTS.md), [GYRO.md](GYRO.md), [NVFP4.md](NVFP4.md), [ORCA.md](ORCA.md). <!-- cap:summary:qwen38 -->Qwen3.8-Flash-Next runs in the desktop app and in the Terminal. Hardware: NVIDIA on Windows; NVIDIA on Linux; NVIDIA DGX Spark (GB10); AMD on Windows (RX 6000, 7000 and 9000, Ryzen AI Max); AMD on Linux (RX 6000, 7000 and 9000, Radeon AI PRO R9700, Ryzen AI Max); Intel Arc on Linux (Arc A-series and B-series). Does not run on: Apple silicon. Per-hardware limits and measurements: [CAPABILITIES.md](CAPABILITIES.md#qwen38).<!-- /cap --> |
 | Qwen3.6-35B-A3B | `qwen36` in `OWN_PATH_FAMILIES` in [setup.py](../setup.py) | [QWEN36.md](QWEN36.md). <!-- cap:summary:qwen36 -->Qwen3.6-35B-A3B runs in the desktop app and in the Terminal. Hardware: NVIDIA on Windows; NVIDIA on Linux; AMD on Windows; AMD on Linux. Package present but not tested: NVIDIA DGX Spark. Does not run on: Intel Arc on Linux, Apple silicon. Per-hardware limits and measurements: [CAPABILITIES.md](CAPABILITIES.md#qwen36).<!-- /cap --> |
 | Qwen4-35B-A3B | Feed entry in [packaging/qwen4-35b-a3b.entry.json](../packaging/qwen4-35b-a3b.entry.json), engine shape `q4_lite` | [QWEN4.md](QWEN4.md). It runs on the desktop app and in the Terminal with its own `q4_lite` engine on Windows NVIDIA (measured on an RTX 5060 Ti 16 GB with 64 GB RAM), text only, no draft layer, up to 128K context. Other hardware and package coverage are untested. |
+
+The three model families run in the desktop app and the Terminal. The Android app can use them only remotely in
+Remote mode from a paired desktop; it cannot run them locally on the phone.
 
 The Qwen4 model-shape engine and model ship in the signed feed as separate components (`nostroma-q4-lite` and
 `qwen4-35b-a3b`). The feed carries the `q4_lite` engine for Windows and Linux CUDA 13; other platforms and backends

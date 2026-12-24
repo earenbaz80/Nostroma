@@ -6,7 +6,7 @@
 </p>
 
 <h3 align="center">Three Qwen families on the computer you already own.</h3>
-<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B, served to the desktop app, the Android app, the Terminal and your coding tools.</p>
+<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B, served to the desktop app, the Terminal and your coding tools. The Android app uses them remotely from a paired desktop and runs only small models on the phone.</p>
 
 <p align="center">
   <a href="#what-it-is">What it is</a> · <a href="#models">Models</a> · <a href="#install"><b>Install</b></a> ·
@@ -31,7 +31,7 @@ ask for more.
 | Part | What you get |
 | --- | --- |
 | **The app** | A window with the chat, your files and a live preview side by side. One installer per system, no terminal. The [desktop app guide](docs/APP.md) covers every feature. |
-| **The Android app** | A phone app with two modes: use the model and chats of a paired computer, or run small models on the phone itself. See the [Android app guide](docs/ANDROID.md). |
+| **The Android app** | A phone app with two modes: use the large model and chats of a paired computer in Remote mode, or run small models on the phone itself in This phone mode. The desktop models do not run locally on the phone. See the [Android app guide](docs/ANDROID.md). |
 | **The Terminal** | The `nostroma` command: it installs a model, serves it and watches it. Scripts and agents use this part. |
 | **The engine** | CUDA, HIP, SYCL and Metal builds of the model engine, and a server that speaks the OpenAI and Anthropic APIs. |
 

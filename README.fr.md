@@ -6,7 +6,7 @@
 </p>
 
 <h3 align="center">Trois familles Qwen sur l'ordinateur que vous possédez déjà.</h3>
-<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B et Qwen4-35B-A3B, au service de l'application de bureau, de l'application Android, du Terminal et de vos outils de code.</p>
+<p align="center">Qwen3.8-Flash-Next, Qwen3.6-35B-A3B et Qwen4-35B-A3B, au service de l'application de bureau, du Terminal et de vos outils de code. L'application Android les utilise uniquement à distance depuis un ordinateur associé et exécute seulement de petits modèles sur le téléphone.</p>
 
 <p align="center">
   <a href="#what-it-is">Présentation</a> · <a href="#models">Modèles</a> · <a href="#install"><b>Installation</b></a> ·
@@ -33,7 +33,7 @@ Nostroma fait tourner un grand modèle Qwen sur votre propre ordinateur. Trois f
 | **L'app** | Une fenêtre avec la discussion, vos fichiers et un aperçu en direct côte à côte. Un installateur par système, sans terminal. Le [guide de l'application de bureau](docs/APP.md) présente toutes ses fonctions. |
 | **Le Terminal** | La commande `nostroma` : elle installe un modèle, le sert et le surveille. Les scripts et les agents utilisent cette partie. |
 | **Le moteur** | Les builds CUDA, HIP, SYCL et Metal du moteur du modèle, et un serveur qui parle les API OpenAI et Anthropic. |
-| **L'application Android** | Une application de téléphone à deux modes : utiliser le modèle et les discussions d'un ordinateur associé, ou exécuter de petits modèles sur le téléphone lui-même. Voir le [guide de l'application Android](docs/ANDROID.md). |
+| **L'application Android** | Une application de téléphone à deux modes : utiliser le grand modèle et les discussions d'un ordinateur associé en mode Remote, ou exécuter de petits modèles sur le téléphone lui-même en mode Ce téléphone. Les modèles de bureau ne s'exécutent pas localement sur le téléphone. Voir le [guide de l'application Android](docs/ANDROID.md). |
 
 L'application de bureau inclut **Nono**, un petit compagnon à côté de la zone de message qui suit la discussion et transmet un conseil à la fois. Il est décrit dans [docs/NONO.md](docs/NONO.md).
 

@@ -13,6 +13,10 @@ with Gradle; the signed `arm64-v8a` APK is published in the release assets ([And
 | The terminal, or my coding tool | Run the one-line install, then `nostroma launch` ([steps](#the-terminal)) |
 | The phone app | Download the Android APK from the [latest release](https://github.com/earenbaz80/Nostroma/releases/latest) ([steps and limits](ANDROID.md)) |
 
+The Android app runs only small models locally on the phone. The large desktop models (Qwen3.8-Flash-Next,
+Qwen3.6-35B-A3B and Qwen4-35B-A3B) run on the computer and are available from the Android app only remotely in Remote
+mode ([ANDROID.md](ANDROID.md)).
+
 [Requirements](#what-you-need) · [Desktop app](#the-app) · [Terminal](#the-terminal) ·
 [Update](#updating) · [Files and folders](#where-things-are-stored) · [Build from source](SOURCE_INSTALL.md)
 

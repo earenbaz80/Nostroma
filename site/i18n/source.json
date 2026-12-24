@@ -500,6 +500,7 @@
   "Terminal",
   "Terminal / local",
   "Text only, no draft layer. Answered at 56–69 tokens/s and read 31K–130K prompts at 1,668–2,424 tokens/s.",
+  "The Android app cannot run the large desktop models locally; it uses them only remotely in Remote mode from a paired computer.",
   "The app and Terminal install supported Qwen models. The same app can also use models from an OpenAI- or Anthropic-compatible API, including a server on another computer.",
   "The app keeps the conversation next to the files, the tools and the machine. These are the parts in the current 0.2.17 source build, with the limits that matter.",
   "The app keeps the conversation next to the work: files, a preview and the model, all on the same computer.",
