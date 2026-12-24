@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildProfile, outputBudget, routeFor, ASSUMED_API_CONTEXT } from '../server/agent/profile.mjs';
-import { agentEnvironment, redact } from '../server/agent/harness-runtime.mjs';
+import { agentEnvironment } from '../server/agent/harness-runtime.mjs';
+import { redact } from '../server/agent/redact.mjs';
 import { TurnProjector, presentTool, toolScope, toolVerb, friendlyFailure } from '../server/agent/events.mjs';
 import { withEarlierConversation } from '../server/agent/agent-bridge.mjs';
 

@@ -26,7 +26,7 @@ import { buildAnswer } from './user-questions.mjs';
 import { adjudicate, isLookOnly, SHELL_TOOLS, PLAN_REFUSAL, WEB_TOOLS, WEB_REFUSAL } from './gate-policy.mjs';
 import { TOOL_GROUPS } from './tools-catalog.mjs';
 import { modeOf } from './profile.mjs';
-import { redact } from './harness-runtime.mjs';
+import { redact } from './redact.mjs';
 import { budgetLimits, shapeToolResult, pruneTurnResults, pruneSpills, removeSpill } from './own-budget.mjs';
 import {
   LoopGuard, MAX_GUARD_STEERS, REPEAT_STEER_TEXT, CYCLE_STEER_TEXT, REPEAT_STOP_TEXT,

@@ -25,6 +25,7 @@ starts one `dsh --profile web` process on a loopback port, and talks to its Gate
 | `children.mjs` | pure projection of one helper agent's events into its row and its approval card |
 | `preset.mjs` | the agent preset (which tools the chat has) |
 | `gate-policy.mjs` | pure approval policy shared by the Harness gate plugin and the own loop: Manual/Plan decisions, look-only shell table, workspace scope |
+| `redact.mjs` | secret-free text for logs, cards and pending reasons, shared by the own loop and the bridge |
 | `plugins/nostroma-gate.mjs` | the Manual-mode approval gate (a Harness plugin, loaded by path; it imports and re-exports `gate-policy.mjs`) |
 | `plugins/nostroma-search.mjs`, `plugins/nostroma-models.mjs` | the app's web search registered with the Harness; helper agents on a named model |
 | `plugins/nostroma-context.mjs`, `context-budget.mjs`, `context-fit.mjs` | measured context pressure, summaries that fit the window, the check before a message goes out |
