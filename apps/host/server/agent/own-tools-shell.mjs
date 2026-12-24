@@ -36,7 +36,8 @@ function bashPresent(env) {
 
 function shellFor(platform, command, env) {
   if (platform === 'win32') {
-    return { name: 'pwsh', file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-Command', command] };
+    // -ExecutionPolicy Bypass lets npm/npx/pnpm .ps1 shims run on Windows machines that block local scripts.
+    return { name: 'pwsh', file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command] };
   }
   if (bashPresent(env)) return { name: 'bash', file: 'bash', args: ['-lc', command] };
   return { name: 'bash', file: '/bin/sh', args: ['-c', command] };

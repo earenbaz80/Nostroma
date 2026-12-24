@@ -193,3 +193,22 @@ for (const variant of variants) {
     assert.equal(await waitDead(childPid), true, 'Stop kills the whole child tree');
   });
 }
+
+test('shell tool (PowerShell): npm scripts run under a restricted execution policy', async t => {
+  if (process.platform !== 'win32' || !powershellWorks()) {
+    t.skip('Windows PowerShell is not available on this machine');
+    return;
+  }
+  const npm = spawnSync('where', ['npm.cmd'], { stdio: 'ignore', windowsHide: true });
+  if (npm.error || npm.status !== 0) {
+    t.skip('npm is not available on this machine');
+    return;
+  }
+  const workspace = tempWorkspace(t);
+  writeFileSync(join(workspace, 'package.json'), JSON.stringify({
+    name: 'shell-npm-test', private: true, scripts: { test: 'node -e "process.exit(0)"' },
+  }));
+  const registry = createOwnTools({ definitions: createShellTools({ platform: 'win32' }), tools: () => ({ off: new Set() }) });
+  const result = JSON.parse(await registry.runTool('pwsh', { command: 'npm test' }, { workspace, sessionId: 's' }));
+  assert.equal(result.ok, true, JSON.stringify(result));
+});

@@ -171,7 +171,7 @@ function shellFor(platform, check) {
     ? display.replace(/^(npm|pnpm|yarn)(?=\s)/, '$1.cmd')
     : display;
   if (platform === 'win32') {
-    return { file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-Command', command], display };
+    return { file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command], display };
   }
   return { file: 'bash', args: ['-lc', command], display };
 }
