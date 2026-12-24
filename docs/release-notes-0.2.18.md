@@ -52,6 +52,12 @@ page describes only the coding-agent packaging change measured in this task. The
   lower peak context in all five paired runs; the Harness had 0 tool errors against 11. Reports in
   `docs/coding-eval-own-hard-iq3_s-*.json` and `docs/coding-eval-harness-hard-iq3_s-*.json`. Results cover this
   model, machine and hard set only; no speed claim.
+- With Qwen4 UD-Q4_K_XL, five paired runs of the opt-in hard suite passed 0/25 on both runtimes (0/5 in every run),
+  so the suite exposes failures but still does not separate the pass rate. The own loop used all 3 turns and failed
+  the final check on every task (75 turns, 619 model requests, 139 tool errors, average peak context 3,588 tokens);
+  the Harness hit the 90 s turn timeout on every task (26 turns, 721 model requests, 2,643 tool calls, 1,376 tool
+  errors, average peak context 12,560 tokens). Reports in `docs/coding-eval-own-hard-qwen4-*.json` and
+  `docs/coding-eval-harness-hard-qwen4-*.json`. Results cover this model, machine and hard set only; no speed claim.
 - **Measured on the fixed five-task coding evaluation** (24 December 2026, `qwen4-ud-q4_k_xl`, UD-Q4_K_XL, 65,536
   context, engine 0.1.62, RTX 5060 Ti 16,311 MiB, 90 s per turn, temperature 0, max output 1,024): with the syntax
   guard on, before the repeat-guard fix and error feedback, the own loop passed 20 of 50 task runs over ten runs
