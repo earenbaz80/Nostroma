@@ -18,6 +18,11 @@ page describes only the coding-agent packaging change measured in this task. The
 - A prompt wording for the `edit` tool that asks for an exact `old_string` copy and closed delimiters was measured
   and reverted: five runs gave 8 of 25 (32.0%, range 1-3 of 5), the same as before, with reports in
   `docs/coding-eval-own-edit-prompt-*.json`. The default edit prompt is unchanged.
+- The repeat guard now steers only the repeated calls in a round: edits, writes and fresh calls in the same round
+  still run instead of being turned into steering notices. Five runs with the fix gave 7 of 25 task passes (28.0%,
+  range 0-2 of 5), reports in `docs/coding-eval-own-guard-fix-*.json`: not a measurable pass-rate gain over the
+  20 of 50 (40.0%) before the fix, while `cart-total` and `project-check` still end with check exit 1 (wrong
+  formulas or number formatting).
 - **Measured on the fixed five-task coding evaluation** (24 December 2026, `qwen4-ud-q4_k_xl`, UD-Q4_K_XL, 65,536
   context, engine 0.1.62, RTX 5060 Ti 16,311 MiB, 90 s per turn, temperature 0, max output 1,024): with the current
   code (syntax guard on) the own loop passed 20 of 50 task runs over ten runs (40.0%, 0-3 of 5 per run, mean 2.0,
