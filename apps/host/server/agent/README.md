@@ -10,9 +10,10 @@ their session record, so no live chat switches runtime halfway. Remove `NOSTROMA
 return new chats to the own loop. `NOSTROMA_AGENT=off` still turns the agent off at the route layer. A change of runtime
 needs a host restart.
 
-The Harness is an optional, separate, pinned component (`DSH 0.2.1-alpha.3`, commit `57190202`, MIT). The host finds it through
-`NOSTROMA_HARNESS_DIR` (or `<NOSTROMA_COMPONENTS_DIR>/harness`), starts one `dsh --profile web` process on a loopback port,
-and talks to its Gateway. Nothing here downloads or builds anything.
+The Harness is an optional, separate, pinned component (`DSH 0.2.1-alpha.3`, commit `57190202`, MIT). The normal
+installer carries no Harness folder; stack `tauri.with-harness.conf.json` to include it, or install it separately. The host
+finds it through `NOSTROMA_HARNESS_DIR`, `<install>/harness`, the staged checkout, or `<NOSTROMA_COMPONENTS_DIR>/harness`,
+starts one `dsh --profile web` process on a loopback port, and talks to its Gateway. Nothing here downloads or builds anything.
 
 | File | Job |
 | --- | --- |

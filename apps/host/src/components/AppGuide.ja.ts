@@ -82,7 +82,7 @@ export const GUIDE_JA: GuideTranslation = {
       },
       'Coding agent runtime': {
         name: 'コーディングエージェントのランタイム',
-        text: '新しいチャットは Nostroma 独自のコーディングループを使います。DeepSeek Harness は任意で、NOSTROMA_AGENT=harness を設定して Nostroma を再起動すると選べます。設定を外す（または NOSTROMA_AGENT=own にする）と再起動後、新しいチャットは独自ループに戻ります。既存のチャットは記録されたランタイムを保ちます。',
+        text: '新しいチャットは Nostroma 独自のコーディングループを使います。インストーラーには任意の DeepSeek Harness は含まれません。使うには Harness オーバーレイ付きでインストーラーをビルドする（またはコンポーネントを別途インストールする）うえで、NOSTROMA_AGENT=harness を設定して Nostroma を再起動します。設定を外す（または NOSTROMA_AGENT=own にする）と再起動後、新しいチャットは独自ループに戻ります。既存のチャットは記録されたランタイムを保ちます。',
       },
       Skills: {
         name: 'スキル',

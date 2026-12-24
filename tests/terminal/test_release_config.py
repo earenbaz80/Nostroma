@@ -52,6 +52,18 @@ class ReleaseConfig(unittest.TestCase):
         self.assertNotIn("require_signed_version", upd, "the snake_case key is not the one the plugin reads")
         self.assertFalse(load("tauri.conf.json").get("plugins", {}).get("updater", {}).get("allowDowngrades"))
 
+    def test_the_normal_installer_leaves_the_harness_out_and_an_overlay_adds_it(self):
+        """The own loop is the default and the normal installer carries no harness/ folder; the browser server travels on its own."""
+        full = load("tauri.conf.json")
+        resources = full["bundle"]["resources"]
+        self.assertNotIn("resources/harness", resources)
+        self.assertEqual(resources["resources/browser-mcp"], "browser-mcp")
+        with_harness = merge_patch(full, load("tauri.with-harness.conf.json"))
+        self.assertEqual(with_harness["bundle"]["resources"]["resources/harness"], "harness")
+        self.assertEqual(with_harness["bundle"]["resources"]["resources/browser-mcp"], "browser-mcp")
+        self.assertEqual({k: v for k, v in full["bundle"].items() if k != "resources"}, {k: v for k, v in with_harness["bundle"].items() if k != "resources"})
+        self.assertFalse((TAURI / "tauri.no-harness.conf.json").exists(), "the old no-harness overlay is replaced by the with-harness one")
+
     def test_the_update_overlay_drops_only_the_engine(self):
         """The app update (latest.json) is built with tauri.update.conf.json: the same app without engine-bundle, so one update
         fits every installer variant (CUDA 13, CUDA 12, AMD) and downloads 0 engine bytes. Engines come per card from the feed."""

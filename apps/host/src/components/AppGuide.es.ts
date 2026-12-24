@@ -86,7 +86,7 @@ export const GUIDE_ES: GuideTranslation = {
       },
       'Coding agent runtime': {
         name: 'Motor del agente de código',
-        text: 'Los chats nuevos usan el bucle de código propio de Nostroma. El Harness de DeepSeek es opcional: se selecciona con NOSTROMA_AGENT=harness y reiniciando Nostroma; sin esa variable (o con NOSTROMA_AGENT=own) y tras reiniciar, los chats nuevos vuelven al bucle propio. Los chats existentes conservan el motor que tienen registrado.',
+        text: 'Los chats nuevos usan el bucle de código propio de Nostroma. El instalador no incluye el Harness de DeepSeek opcional; para usarlo, armá el instalador con el overlay del Harness (o instalá el componente aparte), poné NOSTROMA_AGENT=harness y reiniciá Nostroma. Sin esa variable (o con NOSTROMA_AGENT=own) y tras reiniciar, los chats nuevos vuelven al bucle propio. Los chats existentes conservan el motor que tienen registrado.',
       },
       Skills: {
         name: 'Habilidades',

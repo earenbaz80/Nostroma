@@ -81,7 +81,7 @@ export const GUIDE_ZH: GuideTranslation = {
       },
       'Coding agent runtime': {
         name: '编码代理运行时',
-        text: '新聊天使用 Nostroma 自有的编码循环。DeepSeek Harness 是可选项：设置 NOSTROMA_AGENT=harness 并重启 Nostroma 即可选择它；删除该变量（或设为 NOSTROMA_AGENT=own）并重启后，新聊天会回到自有循环。现有聊天保留各自记录的运行时。',
+        text: '新聊天使用 Nostroma 自有的编码循环。安装程序不包含可选的 DeepSeek Harness；如需使用，请使用 Harness 叠加配置构建安装程序（或单独安装该组件），设置 NOSTROMA_AGENT=harness 并重启 Nostroma。删除该变量（或设为 NOSTROMA_AGENT=own）并重启后，新聊天会回到自有循环。现有聊天保留各自记录的运行时。',
       },
       Skills: {
         name: "技能",

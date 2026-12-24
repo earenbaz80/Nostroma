@@ -81,7 +81,7 @@ export const GUIDE_KO: GuideTranslation = {
       },
       'Coding agent runtime': {
         name: '코딩 에이전트 런타임',
-        text: '새 채팅은 Nostroma 자체 코딩 루프를 사용합니다. DeepSeek Harness는 선택 사항이며 NOSTROMA_AGENT=harness를 설정하고 Nostroma를 다시 시작하면 선택됩니다. 이 변수를 제거하거나 NOSTROMA_AGENT=own으로 설정한 뒤 다시 시작하면 새 채팅이 자체 루프로 돌아갑니다. 기존 채팅은 기록된 런타임을 유지합니다.',
+        text: '새 채팅은 Nostroma 자체 코딩 루프를 사용합니다. 설치 관리자에는 선택 사항인 DeepSeek Harness가 포함되지 않습니다. 사용하려면 Harness 오버레이로 설치 관리자를 빌드하거나(또는 구성 요소를 따로 설치한 뒤) NOSTROMA_AGENT=harness를 설정하고 Nostroma를 다시 시작하세요. 이 변수를 제거하거나 NOSTROMA_AGENT=own으로 설정한 뒤 다시 시작하면 새 채팅이 자체 루프로 돌아갑니다. 기존 채팅은 기록된 런타임을 유지합니다.',
       },
       Skills: {
         name: '스킬',

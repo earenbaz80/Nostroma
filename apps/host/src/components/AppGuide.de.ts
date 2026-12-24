@@ -81,7 +81,7 @@ export const GUIDE_DE: GuideTranslation = {
       },
       'Coding agent runtime': {
         name: 'Laufzeit des Coding-Agenten',
-        text: 'Neue Chats nutzen Nostromas eigenen Coding-Loop. Die optionale DeepSeek-Harness wird mit NOSTROMA_AGENT=harness und einem Neustart von Nostroma gewählt; ohne diese Variable (oder mit NOSTROMA_AGENT=own) und nach einem Neustart nutzen neue Chats wieder den eigenen Loop. Bestehende Chats behalten die für sie gespeicherte Laufzeit.',
+        text: 'Neue Chats nutzen Nostromas eigenen Coding-Loop. Der Installer enthält die optionale DeepSeek-Harness nicht; um sie zu nutzen, baue den Installer mit dem Harness-Overlay (oder installiere die Komponente separat), setze NOSTROMA_AGENT=harness und starte Nostroma neu. Ohne diese Variable (oder mit NOSTROMA_AGENT=own) und nach einem Neustart nutzen neue Chats wieder den eigenen Loop. Bestehende Chats behalten die für sie gespeicherte Laufzeit.',
       },
       Skills: {
         name: 'Skills',

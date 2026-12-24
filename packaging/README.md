@@ -12,7 +12,7 @@ qualify every GPU, model or feature on its platform.
 | I want to | See |
 | --- | --- |
 | Build the desktop app | [Desktop app](#desktop-app) |
-| Build an installer without the Harness | [An installer without the Harness](#an-installer-without-the-harness) |
+| Build an installer with the optional Harness | [The installer and the optional Harness](#the-installer-and-the-optional-harness) |
 | Build an engine package | [ENGINE-COMPONENT.md](ENGINE-COMPONENT.md#building-a-package) |
 | Check the Windows build toolchain (Visual Studio, CUDA, CMake, Ninja) | [The Windows build toolchain](#the-windows-build-toolchain) |
 | Carry an engine and a model to a PC with no internet | [docs/OFFLINE.md](../docs/OFFLINE.md) |
@@ -73,42 +73,46 @@ sessions live outside the install directory (`~/.nostroma` and the platform stat
 Build boxes build without a signing key: the default `tauri.conf.json` has `createUpdaterArtifacts: false`. Signing happens on the
 release PC ([UPDATES.md](UPDATES.md#releasing)).
 
-### An installer without the Harness
+### The installer and the optional Harness
 
-The own loop is the default for new chats since P5.3. The normal `tauri.conf.json` still bundles `resources/harness`, so
-setting `NOSTROMA_AGENT=harness` and restarting works on a fresh install. To build the smaller installer that leaves the
-Harness out, stack `tauri.no-harness.conf.json` after the release overlay; `null` removes the resource entry:
+The own loop is the default for new chats since P5.3. The normal `tauri.conf.json` leaves `resources/harness` out, so
+the normal installer starts with the own loop and carries no `harness/` folder. To build an installer that also carries
+the optional DeepSeek Harness (the rollback `NOSTROMA_AGENT=harness` works out of the box there), stage the Harness and
+stack `tauri.with-harness.conf.json` after the release overlay:
 
 ```sh
 cd apps/desktop
 ./scripts/fetch-node.sh
 npm install --prefix ../host && npm --prefix ../host run build
 python scripts/stage-control.py --check
-cargo tauri build --bundles nsis --config src-tauri/tauri.update.conf.json --config src-tauri/tauri.no-harness.conf.json
+node scripts/stage-harness.mjs --src <built Harness checkout>   # stages resources/harness and resources/browser-mcp
+cargo tauri build --bundles nsis --config src-tauri/tauri.update.conf.json --config src-tauri/tauri.with-harness.conf.json
 # Linux:
-cargo tauri build --bundles appimage deb --config src-tauri/tauri.update.conf.json --config src-tauri/tauri.no-harness.conf.json
+cargo tauri build --bundles appimage deb --config src-tauri/tauri.update.conf.json --config src-tauri/tauri.with-harness.conf.json
 ```
 
-The no-harness installer starts with the own loop and carries no `harness/` folder. `NOSTROMA_AGENT=harness` works only
-when the Harness component is installed separately (`<install>/harness`, `NOSTROMA_HARNESS_DIR`, or
-`<components>/harness`); an existing Harness chat without it ends with the plain component-missing message.
+On the normal installer `NOSTROMA_AGENT=harness` works only when the Harness component is installed separately
+(`<install>/harness`, `NOSTROMA_HARNESS_DIR`, or `<components>/harness`); an existing Harness chat without it ends with
+the plain component-missing message.
 
 The browser tool server (Playwright's MCP server and its two libraries) lives in its own `resources/browser-mcp`
 folder, staged by `apps/desktop/scripts/stage-browser.mjs` (or by `stage-harness.mjs`, which runs it too). The
-no-harness overlay keeps that folder, so the assistant's browser tools work without the Harness. A source checkout
+normal installer always keeps that folder, so the assistant's browser tools work without the Harness. A source checkout
 stages it from an installed `node_modules` or a Harness checkout:
 
 ```sh
 node apps/desktop/scripts/stage-browser.mjs --src <built Harness checkout>
 ```
 
-> **Measured on:** Windows x86_64, local NSIS build, 23 December 2026. Both installers built from this tree with
-> `src-tauri/tauri.update.conf.json`; the second also with `src-tauri/tauri.no-harness.conf.json`. With Harness:
-> 113,242,781 bytes (108.00 MiB). Without Harness: 75,889,005 bytes (72.37 MiB). Difference: 37,353,776 bytes
-> (35.62 MiB), 33.0% smaller. The staged `resources/harness` folder is 240,254,670 bytes in 23,415 files
-> (229.12 MiB). 7-Zip lists 23,415 `harness/` files in the first installer and 0 in the second, with 5,676
-> `control/` files in both. Linux package sizes and runtime speed were not measured. Draft notes for the next build
-> are in [docs/release-notes-0.2.18.md](../docs/release-notes-0.2.18.md).
+> **Measured on:** Windows x86_64, local NSIS build, 24 December 2026, from this tree with
+> `src-tauri/tauri.update.conf.json`. Default installer (no Harness): 78,326,293 bytes (74.70 MiB), with 158
+> `browser-mcp/` files in 7-Zip and 0 root `harness/` files. The same build stacked with
+> `src-tauri/tauri.with-harness.conf.json`: 113,231,635 bytes (107.99 MiB), with 23,415 `harness/` files and 158
+> `browser-mcp/` files. The default is 34,905,342 bytes (30.8%) smaller. The staged `resources/harness` folder is
+> 240,254,670 bytes in 23,415 files (229.12 MiB). Earlier measurement (23 December 2026, before the browser server
+> moved out of `resources/harness`): 113,242,781 bytes with Harness and 75,889,005 bytes without it. Linux package
+> sizes and runtime speed were not measured. Draft notes for the next build are in
+> [docs/release-notes-0.2.18.md](../docs/release-notes-0.2.18.md).
 
 ### An installer that carries the engine (per card)
 

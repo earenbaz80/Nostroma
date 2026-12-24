@@ -81,7 +81,7 @@ export const GUIDE_FR: GuideTranslation = {
       },
       'Coding agent runtime': {
         name: 'Moteur de l’agent de code',
-        text: 'Les nouvelles conversations utilisent la boucle de code propre à Nostroma. Le Harness de DeepSeek est facultatif : choisissez-le avec NOSTROMA_AGENT=harness puis redémarrez Nostroma ; sans cette variable (ou avec NOSTROMA_AGENT=own) et après redémarrage, les nouvelles conversations reviennent à la boucle propre. Les conversations existantes gardent le moteur enregistré pour elles.',
+        text: 'Les nouvelles conversations utilisent la boucle de code propre à Nostroma. L’installateur n’inclut pas le Harness de DeepSeek facultatif ; pour l’utiliser, construisez l’installateur avec la surcouche Harness (ou installez le composant séparément), définissez NOSTROMA_AGENT=harness et redémarrez Nostroma. Sans cette variable (ou avec NOSTROMA_AGENT=own) et après redémarrage, les nouvelles conversations reviennent à la boucle propre. Les conversations existantes gardent le moteur enregistré pour elles.',
       },
       'Skills': {
         name: "Compétences",

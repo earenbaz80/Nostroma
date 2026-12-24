@@ -14,17 +14,20 @@ page describes only the coding-agent packaging change measured in this task. The
 
 ## Packaging
 
-- The normal installer still carries the Harness, so the explicit switch works on a fresh install. Stacking
-  `apps/desktop/src-tauri/tauri.no-harness.conf.json` after `tauri.update.conf.json` builds an installer without it;
-  that installer uses the own loop, and a Harness chat needs the component installed separately.
-- **Measured on:** Windows x86_64, local NSIS build, 23 December 2026, from the current tree with
-  `src-tauri/tauri.update.conf.json` for both builds (`./node_modules/.bin/tauri build --bundles nsis ...`).
-  Installer with Harness: 113,242,781 bytes; without Harness: 75,889,005 bytes; difference: 37,353,776 bytes
-  (33.0% smaller). The staged `resources/harness` folder is 240,254,670 bytes in 23,415 files (229.12 MiB). 7-Zip
-  lists 23,415 `harness/` files in the first installer and none in the second; both list 5,676 `control/` files.
+- The normal installer no longer carries the Harness: it starts with the own loop and leaves `resources/harness` out.
+  Stacking `apps/desktop/src-tauri/tauri.with-harness.conf.json` after `tauri.update.conf.json` builds the optional
+  installer that carries it, so the explicit `NOSTROMA_AGENT=harness` switch works out of the box there. On the
+  normal installer a Harness chat needs the component installed separately.
+- **Measured on:** Windows x86_64, local NSIS build, 24 December 2026, from this tree with
+  `src-tauri/tauri.update.conf.json` (`./node_modules/.bin/tauri build --bundles nsis ...`). Default installer:
+  78,326,293 bytes (74.70 MiB), 158 `browser-mcp/` files in 7-Zip, 0 root `harness/` files. With
+  `src-tauri/tauri.with-harness.conf.json`: 113,231,635 bytes (107.99 MiB), 23,415 `harness/` files, 158
+  `browser-mcp/` files. The default is 34,905,342 bytes (30.8%) smaller. The staged `resources/harness` folder is
+  240,254,670 bytes in 23,415 files (229.12 MiB). Earlier measurement on 23 December 2026, before this split:
+  113,242,781 bytes with Harness and 75,889,005 bytes without it.
 - The browser tool server (Playwright's MCP server and its two libraries) is staged in its own `resources/browser-mcp`
-  folder instead of inside `resources/harness`, so the no-harness installer keeps the assistant's browser tools.
+  folder instead of inside `resources/harness`, so the normal installer keeps the assistant's browser tools.
   Staged here: `@playwright/mcp` 0.0.80, `playwright` and `playwright-core` 1.63.0-alpha-2026-08-31, 17.6 MiB in
-  156 files. Installer sizes after this change were not measured.
+  156 files. The installer measurements above include that folder.
 - **Not measured:** Linux AppImage/DEB sizes, signed or published installers, runtime speed, model quality, and
   live-model or real-Harness runs in this task.
