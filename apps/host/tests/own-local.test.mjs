@@ -10,8 +10,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { streamChat } from '../server/agent/own-model.mjs';
-import { ThinkTagFilter, clampOutputTokens, repairToolArguments } from '../server/agent/own-local.mjs';
-import { createOwnRuntime } from '../server/agent/own-loop.mjs';
+import { LocalMarkupFilter, RunawayGuard, ThinkTagFilter, clampOutputTokens, countLocalMarkup, findRepeatedTail, repairToolArguments } from '../server/agent/own-local.mjs';
+import { CYCLE_STEER_TEXT, LOOP_NUDGE_TEXT, MAX_LOOP_RETRIES, REPEAT_STEER_TEXT, createOwnRuntime } from '../server/agent/own-loop.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
 import { startScriptedWorker } from './helpers/scripted-worker.mjs';
 
@@ -22,6 +22,10 @@ const tempDir = (t, prefix = 'nostroma-own-local-') => {
 };
 const localTarget = baseUrl => ({ kind: 'local', name: 'Scripted', modelId: 'scripted-model', baseUrl, contextMax: 32768 });
 const LOCAL = [{ id: 'local-1', label: 'Scripted', modelId: 'scripted-model', baseUrl: 'http://127.0.0.1:9/v1', key: '', context: 32768 }];
+const simpleTool = (name, group, properties = {}) => ({
+  name, group, description: name, parameters: { type: 'object', properties },
+  execute: async () => ({ ok: true, output: name }),
+});
 
 test('local repair: fenced prose, comments, raw newlines and trailing commas become one valid object', () => {
   const raw = 'Here is the call:\n```json\n{\n  // the file to read\n  "file_path": "src/a.js",\n  "note": "line one\nline two\tend", /* trailing */\n}\n```';
@@ -272,4 +276,297 @@ test('local loop: a no-argument tool with empty arguments and a clamped request 
   const card = frames.filter(frame => frame.type === 'agent-tool').at(-1);
   assert.equal(card.tool.state, 'done');
   assert.ok(card.tool.result.includes('"pong":true'));
+});
+
+test('local markup filter: drifted Qwen tags with = are removed and counted', () => {
+  const filter = new LocalMarkupFilter();
+  const part = filter.push('Explorando <=tool_calls> {"name":"read"} </=tool> <=/tool>');
+  const tail = filter.flush();
+  assert.equal(part.text + tail.text, 'Explorando  {"name":"read"}  ');
+  assert.equal(part.markers + tail.markers, 3);
+  assert.equal(countLocalMarkup('<=tool_calls> <=function_calls> <=invoke name="read"> <=parameter name="file_path">x</=parameter>'), 5);
+});
+
+test('local markup filter: repeated Qwen tags are removed across chunks, plain HTML stays', () => {
+  const filter = new LocalMarkupFilter();
+  const seen = [];
+  let markers = 0;
+  for (const chunk of ['Hi <di', 'v>ok</div> ', '</fun', 'ction> ', '<parameter=path>', 'x.txt</parameter>', ' </function>']) {
+    const part = filter.push(chunk);
+    seen.push(part.text);
+    markers += part.markers;
+  }
+  const tail = filter.flush();
+  seen.push(tail.text);
+  markers += tail.markers;
+  assert.equal(seen.join(''), 'Hi <div>ok</div>  x.txt ');
+  assert.equal(markers, 4);
+
+  const guard = new RunawayGuard();
+  assert.equal(guard.push('normal text'), null);
+  assert.equal(guard.push('</function> </function>', 2), null);
+  assert.equal(guard.push('</function>', 1), null);
+  assert.equal(guard.markers, 3);
+  assert.equal(guard.push('more', 1)?.markers, 4, 'the limit trips on the fourth marker');
+
+  const repeat = new RunawayGuard();
+  assert.equal(repeat.push('normal answer text'), null);
+  assert.equal(repeat.push('▁'.repeat(40))?.kind, 'repeat');
+  assert.equal(findRepeatedTail('hello world '.repeat(4)), null);
+  assert.deepEqual(findRepeatedTail('abc '.repeat(10))?.kind, 'block');
+  assert.equal(findRepeatedTail('a'.repeat(40))?.kind, 'char');
+  const drifting = 'Now let me check the project. Now let me see the project folder. Now let me inspect the project. Now let me look at the project. Now let me view the project. Now let me list the project.';
+  assert.equal(findRepeatedTail(drifting)?.kind, 'ngram');
+  assert.equal(findRepeatedTail(drifting)?.sample, 'now let me');
+  const varied = new RunawayGuard();
+  assert.equal(varied.push('The project has three files and a test. '), null);
+  assert.equal(varied.push(drifting)?.kind, 'repeat');
+
+  const calls = new RunawayGuard();
+  const call = (name, args) => ({ name, arguments: JSON.stringify(args) });
+  assert.equal(calls.observeToolCalls([call('read', { file_path: 'a.txt' }), call('read', { file_path: 'b.txt' })]), null);
+  assert.equal(calls.observeToolCalls([call('todo_write', { todos: [] }), call('todo_write', { todos: [] }), call('todo_write', { todos: [] })])?.kind, 'calls');
+  const tooMany = new RunawayGuard();
+  const many = Array.from({ length: 12 }, (_, i) => call('read', { file_path: `f${i}.txt` }));
+  assert.equal(tooMany.observeToolCalls(many)?.kind, 'calls');
+});
+
+test('local stream: a reply that repeats raw tool markup is cancelled early and flagged as runaway', async t => {
+  let served = 0;
+  const server = createServer(async (req, res) => {
+    for await (const _chunk of req) { /* drain */ }
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    const send = (content) => { served += 1; res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content } }] })}\n\n`); };
+    send('Let me check. ');
+    for (let i = 0; i < 40; i += 1) send('</function> ');
+    res.end('data: [DONE]\n\n');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => { server.closeAllConnections?.(); server.close(resolve); }));
+  const deltas = [];
+  const result = await streamChat({
+    target: localTarget(`http://127.0.0.1:${server.address().port}/v1`),
+    messages: [{ role: 'user', content: 'go' }],
+    onDelta: text => deltas.push(text),
+  });
+  assert.ok(result.runaway, 'the runaway flag is returned');
+  assert.ok(result.runaway.markers >= 4);
+  assert.equal(result.toolCalls.length, 0);
+  assert.equal(result.incompleteToolCalls, 0);
+  assert.ok(deltas.join('').startsWith('Let me check.'));
+  assert.equal(deltas.join('').includes('</function>'), false, 'raw tags never reach visible content');
+});
+
+test('local stream: a plain text reply that repeats a pattern is cancelled early and flagged as runaway', async t => {
+  const server = createServer(async (req, res) => {
+    for await (const _chunk of req) { /* drain */ }
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    const send = content => res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content } }] })}\n\n`);
+    send('Let me check. ');
+    for (let i = 0; i < 80; i += 1) send('A2B2C2D2E2F2');
+    res.end('data: [DONE]\n\n');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => { server.closeAllConnections?.(); server.close(resolve); }));
+  const deltas = [];
+  const result = await streamChat({
+    target: localTarget(`http://127.0.0.1:${server.address().port}/v1`),
+    messages: [{ role: 'user', content: 'go' }],
+    onDelta: text => deltas.push(text),
+  });
+  assert.ok(result.runaway, 'the runaway flag is returned');
+  assert.equal(result.runaway.kind, 'repeat');
+  assert.equal(result.runaway.repeat.kind, 'block');
+  assert.equal(result.toolCalls.length, 0);
+  assert.ok(deltas.join('').length < 300, 'the repeated tail is cut early');
+});
+
+test('local stream: a second tool-call block that reuses index 0 stays two separate calls', async t => {
+  const server = createServer(async (req, res) => {
+    for await (const _chunk of req) { /* drain */ }
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    const send = delta => res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta }] })}\n\n`);
+    send({ tool_calls: [{ index: 0, id: 'call_a', type: 'function', function: { name: 'read', arguments: '{"file_path":"a.js"}' } }] });
+    send({ tool_calls: [{ index: 0, id: 'call_b', type: 'function', function: { name: 'read', arguments: '{"file_path":"b.js"}' } }] });
+    res.end('data: [DONE]\n\n');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => { server.closeAllConnections?.(); server.close(resolve); }));
+  const result = await streamChat({
+    target: localTarget(`http://127.0.0.1:${server.address().port}/v1`),
+    messages: [{ role: 'user', content: 'go' }],
+  });
+  assert.equal(result.toolCalls.length, 2);
+  assert.deepEqual(result.toolCalls.map(call => [call.id, call.name, call.arguments]), [
+    ['call_a', 'read', '{"file_path":"a.js"}'],
+    ['call_b', 'read', '{"file_path":"b.js"}'],
+  ]);
+});
+
+test('local loop: a runaway reply is discarded, retried with a nudge, and the next attempt succeeds', async t => {
+  const workspace = tempDir(t);
+  const dataDir = tempDir(t);
+  const requests = [];
+  const tuning = [];
+  let calls = 0;
+  const stream = async ({ messages, onDelta, temperature, thinking }) => {
+    requests.push(structuredClone(messages));
+    tuning.push({ temperature, thinking });
+    calls += 1;
+    if (calls === 1) {
+      return { content: 'Let me check. ', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [], runaway: { markers: 4, chars: 100 } };
+    }
+    if (calls === 2) {
+      return {
+        content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [{ id: 'write1', name: 'write', arguments: JSON.stringify({ file_path: 'note.txt', content: 'fixed' }) }],
+      };
+    }
+    onDelta?.('Fixed and checked.');
+    return { content: 'Fixed and checked.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const runtime = createOwnRuntime({
+    dataDir, localInstances: () => LOCAL, stream,
+    toolDefinitions: [{
+      name: 'write', group: 'files', description: 'Write.', parameters: {
+        type: 'object', properties: { file_path: { type: 'string' }, content: { type: 'string' } }, required: ['file_path', 'content'],
+      },
+      execute: async args => ({ ok: true, path: args.file_path }),
+    }],
+  });
+  t.after(() => runtime.close());
+  const frames = [];
+  const result = await runtime.runTurn({ chatId: 'chat-runaway', message: 'fix it', workspacePath: workspace, mode: 'bypass', onFrame: frame => frames.push(frame) });
+  assert.equal(result.error, undefined);
+  assert.equal(frames.filter(frame => frame.type === 'error').length, 0);
+  assert.equal(calls, 3);
+  assert.equal(tuning[0].temperature, 0, 'local replies use deterministic sampling');
+  assert.equal(tuning[1].temperature, 0);
+  assert.equal(tuning[1].thinking, 'Off', 'loop retries turn reasoning off');
+  assert.equal(requests[1].at(-1).role, 'user');
+  assert.equal(requests[1].at(-1).content, LOOP_NUDGE_TEXT);
+  assert.equal(requests[1].some(message => message.role === 'assistant' && String(message.content).includes('</function>')), false, 'garbage never goes back into the prompt');
+  assert.equal(frames.filter(frame => frame.type === 'agent-tool' && frame.tool.state === 'done').length, 1);
+  assert.match(frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join(''), /Fixed and checked\./);
+});
+
+test('local loop: a valid tool round resets the loop retry budget for the next model round', async t => {
+  const workspace = tempDir(t);
+  const dataDir = tempDir(t);
+  let calls = 0;
+  const stream = async ({ onDelta }) => {
+    calls += 1;
+    if (calls <= 3 || calls === 5) {
+      return { content: '', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [], runaway: { markers: 0, chars: 50, kind: 'repeat' } };
+    }
+    if (calls === 4) {
+      return {
+        content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [{ id: 'write1', name: 'write', arguments: JSON.stringify({ file_path: 'note.txt', content: 'fixed' }) }],
+      };
+    }
+    onDelta?.('Fixed and checked.');
+    return { content: 'Fixed and checked.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const runtime = createOwnRuntime({
+    dataDir, localInstances: () => LOCAL, stream,
+    toolDefinitions: [{
+      name: 'write', group: 'files', description: 'Write.', parameters: {
+        type: 'object', properties: { file_path: { type: 'string' }, content: { type: 'string' } }, required: ['file_path', 'content'],
+      },
+      execute: async args => ({ ok: true, path: args.file_path }),
+    }],
+  });
+  t.after(() => runtime.close());
+  const result = await runtime.runTurn({ chatId: 'chat-runaway-reset', message: 'fix it', workspacePath: workspace, mode: 'bypass' });
+  assert.equal(result.error, undefined);
+  assert.equal(calls, 6, 'the second failing round gets its own retries after the valid tool round');
+});
+
+test('local loop: after a loop the retry narrows to file tools and keeps them', async t => {
+  const workspace = tempDir(t);
+  const dataDir = tempDir(t);
+  const offered = [];
+  let calls = 0;
+  const stream = async ({ tools, onDelta }) => {
+    calls += 1;
+    offered.push((tools ?? []).map(tool => tool.function.name));
+    if (calls === 1) {
+      return { content: '', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [], runaway: { markers: 0, chars: 50, kind: 'repeat' } };
+    }
+    if (calls === 2) {
+      return {
+        content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [{ id: 'read1', name: 'read', arguments: JSON.stringify({ file_path: 'note.txt' }) }],
+      };
+    }
+    onDelta?.('Done.');
+    return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const runtime = createOwnRuntime({
+    dataDir, localInstances: () => LOCAL, stream,
+    toolDefinitions: [
+      simpleTool('read', 'files', { file_path: { type: 'string' } }),
+      simpleTool('write', 'files', { file_path: { type: 'string' }, content: { type: 'string' } }),
+      simpleTool('edit', 'files', { file_path: { type: 'string' }, old_string: { type: 'string' }, new_string: { type: 'string' } }),
+      simpleTool('web_search', 'search', { query: { type: 'string' } }),
+      simpleTool('pwsh', 'shell', { command: { type: 'string' } }),
+    ],
+  });
+  t.after(() => runtime.close());
+  const result = await runtime.runTurn({ chatId: 'chat-recovery-files', message: 'fix it', workspacePath: workspace, mode: 'bypass' });
+  assert.equal(result.error, undefined);
+  assert.equal(calls, 3);
+  assert.deepEqual(offered[0].sort(), ['edit', 'pwsh', 'read', 'web_search', 'write']);
+  assert.deepEqual(offered[1].sort(), ['edit', 'read', 'write'], 'the retry offers only file tools');
+  assert.deepEqual(offered[2].sort(), ['edit', 'read', 'write'], 'the narrowed set stays after a valid tool round');
+});
+
+test('local loop: raw tool markup without a tool call is retried', async t => {
+  const workspace = tempDir(t);
+  const dataDir = tempDir(t);
+  const requests = [];
+  let calls = 0;
+  const stream = async ({ messages, onDelta }) => {
+    calls += 1;
+    requests.push(structuredClone(messages));
+    if (calls === 1) {
+      return { content: 'x {"name":"read"}', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [], markupMarkers: 3 };
+    }
+    onDelta?.('Listo.');
+    return { content: 'Listo.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const runtime = createOwnRuntime({ dataDir, localInstances: () => LOCAL, stream });
+  t.after(() => runtime.close());
+  const result = await runtime.runTurn({ chatId: 'chat-markup-only', message: 'go', workspacePath: workspace, mode: 'bypass' });
+  assert.equal(result.error, undefined);
+  assert.equal(calls, 2);
+  assert.equal(requests[1].at(-1).content, LOOP_NUDGE_TEXT);
+});
+
+test('local loop: recovery texts keep changes to files the task needs', () => {
+  for (const text of [LOOP_NUDGE_TEXT, REPEAT_STEER_TEXT, CYCLE_STEER_TEXT]) {
+    assert.doesNotMatch(text, /make the change now|fix the files now/i);
+    assert.match(text, /only files|Only change a file/i);
+    assert.match(text, /do not create new files|never create or edit a file just to make progress/i);
+  }
+});
+
+test('local loop: a model that keeps looping stops after the retry cap with a plain error', async t => {
+  const workspace = tempDir(t);
+  const dataDir = tempDir(t);
+  let calls = 0;
+  const stream = async () => {
+    calls += 1;
+    return { content: '', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [], runaway: { markers: 4, chars: 80 } };
+  };
+  const runtime = createOwnRuntime({ dataDir, localInstances: () => LOCAL, stream });
+  t.after(() => runtime.close());
+  const frames = [];
+  const result = await runtime.runTurn({ chatId: 'chat-runaway-cap', message: 'go', workspacePath: workspace, onFrame: frame => frames.push(frame) });
+  assert.equal(calls, MAX_LOOP_RETRIES + 1);
+  assert.match(result.error, /kept looping/);
+  const errors = frames.filter(frame => frame.type === 'error');
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].code, 'model-loop');
 });

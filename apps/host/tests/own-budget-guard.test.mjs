@@ -19,6 +19,7 @@ import {
 import {
   RESULT_LIMIT,
   PREVIEW_CHARS,
+  budgetLimits,
   shapeToolResult,
   spillPath,
   spillDir,
@@ -204,6 +205,48 @@ test('own budget: an oversized tool result spills before its completion card and
   assert.equal(existsSync(path), false);
 });
 
+test('own budget: limits scale with the window and a 32k window shapes a 99k result that the old limit let through', async t => {
+  assert.deepEqual(budgetLimits(0), { resultLimit: RESULT_LIMIT, turnLimit: 200_000, previewChars: PREVIEW_CHARS });
+  assert.deepEqual(budgetLimits(undefined), { resultLimit: RESULT_LIMIT, turnLimit: 200_000, previewChars: PREVIEW_CHARS });
+  assert.deepEqual(budgetLimits(1_000_000), { resultLimit: RESULT_LIMIT, turnLimit: 200_000, previewChars: PREVIEW_CHARS });
+  const small = budgetLimits(32_768);
+  assert.equal(small.resultLimit, 13_107);
+  assert.equal(small.turnLimit, 32_768);
+  assert.ok(small.resultLimit < RESULT_LIMIT && small.turnLimit < 200_000);
+  const floor = budgetLimits(1_000);
+  assert.equal(floor.resultLimit, 8_000);
+  assert.equal(floor.turnLimit, 20_000);
+  const smallDir = tempDir(t);
+  const shapedSmall = shapeToolResult('x'.repeat(9_000), { dataDir: smallDir, sessionId: 'scale', callId: 'small', resultLimit: 8_000 });
+  assert.equal(shapedSmall.spilled, true, 'a 9k result is shaped under an 8k limit');
+  assert.equal(shapedSmall.chars, 9_000);
+  assert.ok(shapedSmall.content.length <= PREVIEW_CHARS);
+
+  const big = `WINDOW-${'w'.repeat(98_000)}-END`;
+  const rawResult = JSON.stringify({ ok: true, content: big });
+  assert.ok(rawResult.length < RESULT_LIMIT, 'the old 100k result limit would have let this through unshaped');
+  const definitions = [readDefinition(async () => ({ ok: true, content: big }))];
+  const requests = [];
+  const stream = async ({ messages }) => {
+    requests.push(structuredClone(messages));
+    if (requests.length === 1) {
+      return {
+        content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [{ id: 'window-big', name: 'read', arguments: '{"file_path":"big.txt"}' }],
+      };
+    }
+    return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const { runtime, dataDir } = ownRuntime(t, { stream, definitions });
+  await runtime.runTurn({ chatId: 'chat-window', message: 'go', workspacePath: dataDir });
+  const toolMessage = requests[1].find(message => message.role === 'tool');
+  assert.ok(toolMessage.content.length <= small.resultLimit, `32k window result stays within ${small.resultLimit} characters`);
+  assert.ok(toolMessage.content.length <= PREVIEW_CHARS);
+  assert.match(toolMessage.content, /output was shortened/);
+  const path = spillPath(dataDir, runtime.sessionOf('chat-window'), 'window-big');
+  assert.equal(readFileSync(path, 'utf8'), rawResult);
+});
+
 test('own budget: accumulated turn output over 200,000 characters prunes the oldest result before the next model call', async t => {
   const definitions = [readDefinition(async args => ({
     ok: true,
@@ -220,7 +263,10 @@ test('own budget: accumulated turn output over 200,000 characters prunes the old
     }
     return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
   };
-  const { runtime, frames, dataDir } = ownRuntime(t, { stream, definitions });
+  const { runtime, frames, dataDir } = ownRuntime(t, {
+    stream, definitions,
+    localInstances: [{ ...LOCAL[0], context: 300_000 }],
+  });
   await runtime.runTurn({ chatId: 'chat-prune', message: 'go', workspacePath: dataDir, onFrame: frame => frames.push(frame) });
   assert.equal(requests.length, 4);
   const toolMessages = requests[3].filter(message => message.role === 'tool');
@@ -338,6 +384,84 @@ test('own guard: repeated identical calls get a steer, then the turn ends with a
   assert.equal(frames.filter(frame => frame.type === 'error').length, 0);
 });
 
+test('own guard: a successful mutation resets the guard so A, B(write), A runs again', async t => {
+  let content = 'first';
+  let reads = 0;
+  const definitions = [
+    readDefinition(async args => {
+      reads += 1;
+      return { ok: true, content: args.file_path === 'a.txt' ? content : 'other' };
+    }),
+    writeDefinition(async args => { content = String(args.content ?? ''); return { ok: true, path: args.file_path }; }),
+  ];
+  const requests = [];
+  const stream = async ({ messages }) => {
+    requests.push(structuredClone(messages));
+    if (requests.length === 1) return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls: [{ id: 'r1', name: 'read', arguments: '{"file_path":"a.txt"}' }] };
+    if (requests.length === 2) return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls: [{ id: 'w1', name: 'write', arguments: '{"file_path":"a.txt","content":"second"}' }] };
+    if (requests.length === 3) return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls: [{ id: 'r2', name: 'read', arguments: '{"file_path":"a.txt"}' }] };
+    return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const { runtime, frames, dataDir } = ownRuntime(t, { stream, definitions });
+  await runtime.runTurn({ chatId: 'chat-mutate', message: 'go', workspacePath: dataDir, mode: 'bypass', onFrame: frame => frames.push(frame) });
+  assert.equal(reads, 2, 'the read after the write runs again');
+  const toolMessages = requests[3].filter(message => message.role === 'tool');
+  assert.equal(toolMessages.length, 3);
+  assert.ok(toolMessages[0].content.includes('first'));
+  assert.ok(toolMessages[2].content.includes('second'));
+  assert.equal(frames.some(frame => frame.type === 'agent-tool' && frame.tool.state === 'done' && /cycle of tool calls/.test(frame.tool.result ?? '')), false);
+});
+
+test('own guard: a stale repeated large read becomes a short reference stub', async t => {
+  let executions = 0;
+  const big = 'B'.repeat(5_000);
+  const definitions = [readDefinition(async args => {
+    executions += 1;
+    return { ok: true, content: args.file_path === 'big.txt' ? big : 'small' };
+  })];
+  const requests = [];
+  const stream = async ({ messages }) => {
+    requests.push(structuredClone(messages));
+    if (requests.length === 1) return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls: [{ id: 'b1', name: 'read', arguments: '{"file_path":"big.txt"}' }] };
+    if (requests.length === 2) return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls: [{ id: 'b2', name: 'read', arguments: '{"file_path":"small.txt"}' }] };
+    if (requests.length === 3) return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls: [{ id: 'b3', name: 'read', arguments: '{"file_path":"big.txt"}' }] };
+    return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const { runtime, dataDir } = ownRuntime(t, { stream, definitions });
+  await runtime.runTurn({ chatId: 'chat-stub', message: 'go', workspacePath: dataDir });
+  assert.equal(executions, 3, 'A, B, A runs once; the repeated large result is replaced after it returns');
+  const toolMessages = requests[3].filter(message => message.role === 'tool');
+  const repeated = toolMessages.at(-1).content;
+  assert.ok(repeated.length < 600, 'the repeated large result is replaced by a short stub');
+  assert.match(repeated, /"stub":true/);
+  assert.match(repeated, /Repeated read-only output/);
+  assert.match(repeated, /Use the earlier result/);
+  assert.ok(toolMessages[0].content.includes(big.slice(0, 100)), 'the first result stays complete');
+});
+
+test('own guard: an immediate repeated large read returns a reference stub without running again', async t => {
+  let executions = 0;
+  const big = 'C'.repeat(5_000);
+  const definitions = [readDefinition(async () => { executions += 1; return { ok: true, content: big }; })];
+  const requests = [];
+  const stream = async ({ messages }) => {
+    requests.push(structuredClone(messages));
+    if (requests.length <= 3) {
+      return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls: [{ id: `c${requests.length}`, name: 'read', arguments: '{"file_path":"big.txt"}' }] };
+    }
+    return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const { runtime, frames, dataDir } = ownRuntime(t, { stream, definitions });
+  await runtime.runTurn({ chatId: 'chat-stub-repeat', message: 'go', workspacePath: dataDir, onFrame: frame => frames.push(frame) });
+  assert.equal(executions, 1, 'the repeated read does not run again');
+  const toolMessages = requests[2].filter(message => message.role === 'tool');
+  assert.equal(toolMessages.length, 2);
+  assert.match(toolMessages[1].content, /"stub":true/);
+  assert.ok(toolMessages[1].content.length < 600);
+  const stubCards = frames.filter(frame => frame.type === 'agent-tool' && frame.tool.state === 'done' && /Repeated read-only output/.test(frame.tool.result ?? ''));
+  assert.equal(stubCards.length, 2, 'both steered repeats return a stub card');
+});
+
 test('own guard: a simple A -> B -> A cycle gets steers and a bounded stop', async t => {
   const calls = [];
   const definitions = [readDefinition(async args => {
@@ -355,7 +479,7 @@ test('own guard: a simple A -> B -> A cycle gets steers and a bounded stop', asy
   };
   const { runtime, frames, dataDir } = ownRuntime(t, { stream, definitions });
   await runtime.runTurn({ chatId: 'chat-cycle', message: 'go', workspacePath: dataDir, onFrame: frame => frames.push(frame) });
-  assert.deepEqual(calls, ['a.txt', 'b.txt'], 'each call in the cycle runs once');
+  assert.deepEqual(calls, ['a.txt', 'b.txt', 'a.txt', 'b.txt'], 'A,B,A runs once before its matching result is steered');
   assert.equal(requests.length, 5, 'two cycles are steered, then the turn stops');
   const steered = requests[3].filter(message => message.role === 'tool').at(-1);
   assert.ok(steered.content.includes(CYCLE_STEER_TEXT));
