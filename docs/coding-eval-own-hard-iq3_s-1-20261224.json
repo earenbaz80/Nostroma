@@ -1,0 +1,423 @@
+{
+  "schema": 1,
+  "task": "P5.2-hard",
+  "result": "pass",
+  "allTasksPassed": true,
+  "note": "Opt-in hard coding evaluation suite with multi-file, three-step tasks. Results cover only these tasks, this model and this hardware; no speed or general quality claim.",
+  "date": "2026-12-24T21:31:09.941Z",
+  "endpoint": "http://127.0.0.1:8080",
+  "command": "node scripts/own-coding-eval.mjs --runtime own --suite hard --max-output-tokens 1024 --turn-timeout 90 --checks-after-edit --report ../../docs/coding-eval-own-hard-iq3_s-1-20261224.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai\\apps\\host",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "suite": "hard",
+    "tasks": [
+      "invoice-pipeline",
+      "csv-report",
+      "router-match",
+      "inventory-stock",
+      "log-report"
+    ],
+    "maxTurns": 3,
+    "maxOutputTokens": 1024,
+    "checksAfterEdit": true,
+    "runtime": "own",
+    "turnTimeoutSec": 90,
+    "mode": "bypass",
+    "tools": {
+      "enabled": [
+        "files",
+        "find",
+        "shell"
+      ],
+      "disabled": [
+        "jobs",
+        "fetch",
+        "search",
+        "helpers",
+        "goals",
+        "questions",
+        "todo",
+        "skills",
+        "present"
+      ],
+      "projectInstructions": true,
+      "checksAfterEdit": true
+    },
+    "temperature": 0,
+    "thinking": "Off",
+    "checkTimeoutMs": 120000,
+    "scoring": "fixed check command exits 0 and protected test files match the fixture"
+  },
+  "models": [
+    {
+      "id": "qwen3.8-flash-next-iq3_s",
+      "path": "G:\\Nostroma Models\\models\\IQ3_S\\Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+      "loadedContextTokens": 65536,
+      "quantization": "IQ3_S",
+      "quantizationSource": "props.model_path",
+      "runtime": "own",
+      "passRate": {
+        "passed": 5,
+        "total": 5,
+        "percent": 100
+      },
+      "turns": {
+        "total": 5,
+        "average": 1
+      },
+      "modelRequests": {
+        "total": 32,
+        "average": 6.4
+      },
+      "toolCalls": 70,
+      "toolErrors": 2,
+      "readCalls": 40,
+      "wrongReads": 0,
+      "ignoredReads": 0,
+      "repeatedReads": 0,
+      "projectChecks": 8,
+      "projectChecksPassed": 5,
+      "projectChecksFailed": 3,
+      "contextUse": {
+        "contextMaxTokens": 65536,
+        "peakContextTokens": 4537,
+        "averagePeakContextTokens": 3521,
+        "averageInitialContextTokens": 1528.2,
+        "averageFinalContextTokens": 2880.6
+      },
+      "tasks": [
+        {
+          "id": "invoice-pipeline",
+          "title": "Fix the invoice pipeline across three modules",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 3,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "invoice step 1 passed\ninvoice step 2 passed\ninvoice step 3 passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 5,
+          "toolCalls": 13,
+          "toolErrors": 0,
+          "readCalls": 8,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "projectChecks": 1,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 3103,
+            "initialContextTokens": 1529,
+            "finalContextTokens": 2484,
+            "averageContextTokens": 2274
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 13,
+              "toolErrors": 0,
+              "contextTokens": 2484,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 1281
+        },
+        {
+          "id": "csv-report",
+          "title": "Fix the CSV report across three modules",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 3,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "csv step 1 passed\ncsv step 2 passed\ncsv step 3 passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 7,
+          "toolCalls": 14,
+          "toolErrors": 0,
+          "readCalls": 8,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "projectChecks": 2,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 1,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read",
+            "write"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 3829,
+            "initialContextTokens": 1528,
+            "finalContextTokens": 3162,
+            "averageContextTokens": 2567
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 7,
+              "toolCalls": 14,
+              "toolErrors": 0,
+              "contextTokens": 3162,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 1275
+        },
+        {
+          "id": "router-match",
+          "title": "Fix the router across three modules",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 3,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "router step 1 passed\nrouter step 2 passed\nrouter step 3 passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 9,
+          "toolCalls": 17,
+          "toolErrors": 2,
+          "readCalls": 8,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "projectChecks": 3,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 2,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read",
+            "write"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 4537,
+            "initialContextTokens": 1527,
+            "finalContextTokens": 3857,
+            "averageContextTokens": 3136.6
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 9,
+              "toolCalls": 17,
+              "toolErrors": 2,
+              "contextTokens": 3857,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 1277
+        },
+        {
+          "id": "inventory-stock",
+          "title": "Fix the inventory stock modules",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 3,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "inventory step 1 passed\ninventory step 2 passed\ninventory step 3 passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 5,
+          "toolCalls": 13,
+          "toolErrors": 0,
+          "readCalls": 8,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "projectChecks": 1,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 3083,
+            "initialContextTokens": 1528,
+            "finalContextTokens": 2479,
+            "averageContextTokens": 2194.2
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 13,
+              "toolErrors": 0,
+              "contextTokens": 2479,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 1280
+        },
+        {
+          "id": "log-report",
+          "title": "Fix the log report across three modules",
+          "pass": true,
+          "reason": null,
+          "turns": 1,
+          "maxTurns": 3,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "log step 1 passed\nlog step 2 passed\nlog step 3 passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 6,
+          "toolCalls": 13,
+          "toolErrors": 0,
+          "readCalls": 8,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 0,
+          "projectChecks": 1,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "glob",
+            "pwsh",
+            "read",
+            "write"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 3053,
+            "initialContextTokens": 1529,
+            "finalContextTokens": 2421,
+            "averageContextTokens": 2193.5
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 6,
+              "toolCalls": 13,
+              "toolErrors": 0,
+              "contextTokens": 2421,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 1275
+        }
+      ]
+    }
+  ],
+  "failures": []
+}

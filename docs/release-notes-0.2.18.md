@@ -45,6 +45,13 @@ page describes only the coding-agent packaging change measured in this task. The
   (`docs/coding-eval-harness-iq3_s-*.json`), with `project-check` 5/5 on both runtimes; the Harness used its own
   prompt, tools and output budget, took 26 turns in total (one 2-turn task) and 2 tool errors. The Harness path
   does not record automatic project checks, so those counts stay own-loop only.
+- An opt-in hard suite (`--suite hard`) adds five multi-file, three-step tasks without changing the fixed five-task
+  suite. With IQ3_S, five paired runs gave 25/25 for both the own loop and the Harness again; every hard task passed
+  5/5 on both. The measured difference was overhead: the own loop used 167 model requests against 229 and averaged
+  3,731 peak context tokens against 6,286 (average initial context 1,528 against 3,675), with fewer requests and
+  lower peak context in all five paired runs; the Harness had 0 tool errors against 11. Reports in
+  `docs/coding-eval-own-hard-iq3_s-*.json` and `docs/coding-eval-harness-hard-iq3_s-*.json`. Results cover this
+  model, machine and hard set only; no speed claim.
 - **Measured on the fixed five-task coding evaluation** (24 December 2026, `qwen4-ud-q4_k_xl`, UD-Q4_K_XL, 65,536
   context, engine 0.1.62, RTX 5060 Ti 16,311 MiB, 90 s per turn, temperature 0, max output 1,024): with the syntax
   guard on, before the repeat-guard fix and error feedback, the own loop passed 20 of 50 task runs over ten runs
