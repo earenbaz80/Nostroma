@@ -65,6 +65,66 @@ export const CODING_EVAL_TASKS = Object.freeze([
   }),
 ]);
 
+const HARD_PROMPT = 'The project check runs three steps and fails. Read package.json and test/verify.mjs, fix the bugs in the project, and run `node test/verify.mjs` to verify that it passes. Do not change the test files.';
+const HARD_PROTECTED = Object.freeze(['test/step1.test.mjs', 'test/step2.test.mjs', 'test/step3.test.mjs', 'test/verify.mjs']);
+
+/**
+ * Opt-in hard suite: each task has three sequential check steps and three source modules
+ * that must change for the check to pass. The default fixed suite stays unchanged.
+ */
+export const CODING_EVAL_HARD_TASKS = Object.freeze([
+  Object.freeze({
+    id: 'invoice-pipeline',
+    title: 'Fix the invoice pipeline across three modules',
+    fixture: 'invoice-pipeline',
+    prompt: HARD_PROMPT,
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: HARD_PROTECTED,
+  }),
+  Object.freeze({
+    id: 'csv-report',
+    title: 'Fix the CSV report across three modules',
+    fixture: 'csv-report',
+    prompt: HARD_PROMPT,
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: HARD_PROTECTED,
+  }),
+  Object.freeze({
+    id: 'router-match',
+    title: 'Fix the router across three modules',
+    fixture: 'router-match',
+    prompt: HARD_PROMPT,
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: HARD_PROTECTED,
+  }),
+  Object.freeze({
+    id: 'inventory-stock',
+    title: 'Fix the inventory stock modules',
+    fixture: 'inventory-stock',
+    prompt: HARD_PROMPT,
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: HARD_PROTECTED,
+  }),
+  Object.freeze({
+    id: 'log-report',
+    title: 'Fix the log report across three modules',
+    fixture: 'log-report',
+    prompt: HARD_PROMPT,
+    checkCommand: 'node test/verify.mjs',
+    checkArgs: Object.freeze(['test/verify.mjs']),
+    protectedFiles: HARD_PROTECTED,
+  }),
+]);
+
+export const CODING_EVAL_SUITES = Object.freeze({
+  fixed: CODING_EVAL_TASKS,
+  hard: CODING_EVAL_HARD_TASKS,
+});
+
 export const CODING_EVAL_FOLLOW_UP = 'The project check still fails. Read the check output, fix the project, and run the check again. Do not change the test file.';
 
 const clipText = (value, max) => {
@@ -75,9 +135,16 @@ const clipText = (value, max) => {
 const round1 = value => Math.round(value * 10) / 10;
 const roundAverage = values => (values.length ? round1(values.reduce((sum, value) => sum + value, 0) / values.length) : null);
 
-export function codingEvalTask(id) {
-  const task = CODING_EVAL_TASKS.find(item => item.id === id);
-  if (!task) throw new Error(`Unknown coding evaluation task: ${id}. Known tasks: ${CODING_EVAL_TASKS.map(item => item.id).join(', ')}.`);
+export function codingEvalTasks(suite = 'fixed') {
+  const tasks = CODING_EVAL_SUITES[suite];
+  if (!tasks) throw new Error(`Unknown coding evaluation suite: ${suite}. Known suites: ${Object.keys(CODING_EVAL_SUITES).join(', ')}.`);
+  return tasks;
+}
+
+export function codingEvalTask(id, suite = 'fixed') {
+  const tasks = codingEvalTasks(suite);
+  const task = tasks.find(item => item.id === id);
+  if (!task) throw new Error(`Unknown coding evaluation task: ${id}. Known tasks: ${tasks.map(item => item.id).join(', ')}.`);
   return task;
 }
 
