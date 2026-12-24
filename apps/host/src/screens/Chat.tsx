@@ -730,7 +730,7 @@ export function ChatScreen() {
         const why = noModelNotice(chatNative ?? null, { libraryLoaded: !!loaded });
         if (why) { pushToast('info', tr(why.title), tr(why.message)); return; }
         playRetroSound('send');
-        void sendMessage(tr('Audit the whole project in the current workspace and fix the errors you find. Explore the project structure and configuration, then run its tests, type checks, linter and build. Fix every error you can without breaking existing behavior or unrelated work. Run the checks again when you are done, and report what you found, what you changed, which checks you ran and their results, and what still needs attention.'));
+        void sendMessage(tr('Audit the whole project in the current workspace and fix the errors you find. Explore the project structure and configuration, then run its tests, type checks, linter and build. Fix every error you can without breaking existing behavior or unrelated work. Change only files needed to fix a real error, and do not create new files unless a failing test or the user\'s request requires them. Run the checks again when you are done, and report what you found, what you changed, which checks you ran and their results, and what still needs attention.'));
     }
     function onComposerKey(_e: React.KeyboardEvent) { }
     /* The start screen's first and third verbs: one brings the caret to the
