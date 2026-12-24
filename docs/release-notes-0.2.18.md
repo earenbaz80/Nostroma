@@ -19,11 +19,12 @@ page describes only the coding-agent packaging change measured in this task. The
   and reverted: five runs gave 8 of 25 (32.0%, range 1-3 of 5), the same as before, with reports in
   `docs/coding-eval-own-edit-prompt-*.json`. The default edit prompt is unchanged.
 - **Measured on the fixed five-task coding evaluation** (24 December 2026, `qwen4-ud-q4_k_xl`, UD-Q4_K_XL, 65,536
-  context, engine 0.1.62, RTX 5060 Ti 16,311 MiB, 90 s per turn, temperature 0, max output 1,024): the own loop
-  passed 19 of 60 task runs over twelve runs (31.7%, 0-3 of 5 per run; eight of 25 over five runs after the edit
-  guard, the same spread); the Harness passed 0 of 20 over four runs (0%, 19 of 23 turns timed out). Reports are in
-  `docs/coding-eval-own-*.json` and `docs/coding-eval-harness-*.json`. Results cover only this model, machine and
-  fixed task set; no speed or general quality claim.
+  context, engine 0.1.62, RTX 5060 Ti 16,311 MiB, 90 s per turn, temperature 0, max output 1,024): with the current
+  code (syntax guard on) the own loop passed 20 of 50 task runs over ten runs (40.0%, 0-3 of 5 per run, mean 2.0,
+  standard deviation 1.05; the last five runs gave 12 of 25); across all 17 same-flag own-loop runs, before and
+  after the guard, it passed 31 of 85 (36.5%); the Harness passed 0 of 20 over four runs (0%, 19 of 23 turns timed
+  out). Reports are in `docs/coding-eval-own-*.json` and `docs/coding-eval-harness-*.json`. Results cover only this
+  model, machine and fixed task set; no speed or general quality claim.
 
 ## Packaging
 
