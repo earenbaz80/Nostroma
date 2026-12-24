@@ -381,13 +381,6 @@ function protectedMention(text) {
   return match[1].toLowerCase() === 'agents.md' ? 'AGENTS.md' : 'CLAUDE.md';
 }
 
-const protectedWriteName = exec => {
-  const tool = String(exec?.name ?? '');
-  if (tool !== 'write' && tool !== 'edit') return null;
-  const args = exec?.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
-  return protectedInstructionPath(args.file_path ?? args.path);
-};
-
 export const PROTECTED_BYPASS_REASON = name =>
   `Changing ${name} can change what the assistant does in future chats, so it does not run in Bypass. Switch to Manual to approve it, or edit the file yourself.`;
 

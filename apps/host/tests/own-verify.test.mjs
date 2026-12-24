@@ -554,7 +554,7 @@ test('own verify: Go, Rust, Python pytest and Make recipes are discovered', t =>
   assert.deepEqual(discoverProjectCheck(make).checks.map(check => check.command), ['make check']);
 });
 
-test('own verify: evidence accepts canonical passing runs only and goes stale after a code edit', t => {
+test('own verify: evidence accepts canonical passing runs only and goes stale after a code edit', () => {
   assert.deepEqual(classifyVerificationCommand('npm run --silent test'), { canonical: 'npm test', kind: 'test' });
   assert.deepEqual(classifyVerificationCommand('pnpm run check'), { canonical: 'pnpm run check', kind: 'check' });
   assert.deepEqual(classifyVerificationCommand('bun test'), { canonical: 'bun test', kind: 'test' });

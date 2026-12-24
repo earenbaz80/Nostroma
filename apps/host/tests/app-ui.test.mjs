@@ -17,7 +17,6 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const delay = ms => new Promise(r => setTimeout(r, ms));
 /** Wait until `done()` is true, polling every 10 ms for up to `ms` (a busy PC can hold a timer back by far more than a fixed 20 ms sleep). */
 const until = async (done, ms = 5000) => { const end = Date.now() + ms; while (!done() && Date.now() < end) await delay(10); return done(); };
-const bridgeEnv = { NOSTROMA_SHELL_BRIDGE: 'http://127.0.0.1:5555', NOSTROMA_SHELL_TOKEN: 'a'.repeat(32) };
 
 test('a host nobody started has no window mode, no Quit and no updater', () => {
   const ui = createAppUi({ env: {} });

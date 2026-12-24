@@ -65,7 +65,6 @@ export function renderJobDelta(chunks = [], lossy = false, spillPaths = []) {
 
 export function createOwnJobs({
   now = Date.now,
-  log = () => {},
   outputLimitBytes = JOB_OUTPUT_LIMIT,
   retainChars = JOB_RETAIN_CHARS,
   inlineOutputBytes = JOB_INLINE_BYTES,

@@ -88,10 +88,10 @@ export function parsePoints(objective) {
   const re = /(?:^|\s)(\d{1,2})[.)]\s+/g;
   let m; const marks = [];
   while ((m = re.exec(text))) marks.push({ n: Number(m[1]), at: m.index, after: m.index + m[0].length });
-  let want = 1; let start = -1;
+  let want = 1;
   const seq = [];
   for (const k of marks) {
-    if (k.n === want) { if (want === 1) start = seq.length; seq.push(k); want++; }
+    if (k.n === want) { seq.push(k); want++; }
     else if (k.n === 1) { seq.length = 0; seq.push(k); want = 2; }
   }
   if (seq.length < 2) return null;

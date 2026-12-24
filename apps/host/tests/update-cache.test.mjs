@@ -58,10 +58,10 @@ test('opening the Engine and Update settings makes no update call: only a button
   assert.match(engine, /<EngineUpdates \/>/, 'the Engine tab shows the engine update check');
   assert.doesNotMatch(ops, /fetchUpdateCheck|checkForUpdates/, 'the Engine tab has no direct update check call');
   for (const [name, text] of [['SettingsUpdates', upd]]) {
-    const body = text.replace(/async function (checkForUpdates|check)\(\) \{[\s\S]*?\n    \}\n/, '');
+    const body = text.replace(/async function (checkForUpdates|check)\(\) \{[\s\S]*?\n {4}\}\n/, '');
     assert.doesNotMatch(body, /fetchUpdateCheck\(/, `${name}: the check runs only inside the button handler`);
     assert.match(text, /void (checkForUpdates|check)\(\)/, `${name}: a button starts it`);
   }
   // nothing in either component runs a check from an effect
-  for (const text of [ops, upd]) for (const effect of text.match(/useEffect\(\(\) => \{[\s\S]*?\n    \}, \[[^\]]*\]\);/g) ?? []) assert.doesNotMatch(effect, /fetchUpdateCheck|updates\/check/);
+  for (const text of [ops, upd]) for (const effect of text.match(/useEffect\(\(\) => \{[\s\S]*?\n {4}\}, \[[^\]]*\]\);/g) ?? []) assert.doesNotMatch(effect, /fetchUpdateCheck|updates\/check/);
 });

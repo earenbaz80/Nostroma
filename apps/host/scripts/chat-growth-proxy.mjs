@@ -8,7 +8,7 @@ const para = i => `### Section ${i}\n\nThis is paragraph ${i} with **bold**, *it
 More prose follows here so that a paragraph looks like real writing and not like a stress pattern.\n\n- item one of ${i}\n- item two of ${i}\n\n\`\`\`python\ndef f_${i}(a, b):\n    total = a + b * ${i}\n    return total\n\`\`\`\n\n| a | b |\n|---|---|\n| ${i} | ${i * 2} |\n\n`;
 http.createServer(async (req, res) => {
   if (req.method === 'POST' && req.url.startsWith('/api/chat/stream')) {
-    let raw = ''; for await (const c of req) raw += c;
+    for await (const _chunk of req) { /* drain the request body */ }
     res.writeHead(200, { 'content-type': 'application/x-ndjson' });
     const w = o => res.write(JSON.stringify(o) + '\n');
     w({ type: 'start', model: 'Mock', contextMax: 131072, requestId: 'r' + Date.now() });

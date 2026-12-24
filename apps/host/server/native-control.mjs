@@ -909,7 +909,6 @@ return {summary:result.summary??'Deleted',removed:result.plan?.gb??null};}
  /* ---- The models folder card (0.2.2): what a picked folder means, and the three choices. The copying is Control's (nostroma models move). ---- */
  const currentModelsFolder=()=>preferences.downloadDirectory??(modelsDirectory?modelsDirectory():snapshot.installed?.data_folder)??null;
  const moveFile=()=>join(directory,'models-move.cancel');
- const folderWords=error=>({message:error.message,details:error.details||''});
  /** A picked folder as the data folder: a whole drive (D:\) becomes D:\Nostroma, and the person is told (the models then live in D:\Nostroma\Models). */
  function pickedModelsFolder(input){
   if(typeof input!=='string'||!input.trim()||/[\r\n\0]/.test(input))throw new Error('Choose a models folder.');

@@ -15,7 +15,7 @@ import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import {
   applyCompactionState, compactOwnMessages, deterministicSummary,
-  estimateOwnTokens, markerOf, summaryMessage,
+  markerOf, summaryMessage,
 } from '../server/agent/own-compaction.mjs';
 import { FIT_TEXT } from '../server/agent/context-fit.mjs';
 import { SUMMARY_LANGUAGE_RULE } from '../server/agent/context-budget.mjs';

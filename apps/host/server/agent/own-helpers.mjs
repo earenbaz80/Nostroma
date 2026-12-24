@@ -113,9 +113,7 @@ export function createOwnHelpers({
   redactText = value => String(value ?? ''),
   redactCard = card => card,
   systemPrompt = '',
-  workspace = null,
   toolContext = {},
-  thinking = null,
   now = () => Date.now(),
   log = () => {},
 }) {

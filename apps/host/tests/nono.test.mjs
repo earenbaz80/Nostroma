@@ -400,7 +400,8 @@ test('the blink waits short most of the time, longer sometimes, and rests now an
   assert.equal(at(0.5, 0.5), 3500, 'inside the common band');
   assert.equal(at(0.8, 0.5), 6500, 'the occasional longer wait');
   assert.equal(at(0.95, 0.5), 11750, 'the rest');
-  assert.ok(2200 + 2600 < 5000 && 5000 + 3000 < 9000, 'the three bands do not overlap, so a long pause cannot come out short');
+  assert.ok(2200 + 2600 < 5000, 'the three bands do not overlap, so a long pause cannot come out short');
+  assert.ok(5000 + 3000 < 9000, 'the three bands do not overlap, so a long pause cannot come out short');
   assert.notEqual(blink(() => 0.1), blink(() => 0.2));
 });
 

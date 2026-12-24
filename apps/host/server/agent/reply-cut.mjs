@@ -88,7 +88,7 @@ export function cutCalls(drafts) {
 const withTokens = tokens => (tokens > 0 ? ` (${Number(tokens).toLocaleString('en-US')} tokens)` : '');
 
 /** The sentence for the person, with the catalog slots it needs: { text, key, values }. `again` is true when the agent was already asked to carry on. */
-export function cutNotice({ calls = [], tokens = 0, again = false, retrying = false } = {}) {
+export function cutNotice({ calls = [], tokens = 0, retrying = false } = {}) {
   const call = calls.find(c => c.target) ?? calls[0] ?? null;
   const file = call?.target ? String(call.target).split(/[\\/]/).filter(Boolean).at(-1) : '';
   const what = file || (/^(write|edit)$/.test(call?.name ?? '') ? 'a file' : call?.name);

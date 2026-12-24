@@ -6,7 +6,7 @@ import { createConnectorInstaller } from './cloudflared-install.mjs';
 import { findRunningConnector } from './cloudflared-find.mjs';
 import { openArtifact } from './artifacts.mjs';
 import { saveSnapshot } from './snapshot.mjs';
-import { resolvePython, shellPrefix } from './python-resolver.mjs';
+import { resolvePython } from './python-resolver.mjs';
 import { chooseFolder, chooserUnavailable, typedFolder } from './folder-dialog.mjs';
 import { previewRequest } from './preview-route.mjs';
 import { createLocalShare } from './local-share.mjs';
@@ -14,7 +14,7 @@ import { createTaskService, validateTask } from './tasks.mjs';
 import { createAgentTaskRunner } from './agent/task-run.mjs';
 import { migrateSetup } from './setup.mjs';
 import { skillEdit } from './skill-edits.mjs';
-import { materializeSkills, skillSlug, writeCreatedSkill } from './skill-files.mjs';
+import { materializeSkills, writeCreatedSkill } from './skill-files.mjs';
 import { scanSkills } from './skills-catalog.mjs';
 import { addMemory, memoryList, removeMemory, updateMemory } from './memory.mjs';
 import { CHECKPOINT_KEEP, UNDO_MAX_BYTES, UNDO_TOTAL_MAX_BYTES, latestUndoCopy, listCheckpoints, restoreCheckpoint, restoreTurn, retentionForChat, turnForPoint, turnsFromMessages } from './checkpoints.mjs';
@@ -50,8 +50,6 @@ import { homedir, hostname as machineName } from 'node:os';
 import { statfsSync, cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { spawn } from 'node:child_process';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -75,10 +73,10 @@ import { detectBackend, currentBackend, streamChat, inferenceLine } from './infe
 import { CONTEXT_TOKENS, VARIANTS, localModels, variant } from './catalog.mjs';
 import { browseLocalModels, inspectLocalModel } from './local-models.mjs';
 import { keepStreamAlive } from './stream-beat.mjs';
-import { EventHub, badRequest, error, hostAllowed, json, readBody, readRaw, requestUrl, sameSecret, uid } from './util.mjs';
+import { EventHub, badRequest, error, hostAllowed, json, readBody, readRaw, requestUrl, sameSecret } from './util.mjs';
 import { createUploads } from './chat-uploads.mjs';
 import { createNativeDrops } from './native-drop.mjs';
-import { createVisionProbe, effectiveVision, readsPicturesByDefault } from './vision-probe.mjs';
+import { createVisionProbe, readsPicturesByDefault } from './vision-probe.mjs';
 import { RequestQueue } from './request-queue.mjs';
 import { selectSkills, skillInstructions } from './skill-selection.mjs';
 import { createModelProviders } from './model-providers.mjs';
@@ -102,8 +100,7 @@ import { createShellNotifier, DEFAULT_PORT, parsePortNotice, readShellPrefs, wri
 import { findControl, createControl, componentsDirectory } from './control-runtime.mjs';
 import { listEngines, changeEngine } from './engine-library.mjs';
 import { forbidden as acquisitionForbidden } from './acquisition.mjs';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { nativeGateway } from './native-gateway.mjs';
+import { randomBytes } from 'node:crypto';
 import { proxyCompletion } from './inference.mjs';
 import { apiPath } from './api-paths.mjs';
 import { findFreePort, listenProblem } from './ports.mjs';
@@ -167,7 +164,7 @@ const HOST_NAMES = hostNamesForApp(HOST);
    route that reads it keeps the same source. */
 const workspaceState = createWorkspaces({ root: ROOT, dataDir: store.DATA_DIR });
 const {
-  workspace: WORKSPACE, workspaceName: WORKSPACE_NAME, projectsDir: PROJECTS_DIR,
+  workspace: WORKSPACE, projectsDir: PROJECTS_DIR,
   workspaces, chatFolders, chatRoot: chatRootWith, save: saveWorkspaces,
   previewSource, workspaceListing, askGit, insideFolder, statusEntries,
   diffFileLimit: DIFF_FILE_LIMIT, diffTextLimit: DIFF_TEXT_LIMIT,
@@ -501,8 +498,6 @@ function noteSkillUse(selected) {
   if (hit.size) hub.send('skills', skillState);
 }
 
-const execFileAsync = promisify(execFile);
-
 /* ---------------------------------------------------------------- prompt ---
    What Nostroma puts in front of every conversation. Counted so the context
    breakdown can show where the window actually goes rather than reporting a
@@ -745,7 +740,6 @@ const REPO_ROOT = CONTROL ? CONTROL.dir : resolve(HERE, '..', '..', '..');
 // a packaged run uses the runtime the bundle carries rather than whatever `python3` resolves to.
 const PYTHON = resolvePython({ repo: REPO_ROOT, control: CONTROL });
 const TS_PYTHON = PYTHON.command;
-const REVISE_SCRIPT = resolve(REPO_ROOT, 'integrations', 'harness', 'revise_once.py');
 // A revision attempt is an agent turn, performed by the Harness through the pinned integration
 // script — which is a *Python* program, so it is invoked with the interpreter, not with Node.
 // This is a configured path, never a value an HTTP caller supplies: accepting one would hand a

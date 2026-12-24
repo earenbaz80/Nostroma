@@ -26,7 +26,7 @@ export function compareVersions(a, b) {
 
 async function readManifest(folder) {
   try {
-    const data = JSON.parse((await readFile(join(folder, MANIFEST), 'utf8')).replace(/^﻿/, ''));
+    const data = JSON.parse((await readFile(join(folder, MANIFEST), 'utf8')).replace(/^\uFEFF/, ''));
     if (!data || data.id !== 'nostroma-engine' || typeof data.version !== 'string' || typeof data.platform !== 'string' || typeof data.backend !== 'string') return null;
     if (!Array.isArray(data.files) || !data.files.length || typeof data.entrypoint !== 'string') return null;
     return data;

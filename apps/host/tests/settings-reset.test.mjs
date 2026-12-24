@@ -19,7 +19,7 @@ test('the blocks, the marks and the section resets', () => {
   // query written at each reset: the row marks and the reset offer share them.
   assert.match(page, /const changed = fields\.some\(f => f\.section === section && isChanged\(f\.label\)\);/);
   assert.match(page, /const resetSection = section === 'General' \? \(\) => void resetGeneral\(\)\n\s+: section === 'Reading & focus' \? resetReading\n\s+: null;/);
-  assert.match(page, /function resetReading\(\) \{\n        resetAppearance\(\);\n        setFocus\(false\);\n        setNonoPrefs\(\{ hidden: false, quiet: false \}\);\n    \}/, 'and the section reset also brings the companion back');
+  assert.match(page, /function resetReading\(\) \{\n {8}resetAppearance\(\);\n {8}setFocus\(false\);\n {8}setNonoPrefs\(\{ hidden: false, quiet: false \}\);\n {4}\}/, 'and the section reset also brings the companion back');
   assert.match(page, /action=\{changed && resetSection \? <Btn size="sm" onClick=\{resetSection\}>\{tr\("Reset defaults"\)\}<\/Btn> : null\}/, 'the fold title holds the reset');
   assert.match(page, /\{changed && resetSection \? <Btn size="sm" onClick=\{resetSection\}>\{tr\("Reset defaults"\)\}<\/Btn> : null\}<\/div><div className="ns-card ns-card--flush">/, 'and the other panels hold it in the toolbar');
   const css = src('styles/app.css');
@@ -52,7 +52,7 @@ test('the General rows are marked when they differ, too', () => {
 
 test('the global reset runs both halves and says what it leaves alone', () => {
   const page = src('screens/Settings.tsx');
-  assert.match(page, /async function resetAll\(\) \{\n        resetReading\(\);\n        await resetGeneral\(\);/);
+  assert.match(page, /async function resetAll\(\) \{\n {8}resetReading\(\);\n {8}await resetGeneral\(\);/);
   assert.match(page, /onClick=\{\(\) => setResetAllOpen\(true\)\}>\{tr\("Reset all settings"\)\}/);
   assert.match(page, /title=\{tr\("Reset every setting\?"\)\}/);
   assert.ok(page.includes('Chats, models and API keys are not touched, and your privacy choice is kept.'));

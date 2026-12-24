@@ -28,7 +28,6 @@ const waitFor = async (check, ms = 60_000) => { const end = Date.now() + ms; whi
 const lines = file => readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean).length;
 const tools = frames => frames.filter(f => f.type === 'agent-tool');
 const states = frames => tools(frames).map(f => f.tool.state);
-const text = frames => frames.filter(f => f.type === 'delta').map(f => f.text).join('');
 
 async function rig(t) {
   const worker = await startScriptedWorker({});

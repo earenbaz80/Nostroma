@@ -67,7 +67,7 @@ export function checkRunConfig(text, { known = KNOWN_KEYS } = {}) {
   const issues = [];
   const add = (level, code, key, params, message) => issues.push({ level, code, key, line: key ? lineOf(text, key) : null, params, message });
   let config;
-  try { config = JSON.parse(text.replace(/^﻿/, '')); }
+  try { config = JSON.parse(text.replace(/^\uFEFF/, '')); }
   catch (e) {
     const position = /position (\d+)/.exec(e.message ?? '');
     const line = position ? text.slice(0, Number(position[1])).split('\n').length : null;

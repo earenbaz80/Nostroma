@@ -163,7 +163,7 @@ async function startHostTest({ partial = false } = {}) {
 
 test('a restore keeps its copy in the dialog after the notice is dismissed, and undo makes no new copy', { skip: !chrome && 'no Chromium here', timeout: 120000 }, async () => {
     const started = await startHostTest();
-    const { seeded, port: hostPort, vitePort } = started;
+    const { seeded, vitePort } = started;
     const base = `http://127.0.0.1:${vitePort}`;
     let vite;
     let browser;
@@ -261,7 +261,7 @@ test('a restore keeps its copy in the dialog after the notice is dismissed, and 
 
 test('a partial restore names the files it changed and keeps its undo copy in the dialog', { skip: !chrome && 'no Chromium here', timeout: 120000 }, async () => {
     const started = await startHostTest({ partial: true });
-    const { seeded, port: hostPort, vitePort } = started;
+    const { seeded, vitePort } = started;
     const base = `http://127.0.0.1:${vitePort}`;
     let vite;
     let browser;

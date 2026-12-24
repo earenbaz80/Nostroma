@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url';
 import { waitForHostStart } from './helpers/own-host.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const delay = ms => new Promise(r => setTimeout(r, ms));
 async function freePort() { const s = net.createServer(); await new Promise(r => s.listen(0, '127.0.0.1', r)); const p = s.address().port; await new Promise(r => s.close(r)); return p; }
 
 async function startHost(home) {

@@ -3,7 +3,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import http from 'node:http';
 import { build } from 'esbuild';
 import { apiPath } from '../server/api-paths.mjs';
 import { createLocalShare } from '../server/local-share.mjs';

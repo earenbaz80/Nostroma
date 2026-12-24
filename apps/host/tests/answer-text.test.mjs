@@ -8,7 +8,6 @@ async function loadTs(path) {
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
 const { tidyAnswer } = await loadTs('../src/lib/answer-text.ts');
-const { appendText } = await loadTs('../src/lib/deliverables.ts').catch(() => ({}));
 
 test('a literal <analysis> or <think> wrapper is removed, the words stay', () => {
   assert.equal(tidyAnswer('<analysis>The answer is 4.'), 'The answer is 4.');

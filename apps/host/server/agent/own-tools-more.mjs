@@ -26,7 +26,7 @@ export function resolveSkillsDir(value) {
 }
 
 function frontmatterOf(raw) {
-  const text = String(raw ?? '').replace(/^﻿/, '').replace(/\r\n/g, '\n');
+  const text = String(raw ?? '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   const match = /^---\n([\s\S]*?)\n---\n?/.exec(text);
   return match ? match[1] : null;
 }
@@ -105,7 +105,7 @@ function escapeAttr(value) {
   return String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 }
 
-function renderSkillContent({ name, provider, directory, content }) {
+function renderSkillContent({ name, directory, content }) {
   return [
     `<skill_content name="${escapeAttr(name)}">`,
     '<skill_resources>',

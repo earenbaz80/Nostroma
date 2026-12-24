@@ -51,7 +51,7 @@ export function alignModels(data, library, { link = symlinkSync } = {}) {
 
 
 function readSettings(file) {
-  try { const parsed = JSON.parse(readFileSync(file, 'utf8').replace(/^﻿/, '')); return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}; } catch { return {}; }
+  try { const parsed = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}; } catch { return {}; }
 }
 
 /** The data folder a settings file names and when it was last changed (`data_dir_at`, seconds; the file's own time for a file that has none). */

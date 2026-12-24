@@ -73,7 +73,7 @@ function fixture({ phases = [], log = true, health = 'gated', warmup = 'ok', har
     async stop() { return { ok: true }; },
     async status() { const phase = phases[Math.min(asked++, Math.max(0, phases.length - 1))]; return phase ? { state: 'starting', phase } : {}; },
   };
-  const fetcher = async (url, options = {}) => {
+  const fetcher = async (url) => {
     if (url.endsWith('/health')) return ready ? Response.json({ status: 'ok' }) : new Response('', { status: 503 });
     if (url.endsWith('/v1/chat/completions')) {
       if (warmup === 'fail') return Response.json({ error: { message: 'The speed test did not finish.' } }, { status: 500 });

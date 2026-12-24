@@ -8,7 +8,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
@@ -150,8 +150,7 @@ test('own jobs: job tools follow the jobs group and Settings removes them and ru
   assert.match(refused.error.message, /run_in_background/);
 });
 
-test('own jobs: consuming reads, stdout/stderr, list format, wait timeout, kill outcomes, ownership and notices', async t => {
-  const dir = tempWorkspace(t);
+test('own jobs: consuming reads, stdout/stderr, list format, wait timeout, kill outcomes, ownership and notices', async () => {
   const jobs = createOwnJobs();
   const registry = createOwnTools({ definitions: createJobTools({ jobs }), tools: () => ({ off: new Set() }) });
   const call = async (name, args, chatId = 'c1') => JSON.parse(await registry.runTool(name, args, { chatId }));
@@ -367,7 +366,7 @@ test('own jobs: Manual asks to approve job_kill and Plan refuses it', async t =>
   const chatId = 'chat-gate';
   rig.queue.push({ tool: SHELL, args: { command: 'node bg-wait.cjs', description: 'Start', run_in_background: true } });
   rig.queue.push({ content: 'Started.' });
-  const started = await rig.turn(chatId, { mode: 'bypass' });
+  await rig.turn(chatId, { mode: 'bypass' });
   const jobId = lastToolResult(rig).jobId;
   assert.ok(await waitFor(() => readPid(join(rig.workspace, 'child.pid')) && readPid(join(rig.workspace, 'grandchild.pid'))));
   const childPid = readPid(join(rig.workspace, 'child.pid'));
@@ -416,7 +415,7 @@ test('own jobs: a completion notice wakes the active turn with the output', asyn
   writeFileSync(join(rig.workspace, 'bg-quick.cjs'), QUICK);
   // Replace the immediate second step with one that waits for the quick job to settle.
   const original = rig.queue[1];
-  rig.queue[1] = async queue => {
+  rig.queue[1] = async () => {
     await waitFor(() => runtimeRef.jobs.list('chat-notice').some(job => job.status === 'completed'));
     return original;
   };

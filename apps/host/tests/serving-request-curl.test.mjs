@@ -17,7 +17,7 @@ const bodyOf = curl => JSON.parse(curl.slice(curl.indexOf("-d '") + 4, -1));
 test('the curl repeats the endpoint and model, with the body shape that endpoint takes', async () => {
   const { requestCurl } = await load('lib/request-curl.ts');
   const chat = requestCurl({ baseUrl: 'http://127.0.0.1:47831', endpoint: '/v1/chat/completions', model: 'qwen-flash', apiKey: true });
-  assert.match(chat, /^curl http:\/\/127\.0\.0\.1:47831\/v1\/chat\/completions \\\n  -H 'Content-Type: application\/json' \\\n  -H 'Authorization: Bearer YOUR_API_KEY' \\\n  -d '/);
+  assert.match(chat, /^curl http:\/\/127\.0\.0\.1:47831\/v1\/chat\/completions \\\n {2}-H 'Content-Type: application\/json' \\\n {2}-H 'Authorization: Bearer YOUR_API_KEY' \\\n {2}-d '/);
   assert.deepEqual(bodyOf(chat), { model: 'qwen-flash', messages: [{ role: 'user', content: 'Hello' }] });
 
   const anthropic = requestCurl({ baseUrl: 'http://127.0.0.1:47831', endpoint: '/v1/messages', model: 'qwen-flash', apiKey: false });

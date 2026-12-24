@@ -332,11 +332,10 @@ test('local markup filter: repeated Qwen tags are removed across chunks, plain H
 });
 
 test('local stream: a reply that repeats raw tool markup is cancelled early and flagged as runaway', async t => {
-  let served = 0;
   const server = createServer(async (req, res) => {
     for await (const _chunk of req) { /* drain */ }
     res.writeHead(200, { 'content-type': 'text/event-stream' });
-    const send = (content) => { served += 1; res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content } }] })}\n\n`); };
+    const send = (content) => { res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content } }] })}\n\n`); };
     send('Let me check. ');
     for (let i = 0; i < 40; i += 1) send('</function> ');
     res.end('data: [DONE]\n\n');

@@ -21,7 +21,7 @@
  * start (a Manual chat with no gate would be a chat with the sandbox open and nobody asking).
  */
 
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import {
   SHELL_TOOLS, WEB_REFUSAL, pathKey, scopedDecision, manualDecision, planDecision,

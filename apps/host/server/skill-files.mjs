@@ -23,7 +23,7 @@ export function skillFileText({ name, title = null, description, body, hidden = 
 
 /** Name, description and instructions out of a SKILL.md (frontmatter optional). */
 export function parseSkillFile(text) {
-  const raw = String(text ?? '').replace(/^﻿/, '').replace(/\r\n/g, '\n');
+  const raw = String(text ?? '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   const m = /^---\n([\s\S]*?)\n---\n?/.exec(raw);
   if (!m) return { name: null, title: null, description: null, body: raw.trim() };
   const field = key => {

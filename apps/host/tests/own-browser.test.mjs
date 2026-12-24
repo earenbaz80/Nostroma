@@ -247,7 +247,7 @@ test('own runtime: browser tools look, ask in Manual, refuse in Plan, follow swi
   assert.ok(!namesFor(requests.length - 1).some(name => name.startsWith('mcp__browser__')));
   assert.equal(off.result.error, undefined);
   tools.update({ browser: { enabled: true } });
-  const back = await run('b-back', null, {}, 'bypass', { call: false });
+  await run('b-back', null, {}, 'bypass', { call: false });
   assert.ok(namesFor(requests.length - 1).includes('mcp__browser__browser_snapshot'));
 
   // A missing browser names Chrome/Edge; a missing tool server names the installation. Both give the plain message and no browser tools.

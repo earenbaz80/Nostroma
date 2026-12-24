@@ -279,7 +279,7 @@ function runScript(workspace, check, { platform = process.platform, timeoutMs = 
 }
 
 /** Summarise the turn's changed files; add `git diff --stat` when the folder is a git work tree. */
-export function summarizeDiff(workspace, changedFiles = [], { platform = process.platform } = {}) {
+export function summarizeDiff(workspace, changedFiles = []) {
   const byPath = new Map();
   for (const entry of Array.isArray(changedFiles) ? changedFiles : []) {
     const path = typeof entry === 'string' ? entry : (entry?.path ?? entry?.file ?? '');

@@ -1,4 +1,5 @@
 // One-time migration retained for reference. Do not run it on localized source.
+/* eslint-disable no-unreachable -- Retained one-time migration after the throwing guard. */
 throw new Error("Localization migration already applied. Add explicit tr() calls for new interface copy; preserve user content.");
 import ts from 'typescript';
 import {readdir,readFile,writeFile} from 'node:fs/promises';
