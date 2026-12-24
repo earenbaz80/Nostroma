@@ -132,7 +132,11 @@ export class LoopGuard {
     return null;
   }
 
-  /** Decide before a round runs: stop after too many steers, or steer an immediate repeat. */
+  /**
+   * Decide before a round runs: stop after too many steers, or steer the immediate repeats.
+   * Only calls whose signature repeats the previous round are steered; a mutation or a fresh
+   * call in the same reply keeps running.
+   */
   beforeRound(calls) {
     const list = Array.isArray(calls) ? calls : [];
     const entries = [];
@@ -140,17 +144,17 @@ export class LoopGuard {
       const args = call.prepared?.ok ? call.prepared.args : {};
       if (isPollCall(call.name) || isPotentialMutationCall(call.name, args)) continue;
       const signature = callSignature(call.name, args);
-      entries.push({ call, args, signature, record: this.prior(signature) });
+      entries.push({ call, args, signature, record: this.prior(signature), immediate: this.lastSignatures.has(signature) });
     }
     if (!entries.length) return { action: 'run' };
-    const immediate = entries.some(entry => this.lastSignatures.has(entry.signature));
+    const repeated = entries.filter(entry => entry.immediate);
     const seen = entries.some(entry => entry.record != null);
-    if (this.steers >= this.maxSteers && (immediate || seen)) {
-      return { action: 'stop', kind: immediate ? 'repeat' : 'cycle' };
+    if (this.steers >= this.maxSteers && (repeated.length || seen)) {
+      return { action: 'stop', kind: repeated.length ? 'repeat' : 'cycle' };
     }
-    if (!immediate) return { action: 'run' };
+    if (!repeated.length) return { action: 'run' };
     const results = new Map();
-    for (const entry of entries) {
+    for (const entry of repeated) {
       const prior = entry.record;
       if (isReadOnlyCall(entry.call.name, entry.args) && prior && prior.readOnly && prior.chars >= this.stubMinChars) {
         results.set(entry.call.id, referenceStub({ tool: entry.call.name, chars: prior.chars, callId: prior.callId }));
@@ -161,7 +165,10 @@ export class LoopGuard {
         signature: entry.signature, hash: null, readOnly: isReadOnlyCall(entry.call.name, entry.args),
         chars: 0, callId: entry.call.id, steered: true,
       });
+      this.roundSignatures.add(entry.signature);
     }
+    // A steered round does not reset the steer count, and its signatures stay in the last set.
+    this.roundStale = true;
     this.lastSignatures = new Set(entries.map(entry => entry.signature));
     this.steers += 1;
     return { action: 'steer', kind: 'repeat', results };
