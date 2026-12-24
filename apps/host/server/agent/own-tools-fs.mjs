@@ -438,13 +438,13 @@ export function createFileTools({ platform = process.platform } = {}) {
       execute: write,
     },
     {
-      name: 'edit', group: 'files', description: 'Replace text in a file inside the chat folder. Read the file first. Copy old_string exactly from the latest read result of the file; do not rewrite, shorten or invent it. In new_string, close every parenthesis, bracket, brace, quote and backtick you open, as in the original code. The text must match exactly once unless replace_all is true.',
+      name: 'edit', group: 'files', description: 'Replace text in a file inside the chat folder. Read the file first; the text must match exactly once unless replace_all is true.',
       parameters: {
         type: 'object',
         properties: {
           file_path: { type: 'string', minLength: 1, description: 'Path relative to the chat folder.' },
-          old_string: { type: 'string', minLength: 1, description: 'Exact text copied from the latest read result of the file; keep every character and line as shown.' },
-          new_string: { type: 'string', description: 'Replacement text; close every parenthesis, bracket, brace, quote and backtick you open.' },
+          old_string: { type: 'string', minLength: 1, description: 'Exact text to replace.' },
+          new_string: { type: 'string', description: 'Replacement text.' },
           replace_all: { type: 'boolean', description: 'Replace every match instead of requiring a unique one.' },
         },
         required: ['file_path', 'old_string', 'new_string'],
