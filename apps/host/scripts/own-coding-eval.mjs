@@ -9,6 +9,7 @@
  *   node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8080 --model qwen4-ud-q4_k_xl
  *   node scripts/own-coding-eval.mjs --model model-a --model model-b --report docs/coding-eval.json
  *   node scripts/own-coding-eval.mjs --runtime harness --checks-after-edit
+ *   node scripts/own-coding-eval.mjs --suite hard --checks-after-edit
  *
  * For each fixed task it copies the sample repository to a temporary folder, asks the selected
  * runtime (`own`, the default, or `harness` through the agent bridge) to fix the failing check
@@ -26,7 +27,7 @@ import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 import { streamChat } from '../server/agent/own-model.mjs';
 import {
-  CODING_EVAL_TASKS, codingEvalTask, copyTaskFixture, runCodingTask, summarizeModelResults,
+  CODING_EVAL_SUITES, codingEvalTask, codingEvalTasks, copyTaskFixture, runCodingTask, summarizeModelResults,
 } from '../server/agent/coding-eval.mjs';
 
 const SCRIPT_DIR = import.meta.dirname;
@@ -60,6 +61,7 @@ Options:
   --runtime NAME          Agent runtime to evaluate: own (default) or harness
   --turn-timeout N        Stop a turn that runs longer than N seconds and fail the task (default: 90, 0 disables)
   --checks-after-edit     Turn on automatic project checks after edits (off by default)
+  --suite NAME            Task suite: fixed (default, 5 single-file tasks) or hard (5 multi-file, 3-step tasks)
   --task ID               Evaluate only this task; repeat for several tasks
   --report PATH           JSON report path (default: docs/coding-eval-<UTC>.json)
   --help                  Show this help
@@ -87,6 +89,7 @@ function parseArgs(argv) {
     maxTurns: 3,
     maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS,
     runtime: 'own',
+    suite: 'fixed',
     turnTimeoutSec: DEFAULT_TURN_TIMEOUT_S,
     checksAfterEdit: DEFAULT_CHECKS_AFTER_EDIT,
     tasks: [],
@@ -170,6 +173,13 @@ function parseArgs(argv) {
       case '--checks-after-edit':
         options.checksAfterEdit = true;
         break;
+      case '--suite': {
+        const value = String(need(i, arg)).trim().toLowerCase();
+        if (!Object.hasOwn(CODING_EVAL_SUITES, value)) fail(`--suite must be one of: ${Object.keys(CODING_EVAL_SUITES).join(', ')}.`);
+        options.suite = value;
+        i++;
+        break;
+      }
       case '--task':
         options.tasks.push(need(i, arg));
         i++;
@@ -439,7 +449,9 @@ async function main() {
   const { root, key } = { root: options.baseUrl, key: options.key || '' };
   const startedAt = new Date();
 
-  const tasks = options.tasks.length ? [...new Set(options.tasks)].map(codingEvalTask) : [...CODING_EVAL_TASKS];
+  const tasks = options.tasks.length
+    ? [...new Set(options.tasks)].map(id => codingEvalTask(id, options.suite))
+    : [...codingEvalTasks(options.suite)];
 
   const health = await getJson(`${root}/health`, { key, timeoutMs: 5000 }).catch(error => fail(error.message));
   const modelsResponse = await getJson(`${root}/v1/models`, { key }).catch(error => fail(error.message));
@@ -484,6 +496,7 @@ async function main() {
   console.log(`app version: ${app ?? 'unknown'}`);
   console.log(`hardware: ${formatHardware(hardware)}`);
   console.log(`runtime: ${options.runtime}`);
+  console.log(`suite: ${options.suite}`);
   console.log(`tasks: ${tasks.map(task => task.id).join(', ')}; max turns: ${options.maxTurns}; max output tokens: ${options.maxOutputTokens}; turn timeout: ${options.turnTimeoutSec} s`);
   if (options.runtime === 'harness') console.log(`note: ${HARNESS_NOTE}`);
   console.log(`command: ${command}`);
@@ -536,10 +549,12 @@ async function main() {
     : join(REPO_ROOT, 'docs', `coding-eval-${stampOf(startedAt)}.json`);
   const report = {
     schema: 1,
-    task: 'P5.2',
+    task: options.suite === 'hard' ? 'P5.2-hard' : 'P5.2',
     result: allTasksPassed ? 'pass' : 'fail',
     allTasksPassed,
-    note: 'Small fixed coding evaluation suite. Results cover only these tasks, this model and this hardware; no speed or general quality claim.',
+    note: options.suite === 'hard'
+      ? 'Opt-in hard coding evaluation suite with multi-file, three-step tasks. Results cover only these tasks, this model and this hardware; no speed or general quality claim.'
+      : 'Small fixed coding evaluation suite. Results cover only these tasks, this model and this hardware; no speed or general quality claim.',
     date: startedAt.toISOString(),
     endpoint: root,
     command,
@@ -548,6 +563,7 @@ async function main() {
     engine: { version: engineVersion.version, source: engineVersion.source, buildInfo: detected.buildInfo },
     hardware,
     configuration: {
+      suite: options.suite,
       tasks: tasks.map(task => task.id),
       maxTurns: options.maxTurns,
       maxOutputTokens: options.maxOutputTokens,
