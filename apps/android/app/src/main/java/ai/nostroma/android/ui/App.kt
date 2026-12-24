@@ -166,11 +166,18 @@ fun NostromaApp(vm: AppViewModel) {
                     if (!isRemote && (tab in 2..5 || tab == 8)) tab = 0
                 }
                 val lifecycleOwner = LocalLifecycleOwner.current
-                LaunchedEffect(isRemote, vm.paired, lifecycleOwner) {
-                    if (isRemote && vm.paired) {
+                // Refresh only what the visible screen shows. The tasks screen polls itself.
+                val sidebarShown = expanded || navOpen
+                val syncChats = sidebarShown || tab == 0
+                val syncTasks = sidebarShown && !rail && tab != 4
+                val syncWorkspaces = (sidebarShown && !rail) || tab == 0 || tab == 5
+                LaunchedEffect(
+                    isRemote, vm.paired, syncChats, syncTasks, syncWorkspaces, lifecycleOwner
+                ) {
+                    if (isRemote && vm.paired && (syncChats || syncTasks || syncWorkspaces)) {
                         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                             while (isActive) {
-                                vm.syncRemote()
+                                vm.syncRemote(syncChats, syncTasks, syncWorkspaces)
                                 delay(3000)
                             }
                         }
@@ -816,9 +823,7 @@ private fun DesktopSidebar(
                                 },
                                 onRename = { renameWorkspaceTarget = ws },
                                 onToggleArchive = { vm.toggleWorkspaceArchive(ws) },
-                                onRemove = if (ws.id != "root" && ws.id != "local_root") {
-                                    { removeWorkspaceTarget = ws }
-                                } else null
+                                onRemove = { removeWorkspaceTarget = ws }
                             )
                             if (expanded) {
                                 val rows = chatsFor(ws)

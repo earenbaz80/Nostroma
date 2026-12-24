@@ -79,6 +79,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -111,7 +112,9 @@ import ai.nostroma.android.AppViewModel
 import ai.nostroma.android.R
 import ai.nostroma.android.data.ModelOption
 import ai.nostroma.android.data.UiMessage
+import ai.nostroma.android.data.UiTool
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -474,7 +477,8 @@ private fun ChatScreen(
     val attachmentAdded = stringResource(R.string.attachment_added)
     val attachmentFailed = stringResource(R.string.attachment_failed)
     val readingLabel = stringResource(R.string.reading_files)
-    val modeChoice = chatModeChoices.firstOrNull { it.id == chat.chatMode } ?: chatModeChoices[0]
+    val modeOptions = if (vm.mode == AppMode.REMOTE) chatModeChoices else chatModeChoices.filter { it.id != "mission" }
+    val modeChoice = modeOptions.firstOrNull { it.id == chat.chatMode } ?: modeOptions[0]
     val skillsLabel = stringResource(R.string.tab_skills)
     val enabledSkills = vm.remoteSkills.count { it.enabled }
     val skillsTitle = if (vm.mode == AppMode.REMOTE && vm.remoteSkills.isNotEmpty()) {
@@ -656,13 +660,17 @@ private fun ChatScreen(
         chatWorkspace != null -> chatWorkspace.name
         else -> chatWorkspacePath.substringAfterLast('/').substringAfterLast('\\').ifBlank { chatWorkspacePath }
     }
-    val lastLength = messages.lastOrNull()?.content?.length ?: 0
-    LaunchedEffect(messages.size, lastLength) {
-        if (messages.isNotEmpty()) {
-            if (messages.last().streaming && lastLength > 0) {
-                listState.scrollToItem(messages.size - 1)
-            } else {
-                listState.animateScrollToItem(messages.size - 1)
+    val pendingTools = messages.flatMap { it.tools }.filter { it.proposed }
+    val lastMessage = messages.lastOrNull()
+    val streamingTail = lastMessage != null && lastMessage.streaming &&
+        lastMessage.id == vm.streamingMessageId && vm.streamingChatId == chat.id
+    LaunchedEffect(messages.size, streamingTail, vm.streamingMessageId) {
+        if (messages.isEmpty()) return@LaunchedEffect
+        val target = messages.size - 1
+        listState.animateScrollToItem(target)
+        if (streamingTail) {
+            snapshotFlow { vm.streamingText.length }.collect { length ->
+                if (length > 0) listState.scrollToItem(target)
             }
         }
     }
@@ -751,8 +759,15 @@ private fun ChatScreen(
                         }
                     } else {
                         itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
+                            val shown = if (message.streaming && message.id == vm.streamingMessageId &&
+                                vm.streamingChatId == chat.id
+                            ) {
+                                message.copy(content = vm.streamingText)
+                            } else {
+                                message
+                            }
                             DesktopMessageRow(
-                                message = message,
+                                message = shown,
                                 modelLabel = selectedModelLabel,
                                 celebrate = message.role == "assistant" && index == messages.lastIndex && !vm.generating,
                                 canRegenerate = message.role == "assistant" && index == messages.lastIndex && !vm.generating,
@@ -810,6 +825,14 @@ private fun ChatScreen(
                         fontSize = 11.sp,
                         modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
                     )
+                }
+                for (tool in pendingTools) {
+                    AgentApprovalCard(
+                        tool = tool,
+                        onDeny = { vm.answerAgentTool(tool.id, false) },
+                        onApprove = { vm.answerAgentTool(tool.id, true) }
+                    )
+                    Spacer(Modifier.height(8.dp))
                 }
                 Surface(
                     shape = composerShape,
@@ -955,10 +978,11 @@ private fun ChatScreen(
                                         .padding(horizontal = if (tight) 5.dp else 7.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        Modifier
-                                            .size(6.dp)
-                                            .background(if (remoteMode) NostromaColors.Green else NostromaColors.Amber)
+                                    Icon(
+                                        painterResource(if (remoteMode) R.drawable.ic_mode_computer else R.drawable.ic_mode_phone),
+                                        null,
+                                        tint = if (remoteMode) NostromaColors.Green else NostromaColors.Amber,
+                                        modifier = Modifier.size(if (tight) 12.dp else 14.dp)
                                     )
                                     Spacer(Modifier.width(4.dp))
                                     Text(
@@ -1008,7 +1032,7 @@ private fun ChatScreen(
                                             }
                                         },
                                         leadingIcon = {
-                                            Box(Modifier.size(8.dp).background(NostromaColors.Green))
+                                            Icon(painterResource(R.drawable.ic_mode_computer), null, tint = NostromaColors.Green, modifier = Modifier.size(16.dp))
                                         },
                                         trailingIcon = if (remoteMode) {
                                             { Text("✓", color = NostromaColors.Amber, fontSize = 13.sp) }
@@ -1037,7 +1061,7 @@ private fun ChatScreen(
                                             }
                                         },
                                         leadingIcon = {
-                                            Box(Modifier.size(8.dp).background(NostromaColors.Amber))
+                                            Icon(painterResource(R.drawable.ic_mode_phone), null, tint = NostromaColors.Amber, modifier = Modifier.size(16.dp))
                                         },
                                         trailingIcon = if (!remoteMode) {
                                             { Text("✓", color = NostromaColors.Amber, fontSize = 13.sp) }
@@ -1050,6 +1074,7 @@ private fun ChatScreen(
                                     )
                                 }
                             }
+                            // The mode chip applies in both modes: on the desktop it controls commands and tools, on the phone the project files.
                             Spacer(Modifier.width(2.dp))
                             Box {
                                 Row(
@@ -1074,7 +1099,7 @@ private fun ChatScreen(
                                     onDismissRequest = { modeMenuOpen = false },
                                     modifier = Modifier.widthIn(min = 250.dp, max = 330.dp)
                                 ) {
-                                    for (option in chatModeChoices) {
+                                    for (option in modeOptions) {
                                         val selected = option.id == modeChoice.id
                                         DropdownMenuItem(
                                             text = {
@@ -1572,6 +1597,15 @@ private fun DesktopMessageRow(
                 }
             }
         }
+        if (message.tools.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 620.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                for (tool in message.tools) AgentToolRow(tool)
+            }
+        }
         Spacer(Modifier.height(8.dp))
         if (message.streaming) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1590,6 +1624,116 @@ private fun DesktopMessageRow(
                     baseColor = NostromaColors.Ink,
                     modifier = Modifier.fillMaxWidth().widthIn(max = 620.dp)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AgentToolRow(tool: UiTool) {
+    val title = tool.verb.ifEmpty { tool.name }
+    val detail = when (tool.state) {
+        "proposed" -> stringResource(R.string.waiting_for_your_answer)
+        "denied" -> stringResource(R.string.tool_denied)
+        "error" -> stringResource(R.string.tool_failed)
+        else -> tool.result.ifBlank { tool.effect.ifBlank { tool.preview } }
+    }
+    Surface(
+        shape = RectangleShape,
+        color = NostromaColors.Surface,
+        border = BorderStroke(1.dp, NostromaColors.Line),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                title,
+                color = NostromaColors.Ink,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium
+            )
+            if (tool.target.isNotBlank()) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    tool.target,
+                    color = NostromaColors.InkMuted,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+            }
+        }
+    }
+    if (detail.isNotBlank()) {
+        Text(
+            detail,
+            color = NostromaColors.InkMuted,
+            fontSize = 10.sp,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun AgentApprovalCard(tool: UiTool, onDeny: () -> Unit, onApprove: () -> Unit) {
+    val title = tool.verb.ifEmpty { tool.name }
+    Surface(
+        shape = RectangleShape,
+        color = NostromaColors.AmberTint,
+        border = BorderStroke(1.dp, NostromaColors.Amber),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(
+                stringResource(R.string.needs_your_approval),
+                color = NostromaColors.AmberDark,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(title, color = NostromaColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            val target = tool.target.ifBlank { tool.preview }
+            if (target.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    target,
+                    color = NostromaColors.Ink,
+                    fontSize = 11.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (tool.effect.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    tool.effect,
+                    color = NostromaColors.InkMuted,
+                    fontSize = 10.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(onClick = onDeny) {
+                    Text(stringResource(R.string.deny), fontSize = 11.sp)
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = onApprove,
+                    colors = ButtonDefaults.buttonColors(containerColor = NostromaColors.Amber, contentColor = NostromaColors.Ink)
+                ) {
+                    Text(stringResource(R.string.approve), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }

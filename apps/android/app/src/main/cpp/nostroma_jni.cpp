@@ -4,10 +4,11 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
-#include <cstdlib>
 #include <cstring>
+#include <exception>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -19,6 +20,9 @@
 #define TAG "NostromaLlama"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
+
+// Implemented in the vendored Vulkan backend (ggml-vulkan.cpp).
+void ggml_backend_vk_shutdown();
 
 namespace {
 
@@ -32,6 +36,7 @@ struct Engine {
     std::string model_path;
     std::mutex backend_mutex;
     std::string backend = "CPU";
+    bool flash_attn = true;
     std::atomic<bool> using_gpu{false};
     std::atomic<bool> stop{false};
     std::atomic<bool> busy{false};
@@ -55,8 +60,38 @@ void ensure_backend() {
     });
 }
 
+// Set once the Vulkan device is lost or torn down. After that Vulkan stays out of this
+// process, so every later load uses the CPU only.
+std::atomic<bool> g_vulkan_lost{false};
+
+// NULL-terminated empty device list. With it llama.cpp keeps the Vulkan device out of the
+// model and out of the context scheduler, even though the backend is still registered.
+ggml_backend_dev_t g_cpu_only_devices[] = { nullptr };
+
+constexpr const char * kGpuLostMessage =
+    "The graphics driver stopped responding. The model was unloaded to free memory. "
+    "Send the message again to load it on CPU.";
+
+llama_model_params cpu_only_model_params() {
+    llama_model_params mparams = llama_model_default_params();
+    mparams.n_gpu_layers = 0;
+    mparams.devices = g_cpu_only_devices;
+    return mparams;
+}
+
 bool engine_ready(const Engine * engine) {
     return engine && engine->model && engine->ctx && engine->vocab;
+}
+
+// The Adreno Vulkan driver on Qualcomm loses the device while it runs the fused
+// flash-attention shader during long prompts and repeated rounds in the same process.
+// A context on Adreno Vulkan therefore runs with flash attention turned off.
+bool is_adreno_description(const std::string & description) {
+    std::string lower = description;
+    for (char & c : lower) {
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    return lower.find("adreno") != std::string::npos || lower.find("qualcomm") != std::string::npos;
 }
 
 bool logits_valid(llama_context * ctx, const llama_vocab * vocab) {
@@ -70,40 +105,126 @@ bool logits_valid(llama_context * ctx, const llama_vocab * vocab) {
     return true;
 }
 
+// llama_decode can throw C++ exceptions from the Vulkan backend (for example vk::DeviceLostError
+// when the graphics driver resets). Turn them into an error code so the caller can fall back to the
+// CPU instead of aborting the app.
+int32_t decode_batch(Engine * engine, llama_batch batch) {
+    try {
+        return llama_decode(engine->ctx, batch);
+    } catch (const std::exception & e) {
+        LOGE("llama_decode failed with an exception: %s", e.what());
+        return -1;
+    } catch (...) {
+        LOGE("llama_decode failed with an unknown exception");
+        return -1;
+    }
+}
+
+// Time spent on the prompt (prefill) and on replaying earlier generated tokens, for the speed log.
+struct ReplayStats {
+    int prompt_tokens = 0;
+    double prompt_ms = 0;
+    int history_tokens = 0;
+    double history_ms = 0;
+};
+
 bool replay_context(Engine * engine, std::vector<llama_token> & prompt_tokens,
-                    std::vector<llama_token> & generated_tokens) {
-    llama_memory_clear(llama_get_memory(engine->ctx), true);
-    const int32_t n_prompt = static_cast<int32_t>(prompt_tokens.size());
-    for (int32_t offset = 0; offset < n_prompt; offset += engine->n_batch) {
-        const int32_t chunk = std::min(engine->n_batch, n_prompt - offset);
-        llama_batch batch = llama_batch_get_one(prompt_tokens.data() + offset, chunk);
-        if (llama_decode(engine->ctx, batch) != 0) return false;
+                    std::vector<llama_token> & generated_tokens, ReplayStats * stats = nullptr) {
+    try {
+        llama_memory_clear(llama_get_memory(engine->ctx), true);
+        const int32_t n_prompt = static_cast<int32_t>(prompt_tokens.size());
+        const auto prompt_start = std::chrono::steady_clock::now();
+        for (int32_t offset = 0; offset < n_prompt; offset += engine->n_batch) {
+            const int32_t chunk = std::min(engine->n_batch, n_prompt - offset);
+            llama_batch batch = llama_batch_get_one(prompt_tokens.data() + offset, chunk);
+            if (decode_batch(engine, batch) != 0) return false;
+        }
+        const auto history_start = std::chrono::steady_clock::now();
+        for (size_t i = 0; i < generated_tokens.size(); ++i) {
+            llama_batch batch = llama_batch_get_one(&generated_tokens[i], 1);
+            if (decode_batch(engine, batch) != 0) return false;
+        }
+        const auto history_end = std::chrono::steady_clock::now();
+        if (stats) {
+            stats->prompt_tokens = n_prompt;
+            stats->prompt_ms = std::chrono::duration<double, std::milli>(history_start - prompt_start).count();
+            stats->history_tokens = static_cast<int>(generated_tokens.size());
+            stats->history_ms = std::chrono::duration<double, std::milli>(history_end - history_start).count();
+        }
+        return true;
+    } catch (const std::exception & e) {
+        LOGE("prompt replay failed with an exception: %s", e.what());
+        return false;
+    } catch (...) {
+        LOGE("prompt replay failed with an unknown exception");
+        return false;
     }
-    for (size_t i = 0; i < generated_tokens.size(); ++i) {
-        llama_batch batch = llama_batch_get_one(&generated_tokens[i], 1);
-        if (llama_decode(engine->ctx, batch) != 0) return false;
+}
+
+// Frees the model and its context. A lost Vulkan device can throw from the frees, so both
+// are guarded and the engine is left unloaded either way.
+void release_model(Engine * engine) {
+    if (engine->ctx) {
+        try {
+            llama_free(engine->ctx);
+        } catch (const std::exception & e) {
+            LOGE("failed to free the context cleanly: %s", e.what());
+        } catch (...) {
+            LOGE("failed to free the context cleanly");
+        }
+        engine->ctx = nullptr;
     }
-    return true;
+    if (engine->model) {
+        try {
+            llama_model_free(engine->model);
+        } catch (const std::exception & e) {
+            LOGE("failed to free the model cleanly: %s", e.what());
+        } catch (...) {
+            LOGE("failed to free the model cleanly");
+        }
+        engine->model = nullptr;
+    }
+    engine->vocab = nullptr;
+}
+
+// Destroys the Vulkan logical device so the graphics driver releases every allocation it
+// holds. After a device loss those allocations are not freed by llama_free/llama_model_free
+// alone, because the Vulkan backend keeps the logical device for the whole process.
+void shutdown_vulkan(bool lost) {
+    if (lost) {
+        g_vulkan_lost.store(true);
+    }
+    try {
+        ggml_backend_vk_shutdown();
+    } catch (const std::exception & e) {
+        LOGE("failed to shut down the Vulkan device: %s", e.what());
+    } catch (...) {
+        LOGE("failed to shut down the Vulkan device");
+    }
 }
 
 bool switch_to_cpu(Engine * engine) {
     LOGE("Vulkan inference failed, switching to CPU");
-    if (engine->ctx) llama_free(engine->ctx);
-    if (engine->model) llama_model_free(engine->model);
-    engine->ctx = nullptr;
-    engine->model = nullptr;
-    engine->vocab = nullptr;
+    // The logical device is gone for good: free the Vulkan model and context, destroy the
+    // device to release the VRAM, and stay on the CPU for the rest of the process.
+    release_model(engine);
     engine->using_gpu.store(false);
     {
         std::lock_guard<std::mutex> lock(engine->backend_mutex);
         engine->backend = "CPU";
     }
+    shutdown_vulkan(true);
 
-    llama_model_params mparams = llama_model_default_params();
-    mparams.n_gpu_layers = 0;
-    llama_model * model = llama_model_load_from_file(engine->model_path.c_str(), mparams);
+    llama_model * model = nullptr;
+    try {
+        model = llama_model_load_from_file(engine->model_path.c_str(), cpu_only_model_params());
+    } catch (const std::exception & e) {
+        LOGE("CPU fallback model load failed with an exception: %s", e.what());
+    } catch (...) {
+        LOGE("CPU fallback model load failed with an unknown exception");
+    }
     if (!model) {
-        LOGE("CPU fallback model load failed; reload is required");
+        LOGE("CPU fallback model load failed; the model is unloaded");
         return false;
     }
 
@@ -113,16 +234,34 @@ bool switch_to_cpu(Engine * engine) {
     cparams.n_ubatch = engine->n_batch;
     cparams.n_threads = engine->n_threads;
     cparams.n_threads_batch = engine->n_threads;
-    llama_context * ctx = llama_init_from_model(model, cparams);
+    llama_context * ctx = nullptr;
+    try {
+        ctx = llama_init_from_model(model, cparams);
+    } catch (const std::exception & e) {
+        LOGE("CPU fallback context init failed with an exception: %s", e.what());
+    } catch (...) {
+        LOGE("CPU fallback context init failed with an unknown exception");
+    }
     if (!ctx) {
-        LOGE("CPU fallback context init failed; reload is required");
-        llama_model_free(model);
+        LOGE("CPU fallback context init failed; the model is unloaded");
+        try {
+            llama_model_free(model);
+        } catch (const std::exception & e) {
+            LOGE("failed to free the CPU fallback model cleanly: %s", e.what());
+        } catch (...) {
+            LOGE("failed to free the CPU fallback model cleanly");
+        }
         return false;
     }
 
     engine->model = model;
     engine->ctx = ctx;
     engine->vocab = llama_model_get_vocab(model);
+    engine->flash_attn = true;
+    {
+        std::lock_guard<std::mutex> lock(engine->backend_mutex);
+        engine->backend = "CPU";
+    }
     LOGI("model switched to CPU backend");
     return true;
 }
@@ -247,50 +386,94 @@ Java_ai_nostroma_android_local_LocalEngine_nativeInit(JNIEnv * env, jobject /*th
     }
     LOGI("loading model %s (ctx=%d, threads=%d)", path.c_str(), (int) contextSize, (int) threads);
 
-    std::string gpu_name;
-    for (auto type : {GGML_BACKEND_DEVICE_TYPE_GPU, GGML_BACKEND_DEVICE_TYPE_IGPU}) {
-        ggml_backend_dev_t dev = ggml_backend_dev_by_type(type);
-        if (dev) {
-            const char * name = ggml_backend_dev_name(dev);
-            if (name && *name) {
-                gpu_name = name;
-                break;
+    std::string gpu_name, gpu_description;
+    if (!g_vulkan_lost.load()) {
+        for (auto type : {GGML_BACKEND_DEVICE_TYPE_GPU, GGML_BACKEND_DEVICE_TYPE_IGPU}) {
+            ggml_backend_dev_t dev = ggml_backend_dev_by_type(type);
+            if (dev) {
+                const char * name = ggml_backend_dev_name(dev);
+                if (name && *name) {
+                    const char * description = ggml_backend_dev_description(dev);
+                    gpu_name = name;
+                    gpu_description = description ? description : "";
+                    break;
+                }
             }
         }
     }
-    LOGI("available GPU device: %s", gpu_name.empty() ? "none" : gpu_name.c_str());
-
-    llama_model_params mparams = llama_model_default_params();
-    mparams.n_gpu_layers = gpu_name.empty() ? 0 : 99;
-
-    bool used_gpu = !gpu_name.empty();
-    llama_model * model = llama_model_load_from_file(path.c_str(), mparams);
-    if (!model && used_gpu) {
-        LOGE("GPU model load failed, retrying on CPU");
-        mparams.n_gpu_layers = 0;
-        model = llama_model_load_from_file(path.c_str(), mparams);
-        used_gpu = false;
-    }
-    if (!model) {
-        LOGE("model load failed: %s", path.c_str());
-        throw_illegal(env, "Could not load the model file.");
-        return 0;
-    }
+    const bool adreno_vulkan = is_adreno_description(gpu_description);
+    LOGI("available GPU device: %s (%s)", gpu_name.empty() ? "none" : gpu_name.c_str(),
+         gpu_description.empty() ? "no description" : gpu_description.c_str());
 
     const int32_t ctx_size = contextSize > 0 ? contextSize : 2048;
     const int32_t n_threads = threads > 0 ? threads : 4;
 
-    llama_context_params cparams = llama_context_default_params();
-    cparams.n_ctx = static_cast<uint32_t>(ctx_size);
-    cparams.n_batch = 512;
-    cparams.n_ubatch = 512;
-    cparams.n_threads = n_threads;
-    cparams.n_threads_batch = n_threads;
-    llama_context * ctx = llama_init_from_model(model, cparams);
-    if (!ctx) {
-        LOGE("context init failed");
-        llama_model_free(model);
-        throw_illegal(env, "Could not create the model context.");
+    bool used_gpu = false;
+    bool context_failed = false;
+    llama_model * model = nullptr;
+    llama_context * ctx = nullptr;
+
+    // Loads the model and its context. gpu = false uses an empty device list, so llama.cpp
+    // creates no Vulkan backend for the model or for the context scheduler.
+    auto load = [&](bool gpu) -> bool {
+        llama_model_params mparams = gpu ? llama_model_default_params() : cpu_only_model_params();
+        if (gpu) mparams.n_gpu_layers = 99;
+        llama_model * loaded = nullptr;
+        try {
+            loaded = llama_model_load_from_file(path.c_str(), mparams);
+        } catch (const std::exception & e) {
+            LOGE("%s model load failed with an exception: %s", gpu ? "GPU" : "CPU", e.what());
+        } catch (...) {
+            LOGE("%s model load failed with an unknown exception", gpu ? "GPU" : "CPU");
+        }
+        if (!loaded) return false;
+
+        llama_context_params load_cparams = llama_context_default_params();
+        load_cparams.n_ctx = static_cast<uint32_t>(ctx_size);
+        load_cparams.n_batch = 512;
+        load_cparams.n_ubatch = 512;
+        load_cparams.n_threads = n_threads;
+        load_cparams.n_threads_batch = n_threads;
+        if (gpu && adreno_vulkan) {
+            load_cparams.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_DISABLED;
+            LOGI("Adreno Vulkan detected: flash attention will be disabled for the context");
+        }
+        llama_context * built = nullptr;
+        try {
+            built = llama_init_from_model(loaded, load_cparams);
+        } catch (const std::exception & e) {
+            LOGE("%s context init failed with an exception: %s", gpu ? "GPU" : "CPU", e.what());
+        } catch (...) {
+            LOGE("%s context init failed with an unknown exception", gpu ? "GPU" : "CPU");
+        }
+        if (!built) {
+            context_failed = true;
+            try {
+                llama_model_free(loaded);
+            } catch (const std::exception & e) {
+                LOGE("failed to free the model cleanly: %s", e.what());
+            } catch (...) {
+                LOGE("failed to free the model cleanly");
+            }
+            return false;
+        }
+        model = loaded;
+        ctx = built;
+        return true;
+    };
+
+    if (!gpu_name.empty()) {
+        used_gpu = load(true);
+        if (!used_gpu) {
+            LOGE("GPU model load failed, retrying on CPU");
+            context_failed = false;
+            // Release anything the failed attempt left on the graphics driver.
+            shutdown_vulkan(false);
+        }
+    }
+    if (!used_gpu && !load(false)) {
+        LOGE("model load failed: %s", path.c_str());
+        throw_illegal(env, context_failed ? "Could not create the model context." : "Could not load the model file.");
         return 0;
     }
 
@@ -304,7 +487,8 @@ Java_ai_nostroma_android_local_LocalEngine_nativeInit(JNIEnv * env, jobject /*th
     engine->model_path = path;
     engine->using_gpu.store(used_gpu);
     engine->backend = used_gpu ? "Vulkan" : "CPU";
-    LOGI("model ready (backend=%s)", engine->backend.c_str());
+    engine->flash_attn = !(used_gpu && adreno_vulkan);
+    LOGI("model ready (backend=%s, flash_attn=%s)", engine->backend.c_str(), engine->flash_attn ? "on" : "off");
     return reinterpret_cast<jlong>(engine);
 }
 
@@ -317,8 +501,20 @@ Java_ai_nostroma_android_local_LocalEngine_nativeFree(JNIEnv * /*env*/, jobject 
     while (engine->busy.load()) {
         std::this_thread::yield();
     }
-    if (engine->ctx) llama_free(engine->ctx);
-    if (engine->model) llama_model_free(engine->model);
+    try {
+        if (engine->ctx) llama_free(engine->ctx);
+    } catch (const std::exception & e) {
+        LOGE("failed to free the context cleanly: %s", e.what());
+    } catch (...) {
+        LOGE("failed to free the context cleanly");
+    }
+    try {
+        if (engine->model) llama_model_free(engine->model);
+    } catch (const std::exception & e) {
+        LOGE("failed to free the model cleanly: %s", e.what());
+    } catch (...) {
+        LOGE("failed to free the model cleanly");
+    }
     delete engine;
 }
 
@@ -401,19 +597,36 @@ Java_ai_nostroma_android_local_LocalEngine_nativeGenerate(JNIEnv * env, jobject 
         return nullptr;
     }
 
+    LOGI("generate start: prompt tokens=%d, ctx=%d, backend=%s", (int) got, (int) engine->n_ctx,
+         engine->using_gpu.load() ? "Vulkan" : "CPU");
+
     std::vector<llama_token> generated;
-    bool prompt_ok = replay_context(engine, tokens, generated) &&
+    bool engine_unloaded = false;
+    ReplayStats stats;
+    bool prompt_ok = replay_context(engine, tokens, generated, &stats) &&
                      logits_valid(engine->ctx, engine->vocab);
     if (!prompt_ok && engine->using_gpu.load()) {
-        prompt_ok = switch_to_cpu(engine) &&
-                    replay_context(engine, tokens, generated) &&
-                    logits_valid(engine->ctx, engine->vocab);
+        LOGI("prompt processing failed on Vulkan, retrying on CPU");
+        if (switch_to_cpu(engine)) {
+            prompt_ok = replay_context(engine, tokens, generated, &stats) &&
+                        logits_valid(engine->ctx, engine->vocab);
+        } else {
+            engine_unloaded = true;
+        }
     }
     if (!prompt_ok) {
-        LOGE("prompt inference failed");
+        LOGE("prompt inference failed%s", engine_unloaded ? " (graphics device lost, model unloaded)" : "");
         release();
-        throw_illegal(env, "The local model could not read the prompt.");
+        throw_illegal(env, engine_unloaded
+            ? kGpuLostMessage
+            : "The local model could not read the prompt.");
         return nullptr;
+    }
+    {
+        const double prompt_s = stats.prompt_ms / 1000.0;
+        LOGI("prefill: tokens=%d ms=%.0f tok_s=%.1f backend=%s flash_attn=%s", stats.prompt_tokens,
+             stats.prompt_ms, prompt_s > 0 ? stats.prompt_tokens / prompt_s : 0.0,
+             engine->using_gpu.load() ? "Vulkan" : "CPU", engine->flash_attn ? "on" : "off");
     }
 
     llama_sampler_chain_params sparams = llama_sampler_chain_default_params();
@@ -464,14 +677,23 @@ Java_ai_nostroma_android_local_LocalEngine_nativeGenerate(JNIEnv * env, jobject 
 
     bool failed = false;
     bool decode_failed = false;
+    const auto gen_start = std::chrono::steady_clock::now();
+    double decode_ms = 0;
+    int32_t decode_steps = 0;
     for (int32_t i = 0; i < remaining && !engine->stop.load(); ++i) {
         if (decode_failed || !logits_valid(engine->ctx, engine->vocab)) {
             decode_failed = false;
-            if (engine->using_gpu.load() && switch_to_cpu(engine) &&
-                replay_context(engine, tokens, generated) &&
-                logits_valid(engine->ctx, engine->vocab)) {
-                LOGI("generation continues on CPU after invalid GPU output");
-            } else {
+            bool recovered = false;
+            if (engine->using_gpu.load()) {
+                if (switch_to_cpu(engine)) {
+                    recovered = replay_context(engine, tokens, generated) &&
+                                logits_valid(engine->ctx, engine->vocab);
+                    if (recovered) LOGI("generation continues on CPU after invalid GPU output");
+                } else {
+                    engine_unloaded = true;
+                }
+            }
+            if (!recovered) {
                 LOGE("invalid logits without usable CPU fallback");
                 failed = true;
                 break;
@@ -494,13 +716,18 @@ Java_ai_nostroma_android_local_LocalEngine_nativeGenerate(JNIEnv * env, jobject 
 
         if (i + 1 < remaining && !engine->stop.load()) {
             llama_batch next = llama_batch_get_one(&token, 1);
-            const int32_t rc = llama_decode(engine->ctx, next);
+            const auto decode_start = std::chrono::steady_clock::now();
+            const int32_t rc = decode_batch(engine, next);
+            decode_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - decode_start).count();
             if (rc != 0) {
                 LOGE("decode failed (%d), retrying on CPU", rc);
                 decode_failed = true;
+            } else {
+                ++decode_steps;
             }
         }
     }
+    const double gen_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - gen_start).count();
 
     if (!failed && !pending.empty()) {
         // Flush leftover bytes as a complete string (usually nothing).
@@ -519,9 +746,19 @@ Java_ai_nostroma_android_local_LocalEngine_nativeGenerate(JNIEnv * env, jobject 
     }
 
     llama_sampler_free(chain);
+    {
+        std::lock_guard<std::mutex> lock(engine->backend_mutex);
+        const double gen_s = gen_ms / 1000.0, decode_s = decode_ms / 1000.0;
+        LOGI("generate end: generated=%d tokens, gen_ms=%.0f gen_tok_s=%.1f decode_steps=%d decode_ms=%.0f decode_tok_s=%.1f backend=%s flash_attn=%s%s",
+             (int) generated.size(), gen_ms, gen_s > 0 ? generated.size() / gen_s : 0.0, (int) decode_steps, decode_ms,
+             decode_s > 0 ? decode_steps / decode_s : 0.0, engine->backend.c_str(), engine->flash_attn ? "on" : "off",
+             failed ? " (failed)" : "");
+    }
     release();
     if (failed) {
-        throw_illegal(env, "The local model could not generate a valid answer.");
+        throw_illegal(env, engine_unloaded
+            ? kGpuLostMessage
+            : "The local model could not generate a valid answer.");
         return nullptr;
     }
     return utf8_to_jstring(env, output);

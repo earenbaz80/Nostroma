@@ -42,6 +42,14 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+private val HeadingRegex = Regex("^(#{1,6})\\s+(.*)$")
+private val HorizontalRuleRegex = Regex("^(\\*\\*\\*|---|___)\\s*$")
+private val TableSeparatorRegex = Regex("^\\s*\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*$")
+private val BulletRegex = Regex("^\\s*([-*+])\\s+")
+private val BulletItemRegex = Regex("^\\s*([-*+])\\s+(.*)$")
+private val NumberedRegex = Regex("^\\s*\\d+[.)]\\s+")
+private val NumberedItemRegex = Regex("^\\s*(\\d+)[.)]\\s+(.*)$")
+
 @Composable
 fun MarkdownText(
     source: String,
@@ -77,7 +85,7 @@ private fun RenderBlocks(source: String, fontSize: TextUnit, lineHeight: TextUni
                 CodeBlock(language, code.toString())
             }
             trimmed.startsWith("#") -> {
-                val match = Regex("^(#{1,6})\\s+(.*)$").find(trimmed)
+                val match = HeadingRegex.find(trimmed)
                 if (match != null) {
                     val level = match.groupValues[1].length
                     val text = match.groupValues[2]
@@ -100,7 +108,7 @@ private fun RenderBlocks(source: String, fontSize: TextUnit, lineHeight: TextUni
                     i++
                 }
             }
-            Regex("^(\\*\\*\\*|---|___)\\s*$").matches(trimmed) -> {
+            HorizontalRuleRegex.matches(trimmed) -> {
                 HorizontalDivider(color = NostromaColors.Line)
                 i++
             }
@@ -124,7 +132,7 @@ private fun RenderBlocks(source: String, fontSize: TextUnit, lineHeight: TextUni
                 }
             }
             trimmed.startsWith("|") && i + 1 < lines.size &&
-                Regex("^\\s*\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*$").matches(lines[i + 1]) -> {
+                TableSeparatorRegex.matches(lines[i + 1]) -> {
                 val header = splitTableRow(lines[i])
                 val rows = ArrayList<List<String>>()
                 i += 2
@@ -134,9 +142,9 @@ private fun RenderBlocks(source: String, fontSize: TextUnit, lineHeight: TextUni
                 }
                 MarkdownTable(header, rows, fontSize, baseColor)
             }
-            Regex("^\\s*([-*+])\\s+").containsMatchIn(line) -> {
-                while (i < lines.size && Regex("^\\s*([-*+])\\s+").containsMatchIn(lines[i])) {
-                    val item = Regex("^\\s*([-*+])\\s+(.*)$").find(lines[i])?.groupValues?.get(2) ?: ""
+            BulletRegex.containsMatchIn(line) -> {
+                while (i < lines.size) {
+                    val item = BulletItemRegex.find(lines[i])?.groupValues?.get(2) ?: break
                     Row(Modifier.fillMaxWidth()) {
                         Text("•", color = baseColor, fontSize = fontSize, lineHeight = lineHeight, modifier = Modifier.width(16.dp))
                         Text(
@@ -150,15 +158,13 @@ private fun RenderBlocks(source: String, fontSize: TextUnit, lineHeight: TextUni
                     i++
                 }
             }
-            Regex("^\\s*\\d+[.)]\\s+").containsMatchIn(line) -> {
-                while (i < lines.size && Regex("^\\s*\\d+[.)]\\s+").containsMatchIn(lines[i])) {
-                    val match = Regex("^\\s*(\\d+)[.)]\\s+(.*)$").find(lines[i])
-                    val number = match?.groupValues?.get(1) ?: "1"
-                    val item = match?.groupValues?.get(2) ?: ""
+            NumberedRegex.containsMatchIn(line) -> {
+                while (i < lines.size) {
+                    val match = NumberedItemRegex.find(lines[i]) ?: break
                     Row(Modifier.fillMaxWidth()) {
-                        Text("$number.", color = baseColor, fontSize = fontSize, lineHeight = lineHeight, modifier = Modifier.width(26.dp))
+                        Text("${match.groupValues[1]}.", color = baseColor, fontSize = fontSize, lineHeight = lineHeight, modifier = Modifier.width(26.dp))
                         Text(
-                            InlineText(item, baseColor),
+                            InlineText(match.groupValues[2], baseColor),
                             color = baseColor,
                             fontSize = fontSize,
                             lineHeight = lineHeight,
@@ -172,13 +178,7 @@ private fun RenderBlocks(source: String, fontSize: TextUnit, lineHeight: TextUni
                 val paragraph = ArrayList<String>()
                 while (i < lines.size) {
                     val current = lines[i]
-                    val currentTrim = current.trimStart()
-                    if (currentTrim.isEmpty() || currentTrim.startsWith("```") ||
-                        currentTrim.startsWith("#") || currentTrim.startsWith(">") ||
-                        Regex("^(\\*\\*\\*|---|___)\\s*$").matches(currentTrim) ||
-                        Regex("^\\s*([-*+])\\s+").containsMatchIn(current) ||
-                        Regex("^\\s*\\d+[.)]\\s+").containsMatchIn(current)
-                    ) break
+                    if (isParagraphBreak(current)) break
                     paragraph.add(current)
                     i++
                 }
@@ -191,6 +191,17 @@ private fun RenderBlocks(source: String, fontSize: TextUnit, lineHeight: TextUni
             }
         }
     }
+}
+
+private fun isParagraphBreak(line: String): Boolean {
+    val trimmed = line.trimStart()
+    return trimmed.isEmpty() ||
+        trimmed.startsWith("```") ||
+        trimmed.startsWith("#") ||
+        trimmed.startsWith(">") ||
+        HorizontalRuleRegex.matches(trimmed) ||
+        BulletRegex.containsMatchIn(line) ||
+        NumberedRegex.containsMatchIn(line)
 }
 
 private fun splitTableRow(line: String): List<String> {

@@ -63,7 +63,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -95,12 +97,14 @@ fun ModeSwitch(vm: AppViewModel, modifier: Modifier = Modifier, compact: Boolean
     ) {
         ModeChip(
             label = stringResource(R.string.mode_remote),
+            icon = painterResource(R.drawable.ic_mode_computer),
             selected = vm.mode == AppMode.REMOTE,
             onClick = { vm.switchMode(AppMode.REMOTE) },
             modifier = Modifier.weight(1f)
         )
         ModeChip(
             label = stringResource(R.string.mode_local),
+            icon = painterResource(R.drawable.ic_mode_phone),
             selected = vm.mode == AppMode.LOCAL,
             onClick = { vm.switchMode(AppMode.LOCAL) },
             modifier = Modifier.weight(1f)
@@ -109,7 +113,7 @@ fun ModeSwitch(vm: AppViewModel, modifier: Modifier = Modifier, compact: Boolean
 }
 
 @Composable
-private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ModeChip(label: String, icon: Painter, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     if (selected) {
         Button(
             onClick = onClick,
@@ -121,7 +125,9 @@ private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit, modi
                 contentColor = NostromaColors.OnAmber
             )
         ) {
-            Text(label, maxLines = 1, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Icon(icon, null, tint = NostromaColors.OnAmber, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(label, maxLines = 1, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, overflow = TextOverflow.Ellipsis)
         }
     } else {
         OutlinedButton(
@@ -131,7 +137,9 @@ private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit, modi
             contentPadding = PaddingValues(horizontal = 6.dp),
             border = BorderStroke(1.dp, NostromaColors.Line)
         ) {
-            Text(label, maxLines = 1, fontSize = 12.sp, color = NostromaColors.Ink)
+            Icon(icon, null, tint = NostromaColors.Ink, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(label, maxLines = 1, fontSize = 12.sp, color = NostromaColors.Ink, overflow = TextOverflow.Ellipsis)
         }
     }
 }

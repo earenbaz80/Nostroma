@@ -72,7 +72,7 @@
     <string name="settings_manage_models">Manage models</string>
     <string name="settings_pair_another">Pair or change desktop</string>
     <string name="settings_about">About</string>
-    <string name="settings_about_body">Nostroma for Android · uses the same chats and models as the desktop app.</string>
+    <string name="settings_about_body">Nostroma for Android · uses the chats and the loaded model from a paired computer in Remote mode, or small models on this phone.</string>
     <string name="settings_update_checking">Checking for the latest version…</string>
     <string name="settings_update_available">A new version is available (%1$s)</string>
     <string name="settings_update_latest">You have the latest version.</string>
@@ -337,8 +337,8 @@
     <string name="mode_plan">Plan</string>
     <string name="mode_mission">Mission</string>
     <string name="mode_bypass">Bypass permissions</string>
-    <string name="mode_build_hint">Makes changes and runs commands, asking before each one</string>
-    <string name="mode_plan_hint">Create a plan before making changes</string>
+    <string name="mode_build_hint">Makes changes and uses tools, asking before each one</string>
+    <string name="mode_plan_hint">Plans before changes; only reads and searches, makes no changes</string>
     <string name="mode_mission_hint">Full access without asking, and the message starts a goal that keeps working until it is done</string>
     <string name="mode_bypass_hint">Skip permission prompts</string>
     <string name="skills_with_count">Skills · %1$d</string>
@@ -353,4 +353,10 @@
     <string name="dictation_network">The speech service could not connect. Check your connection.</string>
     <string name="dictation_audio">Audio recording failed. Check the microphone.</string>
     <string name="dictation_failed">Dictation could not start. Try again.</string>
+    <string name="approve">Approve</string>
+    <string name="deny">Deny</string>
+    <string name="needs_your_approval">Needs your approval</string>
+    <string name="waiting_for_your_answer">Waiting for your answer below</string>
+    <string name="tool_failed">Failed</string>
+    <string name="tool_denied">Denied</string>
 </resources>

@@ -29,7 +29,7 @@
     <string name="guide_workspaces_list_name">Workspace list</string>
     <string name="guide_workspaces_list_text">Each workspace is a folder: on this phone, an Android folder you chose; in Remote mode, a folder on the paired computer. Tap one to make it active and fold its chats; New chat then starts there. Chats with no matching workspace sit under No project.</string>
     <string name="guide_workspaces_add_name">Add a workspace folder</string>
-    <string name="guide_workspaces_add_text">The folder button beside Workspaces adds one. In This phone mode it opens the Android folder picker and keeps access with a persistent permission. In Remote mode it asks for the folder path on the computer.</string>
+    <string name="guide_workspaces_add_text">The folder button beside Workspaces adds one. In This phone mode it opens the Android folder picker and keeps read and write access with a persistent permission; the local model can only read and change files inside that folder. In Remote mode it asks for the folder path on the computer.</string>
     <string name="guide_workspaces_menu_name">Workspace menu</string>
     <string name="guide_workspaces_menu_text">The ⋯ beside a workspace offers New chat here, Rename, Archive or Unarchive and Remove from sidebar. Removing only takes the workspace off the sidebar; the folder and its files stay on disk and its chats move under No project.</string>
     <string name="guide_workspaces_archived_name">Archived items and No project</string>
@@ -48,7 +48,7 @@
     <string name="guide_chat_project_label_name">Project label</string>
     <string name="guide_chat_project_label_text">When the open chat belongs to a workspace, a small label above the draft shows its name. Tap it to move the chat to another workspace or to No project.</string>
     <string name="guide_chat_mode_chip_name">Mode chip</string>
-    <string name="guide_chat_mode_chip_text">Chooses how a reply may act on the paired computer: Build asks before each change or command, Plan writes a plan first, Mission works on a goal without asking, and Bypass permissions skips prompts. In This phone mode the local model only chats and does not run desktop tools.</string>
+    <string name="guide_chat_mode_chip_text">Chooses how a reply may act. In Remote mode: Build asks before each change or command, Plan writes a plan first, Mission works on a goal without asking, and Bypass permissions skips prompts; in Build, Approve and Deny buttons appear above the message box before a change or command runs. In This phone mode: Build asks before writing or editing files in the project added on the phone, Plan only reads and searches files, and Bypass permissions makes changes without asking; Mission is not available on the phone. Remote chats run through the desktop assistant (desktop model, project folder, skills and tools); This phone chats use the local model, and its tools only work inside the chosen project folder.</string>
     <string name="guide_chat_skills_name">Skills</string>
     <string name="guide_chat_skills_text">Lists the paired computer skills and switches them on or off before sending. In This phone mode it explains that skills belong to the paired desktop.</string>
     <string name="guide_chat_microphone_name">Microphone</string>
@@ -67,7 +67,7 @@
     <string name="guide_modes_local_name">This phone</string>
     <string name="guide_modes_local_text">Runs a model and keeps chats on the phone without a computer. Workspaces group chats and keep Android folder access. Desktop tools, skills and scheduled tasks are not available.</string>
     <string name="guide_modes_remote_name">Remote</string>
-    <string name="guide_modes_remote_text">Uses the loaded model and the chats of the paired computer. Agent tools, skills, scheduled tasks and remote workspaces run on the desktop.</string>
+    <string name="guide_modes_remote_text">Uses the large model loaded on the paired computer and its chats. Agent tools, skills, scheduled tasks and remote workspaces run on the desktop.</string>
     <string name="guide_modes_pairing_name">Pairing</string>
     <string name="guide_modes_pairing_text">On the computer open Settings → Phone and press the pairing button. In the app open Settings → Phone and press Pair, then scan the QR code or type the desktop address and 6-digit code. The phone and computer must reach each other; use the address shown by the desktop.</string>
     <string name="guide_modes_switch_name">Switching modes</string>
@@ -86,7 +86,7 @@
     <string name="guide_local_monitor_name">Monitor</string>
     <string name="guide_local_monitor_text">Monitor in This phone mode shows live readings for the phone: loaded model, backend, GPU, RAM, storage and engine use. Refresh reads them again, and the screen also updates every few seconds.</string>
     <string name="guide_local_limits_name">Limits</string>
-    <string name="guide_local_limits_text">Local models are small GGUF files that run on the phone CPU or Vulkan GPU; large desktop models do not fit. The local model only chats: it does not run tools or read workspace folders on its own. Attached text goes into the draft and is sent as context.</string>
+    <string name="guide_local_limits_text">Local models are small GGUF files that run on the phone CPU or Vulkan GPU. If the phone GPU stops working while it generates an answer, the app switches to the CPU and continues, or shows an error if that fails. The large desktop models (Qwen3.8-Flash-Next, Qwen3.6-35B-A3B and Qwen4-35B-A3B) do not run locally on the phone; use Remote mode with a paired computer to use them from this app. In This phone mode, when the chat has a project added with + → Add project or folder, the local model can list, read, search, write and edit text files only inside that folder: in Build it asks Approve or Deny before writing or editing, in Plan it only reads and searches, and in Bypass permissions it changes files without asking. It does not run phone commands, browse the web or read files outside the project folder. Attached text goes into the draft and is sent as context.</string>
 
     <string name="guide_sec_remote">Remote screens</string>
     <string name="guide_remote_intro">What the paired desktop shows and runs.</string>

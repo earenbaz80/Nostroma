@@ -29,7 +29,7 @@
     <string name="guide_workspaces_list_name">Lista de workspaces</string>
     <string name="guide_workspaces_list_text">Cada workspace es una carpeta: en este teléfono, una carpeta de Android que elegiste; en modo Remoto, una carpeta de la computadora vinculada. Tocá uno para activarlo y plegar sus chats; Nuevo chat entonces empieza ahí. Los chats sin workspace correspondiente quedan en Sin proyecto.</string>
     <string name="guide_workspaces_add_name">Agregar una carpeta de proyecto</string>
-    <string name="guide_workspaces_add_text">El botón de carpeta junto a Workspaces agrega uno. En modo Este teléfono abre el selector de carpetas de Android y conserva el acceso con un permiso persistente. En modo Remoto pide la ruta de la carpeta en la computadora.</string>
+    <string name="guide_workspaces_add_text">El botón de carpeta junto a Workspaces agrega uno. En modo Este teléfono abre el selector de carpetas de Android y conserva el acceso de lectura y escritura con un permiso persistente; el modelo local solo puede leer y cambiar archivos dentro de esa carpeta. En modo Remoto pide la ruta de la carpeta en la computadora.</string>
     <string name="guide_workspaces_menu_name">Menú del workspace</string>
     <string name="guide_workspaces_menu_text">El ⋯ junto a un workspace ofrece Nuevo chat aquí, Renombrar, Archivar o Desarchivar y Quitar de la barra lateral. Quitar solo saca el workspace de la barra lateral; la carpeta y sus archivos quedan en disco y sus chats pasan a Sin proyecto.</string>
     <string name="guide_workspaces_archived_name">Archivados y Sin proyecto</string>
@@ -48,7 +48,7 @@
     <string name="guide_chat_project_label_name">Etiqueta del proyecto</string>
     <string name="guide_chat_project_label_text">Cuando el chat abierto pertenece a un workspace, una etiqueta chica arriba del borrador muestra su nombre. Tocá para mover el chat a otro workspace o a Sin proyecto.</string>
     <string name="guide_chat_mode_chip_name">Chip de modo</string>
-    <string name="guide_chat_mode_chip_text">Elige cómo puede actuar una respuesta en la computadora vinculada: Construir pide permiso antes de cada cambio o comando, Plan arma un plan primero, Misión trabaja en un objetivo sin preguntar y Omitir permisos salta los pedidos. En modo Este teléfono el modelo local solo chatea y no ejecuta herramientas de escritorio.</string>
+    <string name="guide_chat_mode_chip_text">Elige cómo puede actuar una respuesta. En modo Remoto: Construir pide permiso antes de cada cambio o comando, Plan arma un plan primero, Misión trabaja en un objetivo sin preguntar y Omitir permisos salta los pedidos; el chip aparece en el cuadro de mensaje y en Construir los botones Aprobar y Denegar aparecen arriba del cuadro antes de que se ejecute un cambio o comando. En modo Este teléfono: Construir pide permiso antes de escribir o editar archivos del proyecto agregado en el teléfono, Plan solo lee y busca archivos, y Omitir permisos hace los cambios sin preguntar; Misión no está disponible en el teléfono. El chat de Remoto pasa por el asistente del escritorio (modelo, carpeta del proyecto, habilidades y herramientas de la computadora); el de Este teléfono usa el modelo local y sus herramientas solo trabajan dentro de la carpeta del proyecto elegida.</string>
     <string name="guide_chat_skills_name">Habilidades</string>
     <string name="guide_chat_skills_text">Lista las habilidades de la computadora vinculada y las activa o desactiva antes de enviar. En modo Este teléfono explica que las habilidades pertenecen a la computadora vinculada.</string>
     <string name="guide_chat_microphone_name">Micrófono</string>
@@ -67,7 +67,7 @@
     <string name="guide_modes_local_name">Este teléfono</string>
     <string name="guide_modes_local_text">Ejecuta un modelo y guarda los chats en el teléfono sin computadora. Los workspaces agrupan chats y conservan el acceso a carpetas de Android. Las herramientas de escritorio, habilidades y tareas programadas no están disponibles.</string>
     <string name="guide_modes_remote_name">Remoto</string>
-    <string name="guide_modes_remote_text">Usa el modelo cargado y los chats de la computadora vinculada. Las herramientas del agente, habilidades, tareas programadas y workspaces remotos corren en la computadora.</string>
+    <string name="guide_modes_remote_text">Usa el modelo grande cargado en la computadora vinculada y sus chats. Las herramientas del agente, habilidades, tareas programadas y workspaces remotos corren en la computadora.</string>
     <string name="guide_modes_pairing_name">Vinculación</string>
     <string name="guide_modes_pairing_text">En la computadora abrí Ajustes → Teléfono y presioná el botón para vincular. En la app abrí Ajustes → Teléfono y presioná Vincular, después escaneá el código QR o escribí la dirección de la computadora y el código de 6 dígitos. El teléfono y la computadora deben poder comunicarse; usá la dirección que muestra la computadora.</string>
     <string name="guide_modes_switch_name">Cambiar de modo</string>
@@ -86,7 +86,7 @@
     <string name="guide_local_monitor_name">Monitor</string>
     <string name="guide_local_monitor_text">Monitor en modo Este teléfono muestra lecturas en vivo del teléfono: modelo cargado, backend, GPU, RAM, almacenamiento y uso del motor. Actualizar las lee de nuevo y la pantalla también se actualiza cada pocos segundos.</string>
     <string name="guide_local_limits_name">Límites</string>
-    <string name="guide_local_limits_text">Los modelos locales son archivos GGUF chicos que corren en la CPU o la GPU Vulkan del teléfono; los modelos grandes de escritorio no entran. El modelo local solo chatea: no ejecuta herramientas ni lee carpetas de workspace por su cuenta. El texto adjunto va en el borrador y se envía como contexto.</string>
+    <string name="guide_local_limits_text">Los modelos locales son archivos GGUF chicos que corren en la CPU o la GPU Vulkan del teléfono. Si la GPU del teléfono deja de funcionar mientras genera una respuesta, la app pasa a la CPU y continúa, o muestra un error si eso falla. Los modelos grandes de escritorio (Qwen3.8-Flash-Next, Qwen3.6-35B-A3B y Qwen4-35B-A3B) no corren localmente en el teléfono; usá el modo Remoto con una computadora vinculada para usarlos desde esta app. En modo Este teléfono, si el chat tiene un proyecto agregado con + → Agregar proyecto o carpeta, el modelo local puede listar, leer, buscar, escribir y editar archivos de texto solo dentro de esa carpeta: en Construir pide Aprobar o Denegar antes de escribir o editar, en Plan solo lee y busca, y en Omitir permisos cambia sin preguntar. No ejecuta comandos del teléfono, no navega la web y no lee archivos fuera de la carpeta del proyecto. El texto adjunto va en el borrador y se envía como contexto.</string>
 
     <string name="guide_sec_remote">Pantallas remotas</string>
     <string name="guide_remote_intro">Lo que muestra y ejecuta la computadora vinculada.</string>

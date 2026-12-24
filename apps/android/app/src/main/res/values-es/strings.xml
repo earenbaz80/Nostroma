@@ -72,7 +72,7 @@
     <string name="settings_manage_models">Gestionar modelos</string>
     <string name="settings_pair_another">Vincular o cambiar computadora</string>
     <string name="settings_about">Acerca de</string>
-    <string name="settings_about_body">Nostroma para Android · usa los mismos chats y modelos que la app de escritorio.</string>
+    <string name="settings_about_body">Nostroma para Android · usa los chats y el modelo cargado de una computadora vinculada en modo Remoto, o modelos chicos en este teléfono.</string>
     <string name="settings_update_checking">Buscando la última versión…</string>
     <string name="settings_update_available">Hay una versión nueva (%1$s)</string>
     <string name="settings_update_latest">Ya tenés la última versión.</string>
@@ -337,8 +337,8 @@
     <string name="mode_plan">Plan</string>
     <string name="mode_mission">Misión</string>
     <string name="mode_bypass">Omitir permisos</string>
-    <string name="mode_build_hint">Hace cambios y ejecuta comandos, pidiendo permiso antes de cada uno</string>
-    <string name="mode_plan_hint">Armá un plan antes de hacer cambios</string>
+    <string name="mode_build_hint">Hace cambios y usa herramientas, pidiendo permiso antes de cada uno</string>
+    <string name="mode_plan_hint">Planifica antes de cambiar; solo lee y busca, no hace cambios</string>
     <string name="mode_mission_hint">Acceso total sin preguntar; el mensaje inicia un objetivo y sigue hasta terminarlo</string>
     <string name="mode_bypass_hint">Omite los pedidos de permiso</string>
     <string name="skills_with_count">Habilidades · %1$d</string>
@@ -353,4 +353,10 @@
     <string name="dictation_network">El servicio de voz no pudo conectarse. Revisá la conexión.</string>
     <string name="dictation_audio">Falló la grabación de audio. Revisá el micrófono.</string>
     <string name="dictation_failed">No se pudo iniciar el dictado. Probá de nuevo.</string>
+    <string name="approve">Aprobar</string>
+    <string name="deny">Denegar</string>
+    <string name="needs_your_approval">Necesita tu aprobación</string>
+    <string name="waiting_for_your_answer">Esperando tu respuesta abajo</string>
+    <string name="tool_failed">Falló</string>
+    <string name="tool_denied">Denegado</string>
 </resources>

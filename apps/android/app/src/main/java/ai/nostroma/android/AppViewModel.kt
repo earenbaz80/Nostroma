@@ -17,7 +17,11 @@ import ai.nostroma.android.data.ChatSummary
 import ai.nostroma.android.data.DownloadState
 import ai.nostroma.android.data.LocalChatStore
 import ai.nostroma.android.data.LocalModel
+import ai.nostroma.android.data.LocalProjectFiles
 import ai.nostroma.android.data.LocalPromptFormat
+import ai.nostroma.android.data.LocalToolCall
+import ai.nostroma.android.data.LocalToolResult
+import ai.nostroma.android.data.LocalTools
 import ai.nostroma.android.data.ModelCatalog
 import ai.nostroma.android.data.ModelOption
 import ai.nostroma.android.data.RemoteClient
@@ -29,9 +33,11 @@ import ai.nostroma.android.data.RemoteTask
 import ai.nostroma.android.data.RemoteWorkspace
 import ai.nostroma.android.data.Store
 import ai.nostroma.android.data.UiMessage
+import ai.nostroma.android.data.UiTool
 import ai.nostroma.android.data.WorkspaceInfo
 import ai.nostroma.android.local.LocalEngine
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -43,11 +49,11 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 enum class AppMode { REMOTE, LOCAL }
 
 private const val LOCAL_ROOT_WORKSPACE = "local_root"
-private const val REMOTE_ROOT_WORKSPACE = "root"
 
 data class ActiveChat(
     val id: String,
@@ -66,6 +72,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val remote = RemoteClient(store)
     private val localStore = LocalChatStore(application)
     private val engine = LocalEngine()
+    private val localApprovals = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val modelsDir = File(application.getExternalFilesDir(null) ?: application.filesDir, "models").apply { mkdirs() }
 
@@ -156,6 +163,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var chatsSyncing = false
     private var tasksSyncing = false
     private var pendingRemoteSave = false
+    // Streaming text stays outside the message list so each tick does not copy the list.
+    var streamingChatId by mutableStateOf<String?>(null)
+        private set
+    var streamingMessageId by mutableStateOf<String?>(null)
+        private set
+    var streamingText by mutableStateOf("")
+        private set
 
     // Local models
     var selectedLocalModel by mutableStateOf(store.selectedLocalModel)
@@ -203,7 +217,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (mode == AppMode.LOCAL) clampMaxTokensToLocalContext()
         val storedWorkspaces = localStore.workspaces()
-        localWorkspaces = if (storedWorkspaces.isEmpty()) {
+        localWorkspaces = if (!localStore.hasWorkspaces()) {
             val seed = listOf(WorkspaceInfo(LOCAL_ROOT_WORKSPACE, "Nostroma", "", local = true))
             localStore.saveWorkspaces(seed)
             seed
@@ -211,7 +225,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             storedWorkspaces
         }
         if (localWorkspaces.none { it.id == activeLocalWorkspaceId }) {
-            activeLocalWorkspaceId = localWorkspaces.first().id
+            activeLocalWorkspaceId = localWorkspaces.firstOrNull()?.id ?: ""
         }
         viewModelScope.launch {
             DownloadService.states.collect { map ->
@@ -311,7 +325,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         get() = if (mode == AppMode.REMOTE) activeRemoteWorkspaceId else activeLocalWorkspaceId
 
     private fun applyRemoteWorkspaces(next: List<RemoteWorkspace>) {
-        remoteWorkspaces = next
+        if (remoteWorkspaces != next) remoteWorkspaces = next
         if (next.none { it.id == activeRemoteWorkspaceId }) {
             activeRemoteWorkspaceId = next.firstOrNull()?.id ?: ""
         }
@@ -328,22 +342,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun workspaceForPath(folder: String): WorkspaceInfo? =
         workspaces.firstOrNull { it.matches(folder) }
 
-    /** Adds a folder chosen with the phone picker as a local project; files stay on the phone and are not read. */
+    /** Adds a folder chosen with the phone picker as a local project on the phone. */
     fun addLocalWorkspace(uri: Uri, displayName: String): WorkspaceInfo? {
         error = null
         val path = uri.toString()
+        try {
+            getApplication<Application>().contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        } catch (_: Exception) {
+            try {
+                getApplication<Application>().contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) {
+            }
+        }
         val existing = localWorkspaces.firstOrNull { it.path == path }
         if (existing != null) {
             activeLocalWorkspaceId = existing.id
             info = getApplication<Application>().getString(R.string.workspace_added, existing.name)
             return existing
-        }
-        try {
-            getApplication<Application>().contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        } catch (_: Exception) {
         }
         val name = displayName.trim().ifBlank {
             getApplication<Application>().getString(R.string.project)
@@ -396,7 +417,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             localWorkspaces = localWorkspaces.map { if (it.id == ws.id) it.copy(archived = archived) else it }
             localStore.saveWorkspaces(localWorkspaces)
             if (archived && activeLocalWorkspaceId == ws.id) {
-                activeLocalWorkspaceId = localWorkspaces.firstOrNull { !it.archived }?.id ?: localWorkspaces.first().id
+                activeLocalWorkspaceId = localWorkspaces.firstOrNull { !it.archived }?.id
+                    ?: localWorkspaces.firstOrNull()?.id ?: ""
             }
             onDone(null)
             return
@@ -423,18 +445,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun removeWorkspace(ws: WorkspaceInfo, onDone: (String?) -> Unit = {}) {
         error = null
         if (mode == AppMode.LOCAL) {
-            if (ws.id == LOCAL_ROOT_WORKSPACE) return
             localWorkspaces = localWorkspaces.filterNot { it.id == ws.id }
             localStore.saveWorkspaces(localWorkspaces)
             if (activeLocalWorkspaceId == ws.id) {
-                activeLocalWorkspaceId = localWorkspaces.firstOrNull()?.id ?: LOCAL_ROOT_WORKSPACE
+                activeLocalWorkspaceId = localWorkspaces.firstOrNull { !it.archived }?.id
+                    ?: localWorkspaces.firstOrNull()?.id ?: ""
             }
             try {
                 if (ws.path.isNotEmpty()) {
-                    getApplication<Application>().contentResolver.releasePersistableUriPermission(
-                        Uri.parse(ws.path),
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    )
+                    val uri = Uri.parse(ws.path)
+                    try {
+                        getApplication<Application>().contentResolver.releasePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        )
+                    } catch (_: Exception) {
+                        getApplication<Application>().contentResolver.releasePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    }
                 }
             } catch (_: Exception) {
             }
@@ -442,7 +472,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             onDone(null)
             return
         }
-        if (ws.id == REMOTE_ROOT_WORKSPACE) return
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { remote.deleteWorkspace(ws.id) }
@@ -520,7 +549,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             baseRev = rev,
                             messages = rebuildMessages(session),
                             session = session,
-                            chatMode = chatModeFrom(session)
+                            chatMode = chatModeFrom(session, mode == AppMode.LOCAL)
                         )
                     }
                     info = projectName?.let { getApplication<Application>().getString(R.string.chat_moved_project, it) }
@@ -626,7 +655,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             tasksSyncing = true
             viewModelScope.launch {
                 try {
-                    remoteTasks = withContext(Dispatchers.IO) { remote.fetchTasks() }
+                    val tasks = withContext(Dispatchers.IO) { remote.fetchTasks() }
+                    if (tasks != remoteTasks) remoteTasks = tasks
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -704,7 +734,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     withContext(Dispatchers.IO) { localStore.summaries() }
                 }
-                chats = next
+                if (next != chats) chats = next
                 if (mode == AppMode.REMOTE && paired) {
                     try {
                         applyRemoteWorkspaces(withContext(Dispatchers.IO) { remote.fetchWorkspaces() })
@@ -728,32 +758,51 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * Quiet background refresh while the phone is in Remote mode and visible.
      * Pulls chats saved on the desktop and reloads the open chat when its revision moved.
      */
-    fun syncRemote() {
+    fun syncRemote(
+        includeChats: Boolean = true,
+        includeTasks: Boolean = true,
+        includeWorkspaces: Boolean = true
+    ) {
         if (mode != AppMode.REMOTE || !paired || chatsSyncing) return
+        if (!includeChats && !includeTasks && !includeWorkspaces) return
         chatsSyncing = true
         viewModelScope.launch {
             try {
-                val next = withContext(Dispatchers.IO) { remote.fetchChats() }
-                if (mode != AppMode.REMOTE || !paired) return@launch
-                chats = next
-                try {
-                    remoteTasks = withContext(Dispatchers.IO) { remote.fetchTasks() }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // The chat list still refreshes when tasks are unavailable.
+                var next: List<ChatSummary>? = null
+                if (includeChats) {
+                    val fetched = withContext(Dispatchers.IO) { remote.fetchChats() }
+                    if (mode != AppMode.REMOTE || !paired) return@launch
+                    next = fetched
+                    if (fetched != chats) chats = fetched
                 }
-                try {
-                    val ws = withContext(Dispatchers.IO) { remote.fetchWorkspaces() }
-                    if (mode == AppMode.REMOTE && paired) applyRemoteWorkspaces(ws)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // Workspaces refresh with the next explicit call.
+                if (includeTasks && !tasksSyncing) {
+                    tasksSyncing = true
+                    try {
+                        val tasks = withContext(Dispatchers.IO) { remote.fetchTasks() }
+                        if (mode == AppMode.REMOTE && paired && tasks != remoteTasks) remoteTasks = tasks
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // The chat list still refreshes when tasks are unavailable.
+                    } finally {
+                        tasksSyncing = false
+                    }
                 }
+                if (includeWorkspaces) {
+                    try {
+                        val ws = withContext(Dispatchers.IO) { remote.fetchWorkspaces() }
+                        if (mode == AppMode.REMOTE && paired) applyRemoteWorkspaces(ws)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Workspaces refresh with the next explicit call.
+                    }
+                }
+                if (!includeChats) return@launch
+                val list = next ?: return@launch
                 val active = activeChat ?: return@launch
                 if (active.isNew || generating || loadingChat || pendingRemoteSave) return@launch
-                val summary = next.firstOrNull { it.id == active.id }
+                val summary = list.firstOrNull { it.id == active.id }
                 if (summary == null) {
                     activeChat = null
                     info = getApplication<Application>().getString(R.string.chat_removed_remote)
@@ -764,7 +813,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val current = activeChat
                 if (current != null && current.id == active.id && !generating && !pendingRemoteSave) {
                     val title = session.optString("title", "").ifBlank { summary.title }
-                    activeChat = ActiveChat(active.id, title, rev, false, rebuildMessages(session), session, chatModeFrom(session))
+                    activeChat = ActiveChat(active.id, title, rev, false, rebuildMessages(session), session, chatModeFrom(session, mode == AppMode.LOCAL))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -1286,7 +1335,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             ?: workspaces.firstOrNull { it.id == activeWorkspaceId }?.path
             ?: ""
         val session = createSession(id, folder)
-        activeChat = ActiveChat(id, "New chat", 0L, true, emptyList(), session, chatModeFrom(session))
+        activeChat = ActiveChat(id, "New chat", 0L, true, emptyList(), session, chatModeFrom(session, mode == AppMode.LOCAL))
     }
 
     fun closeChat() {
@@ -1306,12 +1355,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (mode == AppMode.REMOTE) {
                     val (rev, session) = withContext(Dispatchers.IO) { remote.fetchChat(summary.id) }
                     val title = session.optString("title", "").ifBlank { summary.title }
-                    activeChat = ActiveChat(summary.id, title, rev, false, rebuildMessages(session), session, chatModeFrom(session))
+                    activeChat = ActiveChat(summary.id, title, rev, false, rebuildMessages(session), session, chatModeFrom(session, mode == AppMode.LOCAL))
                 } else {
                     val loaded = withContext(Dispatchers.IO) { localStore.get(summary.id) }
                     if (loaded == null) throw IllegalStateException("The chat is no longer on this phone.")
                     val title = loaded.optString("title", "").ifBlank { summary.title }
-                    activeChat = ActiveChat(summary.id, title, 0L, false, rebuildMessages(loaded), loaded, chatModeFrom(loaded))
+                    activeChat = ActiveChat(summary.id, title, 0L, false, rebuildMessages(loaded), loaded, chatModeFrom(loaded, mode == AppMode.LOCAL))
                 }
                 val folder = activeChat?.session?.optString("workspace", "") ?: ""
                 workspaces.firstOrNull { it.matches(folder) }?.let { selectWorkspace(it.id) }
@@ -1336,11 +1385,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 if (mode == AppMode.REMOTE) {
                     val (rev, session) = withContext(Dispatchers.IO) { remote.fetchChat(id) }
-                    activeChat = ActiveChat(id, session.optString("title", chat.title), rev, false, rebuildMessages(session), session, chatModeFrom(session))
+                    activeChat = ActiveChat(id, session.optString("title", chat.title), rev, false, rebuildMessages(session), session, chatModeFrom(session, mode == AppMode.LOCAL))
                 } else {
                     val loaded = withContext(Dispatchers.IO) { localStore.get(id) }
                         ?: throw IllegalStateException("The chat is no longer on this phone.")
-                    activeChat = ActiveChat(id, loaded.optString("title", chat.title), 0L, false, rebuildMessages(loaded), loaded, chatModeFrom(loaded))
+                    activeChat = ActiveChat(id, loaded.optString("title", chat.title), 0L, false, rebuildMessages(loaded), loaded, chatModeFrom(loaded, mode == AppMode.LOCAL))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -1565,6 +1614,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         error = null
         info = null
         userCancelled = false
+        streamingChatId = null
+        streamingMessageId = null
+        streamingText = ""
         val session = chat.session
         val raw = session.optJSONArray("messages") ?: JSONArray().also { session.put("messages", it) }
         val kept = JSONArray()
@@ -1661,9 +1713,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return sb.toString()
     }
 
-    private fun chatModeFrom(session: JSONObject): String {
+    private fun chatModeFrom(session: JSONObject, local: Boolean = false): String {
         val preferences = session.optJSONObject("preferences") ?: return "manual"
-        if (preferences.optBoolean("mission", false)) return "mission"
+        if (preferences.optBoolean("mission", false)) return if (local) "bypass" else "mission"
         return when (val saved = preferences.optString("mode", "manual")) {
             "plan", "bypass" -> saved
             else -> "manual"
@@ -1692,10 +1744,65 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val role = raw.optString("role", "")
             if (role != "user" && role != "assistant") continue
             val content = raw.optString("content", "")
-            if (content.isEmpty()) continue
-            out.add(UiMessage(raw.optString("id", "msg_$i"), role, content))
+            val tools = parseTools(raw.optJSONArray("tools"))
+            if (content.isEmpty() && tools.isEmpty()) continue
+            out.add(UiMessage(raw.optString("id", "msg_$i"), role, content, tools = tools))
         }
         return out
+    }
+
+    private fun parseTools(array: JSONArray?): List<UiTool> {
+        if (array == null) return emptyList()
+        val out = ArrayList<UiTool>()
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val id = item.optString("id", "")
+            if (id.isEmpty()) continue
+            out.add(
+                UiTool(
+                    id = id,
+                    name = item.optString("name", ""),
+                    state = item.optString("state", ""),
+                    verb = item.optString("verb", ""),
+                    target = item.optString("target", ""),
+                    effect = item.optString("effect", ""),
+                    preview = item.optString("preview", ""),
+                    result = item.optString("result", "")
+                )
+            )
+        }
+        return out
+    }
+
+    private fun toolsToJson(tools: List<UiTool>): JSONArray {
+        val array = JSONArray()
+        for (tool in tools) {
+            array.put(
+                JSONObject()
+                    .put("id", tool.id)
+                    .put("name", tool.name)
+                    .put("state", tool.state)
+                    .put("verb", tool.verb)
+                    .put("target", tool.target)
+                    .put("effect", tool.effect)
+                    .put("preview", tool.preview)
+                    .put("result", tool.result)
+            )
+        }
+        return array
+    }
+
+    private fun syncTools(chat: ActiveChat) {
+        val array = chat.session.optJSONArray("messages") ?: return
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val message = chat.messages.firstOrNull { it.id == item.optString("id", "") } ?: continue
+            if (message.tools.isEmpty()) continue
+            try {
+                item.put("tools", toolsToJson(message.tools))
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun newMessage(role: String, content: String, model: String?): JSONObject {
@@ -1738,6 +1845,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         error = null
         info = null
         userCancelled = false
+        streamingChatId = null
+        streamingMessageId = null
+        streamingText = ""
 
         val session = chat.session
         val messagesJson = session.optJSONArray("messages") ?: JSONArray().also { session.put("messages", it) }
@@ -1779,6 +1889,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun agentModeFor(choice: String): String = when (choice) {
+        "plan" -> "plan"
+        "bypass", "mission" -> "bypass"
+        else -> "manual"
+    }
+
     private fun generateRemote(
         chat: ActiveChat,
         assistantId: String,
@@ -1791,43 +1907,94 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             var tokensOut = 0
             var lastPosted = ""
             var lastPostAt = 0L
+            var failure: String? = null
+            var toolsSeen = false
             try {
+                val newMessage = requestMessages.lastOrNull()?.second ?: ""
+                val history = requestMessages.dropLast(1)
+                val workspacePath = chat.session.optString("workspace", "")
                 withContext(Dispatchers.IO) {
-                    remote.streamChat(
+                    remote.streamAgentTurn(
+                        chatId = chat.id,
+                        message = newMessage,
                         model = modelId,
-                        messages = requestMessages,
-                        temperature = temperature,
-                        topP = topP,
-                        maxTokens = maxTokens,
-                        onDelta = { piece ->
-                            sb.append(piece)
-                            val snapshot = sb.toString()
-                            val now = SystemClock.uptimeMillis()
-                            if (snapshot != lastPosted && now - lastPostAt >= 80L) {
-                                lastPosted = snapshot
-                                lastPostAt = now
-                                mainHandler.post { applyStreaming(chat.id, assistantId, snapshot) }
+                        mode = agentModeFor(chat.chatMode),
+                        workspacePath = workspacePath,
+                        history = history,
+                        thinking = null,
+                        onFrame = { frame ->
+                            when (frame.optString("type", "")) {
+                                "delta" -> {
+                                    val piece = frame.optString("text", "")
+                                    if (piece.isNotEmpty()) {
+                                        sb.append(piece)
+                                        val snapshot = sb.toString()
+                                        val now = SystemClock.uptimeMillis()
+                                        if (snapshot != lastPosted && now - lastPostAt >= 80L) {
+                                            lastPosted = snapshot
+                                            lastPostAt = now
+                                            mainHandler.post { applyStreaming(chat.id, assistantId, snapshot) }
+                                        }
+                                    }
+                                }
+                                "resync" -> {
+                                    sb.setLength(0)
+                                    sb.append(frame.optString("content", ""))
+                                    val snapshot = sb.toString()
+                                    mainHandler.post { applyStreaming(chat.id, assistantId, snapshot) }
+                                }
+                                "agent-tool" -> {
+                                    val tool = parseToolFrame(frame.optJSONObject("tool")) ?: return@streamAgentTurn
+                                    toolsSeen = true
+                                    mainHandler.post { upsertAgentTool(chat.id, assistantId, tool) }
+                                }
+                                "notice" -> {
+                                    val text = frame.optString("message", "")
+                                    if (text.isNotEmpty()) mainHandler.post { info = text }
+                                }
+                                "done" -> {
+                                    val pin = frame.optInt("tokensIn", 0)
+                                    val pout = frame.optInt("tokensOut", 0)
+                                    if (pin > 0) tokensIn = pin
+                                    if (pout > 0) tokensOut = pout
+                                }
+                                "error" -> {
+                                    val text = frame.optString("message", "")
+                                    failure = text.ifEmpty { "The desktop could not answer." }
+                                }
                             }
-                        },
-                        onUsage = { pin, pout ->
-                            if (pin > 0) tokensIn = pin
-                            if (pout > 0) tokensOut = pout
                         }
                     )
                 }
-                val finalText = sb.toString()
-                if (finalText.isEmpty()) {
+                val finalText = sb.toString().trim()
+                if (failure != null && finalText.isEmpty() && !toolsSeen) {
+                    removePlaceholder(chat.id, assistantId)
+                    if (!userCancelled) error = failure
+                    return@launch
+                }
+                if (finalText.isEmpty() && !toolsSeen) {
                     removePlaceholder(chat.id, assistantId)
                     if (!userCancelled) error = "The model returned no answer."
                     return@launch
                 }
+                settleProposedTools(
+                    chat.id, assistantId,
+                    if (userCancelled) "The user stopped the reply. No change was made."
+                    else "The reply ended before you answered. No change was made."
+                )
                 finishAssistant(chat.id, assistantId, finalText, modelId, tokensIn, tokensOut)
                 persistActiveChat(chat)
+                if (failure != null && !userCancelled) error = failure
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val partial = sb.toString()
-                if (partial.isNotEmpty()) {
+                val partial = sb.toString().trim()
+                if (partial.isNotEmpty() || toolsSeen) {
+                    settleProposedTools(
+                        chat.id, assistantId,
+                        if (userCancelled) "The user stopped the reply. No change was made."
+                        else "The reply ended before you answered. No change was made."
+                    )
                     finishAssistant(chat.id, assistantId, partial, modelId, tokensIn, tokensOut)
                     persistActiveChat(chat)
                     if (!userCancelled) error = messageFor(e)
@@ -1841,6 +2008,86 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun parseToolFrame(item: JSONObject?): UiTool? {
+        if (item == null) return null
+        val id = item.optString("id", "")
+        if (id.isEmpty()) return null
+        return UiTool(
+            id = id,
+            name = item.optString("name", ""),
+            state = item.optString("state", ""),
+            verb = item.optString("verb", ""),
+            target = item.optString("target", ""),
+            effect = item.optString("effect", ""),
+            preview = item.optString("preview", ""),
+            result = item.optString("result", "")
+        )
+    }
+
+    private fun upsertAgentTool(chatId: String, messageId: String, tool: UiTool) {
+        val chat = activeChat ?: return
+        if (chat.id != chatId) return
+        val messages = chat.messages.map { message ->
+            if (message.id != messageId) message
+            else {
+                val next = message.tools.toMutableList()
+                val at = next.indexOfFirst { it.id == tool.id }
+                if (at >= 0) next[at] = tool else next.add(tool)
+                message.copy(tools = next)
+            }
+        }
+        val updated = chat.copy(messages = messages)
+        activeChat = updated
+        syncTools(updated)
+    }
+
+    /** Approve or deny one tool that is waiting on the phone or the desktop assistant. */
+    fun answerAgentTool(callId: String, approve: Boolean) {
+        val chat = activeChat ?: return
+        if (mode == AppMode.LOCAL) {
+            val gate = localApprovals[callId] ?: return
+            val optimistic = if (approve) "running" else "denied"
+            val localUpdated = chat.copy(messages = chat.messages.map { message ->
+                message.copy(tools = message.tools.map { tool ->
+                    if (tool.id == callId) tool.copy(state = optimistic) else tool
+                })
+            })
+            activeChat = localUpdated
+            syncTools(localUpdated)
+            gate.complete(approve)
+            return
+        }
+        val decision = if (approve) "approve" else "deny"
+        val optimistic = if (approve) "running" else "denied"
+        val messages = chat.messages.map { message ->
+            message.copy(tools = message.tools.map { tool ->
+                if (tool.id == callId && tool.proposed) tool.copy(state = optimistic) else tool
+            })
+        }
+        val updated = chat.copy(messages = messages)
+        activeChat = updated
+        syncTools(updated)
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { remote.approveAgent(chat.id, callId, decision) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val current = activeChat
+                if (current != null && current.id == chat.id) {
+                    val reverted = current.copy(messages = current.messages.map { message ->
+                        message.copy(tools = message.tools.map { tool ->
+                            if (tool.id == callId && tool.state == optimistic && tool.result.isEmpty()) tool.copy(state = "proposed") else tool
+                        })
+                    })
+                    activeChat = reverted
+                    syncTools(reverted)
+                }
+                error = messageFor(e)
+            }
+        }
+    }
+
     private fun generateLocal(
         chat: ActiveChat,
         assistantId: String,
@@ -1848,61 +2095,154 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         requestMessages: List<Pair<String, String>>
     ) {
         viewModelScope.launch {
-            val raw = StringBuilder()
+            val answer = StringBuilder()
             var lastPosted = ""
             var lastPostAt = 0L
             try {
                 val model = localModelById(modelId) ?: throw IllegalStateException("Unknown model.")
                 val file = localModelFile(model)
                 if (!file.exists()) throw IllegalStateException("Download the model first.")
-                val prompt = buildLocalPrompt(requestMessages, model)
-
-                withContext(Dispatchers.IO) {
-                    if (loadedLocalPath != file.absolutePath || !engine.isLoaded || localReloadPending) {
-                        mainHandler.post {
-                            modelLoading = true
-                            info = "Loading ${model.name}…"
-                        }
-                        engine.close()
-                        val threads = if (localThreads > 0) localThreads else Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
-                        engine.load(file.absolutePath, localContext, threads)
-                        loadedLocalPath = file.absolutePath
-                        localReloadPending = false
-                        val backend = engine.backendInfo()
-                        mainHandler.post {
-                            localBackend = backend
-                            localLoaded = true
-                        }
-                        mainHandler.post {
-                            modelLoading = false
-                            info = null
-                        }
-                    }
-                    val outputTokens = (if (maxTokens > 0) maxTokens else 512).coerceAtMost(localContext)
-                    try {
-                        engine.generate(prompt, outputTokens, temperature, topP, LocalEngine.TokenSink { piece ->
-                            raw.append(piece)
-                            val snapshot = visibleLocalText(raw.toString())
-                            val now = SystemClock.uptimeMillis()
-                            if (snapshot != lastPosted && now - lastPostAt >= 80L) {
-                                lastPosted = snapshot
-                                lastPostAt = now
-                                mainHandler.post { applyStreaming(chat.id, assistantId, snapshot) }
+                val workspacePath = chat.session.optString("workspace", "")
+                val project = if (workspacePath.startsWith("content://")) {
+                    LocalProjectFiles(getApplication(), Uri.parse(workspacePath))
+                } else null
+                val toolsEnabled = project != null && project.available
+                val projectName = workspaceForPath(workspacePath)?.name
+                val modeName = agentModeFor(chat.chatMode)
+                val system = buildLocalSystemPrompt(model, toolsEnabled, projectName, modeName)
+                val scratch = requestMessages.toMutableList()
+                val userText = requestMessages.lastOrNull { it.first == "user" }?.second ?: ""
+                val maxRounds = if (toolsEnabled) 8 else 1
+                var round = 0
+                var toolsRan = 0
+                var mutatingAttempted = false
+                var mutatingSucceeded = false
+                var nudges = 0
+                while (round < maxRounds) {
+                    if (userCancelled) break
+                    val prompt = buildLocalPrompt(scratch, model, system)
+                    val raw = StringBuilder()
+                    val base = answer.toString()
+                    val basePrefix = if (base.isEmpty()) "" else "$base\n\n"
+                    withContext(Dispatchers.IO) {
+                        ensureLocalModelLoaded(model, file)
+                        val outputTokens = (if (maxTokens > 0) maxTokens else 512).coerceAtMost(localContext)
+                        try {
+                            engine.generate(prompt, outputTokens, temperature, topP, LocalEngine.TokenSink { piece ->
+                                raw.append(piece)
+                                val text = raw.toString()
+                                if (toolsEnabled && LocalTools.looksCompleteToolCall(text)) {
+                                    try {
+                                        engine.stop()
+                                    } catch (_: Exception) {
+                                    }
+                                }
+                                val visible = if (toolsEnabled) LocalTools.partialVisibleText(visibleLocalText(text)) else visibleLocalText(text)
+                                val snapshot = if (visible.isEmpty()) base else basePrefix + visible
+                                val now = SystemClock.uptimeMillis()
+                                if (snapshot != lastPosted && now - lastPostAt >= 80L) {
+                                    lastPosted = snapshot
+                                    lastPostAt = now
+                                    mainHandler.post { applyStreaming(chat.id, assistantId, snapshot) }
+                                }
+                            })
+                        } finally {
+                            val backend = try {
+                                engine.backendInfo()
+                            } catch (_: Exception) {
+                                localBackend
                             }
-                        })
-                    } finally {
-                        val backend = engine.backendInfo()
-                        val ready = engine.isLoaded
-                        mainHandler.post {
-                            localBackend = backend
-                            if (!ready) localLoaded = false
+                            val ready = try {
+                                engine.isLoaded
+                            } catch (_: Exception) {
+                                false
+                            }
+                            mainHandler.post {
+                                if (ready && backend == "CPU" && localBackend == "Vulkan") {
+                                    info = "The graphics driver stopped responding. The model continues on CPU."
+                                }
+                                localBackend = backend
+                                if (!ready) localLoaded = false
+                            }
                         }
                     }
+                    if (userCancelled) break
+                    val full = visibleLocalText(raw.toString())
+                    val call = if (toolsEnabled) LocalTools.extractCall(full) else null
+                    if (call == null) {
+                        val piece = if (toolsEnabled) LocalTools.visibleText(full) else full
+                        val claims = toolsEnabled && LocalTools.claimsFileAction(piece)
+                        val wantsFiles = toolsEnabled && LocalTools.looksLikeFileRequest(userText)
+                        val shouldNudge = toolsEnabled && !userCancelled && round + 1 < maxRounds && (
+                            (claims && !mutatingSucceeded && !mutatingAttempted && nudges < 2) ||
+                                (toolsRan == 0 && nudges == 0 && wantsFiles)
+                            )
+                        if (shouldNudge) {
+                            nudges++
+                            applyStreaming(chat.id, assistantId, answer.toString())
+                            lastPosted = answer.toString()
+                            scratch.add("assistant" to full.trim())
+                            scratch.add("user" to LocalTools.nudgePrompt(modeName))
+                            round++
+                            continue
+                        }
+                        appendAnswer(answer, piece)
+                        break
+                    }
+                    if (toolsEnabled) appendAnswer(answer, LocalTools.visibleText(full))
+                    applyStreaming(chat.id, assistantId, answer.toString())
+                    lastPosted = answer.toString()
+                    val callId = "loc_" + UUID.randomUUID().toString().replace("-", "").take(10)
+                    val meta = localToolMeta(call)
+                    val mutating = call.name in LocalTools.MUTATING
+                    toolsRan++
+                    if (mutating) mutatingAttempted = true
+                    var ok: Boolean
+                    var resultText: String
+                    if (mutating && modeName == "plan") {
+                        ok = false
+                        resultText = "Plan mode is active. No file was changed. Only list_files, read_file and search_files are allowed."
+                        upsertAgentTool(chat.id, assistantId, UiTool(callId, call.name, "denied", meta.runVerb, meta.target, meta.effect, meta.preview, resultText))
+                    } else {
+                        val needsApproval = mutating && modeName == "manual"
+                        upsertAgentTool(chat.id, assistantId, UiTool(callId, call.name, if (needsApproval) "proposed" else "running", meta.runVerb, meta.target, meta.effect, meta.preview, ""))
+                        var approved = true
+                        if (needsApproval) {
+                            val gate = CompletableDeferred<Boolean>()
+                            localApprovals[callId] = gate
+                            try {
+                                approved = gate.await()
+                            } finally {
+                                localApprovals.remove(callId)
+                            }
+                        }
+                        if (!approved || userCancelled) {
+                            ok = false
+                            resultText = if (userCancelled) "The user stopped the reply. No change was made." else "The user denied this tool. No change was made."
+                            upsertAgentTool(chat.id, assistantId, UiTool(callId, call.name, "denied", meta.runVerb, meta.target, meta.effect, meta.preview, resultText))
+                        } else {
+                            upsertAgentTool(chat.id, assistantId, UiTool(callId, call.name, "running", meta.runVerb, meta.target, meta.effect, meta.preview, ""))
+                            val result = withContext(Dispatchers.IO) { runLocalTool(project!!, call) }
+                            ok = result.ok
+                            resultText = result.text
+                            if (ok && mutating) mutatingSucceeded = true
+                            upsertAgentTool(chat.id, assistantId, UiTool(callId, call.name, if (ok) "done" else "error", if (ok) meta.doneVerb else meta.failVerb, meta.target, meta.effect, meta.preview, resultText.take(1500)))
+                        }
+                    }
+                    scratch.add("assistant" to full.trim())
+                    scratch.add("user" to if (ok) {
+                        "Tool result for ${call.name}:\n${resultText.take(6000)}\n\nCall another tool if you need it, or give your final answer to the user without a tool block."
+                    } else {
+                        "Tool error for ${call.name}: $resultText\n\nDo not claim it worked. Try a different tool call or tell the user clearly what failed."
+                    })
+                    round++
                 }
-                val finalText = visibleLocalText(raw.toString()).trim()
-                if (finalText.isEmpty()) {
+                val finalText = answer.toString().trim()
+                val toolsSeen = activeChat?.messages?.firstOrNull { it.id == assistantId }?.tools?.isNotEmpty() == true
+                if (finalText.isEmpty() && !toolsSeen) {
                     removePlaceholder(chat.id, assistantId)
                     if (!userCancelled) error = "The model returned no answer."
+                    persistActiveChat(chat)
                     return@launch
                 }
                 finishAssistant(chat.id, assistantId, finalText, modelId, 0, 0)
@@ -1910,28 +2250,143 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val partial = visibleLocalText(raw.toString()).trim()
-                if (partial.isNotEmpty()) {
+                val partial = answer.toString().trim()
+                val toolsSeen = activeChat?.messages?.firstOrNull { it.id == assistantId }?.tools?.isNotEmpty() == true
+                if (partial.isNotEmpty() || toolsSeen) {
                     finishAssistant(chat.id, assistantId, partial, modelId, 0, 0)
                     persistActiveChat(chat)
                     if (!userCancelled) error = messageFor(e)
                 } else {
                     removePlaceholder(chat.id, assistantId)
                     if (!userCancelled) error = messageFor(e)
+                    persistActiveChat(chat)
                 }
             } finally {
+                localApprovals.clear()
                 modelLoading = false
                 generating = false
             }
         }
     }
 
+    private suspend fun ensureLocalModelLoaded(model: LocalModel, file: File) {
+        if (loadedLocalPath == file.absolutePath && engine.isLoaded && !localReloadPending) return
+        withContext(Dispatchers.Main) {
+            modelLoading = true
+            info = "Loading ${model.name}…"
+        }
+        try {
+            engine.close()
+            val threads = if (localThreads > 0) localThreads else Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+            engine.load(file.absolutePath, localContext, threads)
+            loadedLocalPath = file.absolutePath
+            localReloadPending = false
+            val backend = engine.backendInfo()
+            withContext(Dispatchers.Main) {
+                localBackend = backend
+                localLoaded = true
+                modelLoading = false
+                info = null
+            }
+        } catch (e: Exception) {
+            withContext(Dispatchers.Main) {
+                modelLoading = false
+                info = null
+            }
+            throw e
+        }
+    }
+
+    private data class LocalToolMeta(
+        val target: String,
+        val effect: String,
+        val preview: String,
+        val runVerb: String,
+        val doneVerb: String,
+        val failVerb: String
+    )
+
+    private fun localToolMeta(call: LocalToolCall): LocalToolMeta {
+        val args = call.args
+        val path = LocalTools.argString(args, "path", "file_path", "file").trim()
+        return when (call.name) {
+            "list_files" -> LocalToolMeta(path.ifEmpty { "project root" }, "Lists the files in the project folder.", path, "Searching for files", "Searched for files", "Couldn't search for files")
+            "read_file" -> LocalToolMeta(path.ifEmpty { "file" }, "Reads a file from the project folder.", path, "Reading a file", "Read a file", "Couldn't read the file")
+            "search_files" -> {
+                val query = LocalTools.argString(args, "query", "pattern", "text")
+                LocalToolMeta(query.ifEmpty { "project" }, "Searches inside the project files.", query, "Searching inside files", "Searched inside files", "Couldn't search inside files")
+            }
+            "write_file" -> LocalToolMeta(path.ifEmpty { "file" }, "Creates or replaces this file in the project folder.", path, "Writing a file", "Wrote a file", "Couldn't write the file")
+            "edit_file" -> LocalToolMeta(path.ifEmpty { "file" }, "Changes this file in the project folder.", path, "Changing a file", "Changed a file", "Couldn't change the file")
+            else -> LocalToolMeta(call.name.take(60), "Uses a tool.", "", "Using a tool", "Used a tool", "The tool failed")
+        }
+    }
+
+    private fun runLocalTool(project: LocalProjectFiles, call: LocalToolCall): LocalToolResult {
+        return try {
+            val args = call.args
+            val text = when (call.name) {
+                "list_files" -> project.list(LocalTools.argString(args, "path", "folder", "dir"))
+                "read_file" -> project.read(
+                    LocalTools.argString(args, "path", "file_path", "file"),
+                    LocalTools.argInt(args, "start_line", "from_line"),
+                    LocalTools.argInt(args, "end_line", "to_line")
+                )
+                "search_files" -> project.search(
+                    LocalTools.argString(args, "query", "pattern", "text"),
+                    LocalTools.argString(args, "path", "folder", "dir")
+                )
+                "write_file" -> project.write(
+                    LocalTools.argString(args, "path", "file_path", "file"),
+                    LocalTools.argString(args, "content", "text")
+                )
+                "edit_file" -> project.edit(
+                    LocalTools.argString(args, "path", "file_path", "file"),
+                    LocalTools.argString(args, "old_text", "old", "search"),
+                    LocalTools.argString(args, "new_text", "new", "replace")
+                )
+                else -> throw IllegalStateException("Unknown tool \"${call.name}\". Use list_files, read_file, search_files, write_file or edit_file.")
+            }
+            LocalToolResult(true, text)
+        } catch (e: Exception) {
+            LocalToolResult(false, e.message ?: "The tool failed.")
+        }
+    }
+
+    private fun appendAnswer(answer: StringBuilder, piece: String) {
+        val clean = piece.trim()
+        if (clean.isEmpty()) return
+        if (answer.isNotEmpty()) answer.append("\n\n")
+        answer.append(clean)
+    }
+
+    private fun buildLocalSystemPrompt(model: LocalModel, toolsEnabled: Boolean, projectName: String?, modeName: String): String {
+        val base = localSystemPrompt.ifBlank { Store.DEFAULT_LOCAL_SYSTEM_PROMPT }
+        val extra = LocalTools.systemPrompt(toolsEnabled, projectName, modeName)
+        return if (extra.isBlank()) base else base + "\n\n" + extra
+    }
+
     fun stopGeneration() {
         if (!generating) return
         userCancelled = true
         if (mode == AppMode.REMOTE) {
+            val chatId = streamingChatId ?: activeChat?.id
+            if (!chatId.isNullOrEmpty()) {
+                viewModelScope.launch {
+                    try {
+                        withContext(Dispatchers.IO) { remote.stopAgent(chatId) }
+                    } catch (_: Exception) {
+                    }
+                }
+            }
             remote.cancelStream()
         } else {
+            for ((_, gate) in localApprovals) {
+                try {
+                    gate.complete(false)
+                } catch (_: Exception) {
+                }
+            }
             try {
                 engine.stop()
             } catch (_: Exception) {
@@ -1957,8 +2412,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return raw
     }
 
-    private fun buildLocalPrompt(messages: List<Pair<String, String>>, model: LocalModel): String {
-        val system = localSystemPrompt.ifBlank { Store.DEFAULT_LOCAL_SYSTEM_PROMPT }
+    private fun buildLocalPrompt(messages: List<Pair<String, String>>, model: LocalModel, system: String): String {
         val recent = ArrayList<Pair<String, String>>()
         val outputTokens = (if (maxTokens > 0) maxTokens else 512).coerceAtMost(localContext)
         val historyTokens = (localContext - outputTokens).coerceAtLeast(512)
@@ -2013,15 +2467,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun applyStreaming(chatId: String, messageId: String, snapshot: String) {
         val chat = activeChat ?: return
         if (chat.id != chatId) return
-        val next = chat.messages.map { msg ->
-            if (msg.id == messageId && msg.streaming) msg.copy(content = snapshot) else msg
+        streamingChatId = chatId
+        streamingMessageId = messageId
+        streamingText = snapshot
+    }
+
+    private fun clearStreaming(chatId: String, messageId: String) {
+        if (streamingChatId == chatId && streamingMessageId == messageId) {
+            streamingChatId = null
+            streamingMessageId = null
+            streamingText = ""
         }
-        activeChat = chat.copy(messages = next)
     }
 
     private fun removePlaceholder(chatId: String, messageId: String) {
         val chat = activeChat ?: return
         if (chat.id != chatId) return
+        clearStreaming(chatId, messageId)
         activeChat = chat.copy(messages = chat.messages.filterNot { it.id == messageId })
         removeRawMessage(chat.session, messageId)
     }
@@ -2034,6 +2496,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             if (item.optString("id", "") != messageId) next.put(item)
         }
         session.put("messages", next)
+    }
+
+    /** A remote turn that ends or is stopped leaves no approval card behind: a tool still waiting for an answer is closed. */
+    private fun settleProposedTools(chatId: String, messageId: String, result: String) {
+        val chat = activeChat ?: return
+        if (chat.id != chatId) return
+        var changed = false
+        val messages = chat.messages.map { message ->
+            if (message.id != messageId || message.tools.none { it.proposed }) message
+            else {
+                changed = true
+                message.copy(tools = message.tools.map { tool ->
+                    if (tool.proposed) tool.copy(state = "denied", result = result) else tool
+                })
+            }
+        }
+        if (!changed) return
+        val updated = chat.copy(messages = messages)
+        activeChat = updated
+        syncTools(updated)
     }
 
     private fun finishAssistant(
@@ -2054,6 +2536,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val stored = activeChat?.session ?: return
             session = stored
         }
+        clearStreaming(chatId, messageId)
         val target = session ?: return
         val array = target.optJSONArray("messages")
         if (array != null) {

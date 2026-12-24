@@ -49,6 +49,8 @@ typedef struct VkPhysicalDeviceCooperativeMatrixDecodeVectorFeaturesNV {
 
 #include <algorithm>
 
+#include <atomic>
+
 #include <cmath>
 
 #include <iomanip>
@@ -221,6 +223,9 @@ static bool is_pow2(uint32_t x) { return x > 1 && (x & (x-1)) == 0; }
             throw;                                                  \
         }                                                           \
         if (err_ != vk::Result::eSuccess) {                         \
+            if (err_ == vk::Result::eErrorDeviceLost) {             \
+                ggml_vk_print_device_lost_info(dev);                \
+            }                                                       \
             GGML_LOG_ERROR("ggml_vulkan: %s error %s at %s:%d\n",   \
                 #err, to_string(err_).c_str(), __FILE__, __LINE__); \
             throw vk::SystemError(vk::make_error_code(err_),        \
@@ -761,6 +766,11 @@ struct vk_device_struct {
 
     bool device_fault {};
     PFN_vkGetDeviceFaultInfoEXT pfn_vkGetDeviceFaultInfoEXT {};
+    // Set when the driver reports VK_ERROR_DEVICE_LOST. Vulkan calls that can throw are skipped
+    // while this is true so a lost device can be torn down and the app can fall back to the CPU.
+    std::atomic<bool> device_lost{false};
+    // Set by destroy() so the teardown runs only once, also when the driver is already lost.
+    bool destroyed {};
 
     bool serialize_submissions {};
 
@@ -1018,6 +1028,10 @@ struct vk_device_struct {
     std::unique_ptr<vk_memory_logger> memory_logger;
 
     ~vk_device_struct();
+
+    // Destroys the Vulkan objects owned by this device, including the logical device.
+    // Safe on a lost device and idempotent.
+    void destroy();
 
 };
 

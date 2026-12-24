@@ -198,6 +198,78 @@ class RemoteClient(private val store: Store) {
         }
     }
 
+    /** Runs one turn through the paired desktop's coding assistant and streams its NDJSON frames. */
+    fun streamAgentTurn(
+        chatId: String,
+        message: String,
+        model: String,
+        mode: String,
+        workspacePath: String,
+        history: List<Pair<String, String>>,
+        thinking: String?,
+        onFrame: (JSONObject) -> Unit
+    ) {
+        val wire = JSONArray()
+        for ((role, content) in history) wire.put(JSONObject().put("role", role).put("content", content))
+        val request = JSONObject()
+            .put("chatId", chatId)
+            .put("message", message)
+            .put("model", model)
+            .put("mode", mode)
+            .put("workspacePath", workspacePath)
+            .put("history", wire)
+        if (!thinking.isNullOrBlank()) request.put("thinking", thinking)
+        val url = URL(store.baseUrl + "/remote/agent/turn")
+        val connection = url.openConnection() as HttpURLConnection
+        activeStream = connection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 600000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            connection.setRequestProperty("Accept", "application/x-ndjson")
+            connection.setRequestProperty("Authorization", "Bearer " + store.token)
+            connection.setRequestProperty("X-Nostroma-Client", "Nostroma Android")
+            val bytes = request.toString().toByteArray(StandardCharsets.UTF_8)
+            connection.setFixedLengthStreamingMode(bytes.size)
+            connection.outputStream.use { out: OutputStream -> out.write(bytes) }
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                val errorBody = readAll(connection.errorStream)
+                throw ApiException(code, errorMessage(HttpResult(code, errorBody)))
+            }
+            BufferedReader(InputStreamReader(connection.inputStream, StandardCharsets.UTF_8)).use { reader ->
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    val trimmed = line.trim()
+                    if (trimmed.isEmpty()) continue
+                    val frame = try {
+                        JSONObject(trimmed)
+                    } catch (_: Exception) {
+                        continue
+                    }
+                    onFrame(frame)
+                }
+            }
+        } finally {
+            if (activeStream === connection) activeStream = null
+            connection.disconnect()
+        }
+    }
+
+    fun approveAgent(chatId: String, callId: String, decision: String) {
+        val body = JSONObject().put("chatId", chatId).put("callId", callId).put("decision", decision).toString()
+        val result = request("POST", "/remote/agent/approve", body, emptyMap(), auth = true)
+        if (!result.isSuccess) throw ApiException(result.code, errorMessage(result))
+    }
+
+    fun stopAgent(chatId: String) {
+        val body = JSONObject().put("chatId", chatId).toString()
+        val result = request("POST", "/remote/agent/stop", body, emptyMap(), auth = true)
+        if (!result.isSuccess) throw ApiException(result.code, errorMessage(result))
+    }
+
     // ---- Remote screens ----
 
     fun fetchEngine(): RemoteEngineInfo {

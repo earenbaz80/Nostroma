@@ -230,6 +230,10 @@ size_t ggml_backend_vk_buffer_type_get_max_size(ggml_backend_buffer_type_t buft)
 size_t ggml_backend_vk_buffer_type_get_alloc_size(ggml_backend_buffer_type_t buft, const ggml_tensor * tensor);
 void ggml_backend_vk_free(ggml_backend_t backend);
 ggml_backend_reg_t ggml_backend_vk_reg();
+// Destroys every initialized Vulkan logical device and releases the memory it holds. Call it
+// only when no model, context or buffer uses Vulkan anymore (or the device is lost). The
+// backend is still registered afterwards; a later ggml_vk_get_device() creates a new device.
+void ggml_backend_vk_shutdown();
 
 // debug
 int64_t ggml_vk_get_op_batch_size(const ggml_tensor * op);

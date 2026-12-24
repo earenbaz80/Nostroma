@@ -111,6 +111,9 @@ class LocalChatStore(context: Context) {
         return out
     }
 
+    /** True once the phone saved its workspace list, even if the person removed every entry. */
+    fun hasWorkspaces(): Boolean = prefs.contains("workspaces")
+
     @Synchronized
     fun saveWorkspaces(workspaces: List<WorkspaceInfo>) {
         val array = JSONArray()

@@ -88,7 +88,7 @@ class Store(context: Context) {
         set(value) = prefs.edit().putString("localSystemPrompt", value).apply()
 
     companion object {
-        const val DEFAULT_LOCAL_SYSTEM_PROMPT = "You are Nono, the friendly assistant inside Nostroma. Answer clearly and briefly."
+        const val DEFAULT_LOCAL_SYSTEM_PROMPT = "You are Nono, the assistant inside Nostroma, running on the user's phone. When the chat has a project folder on this phone, you can list, read, search, write and edit files inside that folder with the tools you are given. You cannot run commands in the phone's shell or browse the web. Never claim to have read, changed or run anything unless a tool result says so. If no project folder is open or a task needs something you cannot do, say so clearly. Reply in the user's language, clearly and briefly."
     }
 
     val isPaired: Boolean

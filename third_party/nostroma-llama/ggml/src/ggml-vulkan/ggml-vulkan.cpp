@@ -129,7 +129,15 @@ bool ggml_vk_lightning_indexer_k_type_supported(ggml_type type) {
     return std::find(lightning_indexer_k_types.begin(), lightning_indexer_k_types.end(), type) != lightning_indexer_k_types.end();
 }
 void ggml_vk_print_device_fault_info(const vk_device& device) {
+    device->device_lost.store(true);
     if (!device->device_fault || !device->pfn_vkGetDeviceFaultInfoEXT) {
+        return;
+    }
+
+    // The Adreno Vulkan driver on Qualcomm segfaults inside vkGetDeviceFaultInfoEXT on a lost
+    // device, even for the counts-only call with pFaultInfo == nullptr. Skip the query there and
+    // let ggml_vk_print_device_lost_info report the loss without fault details.
+    if (device->vendor_id == VK_VENDOR_ID_QUALCOMM) {
         return;
     }
 
@@ -228,6 +236,7 @@ void ggml_vk_print_node_list(const ggml_cgraph * cgraph, int start, int end) {
     GGML_LOG_CONT("  total: %d ops, %.2f GFLOP\n", n_ops, total_flops / 1e9);
 }
 void ggml_vk_print_device_lost_info(const vk_device& device) {
+    device->device_lost.store(true);
     ggml_vk_print_device_fault_info(device);
     if (device->serialize_submissions && device->diag_cgraph != nullptr && device->diag_prev_start >= 0) {
         GGML_LOG_ERROR("ggml_vulkan: device lost on %s, likely caused by previous submission (nodes %d to %d):\n",
@@ -319,6 +328,11 @@ static VkDeviceSize ggml_vk_get_max_buffer_range(const ggml_backend_vk_context *
 }
 
 void ggml_vk_wait_for_fence(ggml_backend_vk_context * ctx) {
+    // A lost device can no longer be waited on. The device-lost handler skips these calls so a
+    // torn-down backend does not throw from a destructor.
+    if (ctx->device->device_lost.load()) {
+        return;
+    }
     // Use waitForFences while most of the graph executes. Hopefully the CPU can sleep
     // during this wait.
     if (ctx->almost_ready_fence_pending) {
@@ -341,6 +355,9 @@ void ggml_vk_wait_for_fence(ggml_backend_vk_context * ctx) {
             break;
         }
         if (result != vk::Result::eNotReady) {
+            if (result == vk::Result::eErrorDeviceLost) {
+                ggml_vk_print_device_lost_info(ctx->device);
+            }
             GGML_LOG_ERROR("ggml_vulkan: error %s at %s:%d\n", to_string(result).c_str(), __FILE__, __LINE__);
             throw vk::SystemError(vk::make_error_code(result), "ggml_vulkan: getFenceStatus");
         }
@@ -12405,9 +12422,12 @@ void ggml_vk_graph_cleanup(ggml_backend_vk_context * ctx) {
     ctx->unsynced_nodes_read.clear();
     ctx->prealloc_x_need_sync = ctx->prealloc_y_need_sync = ctx->prealloc_split_k_need_sync = false;
 
-    ggml_vk_command_pool_cleanup(ctx->device, ctx->compute_cmd_pool);
-    if (ctx->device->async_use_transfer_queue) {
-        ggml_vk_command_pool_cleanup(ctx->device, ctx->transfer_cmd_pool);
+    const bool lost = ctx->device->device_lost.load();
+    if (!lost) {
+        ggml_vk_command_pool_cleanup(ctx->device, ctx->compute_cmd_pool);
+        if (ctx->device->async_use_transfer_queue) {
+            ggml_vk_command_pool_cleanup(ctx->device, ctx->transfer_cmd_pool);
+        }
     }
 
     for (size_t i = 0; i < ctx->gc.semaphores.size(); i++) {
@@ -12423,8 +12443,10 @@ void ggml_vk_graph_cleanup(ggml_backend_vk_context * ctx) {
 
     ctx->event_idx = 0;
 
-    for (auto& event : ctx->gc.events) {
-        ctx->device->device.resetEvent(event);
+    if (!lost) {
+        for (auto& event : ctx->gc.events) {
+            ctx->device->device.resetEvent(event);
+        }
     }
 
     ctx->tensor_ctxs.clear();
@@ -12945,6 +12967,16 @@ static bool ggml_backend_vk_cpy_tensor_async(ggml_backend_t backend_src, ggml_ba
 
 void ggml_vk_synchronize(ggml_backend_vk_context * ctx) {
     VK_LOG_DEBUG("ggml_vk_synchronize()");
+
+    // Once the device is lost, submits and waits throw. The work cannot finish, and cleanup still
+    // runs after this, so drop the pending state instead of throwing (including from destructors).
+    if (ctx->device->device_lost.load()) {
+        ctx->compute_ctx.reset();
+        ctx->transfer_ctx.reset();
+        ctx->submit_pending = false;
+        ctx->almost_ready_fence_pending = false;
+        return;
+    }
 
     bool do_transfer = !ctx->compute_ctx.expired();
 
@@ -13854,6 +13886,12 @@ static ggml_status ggml_backend_vk_graph_compute(ggml_backend_t backend, ggml_cg
             try {
                 auto res = ctx->device->device.waitForFences({ ctx->fence }, true, UINT64_MAX);
                 if (res != vk::Result::eSuccess) {
+                    if (res == vk::Result::eErrorDeviceLost) {
+                        ggml_vk_print_device_lost_info(ctx->device);
+                        GGML_LOG_ERROR("ggml_vulkan: device lost on %s waiting for submission (nodes %d to %d):\n",
+                                ctx->device->name.c_str(), start, end);
+                        ggml_vk_print_node_list(cgraph, start, end);
+                    }
                     GGML_LOG_ERROR("ggml_vulkan: waitForFences error during serialized submission\n");
                     throw vk::SystemError(vk::make_error_code(res), "ggml_vulkan: waitForFences during serialized submission");
                 }
@@ -15734,6 +15772,22 @@ ggml_backend_reg_t ggml_backend_vk_reg() {
     }
 }
 
+// The Vulkan backend keeps its logical devices for the whole process, because the device
+// structs are referenced by their own buffers. After a device loss those references keep
+// every GPU allocation of the driver alive (several GB) until Android kills the app. This
+// destroys each logical device explicitly so the driver frees its memory right away.
+// Call it only after the models, contexts and buffers that use Vulkan have been freed.
+void ggml_backend_vk_shutdown() {
+    for (int i = 0; i < GGML_VK_MAX_DEVICES; i++) {
+        vk_device & device = vk_instance.devices[i];
+        if (device == nullptr) {
+            continue;
+        }
+        device->destroy();
+        device.reset();
+    }
+}
+
 bool ggml_vk_instance_layer_settings_available() {
 #ifdef GGML_VULKAN_VALIDATE
     // Check if validation layer provides the extension
@@ -15915,34 +15969,68 @@ void vk_queue_handle_unsynchronized::submit(vk::ArrayProxy<const vk::SubmitInfo>
     }
 }
 
-vk_device_struct::~vk_device_struct() {
+void vk_device_struct::destroy() {
+    if (destroyed) {
+        return;
+    }
+    destroyed = true;
+
     VK_LOG_DEBUG("destroy device " << name);
 
-    device.destroyFence(fence);
-
-    ggml_vk_destroy_buffer(sync_staging);
-
-    if (compute_queue) compute_queue->cmd_pool.destroy(device);
-    if (transfer_queue) transfer_queue->cmd_pool.destroy(device);
-
-    // Explicitly clear to ensure queues drop their shared_ptrs to handles
-    // before the Vulkan logical device instance is destroyed
-    compute_queue.reset();
-    transfer_queue.reset();
-
-    for (auto& pipeline : all_pipelines) {
-        if (pipeline.expired()) {
-            continue;
+    // A lost device returns errors from some calls. The teardown must finish anyway so the
+    // driver can release the memory of the logical device.
+    try {
+        // Device-owned buffers first: every vk_buffer holds a shared_ptr back to this struct.
+        ggml_vk_destroy_buffer(sync_staging);
+        {
+            std::lock_guard<std::shared_mutex> guard(pinned_memory_mutex);
+            for (auto & entry : pinned_memory) {
+                ggml_vk_destroy_buffer(std::get<2>(entry));
+            }
+            pinned_memory.clear();
         }
 
-        vk_pipeline pl = pipeline.lock();
-        ggml_vk_destroy_pipeline(device, pl);
+        if (fence) {
+            device.destroyFence(fence);
+            fence = nullptr;
+        }
+
+        if (compute_queue) compute_queue->cmd_pool.destroy(device);
+        if (transfer_queue) transfer_queue->cmd_pool.destroy(device);
+
+        // Explicitly clear to ensure queues drop their shared_ptrs to handles
+        // before the Vulkan logical device instance is destroyed
+        compute_queue.reset();
+        transfer_queue.reset();
+
+        for (auto& pipeline : all_pipelines) {
+            if (pipeline.expired()) {
+                continue;
+            }
+
+            vk_pipeline pl = pipeline.lock();
+            ggml_vk_destroy_pipeline(device, pl);
+        }
+        all_pipelines.clear();
+
+        if (dsl) {
+            device.destroyDescriptorSetLayout(dsl);
+            dsl = nullptr;
+        }
+
+        if (device) {
+            device.destroy();
+            device = nullptr;
+        }
+    } catch (const std::exception & e) {
+        GGML_LOG_ERROR("ggml_vulkan: error while destroying device %s: %s\n", name.c_str(), e.what());
+    } catch (...) {
+        GGML_LOG_ERROR("ggml_vulkan: unknown error while destroying device %s\n", name.c_str());
     }
-    all_pipelines.clear();
+}
 
-    device.destroyDescriptorSetLayout(dsl);
-
-    device.destroy();
+vk_device_struct::~vk_device_struct() {
+    destroy();
 }
 
 void vk_perf_logger::print_timings(bool force) {

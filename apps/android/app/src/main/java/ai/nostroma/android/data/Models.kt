@@ -53,11 +53,25 @@ data class DownloadState(
         get() = if (total > 0L) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
 }
 
+data class UiTool(
+    val id: String,
+    val name: String,
+    val state: String,
+    val verb: String = "",
+    val target: String = "",
+    val effect: String = "",
+    val preview: String = "",
+    val result: String = ""
+) {
+    val proposed: Boolean get() = state == "proposed"
+}
+
 data class UiMessage(
     val id: String,
     val role: String,
     val content: String,
-    val streaming: Boolean = false
+    val streaming: Boolean = false,
+    val tools: List<UiTool> = emptyList()
 )
 
 data class RemoteInstance(
