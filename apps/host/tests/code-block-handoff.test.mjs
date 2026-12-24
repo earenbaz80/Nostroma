@@ -72,7 +72,7 @@ test('a block the sandbox cannot run offers neither', () => {
 test('a followed project runs at the preview address; only a code block keeps srcDoc', () => {
   const source = readFileSync(join(root, 'src', 'components', 'Workbench.tsx'), 'utf8');
   assert.match(source, /const frameSrc = src;/, 'la direccion que el frame esta mostrando manda sobre la de entrada');
-  assert.match(source, /\/api\/preview\/origin\?root=/, 'el origen del proyecto se le pide al host');
+  assert.match(source, /\/api\/preview\/origin\?\$\{previewQuery\}/, 'el origen del proyecto se le pide al host');
   assert.match(source, /setSrc\(previewAddress\(origin, page\.path, page\.mtimeMs\)\)/, 'el iframe apunta al origen del proyecto, con el sello del archivo');
   assert.match(source, /sandbox="allow-scripts allow-same-origin"/, 'el preview corre en su propio origen: la pagina tiene storage y no toca el de la app');
   assert.match(source, /src=\{frameSrc \?\? undefined\}/, 'y pide esa direccion');
