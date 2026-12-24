@@ -22,5 +22,9 @@ page describes only the coding-agent packaging change measured in this task. The
   Installer with Harness: 113,242,781 bytes; without Harness: 75,889,005 bytes; difference: 37,353,776 bytes
   (33.0% smaller). The staged `resources/harness` folder is 240,254,670 bytes in 23,415 files (229.12 MiB). 7-Zip
   lists 23,415 `harness/` files in the first installer and none in the second; both list 5,676 `control/` files.
+- The browser tool server (Playwright's MCP server and its two libraries) is staged in its own `resources/browser-mcp`
+  folder instead of inside `resources/harness`, so the no-harness installer keeps the assistant's browser tools.
+  Staged here: `@playwright/mcp` 0.0.80, `playwright` and `playwright-core` 1.63.0-alpha-2026-08-31, 17.6 MiB in
+  156 files. Installer sizes after this change were not measured.
 - **Not measured:** Linux AppImage/DEB sizes, signed or published installers, runtime speed, model quality, and
   live-model or real-Harness runs in this task.

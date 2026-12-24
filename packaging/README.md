@@ -93,6 +93,15 @@ The no-harness installer starts with the own loop and carries no `harness/` fold
 when the Harness component is installed separately (`<install>/harness`, `NOSTROMA_HARNESS_DIR`, or
 `<components>/harness`); an existing Harness chat without it ends with the plain component-missing message.
 
+The browser tool server (Playwright's MCP server and its two libraries) lives in its own `resources/browser-mcp`
+folder, staged by `apps/desktop/scripts/stage-browser.mjs` (or by `stage-harness.mjs`, which runs it too). The
+no-harness overlay keeps that folder, so the assistant's browser tools work without the Harness. A source checkout
+stages it from an installed `node_modules` or a Harness checkout:
+
+```sh
+node apps/desktop/scripts/stage-browser.mjs --src <built Harness checkout>
+```
+
 > **Measured on:** Windows x86_64, local NSIS build, 23 December 2026. Both installers built from this tree with
 > `src-tauri/tauri.update.conf.json`; the second also with `src-tauri/tauri.no-harness.conf.json`. With Harness:
 > 113,242,781 bytes (108.00 MiB). Without Harness: 75,889,005 bytes (72.37 MiB). Difference: 37,353,776 bytes

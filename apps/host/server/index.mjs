@@ -29,7 +29,7 @@ import { projectInstructions } from './agent/project-instructions.mjs';
 import { probeMcpServer, probeSearchKey } from './agent/tools-probe.mjs';
 import { lookup as lookupMcpServer } from './mcp-directory.mjs';
 import { withPlainStatus } from './agent/status.mjs';
-import { findBrowser, findPlaywrightMcp } from './agent/browser-probe.mjs';
+import { findBrowser, resolveBrowserMcp } from './agent/browser-probe.mjs';
 import { parseRepo } from './github-repo.mjs';
 import { chatsOfWorkspace, projectMarkdown } from './workspace-export.mjs';
 import { readableCandidates } from './workspace-candidates.mjs';
@@ -223,7 +223,7 @@ const native=createNativeControl({control,ready:bundledEngine,appUpdater,hardwar
    state and the chat falls back to the direct path with a notice, never silently to another model. */
 // What the person chose in Settings -> Tools (tool groups, web search service and key, the browser, their own tools).
 const llmProxy = createLlmProxy({ targetOf: key => agent.llmTarget(key), samplingNow: () => samplingFromExpert(store.get().expert) });
-const agentTools = createAgentTools({ read: () => store.get().agentTools, write: value => store.update({ agentTools: value }), dataDir: store.DATA_DIR, browser: () => ({ ...findBrowser(), cli: findPlaywrightMcp(agent.harnessDir()) }), workspaces: () => workspaces });
+const agentTools = createAgentTools({ read: () => store.get().agentTools, write: value => store.update({ agentTools: value }), dataDir: store.DATA_DIR, browser: () => ({ ...findBrowser(), cli: resolveBrowserMcp({ bundledDir: resolve(HERE, '..', '..', 'browser-mcp'), harnessDir: agent.harnessDir() }) }), workspaces: () => workspaces });
 agentTools.ensureFile();
 const visionProbe = createVisionProbe();
 /** The model APIs as the chat picker sees them: each model says whether it reads pictures (what the person ticked, else what the server answered). Unanswered models are asked in the background. */

@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 import { createAgentTools } from '../server/agent/tools-settings.mjs';
 import { browserState, browserToolServer, BROWSER_MISSING_TEXT } from '../server/agent/own-mcp.mjs';
-import { findBrowser, findPlaywrightMcp } from '../server/agent/browser-probe.mjs';
+import { findBrowser, resolveBrowserMcp } from '../server/agent/browser-probe.mjs';
 import { resolveHarness } from '../server/agent/harness-runtime.mjs';
 import { buildProfile } from '../server/agent/profile.mjs';
 import { adjudicate, PLAN_REFUSAL } from '../server/agent/gate-policy.mjs';
@@ -266,7 +266,7 @@ test('own runtime: browser tools look, ask in Manual, refuse in Plan, follow swi
 
 const HARNESS = resolveHarness({ env: process.env });
 const browserNow = findBrowser();
-const playwrightCli = HARNESS.ok ? findPlaywrightMcp(HARNESS.dir) : null;
+const playwrightCli = resolveBrowserMcp({ harnessDir: HARNESS.ok ? HARNESS.dir : null });
 const realSkip = process.env.NOSTROMA_TEST_BROWSER !== '1'
   ? 'starts a real browser: set NOSTROMA_TEST_BROWSER=1'
   : !browserNow.found ? 'needs Chrome, Edge or Chromium on this computer'

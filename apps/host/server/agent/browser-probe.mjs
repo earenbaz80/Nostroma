@@ -3,7 +3,8 @@
  * big has to be downloaded. Returns the program's path and the name the screen shows.
  */
 import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 /** @returns {Array<{name: string, path: string}>} candidate programs for a platform, best first */
@@ -45,8 +46,31 @@ export function findBrowser({ platform = process.platform, env = process.env, ex
 }
 
 /**
- * The browser tool server (Playwright's MCP, MIT/Apache) inside the agent component. The installer ships it next to the Harness; a source
- * checkout of the Harness keeps it under node_modules/.pnpm. Returns the file to run with Node, or null.
+ * The folder a source checkout keeps the staged browser tool server in: `apps/desktop/src-tauri/resources/browser-mcp`,
+ * written by `apps/desktop/scripts/stage-browser.mjs` and kept out of git. Named from this file's folder, so a
+ * developer runs the agent without exporting a variable.
+ */
+export function devBrowserDirectory(from = fileURLToPath(import.meta.url)) {
+  return resolve(dirname(from), '..', '..', '..', 'desktop', 'src-tauri', 'resources', 'browser-mcp');
+}
+
+/**
+ * Where the browser tool server lives for this host: an explicit folder, the installer's own `browser-mcp` folder, the
+ * staged copy a source checkout keeps, or the old layout inside the agent component. Returns the cli.js to run with
+ * Node, or null when no copy is present.
+ */
+export function resolveBrowserMcp({ env = process.env, bundledDir = null, harnessDir = null, devDir = devBrowserDirectory() } = {}) {
+  const candidates = [env.NOSTROMA_BROWSER_MCP_DIR, bundledDir, devDir, harnessDir].filter(Boolean);
+  for (const dir of candidates) {
+    const cli = findPlaywrightMcp(dir);
+    if (cli) return cli;
+  }
+  return null;
+}
+
+/**
+ * The browser tool server (Playwright's MCP, MIT/Apache) inside a staged folder: its own `browser-mcp` folder, or the
+ * old layout inside the agent component. A source checkout of the Harness keeps it under node_modules/.pnpm. Returns the file to run with Node, or null.
  */
 export function findPlaywrightMcp(harnessDir, { exists = existsSync, list = readdirSync } = {}) {
   if (!harnessDir) return null;
