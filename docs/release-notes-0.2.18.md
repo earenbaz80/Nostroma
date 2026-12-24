@@ -11,6 +11,13 @@ page describes only the coding-agent packaging change measured in this task. The
   `NOSTROMA_AGENT=own`) and restart to return new chats to the own loop. Existing chats keep the runtime recorded
   for them, and `NOSTROMA_AGENT=off` keeps the route agent-off behaviour.
 - **Settings → App guide** has a `Coding agent runtime` row in all nine languages with the same switch.
+- On Windows, the own shell tool and the project checks run PowerShell with `-ExecutionPolicy Bypass`, so `npm test`
+  and other `.ps1` shims work when script execution is disabled.
+- **Measured on the fixed five-task coding evaluation** (24 December 2026, `qwen4-ud-q4_k_xl`, UD-Q4_K_XL, 65,536
+  context, engine 0.1.62, RTX 5060 Ti 16,311 MiB, 90 s per turn, temperature 0, max output 1,024): the own loop
+  passed 11 of 35 task runs over seven runs (31.4%, 0-3 of 5 per run); the Harness passed 0 of 20 over four runs
+  (0%, 19 of 23 turns timed out). Reports are in `docs/coding-eval-own-*.json` and `docs/coding-eval-harness-*.json`.
+  Results cover only this model, machine and fixed task set; no speed or general quality claim.
 
 ## Packaging
 
@@ -29,5 +36,4 @@ page describes only the coding-agent packaging change measured in this task. The
   folder instead of inside `resources/harness`, so the normal installer keeps the assistant's browser tools.
   Staged here: `@playwright/mcp` 0.0.80, `playwright` and `playwright-core` 1.63.0-alpha-2026-08-31, 17.6 MiB in
   156 files. The installer measurements above include that folder.
-- **Not measured:** Linux AppImage/DEB sizes, signed or published installers, runtime speed, model quality, and
-  live-model or real-Harness runs in this task.
+- **Not measured:** Linux AppImage/DEB sizes, signed or published installers, runtime speed and general model quality.
