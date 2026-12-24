@@ -99,6 +99,17 @@ export function referenceStub({ tool = 'tool', chars = 0, callId = '' } = {}) {
   });
 }
 
+const MUTATION_FILE_TOOLS = new Set(['write', 'edit']);
+const filePathOf = args => String(args?.file_path ?? args?.path ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
+
+function rawArgsOf(call) {
+  if (call.prepared?.ok) return call.prepared.args ?? {};
+  try {
+    const parsed = JSON.parse(String(call.argsText ?? ''));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch { return {}; }
+}
+
 export class LoopGuard {
   constructor({ maxSteers = MAX_GUARD_STEERS, stubMinChars = REFERENCE_STUB_MIN_CHARS } = {}) {
     this.maxSteers = maxSteers;
@@ -110,6 +121,7 @@ export class LoopGuard {
     this.roundStale = false;
     this.roundSignatures = new Set();
     this.mutationReset = false;
+    this.rereadPaths = new Set();
   }
 
   reset() {
@@ -120,6 +132,7 @@ export class LoopGuard {
     this.roundStale = false;
     this.roundSignatures = new Set();
     this.mutationReset = false;
+    this.rereadPaths = new Set();
   }
 
   prior(signature, hash = null) {
@@ -183,13 +196,27 @@ export class LoopGuard {
       this.mutationReset = true;
       return { mutation: true };
     }
+    // A failed write or edit asks the model to check the file again; let the next read of that
+    // file return the real content once instead of steering it as a cycle. A second read is
+    // steered normally, so this cannot loop.
+    let allowReread = false;
+    if (MUTATION_FILE_TOOLS.has(call.name)) {
+      const failedPath = filePathOf(rawArgsOf(call));
+      if (failedPath) this.rereadPaths.add(failedPath);
+    } else if (call.name === 'read') {
+      const readPath = filePathOf(args);
+      if (readPath && this.rereadPaths.has(readPath)) {
+        allowReread = true;
+        this.rereadPaths.delete(readPath);
+      }
+    }
     const signature = callSignature(call.name, args);
     const hash = call.guardHash ?? hashResult(call.result ?? '');
     const readOnly = isReadOnlyCall(call.name, args);
     const chars = Number.isInteger(call.guardChars) ? call.guardChars : String(call.result ?? '').length;
     this.roundSignatures.add(signature);
     const prior = this.prior(signature, hash);
-    if (prior) {
+    if (prior && !allowReread) {
       this.steers += 1;
       this.roundStale = true;
       this.pending.push({ signature, hash, readOnly, chars, callId: call.id, steered: true });

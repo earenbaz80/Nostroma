@@ -28,12 +28,20 @@ page describes only the coding-agent packaging change measured in this task. The
   passes (48.0%, range 1-3 of 5, mean 2.4, standard deviation 0.89) against 7 of 25 (28.0%) in the five runs before;
   `cart-total` passed once and `project-check` still failed in all five. Reports in
   `docs/coding-eval-own-error-hint-*.json`; the sample is small and the gain is not settled.
+- After a failed `write` or `edit`, the next `read` of that file now returns its real content once instead of a
+  cycle steering notice, then repeats are steered again. This came from tracing `project-check`: the model
+  simplifies `(Number(cents) / 100).toFixed(2)` and loses `)`/`}`, even in plain chat, and the error itself asks
+  it to read the file again. Five runs with the change gave 10 of 25 task passes (40.0%, range 1-3 of 5, mean 2.0,
+  standard deviation 0.71) against 12 of 25 (48.0%) before; `project-check` still failed in all five. Reports in
+  `docs/coding-eval-own-reread-*.json`; no measurable pass-rate gain, and the guard fix stays as a tested recovery
+  fix.
 - **Measured on the fixed five-task coding evaluation** (24 December 2026, `qwen4-ud-q4_k_xl`, UD-Q4_K_XL, 65,536
   context, engine 0.1.62, RTX 5060 Ti 16,311 MiB, 90 s per turn, temperature 0, max output 1,024): with the syntax
   guard on, before the repeat-guard fix and error feedback, the own loop passed 20 of 50 task runs over ten runs
-  (40.0%, 0-3 of 5 per run, mean 2.0, standard deviation 1.05); after the repeat-guard fix it passed 7 of 25, and
-  after the error feedback 12 of 25 (48.0%); across all 27 same-flag own-loop runs, before and after the guard, it
-  passed 50 of 135 (37.0%); the Harness passed 0 of 20 over four runs (0%, 19 of 23 turns timed out). Reports are in
+  (40.0%, 0-3 of 5 per run, mean 2.0, standard deviation 1.05); after the repeat-guard fix it passed 7 of 25,
+  after the error feedback 12 of 25 (48.0%) and with the post-failure reread 10 of 25 (40.0%); across all 32
+  same-flag own-loop runs, before and after the guard, it passed 60 of 160 (37.5%); the Harness passed 0 of 20
+  over four runs (0%, 19 of 23 turns timed out). Reports are in
   `docs/coding-eval-own-*.json` and `docs/coding-eval-harness-*.json`. Results cover only this model, machine and
   fixed task set; no speed or general quality claim.
 
