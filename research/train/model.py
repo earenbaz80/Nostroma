@@ -190,9 +190,10 @@ class Nostra1Tiny(nn.Module):
     @torch.no_grad()
     def generate(self, prompt_ids: list[int], max_new_tokens: int, temperature: float = 0.0) -> list[int]:
         self.eval()
+        device = next(self.parameters()).device
         ids = list(prompt_ids)
         for _ in range(max_new_tokens):
-            window = torch.tensor([ids[-self.cfg.context_length:]], dtype=torch.long)
+            window = torch.tensor([ids[-self.cfg.context_length:]], dtype=torch.long, device=device)
             logits = self.forward(window)[0, -1].float()
             if temperature <= 0:
                 nxt = int(torch.argmax(logits))

@@ -10,6 +10,7 @@ writes a report with measured numbers. The held-out split is used only for the l
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 import json
 import math
 import pathlib
@@ -77,11 +78,19 @@ def main() -> int:
     ap.add_argument("--threads", type=int, default=0)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--resume", type=pathlib.Path, default=None)
+    ap.add_argument("--dtype", choices=("float32", "bf16"), default="float32",
+                    help="bf16 runs the forward, loss and backward in CUDA bfloat16 autocast; weights and optimizer stay float32")
+    ap.add_argument("--time-budget-seconds", type=float, default=0.0,
+                    help="stop before the next step once this many seconds have passed (0 = no time budget)")
+    ap.add_argument("--report-task", default="P3.2")
     args = ap.parse_args()
 
     if args.threads > 0:
         torch.set_num_threads(args.threads)
     device = torch.device(args.device)
+    if args.dtype == "bf16" and device.type != "cuda":
+        ap.error("--dtype bf16 needs --device cuda")
+    amp_ctx = (lambda: torch.autocast("cuda", dtype=torch.bfloat16)) if args.dtype == "bf16" else nullcontext
     random.seed(args.seed)
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -122,26 +131,36 @@ def main() -> int:
         losses = []
         for _ in range(windows):
             xs, ys = batch(heldout_tokens, 1, args.seq_len, rng_eval)
-            losses.append(float(model.loss(torch.from_numpy(xs).to(device), torch.from_numpy(ys).to(device))))
+            with torch.no_grad(), amp_ctx():
+                losses.append(float(model.loss(torch.from_numpy(xs).to(device), torch.from_numpy(ys).to(device))))
         model.train()
         return sum(losses) / len(losses)
 
     rng = random.Random(args.seed + 1)
     log_path = args.out_dir / "log.jsonl"
     started = time.time()
+    if device.type == "cuda":
+        torch.cuda.reset_peak_memory_stats()
     eval_before = None if start_step > 0 else eval_loss()
     losses_window: list[float] = []
+    steps_done = start_step
+    stopped_by = "steps"
     for step in range(start_step, args.steps):
+        if args.time_budget_seconds > 0 and (time.time() - started) >= args.time_budget_seconds:
+            stopped_by = "time_budget"
+            break
         for group in optimizer.param_groups:
             group["lr"] = lr_at(step)
         xs, ys = batch(train_tokens, args.batch, args.seq_len, rng)
         xb = torch.from_numpy(xs).to(device)
         yb = torch.from_numpy(ys).to(device)
-        loss = model.loss(xb, yb)
+        with amp_ctx():
+            loss = model.loss(xb, yb)
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)
         optimizer.step()
+        steps_done = step + 1
         tokens_seen += args.batch * args.seq_len
         losses_window.append(loss.item())
         if (step + 1) % args.log_every == 0 or step == start_step:
@@ -152,17 +171,19 @@ def main() -> int:
             with log_path.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(row) + "\n")
             print(f"step {step + 1}/{args.steps} loss {mean_loss:.4f} lr {lr_at(step):.2e} "
-                  f"tokens {tokens_seen} elapsed {row['elapsed_s']} s")
+                  f"tokens {tokens_seen} elapsed {row['elapsed_s']} s", flush=True)
         if args.save_every and (step + 1) % args.save_every == 0:
             save_checkpoint(args.out_dir / "checkpoint.pt", model, optimizer, step + 1, tokens_seen)
     elapsed = time.time() - started
-    save_checkpoint(args.out_dir / "checkpoint.pt", model, optimizer, args.steps, tokens_seen)
+    save_checkpoint(args.out_dir / "checkpoint.pt", model, optimizer, steps_done, tokens_seen)
     eval_after = eval_loss()
+    peak_mib = round(torch.cuda.max_memory_allocated() / (1024 * 1024), 1) if device.type == "cuda" else None
 
     # A short greedy generation from a fixed prompt, decoded with the tokenizer.
     from tokenizers import Tokenizer
     tok = Tokenizer.from_file(str(args.tokenizer))
     prompt = tok.encode("def add(a, b):\n    return ", add_special_tokens=False).ids
+    model = model.to("cpu")
     sample_ids = model.generate(prompt, max_new_tokens=48)
     sample_text = tok.decode(sample_ids, skip_special_tokens=False)
 
@@ -170,20 +191,26 @@ def main() -> int:
     logged = [json.loads(line)["loss"] for line in log_path.read_text(encoding="utf-8").splitlines() if line.strip()]
     report = {
         "schema": 1,
-        "task": "P3.2",
+        "task": args.report_task,
         "date": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "device": str(device),
+        "gpu": torch.cuda.get_device_name(0) if device.type == "cuda" else None,
+        "dtype": args.dtype,
         "torch": torch.__version__,
         "cpu_threads": torch.get_num_threads(),
         "seed": args.seed,
         "config": cfg.__dict__,
         "parameters": model.w.parameter_count(),
-        "steps": args.steps,
+        "steps": steps_done,
+        "steps_planned": args.steps,
+        "stopped_by": stopped_by,
+        "time_budget_seconds": args.time_budget_seconds or None,
         "batch": args.batch,
         "seq_len": args.seq_len,
         "tokens_seen": tokens_seen,
-        "tokens_per_second": round(tokens_seen / elapsed, 2) if elapsed > 0 else None,
+        "tokens_per_second": round((tokens_seen - (start_step * args.batch * args.seq_len)) / elapsed, 2) if elapsed > 0 else None,
         "elapsed_seconds": round(elapsed, 2),
+        "peak_gpu_memory_mib": peak_mib,
         "train_tokens": int(len(train_tokens)),
         "heldout_tokens": int(len(heldout_tokens)),
         "train_loss": {"first_logged": logged[0] if logged else None, "last_logged": logged[-1] if logged else None,

@@ -1,0 +1,291 @@
+{
+  "schema": 1,
+  "task": "P1.1",
+  "result": "fail",
+  "allPassed": false,
+  "note": "Fixed small general evaluation set. Results cover only these items, this model and this hardware; no speed or general quality claim.",
+  "date": "2026-12-24T18:52:42.906Z",
+  "endpoint": "http://127.0.0.1:8098",
+  "command": "node research/tools/general-eval.mjs --base-url http://127.0.0.1:8098 --model nostra1-tiny-gpu --coding-report docs/coding-eval-own-nostra1-tiny-gpu-20261224.json --report research/runs/general-eval-nostra1-tiny-gpu-20261224.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "set": {
+      "name": "nostra1-general-set",
+      "version": "1",
+      "date": "2026-12-24",
+      "path": "research/general-eval/set.json"
+    },
+    "items": [
+      "arith-multiply",
+      "arith-elapsed",
+      "count-letters",
+      "first-letters",
+      "exact-copy",
+      "repeat-word",
+      "spanish-copy",
+      "js-output",
+      "py-output",
+      "json-read",
+      "json-glob",
+      "capital-france"
+    ],
+    "maxOutputTokens": 192,
+    "timeoutSec": 120,
+    "temperature": 0,
+    "thinking": "Off",
+    "scoring": {
+      "equals": "Take the first non-empty line of the answer. Remove a whole-answer code fence, surrounding quotes or backticks, and one trailing period. Collapse spaces. Compare with the expected text (case-insensitive unless the item sets ignoreCase false).",
+      "json": "Take the answer text from its first '{' to its last '}' (or the whole answer after removing a code fence). Parse it as JSON. It must equal the expected JSON value exactly: same keys, same values, no extra keys."
+    }
+  },
+  "model": {
+    "id": "nostra1-tiny-gpu",
+    "path": "G:/Proyectos AI/Nostroma_Ai/research/train/runs/tiny-gpu/nostra1-tiny-gpu-f16.gguf",
+    "loadedContextTokens": 4096,
+    "quantization": "F16",
+    "quantizationSource": "props.model_path"
+  },
+  "summary": {
+    "passed": 0,
+    "total": 12,
+    "percent": 0,
+    "byCategory": {
+      "arithmetic": {
+        "passed": 0,
+        "total": 3,
+        "percent": 0
+      },
+      "following": {
+        "passed": 0,
+        "total": 4,
+        "percent": 0
+      },
+      "code-reading": {
+        "passed": 0,
+        "total": 2,
+        "percent": 0
+      },
+      "tool-format": {
+        "passed": 0,
+        "total": 2,
+        "percent": 0
+      },
+      "general": {
+        "passed": 0,
+        "total": 1,
+        "percent": 0
+      }
+    },
+    "usage": {
+      "promptTokens": 460,
+      "completionTokens": 967
+    }
+  },
+  "results": [
+    {
+      "id": "arith-multiply",
+      "category": "arithmetic",
+      "prompt": "What is 17 × 24? Answer with only the number.",
+      "answer": "",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "408",
+      "got": "",
+      "passed": false
+    },
+    {
+      "id": "arith-elapsed",
+      "category": "arithmetic",
+      "prompt": "A train leaves at 09:40 and ends its trip at 12:10. How many minutes does the trip take? Answer with only the number.",
+      "answer": "\"\"\"\nimport json\nimport os\nimport re\nimport sys\nimport time\nimport urllib.request\nfrom pathlib import Path\n\nROOT = Path(__file__).resolve().parents[3]\nsys.path.insert(0, str(ROOT))\nsys.path.insert(0, str(ROOT / \"tools\"))\nimport nostroma_tokenizer as ST  # noqa: E402\n\n# the tokenizer import Qwen3.8-Flash-Next's tokenizer, tokenizer, tokenizer, tokenizer, tokenizer, tokenizer, tokenizer, template\n\nTOOL_NAMES = {\"tokenizer\", \"vocab\", \"tokenizer\", \"vocab\", \"tokenizer\", \"vocab\"}\n\n# the tokenizer's tokenizer/tokenizer and tokenizer (tokenizer, tokenizer, tokenizer, tokenizer, tokenizer, tokenizer, template, template and template\n# (tokenizer, tokenizer, tokenizer, tokenizer, tokenizer, tokenizer, template, template arguments, template arguments, template arguments, template",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "150",
+      "got": "\"",
+      "passed": false
+    },
+    {
+      "id": "count-letters",
+      "category": "arithmetic",
+      "prompt": "How many letters are in the word \"strawberry\"? Answer with only the number.",
+      "answer": "",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "10",
+      "got": "",
+      "passed": false
+    },
+    {
+      "id": "first-letters",
+      "category": "following",
+      "prompt": "Write the first letter of each of these words in capitals, joined with no spaces: metal, orange, silver, teal. Answer with only the four letters.",
+      "answer": "",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "MOST",
+      "got": "",
+      "passed": false
+    },
+    {
+      "id": "exact-copy",
+      "category": "following",
+      "prompt": "Reply with exactly this text and nothing else: Nostroma 0.2.17",
+      "answer": "\"\"\"\nimport json\nimport random\nimport subprocess\nimport sys\nimport threading\nimport time\nimport urllib.request\nfrom pathlib import Path\n\nROOT = Path(__file__).resolve().parents[3]\nWORDS = (\"river stone market lantern copper winter garden signal harbor needle orbit velvet canyon ember ledger quartz \"\n         \"meadow anchor violet thunder cedar marble piston ribbon cobalt falcon glacier hollow ivory juniper kernel \"\n         \"lattice mirror nectar oasis pepper quarry raven saddle tundra umber vessel willow xenon yellow zephyr\").split()\n\n\ndef build(tokens, code, rng):\n    body = [rng.choice(WORDS) for _ in range(int(tokens / 1.35))]\n    at = rng.randrange(len",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "Nostroma 0.2.17",
+      "got": "\"",
+      "passed": false
+    },
+    {
+      "id": "repeat-word",
+      "category": "following",
+      "prompt": "Write the word banana three times, separated by a single comma with no spaces. Answer with only that text.",
+      "answer": "\"\"\"\nimport json\nimport sys\nimport unittest\nfrom pathlib import Path\n\nsys.path.insert(0, str(Path(__file__).resolve().parent))\nimport nostroma_tokenizer as ST  # noqa: E402\n\n\ndef run(tag, tag, out, env=None, log=None, env=None, log=None):\n    out = []\n    cmd = [sys.executable, str(ROOT / \"serve\" / \"server.py\"), \"--engine\", \"nostroma\", \"--config\", str(root / f\"nostroma-{tag}.json\")\n    if os.name == \"nt\":\n        out.append(out)\n    return out\n\n\ndef run(cmd, timeout=15.0):\n    \"\"\"The server's start (serve/server.py engine_args), as the server does: a server that runs the engine is stopped before\n    the server's start, so a start",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "banana,banana,banana",
+      "got": "\"",
+      "passed": false
+    },
+    {
+      "id": "spanish-copy",
+      "category": "following",
+      "prompt": "Responde con la palabra listo y nada más.",
+      "answer": "",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "listo",
+      "got": "",
+      "passed": false
+    },
+    {
+      "id": "js-output",
+      "category": "code-reading",
+      "prompt": "What does this JavaScript program print? Answer with only the printed text.\n\n```js\nconst nums = [1, 2, 3, 4].map(n => n * 2).filter(n => n > 4);\nconsole.log(nums.join('-'));\n```",
+      "answer": "",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "6-8",
+      "got": "",
+      "passed": false
+    },
+    {
+      "id": "py-output",
+      "category": "code-reading",
+      "prompt": "What does this Python program print? Answer with only the printed text.\n\n```python\nxs = [5, 2, 9, 4]\nxs.sort()\nprint(xs[-1] - xs[0])\n```",
+      "answer": "",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "7",
+      "got": "",
+      "passed": false
+    },
+    {
+      "id": "json-read",
+      "category": "tool-format",
+      "prompt": "Return only one JSON object with exactly these keys: \"tool\" set to \"read\" and \"file_path\" set to \"README.md\". No other text.",
+      "answer": "",
+      "finishReason": "stop",
+      "type": "json",
+      "expected": {
+        "tool": "read",
+        "file_path": "README.md"
+      },
+      "got": "",
+      "parsed": false,
+      "passed": false
+    },
+    {
+      "id": "json-glob",
+      "category": "tool-format",
+      "prompt": "Return only one JSON object with exactly these keys: \"tool\" set to \"glob\" and \"arguments\" set to an object that has the key \"pattern\" set to \"*.py\". No other text.",
+      "answer": "\"\"\"\nimport json\nimport re\nimport sys\nfrom pathlib import Path\n\nimport numpy as np\n\nsys.path.insert(0, str(Path(__file__).resolve().parent))\nimport gguf_reader as G  # noqa: E402\n\n\ndef load(name):\n    p = Path(name)\n    p.write_text(p, encoding=\"utf-8\", newline=\"\\n\")\n    p.chmod(p.stat().st_size\n    return [p for p in p.read_text().splitlines() if p.is_file() and p.stat().st_size == size and p.stat().st_size == size and p.stat().st_size == size and p.stat().st_size == size and p.stat().st_size < size:\n            return p\n    return None\n\n\ndef write_gguf(path, tensors):\n    \"\"\"A",
+      "finishReason": "length",
+      "type": "json",
+      "expected": {
+        "tool": "glob",
+        "arguments": {
+          "pattern": "*.py"
+        }
+      },
+      "got": "\"\"\"\nimport json\nimport re\nimport sys\nfrom pathlib import Path\n\nimport numpy as np\n\nsys.path.insert(0, str(Path(__file__).resolve().parent))\nimport gguf_reader as G  # noqa: E402\n\n\ndef load(name):\n    p = Path(name)\n    p.write_text(p, encoding=\"utf-8\", newline=\"\\n\")\n    p.chmod(p.stat().st_size\n    return [p for p in p.read_text().splitlines() if p.is_file() and p.stat().st_size == size and p.stat().st_size == size and p.stat().st_size == size and p.stat().st_size == size and p.stat().st_size < size:\n            return p\n    return None\n\n\ndef write_gguf(path, tensors):\n    \"\"\"A",
+      "parsed": false,
+      "passed": false
+    },
+    {
+      "id": "capital-france",
+      "category": "general",
+      "prompt": "What is the capital of France? Answer with one word.",
+      "answer": "\"\"\"\nimport json\nimport sys\nimport tempfile\nimport threading\nimport time\nimport unittest\nfrom pathlib import Path\n\nsys.path.insert(0, str(Path(__file__).resolve().parents[1]))\nfrom serve.frontend import ChatTemplate  # noqa: E402\n\nfrom serve.server import ByteTokenizer, MockEngine, Service, serve  # noqa: E402\n\nROOT = Path(__file__).resolve().parents[1]\n\n# the request's own tools, with the template's tools in the order they are given: the ones get the template's form\nCALL = re.compile(r\"<tool_call>\\s*\\d+(?![\\w-]+$\", re.I)\n\n\nclass Seed:\n    \"\"\"The template's template_template_encode_text's text, template_template_encode_text's text, template_template_encode_text.\"\"\"\n\n    def __init__(self,",
+      "finishReason": "length",
+      "type": "equals",
+      "expected": "Paris",
+      "got": "\"",
+      "passed": false
+    }
+  ],
+  "coding": {
+    "source": "G:\\Proyectos AI\\Nostroma_Ai\\docs\\coding-eval-own-nostra1-tiny-gpu-20261224.json",
+    "task": "P5.2",
+    "date": "2026-12-24T18:49:26.799Z",
+    "model": "nostra1-tiny-gpu",
+    "quantization": "F16",
+    "engine": "0.1.62",
+    "passRate": {
+      "passed": 0,
+      "total": 5,
+      "percent": 0
+    },
+    "tasks": [
+      {
+        "id": "average-bug",
+        "pass": false,
+        "reason": "agent error: The assistant kept looping, so the turn was stopped. Send the message again or ask for a smaller change."
+      },
+      {
+        "id": "cart-total",
+        "pass": false,
+        "reason": "agent error: The assistant kept looping, so the turn was stopped. Send the message again or ask for a smaller change."
+      },
+      {
+        "id": "config-parse",
+        "pass": false,
+        "reason": "agent error: The assistant kept looping, so the turn was stopped. Send the message again or ask for a smaller change."
+      },
+      {
+        "id": "repo-hints",
+        "pass": false,
+        "reason": "agent error: The assistant kept looping, so the turn was stopped. Send the message again or ask for a smaller change."
+      },
+      {
+        "id": "project-check",
+        "pass": false,
+        "reason": "agent error: The assistant kept looping, so the turn was stopped. Send the message again or ask for a smaller change."
+      }
+    ]
+  }
+}
