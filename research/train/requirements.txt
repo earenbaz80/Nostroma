@@ -1,0 +1,5 @@
+# Research training environment for Nostra1 (P3.1). Not used by the app or the engine.
+# CPU wheel: pip install -r research/train/requirements.txt --index-url https://download.pytorch.org/whl/cpu
+# For the tokenizer scripts (P2.1/P2.2) also: tokenizers==0.23.3
+torch>=2.10
+numpy>=1.26

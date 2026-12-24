@@ -38,7 +38,7 @@ The shape's name obeys `nostroma_control/shape_engine.py`'s `SHAPE_RE` (lower ca
 | `context_length` | 4096 | trained first at 2048 and tested at 4096; longer context is Phase 4 with rope scaling |
 | `rope.dimension_count` | 64 | the whole head width rotates |
 | `rope.freq_base` | 10000.0 | `rope.scaling.*` absent in this shape |
-| `vocab` | fixed in P2.1 | proposal in P2.1: 32,768 tokens, byte-level BPE, own trainer |
+| `vocab` | 32,768 | fixed by P2.1: byte-level BPE trained in `research/tokenizer/`, `tokenizer.ggml.pre = nostra1`; special ids 0–7 (`<|im_start|>`, `<|im_end|>`, `<|endoftext|>`, `<|pad|>`, `<tool_call>`, `</tool_call>`, `<tool_response>`, `</tool_response>`) |
 
 Derived dimensions for the kernels: `q_dim = n_head × head_dim = 512` (equal to `n_embd`), `kv_dim = 128`,
 `ffn = 1408`.

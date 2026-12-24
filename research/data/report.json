@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "task": "P1.3",
+  "date": "2026-12-24T15:17:09Z",
+  "source_row": "NOSTROMA-SRC-2026-12-24",
+  "commit": "a7bde6cf4c66d3ecd34ab800871afee85d94bbe7",
+  "snapshot_sha256": "b35168c07c81bc25d390b778eedb883c63d8c185702e8add90769a82d29c9a11",
+  "policy": "permissive licences or project-owned only; third_party/ and vendored folders are never read",
+  "rules": {
+    "max_file_bytes": 200000,
+    "min_file_chars": 100,
+    "include_dirs": [
+      "src/",
+      "include/",
+      "serve/",
+      "nostroma_cli/",
+      "nostroma_control/",
+      "tools/",
+      "tests/",
+      "apps/host/server/",
+      "apps/host/scripts/",
+      "apps/host/src/",
+      "apps/host/tests/",
+      "research/",
+      "docs/"
+    ],
+    "top_level_md": [
+      "AGENTS.md",
+      "CONTRIBUTING.md",
+      "LICENSE",
+      "README.md",
+      "SECURITY.md"
+    ],
+    "extensions": {
+      ".py": "python",
+      ".mjs": "javascript",
+      ".js": "javascript",
+      ".cjs": "javascript",
+      ".ts": "typescript",
+      ".tsx": "typescript",
+      ".c": "c",
+      ".h": "c",
+      ".cpp": "cpp",
+      ".hpp": "cpp",
+      ".cu": "cpp",
+      ".cuh": "cpp",
+      ".rs": "rust",
+      ".go": "go",
+      ".sh": "shell",
+      ".ps1": "powershell",
+      ".bat": "batch",
+      ".md": "markdown",
+      ".json": "json",
+      ".toml": "toml",
+      ".yml": "yaml",
+      ".yaml": "yaml",
+      ".css": "css",
+      ".html": "html",
+      ".nix": "nix",
+      ".sql": "sql"
+    }
+  },
+  "steps": [
+    {
+      "step": "snapshot",
+      "source": "git archive a7bde6cf4c66d3ecd34ab800871afee85d94bbe7",
+      "commit": "a7bde6cf4c66d3ecd34ab800871afee85d94bbe7",
+      "sha256": "b35168c07c81bc25d390b778eedb883c63d8c185702e8add90769a82d29c9a11",
+      "tar_bytes": 205998080,
+      "files_in_snapshot": 8433
+    },
+    {
+      "step": "select_and_clean",
+      "files_seen": 8433,
+      "not_selected": 5088,
+      "too_large_or_small": 22,
+      "not_utf8": 0,
+      "generated": 0,
+      "minified": 9,
+      "empty_after_clean": 17,
+      "kept": 3297
+    },
+    {
+      "step": "exact_dedup",
+      "kept": 3296,
+      "dropped": 1,
+      "examples": [
+        {
+          "path": "serve/web/components.css",
+          "same_as": "apps/host/src/styles/nostroma/components.css"
+        }
+      ]
+    },
+    {
+      "step": "near_dedup",
+      "threshold_jaccard": 0.8,
+      "shingle_lines": 5,
+      "kept": 3296,
+      "dropped": 0,
+      "examples": []
+    },
+    {
+      "step": "split",
+      "heldout_per_mille": 50,
+      "train_files": 3129,
+      "heldout_files": 167,
+      "train_chars": 35022096,
+      "heldout_chars": 1676658
+    }
+  ],
+  "by_language": {
+    "markdown": {
+      "train_files": 103,
+      "heldout_files": 5,
+      "train_chars": 1487292,
+      "heldout_chars": 88947
+    },
+    "text": {
+      "train_files": 1,
+      "heldout_files": 0,
+      "train_chars": 1097,
+      "heldout_chars": 0
+    },
+    "javascript": {
+      "train_files": 688,
+      "heldout_files": 33,
+      "train_chars": 6816310,
+      "heldout_chars": 238257
+    },
+    "python": {
+      "train_files": 932,
+      "heldout_files": 49,
+      "train_chars": 11343069,
+      "heldout_chars": 398696
+    },
+    "typescript": {
+      "train_files": 288,
+      "heldout_files": 19,
+      "train_chars": 2316996,
+      "heldout_chars": 123667
+    },
+    "json": {
+      "train_files": 189,
+      "heldout_files": 14,
+      "train_chars": 1528661,
+      "heldout_chars": 44208
+    },
+    "css": {
+      "train_files": 22,
+      "heldout_files": 3,
+      "train_chars": 609410,
+      "heldout_chars": 14866
+    },
+    "yaml": {
+      "train_files": 2,
+      "heldout_files": 0,
+      "train_chars": 1107,
+      "heldout_chars": 0
+    },
+    "cpp": {
+      "train_files": 865,
+      "heldout_files": 41,
+      "train_chars": 10702262,
+      "heldout_chars": 761265
+    },
+    "c": {
+      "train_files": 26,
+      "heldout_files": 1,
+      "train_chars": 126973,
+      "heldout_chars": 3091
+    },
+    "html": {
+      "train_files": 2,
+      "heldout_files": 0,
+      "train_chars": 39524,
+      "heldout_chars": 0
+    },
+    "shell": {
+      "train_files": 8,
+      "heldout_files": 2,
+      "train_chars": 32935,
+      "heldout_chars": 3661
+    },
+    "powershell": {
+      "train_files": 2,
+      "heldout_files": 0,
+      "train_chars": 7861,
+      "heldout_chars": 0
+    },
+    "batch": {
+      "train_files": 1,
+      "heldout_files": 0,
+      "train_chars": 8599,
+      "heldout_chars": 0
+    }
+  },
+  "outputs": {
+    "train": "research\\data\\out\\train.jsonl",
+    "heldout": "research\\data\\out\\heldout.jsonl"
+  },
+  "note": "Counts are measured by this script on the named snapshot. Token counts are added by P1.4 with the trained tokenizer."
+}

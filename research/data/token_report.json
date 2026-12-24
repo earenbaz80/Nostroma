@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "task": "P1.4",
+  "date": "2026-12-24T15:21:38Z",
+  "tokenizer": {
+    "name": "nostra1-32768",
+    "vocab_size": 32768
+  },
+  "train": {
+    "files": 3129,
+    "chars": 35022096,
+    "tokens": 10283499,
+    "by_language": {
+      "markdown": {
+        "files": 103,
+        "chars": 1487292,
+        "tokens": 414178
+      },
+      "text": {
+        "files": 1,
+        "chars": 1097,
+        "tokens": 236
+      },
+      "javascript": {
+        "files": 688,
+        "chars": 6816310,
+        "tokens": 1893243
+      },
+      "python": {
+        "files": 932,
+        "chars": 11343069,
+        "tokens": 3149634
+      },
+      "typescript": {
+        "files": 288,
+        "chars": 2316996,
+        "tokens": 624786
+      },
+      "json": {
+        "files": 189,
+        "chars": 1528661,
+        "tokens": 526538
+      },
+      "css": {
+        "files": 22,
+        "chars": 609410,
+        "tokens": 200745
+      },
+      "yaml": {
+        "files": 2,
+        "chars": 1107,
+        "tokens": 299
+      },
+      "cpp": {
+        "files": 865,
+        "chars": 10702262,
+        "tokens": 3409693
+      },
+      "c": {
+        "files": 26,
+        "chars": 126973,
+        "tokens": 37947
+      },
+      "html": {
+        "files": 2,
+        "chars": 39524,
+        "tokens": 9423
+      },
+      "shell": {
+        "files": 8,
+        "chars": 32935,
+        "tokens": 11609
+      },
+      "powershell": {
+        "files": 2,
+        "chars": 7861,
+        "tokens": 2438
+      },
+      "batch": {
+        "files": 1,
+        "chars": 8599,
+        "tokens": 2730
+      }
+    }
+  },
+  "heldout": {
+    "files": 167,
+    "chars": 1676658,
+    "tokens": 506915,
+    "by_language": {
+      "javascript": {
+        "files": 33,
+        "chars": 238257,
+        "tokens": 67105
+      },
+      "json": {
+        "files": 14,
+        "chars": 44208,
+        "tokens": 14999
+      },
+      "typescript": {
+        "files": 19,
+        "chars": 123667,
+        "tokens": 32400
+      },
+      "css": {
+        "files": 3,
+        "chars": 14866,
+        "tokens": 5140
+      },
+      "markdown": {
+        "files": 5,
+        "chars": 88947,
+        "tokens": 23866
+      },
+      "cpp": {
+        "files": 41,
+        "chars": 761265,
+        "tokens": 247441
+      },
+      "python": {
+        "files": 49,
+        "chars": 398696,
+        "tokens": 113770
+      },
+      "c": {
+        "files": 1,
+        "chars": 3091,
+        "tokens": 846
+      },
+      "shell": {
+        "files": 2,
+        "chars": 3661,
+        "tokens": 1348
+      }
+    }
+  },
+  "heldout_share": {
+    "tokens_percent": 4.7,
+    "chars_percent": 4.57
+  },
+  "note": "Counts are measured by encoding every file of each split with the named tokenizer; the held-out split is never used for training."
+}

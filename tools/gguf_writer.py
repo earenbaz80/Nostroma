@@ -108,6 +108,11 @@ class GGUFWriter:
         a = np.ascontiguousarray(arr, dtype="<f4")
         self.tensors.append(_Tensor(name, list(a.shape), "F32", a.tobytes()))
 
+    def add_f16(self, name: str, arr: np.ndarray, shape: list[int] | None = None) -> None:
+        """F16 tensor; `shape` (GGUF order) overrides the array's own shape when the layout is transposed."""
+        a = np.ascontiguousarray(arr, dtype="<f2")
+        self.tensors.append(_Tensor(name, list(shape) if shape is not None else list(a.shape), "F16", a.tobytes()))
+
     def add_q2_0(self, name: str, arr: np.ndarray, shape: list[int]) -> None:
         """`arr` is (rows, in_features) row-major with every row `shape[0]` long; `shape` is the FULL
         GGUF shape. The shape must be passed explicitly, not inferred as [in, rows]: a fused expert

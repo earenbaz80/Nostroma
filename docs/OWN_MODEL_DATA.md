@@ -41,6 +41,11 @@ Notes on this row:
 - This row was measured on the working copy on 24 December 2026 with `git archive --format=tar HEAD | wc -c` and
   `git archive --format=tar HEAD | sha256sum`. The uncommitted plan docs of this day are not in the archive, because
   it is taken from the commit.
+- **P1.3 corpus from this row** (`research/data/build_corpus.py`, report `research/data/report.json`): 3,296 files
+  kept of 8,433 in the tar; 3,129 train files (35,022,096 characters) and 167 held-out files (1,676,658
+  characters); `third_party/` and vendored folders are never read. With the 32,768 tokenizer (`P1.4`,
+  `research/data/token_report.json`): 10,283,499 train tokens and 506,915 held-out tokens (4.7 % of tokens). The
+  train and held-out splits live in `research/data/out/`, which is not committed.
 
 ## Proposals for the code corpus
 

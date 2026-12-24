@@ -70,6 +70,18 @@ QWEN35_PATTERN = (
 # JoyAI and Hunyuan-dense).  UNLIKE the single-pattern families it is a SEQUENCE: each pattern splits the pieces the
 # one before it left (a span a pattern does not match stays a piece of its own), so digits (runs of 1..3) and CJK
 # runs are cut out before the general word / punctuation / whitespace pattern sees the rest.
+# The `nostra1` pre-tokenizer (Nostra1's own byte-level BPE, trained with HuggingFace `tokenizers`
+# ByteLevel(regex=true, add_prefix_space=false) on the P1.3 corpus): the GPT-2 pattern that library uses
+# by default, written as one regex.  A model whose GGUF says `tokenizer.ggml.pre = nostra1` splits with it.
+NOSTRA1_PATTERN = (
+    r"'s|'t|'re|'ve|'m|'ll|'d"
+    r"| ?[\p{L}]+"
+    r"| ?[\p{N}]+"
+    r"| ?[^\s\p{L}\p{N}]+"
+    r"|\s+(?!\S)"
+    r"|\s+"
+)
+
 DEEPSEEK3_PATTERNS = (
     r"\p{N}{1,3}",
     "[一-龥぀-ゟ゠-ヿ]+",
@@ -114,6 +126,8 @@ def pre_tokenizer_kind(pre) -> str | None:
         return "qwen35"
     if p == "qwen4":
         return "qwen4"
+    if p == "nostra1":
+        return "nostra1"
     if p.startswith("deepseek"):
         return "deepseek3"
     return None
@@ -153,6 +167,9 @@ class Tokenizer:
         if kind == "deepseek3":
             seq = [regex.compile(x) for x in DEEPSEEK3_PATTERNS]
             self._split = lambda text: _sequence_findall(seq, text)
+        elif kind == "nostra1":
+            self._re = regex.compile(NOSTRA1_PATTERN)
+            self._split = self._re.findall
         else:
             self._re = regex.compile(QWEN35_PATTERN)
             self._split = self._re.findall
@@ -504,6 +521,10 @@ def extract(gguf_path, out_dir) -> dict:
     out = pathlib.Path(out_dir) / "tokenizer"
     out.mkdir(parents=True, exist_ok=True)
     tk = Tokenizer.from_gguf(gguf_path)
+    if tk.pre == "nostra1":                      # Nostra1's own byte-level BPE: the GPT-2 pattern (see NOSTRA1_PATTERN)
+        pattern, source = NOSTRA1_PATTERN, "tools/nostroma_tokenizer.py NOSTRA1_PATTERN (HuggingFace tokenizers ByteLevel regex)"
+    else:
+        pattern, source = QWEN35_PATTERN, ".ref/llama.cpp src/llama-vocab.cpp L396 (LLAMA_VOCAB_PRE_TYPE_QWEN35)"
     cfg = {
         "model": "gpt2",
         "pre": tk.pre,
@@ -513,8 +534,8 @@ def extract(gguf_path, out_dir) -> dict:
         "add_bos_token": False,
         # The pattern is SHIPPED, not recomputed by the reader: it is transcribed from llama.cpp for the
         # declared `pre` type, and a C++ port that re-derived it would be free to get `\p{M}` wrong again.
-        "pre_pattern": QWEN35_PATTERN,
-        "pre_pattern_source": ".ref/llama.cpp src/llama-vocab.cpp L396 (LLAMA_VOCAB_PRE_TYPE_QWEN35)",
+        "pre_pattern": pattern,
+        "pre_pattern_source": source,
     }
     (out / "vocab.json").write_text(json.dumps(tk.ids, ensure_ascii=False), encoding="utf-8")
     (out / "merges.txt").write_text("\n".join("%s %s" % k for k, _ in

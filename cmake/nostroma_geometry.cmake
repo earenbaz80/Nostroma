@@ -45,3 +45,14 @@ if(_nostroma_geo_header)
 else()
   message(STATUS "nostroma: compiled geometry flash_next (default)")
 endif()
+
+# The family of the selected shape, read from the header: a Nostra1 shape has its own engine path (src/nostra1), and
+# the top-level CMakeLists.txt builds only that path; every other shape (flash_next, q4_*) is a Qwen family shape and
+# builds the engine below, exactly as before.
+set(NOSTROMA_GEOMETRY_FAMILY "qwen")
+if(_nostroma_geo_header)
+  file(READ "${_nostroma_geo_header}" _nostroma_geo_text)
+  if(_nostroma_geo_text MATCHES "ModelFamily::Nostra1")
+    set(NOSTROMA_GEOMETRY_FAMILY "nostra1")
+  endif()
+endif()

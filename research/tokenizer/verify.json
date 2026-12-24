@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "task": "P2.2",
+  "date": "2026-12-24T15:20:24Z",
+  "vocab_size": 32768,
+  "pre": "nostra1",
+  "files": {
+    "vocab.json": true,
+    "merges.txt": true,
+    "token_type.json": true
+  },
+  "roundtrip": {
+    "stress_cases": 9,
+    "failures": [],
+    "heldout_sample_chars": 50000,
+    "heldout_roundtrip": true
+  },
+  "parity": {
+    "sample_chars": 50000,
+    "reference_ids": 14368,
+    "hf_ids": 14368,
+    "equal": true,
+    "first_difference": null
+  },
+  "special_tokens": {
+    "</tool_call>": {
+      "id": 5,
+      "single_id": true
+    },
+    "</tool_response>": {
+      "id": 7,
+      "single_id": true
+    },
+    "<tool_call>": {
+      "id": 4,
+      "single_id": true
+    },
+    "<tool_response>": {
+      "id": 6,
+      "single_id": true
+    },
+    "<|endoftext|>": {
+      "id": 2,
+      "single_id": true
+    },
+    "<|im_end|>": {
+      "id": 1,
+      "single_id": true
+    },
+    "<|im_start|>": {
+      "id": 0,
+      "single_id": true
+    },
+    "<|pad|>": {
+      "id": 3,
+      "single_id": true
+    }
+  },
+  "passed": true
+}

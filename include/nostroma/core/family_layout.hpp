@@ -18,6 +18,7 @@
 #include "nostroma/artifact/model_family.hpp"
 #include "nostroma/core/geometry.hpp"
 
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <set>
@@ -40,6 +41,47 @@ inline bool geometry_from_gguf(const nostroma::GgufFile& meta, ModelGeometry& g,
         if (const nostroma::MetaValue* v = meta.get(p + key))
             if (v->is_num()) dst = (int64_t) v->u;
     };
+    if (family == nostroma::ModelFamily::Nostra1) {
+        // the dense shape (docs/OWN_MODEL_DESIGN.md): every field is set here to its own value, never to a Qwen default;
+        // check_architecture_nostra1 has already required every key the values come from
+        char buf[256];
+        auto bad = [&](const char* what) {
+            std::snprintf(buf, sizeof buf, "%s: %s", meta.path().c_str(), what);
+            err = buf;
+            return false;
+        };
+        g.ssm_state_size = g.ssm_k_heads = g.ssm_v_heads = g.ssm_d_conv = g.ssm_conv_channels = g.ssm_value_dim = 0;
+        g.idx_q_heads = g.idx_key_dim = g.idx_block = g.idx_top_k = 0;
+        g.hc = g.hc_lr = 0;
+        g.n_expert = g.n_expert_used = g.n_ff_shexp = 0;
+        g.n_mtp_layers = 0;
+        g.qsa_interval = 1;
+        top_k = 0;
+        int64_t value_length = g.head_dim;
+        num("block_count", g.n_layers);
+        num("embedding_length", g.n_embd);
+        num("attention.head_count", g.n_head);
+        num("attention.head_count_kv", g.n_head_kv);
+        num("attention.key_length", g.head_dim);
+        num("attention.value_length", value_length);
+        num("feed_forward_length", g.n_ff);
+        num("context_length", g.context_length);
+        num("rope.dimension_count", g.n_rot);
+        if (const nostroma::MetaValue* v = meta.get(p + "rope.freq_base"))
+            if (v->is_num()) g.rope_freq_base = v->num();
+        if (const nostroma::MetaValue* v = meta.get(p + "attention.layer_norm_rms_epsilon"))
+            if (v->is_num()) g.rms_eps = v->num();
+        if (const nostroma::MetaValue* v = meta.get("tokenizer.ggml.tokens"))
+            if (v->type == nostroma::MetaType::ARRAY && v->count > 0) g.n_vocab = (int64_t) v->count;
+        if (g.n_layers <= 0 || g.n_embd <= 0 || g.n_head <= 0 || g.n_head_kv <= 0 || g.head_dim <= 0 || g.n_ff <= 0 ||
+            g.n_rot <= 0 || g.context_length <= 0 || !(g.rope_freq_base > 0))
+            return bad("a geometry key is zero or out of range");
+        if (value_length != g.head_dim) return bad("attention.key_length != attention.value_length");
+        if (g.n_head % g.n_head_kv) return bad("attention.head_count is not a multiple of attention.head_count_kv");
+        if (g.n_embd != g.n_head * g.head_dim) return bad("embedding_length != attention.head_count x attention.key_length");
+        if (g.n_rot > g.head_dim || g.n_rot % 2) return bad("rope.dimension_count is not an even slice of attention.key_length");
+        return true;
+    }
     int64_t block_count = g.n_layers, key_length = g.head_dim, value_length = -1;
     num("block_count", block_count);
     num("embedding_length", g.n_embd);
@@ -127,7 +169,7 @@ inline std::string compiled_geometry_mismatch(const ModelGeometry& g) {
         {"attention.indexer.key_length", g.idx_key_dim, c.idx_key_dim},
         {"hyper_connection.count", g.hc, c.hc},
         {"hyper_connection.low_rank", g.hc_lr, c.hc_lr},
-        {"expert_feed_forward_length", g.n_ff, c.n_ff},
+        {g.family == nostroma::ModelFamily::Nostra1 ? "feed_forward_length" : "expert_feed_forward_length", g.n_ff, c.n_ff},
         {"expert_shared_feed_forward_length", g.n_ff_shexp, c.n_ff_shexp},
         {"the in-file MTP layers", g.n_mtp_layers, c.n_mtp_layers},
     };
@@ -138,6 +180,19 @@ inline std::string compiled_geometry_mismatch(const ModelGeometry& g) {
                           (long long) f.got, (long long) f.want);
             return buf;
         }
+    if (g.family == nostroma::ModelFamily::Nostra1) {
+        char buf[256];
+        if (std::abs(g.rope_freq_base - c.rope_freq_base) > 1e-6 * c.rope_freq_base) {
+            std::snprintf(buf, sizeof buf, "rope.freq_base is %g, this engine's kernels are built for %g", g.rope_freq_base,
+                          c.rope_freq_base);
+            return buf;
+        }
+        if (g.context_length != c.context_length) {
+            std::snprintf(buf, sizeof buf, "context_length is %lld, this engine's kernels are built for %lld",
+                          (long long) g.context_length, (long long) c.context_length);
+            return buf;
+        }
+    }
     return {};
 }
 
@@ -145,6 +200,7 @@ enum class LayerKind { Gdn, Attention, Mtp };
 
 inline LayerKind layer_kind(const ModelGeometry& g, int64_t layer) {
     if (layer >= g.n_layers) return LayerKind::Mtp;
+    if (g.family == nostroma::ModelFamily::Nostra1) return LayerKind::Attention;   // one layer kind
     return is_qsa_layer(g, layer) ? LayerKind::Attention : LayerKind::Gdn;
 }
 
@@ -161,6 +217,22 @@ inline std::vector<TensorWant> layer_tensors(const ModelGeometry& g, int64_t lay
     const int64_t N = g.n_embd, NE = g.n_expert, FF = g.n_ff, FS = g.n_ff_shexp;
     std::vector<TensorWant> t;
     auto add = [&](const char* s, std::vector<int64_t> shape) { t.push_back({s, std::move(shape)}); };
+    if (g.family == nostroma::ModelFamily::Nostra1) {
+        // dense shape (docs/OWN_MODEL_DESIGN.md): attention and SwiGLU FFN rows only; no MoE, GDN, indexer or MTP rows
+        const int64_t Q = g.n_head * g.head_dim, KV = g.n_head_kv * g.head_dim, FFD = g.n_ff;
+        add("attn_norm.weight", {N});
+        add("post_attention_norm.weight", {N});
+        add("attn_q.weight", {N, Q});
+        add("attn_k.weight", {N, KV});
+        add("attn_v.weight", {N, KV});
+        add("attn_output.weight", {Q, N});
+        add("attn_q_norm.weight", {g.head_dim});
+        add("attn_k_norm.weight", {g.head_dim});
+        add("ffn_gate.weight", {N, FFD});
+        add("ffn_up.weight", {N, FFD});
+        add("ffn_down.weight", {FFD, N});
+        return t;
+    }
     // MoE, every layer (the MTP block's too)
     add("ffn_gate_inp.weight", {N, NE});
     add("ffn_gate_inp_shexp.weight", {N});
@@ -226,6 +298,12 @@ inline std::vector<TensorWant> layer_tensors(const ModelGeometry& g, int64_t lay
 /// the published files place them differently, and their loaders check them.)
 inline std::vector<TensorWant> global_tensors(const ModelGeometry& g) {
     std::vector<TensorWant> t;
+    if (g.family == nostroma::ModelFamily::Nostra1) {
+        t.push_back({"token_embd.weight", {g.n_embd, g.n_vocab}});
+        t.push_back({"output.weight", {g.n_embd, g.n_vocab}});
+        t.push_back({"output_norm.weight", {g.n_embd}});
+        return t;
+    }
     t.push_back({"token_embd.weight", {g.n_embd, g.n_vocab}});
     t.push_back({"output.weight", {g.n_embd, g.n_vocab}});
     if (g.has_hyper_connections()) {
@@ -239,7 +317,9 @@ inline std::vector<TensorWant> global_tensors(const ModelGeometry& g) {
 }
 
 /// Whether the family's table names every blk.* tensor its files carry (then an unnamed one is an error).
-inline bool layout_table_complete(const ModelGeometry& g) { return g.family == nostroma::ModelFamily::Qwen35Moe; }
+inline bool layout_table_complete(const ModelGeometry& g) {
+    return g.family == nostroma::ModelFamily::Qwen35Moe || g.family == nostroma::ModelFamily::Nostra1;
+}
 
 /// Checks the model `m` (all shards) against the layout table of `g`.  `checked` counts the tensors found.
 inline bool check_gguf_layout(const nostroma::GgufModel& m, const ModelGeometry& g, std::string& err,

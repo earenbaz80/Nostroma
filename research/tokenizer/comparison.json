@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "task": "P2.1",
+  "date": "2026-12-24T15:19:06Z",
+  "train_chars": 35022096,
+  "train_files": 3129,
+  "sample": {
+    "source": "held-out split",
+    "chars": 200000
+  },
+  "special_tokens": {
+    "control": [
+      "<|im_start|>",
+      "<|im_end|>",
+      "<|endoftext|>",
+      "<|pad|>"
+    ],
+    "tool": [
+      "<tool_call>",
+      "</tool_call>",
+      "<tool_response>",
+      "</tool_response>"
+    ]
+  },
+  "models": {
+    "16384": {
+      "requested_vocab": 16384,
+      "vocab_size": 16384,
+      "merges": 16120,
+      "special_ids": {
+        "<|im_start|>": 0,
+        "<|im_end|>": 1,
+        "<|endoftext|>": 2,
+        "<|pad|>": 3,
+        "<tool_call>": 4,
+        "</tool_call>": 5,
+        "<tool_response>": 6,
+        "</tool_response>": 7
+      },
+      "chars": 200000,
+      "tokens": 56809,
+      "tokens_per_char": 0.284,
+      "chars_per_token": 3.521,
+      "files": [
+        "research\\tokenizer\\models\\nostra1-16384\\vocab.json",
+        "research\\tokenizer\\models\\nostra1-16384\\merges.txt",
+        "research\\tokenizer\\models\\nostra1-16384\\token_type.json",
+        "research\\tokenizer\\models\\nostra1-16384\\tokenizer.json"
+      ]
+    },
+    "32768": {
+      "requested_vocab": 32768,
+      "vocab_size": 32768,
+      "merges": 32504,
+      "special_ids": {
+        "<|im_start|>": 0,
+        "<|im_end|>": 1,
+        "<|endoftext|>": 2,
+        "<|pad|>": 3,
+        "<tool_call>": 4,
+        "</tool_call>": 5,
+        "<tool_response>": 6,
+        "</tool_response>": 7
+      },
+      "chars": 200000,
+      "tokens": 54892,
+      "tokens_per_char": 0.2745,
+      "chars_per_token": 3.644,
+      "files": [
+        "research\\tokenizer\\models\\nostra1-32768\\vocab.json",
+        "research\\tokenizer\\models\\nostra1-32768\\merges.txt",
+        "research\\tokenizer\\models\\nostra1-32768\\token_type.json",
+        "research\\tokenizer\\models\\nostra1-32768\\tokenizer.json"
+      ]
+    },
+    "65536": {
+      "requested_vocab": 65536,
+      "vocab_size": 65536,
+      "merges": 65272,
+      "special_ids": {
+        "<|im_start|>": 0,
+        "<|im_end|>": 1,
+        "<|endoftext|>": 2,
+        "<|pad|>": 3,
+        "<tool_call>": 4,
+        "</tool_call>": 5,
+        "<tool_response>": 6,
+        "</tool_response>": 7
+      },
+      "chars": 200000,
+      "tokens": 53884,
+      "tokens_per_char": 0.2694,
+      "chars_per_token": 3.712,
+      "files": [
+        "research\\tokenizer\\models\\nostra1-65536\\vocab.json",
+        "research\\tokenizer\\models\\nostra1-65536\\merges.txt",
+        "research\\tokenizer\\models\\nostra1-65536\\token_type.json",
+        "research\\tokenizer\\models\\nostra1-65536\\tokenizer.json"
+      ]
+    }
+  },
+  "comparison": [
+    {
+      "name": "Qwen4 pack tokenizer",
+      "vocab_size": 248320,
+      "chars": 200000,
+      "tokens": 55771,
+      "tokens_per_char": 0.2789,
+      "chars_per_token": 3.586
+    }
+  ],
+  "proposed_default": 32768
+}
