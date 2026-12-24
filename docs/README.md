@@ -49,6 +49,8 @@ Use the guide for your GPU and operating system. Model and feature support can d
   proves each item
 - [Roadmap after 0.2.16](ROADMAP.md): the 18 ideas that follow this release, 16 of them done, in the order they were
   proposed, with what is true today and what done looks like
+- [Own coding agent roadmap](AGENT_ROADMAP.md): the living plan to replace the Harness with Nostroma's own loop, with
+  status, parity matrix, gates and the next step
 - [Releasing a version](RELEASE_CHECKLIST.md): the assets, the script that builds each one and the order
 
 ## AI tools and media
