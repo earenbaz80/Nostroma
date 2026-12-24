@@ -61,6 +61,15 @@ const writeDefinition = execute => ({
   },
   execute,
 });
+const editDefinition = execute => ({
+  name: 'edit', group: 'files', description: 'Edit one test file.',
+  parameters: {
+    type: 'object',
+    properties: { file_path: { type: 'string' }, old_string: { type: 'string' }, new_string: { type: 'string' } },
+    required: ['file_path', 'old_string', 'new_string'],
+  },
+  execute,
+});
 
 function ownRuntime(t, { stream, definitions, tools, localInstances } = {}) {
   const dataDir = tempDir(t);
@@ -546,4 +555,37 @@ test('own guard: a simple A -> B -> A cycle gets steers and a bounded stop', asy
   assert.equal(doneCards.filter(card => card.result === CYCLE_STEER_TEXT).length, 2);
   assert.match(frames.filter(frame => frame.type === 'delta').map(frame => frame.text).join(''), /kept repeating the same tool calls/);
   assert.equal(frames.filter(frame => frame.type === 'done').length, 1);
+});
+
+test('own guard: a read after a failed edit returns the file once, then repeats are steered again', async t => {
+  const readCalls = [];
+  const definitions = [
+    readDefinition(async args => {
+      readCalls.push(args.file_path);
+      return { ok: true, content: 'line one' };
+    }),
+    editDefinition(async () => ({ ok: false, error: { code: 'edit_no_match', message: 'The text to replace was not found.' } })),
+  ];
+  const steps = [
+    [{ id: 'r1', name: 'read', arguments: JSON.stringify({ file_path: 'a.txt' }) }],
+    [{ id: 'e1', name: 'edit', arguments: JSON.stringify({ file_path: 'a.txt', old_string: 'x', new_string: 'y' }) }],
+    [{ id: 'r2', name: 'read', arguments: JSON.stringify({ file_path: 'a.txt' }) }],
+    [{ id: 'r3', name: 'read', arguments: JSON.stringify({ file_path: 'a.txt' }) }],
+  ];
+  const requests = [];
+  const stream = async ({ messages }) => {
+    requests.push(structuredClone(messages));
+    const toolCalls = steps[requests.length - 1];
+    if (toolCalls) return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls };
+    return { content: 'done', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const { runtime, dataDir } = ownRuntime(t, { stream, definitions });
+  await runtime.runTurn({ chatId: 'chat-reread', message: 'go', workspacePath: dataDir, mode: 'bypass' });
+  assert.deepEqual(readCalls, ['a.txt', 'a.txt'], 'the retry read runs once; the next repeat does not run');
+  const lastTools = requests.at(-1).filter(message => message.role === 'tool');
+  const reread = lastTools.find(message => message.tool_call_id === 'r2');
+  assert.ok(reread.content.includes('line one'), 'the retry read returns the real file content');
+  assert.doesNotMatch(reread.content, /repeating a cycle/);
+  const repeated = lastTools.find(message => message.tool_call_id === 'r3');
+  assert.ok(repeated.content.includes(REPEAT_STEER_TEXT), 'a second retry read is steered again');
 });
