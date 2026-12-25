@@ -72,6 +72,12 @@ test('local repair: Qwen XML tool markup left at the end of an argument is remov
   assert.equal(repaired.repaired, true);
   assert.deepEqual(repaired.args, { file_path: 'test/stats.test.mjs' });
   assert.ok(repaired.changes.includes('local-markup'));
+  const leading = repairToolArguments(JSON.stringify({ file_path: '<parameter=file_path>\ntest/cart.test.mjs' }), { local: true });
+  assert.deepEqual(leading.args, { file_path: 'test/cart.test.mjs' });
+  const repeated = repairToolArguments(JSON.stringify({ file_path: 'test/cart.test.mjs\n</parameter>\n<parameter=file_path>\ntest/cart.test.mjs' }), { local: true });
+  assert.deepEqual(repeated.args, { file_path: 'test/cart.test.mjs' });
+  const tagsOnly = repairToolArguments(JSON.stringify({ file_path: '</function>\n</function>\n</tool_call>' }), { local: true });
+  assert.deepEqual(tagsOnly.args, { file_path: '' }, 'a value made only of closing tags is emptied, not kept');
   const legacy = repairToolArguments('{"file_path":"a.js","content":"x\\n</parameter>\\n', { local: true });
   assert.equal(legacy.ok, false, 'broken JSON is still broken');
   const nested = repairToolArguments(JSON.stringify({ questions: [{ question: 'Pick\n</parameter>\nF0', options: [{ label: 'A' }] }] }), { local: true });
@@ -113,6 +119,9 @@ test('inline reasoning filter splits think tags across chunks and flushes an ope
   const openTag = `${String.fromCharCode(60)}think>`;
   assert.deepEqual(open.push(`${openTag}only thinking`), [{ type: 'reasoning', text: 'only thinking' }]);
   assert.deepEqual(open.flush(), []);
+  const stray = new ThinkTagFilter();
+  const strayText = [...stray.push('Hello </think> world'), ...stray.flush()].filter(piece => piece.type === 'content').map(piece => piece.text).join('');
+  assert.equal(strayText, 'Hello  world', 'a stray closing tag never reaches the answer');
 });
 
 test('local model client: inline think tags, reasoning_details and Qwen markup are parsed; max_tokens is clamped', async t => {

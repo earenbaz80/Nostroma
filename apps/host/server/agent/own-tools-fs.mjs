@@ -306,7 +306,7 @@ export function createFileTools({ platform = process.platform } = {}) {
     if (jsonError) throw new FsError('invalid_json', `Refusing to write "${info.rel}": ${jsonError}. The file was not changed.`);
     const writeSyntaxError = jsSyntaxError(info, existingRaw, prepared.text);
     if (writeSyntaxError) {
-      throw new FsError('invalid_syntax', `Refusing to write "${info.rel}": the new content has a JavaScript syntax error (${writeSyntaxError}). The file was not changed. Check that every parenthesis, bracket, brace, quote and backtick in the new text is closed. New text:\n${syntaxTextExcerpt(prepared.text)}`);
+      throw new FsError('invalid_syntax', `Refusing to write "${info.rel}": the new content has a JavaScript syntax error (${writeSyntaxError}). The file was not changed. Check that every parenthesis, bracket, brace, quote and backtick in the new text is closed. Keep the new content close to the original and change only what the task needs. New text:\n${syntaxTextExcerpt(prepared.text)}`);
     }
     const hash = writeAtomic(ws, info.path, prepared.text, info.rel);
     reads.set(stateKey(session, info.path), hash);
@@ -343,7 +343,7 @@ export function createFileTools({ platform = process.platform } = {}) {
     if (jsonError) throw new FsError('invalid_json', `Refusing to write "${info.rel}": ${jsonError}. The file was not changed.`);
     const editSyntaxError = jsSyntaxError(info, rawText, next);
     if (editSyntaxError) {
-      throw new FsError('invalid_syntax', `Refusing to change "${info.rel}": the new content has a JavaScript syntax error (${editSyntaxError}). The file was not changed. Check that every parenthesis, bracket, brace, quote and backtick in the new text is closed. New text:\n${syntaxTextExcerpt(newString)}`);
+      throw new FsError('invalid_syntax', `Refusing to change "${info.rel}": the new content has a JavaScript syntax error (${editSyntaxError}). The file was not changed. Check that every parenthesis, bracket, brace, quote and backtick in the new text is closed. Keep new_string short and change only the buggy expression so you do not retype the rest. New text:\n${syntaxTextExcerpt(newString)}`);
     }
     const hash = writeAtomic(ws, info.path, next, info.rel);
     reads.set(stateKey(session, info.path), hash);

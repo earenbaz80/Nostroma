@@ -259,7 +259,7 @@ export function applyPreciseEdit(rawBody, oldString, newString, { replaceAll = f
 
   const hint = closestTextHint(body, old);
   throw matchError('edit_no_match',
-    `The text to replace was not found.${hint ? ` ${hint}\n` : ' '}Read the file again and copy the exact text. Line numbers from read and CRLF/LF line endings are handled automatically.`);
+    `The text to replace was not found.${hint ? ` ${hint}\n` : ' '}Read the file again and copy the exact text. Use a shorter old_string (one line or the buggy expression) if the whole block does not copy exactly. Line numbers from read and CRLF/LF line endings are handled automatically.`);
 }
 
 /**

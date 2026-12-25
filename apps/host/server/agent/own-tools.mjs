@@ -92,11 +92,21 @@ function coerceNumeric(value, types) {
   return number;
 }
 
+/** Accept "true", "false" and an empty optional flag from local models as booleans. */
+function coerceBoolean(value, types) {
+  if (typeof value !== 'string' || !types.includes('boolean') || types.includes('string')) return value;
+  const text = value.trim().toLowerCase();
+  if (text === 'true') return true;
+  if (text === 'false' || text === '') return false;
+  return value;
+}
+
 /** Validate one value and return { value } with coercions applied, or { error } with a plain sentence. */
 function validateValue(tool, value, schema, path) {
   const label = path || 'the arguments';
   const types = schema?.type ? (Array.isArray(schema.type) ? schema.type : [schema.type]) : [];
   let next = coerceNumeric(value, types);
+  next = coerceBoolean(next, types);
   if (types.length && !types.some(type => matchesType(type, next))) {
     return { error: `The tool "${tool}" expects "${label}" to be ${typeListLabel(types)}.` };
   }
