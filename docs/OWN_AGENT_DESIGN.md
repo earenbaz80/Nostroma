@@ -21,7 +21,7 @@ bridge and emits the same NDJSON frames to the same routes. The DeepSeek Harness
 | Phase 1 model routes | Local ready instances and saved `openai-chat` API connections. Other protocols return a plain error until an adapter exists; there is no silent fallback to the Harness or to the direct chat path. |
 | Search implementation | Dependency-free Node file walker (`own-repo.mjs`) and matcher for `glob` and `grep`; since P6.1 the walk follows root and nested `.gitignore` rules and skips `.git`, `.hg`, `.svn` and `node_modules`. No `ripgrep` requirement. |
 | Project checks after edits | On by default through Settings -> Tools -> Project checks (`checksAfterEdit`); an explicit saved `false` turns it off. `own-verify.mjs` reads `package.json` scripts `check` and `test` (deduped, in that order), runs them after a successful `write`/`edit` round through the same gate and card as a shell call (Manual asks; Bypass runs; Plan cannot reach it because edits are refused), keeps up to 20 failure lines and 2,000 characters, adds the turn's changed-file summary plus `git diff --stat` in a work tree, and appends the result as a user message for the next model round. `passed` is true only after a real exit code 0; a missing script, denial, cancellation, timeout or spawn failure is never a pass. After two nudges without a fresh passing check the turn closes as `verification-blocked`, never as a normal success; the trace `tool` event records `exitCode`. The prompt gets one checks line only when the switch is on. |
-| Shell workspace boundary | `own-shell-policy.mjs` runs inside the own loop before a model-issued shell call. It allows canonical project checks, a direct script inside the workspace and read-only look commands whose path operands stay inside the workspace; it refuses every other command, and `.env`/key references are also caught after joining concatenated string literals (`'.e'+'nv'`). The low-level shell tool still fixes the workspace as `cwd` and keeps the cleaned environment. |
+| Shell workspace boundary | `own-shell-policy.mjs` runs inside the own loop before a model-issued shell call, including helper calls. It allows a canonical project check only when this turn did not write or edit `package.json`, check config, test files or the script the check runs; it allows a direct workspace script only when the file was not written or edited in this turn; and it allows read-only look commands whose path operands stay inside the workspace. Every other command is refused, and `.env`/key references are also caught after joining concatenated string literals (`'.e'+'nv'`). The low-level shell tool still fixes the workspace as `cwd` and keeps the cleaned environment. This blocks the model from running code it authored in the turn; it is not a kernel sandbox for the project's own unchanged checks. |
 | Native plans | In the own runtime, a planning turn (`/plan` or `planTask`) parses the numbered reply with `parsePlan`, saves it in the shared `PlanStore` (`<dataDir>/agent/plans.json`) and emits a `plan` frame (`event: proposed`). Starting a plan (`planRun`) emits `plan-step` frames, marks each step running/done with a short summary, persists states in the same store and emits `plan` updates; `once: true` stops after the first step. The bridge and own runtime share one `PlanStore` instance. |
 | Rollback | Set `NOSTROMA_AGENT=harness` and restart. New chats use the Harness. Existing own chats keep the own runtime so no live chat changes halfway. Remove `NOSTROMA_AGENT` (or set it to `own`) and restart to return new chats to the own loop; existing Harness chats keep the Harness. |
 
@@ -255,8 +255,9 @@ names existing tests use, and keeps its Harness-only `apply` behaviour. The shar
 3. **Plan:** allow only when `isLookOnly(exec)`; deny every other tool with the Plan sentence and no
    approval card.
 4. **Bypass:** allow. Workspace confinement in the file tools still applies, and the own loop's
-   `workspaceShellPolicy` still limits model-issued shell calls to project checks, workspace scripts or
-   workspace-bounded read-only commands; other commands are denied before they run.
+   `workspaceShellPolicy` still limits model-issued shell calls to unchanged project checks,
+   unchanged workspace scripts or workspace-bounded read-only commands; other commands are denied
+   before they run.
 5. **Manual:** allow when `manualDecision` returns null; otherwise ask. If `canAsk` is false, deny
    immediately with "No one could answer this request, so nothing ran." An ask waits on the bridge's
    existing pending-approval map and `approve` route. A rejection or cancellation ends as denied and no
@@ -265,8 +266,10 @@ names existing tests use, and keeps its Harness-only `apply` behaviour. The shar
 `adjudicate` remains the shared permission layer. On top of it, the own loop always applies
 `workspaceShellPolicy` to shell calls in every mode, including Bypass and Manual after an approval.
 Secret references are refused by `secretShellReference` (including joined concatenated literals), and
-only canonical checks, direct workspace scripts or read-only commands with workspace-contained paths
-may run. Manual asks one card per change; Plan emits the denied card directly, never a `proposed` card.
+only unchanged canonical checks, unchanged direct workspace scripts or read-only commands with
+workspace-contained paths may run. Code written or edited in the turn is never executed by the
+shell or by the automatic project check. Manual asks one card per change; Plan emits the denied card
+directly, never a `proposed` card.
 
 ## Frame and status map
 

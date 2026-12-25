@@ -70,8 +70,8 @@ runTurn({ planTask, mode:'plan' }) → sin frame plan; settlePlan no se alcanza 
 
 1. **Frontera del shell**
    - `apps/host/server/agent/secret-paths.mjs`: `secretShellReference` une literales concatenados (`'.e'+'nv'`) y escapa backticks antes de buscar la ruta secreta.
-   - `apps/host/server/agent/own-shell-policy.mjs`: el gate del runtime propio aplica `workspaceShellPolicy` a toda llamada de shell, en todos los modos. Solo permite checks canónicos (`classifyVerificationCommand`), scripts directos dentro del workspace (`node archivo.js`, `python archivo.py`) o comandos de lectura de `isReadOnlyShell` con todas sus rutas dentro del workspace; lo demás se deniega antes de ejecutar. También deniega `node -e` y rutas que usan casa/variables.
-   - Pruebas: `tests/own-secrets.test.mjs` cubre la concatenación, la política unitaria y el loop completo scripted con `Get-Content ('.e'+'nv')` y `Get-Content ../outside.txt` (ambos denegados, sin fuga).
+   - `apps/host/server/agent/own-shell-policy.mjs`: el gate del runtime propio aplica `workspaceShellPolicy` a toda llamada de shell, en todos los modos y también en helpers. Solo permite checks canónicos (`classifyVerificationCommand`) cuando el turno no escribió ni editó `package.json`, configuración de checks, tests ni el script que corre el check; scripts directos dentro del workspace (`node archivo.js`, `python archivo.py`) solo si el archivo no se escribió ni editó en el turno; y comandos de lectura de `isReadOnlyShell` con todas sus rutas dentro del workspace. Lo demás se deniega antes de ejecutar, incluido `node -e` y rutas que usan casa/variables. El loop registra cada `write`/`edit` exitoso (propio o de un helper) y lo pasa a la política como `touchedPaths`.
+   - Pruebas: `tests/own-secrets.test.mjs` cubre la concatenación, la política unitaria y el loop completo scripted con `Get-Content ('.e'+'nv')` y `Get-Content ../outside.txt` (ambos denegados, sin fuga). La regresión `own loop refuses a model-written script, its package check and node --test in bypass mode` escribe `evil.mjs`, lo ejecuta con `node`, escribe un `package.json` con `test: node evil.mjs` y llama a `npm test` y `node --test evil.mjs`: el check automático y los tres shells se deniegan, `pwned.txt` no existe y no se filtra nada.
 
 2. **Cierre verificado por defecto y estricto**
    - `tools-settings.mjs`: `checksAfterEdit` queda `true` salvo un `false` guardado explícito; `profileView()` devuelve el mismo valor. `scripts/own-coding-eval.mjs` tiene `DEFAULT_CHECKS_AFTER_EDIT = true` y acepta `--no-checks-after-edit`.
@@ -101,10 +101,12 @@ Sonda de política del shell (resultados observados):
 ```text
 Get-Content ('.e'+'nv')     → denegado: secreto ".env"
 Get-Content ../outside.txt  → denegado: ruta fuera de la carpeta del chat
-node test/stats.test.mjs    → permitido
-npm test                    → permitido
+node test/stats.test.mjs    → permitido (script existente, no tocado en el turno)
+npm test                    → permitido (harness sin cambios en el turno)
 git status                  → permitido
 node -e "1+1"              → denegado por la política de workspace
+node evil.mjs               → denegado si evil.mjs se escribió o editó en el turno
+npm test (package.json tocado) → denegado: el check no ejecuta código escrito por el modelo
 ```
 
 ## Benchmark real con defaults de cierre (corrida 1)

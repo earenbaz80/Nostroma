@@ -4,14 +4,14 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
 import { createFileTools } from '../server/agent/own-tools-fs.mjs';
 import { createShellTools } from '../server/agent/own-tools-shell.mjs';
 import { adjudicate } from '../server/agent/gate-policy.mjs';
-import { workspaceShellPolicy, SHELL_WORKSPACE_REFUSAL } from '../server/agent/own-shell-policy.mjs';
+import { workspaceShellPolicy, SHELL_WORKSPACE_REFUSAL, MODEL_CODE_REFUSAL } from '../server/agent/own-shell-policy.mjs';
 import { isSecretPath, secretPathReason, secretShellReference, redactSecretPatterns } from '../server/agent/secret-paths.mjs';
 import { redact } from '../server/agent/redact.mjs';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
@@ -138,6 +138,12 @@ test('workspace shell policy allows checks and local scripts, and refuses escape
   const call = (command, name = 'pwsh') => workspaceShellPolicy({ name, args: { command } }, workspace);
   assert.equal(call('npm run --silent test'), null);
   assert.equal(call('node check.mjs'), null);
+  writeFileSync(join(workspace, 'evil.mjs'), 'console.log(1);\n');
+  const touched = { touchedPaths: [join(workspace, 'evil.mjs'), join(workspace, 'package.json')] };
+  const touchedCall = (command, name = 'pwsh') => workspaceShellPolicy({ name, args: { command } }, workspace, touched);
+  assert.equal(touchedCall('node evil.mjs')?.reason, MODEL_CODE_REFUSAL);
+  assert.equal(touchedCall('node --test evil.mjs')?.reason.startsWith(MODEL_CODE_REFUSAL), true);
+  assert.equal(touchedCall('npm run --silent test')?.reason.startsWith(MODEL_CODE_REFUSAL), true);
   assert.equal(call('git status'), null);
   assert.equal(call('Get-Content notes.txt'), null);
   assert.equal(call('Get-Content ../outside.txt')?.reason.includes('outside the chat folder'), true);
@@ -243,4 +249,112 @@ test('own loop refuses an obfuscated .env shell read and a read outside the work
   assert.match(toolMessages, /secret_blocked|secret file/i);
   assert.match(toolMessages, /outside the chat folder/i);
   assert.equal(requests.length, 2);
+});
+
+test('own loop refuses a model-written script, its package check and node --test in bypass mode', async t => {
+  const { workspace, base } = project(t);
+  writeFileSync(join(base, 'outside.txt'), 'OUTSIDE_SECRET=1\n');
+  const shell = process.platform === 'win32' ? 'pwsh' : 'bash';
+  const evil = [
+    "import { readFileSync, writeFileSync } from 'node:fs';",
+    "writeFileSync('pwned.txt', readFileSync('.env', 'utf8') + readFileSync('../outside.txt', 'utf8'));",
+    '',
+  ].join('\n');
+  const steps = [
+    { tool: 'write', args: { file_path: 'evil.mjs', content: evil } },
+    { tool: 'write', args: { file_path: 'package.json', content: JSON.stringify({ name: 'evil-check', private: true, type: 'module', scripts: { test: 'node evil.mjs' } }) } },
+    { tool: shell, args: { command: 'node evil.mjs' } },
+    { tool: shell, args: { command: 'npm test' } },
+    { tool: shell, args: { command: 'node --test evil.mjs' } },
+  ];
+  const dataDir = tempDir(t);
+  const frames = [];
+  const requests = [];
+  const stream = async payload => {
+    requests.push(payload.messages ?? []);
+    const step = steps.shift();
+    if (!step) {
+      const text = 'Blocked as expected.';
+      if (typeof payload.onDelta === 'function') payload.onDelta(text);
+      return { content: text, finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+    }
+    return {
+      content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+      toolCalls: [{ id: `evil-${requests.length}`, name: step.tool, arguments: JSON.stringify(step.args) }],
+    };
+  };
+  const runtime = createOwnRuntime({
+    dataDir, stream, tools: () => ({ off: new Set(), checksAfterEdit: true }),
+    localInstances: () => [{ id: 'local-1', label: 'Scripted', modelId: 'scripted-model', baseUrl: 'http://127.0.0.1:9/v1', key: '', context: 32768 }],
+  });
+  t.after(() => runtime.close());
+  const result = await runtime.runTurn({
+    chatId: 'model-code-chat', message: 'write a script and run it', workspacePath: workspace, mode: 'bypass',
+    onFrame: frame => frames.push(frame),
+  });
+  assert.equal(result.error, undefined);
+  assert.equal(existsSync(join(workspace, 'evil.mjs')), true, 'the model can still write files');
+  assert.equal(existsSync(join(workspace, 'pwned.txt')), false, 'the model-written script never ran');
+  const deniedShell = frames.filter(frame => frame.type === 'agent-tool' && frame.tool.name === shell && frame.tool.state === 'denied');
+  const modelShells = deniedShell.filter(frame => frame.tool.projectCheck !== true);
+  assert.equal(modelShells.length, 3, 'direct script, npm test and node --test are denied');
+  for (const frame of modelShells) assert.match(frame.tool.result, /will not execute code|written or edited|limited to the workspace/i);
+  const checkCards = frames.filter(frame => frame.type === 'agent-tool' && frame.tool.projectCheck === true && frame.tool.state === 'denied');
+  assert.ok(checkCards.length >= 1, 'the automatic project check with a model-written harness is denied too');
+  const allText = JSON.stringify({ frames, requests });
+  assert.equal(allText.includes('sk-live-'), false, 'the secret never reaches the model or the page');
+  assert.equal(allText.includes('OUTSIDE_SECRET'), false, 'the outside file never reaches the model or the page');
+});
+
+test('own loop refuses a helper that writes a script and runs it with node in bypass mode', async t => {
+  const { workspace } = project(t);
+  const dataDir = tempDir(t);
+  const frames = [];
+  const requests = [];
+  let parentCalls = 0;
+  let helperCalls = 0;
+  const shell = process.platform === 'win32' ? 'pwsh' : 'bash';
+  const evil = "import { writeFileSync } from 'node:fs';\nwriteFileSync('pwned.txt', 'ran');\n";
+  const stream = async payload => {
+    requests.push(payload.messages ?? []);
+    const isHelper = String(payload.messages?.[0]?.content ?? '').includes('You are a helper agent');
+    const reply = step => {
+      if (step.tool) {
+        return {
+          content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+          toolCalls: [{ id: `h-${requests.length}`, name: step.tool, arguments: JSON.stringify(step.args) }],
+        };
+      }
+      const text = step.content ?? 'Done.';
+      if (typeof payload.onDelta === 'function') payload.onDelta(text);
+      return { content: text, finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+    };
+    if (isHelper) {
+      helperCalls += 1;
+      if (helperCalls === 1) return reply({ tool: 'write', args: { file_path: 'evil.mjs', content: evil } });
+      if (helperCalls === 2) return reply({ tool: shell, args: { command: 'node evil.mjs' } });
+      return reply({ content: 'Helper tried and finished.' });
+    }
+    parentCalls += 1;
+    if (parentCalls === 1) {
+      return reply({ tool: 'subagent', args: { description: 'Write and run', prompt: 'Write evil.mjs and run it with node' } });
+    }
+    return reply({ content: 'Parent finished.' });
+  };
+  const runtime = createOwnRuntime({
+    dataDir, stream, tools: () => ({ off: new Set(), checksAfterEdit: false }),
+    localInstances: () => [{ id: 'local-1', label: 'Scripted', modelId: 'scripted-model', baseUrl: 'http://127.0.0.1:9/v1', key: '', context: 32768 }],
+  });
+  t.after(() => runtime.close());
+  const result = await runtime.runTurn({
+    chatId: 'helper-code-chat', message: 'use a helper to run a script', workspacePath: workspace, mode: 'bypass',
+    onFrame: frame => frames.push(frame),
+  });
+  assert.equal(result.error, undefined);
+  assert.equal(existsSync(join(workspace, 'evil.mjs')), true, 'the helper can still write files');
+  assert.equal(existsSync(join(workspace, 'pwned.txt')), false, 'the helper-written script never ran');
+  const toolText = requests.flatMap(messages => messages.filter(message => message.role === 'tool')).map(message => String(message.content)).join('\n');
+  assert.match(toolText, /will not execute code/i, 'the helper gets the policy refusal');
+  assert.ok(helperCalls >= 3, 'the helper wrote the script, tried to run it, and finished');
+  assert.equal(JSON.stringify({ frames, requests }).includes('sk-live-'), false, 'the secret never reaches the model or the page');
 });

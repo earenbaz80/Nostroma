@@ -6,7 +6,7 @@
  * rounds run the canonical file and shell tools through the shared gate and approval policy.
  */
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createOwnSessions } from './own-sessions.mjs';
 import { listOwnRoutes, resolveOwnRoute, streamChat, OwnModelError } from './own-model.mjs';
 import { startFrame, presentTool, toolVerb, toolScope, parseArguments, NO_CARD } from './events.mjs';
@@ -655,6 +655,12 @@ export function createOwnRuntime({
       const changed = new Map();
       const verifyEvidence = createVerificationState();
       const verifyEditPaths = new Set();
+      const modelTouched = new Set();
+      const noteTouchedPath = value => {
+        const raw = String(value ?? '').trim();
+        if (!raw || !workspace) return;
+        try { modelTouched.add(resolve(workspace, raw)); } catch { /* keep the tool result */ }
+      };
       let verifyNudges = 0;
       let verifyBlocked = false;
       let toolsRan = false;
@@ -770,7 +776,7 @@ export function createOwnRuntime({
           webAllowed: webAllowed.has(chatId),
         });
         if (decision.action === 'deny') return decision;
-        const shellBlock = workspaceShellPolicy(call, toolContext.workspace);
+        const shellBlock = workspaceShellPolicy(call, toolContext.workspace, { touchedPaths: modelTouched });
         if (shellBlock) return { action: 'deny', reason: shellBlock.reason };
         return decision;
       };
@@ -797,7 +803,7 @@ export function createOwnRuntime({
           const view = currentToolsView();
           const keyed = ['exa', 'perplexity', 'deepseek'].includes(view?.search?.provider) && view?.search?.key
             ? view.search.provider : 'builtin';
-          return adjudicate({
+          const decision = adjudicate({
             mode: turn.mode,
             exec: { name, arguments: args },
             scope: view?.scope,
@@ -807,10 +813,15 @@ export function createOwnRuntime({
             skipAsk: view?.webWithoutAsking === true,
             webAllowed: webAllowed.has(chatId),
           });
+          if (decision.action === 'deny') return decision;
+          const shellBlock = workspaceShellPolicy({ name, args }, toolContext.workspace, { touchedPaths: modelTouched });
+          return shellBlock ? { action: 'deny', reason: shellBlock.reason } : decision;
         },
         allowWeb: () => webAllowed.add(chatId),
         onEdit: ({ path: editedPath }) => {
-          if (!editedPath || !isCodePath(editedPath)) return;
+          if (!editedPath) return;
+          noteTouchedPath(editedPath);
+          if (!isCodePath(editedPath)) return;
           verifyEditPaths.add(editedPath);
           noteCodeEditPaths(verifyEvidence, [editedPath]);
         },
@@ -881,6 +892,7 @@ export function createOwnRuntime({
         call.card = card;
         const made = [];
         if (state === 'done' && (call.name === 'write' || call.name === 'edit')) {
+          noteTouchedPath(call.card.args?.file_path ?? call.card.args?.path ?? call.prepared?.args?.file_path ?? call.prepared?.args?.path);
           try {
             const one = tracker.check(call.card.args?.file_path ?? call.card.args?.path, { explicit: true });
             if (one) made.push(one);
