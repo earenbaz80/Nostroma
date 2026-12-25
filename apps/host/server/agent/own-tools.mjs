@@ -92,8 +92,9 @@ function coerceNumeric(value, types) {
   return number;
 }
 
-/** Accept "true", "false" and an empty optional flag from local models as booleans. */
-function coerceBoolean(value, types) {
+/** Accept "true", "false" and an empty optional flag from local models as booleans; other targets stay strict. */
+function coerceBoolean(value, types, local) {
+  if (!local) return value;
   if (typeof value !== 'string' || !types.includes('boolean') || types.includes('string')) return value;
   const text = value.trim().toLowerCase();
   if (text === 'true') return true;
@@ -102,11 +103,11 @@ function coerceBoolean(value, types) {
 }
 
 /** Validate one value and return { value } with coercions applied, or { error } with a plain sentence. */
-function validateValue(tool, value, schema, path) {
+function validateValue(tool, value, schema, path, local = false) {
   const label = path || 'the arguments';
   const types = schema?.type ? (Array.isArray(schema.type) ? schema.type : [schema.type]) : [];
   let next = coerceNumeric(value, types);
-  next = coerceBoolean(next, types);
+  next = coerceBoolean(next, types, local);
   if (types.length && !types.some(type => matchesType(type, next))) {
     return { error: `The tool "${tool}" expects "${label}" to be ${typeListLabel(types)}.` };
   }
@@ -127,21 +128,21 @@ function validateValue(tool, value, schema, path) {
     if (schema?.items) {
       const out = [];
       for (let i = 0; i < next.length; i++) {
-        const inner = validateValue(tool, next[i], schema.items, `${path}[${i}]`);
+        const inner = validateValue(tool, next[i], schema.items, `${path}[${i}]`, local);
         if (inner.error) return inner;
         out.push(inner.value);
       }
       next = out;
     }
   } else if (next && typeof next === 'object') {
-    const inner = validateObject(tool, next, schema, path);
+    const inner = validateObject(tool, next, schema, path, local);
     if (inner.error) return inner;
     next = inner.value;
   }
   return { value: next };
 }
 
-function validateObject(tool, raw, schema, prefix = '') {
+function validateObject(tool, raw, schema, prefix = '', local = false) {
   const props = schema?.properties ?? {};
   const required = Array.isArray(schema?.required) ? schema.required : [];
   const out = {};
@@ -157,7 +158,7 @@ function validateObject(tool, raw, schema, prefix = '') {
       if (schema?.additionalProperties === true) { out[key] = value; continue; }
       return { error: `The tool "${tool}" does not accept "${path}".` };
     }
-    const checked = validateValue(tool, value, props[key], path);
+    const checked = validateValue(tool, value, props[key], path, local);
     if (checked.error) return checked;
     out[key] = checked.value;
   }
@@ -253,7 +254,7 @@ export function createOwnTools({ definitions = [], tools = () => undefined, plat
       return { ok: false, code: 'tool_error', message: e?.message ? String(e.message) : `The tool "${name}" has no usable parameters.` };
     }
     args = normaliseAliases(args, parameters);
-    const checked = validateObject(name, args, parameters);
+    const checked = validateObject(name, args, parameters, '', ctx.local === true);
     if (checked.error) return { ok: false, code: 'invalid_arguments', message: checked.error };
     return { ok: true, definition, args: checked.value, ctx };
   }
