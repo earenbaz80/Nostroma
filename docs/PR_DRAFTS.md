@@ -44,4 +44,4 @@ from the repository root. Keep separate from the feature branches. No push yet.
 
 ## 6. `pr/own-loop-qwen4-fixes` -> `pr/verified-closeout`
 
-Own-loop local-model fixes for Qwen4 (edit syntax guard and closest-text hint, failure text, reread after failed edit, steered repeats, small-steps prompt, local argument repair and embedded Qwen parameter split, local-only missing closer repair) plus the coding-eval flags and hard suite. Ten fixed runs per model and the limits are in the `AGENT_ROADMAP.md` decision log.
+Own-loop local-model fixes for Qwen4 (edit syntax guard and closest-text hint, failure text, reread after failed edit, steered repeats, small-steps prompt, local argument repair and embedded Qwen parameter split, local-only missing closer repair) plus the coding-eval flags and hard suite. Ten fixed runs per model, five Qwen3.8-Flash-Next IQ3_S runs (25/25, the same as the parent branch, so no measurable gain), and the limits are in the `AGENT_ROADMAP.md` decision log.
