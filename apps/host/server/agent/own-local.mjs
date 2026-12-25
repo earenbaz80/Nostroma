@@ -40,6 +40,38 @@ function cleanLocalString(value) {
   return next;
 }
 
+/** Qwen parameter blocks left inside another string argument, e.g. `path\n</parameter>\n>\n<parameter=old_string>\ntext`. */
+const LOCAL_MARKUP_SPLIT = /<\/parameter>[ \t]*(?:\r?\n[ \t]*>[ \t]*)?(?:\r?\n)?<parameter=([A-Za-z_][A-Za-z0-9_]*)>[ \t]*(?:\r?\n)?/g;
+
+/** Move later `<parameter=name>` blocks embedded in one string value into their own argument keys. */
+function splitLocalMarkupArguments(object) {
+  let changed = false;
+  const args = { ...object };
+  for (const [key, item] of Object.entries(object)) {
+    if (typeof item !== 'string' || !item.includes('</parameter>')) continue;
+    LOCAL_MARKUP_SPLIT.lastIndex = 0;
+    const blocks = [];
+    let match;
+    while ((match = LOCAL_MARKUP_SPLIT.exec(item))) {
+      blocks.push({ name: match[1], start: match.index, end: LOCAL_MARKUP_SPLIT.lastIndex });
+    }
+    if (!blocks.length) continue;
+    const head = item.slice(0, blocks[0].start).replace(/\s+$/, '');
+    if (!head.trim()) continue;
+    args[key] = head;
+    changed = true;
+    for (let i = 0; i < blocks.length; i += 1) {
+      const name = blocks[i].name;
+      if (name === key) continue;
+      let body = item.slice(blocks[i].end, i + 1 < blocks.length ? blocks[i + 1].start : item.length);
+      body = body.replace(/\s*<\/(?:parameter|function|tool_call)>\s*$/, '');
+      if (Object.prototype.hasOwnProperty.call(args, name) && args[name] !== '' && args[name] != null) continue;
+      args[name] = body;
+    }
+  }
+  return { args: changed ? args : object, changed };
+}
+
 /** Strip local tool-template markup from string values, recursively, without touching other text. */
 function sanitiseLocalArguments(value) {
   if (typeof value === 'string') {
@@ -57,8 +89,10 @@ function sanitiseLocalArguments(value) {
   }
   if (value && typeof value === 'object') {
     let changed = false;
+    const split = splitLocalMarkupArguments(value);
+    if (split.changed) changed = true;
     const args = {};
-    for (const [key, item] of Object.entries(value)) {
+    for (const [key, item] of Object.entries(split.args)) {
       const result = sanitiseLocalArguments(item);
       if (result.changed) changed = true;
       args[key] = result.args;

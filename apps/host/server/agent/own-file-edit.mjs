@@ -262,6 +262,97 @@ export function applyPreciseEdit(rawBody, oldString, newString, { replaceAll = f
     `The text to replace was not found.${hint ? ` ${hint}\n` : ' '}Read the file again and copy the exact text. Use a shorter old_string (one line or the buggy expression) if the whole block does not copy exactly. Line numbers from read and CRLF/LF line endings are handled automatically.`);
 }
 
+/** Stack of unclosed brackets in a snippet without template literals; null when it cannot be read safely. */
+function plainBracketStack(source) {
+  if (source.includes('`')) return null;
+  const stack = [];
+  let i = 0;
+  while (i < source.length) {
+    const ch = source[i];
+    const next = source[i + 1];
+    if (ch === '/' && next === '/') {
+      const end = source.indexOf('\n', i + 2);
+      i = end < 0 ? source.length : end;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      const end = source.indexOf('*/', i + 2);
+      if (end < 0) return null;
+      i = end + 2;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      i += 1;
+      let closed = false;
+      while (i < source.length) {
+        if (source[i] === '\\') { i += 2; continue; }
+        if (source[i] === ch) { i += 1; closed = true; break; }
+        if (source[i] === '\n' || source[i] === '\r') return null;
+        i += 1;
+      }
+      if (!closed) return null;
+      continue;
+    }
+    if (ch === '(' || ch === '[' || ch === '{') { stack.push(ch); i += 1; continue; }
+    if (ch === ')' || ch === ']' || ch === '}') {
+      const open = { ')': '(', ']': '[', '}': '{' }[ch];
+      if (stack[stack.length - 1] !== open) return null;
+      stack.pop();
+      i += 1;
+      continue;
+    }
+    i += 1;
+  }
+  return stack;
+}
+
+/**
+ * Candidate ways to close missing delimiters in a JavaScript snippet written by a local model
+ * (a dropped trailing `)`, `}` or `]`, or a template literal closed before its `${` brace).
+ * Only 1 to 3 closing characters are added; each candidate is a separate string and the caller
+ * must check the whole file before accepting one.
+ */
+export function closerRepairCandidates(text) {
+  const source = String(text ?? '');
+  const candidates = [];
+  const add = (next, added) => {
+    if (next === source || !added || added.length > 3) return;
+    if (!candidates.some(item => item.text === next)) candidates.push({ text: next, added });
+  };
+  const stack = plainBracketStack(source);
+  if (stack && stack.length) {
+    const closers = stack.map(open => ({ '(': ')', '[': ']', '{': '}' }[open])).reverse().join('');
+    const positions = new Set();
+    const term = /[;,]\s*$/.exec(source);
+    if (term) {
+      positions.add(term.index);
+    } else {
+      positions.add(source.length);
+      positions.add(source.replace(/\s+$/, '').length);
+    }
+    for (const pos of positions) add(`${source.slice(0, pos)}${closers}${source.slice(pos)}`, closers);
+  }
+  const literal = /`[^`\r\n]*`/g;
+  let match;
+  while ((match = literal.exec(source))) {
+    const chunk = match[0];
+    const inner = chunk.slice(1, -1);
+    let depth = 0;
+    for (let i = 0; i < inner.length; i += 1) {
+      if (inner[i] === '\\') { i += 1; continue; }
+      if (inner[i] === '$' && inner[i + 1] === '{') { depth += 1; i += 1; continue; }
+      if (inner[i] === '{') depth += 1;
+      else if (inner[i] === '}') depth -= 1;
+    }
+    if (depth > 0) {
+      const added = '}'.repeat(Math.min(depth, 3));
+      const at = match.index + chunk.length - 1;
+      add(`${source.slice(0, at)}${added}${source.slice(at)}`, added);
+    }
+  }
+  return candidates;
+}
+
 /**
  * Return a short error when writing `nextText` would break a strict JSON file, else null.
  * JSON-with-comments files (tsconfig, jsconfig, VS Code settings) are left alone.

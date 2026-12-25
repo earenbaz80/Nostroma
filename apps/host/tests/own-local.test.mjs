@@ -88,6 +88,23 @@ test('local repair: Qwen XML tool markup left at the end of an argument is remov
   assert.equal(api.args.file_path, 'test/stats.test.mjs\n</parameter>\nF0');
 });
 
+test('local repair: Qwen parameter tags embedded in one argument are split into their own keys', () => {
+  const raw = JSON.stringify({
+    file_path: 'src/cart.js\n</parameter>\n>\n<parameter=old_string>\n  return price * quantity + (quantity > 0 ? 1 : 0);\n}\n\nexport function cartTotal({ items, discountRate = 0) {\n  const subtotal = items.reduce((sum, item) => sum + lineTotal(item), 0);\n  return subtotal - discountRate;\n}',
+    new_string: '  return price * quantity;\n}\n\nexport function cartTotal(items, discountRate = 0) {\n  const subtotal = items.reduce((sum, item) => sum + lineTotal(item), 0);\n  return subtotal - (subtotal * discountRate;\n}',
+  });
+  const repaired = repairToolArguments(raw, { local: true });
+  assert.equal(repaired.ok, true);
+  assert.equal(repaired.repaired, true);
+  assert.equal(repaired.args.file_path, 'src/cart.js');
+  assert.match(repaired.args.old_string, /^ {2}return price \* quantity/);
+  assert.match(repaired.args.old_string, /export function cartTotal\(\{ items/);
+  assert.match(repaired.args.new_string, /discountRate/);
+  assert.ok(repaired.changes.includes('local-markup'));
+  const existing = repairToolArguments(JSON.stringify({ file_path: 'a.js\n</parameter>\n<parameter=file_path>\na.js' }), { local: true });
+  assert.deepEqual(existing.args, { file_path: 'a.js' }, 'an existing non-empty key is not overwritten');
+});
+
 test('local tools: common argument spellings map to the canonical schema names', () => {
   const calls = [];
   const registry = createOwnTools({

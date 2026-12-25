@@ -16,7 +16,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { nearestNestedInstruction, walkRepoFiles } from './own-repo.mjs';
 import { protectedInstructionPath } from './gate-policy.mjs';
 import {
-  BOM, applyPreciseEdit, prepareWriteContent, stripBom, strictJsonError,
+  BOM, applyPreciseEdit, closerRepairCandidates, prepareWriteContent, stripBom, strictJsonError,
 } from './own-file-edit.mjs';
 
 const MAX_READ_LINES = 2000;
@@ -338,16 +338,42 @@ export function createFileTools({ platform = process.platform } = {}) {
       }
       throw e;
     }
-    const next = `${hasBom ? BOM : ''}${edited.text}`;
+    let next = `${hasBom ? BOM : ''}${edited.text}`;
     const jsonError = strictJsonError(info.rel, rawText, next);
     if (jsonError) throw new FsError('invalid_json', `Refusing to write "${info.rel}": ${jsonError}. The file was not changed.`);
-    const editSyntaxError = jsSyntaxError(info, rawText, next);
+    let editSyntaxError = jsSyntaxError(info, rawText, next);
+    let repairedClosers = null;
+    if (editSyntaxError && context?.local === true) {
+      // Local models often drop one closing `)`, `}` or `]` at the end of new_string. Accept only
+      // a single completion that makes the whole file pass the same syntax check as the guard.
+      const accepted = [];
+      for (const candidate of closerRepairCandidates(newString)) {
+        let trial;
+        try {
+          trial = applyPreciseEdit(body, oldString, candidate.text, { replaceAll: args.replace_all === true });
+        } catch { continue; }
+        const trialNext = `${hasBom ? BOM : ''}${trial.text}`;
+        if (strictJsonError(info.rel, rawText, trialNext)) continue;
+        if (jsSyntaxError(info, rawText, trialNext)) continue;
+        accepted.push({ edited: trial, next: trialNext, added: candidate.added });
+      }
+      const unique = accepted.filter((item, index) => accepted.findIndex(other => other.next === item.next) === index);
+      if (unique.length === 1) {
+        edited = unique[0].edited;
+        next = unique[0].next;
+        repairedClosers = unique[0].added;
+        editSyntaxError = null;
+      }
+    }
     if (editSyntaxError) {
       throw new FsError('invalid_syntax', `Refusing to change "${info.rel}": the new content has a JavaScript syntax error (${editSyntaxError}). The file was not changed. Check that every parenthesis, bracket, brace, quote and backtick in the new text is closed. Keep new_string short and change only the buggy expression so you do not retype the rest. New text:\n${syntaxTextExcerpt(newString)}`);
     }
     const hash = writeAtomic(ws, info.path, next, info.rel);
     reads.set(stateKey(session, info.path), hash);
-    return { ok: true, path: info.rel, replacements: edited.replacements, bytes: Buffer.byteLength(next, 'utf8'), hash };
+    return {
+      ok: true, path: info.rel, replacements: edited.replacements, bytes: Buffer.byteLength(next, 'utf8'), hash,
+      ...(repairedClosers ? { repaired_closers: repairedClosers } : {}),
+    };
   });
 
   const glob = guard(async (args, context) => {
