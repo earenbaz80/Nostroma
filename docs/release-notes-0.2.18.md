@@ -84,6 +84,17 @@ page describes only the coding-agent packaging change measured in this task. The
   quantization did not fix `cart-total` or `project-check`; five runs each do not settle a difference. Reports in
   `docs/coding-eval-own-q8_0-fixed-qwen4-*.json`. Results cover these models, machine and task set only; no speed
   or general quality claim.
+- Fixed two own-loop gaps found in Qwen4 `cart-total` and `project-check` transcripts on 25 December 2026.
+  `own-local.mjs` now splits Qwen `<parameter=name>` blocks embedded inside one string argument (such as a
+  `file_path` that carried `old_string`) into their own argument keys. Local edits (`own-file-edit.mjs`,
+  `own-tools-fs.mjs`, with `local` in the loop's tool context) may add only a missing closing `)`, `}` or `]`, or
+  the `}` of an unclosed `${`, when one completion makes the whole file pass the same JavaScript syntax check;
+  otherwise the edit is refused as before. Tests in `own-local` and `own-file-edit`. Five fixed own-loop runs
+  with UD-Q4_K_XL passed 2, 2, 2, 2 and 1 = 9/25 (36%) against 7/25 (28%) before the change; five with Q8_0 passed
+  1, 2, 1, 2 and 1 = 7/25 (28%) against 8/25 (32%). `project-check` went from 0/5 to 2/5 (UD-Q4_K_XL) and from
+  0/5 to 1/5 (Q8_0); `cart-total` stayed 0/5 with both. Reports in
+  `docs/coding-eval-own-close-fixed-qwen4-*.json` and `docs/coding-eval-own-close-q8_0-fixed-qwen4-*.json`.
+  Results cover these models, machine and task set only; no speed or general quality claim.
 - **Measured on the fixed five-task coding evaluation** (24 December 2026, `qwen4-ud-q4_k_xl`, UD-Q4_K_XL, 65,536
   context, engine 0.1.62, RTX 5060 Ti 16,311 MiB, 90 s per turn, temperature 0, max output 1,024): with the syntax
   guard on, before the repeat-guard fix and error feedback, the own loop passed 20 of 50 task runs over ten runs

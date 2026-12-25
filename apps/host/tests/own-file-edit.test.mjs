@@ -8,7 +8,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createFileTools } from '../server/agent/own-tools-fs.mjs';
-import { BOM, applyPreciseEdit, prepareWriteContent, stripReadGutter } from '../server/agent/own-file-edit.mjs';
+import { BOM, applyPreciseEdit, closerRepairCandidates, prepareWriteContent, stripReadGutter } from '../server/agent/own-file-edit.mjs';
 
 function project(t, files = {}) {
   const base = mkdtempSync(join(tmpdir(), 'nostroma-edit-'));
@@ -156,6 +156,49 @@ test('file edits: an edit or write that breaks JavaScript syntax is refused and 
   assert.equal(readFileSync(join(workspace, 'app', 'view.jsx'), 'utf8'), 'export function View() { return <div>hi</div>; }\n');
   const jsxWrite = await call('write', { file_path: 'app/view.jsx', content: 'export function View() { return <span>ok</span>; }\n' });
   assert.equal(jsxWrite.ok, true, 'JSX stays editable because the file is not Node-checkable JavaScript');
+});
+
+test('file edits: a local edit missing one closing delimiter is repaired only when the file parses and one candidate fits', async t => {
+  assert.deepEqual(closerRepairCandidates('return subtotal * (1 - discountRate;').map(item => item.text), ['return subtotal * (1 - discountRate);']);
+  assert.deepEqual(closerRepairCandidates('return `$${(Number(cents) / 100).toFixed(2)`;').map(item => item.text), ['return `$${(Number(cents) / 100).toFixed(2)}`;']);
+  const cart = 'export function cartTotal(items, discountRate = 0) {\n  const subtotal = items.reduce((sum, item) => sum + lineTotal(item), 0);\n  return subtotal - discountRate;\n}\n';
+  const format = 'export function formatPrice(cents) {\n  return `$${(Number(cents) / 100).toFixed(1)}`;\n}\n';
+  const { workspace, call } = project(t, { 'src/cart.js': cart, 'src/format.js': format });
+  await call('read', { file_path: 'src/cart.js' });
+  const fixedCart = await call('edit', {
+    file_path: 'src/cart.js',
+    old_string: 'return subtotal - discountRate;',
+    new_string: 'return subtotal * (1 - discountRate;',
+  }, { local: true });
+  assert.equal(fixedCart.ok, true, JSON.stringify(fixedCart));
+  assert.equal(fixedCart.repaired_closers, ')');
+  assert.match(readFileSync(join(workspace, 'src', 'cart.js'), 'utf8'), /return subtotal \* \(1 - discountRate\);/);
+  await call('read', { file_path: 'src/format.js' });
+  const fixedTemplate = await call('edit', {
+    file_path: 'src/format.js',
+    old_string: 'return `$${(Number(cents) / 100).toFixed(1)}`;',
+    new_string: 'return `$${(Number(cents) / 100).toFixed(2)`;',
+  }, { local: true });
+  assert.equal(fixedTemplate.ok, true, JSON.stringify(fixedTemplate));
+  assert.equal(fixedTemplate.repaired_closers, '}');
+  assert.match(readFileSync(join(workspace, 'src', 'format.js'), 'utf8'), /toFixed\(2\)\}`;/);
+
+  await call('read', { file_path: 'src/format.js' });
+  const notLocal = await call('edit', {
+    file_path: 'src/format.js',
+    old_string: 'return `$${(Number(cents) / 100).toFixed(2)}`;',
+    new_string: 'return `$${(Number(cents) / 100).toFixed(3)`;',
+  });
+  assert.equal(notLocal.ok, false, 'the repair stays on local targets only');
+  assert.equal(notLocal.error.code, 'invalid_syntax');
+  const localBroken = await call('edit', {
+    file_path: 'src/format.js',
+    old_string: 'return `$${(Number(cents) / 100).toFixed(2)}`;',
+    new_string: 'return `$${(Number(cents) / 100).toFixed(3) + ;`;',
+  }, { local: true });
+  assert.equal(localBroken.ok, false, 'a completion that still does not parse is refused');
+  assert.equal(localBroken.error.code, 'invalid_syntax');
+  assert.match(readFileSync(join(workspace, 'src', 'format.js'), 'utf8'), /toFixed\(2\)\}`;/);
 });
 
 test('file edits: precise edits handle overlaps, replace_all, mixed EOL, BOM and Unicode uniquely', () => {
