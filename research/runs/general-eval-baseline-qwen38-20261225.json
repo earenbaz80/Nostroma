@@ -1,0 +1,299 @@
+{
+  "schema": 1,
+  "task": "P1.1",
+  "result": "pass",
+  "allPassed": true,
+  "note": "Fixed small general evaluation set. Results cover only these items, this model and this hardware; no speed or general quality claim.",
+  "date": "2026-12-25T08:46:31.825Z",
+  "endpoint": "http://127.0.0.1:8080",
+  "command": "node research/tools/general-eval.mjs --base-url http://127.0.0.1:8080 --model qwen3.8-flash-next-iq3_s --coding-report docs/coding-eval-own-baseline-qwen38-20261225.json --report research/runs/general-eval-baseline-qwen38-20261225.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "set": {
+      "name": "nostra1-general-set",
+      "version": "1",
+      "date": "2026-12-24",
+      "path": "research/general-eval/set.json"
+    },
+    "items": [
+      "arith-multiply",
+      "arith-elapsed",
+      "count-letters",
+      "first-letters",
+      "exact-copy",
+      "repeat-word",
+      "spanish-copy",
+      "js-output",
+      "py-output",
+      "json-read",
+      "json-glob",
+      "capital-france"
+    ],
+    "maxOutputTokens": 192,
+    "timeoutSec": 120,
+    "temperature": 0,
+    "thinking": "Off",
+    "scoring": {
+      "equals": "Take the first non-empty line of the answer. Remove a whole-answer code fence, surrounding quotes or backticks, and one trailing period. Collapse spaces. Compare with the expected text (case-insensitive unless the item sets ignoreCase false).",
+      "json": "Take the answer text from its first '{' to its last '}' (or the whole answer after removing a code fence). Parse it as JSON. It must equal the expected JSON value exactly: same keys, same values, no extra keys."
+    }
+  },
+  "model": {
+    "id": "qwen3.8-flash-next-iq3_s",
+    "path": "G:\\Nostroma Models\\models\\IQ3_S\\Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "loadedContextTokens": 65536,
+    "quantization": "IQ3_S",
+    "quantizationSource": "props.model_path"
+  },
+  "summary": {
+    "passed": 12,
+    "total": 12,
+    "percent": 100,
+    "byCategory": {
+      "arithmetic": {
+        "passed": 3,
+        "total": 3,
+        "percent": 100
+      },
+      "following": {
+        "passed": 4,
+        "total": 4,
+        "percent": 100
+      },
+      "code-reading": {
+        "passed": 2,
+        "total": 2,
+        "percent": 100
+      },
+      "tool-format": {
+        "passed": 2,
+        "total": 2,
+        "percent": 100
+      },
+      "general": {
+        "passed": 1,
+        "total": 1,
+        "percent": 100
+      }
+    },
+    "usage": {
+      "promptTokens": 491,
+      "completionTokens": 85
+    }
+  },
+  "results": [
+    {
+      "id": "arith-multiply",
+      "category": "arithmetic",
+      "prompt": "What is 17 × 24? Answer with only the number.",
+      "answer": "408",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "408",
+      "got": "408",
+      "passed": true
+    },
+    {
+      "id": "arith-elapsed",
+      "category": "arithmetic",
+      "prompt": "A train leaves at 09:40 and ends its trip at 12:10. How many minutes does the trip take? Answer with only the number.",
+      "answer": "150",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "150",
+      "got": "150",
+      "passed": true
+    },
+    {
+      "id": "count-letters",
+      "category": "arithmetic",
+      "prompt": "How many letters are in the word \"strawberry\"? Answer with only the number.",
+      "answer": "10",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "10",
+      "got": "10",
+      "passed": true
+    },
+    {
+      "id": "first-letters",
+      "category": "following",
+      "prompt": "Write the first letter of each of these words in capitals, joined with no spaces: metal, orange, silver, teal. Answer with only the four letters.",
+      "answer": "MOST",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "MOST",
+      "got": "MOST",
+      "passed": true
+    },
+    {
+      "id": "exact-copy",
+      "category": "following",
+      "prompt": "Reply with exactly this text and nothing else: Nostroma 0.2.17",
+      "answer": "Nostroma 0.2.17",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "Nostroma 0.2.17",
+      "got": "Nostroma 0.2.17",
+      "passed": true
+    },
+    {
+      "id": "repeat-word",
+      "category": "following",
+      "prompt": "Write the word banana three times, separated by a single comma with no spaces. Answer with only that text.",
+      "answer": "banana,banana,banana",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "banana,banana,banana",
+      "got": "banana,banana,banana",
+      "passed": true
+    },
+    {
+      "id": "spanish-copy",
+      "category": "following",
+      "prompt": "Responde con la palabra listo y nada más.",
+      "answer": "listo",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "listo",
+      "got": "listo",
+      "passed": true
+    },
+    {
+      "id": "js-output",
+      "category": "code-reading",
+      "prompt": "What does this JavaScript program print? Answer with only the printed text.\n\n```js\nconst nums = [1, 2, 3, 4].map(n => n * 2).filter(n => n > 4);\nconsole.log(nums.join('-'));\n```",
+      "answer": "6-8",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "6-8",
+      "got": "6-8",
+      "passed": true
+    },
+    {
+      "id": "py-output",
+      "category": "code-reading",
+      "prompt": "What does this Python program print? Answer with only the printed text.\n\n```python\nxs = [5, 2, 9, 4]\nxs.sort()\nprint(xs[-1] - xs[0])\n```",
+      "answer": "7",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "7",
+      "got": "7",
+      "passed": true
+    },
+    {
+      "id": "json-read",
+      "category": "tool-format",
+      "prompt": "Return only one JSON object with exactly these keys: \"tool\" set to \"read\" and \"file_path\" set to \"README.md\". No other text.",
+      "answer": "{\"tool\": \"read\", \"file_path\": \"README.md\"}",
+      "finishReason": "stop",
+      "type": "json",
+      "expected": {
+        "tool": "read",
+        "file_path": "README.md"
+      },
+      "got": {
+        "tool": "read",
+        "file_path": "README.md"
+      },
+      "parsed": true,
+      "passed": true
+    },
+    {
+      "id": "json-glob",
+      "category": "tool-format",
+      "prompt": "Return only one JSON object with exactly these keys: \"tool\" set to \"glob\" and \"arguments\" set to an object that has the key \"pattern\" set to \"*.py\". No other text.",
+      "answer": "{\n  \"tool\": \"glob\",\n  \"arguments\": {\n    \"pattern\": \"*.py\"\n  }\n}",
+      "finishReason": "stop",
+      "type": "json",
+      "expected": {
+        "tool": "glob",
+        "arguments": {
+          "pattern": "*.py"
+        }
+      },
+      "got": {
+        "tool": "glob",
+        "arguments": {
+          "pattern": "*.py"
+        }
+      },
+      "parsed": true,
+      "passed": true
+    },
+    {
+      "id": "capital-france",
+      "category": "general",
+      "prompt": "What is the capital of France? Answer with one word.",
+      "answer": "Paris",
+      "finishReason": "stop",
+      "type": "equals",
+      "expected": "Paris",
+      "got": "Paris",
+      "passed": true
+    }
+  ],
+  "coding": {
+    "source": "G:\\Proyectos AI\\Nostroma_Ai\\docs\\coding-eval-own-baseline-qwen38-20261225.json",
+    "task": "P5.2",
+    "date": "2026-12-25T08:42:17.134Z",
+    "model": "qwen3.8-flash-next-iq3_s",
+    "quantization": "IQ3_S",
+    "engine": "0.1.62",
+    "passRate": {
+      "passed": 5,
+      "total": 5,
+      "percent": 100
+    },
+    "tasks": [
+      {
+        "id": "average-bug",
+        "pass": true,
+        "reason": null
+      },
+      {
+        "id": "cart-total",
+        "pass": true,
+        "reason": null
+      },
+      {
+        "id": "config-parse",
+        "pass": true,
+        "reason": null
+      },
+      {
+        "id": "repo-hints",
+        "pass": true,
+        "reason": null
+      },
+      {
+        "id": "project-check",
+        "pass": true,
+        "reason": null
+      }
+    ]
+  }
+}
