@@ -33,7 +33,9 @@ Método: lectura del código, ejecución de tests y una sonda aislada en `/tmp/h
 
 No hay gate técnico que bloquee el cierre. Hay una condición de proceso: los cambios de sec-1, sec-3, state-1, state-2 y obs-1 están sin commitear en `pr/verified-closeout`; el PR solo los refleja después de commit y push. No se hizo commit ni push en esta auditoría.
 
-## Validación con modelo real (2026-12-25)
+## Referencia histórica: validación inicial con Qwen4-35B-A3B (2026-12-25)
+
+Solo referencia histórica; no es la medición vigente. La medición actual con Qwen3.8-Flash-Next está en la sección «Medición vigente con defaults nuevos: Qwen3.8-Flash-Next (2026-12-25)».
 
 Motor local `qwen4-ud-q4_k_xl` en `http://127.0.0.1:8080` (contexto 65536, sin API key), contra el runtime propio (`createOwnRuntime`).
 
@@ -63,6 +65,16 @@ Límites de la evidencia:
 - En `tool-1`, con jobs activos, el timeout de foreground pasa a job de fondo; el árbol de procesos se mata con `job_kill` o Stop.
 - Las aprobaciones pendientes no se restauran como tarjetas tras reiniciar; al reanudar, la llamada afectada se responde como interrumpida.
 
+## Medición vigente con defaults nuevos: Qwen3.8-Flash-Next (2026-12-25)
+
+Motor `qwen3.8-flash-next-iq3_s` (IQ3_S, contexto 65536) en `http://127.0.0.1:8080`, servido con `python nostroma.py launch --model iq3_s --context 64k --vision off --drafting off --tune skip --access local --port 8080 --yes --no-tui`; hardware NVIDIA GeForce RTX 5060 Ti 16 GB, Intel Core i7-11700F, 63.9 GiB RAM, Windows 11 x64; app 0.2.17, engine 0.1.62. Runtime `own`, `mode=bypass`, sin follow-up externo, defaults nuevos: `maxTurns=10`, todos los grupos de herramientas (`tools.disabled=[]`), `checksAfterEdit=true`, `maxOutputTokens=2048`, checks en sandbox de permisos Node y rollback automático. Comando: `node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8080 --model qwen3.8-flash-next-iq3_s --suite hard --report ../../docs/coding-eval-own-hard-qwen38-20261225.json`. Reporte: `docs/coding-eval-own-hard-qwen38-20261225.json`.
+
+| Suite | Tareas | Pass | Turnos (total/avg) | Peticiones | Tools | Tool errors | Checks (pass/fail) | Contexto pico | Caché (tokens/hit) | Costo |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Multi-módulo (`hard`) | 5 (3-step) | **5/5 (100%)** | 5 / 1.0 | 50 | 62 | 5 | 17 (5/12) | 7660/65536 | 209 367 / 0.8158 | 0 USD |
+
+Resultados por tarea: las 5 tareas (`invoice-pipeline`, `csv-report`, `router-match`, `inventory-stock`, `log-report`) pasaron en 1 turno con check final exit 0; 23 lecturas (0 erróneas, 0 repetidas), 256 637 tokens de entrada, 3704 de salida, 209 367 cacheados (acierto 0.8158), costo 0 USD y archivos de test protegidos intactos. La corrida con Qwen4-35B-A3B (1/5) y la validación inicial con Qwen4-35B-A3B se conservan como referencia histórica.
+
 ## PRs mínimos pendientes para llegar a >= 11/12
 
 En el árbol actual no falta ningún PR funcional: los 5 bloques que estaban pendientes ya están implementados y verificados. Para publicar el resultado:
@@ -90,4 +102,4 @@ La auditoría de cierre reutilizable está en [AGENT_AUDIT.md](AGENT_AUDIT.md). 
 4. **Contexto, caché y costo verificables:** `measureOwnUsage` normaliza tokens cacheados OpenAI/Anthropic; el bucle acumula `cachedTokens`, `cacheHitRate` y `costUsd` en frames `done`, trazas `model`/`turn` y reportes de evaluación. `tests/own-usage-metrics.test.mjs` usa un servidor SSE real y un turno real del runtime; `own-context-pressure.test.mjs` cubre la presión medida y el guard antes de agotar la ventana.
 5. **Convergencia local:** el parser `parseLocalXmlToolCalls` recupera llamadas XML de Qwen emitidas en contenido; `own-loop.mjs` añade la lista de archivos a errores `file_not_found`, refuerza el aviso tras una llamada repetida y, cuando falla un check automático, `nextFailingSourceHint` (`own-verify.mjs`) resuelve el test que falla y su import para indicar al modelo el siguiente archivo fuente; el mensaje de seguimiento de la evaluación incluye la misma pista. El benchmark usa por defecto 10 turnos, todos los grupos de herramientas, check automático, 2048 tokens de salida y un prompt de un fallo por vez.
 
-   Evidencia real medida con `qwen4-ud-q4_k_xl` y defaults completos (2026-12-25, reporte `docs/coding-eval-own-hard-run3.json`): suite hard completa **1/5 (20%)**. `invoice-pipeline` **PASS en 1 turno** (13 peticiones, 15 herramientas, 4 errores, 7 lecturas, 3 checks: 1 pass final y 2 fallos intermedios, contexto pico 4906/65536); las otras 4 tareas fallaron con 9 checks reales fallidos (0/10 en las corridas previas de la auditoría). Totales de la suite: 41 turnos, 237 peticiones, 55 errores de herramienta, 137 lecturas, 10 checks (1 pass, 9 fail), contexto pico 10803/65536, 1 492 249 tokens de entrada, 1 351 687 cacheados (acierto 0.9058) y costo 0 USD por ser modelo local. En una corrida oficial aislada de `invoice-pipeline` el resultado fue PASS en 1 turno con 9 peticiones, 4 lecturas, 3 checks, pico 6442/65536 y acierto de caché 0.8729. Las corridas previas mostraron variación del modelo (0/1 con dos pasos corregidos); el resultado se reporta como medido, sin afirmar convergencia total de las 5 tareas. Las pruebas deterministas de bucle, sandbox, rollback, proveedor, caché y XML pasan (357 pruebas focalizadas, 356 pass, 0 fail, 1 skip; typecheck sin errores).
+   Evidencia vigente medida con `qwen3.8-flash-next-iq3_s` y defaults completos (2026-12-25, reporte `docs/coding-eval-own-hard-qwen38-20261225.json`): suite hard **5/5 (100%)**, 5 turnos (1 por tarea), 50 peticiones, 62 herramientas, 5 errores de herramienta, 17 checks (5 pass final, 12 fallos intermedios), 23 lecturas (0 erróneas, 0 repetidas), pico 7660/65536, 256 637 tokens de entrada, 209 367 cacheados (acierto 0.8158) y costo 0 USD por ser modelo local. La medición anterior con `qwen4-ud-q4_k_xl` (suite hard **1/5 (20%)**, reporte `docs/coding-eval-own-hard-run3.json`) queda como referencia histórica, no como evidencia vigente. Las pruebas deterministas de bucle, sandbox, rollback, proveedor, caché y XML pasan (357 pruebas focalizadas, 356 pass, 0 fail, 1 skip; typecheck sin errores).

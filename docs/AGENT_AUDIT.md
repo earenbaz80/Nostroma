@@ -53,7 +53,7 @@ node --test tests/own-*.test.mjs tests/gate-*.test.mjs \
   tests/checkpoint-restore.test.mjs tests/checkpoint-shell.test.mjs tests/checkpoints-http.test.mjs
 → 338 tests, 337 pass, 0 fail, 1 skipped (exit 0)
 
-Motor real qwen4-ud-q4_k_xl en http://127.0.0.1:8080 (contexto 65536):
+Referencia histórica de la medición inicial: motor real qwen4-ud-q4_k_xl en http://127.0.0.1:8080 (contexto 65536):
 - average-bug con defaults: FAIL 0/1 (3 turnos, 14 peticiones, 12 tools, 3 errores, 0 project checks)
 - average-bug con --checks-after-edit: PASS 1/1 (3 turnos, 59 peticiones, 86 tools, 4 errores, 23 checks)
 ```
@@ -109,7 +109,9 @@ node evil.mjs               → denegado si evil.mjs se escribió o editó en el
 npm test (package.json tocado) → denegado: el check no ejecuta código escrito por el modelo
 ```
 
-## Benchmark real con defaults de cierre (corrida 1)
+## Referencia histórica: Qwen4-35B-A3B con defaults de cierre (corrida 1)
+
+Solo referencia histórica; no es la medición vigente.
 
 Motor: `qwen4-ud-q4_k_xl` (UD-Q4_K_XL, contexto 65536) en `http://127.0.0.1:8080`; runtime `own`; `mode=bypass`; `maxTurns=3`; `checksAfterEdit=true`; sin follow-up externo. Reportes: `docs/coding-eval-own-fixed-run1.json` y `docs/coding-eval-own-hard-run1.json`.
 
@@ -123,7 +125,9 @@ Resultados por tarea (corrida 1):
 - Fija: `average-bug` PASS (turno 1, check exit 0); `config-parse` PASS (turno 2, check exit 0); `cart-total`, `repo-hints`, `project-check` FAIL (check final exit 1; archivos de test protegidos intactos).
 - Multi-módulo: las 5 tareas FAIL con check final exit 1; el modelo no llegó a escribir archivos en esa corrida (`toolsUsed: pwsh, read`), por lo que no hubo checks automáticos (0).
 
-## Benchmark real con defaults de cierre (corrida 2, repetibilidad)
+## Referencia histórica: Qwen4-35B-A3B, corrida 2 (repetibilidad)
+
+Solo referencia histórica; no es la medición vigente.
 
 Mismo motor, comando, runtime, modo, `maxTurns=3`, `checksAfterEdit=true` y sin follow-up externo. Reportes: `docs/coding-eval-own-fixed-run2.json` y `docs/coding-eval-own-hard-run2.json`.
 
@@ -139,7 +143,29 @@ Resultados por tarea (corrida 2):
 
 Resumen de las dos repeticiones (10 tareas por suite y pasada): fija 5/10 (2/5 y 3/5; 40%–60% por corrida), multi-módulo 0/10 (0/5 en ambas). El rango y no un promedio único es la medida reportada: la varianza entre corridas es real. En ambos casos los checks automáticos solo contaron con `exitCode` real, y ninguna tarea pasó con el archivo de test modificado.
 
-## Corrida 3 de cierre (2026-12-25)
+## Medición actual: Qwen3.8-Flash-Next con defaults nuevos (2026-12-25)
+
+Motor: `qwen3.8-flash-next-iq3_s` (IQ3_S, contexto 65536, `Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf`), servido en `http://127.0.0.1:8080` con `python nostroma.py launch --model iq3_s --context 64k --vision off --drafting off --tune skip --access local --port 8080 --yes --no-tui`. Hardware: NVIDIA GeForce RTX 5060 Ti 16 GB, Intel Core i7-11700F, 63.9 GiB RAM, Windows 11 x64; app 0.2.17, engine 0.1.62.
+
+Runtime `own`, `mode=bypass`, defaults completos: `maxTurns=10`, `maxOutputTokens=2048`, `checksAfterEdit=true`, todos los grupos de herramientas (`tools.disabled=[]`), temperatura 0, thinking Off, timeout de turno 90 s, sandbox de permisos Node en los checks y rollback automático. Sin follow-up externo. Comando: `node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8080 --model qwen3.8-flash-next-iq3_s --suite hard --report ../../docs/coding-eval-own-hard-qwen38-20261225.json`. Reporte: `docs/coding-eval-own-hard-qwen38-20261225.json`.
+
+| Suite | Tareas | Pass | Turnos (total/avg) | Peticiones | Tools | Tool errors | Checks (pass/fail) | Contexto pico | Caché (tokens/hit) | Costo |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Multi-módulo (`hard`) | 5 (3-step) | **5/5 (100%)** | 5 / 1.0 | 50 | 62 | 5 | 17 (5/12) | 7660/65536 | 209 367 / 0.8158 | 0 USD |
+
+Resultados por tarea (todas PASS en 1 turno):
+
+- `invoice-pipeline`: 9 peticiones, 11 tools, 1 error, 4 lecturas, 3 checks (1 pass final, 2 fallos intermedios), pico 6178, caché 34 701 (0.7985).
+- `csv-report`: 11 peticiones, 13 tools, 1 error, 6 lecturas, 3 checks (1/2), pico 6877, caché 48 501 (0.8312).
+- `router-match`: 9 peticiones, 11 tools, 1 error, 4 lecturas, 3 checks (1/2), pico 6331, caché 35 228 (0.7981).
+- `inventory-stock`: 9 peticiones, 11 tools, 1 error, 4 lecturas, 3 checks (1/2), pico 6043, caché 34 405 (0.8021).
+- `log-report`: 12 peticiones, 16 tools, 1 error, 5 lecturas, 5 checks (1/4), pico 7660, caché 56 532 (0.8338).
+
+Totales medidos: 23 lecturas (0 erróneas, 0 ignoradas, 0 repetidas), 5 errores de herramienta, 17 checks automáticos (5 pass final, 12 fallos intermedios), 256 637 tokens de entrada, 3704 de salida, 209 367 cacheados (acierto 0.8158), costo 0 USD por ser modelo local, pico de contexto 7660/65536 (promedio de pico 6617.8). Los archivos de test protegidos quedaron intactos y el check final de cada tarea salió 0. Esta es la medida de una corrida con estos defaults; no incluye velocidad ni una garantía fuera de este conjunto, modelo y hardware.
+
+## Referencia histórica: Qwen4-35B-A3B con defaults nuevos (corrida 3, 2026-12-25)
+
+Solo referencia histórica; no es la medición vigente. Esta corrida usó Qwen4-35B-A3B antes del cambio a Qwen3.8-Flash-Next.
 
 Mismo motor `qwen4-ud-q4_k_xl`, runtime `own`, modo `bypass`, sin follow-up externo, con defaults actualizados: `maxTurns=10`, todos los grupos de herramientas habilitados (`tools.disabled=[]`), `checksAfterEdit=true`, `maxOutputTokens=2048`, sandbox de permisos Node en los checks y rollback automático al cerrar sin check fresco. Reporte: `docs/coding-eval-own-hard-run3.json`.
 
@@ -156,5 +182,5 @@ Cierres verificados que sostienen esta corrida: sandbox real de SO para checks N
 - Las sondas de seguridad se hicieron con el shell nativo de Windows (PowerShell); las ramas POSIX tienen la misma política en código, pero no se ejecutaron en esta máquina.
 - El motor real puede no invocar el shell en pruebas libres; las sondas de shell usan prompts explícitos.
 - La política del shell es sintáctica y portable (allowlist de comandos y rutas), no un sandbox del núcleo del sistema operativo; scripts del propio proyecto que se ejecutan como checks siguen siendo código confiable del proyecto.
-- El benchmark mide convergencia en el conjunto fijo del repo; no es una comparación contra otros agentes. La corrida 2 se registra en `docs/coding-eval-own-fixed-run2.json` y `docs/coding-eval-own-hard-run2.json`; la corrida 3 de cierre, solo con la suite hard y los defaults nuevos, en `docs/coding-eval-own-hard-run3.json`.
-- La corrida 3 usa un modelo local real; su variación entre ejecuciones es observable (una corrida previa de `invoice-pipeline` terminó 0/1 con dos pasos corregidos). El resultado 1/5 es la medida de esa corrida, no una garantía de convergencia de las 5 tareas.
+- El benchmark mide convergencia en el conjunto fijo del repo; no es una comparación contra otros agentes. La medición vigente con defaults nuevos usa Qwen3.8-Flash-Next IQ3_S (suite hard) y se registra en `docs/coding-eval-own-hard-qwen38-20261225.json`; no se repitió la suite fija con estos defaults. Las corridas 1, 2 y 3 con Qwen4-35B-A3B se conservan como referencia histórica en `docs/coding-eval-own-fixed-run2.json`, `docs/coding-eval-own-hard-run2.json` y `docs/coding-eval-own-hard-run3.json`.
+- La medición vigente de Qwen3.8-Flash-Next es una corrida real de 5 tareas hard (5/5, 1 turno por tarea); no es una garantía fuera de este conjunto, modelo y hardware. La variación entre ejecuciones de Qwen4-35B-A3B quedó documentada en las corridas históricas.
