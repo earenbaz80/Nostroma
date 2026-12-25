@@ -1,143 +1,188 @@
 {
   "schema": 1,
   "task": "P1.4",
-  "date": "2026-12-24T15:21:38Z",
+  "date": "2026-12-25T09:22:45Z",
   "tokenizer": {
     "name": "nostra1-32768",
     "vocab_size": 32768
   },
   "train": {
-    "files": 3129,
-    "chars": 35022096,
-    "tokens": 10283499,
+    "files": 42863,
+    "chars": 445871674,
+    "tokens": 165777681,
     "by_language": {
+      "c": {
+        "files": 17048,
+        "chars": 230485911,
+        "tokens": 96112917
+      },
       "markdown": {
-        "files": 103,
-        "chars": 1487292,
-        "tokens": 414178
+        "files": 754,
+        "chars": 3010524,
+        "tokens": 903929
+      },
+      "python": {
+        "files": 2917,
+        "chars": 46871226,
+        "tokens": 12979920
+      },
+      "html": {
+        "files": 34,
+        "chars": 307555,
+        "tokens": 97816
+      },
+      "batch": {
+        "files": 26,
+        "chars": 60086,
+        "tokens": 20944
+      },
+      "css": {
+        "files": 36,
+        "chars": 694390,
+        "tokens": 229108
+      },
+      "javascript": {
+        "files": 1132,
+        "chars": 9278161,
+        "tokens": 2710933
+      },
+      "shell": {
+        "files": 395,
+        "chars": 1658958,
+        "tokens": 650818
+      },
+      "toml": {
+        "files": 160,
+        "chars": 137802,
+        "tokens": 53656
+      },
+      "json": {
+        "files": 722,
+        "chars": 9087456,
+        "tokens": 2954391
+      },
+      "powershell": {
+        "files": 8,
+        "chars": 26699,
+        "tokens": 8155
+      },
+      "cpp": {
+        "files": 924,
+        "chars": 11961125,
+        "tokens": 3869691
+      },
+      "yaml": {
+        "files": 3658,
+        "chars": 10414279,
+        "tokens": 3342510
+      },
+      "go": {
+        "files": 9939,
+        "chars": 57336539,
+        "tokens": 22486234
       },
       "text": {
         "files": 1,
         "chars": 1097,
         "tokens": 236
       },
-      "javascript": {
-        "files": 688,
-        "chars": 6816310,
-        "tokens": 1893243
-      },
-      "python": {
-        "files": 932,
-        "chars": 11343069,
-        "tokens": 3149634
-      },
       "typescript": {
-        "files": 288,
-        "chars": 2316996,
-        "tokens": 624786
+        "files": 840,
+        "chars": 7515213,
+        "tokens": 2001914
       },
-      "json": {
-        "files": 189,
-        "chars": 1528661,
-        "tokens": 526538
-      },
-      "css": {
-        "files": 22,
-        "chars": 609410,
-        "tokens": 200745
-      },
-      "yaml": {
-        "files": 2,
-        "chars": 1107,
-        "tokens": 299
-      },
-      "cpp": {
-        "files": 865,
-        "chars": 10702262,
-        "tokens": 3409693
-      },
-      "c": {
-        "files": 26,
-        "chars": 126973,
-        "tokens": 37947
-      },
-      "html": {
-        "files": 2,
-        "chars": 39524,
-        "tokens": 9423
-      },
-      "shell": {
-        "files": 8,
-        "chars": 32935,
-        "tokens": 11609
-      },
-      "powershell": {
-        "files": 2,
-        "chars": 7861,
-        "tokens": 2438
-      },
-      "batch": {
-        "files": 1,
-        "chars": 8599,
-        "tokens": 2730
+      "rust": {
+        "files": 4269,
+        "chars": 57024653,
+        "tokens": 17354509
       }
     }
   },
   "heldout": {
-    "files": 167,
-    "chars": 1676658,
-    "tokens": 506915,
+    "files": 2298,
+    "chars": 24735747,
+    "tokens": 9313003,
     "by_language": {
-      "javascript": {
-        "files": 33,
-        "chars": 238257,
-        "tokens": 67105
+      "c": {
+        "files": 921,
+        "chars": 12859496,
+        "tokens": 5328911
+      },
+      "python": {
+        "files": 138,
+        "chars": 2181703,
+        "tokens": 604495
+      },
+      "toml": {
+        "files": 6,
+        "chars": 6167,
+        "tokens": 2110
+      },
+      "cpp": {
+        "files": 52,
+        "chars": 471526,
+        "tokens": 150586
+      },
+      "shell": {
+        "files": 14,
+        "chars": 100097,
+        "tokens": 42540
       },
       "json": {
-        "files": 14,
-        "chars": 44208,
-        "tokens": 14999
+        "files": 43,
+        "chars": 655124,
+        "tokens": 225389
+      },
+      "yaml": {
+        "files": 219,
+        "chars": 622857,
+        "tokens": 197526
+      },
+      "batch": {
+        "files": 2,
+        "chars": 835,
+        "tokens": 316
+      },
+      "markdown": {
+        "files": 46,
+        "chars": 241511,
+        "tokens": 68337
+      },
+      "go": {
+        "files": 525,
+        "chars": 3577140,
+        "tokens": 1450777
+      },
+      "javascript": {
+        "files": 56,
+        "chars": 425784,
+        "tokens": 132745
       },
       "typescript": {
-        "files": 19,
-        "chars": 123667,
-        "tokens": 32400
+        "files": 35,
+        "chars": 218816,
+        "tokens": 61125
       },
       "css": {
         "files": 3,
-        "chars": 14866,
-        "tokens": 5140
+        "chars": 12390,
+        "tokens": 4722
       },
-      "markdown": {
-        "files": 5,
-        "chars": 88947,
-        "tokens": 23866
-      },
-      "cpp": {
-        "files": 41,
-        "chars": 761265,
-        "tokens": 247441
-      },
-      "python": {
-        "files": 49,
-        "chars": 398696,
-        "tokens": 113770
-      },
-      "c": {
-        "files": 1,
-        "chars": 3091,
-        "tokens": 846
-      },
-      "shell": {
+      "html": {
         "files": 2,
-        "chars": 3661,
-        "tokens": 1348
+        "chars": 445,
+        "tokens": 171
+      },
+      "rust": {
+        "files": 236,
+        "chars": 3361856,
+        "tokens": 1043253
       }
     }
   },
   "heldout_share": {
-    "tokens_percent": 4.7,
-    "chars_percent": 4.57
+    "tokens_percent": 5.32,
+    "chars_percent": 5.26
   },
   "note": "Counts are measured by encoding every file of each split with the named tokenizer; the held-out split is never used for training."
 }

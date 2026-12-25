@@ -1,11 +1,15 @@
 # Nostra1 data and license register
 
-**Status:** P1.2 of [OWN_MODEL.md](OWN_MODEL.md). Draft 24 December 2026 against Nostroma 0.2.17.
+**Status:** P1.2 of [OWN_MODEL.md](OWN_MODEL.md). Draft 24 December 2026 against Nostroma 0.2.17; external rows
+recorded 25 December 2026 (P4.2).
 **Purpose:** one row per training data source, with its license, size, SHA-256 and use. This page is the list the
 training code may read from. A source without a row here is not used.
 
-Nothing here is downloaded yet except the project's own repository. A row with `to record` in the size or SHA-256
-column is a proposal, not data in hand. Do not train on it until the row is complete.
+The project's own repository was the first recorded row. On 25 December 2026 P4.2 downloaded, hashed and recorded
+twelve external snapshots (`CPYTHON-SRC` through the `PERMISSIVE-JS-*` rows); the archives live under
+`research/data/out/sources/` (not committed) and their measurements are in `research/data/sources_report.json`. A
+row with `to record` in the size or SHA-256 column is a proposal, not data in hand. Do not train on it until the
+row is complete.
 
 ## Policy (D4 default)
 
@@ -31,37 +35,54 @@ The owner set this default on 24 December 2026; the owner may change it in the D
 | ID | Source | What it is | License | Size (bytes) | SHA-256 | Use | State |
 | --- | --- | --- | --- | ---: | --- | --- | --- |
 | `NOSTROMA-SRC-2026-12-24` | Nostroma repository, commit `a7bde6cf4c66d3ecd34ab800871afee85d94bbe7` | `git archive --format=tar HEAD` of the tracked tree: 8,433 files, code, docs, tests and vendored third-party folders | MIT for the project's own code (`LICENSE`); vendored folders keep their own licenses and are excluded from training code (see the row note) | 205,998,080 | `b35168c07c81bc25d390b778eedb883c63d8c185702e8add90769a82d29c9a11` | Project-owned code and docs for the coding corpus; the text subset is chosen in P1.3 | recorded |
+| `CPYTHON-SRC` | `python/cpython`, tag `v3.15.3`, commit `3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3` | Python standard library and interpreter source, tests and tools (`Lib/`, `Modules/`, `Objects/`, `Parser/`, `Python/`, `Include/`, `Tools/`, `Programs/`) | PSF-2.0 (`LICENSE` also lists ISC terms; both allowed) | 34732581 | `0b5aa12cf0166e778fb3968137d6232ab888371ba84384fa384e75aaa9d0c456` | Python code | recorded 2026-12-25 |
+| `GO-SRC` | `golang/go`, tag `go1.27.5`, commit `f5502b774a978526436e7e00b1ddcdd37467d183` | Go standard library and compiler source under `src/` (`testdata/` excluded) | BSD-3-Clause | 35617142 | `359cc9d05bc3a54eb489dba637ca2152540888e54f350a5df6ca1d2caa823627` | Go code | recorded 2026-12-25 |
+| `RUST-SRC` | `rust-lang/rust`, tag `1.101.0`, commit `4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25` | Rust compiler and standard library (`compiler/`, `library/`) | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | 40977243 | `b1886a7b8f7abff53bde2aa0261c3b8a8786946b646d14845440698c16637e84` | Rust code | recorded 2026-12-25 |
+| `RUST-CARGO-SRC` | `rust-lang/cargo`, tag `0.102.0`, commit `6b5fa4792519f6f5da5af5cc67d7f00ae8170532` | Cargo package manager source (`src/`) | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | 4519691 | `51aa84df01b3b1a8dad3d1d0b5203dadf804736204c9415e8081f6a519f929e8` | Rust code | recorded 2026-12-25 |
+| `RUST-STDARCH-SRC` | `rust-lang/stdarch`, tag `0.0.4`, commit `5edacd9877358f18579d264ad9da65e8c69f9e92` | Portable SIMD crate source (`coresimd/`, `src/`, `stdsimd-test/`, `stdsimd-verify/`) | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | 365627 | `5c2a9686269d013407e3be671a6e148bdcb6034557302c7189224d7cecdbb83b` | Rust code | recorded 2026-12-25 |
+| `FREEBSD-SRC` | `freebsd/freebsd-src`, tag `release/15.2.0`, commit `188a89823921121b43c933fdee8060a1775d8dab` | C system source and userland (`sys/`, `lib/`, `libexec/`, `bin/`, `sbin/`, `usr.bin/`, `usr.sbin/`) | BSD-3-Clause detected in `COPYRIGHT` (BSD-2-Clause terms for FreeBSD code plus 4.4BSD terms); per-file header filter refuses copyleft, share-alike, non-commercial and non-listed SPDX licenses | 340482741 | `6762899c2b946ee2b42c25badf5631593657ce651b46ee3348f9aea493d49010` | C code | recorded 2026-12-25 |
+| `PERMISSIVE-JS-EXPRESS` | `expressjs/express`, tag `v5.3.0`, commit `cf6722bf89a86905281d9160b6482e08166b5ef0` | Express web framework source and tests | MIT | 133651 | `9a5bd805f9045c1e724044e2d523ddbd1ce145fa4bec30cdbbb4067597ff18e6` | JavaScript code | recorded 2026-12-25 |
+| `PERMISSIVE-JS-AXIOS` | `axios/axios`, tag `v1.23.0`, commit `18688132587885a6e376057b1cf7daaffdeae9d0` | Axios HTTP client (`lib/`, index files, `package.json`, `README.md`) | MIT | 1780863 | `f4db41e5dbf101c28f8bc36b7be3766b7b712a0de236c00814d11b2767f97daa` | JavaScript code | recorded 2026-12-25 |
+| `PERMISSIVE-JS-LODASH` | `lodash/lodash`, tag `4.18.1`, commit `cb0b9b9212521c08e3eafe7c8cb0af1b42b6649e` | Lodash utility library source and tests | MIT | 895173 | `812af209b42cbcbbc83cd2c477af940c24317a94df7589e5d412bddcb9dd4c36` | JavaScript code | recorded 2026-12-25 |
+| `PERMISSIVE-JS-PREACT` | `preactjs/preact`, tag `11.3.0`, commit `961992ede77efea32797e0ed466eca2e5b492773` | Preact UI library (`src/`, `compat/`, `hooks/`, `debug/`, `test/`) | MIT | 379543 | `a1e44154247bcee555be69e53133a4499906ff87e09c85ba01618ebda137ea26` | JavaScript code | recorded 2026-12-25 |
+| `PERMISSIVE-JS-VITE` | `vitejs/vite`, tag `v8.4.6`, commit `b7d48ab6fa701064221b49f1fb1c4bd653b5af9b` | Vite build tool packages (`packages/`) | MIT | 13328761 | `09adec73b4721eadfa5b59236a34557c4ea3134caedcd62ace80fa13561fadf3` | JavaScript/TypeScript code | recorded 2026-12-25 |
+| `PERMISSIVE-JS-TYPESCRIPT` | `microsoft/TypeScript`, tag `v7.1.2`, commit `715a8bf8d11b6ffac48be74167ea8caefa09e7a7` | TypeScript compiler and packages (`tsc/internal/`, `tsc/cmd/`, `packages/`, `tools/`; `testdata/` excluded) | Apache-2.0 (`LICENSE.txt`; `NOTICE.txt` lists third-party components and is not a license grant) | 28795208 | `b99296e570919e70675a3bfbf3379fa0a69399c99ff89841e58342eeda6de5e4` | Go/TypeScript/JavaScript code | recorded 2026-12-25 |
 
-Notes on this row:
+Notes on these rows:
 
-- The archive is the whole tracked tree, not the training subset. It holds `third_party/`, `data/`, model packs and
-  other files that are not training text and have other licenses. P1.3 selects files to keep (for example
-  `src/`, `include/`, `serve/`, `nostroma_cli/`, `nostroma_control/`, `apps/host/server/`, `tools/`, the tests and
-  the docs) and refuses `third_party/`.
-- This row was measured on the working copy on 24 December 2026 with `git archive --format=tar HEAD | wc -c` and
-  `git archive --format=tar HEAD | sha256sum`. The uncommitted plan docs of this day are not in the archive, because
-  it is taken from the commit.
-- **P1.3 corpus from this row** (`research/data/build_corpus.py`, report `research/data/report.json`): 3,296 files
-  kept of 8,433 in the tar; 3,129 train files (35,022,096 characters) and 167 held-out files (1,676,658
-  characters); `third_party/` and vendored folders are never read. With the 32,768 tokenizer (`P1.4`,
-  `research/data/token_report.json`): 10,283,499 train tokens and 506,915 held-out tokens (4.7 % of tokens). The
-  train and held-out splits live in `research/data/out/`, which is not committed.
+- The archives are GitHub tarballs of the pinned commits (codeload), streamed and hashed by
+  `research/data/fetch_sources.py` into `research/data/out/sources/` (not committed); measurements are in
+  `research/data/sources_report.json`. Download total: 502,008,224 bytes.
+- The snapshot license is read from each archive's root `LICENSE*`, `COPYING*` or `COPYRIGHT` file; `NOTICE`,
+  `LICENSE-THIRD-PARTY` and `license-metadata` files list dependencies or metadata, not a license grant. Every row
+  passed: the expected license is present and every detected license is on the allowed list.
+- Selection and cleaning are done by `research/data/build_corpus_sources.py`; its report is
+  `research/data/report.json` and the token counts are in `research/data/token_report.json` (tokenizer
+  `nostra1-32768`).
+- P4.2 license filter: the snapshot license applies to its files; a file is refused when its header carries an SPDX
+  expression that does not evaluate true against the allowed list, or names GNU GPL/LGPL/AGPL, MPL, CC BY-SA/NC or
+  non-commercial terms. Refused by source: `CPYTHON-SRC` 1, `GO-SRC` 1, `FREEBSD-SRC` 3,279 (mostly GPL/LGPL files
+  in `sys/contrib` and BSD-4-Clause/BSD-1-Clause files), `PERMISSIVE-JS-VITE` 0; all others 0. Examples are in the
+  report.
+- The project row notes stay as P1.3 recorded them: the archive is the whole tracked tree, not the training subset;
+  P1.3 selected 3,296 files of 8,433 (`third_party/` and vendored folders never read), 10,283,499 train tokens and
+  506,915 held-out tokens (4.7 %) with the 32,768 tokenizer. P4.2 rebuilt the corpus from all recorded snapshots;
+  the project snapshot contributed 3,296 files, 35,130,323 train characters and 1,568,431 held-out characters to
+  the combined corpus below.
+- **P4.2 combined corpus (25 December 2026):** 13 snapshots (project + 12 external). Selection and cleaning kept
+  45,596 files; exact dedup dropped 278 (45,318 left) and near dedup dropped 157 (5-line shingles, Jaccard >= 0.8,
+  MinHash 16 minima and 4 bands of 4 as candidate stage), leaving 45,161 files. Split: 42,863 train files
+  (445,871,674 characters) and
+  2,298 held-out files (24,735,747 characters). Tokens with `nostra1-32768`: 165,777,681 train and 9,313,003
+  held-out (5.32 % of tokens). Largest train languages: C 96,112,917 tokens, Go 22,486,234, Rust 17,354,509,
+  Python 12,979,920, C++ 3,869,691. The train split is 2.0 times the P4.1 token target of 82,280,448 tokens. The
+  corpus files under `research/data/out/` are not committed.
 
-## Proposals for the code corpus
+## Proposals and gated sources
 
-These rows are proposals. The license column is the license each project publishes; check it against the
-`LICENSE` file in the fetched snapshot before the row moves to "recorded". The size and SHA-256 columns stay
-`to record` until the snapshot is downloaded and hashed.
-
-### P1. Proposals with a single clear license
-
-| ID | Source | What it is | License (verify on fetch) | Size (bytes) | SHA-256 | Use | State |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `CPYTHON-SRC` | The CPython repository (`python/cpython`), a pinned release tag | Python standard library and interpreter source, plus its tests and docs | PSF-2.0 | to record | to record | Python code | proposed |
-| `GO-SRC` | The Go repository (`golang/go`), a pinned release tag | Go standard library and compiler source | BSD-3-Clause | to record | to record | Go code | proposed |
-| `RUST-SRC` | The Rust repository (`rust-lang/rust`) and `rust-lang/cargo` and `rust-lang/stdarch`, pinned tags | Rust compiler, standard library, package manager | MIT OR Apache-2.0 (dual) | to record | to record | Rust code | proposed |
-| `FREEBSD-SRC` | The FreeBSD source tree (`freebsd/freebsd-src`), a pinned release tag | C system source and userland | BSD-2-Clause (some files other BSD or permissive licenses; filtered in P1.3) | to record | to record | C code | proposed |
-| `PERMISSIVE-JS` | A pinned set of Apache-2.0 and MIT JavaScript and TypeScript projects (the list is fixed in P1.3) | Web code: Node servers, libraries, tests | MIT / Apache-2.0 per selected project | to record | to record | JavaScript and TypeScript code | proposed |
+The single-license proposals of 24 December 2026 are now recorded rows above, with their fixed tags: `CPYTHON-SRC`,
+`GO-SRC`, `RUST-SRC` (with `RUST-CARGO-SRC` and `RUST-STDARCH-SRC`) and `FREEBSD-SRC`, plus the `PERMISSIVE-JS-*`
+projects (express, axios, lodash, preact, vite, TypeScript).
 
 ### P1.2. Project-owned and first-party data
 
@@ -76,15 +97,10 @@ These rows are proposals. The license column is the license each project publish
 | `STACK-V2-PERMISSIVE` | The Stack v2 permissive subset (BigCode), gated download | Source code files whose own license is permissive; the dataset keeps each file's license | per-file original licenses; the dataset terms of use apply and are kept beside the row | to record | to record | Code across many languages, after P1.3 keeps only the allowed list | proposed, gated |
 | `STACK-SMOL` | `bigcode/the-stack-smol`, a small The Stack sample | A small sample in the same per-file format | per-file original licenses | to record | to record | Pipeline tests and the tiny prototype (P1.3, P3.2), not the full run | proposed, gated |
 
-The two Stack rows are proposals for when more code is needed than the single-license sources give. They are not
-used before the terms of use are read and the per-file filter of P1.3 exists.
-
-### Proposed order
-
-1. `NOSTROMA-SRC-2026-12-24` first: it is in hand, it is owned by the project, and it is enough to test the
-   pipeline end to end.
-2. `STACK-SMOL` or the single-license sources next, for language variety in the tiny prototype.
-3. The larger single-license sources and `STACK-V2-PERMISSIVE` at Phase 4, when P4.1 fixes the token target.
+The two Stack rows stay `proposed, gated, not downloaded`: the HuggingFace dataset needs an account that accepts its
+terms of use, and the policy requires those terms to be read and kept beside the row before use. The single-license
+rows already give a train split of 165,777,681 tokens, 2.0 times the P4.1 token target, so the Stack rows are not
+needed for P4.2.
 
 ## How to record a row
 

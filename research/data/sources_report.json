@@ -1,0 +1,382 @@
+{
+  "schema": 1,
+  "task": "P4.2",
+  "date": "2026-12-25T09:14:04Z",
+  "method": "GitHub tarball of the pinned commit (codeload), streamed and hashed by fetch_sources.py",
+  "allowed_licenses": [
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "0BSD",
+    "Apache-2.0",
+    "PSF-2.0",
+    "Unlicense",
+    "CC0-1.0",
+    "project-owned"
+  ],
+  "sources": [
+    {
+      "id": "CPYTHON-SRC",
+      "repo": "python/cpython",
+      "tag": "v3.15.3",
+      "commit": "3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3",
+      "url": "https://codeload.github.com/python/cpython/tar.gz/3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3",
+      "archive": "research/data/out/sources/cpython-src.tar.gz",
+      "bytes": 34732581,
+      "sha256": "0b5aa12cf0166e778fb3968137d6232ab888371ba84384fa384e75aaa9d0c456",
+      "fetch": "cached",
+      "license_expected": "PSF-2.0",
+      "license_detected": [
+        "ISC",
+        "PSF-2.0"
+      ],
+      "license_files": [
+        {
+          "name": "LICENSE",
+          "bytes": 13804,
+          "sha256": "b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231",
+          "detected": [
+            "ISC",
+            "PSF-2.0"
+          ]
+        }
+      ],
+      "license_ok": true,
+      "license_rule": "root LICENSE files; keywords only; read before the snapshot is recorded"
+    },
+    {
+      "id": "GO-SRC",
+      "repo": "golang/go",
+      "tag": "go1.27.5",
+      "commit": "f5502b774a978526436e7e00b1ddcdd37467d183",
+      "url": "https://codeload.github.com/golang/go/tar.gz/f5502b774a978526436e7e00b1ddcdd37467d183",
+      "archive": "research/data/out/sources/go-src.tar.gz",
+      "bytes": 35617142,
+      "sha256": "359cc9d05bc3a54eb489dba637ca2152540888e54f350a5df6ca1d2caa823627",
+      "fetch": "cached",
+      "license_expected": "BSD-3-Clause",
+      "license_detected": [
+        "BSD-3-Clause"
+      ],
+      "license_files": [
+        {
+          "name": "LICENSE",
+          "bytes": 1453,
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+          "detected": [
+            "BSD-3-Clause"
+          ]
+        }
+      ],
+      "license_ok": true,
+      "license_rule": "root LICENSE files; keywords only; read before the snapshot is recorded"
+    },
+    {
+      "id": "RUST-SRC",
+      "repo": "rust-lang/rust",
+      "tag": "1.101.0",
+      "commit": "4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25",
+      "url": "https://codeload.github.com/rust-lang/rust/tar.gz/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25",
+      "archive": "research/data/out/sources/rust-src.tar.gz",
+      "bytes": 40977243,
+      "sha256": "b1886a7b8f7abff53bde2aa0261c3b8a8786946b646d14845440698c16637e84",
+      "fetch": "cached",
+      "license_expected": "MIT OR Apache-2.0",
+      "license_detected": [
+        "Apache-2.0",
+        "MIT"
+      ],
+      "license_files": [
+        {
+          "name": "COPYRIGHT",
+          "bytes": 1571,
+          "sha256": "172020dbfd5b53a226dfde77616190a48dcff519b0bc0e6deb91a8450782c4af",
+          "detected": [
+            "Apache-2.0"
+          ]
+        },
+        {
+          "name": "LICENSE-APACHE",
+          "bytes": 9723,
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "detected": [
+            "Apache-2.0"
+          ]
+        },
+        {
+          "name": "LICENSE-MIT",
+          "bytes": 1068,
+          "sha256": "b71bd43a069ca0641a9ecfe585ca7b3c53b5cc1608f8b68321168698e28b5ea1",
+          "detected": [
+            "MIT"
+          ]
+        }
+      ],
+      "license_ok": true,
+      "license_rule": "root LICENSE files; keywords only; read before the snapshot is recorded"
+    },
+    {
+      "id": "RUST-CARGO-SRC",
+      "repo": "rust-lang/cargo",
+      "tag": "0.102.0",
+      "commit": "6b5fa4792519f6f5da5af5cc67d7f00ae8170532",
+      "url": "https://codeload.github.com/rust-lang/cargo/tar.gz/6b5fa4792519f6f5da5af5cc67d7f00ae8170532",
+      "archive": "research/data/out/sources/rust-cargo-src.tar.gz",
+      "bytes": 4519691,
+      "sha256": "51aa84df01b3b1a8dad3d1d0b5203dadf804736204c9415e8081f6a519f929e8",
+      "fetch": "cached",
+      "license_expected": "MIT OR Apache-2.0",
+      "license_detected": [
+        "Apache-2.0",
+        "MIT"
+      ],
+      "license_files": [
+        {
+          "name": "LICENSE-APACHE",
+          "bytes": 10860,
+          "sha256": "8ada45cd9f843acf64e4722ae262c622a2b3b3007c7310ef36ac1061a30f6adb",
+          "detected": [
+            "Apache-2.0"
+          ]
+        },
+        {
+          "name": "LICENSE-MIT",
+          "bytes": 1023,
+          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+          "detected": [
+            "MIT"
+          ]
+        }
+      ],
+      "license_ok": true,
+      "license_rule": "root LICENSE files; keywords only; read before the snapshot is recorded"
+    },
+    {
+      "id": "RUST-STDARCH-SRC",
+      "repo": "rust-lang/stdarch",
+      "tag": "0.0.4",
+      "commit": "5edacd9877358f18579d264ad9da65e8c69f9e92",
+      "url": "https://codeload.github.com/rust-lang/stdarch/tar.gz/5edacd9877358f18579d264ad9da65e8c69f9e92",
+      "archive": "research/data/out/sources/rust-stdarch-src.tar.gz",
+      "bytes": 365627,
+      "sha256": "5c2a9686269d013407e3be671a6e148bdcb6034557302c7189224d7cecdbb83b",
+      "fetch": "cached",
+      "license_expected": "MIT OR Apache-2.0",
+      "license_detected": [
+        "Apache-2.0",
+        "MIT"
+      ],
+      "license_files": [
+        {
+          "name": "LICENSE-APACHE",
+          "bytes": 10847,
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+          "detected": [
+            "Apache-2.0"
+          ]
+        },
+        {
+          "name": "LICENSE-MIT",
+          "bytes": 1071,
+          "sha256": "29662666b44dff84977b46e05642cdef910bc3a93a17b5fd86e632bafa59cf21",
+          "detected": [
+            "MIT"
+          ]
+        }
+      ],
+      "license_ok": true,
+      "license_rule": "root LICENSE files; keywords only; read before the snapshot is recorded"
+    },
+    {
+      "id": "FREEBSD-SRC",
+      "repo": "freebsd/freebsd-src",
+      "tag": "release/15.2.0",
+      "commit": "188a89823921121b43c933fdee8060a1775d8dab",
+      "url": "https://codeload.github.com/freebsd/freebsd-src/tar.gz/188a89823921121b43c933fdee8060a1775d8dab",
+      "archive": "research/data/out/sources/freebsd-src.tar.gz",
+      "bytes": 340482741,
+      "sha256": "6762899c2b946ee2b42c25badf5631593657ce651b46ee3348f9aea493d49010",
+      "fetch": "cached",
+      "license_expected": "BSD-3-Clause",
+      "license_detected": [
+        "BSD-3-Clause"
+      ],
+      "license_files": [
+        {
+          "name": "COPYRIGHT",
+          "bytes": 6070,
+          "sha256": "4bb0fdcd07d8a7774ba71faecf86d7db64d7a8574ee395f51a86d629c39f77cc",
+          "detected": [
+            "BSD-3-Clause"
+          ]
+        }
+      ],
+      "license_ok": true,
+      "license_rule": "root LICENSE files; keywords only; read before the snapshot is recorded"
+    },
+    {
+      "id": "PERMISSIVE-JS-EXPRESS",
+      "repo": "expressjs/express",
+      "tag": "v5.3.0",
+      "commit": "cf6722bf89a86905281d9160b6482e08166b5ef0",
+      "url": "https://codeload.github.com/expressjs/express/tar.gz/cf6722bf89a86905281d9160b6482e08166b5ef0",
+      "archive": "research/data/out/sources/permissive-js-express.tar.gz",
+      "bytes": 133651,
+      "sha256": "9a5bd805f9045c1e724044e2d523ddbd1ce145fa4bec30cdbbb4067597ff18e6",
+      "fetch": "cached",
+      "license_expected": "MIT",
+      "license_detected": [
+        "MIT"
+      ],
+      "license_files": [
+        {
+          "name": "LICENSE",
+          "bytes": 1249,
+          "sha256": "95a5762890e5c1c9808921cef095661fc482c5e1f0bba31446ac85595df6237c",
+          "detected": [
+            "MIT"
+          ]
+        }
+      ],
+      "license_ok": true,
+      "license_rule": "root LICENSE files; keywords only; read before the snapshot is recorded"
+    },
+    {
+      "id": "PERMISSIVE-JS-AXIOS",
+      "repo": "axios/axios",
+      "tag": "v1.23.0",
+      "commit": "18688132587885a6e376057b1cf7daaffdeae9d0",
+      "url": "https://codeload.github.com/axios/axios/tar.gz/18688132587885a6e376057b1cf7daaffdeae9d0",
+      "archive": "research/data/out/sources/permissive-js-axios.tar.gz",
+      "bytes": 1780863,
+      "sha256": "f4db41e5dbf101c28f8bc36b7be3766b7b712a0de236c00814d11b2767f97daa",
+      "fetch": "cached",
+      "license_expected": "MIT",
+      "license_detected": [
+        "MIT"
+      ],
+      "license_files": [
+        {
+          "name": "LICENSE",
+          "bytes": 1084,
+          "sha256": "82761059eaedacb3356803aea8a170d8298609f91b14fc32ee1bfb40d690183c",
+          "detected": [
+            "MIT"
+          ]
+        }
+      ],
+      "license_ok": true,
+      "license_rule": "root LICENSE files; keywords only; read before the snapshot is recorded"
+    },
+    {
+      "id": "PERMISSIVE-JS-LODASH",
+      "repo": "lodash/lodash",
+      "tag": "4.18.1",
+      "commit": "cb0b9b9212521c08e3eafe7c8cb0af1b42b6649e",
+      "url": "https://codeload.github.com/lodash/lodash/tar.gz/cb0b9b9212521c08e3eafe7c8cb0af1b42b6649e",
+      "archive": "research/data/out/sources/permissive-js-lodash.tar.gz",
+      "bytes": 895173,
+      "sha256": "812af209b42cbcbbc83cd2c477af940c24317a94df7589e5d412bddcb9dd4c36",
+      "fetch": "cached",
+      "license_expected": "MIT",
+      "license_detected": [
+        "MIT"
+      ],
+      "license_files": [
+        {
+          "name": "LICENSE",
+          "bytes": 1952,
+          "sha256": "f71e8ed126b46346494aad5486874cd8f0aafe95092ed67d2e3cb6110f939abc",
+          "detected": [
+            "MIT"
+          ]
+        }
+      ],
+      "license_ok": true,
+      "license_rule": "root LICENSE files; keywords only; read before the snapshot is recorded"
+    },
+    {
+      "id": "PERMISSIVE-JS-PREACT",
+      "repo": "preactjs/preact",
+      "tag": "11.3.0",
+      "commit": "961992ede77efea32797e0ed466eca2e5b492773",
+      "url": "https://codeload.github.com/preactjs/preact/tar.gz/961992ede77efea32797e0ed466eca2e5b492773",
+      "archive": "research/data/out/sources/permissive-js-preact.tar.gz",
+      "bytes": 379543,
+      "sha256": "a1e44154247bcee555be69e53133a4499906ff87e09c85ba01618ebda137ea26",
+      "fetch": "cached",
+      "license_expected": "MIT",
+      "license_detected": [
+        "MIT"
+      ],
+      "license_files": [
+        {
+          "name": "LICENSE",
+          "bytes": 1087,
+          "sha256": "1fe6958409c8c257a70c587a18b6f7f412b179b456630790d30b2ec9a8e4b7d4",
+          "detected": [
+            "MIT"
+          ]
+        }
+      ],
+      "license_ok": true,
+      "license_rule": "root LICENSE files; keywords only; read before the snapshot is recorded"
+    },
+    {
+      "id": "PERMISSIVE-JS-VITE",
+      "repo": "vitejs/vite",
+      "tag": "v8.4.6",
+      "commit": "b7d48ab6fa701064221b49f1fb1c4bd653b5af9b",
+      "url": "https://codeload.github.com/vitejs/vite/tar.gz/b7d48ab6fa701064221b49f1fb1c4bd653b5af9b",
+      "archive": "research/data/out/sources/permissive-js-vite.tar.gz",
+      "bytes": 13328761,
+      "sha256": "09adec73b4721eadfa5b59236a34557c4ea3134caedcd62ace80fa13561fadf3",
+      "fetch": "cached",
+      "license_expected": "MIT",
+      "license_detected": [
+        "MIT"
+      ],
+      "license_files": [
+        {
+          "name": "LICENSE",
+          "bytes": 1101,
+          "sha256": "692057af3d664cbb79ac38293eb50aa3c4987f8182e2a440136e59e08f1b4a54",
+          "detected": [
+            "MIT"
+          ]
+        }
+      ],
+      "license_ok": true,
+      "license_rule": "root LICENSE files; keywords only; read before the snapshot is recorded"
+    },
+    {
+      "id": "PERMISSIVE-JS-TYPESCRIPT",
+      "repo": "microsoft/TypeScript",
+      "tag": "v7.1.2",
+      "commit": "715a8bf8d11b6ffac48be74167ea8caefa09e7a7",
+      "url": "https://codeload.github.com/microsoft/TypeScript/tar.gz/715a8bf8d11b6ffac48be74167ea8caefa09e7a7",
+      "archive": "research/data/out/sources/permissive-js-typescript.tar.gz",
+      "bytes": 28795208,
+      "sha256": "b99296e570919e70675a3bfbf3379fa0a69399c99ff89841e58342eeda6de5e4",
+      "fetch": "cached",
+      "license_expected": "Apache-2.0",
+      "license_detected": [
+        "Apache-2.0"
+      ],
+      "license_files": [
+        {
+          "name": "LICENSE.txt",
+          "bytes": 9142,
+          "sha256": "a5e9f9b1575301c7a7a03508fdaa2e05a918cc17fd21c6e898096a96d6a34f61",
+          "detected": [
+            "Apache-2.0"
+          ]
+        }
+      ],
+      "license_ok": true,
+      "license_rule": "root LICENSE files; keywords only; read before the snapshot is recorded"
+    }
+  ],
+  "all_licenses_ok": true
+}
