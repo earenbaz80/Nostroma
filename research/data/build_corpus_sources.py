@@ -24,6 +24,7 @@ import re
 import subprocess
 import sys
 import tarfile
+from collections import Counter
 from datetime import datetime, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -154,7 +155,6 @@ def spdx_eval(expr: str) -> bool:
 
 def license_filter(head: str, project_licenses: list[str]) -> tuple[bool, str]:
     """Keep a file when its own header is compatible with the allowed license list."""
-    low = " ".join(head.lower().split())
     m = SPDX_RE.search(head)
     if m:
         expr = m.group(1).split("*/")[0].strip()
@@ -189,7 +189,8 @@ def jaccard(a: set[int], b: set[int]) -> float:
 
 
 def add_items(tar_bytes: bytes, source_id: str, src: dict | None, keep_license: bool,
-              counts: dict, refused_examples: list[dict], kept: list[dict]) -> None:
+              counts: dict, refused_examples: list[dict], kept: list[dict],
+              refused_reasons: Counter | None = None) -> None:
     with tarfile.open(fileobj=io.BytesIO(tar_bytes)) as tar:
         entries = sorted((m for m in tar.getmembers() if m.isfile()), key=lambda m: m.name)
         counts["files_in_snapshot"] = len(entries)
@@ -225,6 +226,8 @@ def add_items(tar_bytes: bytes, source_id: str, src: dict | None, keep_license: 
                 ok, why = license_filter(text[:4000], project_licenses)
                 if not ok:
                     counts["license_refused"] += 1
+                    if refused_reasons is not None:
+                        refused_reasons[why] += 1
                     if len(refused_examples) < 10:
                         refused_examples.append({"path": rel, "why": why})
                     continue
@@ -259,6 +262,8 @@ def main() -> int:
     steps: list[dict] = []
     kept: list[dict] = []
     refused_all: list[dict] = []
+    refused_by_source: dict[str, dict[str, int]] = {}
+    refused_by_reason: Counter = Counter()
     seen_sources: list[dict] = []
 
     # The project's own snapshot, commit pinned by the P1.2 row.
@@ -267,7 +272,8 @@ def main() -> int:
     counts = {"files_seen": 0, "not_selected": 0, "too_large_or_small": 0, "not_utf8": 0,
               "generated": 0, "minified": 0, "empty_after_clean": 0, "license_refused": 0}
     add_items(raw, "NOSTROMA-SRC-2026-12-24", None, False, counts, [], kept)
-    steps.append({"step": "select_and_clean", "source": "NOSTROMA-SRC-2026-12-24", **counts, "kept": len(kept)})
+    steps.append({"step": "select_and_clean", "source": "NOSTROMA-SRC-2026-12-24", **counts, "kept": len(kept),
+                  "license_refused_reasons": {}})
     seen_sources.append({"id": "NOSTROMA-SRC-2026-12-24", "license": "MIT (project-owned code)",
                          "commit": args.project_commit, "tar_bytes": len(raw),
                          "snapshot_sha256": hashlib.sha256(raw).hexdigest()})
@@ -283,10 +289,16 @@ def main() -> int:
         counts = {"files_seen": 0, "not_selected": 0, "too_large_or_small": 0, "not_utf8": 0,
                   "generated": 0, "minified": 0, "empty_after_clean": 0, "license_refused": 0}
         examples: list[dict] = []
-        add_items(tar_bytes, src["id"], src, True, counts, examples, kept)
+        reasons: Counter = Counter()
+        add_items(tar_bytes, src["id"], src, True, counts, examples, kept, reasons)
         refused_all.extend({"source": src["id"], **e} for e in examples)
+        ordered_reasons = dict(sorted(reasons.items(), key=lambda kv: (-kv[1], kv[0])))
+        if ordered_reasons:
+            refused_by_source[src["id"]] = ordered_reasons
+            refused_by_reason.update(reasons)
         steps.append({"step": "select_and_clean", "source": src["id"], "tag": row["tag"],
-                      "sha256": row["sha256"], **counts, "kept": len(kept) - before})
+                      "sha256": row["sha256"], **counts, "kept": len(kept) - before,
+                      "license_refused_reasons": ordered_reasons})
         seen_sources.append({"id": src["id"], "license": src["license_expected"], "tag": row["tag"],
                              "commit": row["commit"], "bytes": row["bytes"], "sha256": row["sha256"]})
 
@@ -376,6 +388,8 @@ def main() -> int:
                   "exclude_parts": list(EXCLUDE_PARTS), "allowed_spdx": sorted(ALLOWED_SPDX)},
         "sources": seen_sources,
         "steps": steps,
+        "license_refused_by_source": refused_by_source,
+        "license_refused_by_reason": dict(sorted(refused_by_reason.items(), key=lambda kv: (-kv[1], kv[0]))),
         "license_refused_examples": refused_all[:20],
         "by_language": by_lang,
         "by_source": by_source,

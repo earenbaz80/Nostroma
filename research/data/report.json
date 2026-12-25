@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "task": "P4.2",
-  "date": "2026-12-25T09:18:50Z",
+  "date": "2026-12-25T09:39:52Z",
   "source_row": "docs/OWN_MODEL_DATA.md: recorded sources (project snapshot + external snapshots)",
   "policy": "permissive licenses only (docs/OWN_MODEL_DATA.md); per-file header filter; third_party/, vendor/, node_modules/ and testdata/ never read",
   "rules": {
@@ -187,7 +187,8 @@
       "empty_after_clean": 17,
       "license_refused": 0,
       "files_in_snapshot": 8433,
-      "kept": 3297
+      "kept": 3297,
+      "license_refused_reasons": {}
     },
     {
       "step": "select_and_clean",
@@ -203,7 +204,10 @@
       "empty_after_clean": 256,
       "license_refused": 1,
       "files_in_snapshot": 5640,
-      "kept": 3246
+      "kept": 3246,
+      "license_refused_reasons": {
+        "header names: LGPL": 1
+      }
     },
     {
       "step": "select_and_clean",
@@ -219,7 +223,10 @@
       "empty_after_clean": 3,
       "license_refused": 1,
       "files_in_snapshot": 15667,
-      "kept": 5462
+      "kept": 5462,
+      "license_refused_reasons": {
+        "header names: GPL": 1
+      }
     },
     {
       "step": "select_and_clean",
@@ -235,7 +242,8 @@
       "empty_after_clean": 86,
       "license_refused": 0,
       "files_in_snapshot": 64287,
-      "kept": 4985
+      "kept": 4985,
+      "license_refused_reasons": {}
     },
     {
       "step": "select_and_clean",
@@ -251,7 +259,8 @@
       "empty_after_clean": 1,
       "license_refused": 0,
       "files_in_snapshot": 2957,
-      "kept": 264
+      "kept": 264,
+      "license_refused_reasons": {}
     },
     {
       "step": "select_and_clean",
@@ -267,7 +276,8 @@
       "empty_after_clean": 2,
       "license_refused": 0,
       "files_in_snapshot": 122,
-      "kept": 87
+      "kept": 87,
+      "license_refused_reasons": {}
     },
     {
       "step": "select_and_clean",
@@ -283,7 +293,60 @@
       "empty_after_clean": 273,
       "license_refused": 3279,
       "files_in_snapshot": 110879,
-      "kept": 21795
+      "kept": 21795,
+      "license_refused_reasons": {
+        "spdx refused: GPL-2.0": 901,
+        "spdx refused: CDDL-1.0": 759,
+        "spdx refused: BSD-4-Clause": 388,
+        "spdx refused: GPL-2.0-only": 311,
+        "header names: GPL": 258,
+        "header names: GNU General Public License": 173,
+        "spdx refused: GPL-2.0-or-later": 110,
+        "spdx refused: GPL-2.0+": 68,
+        "header names: gpl": 48,
+        "spdx refused: BSD-2-Clause-FreeBSD": 37,
+        "spdx refused: GPL-2.0 or Linux-OpenIB": 33,
+        "spdx refused: MIT-CMU": 27,
+        "spdx refused: (BSD-3-Clause AND MIT-CMU)": 15,
+        "spdx refused: Beerware": 15,
+        "spdx refused: BSD-1-Clause": 14,
+        "spdx refused: CDDL 1.0": 11,
+        "spdx refused: BSD-4-Clause AND BSD-2-Clause": 10,
+        "spdx refused: GPL-2.0 OR Linux-OpenIB": 10,
+        "header names: non-commercial": 9,
+        "spdx refused: GPL-2.0-only or BSD-2-Clause": 8,
+        "spdx refused: BSD-2-Clause AND BSD-4-Clause": 7,
+        "spdx refused: LicenseRef-OpenZFS-ThirdParty-PublicDomain": 7,
+        "header names: NON-COMMERCIAL": 6,
+        "spdx refused: (GPL-2.0)": 6,
+        "spdx refused: RSA-MD": 6,
+        "spdx refused: (BSD-2-Clause AND BSD-4-Clause)": 4,
+        "spdx refused: (BSD-4-Clause AND MIT-CMU)": 4,
+        "spdx refused: (GPL-2.0+ OR X11)": 3,
+        "spdx refused: BSD-4-Clause AND BSD-3-Clause": 3,
+        "spdx refused: BSD-4.3TAHOE": 3,
+        "spdx refused: Brian-Gladman-3-Clause": 3,
+        "spdx refused: ((GPL-2.0 WITH Linux-syscall-note) OR Linux-OpenIB)": 2,
+        "spdx refused: (BSD-4-Clause AND BSD-2-Clause)": 2,
+        "spdx refused: ((GPL-2.0 WITH Linux-syscall-note) OR BSD-2-Clause)": 1,
+        "spdx refused: (BSD-2-Clause AND BSD-1-Clause)": 1,
+        "spdx refused: (BSD-2-Clause AND Beerware)": 1,
+        "spdx refused: (BSD-2-Clause AND RSA-MD)": 1,
+        "spdx refused: (BSD-3-Clause AND Beerware)": 1,
+        "spdx refused: (Beerware AND BSD-3-Clause)": 1,
+        "spdx refused: (GPL-2.0 OR Linux-OpenIB)": 1,
+        "spdx refused: (GPL-2.0 WITH Linux-syscall-note) OR Linux-OpenIB)": 1,
+        "spdx refused: (GPL-2.0-only)": 1,
+        "spdx refused: (GPL-2.0-or-later)": 1,
+        "spdx refused: BSD-2-Clause-NetBSD": 1,
+        "spdx refused: BSD-3-Clause AND BSD-4-Clause": 1,
+        "spdx refused: Caldera-no-preamble AND BSD-3-Clause": 1,
+        "spdx refused: FreeBSD-2-Clause": 1,
+        "spdx refused: GPL-2.0 WITH Linux-syscall-note": 1,
+        "spdx refused: GPL-2.0-only OR X11": 1,
+        "spdx refused: GPL-2.0-only WITH Linux-syscall-note": 1,
+        "spdx refused: ISC AND BSD-4-Clause": 1
+      }
     },
     {
       "step": "select_and_clean",
@@ -299,7 +362,8 @@
       "empty_after_clean": 11,
       "license_refused": 0,
       "files_in_snapshot": 214,
-      "kept": 148
+      "kept": 148,
+      "license_refused_reasons": {}
     },
     {
       "step": "select_and_clean",
@@ -315,7 +379,8 @@
       "empty_after_clean": 7,
       "license_refused": 0,
       "files_in_snapshot": 538,
-      "kept": 75
+      "kept": 75,
+      "license_refused_reasons": {}
     },
     {
       "step": "select_and_clean",
@@ -331,7 +396,8 @@
       "empty_after_clean": 0,
       "license_refused": 0,
       "files_in_snapshot": 160,
-      "kept": 40
+      "kept": 40,
+      "license_refused_reasons": {}
     },
     {
       "step": "select_and_clean",
@@ -347,7 +413,8 @@
       "empty_after_clean": 10,
       "license_refused": 0,
       "files_in_snapshot": 309,
-      "kept": 192
+      "kept": 192,
+      "license_refused_reasons": {}
     },
     {
       "step": "select_and_clean",
@@ -363,7 +430,8 @@
       "empty_after_clean": 255,
       "license_refused": 0,
       "files_in_snapshot": 3066,
-      "kept": 505
+      "kept": 505,
+      "license_refused_reasons": {}
     },
     {
       "step": "select_and_clean",
@@ -379,7 +447,8 @@
       "empty_after_clean": 9,
       "license_refused": 0,
       "files_in_snapshot": 69771,
-      "kept": 5500
+      "kept": 5500,
+      "license_refused_reasons": {}
     },
     {
       "step": "exact_dedup",
@@ -488,6 +557,121 @@
       "heldout_chars": 24735747
     }
   ],
+  "license_refused_by_source": {
+    "CPYTHON-SRC": {
+      "header names: LGPL": 1
+    },
+    "GO-SRC": {
+      "header names: GPL": 1
+    },
+    "FREEBSD-SRC": {
+      "spdx refused: GPL-2.0": 901,
+      "spdx refused: CDDL-1.0": 759,
+      "spdx refused: BSD-4-Clause": 388,
+      "spdx refused: GPL-2.0-only": 311,
+      "header names: GPL": 258,
+      "header names: GNU General Public License": 173,
+      "spdx refused: GPL-2.0-or-later": 110,
+      "spdx refused: GPL-2.0+": 68,
+      "header names: gpl": 48,
+      "spdx refused: BSD-2-Clause-FreeBSD": 37,
+      "spdx refused: GPL-2.0 or Linux-OpenIB": 33,
+      "spdx refused: MIT-CMU": 27,
+      "spdx refused: (BSD-3-Clause AND MIT-CMU)": 15,
+      "spdx refused: Beerware": 15,
+      "spdx refused: BSD-1-Clause": 14,
+      "spdx refused: CDDL 1.0": 11,
+      "spdx refused: BSD-4-Clause AND BSD-2-Clause": 10,
+      "spdx refused: GPL-2.0 OR Linux-OpenIB": 10,
+      "header names: non-commercial": 9,
+      "spdx refused: GPL-2.0-only or BSD-2-Clause": 8,
+      "spdx refused: BSD-2-Clause AND BSD-4-Clause": 7,
+      "spdx refused: LicenseRef-OpenZFS-ThirdParty-PublicDomain": 7,
+      "header names: NON-COMMERCIAL": 6,
+      "spdx refused: (GPL-2.0)": 6,
+      "spdx refused: RSA-MD": 6,
+      "spdx refused: (BSD-2-Clause AND BSD-4-Clause)": 4,
+      "spdx refused: (BSD-4-Clause AND MIT-CMU)": 4,
+      "spdx refused: (GPL-2.0+ OR X11)": 3,
+      "spdx refused: BSD-4-Clause AND BSD-3-Clause": 3,
+      "spdx refused: BSD-4.3TAHOE": 3,
+      "spdx refused: Brian-Gladman-3-Clause": 3,
+      "spdx refused: ((GPL-2.0 WITH Linux-syscall-note) OR Linux-OpenIB)": 2,
+      "spdx refused: (BSD-4-Clause AND BSD-2-Clause)": 2,
+      "spdx refused: ((GPL-2.0 WITH Linux-syscall-note) OR BSD-2-Clause)": 1,
+      "spdx refused: (BSD-2-Clause AND BSD-1-Clause)": 1,
+      "spdx refused: (BSD-2-Clause AND Beerware)": 1,
+      "spdx refused: (BSD-2-Clause AND RSA-MD)": 1,
+      "spdx refused: (BSD-3-Clause AND Beerware)": 1,
+      "spdx refused: (Beerware AND BSD-3-Clause)": 1,
+      "spdx refused: (GPL-2.0 OR Linux-OpenIB)": 1,
+      "spdx refused: (GPL-2.0 WITH Linux-syscall-note) OR Linux-OpenIB)": 1,
+      "spdx refused: (GPL-2.0-only)": 1,
+      "spdx refused: (GPL-2.0-or-later)": 1,
+      "spdx refused: BSD-2-Clause-NetBSD": 1,
+      "spdx refused: BSD-3-Clause AND BSD-4-Clause": 1,
+      "spdx refused: Caldera-no-preamble AND BSD-3-Clause": 1,
+      "spdx refused: FreeBSD-2-Clause": 1,
+      "spdx refused: GPL-2.0 WITH Linux-syscall-note": 1,
+      "spdx refused: GPL-2.0-only OR X11": 1,
+      "spdx refused: GPL-2.0-only WITH Linux-syscall-note": 1,
+      "spdx refused: ISC AND BSD-4-Clause": 1
+    }
+  },
+  "license_refused_by_reason": {
+    "spdx refused: GPL-2.0": 901,
+    "spdx refused: CDDL-1.0": 759,
+    "spdx refused: BSD-4-Clause": 388,
+    "spdx refused: GPL-2.0-only": 311,
+    "header names: GPL": 259,
+    "header names: GNU General Public License": 173,
+    "spdx refused: GPL-2.0-or-later": 110,
+    "spdx refused: GPL-2.0+": 68,
+    "header names: gpl": 48,
+    "spdx refused: BSD-2-Clause-FreeBSD": 37,
+    "spdx refused: GPL-2.0 or Linux-OpenIB": 33,
+    "spdx refused: MIT-CMU": 27,
+    "spdx refused: (BSD-3-Clause AND MIT-CMU)": 15,
+    "spdx refused: Beerware": 15,
+    "spdx refused: BSD-1-Clause": 14,
+    "spdx refused: CDDL 1.0": 11,
+    "spdx refused: BSD-4-Clause AND BSD-2-Clause": 10,
+    "spdx refused: GPL-2.0 OR Linux-OpenIB": 10,
+    "header names: non-commercial": 9,
+    "spdx refused: GPL-2.0-only or BSD-2-Clause": 8,
+    "spdx refused: BSD-2-Clause AND BSD-4-Clause": 7,
+    "spdx refused: LicenseRef-OpenZFS-ThirdParty-PublicDomain": 7,
+    "header names: NON-COMMERCIAL": 6,
+    "spdx refused: (GPL-2.0)": 6,
+    "spdx refused: RSA-MD": 6,
+    "spdx refused: (BSD-2-Clause AND BSD-4-Clause)": 4,
+    "spdx refused: (BSD-4-Clause AND MIT-CMU)": 4,
+    "spdx refused: (GPL-2.0+ OR X11)": 3,
+    "spdx refused: BSD-4-Clause AND BSD-3-Clause": 3,
+    "spdx refused: BSD-4.3TAHOE": 3,
+    "spdx refused: Brian-Gladman-3-Clause": 3,
+    "spdx refused: ((GPL-2.0 WITH Linux-syscall-note) OR Linux-OpenIB)": 2,
+    "spdx refused: (BSD-4-Clause AND BSD-2-Clause)": 2,
+    "header names: LGPL": 1,
+    "spdx refused: ((GPL-2.0 WITH Linux-syscall-note) OR BSD-2-Clause)": 1,
+    "spdx refused: (BSD-2-Clause AND BSD-1-Clause)": 1,
+    "spdx refused: (BSD-2-Clause AND Beerware)": 1,
+    "spdx refused: (BSD-2-Clause AND RSA-MD)": 1,
+    "spdx refused: (BSD-3-Clause AND Beerware)": 1,
+    "spdx refused: (Beerware AND BSD-3-Clause)": 1,
+    "spdx refused: (GPL-2.0 OR Linux-OpenIB)": 1,
+    "spdx refused: (GPL-2.0 WITH Linux-syscall-note) OR Linux-OpenIB)": 1,
+    "spdx refused: (GPL-2.0-only)": 1,
+    "spdx refused: (GPL-2.0-or-later)": 1,
+    "spdx refused: BSD-2-Clause-NetBSD": 1,
+    "spdx refused: BSD-3-Clause AND BSD-4-Clause": 1,
+    "spdx refused: Caldera-no-preamble AND BSD-3-Clause": 1,
+    "spdx refused: FreeBSD-2-Clause": 1,
+    "spdx refused: GPL-2.0 WITH Linux-syscall-note": 1,
+    "spdx refused: GPL-2.0-only OR X11": 1,
+    "spdx refused: GPL-2.0-only WITH Linux-syscall-note": 1,
+    "spdx refused: ISC AND BSD-4-Clause": 1
+  },
   "license_refused_examples": [
     {
       "source": "CPYTHON-SRC",

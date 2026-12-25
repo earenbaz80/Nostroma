@@ -61,9 +61,17 @@ Notes on these rows:
   `nostra1-32768`).
 - P4.2 license filter: the snapshot license applies to its files; a file is refused when its header carries an SPDX
   expression that does not evaluate true against the allowed list, or names GNU GPL/LGPL/AGPL, MPL, CC BY-SA/NC or
-  non-commercial terms. Refused by source: `CPYTHON-SRC` 1, `GO-SRC` 1, `FREEBSD-SRC` 3,279 (mostly GPL/LGPL files
-  in `sys/contrib` and BSD-4-Clause/BSD-1-Clause files), `PERMISSIVE-JS-VITE` 0; all others 0. Examples are in the
-  report.
+  non-commercial terms. The refusals are recorded per source and per reason in `research/data/report.json`
+  (`license_refused_by_source`, `license_refused_by_reason`): `CPYTHON-SRC` 1 (`header names: LGPL`), `GO-SRC` 1
+  (`header names: GPL`), `FREEBSD-SRC` 3,279, and 0 for every other source. The `FREEBSD-SRC` 3,279 split by reason
+  group (first match in this order: GPL, CDDL, BSD-4, BSD-1, non-commercial, MIT-CMU, Beerware, other): GPL family
+  1,939 (`spdx refused: GPL-2.0` 901, `spdx refused: GPL-2.0-only` 311, `header names: GPL` 258, `header names: GNU
+  General Public License` 173, `spdx refused: GPL-2.0-or-later` 110, rest 186), CDDL 770 (`spdx refused: CDDL-1.0`
+  759, `spdx refused: CDDL 1.0` 11), BSD-4-Clause 423 (`spdx refused: BSD-4-Clause` 388 and combined
+  expressions), BSD-1-Clause 15, non-commercial 15, MIT-CMU 42, Beerware 18, other 57 (`spdx refused:
+  BSD-2-Clause-FreeBSD` 37, `spdx refused: LicenseRef-OpenZFS-ThirdParty-PublicDomain` 7, `spdx refused: RSA-MD`
+  6, `spdx refused: Brian-Gladman-3-Clause` 3, and four expressions of 1 each). The report keeps every exact reason
+  string and its count; these groups are sums of those strings.
 - The project row notes stay as P1.3 recorded them: the archive is the whole tracked tree, not the training subset;
   P1.3 selected 3,296 files of 8,433 (`third_party/` and vendored folders never read), 10,283,499 train tokens and
   506,915 held-out tokens (4.7 %) with the 32,768 tokenizer. P4.2 rebuilt the corpus from all recorded snapshots;
