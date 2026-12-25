@@ -10,8 +10,9 @@
  *     text, which should go back to the model as a tool error rather than end the turn;
  *   - the request must clamp max_tokens to the room the reported window has left.
  *
- * Nothing here invents missing argument text or closes a truncated object: a reply cut by the
- * output limit is still never executed.
+ * Nothing here invents missing argument text. A reply cut by the output limit is still never
+ * executed; for a normal local reply with `complete: true`, missing closing brackets are added
+ * only when no string is open, so half-written text is never closed.
  */
 import { localOutputBudget } from './profile.mjs';
 
@@ -19,13 +20,62 @@ const LT = String.fromCharCode(60);
 const OPEN_TAG = `${LT}think>`;
 const CLOSE_TAG = '</think>';
 const COMMENT_OR_CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/;
-/** A closing tool-template tag (Qwen XML) wrongly left at the end of a string argument, with at most a short tail. */
-const LOCAL_MARKUP_TAIL = /[\r\n]+\s*<\/(?:parameter|function|tool_call)>[\s\S]{0,32}$/;
+/** Qwen XML tool markup wrongly left inside a string argument. */
+const LOCAL_MARKUP_OPEN_LEAD = /^(?:[ \t]*<parameter=[^>\r\n]*(?:>|$)[ \t]*\r?\n?)+/;
+const LOCAL_MARKUP_CLOSE = /\r?\n\s*<\/(?:parameter|function|tool_call)>/;
+const LOCAL_MARKUP_ONLY = /^(?:[ \t]*<\/(?:parameter|function|tool_call)>[ \t]*\r?\n?)+$/;
+const LOCAL_MARKUP_ANY_TAG = /<\/?(?:parameter|function|tool_call|tool_calls)[^>]*>/g;
 
-/** Strip trailing local tool-template markup from string values, recursively, without touching other text. */
+/** Remove leading parameter tags, trailing closing tags and a repeated wrapper from one string. */
+function cleanLocalString(value) {
+  if (LOCAL_MARKUP_ONLY.test(value)) return '';
+  let next = value.replace(LOCAL_MARKUP_OPEN_LEAD, '');
+  const close = LOCAL_MARKUP_CLOSE.exec(next);
+  if (close) {
+    const head = next.slice(0, close.index).trimEnd();
+    const rest = next.slice(close.index + close[0].length);
+    const restText = rest.replace(LOCAL_MARKUP_ANY_TAG, '').trim();
+    if (head && (restText === '' || restText === head.trim() || rest.trim().length <= 32)) next = head;
+  }
+  return next;
+}
+
+/** Qwen parameter blocks left inside another string argument, e.g. `path\n</parameter>\n>\n<parameter=old_string>\ntext`. */
+const LOCAL_MARKUP_SPLIT = /<\/parameter>[ \t]*(?:\r?\n[ \t]*>[ \t]*)?(?:\r?\n)?<parameter=([A-Za-z_][A-Za-z0-9_]*)>[ \t]*(?:\r?\n)?/g;
+
+/** Move later `<parameter=name>` blocks embedded in one string value into their own argument keys. */
+function splitLocalMarkupArguments(object) {
+  let changed = false;
+  const args = { ...object };
+  for (const [key, item] of Object.entries(object)) {
+    if (typeof item !== 'string' || !item.includes('</parameter>')) continue;
+    LOCAL_MARKUP_SPLIT.lastIndex = 0;
+    const blocks = [];
+    let match;
+    while ((match = LOCAL_MARKUP_SPLIT.exec(item))) {
+      blocks.push({ name: match[1], start: match.index, end: LOCAL_MARKUP_SPLIT.lastIndex });
+    }
+    if (!blocks.length) continue;
+    const head = item.slice(0, blocks[0].start).replace(/\s+$/, '');
+    if (!head.trim()) continue;
+    args[key] = head;
+    changed = true;
+    for (let i = 0; i < blocks.length; i += 1) {
+      const name = blocks[i].name;
+      if (name === key) continue;
+      let body = item.slice(blocks[i].end, i + 1 < blocks.length ? blocks[i + 1].start : item.length);
+      body = body.replace(/\s*<\/(?:parameter|function|tool_call)>\s*$/, '');
+      if (Object.prototype.hasOwnProperty.call(args, name) && args[name] !== '' && args[name] != null) continue;
+      args[name] = body;
+    }
+  }
+  return { args: changed ? args : object, changed };
+}
+
+/** Strip local tool-template markup from string values, recursively, without touching other text. */
 function sanitiseLocalArguments(value) {
   if (typeof value === 'string') {
-    const next = value.replace(LOCAL_MARKUP_TAIL, '');
+    const next = cleanLocalString(value);
     return next === value ? { args: value, changed: false } : { args: next, changed: true };
   }
   if (Array.isArray(value)) {
@@ -39,8 +89,10 @@ function sanitiseLocalArguments(value) {
   }
   if (value && typeof value === 'object') {
     let changed = false;
+    const split = splitLocalMarkupArguments(value);
+    if (split.changed) changed = true;
     const args = {};
-    for (const [key, item] of Object.entries(value)) {
+    for (const [key, item] of Object.entries(split.args)) {
       const result = sanitiseLocalArguments(item);
       if (result.changed) changed = true;
       args[key] = result.args;
@@ -150,7 +202,7 @@ function cleanJsonLike(text) {
  * tabs inside strings, and trailing commas. Missing content is never invented.
  * @returns {{ok:boolean, args:object|null, text:string, repaired:boolean, changes:string[]}}
  */
-export function repairToolArguments(raw, { local = false } = {}) {
+export function repairToolArguments(raw, { local = false, complete = false } = {}) {
   const original = typeof raw === 'string' ? raw : '';
   const strict = plainObject(original);
   if (strict) {
@@ -191,11 +243,41 @@ export function repairToolArguments(raw, { local = false } = {}) {
   }
   if (syntaxChanged) changes.push('json-syntax');
 
-  const parsed = plainObject(text);
+  let parsed = plainObject(text);
+  if (!parsed && complete) {
+    const closed = closeUnclosedJson(text);
+    if (closed) {
+      parsed = plainObject(closed);
+      if (parsed) changes.push('closing-brackets');
+    }
+  }
   if (!parsed) return { ok: false, args: null, text: original, repaired: false, changes: [] };
   const cleanedArgs = sanitiseLocalArguments(parsed);
   if (cleanedArgs.changed) changes.push('local-markup');
   return { ok: true, args: cleanedArgs.args, text: JSON.stringify(cleanedArgs.args), repaired: true, changes };
+}
+
+/** Add only missing closing brackets, and only when the tool arguments do not end inside a string. */
+function closeUnclosedJson(text) {
+  const stack = [];
+  let inString = false;
+  let escaped = false;
+  for (const ch of text) {
+    if (inString) {
+      if (escaped) { escaped = false; continue; }
+      if (ch === '\\') { escaped = true; continue; }
+      if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') { inString = true; continue; }
+    if (ch === '{') stack.push('}');
+    else if (ch === '[') stack.push(']');
+    else if (ch === '}' || ch === ']') {
+      if (stack.pop() !== ch) return null;
+    }
+  }
+  if (inString || !stack.length) return null;
+  return text + stack.reverse().join('');
 }
 
 /**
@@ -217,6 +299,13 @@ export class ThinkTagFilter {
     for (;;) {
       if (this.mode === 'content') {
         const at = this.pending.indexOf(OPEN_TAG);
+        const closeAt = this.pending.indexOf(CLOSE_TAG);
+        if (closeAt >= 0 && (at < 0 || closeAt < at)) {
+          // A stray closing tag in the answer is reasoning markup, never visible text.
+          if (closeAt > 0) out.push({ type: 'content', text: this.pending.slice(0, closeAt) });
+          this.pending = this.pending.slice(closeAt + CLOSE_TAG.length);
+          continue;
+        }
         if (at >= 0) {
           if (at > 0) out.push({ type: 'content', text: this.pending.slice(0, at) });
           this.pending = this.pending.slice(at + OPEN_TAG.length);
@@ -228,7 +317,7 @@ export class ThinkTagFilter {
           this.pending = '';
           break;
         }
-        const keep = suffixPrefixLength(this.pending, OPEN_TAG);
+        const keep = Math.max(suffixPrefixLength(this.pending, OPEN_TAG), suffixPrefixLength(this.pending, CLOSE_TAG));
         const emit = keep ? this.pending.slice(0, -keep) : this.pending;
         if (emit) out.push({ type: 'content', text: emit });
         this.pending = keep ? this.pending.slice(-keep) : '';

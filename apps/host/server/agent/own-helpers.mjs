@@ -216,7 +216,7 @@ export function createOwnHelpers({
 
   async function runHelper(child, { target, prompt }) {
     const signal = child.controller.signal;
-    const helperContext = { ...toolContext, signal, helper: true, helperId: child.id };
+    const helperContext = { ...toolContext, signal, helper: true, helperId: child.id, local: target.kind === 'local' };
     const messages = [
       { role: 'system', content: `${systemPrompt}${systemPrompt ? '\n\n' : ''}You are a helper agent working on one task for this chat. Do the task with the available tools and reply with the result.` },
       { role: 'user', content: prompt },

@@ -30,7 +30,7 @@ import { redact } from './harness-runtime.mjs';
 import { budgetLimits, shapeToolResult, pruneTurnResults, pruneSpills, removeSpill } from './own-budget.mjs';
 import {
   LoopGuard, MAX_GUARD_STEERS, REPEAT_STEER_TEXT, CYCLE_STEER_TEXT, REPEAT_STOP_TEXT,
-  hashResult, steerResult,
+  hashResult,
 } from './own-guardrails.mjs';
 import { systemPrompt } from './own-prompt.mjs';
 import { discoverProjectCheck, runProjectVerification } from './own-verify.mjs';
@@ -45,6 +45,7 @@ import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
 import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
 import { cleanOwnHistory, userContent } from './own-request.mjs';
 import { repairToolArguments } from './own-local.mjs';
+import { walkRepoFiles } from './own-repo.mjs';
 import { checkOwnFit, fitThreshold, measureOwnUsage, summarizeOwnHistory } from './own-fit.mjs';
 import { FIT_TEXT, countTokens, fill, grouped } from './context-fit.mjs';
 import {
@@ -115,6 +116,26 @@ const parseObject = text => {
     return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
   } catch { return null; }
 };
+
+/** Short list of workspace files for a local model, or empty when the folder cannot be read. */
+function workspaceFileList(workspace) {
+  if (!workspace) return '';
+  try {
+    const found = walkRepoFiles(workspace, workspace, { maxEntries: 400 });
+    const files = found.files.slice(0, 20).map(file => file.rel);
+    if (!files.length) return '';
+    const more = found.files.length > files.length || found.truncated ? ', and more' : '';
+    return `${files.join(', ')}${more}`;
+  } catch { return ''; }
+}
+
+/** Short list of workspace files for a local call that left out its file_path. */
+function workspaceFileHint(workspace, message) {
+  const text = String(message ?? '');
+  if (!workspace || !/file_path/.test(text)) return '';
+  const list = workspaceFileList(workspace);
+  return list ? `Files in this folder: ${list}. Call the tool again with one of these paths.` : '';
+}
 
 /** Text for one tool card: a tool error's own sentence, or a command's output, else the JSON result. */
 function toolCardText(raw) {
@@ -606,6 +627,7 @@ export function createOwnRuntime({
           projectInstructions: view?.projectInstructions === true,
           reviewTurn: view?.reviewTurn === true,
           checksAfterEdit: view?.checksAfterEdit === true,
+          smallSteps: target.kind === 'local' && view?.checksAfterEdit === true,
           codingGuide: view?.codingGuide === true,
           memory: memoryPrompt(memoryPath),
         });
@@ -653,7 +675,7 @@ export function createOwnRuntime({
       ];
       const idleJobNotices = jobs.takeNotices(chatId).map(item => item.text).filter(Boolean);
       if (idleJobNotices.length) messages.push({ role: 'user', content: idleJobNotices.join('\n\n') });
-      const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn, checksAfterEdit: checksAfterEditOn };
+      const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn, checksAfterEdit: checksAfterEditOn, local: target.kind === 'local' };
       const catalogMessage = skillCatalogMessage(listModelSkills(resolveSkillsDir(skillsDir)));
       if (catalogMessage && registry.isAvailable('skill', toolContext)) messages.splice(1, 0, { role: 'user', content: catalogMessage });
       const canAskNow = call => {
@@ -907,13 +929,21 @@ export function createOwnRuntime({
         return { ...verification, message };
       };
 
-      const loopGuard = new LoopGuard({ maxSteers: MAX_GUARD_STEERS });
+      const repeatFileList = target.kind === 'local' && checksAfterEditOn ? workspaceFileList(workspace) : '';
+      const loopGuard = new LoopGuard({
+        maxSteers: MAX_GUARD_STEERS,
+        replayReads: target.kind === 'local' && checksAfterEditOn,
+        repeatHint: repeatFileList
+          ? `Files in this folder: ${repeatFileList}. Use the results you already have: read a different file or change a file you already read.`
+          : '',
+      });
       const resultBudget = budgetLimits(target?.contextMax);
       const turnResults = [];
       let cutRetries = 0;
       let loopRetries = 0;
       let toolRounds = 0;
       let narrowLocalTools = false;
+      let folderFileHint = null;
       let verifiedAnswerOnly = false;
       let verifiedAnswerRetries = 0;
       let finalReason = 'stop';
@@ -1274,10 +1304,14 @@ export function createOwnRuntime({
           const rawArgsText = typeof raw?.arguments === 'string'
             ? raw.arguments
             : JSON.stringify(raw?.arguments && typeof raw.arguments === 'object' ? raw.arguments : {});
-          const repaired = name ? repairToolArguments(rawArgsText, { local: target.kind === 'local' }) : { ok: false };
+          const repaired = name ? repairToolArguments(rawArgsText, { local: target.kind === 'local', complete: target.kind === 'local' }) : { ok: false };
           const argsText = repaired.ok ? repaired.text : rawArgsText;
           const id = typeof raw?.id === 'string' && raw.id ? raw.id : `call_${toolRounds}_${index}_${randomUUID().slice(0, 8)}`;
-          const prepared = name ? registry.prepare(name, argsText, toolContext) : { ok: false };
+          let prepared = name ? registry.prepare(name, argsText, toolContext) : { ok: false };
+          if (!prepared.ok && ['read', 'write', 'edit'].includes(name) && String(prepared.message ?? '').includes('file_path') && target.kind === 'local') {
+            if (folderFileHint === null) folderFileHint = workspaceFileHint(toolContext.workspace, prepared.message);
+            if (folderFileHint) prepared = { ...prepared, message: `${prepared.message} ${folderFileHint}` };
+          }
           return {
             id, name, argsText, prepared,
             key: prepared.ok ? prepared.key : null,
@@ -1327,27 +1361,33 @@ export function createOwnRuntime({
           finalReason = 'stop';
           break;
         }
-        if (before.action === 'steer') {
+        const steered = before.action === 'steer' ? (before.results ?? new Map()) : new Map();
+        if (steered.size) {
           for (const call of calls) {
+            if (!steered.has(call.id)) continue;
             showRunning(call);
-            finalizeResult(call, before.results?.get(call.id) ?? steerResult(REPEAT_STEER_TEXT));
+            finalizeResult(call, steered.get(call.id));
             showFinished(call);
           }
           if (stopNow()) return finishCancelled();
+        }
+        const runCalls = calls.filter(call => !steered.has(call.id));
+        if (!runCalls.length) {
+          loopGuard.commitRound();
           appendRound();
           toolRounds += 1;
           continue;
         }
 
         const executions = new Map();
-        const parallelDecisions = calls.every(call => call.lookOnly) ? calls.map(call => gateFor(call)) : null;
+        const parallelDecisions = runCalls.every(call => call.lookOnly) ? runCalls.map(call => gateFor(call)) : null;
         const parallel = !!parallelDecisions && parallelDecisions.every(decision => decision.action === 'allow');
         if (parallel) {
-          for (const call of calls) showRunning(call);
+          for (const call of runCalls) showRunning(call);
           if (stopNow()) return finishCancelled();
           const unique = [];
           const seen = new Set();
-          for (const call of calls) {
+          for (const call of runCalls) {
             if (!seen.has(call.key)) { seen.add(call.key); unique.push(call); }
           }
           await runPool(unique, TOOL_PARALLEL_LIMIT, async call => {
@@ -1356,18 +1396,18 @@ export function createOwnRuntime({
             applyLoopGuard(call);
             executions.set(call.key, { result: call.result, budget: call.budget });
           });
-          for (const call of calls) {
+          for (const call of runCalls) {
             const prior = executions.get(call.key);
             call.result = prior.result;
             call.budget = prior.budget;
             showFinished(call);
           }
         } else {
-          for (const call of calls) {
+          for (const call of runCalls) {
             if (stopNow()) return finishCancelled();
             showRunning(call);
             if (!call.prepared.ok) {
-              const raw = await registry.runTool(call.name, call.argsText, { ...toolContext, callId: call.id });
+              const raw = JSON.stringify({ ok: false, error: { code: call.prepared.code ?? 'invalid_arguments', message: call.prepared.message ?? `The tool "${call.name}" was not called correctly.` } });
               finalizeResult(call, raw);
               applyLoopGuard(call);
               if (call.key) executions.set(call.key, { result: call.result, budget: call.budget });

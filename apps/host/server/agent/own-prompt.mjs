@@ -21,6 +21,14 @@ const SHELL = process.platform === 'win32' ? 'PowerShell' : 'bash';
 
 export const PROJECT_INSTRUCTIONS_HEADING = 'Project instructions from the chat folder (AGENTS.md and CLAUDE.md):';
 export const CHECKS_AFTER_EDIT_PROMPT = 'Project checks run automatically after you change a file with write or edit. Their result shows the exit code, failure lines and a diff summary. Fix a failing check before you finish. Never say a check passed unless the result shows exit code 0.';
+export const SMALL_STEPS_PROMPT = [
+  'Small steps for local models:',
+  '- Read one file at a time and use the result before you call the same tool again. Never repeat a read or a tool call that already ran.',
+  '- In each reply, make one small useful step: one short read, one small edit, or one check. Keep JSON arguments short and valid.',
+  '- Change files with the edit or write tool, never with shell commands such as Set-Content. Read the nearest AGENTS.md before changing a file in its folder.',
+  '- For an edit, copy old_string exactly from the latest read. Keep old_string and new_string as short as possible: only the buggy expression or line, never the whole function unless the fix needs it. They must differ only by the fix, with every parenthesis, bracket, brace, quote and backtick closed. If an edit fails, read the error and change old_string or new_string; do not send the same call again.',
+  '- After an edit, run the project check and use its output. Then finish with a short answer.',
+].join('\n');
 export const CODING_GUIDE_PROMPT = [
   'Coding guide:',
   '- Read the relevant files before changing them, and keep each edit focused on the request.',
@@ -73,12 +81,13 @@ export function readProjectInstructions(folder, { maxBytes = INSTRUCTIONS_MAX_BY
 }
 
 /** Complete prompt for one chat: base text plus optional remembered notes, review instructions and project instructions. */
-export function systemPrompt(cwd, { projectInstructions = false, maxBytes = INSTRUCTIONS_MAX_BYTES, reviewTurn = false, checksAfterEdit = false, codingGuide = false, memory = '' } = {}) {
+export function systemPrompt(cwd, { projectInstructions = false, maxBytes = INSTRUCTIONS_MAX_BYTES, reviewTurn = false, checksAfterEdit = false, smallSteps = false, codingGuide = false, memory = '' } = {}) {
   const base = baseSystemPrompt(cwd);
   const parts = [base];
   if (typeof memory === 'string' && memory.trim()) parts.push(memory.trim());
   if (reviewTurn === true) parts.push(TURN_REVIEW_PROMPT);
   if (checksAfterEdit === true) parts.push(CHECKS_AFTER_EDIT_PROMPT);
+  if (smallSteps === true) parts.push(SMALL_STEPS_PROMPT);
   if (codingGuide === true) {
     parts.push(CODING_GUIDE_PROMPT);
     const snapshot = workspaceSnapshot(cwd);

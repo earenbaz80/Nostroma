@@ -8,22 +8,26 @@
  *   node scripts/own-coding-eval.mjs
  *   node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8080 --model qwen4-ud-q4_k_xl
  *   node scripts/own-coding-eval.mjs --model model-a --model model-b --report docs/coding-eval.json
+ *   node scripts/own-coding-eval.mjs --runtime harness --checks-after-edit
+ *   node scripts/own-coding-eval.mjs --suite hard --checks-after-edit
  *
- * For each fixed task it copies the sample repository to a temporary folder, asks the own runtime
- * to fix the failing check with only the coding tools enabled, runs the fixed check command and
- * verifies that the test file did not change. The report groups pass rate, user turns, model
- * requests, tool calls, tool errors and measured context use per model. It names the model,
- * quantization, hardware, app and engine versions and the command; it records no timing or
- * speed fields and makes no claim beyond the measured set.
+ * For each fixed task it copies the sample repository to a temporary folder, asks the selected
+ * runtime (`own`, the default, or `harness` through the agent bridge) to fix the failing check
+ * with only the coding tools enabled, runs the fixed check command and verifies that the test
+ * file did not change. The report groups pass rate, user turns, model requests, tool calls, tool
+ * errors and measured context use per model. It names the model, quantization, hardware, app and
+ * engine versions and the command; it records no timing or speed fields and makes no claim
+ * beyond the measured set.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os, { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
+import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
 import { streamChat } from '../server/agent/own-model.mjs';
 import {
-  CODING_EVAL_TASKS, codingEvalTask, copyTaskFixture, runCodingTask, summarizeModelResults,
+  CODING_EVAL_SUITES, codingEvalTask, codingEvalTasks, copyTaskFixture, runCodingTask, summarizeModelResults,
 } from '../server/agent/coding-eval.mjs';
 
 const SCRIPT_DIR = import.meta.dirname;
@@ -33,7 +37,10 @@ const CHECK_TIMEOUT_MS = 120_000;
 const EVAL_TOOL_GROUPS = ['files', 'find', 'shell'];
 const EVAL_DISABLED_GROUPS = ['jobs', 'fetch', 'search', 'helpers', 'goals', 'questions', 'todo', 'skills', 'present'];
 const DEFAULT_MAX_OUTPUT_TOKENS = 1024;
+const DEFAULT_TURN_TIMEOUT_S = 90;
 const DEFAULT_CHECKS_AFTER_EDIT = false;
+const RUNTIMES = ['own', 'harness'];
+const HARNESS_NOTE = 'The Harness runtime uses its own system prompt, tool list and request settings (no temperature override; its local output budget, 19,660 tokens at a 64K window). --max-output-tokens applies to the own runtime only.';
 
 const HELP = `P5.2 coding evaluation suite
 
@@ -50,8 +57,11 @@ Options:
   --hardware-label TEXT   Extra hardware label when the local probes do not name the card
   --context N             Logical context window to use (default: engine-reported loaded context)
   --max-turns N           User turns allowed per task (default: 3, range 1 to 10)
-  --max-output-tokens N   Output-token cap per model request (default: 1024, range 64 to 8192)
+  --max-output-tokens N   Output-token cap per model request on the own runtime (default: 1024, range 64 to 8192)
+  --runtime NAME          Agent runtime to evaluate: own (default) or harness
+  --turn-timeout N        Stop a turn that runs longer than N seconds and fail the task (default: 90, 0 disables)
   --checks-after-edit     Turn on automatic project checks after edits (off by default)
+  --suite NAME            Task suite: fixed (default, 5 single-file tasks) or hard (5 multi-file, 3-step tasks)
   --task ID               Evaluate only this task; repeat for several tasks
   --report PATH           JSON report path (default: docs/coding-eval-<UTC>.json)
   --help                  Show this help
@@ -78,6 +88,9 @@ function parseArgs(argv) {
     context: null,
     maxTurns: 3,
     maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS,
+    runtime: 'own',
+    suite: 'fixed',
+    turnTimeoutSec: DEFAULT_TURN_TIMEOUT_S,
     checksAfterEdit: DEFAULT_CHECKS_AFTER_EDIT,
     tasks: [],
     report: null,
@@ -143,9 +156,30 @@ function parseArgs(argv) {
         i++;
         break;
       }
+      case '--runtime': {
+        const value = String(need(i, arg)).trim().toLowerCase();
+        if (!RUNTIMES.includes(value)) fail(`--runtime must be one of: ${RUNTIMES.join(', ')}.`);
+        options.runtime = value;
+        i++;
+        break;
+      }
+      case '--turn-timeout': {
+        const value = Number(need(i, arg));
+        if (!Number.isFinite(value) || value < 0 || value > 3600) fail('--turn-timeout must be a number of seconds from 0 to 3600.');
+        options.turnTimeoutSec = value;
+        i++;
+        break;
+      }
       case '--checks-after-edit':
         options.checksAfterEdit = true;
         break;
+      case '--suite': {
+        const value = String(need(i, arg)).trim().toLowerCase();
+        if (!Object.hasOwn(CODING_EVAL_SUITES, value)) fail(`--suite must be one of: ${Object.keys(CODING_EVAL_SUITES).join(', ')}.`);
+        options.suite = value;
+        i++;
+        break;
+      }
       case '--task':
         options.tasks.push(need(i, arg));
         i++;
@@ -322,7 +356,27 @@ function failedTaskResult(task, reason, maxTurns) {
   };
 }
 
-async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns, maxOutputTokens, checksAfterEdit = false }) {
+function harnessToolsView(dataDir, checksAfterEdit) {
+  return {
+    off: new Set(EVAL_DISABLED_GROUPS),
+    search: { provider: 'builtin', key: '' },
+    webWithoutAsking: false,
+    projectInstructions: true,
+    checksAfterEdit: checksAfterEdit === true,
+    reviewTurn: false,
+    browserEnabled: false,
+    browserPath: null,
+    browserCli: null,
+    servers: {},
+    scope: { groups: {}, tools: {} },
+    sessionsFile: join(dataDir, 'agent', 'sessions.json'),
+    hasInstructionTools: false,
+    hasCommandTools: false,
+    toolFile: join(dataDir, 'agent', 'custom-tools.json'),
+  };
+}
+
+async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns, maxOutputTokens, runtimeKind = 'own', turnTimeoutMs = 0, checksAfterEdit = false }) {
   const safeModel = String(modelId).replace(/[^A-Za-z0-9._-]/g, '-');
   const scratch = join(tmpdir(), 'nostroma-coding-eval', `${safeModel}-${task.id}`);
   try { rmSync(scratch, { recursive: true, force: true, maxRetries: 3 }); } catch { /* fresh scratch */ }
@@ -344,20 +398,31 @@ async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns,
       supportsMedium: false,
     };
     let systemPromptChars = null;
-    runtime = createOwnRuntime({
-      dataDir,
-      localInstances: () => [localInstance],
-      connections: () => [],
-      tools: () => ({ off: new Set(EVAL_DISABLED_GROUPS), reviewTurn: false, projectInstructions: true, checksAfterEdit: checksAfterEdit === true }),
-      stream: options => {
-        if (systemPromptChars == null) {
-          const system = (options.messages ?? []).find(message => message?.role === 'system');
-          systemPromptChars = typeof system?.content === 'string' ? system.content.length : 0;
-        }
-        return streamChat({ ...options, temperature: 0, maxTokens: maxOutputTokens });
-      },
-      canAsk: false,
-    });
+    if (runtimeKind === 'harness') {
+      runtime = createAgentBridge({
+        dataDir,
+        localInstances: () => [localInstance],
+        connections: () => [],
+        tools: () => harnessToolsView(dataDir, checksAfterEdit),
+        env: { ...process.env, NOSTROMA_AGENT: 'harness' },
+        startTimeoutMs: 180_000,
+      });
+    } else {
+      runtime = createOwnRuntime({
+        dataDir,
+        localInstances: () => [localInstance],
+        connections: () => [],
+        tools: () => ({ off: new Set(EVAL_DISABLED_GROUPS), reviewTurn: false, projectInstructions: true, checksAfterEdit: checksAfterEdit === true }),
+        stream: options => {
+          if (systemPromptChars == null) {
+            const system = (options.messages ?? []).find(message => message?.role === 'system');
+            systemPromptChars = typeof system?.content === 'string' ? system.content.length : 0;
+          }
+          return streamChat({ ...options, temperature: 0, maxTokens: maxOutputTokens });
+        },
+        canAsk: false,
+      });
+    }
     const result = await runCodingTask({
       runtime,
       task,
@@ -365,6 +430,7 @@ async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns,
       chatId: `coding-eval-${task.id}`,
       maxTurns,
       checkTimeoutMs: CHECK_TIMEOUT_MS,
+      turnTimeoutMs,
     });
     return { ...result, systemPromptChars };
   } catch (error) {
@@ -383,7 +449,9 @@ async function main() {
   const { root, key } = { root: options.baseUrl, key: options.key || '' };
   const startedAt = new Date();
 
-  const tasks = options.tasks.length ? [...new Set(options.tasks)].map(codingEvalTask) : [...CODING_EVAL_TASKS];
+  const tasks = options.tasks.length
+    ? [...new Set(options.tasks)].map(id => codingEvalTask(id, options.suite))
+    : [...codingEvalTasks(options.suite)];
 
   const health = await getJson(`${root}/health`, { key, timeoutMs: 5000 }).catch(error => fail(error.message));
   const modelsResponse = await getJson(`${root}/v1/models`, { key }).catch(error => fail(error.message));
@@ -427,7 +495,10 @@ async function main() {
   console.log(`engine version: ${engineVersion.version ?? 'unknown'}${engineVersion.version ? ` (${engineVersion.source})` : ''}`);
   console.log(`app version: ${app ?? 'unknown'}`);
   console.log(`hardware: ${formatHardware(hardware)}`);
-  console.log(`tasks: ${tasks.map(task => task.id).join(', ')}; max turns: ${options.maxTurns}; max output tokens: ${options.maxOutputTokens}`);
+  console.log(`runtime: ${options.runtime}`);
+  console.log(`suite: ${options.suite}`);
+  console.log(`tasks: ${tasks.map(task => task.id).join(', ')}; max turns: ${options.maxTurns}; max output tokens: ${options.maxOutputTokens}; turn timeout: ${options.turnTimeoutSec} s`);
+  if (options.runtime === 'harness') console.log(`note: ${HARNESS_NOTE}`);
   console.log(`command: ${command}`);
 
   const modelResults = [];
@@ -456,13 +527,15 @@ async function main() {
         context: modelMeta.loadedContextTokens,
         maxTurns: options.maxTurns,
         maxOutputTokens: options.maxOutputTokens,
+        runtimeKind: options.runtime,
+        turnTimeoutMs: Math.round(options.turnTimeoutSec * 1000),
         checksAfterEdit: options.checksAfterEdit === true,
       });
       taskResults.push(result);
       const peak = result.contextUse.peakContextTokens != null ? result.contextUse.peakContextTokens : 'n/a';
       console.log(`  ${task.id}: ${result.pass ? 'PASS' : 'FAIL'} turns=${result.turns} modelRequests=${result.modelRequests} toolCalls=${result.toolCalls} toolErrors=${result.toolErrors} reads=${result.readCalls} wrongReads=${result.wrongReads} ignoredReads=${result.ignoredReads} repeatedReads=${result.repeatedReads} projectChecks=${result.projectChecks} (passed=${result.projectChecksPassed}, failed=${result.projectChecksFailed}) promptChars=${result.systemPromptChars ?? 'n/a'} peakContext=${peak}${result.pass ? '' : ` (${result.reason})`}`);
     }
-    const summary = summarizeModelResults(modelMeta, taskResults);
+    const summary = summarizeModelResults({ ...modelMeta, runtime: options.runtime }, taskResults);
     modelResults.push(summary);
     console.log(`summary ${modelId}: pass ${summary.passRate.passed}/${summary.passRate.total} (${summary.passRate.percent}%), turns total ${summary.turns.total} avg ${summary.turns.average}, toolErrors ${summary.toolErrors}, reads ${summary.readCalls} (wrong ${summary.wrongReads}, ignored ${summary.ignoredReads}, repeated ${summary.repeatedReads}), projectChecks ${summary.projectChecks} (passed ${summary.projectChecksPassed}, failed ${summary.projectChecksFailed}), context peak ${summary.contextUse.peakContextTokens ?? 'n/a'}/${summary.contextUse.contextMaxTokens ?? 'n/a'}`);
   }
@@ -476,10 +549,12 @@ async function main() {
     : join(REPO_ROOT, 'docs', `coding-eval-${stampOf(startedAt)}.json`);
   const report = {
     schema: 1,
-    task: 'P5.2',
+    task: options.suite === 'hard' ? 'P5.2-hard' : 'P5.2',
     result: allTasksPassed ? 'pass' : 'fail',
     allTasksPassed,
-    note: 'Small fixed coding evaluation suite. Results cover only these tasks, this model and this hardware; no speed or general quality claim.',
+    note: options.suite === 'hard'
+      ? 'Opt-in hard coding evaluation suite with multi-file, three-step tasks. Results cover only these tasks, this model and this hardware; no speed or general quality claim.'
+      : 'Small fixed coding evaluation suite. Results cover only these tasks, this model and this hardware; no speed or general quality claim.',
     date: startedAt.toISOString(),
     endpoint: root,
     command,
@@ -488,10 +563,14 @@ async function main() {
     engine: { version: engineVersion.version, source: engineVersion.source, buildInfo: detected.buildInfo },
     hardware,
     configuration: {
+      suite: options.suite,
       tasks: tasks.map(task => task.id),
       maxTurns: options.maxTurns,
       maxOutputTokens: options.maxOutputTokens,
       checksAfterEdit: options.checksAfterEdit === true,
+      runtime: options.runtime,
+      turnTimeoutSec: options.turnTimeoutSec,
+      ...(options.runtime === 'harness' ? { runtimeNote: HARNESS_NOTE } : {}),
       mode: 'bypass',
       tools: { enabled: EVAL_TOOL_GROUPS, disabled: EVAL_DISABLED_GROUPS, projectInstructions: true, checksAfterEdit: options.checksAfterEdit === true },
       temperature: 0,

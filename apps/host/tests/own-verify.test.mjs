@@ -18,7 +18,7 @@ import {
 } from '../server/agent/own-loop.mjs';
 import { baseSystemPrompt, CHECKS_AFTER_EDIT_PROMPT, systemPrompt } from '../server/agent/own-prompt.mjs';
 import {
-  discoverProjectCheck, extractFailureLines, runProjectVerification, summarizeDiff,
+  discoverProjectCheck, extractFailureLines, failingSourceLine, runProjectVerification, summarizeDiff,
 } from '../server/agent/own-verify.mjs';
 import {
   buildVerifyStopNudge, classifyVerificationCommand, createVerificationState, hasFreshPass,
@@ -127,6 +127,18 @@ test('own verify: failure lines keep error context, strip colours, and stay boun
   assert.deepEqual(extractFailureLines(''), []);
 });
 
+test('own verify: the failing source line is read only from inside the workspace', t => {
+  const workspace = tempDir(t);
+  writeFiles(workspace, { 'test/a.mjs': 'const a = 1;\nassert.equal(a, 2);\n' });
+  const inside = `Error: bad\n    at file://${join(workspace, 'test', 'a.mjs').replace(/\\/g, '/')}:2:8`;
+  assert.deepEqual(failingSourceLine(inside, workspace), {
+    path: 'test/a.mjs', line: 2, text: 'assert.equal(a, 2);',
+  });
+  const outside = 'Error: bad\n    at file:///tmp/other-project/test/a.mjs:2:8';
+  assert.equal(failingSourceLine(outside, workspace), null);
+  assert.equal(failingSourceLine(inside, ''), null);
+});
+
 test('own verify: a real failing check keeps its failure lines and a pass needs exit code 0', async t => {
   const workspace = tempDir(t, 'nostroma-own-verify-run-');
   checkProject(workspace);
@@ -141,6 +153,8 @@ test('own verify: a real failing check keeps its failure lines and a pass needs 
   assert.ok(failed.failureLines.some(line => /value must be 2/.test(line)), 'the assertion line is kept');
   assert.match(failed.output, /Project check failed \(exit code 1\): npm run --silent test/);
   assert.match(failed.output, /Failure lines:/);
+  assert.match(failed.output, /Failing line \(test\/check\.mjs:3\):/);
+  assert.ok(failed.output.includes("assert.equal(value, 2, 'value must be 2');"), 'the failing source line is shown');
   assert.match(failed.output, /Diff summary: 1 file changed: src\/value\.js \(changed, \+1 -1\)/);
   assert.equal(failed.diff.fileCount, 1);
   assert.equal(failed.diff.added, 1);

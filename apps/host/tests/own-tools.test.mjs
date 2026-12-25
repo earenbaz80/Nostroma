@@ -136,6 +136,19 @@ test('own tools: argument aliases and numeric strings are coerced before the han
 
   const echoed = JSON.parse(await registry.runTool('echo', { name: 'x', count: '7', ratio: '1.5', enabled: true, tags: ['1', '2'] }));
   assert.deepEqual(echoed.args, { name: 'x', count: 7, ratio: 1.5, enabled: true, tags: [1, 2] });
+  const local = { local: true };
+  assert.deepEqual(JSON.parse(await registry.runTool('echo', { name: 'x', enabled: 'true' }, local)).args.enabled, true);
+  assert.deepEqual(JSON.parse(await registry.runTool('echo', { name: 'x', enabled: 'false' }, local)).args.enabled, false);
+  assert.deepEqual(JSON.parse(await registry.runTool('echo', { name: 'x', enabled: '' }, local)).args.enabled, false, 'an empty optional flag becomes false for local models');
+  const badFlag = JSON.parse(await registry.runTool('echo', { name: 'x', enabled: 'yes' }, local));
+  assert.equal(badFlag.error.code, 'invalid_arguments');
+  assert.match(badFlag.error.message, /expects "enabled" to be true or false/);
+  for (const enabled of ['true', 'false', '']) {
+    const strict = JSON.parse(await registry.runTool('echo', { name: 'x', enabled }, { local: false }));
+    assert.equal(strict.error.code, 'invalid_arguments', 'non-local models keep strict boolean arguments');
+    assert.match(strict.error.message, /expects "enabled" to be true or false/);
+  }
+  assert.equal(JSON.parse(await registry.runTool('echo', { name: 'x', enabled: false }, { local: false })).args.enabled, false, 'a real boolean works for every target');
 
   const glob = JSON.parse(await registry.runTool('glob', { pattern: '*.js', path: 'src' }));
   assert.deepEqual(glob, { ok: true, files: ['*.js', 'src'] }, 'a schema that declares path keeps it as path');

@@ -151,6 +151,51 @@ function matchError(code, message, extra = {}) {
   return error;
 }
 
+/** Dice similarity of two trimmed lines over neighbouring character pairs, 0 to 1. */
+function lineSimilarity(a, b) {
+  const left = a.trim().toLowerCase();
+  const right = b.trim().toLowerCase();
+  if (!left || !right) return 0;
+  if (left === right) return 1;
+  if (left.length < 2 || right.length < 2) return 0;
+  const pairs = text => {
+    const map = new Map();
+    for (let i = 0; i < text.length - 1; i += 1) {
+      const pair = text.slice(i, i + 2);
+      map.set(pair, (map.get(pair) ?? 0) + 1);
+    }
+    return map;
+  };
+  const one = pairs(left);
+  const two = pairs(right);
+  let overlap = 0;
+  let total = 0;
+  for (const [pair, count] of one) { overlap += Math.min(count, two.get(pair) ?? 0); total += count; }
+  for (const count of two.values()) total += count;
+  return total ? (2 * overlap) / total : 0;
+}
+
+/** A short exact snippet from the file nearest to the missing text, or empty when nothing is close. */
+function closestTextHint(body, needle) {
+  const lines = normalizeEol(body).split('\n');
+  const wanted = normalizeEol(stripReadGutter(needle)).split('\n').map(line => line.trim()).filter(line => line.length >= 4);
+  if (!lines.length || !wanted.length) return '';
+  const target = [...wanted].sort((a, b) => b.length - a.length)[0];
+  let best = -1;
+  let bestScore = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const score = lineSimilarity(lines[i], target);
+    if (score > bestScore) { bestScore = score; best = i; }
+  }
+  if (best < 0 || bestScore < 0.5) return '';
+  const snippet = lines.slice(Math.max(0, best - 1), Math.min(lines.length, best + 2)).join('\n');
+  return `Closest text in the file at line ${best + 1}:\n${clipText(snippet, 400)}`;
+}
+
+function clipText(text, max) {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
 /**
  * Apply the precise fallback strategies in order and return the new body (without BOM) and
  * strategy name. Throws edit_no_match or edit_multiple_matches when no single unique match exists.
@@ -212,8 +257,100 @@ export function applyPreciseEdit(rawBody, oldString, newString, { replaceAll = f
     if (spaced) return spaced;
   }
 
+  const hint = closestTextHint(body, old);
   throw matchError('edit_no_match',
-    'The text to replace was not found. Read the file again and copy the exact text. Line numbers from read and CRLF/LF line endings are handled automatically.');
+    `The text to replace was not found.${hint ? ` ${hint}\n` : ' '}Read the file again and copy the exact text. Use a shorter old_string (one line or the buggy expression) if the whole block does not copy exactly. Line numbers from read and CRLF/LF line endings are handled automatically.`);
+}
+
+/** Stack of unclosed brackets in a snippet without template literals; null when it cannot be read safely. */
+function plainBracketStack(source) {
+  if (source.includes('`')) return null;
+  const stack = [];
+  let i = 0;
+  while (i < source.length) {
+    const ch = source[i];
+    const next = source[i + 1];
+    if (ch === '/' && next === '/') {
+      const end = source.indexOf('\n', i + 2);
+      i = end < 0 ? source.length : end;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      const end = source.indexOf('*/', i + 2);
+      if (end < 0) return null;
+      i = end + 2;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      i += 1;
+      let closed = false;
+      while (i < source.length) {
+        if (source[i] === '\\') { i += 2; continue; }
+        if (source[i] === ch) { i += 1; closed = true; break; }
+        if (source[i] === '\n' || source[i] === '\r') return null;
+        i += 1;
+      }
+      if (!closed) return null;
+      continue;
+    }
+    if (ch === '(' || ch === '[' || ch === '{') { stack.push(ch); i += 1; continue; }
+    if (ch === ')' || ch === ']' || ch === '}') {
+      const open = { ')': '(', ']': '[', '}': '{' }[ch];
+      if (stack[stack.length - 1] !== open) return null;
+      stack.pop();
+      i += 1;
+      continue;
+    }
+    i += 1;
+  }
+  return stack;
+}
+
+/**
+ * Candidate ways to close missing delimiters in a JavaScript snippet written by a local model
+ * (a dropped trailing `)`, `}` or `]`, or a template literal closed before its `${` brace).
+ * Only 1 to 3 closing characters are added; each candidate is a separate string and the caller
+ * must check the whole file before accepting one.
+ */
+export function closerRepairCandidates(text) {
+  const source = String(text ?? '');
+  const candidates = [];
+  const add = (next, added) => {
+    if (next === source || !added || added.length > 3) return;
+    if (!candidates.some(item => item.text === next)) candidates.push({ text: next, added });
+  };
+  const stack = plainBracketStack(source);
+  if (stack && stack.length) {
+    const closers = stack.map(open => ({ '(': ')', '[': ']', '{': '}' }[open])).reverse().join('');
+    const positions = new Set();
+    const term = /[;,]\s*$/.exec(source);
+    if (term) {
+      positions.add(term.index);
+    } else {
+      positions.add(source.length);
+      positions.add(source.replace(/\s+$/, '').length);
+    }
+    for (const pos of positions) add(`${source.slice(0, pos)}${closers}${source.slice(pos)}`, closers);
+  }
+  const literal = /`[^`\r\n]*`/g;
+  let match;
+  while ((match = literal.exec(source))) {
+    const chunk = match[0];
+    const inner = chunk.slice(1, -1);
+    let depth = 0;
+    for (let i = 0; i < inner.length; i += 1) {
+      if (inner[i] === '\\') { i += 1; continue; }
+      if (inner[i] === '$' && inner[i + 1] === '{') { depth += 1; i += 1; continue; }
+      if (inner[i] === '{') depth += 1;
+      else if (inner[i] === '}') depth -= 1;
+    }
+    if (depth > 0) {
+      const added = '}'.repeat(Math.min(depth, 3));
+      const at = match.index + chunk.length - 1;
+      add(`${source.slice(0, at)}${added}${source.slice(at)}`, added);
+    }
+  }
+  return candidates;
 }
 
 /**
