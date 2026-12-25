@@ -15,6 +15,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { nearestNestedInstruction, walkRepoFiles } from './own-repo.mjs';
 import { protectedInstructionPath } from './gate-policy.mjs';
+import { secretPathReason } from './secret-paths.mjs';
 import {
   BOM, applyPreciseEdit, closerRepairCandidates, prepareWriteContent, stripBom, strictJsonError,
 } from './own-file-edit.mjs';
@@ -232,6 +233,8 @@ export function createFileTools({ platform = process.platform } = {}) {
   const read = guard(async (args, context) => {
     const ws = workspaceOf(context);
     const info = resolvePath(ws, args.file_path, { windows });
+    const secretReason = secretPathReason(info.rel);
+    if (secretReason) throw new FsError('secret_blocked', `"${info.rel}" is a secret file (${secretReason}) and cannot be read by the assistant.`);
     if (!info.existed) throw new FsError('file_not_found', `"${info.rel}" does not exist.`);
     const st = statSync(info.path);
     if (st.isDirectory()) throw new FsError('is_directory', `"${info.rel}" is a folder, not a file.`);
@@ -289,6 +292,8 @@ export function createFileTools({ platform = process.platform } = {}) {
   const write = guard(async (args, context) => {
     const ws = workspaceOf(context);
     const info = resolvePath(ws, args.file_path, { windows });
+    const secretReason = secretPathReason(info.rel);
+    if (secretReason) throw new FsError('secret_blocked', `"${info.rel}" is a secret file (${secretReason}) and cannot be changed by the assistant.`);
     requireProtectedAllowed(info, context);
     const session = sessionOf(context);
     if (info.existed) {
@@ -316,6 +321,8 @@ export function createFileTools({ platform = process.platform } = {}) {
   const edit = guard(async (args, context) => {
     const ws = workspaceOf(context);
     const info = resolvePath(ws, args.file_path, { windows });
+    const secretReason = secretPathReason(info.rel);
+    if (secretReason) throw new FsError('secret_blocked', `"${info.rel}" is a secret file (${secretReason}) and cannot be changed by the assistant.`);
     requireProtectedAllowed(info, context);
     const session = sessionOf(context);
     if (!info.existed) throw new FsError('file_not_found', `"${info.rel}" does not exist.`);
@@ -380,10 +387,12 @@ export function createFileTools({ platform = process.platform } = {}) {
     const ws = workspaceOf(context);
     const regex = compileGlob(args.pattern);
     const info = resolvePath(ws, args.path ?? '.', { allowRoot: true, windows });
+    const secretReason = info.rel === '.' ? null : secretPathReason(info.rel);
+    if (secretReason) throw new FsError('secret_blocked', `"${info.rel}" is a secret path (${secretReason}) and cannot be searched by the assistant.`);
     if (!info.existed) throw new FsError('path_not_found', `"${info.rel}" does not exist.`);
     if (!statSync(info.path).isDirectory()) throw new FsError('not_a_directory', `"${info.rel}" is not a folder.`);
     const baseRel = info.rel === '.' ? '' : info.rel;
-    const matched = walkRepoFiles(ws.realRoot, info.path, { relBase: baseRel }).files.map(file => file.rel).filter(rel => regex.test(rel));
+    const matched = walkRepoFiles(ws.realRoot, info.path, { relBase: baseRel }).files.map(file => file.rel).filter(rel => regex.test(rel) && !secretPathReason(rel));
     matched.sort((a, b) => a.localeCompare(b));
     const files = matched.slice(0, GLOB_LIMIT);
     const truncated = matched.length > GLOB_LIMIT;
@@ -401,13 +410,15 @@ export function createFileTools({ platform = process.platform } = {}) {
     const globRegex = args.glob ? compileGlob(args.glob) : null;
     const ws = workspaceOf(context);
     const info = resolvePath(ws, args.path ?? '.', { allowRoot: true, windows });
+    const pathSecret = info.rel === '.' ? null : secretPathReason(info.rel);
+    if (pathSecret) throw new FsError('secret_blocked', `"${info.rel}" is a secret path (${pathSecret}) and cannot be searched by the assistant.`);
     if (!info.existed) throw new FsError('path_not_found', `"${info.rel}" does not exist.`);
     const st = statSync(info.path);
     const maxResults = Math.min(GREP_LIMIT, Math.max(1, Number.isInteger(args.max_results) ? args.max_results : GREP_LIMIT));
     let files;
     if (st.isDirectory()) {
       const baseRel = info.rel === '.' ? '' : info.rel;
-      files = walkRepoFiles(ws.realRoot, info.path, { relBase: baseRel }).files.filter(file => !globRegex || globRegex.test(file.rel));
+      files = walkRepoFiles(ws.realRoot, info.path, { relBase: baseRel }).files.filter(file => !globRegex || globRegex.test(file.rel)).filter(file => !secretPathReason(file.rel));
       files.sort((a, b) => a.rel.localeCompare(b.rel));
     } else if (st.isFile()) {
       if (globRegex && !globRegex.test(info.rel)) return { ok: true, matches: '', count: 0, truncated: false };

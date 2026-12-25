@@ -296,6 +296,26 @@ const agent = createAgentBridge({
   onQueue: (chatId, queue) => hub.send('queue', { chatId, queue }),
   // Which chats are answering, when each was born, and when one stops, for every other window's rail, board and start screen.
   onTurn: (chatId, state, startedAt) => hub.send('turn', { chatId, state, ...(Number.isFinite(startedAt) ? { startedAt } : {}) }),
+  // An own turn resumed after a restart saves its answer into the chat, so a reload shows it.
+  onResume: async info => {
+    try {
+      if (info.status !== 'done' || !info.content) return;
+      const raw = await chatStore.read(info.chatId);
+      const stored = raw ? JSON.parse(raw) : null;
+      const session = stored?.session;
+      if (!session || typeof session !== 'object') return;
+      const messages = Array.isArray(session.messages) ? session.messages : [];
+      const messageId = `resumed-${info.requestId ?? Date.now()}`;
+      if (messages.some(item => item?.id === messageId)) return;
+      messages.push({
+        id: messageId, role: 'assistant', content: info.content, at: new Date(info.at ?? Date.now()).toISOString(),
+        ...(info.model ? { model: info.model } : {}), resumed: true,
+      });
+      session.messages = messages;
+      session.updatedAt = new Date().toISOString();
+      await chatStore.save(info.chatId, JSON.stringify(session), { baseRev: stored?.rev ?? null });
+    } catch (e) { console.log(`own · resumed answer for chat ${info.chatId} was not saved: ${e?.message ?? e}`); }
+  },
   dataDir: store.DATA_DIR,
   componentsDir: componentsDirectory(),
   // The installer ships the Harness next to the host (<install>/host/server -> <install>/harness).
@@ -305,6 +325,8 @@ const agent = createAgentBridge({
   connections: () => modelProviders.withSecrets().map(c => ({ ...c, models: c.models.map(m => ({ ...m, vision: readsPicturesByDefault(m, visionProbe.known(c, m.id)), reasoning: m.reasoning ?? visionProbe.knownThinks(c, m.id) ?? null, supportsMedium: visionProbe.knownMedium(c, m.id) })) })),
   log: line => console.log(line),
 });
+// Finish any own turn that was running when the host stopped (its chat's answer is saved on completion).
+void agent.resumeInterrupted?.();
 let storageChanging = false;
 let modelOperations = 0;
 const requestQueue = new RequestQueue(n => monitor.queueWaiting(n));
@@ -375,6 +397,8 @@ const AGENT_SKILLS = join(store.DATA_DIR, 'agent', 'skills-live');
 const MEMORY_FILE = join(store.DATA_DIR, 'memory.json');
 const CHECKPOINTS_DIR = join(store.DATA_DIR, 'checkpoints');
 const AGENT_SESSIONS = join(store.DATA_DIR, 'agent', 'sessions.json');
+const OWN_SESSIONS = join(store.DATA_DIR, 'agent', 'own', 'sessions.json');
+const CHECKPOINT_SESSIONS = [AGENT_SESSIONS, OWN_SESSIONS];
 function skills() {
   return scanSkills({ createdDir: CREATED_SKILLS, workspaceDir: join(WORKSPACE, 'skills') })
     .map(s => ({ ...s, ...store.get().skillEdits?.[s.id] }));
@@ -2150,23 +2174,23 @@ async function api(req, res, path, method, url) {
       let messages = [];
       try { messages = JSON.parse(await chatStore.read(chatId) ?? 'null')?.session?.messages ?? []; } catch { /* the points are still worth showing */ }
       const turns = turnsFromMessages(messages);
-      const checkpoints = listCheckpoints({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId })
+      const checkpoints = listCheckpoints({ dir: CHECKPOINTS_DIR, sessionsFile: CHECKPOINT_SESSIONS, chatId })
         .map(point => ({ ...point, turn: turnForPoint(point.at, turns) }));
-      const undo = latestUndoCopy({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId });
-      const retention = retentionForChat({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId });
+      const undo = latestUndoCopy({ dir: CHECKPOINTS_DIR, sessionsFile: CHECKPOINT_SESSIONS, chatId });
+      const retention = retentionForChat({ dir: CHECKPOINTS_DIR, sessionsFile: CHECKPOINT_SESSIONS, chatId });
       return json(res, 200, { checkpoints, undo, retention: { points: CHECKPOINT_KEEP, prunedAt: retention?.at ?? null }, undoLimit: UNDO_TOTAL_MAX_BYTES, undoFileLimit: UNDO_MAX_BYTES });
     } catch (e) { return error(res, 400, e.message); }
   }
   if (path === '/api/checkpoints/restore' && method === 'POST') {
     try {
       const body = await readBody(req);
-      return sendRestoreReply(res, restoreReply({ body, restore: restoreCheckpoint, dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS }));
+      return sendRestoreReply(res, restoreReply({ body, restore: restoreCheckpoint, dir: CHECKPOINTS_DIR, sessionsFile: CHECKPOINT_SESSIONS }));
     } catch (e) { return error(res, 400, e.message, partialRestoreDetails(e)); }
   }
   if (path === '/api/checkpoints/restore-turn' && method === 'POST') {
     try {
       const body = await readBody(req);
-      const result = restoreTurn({ dir: CHECKPOINTS_DIR, sessionsFile: AGENT_SESSIONS, chatId: String(body.chatId ?? ''), checkpointIds: Array.isArray(body.checkpointIds) ? body.checkpointIds : [], files: Array.isArray(body.files) ? body.files : null });
+      const result = restoreTurn({ dir: CHECKPOINTS_DIR, sessionsFile: CHECKPOINT_SESSIONS, chatId: String(body.chatId ?? ''), checkpointIds: Array.isArray(body.checkpointIds) ? body.checkpointIds : [], files: Array.isArray(body.files) ? body.files : null });
       return json(res, 200, result);
     } catch (e) { return error(res, 400, e.message, partialRestoreDetails(e)); }
   }

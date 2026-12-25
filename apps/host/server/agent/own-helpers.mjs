@@ -107,6 +107,8 @@ export function createOwnHelpers({
   emit,
   askApproval,
   gateFor,
+  hooks = null,
+  checkpoint = null,
   allowWeb = () => {},
   onEdit = null,
   canAskNow = () => true,
@@ -316,7 +318,7 @@ export function createOwnHelpers({
 
           if (decision.action === 'deny') {
             const reason = redactText(decision.reason);
-            const code = decision.reason === PLAN_REFUSAL ? 'plan-refused' : 'tool-denied';
+            const code = decision.secret === true ? 'secret_blocked' : decision.reason === PLAN_REFUSAL ? 'plan-refused' : 'tool-denied';
             const raw = failResult(reason, code);
             feedResult(child, call.id, raw, true);
             messages.push({ role: 'tool', tool_call_id: call.id, content: raw });
@@ -355,14 +357,32 @@ export function createOwnHelpers({
             }
           }
 
+          const hookArgs = prepared.args && typeof prepared.args === 'object' ? prepared.args : {};
+          const hookCallId = `${child.id}:${call.id}`;
+          if (hooks?.preToolUse) {
+            let pre;
+            try { pre = await hooks.preToolUse({ name: call.name, args: hookArgs, callId: hookCallId }); }
+            catch (error) { pre = { allow: false, reason: `The hook failed: ${error?.message ?? error}` }; }
+            if (!pre?.allow) {
+              const raw = failResult(`A hook blocked this tool call: ${pre?.reason ?? 'no reason was given'}`, 'hook_blocked');
+              feedResult(child, call.id, raw, true);
+              messages.push({ role: 'tool', tool_call_id: call.id, content: raw });
+              continue;
+            }
+          }
+          if (checkpoint) { try { checkpoint({ name: call.name, args: hookArgs }); } catch { /* restore point is best effort */ } }
           let raw;
           try {
             raw = await registry.runTool(call.name, call.argsText, {
-              ...helperContext, callId: `${child.id}:${call.id}`,
+              ...helperContext, callId: hookCallId,
               ...(protectedApproved ? { protectedWriteApproved: true } : {}),
             });
           } catch (error) {
             raw = failResult(error?.message ?? 'The tool failed.', 'tool_error');
+          }
+          if (hooks?.postToolUse) {
+            try { await hooks.postToolUse({ name: call.name, args: hookArgs, callId: hookCallId, result: raw }); }
+            catch { /* a post hook cannot undo the call */ }
           }
           if (signal.aborted) return finishHelper(child, { kind: 'aborted' });
           const failed = resultFailed(raw);

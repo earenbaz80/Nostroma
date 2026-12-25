@@ -53,6 +53,10 @@ import {
   applyCompactionState, compactOwnMessages, estimateOwnTokens, markerOf, measureOwnTranscript,
   summaryMessage, SUMMARY_PREFIX,
 } from './own-compaction.mjs';
+import { createHooks } from './hooks.mjs';
+import { createTurnJournal } from './own-turn-journal.mjs';
+import { createOwnObservability, costUsdFor } from './own-observability.mjs';
+import { snapshotBeforeCall } from '../checkpoints.mjs';
 
 export { systemPrompt, classifyModelError, retryDelayMs, MAX_MODEL_RETRIES };
 
@@ -172,7 +176,7 @@ function redactCard(card, secrets) {
 }
 
 const gateErrorJson = (message, code) => JSON.stringify({ ok: false, error: { code, message } });
-const gateErrorCode = reason => (reason === PLAN_REFUSAL ? 'plan-refused' : reason === NO_ANSWER_TEXT ? 'no-answerer' : reason === WEB_REFUSAL ? 'web-refused' : 'tool-denied');
+const gateErrorCode = (reason, secret = false) => (secret ? 'secret_blocked' : reason === PLAN_REFUSAL ? 'plan-refused' : reason === NO_ANSWER_TEXT ? 'no-answerer' : reason === WEB_REFUSAL ? 'web-refused' : 'tool-denied');
 
 /** Names of enabled Settings -> Tools groups the own loop does not run yet. */
 function unportedGroupNames(view) {
@@ -238,6 +242,8 @@ export function createOwnRuntime({
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
   retryBaseMs = RETRY_BASE_MS,
   summaryTimeoutMs = 30_000,
+  prices = null,
+  onResume = null,
 } = {}) {
   const baseRetryMs = Number.isFinite(retryBaseMs) && retryBaseMs >= 0 ? retryBaseMs : RETRY_BASE_MS;
   const ownDir = join(dataDir, 'agent', 'own');
@@ -246,6 +252,10 @@ export function createOwnRuntime({
   const store = sessions ?? createOwnSessions(ownDir);
   const goals = createOwnGoals(ownDir);
   const jobs = createOwnJobs({ now, log });
+  const hooks = createHooks({ dataDir, log });
+  const journal = createTurnJournal({ dataDir, log });
+  const traces = createOwnObservability({ dataDir, log, now });
+  const checkpointsDir = join(dataDir, 'checkpoints');
   function announceGoal(chatId) {
     if (!chatId) return null;
     const view = goals.view(chatId);
@@ -414,6 +424,8 @@ export function createOwnRuntime({
       contextTokens: total,
       tps,
       ttftMs: turn.ttftMs ?? 0,
+      retries: turn.retries ?? 0,
+      costUsd: costUsdFor({ target, tokensIn: promptTokens, tokensOut: completionTokens, prices }),
     };
   }
 
@@ -449,13 +461,18 @@ export function createOwnRuntime({
     const {
       chatId, message, workspacePath = null, choice = null, mode = null, history = [],
       onFrame, requestId = `req-${randomUUID()}`, signal, canAsk: askSetting = undefined,
-      goal = null, planTask = null, planning = false, plan = false, thinking = null, images = [],
+      goal = null, planTask = null, planning = false, plan = false, thinking = null, images = [], resumeState = null,
     } = options ?? {};
     if (!chatId) throw new OwnAgentError('The chat is missing.', 'bad-request');
     if (turns.has(chatId)) throw new OwnAgentError('This chat is still working. Stop it or wait for it to finish.', 'turn-active');
 
     const capture = { content: '', reasoning: '', cards: new Map(), terminal: null };
     let skillsUsed = null;
+    let messages = null;
+    let pendingRound = null;
+    let journalStatus = 'running';
+    let preserveJournal = false;
+    const currentText = String(message ?? '');
     let attachToken = { send: frame => { try { onFrame?.(frame); } catch { /* page gone */ } }, open: !signal?.aborted };
     const initialToken = attachToken;
     if (signal) {
@@ -495,7 +512,7 @@ export function createOwnRuntime({
       stopping: false, finished: false, controller: new AbortController(),
       ended: deferred(), ttftMs: 0, usageSeen: false, tokensIn: null, tokensOut: null, contextTokens: null,
       model: '', contextMax: 0, remoteModel: false, planning: false, questions: new Map(), helpers: null,
-      goalRun: false, statusSeq: 0, goalStatusShown: false,
+      goalRun: false, statusSeq: 0, goalStatusShown: false, retries: 0, finalReason: null,
     };
     turn.announceQuestion = frame => emit(frame);
     const clearGoalStatus = () => {
@@ -531,6 +548,21 @@ export function createOwnRuntime({
     emit({ type: 'queued', requestId });
     onStarted(turn);
 
+    const journalBase = () => ({
+      requestId, sessionId: record.sessionId, chatId, message: currentText,
+      workspacePath: workspacePath ?? record.cwd ?? null, choice: choice ?? null, mode: turn.mode,
+      startedAt, turnNumber, model: turn.model ?? '', contextMax: turn.contextMax ?? 0,
+      tokensIn: turn.usageSeen ? turn.tokensIn : null, tokensOut: turn.usageSeen ? turn.tokensOut : null,
+    });
+    const persistTurn = (status = 'running', extra = {}) => {
+      if (!record?.sessionId || !Array.isArray(messages)) return;
+      journal.save(chatId, { status, ...journalBase(), messages, pendingRound, ...extra });
+    };
+    const notePendingResult = call => {
+      if (!pendingRound || !call?.id || typeof call.result !== 'string') return;
+      pendingRound.results[call.id] = call.result;
+      persistTurn('running');
+    };
     let target = null;
     let turnSecrets = [];
     let claimsWorkspace = null;
@@ -544,6 +576,7 @@ export function createOwnRuntime({
         target = resolveOwnRoute(choice, routeOptions());
       } catch (e) {
         const text = e instanceof OwnModelError ? e.message : 'The model could not be selected. Pick a model and try again.';
+        if (resumeState) preserveJournal = true;
         emit({ type: 'error', message: text, code: e?.code ?? 'model-unavailable' });
         return { error: text };
       }
@@ -551,6 +584,7 @@ export function createOwnRuntime({
       const stopNow = () => turn.stopping || turn.controller.signal.aborted;
       const finishCancelled = async () => {
         if (turn.helpers) await turn.helpers.stopAll();
+        journalStatus = 'cancelled';
         clearGoalStatus();
         emit(doneFrame(turn, target, { cancelled: true, durationMs: now() - startedAt }));
         return { cancelled: true };
@@ -559,7 +593,7 @@ export function createOwnRuntime({
       if (stopNow()) return finishCancelled();
 
       const planningTurn = plan === true || !!planTask || planning === true;
-      if (goal && typeof goal === 'object' && goal.action) {
+      if (!resumeState && goal && typeof goal === 'object' && goal.action) {
         try {
           if (goal.action === 'create') goals.create(chatId, { objective: goal.objective, maxGoalRounds: goal.maxGoalRounds ?? goal.maxRounds });
           else if (goal.action === 'resume') goals.resume(chatId);
@@ -641,7 +675,6 @@ export function createOwnRuntime({
         });
         prompts.set(chatId, prompt);
       }
-      const currentText = String(message ?? '');
       const savedCompaction = compactions.get(chatId) ?? null;
       const resolvedHistory = savedCompaction ? applyCompactionState(history, savedCompaction) : history;
       const cleanedHistory = cleanOwnHistory(resolvedHistory, target);
@@ -676,7 +709,7 @@ export function createOwnRuntime({
           emit({ type: 'delta', own: true, text: `\n\n${FIT_TEXT.summarizedShort}`, key: FIT_TEXT.summarizedShort, values: [], noteReason: 'compacted' });
         }
       }
-      let messages = [
+      messages = [
         { role: 'system', content: prompt },
         ...historyMessages,
         ...(turn.goalRun ? [] : [{ role: 'user', content: userContent(currentText, images, target) }]),
@@ -686,6 +719,23 @@ export function createOwnRuntime({
       const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn, checksAfterEdit: checksAfterEditOn, local: target.kind === 'local' };
       const catalogMessage = skillCatalogMessage(listModelSkills(resolveSkillsDir(skillsDir)));
       if (catalogMessage && registry.isAvailable('skill', toolContext)) messages.splice(1, 0, { role: 'user', content: catalogMessage });
+      if (Array.isArray(resumeState?.messages) && resumeState.messages.length) {
+        messages = resumeState.messages.map(item => (item && typeof item === 'object' ? { ...item } : item));
+        const savedRound = resumeState.pendingRound;
+        if (savedRound && Array.isArray(savedRound.calls) && savedRound.calls.length) {
+          const savedResults = savedRound.results && typeof savedRound.results === 'object' ? savedRound.results : {};
+          const toolMessages = savedRound.calls.map(call => ({
+            role: 'tool', tool_call_id: call.id,
+            content: typeof savedResults[call.id] === 'string' ? savedResults[call.id]
+              : JSON.stringify({ ok: false, error: { code: 'interrupted', message: 'Nostroma stopped before this tool call finished. It was not retried, so the change is not made twice.' } }),
+          }));
+          messages.push({
+            role: 'assistant',
+            content: typeof savedRound.content === 'string' ? savedRound.content : '',
+            tool_calls: savedRound.calls.map(call => ({ id: call.id, type: 'function', function: { name: call.name, arguments: call.argsText } })),
+          }, ...toolMessages);
+        }
+      }
       const canAskNow = call => {
         const setting = askSetting !== undefined ? askSetting : canAsk;
         const value = typeof setting === 'function'
@@ -713,9 +763,24 @@ export function createOwnRuntime({
         });
       };
 
+      const hookBase = { sessionId: record.sessionId, chatId, workspace, mode: turn.mode };
+      const preToolHook = async (name, args, callId) => {
+        try { return await hooks.preToolUse({ ...hookBase, tool: { name, args: args && typeof args === 'object' ? args : {}, callId } }); }
+        catch (e) { return { allow: false, reason: `The hook failed: ${e?.message ?? e}` }; }
+      };
+      const postToolHook = async (name, args, callId, result) => {
+        try { await hooks.postToolUse({ ...hookBase, tool: { name, args: args && typeof args === 'object' ? args : {}, callId }, result }); }
+        catch (e) { log(`own · post hook failed: ${redact(String(e?.message ?? e), secrets)}`); }
+      };
+      const checkpointCall = ({ name, args }) => {
+        try { snapshotBeforeCall({ dir: checkpointsDir, sessionId: record.sessionId, workspace, name, args }); }
+        catch (e) { log(`own · checkpoint failed: ${redact(String(e?.message ?? e), secrets)}`); }
+      };
       turn.helpers = createOwnHelpers({
         chatId, turn, parentTarget: target, routeOptions, registry, stream, emit,
         askApproval, canAskNow,
+        hooks: { preToolUse: preToolHook, postToolUse: postToolHook },
+        checkpoint: checkpointCall,
         gateFor: ({ name, arguments: args, callId }) => {
           const view = currentToolsView();
           const keyed = ['exa', 'perplexity', 'deepseek'].includes(view?.search?.provider) && view?.search?.key
@@ -781,6 +846,7 @@ export function createOwnRuntime({
         if (!NO_CARD.has(call.name)) emit({ type: 'agent-tool', tool: card });
       };
       const showDenied = (call, text) => {
+        traces.record(record.sessionId, { kind: 'tool', chatId, requestId, round: toolRounds, callId: call.id, name: call.name, state: 'denied', durationMs: Math.max(0, now() - (call.cardStartedAt || now())) });
         const card = {
           ...call.card, state: 'denied', result: redact(text, secrets), verb: toolVerb(call.name, 'denied'),
           durationMs: Math.max(0, now() - call.cardStartedAt),
@@ -792,6 +858,7 @@ export function createOwnRuntime({
       const showFinished = call => {
         const { failed, text } = toolCardText(call.result);
         const state = failed ? 'error' : 'done';
+        traces.record(record.sessionId, { kind: 'tool', chatId, requestId, round: toolRounds, callId: call.id, name: call.name, state, durationMs: Math.max(0, now() - (call.cardStartedAt || now())) });
         const card = {
           ...call.card, state, verb: toolVerb(call.name, state), result: redact(text, secrets),
           durationMs: Math.max(0, now() - call.cardStartedAt),
@@ -912,6 +979,16 @@ export function createOwnRuntime({
           if (stopNow()) { showDenied(verifyCall, CANCELLED_TEXT); return { cancelled: true }; }
           showApproved(verifyCall);
         }
+        const verifyHookArgs = verifyCall.prepared.args;
+        const verifyPre = await preToolHook(verifyCall.name, verifyHookArgs, verifyCall.id);
+        if (!verifyPre.allow) {
+          const safeReason = redact(verifyPre.reason, secrets);
+          showDenied(verifyCall, safeReason);
+          return {
+            ran: false, passed: null, exitCode: null, command, blocked: true,
+            message: `Project verification after your edit: the project check was not run (${safeReason}) No exit code is available; do not claim a check passed.`,
+          };
+        }
         const verification = await runProjectVerification({
           workspace: toolContext.workspace,
           changedFiles: [...changed.values()],
@@ -930,6 +1007,7 @@ export function createOwnRuntime({
           projectCheckExitCode: verification.exitCode ?? null,
         };
         finalizeResult(verifyCall, JSON.stringify(verification));
+        await postToolHook(verifyCall.name, verifyHookArgs, verifyCall.id, verifyCall.result);
         showFinished(verifyCall);
         const message = verification.ran
           ? `Project verification after your edit:\n${verification.output}\n\nIf the check failed, fix it before you finish. Never say a check passed unless the result shows exit code 0.`
@@ -973,6 +1051,8 @@ export function createOwnRuntime({
         return true;
       };
       if (turn.goalRun) startNextGoalRound();
+      pendingRound = null;
+      persistTurn('running');
       modelLoop: for (;;) {
         if (stopNow()) return finishCancelled();
         if (target.kind === 'local' && Number(target.contextMax) > 0 && messages.length > 2
@@ -1020,6 +1100,7 @@ export function createOwnRuntime({
         let roundTextSeen = false;
         let streamed = null;
         let retries = 0;
+        const roundStartedAt = now();
         const drafts = new Map(); // streamed tool-call index -> ToolDraft
         const finishDrafts = ({ lost = false } = {}) => {
           for (const draft of drafts.values()) {
@@ -1082,12 +1163,26 @@ export function createOwnRuntime({
             retries += 1;
             finishDrafts({ lost: true });
             const delay = retryDelayMs(retries, failure, baseRetryMs);
+            turn.retries = (turn.retries ?? 0) + 1;
+            traces.record(record.sessionId, {
+              kind: 'retry', chatId, requestId, round: toolRounds, attempt: retries, delayMs: delay,
+              code: failure.code ?? e?.code ?? null, status: Number.isInteger(e?.status) ? e.status : null,
+              message: redact(failure.message ?? String(e?.message ?? e), turnSecrets),
+            });
             log(`own · model request failed; retry ${retries}/${MAX_MODEL_RETRIES} in ${delay} ms (${redact(failure.details || failure.message, turnSecrets)})`);
             await sleep(delay);
             if (stopNow()) return finishCancelled();
           }
         }
         const measured = addUsage(turn, streamed?.usage ?? callUsage);
+        traces.record(record.sessionId, {
+          kind: 'model', chatId, requestId, round: toolRounds,
+          model: target?.name ?? target?.modelId ?? '', local: target?.kind === 'local',
+          latencyMs: Math.max(0, now() - roundStartedAt), ttftMs: turn.ttftMs ?? 0,
+          tokensIn: measured?.prompt ?? null, tokensOut: measured?.completion ?? null, retries,
+          costUsd: costUsdFor({ target, tokensIn: measured?.prompt ?? null, tokensOut: measured?.completion ?? null, prices }),
+          ok: true,
+        });
         if (measured) {
           contextByChat.set(chatId, turn.contextTokens);
           emit({
@@ -1352,6 +1447,8 @@ export function createOwnRuntime({
             ...toolMessages,
           );
           pruneTurnResults(turnResults, resultBudget.turnLimit);
+          pendingRound = null;
+          persistTurn('running');
         };
 
         const applyLoopGuard = call => {
@@ -1387,6 +1484,12 @@ export function createOwnRuntime({
           continue;
         }
 
+        pendingRound = {
+          content: typeof streamed?.content === 'string' ? streamed.content : '',
+          calls: calls.map(call => ({ id: call.id, name: call.name, argsText: call.argsText })),
+          results: Object.fromEntries(calls.filter(call => typeof call.result === 'string').map(call => [call.id, call.result])),
+        };
+        persistTurn('running');
         const executions = new Map();
         const parallelDecisions = runCalls.every(call => call.lookOnly) ? runCalls.map(call => gateFor(call)) : null;
         const parallel = !!parallelDecisions && parallelDecisions.every(decision => decision.action === 'allow');
@@ -1399,8 +1502,19 @@ export function createOwnRuntime({
             if (!seen.has(call.key)) { seen.add(call.key); unique.push(call); }
           }
           await runPool(unique, TOOL_PARALLEL_LIMIT, async call => {
+            const hookArgs = call.prepared?.args ?? {};
+            const pre = await preToolHook(call.name, hookArgs, call.id);
+            if (!pre.allow) {
+              const safeReason = redact(pre.reason, secrets);
+              finalizeResult(call, gateErrorJson(safeReason, 'hook_blocked'));
+              applyLoopGuard(call);
+              executions.set(call.key, { result: call.result, budget: call.budget, deniedText: safeReason });
+              return;
+            }
+            checkpointCall({ name: call.name, args: hookArgs });
             const raw = await registry.runTool(call.name, call.argsText, { ...toolContext, callId: call.id });
             finalizeResult(call, raw);
+            await postToolHook(call.name, hookArgs, call.id, call.result);
             applyLoopGuard(call);
             executions.set(call.key, { result: call.result, budget: call.budget });
           });
@@ -1408,7 +1522,9 @@ export function createOwnRuntime({
             const prior = executions.get(call.key);
             call.result = prior.result;
             call.budget = prior.budget;
-            showFinished(call);
+            notePendingResult(call);
+            if (prior.deniedText) showDenied(call, prior.deniedText);
+            else showFinished(call);
           }
         } else {
           for (const call of runCalls) {
@@ -1419,6 +1535,7 @@ export function createOwnRuntime({
               finalizeResult(call, raw);
               applyLoopGuard(call);
               if (call.key) executions.set(call.key, { result: call.result, budget: call.budget });
+              notePendingResult(call);
               showFinished(call);
               continue;
             }
@@ -1426,6 +1543,7 @@ export function createOwnRuntime({
               const prior = executions.get(call.key);
               call.result = prior.result;
               call.budget = prior.budget;
+              notePendingResult(call);
               if (prior.deniedText) showDenied(call, prior.deniedText);
               else showFinished(call);
               continue;
@@ -1434,9 +1552,10 @@ export function createOwnRuntime({
             let protectedApproved = false;
             if (decision.action === 'deny') {
               const safeReason = redact(decision.reason, secrets);
-              const result = gateErrorJson(safeReason, gateErrorCode(decision.reason));
+              const result = gateErrorJson(safeReason, gateErrorCode(decision.reason, decision.secret === true));
               finalizeResult(call, result);
               if (call.key) executions.set(call.key, { result: call.result, budget: call.budget, deniedText: safeReason });
+              notePendingResult(call);
               showDenied(call, safeReason);
               continue;
             }
@@ -1458,6 +1577,7 @@ export function createOwnRuntime({
                   : gateErrorJson('The user denied this tool call. Nothing ran.', 'approval-denied');
                 finalizeResult(call, result);
                 if (call.key) executions.set(call.key, { result: call.result, budget: call.budget, deniedText: DENIED_TEXT });
+                notePendingResult(call);
                 showDenied(call, DENIED_TEXT);
                 continue;
               }
@@ -1465,6 +1585,7 @@ export function createOwnRuntime({
                 const result = gateErrorJson(PLAN_REFUSAL, 'plan-refused');
                 finalizeResult(call, result);
                 if (call.key) executions.set(call.key, { result: call.result, budget: call.budget, deniedText: PLAN_REFUSAL });
+                notePendingResult(call);
                 showDenied(call, PLAN_REFUSAL);
                 continue;
               }
@@ -1476,6 +1597,19 @@ export function createOwnRuntime({
               if (decision.protected === true) protectedApproved = true;
               showApproved(call);
             }
+            const hookArgs = call.prepared?.args ?? {};
+            const hookCallId = call.id;
+            const pre = await preToolHook(call.name, hookArgs, hookCallId);
+            if (!pre.allow) {
+              const safeReason = redact(pre.reason, secrets);
+              finalizeResult(call, gateErrorJson(safeReason, 'hook_blocked'));
+              applyLoopGuard(call);
+              if (call.key) executions.set(call.key, { result: call.result, budget: call.budget, deniedText: safeReason });
+              notePendingResult(call);
+              showDenied(call, safeReason);
+              continue;
+            }
+            checkpointCall({ name: call.name, args: hookArgs });
             let verificationBlockedByJobs = false;
             if (checksAfterEditOn && SHELL_TOOLS.has(call.name) && call.prepared?.ok
               && classifyVerificationCommand(call.prepared.args?.command)) {
@@ -1491,8 +1625,10 @@ export function createOwnRuntime({
               ...(protectedApproved ? { protectedWriteApproved: true } : {}),
             });
             finalizeResult(call, raw);
+            await postToolHook(call.name, hookArgs, hookCallId, call.result);
             applyLoopGuard(call);
             if (call.key) executions.set(call.key, { result: call.result, budget: call.budget });
+            notePendingResult(call);
             showFinished(call);
           }
         }
@@ -1574,6 +1710,8 @@ export function createOwnRuntime({
         if (note) emit(note);
       }
       clearGoalStatus();
+      journalStatus = 'done';
+      turn.finalReason = finalReason;
       const frame = doneFrame(turn, target, { finishReason: finalReason, durationMs: now() - startedAt, cut: finalCut });
       emit(frame);
       return {
@@ -1584,10 +1722,12 @@ export function createOwnRuntime({
     } catch (e) {
       if (turn.helpers) await turn.helpers.stopAll();
       if (turn.stopping || turn.controller.signal.aborted || e?.name === 'AbortError') {
+        journalStatus = 'cancelled';
         clearGoalStatus();
         emit(doneFrame(turn, target, { cancelled: true, durationMs: now() - startedAt }));
         return { cancelled: true };
       }
+      journalStatus = 'error';
       if (turn.goalRun) {
         const current = goals.get(chatId);
         if (current && current.phase === 'active') { goals.pause(chatId); announceGoal(chatId); }
@@ -1601,6 +1741,23 @@ export function createOwnRuntime({
       });
       return { error: failure.message };
     } finally {
+      try {
+        const status = journalStatus === 'running' ? (turn.stopping || turn.controller.signal.aborted ? 'cancelled' : 'error') : journalStatus;
+        if (!preserveJournal && record?.sessionId && Array.isArray(messages)) {
+          persistTurn(status, {
+            pendingRound: null, content: capture.content, reasoning: capture.reasoning,
+            terminal: capture.terminal, finishReason: turn.finalReason ?? null,
+          });
+        }
+        if (!preserveJournal) {
+          traces.record(record?.sessionId, {
+            kind: 'turn', chatId, requestId, status, durationMs: Math.max(0, now() - startedAt),
+            tokensIn: turn.usageSeen ? turn.tokensIn : null, tokensOut: turn.usageSeen ? turn.tokensOut : null,
+            retries: turn.retries ?? 0,
+            costUsd: costUsdFor({ target, tokensIn: turn.usageSeen ? turn.tokensIn : null, tokensOut: turn.usageSeen ? turn.tokensOut : null, prices }),
+          });
+        }
+      } catch { /* journal and trace writes never break the end of a turn */ }
       endTracker();
       cancelPendingForTurn(turn);
       try { turn.helpers?.dispose(); } catch { /* already gone */ }
@@ -1663,6 +1820,7 @@ export function createOwnRuntime({
     summaryHealthByChat.delete(chatId);
     turnNumbers.delete(chatId);
     lasts.delete(chatId);
+    journal.remove(chatId);
     jobs.forgetOwner(chatId, { reason: 'Session reset' });
     if (goals.forget(chatId)) announceGoal(chatId);
     const removed = store.forget(chatId);
@@ -1865,6 +2023,7 @@ export function createOwnRuntime({
     summaryHealthByChat.delete(chatId);
     turnNumbers.delete(chatId);
     lasts.delete(chatId);
+    journal.remove(chatId);
     jobs.forgetOwner(chatId, { reason: 'Chat forgotten' });
     if (goals.forget(chatId)) announceGoal(chatId);
     const removed = store.forget(chatId);
@@ -2006,6 +2165,50 @@ export function createOwnRuntime({
     return say(FIT_TEXT.summarizedShort, []);
   }
 
+  function hasInterruptedTurns() {
+    return journal.list().some(entry => entry?.status === 'running' && entry?.chatId && !turns.has(entry.chatId));
+  }
+
+  /**
+   * Resume turns that were still running when the host stopped. A turn with a saved tool result
+   * keeps it; a tool call that was in flight is answered as interrupted, never run a second time.
+   * Without a ready model route nothing is touched, so a later start can resume the same journal.
+   */
+  async function resumeInterrupted() {
+    if (closed) return [];
+    if (!listOwnRoutes(routeOptions()).length) return [];
+    const waiting = journal.list().filter(entry => entry?.status === 'running' && entry.chatId && !turns.has(entry.chatId));
+    const results = [];
+    for (const entry of waiting) {
+      const chatId = entry.chatId;
+      if (turns.has(chatId) || closed) continue;
+      let outcome;
+      try {
+        outcome = await executeTurn({
+          chatId, message: entry.message ?? '', workspacePath: entry.workspacePath ?? null,
+          choice: entry.choice ?? null, mode: entry.mode ?? null, history: [],
+          requestId: entry.requestId ?? `resume-${randomUUID()}`,
+          onFrame: () => {}, resumeState: entry,
+        });
+      } catch (e) {
+        log(`own · interrupted turn for chat ${chatId} could not resume: ${redact(String(e?.message ?? e), [])}`);
+        continue;
+      }
+      const saved = journal.load(chatId);
+      results.push({ chatId, result: outcome, status: saved?.status ?? null });
+      if (saved && typeof onResume === 'function') {
+        try {
+          await onResume({
+            chatId, requestId: entry.requestId ?? null, sessionId: entry.sessionId ?? saved.sessionId ?? null,
+            status: saved.status, content: typeof saved.content === 'string' ? saved.content : '',
+            model: saved.model ?? '', finishReason: saved.finishReason ?? null, at: now(),
+          });
+        } catch (e) { log(`own · resume notice failed: ${redact(String(e?.message ?? e), [])}`); }
+      }
+    }
+    return results;
+  }
+
   async function close() {
     closed = true;
     const live = [...turns.values()];
@@ -2038,6 +2241,8 @@ export function createOwnRuntime({
     goalState,
     goalControl,
     isRunning: chatId => turns.has(chatId),
+    hasInterruptedTurns,
+    resumeInterrupted,
     sessionOf: chatId => store.get(chatId)?.sessionId ?? null,
     workingFolder: chatId => store.get(chatId)?.cwd ?? null,
     forget,

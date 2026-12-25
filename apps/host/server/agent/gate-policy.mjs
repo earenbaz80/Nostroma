@@ -8,6 +8,7 @@
  */
 
 import { createGitSpecs } from './git-commands.mjs';
+import { secretPathReason, secretShellReference } from './secret-paths.mjs';
 
 /** The app's own look-only tool server (the person's instruction tools): it only hands back text. */
 const LOOK_ONLY_SERVER = 'mcp__nostroma-instructions__';
@@ -684,8 +685,21 @@ function scanHardlineLeaf(command, depth = 0) {
  * @returns {{action:'deny', reason:string, hardline:true}|null}
  */
 export function hardFloorDecision(exec) {
-  if (!exec || !SHELL_TOOLS.has(String(exec.name ?? ''))) return null;
-  const args = exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
+  if (!exec) return null;
+  const floorName = String(exec.name ?? '');
+  const floorArgs = exec.arguments && typeof exec.arguments === 'object' ? exec.arguments : {};
+  let secretWhat = null;
+  if (['read', 'write', 'edit'].includes(floorName)) secretWhat = secretPathReason(floorArgs.file_path ?? floorArgs.path);
+  else if (floorName === 'glob' || floorName === 'grep') secretWhat = secretPathReason(floorArgs.path);
+  else if (SHELL_TOOLS.has(floorName)) secretWhat = secretShellReference(floorArgs.command);
+  if (secretWhat) {
+    return {
+      action: 'deny', hardline: true, secret: true,
+      reason: `Blocked in every mode: this call refers to a secret file (${secretWhat}). Secret files cannot be read, searched or changed by the assistant.`,
+    };
+  }
+  if (!SHELL_TOOLS.has(floorName)) return null;
+  const args = floorArgs;
   const what = scanHardlineLeaf(String(args.command ?? ''));
   if (!what) return null;
   return {

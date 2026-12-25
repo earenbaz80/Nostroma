@@ -13,6 +13,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { realpathSync, statSync } from 'node:fs';
 import { shellEnvironment } from './safe-env.mjs';
+import { secretShellReference } from './secret-paths.mjs';
 
 export const SHELL_OUTPUT_LIMIT = 64_000;
 export const SHELL_DEFAULT_TIMEOUT_MS = 120_000;
@@ -108,6 +109,13 @@ async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
   const clean = shellEnvironment(baseEnv && typeof baseEnv === 'object' ? baseEnv : process.env);
   const command = String(args.command ?? '');
   if (!command.trim()) return { ok: false, error: { code: 'invalid_arguments', message: 'The command is empty.' } };
+  const secretReason = secretShellReference(command);
+  if (secretReason) {
+    return {
+      ok: false, exitCode: null, output: '', truncated: false, durationMs: 0, timedOut: false, cancelled: false,
+      error: { code: 'secret_blocked', message: `The command refers to a secret file (${secretReason}) and was not run. Secret files cannot be used by the assistant.` },
+    };
+  }
   const shell = shellFor(platform, command, clean);
   const backgroundEnabled = () => !!(jobs && jobsEnabled());
 

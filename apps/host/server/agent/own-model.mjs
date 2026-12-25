@@ -60,6 +60,7 @@ export function resolveOwnRoute(choice, { localInstances = [], connections = [],
       route: `own-api-${slug(conn.id).slice(0, 12)}`, kind: 'api', name: model.name || model.id, modelId: model.id,
       baseUrl: conn.baseUrl, apiKey: conn.apiKey || '', contextMax: model.contextMax ?? ASSUMED_API_CONTEXT, connectionId: conn.id,
       vision: model.vision !== false && model.reads !== false, reads: model.reads,
+      pricing: model.pricing ?? conn.pricing ?? null,
     };
   }
   const instances = localInstances ?? [];
@@ -73,6 +74,7 @@ export function resolveOwnRoute(choice, { localInstances = [], connections = [],
     route: 'own-local', kind: 'local', name: inst.label || inst.modelId, modelId: inst.modelId,
     baseUrl: inst.baseUrl, apiKey: inst.key || '', contextMax: inst.context ?? 32768, instanceId: inst.id,
     vision: inst.vision === true, supportsMedium: inst.supportsMedium, reasoningEfforts: localEfforts(inst.supportsMedium),
+    pricing: inst.pricing ?? null,
   };
 }
 

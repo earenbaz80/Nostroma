@@ -25,11 +25,23 @@ starts one `dsh --profile web` process on a loopback port, and talks to its Gate
 | `children.mjs` | pure projection of one helper agent's events into its row and its approval card |
 | `preset.mjs` | the agent preset (which tools the chat has) |
 | `gate-policy.mjs` | pure approval policy shared by the Harness gate plugin and the own loop: Manual/Plan decisions, look-only shell table, workspace scope |
-| `redact.mjs` | secret-free text for logs, cards and pending reasons, shared by the own loop and the bridge |
+| `redact.mjs` | secret-free text for logs, cards and pending reasons, shared by the own loop and the bridge; also redacts common secret value shapes through `secret-paths.mjs` |
+| `secret-paths.mjs` | secret file rules shared by the file tools, shell tool and gate: `.env*` (except examples), private keys, keystores, credentials files and `.ssh`/`.aws`/cloud folders are refused in every mode; shell commands that name them are refused before spawning |
+| `hooks.mjs` | PreToolUse/PostToolUse hooks from `<dataDir>/agent/hooks.json` (command + args, or a shell string), JSON payload on stdin, matcher, timeout; PreToolUse fails closed, PostToolUse only reports |
+| `own-turn-journal.mjs` | atomic per-chat turn journal under `<dataDir>/agent/own/turns`; supports resuming an interrupted turn without repeating side effects |
+| `own-observability.mjs` | JSONL traces under `<dataDir>/agent/own/traces/<sessionId>.jsonl`: model, retry, tool and turn events with latency, tokens, retries and cost from configured prices (local = 0, no price = null) |
 | `plugins/nostroma-gate.mjs` | the Manual-mode approval gate (a Harness plugin, loaded by path; it imports and re-exports `gate-policy.mjs`) |
 | `plugins/nostroma-search.mjs`, `plugins/nostroma-models.mjs` | the app's web search registered with the Harness; helper agents on a named model |
 | `plugins/nostroma-context.mjs`, `context-budget.mjs`, `context-fit.mjs` | measured context pressure, summaries that fit the window, the check before a message goes out |
 | `agent-bridge.mjs` | the chat-to-session map, turns, approvals, Stop, status |
+
+## Own loop: restore points, hooks, journal and traces
+
+- **Restore points (state-2):** before a `write`, `edit` or shell call that deletes/overwrites files, the own loop calls `snapshotBeforeCall` (`server/checkpoints.mjs`) under the chat's own session id in `<dataDir>/checkpoints`, then prunes with the shared limit. `/api/checkpoints*` passes `[agent/sessions.json, agent/own/sessions.json]`, so own chats list and restore their points like Harness chats. Tests: `tests/own-checkpoints.test.mjs`.
+- **Hooks (sec-3):** `<dataDir>/agent/hooks.json` is re-read on every call. Payload on stdin: `{ event, tool: { name, args, callId }, sessionId, chatId, workspace, mode, result? }`. PreToolUse exits non-zero to block with its stderr/stdout as the reason; a broken config, missing command or timeout also blocks (fail closed). PostToolUse gets the tool result and never changes it. Helpers through `own-helpers.mjs` use the same hooks and restore points. Tests: `tests/own-hooks.test.mjs`.
+- **Turn journal and resume (state-1):** `own-turn-journal.mjs` saves the messages and the tool round in flight; each result is written under its call id. `resumeInterrupted()` (called by the bridge when the host starts and on a 5 s retry until a model route is ready) resumes turns marked `running`; a call without a saved result gets an `interrupted` tool result instead of running twice, and the final answer is saved to the chat through `onResume`. Tests: `tests/own-turn-journal.test.mjs` (includes a real SIGKILL of a child host mid-tool).
+- **Observability (obs-1):** `own-observability.mjs` appends a JSONL event per model request (`model`), retry (`retry`, with delay and code), tool card (`tool`) and turn end (`turn`) to `<dataDir>/agent/own/traces/<sessionId>.jsonl`. Prices come from `pricing: { inputPerM, outputPerM }` on the connection/model or the runtime's optional `prices` table keyed by model id or route; local models report 0, missing prices null. The `done` frame adds `retries` and `costUsd`. Tests: `tests/own-observability.test.mjs`.
+- **Secret files (sec-1):** `own-tools-fs.mjs` refuses read/write/edit of secret paths with `secret_blocked` and filters them out of glob/grep; `own-tools-shell.mjs` refuses commands that name them before starting a shell; `gate-policy.mjs` (`hardFloorDecision`) denies them in every mode, including Bypass and Plan. Tests: `tests/own-secrets.test.mjs`.
 
 ## Frames sent on `/api/chat/stream` for an agent turn
 

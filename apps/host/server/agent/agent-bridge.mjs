@@ -174,7 +174,7 @@ export function selectAgentRuntime(value, log = () => {}) {
  * @param {string} [options.nodePath]                   the Node runtime that runs the Harness
  * @param {(line:string)=>void} [options.log]
  */
-export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = null, gate = true, localInstances, connections, tools = () => undefined, github = () => null, workspaces = () => [], defaultLocalId = () => null, skillsDir = () => null, onGoal = () => {}, onPlan = () => {}, onQueue = () => {}, onTurn = () => {}, proxyBase = null, searchMock = null, expertSampling = () => null, engineProgress = () => null, engineGraceMs = 30 * 60_000, stallMs = 4 * 60_000, stallToolMs = 20 * 60_000, env = process.env, ownRuntime = null, nodePath = process.execPath, log = () => {}, startTimeoutMs = 120_000, sessionReadyMs = 60_000, sessionRetryMs = 1_500 }) {
+export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = null, gate = true, localInstances, connections, tools = () => undefined, github = () => null, workspaces = () => [], defaultLocalId = () => null, skillsDir = () => null, onGoal = () => {}, onPlan = () => {}, onQueue = () => {}, onTurn = () => {}, onResume = () => {}, proxyBase = null, searchMock = null, expertSampling = () => null, engineProgress = () => null, engineGraceMs = 30 * 60_000, stallMs = 4 * 60_000, stallToolMs = 20 * 60_000, env = process.env, ownRuntime = null, nodePath = process.execPath, log = () => {}, startTimeoutMs = 120_000, sessionReadyMs = 60_000, sessionRetryMs = 1_500 }) {
   const configuredRuntime = env === process.env ? envVar('AGENT') : env.NOSTROMA_AGENT;
   const selectedRuntime = selectAgentRuntime(configuredRuntime, log);
   const root = join(dataDir, 'agent');
@@ -186,9 +186,39 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   function ownRuntimeNow() {
     if (!ownBuilt) {
       ownBuilt = true;
-      own = createOwnRuntime({ dataDir, localInstances, connections, defaultLocalId, log, onTurn, onGoal, tools, searchMock, skillsDir: () => skillsDir(), sessions: ownSessions, folderClaims, trackerFolders });
+      own = createOwnRuntime({
+        dataDir, localInstances, connections, defaultLocalId, log, onTurn, onGoal, tools, searchMock,
+        skillsDir: () => skillsDir(), sessions: ownSessions, folderClaims, trackerFolders,
+        onResume: info => { try { const out = onResume(info); if (out && typeof out.catch === 'function') out.catch(() => {}); } catch { /* page gone */ } },
+      });
     }
     return own;
+  }
+  let ownResumeTimer = null;
+  let ownResumeRunning = false;
+  function scheduleOwnResume(delayMs = 0) {
+    if (ownResumeTimer) return;
+    ownResumeTimer = setTimeout(() => { ownResumeTimer = null; void resumeInterrupted(); }, delayMs);
+    ownResumeTimer.unref?.();
+  }
+  /** Resume own turns that were still running when the host stopped, once a model route is ready. */
+  async function resumeInterrupted() {
+    if (ownResumeRunning) return [];
+    const ownRt = ownRuntimeNow();
+    if (typeof ownRt?.hasInterruptedTurns !== 'function' || !ownRt.hasInterruptedTurns()) return [];
+    if (!ownRt.status?.()?.routes?.length) { scheduleOwnResume(5000); return []; }
+    ownResumeRunning = true;
+    try {
+      if (closed) return [];
+      const results = await ownRt.resumeInterrupted?.() ?? [];
+      if (ownRt.hasInterruptedTurns()) scheduleOwnResume(5000);
+      if (Array.isArray(results) && results.length) log(`own · resumed ${results.length} interrupted turn(s)`);
+      return results;
+    } catch (e) {
+      log(`own · interrupted turns could not resume: ${e?.message ?? e}`);
+      scheduleOwnResume(5000);
+      return [];
+    } finally { ownResumeRunning = false; }
   }
   /** Which runtime a chat uses: an own record first, a Harness record second, the selected default only for a new chat. */
   function runtimeFor(chatId) {
@@ -1704,6 +1734,7 @@ ${note.text}
 
   async function close() {
     closed = true;
+    if (ownResumeTimer) { clearTimeout(ownResumeTimer); ownResumeTimer = null; }
     /* A start in flight publishes its runtime after close() read rt, and then nothing would stop it: wait for the start,
        which stops its own Harness, and close whatever it managed to publish. */
     if (starting) await starting.catch(() => {});
@@ -1725,7 +1756,7 @@ ${note.text}
     chats.delete(chatId);
   }
 
-  return { compactCommand, messageHelper, answerQuestion, goalState, goalControl, harnessDir, status, turnOf, runningTurns, attach, runTurn, goalCommand, planCommand, researchCommand, learnCommand, llmTarget, setPlanBriefing, resetSession, reopenPlan, skipStep, planGoal, planControl, planState, queueMessage, cancelQueued, takeQueue, forget, approve, setMode, stop, pendingFor, pendingAll, syncTools: syncAgentTools, close,
+  return { compactCommand, messageHelper, answerQuestion, goalState, goalControl, harnessDir, status, turnOf, runningTurns, attach, runTurn, resumeInterrupted, goalCommand, planCommand, researchCommand, learnCommand, llmTarget, setPlanBriefing, resetSession, reopenPlan, skipStep, planGoal, planControl, planState, queueMessage, cancelQueued, takeQueue, forget, approve, setMode, stop, pendingFor, pendingAll, syncTools: syncAgentTools, close,
     sessionOf: chatId => {
       const ownRec = ownSessions.get(chatId);
       const harnessRec = sessionMap[chatId];

@@ -105,9 +105,14 @@ Each value in `sessions.json` is a small JSON record:
   folder.
 - `forget(chatId)` removes the record and that chat's spill folder when no turn is active. Chat
   deletion calls it; a failure to remove spill files is logged, not fatal.
-- Phase 1 stores no transcript. The host still sends `history`, and within-turn messages are held in
-  memory. P2.5 adds a session log, resume and durable pending approvals without changing the record
-  path or the runtime rule.
+- The session record still holds identifiers and the folder only. The turn journal
+  (`own-turn-journal.mjs`, `<dataDir>/agent/own/turns/<chat>.json`, atomic rename) keeps the
+  messages, the turn state and the tool round in flight. Each tool result is saved under its call
+  id before the round is committed. At host start (once a model route is ready)
+  `resumeInterrupted()` resumes turns still marked `running`: saved results are kept, and a tool
+  call that was in flight is answered to the model as `interrupted` instead of being run again.
+  A finished resumed answer is saved into the chat by the host's `onResume` callback. Pending
+  approval cards are not restored as cards; their call is answered as interrupted.
 
 Spill files contain tool output, which may include local data. They use private file permissions and
 are local only. The model receives a bounded preview and the path in the tool result; `read` stays
