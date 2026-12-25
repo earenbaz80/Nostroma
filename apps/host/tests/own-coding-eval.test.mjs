@@ -530,7 +530,8 @@ test('coding eval CLI: runs against a model endpoint and writes the dated report
   assert.equal(report.command.includes('test-secret-value'), false, 'the API key never reaches the report');
   assert.match(report.command, /--key "?\[redacted\]"?/);
   assert.deepEqual(report.configuration.tasks, ['average-bug']);
-  assert.deepEqual(report.configuration.tools.enabled, ['files', 'find', 'shell']);
+  assert.deepEqual(report.configuration.tools.enabled, ['files', 'find', 'shell', 'jobs', 'fetch', 'search', 'helpers', 'goals', 'questions', 'todo', 'skills', 'present']);
+  assert.deepEqual(report.configuration.tools.disabled, []);
   assert.equal(report.configuration.tools.projectInstructions, true);
   assert.equal(report.configuration.tools.checksAfterEdit, true);
   assert.equal(report.configuration.checksAfterEdit, true);

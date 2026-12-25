@@ -12,6 +12,32 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { shellEnvironment } from './safe-env.mjs';
+import { prepareSandbox, sandboxableScript, SANDBOX_UNSUPPORTED } from './own-sandbox.mjs';
+
+/** Next source file to fix after a failed check, derived from the failing test's import. */
+export function nextFailingSourceHint(workspace, output) {
+  if (!workspace) return '';
+  try {
+    const text = String(output ?? '').replace(/\\/g, '/');
+    const failingTest = /test\/[A-Za-z0-9_./-]+\.test\.[cm]?[jt]sx?/.exec(text)?.[0];
+    if (!failingTest) return '';
+    const testPath = join(workspace, ...failingTest.split('/'));
+    if (!existsSync(testPath)) return '';
+    const source = readFileSync(testPath, 'utf8');
+    const importRe = /(?:from\s+|import\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
+    let match;
+    while ((match = importRe.exec(source))) {
+      const spec = match[1];
+      const candidate = resolve(workspace, failingTest.split('/').slice(0, -1).join('/'), spec);
+      if (!existsSync(candidate)) continue;
+      const root = String(resolve(workspace)).replace(/\\/g, '/');
+      const rel = candidate.replace(/\\/g, '/').slice(root.length + 1);
+      if (!rel || rel.startsWith('test/')) continue;
+      return `Next failing test: ${failingTest}. Its imported source file is ${rel}. Read only ${rel}, fix its bug with edit, then run the check again. Do not read files you already changed.`;
+    }
+  } catch { /* hint is optional */ }
+  return '';
+}
 
 /** Script names read from package.json, in priority order. */
 export const PROJECT_CHECK_SCRIPTS = Object.freeze(['check', 'test']);
@@ -188,17 +214,39 @@ function killTree(child, platform) {
   }
 }
 
-/** Run one project script through the platform shell and return its real exit code and bounded output. */
+/** Run one project script inside a disposable OS sandbox and return its real exit code and bounded output. */
 function runScript(workspace, check, { platform = process.platform, timeoutMs = PROJECT_CHECK_TIMEOUT_MS, signal = null } = {}) {
-  const shell = shellFor(platform, check);
   const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.trunc(timeoutMs) : PROJECT_CHECK_TIMEOUT_MS;
   return new Promise(resolve => {
     const started = Date.now();
+    const base = {
+      name: check.name, command: check.command, sandboxed: true,
+    };
     if (signal?.aborted) {
       resolve({
-        name: check.name, command: check.command, exitCode: null, passed: false,
+        ...base, exitCode: null, passed: false,
         signal: null, error: 'cancelled', timedOut: false, cancelled: true,
         durationMs: 0, failureLines: [], output: '',
+      });
+      return;
+    }
+    if (!sandboxableScript(check.script)) {
+      resolve({
+        ...base, exitCode: null, passed: false, signal: null,
+        error: SANDBOX_UNSUPPORTED, timedOut: false, cancelled: false,
+        durationMs: Date.now() - started, failureLines: [],
+        output: `The check script is not a Node command, so the automatic check cannot run it in the Node permission sandbox: ${check.script}`,
+      });
+      return;
+    }
+    const cleanEnv = shellEnvironment(process.env);
+    const prepared = prepareSandbox(workspace, { command: check.script, env: cleanEnv, platform });
+    if (!prepared.ok) {
+      resolve({
+        ...base, exitCode: null, passed: false, signal: null,
+        error: prepared.error === SANDBOX_UNSUPPORTED ? SANDBOX_UNSUPPORTED : 'sandbox_failed', timedOut: false, cancelled: false,
+        durationMs: Date.now() - started, failureLines: [],
+        output: `The project check could not start its sandbox: ${prepared.error}`,
       });
       return;
     }
@@ -215,13 +263,17 @@ function runScript(workspace, check, { platform = process.platform, timeoutMs = 
       settled = true;
       if (timer) clearTimeout(timer);
       signal?.removeEventListener?.('abort', onAbort);
+      prepared.cleanup();
       const exitCode = Number.isInteger(code) ? code : null;
       const passed = !spawnFailed && !timedOut && !cancelled && exitCode === 0;
-      let text = output;
+      const mirrorForward = prepared.mirror.replace(/\\/g, '/');
+      const workspaceForward = String(workspace).replace(/\\/g, '/');
+      let text = output
+        .split(prepared.mirror).join(workspace)
+        .split(mirrorForward).join(workspaceForward);
       if (truncated) text = `${text.slice(0, Math.max(0, OUTPUT_LIMIT - TRUNCATION_MARKER.length))}${TRUNCATION_MARKER}`;
       resolve({
-        name: check.name,
-        command: check.command,
+        ...base,
         exitCode,
         passed,
         signal: closeSignal ?? null,
@@ -249,9 +301,9 @@ function runScript(workspace, check, { platform = process.platform, timeoutMs = 
       } else output += text;
     };
     try {
-      child = spawn(shell.file, shell.args, {
-        cwd: workspace,
-        env: shellEnvironment(process.env),
+      child = spawn(prepared.launch.file, prepared.launch.args, {
+        cwd: prepared.cwd,
+        env: prepared.env,
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
         detached: platform !== 'win32',
@@ -420,12 +472,13 @@ export async function runProjectVerification({
   ].join('\n'), 8_000);
   return {
     ok: true,
-    ran: !cancelled && checks.some(check => check.error !== 'spawn_failed' && check.error !== 'cancelled'),
+    ran: !cancelled && checks.some(check => !['spawn_failed', 'cancelled', 'sandbox_unsupported', 'sandbox_failed'].includes(check.error)),
     passed: passed && !cancelled,
     exitCode,
     command,
     checks: checks.map(check => ({
       name: check.name, command: check.command, exitCode: check.exitCode, passed: check.passed,
+      sandboxed: check.sandboxed === true,
       timedOut: check.timedOut, cancelled: check.cancelled, durationMs: check.durationMs,
       ...(check.signal ? { signal: check.signal } : {}),
       ...(check.error ? { error: check.error } : {}),
@@ -434,6 +487,7 @@ export async function runProjectVerification({
     failureLines,
     diff,
     ...(cancelled ? { cancelled: true } : {}),
+    ...(failed?.error ? { reason: failed.output || failed.error } : {}),
     output,
   };
 }

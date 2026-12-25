@@ -440,8 +440,8 @@ export function restoreCheckpoint({ dir, sessionsFile, chatId, checkpointId, fil
  * The same fixed undo-copy space limit applies.
  * @returns {{restored:number, removed:number, files:string[], backupId:string|null}}
  */
-export function restoreTurn({ dir, sessionsFile, chatId, checkpointIds, files = null }) {
-  const sessionId = sessionForChat(sessionsFile, chatId);
+export function restoreTurn({ dir, sessionsFile = null, sessionId: explicitSessionId = null, chatId = null, checkpointIds, files = null }) {
+  const sessionId = explicitSessionId || sessionForChat(sessionsFile, chatId);
   if (!sessionId) throw new Error('This chat has no restore points.');
   const ids = [...new Set((Array.isArray(checkpointIds) ? checkpointIds : []).map(String))];
   if (!ids.length) throw new Error('Choose at least one restore point.');

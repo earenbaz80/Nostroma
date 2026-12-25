@@ -4,16 +4,17 @@
  * The tool name follows the configured platform: `pwsh` on Windows (powershell.exe with
  * -NoProfile -NonInteractive) and `bash` elsewhere (bash -lc when present, else /bin/sh -c). The
  * command always runs in the chat workspace, with the cleaned allow-list environment from
- * safe-env.mjs. Foreground output is capped; a timeout or an abort signal kills the whole child
- * tree, unless background jobs are available: then a timed-out foreground command moves to a
- * background job instead of being killed. A background command returns a job id immediately,
- * streams stdout and stderr into the job registry, has no time limit, and is killed with its
- * whole child tree by job_kill, Stop or session end.
+ * safe-env.mjs. Direct Node scripts run in the permission sandbox (own-sandbox.mjs); unsupported
+ * commands fail closed. Foreground output is capped; a timeout or an abort signal kills the whole
+ * child tree, and a timed-out foreground command never moves to a background job. A background
+ * command returns a job id immediately, streams stdout and stderr into the job registry, has no
+ * time limit, and is killed with its whole child tree by job_kill, Stop or session end.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { realpathSync, statSync } from 'node:fs';
 import { shellEnvironment } from './safe-env.mjs';
 import { secretShellReference } from './secret-paths.mjs';
+import { prepareSandbox, isNodeCommand, SANDBOX_UNSUPPORTED } from './own-sandbox.mjs';
 
 export const SHELL_OUTPUT_LIMIT = 64_000;
 export const SHELL_DEFAULT_TIMEOUT_MS = 120_000;
@@ -68,30 +69,39 @@ function spawnOptions(cwd, clean) {
   };
 }
 
-function startBackground({ shell, workspace, clean, command, context, jobs }) {
+function startBackground({ shell, workspace, clean, command, context, jobs, sandbox = null }) {
   const job = jobs.admit(context?.chatId, { kind: shell.name, label: command });
   const id = job.id;
+  const launchFile = sandbox ? sandbox.launch.file : shell.file;
+  const launchArgs = sandbox ? sandbox.launch.args : shell.args;
+  const cwd = sandbox ? sandbox.cwd : workspace.cwd;
+  const env = sandbox ? sandbox.env : clean;
   let child;
   try {
-    child = spawn(shell.file, shell.args, spawnOptions(workspace.cwd, clean));
+    child = spawn(launchFile, launchArgs, spawnOptions(cwd, env));
   } catch (error) {
+    sandbox?.cleanup?.();
     jobs.fail(id, error);
     return { ok: true, jobId: id, output: `started background job ${id}` };
   }
-  jobs.bind(id, { cancel: () => killTree(child) });
+  const finishSandbox = () => { try { sandbox?.cleanup?.(); } catch { /* best effort */ } };
+  jobs.bind(id, { cancel: () => { killTree(child); finishSandbox(); } });
   let settled = false;
   child.on('error', error => {
     if (settled) return;
     settled = true;
+    finishSandbox();
     jobs.fail(id, error);
   });
   child.on('close', (code, signal) => {
     if (settled) return;
     settled = true;
+    finishSandbox();
     jobs.finish(id, { code, signal });
   });
   if (!child?.pid) {
     settled = true;
+    finishSandbox();
     jobs.fail(id, new Error('The shell could not be started.'));
     return { ok: true, jobId: id, output: `started background job ${id}` };
   }
@@ -118,10 +128,22 @@ async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
   }
   const shell = shellFor(platform, command, clean);
   const backgroundEnabled = () => !!(jobs && jobsEnabled());
+  const nodeCommand = isNodeCommand(command);
+  let sandbox = null;
+  if (nodeCommand) {
+    sandbox = prepareSandbox(workspace.cwd, { command, env: clean, platform });
+    if (!sandbox.ok) {
+      const code = sandbox.error === SANDBOX_UNSUPPORTED ? SANDBOX_UNSUPPORTED : 'sandbox_failed';
+      return {
+        ok: false, exitCode: null, output: '', truncated: false, durationMs: 0, timedOut: false, cancelled: false,
+        error: { code, message: `The Node command could not start in the sandbox (${sandbox.error}). Nothing ran.` },
+      };
+    }
+  }
 
   if (args.run_in_background === true) {
-    if (!backgroundEnabled()) return { ok: false, error: { code: 'invalid_arguments', message: 'Background jobs are turned off.' } };
-    return startBackground({ shell, workspace, clean, command, context, jobs });
+    if (!backgroundEnabled()) { sandbox?.cleanup?.(); return { ok: false, error: { code: 'invalid_arguments', message: 'Background jobs are turned off.' } }; }
+    return startBackground({ shell, workspace, clean, command, context, jobs, sandbox });
   }
 
   const requested = Number.isFinite(args.timeout_ms) ? Math.trunc(args.timeout_ms) : SHELL_DEFAULT_TIMEOUT_MS;
@@ -143,11 +165,11 @@ async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
     let chars = 0;
     let truncated = false;
     let timer = null;
-    let promotedId = null;
 
     const cleanup = () => {
       if (timer) clearTimeout(timer);
       signal?.removeEventListener?.('abort', onAbort);
+      try { sandbox?.cleanup?.(); } catch { /* best effort */ }
     };
 
     function finish(code) {
@@ -189,29 +211,27 @@ async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
     };
 
     try {
-      child = spawn(shell.file, shell.args, spawnOptions(workspace.cwd, clean));
+      child = spawn(
+        sandbox ? sandbox.launch.file : shell.file,
+        sandbox ? sandbox.launch.args : shell.args,
+        spawnOptions(sandbox ? sandbox.cwd : workspace.cwd, sandbox ? sandbox.env : clean),
+      );
     } catch (e) {
       spawnFailed = e;
       finish(null);
       return;
     }
 
-    const onOutput = channel => chunk => {
-      const text = toText(chunk);
-      if (promotedId) jobs.append(promotedId, text, channel);
-      else collect(text);
-    };
+    const onOutput = channel => chunk => collect(toText(chunk));
     child.stdout?.setEncoding('utf8');
     child.stderr?.setEncoding('utf8');
     child.stdout?.on('data', onOutput('stdout'));
     child.stderr?.on('data', onOutput('stderr'));
     child.on('error', e => {
-      if (promotedId) { jobs.fail(promotedId, e); return; }
       spawnFailed = e;
       finish(null);
     });
     child.on('close', (code, closeSignal) => {
-      if (promotedId) { jobs.finish(promotedId, { code, signal: closeSignal }); return; }
       finish(code);
     });
 
@@ -221,22 +241,6 @@ async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
     }
     timer = setTimeout(() => {
       if (settled) return;
-      if (backgroundEnabled() && context?.chatId && child?.pid) {
-        const job = jobs.admit(context.chatId, { kind: shell.name, label: command });
-        promotedId = job.id;
-        jobs.bind(promotedId, { cancel: () => killTree(child) });
-        if (output) jobs.append(promotedId, output, 'stdout');
-        if (truncated) jobs.append(promotedId, TRUNCATION_MARKER, 'stdout');
-        settled = true;
-        cleanup();
-        const marker = `[still running after ${timeoutMs}ms; moved to background job ${promotedId}]`;
-        const text = `${output}${output && !output.endsWith('\n') ? '\n' : ''}${marker}`;
-        resolve({
-          ok: true, exitCode: null, output: text, truncated, durationMs: Date.now() - started,
-          timedOut: true, cancelled: false, backgrounded: true, jobId: promotedId,
-        });
-        return;
-      }
       timedOut = true;
       killTree(child);
       finish(null);
@@ -265,7 +269,7 @@ export function createShellTools({ platform = process.platform, env = () => proc
         const properties = {
           command: { type: 'string', minLength: 1, description: `The ${shellLabel} command to run.` },
           description: { type: 'string', description: 'A short description of what the command does.' },
-          timeout_ms: { type: 'integer', minimum: MIN_TIMEOUT_MS, maximum: SHELL_MAX_TIMEOUT_MS, description: 'Time limit in milliseconds. Default 120000, maximum 600000. A foreground command that passes the limit moves to a background job when jobs are available.' },
+          timeout_ms: { type: 'integer', minimum: MIN_TIMEOUT_MS, maximum: SHELL_MAX_TIMEOUT_MS, description: 'Time limit in milliseconds. Default 120000, maximum 600000. A foreground command that passes the limit is stopped with its child tree; use run_in_background for long jobs.' },
         };
         if (enabled(context)) {
           properties.run_in_background = {

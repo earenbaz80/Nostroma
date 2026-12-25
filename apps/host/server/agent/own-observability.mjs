@@ -13,6 +13,7 @@
  * reports null instead of a guessed figure. Trace writes never break a turn.
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { providerFor } from './own-providers.mjs';
 import { join } from 'node:path';
 
 const safeFile = value => String(value ?? '').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120) || 'unknown';
@@ -62,7 +63,7 @@ function normalizePrice(value) {
 /** The price per million tokens for a target, or null when none is configured. Local models are free. */
 export function priceFor(target, prices = null) {
   if (!target) return null;
-  if (target.kind === 'local') return { inputPerM: 0, outputPerM: 0 };
+  if (providerFor(target).local) return { inputPerM: 0, outputPerM: 0 };
   const direct = normalizePrice(target.pricing);
   if (direct) return direct;
   if (prices && typeof prices === 'object') {
@@ -77,7 +78,7 @@ export function priceFor(target, prices = null) {
 /** The cost in USD of the given token counts for a target, or null when tokens or price are unknown. */
 export function costUsdFor({ target, tokensIn, tokensOut, prices = null } = {}) {
   if (!target) return null;
-  if (target.kind === 'local') return 0;
+  if (providerFor(target).local) return 0;
   const price = priceFor(target, prices);
   if (!price) return null;
   const hasIn = Number.isFinite(Number(tokensIn)) && tokensIn !== null && tokensIn !== undefined;

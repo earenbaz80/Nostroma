@@ -11,6 +11,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { isIgnoredPath } from './own-repo.mjs';
+import { nextFailingSourceHint } from './own-verify.mjs';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,7 +66,7 @@ export const CODING_EVAL_TASKS = Object.freeze([
   }),
 ]);
 
-const HARD_PROMPT = 'The project check runs three steps and fails. Read package.json and test/verify.mjs, fix the bugs in the project, and run `node test/verify.mjs` to verify that it passes. Do not change the test files.';
+const HARD_PROMPT = 'The project check runs three steps and fails. Fix it one failure at a time. Call one tool per reply with complete JSON arguments; never call read without file_path. First run `node test/verify.mjs` by calling pwsh with {"command":"node test/verify.mjs"}. Read only the failing test file, then read the source file it imports, fix that bug with the edit tool, and run the check again. Repeat for the next failure. Do not read every file first. Do not finish until the check exits with code 0. Do not change the test files.';
 const HARD_PROTECTED = Object.freeze(['test/step1.test.mjs', 'test/step2.test.mjs', 'test/step3.test.mjs', 'test/verify.mjs']);
 
 /**
@@ -125,7 +126,7 @@ export const CODING_EVAL_SUITES = Object.freeze({
   hard: CODING_EVAL_HARD_TASKS,
 });
 
-export const CODING_EVAL_FOLLOW_UP = 'The project check still fails. Read the check output, fix the project, and run the check again. Do not change the test file.';
+export const CODING_EVAL_FOLLOW_UP = 'The project check still fails. Run `node test/verify.mjs`, read the first failing test and its imported source file, and fix that bug with the edit tool. Run the check again and repeat for the next failure. Do not finish until the check exits with code 0. Do not change the test files.';
 
 const clipText = (value, max) => {
   const text = String(value ?? '');
@@ -296,8 +297,43 @@ export function summarizeFrames(frames = [], { workspace = null } = {}) {
       contextTokens: Number.isFinite(Number(done.contextTokens)) ? Number(done.contextTokens) : null,
       tokensOut: Number.isFinite(Number(done.tokensOut)) ? Number(done.tokensOut) : null,
       cancelled: done.cancelled === true,
+      ...(done.tokensIn != null && Number.isFinite(Number(done.tokensIn)) ? { tokensIn: Number(done.tokensIn) } : {}),
+      ...(done.costUsd != null && Number.isFinite(Number(done.costUsd)) ? { costUsd: Number(done.costUsd) } : {}),
+      ...(done.cachedTokens != null && Number.isFinite(Number(done.cachedTokens)) ? { cachedTokens: Number(done.cachedTokens) } : {}),
+      ...(done.cacheHitRate != null && Number.isFinite(Number(done.cacheHitRate)) ? { cacheHitRate: Number(done.cacheHitRate) } : {}),
     } : null,
     answer: answer.join('').trim(),
+  };
+}
+
+function usageTotalsFromTurns(turnResults = []) {
+  let tokensIn = 0;
+  let tokensOut = 0;
+  let cachedTokens = 0;
+  let cachePromptTokens = 0;
+  let costUsd = 0;
+  let costReported = false;
+  let cacheReported = false;
+  for (const row of Array.isArray(turnResults) ? turnResults : []) {
+    const done = row?.metrics?.done ?? row?.done;
+    if (!done) continue;
+    if (done.tokensIn != null) tokensIn += done.tokensIn;
+    if (done.tokensOut != null) tokensOut += done.tokensOut;
+    if (done.costUsd != null) { costUsd += done.costUsd; costReported = true; }
+    if (done.cachedTokens != null) {
+      cachedTokens += done.cachedTokens;
+      cachePromptTokens += done.tokensIn ?? 0;
+      cacheReported = true;
+    }
+  }
+  return {
+    tokensIn,
+    tokensOut,
+    costUsd: costReported ? Number(costUsd.toFixed(6)) : null,
+    cache: {
+      cachedTokens: cacheReported ? cachedTokens : null,
+      cacheHitRate: cacheReported && cachePromptTokens > 0 ? Number((cachedTokens / cachePromptTokens).toFixed(4)) : null,
+    },
   };
 }
 
@@ -323,6 +359,7 @@ function emptyModelSummary(model) {
       averageInitialContextTokens: null,
       averageFinalContextTokens: null,
     },
+    usage: { tokensIn: 0, tokensOut: 0, costUsd: null, cache: { cachedTokens: null, cacheHitRate: null } },
     tasks: [],
   };
 }
@@ -336,7 +373,7 @@ export async function runCodingTask({
   task,
   workspace,
   chatId = `coding-eval-${task?.id ?? 'task'}`,
-  maxTurns = 3,
+  maxTurns = 10,
   checkTimeoutMs = 120_000,
   turnTimeoutMs = 0,
   onTurn = null,
@@ -368,6 +405,7 @@ export async function runCodingTask({
       projectChecksFailed: 0,
       toolsUsed: [],
       contextUse: { contextMaxTokens: null, peakContextTokens: null, initialContextTokens: null, finalContextTokens: null, averageContextTokens: null },
+      usage: { tokensIn: 0, tokensOut: 0, costUsd: null, cache: { cachedTokens: null, cacheHitRate: null } },
       errorFrames: [],
       turnResults: [],
     };
@@ -378,6 +416,7 @@ export async function runCodingTask({
   const toolsUsed = new Set();
   const errorFrames = [];
   const turnResults = [];
+  const usageRows = [];
   let turns = 0;
   let modelRequests = 0;
   let toolCalls = 0;
@@ -394,9 +433,10 @@ export async function runCodingTask({
   let failureReason = null;
 
   for (let turn = 1; turn <= turnLimit; turn++) {
+    const followHint = turn === 1 ? '' : nextFailingSourceHint(workspace, lastEvaluation.check.output);
     const message = turn === 1
       ? task.prompt
-      : `${CODING_EVAL_FOLLOW_UP}\n\nCheck output:\n${clipText(lastEvaluation.check.output, 2_000)}`;
+      : `${CODING_EVAL_FOLLOW_UP}${followHint ? `\n\n${followHint}` : ''}\n\nCheck output:\n${clipText(lastEvaluation.check.output, 2_000)}`;
     const frames = [];
     let thrown = null;
     let timedOut = false;
@@ -448,6 +488,7 @@ export async function runCodingTask({
         : timedOut
           ? `turn timed out after ${Math.round(turnTimeoutMs / 1000)} s`
           : null;
+    usageRows.push(metrics);
     turnResults.push({
       turn,
       finishReason: metrics.done?.finishReason ?? null,
@@ -476,6 +517,7 @@ export async function runCodingTask({
       ?? lastEvaluation.reason
       ?? `check still failed after ${turnLimit} turn(s)`;
   const peakContextTokens = contextTokens.length ? Math.max(...contextTokens) : null;
+  const usage = usageTotalsFromTurns(usageRows);
   return {
     id: task.id,
     title: task.title,
@@ -504,6 +546,7 @@ export async function runCodingTask({
       finalContextTokens: contextTokens.length ? contextTokens.at(-1) : null,
       averageContextTokens: roundAverage(contextTokens),
     },
+    usage,
     errorFrames,
     turnResults,
   };
@@ -523,6 +566,13 @@ export function summarizeModelResults(model, taskResults = []) {
   const window = Number(model?.loadedContextTokens) > 0
     ? Number(model.loadedContextTokens)
     : rows.find(row => Number(row.contextUse?.contextMaxTokens) > 0)?.contextUse?.contextMaxTokens ?? null;
+  const totalTokensIn = rows.reduce((count, row) => count + (Number(row.usage?.tokensIn) || 0), 0);
+  const totalTokensOut = rows.reduce((count, row) => count + (Number(row.usage?.tokensOut) || 0), 0);
+  const cacheRows = rows.filter(row => row.usage?.cache?.cachedTokens != null);
+  const totalCached = cacheRows.reduce((count, row) => count + (Number(row.usage.cache.cachedTokens) || 0), 0);
+  const cachePrompt = cacheRows.reduce((count, row) => count + (Number(row.usage.tokensIn) || 0), 0);
+  const costRows = rows.filter(row => row.usage?.costUsd != null);
+  const totalCost = costRows.length ? Number(costRows.reduce((count, row) => count + (Number(row.usage.costUsd) || 0), 0).toFixed(6)) : null;
   return {
     ...model,
     passRate: { passed, total, percent: round1(100 * passed / total) },
@@ -543,6 +593,15 @@ export function summarizeModelResults(model, taskResults = []) {
       averagePeakContextTokens: roundAverage(peaks),
       averageInitialContextTokens: roundAverage(initials),
       averageFinalContextTokens: roundAverage(finals),
+    },
+    usage: {
+      tokensIn: totalTokensIn,
+      tokensOut: totalTokensOut,
+      costUsd: totalCost,
+      cache: {
+        cachedTokens: cacheRows.length ? totalCached : null,
+        cacheHitRate: cacheRows.length && cachePrompt > 0 ? Number((totalCached / cachePrompt).toFixed(4)) : null,
+      },
     },
     tasks: rows,
   };

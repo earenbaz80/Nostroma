@@ -36,7 +36,7 @@ import {
 } from './own-guardrails.mjs';
 import { systemPrompt } from './own-prompt.mjs';
 import { workspaceSnapshot as defaultWorkspaceSnapshot } from './own-workspace-snapshot.mjs';
-import { discoverProjectCheck, runProjectVerification } from './own-verify.mjs';
+import { discoverProjectCheck, nextFailingSourceHint, runProjectVerification } from './own-verify.mjs';
 import {
   MAX_VERIFY_STOP_NUDGES, buildVerifyStopNudge, classifyVerificationCommand, createVerificationState,
   hasFreshPass, invalidateVerification, isCodePath, noteCodeEditPaths, noteDirectVerification,
@@ -47,6 +47,7 @@ import { TurnGuard, guardNote } from './turn-guard.mjs';
 import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
 import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
 import { cleanOwnHistory, userContent } from './own-request.mjs';
+import { providerFor } from './own-providers.mjs';
 import { repairToolArguments } from './own-local.mjs';
 import { walkRepoFiles } from './own-repo.mjs';
 import { checkOwnFit, fitThreshold, measureOwnUsage, summarizeOwnHistory } from './own-fit.mjs';
@@ -58,7 +59,7 @@ import {
 import { createHooks } from './hooks.mjs';
 import { createTurnJournal } from './own-turn-journal.mjs';
 import { createOwnObservability, costUsdFor } from './own-observability.mjs';
-import { snapshotBeforeCall } from '../checkpoints.mjs';
+import { snapshotBeforeCall, restoreTurn } from '../checkpoints.mjs';
 
 export { systemPrompt, classifyModelError, retryDelayMs, MAX_MODEL_RETRIES };
 
@@ -196,6 +197,15 @@ function addUsage(turn, usage) {
   turn.usageSeen = true;
   if (measured.prompt != null) turn.tokensIn = (turn.tokensIn ?? 0) + measured.prompt;
   if (measured.completion != null) turn.tokensOut = (turn.tokensOut ?? 0) + measured.completion;
+  if (measured.prompt != null && measured.cacheRead != null) {
+    turn.cachedTokens = (turn.cachedTokens ?? 0) + (measured.cached ?? 0);
+    turn.cacheReadTokens = (turn.cacheReadTokens ?? 0) + measured.cacheRead;
+    turn.cacheWriteTokens = (turn.cacheWriteTokens ?? 0) + (measured.cacheWrite ?? 0);
+    turn.cachePromptTokens = (turn.cachePromptTokens ?? 0) + measured.prompt;
+    turn.cacheHitRate = turn.cachePromptTokens > 0
+      ? Number((turn.cachedTokens / turn.cachePromptTokens).toFixed(4))
+      : null;
+  }
   turn.contextTokens = measured.context;
   return measured;
 }
@@ -433,6 +443,7 @@ export function createOwnRuntime({
       ttftMs: turn.ttftMs ?? 0,
       retries: turn.retries ?? 0,
       costUsd: costUsdFor({ target, tokensIn: promptTokens, tokensOut: completionTokens, prices }),
+      ...(turn.cacheReadTokens != null ? { cachedTokens: turn.cacheReadTokens, cacheHitRate: turn.cacheHitRate } : {}),
     };
   }
 
@@ -578,6 +589,9 @@ export function createOwnRuntime({
       try { folderClaims.end(claimsWorkspace, chatId); } catch { /* already released */ }
       claimsWorkspace = null;
     };
+    const turnCheckpoints = [];
+    let rollbackPromise = null;
+    let autoRollback = async () => null;
     try {
       try {
         target = resolveOwnRoute(choice, routeOptions());
@@ -587,14 +601,30 @@ export function createOwnRuntime({
         emit({ type: 'error', message: text, code: e?.code ?? 'model-unavailable' });
         return { error: text };
       }
+      const provider = providerFor(target);
+      const withLocalFileHint = raw => {
+        if (!provider.local) return raw;
+        const parsed = parseObject(raw);
+        if (parsed?.ok === false && parsed.error?.code === 'file_not_found') {
+          const list = workspaceFileList(workspace ?? toolContext?.workspace);
+          if (list) {
+            return JSON.stringify({
+              ...parsed,
+              error: { ...parsed.error, message: `${parsed.error.message} Files in this folder: ${list}.` },
+            });
+          }
+        }
+        return raw;
+      };
 
       const stopNow = () => turn.stopping || turn.controller.signal.aborted;
       const finishCancelled = async () => {
         if (turn.helpers) await turn.helpers.stopAll();
+        await autoRollback('cancelled');
         journalStatus = 'cancelled';
         clearGoalStatus();
         emit(doneFrame(turn, target, { cancelled: true, durationMs: now() - startedAt }));
-        return { cancelled: true };
+        return { cancelled: true, ...(rollbackPromise ? { rolledBack: true } : {}) };
       };
 
       if (stopNow()) return finishCancelled();
@@ -615,7 +645,7 @@ export function createOwnRuntime({
       }
       turn.model = target.name;
       turn.contextMax = target.contextMax;
-      turn.remoteModel = target.kind === 'api';
+      turn.remoteModel = provider.remote;
       turn.planning = planningTurn;
       emit(startFrame({
         model: target.name, contextMax: target.contextMax, mode: turn.mode,
@@ -682,7 +712,7 @@ export function createOwnRuntime({
           projectInstructions: view?.projectInstructions === true,
           reviewTurn: view?.reviewTurn === true,
           checksAfterEdit: view?.checksAfterEdit === true,
-          smallSteps: target.kind === 'local' && view?.checksAfterEdit === true,
+          smallSteps: provider.suggestsSmallSteps && view?.checksAfterEdit === true,
           codingGuide: codingGuideOn,
           snapshot,
           memory: memoryPrompt(memoryPath),
@@ -730,7 +760,7 @@ export function createOwnRuntime({
       ];
       const idleJobNotices = jobs.takeNotices(chatId).map(item => item.text).filter(Boolean);
       if (idleJobNotices.length) messages.push({ role: 'user', content: idleJobNotices.join('\n\n') });
-      const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn, checksAfterEdit: checksAfterEditOn, local: target.kind === 'local' };
+      const toolContext = { workspace, sessionId: record.sessionId, chatId, signal: turn.controller.signal, mode: turn.mode, turnNumber, projectInstructions: projectInstructionsOn, checksAfterEdit: checksAfterEditOn, local: provider.local };
       const catalogMessage = skillCatalogMessage(listModelSkills(resolveSkillsDir(skillsDir)));
       if (catalogMessage && registry.isAvailable('skill', toolContext)) messages.splice(1, 0, { role: 'user', content: catalogMessage });
       if (Array.isArray(resumeState?.messages) && resumeState.messages.length) {
@@ -791,8 +821,33 @@ export function createOwnRuntime({
         catch (e) { log(`own · post hook failed: ${redact(String(e?.message ?? e), secrets)}`); }
       };
       const checkpointCall = ({ name, args }) => {
-        try { snapshotBeforeCall({ dir: checkpointsDir, sessionId: record.sessionId, workspace, name, args }); }
-        catch (e) { log(`own · checkpoint failed: ${redact(String(e?.message ?? e), secrets)}`); }
+        try {
+          const id = snapshotBeforeCall({ dir: checkpointsDir, sessionId: record.sessionId, workspace, name, args });
+          if (id) turnCheckpoints.push(id);
+          return id;
+        } catch (e) {
+          log(`own · checkpoint failed: ${redact(String(e?.message ?? e), secrets)}`);
+          return null;
+        }
+      };
+      autoRollback = async reason => {
+        if (rollbackPromise) return rollbackPromise;
+        if (!record?.sessionId || !turnCheckpoints.length || hasFreshPass(verifyEvidence)) return null;
+        rollbackPromise = (async () => {
+          try {
+            const result = restoreTurn({ dir: checkpointsDir, sessionId: record.sessionId, checkpointIds: [...turnCheckpoints] });
+            const restored = Number(result?.restored ?? 0) + Number(result?.removed ?? 0);
+            changed.clear();
+            const note = `\n\nAutomatic rollback: restored ${restored} changed file${restored === 1 ? '' : 's'} because the turn ended without a passing project check (${reason}).`;
+            emit({ type: 'delta', text: note, key: 'auto-rollback', noteReason: 'rollback' });
+            log(`own · automatic rollback restored ${restored} file(s) after ${reason}`);
+            return { restored, backupId: result?.backupId ?? null };
+          } catch (e) {
+            log(`own · automatic rollback failed: ${redact(String(e?.message ?? e), secrets)}`);
+            return null;
+          }
+        })();
+        return rollbackPromise;
       };
       turn.helpers = createOwnHelpers({
         chatId, turn, parentTarget: target, routeOptions, registry, stream, emit,
@@ -1042,10 +1097,10 @@ export function createOwnRuntime({
         return { ...verification, message };
       };
 
-      const repeatFileList = target.kind === 'local' && checksAfterEditOn ? workspaceFileList(workspace) : '';
+      const repeatFileList = provider.local && checksAfterEditOn ? workspaceFileList(workspace) : '';
       const loopGuard = new LoopGuard({
         maxSteers: MAX_GUARD_STEERS,
-        replayReads: target.kind === 'local' && checksAfterEditOn,
+        replayReads: provider.local && checksAfterEditOn,
         repeatHint: repeatFileList
           ? `Files in this folder: ${repeatFileList}. Use the results you already have: read a different file or change a file you already read.`
           : '',
@@ -1115,7 +1170,7 @@ export function createOwnRuntime({
       persistTurn('running');
       modelLoop: for (;;) {
         if (stopNow()) return finishCancelled();
-        if (target.kind === 'local' && Number(target.contextMax) > 0 && messages.length > 2
+        if (provider.local && Number(target.contextMax) > 0 && messages.length > 2
           && turn.usageSeen && turn.contextTokens != null
           && Math.max(turn.contextTokens, estimateOwnTokens(messages)) >= fitThreshold(target.contextMax)) {
           const compacted = await compactOwnMessages({
@@ -1136,7 +1191,7 @@ export function createOwnRuntime({
         const schemas = allowTools ? registry.openAiSchemas(toolContext) : [];
         // After a local loop, keep the retry on file tools so the model can read,
         // edit and finish without repeating calls or long shell batches.
-        const fileSchemas = target.kind === 'local' && narrowLocalTools
+        const fileSchemas = provider.local && narrowLocalTools
           ? schemas.filter(schema => FILE_RECOVERY_TOOLS.has(schema?.function?.name))
           : [];
         const recoverySchemas = fileSchemas.length ? fileSchemas : schemas;
@@ -1178,9 +1233,9 @@ export function createOwnRuntime({
               messages,
               ...(recoverySchemas.length ? { tools: recoverySchemas } : {}),
               signal: turn.controller.signal,
-              thinking: target.kind === 'local' && loopRetries > 0 ? 'Off' : thinking,
-              ...(target.kind === 'local' ? { temperature: 0 } : {}),
-              ...(target.kind === 'local' && turn.usageSeen && turn.contextTokens != null ? { promptTokens: turn.contextTokens } : {}),
+              thinking: provider.local && loopRetries > 0 ? 'Off' : thinking,
+              ...(provider.local ? { temperature: provider.defaultTemperature() } : {}),
+              ...(provider.local && turn.usageSeen && turn.contextTokens != null ? { promptTokens: turn.contextTokens } : {}),
               onDelta: text => {
                 if (!text) return;
                 roundTextSeen = true;
@@ -1236,10 +1291,11 @@ export function createOwnRuntime({
         const measured = addUsage(turn, streamed?.usage ?? callUsage);
         traces.record(record.sessionId, {
           kind: 'model', chatId, requestId, round: toolRounds,
-          model: target?.name ?? target?.modelId ?? '', local: target?.kind === 'local',
+          model: target?.name ?? target?.modelId ?? '', local: provider.local,
           latencyMs: Math.max(0, now() - roundStartedAt), ttftMs: turn.ttftMs ?? 0,
           tokensIn: measured?.prompt ?? null, tokensOut: measured?.completion ?? null, retries,
           costUsd: costUsdFor({ target, tokensIn: measured?.prompt ?? null, tokensOut: measured?.completion ?? null, prices }),
+          ...(measured?.cacheRead != null ? { cachedTokens: measured.cacheRead, cacheHitRate: measured.cacheHitRate } : {}),
           ok: true,
         });
         if (measured) {
@@ -1266,7 +1322,7 @@ export function createOwnRuntime({
           streamed?.usage?.completion_tokens ?? streamed?.usage?.outputTokens
           ?? callUsage?.completion_tokens ?? callUsage?.outputTokens,
         ) || 0;
-        const markupOnly = target.kind === 'local' && (streamed?.markupMarkers ?? 0) > 0 && !rawCalls.length && !incomplete;
+        const markupOnly = provider.local && (streamed?.markupMarkers ?? 0) > 0 && !rawCalls.length && !incomplete;
         if (verifiedAnswerOnly) {
           // The edit and its check are done: keep tools off and only ask for the summary.
           flushHeldText();
@@ -1488,7 +1544,9 @@ export function createOwnRuntime({
             const answered = typeof streamed?.content === 'string' ? streamed.content : '';
             if (answered) messages.push({ role: 'assistant', content: answered });
             if (verifyNudges >= MAX_VERIFY_STOP_NUDGES) {
-              // The model ignored every nudge for a fresh check: close unverified, never as a success.
+              // The model ignored every nudge for a fresh check: close unverified, never as a success,
+              // and put the workspace back so an unverified edit is not left behind.
+              await autoRollback('verification-blocked');
               emit({ type: 'delta', text: `\n\n${VERIFY_BLOCKED_TEXT}` });
               finalReason = 'verification-blocked';
               break modelLoop;
@@ -1512,15 +1570,15 @@ export function createOwnRuntime({
 
         const calls = rawCalls.map((raw, index) => {
           const rawName = typeof raw?.name === 'string' ? raw.name : '';
-          const name = target.kind === 'local' ? rawName.trim().replace(/^functions\./, '') : rawName;
+          const name = provider.local ? rawName.trim().replace(/^functions\./, '') : rawName;
           const rawArgsText = typeof raw?.arguments === 'string'
             ? raw.arguments
             : JSON.stringify(raw?.arguments && typeof raw.arguments === 'object' ? raw.arguments : {});
-          const repaired = name ? repairToolArguments(rawArgsText, { local: target.kind === 'local', complete: target.kind === 'local' }) : { ok: false };
+          const repaired = name && provider.repairsToolArguments ? repairToolArguments(rawArgsText, { local: true, complete: true }) : { ok: false };
           const argsText = repaired.ok ? repaired.text : rawArgsText;
           const id = typeof raw?.id === 'string' && raw.id ? raw.id : `call_${toolRounds}_${index}_${randomUUID().slice(0, 8)}`;
           let prepared = name ? registry.prepare(name, argsText, toolContext) : { ok: false };
-          if (!prepared.ok && ['read', 'write', 'edit'].includes(name) && String(prepared.message ?? '').includes('file_path') && target.kind === 'local') {
+          if (!prepared.ok && ['read', 'write', 'edit'].includes(name) && String(prepared.message ?? '').includes('file_path') && provider.local) {
             if (folderFileHint === null) folderFileHint = workspaceFileHint(toolContext.workspace, prepared.message);
             if (folderFileHint) prepared = { ...prepared, message: `${prepared.message} ${folderFileHint}` };
           }
@@ -1589,6 +1647,16 @@ export function createOwnRuntime({
         if (!runCalls.length) {
           loopGuard.commitRound();
           appendRound();
+          if (steered.size && provider.local) {
+            const repeated = calls
+              .filter(call => steered.has(call.id))
+              .map(call => call.name === 'read' ? `read ${call.prepared?.args?.file_path ?? ''}`.trim() : call.name)
+              .join(', ');
+            messages.push({
+              role: 'user',
+              content: `You already called ${repeated || 'the same tool'} and the result is above. Do not call it again. Take the next step now: read a different file or change the buggy source file with edit, then run the check.`,
+            });
+          }
           toolRounds += 1;
           continue;
         }
@@ -1622,7 +1690,7 @@ export function createOwnRuntime({
             }
             checkpointCall({ name: call.name, args: hookArgs });
             const raw = await registry.runTool(call.name, call.argsText, { ...toolContext, callId: call.id });
-            finalizeResult(call, raw);
+            finalizeResult(call, withLocalFileHint(raw));
             await postToolHook(call.name, hookArgs, call.id, call.result);
             applyLoopGuard(call);
             executions.set(call.key, { result: call.result, budget: call.budget });
@@ -1733,7 +1801,7 @@ export function createOwnRuntime({
               ...toolContext, callId: call.id,
               ...(protectedApproved ? { protectedWriteApproved: true } : {}),
             });
-            finalizeResult(call, raw);
+            finalizeResult(call, withLocalFileHint(raw));
             await postToolHook(call.name, hookArgs, hookCallId, call.result);
             applyLoopGuard(call);
             if (call.key) executions.set(call.key, { result: call.result, budget: call.budget });
@@ -1791,7 +1859,10 @@ export function createOwnRuntime({
             verifiedAnswerOnly = true;
             messages.push({ role: 'user', content: `Project verification after your edit:\n${verification.output}\n\n${VERIFIED_ANSWER_PROMPT}` });
           } else if (verification?.message) {
-            messages.push({ role: 'user', content: verification.message });
+            const nextHint = provider.local && verification.output
+              ? nextFailingSourceHint(toolContext.workspace, verification.output)
+              : '';
+            messages.push({ role: 'user', content: nextHint ? `${verification.message}\n\n${nextHint}` : verification.message });
           }
         }
       }
@@ -1853,10 +1924,11 @@ export function createOwnRuntime({
     } catch (e) {
       if (turn.helpers) await turn.helpers.stopAll();
       if (turn.stopping || turn.controller.signal.aborted || e?.name === 'AbortError') {
+        await autoRollback('cancelled');
         journalStatus = 'cancelled';
         clearGoalStatus();
         emit(doneFrame(turn, target, { cancelled: true, durationMs: now() - startedAt }));
-        return { cancelled: true };
+        return { cancelled: true, ...(rollbackPromise ? { rolledBack: true } : {}) };
       }
       journalStatus = 'error';
       if (turn.goalRun) {
@@ -1886,6 +1958,7 @@ export function createOwnRuntime({
             tokensIn: turn.usageSeen ? turn.tokensIn : null, tokensOut: turn.usageSeen ? turn.tokensOut : null,
             retries: turn.retries ?? 0,
             costUsd: costUsdFor({ target, tokensIn: turn.usageSeen ? turn.tokensIn : null, tokensOut: turn.usageSeen ? turn.tokensOut : null, prices }),
+            ...(turn.cacheReadTokens != null ? { cachedTokens: turn.cacheReadTokens, cacheHitRate: turn.cacheHitRate } : {}),
           });
         }
       } catch { /* journal and trace writes never break the end of a turn */ }
@@ -2272,6 +2345,7 @@ export function createOwnRuntime({
     if (!record) return say(FIT_TEXT.noChatYet);
     let target;
     try { target = resolveOwnRoute(choice, routeOptions()); } catch { return say(FIT_TEXT.compactFailed); }
+    const provider = providerFor(target);
     const window = Number(target?.contextMax) > 0 ? Number(target.contextMax) : 0;
     const saved = compactions.get(chatId) ?? null;
     const current = saved ? applyCompactionState(history, saved) : (Array.isArray(history) ? history : []);
@@ -2280,7 +2354,7 @@ export function createOwnRuntime({
     const compacted = await compactOwnMessages({
       messages: current, target, window, stream, signal, summaryTimeoutMs,
       summaryState: summaryHealthFor(chatId),
-      count: target.kind === 'local' ? ({ text }) => countTokens({ baseUrl: target.baseUrl, key: target.apiKey ?? '', model: target.modelId ?? '', text }) : null,
+      count: provider.countsTokens ? ({ text }) => countTokens({ baseUrl: target.baseUrl, key: target.apiKey ?? '', model: target.modelId ?? '', text }) : null,
     }).catch(() => null);
     if (!compacted?.changed) {
       const key = beforePct >= 60 ? FIT_TEXT.nothingFull : FIT_TEXT.nothingToSummarize;

@@ -276,10 +276,11 @@ function makeRig(t, { workspace, toolsView = { off: new Set(), checksAfterEdit: 
     dataDir, localInstances: () => LOCAL, connections: () => [], stream, tools: () => toolsView,
   });
   t.after(async () => { await runtime.close().catch(() => {}); });
-  const run = async ({ chatId, mode = 'bypass', workspacePath = workspace, onFrame = frame => frames.push(frame) } = {}) => {
+  const run = async ({ chatId, mode = 'bypass', workspacePath = workspace, onFrame = frame => frames.push(frame), signal = undefined } = {}) => {
     const out = [];
     const result = await runtime.runTurn({
       chatId, message: 'go', workspacePath, mode,
+      ...(signal ? { signal } : {}),
       onFrame: frame => { out.push(frame); if (onFrame) onFrame(frame); },
     });
     return { result, frames: out };
@@ -649,7 +650,32 @@ test('own verify: the stop gate nudges at most twice and then closes blocked, no
   assert.equal(done[0].finishReason, 'verification-blocked', 'the turn ends unverified, never as a normal success');
   const visible = frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join('');
   assert.match(visible, /not verified/);
+  assert.match(visible, /Automatic rollback: restored 1 changed file/, 'an unverified edit is rolled back automatically');
+  assert.equal(readFileSync(join(workspace, 'src', 'value.js'), 'utf8'), 'export const value = 1;\n', 'the unverified edit is not left behind');
   assert.equal(visible.includes('Done.'), false, 'the unverified drafts stay off the page');
+});
+
+test('own verify: cancelling a turn after an edit rolls the edit back automatically', async t => {
+  const workspace = tempDir(t, 'nostroma-own-verify-cancel-');
+  checkProject(workspace);
+  const rig = makeRig(t, { workspace });
+  const chatId = 'chat-verify-cancel';
+  rig.queue.push(
+    { tool: 'read', args: { file_path: 'src/value.js' } },
+    { tool: 'edit', args: { file_path: 'src/value.js', old_string: 'value = 1', new_string: 'value = 3' } },
+    { content: 'Done.' },
+  );
+  const { result, frames } = await rig.run({
+    chatId,
+    onFrame: frame => {
+      if (frame.type === 'agent-tool' && frame.tool?.name === 'edit' && frame.tool?.state === 'done') void rig.runtime.stop(chatId);
+    },
+  });
+  assert.equal(result.cancelled, true);
+  assert.equal(result.rolledBack, true);
+  assert.equal(readFileSync(join(workspace, 'src', 'value.js'), 'utf8'), 'export const value = 1;\n', 'a cancelled unverified edit is rolled back');
+  const visible = frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join('');
+  assert.match(visible, /Automatic rollback: restored 1 changed file/);
 });
 
 test('own verify: the stop gate does not stack rejected final answers on the page', async t => {

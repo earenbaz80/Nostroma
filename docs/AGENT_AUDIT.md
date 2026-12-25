@@ -139,9 +139,22 @@ Resultados por tarea (corrida 2):
 
 Resumen de las dos repeticiones (10 tareas por suite y pasada): fija 5/10 (2/5 y 3/5; 40%–60% por corrida), multi-módulo 0/10 (0/5 en ambas). El rango y no un promedio único es la medida reportada: la varianza entre corridas es real. En ambos casos los checks automáticos solo contaron con `exitCode` real, y ninguna tarea pasó con el archivo de test modificado.
 
+## Corrida 3 de cierre (2026-12-25)
+
+Mismo motor `qwen4-ud-q4_k_xl`, runtime `own`, modo `bypass`, sin follow-up externo, con defaults actualizados: `maxTurns=10`, todos los grupos de herramientas habilitados (`tools.disabled=[]`), `checksAfterEdit=true`, `maxOutputTokens=2048`, sandbox de permisos Node en los checks y rollback automático al cerrar sin check fresco. Reporte: `docs/coding-eval-own-hard-run3.json`.
+
+| Suite | Tareas | Pass | Turnos (total/avg) | Peticiones | Tools | Tool errors | Checks (pass/fail) | Contexto pico | Caché (tokens/hit) | Costo |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Multi-módulo (`hard`) | 5 (3-step) | 1/5 (20%) | 41 / 8.2 | 237 | 219 | 55 | 10 (1/9) | 10803/65536 | 1 351 687 / 0.9058 | 0 USD |
+
+Resultado por tarea: `invoice-pipeline` PASS en 1 turno (13 peticiones, 15 herramientas, 7 lecturas, 3 checks con 1 pass final, pico 4906, acierto de caché 0.8251); `csv-report` FAIL 0 checks; `router-match` FAIL 1 check; `inventory-stock` FAIL 4 checks; `log-report` FAIL 2 checks. Los archivos de test protegidos quedaron intactos. El cambio medido frente a las corridas 1 y 2 es 0/10 → 1/5 en la suite hard; no se afirma convergencia total del modelo local en las 5 tareas. En una corrida aislada de `invoice-pipeline` con los mismos defaults también fue PASS en 1 turno (9 peticiones, 4 lecturas, 3 checks, pico 6442, caché 0.8729).
+
+Cierres verificados que sostienen esta corrida: sandbox real de SO para checks Node (`own-sandbox.mjs`, `tests/own-sandbox.test.mjs`), timeout estricto de shell foreground, rollback automático (`tests/own-verify.test.mjs`), contrato de proveedor estable (`own-providers.mjs`, `tests/own-provider-contract.test.mjs`), métricas de contexto/caché/costo en frames, trazas y reportes (`tests/own-usage-metrics.test.mjs`), y recuperación de llamadas XML locales más pista del test al fuente importado (`own-verify.mjs:nextFailingSourceHint`, `tests/own-xml-tool-calls.test.mjs`).
+
 ## Límites de esta auditoría
 
 - Las sondas de seguridad se hicieron con el shell nativo de Windows (PowerShell); las ramas POSIX tienen la misma política en código, pero no se ejecutaron en esta máquina.
 - El motor real puede no invocar el shell en pruebas libres; las sondas de shell usan prompts explícitos.
 - La política del shell es sintáctica y portable (allowlist de comandos y rutas), no un sandbox del núcleo del sistema operativo; scripts del propio proyecto que se ejecutan como checks siguen siendo código confiable del proyecto.
-- El benchmark mide convergencia en el conjunto fijo del repo; no es una comparación contra otros agentes. La corrida 2 con los mismos defaults se registra en los reportes `docs/coding-eval-own-fixed-run2.json` y `docs/coding-eval-own-hard-run2.json`.
+- El benchmark mide convergencia en el conjunto fijo del repo; no es una comparación contra otros agentes. La corrida 2 se registra en `docs/coding-eval-own-fixed-run2.json` y `docs/coding-eval-own-hard-run2.json`; la corrida 3 de cierre, solo con la suite hard y los defaults nuevos, en `docs/coding-eval-own-hard-run3.json`.
+- La corrida 3 usa un modelo local real; su variación entre ejecuciones es observable (una corrida previa de `invoice-pipeline` terminó 0/1 con dos pasos corregidos). El resultado 1/5 es la medida de esa corrida, no una garantía de convergencia de las 5 tareas.

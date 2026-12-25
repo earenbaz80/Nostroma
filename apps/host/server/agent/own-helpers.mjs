@@ -16,6 +16,7 @@ import { friendlyFailure } from './events.mjs';
 import { PLAN_REFUSAL } from './gate-policy.mjs';
 import { modelProblem, resolveModel, routeList } from './model-routes.mjs';
 import { listOwnRoutes, resolveOwnRoute } from './own-model.mjs';
+import { providerFor } from './own-providers.mjs';
 import { repairToolArguments } from './own-local.mjs';
 import { SUBAGENT_GUIDANCE } from './plugins/nostroma-models.mjs';
 
@@ -278,13 +279,14 @@ export function createOwnHelpers({
           return finishHelper(child, { kind: 'failed', error: new Error('The helper’s tool call was cut off before it finished.') });
         }
 
+        const provider = providerFor(target);
         const calls = rawCalls.map((raw, index) => {
           const rawName = typeof raw?.name === 'string' ? raw.name : '';
-          const name = target.kind === 'local' ? rawName.trim().replace(/^functions\./, '') : rawName;
+          const name = provider.local ? rawName.trim().replace(/^functions\./, '') : rawName;
           const rawArgsText = typeof raw?.arguments === 'string'
             ? raw.arguments
             : JSON.stringify(raw?.arguments && typeof raw.arguments === 'object' ? raw.arguments : {});
-          const repaired = name ? repairToolArguments(rawArgsText, { local: target.kind === 'local' }) : { ok: false };
+          const repaired = name && provider.repairsToolArguments ? repairToolArguments(rawArgsText, { local: true }) : { ok: false };
           const argsText = repaired.ok ? repaired.text : rawArgsText;
           const id = typeof raw?.id === 'string' && raw.id ? raw.id : `hcall_${rounds}_${index}_${randomUUID().slice(0, 8)}`;
           return { id, name, argsText };

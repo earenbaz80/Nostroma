@@ -9,7 +9,7 @@
  * with picture reading; an OpenAI-compatible API model reads them unless the person or its
  * server said no. An image never reaches a model that cannot read pictures.
  */
-import { effortOf, localEfforts } from './profile.mjs';
+import { providerFor } from './own-providers.mjs';
 
 const IMAGE_DATA_URL = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 const HISTORY_LIMIT = 12;
@@ -18,9 +18,7 @@ const HISTORY_TEXT_LIMIT = 8000;
 /** Whether this resolved target accepts picture parts (same rule as `pictureStatus`). */
 export function readsPictures(target) {
   if (!target || typeof target !== 'object') return false;
-  if (target.kind === 'local') return target.vision === true;
-  if (target.kind === 'api') return target.vision !== false && target.reads !== false;
-  return false;
+  return providerFor(target).pictureInput(target);
 }
 
 /** A validated PNG, JPEG or WebP data address, or null. */
@@ -36,17 +34,8 @@ export function pictureUrl(image) {
  * the provider default.
  */
 export function thinkingKwargs(target, thinking = null) {
-  if (!target || target.kind !== 'local') return null;
-  const level = effortOf(thinking ?? 'Medium');
-  if (!level) return null;
-  const efforts = target.reasoningEfforts && typeof target.reasoningEfforts === 'object'
-    ? target.reasoningEfforts
-    : localEfforts(target.supportsMedium);
-  if (!Object.hasOwn(efforts, level)) return null;
-  if (level === 'off' || efforts[level] === null) return { enable_thinking: false };
-  const effort = efforts[level];
-  if (typeof effort !== 'string' || !effort) return null;
-  return { enable_thinking: true, reasoning_effort: effort };
+  if (!target || typeof target !== 'object') return null;
+  return providerFor(target).thinkingKwargs(target, thinking);
 }
 
 /** A user message's content: plain text, or text plus pictures when the target reads them. */
@@ -98,7 +87,7 @@ export function cleanOwnHistory(history, target = null) {
 
 /** The JSON body sent to `<baseUrl>/chat/completions`. */
 export function buildOwnRequest({ target, messages, tools = null, maxTokens = null, thinking = null, temperature = null, stop = null } = {}) {
-  const kwargs = thinkingKwargs(target, thinking);
+  const provider = providerFor(target);
   return {
     model: target.modelId,
     stream: true,
@@ -108,6 +97,6 @@ export function buildOwnRequest({ target, messages, tools = null, maxTokens = nu
     ...(Number.isFinite(maxTokens) && maxTokens > 0 ? { max_tokens: maxTokens } : {}),
     ...(Number.isFinite(temperature) && temperature >= 0 ? { temperature } : {}),
     ...(Array.isArray(stop) ? { stop } : {}),
-    ...(kwargs ? { chat_template_kwargs: kwargs } : {}),
+    ...provider.requestExtras(target, { thinking }),
   };
 }

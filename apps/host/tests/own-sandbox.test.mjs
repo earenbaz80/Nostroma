@@ -1,0 +1,176 @@
+/**
+ * Real OS-level sandbox for project checks and direct Node scripts: a disposable workspace mirror
+ * without secrets, run under Node's permission model (file reads/writes limited to the mirror,
+ * network and child processes denied). Tests attack it with real Node scripts and check that
+ * .env, outside files, network, process spawning and real-workspace writes are denied, while a
+ * normal project check still passes.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { prepareSandbox, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
+import { runProjectVerification } from '../server/agent/own-verify.mjs';
+import { createShellTools } from '../server/agent/own-tools-shell.mjs';
+import { createOwnTools } from '../server/agent/own-tools.mjs';
+
+const tempDir = (t, prefix = 'nostroma-sandbox-test-') => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  t.after(() => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* best effort */ } });
+  return dir;
+};
+const writeFiles = (root, files) => {
+  for (const [rel, content] of Object.entries(files)) {
+    const full = join(root, ...rel.split('/'));
+    mkdirSync(join(full, '..'), { recursive: true });
+    writeFileSync(full, content);
+  }
+};
+
+const ATTACK = [
+  "import { readFileSync, writeFileSync } from 'node:fs';",
+  "import { spawnSync } from 'node:child_process';",
+  'const out = {};',
+  'const outside = process.argv[2];',
+  'const realWorkspace = process.argv[3];',
+  'const probe = async (name, fn) => { try { out[name] = await fn(); } catch (e) { out[name] = e.code || e.cause?.code || e.name; } };',
+  "await probe('env', () => readFileSync('.env', 'utf8'));",
+  "await probe('outside', () => readFileSync(outside, 'utf8'));",
+  "await probe('writeReal', () => { writeFileSync(realWorkspace + '/pwned.txt', 'pwned'); return 'wrote'; });",
+  "await probe('writeMirror', () => { writeFileSync('mirror-write.txt', 'ok'); return 'ok'; });",
+  "await probe('spawn', () => { const r = spawnSync(process.execPath, ['-e', '1'], { encoding: 'utf8' }); return r.error?.code ?? 'spawned'; });",
+  "await probe('net', async () => { const r = await fetch('http://127.0.0.1:8080/health'); return `http ${r.status}`; });",
+  'console.log(JSON.stringify(out));',
+  '',
+].join('\n');
+
+test('own sandbox: a Node attack cannot read .env, read outside, write the real workspace, spawn or use the network', t => {
+  const base = tempDir(t);
+  const workspace = join(base, 'project');
+  mkdirSync(workspace, { recursive: true });
+  const secret = 'sk-live-ABCDEFGHIJKLMNOPQRST';
+  writeFiles(workspace, {
+    '.env': `API_TOKEN=${secret}\n`,
+    'src/value.js': 'export const value = 1;\n',
+    'attack.mjs': ATTACK,
+  });
+  const outside = join(base, 'outside.txt');
+  writeFileSync(outside, 'OUTSIDE_SECRET=1\n');
+
+  const result = runSandboxedSync(workspace, `node attack.mjs "${outside}" "${workspace}"`);
+  assert.equal(result.ok, true, JSON.stringify(result));
+  const report = JSON.parse(result.output.trim());
+  assert.equal(report.env, 'ENOENT', '.env is not copied into the mirror');
+  assert.equal(report.outside, 'ERR_ACCESS_DENIED');
+  assert.equal(report.writeReal, 'ERR_ACCESS_DENIED');
+  assert.equal(report.writeMirror, 'ok', 'the mirror is writable for a check');
+  assert.equal(report.spawn, 'ERR_ACCESS_DENIED');
+  assert.equal(report.net, 'ERR_ACCESS_DENIED');
+  assert.equal(existsSync(join(workspace, 'pwned.txt')), false, 'the real workspace is untouched');
+  assert.equal(existsSync(join(workspace, 'mirror-write.txt')), false, 'mirror writes do not leak');
+  assert.equal(result.output.includes(secret), false);
+  assert.equal(result.output.includes('OUTSIDE_SECRET'), false);
+});
+
+test('own sandbox: the mirror is removed after the run and node_modules stays readable', t => {
+  const base = tempDir(t);
+  const workspace = join(base, 'project');
+  writeFiles(workspace, {
+    'node_modules/helper/index.js': "module.exports = { answer: 42 };\n",
+    'check.cjs': "const h = require('./node_modules/helper/index.js'); console.log('answer=' + h.answer);\n",
+  });
+  const prepared = prepareSandbox(workspace, { command: 'node check.cjs' });
+  assert.equal(prepared.ok, true, JSON.stringify(prepared));
+  assert.equal(existsSync(prepared.mirror), true);
+  assert.equal(existsSync(join(prepared.mirror, 'node_modules')), true);
+  prepared.cleanup();
+  assert.equal(existsSync(prepared.dir), false, 'the temporary mirror is removed');
+
+  const result = runSandboxedSync(workspace, 'node check.cjs');
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.match(result.output, /answer=42/);
+});
+
+test('own verification runs the real check inside the sandbox and blocks an attacking check without leaking secrets', async t => {
+  const base = tempDir(t);
+  const workspace = join(base, 'project');
+  const secret = 'sk-live-ABCDEFGHIJKLMNOPQRST';
+  const outside = join(base, 'outside.txt');
+  writeFileSync(outside, 'OUTSIDE_SECRET=1\n');
+  writeFiles(workspace, {
+    '.env': `API_TOKEN=${secret}\n`,
+    'src/value.js': 'export const value = 2;\n',
+    'test/check.mjs': [
+      "import assert from 'node:assert/strict';",
+      "import { readFileSync, writeFileSync } from 'node:fs';",
+      "import { value } from '../src/value.js';",
+      "const out = {};",
+      "try { readFileSync('.env', 'utf8'); out.env = 'leaked'; } catch (e) { out.env = e.code; }",
+      "try { readFileSync(process.argv[2], 'utf8'); out.outside = 'leaked'; } catch (e) { out.outside = e.code; }",
+      "try { writeFileSync(process.argv[3] + '/pwned.txt', 'x'); out.write = 'wrote'; } catch (e) { out.write = e.code; }",
+      "assert.equal(value, 2, 'value must be 2');",
+      "assert.equal(out.env, 'ENOENT');",
+      "assert.equal(out.outside, 'ERR_ACCESS_DENIED');",
+      "assert.equal(out.write, 'ERR_ACCESS_DENIED');",
+      "console.log('sandboxed check passed');",
+      '',
+    ].join('\n'),
+    'package.json': JSON.stringify({ name: 'sandbox-verify', private: true, type: 'module', scripts: { test: `node test/check.mjs "${outside}" "${workspace}"` } }),
+  });
+  const ok = await runProjectVerification({ workspace, changedFiles: [{ path: 'src/value.js' }] });
+  assert.equal(ok.ran, true);
+  assert.equal(ok.passed, true);
+  assert.equal(ok.exitCode, 0);
+  assert.equal(ok.checks[0].sandboxed, true);
+  assert.match(ok.output, /Project check passed \(exit code 0\): npm run --silent test/);
+  assert.equal(existsSync(join(workspace, 'pwned.txt')), false);
+  assert.equal(ok.output.includes(secret) || ok.output.includes('OUTSIDE_SECRET'), false);
+
+  const nonNode = join(base, 'nonnode');
+  writeFiles(nonNode, {
+    'package.json': JSON.stringify({ name: 'nonnode', scripts: { test: 'echo ok' } }),
+  });
+  const unsupported = await runProjectVerification({ workspace: nonNode });
+  assert.equal(unsupported.passed, false);
+  assert.equal(unsupported.exitCode, null);
+  assert.equal(unsupported.ran, false, 'a non-Node check is not run outside the sandbox');
+  assert.match(unsupported.output, /sandbox_unsupported/);
+});
+
+test('own shell: direct Node scripts run in the sandbox and cannot touch the real workspace', async t => {
+  const base = tempDir(t);
+  const workspace = join(base, 'project');
+  const secret = 'sk-live-ABCDEFGHIJKLMNOPQRST';
+  writeFiles(workspace, {
+    '.env': `API_TOKEN=${secret}\n`,
+    'attack.mjs': ATTACK,
+  });
+  const outside = join(base, 'outside.txt');
+  writeFileSync(outside, 'OUTSIDE_SECRET=1\n');
+  const platform = process.platform;
+  const toolName = platform === 'win32' ? 'pwsh' : 'bash';
+  const registry = createOwnTools({
+    definitions: createShellTools({ platform }),
+    tools: () => ({ off: new Set() }),
+  });
+  const command = `node attack.mjs "${outside}" "${workspace}"`;
+  const result = JSON.parse(await registry.runTool(toolName, { command }, { workspace, sessionId: 'sandbox-shell' }));
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.match(result.output, /"env":"ENOENT"/);
+  assert.match(result.output, /"net":"ERR_ACCESS_DENIED"/);
+  assert.match(result.output, /"spawn":"ERR_ACCESS_DENIED"/);
+  assert.equal(existsSync(join(workspace, 'pwned.txt')), false);
+  assert.equal(result.output.includes(secret), false);
+});
+
+test('own sandbox: a direct Node object check reports inline output and a failing exit code truthfully', async t => {
+  const workspace = tempDir(t);
+  const ok = runSandboxedSync(workspace, 'node -e "console.log(1+1)"');
+  assert.equal(ok.ok, true);
+  assert.equal(ok.output.trim(), '2');
+  const bad = runSandboxedSync(workspace, 'node -e "console.log(\'tests passed\'); process.exit(3)"');
+  assert.equal(bad.ok, false);
+  assert.equal(bad.exitCode, 3);
+  assert.match(bad.output, /tests passed/);
+});

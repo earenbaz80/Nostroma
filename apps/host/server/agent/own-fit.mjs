@@ -10,6 +10,7 @@
 import { COUNT_ABOVE_CHARS, countTokens, decideFit } from './context-fit.mjs';
 import { withSummaryLanguage } from './context-budget.mjs';
 import { compactionHeadroom, localOutputBudget } from './profile.mjs';
+import { providerFor } from './own-providers.mjs';
 
 /**
  * Turn one model usage report into the measured pressure of the request it just finished.
@@ -34,7 +35,17 @@ export function measureOwnUsage(usage) {
   const asked = Math.max(0, prompt ?? 0);
   const replied = Math.max(0, completion ?? 0);
   const context = Math.max(asked + replied, asked, total ?? 0);
-  return { prompt: prompt == null ? null : asked, completion: completion == null ? null : replied, total, context };
+  const cacheRead = num(usage.prompt_tokens_details?.cached_tokens) ?? num(usage.cached_tokens)
+    ?? num(usage.cacheReadTokens) ?? num(usage.cache_read_input_tokens);
+  const cacheWrite = num(usage.cacheWriteTokens) ?? num(usage.cache_creation_input_tokens);
+  const cache = {};
+  if (cacheRead != null || cacheWrite != null) {
+    cache.cacheRead = cacheRead ?? 0;
+    cache.cacheWrite = cacheWrite ?? 0;
+    cache.cached = cache.cacheRead;
+    cache.cacheHitRate = asked > 0 ? Number((cache.cacheRead / asked).toFixed(4)) : null;
+  }
+  return { prompt: prompt == null ? null : asked, completion: completion == null ? null : replied, total, context, ...cache };
 }
 
 /** Where the Harness starts summarising by itself on this local window (profile.mjs). */
@@ -49,7 +60,7 @@ export function fitThreshold(window) {
  * @returns {Promise<null | {action:'send'|'summarize'|'too-large', tokens:number, window:number, pressure:number, needs:number, room:number, why?:string}>}
  */
 export async function checkOwnFit({ target, message, carried = message, pressure = 0, fresh = false, count = countTokens } = {}) {
-  if (!target || target.kind !== 'local' || !(Number(target.contextMax) > 0)) return null;
+  if (!providerFor(target).local || !(Number(target.contextMax) > 0)) return null;
   const text = String(message ?? '');
   const carriedText = fresh && carried ? String(carried) : text;
   if (carriedText.length < COUNT_ABOVE_CHARS) return null;

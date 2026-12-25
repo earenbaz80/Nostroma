@@ -400,6 +400,47 @@ export function findRepeatedTail(text) {
   return repeatedNgram(tail);
 }
 
+/**
+ * Turn local XML tool-call markup written inside visible content back into tool calls.
+ * Supports `<tool_call><function=name><parameter=key>value</parameter></function></tool_call>`
+ * and a bare `<function=name>...</function>` block. Values keep all inner text; only one
+ * leading and trailing newline added by the template is trimmed. Returns no calls when the
+ * text has no complete function block.
+ */
+export function parseLocalXmlToolCalls(raw) {
+  const text = String(raw ?? '');
+  if (!text || !/<(?:tool_calls?|function=)/.test(text)) return { calls: [], content: text };
+  const calls = [];
+  let visible = '';
+  let last = 0;
+  const blockRe = /<tool_call>\s*([\s\S]*?)<\/tool_call>|<function=([A-Za-z0-9_.-]+)>([\s\S]*?)<\/function>/g;
+  let match;
+  while ((match = blockRe.exec(text))) {
+    visible += text.slice(last, match.index);
+    last = blockRe.lastIndex;
+    let name = match[2] ?? '';
+    let body = match[3] ?? match[1] ?? '';
+    if (!name) {
+      const fn = /<function=([A-Za-z0-9_.-]+)>/.exec(body);
+      if (!fn) continue;
+      name = fn[1];
+      body = body.slice(fn.index + fn[0].length);
+    }
+    const args = {};
+    const paramRe = /<parameter=([A-Za-z0-9_.-]+)>([\s\S]*?)<\/parameter>/g;
+    let param;
+    while ((param = paramRe.exec(body))) {
+      const value = param[2].replace(/^\r?\n/, '').replace(/\r?\n$/, '');
+      args[param[1]] = value;
+    }
+    calls.push({ id: `call_xml_${calls.length + 1}`, name, arguments: JSON.stringify(args) });
+  }
+  if (!calls.length) return { calls: [], content: text };
+  visible += text.slice(last);
+  visible = visible.replace(/<\/?(?:tool_call|tool_calls|function_calls?|function|parameter)[^>]*>/g, '').trim();
+  return { calls, content: visible };
+}
+
 /** Count raw local tool-template tags in a piece of text. */
 export function countLocalMarkup(text) {
   const matches = String(text ?? '').match(LOCAL_MARKUP_RE);

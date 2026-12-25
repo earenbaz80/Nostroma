@@ -34,9 +34,9 @@ const SCRIPT_DIR = import.meta.dirname;
 const REPO_ROOT = resolve(SCRIPT_DIR, '..', '..', '..');
 const DEFAULT_BASE_URL = 'http://127.0.0.1:8080';
 const CHECK_TIMEOUT_MS = 120_000;
-const EVAL_TOOL_GROUPS = ['files', 'find', 'shell'];
-const EVAL_DISABLED_GROUPS = ['jobs', 'fetch', 'search', 'helpers', 'goals', 'questions', 'todo', 'skills', 'present'];
-const DEFAULT_MAX_OUTPUT_TOKENS = 1024;
+const EVAL_TOOL_GROUPS = ['files', 'find', 'shell', 'jobs', 'fetch', 'search', 'helpers', 'goals', 'questions', 'todo', 'skills', 'present'];
+const EVAL_DISABLED_GROUPS = [];
+const DEFAULT_MAX_OUTPUT_TOKENS = 2048;
 const DEFAULT_TURN_TIMEOUT_S = 90;
 const DEFAULT_CHECKS_AFTER_EDIT = true;
 const RUNTIMES = ['own', 'harness'];
@@ -56,8 +56,8 @@ Options:
   --engine-version VER    Engine version when /props does not report build_info
   --hardware-label TEXT   Extra hardware label when the local probes do not name the card
   --context N             Logical context window to use (default: engine-reported loaded context)
-  --max-turns N           User turns allowed per task (default: 3, range 1 to 10)
-  --max-output-tokens N   Output-token cap per model request on the own runtime (default: 1024, range 64 to 8192)
+  --max-turns N           User turns allowed per task (default: 10, range 1 to 10)
+  --max-output-tokens N   Output-token cap per model request on the own runtime (default: 2048, range 64 to 8192)
   --runtime NAME          Agent runtime to evaluate: own (default) or harness
   --turn-timeout N        Stop a turn that runs longer than N seconds and fail the task (default: 90, 0 disables)
   --no-checks-after-edit  Turn off automatic project checks after edits (on by default)
@@ -86,7 +86,7 @@ function parseArgs(argv) {
     engineVersion: null,
     hardwareLabel: null,
     context: null,
-    maxTurns: 3,
+    maxTurns: 10,
     maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS,
     runtime: 'own',
     suite: 'fixed',
@@ -354,6 +354,7 @@ function failedTaskResult(task, reason, maxTurns) {
     projectChecksFailed: 0,
     toolsUsed: [],
     contextUse: { contextMaxTokens: null, peakContextTokens: null, initialContextTokens: null, finalContextTokens: null, averageContextTokens: null },
+    usage: { tokensIn: 0, tokensOut: 0, costUsd: null, cache: { cachedTokens: null, cacheHitRate: null } },
     errorFrames: [],
     turnResults: [],
   };
@@ -536,11 +537,12 @@ async function main() {
       });
       taskResults.push(result);
       const peak = result.contextUse.peakContextTokens != null ? result.contextUse.peakContextTokens : 'n/a';
-      console.log(`  ${task.id}: ${result.pass ? 'PASS' : 'FAIL'} turns=${result.turns} modelRequests=${result.modelRequests} toolCalls=${result.toolCalls} toolErrors=${result.toolErrors} reads=${result.readCalls} wrongReads=${result.wrongReads} ignoredReads=${result.ignoredReads} repeatedReads=${result.repeatedReads} projectChecks=${result.projectChecks} (passed=${result.projectChecksPassed}, failed=${result.projectChecksFailed}) promptChars=${result.systemPromptChars ?? 'n/a'} peakContext=${peak}${result.pass ? '' : ` (${result.reason})`}`);
+      const usage = result.usage ?? {};
+      console.log(`  ${task.id}: ${result.pass ? 'PASS' : 'FAIL'} turns=${result.turns} modelRequests=${result.modelRequests} toolCalls=${result.toolCalls} toolErrors=${result.toolErrors} reads=${result.readCalls} wrongReads=${result.wrongReads} ignoredReads=${result.ignoredReads} repeatedReads=${result.repeatedReads} projectChecks=${result.projectChecks} (passed=${result.projectChecksPassed}, failed=${result.projectChecksFailed}) promptChars=${result.systemPromptChars ?? 'n/a'} peakContext=${peak} cachedTokens=${usage.cache?.cachedTokens ?? 'n/a'} cacheHitRate=${usage.cache?.cacheHitRate ?? 'n/a'} costUsd=${usage.costUsd ?? 'n/a'}${result.pass ? '' : ` (${result.reason})`}`);
     }
     const summary = summarizeModelResults({ ...modelMeta, runtime: options.runtime }, taskResults);
     modelResults.push(summary);
-    console.log(`summary ${modelId}: pass ${summary.passRate.passed}/${summary.passRate.total} (${summary.passRate.percent}%), turns total ${summary.turns.total} avg ${summary.turns.average}, toolErrors ${summary.toolErrors}, reads ${summary.readCalls} (wrong ${summary.wrongReads}, ignored ${summary.ignoredReads}, repeated ${summary.repeatedReads}), projectChecks ${summary.projectChecks} (passed ${summary.projectChecksPassed}, failed ${summary.projectChecksFailed}), context peak ${summary.contextUse.peakContextTokens ?? 'n/a'}/${summary.contextUse.contextMaxTokens ?? 'n/a'}`);
+    console.log(`summary ${modelId}: pass ${summary.passRate.passed}/${summary.passRate.total} (${summary.passRate.percent}%), turns total ${summary.turns.total} avg ${summary.turns.average}, toolErrors ${summary.toolErrors}, reads ${summary.readCalls} (wrong ${summary.wrongReads}, ignored ${summary.ignoredReads}, repeated ${summary.repeatedReads}), projectChecks ${summary.projectChecks} (passed ${summary.projectChecksPassed}, failed ${summary.projectChecksFailed}), context peak ${summary.contextUse.peakContextTokens ?? 'n/a'}/${summary.contextUse.contextMaxTokens ?? 'n/a'}, cached ${summary.usage?.cache?.cachedTokens ?? 'n/a'} (hit ${summary.usage?.cache?.cacheHitRate ?? 'n/a'}), costUsd ${summary.usage?.costUsd ?? 'n/a'}`);
   }
 
   const failures = modelResults.flatMap(model => model.tasks

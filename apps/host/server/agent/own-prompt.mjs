@@ -24,8 +24,9 @@ export const PROJECT_INSTRUCTIONS_HEADING = 'Project instructions from the chat 
 export const CHECKS_AFTER_EDIT_PROMPT = 'Project checks run automatically after you change a file with write or edit. Their result shows the exit code, failure lines and a diff summary. Fix a failing check before you finish. Never say a check passed unless the result shows exit code 0.';
 export const SMALL_STEPS_PROMPT = [
   'Small steps for local models:',
-  '- Read one file at a time and use the result before you call the same tool again. Never repeat a read or a tool call that already ran.',
-  '- In each reply, make one small useful step: one short read, one small edit, or one check. Keep JSON arguments short and valid.',
+  '- Read a file once and use the content you already have. Never call read again for the same path.',
+  '- After reading a source file, fix one bug with the edit tool. Then read the check result and fix the next failure. Do not read every file before you start editing.',
+  '- Call one tool per reply with short valid JSON arguments. Every read needs file_path; to list files call glob with {"pattern":"**/*"}.',
   '- Change files with the edit or write tool, never with shell commands such as Set-Content. Read the nearest AGENTS.md before changing a file in its folder.',
   '- For an edit, copy old_string exactly from the latest read. Keep old_string and new_string as short as possible: only the buggy expression or line, never the whole function unless the fix needs it. They must differ only by the fix, with every parenthesis, bracket, brace, quote and backtick closed. If an edit fails, read the error and change old_string or new_string; do not send the same call again.',
   '- After an edit, run the project check and use its output. Then finish with a short answer.',

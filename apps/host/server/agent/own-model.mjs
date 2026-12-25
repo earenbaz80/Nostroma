@@ -8,7 +8,11 @@
 
 import { localEfforts } from './profile.mjs';
 import { buildOwnRequest } from './own-request.mjs';
-import { LocalMarkupFilter, RunawayGuard, ThinkTagFilter, clampOutputTokens, estimateRequestTokens, repairToolArguments } from './own-local.mjs';
+import { providerFor } from './own-providers.mjs';
+import {
+  LOCAL_MARKUP_LIMIT, LocalMarkupFilter, RunawayGuard, ThinkTagFilter, clampOutputTokens,
+  countLocalMarkup, estimateRequestTokens, parseLocalXmlToolCalls, repairToolArguments,
+} from './own-local.mjs';
 
 export class OwnModelError extends Error {
   constructor(message, code = 'own-model', details = null) {
@@ -28,7 +32,7 @@ export function listOwnRoutes({ localInstances = [], connections = [] } = {}) {
   localInstances.forEach((inst, index) => {
     routes.push({
       route: index === 0 ? 'own-local' : `own-local-${slug(inst.id) || index}`,
-      kind: 'local', instanceId: inst.id, modelId: inst.modelId,
+      kind: 'local', provider: 'nostroma-local', instanceId: inst.id, modelId: inst.modelId,
       name: inst.label || inst.modelId, contextWindow: inst.context ?? 32768,
       input: inst.vision === true ? ['text', 'image'] : ['text'],
       reasoning: true, reasoningEfforts: localEfforts(inst.supportsMedium),
@@ -39,7 +43,7 @@ export function listOwnRoutes({ localInstances = [], connections = [] } = {}) {
     for (const model of conn.models ?? []) {
       routes.push({
         route: `own-api-${slug(conn.id).slice(0, 12)}`,
-        kind: 'api', connectionId: conn.id, connectionName: conn.name,
+        kind: 'api', provider: 'openai-chat', protocol: 'openai-chat', connectionId: conn.id, connectionName: conn.name,
         modelId: model.id, name: model.name || model.id,
         contextWindow: model.contextMax ?? ASSUMED_API_CONTEXT,
         input: model.vision !== false && model.reads !== false ? ['text', 'image'] : ['text'],
@@ -57,7 +61,7 @@ export function resolveOwnRoute(choice, { localInstances = [], connections = [],
     if (!conn || !model) throw new OwnModelError('This API model is no longer available. Choose another model in the chat picker.', 'model-unavailable');
     if (conn.protocol !== 'openai-chat') throw new OwnModelError('This model connection is not OpenAI-compatible, so the own coding agent cannot use it yet. Pick an OpenAI-compatible model, or switch back to the Harness.', 'own-route-unsupported');
     return {
-      route: `own-api-${slug(conn.id).slice(0, 12)}`, kind: 'api', name: model.name || model.id, modelId: model.id,
+      route: `own-api-${slug(conn.id).slice(0, 12)}`, kind: 'api', protocol: 'openai-chat', provider: 'openai-chat', name: model.name || model.id, modelId: model.id,
       baseUrl: conn.baseUrl, apiKey: conn.apiKey || '', contextMax: model.contextMax ?? ASSUMED_API_CONTEXT, connectionId: conn.id,
       vision: model.vision !== false && model.reads !== false, reads: model.reads,
       pricing: model.pricing ?? conn.pricing ?? null,
@@ -71,7 +75,7 @@ export function resolveOwnRoute(choice, { localInstances = [], connections = [],
       : 'No local model is ready for the agent. Load a model in Models, or choose an API model.', 'model-unavailable');
   }
   return {
-    route: 'own-local', kind: 'local', name: inst.label || inst.modelId, modelId: inst.modelId,
+    route: 'own-local', kind: 'local', provider: 'nostroma-local', name: inst.label || inst.modelId, modelId: inst.modelId,
     baseUrl: inst.baseUrl, apiKey: inst.key || '', contextMax: inst.context ?? 32768, instanceId: inst.id,
     vision: inst.vision === true, supportsMedium: inst.supportsMedium, reasoningEfforts: localEfforts(inst.supportsMedium),
     pricing: inst.pricing ?? null,
@@ -91,7 +95,7 @@ function retryAfterMsOf(value) {
  * collected text, reasoning, usage, finish reason and any complete tool calls.
  */
 export async function streamChat({ target, messages, tools = null, signal, onDelta, onReasoning, onUsage, onToolCallDelta, maxTokens = null, thinking = null, temperature = null, stop = null, promptTokens = null } = {}) {
-  const local = target?.kind === 'local';
+  const local = providerFor(target).local;
   let effectiveMaxTokens = maxTokens;
   if (local && Number(target.contextMax) > 0) {
     const prompt = Math.max(Number(promptTokens) || 0, estimateRequestTokens(messages, tools));
@@ -144,6 +148,8 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
   const markupFilter = local ? new LocalMarkupFilter() : null;
   const runawayGuard = local ? new RunawayGuard() : null;
   let runaway = null;
+  let rawContent = '';
+  const xmlToolCandidate = () => /<(?:tool_calls?|function_calls?|function|invoke)(?=[=>\s]|$)|<parameter=/.test(rawContent);
   const tripRunaway = hit => {
     if (!runaway && hit) runaway = { ...hit };
     return runaway;
@@ -158,8 +164,11 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
   const emitContent = text => {
     if (!text || runaway) return;
     if (!markupFilter) { pushContent(text); return; }
+    rawContent += text;
     const filtered = markupFilter.push(text);
-    tripRunaway(runawayGuard.push(filtered.text, filtered.markers));
+    const candidate = xmlToolCandidate();
+    const trip = runawayGuard.push(filtered.text, candidate ? 0 : filtered.markers);
+    if (!candidate) tripRunaway(trip);
     if (!runaway) pushContent(filtered.text);
   };
   const pushPieces = pieces => {
@@ -261,8 +270,22 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
   if (inlineThink) pushPieces(inlineThink.flush());
   if (markupFilter && !runaway) {
     const tail = markupFilter.flush();
-    if (tail.markers) tripRunaway(runawayGuard.push(tail.text, tail.markers));
+    const candidate = xmlToolCandidate();
+    const trip = tail.markers ? runawayGuard.push(tail.text, candidate ? 0 : tail.markers) : null;
+    if (!candidate && tail.markers) tripRunaway(trip);
     if (!runaway) pushContent(tail.text);
+  }
+  if (local && !runaway) {
+    const parsedXml = parseLocalXmlToolCalls(rawContent);
+    if (parsedXml.calls.length) {
+      calls.clear();
+      parsedXml.calls.forEach((call, index) => calls.set(index, { id: call.id, name: call.name, arguments: call.arguments }));
+      content.length = 0;
+      if (parsedXml.content) content.push(parsedXml.content);
+    } else {
+      const markers = countLocalMarkup(rawContent);
+      if (markers >= LOCAL_MARKUP_LIMIT) runaway = { markers, chars: rawContent.length, kind: 'markup' };
+    }
   }
   const reason = runaway ? 'stop' : (finishReason ?? 'stop');
   const assembled = runaway ? [] : [...calls.entries()].sort((a, b) => a[0] - b[0]).map(([index, call]) => {
