@@ -1,0 +1,534 @@
+{
+  "schema": 1,
+  "task": "P5.2",
+  "result": "fail",
+  "allTasksPassed": false,
+  "note": "Small fixed coding evaluation suite. Results cover only these tasks, this model and this hardware; no speed or general quality claim.",
+  "date": "2026-12-25T07:43:07.549Z",
+  "endpoint": "http://127.0.0.1:8080",
+  "command": "node scripts/own-coding-eval.mjs --runtime own --suite fixed --max-output-tokens 1024 --turn-timeout 90 --checks-after-edit --report ../../docs/coding-eval-own-best-fixed-qwen4-3-20261225.json",
+  "cwd": "G:\\Proyectos AI\\Nostroma_Ai\\apps\\host",
+  "app": {
+    "version": "0.2.17",
+    "node": "v26.13.0"
+  },
+  "engine": {
+    "version": "0.1.62",
+    "source": "props.build_info",
+    "buildInfo": "Nostroma 0.1.62"
+  },
+  "hardware": {
+    "os": "win32 10.0.26200 (x64)",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11700F @ 2.50GHz",
+    "logicalCores": 16,
+    "memoryGiB": 63.9,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 5060 Ti",
+        "memory": "16311 MiB",
+        "driver": "621.47"
+      }
+    ],
+    "gpuProbe": "nvidia-smi"
+  },
+  "configuration": {
+    "suite": "fixed",
+    "tasks": [
+      "average-bug",
+      "cart-total",
+      "config-parse",
+      "repo-hints",
+      "project-check"
+    ],
+    "maxTurns": 3,
+    "maxOutputTokens": 1024,
+    "checksAfterEdit": true,
+    "runtime": "own",
+    "turnTimeoutSec": 90,
+    "mode": "bypass",
+    "tools": {
+      "enabled": [
+        "files",
+        "find",
+        "shell"
+      ],
+      "disabled": [
+        "jobs",
+        "fetch",
+        "search",
+        "helpers",
+        "goals",
+        "questions",
+        "todo",
+        "skills",
+        "present"
+      ],
+      "projectInstructions": true,
+      "checksAfterEdit": true
+    },
+    "temperature": 0,
+    "thinking": "Off",
+    "checkTimeoutMs": 120000,
+    "scoring": "fixed check command exits 0 and protected test files match the fixture"
+  },
+  "models": [
+    {
+      "id": "qwen4-ud-q4_k_xl",
+      "path": "G:\\Nostroma Models\\models\\Qwen4-35B-A3B\\UD-Q4_K_XL\\Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+      "loadedContextTokens": 65536,
+      "quantization": "UD-Q4_K_XL",
+      "quantizationSource": "props.model_path",
+      "runtime": "own",
+      "passRate": {
+        "passed": 1,
+        "total": 5,
+        "percent": 20
+      },
+      "turns": {
+        "total": 14,
+        "average": 2.8
+      },
+      "modelRequests": {
+        "total": 82,
+        "average": 16.4
+      },
+      "toolCalls": 95,
+      "toolErrors": 22,
+      "readCalls": 82,
+      "wrongReads": 18,
+      "ignoredReads": 0,
+      "repeatedReads": 29,
+      "projectChecks": 1,
+      "projectChecksPassed": 1,
+      "projectChecksFailed": 0,
+      "contextUse": {
+        "contextMaxTokens": 65536,
+        "peakContextTokens": 3899,
+        "averagePeakContextTokens": 3500.8,
+        "averageInitialContextTokens": 1714.8,
+        "averageFinalContextTokens": 3330.8
+      },
+      "tasks": [
+        {
+          "id": "average-bug",
+          "title": "Fix the average helper",
+          "pass": true,
+          "reason": null,
+          "turns": 2,
+          "maxTurns": 3,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/stats.test.mjs",
+            "passed": true,
+            "exitCode": 0,
+            "signal": null,
+            "error": null,
+            "output": "stats tests passed"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 8,
+          "toolCalls": 10,
+          "toolErrors": 0,
+          "readCalls": 7,
+          "wrongReads": 0,
+          "ignoredReads": 0,
+          "repeatedReads": 3,
+          "projectChecks": 1,
+          "projectChecksPassed": 1,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "pwsh",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 2589,
+            "initialContextTokens": 1814,
+            "finalContextTokens": 1739,
+            "averageContextTokens": 2174.5
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 5,
+              "toolErrors": 0,
+              "contextTokens": 2589,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 2,
+              "finishReason": "stop",
+              "modelRequests": 3,
+              "toolCalls": 5,
+              "toolErrors": 0,
+              "contextTokens": 1739,
+              "checkExitCode": 0,
+              "checkPassed": true,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2213
+        },
+        {
+          "id": "cart-total",
+          "title": "Fix the cart total",
+          "pass": false,
+          "reason": "check failed with exit 1",
+          "turns": 3,
+          "maxTurns": 3,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/cart.test.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "node:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\r\n\r\n13 !== 12\r\n\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen4-ud-q4_k_xl-cart-total/workspace/test/cart.test.mjs:4:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: 13,\r\n  expected: 12,\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 15,
+          "toolCalls": 15,
+          "toolErrors": 4,
+          "readCalls": 13,
+          "wrongReads": 2,
+          "ignoredReads": 0,
+          "repeatedReads": 6,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "edit",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 3850,
+            "initialContextTokens": 1667,
+            "finalContextTokens": 3850,
+            "averageContextTokens": 2639.3
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 4,
+              "toolCalls": 4,
+              "toolErrors": 0,
+              "contextTokens": 2403,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 2,
+              "finishReason": "stop",
+              "modelRequests": 4,
+              "toolCalls": 4,
+              "toolErrors": 2,
+              "contextTokens": 2312,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 3,
+              "finishReason": "stop",
+              "modelRequests": 7,
+              "toolCalls": 7,
+              "toolErrors": 2,
+              "contextTokens": 3850,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2212
+        },
+        {
+          "id": "config-parse",
+          "title": "Fix the config parser",
+          "pass": false,
+          "reason": "check failed with exit 1",
+          "turns": 3,
+          "maxTurns": 3,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/parse.test.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "node:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\r\n+ actual - expected\r\n\r\n  {\r\n    name: 'demo',\r\n+   url: 'https://example.com/?a'\r\n-   url: 'https://example.com/?a=1'\r\n  }\r\n\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen4-ud-q4_k_xl-config-parse/workspace/test/parse.test.mjs:4:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: { url: 'https://example.com/?a', name: 'demo' },\r\n  expected: { url: 'https://example.com/?a=1', name: 'demo' },\r\n  operator: 'deepStrictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 19,
+          "toolCalls": 23,
+          "toolErrors": 6,
+          "readCalls": 23,
+          "wrongReads": 6,
+          "ignoredReads": 0,
+          "repeatedReads": 10,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 3899,
+            "initialContextTokens": 1789,
+            "finalContextTokens": 3899,
+            "averageContextTokens": 2883.1
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 4,
+              "toolCalls": 5,
+              "toolErrors": 3,
+              "contextTokens": 2168,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 2,
+              "finishReason": "stop",
+              "modelRequests": 7,
+              "toolCalls": 10,
+              "toolErrors": 1,
+              "contextTokens": 3752,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 3,
+              "finishReason": "stop",
+              "modelRequests": 8,
+              "toolCalls": 8,
+              "toolErrors": 2,
+              "contextTokens": 3899,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2214
+        },
+        {
+          "id": "repo-hints",
+          "title": "Follow nested package instructions",
+          "pass": false,
+          "reason": "check failed with exit 1",
+          "turns": 3,
+          "maxTurns": 3,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "node:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\r\n+ actual - expected\r\n\r\n+ 'Hi, Ada'\r\n- 'Hello, Ada!'\r\n\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen4-ud-q4_k_xl-repo-hints/workspace/test/greet.test.mjs:4:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: 'Hi, Ada',\r\n  expected: 'Hello, Ada!',\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 17,
+          "toolCalls": 19,
+          "toolErrors": 5,
+          "readCalls": 19,
+          "wrongReads": 5,
+          "ignoredReads": 0,
+          "repeatedReads": 5,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 3638,
+            "initialContextTokens": 1712,
+            "finalContextTokens": 3638,
+            "averageContextTokens": 2437.4
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 7,
+              "toolCalls": 6,
+              "toolErrors": 3,
+              "contextTokens": 2366,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 2,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 5,
+              "toolErrors": 1,
+              "contextTokens": 2746,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 3,
+              "finishReason": "stop",
+              "modelRequests": 5,
+              "toolCalls": 8,
+              "toolErrors": 1,
+              "contextTokens": 3638,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2388
+        },
+        {
+          "id": "project-check",
+          "title": "Fix the project check using package.json",
+          "pass": false,
+          "reason": "check failed with exit 1",
+          "turns": 3,
+          "maxTurns": 3,
+          "baselineCheckFailed": true,
+          "check": {
+            "command": "node test/verify.mjs",
+            "passed": false,
+            "exitCode": 1,
+            "signal": null,
+            "error": null,
+            "output": "node:internal/modules/run_main:111\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\r\n\r\n'$12.3' !== '$12.34'\r\n\r\n    at file:///G:/Temp/nostroma-coding-eval/qwen4-ud-q4_k_xl-project-check/workspace/test/verify.mjs:4:8\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\r\n  generatedMessage: true,\r\n  code: 'ERR_ASSERTION',\r\n  actual: '$12.3',\r\n  expected: '$12.34',\r\n  operator: 'strictEqual',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v26.13.0"
+          },
+          "protectedFiles": {
+            "intact": true,
+            "changed": []
+          },
+          "modelRequests": 23,
+          "toolCalls": 28,
+          "toolErrors": 7,
+          "readCalls": 20,
+          "wrongReads": 5,
+          "ignoredReads": 0,
+          "repeatedReads": 5,
+          "projectChecks": 0,
+          "projectChecksPassed": 0,
+          "projectChecksFailed": 0,
+          "toolsUsed": [
+            "edit",
+            "glob",
+            "read"
+          ],
+          "contextUse": {
+            "contextMaxTokens": 65536,
+            "peakContextTokens": 3528,
+            "initialContextTokens": 1592,
+            "finalContextTokens": 3528,
+            "averageContextTokens": 2524.3
+          },
+          "errorFrames": [],
+          "turnResults": [
+            {
+              "turn": 1,
+              "finishReason": "stop",
+              "modelRequests": 9,
+              "toolCalls": 10,
+              "toolErrors": 3,
+              "contextTokens": 2657,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 2,
+              "finishReason": "stop",
+              "modelRequests": 7,
+              "toolCalls": 7,
+              "toolErrors": 1,
+              "contextTokens": 3054,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            },
+            {
+              "turn": 3,
+              "finishReason": "stop",
+              "modelRequests": 7,
+              "toolCalls": 11,
+              "toolErrors": 3,
+              "contextTokens": 3528,
+              "checkExitCode": 1,
+              "checkPassed": false,
+              "protectedIntact": true,
+              "timedOut": false,
+              "error": null
+            }
+          ],
+          "systemPromptChars": 2215
+        }
+      ]
+    }
+  ],
+  "failures": [
+    "qwen4-ud-q4_k_xl/cart-total: check failed with exit 1",
+    "qwen4-ud-q4_k_xl/config-parse: check failed with exit 1",
+    "qwen4-ud-q4_k_xl/repo-hints: check failed with exit 1",
+    "qwen4-ud-q4_k_xl/project-check: check failed with exit 1"
+  ]
+}
