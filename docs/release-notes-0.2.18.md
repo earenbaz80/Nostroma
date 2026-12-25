@@ -76,6 +76,14 @@ page describes only the coding-agent packaging change measured in this task. The
   requests vs 568, 169 tool errors vs 107). Reports in `docs/coding-eval-own-best-fixed-qwen4-*.json` and
   `docs/coding-eval-own-best-hard-qwen4-*.json`. Results cover this model, machine and task sets only; no speed
   or general quality claim.
+- Compared the same five-task own-loop evaluation (same flags) on Unsloth Qwen4-35B-A3B Q8_0 (`qwen4-q8_0`, 60.0
+  GB, 65,536 context, engine 0.1.62, RTX 5060 Ti 16,311 MiB): five runs passed 1, 3, 1, 1 and 2 = 8/25 (32%)
+  against 7/25 (28%) on UD-Q4_K_XL the same day. Per task: `average-bug` 5/5, `config-parse` 2/5, `repo-hints` 1/5,
+  `cart-total` 0/5, `project-check` 0/5. Cost was close: 406 model requests against 438, 124 tool errors against
+  111, 133 repeated reads against 147, 65 turns against 66, peak context 4,559 against 4,647 tokens. The larger
+  quantization did not fix `cart-total` or `project-check`; five runs each do not settle a difference. Reports in
+  `docs/coding-eval-own-q8_0-fixed-qwen4-*.json`. Results cover these models, machine and task set only; no speed
+  or general quality claim.
 - **Measured on the fixed five-task coding evaluation** (24 December 2026, `qwen4-ud-q4_k_xl`, UD-Q4_K_XL, 65,536
   context, engine 0.1.62, RTX 5060 Ti 16,311 MiB, 90 s per turn, temperature 0, max output 1,024): with the syntax
   guard on, before the repeat-guard fix and error feedback, the own loop passed 20 of 50 task runs over ten runs
