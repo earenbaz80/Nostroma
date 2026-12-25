@@ -601,7 +601,11 @@ test('own verify: evidence accepts canonical passing runs only and goes stale af
   assert.equal(hasFreshPass(state), false, 'an edit after the pass makes the evidence stale');
   assert.equal(noteVerificationCommand(state, 'npm test | tail -n 1', 0), null);
   assert.equal(hasFreshPass(state), false);
-  noteDirectVerification(state, 'npm run --silent test', true);
+  noteDirectVerification(state, 'npm run --silent test', true, 0);
+  assert.equal(hasFreshPass(state), true);
+  noteDirectVerification(state, 'npm run --silent test', true, null);
+  assert.equal(hasFreshPass(state), false, 'a pass needs a real exit code 0');
+  noteDirectVerification(state, 'npm run --silent test', true, 0);
   assert.equal(hasFreshPass(state), true);
   noteVerificationCommand(state, 'npm test', 1);
   assert.equal(hasFreshPass(state), false, 'a failing run invalidates the fresh pass');
@@ -621,7 +625,7 @@ test('own verify: evidence accepts canonical passing runs only and goes stale af
   assert.match(nudge, /Never claim a check passed/);
 });
 
-test('own verify: the stop gate nudges at most twice when final text has no fresh check', async t => {
+test('own verify: the stop gate nudges at most twice and then closes blocked, not verified', async t => {
   const workspace = tempDir(t, 'nostroma-own-verify-stop-');
   checkProject(workspace);
   const rig = makeRig(t, { workspace });
@@ -632,14 +636,20 @@ test('own verify: the stop gate nudges at most twice when final text has no fres
     { content: 'Still done.' },
     { content: 'Really done.' },
   );
-  const { result } = await rig.run({ chatId: 'chat-verify-stop' });
+  const { result, frames } = await rig.run({ chatId: 'chat-verify-stop' });
   assert.equal(result.error, undefined);
   const nudgeRequests = rig.requests.filter(messages => lastUser(messages).includes('no fresh passing verification result'));
   assert.equal(nudgeRequests.length, 2, 'the stop gate nudges at most twice in one turn');
   assert.match(lastUser(nudgeRequests[0]), /npm run --silent test/);
   assert.match(lastUser(nudgeRequests[0]), /src\/value\.js/);
   assert.match(lastUser(nudgeRequests[0]), /Never claim a check passed/);
-  assert.equal(rig.requests.length, 5, 'two nudges and then the final text closes the turn');
+  assert.equal(rig.requests.length, 5, 'two nudges, then the model cannot answer past the gate');
+  const done = frames.filter(frame => frame.type === 'done');
+  assert.equal(done.length, 1);
+  assert.equal(done[0].finishReason, 'verification-blocked', 'the turn ends unverified, never as a normal success');
+  const visible = frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join('');
+  assert.match(visible, /not verified/);
+  assert.equal(visible.includes('Done.'), false, 'the unverified drafts stay off the page');
 });
 
 test('own verify: the stop gate does not stack rejected final answers on the page', async t => {
@@ -656,10 +666,13 @@ test('own verify: the stop gate does not stack rejected final answers on the pag
   const { result, frames } = await rig.run({ chatId: 'chat-verify-stop-visible' });
   assert.equal(result.error, undefined);
   const visible = frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join('');
-  assert.equal(visible, 'FINAL-ANSWER', 'only the accepted final answer reaches the page');
+  assert.match(visible, /I stopped this turn because code changed/);
+  assert.equal(visible.includes('FINAL-ANSWER'), false, 'an unverified final answer is not accepted');
   assert.equal(visible.includes('DRAFT-ONE'), false, 'the first rejected draft is not shown');
   assert.equal(visible.includes('DRAFT-TWO'), false, 'the second rejected draft is not shown');
-  assert.equal(frames.filter(frame => frame.type === 'done').length, 1, 'the turn closes once');
+  const done = frames.filter(frame => frame.type === 'done');
+  assert.equal(done.length, 1, 'the turn closes once');
+  assert.equal(done[0].finishReason, 'verification-blocked');
   const nudges = rig.requests.filter(messages => lastUser(messages).includes('no fresh passing verification result'));
   assert.equal(nudges.length, 2);
   assert.equal(nudges[0].some(message => message.role === 'assistant' && message.content === 'DRAFT-ONE'), true, 'the model still sees its rejected draft');
@@ -680,9 +693,12 @@ test('own verify: the stop gate holds and shows non-streamed final text once', a
   const { result, frames } = await rig.run({ chatId: 'chat-verify-stop-no-delta' });
   assert.equal(result.error, undefined);
   const visible = frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join('');
-  assert.equal(visible, 'FINAL-NO-DELTA', 'only the accepted non-streamed answer is shown once');
+  assert.match(visible, /I stopped this turn because code changed/);
+  assert.equal(visible.includes('FINAL-NO-DELTA'), false, 'an unverified non-streamed answer is not accepted');
   assert.equal(visible.includes('DRAFT-NO-DELTA'), false);
-  assert.equal(frames.filter(frame => frame.type === 'done').length, 1);
+  const done = frames.filter(frame => frame.type === 'done');
+  assert.equal(done.length, 1);
+  assert.equal(done[0].finishReason, 'verification-blocked');
 });
 
 test('own verify: a held preamble appears before the tool card it introduces', async t => {

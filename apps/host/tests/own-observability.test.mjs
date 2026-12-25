@@ -121,6 +121,36 @@ test('observability: traces record retry, model, tool and turn events with token
   assert.ok(turn.durationMs >= 0);
 });
 
+test('observability: shell tool traces record the command exit code', async t => {
+  const dataDir = tempDir(t);
+  const workspace = tempDir(t);
+  let calls = 0;
+  const stream = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return {
+        content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [{ id: 'shell_1', name: 'pwsh', arguments: JSON.stringify({ command: 'git status' }) }],
+      };
+    }
+    return { content: 'Saw the failing check.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const runtime = createOwnRuntime({
+    dataDir, stream, localInstances: () => LOCAL, tools: () => ({ off: new Set(), checksAfterEdit: false }),
+    toolDefinitions: [{
+      name: 'pwsh', group: 'shell', description: 'shell', parameters: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] },
+      execute: async () => ({ ok: false, exitCode: 7, output: 'failed' }),
+    }],
+  });
+  t.after(() => runtime.close());
+  await runtime.runTurn({ chatId: 'trace-exit', message: 'check', workspacePath: workspace, mode: 'bypass', onFrame: () => {} });
+  const events = createOwnObservability({ dataDir }).read(runtime.sessionOf('trace-exit'));
+  const shellEvent = events.find(event => event.kind === 'tool' && event.name === 'pwsh');
+  assert.ok(shellEvent);
+  assert.equal(shellEvent.exitCode, 7);
+  assert.equal(shellEvent.state, 'error');
+});
+
 test('observability: a local turn costs 0 and an API turn without a price reports null', async t => {
   const stream = async () => ({
     content: 'Hello.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [],

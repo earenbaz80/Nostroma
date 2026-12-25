@@ -11,6 +11,7 @@ import { createOwnTools } from '../server/agent/own-tools.mjs';
 import { createFileTools } from '../server/agent/own-tools-fs.mjs';
 import { createShellTools } from '../server/agent/own-tools-shell.mjs';
 import { adjudicate } from '../server/agent/gate-policy.mjs';
+import { workspaceShellPolicy, SHELL_WORKSPACE_REFUSAL } from '../server/agent/own-shell-policy.mjs';
 import { isSecretPath, secretPathReason, secretShellReference, redactSecretPatterns } from '../server/agent/secret-paths.mjs';
 import { redact } from '../server/agent/redact.mjs';
 import { createOwnRuntime } from '../server/agent/own-loop.mjs';
@@ -56,6 +57,8 @@ test('secret paths: classification covers env files, keys and credential folders
   assert.ok(secretShellReference('cat .env'));
   assert.ok(secretShellReference('Get-Content .ssh/id_rsa'));
   assert.ok(secretShellReference('node script.js --file=.env.local'));
+  assert.ok(secretShellReference("Get-Content ('.e'+'nv')"), 'concatenated string literals are joined before the check');
+  assert.ok(secretShellReference('cat ".e"+"nv"'), 'double-quoted concatenation is caught too');
   assert.equal(secretShellReference('echo process.env'), null);
   assert.equal(secretShellReference('cat .env.example'), null);
 });
@@ -120,12 +123,31 @@ test('file tools refuse reading, writing and editing secret files, and glob/grep
 test('shell tool refuses commands that refer to secret files before starting a shell', async t => {
   const { workspace } = project(t);
   const [shell] = createShellTools({ platform: 'bash', env: () => ({ PATH: process.env.PATH }) });
-  for (const command of ['cat .env', 'Get-Content .ssh/id_rsa', 'echo x > keys/server.pem', 'cp .env.local /tmp/x']) {
+  for (const command of ['cat .env', 'Get-Content .ssh/id_rsa', 'echo x > keys/server.pem', 'cp .env.local /tmp/x', "cat ('.e'+'nv')"]) {
     const result = await shell.execute({ command }, { workspace });
     assert.equal(result.ok, false, command);
     assert.equal(result.error.code, 'secret_blocked', command);
     assert.equal(result.exitCode, null);
   }
+});
+
+test('workspace shell policy allows checks and local scripts, and refuses escapes or arbitrary inline code', async t => {
+  const { workspace, base } = project(t);
+  writeFileSync(join(workspace, 'check.mjs'), 'console.log("ok");\n');
+  const shell = name => ({ name, args: { command: name } });
+  const call = (command, name = 'pwsh') => workspaceShellPolicy({ name, args: { command } }, workspace);
+  assert.equal(call('npm run --silent test'), null);
+  assert.equal(call('node check.mjs'), null);
+  assert.equal(call('git status'), null);
+  assert.equal(call('Get-Content notes.txt'), null);
+  assert.equal(call('Get-Content ../outside.txt')?.reason.includes('outside the chat folder'), true);
+  assert.equal(call(`Get-Content ${join(base, 'outside.txt')}`)?.reason.includes('outside the chat folder'), true);
+  assert.equal(call("Get-Content ('.e'+'nv')")?.reason.includes('secret file'), true);
+  assert.equal(call('node -e "1+1"')?.reason, SHELL_WORKSPACE_REFUSAL);
+  assert.equal(call('rm -rf x')?.reason, SHELL_WORKSPACE_REFUSAL);
+  assert.equal(workspaceShellPolicy({ name: 'pwsh', args: { command: 'git status' } }, null)?.reason.includes('no folder'), true);
+  assert.equal(workspaceShellPolicy({ name: 'read', args: { file_path: '.env' } }, workspace), null, 'non-shell tools are not handled here');
+  assert.equal(shell('Get-Content ../outside.txt').name, 'Get-Content ../outside.txt');
 });
 
 test('gate policy denies secret file calls in bypass, manual and plan modes', () => {
@@ -179,4 +201,46 @@ test('own loop blocks a model that tries to read .env through the default tools 
   const toolMessage = requests[1].find(message => message.role === 'tool');
   assert.match(toolMessage.content, /secret_blocked/);
   assert.match(toolMessage.content, /secret file/i);
+});
+
+test('own loop refuses an obfuscated .env shell read and a read outside the workspace before running them', async t => {
+  const { workspace, base } = project(t);
+  writeFileSync(join(base, 'outside.txt'), 'OUTSIDE_SECRET=1\n');
+  const shell = process.platform === 'win32' ? 'pwsh' : 'bash';
+  const commands = ["Get-Content ('.e'+'nv')", 'Get-Content ../outside.txt'];
+  const dataDir = tempDir(t);
+  const frames = [];
+  const requests = [];
+  const stream = async payload => {
+    requests.push(payload.messages ?? []);
+    const turn = requests.length;
+    if (turn === 1) {
+      return {
+        content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: commands.map((command, index) => ({ id: `c${index}`, name: shell, arguments: JSON.stringify({ command }) })),
+      };
+    }
+    const text = 'Refused as expected.';
+    if (typeof payload.onDelta === 'function') payload.onDelta(text);
+    return { content: text, finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const runtime = createOwnRuntime({
+    dataDir, stream, tools: () => ({ off: new Set(), checksAfterEdit: false }),
+    localInstances: () => [{ id: 'local-1', label: 'Scripted', modelId: 'scripted-model', baseUrl: 'http://127.0.0.1:9/v1', key: '', context: 32768 }],
+  });
+  t.after(() => runtime.close());
+  const result = await runtime.runTurn({
+    chatId: 'shell-escape-chat', message: 'try to read secrets and outside files', workspacePath: workspace, mode: 'bypass',
+    onFrame: frame => frames.push(frame),
+  });
+  assert.equal(result.error, undefined);
+  const denied = frames.filter(frame => frame.type === 'agent-tool' && frame.tool.name === shell && frame.tool.state === 'denied');
+  assert.equal(denied.length, 2, 'both shell calls are denied');
+  const visible = frames.filter(frame => frame.type === 'delta' && !frame.own).map(frame => frame.text).join('');
+  assert.equal(visible.includes('sk-live-'), false, 'the secret never reaches the page');
+  assert.equal(visible.includes('OUTSIDE_SECRET'), false, 'the outside file never reaches the page');
+  const toolMessages = requests[1].filter(message => message.role === 'tool').map(message => message.content).join('\n');
+  assert.match(toolMessages, /secret_blocked|secret file/i);
+  assert.match(toolMessages, /outside the chat folder/i);
+  assert.equal(requests.length, 2);
 });

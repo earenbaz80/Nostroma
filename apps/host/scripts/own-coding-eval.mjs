@@ -38,7 +38,7 @@ const EVAL_TOOL_GROUPS = ['files', 'find', 'shell'];
 const EVAL_DISABLED_GROUPS = ['jobs', 'fetch', 'search', 'helpers', 'goals', 'questions', 'todo', 'skills', 'present'];
 const DEFAULT_MAX_OUTPUT_TOKENS = 1024;
 const DEFAULT_TURN_TIMEOUT_S = 90;
-const DEFAULT_CHECKS_AFTER_EDIT = false;
+const DEFAULT_CHECKS_AFTER_EDIT = true;
 const RUNTIMES = ['own', 'harness'];
 const HARNESS_NOTE = 'The Harness runtime uses its own system prompt, tool list and request settings (no temperature override; its local output budget, 19,660 tokens at a 64K window). --max-output-tokens applies to the own runtime only.';
 
@@ -60,7 +60,7 @@ Options:
   --max-output-tokens N   Output-token cap per model request on the own runtime (default: 1024, range 64 to 8192)
   --runtime NAME          Agent runtime to evaluate: own (default) or harness
   --turn-timeout N        Stop a turn that runs longer than N seconds and fail the task (default: 90, 0 disables)
-  --checks-after-edit     Turn on automatic project checks after edits (off by default)
+  --no-checks-after-edit  Turn off automatic project checks after edits (on by default)
   --suite NAME            Task suite: fixed (default, 5 single-file tasks) or hard (5 multi-file, 3-step tasks)
   --task ID               Evaluate only this task; repeat for several tasks
   --report PATH           JSON report path (default: docs/coding-eval-<UTC>.json)
@@ -172,6 +172,9 @@ function parseArgs(argv) {
       }
       case '--checks-after-edit':
         options.checksAfterEdit = true;
+        break;
+      case '--no-checks-after-edit':
+        options.checksAfterEdit = false;
         break;
       case '--suite': {
         const value = String(need(i, arg)).trim().toLowerCase();
@@ -376,7 +379,7 @@ function harnessToolsView(dataDir, checksAfterEdit) {
   };
 }
 
-async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns, maxOutputTokens, runtimeKind = 'own', turnTimeoutMs = 0, checksAfterEdit = false }) {
+async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns, maxOutputTokens, runtimeKind = 'own', turnTimeoutMs = 0, checksAfterEdit = true }) {
   const safeModel = String(modelId).replace(/[^A-Za-z0-9._-]/g, '-');
   const scratch = join(tmpdir(), 'nostroma-coding-eval', `${safeModel}-${task.id}`);
   try { rmSync(scratch, { recursive: true, force: true, maxRetries: 3 }); } catch { /* fresh scratch */ }
@@ -412,7 +415,7 @@ async function evaluateOneTask({ task, modelId, baseUrl, key, context, maxTurns,
         dataDir,
         localInstances: () => [localInstance],
         connections: () => [],
-        tools: () => ({ off: new Set(EVAL_DISABLED_GROUPS), reviewTurn: false, projectInstructions: true, checksAfterEdit: checksAfterEdit === true }),
+        tools: () => ({ off: new Set(EVAL_DISABLED_GROUPS), reviewTurn: false, projectInstructions: true, checksAfterEdit: checksAfterEdit !== false }),
         stream: options => {
           if (systemPromptChars == null) {
             const system = (options.messages ?? []).find(message => message?.role === 'system');

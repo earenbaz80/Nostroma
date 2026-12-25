@@ -60,9 +60,7 @@ export function isSecretPath(value) {
  * @param {unknown} command
  * @returns {string|null}
  */
-export function secretShellReference(command) {
-  const text = String(command ?? '');
-  if (!text.trim()) return null;
+function secretFromTokens(text) {
   for (const chunk of text.split(/[\s"'`=;,|&<>(){}[\]]+/)) {
     const token = chunk.replace(/^-+/, '').replace(/[.:]+$/g, '');
     if (!token || token.length < 3) continue;
@@ -71,6 +69,29 @@ export function secretShellReference(command) {
     if (reason) return reason;
   }
   return null;
+}
+
+/** Join adjacent quoted literals joined with shell concatenation (`'.e'+'nv'`) and unescape backticks. */
+function joinedShellText(text) {
+  let out = text;
+  for (let i = 0; i < 4; i += 1) {
+    const next = out
+      .replace(/(['"`])\s*\+\s*(['"`])/g, '')
+      .replace(/`([\s\S])/g, '$1');
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+export function secretShellReference(command) {
+  const text = String(command ?? '');
+  if (!text.trim()) return null;
+  const direct = secretFromTokens(text);
+  if (direct) return direct;
+  // A constructed path such as Get-Content ('.e'+'nv') is the same secret reference.
+  const joined = joinedShellText(text);
+  return joined === text ? null : secretFromTokens(joined);
 }
 
 const SECRET_VALUE_PATTERNS = [

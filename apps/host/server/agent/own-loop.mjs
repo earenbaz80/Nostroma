@@ -12,6 +12,7 @@ import { listOwnRoutes, resolveOwnRoute, streamChat, OwnModelError } from './own
 import { startFrame, presentTool, toolVerb, toolScope, parseArguments, NO_CARD } from './events.mjs';
 import { createHelperTools, createOwnHelpers, helperRoutes } from './own-helpers.mjs';
 import { createOwnGoals, createGoalTools, describeGoal, goalEnding, plainGoalError, goalRoundPrompt, GOAL_DEFAULT_ROUNDS } from './own-goals.mjs';
+import { PlanStore, planView, parsePlan, stepLine } from './plan.mjs';
 import { createOwnJobs, createJobTools } from './own-jobs.mjs';
 import { createReviewTools } from './own-review.mjs';
 import { memoryPrompt } from '../memory.mjs';
@@ -24,6 +25,7 @@ import { createMcpPool, customToolServers, browserState, resolveMcpServers, mcpT
 import { SkillsUsed, skillInfoFrom } from './skills-used.mjs';
 import { buildAnswer } from './user-questions.mjs';
 import { adjudicate, isLookOnly, SHELL_TOOLS, PLAN_REFUSAL, WEB_TOOLS, WEB_REFUSAL } from './gate-policy.mjs';
+import { workspaceShellPolicy } from './own-shell-policy.mjs';
 import { TOOL_GROUPS } from './tools-catalog.mjs';
 import { modeOf } from './profile.mjs';
 import { redact } from './redact.mjs';
@@ -85,6 +87,8 @@ export const VERIFIED_ANSWER_CUT_TEXT = `${VERIFIED_CHECK_PREFIX} Your last repl
 export const VERIFIED_ANSWER_RETRY_TEXT = `${VERIFIED_CHECK_PREFIX} Reply in plain text only: one short sentence with what changed and that the check passed. Do not call tools, write tool tags, edit files, or repeat calls.`;
 /** Shown when no usable final answer arrives after the tool-free retries. */
 export const VERIFIED_ANSWER_FALLBACK_TEXT = `${VERIFIED_CHECK_PREFIX} The assistant did not give a final summary. No more tools ran.`;
+/** Shown when the turn stops because code changed and no fresh passing check arrived after the last edit. */
+export const VERIFY_BLOCKED_TEXT = 'I stopped this turn because code changed and there is still no fresh passing project check after the last edit. The work is not verified; run the project check before relying on it.';
 const DRAFT_TOOLS = new Set(['write', 'edit']);
 export { MAX_GUARD_STEERS, REPEAT_STEER_TEXT, CYCLE_STEER_TEXT, REPEAT_STOP_TEXT };
 
@@ -235,6 +239,8 @@ export function createOwnRuntime({
   log = () => {},
   onTurn = () => {},
   onGoal = () => {},
+  onPlan = () => {},
+  plans = null,
   stream = streamChat,
   workspaceSnapshot = defaultWorkspaceSnapshot,
   sessions = null,
@@ -251,6 +257,7 @@ export function createOwnRuntime({
   const createdSkillsPath = typeof createdSkillsDir === 'string' && createdSkillsDir.trim() ? createdSkillsDir : join(dataDir, 'skills');
   const store = sessions ?? createOwnSessions(ownDir);
   const goals = createOwnGoals(ownDir);
+  const planStore = plans ?? new PlanStore(join(dataDir, 'agent', 'plans.json'));
   const jobs = createOwnJobs({ now, log });
   const hooks = createHooks({ dataDir, log });
   const journal = createTurnJournal({ dataDir, log });
@@ -412,7 +419,7 @@ export function createOwnRuntime({
     const tps = completionTokens != null && elapsed > 0 ? Number((completionTokens / (genMs / 1000)).toFixed(1)) : null;
     return {
       type: 'done',
-      finishReason: cancelled ? 'aborted' : finishReason === 'length' ? 'length' : 'stop',
+      finishReason: cancelled ? 'aborted' : finishReason === 'length' ? 'length' : finishReason === 'verification-blocked' ? 'verification-blocked' : 'stop',
       ...(cancelled ? { cancelled: true } : {}),
       ...(finishReason === 'length' && cut ? { cut } : {}),
       tokensIn: promptTokens,
@@ -461,7 +468,7 @@ export function createOwnRuntime({
     const {
       chatId, message, workspacePath = null, choice = null, mode = null, history = [],
       onFrame, requestId = `req-${randomUUID()}`, signal, canAsk: askSetting = undefined,
-      goal = null, planTask = null, planning = false, plan = false, thinking = null, images = [], resumeState = null,
+      goal = null, planTask = null, planRun = null, planning = false, plan = false, thinking = null, images = [], resumeState = null,
     } = options ?? {};
     if (!chatId) throw new OwnAgentError('The chat is missing.', 'bad-request');
     if (turns.has(chatId)) throw new OwnAgentError('This chat is still working. Stop it or wait for it to finish.', 'turn-active');
@@ -593,6 +600,7 @@ export function createOwnRuntime({
       if (stopNow()) return finishCancelled();
 
       const planningTurn = plan === true || !!planTask || planning === true;
+      if (planningTurn) turn.mode = 'plan';
       if (!resumeState && goal && typeof goal === 'object' && goal.action) {
         try {
           if (goal.action === 'create') goals.create(chatId, { objective: goal.objective, maxGoalRounds: goal.maxGoalRounds ?? goal.maxRounds });
@@ -751,7 +759,7 @@ export function createOwnRuntime({
         const view = currentToolsView();
         const keyed = ['exa', 'perplexity', 'deepseek'].includes(view?.search?.provider) && view?.search?.key
           ? view.search.provider : 'builtin';
-        return adjudicate({
+        const decision = adjudicate({
           mode: turn.mode,
           exec: { name: call.name, arguments: call.prepared.args },
           scope: view?.scope,
@@ -761,6 +769,10 @@ export function createOwnRuntime({
           skipAsk: view?.webWithoutAsking === true,
           webAllowed: webAllowed.has(chatId),
         });
+        if (decision.action === 'deny') return decision;
+        const shellBlock = workspaceShellPolicy(call, toolContext.workspace);
+        if (shellBlock) return { action: 'deny', reason: shellBlock.reason };
+        return decision;
       };
 
       const hookBase = { sessionId: record.sessionId, chatId, workspace, mode: turn.mode };
@@ -858,7 +870,10 @@ export function createOwnRuntime({
       const showFinished = call => {
         const { failed, text } = toolCardText(call.result);
         const state = failed ? 'error' : 'done';
-        traces.record(record.sessionId, { kind: 'tool', chatId, requestId, round: toolRounds, callId: call.id, name: call.name, state, durationMs: Math.max(0, now() - (call.cardStartedAt || now())) });
+        const parsedResult = parseObject(call.result);
+        const exitCode = Number.isInteger(call.rawExitCode) ? call.rawExitCode
+          : Number.isInteger(parsedResult?.exitCode) ? parsedResult.exitCode : null;
+        traces.record(record.sessionId, { kind: 'tool', chatId, requestId, round: toolRounds, callId: call.id, name: call.name, state, ...(exitCode == null ? {} : { exitCode }), durationMs: Math.max(0, now() - (call.cardStartedAt || now())) });
         const card = {
           ...call.card, state, verb: toolVerb(call.name, state), result: redact(text, secrets),
           durationMs: Math.max(0, now() - call.cardStartedAt),
@@ -1035,6 +1050,21 @@ export function createOwnRuntime({
       let finalReason = 'stop';
       let finalCut = null;
       let createdGoalThisTurn = false;
+      let planRunState = null;
+      const planStepFrame = (plan, index) => {
+        const st = plan.steps[index];
+        return {
+          type: 'plan-step', planId: plan.id, stepId: st.id, index: index + 1, total: plan.steps.length,
+          state: st.state, text: st.text, summary: st.summary ?? null,
+          line: stepLine(index, plan.steps.length, st.text, st.state === 'running' ? 'started' : st.state),
+        };
+      };
+      const emitPlan = (event, plan, extra = {}) => {
+        const view = planView(plan);
+        emit({ type: 'plan', event, plan: view, ...extra });
+        try { onPlan(chatId, event, view); } catch { /* page gone */ }
+        return view;
+      };
       const startNextGoalRound = () => {
         const current = goals.startRound(chatId);
         if (!current) return false;
@@ -1050,6 +1080,24 @@ export function createOwnRuntime({
         messages.push({ role: 'user', content: goalRoundPrompt(current.objective, current.roundsStarted, max) });
         return true;
       };
+      if (planRun?.planId) {
+        const plan = planStore.get(chatId);
+        if (plan && plan.id === planRun.planId) {
+          planStore.update(chatId, p => { p.state = 'running'; p.goalStarted = true; });
+          let current = planStore.get(chatId);
+          const at = current.steps.findIndex(step => step.state !== 'done' && step.state !== 'skipped');
+          if (at < 0) {
+            planStore.update(chatId, p => { p.state = 'done'; });
+            emitPlan('done', planStore.get(chatId));
+          } else {
+            planStore.update(chatId, p => { p.steps[at].state = 'running'; });
+            current = planStore.get(chatId);
+            planRunState = { planId: current.id, once: planRun.once === true, index: at };
+            emit(planStepFrame(current, at));
+            emitPlan('step', current);
+          }
+        }
+      }
       if (turn.goalRun) startNextGoalRound();
       pendingRound = null;
       persistTurn('running');
@@ -1085,8 +1133,7 @@ export function createOwnRuntime({
         const stablePass = hasFreshPass(verifyEvidence)
           && jobs.liveCount(chatId) === 0 && (turn.helpers?.activeCount?.() ?? 0) === 0;
         const pendingStopGate = checksAfterEditOn && !verifiedAnswerOnly && allowTools && !narrowLocalTools
-          && !verifyBlocked && verifyNudges < MAX_VERIFY_STOP_NUDGES
-          && verifyEvidence.revision > 0 && !stablePass;
+          && !verifyBlocked && verifyEvidence.revision > 0 && !stablePass;
         const stopGateChecks = pendingStopGate ? discoverProjectCheck(workspace) : null;
         const holdFinalText = Boolean(stopGateChecks?.found);
         const heldText = { value: '' };
@@ -1332,6 +1379,50 @@ export function createOwnRuntime({
           if (turn.goalRun || createdGoalThisTurn) {
             flushHeldText();
             const current = goals.get(chatId);
+            if (planRunState) {
+              const plan = planStore.get(chatId);
+              if (plan && plan.id === planRunState.planId) {
+                const stepIndex = planRunState.index;
+                const answeredNow = typeof streamed?.content === 'string' ? streamed.content : '';
+                const active = current?.phase === 'active' && current.activation === 'armed';
+                const complete = current?.phase === 'complete';
+                if (active || complete) {
+                  const summary = answeredNow.replace(/\s+/g, ' ').trim().slice(0, 140) || 'Done.';
+                  planStore.update(chatId, p => { p.steps[stepIndex].state = 'done'; p.steps[stepIndex].summary = summary; });
+                  let updated = planStore.get(chatId);
+                  emit(planStepFrame(updated, stepIndex));
+                  const next = updated.steps.findIndex((step, i) => i > stepIndex && step.state !== 'done' && step.state !== 'skipped');
+                  if (complete || next < 0 || planRunState.once || !active) {
+                    planStore.update(chatId, p => { p.state = complete || next < 0 ? 'done' : 'approved'; });
+                    updated = planStore.get(chatId);
+                    emitPlan(updated.state === 'done' ? 'done' : 'step', updated);
+                    if (!complete && active) {
+                      try { goals.pause(chatId); announceGoal(chatId); } catch { /* goal already gone */ }
+                      clearGoalStatus();
+                      finalReason = 'stop';
+                    }
+                    planRunState = null;
+                    if (!complete) break modelLoop;
+                  } else {
+                    planRunState.index = next;
+                    planStore.update(chatId, p => { p.steps[next].state = 'running'; });
+                    updated = planStore.get(chatId);
+                    emit(planStepFrame(updated, next));
+                    emitPlan('step', updated);
+                  }
+                } else {
+                  planStore.update(chatId, p => {
+                    if (p.steps[stepIndex]?.state === 'running') p.steps[stepIndex].state = 'pending';
+                    if (p.state === 'running') p.state = 'paused';
+                  });
+                  emit(planStepFrame(planStore.get(chatId), stepIndex));
+                  emitPlan('paused', planStore.get(chatId));
+                  planRunState = null;
+                }
+              } else {
+                planRunState = null;
+              }
+            }
             if (current && current.phase === 'active' && current.activation === 'armed') {
               if (!turn.goalRun) turn.goalRun = true;
               const limit = Number.isInteger(current.maxGoalRounds) && current.maxGoalRounds > 0 ? current.maxGoalRounds : GOAL_DEFAULT_ROUNDS;
@@ -1382,9 +1473,15 @@ export function createOwnRuntime({
             // Drop the unverified draft from the page; it stays in the model history so the next
             // pass can correct it, and only the accepted final text is shown once.
             heldText.value = '';
-            verifyNudges += 1;
             const answered = typeof streamed?.content === 'string' ? streamed.content : '';
             if (answered) messages.push({ role: 'assistant', content: answered });
+            if (verifyNudges >= MAX_VERIFY_STOP_NUDGES) {
+              // The model ignored every nudge for a fresh check: close unverified, never as a success.
+              emit({ type: 'delta', text: `\n\n${VERIFY_BLOCKED_TEXT}` });
+              finalReason = 'verification-blocked';
+              break modelLoop;
+            }
+            verifyNudges += 1;
             messages.push({
               role: 'user',
               content: buildVerifyStopNudge({
@@ -1675,7 +1772,7 @@ export function createOwnRuntime({
           else if (verification?.ran === true) verifyBlocked = false;
           if (verification?.ran === true) {
             const pass = verification.passed === true && verification.exitCode === 0;
-            noteDirectVerification(verifyEvidence, verification.command, pass);
+            noteDirectVerification(verifyEvidence, verification.command, pass, verification.exitCode);
           }
           const passedCheck = verification?.ran === true && verification?.passed === true && verification?.exitCode === 0;
           if (passedCheck) {
@@ -1687,6 +1784,28 @@ export function createOwnRuntime({
         }
       }
 
+      if (planRunState) {
+        try {
+          const plan = planStore.get(chatId);
+          if (plan && plan.id === planRunState.planId) {
+            planStore.update(chatId, p => {
+              const step = p.steps[planRunState.index];
+              if (step?.state === 'running') step.state = 'pending';
+              if (p.state === 'running') p.state = 'approved';
+            });
+            emitPlan('step', planStore.get(chatId));
+          }
+        } catch { /* plan state never blocks the end of a turn */ }
+        planRunState = null;
+      }
+      if (planTask && !guardStopped && finalReason !== 'length' && !turn.goalRun) {
+        const request = typeof planTask === 'string' ? planTask : String(planTask?.task ?? planTask?.title ?? '');
+        const parsed = parsePlan(capture.content, request);
+        if (parsed) {
+          const plan = planStore.create(chatId, { title: parsed.title, steps: parsed.steps, request, source: 'plan', state: 'proposed' });
+          emitPlan('proposed', plan);
+        }
+      }
       if (turn.helpers) await turn.helpers.stopAll();
       if (toolsRan) {
         try {
@@ -1716,7 +1835,7 @@ export function createOwnRuntime({
       emit(frame);
       return {
         tokensOut: frame.tokensOut, durationMs: frame.durationMs,
-        ...(finalReason === 'length' ? { finishReason: finalReason } : {}),
+        ...(finalReason === 'length' || finalReason === 'verification-blocked' ? { finishReason: finalReason } : {}),
         changedFiles: [...changed.values()],
       };
     } catch (e) {
@@ -2240,6 +2359,7 @@ export function createOwnRuntime({
     goalCommand,
     goalState,
     goalControl,
+    planState: chatId => planView(planStore.get(chatId)),
     isRunning: chatId => turns.has(chatId),
     hasInterruptedTurns,
     resumeInterrupted,

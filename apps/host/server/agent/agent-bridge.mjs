@@ -178,6 +178,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   const configuredRuntime = env === process.env ? envVar('AGENT') : env.NOSTROMA_AGENT;
   const selectedRuntime = selectAgentRuntime(configuredRuntime, log);
   const root = join(dataDir, 'agent');
+  const plans = new PlanStore(join(root, 'plans.json'));
   const ownSessions = createOwnSessions(join(root, 'own'));
   let own = ownRuntime;
   let ownBuilt = !!ownRuntime;
@@ -187,7 +188,7 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
     if (!ownBuilt) {
       ownBuilt = true;
       own = createOwnRuntime({
-        dataDir, localInstances, connections, defaultLocalId, log, onTurn, onGoal, tools, searchMock,
+        dataDir, localInstances, connections, defaultLocalId, log, onTurn, onGoal, onPlan, plans, tools, searchMock,
         skillsDir: () => skillsDir(), sessions: ownSessions, folderClaims, trackerFolders,
         onResume: info => { try { const out = onResume(info); if (out && typeof out.catch === 'function') out.catch(() => {}); } catch { /* page gone */ } },
       });
@@ -302,7 +303,6 @@ export function createAgentBridge({ dataDir, componentsDir = null, bundledDir = 
   let starting = null;
   let closed = false;             // the host is closing: a start in flight stops its own process instead of publishing it
   const chats = new Map();         // chatId -> { turn, route, routeGeneration }
-  const plans = new PlanStore(join(root, 'plans.json'));
   /** chatId -> messages the person typed while a goal ran: [{ id, text, at, deliverAt }]; delivered between steps or when the goal ends */
   const queues = new Map();
   const queueView = chatId => (queues.get(chatId) ?? []).map(({ id, text, at, deliverAt }) => ({ id, text, at, deliverAt }));

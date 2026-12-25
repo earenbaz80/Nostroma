@@ -73,3 +73,11 @@ Mejoras opcionales, no necesarias para 12/12:
 
 1. Llevar los hooks al plugin del Harness (`nostroma-gate.mjs`) si se quiere paridad con el runtime opcional.
 2. Persistir las aprobaciones pendientes como tarjetas tras un reinicio, en vez de responderlas como interrumpidas.
+
+## Cierre posterior de la auditoría (2026-12-25)
+
+La auditoría de cierre reutilizable está en [AGENT_AUDIT.md](AGENT_AUDIT.md). Después de la medición sobre `14e456ba` se implementaron los tres entregables:
+
+1. **Frontera del shell:** `apps/host/server/agent/own-shell-policy.mjs` limita las llamadas del runtime propio a checks canónicos, scripts dentro del workspace o lecturas con rutas dentro del workspace; `secret-paths.mjs` une literales concatenados antes de buscar secretos.
+2. **Cierre verificado:** `checksAfterEdit` queda activo por defecto en `tools-settings.mjs` y `scripts/own-coding-eval.mjs`; el cierre exige `exitCode === 0` fresco y, agotados dos avisos, termina con `finishReason: 'verification-blocked'`; la traza `tool` registra `exitCode`.
+3. **Plan nativo:** el runtime propio parsea y persiste `/plan`, emite `plan` y `plan-step`, y comparte el `PlanStore` con el puente. Las métricas reales del benchmark con los defaults nuevos se registran en `AGENT_AUDIT.md`.

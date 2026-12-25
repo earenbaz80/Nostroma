@@ -524,6 +524,10 @@ export const GUIDE_PT: GuideTranslation = {
         name: 'Ferramentas',
         text: 'Os programas locais e servidores HTTP que o assistente pode chamar como ferramentas, cada um ligado ou desligado. Uma ferramenta alcança apenas as pastas e endereços nomeados na própria configuração.',
       },
+      'Project checks': {
+        name: 'Verificações do projeto',
+        text: 'Depois que o assistente altera um arquivo, ele executa as verificações que o seu projeto já define e lê o resultado. Ativado por padrão; desative em Configurações → Ferramentas. Um turno que altera código não pode terminar como verificado sem uma verificação recente aprovada.',
+      },
       'GitHub: OAuth App client ID': {
         name: 'GitHub: client ID do OAuth App',
         text: 'O client ID do OAuth App registrado para o Nostroma. Ative o Device Flow nesse aplicativo; o client secret não é usado e nunca é guardado. Cada perfil mantém o próprio login.',

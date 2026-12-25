@@ -519,6 +519,10 @@ export const GUIDE_DE: GuideTranslation = {
         name: 'Tools',
         text: 'Die lokalen Programme und HTTP-Server, die der Assistent als Werkzeuge aufrufen darf, jeweils ein- oder ausgeschaltet. Ein Werkzeug erreicht nur die Ordner und Adressen, die in seiner eigenen Konfiguration genannt sind.',
       },
+      'Project checks': {
+        name: 'Projektprüfungen',
+        text: 'Nachdem der Assistent eine Datei geändert hat, führt er die Prüfungen aus, die dein Projekt bereits definiert, und liest das Ergebnis. Standardmäßig aktiviert; schalte es in Einstellungen → Tools aus. Ein Turn, der Code ändert, kann nicht als geprüft enden, ohne eine frische bestandene Prüfung.',
+      },
       'GitHub: OAuth App client ID': {
         name: 'GitHub: Client-ID der OAuth-App',
         text: 'Die Client-ID der für Nostroma registrierten OAuth-App. Aktiviere in dieser App den Device Flow; das Client-Secret wird nicht verwendet und nie gespeichert. Jedes Profil behält seine eigene Anmeldung.',

@@ -43,8 +43,8 @@ function normalize(raw) {
     webWithoutAsking: r.webWithoutAsking === true,
     // Read the project's AGENTS.md / CLAUDE.md only when the person turns this on. Off by default.
     projectInstructions: r.projectInstructions === true,
-    // Run the project's own checks after the assistant changes a file. Off by default.
-    checksAfterEdit: r.checksAfterEdit === true,
+    // Run the project's own checks after the assistant changes a file. On by default; an explicit false turns it off.
+    checksAfterEdit: r.checksAfterEdit !== false,
     // Review the turn at its end and suggest a memory or a skill. Off by default.
     reviewTurn: r.reviewTurn === true,
     custom: (Array.isArray(r.custom) ? r.custom : []).filter(t => t && NAME.test(t.name ?? '') && KINDS.includes(t.kind)).slice(0, MAX_CUSTOM).map(t => ({
@@ -194,7 +194,7 @@ export function createAgentTools({ read, write, dataDir, browser = () => ({ foun
         search: s.search,
         webWithoutAsking: s.webWithoutAsking,
         projectInstructions: s.projectInstructions === true,
-        checksAfterEdit: s.checksAfterEdit === true,
+        checksAfterEdit: s.checksAfterEdit !== false,
         reviewTurn: s.reviewTurn === true,
         browserEnabled: s.browser.enabled && !!(probe.found && probe.cli),
         browserWanted: s.browser.enabled,

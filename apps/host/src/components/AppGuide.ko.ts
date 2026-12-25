@@ -519,6 +519,10 @@ export const GUIDE_KO: GuideTranslation = {
         name: '도구',
         text: '어시스턴트가 도구로 호출할 수 있는 로컬 프로그램과 HTTP 서버이며, 각각 켜고 끕니다. 도구는 자기 구성에 적힌 폴더와 주소에만 닿습니다.',
       },
+      'Project checks': {
+        name: '프로젝트 검사',
+        text: '어시스턴트가 파일을 바꾼 뒤 프로젝트에 이미 정의된 검사를 실행하고 결과를 읽습니다. 기본적으로 켜져 있으며 설정 → 도구에서 끌 수 있습니다. 코드를 바꾼 턴은 새로 통과한 검사 없이 검증됨으로 끝날 수 없습니다.',
+      },
       'GitHub: OAuth App client ID': {
         name: 'GitHub: OAuth 앱 클라이언트 ID',
         text: 'Nostroma용으로 등록한 OAuth 앱의 클라이언트 ID입니다. 그 앱에서 Device Flow를 켜세요. 클라이언트 시크릿은 쓰지 않고 저장하지도 않습니다. 프로필마다 자기 로그인을 유지합니다.',

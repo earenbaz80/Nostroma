@@ -163,20 +163,21 @@ export function noteVerificationCommand(state, command, exitCode) {
 }
 
 /** Record the automatic project check, which runs canonical scripts directly. */
-export function noteDirectVerification(state, command, passed) {
+export function noteDirectVerification(state, command, passed, exitCode = null) {
   state.last = {
     canonical: String(command ?? 'project check'),
     kind: 'check',
-    status: passed === true ? 'passed' : 'failed',
+    status: passed === true && exitCode === 0 ? 'passed' : 'failed',
     revision: state.revision,
-    exitCode: null,
+    exitCode: Number.isInteger(exitCode) ? exitCode : null,
   };
   return state.last;
 }
 
 export function hasFreshPass(state) {
   return Boolean(state && state.revision > 0 && state.last
-    && state.last.status === 'passed' && state.last.revision === state.revision);
+    && state.last.status === 'passed' && state.last.revision === state.revision
+    && state.last.exitCode === 0);
 }
 
 /** Drop the stored result (pass or failure); the next check must run again. */

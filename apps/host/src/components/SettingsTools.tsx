@@ -57,7 +57,7 @@ export interface ToolsState {
   webWithoutAsking: boolean;
   /** Read the project's own AGENTS.md / CLAUDE.md. Off unless the person turned it on. */
   projectInstructions: boolean;
-  /** Run the project's own checks after the assistant changes a file. Off unless the person turned it on. */
+  /** Run the project's own checks after the assistant changes a file. On unless the person turns it off. */
   checksAfterEdit: boolean;
   /** Review each turn at its end and suggest a memory or a skill. Off unless the person turned it on. */
   reviewTurn: boolean;
@@ -429,7 +429,7 @@ export function SettingsTools({ preview }: { preview?: ToolsState }) {
 
     <section className="settings-section">
       <Collapse id="project-checks" title="Project checks" summary={tr(state.checksAfterEdit ? 'On' : 'Off')}>
-        <Field label={tr('Run the project’s checks after an edit')} hint={tr('After the assistant changes a file, run the checks your project already defines. Off unless you turn it on.')}>
+        <Field label={tr('Run the project’s checks after an edit')} hint={tr('After the assistant changes a file, run the checks your project already defines. On unless you turn it off.')}>
           <button className="ns-toggle" role="switch" aria-checked={state.checksAfterEdit} aria-label={tr('Run the project’s checks after an edit')} disabled={busy} onClick={() => void save({ checksAfterEdit: !state.checksAfterEdit })} />
         </Field>
       </Collapse>
