@@ -20,13 +20,30 @@ const LT = String.fromCharCode(60);
 const OPEN_TAG = `${LT}think>`;
 const CLOSE_TAG = '</think>';
 const COMMENT_OR_CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/;
-/** A closing tool-template tag (Qwen XML) wrongly left at the end of a string argument, with at most a short tail. */
-const LOCAL_MARKUP_TAIL = /[\r\n]+\s*<\/(?:parameter|function|tool_call)>[\s\S]{0,32}$/;
+/** Qwen XML tool markup wrongly left inside a string argument. */
+const LOCAL_MARKUP_OPEN_LEAD = /^(?:[ \t]*<parameter=[^>\r\n]*(?:>|$)[ \t]*\r?\n?)+/;
+const LOCAL_MARKUP_CLOSE = /\r?\n\s*<\/(?:parameter|function|tool_call)>/;
+const LOCAL_MARKUP_ONLY = /^(?:[ \t]*<\/(?:parameter|function|tool_call)>[ \t]*\r?\n?)+$/;
+const LOCAL_MARKUP_ANY_TAG = /<\/?(?:parameter|function|tool_call|tool_calls)[^>]*>/g;
 
-/** Strip trailing local tool-template markup from string values, recursively, without touching other text. */
+/** Remove leading parameter tags, trailing closing tags and a repeated wrapper from one string. */
+function cleanLocalString(value) {
+  if (LOCAL_MARKUP_ONLY.test(value)) return '';
+  let next = value.replace(LOCAL_MARKUP_OPEN_LEAD, '');
+  const close = LOCAL_MARKUP_CLOSE.exec(next);
+  if (close) {
+    const head = next.slice(0, close.index).trimEnd();
+    const rest = next.slice(close.index + close[0].length);
+    const restText = rest.replace(LOCAL_MARKUP_ANY_TAG, '').trim();
+    if (head && (restText === '' || restText === head.trim() || rest.trim().length <= 32)) next = head;
+  }
+  return next;
+}
+
+/** Strip local tool-template markup from string values, recursively, without touching other text. */
 function sanitiseLocalArguments(value) {
   if (typeof value === 'string') {
-    const next = value.replace(LOCAL_MARKUP_TAIL, '');
+    const next = cleanLocalString(value);
     return next === value ? { args: value, changed: false } : { args: next, changed: true };
   }
   if (Array.isArray(value)) {
@@ -248,6 +265,13 @@ export class ThinkTagFilter {
     for (;;) {
       if (this.mode === 'content') {
         const at = this.pending.indexOf(OPEN_TAG);
+        const closeAt = this.pending.indexOf(CLOSE_TAG);
+        if (closeAt >= 0 && (at < 0 || closeAt < at)) {
+          // A stray closing tag in the answer is reasoning markup, never visible text.
+          if (closeAt > 0) out.push({ type: 'content', text: this.pending.slice(0, closeAt) });
+          this.pending = this.pending.slice(closeAt + CLOSE_TAG.length);
+          continue;
+        }
         if (at >= 0) {
           if (at > 0) out.push({ type: 'content', text: this.pending.slice(0, at) });
           this.pending = this.pending.slice(at + OPEN_TAG.length);
@@ -259,7 +283,7 @@ export class ThinkTagFilter {
           this.pending = '';
           break;
         }
-        const keep = suffixPrefixLength(this.pending, OPEN_TAG);
+        const keep = Math.max(suffixPrefixLength(this.pending, OPEN_TAG), suffixPrefixLength(this.pending, CLOSE_TAG));
         const emit = keep ? this.pending.slice(0, -keep) : this.pending;
         if (emit) out.push({ type: 'content', text: emit });
         this.pending = keep ? this.pending.slice(-keep) : '';

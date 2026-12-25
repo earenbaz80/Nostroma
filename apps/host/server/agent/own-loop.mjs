@@ -46,6 +46,7 @@ import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
 import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
 import { cleanOwnHistory, userContent } from './own-request.mjs';
 import { repairToolArguments } from './own-local.mjs';
+import { walkRepoFiles } from './own-repo.mjs';
 import { checkOwnFit, fitThreshold, measureOwnUsage, summarizeOwnHistory } from './own-fit.mjs';
 import { FIT_TEXT, countTokens, fill, grouped } from './context-fit.mjs';
 import {
@@ -116,6 +117,26 @@ const parseObject = text => {
     return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
   } catch { return null; }
 };
+
+/** Short list of workspace files for a local model, or empty when the folder cannot be read. */
+function workspaceFileList(workspace) {
+  if (!workspace) return '';
+  try {
+    const found = walkRepoFiles(workspace, workspace, { maxEntries: 400 });
+    const files = found.files.slice(0, 20).map(file => file.rel);
+    if (!files.length) return '';
+    const more = found.files.length > files.length || found.truncated ? ', and more' : '';
+    return `${files.join(', ')}${more}`;
+  } catch { return ''; }
+}
+
+/** Short list of workspace files for a local call that left out its file_path. */
+function workspaceFileHint(workspace, message) {
+  const text = String(message ?? '');
+  if (!workspace || !/file_path/.test(text)) return '';
+  const list = workspaceFileList(workspace);
+  return list ? `Files in this folder: ${list}. Call the tool again with one of these paths.` : '';
+}
 
 /** Text for one tool card: a tool error's own sentence, or a command's output, else the JSON result. */
 function toolCardText(raw) {
@@ -916,13 +937,21 @@ export function createOwnRuntime({
         return { ...verification, message };
       };
 
-      const loopGuard = new LoopGuard({ maxSteers: MAX_GUARD_STEERS });
+      const repeatFileList = target.kind === 'local' && checksAfterEditOn ? workspaceFileList(workspace) : '';
+      const loopGuard = new LoopGuard({
+        maxSteers: MAX_GUARD_STEERS,
+        replayReads: target.kind === 'local' && checksAfterEditOn,
+        repeatHint: repeatFileList
+          ? `Files in this folder: ${repeatFileList}. Use the results you already have: read a different file or change a file you already read.`
+          : '',
+      });
       const resultBudget = budgetLimits(target?.contextMax);
       const turnResults = [];
       let cutRetries = 0;
       let loopRetries = 0;
       let toolRounds = 0;
       let narrowLocalTools = false;
+      let folderFileHint = null;
       let verifiedAnswerOnly = false;
       let verifiedAnswerRetries = 0;
       let finalReason = 'stop';
@@ -1286,7 +1315,11 @@ export function createOwnRuntime({
           const repaired = name ? repairToolArguments(rawArgsText, { local: target.kind === 'local', complete: target.kind === 'local' }) : { ok: false };
           const argsText = repaired.ok ? repaired.text : rawArgsText;
           const id = typeof raw?.id === 'string' && raw.id ? raw.id : `call_${toolRounds}_${index}_${randomUUID().slice(0, 8)}`;
-          const prepared = name ? registry.prepare(name, argsText, toolContext) : { ok: false };
+          let prepared = name ? registry.prepare(name, argsText, toolContext) : { ok: false };
+          if (!prepared.ok && ['read', 'write', 'edit'].includes(name) && String(prepared.message ?? '').includes('file_path') && target.kind === 'local') {
+            if (folderFileHint === null) folderFileHint = workspaceFileHint(toolContext.workspace, prepared.message);
+            if (folderFileHint) prepared = { ...prepared, message: `${prepared.message} ${folderFileHint}` };
+          }
           return {
             id, name, argsText, prepared,
             key: prepared.ok ? prepared.key : null,
@@ -1382,7 +1415,7 @@ export function createOwnRuntime({
             if (stopNow()) return finishCancelled();
             showRunning(call);
             if (!call.prepared.ok) {
-              const raw = await registry.runTool(call.name, call.argsText, { ...toolContext, callId: call.id });
+              const raw = JSON.stringify({ ok: false, error: { code: call.prepared.code ?? 'invalid_arguments', message: call.prepared.message ?? `The tool "${call.name}" was not called correctly.` } });
               finalizeResult(call, raw);
               applyLoopGuard(call);
               if (call.key) executions.set(call.key, { result: call.result, budget: call.budget });

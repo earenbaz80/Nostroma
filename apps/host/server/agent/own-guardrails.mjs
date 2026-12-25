@@ -112,9 +112,12 @@ function rawArgsOf(call) {
 }
 
 export class LoopGuard {
-  constructor({ maxSteers = MAX_GUARD_STEERS, stubMinChars = REFERENCE_STUB_MIN_CHARS } = {}) {
+  constructor({ maxSteers = MAX_GUARD_STEERS, stubMinChars = REFERENCE_STUB_MIN_CHARS, repeatHint = '', replayReads = false } = {}) {
     this.maxSteers = maxSteers;
     this.stubMinChars = stubMinChars;
+    this.repeatHint = typeof repeatHint === 'string' ? repeatHint.trim() : '';
+    this.replayReads = replayReads === true;
+    this.replayed = new Set();
     this.history = [];
     this.lastSignatures = new Set();
     this.steers = 0;
@@ -125,6 +128,7 @@ export class LoopGuard {
     this.rereadPaths = new Set();
     this.rereadUsed = new Set();
     this.failedMutations = new Map();
+    this.replayed = new Set();
   }
 
   reset() {
@@ -138,11 +142,16 @@ export class LoopGuard {
     this.rereadPaths = new Set();
     this.rereadUsed = new Set();
     this.failedMutations = new Map();
+    this.replayed = new Set();
+  }
+
+  repeatSteerText() {
+    return this.repeatHint ? `${REPEAT_STEER_TEXT} ${this.repeatHint}` : REPEAT_STEER_TEXT;
   }
 
   failedEditText(message) {
     const detail = String(message ?? '').replace(/\s+/g, ' ').trim().slice(0, 240);
-    return `${FAILED_EDIT_STEER_PREFIX}${detail ? `: ${detail}` : '.'} Do not send the same edit again. Use a shorter old_string copied exactly from the latest read, or fix the JSON arguments and try a smaller edit.`;
+    return `${FAILED_EDIT_STEER_PREFIX}${detail ? `: ${detail}` : '.'} Do not send the same edit again. Use a shorter old_string copied exactly from the latest read (one line or the buggy expression), keep new_string short, and close every parenthesis, bracket, brace, quote and backtick. Or use write with the complete corrected file.`;
   }
 
   prior(signature, hash = null) {
@@ -181,12 +190,18 @@ export class LoopGuard {
     const results = new Map();
     for (const entry of repeated) {
       const prior = entry.record;
+      const alreadyReplayed = this.replayed.has(entry.signature);
       if (entry.failedMutation) {
         results.set(entry.call.id, steerResult(this.failedEditText(entry.failedMutation.message)));
       } else if (isReadOnlyCall(entry.call.name, entry.args) && prior && prior.readOnly && prior.chars >= this.stubMinChars) {
         results.set(entry.call.id, referenceStub({ tool: entry.call.name, chars: prior.chars, callId: prior.callId }));
+      } else if (this.replayReads && isReadOnlyCall(entry.call.name, entry.args) && prior && prior.readOnly
+        && typeof prior.text === 'string' && !alreadyReplayed) {
+        // A local model that asks for the same small read again gets the content once more, not a refusal.
+        results.set(entry.call.id, prior.text);
+        this.replayed.add(entry.signature);
       } else {
-        results.set(entry.call.id, steerResult(REPEAT_STEER_TEXT));
+        results.set(entry.call.id, steerResult(this.repeatSteerText()));
       }
       this.history.push({
         signature: entry.signature, hash: null, readOnly: isReadOnlyCall(entry.call.name, entry.args),
@@ -251,7 +266,10 @@ export class LoopGuard {
         : steerResult(CYCLE_STEER_TEXT);
       return { stale: true, kind: 'cycle', override, stub };
     }
-    this.pending.push({ signature, hash, readOnly, chars, callId: call.id, steered: false });
+    this.pending.push({
+      signature, hash, readOnly, chars, callId: call.id, steered: false,
+      ...(this.replayReads && readOnly && chars < this.stubMinChars ? { text: String(call.result ?? '') } : {}),
+    });
     return { stale: false };
   }
 

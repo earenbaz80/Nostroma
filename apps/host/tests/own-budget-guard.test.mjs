@@ -16,6 +16,7 @@ import {
   CYCLE_STEER_TEXT,
   REPEAT_STOP_TEXT,
 } from '../server/agent/own-loop.mjs';
+import { LoopGuard } from '../server/agent/own-guardrails.mjs';
 import {
   RESULT_LIMIT,
   PREVIEW_CHARS,
@@ -362,6 +363,24 @@ test('own budget: displayed arguments, pending reasons and card results are reda
   assert.equal(writes.length, 0);
   assert.equal(JSON.stringify(pendingRun.frames).includes(secret), false);
   assert.equal(JSON.stringify(pendingRun.frames).includes(token), false);
+});
+
+test('own guard: local replayReads returns a small read once, then the repeat hint adds file names', () => {
+  const guard = new LoopGuard({ replayReads: true, repeatHint: 'Files in this folder: a.js, b.js.' });
+  const prepared = { ok: true, args: { file_path: 'a.js' } };
+  const original = '{"ok":true,"content":"export const a = 1;"}';
+  assert.equal(guard.beforeRound([{ id: 'c1', name: 'read', prepared }]).action, 'run');
+  guard.afterCall({ id: 'c1', name: 'read', prepared, result: original });
+  guard.commitRound();
+  const replay = guard.beforeRound([{ id: 'c2', name: 'read', prepared }]);
+  assert.equal(replay.action, 'steer');
+  assert.equal(replay.results.get('c2'), original, 'the first repeat gets the earlier content again');
+  guard.commitRound();
+  const steered = guard.beforeRound([{ id: 'c3', name: 'read', prepared }]);
+  assert.equal(steered.action, 'steer');
+  assert.ok(steered.results.get('c3').includes('Files in this folder: a.js, b.js.'), 'the steer names the workspace files');
+  guard.commitRound();
+  assert.equal(guard.beforeRound([{ id: 'c4', name: 'read', prepared }]).action, 'stop');
 });
 
 test('own guard: repeated identical calls get a steer, then the turn ends with a plain explanation', async t => {

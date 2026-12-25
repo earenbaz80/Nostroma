@@ -65,6 +65,17 @@ page describes only the coding-agent packaging change measured in this task. The
   (568 vs 619), tool errors (107 vs 139) and repeated reads (157 vs 180), but did not improve pass rates.
   Reports in `docs/coding-eval-own-fix-fixed-qwen4-*.json` and `docs/coding-eval-own-fix-hard-qwen4-*.json`.
   Results cover this model, machine and task sets only; no speed claim.
+- Hardened the own loop for Qwen4 on 25 December 2026: string arguments drop repeated or leading Qwen XML
+  parameter tags, optional flags accept `"true"`/`"false"`/empty, stray closing tags stay out of visible text,
+  missing-`file_path` errors and repeated-read steers list the workspace files, one small repeated read per call
+  is replayed for local chats with Project checks on, and local prompts/errors steer edits to `edit`/`write`
+  with minimal `old_string`/`new_string` instead of shell `Set-Content`. Five fixed runs passed 2, 2, 1, 1 and 1
+  = 7/25 (28%) against 9/25 (36%) in the previous batch; five hard runs stayed 0/25. `average-bug` passed 5/5,
+  `config-parse` 1/5, `repo-hints` 1/5, `cart-total` 0/5 and `project-check` 0/5. The changes did not stop the
+  model's corrupted edits (missing parentheses/backticks in generated code) and hard-suite cost rose (621 model
+  requests vs 568, 169 tool errors vs 107). Reports in `docs/coding-eval-own-best-fixed-qwen4-*.json` and
+  `docs/coding-eval-own-best-hard-qwen4-*.json`. Results cover this model, machine and task sets only; no speed
+  or general quality claim.
 - **Measured on the fixed five-task coding evaluation** (24 December 2026, `qwen4-ud-q4_k_xl`, UD-Q4_K_XL, 65,536
   context, engine 0.1.62, RTX 5060 Ti 16,311 MiB, 90 s per turn, temperature 0, max output 1,024): with the syntax
   guard on, before the repeat-guard fix and error feedback, the own loop passed 20 of 50 task runs over ten runs
