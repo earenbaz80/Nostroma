@@ -10,6 +10,7 @@ point there.
 2. `pr/verified-closeout` -> `pr/audit-remediation`; retarget to `main` after PR 1 merges.
 3. `pr/ui-models` -> `main`.
 4. `pr/setup-download-test` -> `main`.
+5. `pr/own-loop-qwen4-fixes` -> `pr/verified-closeout`; retarget after the stack merges.
 
 Push and PR creation need explicit approval. Android/Vulkan (`pr/android-vulkan`) is audited separately.
 
@@ -40,3 +41,7 @@ No push yet.
 
 Small maintenance change that makes the setup download-length test runnable
 from the repository root. Keep separate from the feature branches. No push yet.
+
+## 6. `pr/own-loop-qwen4-fixes` -> `pr/verified-closeout`
+
+Own-loop local-model fixes for Qwen4 (edit syntax guard and closest-text hint, failure text, reread after failed edit, steered repeats, small-steps prompt, local argument repair and embedded Qwen parameter split, local-only missing closer repair) plus the coding-eval flags and hard suite. Five fixed runs per model and the limits are in the `AGENT_ROADMAP.md` evidence log.

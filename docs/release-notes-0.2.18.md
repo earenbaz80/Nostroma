@@ -11,6 +11,9 @@ page describes only the coding-agent packaging change measured in this task. The
   `NOSTROMA_AGENT=own`) and restart to return new chats to the own loop. Existing chats keep the runtime recorded
   for them, and `NOSTROMA_AGENT=off` keeps the route agent-off behaviour.
 - **Settings → App guide** has a `Coding agent runtime` row in all nine languages with the same switch.
+- Own-loop local-model fixes: an `edit` or `write` that would break a JavaScript file that parsed before is refused, edit errors show the edited text and failing line, a read after a failed edit returns the real file once, identical failed edits are steered while fresh calls keep running, and local targets with Project checks on get a short small-steps guide. Local tool arguments are repaired (fences, comments, newlines, trailing commas, empty arguments, Qwen XML markup and aliases), embedded Qwen `<parameter=name>` blocks become their own argument keys, and a local edit may add one missing closing delimiter only when the whole file still passes `node --check`.
+- **Measured on:** Windows x64, Qwen4 35B-A3B UD-Q4_K_XL and Q8_0, engine 0.1.62, app 0.2.17, 65,536 context, five fixed coding-eval runs each with `--runtime own --suite fixed --max-output-tokens 1024 --turn-timeout 90 --checks-after-edit`. UD-Q4_K_XL passed 12/25 and Q8_0 5/25; earlier 5-run batches in the tree gave 7/25 and 8/25 before these fixes and 9/25 and 7/25 after the last two fixes on the parent branch. Reports are `docs/coding-eval-own-loop-pr-*.json`, `docs/coding-eval-own-close-*.json`, `docs/coding-eval-own-best-fixed-*.json` and `docs/coding-eval-own-q8_0-fixed-*.json`. The result is noisy and covers only these models, this hardware and five tasks; no speed or general-quality claim.
+
 
 ## Packaging
 
