@@ -606,6 +606,7 @@ export function createOwnRuntime({
           projectInstructions: view?.projectInstructions === true,
           reviewTurn: view?.reviewTurn === true,
           checksAfterEdit: view?.checksAfterEdit === true,
+          smallSteps: target.kind === 'local' && view?.checksAfterEdit === true,
           codingGuide: view?.codingGuide === true,
           memory: memoryPrompt(memoryPath),
         });
@@ -1274,7 +1275,7 @@ export function createOwnRuntime({
           const rawArgsText = typeof raw?.arguments === 'string'
             ? raw.arguments
             : JSON.stringify(raw?.arguments && typeof raw.arguments === 'object' ? raw.arguments : {});
-          const repaired = name ? repairToolArguments(rawArgsText, { local: target.kind === 'local' }) : { ok: false };
+          const repaired = name ? repairToolArguments(rawArgsText, { local: target.kind === 'local', complete: target.kind === 'local' }) : { ok: false };
           const argsText = repaired.ok ? repaired.text : rawArgsText;
           const id = typeof raw?.id === 'string' && raw.id ? raw.id : `call_${toolRounds}_${index}_${randomUUID().slice(0, 8)}`;
           const prepared = name ? registry.prepare(name, argsText, toolContext) : { ok: false };

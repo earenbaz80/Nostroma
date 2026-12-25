@@ -14,6 +14,7 @@ export const MAX_GUARD_STEERS = 2;
 export const REPEAT_STEER_TEXT = 'You already ran this exact tool call in the previous round. Do not run it again and do not repeat the same batch of calls. Use the result you have. Only change a file when the task needs it, and never create or edit a file just to make progress; otherwise answer with what you know.';
 export const CYCLE_STEER_TEXT = 'You are repeating a cycle of tool calls. Do not run them again and do not repeat the same batch of calls. Use the results you have. Only change a file when the task needs it, and never create or edit a file just to make progress; otherwise answer with what you know.';
 export const REPEAT_STOP_TEXT = 'I stopped because the assistant kept repeating the same tool calls without making progress. Tell it what to do next, or send your message again.';
+export const FAILED_EDIT_STEER_PREFIX = 'This exact edit already failed';
 /** Repeated read-only output of at least this many characters is replaced by a reference stub. */
 export const REFERENCE_STUB_MIN_CHARS = 2_000;
 
@@ -122,6 +123,8 @@ export class LoopGuard {
     this.roundSignatures = new Set();
     this.mutationReset = false;
     this.rereadPaths = new Set();
+    this.rereadUsed = new Set();
+    this.failedMutations = new Map();
   }
 
   reset() {
@@ -133,6 +136,13 @@ export class LoopGuard {
     this.roundSignatures = new Set();
     this.mutationReset = false;
     this.rereadPaths = new Set();
+    this.rereadUsed = new Set();
+    this.failedMutations = new Map();
+  }
+
+  failedEditText(message) {
+    const detail = String(message ?? '').replace(/\s+/g, ' ').trim().slice(0, 240);
+    return `${FAILED_EDIT_STEER_PREFIX}${detail ? `: ${detail}` : '.'} Do not send the same edit again. Use a shorter old_string copied exactly from the latest read, or fix the JSON arguments and try a smaller edit.`;
   }
 
   prior(signature, hash = null) {
@@ -155,12 +165,14 @@ export class LoopGuard {
     const entries = [];
     for (const call of list) {
       const args = call.prepared?.ok ? call.prepared.args : {};
-      if (isPollCall(call.name) || isPotentialMutationCall(call.name, args)) continue;
+      if (isPollCall(call.name)) continue;
       const signature = callSignature(call.name, args);
-      entries.push({ call, args, signature, record: this.prior(signature), immediate: this.lastSignatures.has(signature) });
+      const failedMutation = MUTATION_FILE_TOOLS.has(call.name) ? this.failedMutations.get(signature) ?? null : null;
+      if (isPotentialMutationCall(call.name, args) && !failedMutation) continue;
+      entries.push({ call, args, signature, record: this.prior(signature), immediate: this.lastSignatures.has(signature), failedMutation });
     }
     if (!entries.length) return { action: 'run' };
-    const repeated = entries.filter(entry => entry.immediate);
+    const repeated = entries.filter(entry => entry.immediate || entry.failedMutation);
     const seen = entries.some(entry => entry.record != null);
     if (this.steers >= this.maxSteers && (repeated.length || seen)) {
       return { action: 'stop', kind: repeated.length ? 'repeat' : 'cycle' };
@@ -169,7 +181,9 @@ export class LoopGuard {
     const results = new Map();
     for (const entry of repeated) {
       const prior = entry.record;
-      if (isReadOnlyCall(entry.call.name, entry.args) && prior && prior.readOnly && prior.chars >= this.stubMinChars) {
+      if (entry.failedMutation) {
+        results.set(entry.call.id, steerResult(this.failedEditText(entry.failedMutation.message)));
+      } else if (isReadOnlyCall(entry.call.name, entry.args) && prior && prior.readOnly && prior.chars >= this.stubMinChars) {
         results.set(entry.call.id, referenceStub({ tool: entry.call.name, chars: prior.chars, callId: prior.callId }));
       } else {
         results.set(entry.call.id, steerResult(REPEAT_STEER_TEXT));
@@ -202,7 +216,18 @@ export class LoopGuard {
     let allowReread = false;
     if (MUTATION_FILE_TOOLS.has(call.name)) {
       const failedPath = filePathOf(rawArgsOf(call));
-      if (failedPath) this.rereadPaths.add(failedPath);
+      const signature = callSignature(call.name, args);
+      let failed = null;
+      try { failed = JSON.parse(String(call.result ?? ''))?.error ?? null; } catch { failed = null; }
+      this.failedMutations.set(signature, {
+        message: failed?.message ?? 'The edit failed.',
+        code: failed?.code ?? null,
+      });
+      const code = failed?.code ?? null;
+      if (failedPath && (code === 'stale_read' || code === 'read_required' || !this.rereadUsed.has(failedPath))) {
+        this.rereadPaths.add(failedPath);
+        if (code !== 'stale_read') this.rereadUsed.add(failedPath);
+      }
     } else if (call.name === 'read') {
       const readPath = filePathOf(args);
       if (readPath && this.rereadPaths.has(readPath)) {

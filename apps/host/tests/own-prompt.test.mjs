@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { createOwnRuntime, systemPrompt } from '../server/agent/own-loop.mjs';
 import { spawnSync } from 'node:child_process';
 import {
-  baseSystemPrompt, CHECKS_AFTER_EDIT_PROMPT, CODING_GUIDE_PROMPT, readProjectInstructions, systemPrompt as buildSystemPrompt,
+  baseSystemPrompt, CHECKS_AFTER_EDIT_PROMPT, CODING_GUIDE_PROMPT, SMALL_STEPS_PROMPT, readProjectInstructions, systemPrompt as buildSystemPrompt,
 } from '../server/agent/own-prompt.mjs';
 import { workspaceSnapshot } from '../server/agent/own-workspace-snapshot.mjs';
 import { INSTRUCTIONS_MAX_BYTES } from '../server/agent/project-instructions.mjs';
@@ -331,6 +331,23 @@ test('own prompt: with the coding guide on, the first prompt and snapshot stay b
   assert.equal(firstPrompt.includes('LATER-COMMIT'), false);
   assert.match(firstPrompt, /Project commands: npm run --silent test/);
   assert.equal(firstPrompt.includes('npm run --silent check'), false, 'a command added later does not rewrite the frozen snapshot');
+});
+
+test('own prompt: local small steps are opt-in and turn on with checks after edit for a local model', async t => {
+  const dir = tempDir(t);
+  const base = systemPrompt(dir);
+  assert.equal(systemPrompt(dir, { smallSteps: false }), base);
+  const prompt = buildSystemPrompt(dir, { checksAfterEdit: true, smallSteps: true });
+  assert.ok(prompt.includes(SMALL_STEPS_PROMPT));
+  assert.ok(prompt.indexOf(CHECKS_AFTER_EDIT_PROMPT) < prompt.indexOf(SMALL_STEPS_PROMPT));
+  assert.match(SMALL_STEPS_PROMPT, /copy old_string exactly/);
+  const requests = [];
+  const { runtime } = ownRuntime(t, {
+    stream: echoStream(requests),
+    tools: () => ({ codingGuide: false, projectInstructions: false, checksAfterEdit: true }),
+  });
+  await runtime.runTurn({ chatId: 'chat-small-steps', message: 'hi', workspacePath: dir, onFrame: () => {} });
+  assert.ok(requests[0][0].content.includes(SMALL_STEPS_PROMPT), 'a local chat with project checks gets the small-steps guide');
 });
 
 test('own prompt: the default prompt matches the checked-in release baseline byte for byte', () => {

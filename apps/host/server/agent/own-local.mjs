@@ -10,8 +10,9 @@
  *     text, which should go back to the model as a tool error rather than end the turn;
  *   - the request must clamp max_tokens to the room the reported window has left.
  *
- * Nothing here invents missing argument text or closes a truncated object: a reply cut by the
- * output limit is still never executed.
+ * Nothing here invents missing argument text. A reply cut by the output limit is still never
+ * executed; for a normal local reply with `complete: true`, missing closing brackets are added
+ * only when no string is open, so half-written text is never closed.
  */
 import { localOutputBudget } from './profile.mjs';
 
@@ -150,7 +151,7 @@ function cleanJsonLike(text) {
  * tabs inside strings, and trailing commas. Missing content is never invented.
  * @returns {{ok:boolean, args:object|null, text:string, repaired:boolean, changes:string[]}}
  */
-export function repairToolArguments(raw, { local = false } = {}) {
+export function repairToolArguments(raw, { local = false, complete = false } = {}) {
   const original = typeof raw === 'string' ? raw : '';
   const strict = plainObject(original);
   if (strict) {
@@ -191,11 +192,41 @@ export function repairToolArguments(raw, { local = false } = {}) {
   }
   if (syntaxChanged) changes.push('json-syntax');
 
-  const parsed = plainObject(text);
+  let parsed = plainObject(text);
+  if (!parsed && complete) {
+    const closed = closeUnclosedJson(text);
+    if (closed) {
+      parsed = plainObject(closed);
+      if (parsed) changes.push('closing-brackets');
+    }
+  }
   if (!parsed) return { ok: false, args: null, text: original, repaired: false, changes: [] };
   const cleanedArgs = sanitiseLocalArguments(parsed);
   if (cleanedArgs.changed) changes.push('local-markup');
   return { ok: true, args: cleanedArgs.args, text: JSON.stringify(cleanedArgs.args), repaired: true, changes };
+}
+
+/** Add only missing closing brackets, and only when the tool arguments do not end inside a string. */
+function closeUnclosedJson(text) {
+  const stack = [];
+  let inString = false;
+  let escaped = false;
+  for (const ch of text) {
+    if (inString) {
+      if (escaped) { escaped = false; continue; }
+      if (ch === '\\') { escaped = true; continue; }
+      if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') { inString = true; continue; }
+    if (ch === '{') stack.push('}');
+    else if (ch === '[') stack.push(']');
+    else if (ch === '}' || ch === ']') {
+      if (stack.pop() !== ch) return null;
+    }
+  }
+  if (inString || !stack.length) return null;
+  return text + stack.reverse().join('');
 }
 
 /**
