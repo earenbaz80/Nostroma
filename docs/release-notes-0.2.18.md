@@ -58,6 +58,13 @@ page describes only the coding-agent packaging change measured in this task. The
   the Harness hit the 90 s turn timeout on every task (26 turns, 721 model requests, 2,643 tool calls, 1,376 tool
   errors, average peak context 12,560 tokens). Reports in `docs/coding-eval-own-hard-qwen4-*.json` and
   `docs/coding-eval-harness-hard-qwen4-*.json`. Results cover this model, machine and hard set only; no speed claim.
+- Tried three own-loop fixes for local models with Qwen4 UD-Q4_K_XL: closing only missing brackets on complete
+  local tool arguments, steering a repeated failed edit and allowing one free reread after it, and a small-steps
+  guide for local chats with Project checks on. Five fixed runs passed 9/25 (36%) against 19/50 (38%) in the two
+  previous five-run batches; five hard runs stayed 0/25. On the hard suite the fixes lowered model requests
+  (568 vs 619), tool errors (107 vs 139) and repeated reads (157 vs 180), but did not improve pass rates.
+  Reports in `docs/coding-eval-own-fix-fixed-qwen4-*.json` and `docs/coding-eval-own-fix-hard-qwen4-*.json`.
+  Results cover this model, machine and task sets only; no speed claim.
 - **Measured on the fixed five-task coding evaluation** (24 December 2026, `qwen4-ud-q4_k_xl`, UD-Q4_K_XL, 65,536
   context, engine 0.1.62, RTX 5060 Ti 16,311 MiB, 90 s per turn, temperature 0, max output 1,024): with the syntax
   guard on, before the repeat-guard fix and error feedback, the own loop passed 20 of 50 task runs over ten runs
