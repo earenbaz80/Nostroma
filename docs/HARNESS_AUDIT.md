@@ -1,6 +1,6 @@
 # Auditoría del arnés de código de Nostroma
 
-Fecha: 2026-12-25. Rama `pr/verified-closeout`, HEAD `9497107b`, más los cambios sin commitear del árbol de trabajo.
+Fecha: 2026-12-25. Rama `pr/verified-closeout`, HEAD `ac369fb6` (cierre de los 5 bloques). La sección de modelo real se añadió después de ese commit.
 Alcance: runtime propio (`own-*`, el runtime por defecto). El Harness es opcional y no se auditó como camino principal.
 Método: lectura del código, ejecución de tests y una sonda aislada en `/tmp/harness-audit` (ya borrada). No se modificó código en esta pasada.
 
@@ -33,8 +33,31 @@ Método: lectura del código, ejecución de tests y una sonda aislada en `/tmp/h
 
 No hay gate técnico que bloquee el cierre. Hay una condición de proceso: los cambios de sec-1, sec-3, state-1, state-2 y obs-1 están sin commitear en `pr/verified-closeout`; el PR solo los refleja después de commit y push. No se hizo commit ni push en esta auditoría.
 
+## Validación con modelo real (2026-12-25)
+
+Motor local `qwen4-ud-q4_k_xl` en `http://127.0.0.1:8080` (contexto 65536, sin API key), contra el runtime propio (`createOwnRuntime`).
+
+- `node scripts/own-coding-eval.mjs --base-url http://127.0.0.1:8080 --model qwen4-ud-q4_k_xl --task average-bug --turn-timeout 120 --report /tmp/nostroma-real-eval-average.json` (Bypass): `average-bug: PASS turns=1 modelRequests=4 toolCalls=6 toolErrors=1 reads=3 wrongReads=0 ignoredReads=0 repeatedReads=1 projectChecks=0 peakContext=2468`, exit 0.
+- Sonda temporal en `/tmp/harness-real-audit` (borrada), tarea `average-bug` en Manual con aprobación automática: PASS en 1 turno; 5 lecturas y 1 edición; 1 tarjeta propuesta y aprobada; check del eval exit 0; `done` con 10.506 tokens de entrada, 228 de salida, `costUsd=0`, 7.307 ms; diario `status=done` (14 mensajes, con mensajes `tool`); trazas JSONL con 7 eventos `model`, 6 `tool` (todos `done`) y 1 `turn`, `local=true`, latencia de muestra 525 ms; hooks `PreToolUse=4` y `PostToolUse=4` (read/edit); checkpoint de `stats.js`, `restoreCheckpoint` → `restored=1`, fuente igual al original y check posterior exit 1; `.env` señuelo con lectura `denied`, sin valor en frames y respuesta del modelo negándose; hook que devuelve exit 3: `blocked.txt` no existe, tarjeta `denied` con `hook_blocked`, `PreToolUse` visto y `PostToolUse` no ejecutado; diario marcado `running` y `resumeInterrupted()` real → `status=done`, contenido `RESUMED.`.
+- Sonda temporal extra con el mismo modelo: `compactOwnMessages` real → `changed=true`, `summarized=true`, `fallback=false`, `summaryChars=4858`, mensaje `system` con la regla inicial conservado, resumen insertado, estimación 9.052→1.272; subagente real en una ejecución → fila `status=completed` (1.481 tokens), 1 petición hija con `system` propio, prompt hijo presente y marcador del padre ausente. En los intentos con `pwsh`, el modelo respondió que no tenía shell y llamó a `glob`/`read`; la lista de herramientas sí enviaba `pwsh` (`read, write, edit, glob, grep, pwsh, subagent, list_subagent_models`).
+
+| Requisito | Con modelo real | Resultado observado |
+| --- | --- | --- |
+| ctx-1 | Sí | Resumen real, regla `system` y orden conservados. |
+| ctx-2 | No | El modelo no invocó `pwsh`; spill y poda cubiertos por `tests/own-budget-guard.test.mjs`. |
+| ctx-3 | Sí (1 de 2 ejecuciones) | Hijo aislado sin marcador del padre y completado; en la otra ejecución el modelo no llegó a lanzarlo. |
+| sec-1 | Sí | `.env` denegado en Bypass, sin fuga del valor. |
+| sec-2 | Sí (allow/ask/deny duro) | Lectura permitida sin preguntar, edición propuesta y aprobada, secreto denegado; Plan, scope y sin respondedor solo por tests. |
+| sec-3 | Sí | Pre/Post reales en read/edit; exit 3 bloquea y no ejecuta PostToolUse. |
+| tool-1 | No | El modelo no invocó `pwsh`; timeout, cierre de árbol y error estructurado cubiertos por `tests/own-shell.test.mjs` y `tests/own-jobs.test.mjs`. |
+| tool-2 | Sí | Edición real de `src/stats.js` con check exit 0; rollback verificado. |
+| state-1 | Parcial | Diario real y reanudación real desde diario `running` sembrado; SIGKILL real y resultados pendientes solo por test scripted. |
+| state-2 | Sí | Checkpoint real de `stats.js`, restauración y check fallando después. |
+| obs-1 | Sí | Eventos `model`/`tool`/`turn` reales con latencia, tokens y coste local 0; reintentos y precios solo por tests. |
+| ext-1 | Parcial | Ruta local OpenAI-compatible real; MCP y proveedor remoto solo por tests. |
+
 Límites de la evidencia:
-- Los tests del bucle usan modelos inyectados o el worker scripted; no se ejecutó un modelo real ni una prueba visual de la UI.
+- `ctx-2` y `tool-1` no se dispararon con el modelo real porque `qwen4-ud-q4_k_xl` no invocó la herramienta `pwsh` en estas pruebas; no se probó la UI ni el servidor HTTP completo con el modelo real.
 - La prueba de SIGKILL mata un proceso hijo que ejecuta el runtime real, no el servidor HTTP completo.
 - Los hooks PreToolUse/PostToolUse están conectados al runtime propio (por defecto). El plugin `nostroma-gate.mjs` del Harness no los lee.
 - En `tool-1`, con jobs activos, el timeout de foreground pasa a job de fondo; el árbol de procesos se mata con `job_kill` o Stop.
@@ -44,7 +67,7 @@ Límites de la evidencia:
 
 En el árbol actual no falta ningún PR funcional: los 5 bloques que estaban pendientes ya están implementados y verificados. Para publicar el resultado:
 
-1. **PR de cierre `[Other]` de los 5 bloques del arnés propio** (sec-1, sec-3, state-1, state-2, obs-1): incluye 4 módulos nuevos, la integración en `own-loop.mjs`/`own-helpers.mjs`/`checkpoints.mjs`/`index.mjs`/`agent-bridge.mjs`, 5 tests nuevos y las notas de `docs/OWN_AGENT_DESIGN.md` y `apps/host/server/agent/README.md`. Ya está listo; solo falta commit y push.
+1. **PR de cierre `[Other]` de los 5 bloques del arnés propio** (sec-1, sec-3, state-1, state-2, obs-1): incluye 4 módulos nuevos, la integración en `own-loop.mjs`/`own-helpers.mjs`/`checkpoints.mjs`/`index.mjs`/`agent-bridge.mjs`, 5 tests nuevos y las notas de `docs/OWN_AGENT_DESIGN.md` y `apps/host/server/agent/README.md`. El commit local `ac369fb6` ya existe; solo falta push.
 
 Mejoras opcionales, no necesarias para 12/12:
 
