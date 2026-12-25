@@ -589,3 +589,43 @@ test('own guard: a read after a failed edit returns the file once, then repeats 
   const repeated = lastTools.find(message => message.tool_call_id === 'r3');
   assert.ok(repeated.content.includes(REPEAT_STEER_TEXT), 'a second retry read is steered again');
 });
+
+test('own guard: a failed edit is steered when repeated and grants only one free reread', async t => {
+  const readCalls = [];
+  const editCalls = [];
+  const definitions = [
+    readDefinition(async args => {
+      readCalls.push(args.file_path);
+      return { ok: true, content: 'line one' };
+    }),
+    editDefinition(async args => {
+      editCalls.push(args.old_string);
+      return { ok: false, error: { code: 'edit_no_match', message: 'The text to replace was not found.' } };
+    }),
+  ];
+  const badEdit = [{ id: 'e', name: 'edit', arguments: JSON.stringify({ file_path: 'a.txt', old_string: 'x', new_string: 'y' }) }];
+  const readAndEdit = [
+    { id: 'r', name: 'read', arguments: JSON.stringify({ file_path: 'a.txt' }) },
+    { id: 'e2', name: 'edit', arguments: JSON.stringify({ file_path: 'a.txt', old_string: 'x', new_string: 'y' }) },
+  ];
+  const steps = [
+    [{ id: 'r1', name: 'read', arguments: JSON.stringify({ file_path: 'a.txt' }) }],
+    badEdit,
+    readAndEdit,
+    [{ id: 'r2', name: 'read', arguments: JSON.stringify({ file_path: 'a.txt' }) }, { id: 'e3', name: 'edit', arguments: JSON.stringify({ file_path: 'a.txt', old_string: 'x', new_string: 'y' }) }],
+  ];
+  let request = 0;
+  const stream = async () => {
+    const calls = steps[request];
+    request += 1;
+    if (calls) return { content: '', finishReason: 'tool_calls', incompleteToolCalls: 0, toolCalls: calls };
+    return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const { runtime, frames, dataDir } = ownRuntime(t, { stream, definitions });
+  await runtime.runTurn({ chatId: 'chat-failed-edit', message: 'go', workspacePath: dataDir, mode: 'bypass', onFrame: frame => frames.push(frame) });
+  assert.equal(editCalls.length, 1, 'the same failed edit runs only once');
+  assert.deepEqual(readCalls, ['a.txt', 'a.txt'], 'one free reread after the failed edit, then repeats are steered');
+  const steeredEdit = frames.filter(frame => frame.type === 'agent-tool' && frame.tool.state === 'done' && frame.tool.name === 'edit' && /already failed/.test(frame.tool.result ?? ''));
+  assert.ok(steeredEdit.length >= 1, 'a repeated failed edit gets a clear steer instead of running');
+  assert.match(steeredEdit[0].tool.result, /shorter old_string/);
+});

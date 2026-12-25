@@ -283,7 +283,7 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
       incompleteToolCalls += 1;
       continue;
     }
-    const repaired = repairToolArguments(rawArgs, { local });
+    const repaired = repairToolArguments(rawArgs, { local, complete: local && !cut });
     if (repaired.ok) {
       complete.push({ ...call, arguments: repaired.repaired ? repaired.text : rawArgs });
       if (repaired.repaired) repairedToolCalls += 1;

@@ -41,6 +41,18 @@ test('local repair: fenced prose, comments, raw newlines and trailing commas bec
   assert.equal(repairToolArguments(raw, { local: false }).ok, false);
 });
 
+test('local repair: a normal local call missing only closing brackets is completed without closing half-written text', () => {
+  const read = repairToolArguments('{"file_path":"src/money.js"', { local: true, complete: true });
+  assert.equal(read.ok, true);
+  assert.deepEqual(read.args, { file_path: 'src/money.js' });
+  assert.ok(read.changes.includes('closing-brackets'));
+  assert.equal(repairToolArguments('{"file_path":"src/money.js"', { local: true }).ok, false, 'completion stays opt-in for normal replies');
+  const nested = repairToolArguments('{"questions":[{"question":"Pick"', { local: true, complete: true });
+  assert.equal(nested.ok, true);
+  assert.deepEqual(nested.args, { questions: [{ question: 'Pick' }] });
+  assert.equal(repairToolArguments('{"file_path":"a.js","content":"half', { local: true, complete: true }).ok, false, 'an open string is never closed');
+});
+
 test('local repair: a missing closing brace is never invented, and strict JSON preserves strings', () => {
   assert.equal(repairToolArguments('{"file_path":"a.js","content":"half', { local: true }).ok, false);
   assert.equal(repairToolArguments('{"file_path":"a.js"', { local: true }).ok, false);
@@ -568,4 +580,37 @@ test('local loop: a model that keeps looping stops after the retry cap with a pl
   const errors = frames.filter(frame => frame.type === 'error');
   assert.equal(errors.length, 1);
   assert.equal(errors[0].code, 'model-loop');
+});
+
+test('local loop: a complete local reply missing only the closing argument brace is repaired before the tool runs', async t => {
+  const workspace = tempDir(t);
+  const dataDir = tempDir(t);
+  const seen = [];
+  const requests = [];
+  const stream = async ({ messages }) => {
+    requests.push(structuredClone(messages));
+    if (requests.length === 1) {
+      return {
+        content: '', finishReason: 'tool_calls', incompleteToolCalls: 0,
+        toolCalls: [{ id: 'edit1', name: 'edit', arguments: '{"file_path":"note.txt","old_string":"a","new_string":"b"' }],
+      };
+    }
+    return { content: 'Done.', finishReason: 'stop', incompleteToolCalls: 0, toolCalls: [] };
+  };
+  const runtime = createOwnRuntime({
+    dataDir, localInstances: () => LOCAL, stream,
+    toolDefinitions: [{
+      name: 'edit', group: 'files', description: 'Edit.', parameters: {
+        type: 'object', properties: { file_path: { type: 'string' }, old_string: { type: 'string' }, new_string: { type: 'string' } },
+        required: ['file_path', 'old_string', 'new_string'],
+      },
+      execute: async args => { seen.push(args); return { ok: true }; },
+    }],
+  });
+  t.after(() => runtime.close());
+  const result = await runtime.runTurn({ chatId: 'chat-complete-edit', message: 'go', workspacePath: workspace, mode: 'bypass' });
+  assert.equal(result.error, undefined);
+  assert.deepEqual(seen, [{ file_path: 'note.txt', old_string: 'a', new_string: 'b' }]);
+  const assistant = requests[1].findLast(message => message.role === 'assistant');
+  assert.deepEqual(JSON.parse(assistant.tool_calls[0].function.arguments), { file_path: 'note.txt', old_string: 'a', new_string: 'b' });
 });
