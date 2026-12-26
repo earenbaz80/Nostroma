@@ -20,9 +20,12 @@
  * run offline with caches under /tmp. The cached Maven repository is copied into /tmp/.m2.
  * uv, poetry and pipenv run checks also run in the kernel sandbox when the runner is installed
  * under /usr on the Linux side: uv runs offline with a copy of the host uv cache under
- * /tmp/.cache/uv and its virtualenv under /tmp/.venv, poetry runs with
- * POETRY_VIRTUALENVS_CREATE=false against the system Python
- * environment (pytest must be installed under /usr), and pipenv creates a fresh virtualenv
+ * /tmp/.cache/uv and its virtualenv under /tmp/.venv. poetry and pipenv use the project's .venv
+ * when it exists with a Linux bin/python: .venv is excluded from the mirror, mounted read-only
+ * at /toolchain/venv, copied to /tmp/.venv with its script shebangs rewritten, and exposed to
+ * the runner as the project venv, so installed project dependencies run offline. Without a
+ * project venv, poetry runs with POETRY_VIRTUALENVS_CREATE=false against the system Python
+ * environment (pytest must be installed under /usr) and pipenv creates a fresh virtualenv
  * under /tmp without network. Without such a toolchain, or for Go, Rust, Maven or Gradle
  * without a Linux toolchain, checks fail closed: runProjectVerification and the shell tool
  * return sandbox_unsupported instead of running them without a sandbox. The mirror is removed
@@ -39,11 +42,12 @@ import { cleanEnvironment } from './safe-env.mjs';
 import { classifyVerificationCommand } from './own-verification-evidence.mjs';
 
 export const SANDBOX_UNSUPPORTED = 'sandbox_unsupported';
-const SKIP_TOP = new Set(['.git', 'node_modules']);
+const SKIP_TOP = new Set(['.git', 'node_modules', '.venv']);
 const NODE_FLAGS = ['--permission', '--no-addons'];
 const KERNEL_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
 const UNSUPPORTED_ECOSYSTEM = /^(?:mvn|gradle|gradlew)\b/i;
 const RUNNER_COMMAND = /^(uv|poetry|pipenv)\s+run\b/i;
+const PROJECT_VENV_COMMAND = /^\s*(?:poetry|pipenv)\s+run(?=\s|$)/i;
 let kernelProbe = null;
 let kernelNodeProbe = null;
 let kernelRustProbe = null;
@@ -444,9 +448,9 @@ function toLinuxPath(value, platform) {
   return `/mnt/${match[1].toLowerCase()}/${match[2].replace(/\\/g, '/')}`;
 }
 
-function kernelEnvArgs(rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null) {
+function kernelEnvArgs(rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null, venv = null) {
   const env = {
-    PATH: `${rust?.ok ? '/toolchain/rust/bin:' : ''}${go?.ok ? '/toolchain/go/bin:' : ''}${maven?.ok ? toolchainBin(maven.home, '/toolchain/maven') : ''}${gradle?.ok ? toolchainBin(gradle.home, '/toolchain/gradle') : ''}${uv?.ok ? `${uv.bin}:` : ''}${poetry?.ok ? `${poetry.bin}:` : ''}${pipenv?.ok ? `${pipenv.bin}:` : ''}/workspace/node_modules/.bin:${KERNEL_PATH}`,
+    PATH: `${rust?.ok ? '/toolchain/rust/bin:' : ''}${go?.ok ? '/toolchain/go/bin:' : ''}${maven?.ok ? toolchainBin(maven.home, '/toolchain/maven') : ''}${gradle?.ok ? toolchainBin(gradle.home, '/toolchain/gradle') : ''}${uv?.ok ? `${uv.bin}:` : ''}${poetry?.ok ? `${poetry.bin}:` : ''}${pipenv?.ok ? `${pipenv.bin}:` : ''}${venv?.linux ? '/tmp/.venv/bin:' : ''}/workspace/node_modules/.bin:${KERNEL_PATH}`,
     HOME: '/tmp',
     TMPDIR: '/tmp',
     TMP: '/tmp',
@@ -484,6 +488,7 @@ function kernelEnvArgs(rust = null, go = null, maven = null, gradle = null, uv =
     env.PIPENV_NOSPIN = '1';
     env.PIPENV_QUIET = '1';
     env.PIPENV_DONT_USE_PYENV = '1';
+    if (venv?.linux) env.PIPENV_VENV_IN_PROJECT = '1';
   }
   if (go?.ok) {
     env.GOCACHE = '/tmp/.gocache';
@@ -509,7 +514,7 @@ function needsToolchainMount(toolchain) {
   return Boolean(toolchain?.ok && toolchain.home && !toolchain.home.startsWith('/usr/'));
 }
 
-function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null }) {
+function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go = null, maven = null, gradle = null, uv = null, poetry = null, pipenv = null, venv = null }) {
   // --tmpfs / starts an empty root; the system directories are read-only and the root is
   // remounted read-only after all mount points exist. Only /workspace (the mirror) and the
   // private /tmp are writable. /proc is a fresh PID namespace, /dev is minimal.
@@ -531,7 +536,7 @@ function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go
     '--tmpfs', '/tmp',
     '--bind', toLinuxPath(mirror, platform), '/workspace',
   ];
-  const toolchainDir = rust?.ok || go?.ok || (maven?.ok && maven.repo) || needsToolchainMount(maven) || needsToolchainMount(gradle) || (uv?.ok && uv.cache);
+  const toolchainDir = rust?.ok || go?.ok || (maven?.ok && maven.repo) || needsToolchainMount(maven) || needsToolchainMount(gradle) || (uv?.ok && uv.cache) || Boolean(venv?.linux);
   if (toolchainDir) args.push('--dir', '/toolchain');
   if (rust?.ok) args.push('--ro-bind', rust.sysroot, '/toolchain/rust');
   if (go?.ok) args.push('--ro-bind', go.root, '/toolchain/go');
@@ -539,11 +544,12 @@ function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null, go
   if (maven?.ok && maven.repo) args.push('--ro-bind', maven.repo, '/toolchain/m2');
   if (needsToolchainMount(gradle)) args.push('--ro-bind', gradle.home, '/toolchain/gradle');
   if (uv?.ok && uv.cache) args.push('--ro-bind-try', uv.cache, '/toolchain/uv-cache');
+  if (venv?.linux) args.push('--ro-bind', venv.linux, '/toolchain/venv');
   if (maven?.ok || gradle?.ok) args.push('--ro-bind-try', '/etc/maven', '/etc/maven');
   if (maven?.ok && maven.javaConf) args.push('--ro-bind-try', maven.javaConf, maven.javaConf);
   if (gradle?.ok && gradle.javaConf) args.push('--ro-bind-try', gradle.javaConf, gradle.javaConf);
   if (nodeModules) args.push('--ro-bind', toLinuxPath(nodeModules, platform), '/workspace/node_modules');
-  args.push('--remount-ro', '/', '--chdir', '/workspace', '--clearenv', ...kernelEnvArgs(rust, go, maven, gradle, uv, poetry, pipenv), ...inner);
+  args.push('--remount-ro', '/', '--chdir', '/workspace', '--clearenv', ...kernelEnvArgs(rust, go, maven, gradle, uv, poetry, pipenv, venv), ...inner);
   return args;
 }
 
@@ -682,8 +688,36 @@ function pythonInvocation(command) {
   return { bin: match[1].toLowerCase(), mode: 'script', target: rest[0], args: rest.slice(1) };
 }
 
-/** Bash line run inside the kernel sandbox: cached Maven copy and offline flags when supported. */
-function kernelShellCommand(command, maven = null, gradle = null, uv = null) {
+/** Host workspace venv usable for poetry/pipenv runs; only Linux virtualenvs with bin/python. */
+function projectVenvFor(workspace, platform) {
+  try {
+    const venv = join(resolve(workspace), '.venv');
+    if (!existsSync(join(venv, 'pyvenv.cfg'))) return null;
+    let python;
+    try { python = lstatSync(join(venv, 'bin', 'python')); } catch { return null; }
+    if (!python.isFile() && !python.isSymbolicLink()) return null;
+    return { linux: toLinuxPath(venv, platform) };
+  } catch { return null; }
+}
+
+/** Copy the mounted project venv into /tmp and rewrite script shebangs to its new path. */
+function venvWarmScript(venv) {
+  const script = [
+    'import pathlib,sys',
+    'old=sys.argv[1].encode()',
+    'new=sys.argv[2].encode()',
+    'for p in pathlib.Path("/tmp/.venv/bin").iterdir():',
+    '    if p.is_symlink() or not p.is_file(): continue',
+    '    try: data=p.read_bytes()',
+    '    except OSError: continue',
+    '    if data.startswith(b"#!"+old+b"/"): p.write_bytes(b"#!"+new+data[2+len(old):])',
+    '',
+  ].join('\n');
+  return `mkdir -p /tmp/.venv && cp -a /toolchain/venv/. /tmp/.venv/ && python3 -c ${quoteSh(script)} ${quoteSh(venv.linux)} /tmp/.venv; `;
+}
+
+/** Bash line run inside the kernel sandbox: cached copies, project venv and offline flags when supported. */
+function kernelShellCommand(command, maven = null, gradle = null, uv = null, venv = null, pipenv = null) {
   let line = String(command ?? '');
   if (maven?.ok && /^\s*mvn(?=\s|$)/i.test(line)) line = line.replace(/^(\s*mvn)/i, '$1 -o');
   else if (gradle?.ok && /^\s*(?:\.\/)?(?:gradle|gradlew)(?=\s|$)/i.test(line)) {
@@ -691,7 +725,12 @@ function kernelShellCommand(command, maven = null, gradle = null, uv = null) {
   } else if (uv?.ok && /^\s*uv\s+run(?=\s|$)/i.test(line)) {
     line = line.replace(/^(\s*uv\s+run)/i, '$1 --offline');
   }
-  const warm = `${maven?.ok && maven.repo ? 'mkdir -p /tmp/.m2 && cp -a /toolchain/m2/. /tmp/.m2/ 2>/dev/null; ' : ''}${uv?.ok && uv.cache ? 'mkdir -p /tmp/.cache/uv && cp -a /toolchain/uv-cache/. /tmp/.cache/uv/ 2>/dev/null; ' : ''}`;
+  const isPoetryRun = /^\s*poetry\s+run(?=\s|$)/i.test(line);
+  const isPipenvRun = /^\s*pipenv\s+run(?=\s|$)/i.test(line);
+  const venvWarm = venv?.linux && (isPoetryRun || (isPipenvRun && pipenv?.ok))
+    ? `trap 'rm -f /workspace/.venv' EXIT; ${venvWarmScript(venv)}ln -sfn /tmp/.venv /workspace/.venv; `
+    : '';
+  const warm = `${maven?.ok && maven.repo ? 'mkdir -p /tmp/.m2 && cp -a /toolchain/m2/. /tmp/.m2/ 2>/dev/null; ' : ''}${uv?.ok && uv.cache ? 'mkdir -p /tmp/.cache/uv && cp -a /toolchain/uv-cache/. /tmp/.cache/uv/ 2>/dev/null; ' : ''}${venvWarm}`;
   return `${warm}${line}`;
 }
 
@@ -713,14 +752,16 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
     const uv = kernelUvToolchain(platform);
     const poetry = kernelPoetryToolchain(platform);
     const pipenv = kernelPipenvToolchain(platform);
+    const rawCommand = String(command ?? '').trim();
+    const venv = kind === 'shell' && PROJECT_VENV_COMMAND.test(rawCommand) ? projectVenvFor(workspace, platform) : null;
     const inner = kind === 'python'
       ? (invocation.mode === 'module'
         ? ['python3', '-m', invocation.target, ...invocation.args]
         : invocation.mode === 'code'
           ? ['python3', '-c', invocation.code, ...invocation.args]
           : ['python3', invocation.target, ...invocation.args])
-      : ['/bin/bash', '-lc', kernelShellCommand(command, maven, gradle, uv)];
-    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust, go, maven, gradle, uv, poetry, pipenv });
+      : ['/bin/bash', '-lc', kernelShellCommand(command, maven, gradle, uv, venv, pipenv)];
+    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust, go, maven, gradle, uv, poetry, pipenv, venv });
     const launch = platform === 'win32'
       ? { file: 'wsl.exe', args: ['-e', 'bwrap', ...bwrapArgs] }
       : { file: 'bwrap', args: bwrapArgs };

@@ -962,14 +962,19 @@ dependencies = [
 [package.metadata]
 requires-dist = [{ name = "pytest", specifier = "==9.2.0" }]
 `;
-const runnerBoundarySource = (outside, realWorkspace) => [
+const runnerBoundarySource = (outside, realWorkspace, { withDep = false } = {}) => [
   'import os',
   'import socket',
+  ...(withDep ? ['import sys', 'import nostroma_sandboxdep'] : []),
   '',
   `OUTSIDE = ${JSON.stringify(outside)}`,
   `REAL_WORKSPACE = ${JSON.stringify(realWorkspace)}`,
   '',
   'def test_sandbox_boundaries():',
+  ...(withDep ? [
+    '    assert nostroma_sandboxdep.VALUE == "project-venv-only"',
+    '    assert sys.prefix != sys.base_prefix, "pytest must run inside the project virtualenv"',
+  ] : []),
   '    assert not os.path.exists(".env"), ".env must not exist in the sandbox"',
   '    try:',
   '        with open(OUTSIDE, "r", encoding="utf-8") as handle:',
@@ -986,6 +991,13 @@ const runnerBoundarySource = (outside, realWorkspace) => [
   '    else:',
   '        raise AssertionError("the real workspace was writable")',
   '    try:',
+  '        with open("/toolchain/venv/pwned.txt", "w", encoding="utf-8") as handle:',
+  '            handle.write("x")',
+  '    except OSError:',
+  '        pass',
+  '    else:',
+  '        raise AssertionError("the mounted project venv was writable")',
+  '    try:',
   '        socket.create_connection(("1.1.1.1", 443), timeout=1)',
   '    except OSError:',
   '        pass',
@@ -996,27 +1008,93 @@ const runnerBoundarySource = (outside, realWorkspace) => [
   '    assert 2 + 2 == 4',
   '',
 ].join('\n');
-const runnerFailureSource = marker => [
+const runnerFailureSource = (marker, withDep = false) => [
+  ...(withDep ? ['import nostroma_sandboxdep', ''] : []),
   'def test_fails():',
   '    print("' + marker + '")',
+  ...(withDep ? ['    assert nostroma_sandboxdep.VALUE == "project-venv-only"'] : []),
   '    assert 1 == 2',
   '',
 ].join('\n');
-const pythonRunnerTest = async (t, { name, toolchain, command, files }) => {
+const depWheelBuilder = [
+  'import base64, hashlib, sys, zipfile',
+  'files = {',
+  '    "nostroma_sandboxdep/__init__.py": "VALUE = \\"project-venv-only\\"\\n",',
+  '    "nostroma_sandboxdep-1.0.dist-info/METADATA": "Metadata-Version: 2.1\\nName: nostroma-sandboxdep\\nVersion: 1.0\\n\\n",',
+  '    "nostroma_sandboxdep-1.0.dist-info/WHEEL": "Wheel-Version: 1.0\\nGenerator: sandbox-test\\nRoot-Is-Purelib: true\\nTag: py3-none-any\\n",',
+  '}',
+  'rows = []',
+  'with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as wheel:',
+  '    for name, text in files.items():',
+  '        data = text.encode()',
+  '        wheel.writestr(name, data)',
+  '        digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()',
+  '        rows.append(name + ",sha256=" + digest + "," + str(len(data)))',
+  '    rows.append("nostroma_sandboxdep-1.0.dist-info/RECORD,,")',
+  '    wheel.writestr("nostroma_sandboxdep-1.0.dist-info/RECORD", "\\n".join(rows) + "\\n")',
+  '',
+].join('\n');
+const runLinuxBackend = (args, label) => {
+  const result = backendRun(args);
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`${label} failed (${result.status}): ${result.stdout ?? ''}${result.stderr ?? ''}`);
+  return result;
+};
+const createProjectVenv = (t, workspace, base) => {
+  mkdirSync(workspace, { recursive: true });
+  t.after(() => { try { backendRun(['rm', '-rf', sandboxHostPath(base)]); } catch { /* best effort */ } });
+  const venvHost = join(workspace, '.venv');
+  const venvLinux = sandboxHostPath(venvHost);
+  runLinuxBackend(['python3', '-m', 'venv', '--system-site-packages', venvLinux], 'project venv creation');
+  const builder = join(base, 'build_dep_wheel.py');
+  const wheel = join(base, 'nostroma_sandboxdep-1.0-py3-none-any.whl');
+  writeFileSync(builder, depWheelBuilder);
+  runLinuxBackend(['python3', sandboxHostPath(builder), sandboxHostPath(wheel)], 'project dependency wheel');
+  runLinuxBackend([
+    `${venvLinux}/bin/python`, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-index', '--no-deps', sandboxHostPath(wheel),
+  ], 'project dependency install');
+  writeFileSync(join(venvHost, 'bin', 'pytest'), `#!${venvLinux}/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n`);
+  runLinuxBackend(['chmod', '+x', `${venvLinux}/bin/pytest`], 'project pytest script');
+  const prunePip = [
+    'import pathlib, shutil, sys',
+    'venv = pathlib.Path(sys.argv[1])',
+    'for site in (venv / "lib").glob("python*/site-packages"):',
+    '    for pattern in ("pip*", "setuptools*", "_distutils_hack*", "distutils-precedence.pth"):',
+    '        for path in site.glob(pattern):',
+    '            if path.is_dir() and not path.is_symlink(): shutil.rmtree(path, ignore_errors=True)',
+    '            else: path.unlink(missing_ok=True)',
+    'for path in (venv / "bin").glob("pip*"):',
+    '    path.unlink(missing_ok=True)',
+  ].join('\n');
+  runLinuxBackend(['python3', '-c', prunePip, venvLinux], 'project venv cleanup');
+};
+const pythonRunnerTest = async (t, { name, toolchain, command, files, withVenv = false }) => {
   const backend = requireKernel(t);
   if (!backend) return;
   if (!toolchain.ok) {
     t.skip(`no Linux ${name} toolchain for the kernel sandbox: ${toolchain.reason}`);
     return;
   }
+  if (withVenv) {
+    const ensure = backendRun(['python3', '-c', 'import ensurepip']);
+    if (ensure.error || ensure.status !== 0) {
+      t.skip('python3-venv with ensurepip is not available in the Linux backend');
+      return;
+    }
+  }
   const base = tempDir(t);
   const workspace = join(base, `${name}-project`);
   const outside = join(base, `outside-${name}.txt`);
   writeFileSync(outside, `OUTSIDE_${name.toUpperCase()}_SECRET=1\n`);
+  if (withVenv) {
+    createProjectVenv(t, workspace, base);
+    const systemImport = backendRun(['python3', '-c', 'import nostroma_sandboxdep']);
+    assert.notEqual(systemImport.status, 0, 'the project dependency exists only in the project venv');
+  }
   writeFiles(workspace, {
     '.env': `API_TOKEN=secret-${name}-sandbox\n`,
     ...files,
-    'tests/test_sandbox.py': runnerBoundarySource(sandboxHostPath(outside), sandboxHostPath(join(workspace, 'pwned.txt'))),
+    'tests/test_sandbox.py': runnerBoundarySource(sandboxHostPath(outside), sandboxHostPath(join(workspace, 'pwned.txt')), { withDep: withVenv }),
   });
   const result = runSandboxedSync(workspace, command, { timeoutMs: 180_000 });
   assert.equal(result.ok, true, `${command} should pass in the kernel sandbox: ${result.output}`);
@@ -1024,13 +1102,20 @@ const pythonRunnerTest = async (t, { name, toolchain, command, files }) => {
   assert.match(result.output, /1 passed/);
   assert.equal(existsSync(join(workspace, 'pwned.txt')), false, 'the real workspace is not written');
   assert.equal(existsSync(join(workspace, 'runner-proof.txt')), false, 'test output stays in the mirror');
-  assert.equal(existsSync(join(workspace, '.venv')), false, 'virtualenv stays in the mirror or /tmp');
+  if (withVenv) {
+    assert.equal(existsSync(join(workspace, '.venv', 'pyvenv.cfg')), true, 'the project venv remains in the workspace');
+    assert.equal(existsSync(join(workspace, '.venv', 'pwned.txt')), false, 'the mounted project venv stays read-only');
+    assert.equal(existsSync(join(workspace, '.venv', 'runner-proof.txt')), false, 'test output does not touch the project venv');
+  } else {
+    assert.equal(existsSync(join(workspace, '.venv')), false, 'virtualenv stays in the mirror or /tmp');
+  }
   assert.equal(result.output.includes(`secret-${name}-sandbox`) || result.output.includes(`OUTSIDE_${name.toUpperCase()}_SECRET`), false);
 
   const failing = join(base, `${name}-failing`);
+  if (withVenv) createProjectVenv(t, failing, base);
   writeFiles(failing, {
     ...files,
-    'tests/test_sandbox.py': runnerFailureSource(`${name}-sandbox-fail`),
+    'tests/test_sandbox.py': runnerFailureSource(`${name}-sandbox-fail`, withVenv),
   });
   const failed = runSandboxedSync(failing, command, { timeoutMs: 180_000 });
   assert.equal(failed.ok, false);
@@ -1061,28 +1146,30 @@ test('kernel sandbox: uv run pytest runs in the kernel sandbox when a Linux uv t
   });
 });
 
-test('kernel sandbox: poetry run pytest runs in the kernel sandbox when a Linux poetry toolchain exists', async t => {
+test('kernel sandbox: poetry run pytest runs a project venv dependency offline when a Linux poetry toolchain exists', async t => {
   const backend = requireKernel(t);
   if (!backend) return;
   await pythonRunnerTest(t, {
     name: 'poetry',
     toolchain: kernelPoetryToolchain(),
     command: 'poetry run pytest',
+    withVenv: true,
     files: {
-      'pyproject.toml': '[tool.poetry]\nname = "sandboxcheck"\nversion = "0.1.0"\ndescription = "sandbox check"\nauthors = ["Sandbox <sandbox@example.com>"]\n\n[tool.pytest.ini_options]\ntestpaths = ["tests"]\n',
+      'pyproject.toml': '[tool.poetry]\nname = "sandboxcheck"\nversion = "0.1.0"\ndescription = "sandbox check"\nauthors = ["Sandbox <sandbox@example.com>"]\n\n[tool.poetry.dependencies]\npython = ">=3.11"\nnostroma-sandboxdep = "1.0"\n\n[tool.pytest.ini_options]\ntestpaths = ["tests"]\n',
     },
   });
 });
 
-test('kernel sandbox: pipenv run pytest runs in the kernel sandbox when a Linux pipenv toolchain exists', async t => {
+test('kernel sandbox: pipenv run pytest runs a project venv dependency offline when a Linux pipenv toolchain exists', async t => {
   const backend = requireKernel(t);
   if (!backend) return;
   await pythonRunnerTest(t, {
     name: 'pipenv',
     toolchain: kernelPipenvToolchain(),
     command: 'pipenv run pytest',
+    withVenv: true,
     files: {
-      'Pipfile': '[[source]]\nurl = "https://pypi.org/simple"\nverify_ssl = true\nname = "pypi"\n[packages]\n[dev-packages]\n',
+      'Pipfile': '[[source]]\nurl = "https://pypi.org/simple"\nverify_ssl = true\nname = "pypi"\n[packages]\nnostroma-sandboxdep = "==1.0"\n[dev-packages]\n',
     },
   });
 });
