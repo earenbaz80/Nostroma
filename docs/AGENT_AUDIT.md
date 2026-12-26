@@ -5,7 +5,7 @@ La auditoría se hizo sin modificar el repo; las sondas se ejecutaron en una car
 
 ## Re-auditoría final (2026-12-26)
 
-Revisión auditada: HEAD `b9c116ea` (rama `pr/verified-closeout`), árbol limpio al inicio (commits `4a908e6d`, `79d6a256`, `b9c116ea`). **Esta es la medición vigente.** Los arreglos de pytest con uv/poetry, limpieza de espejos y esta actualización documental quedan sin commit al cierre de esta pasada.
+Revisión auditada: HEAD `b9c116ea` (rama `pr/verified-closeout`), árbol limpio al inicio (commits `4a908e6d`, `79d6a256`, `b9c116ea`). **Esta es la medición vigente.** Los arreglos de pytest con uv/poetry, limpieza de espejos, pruebas nuevas y actualizaciones de esta auditoría y del roadmap están en el commit local `787ee3a0` de la rama `pr/verified-closeout` (sin push).
 
 | Pregunta | Veredicto | Motivo breve |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Revisión auditada: HEAD `b9c116ea` (rama `pr/verified-closeout`), árbol limpio
 
 | Área | Prueba o archivo | Resultado observado |
 | --- | --- | --- |
-| Estado del repo | `git status --short`; `git log --oneline -5` | Árbol limpio al inicio; HEAD `b9c116ea`; commits previos `79d6a256` y `4a908e6d`. |
+| Estado del repo | `git status --short`; `git log --oneline -5` | Árbol limpio al inicio; HEAD `b9c116ea`; commits previos `79d6a256` y `4a908e6d`. Los cambios de la re-auditoría quedaron en el commit local `787ee3a0` (sin push). |
 | Suite focalizada | `node --test --test-concurrency=2 tests/own-*.test.mjs tests/gate-*.test.mjs tests/checkpoint-restore.test.mjs tests/checkpoint-shell.test.mjs tests/checkpoints-http.test.mjs tests/settings-tools-checks.test.mjs tests/settings-tools-locales.test.mjs tests/settings-tools-summary.test.mjs tests/tools-locales.test.mjs tests/locale-gaps.test.mjs tests/app-guide-translations.test.mjs tests/settings-nono.test.mjs` | 428 tests, 427 pass, 0 fail, 1 skip (exit 0); 68.2 s tras los arreglos (medición inicial de la re-auditoría: 427/426/0/1). Después: `pgrep -ax bwrap` en WSL2 devuelve status 1 y no queda ningún directorio `nostroma-*-sandbox-*` en la carpeta temporal. |
 | Sandbox y verificación | `tests/own-sandbox-kernel.test.mjs`, `own-sandbox-python.test.mjs`, `own-sandbox.test.mjs`, `own-shell.test.mjs`, `own-verify.test.mjs` con `--test-concurrency=2` | 59 tests, 59 pass, 0 fail, 0 skip (exit 0); 55.1 s; también después de los arreglos uv/poetry y limpieza. |
 | Typecheck y diff | `npx tsc --noEmit`; `git diff --check` | Ambos exit 0. |
