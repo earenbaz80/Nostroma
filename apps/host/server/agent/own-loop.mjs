@@ -38,7 +38,6 @@ import {
   MAX_VERIFY_STOP_NUDGES, createVerificationState,
   hasFreshPass, isCodePath, noteCodeEditPaths,
 } from './own-verification-evidence.mjs';
-import { TurnGuard } from './turn-guard.mjs';
 import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
 import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
 import { providerFor } from './own-providers.mjs';
@@ -48,8 +47,7 @@ import {
   applyCompactionState, compactOwnMessages, estimateOwnTokens, measureOwnTranscript,
 } from './own-compaction.mjs';
 import { createHooks } from './hooks.mjs';
-import { createTurnCards } from './own-turn-cards.mjs';
-import { createTurnVerify } from './own-turn-verify.mjs';
+import { createTurnInit } from './own-turn-init.mjs';
 import { createTurnGoals } from './own-turn-goals.mjs';
 import { createTurnTools } from './own-turn-tools.mjs';
 import { completeTurn, finishTurn } from './own-turn-closeout.mjs';
@@ -620,15 +618,6 @@ export function createOwnRuntime({
         return decision;
       };
 
-      const hookBase = { sessionId: record.sessionId, chatId, workspace, mode: turn.mode };
-      const preToolHook = async (name, args, callId) => {
-        try { return await hooks.preToolUse({ ...hookBase, tool: { name, args: args && typeof args === 'object' ? args : {}, callId } }); }
-        catch (e) { return { allow: false, reason: `The hook failed: ${e?.message ?? e}` }; }
-      };
-      const postToolHook = async (name, args, callId, result) => {
-        try { await hooks.postToolUse({ ...hookBase, tool: { name, args: args && typeof args === 'object' ? args : {}, callId }, result }); }
-        catch (e) { log(`own · post hook failed: ${redact(String(e?.message ?? e), secrets)}`); }
-      };
       const checkpointCall = ({ name, args }) => {
         try {
           const id = snapshotBeforeCall({ dir: checkpointsDir, sessionId: record.sessionId, workspace, name, args });
@@ -658,6 +647,17 @@ export function createOwnRuntime({
         })();
         return rollbackPromise;
       };
+      const {
+        guard, tripGuard, getGuardStopped, preToolHook, postToolHook,
+        cards, quiesceForVerification, verifyAfterEdits,
+      } = createTurnInit({
+        hooks, sessionId: record.sessionId, chatId, workspace, turn, secrets, log, redact, emit, traces, requestId, now,
+        tracker, noteTouchedPath, noteDeliverable, dataDir,
+        getRound: () => toolRounds, getResultBudget: () => resultBudget,
+        planningTurn, target, stopNow, platform, toolContext, changed, turnNumber,
+        gateFor, askApproval, discoverProjectCheck, runProjectVerification, jobs,
+        cancelledText: CANCELLED_TEXT, deniedText: DENIED_TEXT, planRefusal: PLAN_REFUSAL,
+      });
       turn.helpers = createOwnHelpers({
         chatId, turn, parentTarget: target, routeOptions, registry, stream, emit,
         askApproval, canAskNow,
@@ -699,33 +699,7 @@ export function createOwnRuntime({
         now,
         log,
       });
-      const guard = new TurnGuard({
-        plan: planningTurn,
-        contextMax: Number(target?.contextMax) > 0 ? target.contextMax : 0,
-      });
-      let guardStopped = null;
       let answerTextSeen = false;
-      const tripGuard = reason => {
-        if (!reason || guardStopped) return;
-        guardStopped = reason;
-        log(`agent · turn guard: ${reason} (searches ${guard.searches}, failed in a row ${guard.failedInARow}, plan rewrites ${guard.rewrites})`);
-      };
-      const guardCard = card => {
-        if (card && ['done', 'error', 'denied'].includes(card.state)) tripGuard(guard.card(card));
-      };
-      const cards = createTurnCards({
-        emit, traces, sessionId: record.sessionId, chatId, requestId, secrets, getRound: () => toolRounds, now,
-        tracker, noteTouchedPath, noteDeliverable, guardCard, dataDir, getResultBudget: () => resultBudget,
-      });
-      const { showRunning, showProposed, showApproved, showDenied, showFinished, finalizeResult } = cards;
-
-      const { quiesceForVerification, verifyAfterEdits } = createTurnVerify({
-        stopNow, turn, chatId, platform, toolContext, changed, secrets,
-        getRound: () => toolRounds, turnNumber, cards, gateFor, askApproval, preToolHook, postToolHook,
-        discoverProjectCheck, runProjectVerification, jobs, log, redact,
-        cancelledText: CANCELLED_TEXT, deniedText: DENIED_TEXT, planRefusal: PLAN_REFUSAL,
-      });
-
       const repeatFileList = provider.local && checksAfterEditOn ? workspaceFileList(workspace) : '';
       const loopGuard = new LoopGuard({
         maxSteers: MAX_GUARD_STEERS,
@@ -756,7 +730,7 @@ export function createOwnRuntime({
         checksAfterEditOn, platform, chatId, turn, webAllowed, emit, withLocalFileHint,
         cards, gateFor, askApproval, preToolHook, postToolHook, checkpointCall,
         quiesceForVerification, verifyAfterEdits, stopNow, finishCancelled, finishUnverified,
-        hasUnverifiedEdit, getGuardStopped: () => guardStopped, getMessages: () => messages,
+        hasUnverifiedEdit, getGuardStopped, getMessages: () => messages,
         setPendingRound: value => { pendingRound = value; }, persistTurn, notePendingResult,
         markHadCodeEdit: () => { hadCodeEdit = true; }, getRound: () => toolRounds,
         incrementRound: () => { toolRounds += 1; },
@@ -826,7 +800,7 @@ export function createOwnRuntime({
           emit, log, sleep, stopNow, prices, traces, sessionId: record.sessionId, chatId, requestId,
           turnSecrets, now, startedAt, baseRetryMs, contextByChat, heldText, flushHeldText,
           drafts, finishDrafts, draftTools: DRAFT_TOOLS, getRound: () => toolRounds,
-          getGuardStopped: () => guardStopped, markAnswerTextSeen: () => { answerTextSeen = true; },
+          getGuardStopped, markAnswerTextSeen: () => { answerTextSeen = true; },
         });
         const streamRound = await streamFlow.runRound({ messages, recoverySchemas, holdFinalText });
         if (streamRound.cancelled) return finishCancelled();
@@ -834,7 +808,7 @@ export function createOwnRuntime({
 
         const response = await processTurnResponse({
           streamed, callUsage, provider, turn, chatId, jobs, messages, allowTools,
-          guardStopped, stopNow, finishCancelled, finishUnverified, hasUnverifiedEdit,
+          guardStopped: getGuardStopped(), stopNow, finishCancelled, finishUnverified, hasUnverifiedEdit,
           heldText, flushHeldText, drafts, finishDrafts, emit, log,
           verifiedAnswerOnly,
           getVerifiedAnswerRetries: () => verifiedAnswerRetries,
@@ -878,7 +852,7 @@ export function createOwnRuntime({
       }
 
       return await completeTurn({
-        goalsFlow, planTask, guardStopped, getGuardStopped: () => guardStopped, finalReason, turn, planStore, chatId, capture, emitPlan,
+        goalsFlow, planTask, guardStopped: getGuardStopped(), getGuardStopped, finalReason, turn, planStore, chatId, capture, emitPlan,
         emit, cards, tracker, noteDeliverable, tripGuard, guard, answerTextSeen, goals, announceGoal,
         autoRollback, hasUnverifiedEdit, toolRounds, maxToolRounds: MAX_TOOL_ROUNDS,
         verifyBlockedText: VERIFY_BLOCKED_TEXT, clearGoalStatus, doneFrame, target, now, startedAt,
