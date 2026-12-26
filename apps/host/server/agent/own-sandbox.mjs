@@ -10,8 +10,10 @@
  * its .env files and the host network and process list are not mounted or visible, so a check
  * cannot read secrets, write outside the mirror, open a network connection or see/signal host
  * processes. Direct Node scripts use Node's permission model as a fallback only when no Linux Node
- * runtime is available inside the kernel sandbox. Go, Rust, Maven/Gradle, uv/poetry/pipenv run and
- * other unsupported ecosystems fail closed: runProjectVerification and the shell tool return
+ * runtime is available inside the kernel sandbox. Rust canonical checks (`cargo test`, `check`,
+ * `clippy`, `build`) run in the kernel sandbox when a Linux Rust toolchain with cargo and rustc is
+ * available; that toolchain directory is mounted read-only. Go, Maven/Gradle, uv/poetry/pipenv run
+ * and Rust without a Linux toolchain fail closed: runProjectVerification and the shell tool return
  * sandbox_unsupported instead of running them without a sandbox. The mirror is removed after the run.
  */
 import { spawnSync } from 'node:child_process';
@@ -28,10 +30,11 @@ export const SANDBOX_UNSUPPORTED = 'sandbox_unsupported';
 const SKIP_TOP = new Set(['.git', 'node_modules']);
 const NODE_FLAGS = ['--permission', '--no-addons'];
 const KERNEL_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
-const UNSUPPORTED_ECOSYSTEM = /^(?:go|cargo|mvn|gradle|gradlew)\b/i;
+const UNSUPPORTED_ECOSYSTEM = /^(?:go|mvn|gradle|gradlew)\b/i;
 const UNSUPPORTED_RUNNER = /^(?:uv|poetry|pipenv)\s+run\b/i;
 let kernelProbe = null;
 let kernelNodeProbe = null;
+let kernelRustProbe = null;
 
 const cleanOutput = value => String(value ?? '').replace(/\0/g, '').trim();
 
@@ -83,24 +86,31 @@ export function isPythonCommand(command) {
 }
 
 /** True for a verification command whose ecosystem has no kernel sandbox here. */
-export function isUnsupportedEcosystemCommand(command) {
+export function isUnsupportedEcosystemCommand(command, platform = process.platform) {
   const raw = String(command ?? '').trim();
   if (!raw) return false;
   if (UNSUPPORTED_RUNNER.test(raw)) return true;
   const info = classifyVerificationCommand(raw);
-  return UNSUPPORTED_ECOSYSTEM.test(info?.canonical ?? raw);
+  const canonical = info?.canonical ?? raw;
+  if (UNSUPPORTED_ECOSYSTEM.test(canonical)) return true;
+  if (/^cargo(?:\s|$)/i.test(raw) || /^cargo\s/.test(canonical)) {
+    return !(info && kernelRustToolchain(platform).ok);
+  }
+  return false;
 }
 
 /** True for a canonical verification command supported by the kernel sandbox. */
-export function isCanonicalCheckCommand(command) {
+export function isCanonicalCheckCommand(command, platform = process.platform) {
   const info = classifyVerificationCommand(String(command ?? '').trim());
   if (!info) return false;
-  return !UNSUPPORTED_ECOSYSTEM.test(info.canonical);
+  if (UNSUPPORTED_ECOSYSTEM.test(info.canonical)) return false;
+  if (/^cargo\s/.test(info.canonical)) return kernelRustToolchain(platform).ok;
+  return true;
 }
 
 /** True for a direct command that can run inside one of the supported sandboxes. */
-export function isSandboxedCommand(command) {
-  return isNodeCommand(command) || isPythonCommand(command) || isCanonicalCheckCommand(command);
+export function isSandboxedCommand(command, platform = process.platform) {
+  return isNodeCommand(command) || isPythonCommand(command) || isCanonicalCheckCommand(command, platform);
 }
 
 /** First shell-like word of a command, lowercased, quoted parts kept simple. */
@@ -192,6 +202,32 @@ function kernelNodeAvailable(platform = process.platform) {
   return ok;
 }
 
+/**
+ * Linux Rust toolchain that a kernel sandbox can mount read-only, or a reason it cannot.
+ * On Windows it probes the WSL2 user's rustc sysroot; on Linux, the host rustc. Cached.
+ */
+export function kernelRustToolchain(platform = process.platform) {
+  if (platform !== 'win32' && platform !== 'linux') {
+    return { ok: false, reason: `a kernel sandbox needs Linux bubblewrap or WSL2; ${platform} is unsupported` };
+  }
+  if (kernelRustProbe?.platform === platform) return kernelRustProbe.toolchain;
+  const probeCommand = 'sysroot=$(rustc --print sysroot 2>/dev/null) && test -x "$sysroot/bin/cargo" && test -x "$sysroot/bin/rustc" && printf %s "$sysroot"';
+  let toolchain;
+  try {
+    const probe = platform === 'win32'
+      ? spawnSync('wsl.exe', ['-e', 'bash', '-lc', probeCommand], { encoding: 'utf8', windowsHide: true, timeout: 30_000 })
+      : spawnSync('bash', ['-lc', probeCommand], { encoding: 'utf8', timeout: 15_000 });
+    const sysroot = cleanOutput(probe.stdout);
+    toolchain = !probe.error && probe.status === 0 && sysroot.startsWith('/')
+      ? { ok: true, sysroot }
+      : { ok: false, reason: 'no Linux Rust toolchain (cargo and rustc) is available for the kernel sandbox' };
+  } catch (error) {
+    toolchain = { ok: false, reason: error?.message ?? 'Rust toolchain probe failed' };
+  }
+  kernelRustProbe = { platform, toolchain };
+  return toolchain;
+}
+
 function toLinuxPath(value, platform) {
   const absolute = resolve(String(value ?? ''));
   if (platform !== 'win32') return absolute.replace(/\\/g, '/');
@@ -200,9 +236,9 @@ function toLinuxPath(value, platform) {
   return `/mnt/${match[1].toLowerCase()}/${match[2].replace(/\\/g, '/')}`;
 }
 
-function kernelEnvArgs() {
+function kernelEnvArgs(rust = null) {
   const env = {
-    PATH: `/workspace/node_modules/.bin:${KERNEL_PATH}`,
+    PATH: `${rust?.ok ? '/toolchain/bin:' : ''}/workspace/node_modules/.bin:${KERNEL_PATH}`,
     HOME: '/tmp',
     TMPDIR: '/tmp',
     TMP: '/tmp',
@@ -220,12 +256,13 @@ function kernelEnvArgs() {
     XDG_CACHE_HOME: '/tmp/.cache',
     CI: '1',
   };
+  if (rust?.ok) env.CARGO_HOME = '/tmp/.cargo';
   const args = [];
   for (const [name, value] of Object.entries(env)) args.push('--setenv', name, value);
   return args;
 }
 
-function kernelBwrapArgs({ mirror, platform, nodeModules, inner }) {
+function kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust = null }) {
   // --tmpfs / starts an empty root; the system directories are read-only and the root is
   // remounted read-only after all mount points exist. Only /workspace (the mirror) and the
   // private /tmp are writable. /proc is a fresh PID namespace, /dev is minimal.
@@ -237,6 +274,7 @@ function kernelBwrapArgs({ mirror, platform, nodeModules, inner }) {
     '--ro-bind-try', '/etc/group', '/etc/group',
     '--ro-bind-try', '/etc/nsswitch.conf', '/etc/nsswitch.conf',
     '--ro-bind-try', '/etc/os-release', '/etc/os-release',
+    '--ro-bind-try', '/etc/alternatives', '/etc/alternatives',
     '--symlink', 'usr/bin', '/bin',
     '--symlink', 'usr/sbin', '/sbin',
     '--symlink', 'usr/lib', '/lib',
@@ -246,8 +284,9 @@ function kernelBwrapArgs({ mirror, platform, nodeModules, inner }) {
     '--tmpfs', '/tmp',
     '--bind', toLinuxPath(mirror, platform), '/workspace',
   ];
+  if (rust?.ok) args.push('--ro-bind', rust.sysroot, '/toolchain');
   if (nodeModules) args.push('--ro-bind', toLinuxPath(nodeModules, platform), '/workspace/node_modules');
-  args.push('--remount-ro', '/', '--chdir', '/workspace', '--clearenv', ...kernelEnvArgs(), ...inner);
+  args.push('--remount-ro', '/', '--chdir', '/workspace', '--clearenv', ...kernelEnvArgs(rust), ...inner);
   return args;
 }
 
@@ -404,7 +443,7 @@ function prepareKernelSandbox(workspace, { command = '', env = process.env, plat
           ? ['python3', '-c', invocation.code, ...invocation.args]
           : ['python3', invocation.target, ...invocation.args])
       : ['/bin/bash', '-lc', String(command)];
-    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, inner });
+    const bwrapArgs = kernelBwrapArgs({ mirror, platform, nodeModules, inner, rust: kernelRustToolchain(platform) });
     const launch = platform === 'win32'
       ? { file: 'wsl.exe', args: ['-e', 'bwrap', ...bwrapArgs] }
       : { file: 'bwrap', args: bwrapArgs };

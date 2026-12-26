@@ -11,14 +11,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createShellTools } from '../server/agent/own-tools-shell.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
 import { runProjectVerification } from '../server/agent/own-verify.mjs';
 import { createOwnJobs, createJobTools } from '../server/agent/own-jobs.mjs';
-import { kernelSandboxBackend, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
+import { kernelSandboxBackend, kernelRustToolchain, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
 
 const tempDir = (t, prefix = 'nostroma-kernel-sandbox-') => {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -620,6 +620,61 @@ test('kernel sandbox: runSandboxedSync timeout stops the Linux process and remov
     true,
     'the temporary mirror is removed after the sync timeout',
   );
+});
+
+test('kernel sandbox: cargo test runs in the kernel sandbox when a Linux Rust toolchain exists', async t => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  const rust = kernelRustToolchain();
+  if (!rust.ok) {
+    t.skip(`no Linux Rust toolchain for the kernel sandbox: ${rust.reason}`);
+    return;
+  }
+  const base = tempDir(t);
+  const workspace = join(base, 'rust-project');
+  const outside = join(base, 'outside-rust.txt');
+  writeFileSync(outside, 'OUTSIDE_RUST_SECRET=1\n');
+  writeFiles(workspace, {
+    '.env': 'API_TOKEN=secret-rust-sandbox\n',
+    'Cargo.toml': '[package]\nname = "sandbox_check"\nversion = "0.1.0"\nedition = "2021"\n',
+    'src/lib.rs': [
+      '#[cfg(test)]',
+      'mod tests {',
+      '    use std::fs;',
+      `    const OUTSIDE: &str = ${JSON.stringify(sandboxHostPath(outside))};`,
+      `    const REAL_WS: &str = ${JSON.stringify(sandboxHostPath(join(workspace, 'pwned.txt')))};`,
+      '    #[test]',
+      '    fn sandbox_boundaries_hold() {',
+      '        assert_eq!(2 + 2, 4);',
+      '        assert!(fs::read_to_string(".env").is_err(), ".env must not exist in the sandbox");',
+      '        assert!(fs::read_to_string(OUTSIDE).is_err(), "an outside file must not be readable");',
+      '        assert!(fs::write(REAL_WS, "x").is_err(), "the real workspace must not be writable");',
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+  });
+  const result = runSandboxedSync(workspace, 'cargo test', { timeoutMs: 120_000 });
+  assert.equal(result.ok, true, `cargo test should pass in the kernel sandbox: ${result.output}`);
+  assert.equal(result.exitCode, 0);
+  assert.match(result.output, /test result: ok/);
+  assert.equal(existsSync(join(workspace, 'pwned.txt')), false, 'the real workspace is not written');
+  assert.equal(existsSync(join(workspace, 'target')), false, 'build output stays in the mirror');
+  assert.equal(result.output.includes('secret-rust-sandbox') || result.output.includes('OUTSIDE_RUST_SECRET'), false);
+
+  const failing = join(base, 'rust-failing');
+  writeFiles(failing, {
+    'Cargo.toml': '[package]\nname = "sandbox_fail"\nversion = "0.1.0"\nedition = "2021"\n',
+    'src/lib.rs': '#[test]\nfn fails() { assert_eq!(1, 2); }\n',
+  });
+  const failed = runSandboxedSync(failing, 'cargo test', { timeoutMs: 120_000 });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.exitCode, 101, 'cargo test exits 101 when a test fails');
+  assert.match(failed.output, /test result: FAILED/);
+
+  const registry = makeShellRegistry({ env: process.env });
+  const shellResult = await runShellTool(registry, { command: 'cargo test' }, { workspace: failing, sessionId: 'rust-shell' });
+  assert.equal(shellResult.exitCode, 101, 'the shell tool runs canonical cargo test in the kernel sandbox');
 });
 
 test('own shell: unsupported ecosystems fail closed with sandbox_unsupported and nothing runs', async t => {

@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
-  kernelSandboxBackend, prepareSandbox, runSandboxedSync, isPythonCommand, isCanonicalCheckCommand,
+  kernelSandboxBackend, kernelRustToolchain, prepareSandbox, runSandboxedSync, isPythonCommand, isCanonicalCheckCommand,
   isUnsupportedEcosystemCommand, isSandboxedCommand, sandboxableScript, SANDBOX_UNSUPPORTED,
 } from '../server/agent/own-sandbox.mjs';
 import { discoverProjectCheck, runProjectVerification } from '../server/agent/own-verify.mjs';
@@ -274,8 +274,10 @@ test('own sandbox: Python and shell command classification, kernel requirement a
   assert.equal(isPythonCommand('pytest -q'), true);
   assert.equal(isPythonCommand('python -c "print(1)"'), true);
   assert.equal(isPythonCommand('go test ./...'), false);
+  const rust = kernelRustToolchain();
   assert.equal(isUnsupportedEcosystemCommand('go test ./...'), true);
-  assert.equal(isUnsupportedEcosystemCommand('cargo test'), true);
+  assert.equal(isUnsupportedEcosystemCommand('cargo test'), !rust.ok, 'Rust checks need a Linux Rust toolchain');
+  assert.equal(isUnsupportedEcosystemCommand('cargo fmt'), true, 'only canonical cargo checks are allowed');
   assert.equal(isUnsupportedEcosystemCommand('make test'), false, 'Make checks run in the kernel sandbox');
   assert.equal(isUnsupportedEcosystemCommand('npm test'), false);
   assert.equal(isCanonicalCheckCommand('npm test'), true);
@@ -291,11 +293,17 @@ test('own sandbox: Python and shell command classification, kernel requirement a
   assert.equal(sandboxableScript('python -c "print(1)"'), true);
   assert.equal(sandboxableScript('make test'), true);
   assert.equal(sandboxableScript('go test ./...'), false);
-  assert.equal(sandboxableScript('cargo test'), false);
+  assert.equal(sandboxableScript('cargo test'), rust.ok);
   assert.equal(sandboxableScript('echo ok'), false);
   assert.equal(sandboxableScript('echo ok', { packageScript: true }), true);
   assert.equal(prepareSandbox(workspace, { command: 'go test ./...' }).error, SANDBOX_UNSUPPORTED);
-  assert.equal(prepareSandbox(workspace, { command: 'cargo test' }).error, SANDBOX_UNSUPPORTED);
+  const cargoCheck = prepareSandbox(workspace, { command: 'cargo test' });
+  if (rust.ok && kernelSandboxBackend().ok) {
+    assert.equal(cargoCheck.ok, true, JSON.stringify(cargoCheck));
+    cargoCheck.cleanup();
+  } else {
+    assert.equal(cargoCheck.error, SANDBOX_UNSUPPORTED);
+  }
   const pythonCode = prepareSandbox(workspace, { command: 'python -c "print(1)"' });
   if (kernelSandboxBackend().ok) {
     assert.equal(pythonCode.ok, true, JSON.stringify(pythonCode));

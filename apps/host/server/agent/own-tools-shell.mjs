@@ -125,7 +125,7 @@ async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
   if (isUnsupportedEcosystemCommand(command)) {
     return {
       ok: false, exitCode: null, output: '', truncated: false, durationMs: 0, timedOut: false, cancelled: false,
-      error: { code: SANDBOX_UNSUPPORTED, message: 'This command uses an ecosystem without a real kernel sandbox here (Go, Rust, Maven/Gradle, uv/poetry/pipenv run or similar). Nothing ran.' },
+      error: { code: SANDBOX_UNSUPPORTED, message: 'This command uses an ecosystem without a real kernel sandbox here (Go, Rust without a Linux toolchain, Maven/Gradle, uv/poetry/pipenv run or similar). Nothing ran.' },
     };
   }
   const sandboxCommand = isSandboxedCommand(command);
@@ -218,7 +218,7 @@ async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
       return;
     }
 
-    const onOutput = channel => chunk => collect(toText(chunk));
+    const onOutput = () => chunk => collect(toText(chunk));
     child.stdout?.setEncoding('utf8');
     child.stderr?.setEncoding('utf8');
     child.stdout?.on('data', onOutput('stdout'));
@@ -227,7 +227,7 @@ async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
       spawnFailed = e;
       finish(null);
     });
-    child.on('close', (code, closeSignal) => {
+    child.on('close', code => {
       finish(code);
     });
 
