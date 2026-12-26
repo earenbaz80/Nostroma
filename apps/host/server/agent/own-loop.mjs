@@ -9,10 +9,10 @@ import { randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { createOwnSessions } from './own-sessions.mjs';
 import { listOwnRoutes, resolveOwnRoute, streamChat, OwnModelError } from './own-model.mjs';
-import { startFrame, presentTool, toolVerb, toolScope, parseArguments, NO_CARD } from './events.mjs';
+import { startFrame, toolVerb, toolScope } from './events.mjs';
 import { createHelperTools, createOwnHelpers, helperRoutes } from './own-helpers.mjs';
-import { createOwnGoals, createGoalTools, describeGoal, goalEnding, plainGoalError, goalRoundPrompt, GOAL_DEFAULT_ROUNDS } from './own-goals.mjs';
-import { PlanStore, planView, parsePlan, stepLine } from './plan.mjs';
+import { createOwnGoals, createGoalTools, describeGoal, plainGoalError } from './own-goals.mjs';
+import { PlanStore, planView, parsePlan } from './plan.mjs';
 import { createOwnJobs, createJobTools } from './own-jobs.mjs';
 import { createReviewTools } from './own-review.mjs';
 import { memoryPrompt } from '../memory.mjs';
@@ -24,22 +24,20 @@ import { createMoreTools, listModelSkills, resolveSkillsDir, skillCatalogMessage
 import { createMcpPool, customToolServers, browserState, resolveMcpServers, mcpToolName, normalizeMcpToolSchema } from './own-mcp.mjs';
 import { SkillsUsed, skillInfoFrom } from './skills-used.mjs';
 import { buildAnswer } from './user-questions.mjs';
-import { adjudicate, isLookOnly, SHELL_TOOLS, PLAN_REFUSAL, WEB_TOOLS, WEB_REFUSAL } from './gate-policy.mjs';
+import { adjudicate, PLAN_REFUSAL } from './gate-policy.mjs';
 import { workspaceShellPolicy } from './own-shell-policy.mjs';
 import { modeOf } from './profile.mjs';
 import { redact } from './redact.mjs';
-import { budgetLimits, shapeToolResult, pruneTurnResults, pruneSpills, removeSpill } from './own-budget.mjs';
+import { budgetLimits, pruneSpills, removeSpill } from './own-budget.mjs';
 import {
   LoopGuard, MAX_GUARD_STEERS, REPEAT_STEER_TEXT, CYCLE_STEER_TEXT, REPEAT_STOP_TEXT,
-  hashResult,
 } from './own-guardrails.mjs';
 import { systemPrompt } from './own-prompt.mjs';
 import { workspaceSnapshot as defaultWorkspaceSnapshot } from './own-workspace-snapshot.mjs';
 import { discoverProjectCheck, nextFailingSourceHint, runProjectVerification } from './own-verify.mjs';
 import {
-  MAX_VERIFY_STOP_NUDGES, buildVerifyStopNudge, classifyVerificationCommand, createVerificationState,
-  hasFreshPass, invalidateVerification, isCodePath, noteCodeEditPaths, noteDirectVerification,
-  noteVerificationCommand,
+  MAX_VERIFY_STOP_NUDGES, buildVerifyStopNudge, createVerificationState,
+  hasFreshPass, invalidateVerification, isCodePath, noteCodeEditPaths,
 } from './own-verification-evidence.mjs';
 import { ToolDraft, cutCalls, cutNotice, cutNudge } from './reply-cut.mjs';
 import { TurnGuard, guardNote } from './turn-guard.mjs';
@@ -47,7 +45,6 @@ import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
 import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
 import { cleanOwnHistory, userContent } from './own-request.mjs';
 import { providerFor } from './own-providers.mjs';
-import { repairToolArguments } from './own-local.mjs';
 import { checkOwnFit, fitThreshold, summarizeOwnHistory } from './own-fit.mjs';
 import { FIT_TEXT, countTokens, fill, grouped } from './context-fit.mjs';
 import {
@@ -55,12 +52,16 @@ import {
   summaryMessage, SUMMARY_PREFIX,
 } from './own-compaction.mjs';
 import { createHooks } from './hooks.mjs';
+import { createTurnCards } from './own-turn-cards.mjs';
+import { createTurnVerify } from './own-turn-verify.mjs';
+import { createTurnGoals } from './own-turn-goals.mjs';
+import { createTurnTools } from './own-turn-tools.mjs';
 import { createTurnJournal } from './own-turn-journal.mjs';
 import { createOwnObservability, costUsdFor } from './own-observability.mjs';
 import { snapshotBeforeCall, restoreTurn } from '../checkpoints.mjs';
 import {
-  NO_ANSWER_TEXT, deferred, parseObject, workspaceFileList, workspaceFileHint, toolCardText, redactCard,
-  gateErrorJson, gateErrorCode, unportedGroupNames, addUsage, runPool, buildDoneFrame,
+  NO_ANSWER_TEXT, deferred, parseObject, workspaceFileList, redactCard,
+  unportedGroupNames, addUsage, runPool, buildDoneFrame,
 } from './own-loop-support.mjs';
 
 export { systemPrompt, classifyModelError, retryDelayMs, MAX_MODEL_RETRIES };
@@ -573,7 +574,6 @@ export function createOwnRuntime({
       };
       let verifyNudges = 0;
       let verifyBlocked = false;
-      let toolsRan = false;
       const noteDeliverable = deliverable => {
         if (deliverable) changed.set(deliverable.path, deliverable);
         return deliverable;
@@ -776,7 +776,6 @@ export function createOwnRuntime({
       });
       let guardStopped = null;
       let answerTextSeen = false;
-      let anyCard = false;
       const tripGuard = reason => {
         if (!reason || guardStopped) return;
         guardStopped = reason;
@@ -785,198 +784,18 @@ export function createOwnRuntime({
       const guardCard = card => {
         if (card && ['done', 'error', 'denied'].includes(card.state)) tripGuard(guard.card(card));
       };
-      const showRunning = call => {
-        const previewArgs = parseArguments(call.argsText);
-        call.card = redactCard({ ...presentTool({ callId: call.id, name: call.name, args: previewArgs }), state: 'running' }, secrets);
-        call.cardStartedAt = now();
-        if (NO_CARD.has(call.name)) return;
-        anyCard = true;
-        emit({ type: 'agent-tool', tool: call.card });
-      };
-      const showProposed = (call, reason) => {
-        const safeReason = redact(reason, secrets);
-        const card = { ...call.card, state: 'proposed', effect: safeReason, verb: toolVerb(call.name, 'proposed') };
-        call.card = card;
-        if (!NO_CARD.has(call.name)) emit({ type: 'agent-tool', tool: card });
-      };
-      const showApproved = call => {
-        const card = { ...call.card, state: 'running', approved: true, verb: toolVerb(call.name, 'running') };
-        call.card = card;
-        if (!NO_CARD.has(call.name)) emit({ type: 'agent-tool', tool: card });
-      };
-      const showDenied = (call, text) => {
-        traces.record(record.sessionId, { kind: 'tool', chatId, requestId, round: toolRounds, callId: call.id, name: call.name, state: 'denied', durationMs: Math.max(0, now() - (call.cardStartedAt || now())) });
-        const card = {
-          ...call.card, state: 'denied', result: redact(text, secrets), verb: toolVerb(call.name, 'denied'),
-          durationMs: Math.max(0, now() - call.cardStartedAt),
-        };
-        call.card = card;
-        if (!NO_CARD.has(call.name)) emit({ type: 'agent-tool', tool: card });
-        guardCard(card);
-      };
-      const showFinished = call => {
-        const { failed, text } = toolCardText(call.result);
-        const state = failed ? 'error' : 'done';
-        const parsedResult = parseObject(call.result);
-        const exitCode = Number.isInteger(call.rawExitCode) ? call.rawExitCode
-          : Number.isInteger(parsedResult?.exitCode) ? parsedResult.exitCode : null;
-        traces.record(record.sessionId, { kind: 'tool', chatId, requestId, round: toolRounds, callId: call.id, name: call.name, state, ...(exitCode == null ? {} : { exitCode }), durationMs: Math.max(0, now() - (call.cardStartedAt || now())) });
-        const card = {
-          ...call.card, state, verb: toolVerb(call.name, state), result: redact(text, secrets),
-          durationMs: Math.max(0, now() - call.cardStartedAt),
-        };
-        call.card = card;
-        const made = [];
-        if (state === 'done' && (call.name === 'write' || call.name === 'edit')) {
-          noteTouchedPath(call.card.args?.file_path ?? call.card.args?.path ?? call.prepared?.args?.file_path ?? call.prepared?.args?.path);
-          try {
-            const one = tracker.check(call.card.args?.file_path ?? call.card.args?.path, { explicit: true });
-            if (one) made.push(one);
-          } catch { /* no deliverable */ }
-        } else if (state === 'done' && call.name === 'present') {
-          const result = parseObject(call.result);
-          const listed = Array.isArray(result?.files) ? result.files : (Array.isArray(call.card.args?.files) ? call.card.args.files : []);
-          for (const file of listed) {
-            const rawPath = typeof file === 'string' ? file : file?.path;
-            if (typeof rawPath !== 'string' || !rawPath) continue;
-            try {
-              const one = tracker.present(rawPath);
-              if (one) made.push(one);
-            } catch { /* no deliverable */ }
-          }
-        }
-        if (!NO_CARD.has(call.name)) emit({ type: 'agent-tool', tool: card });
-        for (const one of made) { noteDeliverable(one); emit(one); }
-        if (['done', 'error'].includes(state) && !['read', 'glob', 'grep'].includes(call.name)) toolsRan = true;
-        guardCard(card);
-      };
-      const finalizeResult = (call, raw) => {
-        if (SHELL_TOOLS.has(call.name)) {
-          const parsed = parseObject(raw);
-          call.rawExitCode = Number.isInteger(parsed?.exitCode) ? parsed.exitCode : null;
-        }
-        let content = raw;
-        if (call.name === 'subagent' || call.name === 'subagent_fork' || call.name === 'list_subagent_models') {
-          try { const parsed = JSON.parse(raw); if (typeof parsed === 'string') content = parsed; } catch { /* keep the raw text */ }
-        }
-        const rawText = String(content);
-        call.guardHash = hashResult(rawText);
-        call.guardChars = rawText.length;
-        const shaped = shapeToolResult(content, {
-          dataDir, sessionId: record.sessionId, callId: call.id,
-          resultLimit: resultBudget.resultLimit, previewChars: resultBudget.previewChars,
-        });
-        call.result = shaped.content;
-        call.budget = { chars: shaped.chars, spillPath: shaped.spillPath };
-        return call.result;
-      };
+      const cards = createTurnCards({
+        emit, traces, sessionId: record.sessionId, chatId, requestId, secrets, getRound: () => toolRounds, now,
+        tracker, noteTouchedPath, noteDeliverable, guardCard, dataDir, getResultBudget: () => resultBudget,
+      });
+      const { showRunning, showProposed, showApproved, showDenied, showFinished, finalizeResult } = cards;
 
-      /**
-       * Run the project's checks after a successful write/edit when Settings -> Tools -> Project checks is on.
-       * The check runs through the same gate and approval card as a shell call, so Manual still asks.
-       * The result goes back to the model as a user message; a pass is claimed only after exit code 0.
-       */
-      /**
-       * Stop and wait for helpers and background jobs of this chat before a project check
-       * runs or a verified answer is accepted. A helper edit bumps the verification revision
-       * on its own; a background job can change files with no edit callback, so any pass
-       * recorded while a job could run is not trusted.
-       */
-      const quiesceForVerification = async () => {
-        if (turn.helpers) await turn.helpers.stopAll();
-        const result = await jobs.quiesceOwner(chatId, { reason: 'Stopped before verification' });
-        if (result.remaining > 0) log(`own · ${result.remaining} background job(s) stayed alive before verification`);
-        return result;
-      };
-
-      const verifyAfterEdits = async () => {
-        if (stopNow()) return { cancelled: true };
-        const discovered = discoverProjectCheck(toolContext.workspace);
-        if (!discovered.found) {
-          return {
-            ran: false, passed: null, exitCode: null, command: null,
-            message: `Project checks are on, but no check ran: ${discovered.reason} No exit code is available; do not claim a check passed.`,
-          };
-        }
-        const command = discovered.checks.map(item => item.command).join(' && ');
-        const args = { command, description: 'Run the project checks after an edit' };
-        const verifyCall = {
-          id: `verify-${turnNumber}-${toolRounds}-${randomUUID().slice(0, 8)}`,
-          name: platform === 'win32' ? 'pwsh' : 'bash',
-          argsText: JSON.stringify(args),
-          prepared: { ok: true, args },
-          lookOnly: false,
-          card: null, cardStartedAt: 0, result: null,
-        };
-        showRunning(verifyCall);
-        verifyCall.card = { ...verifyCall.card, projectCheck: true };
-        const decision = gateFor(verifyCall);
-        if (decision.action === 'deny') {
-          const safeReason = redact(decision.reason, secrets);
-          showDenied(verifyCall, safeReason);
-          return {
-            ran: false, passed: null, exitCode: null, command, blocked: true,
-            message: `Project verification after your edit: the project check was not run (${safeReason}) No exit code is available; do not claim a check passed.`,
-          };
-        }
-        if (decision.action === 'ask') {
-          const safeReason = redact(decision.reason, secrets);
-          const approval = askApproval({ chatId, callId: verifyCall.id, tool: verifyCall.name, reason: safeReason, turn });
-          showProposed(verifyCall, safeReason);
-          const outcome = await approval;
-          if (outcome === 'cancelled') { showDenied(verifyCall, CANCELLED_TEXT); return { cancelled: true }; }
-          if (outcome === 'rejected') {
-            showDenied(verifyCall, DENIED_TEXT);
-            return {
-              ran: false, passed: null, exitCode: null, command, blocked: true,
-              message: 'Project verification after your edit: the project check was denied, so nothing ran. No exit code is available; do not claim a check passed.',
-            };
-          }
-          if (outcome === 'plan-refused') {
-            showDenied(verifyCall, PLAN_REFUSAL);
-            return {
-              ran: false, passed: null, exitCode: null, command, blocked: true,
-              message: `Project verification after your edit: the project check was not run (${PLAN_REFUSAL}) No exit code is available; do not claim a check passed.`,
-            };
-          }
-          if (stopNow()) { showDenied(verifyCall, CANCELLED_TEXT); return { cancelled: true }; }
-          showApproved(verifyCall);
-        }
-        const verifyHookArgs = verifyCall.prepared.args;
-        const verifyPre = await preToolHook(verifyCall.name, verifyHookArgs, verifyCall.id);
-        if (!verifyPre.allow) {
-          const safeReason = redact(verifyPre.reason, secrets);
-          showDenied(verifyCall, safeReason);
-          return {
-            ran: false, passed: null, exitCode: null, command, blocked: true,
-            message: `Project verification after your edit: the project check was not run (${safeReason}) No exit code is available; do not claim a check passed.`,
-          };
-        }
-        const verification = await runProjectVerification({
-          workspace: toolContext.workspace,
-          changedFiles: [...changed.values()],
-          signal: turn.controller.signal,
-          platform,
-        });
-        if (verification.cancelled || stopNow()) {
-          showDenied(verifyCall, CANCELLED_TEXT);
-          return { cancelled: true };
-        }
-        verifyCall.card = {
-          ...verifyCall.card,
-          projectCheck: true,
-          projectCheckRan: verification.ran === true,
-          projectCheckPassed: verification.passed === true && verification.exitCode === 0,
-          projectCheckExitCode: verification.exitCode ?? null,
-        };
-        finalizeResult(verifyCall, JSON.stringify(verification));
-        await postToolHook(verifyCall.name, verifyHookArgs, verifyCall.id, verifyCall.result);
-        showFinished(verifyCall);
-        const message = verification.ran
-          ? `Project verification after your edit:\n${verification.output}\n\nIf the check failed, fix it before you finish. Never say a check passed unless the result shows exit code 0.`
-          : `Project verification after your edit: no check ran (${verification.reason ?? 'no usable check'}). No exit code is available; do not claim a check passed.`;
-        return { ...verification, message };
-      };
+      const { quiesceForVerification, verifyAfterEdits } = createTurnVerify({
+        stopNow, turn, chatId, platform, toolContext, changed, secrets,
+        getRound: () => toolRounds, turnNumber, cards, gateFor, askApproval, preToolHook, postToolHook,
+        discoverProjectCheck, runProjectVerification, jobs, log, redact,
+        cancelledText: CANCELLED_TEXT, deniedText: DENIED_TEXT, planRefusal: PLAN_REFUSAL,
+      });
 
       const repeatFileList = provider.local && checksAfterEditOn ? workspaceFileList(workspace) : '';
       const loopGuard = new LoopGuard({
@@ -987,69 +806,37 @@ export function createOwnRuntime({
           : '',
       });
       const resultBudget = budgetLimits(target?.contextMax);
-      const turnResults = [];
       let cutRetries = 0;
       let loopRetries = 0;
       let toolRounds = 0;
       let narrowLocalTools = false;
-      let folderFileHint = null;
       let verifiedAnswerOnly = false;
       let verifiedAnswerRetries = 0;
       let finalReason = 'stop';
       let finalCut = null;
       let createdGoalThisTurn = false;
-      let planRunState = null;
-      const planStepFrame = (plan, index) => {
-        const st = plan.steps[index];
-        return {
-          type: 'plan-step', planId: plan.id, stepId: st.id, index: index + 1, total: plan.steps.length,
-          state: st.state, text: st.text, summary: st.summary ?? null,
-          line: stepLine(index, plan.steps.length, st.text, st.state === 'running' ? 'started' : st.state),
-        };
-      };
-      const emitPlan = (event, plan, extra = {}) => {
-        const view = planView(plan);
-        emit({ type: 'plan', event, plan: view, ...extra });
-        try { onPlan(chatId, event, view); } catch { /* page gone */ }
-        return view;
-      };
-      toolContext.plans = planStore;
-      toolContext.emitPlanFrame = (event, plan) => { emitPlan(event, plan); };
-      toolContext.emitPlanStep = (plan, index) => { emit(planStepFrame(plan, index)); };
-      const startNextGoalRound = () => {
-        const current = goals.startRound(chatId);
-        if (!current) return false;
-        const view = goals.view(chatId);
-        emit({ type: 'goal', goal: view });
-        try { onGoal(chatId, view); } catch { /* page gone */ }
-        const max = Number.isInteger(current.maxGoalRounds) && current.maxGoalRounds > 0 ? current.maxGoalRounds : null;
-        emit({
-          type: 'status', seq: ++turn.statusSeq, phase: 'goal', code: 'goal-step', text: 'Working on the goal…',
-          args: { round: current.roundsStarted, ...(max ? { max } : {}) }, elapsedMs: 0,
-        });
-        turn.goalStatusShown = true;
-        messages.push({ role: 'user', content: goalRoundPrompt(current.objective, current.roundsStarted, max) });
-        return true;
-      };
-      if (planRun?.planId) {
-        const plan = planStore.get(chatId);
-        if (plan && plan.id === planRun.planId) {
-          planStore.update(chatId, p => { p.state = 'running'; p.goalStarted = true; });
-          let current = planStore.get(chatId);
-          const at = current.steps.findIndex(step => step.state !== 'done' && step.state !== 'skipped');
-          if (at < 0) {
-            planStore.update(chatId, p => { p.state = 'done'; });
-            emitPlan('done', planStore.get(chatId));
-          } else {
-            planStore.update(chatId, p => { p.steps[at].state = 'running'; });
-            current = planStore.get(chatId);
-            planRunState = { planId: current.id, once: planRun.once === true, index: at };
-            emit(planStepFrame(current, at));
-            emitPlan('step', current);
-          }
-        }
-      }
-      if (turn.goalRun) startNextGoalRound();
+      const goalsFlow = createTurnGoals({
+        chatId, toolContext, planStore, goals, emit, onPlan, onGoal,
+        announceGoal: () => announceGoal(chatId), clearGoalStatus, turn, getMessages: () => messages,
+      });
+      const { emitPlan } = goalsFlow;
+      goalsFlow.initPlanRun(planRun);
+      if (turn.goalRun) goalsFlow.startNextGoalRound();
+      const toolsFlow = createTurnTools({
+        provider, toolContext, registry, loopGuard, resultBudget, secrets, verifyEvidence,
+        checksAfterEditOn, platform, chatId, turn, webAllowed, emit, withLocalFileHint,
+        cards, gateFor, askApproval, preToolHook, postToolHook, checkpointCall,
+        quiesceForVerification, verifyAfterEdits, stopNow, finishCancelled, finishUnverified,
+        hasUnverifiedEdit, getGuardStopped: () => guardStopped, getMessages: () => messages,
+        setPendingRound: value => { pendingRound = value; }, persistTurn, notePendingResult,
+        markHadCodeEdit: () => { hadCodeEdit = true; }, getRound: () => toolRounds,
+        incrementRound: () => { toolRounds += 1; },
+        setCreatedGoalThisTurn: value => { createdGoalThisTurn = value; },
+        setVerifyBlocked: value => { verifyBlocked = value; },
+        setVerifiedAnswerOnly: value => { verifiedAnswerOnly = value; },
+        verifyEditPaths, nextFailingSourceHint, parallelLimit: TOOL_PARALLEL_LIMIT,
+        verifiedAnswerPrompt: VERIFIED_ANSWER_PROMPT, cancelledText: CANCELLED_TEXT, deniedText: DENIED_TEXT,
+      });
       pendingRound = null;
       persistTurn('running');
       modelLoop: for (;;) {
@@ -1349,91 +1136,11 @@ export function createOwnRuntime({
             messages.push({ role: 'user', content: jobNotices });
             continue modelLoop;
           }
-          if (turn.goalRun || createdGoalThisTurn) {
-            flushHeldText();
-            const current = goals.get(chatId);
-            if (planRunState) {
-              const plan = planStore.get(chatId);
-              if (plan && plan.id === planRunState.planId) {
-                const stepIndex = planRunState.index;
-                const answeredNow = typeof streamed?.content === 'string' ? streamed.content : '';
-                const active = current?.phase === 'active' && current.activation === 'armed';
-                const complete = current?.phase === 'complete';
-                if (active || complete) {
-                  const summary = answeredNow.replace(/\s+/g, ' ').trim().slice(0, 140) || 'Done.';
-                  planStore.update(chatId, p => { p.steps[stepIndex].state = 'done'; p.steps[stepIndex].summary = summary; });
-                  let updated = planStore.get(chatId);
-                  emit(planStepFrame(updated, stepIndex));
-                  const next = updated.steps.findIndex((step, i) => i > stepIndex && step.state !== 'done' && step.state !== 'skipped');
-                  if (complete || next < 0 || planRunState.once || !active) {
-                    planStore.update(chatId, p => { p.state = complete || next < 0 ? 'done' : 'approved'; });
-                    updated = planStore.get(chatId);
-                    emitPlan(updated.state === 'done' ? 'done' : 'step', updated);
-                    if (!complete && active) {
-                      try { goals.pause(chatId); announceGoal(chatId); } catch { /* goal already gone */ }
-                      clearGoalStatus();
-                      finalReason = 'stop';
-                    }
-                    planRunState = null;
-                    if (!complete) break modelLoop;
-                  } else {
-                    planRunState.index = next;
-                    planStore.update(chatId, p => { p.steps[next].state = 'running'; });
-                    updated = planStore.get(chatId);
-                    emit(planStepFrame(updated, next));
-                    emitPlan('step', updated);
-                  }
-                } else {
-                  planStore.update(chatId, p => {
-                    if (p.steps[stepIndex]?.state === 'running') p.steps[stepIndex].state = 'pending';
-                    if (p.state === 'running') p.state = 'paused';
-                  });
-                  emit(planStepFrame(planStore.get(chatId), stepIndex));
-                  emitPlan('paused', planStore.get(chatId));
-                  planRunState = null;
-                }
-              } else {
-                planRunState = null;
-              }
-            }
-            if (current && current.phase === 'active' && current.activation === 'armed') {
-              if (!turn.goalRun) turn.goalRun = true;
-              const limit = Number.isInteger(current.maxGoalRounds) && current.maxGoalRounds > 0 ? current.maxGoalRounds : GOAL_DEFAULT_ROUNDS;
-              if ((current.roundsStarted ?? 0) >= limit) {
-                goals.block(chatId, { code: 'round-limit' });
-                const view = goals.view(chatId);
-                emit({ type: 'goal', goal: view });
-                try { onGoal(chatId, view); } catch { /* page gone */ }
-                const ending = goalEnding(view);
-                if (ending) emit({ type: 'delta', text: ending });
-                clearGoalStatus();
-                finalReason = 'stop';
-                break modelLoop;
-              }
-              const answered = typeof streamed?.content === 'string' ? streamed.content : '';
-              if (answered) messages.push({ role: 'assistant', content: answered });
-              if (!startNextGoalRound()) {
-                clearGoalStatus();
-                finalReason = 'stop';
-                break modelLoop;
-              }
-              continue modelLoop;
-            }
-            if (current && ['complete', 'blocked', 'paused'].includes(current.phase)) {
-              const view = goals.view(chatId);
-              emit({ type: 'goal', goal: view });
-              try { onGoal(chatId, view); } catch { /* page gone */ }
-              const ending = goalEnding(view);
-              if (ending) emit({ type: 'delta', text: ending });
-              clearGoalStatus();
-              finalReason = 'stop';
-              break modelLoop;
-            }
-            if (turn.goalRun) {
-              clearGoalStatus();
-              finalReason = 'stop';
-              break modelLoop;
-            }
+          const goalFlow = goalsFlow.handleRoundFinished({ streamed, createdGoalThisTurn, flushHeldText });
+          if (goalFlow.action === 'continue') continue modelLoop;
+          if (goalFlow.action === 'break') {
+            if (goalFlow.finalReason) finalReason = goalFlow.finalReason;
+            break modelLoop;
           }
           if (checksAfterEditOn && verifyEvidence.revision > 0) {
             const quiesced = await quiesceForVerification();
@@ -1473,325 +1180,16 @@ export function createOwnRuntime({
         flushHeldText();
         finishDrafts();
 
-        const calls = rawCalls.map((raw, index) => {
-          const rawName = typeof raw?.name === 'string' ? raw.name : '';
-          const name = provider.local ? rawName.trim().replace(/^functions\./, '') : rawName;
-          const rawArgsText = typeof raw?.arguments === 'string'
-            ? raw.arguments
-            : JSON.stringify(raw?.arguments && typeof raw.arguments === 'object' ? raw.arguments : {});
-          const repaired = name && provider.repairsToolArguments ? repairToolArguments(rawArgsText, { local: true, complete: true }) : { ok: false };
-          const argsText = repaired.ok ? repaired.text : rawArgsText;
-          const id = typeof raw?.id === 'string' && raw.id ? raw.id : `call_${toolRounds}_${index}_${randomUUID().slice(0, 8)}`;
-          let prepared = name ? registry.prepare(name, argsText, toolContext) : { ok: false };
-          if (!prepared.ok && ['read', 'write', 'edit'].includes(name) && String(prepared.message ?? '').includes('file_path') && provider.local) {
-            if (folderFileHint === null) folderFileHint = workspaceFileHint(toolContext.workspace, prepared.message);
-            if (folderFileHint) prepared = { ...prepared, message: `${prepared.message} ${folderFileHint}` };
-          }
-          return {
-            id, name, argsText, prepared,
-            key: prepared.ok ? prepared.key : null,
-            lookOnly: prepared.ok && !SHELL_TOOLS.has(name) && name !== 'job_output' && isLookOnly({ name, arguments: prepared.args }),
-            card: null, cardStartedAt: 0, result: null,
-          };
-        });
-
-        const appendRound = () => {
-          const toolMessages = calls.map(call => {
-            const message = { role: 'tool', tool_call_id: call.id, content: call.result };
-            turnResults.push({
-              message,
-              chars: message.content.length,
-              spillPath: call.budget?.spillPath ?? null,
-              pruned: false,
-            });
-            return message;
-          });
-          messages.push(
-            {
-              role: 'assistant',
-              content: typeof streamed?.content === 'string' ? streamed.content : '',
-              tool_calls: calls.map(call => ({
-                id: call.id,
-                type: 'function',
-                function: { name: call.name, arguments: call.argsText },
-              })),
-            },
-            ...toolMessages,
-          );
-          pruneTurnResults(turnResults, resultBudget.turnLimit);
-          pendingRound = null;
-          persistTurn('running');
-        };
-
-        const applyLoopGuard = call => {
-          const outcome = loopGuard.afterCall(call);
-          if (outcome?.override) {
-            call.result = outcome.override;
-            call.budget = { chars: outcome.override.length, spillPath: null };
-          }
-          return outcome;
-        };
-
-        const before = loopGuard.beforeRound(calls);
-        if (before.action === 'stop') {
-          if (hasUnverifiedEdit()) return finishUnverified('repeat-calls');
-          emit({ type: 'delta', text: `\n\n${REPEAT_STOP_TEXT}`, key: REPEAT_STOP_TEXT, noteReason: 'repeat-calls' });
-          finalReason = 'stop';
-          break;
+        const toolFlow = await toolsFlow.runToolRound(rawCalls, streamed);
+        if (toolFlow.action === 'continue') continue modelLoop;
+        if (toolFlow.action === 'break') {
+          if (toolFlow.finalReason) finalReason = toolFlow.finalReason;
+          break modelLoop;
         }
-        const steered = before.action === 'steer' ? (before.results ?? new Map()) : new Map();
-        if (steered.size) {
-          for (const call of calls) {
-            if (!steered.has(call.id)) continue;
-            showRunning(call);
-            finalizeResult(call, steered.get(call.id));
-            showFinished(call);
-          }
-          if (stopNow()) return finishCancelled();
-        }
-        const runCalls = calls.filter(call => !steered.has(call.id));
-        if (!runCalls.length) {
-          loopGuard.commitRound();
-          appendRound();
-          if (steered.size && provider.local) {
-            const repeated = calls
-              .filter(call => steered.has(call.id))
-              .map(call => call.name === 'read' ? `read ${call.prepared?.args?.file_path ?? ''}`.trim() : call.name)
-              .join(', ');
-            messages.push({
-              role: 'user',
-              content: `You already called ${repeated || 'the same tool'} and the result is above. Do not call it again. Take the next step now: read a different file or change the buggy source file with edit, then run the check.`,
-            });
-          }
-          toolRounds += 1;
-          continue;
-        }
-
-        pendingRound = {
-          content: typeof streamed?.content === 'string' ? streamed.content : '',
-          calls: calls.map(call => ({ id: call.id, name: call.name, argsText: call.argsText })),
-          results: Object.fromEntries(calls.filter(call => typeof call.result === 'string').map(call => [call.id, call.result])),
-        };
-        persistTurn('running');
-        const executions = new Map();
-        const parallelDecisions = runCalls.every(call => call.lookOnly) ? runCalls.map(call => gateFor(call)) : null;
-        const parallel = !!parallelDecisions && parallelDecisions.every(decision => decision.action === 'allow');
-        if (parallel) {
-          for (const call of runCalls) showRunning(call);
-          if (stopNow()) return finishCancelled();
-          const unique = [];
-          const seen = new Set();
-          for (const call of runCalls) {
-            if (!seen.has(call.key)) { seen.add(call.key); unique.push(call); }
-          }
-          await runPool(unique, TOOL_PARALLEL_LIMIT, async call => {
-            const hookArgs = call.prepared?.args ?? {};
-            const pre = await preToolHook(call.name, hookArgs, call.id);
-            if (!pre.allow) {
-              const safeReason = redact(pre.reason, secrets);
-              finalizeResult(call, gateErrorJson(safeReason, 'hook_blocked'));
-              applyLoopGuard(call);
-              executions.set(call.key, { result: call.result, budget: call.budget, deniedText: safeReason });
-              return;
-            }
-            checkpointCall({ name: call.name, args: hookArgs });
-            const raw = await registry.runTool(call.name, call.argsText, { ...toolContext, callId: call.id });
-            finalizeResult(call, withLocalFileHint(raw));
-            await postToolHook(call.name, hookArgs, call.id, call.result);
-            applyLoopGuard(call);
-            executions.set(call.key, { result: call.result, budget: call.budget });
-          });
-          for (const call of runCalls) {
-            const prior = executions.get(call.key);
-            call.result = prior.result;
-            call.budget = prior.budget;
-            notePendingResult(call);
-            if (prior.deniedText) showDenied(call, prior.deniedText);
-            else showFinished(call);
-          }
-        } else {
-          for (const call of runCalls) {
-            if (stopNow()) return finishCancelled();
-            showRunning(call);
-            if (!call.prepared.ok) {
-              const raw = JSON.stringify({ ok: false, error: { code: call.prepared.code ?? 'invalid_arguments', message: call.prepared.message ?? `The tool "${call.name}" was not called correctly.` } });
-              finalizeResult(call, raw);
-              applyLoopGuard(call);
-              if (call.key) executions.set(call.key, { result: call.result, budget: call.budget });
-              notePendingResult(call);
-              showFinished(call);
-              continue;
-            }
-            if (call.key && executions.has(call.key)) {
-              const prior = executions.get(call.key);
-              call.result = prior.result;
-              call.budget = prior.budget;
-              notePendingResult(call);
-              if (prior.deniedText) showDenied(call, prior.deniedText);
-              else showFinished(call);
-              continue;
-            }
-            const decision = gateFor(call);
-            let protectedApproved = false;
-            if (decision.action === 'deny') {
-              const safeReason = redact(decision.reason, secrets);
-              const result = gateErrorJson(safeReason, gateErrorCode(decision.reason, decision.secret === true));
-              finalizeResult(call, result);
-              if (call.key) executions.set(call.key, { result: call.result, budget: call.budget, deniedText: safeReason });
-              notePendingResult(call);
-              showDenied(call, safeReason);
-              continue;
-            }
-            if (decision.action === 'ask') {
-              const webCall = decision.web === true || WEB_TOOLS.has(call.name);
-              const safeReason = redact(decision.reason, secrets);
-              // Register the waiting approval before the card reaches the page, so an immediate answer
-              // (the task runner's automatic deny, or a fast click) finds it.
-              const approval = askApproval({ chatId, callId: call.id, tool: call.name, reason: safeReason, turn });
-              showProposed(call, safeReason);
-              const outcome = await approval;
-              if (outcome === 'cancelled') {
-                showDenied(call, CANCELLED_TEXT);
-                return finishCancelled();
-              }
-              if (outcome === 'rejected') {
-                const result = webCall
-                  ? gateErrorJson(WEB_REFUSAL, 'web-refused')
-                  : gateErrorJson('The user denied this tool call. Nothing ran.', 'approval-denied');
-                finalizeResult(call, result);
-                if (call.key) executions.set(call.key, { result: call.result, budget: call.budget, deniedText: DENIED_TEXT });
-                notePendingResult(call);
-                showDenied(call, DENIED_TEXT);
-                continue;
-              }
-              if (outcome === 'plan-refused') {
-                const result = gateErrorJson(PLAN_REFUSAL, 'plan-refused');
-                finalizeResult(call, result);
-                if (call.key) executions.set(call.key, { result: call.result, budget: call.budget, deniedText: PLAN_REFUSAL });
-                notePendingResult(call);
-                showDenied(call, PLAN_REFUSAL);
-                continue;
-              }
-              if (stopNow()) {
-                showDenied(call, CANCELLED_TEXT);
-                return finishCancelled();
-              }
-              if (webCall) webAllowed.add(chatId);
-              if (decision.protected === true) protectedApproved = true;
-              showApproved(call);
-            }
-            const hookArgs = call.prepared?.args ?? {};
-            const hookCallId = call.id;
-            const pre = await preToolHook(call.name, hookArgs, hookCallId);
-            if (!pre.allow) {
-              const safeReason = redact(pre.reason, secrets);
-              finalizeResult(call, gateErrorJson(safeReason, 'hook_blocked'));
-              applyLoopGuard(call);
-              if (call.key) executions.set(call.key, { result: call.result, budget: call.budget, deniedText: safeReason });
-              notePendingResult(call);
-              showDenied(call, safeReason);
-              continue;
-            }
-            checkpointCall({ name: call.name, args: hookArgs });
-            let verificationBlockedByJobs = false;
-            if (checksAfterEditOn && SHELL_TOOLS.has(call.name) && call.prepared?.ok
-              && classifyVerificationCommand(call.prepared.args?.command)) {
-              // Stop helpers and background jobs first: a check only counts on a stable tree.
-              const quiesced = await quiesceForVerification();
-              if (stopNow()) return finishCancelled();
-              if (quiesced.stopped > 0) invalidateVerification(verifyEvidence);
-              verificationBlockedByJobs = quiesced.remaining > 0;
-            }
-            call.verificationBlocked = verificationBlockedByJobs;
-            const raw = await registry.runTool(call.name, call.argsText, {
-              ...toolContext, callId: call.id,
-              ...(protectedApproved ? { protectedWriteApproved: true } : {}),
-            });
-            finalizeResult(call, withLocalFileHint(raw));
-            if ((call.name === 'write' || call.name === 'edit') && parseObject(call.result)?.ok === true) {
-              const editedPath = String(call.prepared?.args?.file_path ?? call.prepared?.args?.path ?? '');
-              if (editedPath && isCodePath(editedPath)) hadCodeEdit = true;
-            }
-            await postToolHook(call.name, hookArgs, hookCallId, call.result);
-            applyLoopGuard(call);
-            if (call.key) executions.set(call.key, { result: call.result, budget: call.budget });
-            notePendingResult(call);
-            showFinished(call);
-          }
-        }
-        for (const call of calls) if (call.name === 'create_goal' && parseObject(call.result)?.ok === true) createdGoalThisTurn = true;
-        if (stopNow()) return finishCancelled();
-        const editedCodePaths = [];
-        for (const call of calls) {
-          if (!call.prepared?.ok) continue;
-          if (call.name === 'write' || call.name === 'edit') {
-            if (parseObject(call.result)?.ok === true) {
-              const filePath = String(call.prepared.args?.file_path ?? call.prepared.args?.path ?? '');
-              if (filePath && isCodePath(filePath)) {
-                hadCodeEdit = true;
-                verifyEditPaths.add(filePath);
-                editedCodePaths.push(filePath);
-              }
-            }
-          }
-          if (SHELL_TOOLS.has(call.name)) {
-            const exitCode = Number.isInteger(call.rawExitCode) ? call.rawExitCode : parseObject(call.result)?.exitCode;
-            if (Number.isInteger(exitCode) && call.verificationBlocked !== true) {
-              noteVerificationCommand(verifyEvidence, call.prepared.args?.command, exitCode);
-            }
-          }
-        }
-        if (editedCodePaths.length) noteCodeEditPaths(verifyEvidence, editedCodePaths);
-        if (guardStopped) break modelLoop;
-        loopGuard.commitRound();
-        appendRound();
-        toolRounds += 1;
-        const changedByTool = calls.some(call => (call.name === 'write' || call.name === 'edit') && parseObject(call.result)?.ok === true);
-        if (checksAfterEditOn && changedByTool) {
-          // A helper or background job still running could change files after the check, so
-          // stop and wait for both and run the check only on a stable tree.
-          const quiesced = await quiesceForVerification();
-          if (stopNow()) return finishCancelled();
-          const verification = quiesced.remaining === 0
-            ? await verifyAfterEdits()
-            : {
-                ran: false, passed: null, exitCode: null, blocked: true,
-                message: `Project verification after your edit: the project check was not run because ${quiesced.remaining} background job(s) did not stop. No exit code is available; do not claim a check passed.`,
-              };
-          if (verification?.cancelled) return finishCancelled();
-          if (verification?.blocked === true) verifyBlocked = true;
-          else if (verification?.ran === true) verifyBlocked = false;
-          if (verification?.ran === true) {
-            const pass = verification.passed === true && verification.exitCode === 0;
-            noteDirectVerification(verifyEvidence, verification.command, pass, verification.exitCode);
-          }
-          const passedCheck = verification?.ran === true && verification?.passed === true && verification?.exitCode === 0;
-          if (passedCheck) {
-            verifiedAnswerOnly = true;
-            messages.push({ role: 'user', content: `Project verification after your edit:\n${verification.output}\n\n${VERIFIED_ANSWER_PROMPT}` });
-          } else if (verification?.message) {
-            const nextHint = provider.local && verification.output
-              ? nextFailingSourceHint(toolContext.workspace, verification.output)
-              : '';
-            messages.push({ role: 'user', content: nextHint ? `${verification.message}\n\n${nextHint}` : verification.message });
-          }
-        }
+        if (toolFlow.action === 'return') return toolFlow.value;
       }
 
-      if (planRunState) {
-        try {
-          const plan = planStore.get(chatId);
-          if (plan && plan.id === planRunState.planId) {
-            planStore.update(chatId, p => {
-              const step = p.steps[planRunState.index];
-              if (step?.state === 'running') step.state = 'pending';
-              if (p.state === 'running') p.state = 'approved';
-            });
-            emitPlan('step', planStore.get(chatId));
-          }
-        } catch { /* plan state never blocks the end of a turn */ }
-        planRunState = null;
-      }
+      goalsFlow.endPlanRun();
       if (planTask && !guardStopped && finalReason !== 'length' && !turn.goalRun) {
         const request = typeof planTask === 'string' ? planTask : String(planTask?.task ?? planTask?.title ?? '');
         const parsed = parsePlan(capture.content, request);
@@ -1801,7 +1199,7 @@ export function createOwnRuntime({
         }
       }
       if (turn.helpers) await turn.helpers.stopAll();
-      if (toolsRan) {
+      if (cards.toolsRan) {
         try {
           for (const deliverable of tracker.sweep()) {
             noteDeliverable(deliverable);
@@ -1811,7 +1209,7 @@ export function createOwnRuntime({
       }
       if (!guardStopped && finalReason !== 'length' && !turn.goalRun) {
         tripGuard(guard.silent({
-          ended: { kind: 'completed' }, wrote: answerTextSeen, acted: anyCard, contextTokens: turn.contextTokens,
+          ended: { kind: 'completed' }, wrote: answerTextSeen, acted: cards.anyCard, contextTokens: turn.contextTokens,
         }));
       }
       if (guardStopped) {

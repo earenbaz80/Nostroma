@@ -1,0 +1,122 @@
+/**
+ * Automatic project verification after edits for one own agent turn.
+ * Runs through the same gate, approval card, hooks and sandbox as a shell call, and returns the
+ * verification result to the turn loop.
+ */
+import { randomUUID } from 'node:crypto';
+
+export function createTurnVerify({
+  stopNow, turn, chatId, platform, toolContext, changed, secrets,
+  getRound, turnNumber, cards, gateFor, askApproval, preToolHook, postToolHook,
+  discoverProjectCheck, runProjectVerification, jobs, log, redact,
+  cancelledText, deniedText, planRefusal,
+}) {
+  /**
+   * Stop and wait for helpers and background jobs of this chat before a project check
+   * runs or a verified answer is accepted. A helper edit bumps the verification revision
+   * on its own; a background job can change files with no edit callback, so any pass
+   * recorded while a job could run is not trusted.
+   */
+  const quiesceForVerification = async () => {
+    if (turn.helpers) await turn.helpers.stopAll();
+    const result = await jobs.quiesceOwner(chatId, { reason: 'Stopped before verification' });
+    if (result.remaining > 0) log(`own · ${result.remaining} background job(s) stayed alive before verification`);
+    return result;
+  };
+
+  /**
+   * Run the project's checks after a successful write/edit when Settings -> Tools -> Project checks is on.
+   * The check runs through the same gate and approval card as a shell call, so Manual still asks.
+   * The result goes back to the model as a user message; a pass is claimed only after exit code 0.
+   */
+  const verifyAfterEdits = async () => {
+    if (stopNow()) return { cancelled: true };
+    const discovered = discoverProjectCheck(toolContext.workspace);
+    if (!discovered.found) {
+      return {
+        ran: false, passed: null, exitCode: null, command: null,
+        message: `Project checks are on, but no check ran: ${discovered.reason} No exit code is available; do not claim a check passed.`,
+      };
+    }
+    const command = discovered.checks.map(item => item.command).join(' && ');
+    const args = { command, description: 'Run the project checks after an edit' };
+    const verifyCall = {
+      id: `verify-${turnNumber}-${getRound()}-${randomUUID().slice(0, 8)}`,
+      name: platform === 'win32' ? 'pwsh' : 'bash',
+      argsText: JSON.stringify(args),
+      prepared: { ok: true, args },
+      lookOnly: false,
+      card: null, cardStartedAt: 0, result: null,
+    };
+    cards.showRunning(verifyCall);
+    verifyCall.card = { ...verifyCall.card, projectCheck: true };
+    const decision = gateFor(verifyCall);
+    if (decision.action === 'deny') {
+      const safeReason = redact(decision.reason, secrets);
+      cards.showDenied(verifyCall, safeReason);
+      return {
+        ran: false, passed: null, exitCode: null, command, blocked: true,
+        message: `Project verification after your edit: the project check was not run (${safeReason}) No exit code is available; do not claim a check passed.`,
+      };
+    }
+    if (decision.action === 'ask') {
+      const safeReason = redact(decision.reason, secrets);
+      const approval = askApproval({ chatId, callId: verifyCall.id, tool: verifyCall.name, reason: safeReason, turn });
+      cards.showProposed(verifyCall, safeReason);
+      const outcome = await approval;
+      if (outcome === 'cancelled') { cards.showDenied(verifyCall, cancelledText); return { cancelled: true }; }
+      if (outcome === 'rejected') {
+        cards.showDenied(verifyCall, deniedText);
+        return {
+          ran: false, passed: null, exitCode: null, command, blocked: true,
+          message: 'Project verification after your edit: the project check was denied, so nothing ran. No exit code is available; do not claim a check passed.',
+        };
+      }
+      if (outcome === 'plan-refused') {
+        cards.showDenied(verifyCall, planRefusal);
+        return {
+          ran: false, passed: null, exitCode: null, command, blocked: true,
+          message: `Project verification after your edit: the project check was not run (${planRefusal}) No exit code is available; do not claim a check passed.`,
+        };
+      }
+      if (stopNow()) { cards.showDenied(verifyCall, cancelledText); return { cancelled: true }; }
+      cards.showApproved(verifyCall);
+    }
+    const verifyHookArgs = verifyCall.prepared.args;
+    const verifyPre = await preToolHook(verifyCall.name, verifyHookArgs, verifyCall.id);
+    if (!verifyPre.allow) {
+      const safeReason = redact(verifyPre.reason, secrets);
+      cards.showDenied(verifyCall, safeReason);
+      return {
+        ran: false, passed: null, exitCode: null, command, blocked: true,
+        message: `Project verification after your edit: the project check was not run (${safeReason}) No exit code is available; do not claim a check passed.`,
+      };
+    }
+    const verification = await runProjectVerification({
+      workspace: toolContext.workspace,
+      changedFiles: [...changed.values()],
+      signal: turn.controller.signal,
+      platform,
+    });
+    if (verification.cancelled || stopNow()) {
+      cards.showDenied(verifyCall, cancelledText);
+      return { cancelled: true };
+    }
+    verifyCall.card = {
+      ...verifyCall.card,
+      projectCheck: true,
+      projectCheckRan: verification.ran === true,
+      projectCheckPassed: verification.passed === true && verification.exitCode === 0,
+      projectCheckExitCode: verification.exitCode ?? null,
+    };
+    cards.finalizeResult(verifyCall, JSON.stringify(verification));
+    await postToolHook(verifyCall.name, verifyHookArgs, verifyCall.id, verifyCall.result);
+    cards.showFinished(verifyCall);
+    const message = verification.ran
+      ? `Project verification after your edit:\n${verification.output}\n\nIf the check failed, fix it before you finish. Never say a check passed unless the result shows exit code 0.`
+      : `Project verification after your edit: no check ran (${verification.reason ?? 'no usable check'}). No exit code is available; do not claim a check passed.`;
+    return { ...verification, message };
+  };
+
+  return { quiesceForVerification, verifyAfterEdits };
+}
