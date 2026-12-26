@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { createOwnSessions } from './own-sessions.mjs';
 import { listOwnRoutes, resolveOwnRoute, streamChat, OwnModelError } from './own-model.mjs';
 import { startFrame } from './events.mjs';
-import { createHelperTools, createOwnHelpers, helperRoutes } from './own-helpers.mjs';
+import { createHelperTools, helperRoutes } from './own-helpers.mjs';
 import { createOwnGoals, createGoalTools, describeGoal, plainGoalError } from './own-goals.mjs';
 import { PlanStore, planView } from './plan.mjs';
 import { createOwnJobs, createJobTools } from './own-jobs.mjs';
@@ -23,8 +23,7 @@ import { createMoreTools, listModelSkills, resolveSkillsDir, skillCatalogMessage
 import { createMcpPool, customToolServers, browserState, resolveMcpServers, mcpToolName, normalizeMcpToolSchema } from './own-mcp.mjs';
 import { SkillsUsed, skillInfoFrom } from './skills-used.mjs';
 import { buildAnswer } from './user-questions.mjs';
-import { adjudicate, PLAN_REFUSAL } from './gate-policy.mjs';
-import { workspaceShellPolicy } from './own-shell-policy.mjs';
+import { PLAN_REFUSAL } from './gate-policy.mjs';
 import { modeOf } from './profile.mjs';
 import { redact } from './redact.mjs';
 import { budgetLimits, pruneSpills, removeSpill } from './own-budget.mjs';
@@ -35,8 +34,7 @@ import { systemPrompt } from './own-prompt.mjs';
 import { workspaceSnapshot as defaultWorkspaceSnapshot } from './own-workspace-snapshot.mjs';
 import { discoverProjectCheck, nextFailingSourceHint, runProjectVerification } from './own-verify.mjs';
 import {
-  MAX_VERIFY_STOP_NUDGES, createVerificationState,
-  hasFreshPass, isCodePath, noteCodeEditPaths,
+  MAX_VERIFY_STOP_NUDGES, createVerificationState, hasFreshPass, noteCodeEditPaths,
 } from './own-verification-evidence.mjs';
 import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
 import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
@@ -48,6 +46,7 @@ import {
 } from './own-compaction.mjs';
 import { createHooks } from './hooks.mjs';
 import { createTurnInit } from './own-turn-init.mjs';
+import { createTurnHelpers } from './own-turn-helpers.mjs';
 import { createTurnGoals } from './own-turn-goals.mjs';
 import { createTurnTools } from './own-turn-tools.mjs';
 import { completeTurn, finishTurn } from './own-turn-closeout.mjs';
@@ -57,10 +56,9 @@ import { createTurnFailures } from './own-turn-failures.mjs';
 import { processTurnResponse } from './own-turn-response.mjs';
 import { createTurnJournal } from './own-turn-journal.mjs';
 import { createOwnObservability } from './own-observability.mjs';
-import { snapshotBeforeCall, restoreTurn } from '../checkpoints.mjs';
 import {
-  NO_ANSWER_TEXT, deferred, parseObject, workspaceFileList, redactCard,
-  unportedGroupNames, runPool, buildDoneFrame,
+  deferred, parseObject, workspaceFileList,
+  unportedGroupNames, buildDoneFrame,
 } from './own-loop-support.mjs';
 
 export { systemPrompt, classifyModelError, retryDelayMs, MAX_MODEL_RETRIES };
@@ -99,11 +97,6 @@ export { MAX_GUARD_STEERS, REPEAT_STEER_TEXT, CYCLE_STEER_TEXT, REPEAT_STOP_TEXT
 const DENIED_TEXT = 'Denied. Nothing ran.';
 const CANCELLED_TEXT = 'Cancelled. Nothing ran.';
 const NOTICE_CODE = 'own-unported-tools';
-/** The search service as the person knows it, for the Manual web question (same names as profile.mjs). */
-const SEARCH_SERVICE_NAMES = Object.freeze({
-  builtin: 'DuckDuckGo, or Bing when DuckDuckGo is busy', exa: 'Exa', perplexity: 'Perplexity', deepseek: 'DeepSeek',
-});
-
 /** A failure the person can read, with a stable code for the caller. */
 export class OwnAgentError extends Error {
   constructor(message, code = 'own-unavailable', details = null) {
@@ -453,13 +446,12 @@ export function createOwnRuntime({
     const verifyEvidence = createVerificationState();
     let checksAfterEditOn = false;
     let hadCodeEdit = false;
-    let rollbackPromise = null;
-    let autoRollback = async () => null;
+    const rollback = { autoRollback: async () => null, hasRollback: () => false };
     const hasUnverifiedEdit = () => checksAfterEditOn && hadCodeEdit && !hasFreshPass(verifyEvidence);
     const failures = createTurnFailures({
       turn, jobs, chatId, goals, announceGoal, clearGoalStatus, doneFrame, emit, log, now, startedAt,
       verifyBlockedText: VERIFY_BLOCKED_TEXT, changed, getTarget: () => target, getTurnSecrets: () => turnSecrets,
-      hasUnverifiedEdit, runRollback: reason => autoRollback(reason), hasRollback: () => Boolean(rollbackPromise),
+      hasUnverifiedEdit, runRollback: reason => rollback.autoRollback(reason), hasRollback: () => rollback.hasRollback(),
       setJournalStatus: status => { journalStatus = status; },
     });
     const finishUnverified = reason => failures.finishUnverified(reason);
@@ -598,55 +590,7 @@ export function createOwnRuntime({
         chatId, callId, items, turn,
         answerable: canAskNow({ id: callId, name: 'ask_user_question', prepared: { ok: true, args: { questions: items } } }),
       });
-      const gateFor = call => {
-        const view = currentToolsView();
-        const keyed = ['exa', 'perplexity', 'deepseek'].includes(view?.search?.provider) && view?.search?.key
-          ? view.search.provider : 'builtin';
-        const decision = adjudicate({
-          mode: turn.mode,
-          exec: { name: call.name, arguments: call.prepared.args },
-          scope: view?.scope,
-          workspace: toolContext.workspace,
-          provider: SEARCH_SERVICE_NAMES[keyed],
-          canAsk: canAskNow(call),
-          skipAsk: view?.webWithoutAsking === true,
-          webAllowed: webAllowed.has(chatId),
-        });
-        if (decision.action === 'deny') return decision;
-        const shellBlock = workspaceShellPolicy(call, toolContext.workspace, { touchedPaths: modelTouched });
-        if (shellBlock) return { action: 'deny', reason: shellBlock.reason };
-        return decision;
-      };
-
-      const checkpointCall = ({ name, args }) => {
-        try {
-          const id = snapshotBeforeCall({ dir: checkpointsDir, sessionId: record.sessionId, workspace, name, args });
-          if (id) turnCheckpoints.push(id);
-          return id;
-        } catch (e) {
-          log(`own · checkpoint failed: ${redact(String(e?.message ?? e), secrets)}`);
-          return null;
-        }
-      };
-      autoRollback = async reason => {
-        if (rollbackPromise) return rollbackPromise;
-        if (!record?.sessionId || !turnCheckpoints.length || hasFreshPass(verifyEvidence)) return null;
-        rollbackPromise = (async () => {
-          try {
-            const result = restoreTurn({ dir: checkpointsDir, sessionId: record.sessionId, checkpointIds: [...turnCheckpoints] });
-            const restored = Number(result?.restored ?? 0) + Number(result?.removed ?? 0);
-            changed.clear();
-            const note = `\n\nAutomatic rollback: restored ${restored} changed file${restored === 1 ? '' : 's'} because the turn ended without a passing project check (${reason}).`;
-            emit({ type: 'delta', text: note, key: 'auto-rollback', noteReason: 'rollback' });
-            log(`own · automatic rollback restored ${restored} file(s) after ${reason}`);
-            return { restored, backupId: result?.backupId ?? null };
-          } catch (e) {
-            log(`own · automatic rollback failed: ${redact(String(e?.message ?? e), secrets)}`);
-            return null;
-          }
-        })();
-        return rollbackPromise;
-      };
+      let gateFor = null;
       const {
         guard, tripGuard, getGuardStopped, preToolHook, postToolHook,
         cards, quiesceForVerification, verifyAfterEdits,
@@ -655,50 +599,25 @@ export function createOwnRuntime({
         tracker, noteTouchedPath, noteDeliverable, dataDir,
         getRound: () => toolRounds, getResultBudget: () => resultBudget,
         planningTurn, target, stopNow, platform, toolContext, changed, turnNumber,
-        gateFor, askApproval, discoverProjectCheck, runProjectVerification, jobs,
+        gateFor: call => gateFor(call), askApproval, discoverProjectCheck, runProjectVerification, jobs,
         cancelledText: CANCELLED_TEXT, deniedText: DENIED_TEXT, planRefusal: PLAN_REFUSAL,
       });
-      turn.helpers = createOwnHelpers({
-        chatId, turn, parentTarget: target, routeOptions, registry, stream, emit,
-        askApproval, canAskNow,
-        hooks: { preToolUse: preToolHook, postToolUse: postToolHook },
-        checkpoint: checkpointCall,
-        gateFor: ({ name, arguments: args, callId }) => {
-          const view = currentToolsView();
-          const keyed = ['exa', 'perplexity', 'deepseek'].includes(view?.search?.provider) && view?.search?.key
-            ? view.search.provider : 'builtin';
-          const decision = adjudicate({
-            mode: turn.mode,
-            exec: { name, arguments: args },
-            scope: view?.scope,
-            workspace: toolContext.workspace,
-            provider: SEARCH_SERVICE_NAMES[keyed],
-            canAsk: canAskNow({ id: callId, name, prepared: { ok: true, args } }),
-            skipAsk: view?.webWithoutAsking === true,
-            webAllowed: webAllowed.has(chatId),
-          });
-          if (decision.action === 'deny') return decision;
-          const shellBlock = workspaceShellPolicy({ name, args }, toolContext.workspace, { touchedPaths: modelTouched });
-          return shellBlock ? { action: 'deny', reason: shellBlock.reason } : decision;
-        },
-        allowWeb: () => webAllowed.add(chatId),
-        onEdit: ({ path: editedPath }) => {
-          if (!editedPath) return;
-          noteTouchedPath(editedPath);
-          if (!isCodePath(editedPath)) return;
+      const helpersFlow = createTurnHelpers({
+        chatId, turn, target, routeOptions, registry, stream, emit, askApproval, canAskNow,
+        preToolHook, postToolHook, prompt, toolContext, thinking, now, log, secrets,
+        currentToolsView, webAllowed, modelTouched, workspace, noteTouchedPath,
+        onCodeEdit: editedPath => {
           hadCodeEdit = true;
           verifyEditPaths.add(editedPath);
           noteCodeEditPaths(verifyEvidence, [editedPath]);
         },
-        redactText: value => redact(String(value ?? ''), secrets),
-        redactCard: card => redactCard(card, secrets),
-        systemPrompt: prompt,
-        workspace,
-        toolContext,
-        thinking,
-        now,
-        log,
+        checkpointsDir, record, turnCheckpoints, changed, verifyEvidence,
       });
+      gateFor = helpersFlow.gateFor;
+      const { checkpointCall, autoRollback, hasRollback } = helpersFlow;
+      rollback.autoRollback = autoRollback;
+      rollback.hasRollback = hasRollback;
+      turn.helpers = helpersFlow.helpers;
       let answerTextSeen = false;
       const repeatFileList = provider.local && checksAfterEditOn ? workspaceFileList(workspace) : '';
       const loopGuard = new LoopGuard({
