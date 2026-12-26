@@ -26,6 +26,7 @@ const LOCAL = Object.freeze({
   kind: 'local',
   local: true,
   remote: false,
+  promptCache: 'automatic',
   pictureInput: target => target.vision === true,
   thinkingKwargs: localThinkingKwargs,
   requestExtras: (target, { thinking = null } = {}) => {
@@ -40,8 +41,7 @@ const LOCAL = Object.freeze({
   countsTokens: true,
 });
 
-const OPENAI_CHAT = Object.freeze({
-  id: 'openai-chat',
+const API_COMMON = {
   kind: 'api',
   local: false,
   remote: true,
@@ -54,13 +54,17 @@ const OPENAI_CHAT = Object.freeze({
   usesPromptTokens: false,
   suggestsSmallSteps: false,
   countsTokens: false,
-});
+};
+
+const OPENAI_CHAT = Object.freeze({ id: 'openai-chat', ...API_COMMON, promptCache: 'automatic' });
+const ANTHROPIC = Object.freeze({ id: 'anthropic', ...API_COMMON, promptCache: 'explicit' });
 
 const UNKNOWN = Object.freeze({
   id: 'unknown',
   kind: 'unknown',
   local: false,
   remote: false,
+  promptCache: 'none',
   pictureInput: () => false,
   thinkingKwargs: () => null,
   requestExtras: () => ({}),
@@ -76,6 +80,7 @@ const UNKNOWN = Object.freeze({
 export const OWN_PROVIDERS = Object.freeze({
   'nostroma-local': LOCAL,
   'openai-chat': OPENAI_CHAT,
+  anthropic: ANTHROPIC,
   unknown: UNKNOWN,
 });
 
@@ -85,6 +90,7 @@ export function providerFor(target) {
   const declared = typeof target.provider === 'string' ? target.provider : null;
   if (declared && Object.hasOwn(OWN_PROVIDERS, declared)) return OWN_PROVIDERS[declared];
   if (target.kind === 'local') return LOCAL;
+  if (target.protocol === 'anthropic') return ANTHROPIC;
   if (target.kind === 'api' || target.protocol === 'openai-chat') return OPENAI_CHAT;
   return UNKNOWN;
 }
@@ -97,6 +103,7 @@ export function providerContract(target) {
     kind: provider.kind,
     local: provider.local,
     remote: provider.remote,
+    promptCache: provider.promptCache,
     capabilities: Object.freeze({
       pictureInput: provider.pictureInput(target),
       thinkingKwargs: provider.id === 'nostroma-local',

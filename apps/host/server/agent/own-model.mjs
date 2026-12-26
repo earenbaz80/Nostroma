@@ -9,6 +9,7 @@
 import { localEfforts } from './profile.mjs';
 import { buildOwnRequest } from './own-request.mjs';
 import { providerFor } from './own-providers.mjs';
+import { buildAnthropicRequest, createAnthropicStreamParser } from './own-anthropic.mjs';
 import {
   LOCAL_MARKUP_LIMIT, LocalMarkupFilter, RunawayGuard, ThinkTagFilter, clampOutputTokens,
   countLocalMarkup, estimateRequestTokens, parseLocalXmlToolCalls, repairToolArguments,
@@ -39,11 +40,11 @@ export function listOwnRoutes({ localInstances = [], connections = [] } = {}) {
     });
   });
   connections.forEach(conn => {
-    if (conn?.protocol !== 'openai-chat') return;
+    if (conn?.protocol !== 'openai-chat' && conn?.protocol !== 'anthropic') return;
     for (const model of conn.models ?? []) {
       routes.push({
         route: `own-api-${slug(conn.id).slice(0, 12)}`,
-        kind: 'api', provider: 'openai-chat', protocol: 'openai-chat', connectionId: conn.id, connectionName: conn.name,
+        kind: 'api', provider: conn.protocol === 'anthropic' ? 'anthropic' : 'openai-chat', protocol: conn.protocol, connectionId: conn.id, connectionName: conn.name,
         modelId: model.id, name: model.name || model.id,
         contextWindow: model.contextMax ?? ASSUMED_API_CONTEXT,
         input: model.vision !== false && model.reads !== false ? ['text', 'image'] : ['text'],
@@ -59,9 +60,9 @@ export function resolveOwnRoute(choice, { localInstances = [], connections = [],
     const conn = connections.find(c => c.id === choice.connectionId);
     const model = conn?.models?.find(m => m.id === choice.modelId);
     if (!conn || !model) throw new OwnModelError('This API model is no longer available. Choose another model in the chat picker.', 'model-unavailable');
-    if (conn.protocol !== 'openai-chat') throw new OwnModelError('This model connection is not OpenAI-compatible, so the own coding agent cannot use it yet. Pick an OpenAI-compatible model, or switch back to the Harness.', 'own-route-unsupported');
+    if (conn.protocol !== 'openai-chat' && conn.protocol !== 'anthropic') throw new OwnModelError('This model connection uses a protocol the own coding agent does not support yet. Pick an OpenAI-compatible or Anthropic connection, or switch back to the Harness.', 'own-route-unsupported');
     return {
-      route: `own-api-${slug(conn.id).slice(0, 12)}`, kind: 'api', protocol: 'openai-chat', provider: 'openai-chat', name: model.name || model.id, modelId: model.id,
+      route: `own-api-${slug(conn.id).slice(0, 12)}`, kind: 'api', protocol: conn.protocol, provider: conn.protocol === 'anthropic' ? 'anthropic' : 'openai-chat', name: model.name || model.id, modelId: model.id,
       baseUrl: conn.baseUrl, apiKey: conn.apiKey || '', contextMax: model.contextMax ?? ASSUMED_API_CONTEXT, connectionId: conn.id,
       vision: model.vision !== false && model.reads !== false, reads: model.reads,
       pricing: model.pricing ?? conn.pricing ?? null,
@@ -90,29 +91,11 @@ function retryAfterMsOf(value) {
   return Number.isFinite(at) && at > Date.now() ? at - Date.now() : 0;
 }
 
-/**
- * Stream one chat completion. Calls onDelta/onReasoning/onUsage as data arrives and returns the
- * collected text, reasoning, usage, finish reason and any complete tool calls.
- */
-export async function streamChat({ target, messages, tools = null, signal, onDelta, onReasoning, onUsage, onToolCallDelta, maxTokens = null, thinking = null, temperature = null, stop = null, promptTokens = null } = {}) {
-  const local = providerFor(target).local;
-  let effectiveMaxTokens = maxTokens;
-  if (local && Number(target.contextMax) > 0) {
-    const prompt = Math.max(Number(promptTokens) || 0, estimateRequestTokens(messages, tools));
-    effectiveMaxTokens = clampOutputTokens({ window: target.contextMax, promptTokens: prompt, requested: maxTokens });
-  }
-  const base = String(target.baseUrl ?? '').replace(/\/+$/, '');
-  const url = `${base}/chat/completions`;
-  const headers = { 'content-type': 'application/json', accept: 'text/event-stream' };
-  if (target.apiKey) headers.authorization = `Bearer ${target.apiKey}`;
-  const abort = new AbortController();
-  const requestSignal = signal ? AbortSignal.any([signal, abort.signal]) : abort.signal;
+/** POST one streaming request and turn transport or HTTP failures into plain model errors. */
+async function postStreamingRequest({ url, headers, body, signal }) {
   let res;
   try {
-    res = await fetch(url, {
-      method: 'POST', headers, signal: requestSignal,
-      body: JSON.stringify(buildOwnRequest({ target, messages, tools, maxTokens: effectiveMaxTokens, thinking, temperature, stop })),
-    });
+    res = await fetch(url, { method: 'POST', headers, signal, body: JSON.stringify(body) });
   } catch (e) {
     if (e?.name === 'AbortError' || signal?.aborted) throw e;
     throw new OwnModelError('The model server could not be reached. Check that the model is loaded and try again.', 'own-model-unreachable', e?.message ?? String(e));
@@ -132,6 +115,80 @@ export async function streamChat({ target, messages, tools = null, signal, onDel
     if (after) error.retryAfterMs = after;
     throw error;
   }
+  if (!res.body) throw new OwnModelError('The model API returned an empty response.', 'own-model-stream');
+  return res;
+}
+
+/** Feed each complete SSE line of a response body to the parser, including a final unterminated line. */
+async function readSseLines(body, onLine) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let newline;
+    while ((newline = buffer.indexOf('\n')) >= 0) {
+      onLine(buffer.slice(0, newline));
+      buffer = buffer.slice(newline + 1);
+    }
+  }
+  buffer += decoder.decode();
+  if (buffer) onLine(buffer);
+}
+
+/**
+ * Stream one chat completion. Calls onDelta/onReasoning/onUsage as data arrives and returns the
+ * collected text, reasoning, usage, finish reason and any complete tool calls.
+ */
+/** Stream one Anthropic Messages response and return the own loop's common result shape. */
+async function streamAnthropicChat({ target, messages, tools = null, signal, onDelta, onReasoning, onUsage, onToolCallDelta, maxTokens = null, temperature = null, stop = null } = {}) {
+  const base = String(target.baseUrl ?? '').replace(/\/+$/, '');
+  const headers = { 'content-type': 'application/json', accept: 'text/event-stream', 'anthropic-version': '2023-06-01' };
+  if (target.apiKey) headers['x-api-key'] = target.apiKey;
+  const res = await postStreamingRequest({
+    url: `${base}/messages`, headers, signal,
+    body: buildAnthropicRequest({
+      target, messages, tools, maxTokens, temperature, stop,
+      promptCache: providerFor(target).promptCache === 'explicit',
+    }),
+  });
+  const parser = createAnthropicStreamParser({ onDelta, onReasoning, onUsage, onToolCallDelta });
+  try {
+    await readSseLines(res.body, line => parser.processLine(line));
+    parser.processLine('');
+  } catch (e) {
+    if (e?.name === 'AbortError' || signal?.aborted) throw e;
+    throw new OwnModelError(
+      e?.anthropicError ? e.message : 'The model response stopped unexpectedly. Try again.',
+      'own-model-stream', e?.message ?? String(e),
+    );
+  }
+  return parser.finish();
+}
+
+export async function streamChat({ target, messages, tools = null, signal, onDelta, onReasoning, onUsage, onToolCallDelta, maxTokens = null, thinking = null, temperature = null, stop = null, promptTokens = null } = {}) {
+  const provider = providerFor(target);
+  if (provider.id === 'anthropic') {
+    return streamAnthropicChat({ target, messages, tools, signal, onDelta, onReasoning, onUsage, onToolCallDelta, maxTokens, temperature, stop });
+  }
+  const local = provider.local;
+  let effectiveMaxTokens = maxTokens;
+  if (local && Number(target.contextMax) > 0) {
+    const prompt = Math.max(Number(promptTokens) || 0, estimateRequestTokens(messages, tools));
+    effectiveMaxTokens = clampOutputTokens({ window: target.contextMax, promptTokens: prompt, requested: maxTokens });
+  }
+  const base = String(target.baseUrl ?? '').replace(/\/+$/, '');
+  const url = `${base}/chat/completions`;
+  const headers = { 'content-type': 'application/json', accept: 'text/event-stream' };
+  if (target.apiKey) headers.authorization = `Bearer ${target.apiKey}`;
+  const abort = new AbortController();
+  const requestSignal = signal ? AbortSignal.any([signal, abort.signal]) : abort.signal;
+  const res = await postStreamingRequest({
+    url, headers, signal: requestSignal,
+    body: buildOwnRequest({ target, messages, tools, maxTokens: effectiveMaxTokens, thinking, temperature, stop }),
+  });
 
   const content = [];
   let reasoning = '';

@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { createAgentBridge } from '../server/agent/agent-bridge.mjs';
 import { createOwnSessions } from '../server/agent/own-sessions.mjs';
 import { listOwnRoutes, resolveOwnRoute, streamChat } from '../server/agent/own-model.mjs';
-import { systemPrompt } from '../server/agent/own-loop.mjs';
+import { createOwnRuntime, systemPrompt } from '../server/agent/own-loop.mjs';
 import { startScriptedWorker } from './helpers/scripted-worker.mjs';
 
 const envWithoutRuntime = (flag, extra = {}) => {
@@ -58,16 +58,18 @@ test('own sessions: records use the documented shape, persist atomically and can
   assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), {});
 });
 
-test('own model: routes list local models and openai-chat connections; other protocols are refused plainly', () => {
+test('own model: routes list local, openai-chat and anthropic connections; unsupported protocols are refused plainly', () => {
   const local = [{ id: 'loc-1', label: 'Local One', modelId: 'llama', baseUrl: 'http://127.0.0.1:9999/v1', key: 'secret-local', context: 8192 }];
   const connections = [
     { id: 'conn-chat', name: 'Provider', protocol: 'openai-chat', baseUrl: 'https://api.example/v1', apiKey: 'secret-key', models: [{ id: 'gpt-x', name: 'GPT X', contextMax: 64000 }] },
-    { id: 'conn-anth', name: 'Anthropic', protocol: 'anthropic', baseUrl: 'https://api.anthropic.com', apiKey: 'k', models: [{ id: 'claude', name: 'Claude' }] },
+    { id: 'conn-anth', name: 'Anthropic', protocol: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', apiKey: 'k', models: [{ id: 'claude', name: 'Claude' }] },
+    { id: 'conn-resp', name: 'Responses', protocol: 'openai-responses', baseUrl: 'https://api.example/v1', apiKey: 'r', models: [{ id: 'resp-model', name: 'Responses Model' }] },
   ];
   const routes = listOwnRoutes({ localInstances: local, connections });
-  assert.deepEqual(routes.map(r => r.route).sort(), ['own-api-conn-chat', 'own-local']);
+  assert.deepEqual(routes.map(r => r.route).sort(), ['own-api-conn-anth', 'own-api-conn-chat', 'own-local']);
   assert.equal(routes.find(r => r.kind === 'local').contextWindow, 8192);
-  assert.equal(routes.find(r => r.kind === 'api').contextWindow, 64000);
+  assert.equal(routes.find(r => r.kind === 'api' && r.provider === 'openai-chat').contextWindow, 64000);
+  assert.equal(routes.find(r => r.provider === 'anthropic').protocol, 'anthropic');
 
   const localTarget = resolveOwnRoute({ instanceId: 'loc-1' }, { localInstances: local, connections });
   assert.equal(localTarget.modelId, 'llama');
@@ -80,9 +82,15 @@ test('own model: routes list local models and openai-chat connections; other pro
   assert.equal(apiTarget.contextMax, 64000);
   assert.equal(apiTarget.apiKey, 'secret-key');
 
+  const anthTarget = resolveOwnRoute({ connectionId: 'conn-anth', modelId: 'claude' }, { localInstances: local, connections });
+  assert.equal(anthTarget.protocol, 'anthropic');
+  assert.equal(anthTarget.provider, 'anthropic');
+  assert.equal(anthTarget.contextMax, 128000);
+  assert.equal(anthTarget.apiKey, 'k');
+
   assert.throws(
-    () => resolveOwnRoute({ connectionId: 'conn-anth', modelId: 'claude' }, { localInstances: local, connections }),
-    err => err.code === 'own-route-unsupported' && /OpenAI-compatible/.test(err.message),
+    () => resolveOwnRoute({ connectionId: 'conn-resp', modelId: 'resp-model' }, { localInstances: local, connections }),
+    err => err.code === 'own-route-unsupported' && /protocol/.test(err.message),
   );
   assert.throws(() => resolveOwnRoute({ instanceId: 'gone' }, { localInstances: local, connections }), err => err.code === 'model-unavailable');
   assert.throws(() => resolveOwnRoute(null, { localInstances: [], connections }), err => err.code === 'model-unavailable');
@@ -115,6 +123,148 @@ test('own model: streamChat parses SSE text, reasoning and usage, and turns HTTP
     () => streamChat({ target: { baseUrl: `http://127.0.0.1:${failing.address().port}/v1`, modelId: 'm' }, messages: [] }),
     err => err.code === 'own-model-http' && err.message.includes('HTTP 500') && err.message.includes('model exploded'),
   );
+});
+
+test('own model: Anthropic streams tool calls and text with explicit cache breakpoints', async t => {
+  const requests = [];
+  const server = createServer(async (req, res) => {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    requests.push({ url: req.url, headers: req.headers, body: JSON.parse(raw) });
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    const send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+    send('message_start', { message: { usage: { input_tokens: 20, cache_read_input_tokens: 80, cache_creation_input_tokens: 5, output_tokens: 1 } } });
+    send('content_block_start', { index: 0, content_block: { type: 'thinking', thinking: '' } });
+    send('content_block_delta', { index: 0, delta: { type: 'thinking_delta', thinking: 'Plan.' } });
+    send('content_block_start', { index: 1, content_block: { type: 'text', text: '' } });
+    send('content_block_delta', { index: 1, delta: { type: 'text_delta', text: 'Working.' } });
+    send('content_block_start', { index: 2, content_block: { type: 'tool_use', id: 'toolu_1', name: 'read', input: {} } });
+    send('content_block_delta', { index: 2, delta: { type: 'input_json_delta', partial_json: '{"file_path":' } });
+    send('content_block_delta', { index: 2, delta: { type: 'input_json_delta', partial_json: '"src/a.js"}' } });
+    send('message_delta', { delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 7 } });
+    send('message_stop', {});
+    res.end();
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const deltas = [];
+  const reasoning = [];
+  const toolDeltas = [];
+  const usage = [];
+  const target = {
+    baseUrl: `http://127.0.0.1:${server.address().port}/v1`, modelId: 'claude-test', protocol: 'anthropic', provider: 'anthropic', apiKey: 'sk-ant-test', contextMax: 128000,
+  };
+  const result = await streamChat({
+    target,
+    messages: [{ role: 'system', content: 'stable system' }, { role: 'user', content: 'read it' }],
+    tools: [{ type: 'function', function: { name: 'read', description: 'Read', parameters: { type: 'object', properties: { file_path: { type: 'string' } } } } }],
+    maxTokens: 2048,
+    onDelta: text => deltas.push(text),
+    onReasoning: text => reasoning.push(text),
+    onUsage: value => usage.push(value),
+    onToolCallDelta: piece => toolDeltas.push(piece),
+  });
+  assert.equal(requests[0].url, '/v1/messages');
+  assert.equal(requests[0].headers['x-api-key'], 'sk-ant-test');
+  assert.equal(requests[0].headers['anthropic-version'], '2023-06-01');
+  assert.equal(requests[0].body.system[0].cache_control.type, 'ephemeral');
+  assert.equal(requests[0].body.tools[0].cache_control.type, 'ephemeral');
+  assert.equal(requests[0].body.max_tokens, 2048);
+  assert.equal(result.content, 'Working.');
+  assert.equal(deltas.join(''), 'Working.');
+  assert.equal(result.reasoning, 'Plan.');
+  assert.equal(reasoning.join(''), 'Plan.');
+  assert.equal(result.finishReason, 'tool_calls');
+  assert.deepEqual(result.toolCalls, [{ id: 'toolu_1', name: 'read', arguments: '{"file_path":"src/a.js"}' }]);
+  assert.equal(result.incompleteToolCalls, 0);
+  assert.ok(toolDeltas.length >= 2);
+  assert.equal(result.usage.input_tokens, 20);
+  assert.equal(result.usage.output_tokens, 7);
+  assert.equal(result.usage.cache_read_input_tokens, 80);
+  assert.ok(usage.length >= 1);
+});
+
+test('own model: Anthropic HTTP failures stay plain and unnamed tool calls are incomplete', async t => {
+  const failing = createServer((req, res) => {
+    res.writeHead(500, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: { message: 'anthropic exploded' } }));
+  });
+  await new Promise(resolve => failing.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => failing.close(resolve)));
+  await assert.rejects(
+    () => streamChat({
+      target: { baseUrl: `http://127.0.0.1:${failing.address().port}/v1`, modelId: 'claude-test', protocol: 'anthropic', provider: 'anthropic' },
+      messages: [{ role: 'user', content: 'hi' }],
+    }),
+    err => err.code === 'own-model-http' && err.message.includes('HTTP 500') && err.message.includes('anthropic exploded'),
+  );
+
+  const malformed = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write(`data: ${JSON.stringify({ type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'toolu_bad', name: '', input: {} } })}\n\n`);
+    res.write(`data: ${JSON.stringify({ type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 1 } })}\n\n`);
+    res.end();
+  });
+  await new Promise(resolve => malformed.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => malformed.close(resolve)));
+  const result = await streamChat({
+    target: { baseUrl: `http://127.0.0.1:${malformed.address().port}/v1`, modelId: 'claude-test', protocol: 'anthropic', provider: 'anthropic' },
+    messages: [{ role: 'user', content: 'hi' }],
+  });
+  assert.deepEqual(result.toolCalls, []);
+  assert.equal(result.incompleteToolCalls, 1);
+});
+
+test('own runtime: an Anthropic connection runs a tool round and the final answer through the loop', async t => {
+  const dir = tempDir(t);
+  const project = join(dir, 'project');
+  mkdirSync(project, { recursive: true });
+  writeFileSync(join(project, 'note.txt'), 'note from disk\n', 'utf8');
+  const requests = [];
+  const server = createServer(async (req, res) => {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    requests.push(JSON.parse(raw));
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    const send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+    send('message_start', { message: { usage: { input_tokens: 30, output_tokens: 1 } } });
+    if (requests.length === 1) {
+      send('content_block_start', { index: 0, content_block: { type: 'tool_use', id: 'toolu_read', name: 'read', input: {} } });
+      send('content_block_delta', { index: 0, delta: { type: 'input_json_delta', partial_json: '{"file_path":"note.txt"}' } });
+      send('message_delta', { delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 5 } });
+    } else {
+      send('content_block_start', { index: 0, content_block: { type: 'text', text: '' } });
+      send('content_block_delta', { index: 0, delta: { type: 'text_delta', text: 'Read note.txt.' } });
+      send('message_delta', { delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 4 } });
+    }
+    send('message_stop', {});
+    res.end();
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const connection = {
+    id: 'conn-anth', name: 'Anthropic', protocol: 'anthropic', baseUrl: `http://127.0.0.1:${server.address().port}/v1`, apiKey: 'k',
+    models: [{ id: 'claude-test', name: 'Claude Test', contextMax: 128000 }],
+  };
+  const runtime = createOwnRuntime({
+    dataDir: join(dir, 'data'), localInstances: () => [], connections: () => [connection], log: () => {},
+  });
+  t.after(() => runtime.close());
+  const frames = [];
+  const result = await runtime.runTurn({
+    chatId: 'chat-anth', message: 'read note.txt', workspacePath: project, mode: 'bypass',
+    choice: { connectionId: 'conn-anth', modelId: 'claude-test' }, onFrame: frame => frames.push(frame),
+  });
+  assert.equal(result.error, undefined);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].messages.at(-1).role, 'user', 'the tool result is sent back in a user message');
+  assert.equal(requests[1].messages.at(-1).content[0].type, 'tool_result');
+  assert.equal(requests[1].messages.at(-1).content[0].tool_use_id, 'toolu_read');
+  assert.match(requests[1].messages.at(-1).content[0].content, /note from disk/);
+  const card = frames.filter(frame => frame.type === 'agent-tool' && frame.tool.name === 'read').at(-1);
+  assert.equal(card.tool.state, 'done');
+  assert.ok(frames.some(frame => frame.type === 'delta' && frame.text.includes('Read note.txt.')));
+  assert.equal(frames.filter(frame => frame.type === 'done').length, 1);
 });
 
 test('own runtime: a text turn streams queued/start/delta/done through the bridge and records the session', async t => {
