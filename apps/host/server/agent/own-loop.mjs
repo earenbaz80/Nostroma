@@ -39,7 +39,6 @@ import {
 import { DeliverableTracker, FolderClaims } from './deliverables.mjs';
 import { classifyModelError, retryDelayMs, MAX_MODEL_RETRIES, RETRY_BASE_MS } from './own-errors.mjs';
 import { providerFor } from './own-providers.mjs';
-import { fitThreshold } from './own-fit.mjs';
 import { FIT_TEXT, countTokens, fill } from './context-fit.mjs';
 import {
   applyCompactionState, compactOwnMessages, estimateOwnTokens, measureOwnTranscript,
@@ -47,6 +46,7 @@ import {
 import { createHooks } from './hooks.mjs';
 import { createTurnInit } from './own-turn-init.mjs';
 import { createTurnHelpers } from './own-turn-helpers.mjs';
+import { prepareModelRound } from './own-turn-round.mjs';
 import { createTurnGoals } from './own-turn-goals.mjs';
 import { createTurnTools } from './own-turn-tools.mjs';
 import { completeTurn, finishTurn } from './own-turn-closeout.mjs';
@@ -75,8 +75,6 @@ export const MAX_CUT_RETRIES = 2;
 /** How often one turn retries a local reply that loops or writes malformed tool markup. */
 export const MAX_LOOP_RETRIES = 3;
 export const LOOP_NUDGE_TEXT = 'Your previous reply was discarded because it was malformed or repeated itself. Do not write raw XML tool tags and do not repeat tool calls. Use one valid tool call at a time with valid JSON arguments. Continue the user\'s task: inspect the relevant files and change only files the task needs. Do not create new files just to make progress. Then answer with what you found or changed.';
-/** Tools offered to a local model after a loop so a retry stays on the files. */
-const FILE_RECOVERY_TOOLS = new Set(['read', 'glob', 'grep', 'write', 'edit']);
 const LOOP_STOP_TEXT = 'The assistant kept looping, so the turn was stopped. Send the message again or ask for a smaller change.';
 const VERIFIED_CHECK_PREFIX = 'The edit is done and the project check passed (exit code 0).';
 /** Sent after an edit and a passing project check: the next round only asks for the final answer. */
@@ -662,58 +660,17 @@ export function createOwnRuntime({
       pendingRound = null;
       persistTurn('running');
       modelLoop: for (;;) {
-        if (stopNow()) return finishCancelled();
-        if (Number(target.contextMax) > 0 && messages.length > 2
-          && turn.usageSeen && turn.contextTokens != null
-          && Math.max(turn.contextTokens, estimateOwnTokens(messages)) >= fitThreshold(target.contextMax)) {
-          const compacted = await compactOwnMessages({
-            messages, target, window: target.contextMax, stream, signal: turn.controller.signal,
-            summaryTimeoutMs, summaryState: summaryHealthFor(chatId),
-            ...(provider.countsTokens ? {
-              count: ({ text }) => countTokens({ baseUrl: target.baseUrl, key: target.apiKey ?? '', model: target.modelId ?? '', text }),
-            } : {}),
-          }).catch(() => null);
-          if (stopNow()) return finishCancelled();
-          if (compacted?.changed) {
-            messages = compacted.messages;
-            emit({ type: 'delta', own: true, text: `\n\n${FIT_TEXT.summarizedShort}`, key: FIT_TEXT.summarizedShort, values: [], noteReason: 'compacted' });
-          }
-        }
-        const allowTools = !verifiedAnswerOnly && toolRounds < MAX_TOOL_ROUNDS;
-        if (!allowTools && !verifiedAnswerOnly) messages.push({ role: 'user', content: TOOL_LIMIT_NOTE });
-        if (allowTools) await refreshDynamicTools(toolContext);
-        if (stopNow()) return finishCancelled();
-        const schemas = allowTools ? registry.openAiSchemas(toolContext) : [];
-        // After a local loop, keep the retry on file tools so the model can read,
-        // edit and finish without repeating calls or long shell batches.
-        const fileSchemas = provider.local && narrowLocalTools
-          ? schemas.filter(schema => FILE_RECOVERY_TOOLS.has(schema?.function?.name))
-          : [];
-        const recoverySchemas = fileSchemas.length ? fileSchemas : schemas;
-        // Hold the final text while the verification gate is pending, so a rejected draft never
-        // reaches the page and the model's retry cannot stack a second final answer on top of it.
-        const stablePass = hasFreshPass(verifyEvidence)
-          && jobs.liveCount(chatId) === 0 && (turn.helpers?.activeCount?.() ?? 0) === 0;
-        const pendingStopGate = checksAfterEditOn && !verifiedAnswerOnly && allowTools && !narrowLocalTools
-          && !verifyBlocked && verifyEvidence.revision > 0 && !stablePass;
-        const stopGateChecks = pendingStopGate ? discoverProjectCheck(workspace) : null;
-        const holdFinalText = Boolean(stopGateChecks?.found);
-        const heldText = { value: '' };
-        const flushHeldText = () => {
-          if (!heldText.value) return;
-          const text = heldText.value;
-          heldText.value = '';
-          emit({ type: 'delta', text });
-        };
-        const drafts = new Map(); // streamed tool-call index -> ToolDraft
-        const finishDrafts = ({ lost = false } = {}) => {
-          for (const draft of drafts.values()) {
-            if (draft.bytes > 0 && DRAFT_TOOLS.has(draft.name)) {
-              emit(draft.frame({ done: true, ...(lost ? { lost: true } : {}) }));
-            }
-          }
-          drafts.clear();
-        };
+        const round = await prepareModelRound({
+          messages, target, provider, turn, chatId, stream, stopNow, emit,
+          summaryTimeoutMs, summaryState: summaryHealthFor(chatId),
+          verifiedAnswerOnly, toolRounds, maxToolRounds: MAX_TOOL_ROUNDS, toolLimitNote: TOOL_LIMIT_NOTE,
+          registry, toolContext, refreshDynamicTools, narrowLocalTools,
+          checksAfterEditOn, verifyBlocked, verifyEvidence, jobs, workspace,
+          discoverProjectCheck, draftTools: DRAFT_TOOLS,
+        });
+        if (round.cancelled) return finishCancelled();
+        messages = round.messages;
+        const { allowTools, recoverySchemas, stopGateChecks, holdFinalText, heldText, flushHeldText, drafts, finishDrafts } = round;
         const streamFlow = createTurnStream({
           provider, stream, target, turn, guard, tripGuard, thinking, loopRetries,
           emit, log, sleep, stopNow, prices, traces, sessionId: record.sessionId, chatId, requestId,
