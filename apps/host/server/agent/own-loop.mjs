@@ -46,18 +46,16 @@ import {
 import { createHooks } from './hooks.mjs';
 import { createTurnInit } from './own-turn-init.mjs';
 import { createTurnHelpers } from './own-turn-helpers.mjs';
-import { prepareModelRound } from './own-turn-round.mjs';
 import { createTurnFrames } from './own-turn-frames.mjs';
 import { startTurn } from './own-turn-start.mjs';
 import { createTurnPersist } from './own-turn-persist.mjs';
 import { createTurnGoals } from './own-turn-goals.mjs';
 import { createTurnTools } from './own-turn-tools.mjs';
 import { completeTurn, finishTurn } from './own-turn-closeout.mjs';
-import { createTurnStream } from './own-turn-stream.mjs';
 import { prepareTurnContext } from './own-turn-context.mjs';
 import { createTurnFailures } from './own-turn-failures.mjs';
-import { processTurnResponse } from './own-turn-response.mjs';
 import { createTurnJournal } from './own-turn-journal.mjs';
+import { runModelLoop } from './own-turn-model-loop.mjs';
 import { createOwnObservability } from './own-observability.mjs';
 import {
   parseObject, workspaceFileList,
@@ -470,7 +468,6 @@ export function createOwnRuntime({
         if (!raw || !workspace) return;
         try { modelTouched.add(resolve(workspace, raw)); } catch { /* keep the tool result */ }
       };
-      let verifyNudges = 0;
       let verifyBlocked = false;
       const noteDeliverable = deliverable => {
         if (deliverable) changed.set(deliverable.path, deliverable);
@@ -553,12 +550,7 @@ export function createOwnRuntime({
           : '',
       });
       const resultBudget = budgetLimits(target?.contextMax);
-      let cutRetries = 0;
-      let loopRetries = 0;
       let toolRounds = 0;
-      let narrowLocalTools = false;
-      let verifiedAnswerOnly = false;
-      let verifiedAnswerRetries = 0;
       let finalReason = 'stop';
       let finalCut = null;
       let createdGoalThisTurn = false;
@@ -569,6 +561,7 @@ export function createOwnRuntime({
       const { emitPlan } = goalsFlow;
       goalsFlow.initPlanRun(planRun);
       if (turn.goalRun) goalsFlow.startNextGoalRound();
+      let verifiedAnswerOnly = false;
       const toolsFlow = createTurnTools({
         provider, toolContext, registry, loopGuard, resultBudget, secrets, verifyEvidence,
         checksAfterEditOn, platform, chatId, turn, webAllowed, emit, withLocalFileHint,
@@ -586,73 +579,38 @@ export function createOwnRuntime({
       });
       pendingRound = null;
       persistTurn('running');
-      modelLoop: for (;;) {
-        const round = await prepareModelRound({
-          messages, target, provider, turn, chatId, stream, stopNow, emit,
-          summaryTimeoutMs, summaryState: summaryHealthFor(chatId),
-          verifiedAnswerOnly, toolRounds, maxToolRounds: MAX_TOOL_ROUNDS, toolLimitNote: TOOL_LIMIT_NOTE,
-          registry, toolContext, refreshDynamicTools, narrowLocalTools,
-          checksAfterEditOn, verifyBlocked, verifyEvidence, jobs, workspace,
-          discoverProjectCheck, draftTools: DRAFT_TOOLS,
-        });
-        if (round.cancelled) return finishCancelled();
-        messages = round.messages;
-        const { allowTools, recoverySchemas, stopGateChecks, holdFinalText, heldText, flushHeldText, drafts, finishDrafts } = round;
-        const streamFlow = createTurnStream({
-          provider, stream, target, turn, guard, tripGuard, thinking, loopRetries,
-          emit, log, sleep, stopNow, prices, traces, sessionId: record.sessionId, chatId, requestId,
-          turnSecrets, now, startedAt, baseRetryMs, contextByChat, heldText, flushHeldText,
-          drafts, finishDrafts, draftTools: DRAFT_TOOLS, getRound: () => toolRounds,
-          getGuardStopped, markAnswerTextSeen: () => { answerTextSeen = true; },
-        });
-        const streamRound = await streamFlow.runRound({ messages, recoverySchemas, holdFinalText });
-        if (streamRound.cancelled) return finishCancelled();
-        const { streamed, callUsage } = streamRound;
-
-        const response = await processTurnResponse({
-          streamed, callUsage, provider, turn, chatId, jobs, messages, allowTools,
-          guardStopped: getGuardStopped(), stopNow, finishCancelled, finishUnverified, hasUnverifiedEdit,
-          heldText, flushHeldText, drafts, finishDrafts, emit, log,
-          verifiedAnswerOnly,
-          getVerifiedAnswerRetries: () => verifiedAnswerRetries,
-          setVerifiedAnswerRetries: value => { verifiedAnswerRetries = value; },
-          getLoopRetries: () => loopRetries, setLoopRetries: value => { loopRetries = value; },
-          setNarrowLocalTools: value => { narrowLocalTools = value; },
-          getCutRetries: () => cutRetries, setCutRetries: value => { cutRetries = value; },
-          finalReason, finalCut,
-          getVerifyNudges: () => verifyNudges, setVerifyNudges: value => { verifyNudges = value; },
-          checksAfterEditOn, holdFinalText, stopGateChecks, verifyEvidence, verifyEditPaths,
-          goalsFlow, createdGoalThisTurn, autoRollback, quiesceForVerification,
-          limits: {
-            maxVerifiedAnswerRetries: MAX_VERIFIED_ANSWER_RETRIES,
-            maxLoopRetries: MAX_LOOP_RETRIES,
-            maxCutRetries: MAX_CUT_RETRIES,
-            maxVerifyStopNudges: MAX_VERIFY_STOP_NUDGES,
-          },
-          texts: {
-            verifiedAnswerCutText: VERIFIED_ANSWER_CUT_TEXT,
-            verifiedAnswerRetryText: VERIFIED_ANSWER_RETRY_TEXT,
-            verifiedAnswerFallbackText: VERIFIED_ANSWER_FALLBACK_TEXT,
-            loopNudgeText: LOOP_NUDGE_TEXT,
-            loopStopText: LOOP_STOP_TEXT,
-            verifyBlockedText: VERIFY_BLOCKED_TEXT,
-          },
-        });
-        if (response.action === 'continue') continue modelLoop;
-        if (response.action === 'break') {
-          finalReason = response.finalReason;
-          finalCut = response.finalCut;
-          break modelLoop;
-        }
-        if (response.action === 'return') return response.value;
-        const toolFlow = await toolsFlow.runToolRound(response.rawCalls, streamed);
-        if (toolFlow.action === 'continue') continue modelLoop;
-        if (toolFlow.action === 'break') {
-          if (toolFlow.finalReason) finalReason = toolFlow.finalReason;
-          break modelLoop;
-        }
-        if (toolFlow.action === 'return') return toolFlow.value;
-      }
+      const loopResult = await runModelLoop({
+        messages, setMessages: value => { messages = value; },
+        target, provider, turn, chatId, stream, stopNow, emit, log,
+        summaryTimeoutMs, summaryHealthFor, maxToolRounds: MAX_TOOL_ROUNDS, toolLimitNote: TOOL_LIMIT_NOTE,
+        registry, toolContext, refreshDynamicTools, checksAfterEditOn,
+        getVerifyBlocked: () => verifyBlocked, getVerifiedAnswerOnly: () => verifiedAnswerOnly, verifyEvidence,
+        jobs, workspace, discoverProjectCheck, draftTools: DRAFT_TOOLS,
+        getToolRounds: () => toolRounds,
+        guard, tripGuard, thinking, sleep, prices, traces, sessionId: record.sessionId,
+        requestId, turnSecrets, now, startedAt, baseRetryMs, contextByChat, getGuardStopped,
+        finishCancelled, finishUnverified, hasUnverifiedEdit, autoRollback, quiesceForVerification,
+        verifyEditPaths, goalsFlow, getCreatedGoalThisTurn: () => createdGoalThisTurn,
+        toolsFlow,
+        limits: {
+          maxVerifiedAnswerRetries: MAX_VERIFIED_ANSWER_RETRIES,
+          maxLoopRetries: MAX_LOOP_RETRIES,
+          maxCutRetries: MAX_CUT_RETRIES,
+          maxVerifyStopNudges: MAX_VERIFY_STOP_NUDGES,
+        },
+        texts: {
+          verifiedAnswerCutText: VERIFIED_ANSWER_CUT_TEXT,
+          verifiedAnswerRetryText: VERIFIED_ANSWER_RETRY_TEXT,
+          verifiedAnswerFallbackText: VERIFIED_ANSWER_FALLBACK_TEXT,
+          loopNudgeText: LOOP_NUDGE_TEXT,
+          loopStopText: LOOP_STOP_TEXT,
+          verifyBlockedText: VERIFY_BLOCKED_TEXT,
+        },
+        markAnswerTextSeen: () => { answerTextSeen = true; },
+      });
+      if (loopResult.returned) return loopResult.value;
+      finalReason = loopResult.finalReason;
+      finalCut = loopResult.finalCut;
 
       return await completeTurn({
         goalsFlow, planTask, guardStopped: getGuardStopped(), getGuardStopped, finalReason, turn, planStore, chatId, capture, emitPlan,

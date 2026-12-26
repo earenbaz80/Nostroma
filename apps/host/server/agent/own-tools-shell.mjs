@@ -7,8 +7,9 @@
  * safe-env.mjs. Direct Node scripts, direct Python scripts (including `python -c`), Make targets
  * and canonical project checks run in the real kernel sandbox (bubblewrap on Linux, WSL2 +
  * bubblewrap on Windows) when available; direct Node scripts use Node's permission sandbox as a
- * fallback when no Linux Node runtime is available. Unsupported ecosystems (uv/poetry/pipenv run,
- * or Go, Rust, Maven or Gradle without a Linux toolchain) fail closed with sandbox_unsupported. Other
+ * fallback when no Linux Node runtime is available. Unsupported ecosystems (uv/poetry/pipenv run
+ * without the runner installed under /usr on Linux, or Go, Rust, Maven or Gradle without a Linux
+ * toolchain) fail closed with sandbox_unsupported. Other
  * shell commands are governed by the workspace shell policy. Foreground output is capped;
  * a timeout or an abort signal kills the whole
  * child tree, and a timed-out foreground command never moves to a background job. A background
@@ -125,7 +126,7 @@ async function runShell(args, context, { platform, env, jobs, jobsEnabled }) {
   if (isUnsupportedEcosystemCommand(command)) {
     return {
       ok: false, exitCode: null, output: '', truncated: false, durationMs: 0, timedOut: false, cancelled: false,
-      error: { code: SANDBOX_UNSUPPORTED, message: 'This command uses an ecosystem without a real kernel sandbox here (uv/poetry/pipenv run, or Go, Rust, Maven or Gradle without a Linux toolchain). Nothing ran.' },
+      error: { code: SANDBOX_UNSUPPORTED, message: 'This command uses an ecosystem without a real kernel sandbox here (uv, poetry or pipenv run without the runner installed under /usr on Linux, or Go, Rust, Maven or Gradle without a Linux toolchain). Nothing ran.' },
     };
   }
   const sandboxCommand = isSandboxedCommand(command);

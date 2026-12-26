@@ -111,6 +111,28 @@ jobs:
           else
             echo "no Linux Maven toolchain in this runner; Maven sandbox tests will skip"
           fi
+      - name: Python runners and uv cache
+        run: |
+          sudo apt-get install -y python3-pytest python3-venv
+          curl -LsSf https://astral.sh/uv/install.sh -o /tmp/uv-install.sh
+          sudo env UV_VERSION=0.14.0 UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh /tmp/uv-install.sh
+          sudo pip3 install --break-system-packages --ignore-installed poetry pipenv
+          command -v uv poetry pipenv pytest
+          uv --version
+          poetry --version
+          pipenv --version
+          pytest --version
+          warm=$(mktemp -d)
+          cat > "$warm/pyproject.toml" <<'PYPROJECT'
+          [project]
+          name = "warm"
+          version = "0.1.0"
+          requires-python = ">=3.11"
+          dependencies = ["pytest==9.2.0"]
+          PYPROJECT
+          (cd "$warm" && uv lock && uv sync --no-install-project) || true
+          rm -rf "$warm"
+          du -sh "$HOME/.cache/uv" || true
       - name: Sandbox and verification tests
         working-directory: apps/host
         run: |
@@ -119,6 +141,10 @@ jobs:
           rustc --version || true
           mvn --version || true
           gradle --version || true
+          uv --version || true
+          poetry --version || true
+          pipenv --version || true
+          pytest --version || true
           node --test --test-concurrency=2 \
             tests/own-sandbox-kernel.test.mjs \
             tests/own-sandbox-python.test.mjs \

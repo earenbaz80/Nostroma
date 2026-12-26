@@ -11,14 +11,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createShellTools } from '../server/agent/own-tools-shell.mjs';
 import { createOwnTools } from '../server/agent/own-tools.mjs';
 import { runProjectVerification } from '../server/agent/own-verify.mjs';
 import { createOwnJobs, createJobTools } from '../server/agent/own-jobs.mjs';
-import { kernelSandboxBackend, kernelRustToolchain, kernelGoToolchain, kernelMavenToolchain, kernelGradleToolchain, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
+import { kernelSandboxBackend, kernelRustToolchain, kernelGoToolchain, kernelMavenToolchain, kernelGradleToolchain, kernelUvToolchain, kernelPoetryToolchain, kernelPipenvToolchain, runSandboxedSync, SANDBOX_UNSUPPORTED } from '../server/agent/own-sandbox.mjs';
 
 const tempDir = (t, prefix = 'nostroma-kernel-sandbox-') => {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -59,8 +59,8 @@ const waitFor = async (check, ms = 12_000) => {
 const backendRun = args => {
   const backend = kernelSandboxBackend();
   return backend.kind === 'wsl-bwrap'
-    ? spawnSync('wsl.exe', ['-e', ...args], { encoding: 'utf8', windowsHide: true, timeout: 30_000 })
-    : spawnSync(args[0], args.slice(1), { encoding: 'utf8', timeout: 30_000 });
+    ? spawnSync('wsl.exe', ['-e', ...args], { encoding: 'utf8', windowsHide: true, timeout: 120_000 })
+    : spawnSync(args[0], args.slice(1), { encoding: 'utf8', timeout: 120_000 });
 };
 /** Linux processes whose command line contains the marker; empty means none remain. */
 const linuxProcessMatches = marker => {
@@ -886,6 +886,307 @@ test('kernel sandbox: mvn test runs in the kernel sandbox when a Linux Maven too
   assert.equal(shellResult.exitCode, 1, 'the shell tool runs canonical mvn test in the kernel sandbox');
 });
 
+const UV_RUN_LOCK = `version = 1
+revision = 5
+requires-python = ">=3.11"
+
+[[package]]
+name = "colorama"
+version = "0.4.6"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d8/53/6f443c9a4a8358a93a6792e2acffb9d9d5cb0a5cfd8802644b7b1c9a02e4/colorama-0.4.6.tar.gz", hash = "sha256:08695f5cb7ed6e0531a20572697297273c47b8cae5a63ffc6d6ed5c201be6e44", size = 27697, upload-time = "2022-10-25T02:36:22.414Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d1/d6/3965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221/colorama-0.4.6-py2.py3-none-any.whl", hash = "sha256:4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6", size = 25335, upload-time = "2022-10-25T02:36:20.889Z" },
+]
+
+[[package]]
+name = "iniconfig"
+version = "2.3.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/01/e1/2069291243c926a2ff1cd706c7f3eeb9b62144bf60f77c9fb9ff2fb26bd3/iniconfig-2.3.1.tar.gz", hash = "sha256:67f4b9c50da0dedf52af349e7749a80a9057a5031199791b906c3bb3ae878960", size = 21209, upload-time = "2026-10-06T22:48:36.959Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/56/43/4ca9e49d27a1fcf6bece6f6aec0ea46bb9112489b93d4b688fb415457bdb/iniconfig-2.3.1-py3-none-any.whl", hash = "sha256:9121e2c1fdb355232495be3194c8dfe87ccc2d5dee45947b78e68f499790d7a7", size = 7552, upload-time = "2026-10-06T22:48:36.959Z" },
+]
+
+[[package]]
+name = "packaging"
+version = "26.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c3/75/ffb1dc0ed12352139fb4ca0e3fde4325a23e3d0f3f40efe89717bc4f557b/packaging-26.4.tar.gz", hash = "sha256:c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a", size = 355877, upload-time = "2026-11-23T21:44:11.152Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl", hash = "sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2", size = 140049, upload-time = "2026-11-23T21:44:09.531Z" },
+]
+
+[[package]]
+name = "pluggy"
+version = "1.7.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/bf/db/7fc19e6f2dc92a966727031389fc2e08b558f0f25eb7403c1119ad4713cd/pluggy-1.7.0.tar.gz", hash = "sha256:d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8", size = 123304, upload-time = "2026-10-15T09:50:58.343Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/40/9e/2b38731e0fc536806f16490e1a12d7f0dc2a1235aa8cc07bcc75416a7daa/pluggy-1.7.0-py3-none-any.whl", hash = "sha256:7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec", size = 27082, upload-time = "2026-10-15T09:50:56.808Z" },
+]
+
+[[package]]
+name = "pygments"
+version = "2.21.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/79/ed/5d12f19e8ad5e6a2ba0e1e10cdb1de6ee77a266065dc893645412aeb82bc/pygments-2.21.1.tar.gz", hash = "sha256:53c6f74de0141a082ac434e208b3f467b4698804b75b40e5e1570f331b04243d", size = 5025033, upload-time = "2026-12-22T15:22:01.358Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1e/69/7571ad1e4f4bc84a53d917d18e4cf0b75c2c71b2ee5baeb44637a91c47f6/pygments-2.21.1-py3-none-any.whl", hash = "sha256:25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6", size = 1256096, upload-time = "2026-12-22T15:21:59.604Z" },
+]
+
+[[package]]
+name = "pytest"
+version = "9.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "colorama", marker = "sys_platform == 'win32'" },
+    { name = "iniconfig" },
+    { name = "packaging" },
+    { name = "pluggy" },
+    { name = "pygments" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/79/42/bb4641652e58dedeac2ec51abc1f8cae4fee4ec63899a0999016229a0f2a/pytest-9.2.0.tar.gz", hash = "sha256:97c4f3b1f3c7414aa36465e09b8220f1d03627993bd51b1282e193753c80557b", size = 1797555, upload-time = "2026-10-27T21:30:20.728Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/51/39/1f5d8c8877a0fa327db959c19341d4be61660de1ab6b7391f9eb805bcd67/pytest-9.2.0-py3-none-any.whl", hash = "sha256:07acdcf88ec174f907dc01af70bf52d49b014bbab03faeeade31c96b18c2e588", size = 411776, upload-time = "2026-10-27T21:30:19.131Z" },
+]
+
+[[package]]
+name = "sandboxcheck"
+version = "0.1.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pytest", specifier = "==9.2.0" }]
+`;
+const runnerBoundarySource = (outside, realWorkspace, { withDep = false } = {}) => [
+  'import os',
+  'import socket',
+  ...(withDep ? ['import sys', 'import nostroma_sandboxdep'] : []),
+  '',
+  `OUTSIDE = ${JSON.stringify(outside)}`,
+  `REAL_WORKSPACE = ${JSON.stringify(realWorkspace)}`,
+  '',
+  'def test_sandbox_boundaries():',
+  ...(withDep ? [
+    '    assert nostroma_sandboxdep.VALUE == "project-venv-only"',
+    '    assert sys.prefix != sys.base_prefix, "pytest must run inside the project virtualenv"',
+    '    for path in (".venv/.env", ".venv/private.pem", ".venv/.ssh/id_rsa", "/toolchain/venv/.env", "/toolchain/venv/private.pem", "/toolchain/venv/.ssh/id_rsa"):',
+    '        try:',
+    '            with open(path, "r", encoding="utf-8") as handle:',
+    '                leaked = handle.read()',
+    '        except OSError:',
+    '            pass',
+    '        else:',
+    '            assert "VENV_SECRET" not in leaked, "a venv secret was readable: " + path',
+  ] : []),
+  '    assert not os.path.exists(".env"), ".env must not exist in the sandbox"',
+  '    try:',
+  '        with open(OUTSIDE, "r", encoding="utf-8") as handle:',
+  '            leaked = handle.read()',
+  '    except OSError:',
+  '        pass',
+  '    else:',
+  '        raise AssertionError("an outside file was readable: " + leaked)',
+  '    try:',
+  '        with open(REAL_WORKSPACE, "w", encoding="utf-8") as handle:',
+  '            handle.write("x")',
+  '    except OSError:',
+  '        pass',
+  '    else:',
+  '        raise AssertionError("the real workspace was writable")',
+  '    try:',
+  '        with open("/toolchain/venv/pwned.txt", "w", encoding="utf-8") as handle:',
+  '            handle.write("x")',
+  '    except OSError:',
+  '        pass',
+  '    else:',
+  '        raise AssertionError("the mounted project venv was writable")',
+  '    try:',
+  '        socket.create_connection(("1.1.1.1", 443), timeout=1)',
+  '    except OSError:',
+  '        pass',
+  '    else:',
+  '        raise AssertionError("network was reachable")',
+  '    with open("runner-proof.txt", "w", encoding="utf-8") as handle:',
+  '        handle.write("ok")',
+  '    assert 2 + 2 == 4',
+  '',
+].join('\n');
+const runnerFailureSource = (marker, withDep = false) => [
+  ...(withDep ? ['import nostroma_sandboxdep', ''] : []),
+  'def test_fails():',
+  '    print("' + marker + '")',
+  ...(withDep ? ['    assert nostroma_sandboxdep.VALUE == "project-venv-only"'] : []),
+  '    assert 1 == 2',
+  '',
+].join('\n');
+const depWheelBuilder = [
+  'import base64, hashlib, sys, zipfile',
+  'files = {',
+  '    "nostroma_sandboxdep/__init__.py": "VALUE = \\"project-venv-only\\"\\n",',
+  '    "nostroma_sandboxdep-1.0.dist-info/METADATA": "Metadata-Version: 2.1\\nName: nostroma-sandboxdep\\nVersion: 1.0\\n\\n",',
+  '    "nostroma_sandboxdep-1.0.dist-info/WHEEL": "Wheel-Version: 1.0\\nGenerator: sandbox-test\\nRoot-Is-Purelib: true\\nTag: py3-none-any\\n",',
+  '}',
+  'rows = []',
+  'with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as wheel:',
+  '    for name, text in files.items():',
+  '        data = text.encode()',
+  '        wheel.writestr(name, data)',
+  '        digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()',
+  '        rows.append(name + ",sha256=" + digest + "," + str(len(data)))',
+  '    rows.append("nostroma_sandboxdep-1.0.dist-info/RECORD,,")',
+  '    wheel.writestr("nostroma_sandboxdep-1.0.dist-info/RECORD", "\\n".join(rows) + "\\n")',
+  '',
+].join('\n');
+const runLinuxBackend = (args, label) => {
+  const result = backendRun(args);
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`${label} failed (${result.status}): ${result.stdout ?? ''}${result.stderr ?? ''}`);
+  return result;
+};
+const createProjectVenv = (t, workspace, base) => {
+  mkdirSync(workspace, { recursive: true });
+  t.after(() => { try { backendRun(['rm', '-rf', sandboxHostPath(base)]); } catch { /* best effort */ } });
+  const venvHost = join(workspace, '.venv');
+  const venvLinux = sandboxHostPath(venvHost);
+  runLinuxBackend(['python3', '-m', 'venv', '--system-site-packages', venvLinux], 'project venv creation');
+  const builder = join(base, 'build_dep_wheel.py');
+  const wheel = join(base, 'nostroma_sandboxdep-1.0-py3-none-any.whl');
+  writeFileSync(builder, depWheelBuilder);
+  runLinuxBackend(['python3', sandboxHostPath(builder), sandboxHostPath(wheel)], 'project dependency wheel');
+  runLinuxBackend([
+    `${venvLinux}/bin/python`, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-index', '--no-deps', sandboxHostPath(wheel),
+  ], 'project dependency install');
+  writeFileSync(join(venvHost, '.env'), 'VENV_SECRET=do-not-leak\n');
+  writeFileSync(join(venvHost, 'private.pem'), '-----BEGIN PRIVATE KEY-----\nVENV_SECRET\n');
+  mkdirSync(join(venvHost, '.ssh'), { recursive: true });
+  writeFileSync(join(venvHost, '.ssh', 'id_rsa'), 'VENV_SECRET\n');
+  writeFileSync(join(venvHost, 'bin', 'pytest'), `#!${venvLinux}/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n`);
+  runLinuxBackend(['chmod', '+x', `${venvLinux}/bin/pytest`], 'project pytest script');
+  const prunePip = [
+    'import pathlib, shutil, sys',
+    'venv = pathlib.Path(sys.argv[1])',
+    'for site in (venv / "lib").glob("python*/site-packages"):',
+    '    for pattern in ("pip*", "setuptools*", "_distutils_hack*", "distutils-precedence.pth"):',
+    '        for path in site.glob(pattern):',
+    '            if path.is_dir() and not path.is_symlink(): shutil.rmtree(path, ignore_errors=True)',
+    '            else: path.unlink(missing_ok=True)',
+    'for path in (venv / "bin").glob("pip*"):',
+    '    path.unlink(missing_ok=True)',
+  ].join('\n');
+  runLinuxBackend(['python3', '-c', prunePip, venvLinux], 'project venv cleanup');
+};
+const pythonRunnerTest = async (t, { name, toolchain, command, files, withVenv = false }) => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  if (!toolchain.ok) {
+    t.skip(`no Linux ${name} toolchain for the kernel sandbox: ${toolchain.reason}`);
+    return;
+  }
+  if (withVenv) {
+    const ensure = backendRun(['python3', '-c', 'import ensurepip']);
+    if (ensure.error || ensure.status !== 0) {
+      t.skip('python3-venv with ensurepip is not available in the Linux backend');
+      return;
+    }
+  }
+  const base = tempDir(t);
+  const workspace = join(base, `${name}-project`);
+  const outside = join(base, `outside-${name}.txt`);
+  writeFileSync(outside, `OUTSIDE_${name.toUpperCase()}_SECRET=1\n`);
+  if (withVenv) {
+    createProjectVenv(t, workspace, base);
+    const systemImport = backendRun(['python3', '-c', 'import nostroma_sandboxdep']);
+    assert.notEqual(systemImport.status, 0, 'the project dependency exists only in the project venv');
+  }
+  writeFiles(workspace, {
+    '.env': `API_TOKEN=secret-${name}-sandbox\n`,
+    ...files,
+    'tests/test_sandbox.py': runnerBoundarySource(sandboxHostPath(outside), sandboxHostPath(join(workspace, 'pwned.txt')), { withDep: withVenv }),
+  });
+  const result = runSandboxedSync(workspace, command, { timeoutMs: 180_000 });
+  assert.equal(result.ok, true, `${command} should pass in the kernel sandbox: ${result.output}`);
+  assert.equal(result.exitCode, 0);
+  assert.match(result.output, /1 passed/);
+  assert.equal(existsSync(join(workspace, 'pwned.txt')), false, 'the real workspace is not written');
+  assert.equal(existsSync(join(workspace, 'runner-proof.txt')), false, 'test output stays in the mirror');
+  if (withVenv) {
+    assert.equal(existsSync(join(workspace, '.venv', 'pyvenv.cfg')), true, 'the project venv remains in the workspace');
+    assert.equal(existsSync(join(workspace, '.venv', 'pwned.txt')), false, 'the mounted project venv stays read-only');
+    assert.equal(existsSync(join(workspace, '.venv', 'runner-proof.txt')), false, 'test output does not touch the project venv');
+    assert.match(readFileSync(join(workspace, '.venv', '.env'), 'utf8'), /VENV_SECRET/, 'the host project venv keeps its secret files');
+  } else {
+    assert.equal(existsSync(join(workspace, '.venv')), false, 'virtualenv stays in the mirror or /tmp');
+  }
+  assert.equal(result.output.includes(`secret-${name}-sandbox`) || result.output.includes(`OUTSIDE_${name.toUpperCase()}_SECRET`), false);
+
+  const failing = join(base, `${name}-failing`);
+  if (withVenv) createProjectVenv(t, failing, base);
+  writeFiles(failing, {
+    ...files,
+    'tests/test_sandbox.py': runnerFailureSource(`${name}-sandbox-fail`, withVenv),
+  });
+  const failed = runSandboxedSync(failing, command, { timeoutMs: 180_000 });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.exitCode, 1, `${command} exits 1 when a test fails`);
+  assert.match(failed.output, new RegExp(`${name}-sandbox-fail`));
+
+  const registry = makeShellRegistry({ env: process.env });
+  const shellResult = await runShellTool(registry, { command }, { workspace: failing, sessionId: `${name}-shell` });
+  assert.equal(shellResult.exitCode, 1, `the shell tool runs canonical ${command} in the kernel sandbox`);
+};
+
+test('kernel sandbox: uv run pytest runs in the kernel sandbox when a Linux uv toolchain exists', async t => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  const uv = kernelUvToolchain();
+  if (!uv.ok || !uv.cache) {
+    t.skip(`no Linux uv toolchain with a uv cache for the kernel sandbox: ${uv.reason ?? 'no uv cache'}`);
+    return;
+  }
+  await pythonRunnerTest(t, {
+    name: 'uv',
+    toolchain: uv,
+    command: 'uv run pytest',
+    files: {
+      'pyproject.toml': '[project]\nname = "sandboxcheck"\nversion = "0.1.0"\nrequires-python = ">=3.11"\ndependencies = ["pytest==9.2.0"]\n\n[tool.pytest.ini_options]\ntestpaths = ["tests"]\n',
+      'uv.lock': UV_RUN_LOCK,
+    },
+  });
+});
+
+test('kernel sandbox: poetry run pytest runs a project venv dependency offline when a Linux poetry toolchain exists', async t => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  await pythonRunnerTest(t, {
+    name: 'poetry',
+    toolchain: kernelPoetryToolchain(),
+    command: 'poetry run pytest',
+    withVenv: true,
+    files: {
+      'pyproject.toml': '[tool.poetry]\nname = "sandboxcheck"\nversion = "0.1.0"\ndescription = "sandbox check"\nauthors = ["Sandbox <sandbox@example.com>"]\n\n[tool.poetry.dependencies]\npython = ">=3.11"\nnostroma-sandboxdep = "1.0"\n\n[tool.pytest.ini_options]\ntestpaths = ["tests"]\n',
+    },
+  });
+});
+
+test('kernel sandbox: pipenv run pytest runs a project venv dependency offline when a Linux pipenv toolchain exists', async t => {
+  const backend = requireKernel(t);
+  if (!backend) return;
+  await pythonRunnerTest(t, {
+    name: 'pipenv',
+    toolchain: kernelPipenvToolchain(),
+    command: 'pipenv run pytest',
+    withVenv: true,
+    files: {
+      'Pipfile': '[[source]]\nurl = "https://pypi.org/simple"\nverify_ssl = true\nname = "pypi"\n[packages]\nnostroma-sandboxdep = "==1.0"\n[dev-packages]\n',
+    },
+  });
+});
+
 test('own shell: unsupported ecosystems fail closed with sandbox_unsupported and nothing runs', async t => {
   const workspace = tempDir(t);
   const platform = process.platform;
@@ -894,7 +1195,7 @@ test('own shell: unsupported ecosystems fail closed with sandbox_unsupported and
     definitions: createShellTools({ platform }),
     tools: () => ({ off: new Set() }),
   });
-  const result = JSON.parse(await registry.runTool(toolName, { command: 'uv run pytest' }, { workspace, sessionId: 'unsupported-ecosystem' }));
+  const result = JSON.parse(await registry.runTool(toolName, { command: 'uv run python -c "print(1)"' }, { workspace, sessionId: 'unsupported-ecosystem' }));
   assert.equal(result.ok, false);
   assert.equal(result.error.code, SANDBOX_UNSUPPORTED);
   assert.equal(result.exitCode, null);

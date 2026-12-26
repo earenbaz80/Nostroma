@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
-  kernelSandboxBackend, kernelRustToolchain, kernelGoToolchain, kernelMavenToolchain, kernelGradleToolchain, prepareSandbox, runSandboxedSync, isPythonCommand, isCanonicalCheckCommand,
+  kernelSandboxBackend, kernelRustToolchain, kernelGoToolchain, kernelMavenToolchain, kernelGradleToolchain, kernelUvToolchain, kernelPoetryToolchain, kernelPipenvToolchain, prepareSandbox, runSandboxedSync, isPythonCommand, isCanonicalCheckCommand,
   isUnsupportedEcosystemCommand, isSandboxedCommand, sandboxableScript, SANDBOX_UNSUPPORTED,
 } from '../server/agent/own-sandbox.mjs';
 import { discoverProjectCheck, runProjectVerification } from '../server/agent/own-verify.mjs';
@@ -278,6 +278,21 @@ test('own sandbox: Python and shell command classification, kernel requirement a
   const go = kernelGoToolchain();
   const maven = kernelMavenToolchain();
   const gradle = kernelGradleToolchain();
+  const uv = kernelUvToolchain();
+  const poetry = kernelPoetryToolchain();
+  const pipenv = kernelPipenvToolchain();
+  assert.equal(isUnsupportedEcosystemCommand('uv run pytest'), !uv.ok, 'uv checks need a Linux uv toolchain under /usr');
+  assert.equal(isUnsupportedEcosystemCommand('poetry run pytest'), !poetry.ok, 'poetry checks need a Linux poetry toolchain under /usr');
+  assert.equal(isUnsupportedEcosystemCommand('pipenv run pytest'), !pipenv.ok, 'pipenv checks need a Linux pipenv toolchain under /usr');
+  assert.equal(isUnsupportedEcosystemCommand('uv run pytest', 'darwin'), true, 'runners fail closed off Linux/WSL');
+  assert.equal(isUnsupportedEcosystemCommand('poetry run pytest', 'darwin'), true, 'runners fail closed off Linux/WSL');
+  assert.equal(isUnsupportedEcosystemCommand('pipenv run pytest', 'darwin'), true, 'runners fail closed off Linux/WSL');
+  assert.equal(isUnsupportedEcosystemCommand('uv run python -c "print(1)"'), true, 'only canonical runner checks are allowed');
+  assert.equal(isCanonicalCheckCommand('uv run pytest'), uv.ok);
+  assert.equal(isCanonicalCheckCommand('poetry run pytest'), poetry.ok);
+  assert.equal(isCanonicalCheckCommand('pipenv run pytest'), pipenv.ok);
+  assert.equal(isSandboxedCommand('uv run pytest'), uv.ok);
+  assert.equal(sandboxableScript('poetry run pytest'), poetry.ok);
   assert.equal(isUnsupportedEcosystemCommand('mvn test'), !maven.ok, 'Maven checks need a Linux Maven toolchain');
   assert.equal(isUnsupportedEcosystemCommand('gradle test'), !gradle.ok, 'Gradle checks need a Linux Gradle toolchain');
   assert.equal(isUnsupportedEcosystemCommand('./gradlew test'), !gradle.ok, 'Gradle wrapper checks need a Linux Gradle toolchain');
@@ -337,6 +352,16 @@ test('own sandbox: Python and shell command classification, kernel requirement a
     gradleCheck.cleanup();
   } else {
     assert.equal(gradleCheck.error, SANDBOX_UNSUPPORTED);
+  }
+  for (const [toolchain, command] of [[uv, 'uv run pytest'], [poetry, 'poetry run pytest'], [pipenv, 'pipenv run pytest']]) {
+    const prepared = prepareSandbox(workspace, { command });
+    if (toolchain.ok && kernelSandboxBackend().ok) {
+      assert.equal(prepared.ok, true, JSON.stringify(prepared));
+      prepared.cleanup();
+    } else {
+      assert.equal(prepared.error, SANDBOX_UNSUPPORTED);
+    }
+    assert.equal(prepareSandbox(workspace, { command, platform: 'darwin' }).error, SANDBOX_UNSUPPORTED);
   }
   const pythonCode = prepareSandbox(workspace, { command: 'python -c "print(1)"' });
   if (kernelSandboxBackend().ok) {
