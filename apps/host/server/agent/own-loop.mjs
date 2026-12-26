@@ -47,6 +47,7 @@ import { createHooks } from './hooks.mjs';
 import { createTurnInit } from './own-turn-init.mjs';
 import { createTurnHelpers } from './own-turn-helpers.mjs';
 import { prepareModelRound } from './own-turn-round.mjs';
+import { createTurnFrames } from './own-turn-frames.mjs';
 import { createTurnGoals } from './own-turn-goals.mjs';
 import { createTurnTools } from './own-turn-tools.mjs';
 import { completeTurn, finishTurn } from './own-turn-closeout.mjs';
@@ -334,35 +335,13 @@ export function createOwnRuntime({
     if (!chatId) throw new OwnAgentError('The chat is missing.', 'bad-request');
     if (turns.has(chatId)) throw new OwnAgentError('This chat is still working. Stop it or wait for it to finish.', 'turn-active');
 
-    const capture = { content: '', reasoning: '', cards: new Map(), terminal: null };
+    const { capture, emit, reattach, setSkillsUsed } = createTurnFrames({ onFrame, signal });
     let skillsUsed = null;
     let messages = null;
     let pendingRound = null;
     let journalStatus = 'running';
     let preserveJournal = false;
     const currentText = String(message ?? '');
-    let attachToken = { send: frame => { try { onFrame?.(frame); } catch { /* page gone */ } }, open: !signal?.aborted };
-    const initialToken = attachToken;
-    if (signal) {
-      if (signal.aborted) initialToken.open = false;
-      else signal.addEventListener('abort', () => { if (attachToken === initialToken) initialToken.open = false; }, { once: true });
-    }
-    const emit = frame => {
-      if (frame.type === 'delta' && !frame.own && frame.text) {
-        if (capture.content.length < 4_000_000) capture.content += frame.text;
-      } else if (frame.type === 'reasoning' && frame.text) {
-        if (capture.reasoning.length < 2_000_000) capture.reasoning += frame.text;
-      } else if (frame.type === 'agent-tool' && frame.tool) {
-        capture.cards.set(frame.tool.id, frame.tool);
-      } else if (frame.type === 'done' || frame.type === 'error') {
-        capture.terminal = frame;
-      }
-      const token = attachToken;
-      if (token.open) {
-        try { token.send(frame); } catch { if (attachToken === token) token.open = false; }
-      }
-      if (frame.type === 'agent-tool' && frame.tool && skillsUsed) skillsUsed.card(frame.tool);
-    };
     const startedAt = now();
 
     let record;
@@ -390,27 +369,7 @@ export function createOwnRuntime({
     };
     const turnNumber = (turnNumbers.get(chatId) ?? 0) + 1;
     turnNumbers.set(chatId, turnNumber);
-    const sendTo = (token, frame) => {
-      if (!token.open) return;
-      try { token.send(frame); } catch { token.open = false; }
-    };
-    turn.reattach = ({ onFrame: nextFrame, signal: again } = {}) => {
-      const token = { send: nextFrame, open: typeof nextFrame === 'function' };
-      attachToken = token;
-      if (again) {
-        if (again.aborted) token.open = false;
-        else again.addEventListener('abort', () => { if (attachToken === token) token.open = false; }, { once: true });
-      }
-      const raw = frame => sendTo(token, frame);
-      raw(startFrame({
-        model: turn.model, contextMax: turn.contextMax, mode: turn.mode,
-        sessionId: turn.sessionId, requestId, remoteModel: turn.remoteModel,
-        resumed: true, planning: turn.planning,
-      }));
-      raw({ type: 'resync', content: capture.content, reasoning: capture.reasoning });
-      for (const card of capture.cards.values()) raw({ type: 'agent-tool', tool: card });
-      for (const [callId, items] of turn.questions) raw({ type: 'agent-question', callId, questions: items });
-    };
+    turn.reattach = options => reattach({ turn, requestId, ...options });
     turns.set(chatId, turn);
     onTurn(chatId, 'running', startedAt);
     emit({ type: 'queued', requestId });
@@ -533,6 +492,7 @@ export function createOwnRuntime({
       const tracker = new DeliverableTracker(workspace, { ...folders, claims: folderClaims, owner: chatId });
       try { tracker.snapshot(); } catch { /* a folder that cannot be read has no deliverables */ }
       skillsUsed = new SkillsUsed({ emit: frame => emit(frame), info: skillInfoFrom(resolveSkillsDir(skillsDir)) });
+      setSkillsUsed(skillsUsed);
       if (workspace) {
         try { folderClaims.begin(workspace, chatId); claimsWorkspace = workspace; } catch { claimsWorkspace = null; }
       }
